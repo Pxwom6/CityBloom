@@ -1,0 +1,110 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A neighbour that signs a non-aggression pact, alliance or defensive pact while its raid is on the way raids the city anyway, and keeps any money paid for the pact",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:977",
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:980",
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:941",
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:749",
+     "/home/user/CityBloom/src/sim/systems/raids.ts:249"
+    ],
+    "player": "The sirens say a raid arrives in 24 hours. The player offers that neighbour a non-aggression pact, with money to sweeten it. The neighbour signs within about 3 hours and is paid. The raid still arrives 21 hours later and wrecks a building, while the Diplomacy tab lists the pact as in force. It works the other way too: the city's own force on its way to a neighbour that has just signed still strikes it. Feelings drop by 20, yet the pact stands and no 'this breaks your pact' question is asked.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p3b-propose.ts (the player's own `propose` command, answered by the neighbour itself). /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p3-pact.ts, run the same way, covers alliances and the city's own force. Both open the saved town in /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/cache/war.citybloom. The raid is started with the test cheat raidIn.",
+    "evidence": "p3b-propose.log: `--- paying 60000: raid of 4 units from Calhaven arrives in 24 h; propose {\"ok\":true,...}` / `after 2.8 h: pact [ 'nonAggression' ] | ... A treaty signed with Calhaven: a non-aggression pact for 24 months; the city pays $60,000 in reparations | raid still coming true` / `then [[\"battleStarted\",\"Calhaven\",null],[\"battleEnded\",\"Calhaven\",\"withdrew\"]]` / `report {... \"civics\":[\"militarylab\"] ...}` / `pact now [ 'nonAggression' ]`. p3-pact.log for an alliance: `pacts [ 'alliance' ] raid still coming: 1`, then `battleStarted`, and for our own force: `own force after the pact: fighting pact [ 'alliance' ]`, `after our raid on our ally: relation 8 -> -12 pact [ 'alliance' ] reputation 60`. My war fuzz (p4-fuzz.ts) flagged the same state on every town where a pact and a raid met.",
+    "cause": "`sign()` calls `stopFighting()` (drop that neighbour's incoming raids, turn our forces round) only for `ceasefire`, and through `endWar` for `peace`. The other three binding pacts only push a pact. `raidStance()` checks pacts when a raid is planned, but nothing checks them when it is warned of or arrives (`raidsTick`). Without a declared war these three are the only pacts a player can use against a raid on its way.",
+    "fix": "In `sign()`, call `stopFighting(sim, n.id)` for `nonAggression`, `alliance` and `defensivePact`, as `ceasefire` does. Outcomes change only where a pact is signed while something is on its way. Rerun the M36 golden (tests/fixtures/war/m36-war.json) and the cross-browser war section."
+   },
+   {
+    "title": "Units defending the city can be sent off with a force while the battle is being fought: they fight in both places, are never lost, and the report says 'Our units lost: none'",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/expeditions.ts:174",
+     "/home/user/CityBloom/src/sim/systems/raids.ts:1066",
+     "/home/user/CityBloom/src/sim/systems/raids.ts:1109",
+     "/home/user/CityBloom/src/ui/Battle.tsx:381"
+    ],
+    "player": "In a raid that would wipe out the garrison, the player opens the Send tab mid-battle, sends every unit to any neighbour, then calls them back. The units still fight on the city's streets and are knocked out there, but the city loses none of them and they come home at full health. The battle report says no units were lost.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p7-both.ts (the same raid twice: garrison left alone, then sent away once the battle has started)",
+    "evidence": "p7-both.log. Left to fight: `unitLost events 4 report {\"outcome\":\"raided\",\"lost\":{\"tank\":2,\"infantry\":2},...}`, `units after` (empty). Sent away mid-battle: `sendForce mid-battle: {\"ok\":true,\"cost\":0,\"created\":[530]}`, `unitLost events 0 report {\"outcome\":\"raided\",\"lost\":{},...}`, then after a recall `home again 404:infantry hp1, 423:infantry hp1, 445:tank hp1, 502:tank hp1`.",
+    "cause": "A home battle runs on a frozen picture that includes the defenders. `applyWarDamage` and `endHomeBattle` skip a loss or a wound when the city's unit is `away`. `forceRefusal` never looks at `w.battle`, so units in that picture can leave during it. Selling a unit during a battle is already refused for exactly this reason (`unitBlock`, src/sim/systems/warEconomy.ts:592); sending one is not.",
+    "fix": "In `forceRefusal`, refuse units listed in `w.battle.input.layout.defenders` while `w.battle` is set, or refuse any force during a home battle as unit sales do. `helpRefusal` uses the same function, so help to a friend would be refused then too; check the live-battle and help tests."
+   },
+   {
+    "title": "Bulldozing a base whose units are away and undoing it after their battle leaves those units 'away' for ever",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:492",
+     "/home/user/CityBloom/src/sim/systems/expeditions.ts:567",
+     "/home/user/CityBloom/src/sim/systems/expeditions.ts:427"
+    ],
+    "player": "The units come back with the undone base but never come home. They still count as units, take room at the base and stay in the upkeep sum. They do not defend and cannot be sent ('The light tank is away already'), although no force exists any more. The only way out is to stand them down and lose them.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p2-undo-away.ts. Steps: send units from a barracks and a vehicle depot; while the force is fighting, bulldoze the depot; let the battle be reported; undo the bulldozing while the force is on its way home.",
+    "evidence": "p2-undo-away.log: `undo {\"ok\":true,...} units 4` / `20 game months later: expeditions null` / `unit 445 tank base 371 away 528` / `unit 502 tank base 371 away 528` / `send one of them: {\"ok\":false,\"reason\":\"The light tank is away already\"}`",
+    "cause": "Undo clears a restored unit's `away` only when no expedition with that id exists. When the battle is reported (`battleReport`, and `helpEnd` for help sent to a friend) the missing units are filtered out of `e.units`. So the force still exists on its way back but no longer lists them, and `expeditionsTick` clears `away` only for units it lists. `checkInvariants` and the fuzz run check only that the expedition exists, so they pass.",
+    "fix": "In history.ts keep `away` only if the expedition still lists the unit: `!s.war?.expeditions?.some((e) => e.id === u.away && e.units.includes(id))`. The unit then stands at its base again. Add the same link to the fuzz run's checks. Saves that already hold such units need a one-line repair on load. The change touches only units restored by an undo."
+   },
+   {
+    "title": "A force whose units were all stood down, or whose base was bulldozed, marches on empty, 'raids' the neighbour with nobody and loses the battle for the city",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/war.ts:649",
+     "/home/user/CityBloom/src/sim/systems/war.ts:678",
+     "/home/user/CityBloom/src/sim/systems/expeditions.ts:492",
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:710",
+     "/home/user/CityBloom/src/ui/Military.tsx:180"
+    ],
+    "player": "A base's panel lists units that are away under 'Units here', and 'Stand one down' takes one of those without a word. If a whole force goes that way, or its base is bulldozed, the war room still says '2 units' are on their way. A battle is then fought with no units and reported as beaten off. In a declared war the score drops (0 to -8 here), and the neighbour's feelings drop by 20. The neighbour is also marked as struck, so it may raid in answer.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p1-ghost.mts. My fuzz (p4-fuzz.ts war 1 300, same folder) reaches the same state by bulldozing the base while its unit is out: `ghost-force x110`.",
+    "evidence": "p1-ghost-m.log: `the war room says [\"2 units out to Calhaven\"]` / `units the battle gets: 0` / `result {\"outcome\":\"repelled\",\"units\":[],...}` / `before { score: 0, relation: -31, battles: 0 } after { score: -8, relation: -51, battles: 1 }`. The probe stages the battle in this town's own streets where the page would use the neighbour's town; the report goes through the real `battleReport`.",
+    "cause": "`disbandUnit` and `baseRemoved` delete the units but leave the expedition, which still counts their ids. Nothing checks on arrival that anyone is left. `scoreAwayBattle` then gives a force with nobody in it a full loss (`sent ? lost / sent : 1`). Selling a unit that is away is refused; standing it down is not.",
+    "fix": "Refuse `disbandUnit` for a unit that is away, as `unitBlock` does. In `baseRemoved`, take the units off their expedition and drop one that has nobody left. In `expeditionsTick`, drop an arriving force with no living units. In Military.tsx, count and pick only units at home. If the expedition is dropped at once, an undone bulldozing must also bring its units home; the history.ts line in the previous find already handles that."
+   },
+   {
+    "title": "When a friend joins a region and takes a computer neighbour's place, that neighbour's raid still hits the city and the city's force marches on to the friend's city",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:1916",
+     "/home/user/CityBloom/src/sim/systems/diplomacy.ts:1923",
+     "/home/user/CityBloom/src/sim/systems/region.ts:622"
+    ],
+    "player": "The computer town is gone from the region and a friend stands in its place, but the vanished town's raiders still arrive and wreck a building. That happens even in a region whose rules have no war. A force sent against the computer town arrives 'at Calhaven' and its battle is set against the friend's city.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p5-takeover.ts",
+    "evidence": "p5-takeover.log: `--- raid-peace ... peaceful region {\"ok\":true,\"cost\":0}` / `the place now Samford player Sam raid 1` / `{\"kind\":\"battleStarted\",\"id\":528,\"info\":{\"from\":\"Calhaven\",\"target\":\"military\"}}`, then battleEnded with `\"civics\":1` and `\"friendSlot\":2,\"friendBattle\":\"raid-528\",\"friendScored\":1`, so the computer town's raid is marked as the friend's. For the force: `the force fights {\"id\":1,\"name\":\"Samford\",...,\"rival\":false,\"slot\":2,...}`.",
+    "cause": "`forgetNeighbour` is meant to end 'whatever the city had with that neighbour'. It reaches `stopFighting` only through `endWar`, so only when a war was declared. Raids and strikes outside a declared war (skirmishes) are left running under an id that now belongs to the friend.",
+    "fix": "Always call `stopFighting(sim, id)` in `forgetNeighbour` when `s.war` exists, before the early return for a city with no diplomacy, and turn back a force already `fighting` there. A battle already on in the city can play out. Not tried: whether the region room would take the friend battle or the wrongly attributed result."
+   },
+   {
+    "title": "War reports say buildings are 'Under repair' long after they are mended or gone",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/ui/Battle.tsx:298"
+    ],
+    "player": "Six game months after a raid the Reports tab still lists the weapons labs and the bunker as under repair and wrecked, and the HQ as under repair. All of them are whole and working, except one that was bulldozed, whose link leads nowhere.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p9-make.ts && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p9-page.mjs (imports the save in the test build and opens the war room's Reports; picture at /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p9.png)",
+    "evidence": "p9-page.log: `THE REPORT: Calhaven's raiders hit military buildings ... | Under repair: Weapons lab (wrecked), Weapons lab (wrecked), Bunker (wrecked), Military HQ, Vehicle depot | ...` and `THE CITY: 334:militaryhq damage 0, 336:militarylab damage 0, 371:vehicledepot damage 0, 372:bunker damage 0`. p9-make.log shows every repair finished by month 4.",
+    "cause": "The card prints the report's stored list of hit buildings under the heading 'Under repair:' and never looks at the building as it stands now.",
+    "fix": "Head the list 'Damaged:' (past tense), or split it by the city mirror: 'Under repair' for those whose `damage` is above 0 now, 'Mended since' for the rest, and no link for one that is gone. Words only; check e2e specs that read the line."
+   },
+   {
+    "title": "In one new city in three, a computer neighbour's town is grown again from nothing for every raid on it, and every old copy is kept for ever",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/ai/town.ts:48",
+     "/home/user/CityBloom/src/sim/ai/town.ts:53",
+     "/home/user/CityBloom/src/client/battles.ts:476",
+     "/home/user/CityBloom/src/client/battles.ts:148"
+    ],
+    "player": "Raids on a resort of under 8,000 residents wait each time while the war room says 'Scouting ...'s streets', instead of only the first time. That took 19 to 31 s of work on this machine and will be longer on a phone. Each raid also leaves another 160 KB town in the browser's storage that is never used again or removed.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/p8-townkey.ts grow",
+    "evidence": "p8-townkey-2.log: `example [\"tk4:town:3|resort|honourable|7490|v1\",\"tk4:town:3|resort|honourable|7473|v1\",\"tk4:town:3|resort|honourable|7478|v1\",...]` / `20 of 60 new cities have a neighbour whose town's key changes within 24 months (20 of 180 neighbours)` / `records dropped [ 'exp-1', 'exp-0' ] towns dropped with them []` / `growing 7490 took 30 s; residents 8679 buildings 569 civics 67` / `growing 7473 took 19 s; residents 8679 buildings 569 civics 67`. Two raids a month apart grow the same town twice, each copy 161,867 bytes.",
+    "cause": "`townKey` holds the exact population below the 8,000 cap, and a neighbour's population drifts every month, so the kept town is never found again. `battlesToDrop` never drops a computer neighbour's town, on the grounds that it is 'kept for the next battle'. Test builds cap every town at 1,500, so the browser tests always get the same key.",
+    "fix": "Round the target in `townTarget` to a coarse step (say the nearest 1,000), so the key holds still while the population drifts. Let pruning drop a computer town's older keys for the same neighbour once no kept battle shows them. Existing kept towns get one regrowth; battles already recorded carry their own input and town key, so replays are untouched."
+   }
+  ],
+  "covered": "All probes ran the real sim or the real page; scripts and logs are in /tmp/claude-0/s/387275475300/scratchpad/probes/war-battle/.\n\n- War-room fuzz (p4-fuzz.ts): four finished runs of 220 to 300 steps on the war, bases and supers towns. It mixed training, calling off, standing down, sending, recalling, reporting, bulldozing, undo and redo of bases, raids, declarations, treaties and bonds. Extra checks covered unit and force links, orders and their bases, prices against previews, late raids, scores, and save-and-reload twins. Nothing threw, no save twin differed, no price disagreed with its preview, and no order was left at a missing base. Its only war faults are the empty force and raids under a pact, both listed. No bond was ever issued: every issueBond in those runs was refused.\n- Battle reports against the city (p6-report.ts): three heavy raids of 18 aircraft. Buildings down, homeless, fires, craters, wrecked city buildings and lost units all matched what happened.\n- Saves in the middle of a battle: 6 saves over two of those raids, reloaded and played out, ended with the same hash and the same report.\n- Read closely with no fault found: the queue of raids (one battle at a time, the next waits an hour), battles that cannot go on, page-side retries of battles away, bond arithmetic, training refunds.\n\nA small oddity not filed: a building set alight and then knocked down in the same raid is counted in both figures of the report (6 knocked down and 6 set on fire were the same 6 buildings).\n\nThe user's memory was not used.",
+  "notCovered": "- Live battles between friends, allied help and the region room's side of battles: read only, not played. The undo fault should also apply to help sent to a friend (`helpEnd` filters the same way), but I did not run that.\n- For the friend who takes a computer town's place, I did not test what the room does with the force or the wrongly attributed result.\n- War bonds were never exercised in a run; issuing, instalments and early repayment were only read.\n- Superweapons in battle, the dome and the express gate were barely exercised: the supers town had no units to send, and a second fuzz seed on it was still waiting for a CPU slot when I stopped it.\n- War projects damaged while under construction, and war scoring for wrecked projects (their listed cost looks like 0), were suspected from reading but not proven, so they are not reported.\n- Scripted invasions in the war scenarios, raids on very large cities, and the war room on a phone were not tried.\n- Only one browser run was made (the reports page). The sending, standing-down and pact faults were shown through the sim's own commands, not by clicking."
+ }
+}

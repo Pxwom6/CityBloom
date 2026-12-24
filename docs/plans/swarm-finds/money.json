@@ -1,0 +1,109 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "In a quick match every tool, loan, policy and add-on stays padlocked on the page until its full population, though the match's fast start opens it at half",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/ui/Toolbar.tsx:340",
+     "/home/user/CityBloom/src/ui/Toolbar.tsx:605",
+     "/home/user/CityBloom/src/ui/Toolbar.tsx:1521",
+     "/home/user/CityBloom/src/ui/Budget.tsx:267",
+     "/home/user/CityBloom/src/ui/Inspector.tsx:1193",
+     "/home/user/CityBloom/src/ui/CityPanel.tsx:149",
+     "/home/user/CityBloom/src/ui/Districts.tsx:45",
+     "/home/user/CityBloom/src/ui/WaterLife.tsx:34",
+     "/home/user/CityBloom/src/ui/Military.tsx:679",
+     "/home/user/CityBloom/src/sim/sim.ts:1068"
+    ],
+    "player": "Every player of every quick match. With 473 residents the library, plaza, bus depot, fishing pier, public works depot and the $100,000 loan show a padlock (the loan's tip says \"Needs 800 residents\") and can't be pressed, although the city's own rules already allow them from 400. The same holds at each later step (rows locked at 2,000, 5,000 or 10,000 that the sim opens at 1,000, 2,500 or 5,000). In a 15 to 30 minute match, half of the promised fast start never reaches the player. The balance mayor it was tuned with (DECISIONS, M43: 'every unlock and taller building at half its population') sends commands straight to the sim, so it does get it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/match-unlock.ts (founds a city with the match's own fast-start options, grows it past 450 residents and writes match.citybloom beside itself). Then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/money/match-ui.mjs (loads that city in the real page from dist-test and reads the buttons; pictures match-parks.png and match-loans.png in the same folder). The city was loaded from a save, not reached through a live match lobby, but matchOptions() in src/client/matchBoot.ts founds match cities with the same `match` option.",
+    "evidence": "Headless: `match options {\"funds\":200000,\"growth\":2,\"unlock\":0.5} residents 473 stats.peak 473 stats.unlockAll false` / `the sim allows but the page locks (6): Public works depot (800), Library (800), Plaza (800), Bus depot (800), Fishing pier (800), loan of $100000 (800)`. In the real page: `sim, through the page: {\"population\":473,\"loan\":{\"ok\":true,\"cost\":-100000,\"info\":{\"payment\":1729}}}` / `toolbar education: \"library\" disabled = true` / `toolbar parks: \"plaza\" disabled = true` / `toolbar transit: \"busdepot\" disabled = true` / `Loans tab: $100,000 disabled = true | its tip: Needs 800 residents`. The screenshots show the padlocks and the greyed loan.",
+    "cause": "Sim.reached() scales the need by options.match.unlock (0.5), but every lock in the interface compares the raw stats.peak with unlockPopulation. A grep of src/ui, src/tools, src/client and src/game.ts for the peak comparison finds no place that knows of options.match.unlock.",
+    "fix": "Give the page one number to compare: a small helper such as unlockPeak(stats, options) = unlockAll ? Infinity : peak / (options.match?.unlock ?? 1), used at each place listed (and in src/client/tutorial.ts), or a `stats.unlocks` field filled in by the sim. Keep stats.peak itself as it is, because the milestones and the population bar show it. The words 'Unlocks at 800 residents' and 'Needs 800 residents' should show the halved figure in a match too. Display only: no sim change, so no replay or challenge risk."
+   },
+   {
+    "title": "Undo and redo round a bulldozed big project make unlimited money, and hand back a finished $1.6M stadium for its $380,000 first stage",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2234",
+     "/home/user/CityBloom/src/sim/sim.ts:2270",
+     "/home/user/CityBloom/src/sim/sim.ts:2280",
+     "/home/user/CityBloom/src/sim/history.ts:537"
+    ],
+    "player": "After bulldozing a finished big project, undo, undo, redo, redo, undo, undo with no time passing leaves the city $1,220,000 richer, and it can be repeated for ever. Stopping one step earlier leaves a finished stadium that cost only its first stage. It breaks the economy of any city that has a finished project and the placement still in its undo list.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/project-loop.ts (optional argument: another project's id). By hand: place the City stadium, let its stages finish, bulldoze it, then Undo, Undo, Redo, Redo, Undo, Undo, and so on.",
+    "evidence": "`10 months go by $1,433,089 stadium FINISHED cost 1600000`; `bulldoze it ok cost -400000 $1,833,089`; `undo (the bulldozing) $1,433,089`; `undo (the placing) ok cost -1603479 $3,036,568 (no building)`; then with no time passing `redo (the placing) ok cost 383479 $2,653,089 stadium site, stage 1 cost 380000`; `redo (the bulldozing) ok cost -400000 $3,053,089`; `undo (the bulldozing) ok cost 400000 $2,653,089 stadium FINISHED cost 1600000`; `undo (the placing) ok cost -1603479 $4,256,568`; `=== round 1: 1,220,000 dollars from nothing so far ===`, then 2,440,000, 3,660,000 and 4,880,000 after rounds 2, 3 and 4. The sim's invariants held throughout.",
+    "cause": "The bulldoze edit recorded the finished building (cost 1,600,000) and its $400,000 refund. After the placement is redone only a stage 1 site stands (cost 380,000), but redoing the bulldozing still pays the recorded $400,000 for it, and undoing that puts the recorded finished building back for $400,000. Sim.paidSince() corrects only one way: `if (!(c.cost > then)) continue;` skips the case where what stands is worth less than what the edit recorded. The next undo of the placement then pays back all $1.6M.",
+    "fix": "When an undo or redo takes a civic building away and what stands was paid less than the edit's copy (c.cost < then), refuse it as a structural change ('the building has changed since'), as other mismatches are refused. Alternatively drop the bulldoze edit from the redo list when paidSince corrected the placement's undo. Merely signing the correction is not enough: undoing the redone bulldozing would still restore the finished building. Guard it with !lifeForbids(this) like the rest of paidSince, so runs of challenges before week 56 replay the same. It could make a few redos of a bulldozed project refuse where they now succeed. fuzz.ts and the undo tests should be rerun."
+   },
+   {
+    "title": "Redo (and undoing a bulldoze) spends money the city hasn't got and can bankrupt it, where the same building placed by hand is refused",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2242",
+     "/home/user/CityBloom/src/sim/history.ts:537"
+    ],
+    "player": "A player takes back a costly building, spends the money or pays off a loan, then presses Redo: the building comes back, the treasury goes below zero with no warning or refusal, and the 48-hour bankruptcy clock runs. In the run the city was bankrupt two days later. Every other command that costs money answers 'Not enough money'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/redo-broke.ts",
+    "evidence": "Start $34,699; borrow $50,000: $84,699; place a hospital ($38,000): $46,405; undo: $84,699; pay the loan back early: $34,699; `place the same hospital by hand REFUSED: Not enough money $34,699`; `redo ok -$3,595`; `48 game hours later: BANKRUPT -$6,038`.",
+    "cause": "Sim.undoRedo works out `cost` and, in a dry run, returns ok(cost) without comparing it with the treasury; applyEdit then books the edit's money whatever is left. The rule every placing command has (cost > treasury and not sandbox: 'Not enough money') is missing. Nothing in DECISIONS.md or PROGRESS.md says this is meant.",
+    "fix": "In undoRedo, before the dry-run return: if cost > 0 && cost > this.state.treasury && !sandbox && !lifeForbids(this), return fail('Not enough money', { info: { label } }). The edit stays in its list, so it works once there is money. What it could break: an undo of a bulldozing, which takes back a refund, would be refused in a city already in debt. If that is unwanted, apply the check to redo only and let undo take back the refund it gave."
+   },
+   {
+    "title": "Repairing a big project after a disaster or raid is free: a $1.6M stadium is mended for $0 while a hospital costs a quarter of its price",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/disasters.ts:509",
+     "/home/user/CityBloom/src/sim/systems/raids.ts:1046"
+    ],
+    "player": "The most expensive buildings in the city cost nothing to mend, while every ordinary building is billed 25% of its price under 'Disaster repairs'. By the same rule the stadium's bill would be $400,000. By reading only (not run), a wrecked project also counts as worth 0 in a raid's damage total, for the same reason.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/project-repairs.ts (earthquakes on a hospital and on a finished stadium, then the ledger at the tick each is mended)",
+    "evidence": "`Hospital: price paid $38,000 (data: cost 38000, stages -), damaged for 24 h, in service again true, booked under \"Disaster repairs\" at that tick: $9,500 (a quarter of its price is $9,500; moving it costs $3,800)` / `City stadium: price paid $1,600,000 (data: cost 0, stages 1600000), damaged for 24 h, in service again true, booked under \"Disaster repairs\" at that tick: $0 (a quarter of its price is $400,000; moving it costs $160,000)`",
+    "cause": "book(sim, 'repairs', -civicDef(c).cost * DISASTERS.civicRepairShare) uses the def's cost, which is 0 for every big project because the price is in project.stages. moveFee() was taught to add the stages; the repair bill and the raids' `worth` (CIVIC.get(c.def)?.cost) were not.",
+    "fix": "Use a price that includes the stages, as moveFee does (projectCost(def).total when def.project), in both places. A full quarter ($400,000 for one quake) may be too hard, so a capped or smaller share for projects is a design call. It changes sim results after disasters, so keep the old rule under lifeForbids(sim), and rerun the disaster and war tests. raids.ts feeds the war score, so check the war goldens."
+   },
+   {
+    "title": "The Services tab leaves out part of what its sliders cost: 'Road maintenance' ignores the public works depots the same slider pays for",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/ui/Budget.tsx:206",
+     "/home/user/CityBloom/src/sim/systems/economy.ts:232",
+     "/home/user/CityBloom/src/sim/systems/economy.ts:246"
+    ],
+    "player": "With three public works depots the Road maintenance row says -$1,916 a month, while the slider really decides $2,516. Moving it changes $600 a month that the row never shows. By reading, the parks slider leaves out the beaches' care in the same way.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/budget-save.ts, then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/money/budget-ui.mjs (the real page; pictures budget-overview.png and budget-services.png). The slider's effect on the hidden part: npx tsx .../probes/money/panels.ts",
+    "evidence": "Real page, Overview: `Road maintenance −$1,275 −$1,916` and `Public works depots −$25 −$600`; Services tab: `Road maintenance 100% −$1,916/mo`. panels.ts (one depot): `Road maintenance slider at 100 %: tab says -1916 a month, the slider really costs -2116` / `at 50 %: tab says -958 a month, the slider really costs -1058`.",
+    "cause": "The row's figure for roads is only projection.roadUpkeep, yet monthlyRates scales `upkeep:roads` (the depots) by the same roads funding. `beaches` is scaled by the parks funding, but the parks row reads only `upkeep:parks`.",
+    "fix": "For roads show (roadUpkeep ?? 0) + (projection['upkeep:roads'] ?? 0), and for parks add projection.beaches ?? 0, as the defence row already adds `forces`. Display only."
+   },
+   {
+    "title": "For four ticks every two hours the finance advisor gives a wrong income, sometimes a loss, while the top bar and Budget show the right profit",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/advisors.ts:256"
+    ],
+    "player": "If the advisors are asked during a matching round, the Finance advisor says the city makes a third to 87% of what the top bar shows, and in one case that it loses money: 'Spending more than we earn … Raise taxes a point or two' in a city earning $23,320 a month. The top bar and Budget panel were already corrected for this moment; the advisor was not. It covers 36 of a day's 1,440 ticks, and I'd expect it to stay on show if the player pauses there. A sign flip was seen on only one of those ticks.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/advisor-round.ts (add /home/user/CityBloom/Saves/Ashton.citybloom for a second city), and .../probes/money/advisor-flip.ts (the demo town with its taxes set to 3%)",
+    "evidence": "`tick 104190: top bar +71333/month; advisor [severity 0] \"The books balance\": We're making $23,451 a month with $290,626 in the bank.` … `36 of the 36 ticks inside a matching round (36 of the day's 1440) contradict the top bar` (Ashton: top bar +8184, advisor $4,143). Taxes at 3%: `tick 104190: top bar +23320/month; advisor severity 1: \"Spending more than we earn\" We lose $621 a month; our biggest cost is water upkeep.`; `1 of 36 matching ticks in a day say the city loses money while the top bar shows a profit`; Ashton with taxes 1 point lower: 0 of 36.",
+    "cause": "advise() calls monthlyRates(sim) raw. During a matching round the businesses' staff are taken off and put back over several ticks, so their taxes are missing. stats(true) and budget() pass sim.staffed to hide that; the advisors' query doesn't.",
+    "fix": "Call monthlyRates(sim, sim.staffed) in advise() (`staffed` has to be reachable from there). First check that nothing in the sim's own decisions reads advise(), so that results can't change. It should be display only."
+   },
+   {
+    "title": "The Budget overview shows a raw key, 'transit', for the money spent on bus and tram stops",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/data/economy.ts:118",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:116"
+    ],
+    "player": "After placing a bus or tram stop the expenses list has a lower-case row 'transit −$400' among properly named rows, and separate from 'Transit upkeep'.",
+    "repro": "As for the Services tab: budget-save.ts, then budget-ui.mjs. To look for others: cd /home/user/CityBloom && npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/money/labels.ts scans the sim's source for booked categories without a name.",
+    "evidence": "Real page, Overview rows: `… Road construction −$10,812 — || transit −$400 — || Education upkeep −$1,187 −$1,780 …`. labels.ts: `no name in the budget: 'transit' booked at src/sim/systems/transit.ts:116` (its other hits are a local list in silly.ts, not ledger lines).",
+    "cause": "placeStop books its cost under 'transit', and LEDGER_LABELS has no entry for that key, so ledgerLabel() returns the key itself.",
+    "fix": "Add transit: 'Bus and tram stops' to LEDGER_LABELS. Words only."
+   }
+  ],
+  "covered": "Run and found sound:\n- Free-money search on city buildings: 14 towns x 200 random steps, twice (about 3,300 commands that went through, once with big projects allowed). Place, move, add-ons, bulldoze, undo and redo in any order with time passing; the city's worth never rose above where it began (value-fuzz.ts). The random run did not find the big-project loop; that was found and proven by hand (project-loop.ts).\n- Odd values (NaN, Infinity, 1e18, strings, prototype keys, negatives) in 1,955 tax, funding, loan, bond, deal, stake, arms, offer, festival, club and stop commands, sent through the same check a room uses, in a peaceful and a war town: 1,778 turned away at the gate, none threw, treasury unchanged, ledger matched the treasury, taxes and funding stayed in range, and three month closes each kept the invariants (hostile.ts). Two of my own early versions were wrong and were fixed: one skipped the check, one sent a wrapper that tested nothing.\n- In the real page the Budget overview's totals agree with the top bar (+$98,853 - $27,985 = +$70,868).\n- Of the booked ledger categories a source scan could find, only 'transit' lacks a name.\n\nRead only, no fault seen: loans and early repayment, month close, bonds, stakes, loans to allies, arms sales, offers, region deals (the buy price is above the sell price), research, intelligence and atom payments and refunds, festivals and club money, elections, rail link, road build/upgrade/bulldoze/roundabout/tram prices.",
+  "notCovered": "- The quick-match locks were shown on a loaded city with a match's options, not inside a live two-player match with a lobby and clock.\n- The project loop and the redo-into-debt were run in the sim, not by pressing the page's buttons.\n- Stakes, arms deals, allies' loans, offers, tribute and region deals were read, not played month by month with valid values. The hostile run only covered bad values, and commands that need an alliance or an offer were mostly refused.\n- Roads, terrain and tram track were left out of the free-money search (scripts/dev/fuzz.ts already checks their prices and undo).\n- Money between friends in a real region room (gifts, projects shared by cities, treaties) was not run.\n- The parks/beaches half of the Services tab find and the raids' worth of a wrecked project were seen by reading only.\n- A minor suspicion not tried: backing the football club after the final has begun may still pay the prize (src/sim/systems/season.ts).\n- hostile.ts: calling placeStop directly with x and z of Infinity never returned within the time limit. Other players' commands are stopped by checkCommand first and no page sends it, so it isn't reported as a fault."
+ }
+}

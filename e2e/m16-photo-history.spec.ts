@@ -147,7 +147,7 @@ test('M16: city history charts the city and survives save and load exactly; phot
   const dpr = await page.evaluate(() => window.devicePixelRatio);
   expect(pngSize(png)).toEqual({ width: viewport.width * dpr * 2, height: viewport.height * dpr * 2 });
   await expect(page.getByTestId('photo-saved')).toContainText(
-    `${viewport.width * 2} × ${viewport.height * 2}`,
+    `${viewport.width * dpr * 2} × ${viewport.height * dpr * 2}`,
   );
   await download.saveAs('test-results/m16-photo.png');
   // Not a blank frame: the picture varies across the view.

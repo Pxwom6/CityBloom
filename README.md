@@ -13,18 +13,22 @@ city from time to time.
 
 ![A grown city of 110,000 in the afternoon](docs/screenshots/phase3-city.jpg)
 
-The city is drawn bright, warm and toy-like: the buildings wear hand-made models (two designs or
-more for every type on every lot it can stand on, repainted copy by copy, so every zoned building in
-any city wears one), each with lighter versions for the distance; the sun crosses the sky through golden and blue hours, lit windows glow at night, grass
+The city is drawn bright, warm and toy-like. Every building is a toy of its own design, 343 of them:
+houses with turrets, a bakery that is a loaf, a depot that is a bus. Each is repainted copy by copy, and
+wheels, windmills, flags and clock hands turn (and stop when the power does). The sun crosses the sky through golden and blue hours, lit windows glow at night, grass
 and trees turn with the seasons, and fields, kerbs, zebra crossings and benches make a grown city
 read as a place. Graphics quality (High, Medium, Low)
 switches each effect.
 
 ![The same city at night](docs/screenshots/phase3-night.jpg)
 
-Built with TypeScript, Vite, Three.js and Preact. The hand-made building models were made for the
-game (`assets/models/`, checked and converted at build time); the rest of the buildings, the icons
-and the sounds are generated in code. There are no bought or borrowed assets (see `CREDITS.md` for
+**New in the last update:** all those buildings, [paints](#paints) for a city or a district,
+[a builder](#your-own-buildings) for making your own out of pieces, and
+[two silly disasters](#a-giant-duck-and-a-flying-saucer).
+
+Built with TypeScript, Vite, Three.js and Preact. The buildings are recipes, lists of pieces from one
+kit (`src/models/recipes/`), and your own device puts them together; the army's units are models made for
+the game (`assets/models/war/`), and the icons and the sounds are generated in code. There are no bought or borrowed assets (see `CREDITS.md` for
 the open-source libraries).
 
 ## Play online
@@ -107,12 +111,13 @@ last pictures. Recording can be turned off in Settings.
 
 ### Your own buildings, and sending them in
 
-Bring buildings you've made into your city, and learn to make them inside the game: see
-[Your own buildings](#your-own-buildings) below. Friends in a shared city see them too, and a building
-can be shared as a file. Your best ones, and your ideas, can be sent to the game's maker with **Send it
-in** and **Send an idea**; only the maker sees them, and the ones picked come in an update with your name.
+Build your own out of pieces inside the game, on a phone too: see [Your own buildings](#your-own-buildings)
+below. Friends in a shared city see what you build as soon as it stands, and so does anyone who visits, by its
+shape and never by the name you gave it. **Send to a friend** gives you a link, or a code of about 150 letters.
+Buildings brought in as 3D files, and your ideas, can be sent to the game's maker with **Send it in** and **Send an
+idea**; only the maker sees them, and the ones picked come in an update with your name.
 
-![My buildings: a clock pavilion made in the Workshop, on its turntable, ready to place, share or send in](docs/screenshots/friends-buildings.jpg)
+![My buildings: Build your own, and under it a clock pavilion brought in as a 3D file, on its turntable](docs/screenshots/friends-buildings.jpg)
 
 ### Playing on a phone
 
@@ -235,6 +240,13 @@ its land is worth more). The Districts panel shows each one's residents, jobs, h
 value, the taxes it pays and what its services and policies cost, and can show any data map for that
 district alone.
 
+<a id="paints"></a>**Paints** give the whole city or one district a set of colours: Seaside, Sweet shop, Rainbow, Autumn,
+Forest, Old Town, Paper or Neon Night, which shines after dark. City panel (P) → Paint, or a district's
+own panel: press a card to see it on the city behind, press Keep to keep it. It's free, it can be undone,
+and friends who visit see it too. Services, landmarks and the buildings you made keep their colours.
+
+![One town in four paints: Seaside, Sweet shop, Autumn, and Neon Night after dark](docs/screenshots/new-paints.jpg)
+
 **Seasons and weather.** A season is three months of the game's calendar, and a new city starts in
 spring. Each map has its own climate (temperate by the river, mild and wet on the coast, hot summers
 and snowy winters by the lakes, long alpine winters in the highlands), with clear days, cloud, rain,
@@ -340,12 +352,26 @@ a **beach** along the shore (it fills on warm days, and closes if the water is d
 **Two more lands** to found a city on. The **Islands** are warm, green and short of room. The **Desert** has red mesas,
 one river, an old well to start from, hot summers, and flash floods down its dry riverbeds.
 
-**The sticker book** (top bar) has 69 stickers to win on twelve pages, six of them secret. Some unlock paint for your
+**The sticker book** (top bar) has 71 stickers to win on twelve pages, six of them secret. Some unlock paint for your
 town: lantern lamps, a bumblebee bus, a flag.
 
 **Learn** has a lesson, **City life**, that shows the whole lot in a few minutes. All of it works on a phone.
 
 <img src="docs/screenshots/life-phone.jpg" width="300" alt="The same beach on an iPhone">
+
+### A giant duck and a flying saucer
+
+With disasters on, a town of 2,500 or more now and then has a visitor (or set one loose from the disasters menu). Nobody
+is ever hurt.
+
+- **The giant duck** comes at breakfast, out of the nearest water or by parachute, and waddles to a park, treading on
+  whatever is under its feet. **Put out bread** and it goes there instead.
+- **The flying saucer** comes in the evening and takes one of each: a roof, a house, some trees, a parked car. Turn the
+  **Lights out** and it finds nothing to look at, gives it all back and goes.
+
+Both leave something people come to see: a crop circle, or a duck afloat.
+
+![A giant duck comes ashore at Biscuit Bay, on a full beach](docs/screenshots/new-duck.jpg)
 
 ### Controls
 
@@ -367,7 +393,7 @@ town: lantern lamps, a bumblebee bus, a flag.
 | Cancel, leave a tool, close a panel, pause menu | right click | | Escape |
 | Undo / redo (last 30 actions) | toolbar | | ⌘Z / ⇧⌘Z on a Mac, Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y elsewhere; U / Shift+U |
 | Pause / speeds | top bar | | Space, 1, 2, 3 |
-| Budget / advisors / notifications / city (progress, policies, election, achievements) | top bar | | M / J / N / P |
+| Budget / advisors / notifications / city (progress, paint, policies, festivals, election, awards) | top bar | | M / J / N / P |
 | City history | top bar | | Y |
 | Region: neighbours, deals, commuters and visitors | top bar towns button | | Shift+N |
 | War room (with war on and a military HQ) | top bar war room button | | Shift+M |
@@ -396,16 +422,23 @@ goes on when you come back; shared cities, regions and matches carry on without 
 Make a building of your own and put it in your city: a landmark of 1×1 to 4×4 cells, or a new look for a
 building you place. **Build your own** (main menu → **Create**, or Tourism and landmarks) is a builder made of toy
 bricks: pick a plot, one of twelve buildings to change, or **Surprise me**, then tap walls, windows, doors, roofs,
-trees and a giant duck on, and they go where they belong. Drag them about, make them bigger, paint them, add a
-floor. It works by touch on a phone and saves itself as you go.
+trees and a giant duck on, and they go where they belong. Drag them about, make them bigger, paint one or all of
+them, add a floor. It works by touch on a phone and saves itself as you go. **Make it mine** on a building in the
+city opens that one, in the colours it stands in, to change. Learn has a lesson that takes four minutes.
+
+**Done** → **Send to a friend** sends a link that opens the game with your building in it, or only its code, for
+**A friend’s code** on the builder's first page. They look at it on its plot first; nothing is kept until they say
+**Keep it**. There is only a building in a code: no name, no words, nothing that runs or joins anything.
+
+![The builder on a phone held sideways: size, colour, paint sets, and the lights on at night](docs/screenshots/new-builder.jpg)
 
 ![Six buildings made in the builder on a phone, by touch alone](docs/screenshots/builder/made.jpg)
 
 **My buildings** keeps them. If you'd rather use a 3D program, its **Bring in a 3D file** tab walks you through it in
 five steps: pick what to make, make it (the prompt for an AI 3D tool written for you, or the basics in Blender),
 check it (what's wrong, why, and how to fix it), see it in a street by day and night, then place or share it. The
-guide, with a worked example: [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see the
-ones you bring in; the ones from the builder are only yours for now, and show there as the game's own buildings.
+guide, with a worked example: [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see
+both kinds, unless they turn friends' buildings off (or the host turns custom buildings off for the room).
 
 **Send it in**: a building from My buildings, or an idea from the main menu's **Send an idea** (a
 building, a feature, a fix, a scenario; a picture of the game if you like). You see exactly what goes
@@ -544,7 +577,7 @@ npm run e2e          # end-to-end tests through the real UI (Playwright), with s
 npm run soak         # ten minutes of top-speed play with disasters; fails on any console error
 npm run bench        # sim tick timing (add --big for a ~100k-resident city)
 npm run balance      # scripted players over 20 game years: careful, greedy, neglectful
-npm run models:check # check every hand-made model in assets/models against its spec
+npm run models:check # check every model in assets/models against its spec
 npm run relay        # the local relay for shared cities and regions (ws://127.0.0.1:8787)
 npm run xbrowser     # the same city, bit for bit, in Chromium, WebKit and Firefox
 ```
@@ -560,7 +593,8 @@ same seed and commands always give the same city. Balancing numbers live in `src
   phase 4's multiplayer, phase 5's war, phase 6's playing with friends).
 - `relay/`: the rooms and regions for playing with friends (the local relay, the Cloudflare Worker,
   and the room code a host's browser runs), with their own tests in `relay/tests`.
-- `docs/models/PROMPTS.md`: the model spec and a prompt for every building; `PROMPTS-2.md`, `PROMPTS-3.md`, …
+- `docs/plans/new-buildings.md`: the kit the buildings are made with, and how to make another.
+- `docs/models/PROMPTS.md`: the model spec and a prompt for every building of before the kit; `PROMPTS-2.md`, `PROMPTS-3.md`, …
   the later batches (further designs, each with the spec as it then stood).
 - `DESIGN.md`: the technical design (architecture, simulation model, rendering, saves).
 - `PROGRESS.md`: where things stand, known issues, performance numbers and ideas for what's next.

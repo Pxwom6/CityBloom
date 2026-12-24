@@ -116,6 +116,7 @@ import {
   removeDistrict,
   renameDistrict,
   setDistrictPolicy,
+  setPaint,
 } from './systems/districts';
 import {
   initialWeather,
@@ -225,6 +226,7 @@ import {
   type Coverage,
 } from './systems/services';
 import { ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
@@ -390,6 +392,10 @@ export type SimEvent = {
     | 'civicMoved'
     | 'disaster'
     | 'disasterOver'
+    // A silly one is seen on its way (`silly.ts`); a house it trod on, and one that went up and stayed up.
+    | 'sillyComing'
+    | 'squashed'
+    | 'beamed'
     | 'civicDamaged'
     | 'civicRepaired'
     | 'civicDestroyed'
@@ -1808,6 +1814,10 @@ export class Sim {
         if (r.ok && !dryRun) this.disastersDirty = true;
         return r;
       }
+      case 'layBread':
+        return layBread(this, cmd.at, dryRun);
+      case 'lightsOut':
+        return lightsOut(this, cmd.on, dryRun);
       case 'setPolicy': {
         const def = POLICY.get(cmd.id);
         if (!def) return fail('No such policy');
@@ -2001,6 +2011,8 @@ export class Sim {
         return removeDistrict(this, cmd.district, dryRun);
       case 'setDistrictPolicy':
         return setDistrictPolicy(this, cmd.district, cmd.policy, cmd.on, dryRun);
+      case 'setPaint':
+        return setPaint(this, cmd.paint, cmd.district, dryRun);
       case 'moveBuilding':
         return moveCivic(this, cmd.id, cmd.x, cmd.z, cmd.angle, cmd.side, dryRun);
       case 'setDisasters':
@@ -2117,6 +2129,7 @@ export class Sim {
       case 'renameDistrict':
       case 'removeDistrict':
       case 'setDistrictPolicy':
+      case 'setPaint':
         return DISTRICT_SCOPE;
       case 'paintBeach':
         return BEACH_SCOPE;
@@ -2169,6 +2182,8 @@ export class Sim {
         return 'district removal';
       case 'setDistrictPolicy':
         return 'district policy';
+      case 'setPaint':
+        return 'paint';
       case 'upgradeRoad':
         return 'road change';
       case 'setOneWay':
@@ -2345,7 +2360,7 @@ export class Sim {
       if (this.state.beach) this.beachChanged(false);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
-    if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
+    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint')) this.districtsChanged();
     if (t.arrays.beach?.length) this.beachChanged();
     this.flagCache.clear();
   }
@@ -2805,6 +2820,7 @@ export class Sim {
     return {
       list: [...this.state.districts.values()].map((d) => ({ ...d, policies: [...d.policies] })),
       cells: this.state.districtCells.slice(),
+      ...(this.state.paint ? { paint: this.state.paint } : {}),
     };
   }
 
@@ -2812,10 +2828,11 @@ export class Sim {
     const s = this.state;
     const flooded = floodedSegments(this);
     return {
-      active: s.disasters.map((d) => ({ ...d })),
+      active: s.disasters.map((d) => (d.visit ? structuredClone(d) : { ...d })),
       damaged: [...s.roadDamage.keys()].sort((a, b) => a - b),
       flooded: [...flooded].sort((a, b) => a - b),
       craters: s.craters.map((c) => ({ ...c })),
+      ...(s.silly ? { silly: structuredClone(s.silly) } : {}),
     };
   }
 

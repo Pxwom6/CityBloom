@@ -1,0 +1,121 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A road built while snow falls, or joined to a snowy street, can't be undone: \"the roads there have changed since\"",
+    "severity": "high",
+    "files": [
+     "src/sim/history.ts:82",
+     "src/sim/history.ts:405",
+     "src/sim/history.ts:444",
+     "src/sim/sim.ts:561"
+    ],
+    "player": "In winter on any snowy map, Undo fails on a road laid seconds ago. Undo gives back the full price; bulldozing instead gave back a quarter ($1,650 of $6,600 in the run). The refused step stays on top of the stack, so every older undo waits behind it. The same cause brings a road bulldozed in February and undone in July back under 98% snow.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/undosnow.ts   (snow comes from the climate's own dice, no cheat)\nRefusals by month: .../probes/weather/undocount.ts highlands   (also river, lakes; about a minute each)\nOld snow in July: .../probes/weather/redosnow.ts",
+    "evidence": "undosnow.ts: \"spring Mar, Year 1 - 08:10 clear ... -> undo: ok\" then \"snowing Nov, Year 1 - 03:20 snow 0.36 temp -7.4 snow on roads 0.05 0 0.05 0.05 0.025 -> undo: Can't undo the road: the roads there have changed since\" (all four roads it built in snow were refused).\nundocount.ts, undo tried one game hour after building: highlands \"Apr..Oct 0 of 16 refused\", \"Nov 8 of 16 refused\", \"Dec 11 of 16 refused (bulldozing instead gave back $1650 of $6600)\", \"Jan 8\", \"Feb 9\", \"Mar 8\"; lakes \"Dec 11 of 16\", \"Feb 10 of 16\"; river \"Dec 4\", \"Jan 4\", \"Feb 2\".\nredosnow.ts: \"Jul, Year 2 - 00:00 temp 13.5 other roads with snow 0 undo ok snow on the road brought back 0.978\".",
+    "cause": "STRUCTURAL.segments is `true`, so sameStructure() compares every field of a new segment with the record, including `RoadSegment.snow`. Snow is weather and changes hourly with snowfall, thaw, traffic and ploughs. The halves of a split street inherit their snow, so a melt or a passing plough also counts as \"the roads there have changed\".",
+    "fix": "Leave `snow` out of the structural comparison for segments. When an undo or redo puts a segment back, don't take the recorded snow: drop it, or carry over the snow it has now. Runs recorded for older weekly challenges replay their refused undos, so gate it with lifeForbids like the other undo fixes there. afterEdit already marks touched segments dirty for the page."
+   },
+   {
+    "title": "With Weather set to Off the land dries out and never recovers: groundwater pumps lose up to 45% for good",
+    "severity": "high",
+    "files": [
+     "src/sim/systems/weather.ts:354",
+     "src/sim/systems/weather.ts:356",
+     "src/sim/systems/weather.ts:357",
+     "src/sim/systems/weather.ts:414"
+    ],
+    "player": "A player who turns Weather off to have it easy gets a permanent drought. Pumps fall to 55% within a year on Islands, two on Desert, four on Lakes, and to 63% after six on River. Homes run dry and empty, and the advisor reports \"A dry spell\" in a city where rain has been switched off.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/dryoff.ts   (all six lands, Normal against Off)\nWhole town: .../probes/weather/drytown.ts lakes 4   (the same served town on Normal and on Off)",
+    "evidence": "dryoff.ts, dryness each March: \"lakes Normal ... 0.00 (pump 100%)\" every year; \"lakes Off seasons 0.28 (pump 88%) 0.55 (pump 75%) 0.83 (pump 63%) 1.00 (pump 55%) 1.00 1.00\"; \"islands Off seasons 1.00 (pump 55%)\" from the first March; \"river Off ... 0.14 0.27 0.41 0.54 0.68 0.82 (pump 63%)\".\ndrytown.ts, Mar Year 5: \"Normal pop 1377 dryness 0 pumps give 100% = 450\" against \"OFF pop 686 sky clear dryness 1 pumps give 55% = 248 need 302 short of water 17 ... A dry spell: The land is drying out: groundwater pumps give 45% less.\"",
+    "cause": "Intensity 0 pins the weather to `clear`. Dryness rises every clear hour with a mean above 18 °C, and falls only with rain, a snow spell or melting snow, none of which can happen with the weather off. So it only ever climbs, to 1.",
+    "fix": "In weatherHour with intensity 0, don't raise dryness and let it fall back (for example 0.02 an hour), so cities already dried out recover. Only cities with Weather Off change. Challenges and scenarios use intensity 2 unless their definition says otherwise."
+   },
+   {
+    "title": "The winter power forecast leaves out the region project's power",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/utilities.ts:392",
+     "src/sim/systems/utilities.ts:399",
+     "src/sim/systems/region.ts:359"
+    ],
+    "player": "In a shared region that finished Sunfield Commons, the city's share (hundreds of MW) lights the town every hour. The Region panel and the utilities advisor still say the city makes far less and press for more power, so the player buys plants they don't need.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/regionproject.ts   (a town lit by half the project's 1,600 MW, sent with the ordinary regionUpdate command; its coal plant is bulldozed to make it plain)",
+    "evidence": "\"Oct, Year 1 - 08:00 mean 6 °C power supply 800 demand 680 dark buildings 0 | outlook {\"months\":2,\"need\":788,\"have\":0} | [2] Winter will need more power: Heating will lift demand to about 788 MW by midwinter; we make 0 MW.\" In the daily lines, December and January then show supply 800, demand 732 to 744, dark buildings 0.",
+    "cause": "regionImport() adds `state.region.project.power` when the project is built, and updateUtilities uses it. powerOutlook() counts only the city's own plants and its bought deals, so the share is missing from `have`.",
+    "fix": "In powerOutlook add the project's power when it is built (`have: own + then + share`), the same term regionImport uses. It changes only what the panel, the advisor and the scripted mayor read in a region."
+   },
+   {
+    "title": "A flash flood already warned of still strikes after the player turns Random disasters off",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/flashFlood.ts:76",
+     "src/sim/systems/flashFlood.ts:80",
+     "src/sim/systems/weather.ts:361"
+    ],
+    "player": "In the desert the warning comes 5 to 7 game hours ahead (about 40 to 50 seconds at 1x). A player who opens Settings and switches disasters off, or Weather too, is flooded anyway. DECISIONS (M22) promises \"a player who turns disasters off never loses homes to the weather\".",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/flashoff.ts   (the population is set to 2,000 for the threshold and the storm comes from the weather cheat; the rest is ordinary commands)",
+    "evidence": "\"warned at Apr, Year 1 - 07:00 {\"at\":1860,\"x\":664,\"z\":412,\"level\":5.6}\" / \"setDisasters off: {\"ok\":true,\"cost\":0} setWeather off: {\"ok\":true,\"cost\":0} disasters on? false\" / \"at Apr, Year 1 - 14:00 disasters on? false weather clear intensity 0 -> disaster flood level 5.6 at 664 412\"",
+    "cause": "flashWarning checks options.disasters, but flashHour, which starts the flood hours later, doesn't. Neither setDisasters nor setWeather clears `weather.flash`.",
+    "fix": "In flashHour, drop the flood without starting it if options.disasters is off. Or clear weather.flash in the setDisasters command, which also takes the warning off the weather card at once. setWeather to 0 could do the same."
+   },
+   {
+    "title": "With Weather off the winter forecast still plans for blizzards and cold spells that can't come",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/utilities.ts:56",
+     "src/sim/systems/utilities.ts:367",
+     "src/sim/systems/utilities.ts:407"
+    ],
+    "player": "A town with solar power and Weather off is told in red, all autumn, that it makes far too little for winter. In the run the forecast gave 297 MW and the town had 743 MW all winter.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/calmforecast.ts river",
+    "evidence": "\"before Oct, Year 1 ... supply 891 demand 605 dark 0 | outlook need 712 have 297 [2] Winter will need more power: Heating will lift demand to about 712 MW by midwinter; we make 297 MW.\" Then \"winter Jan, Year 2 - 12:00 clear mean 2 supply 743 demand 686 dark 0 | outlook need 716 have 297\". Over the whole winter: least supply 743, most demand 773 (February, after growth).",
+    "cause": "winterOutlook always uses WINTER_SKY (solar at the snow share, 0.4 x 0.75) and coldestDay (the coldest month less a 4 °C cold spell). With intensity 0 the sky is always clear (1 x 0.75) and the spell offset is always 0.",
+    "fix": "When weather.intensity is 0, use the clear-sky solar share and no spell offset in winterOutlook. The nuclear winter's depth still applies. It is display and advice only, apart from the scripted mayor, which reads the advice."
+   },
+   {
+    "title": "A \"heatwave\" is announced in a cold March on Lakes while homes are heating, and in the Highlands most heatwaves change nothing",
+    "severity": "low",
+    "files": [
+     "src/data/climate.ts:102",
+     "src/sim/systems/weather.ts:292",
+     "src/game.ts:2502"
+    ],
+    "player": "The notice says \"A heatwave: homes and shops use more power and water\" and the card says Heatwave on a day averaging 11.6 °C with the heating on. In the Highlands 7 of 10 heatwaves used no extra power or water at all.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/heatcold.ts   (40 game years per land, the weather's own hourly step)",
+    "evidence": "\"lakes 40 years: heatwave notices 37, of them no extra use at all 1, below the heating line 3 (3 of 10 cities) heat1 Mar, Year 1 - 19:00 \"Heatwave\", now 14.6 °C, day's mean 11.6 °C, homes' power x1.06, water x1\"; \"highlands 40 years: heatwave notices 10, of them no extra use at all 7\"",
+    "cause": "The continental climate gives spring a heat weight of 0.2, and March's mean is 2 °C, so 7 to 11 °C over that is no heat. Only the arid climate has a floor (`heat.least`) that turns a too-cool heatwave into fine weather. Cooling starts above 23 °C, which an alpine heatwave rarely reaches.",
+    "fix": "Give every climate a floor for heat, or skip the notice and call it fine weather when the day's mean is under coolAbove. Take the strength draw first, as the nuclear winter's branch does: `clear` skips that draw, which would shift every later spell and move the goldens and challenge replays."
+   },
+   {
+    "title": "The weather card says a city spared its first winter uses 40% more power for heating",
+    "severity": "low",
+    "files": [
+     "src/ui/weather.ts:69"
+    ],
+    "player": "In a city loaded from before seasons, the card in its first January says \"Heating: homes use 40% more power, shops 27% more\". They use none, and the utilities advisor says 0% at the same moment.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/grace.ts   (Saves/legacy/v19-lakes.citybloom played on to its first January)",
+    "evidence": "\"Jan, Year 3 - 10:00 really used now: homes x1.00\" / weather card: \"Heating: homes use 40% more power, shops 27% more.\" / advisor: \"Winters now need heating. It counts for 0% now and in full in 11 months (this first winter is spared).\"",
+    "cause": "weatherLines calls weatherUse(w) without the tick, so seasonEase is taken as 1, although the summary carries `grace`.",
+    "fix": "Pass the tick to weatherLines and on to weatherUse(w, tick), or put the ease in the summary. Words only."
+   },
+   {
+    "title": "The weather card and season notices warn of floods, snow and heatwaves the player has switched off",
+    "severity": "low",
+    "files": [
+     "src/ui/weather.ts:88",
+     "src/ui/weather.ts:152",
+     "src/ui/weather.ts:154",
+     "src/game.ts:2489"
+    ],
+    "player": "With Random disasters off, the card still says \"homes beside it may flood\", which can't happen. With Weather off, December still announces \"snow slows traffic until it is ploughed\" and June \"heatwaves raise power and water use\", so a player may buy a plough depot that never works.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/weather/words.ts   (lines (a) and (b); ignore (c), which found nothing)",
+    "evidence": "\"(a) disasters off, coast hours in 20 years with the warning: 90 Oct, Year 2 - 07:00: The water is 1.2 m above normal: homes beside it may flood.\" / \"(b) Weather off, Dec, Year 1 - 00:00 notice: Winter has come: heating raises power demand, and snow slows traffic until it is ploughed.\" / \"(b) weather seen all year: clear most snow 0\"",
+    "cause": "weatherLines tests only the river's height, where the advisor also checks options.disasters. seasonNotice isn't given the weather's intensity.",
+    "fix": "Pass the disasters setting to weatherLines, and the intensity to seasonNotice, with plain lines for Weather off. Words only."
+   }
+  ],
+  "covered": "Read closely: weather.ts, ploughs.ts, climate.ts, flashFlood.ts, time.ts, disasters.ts (river, flash and ordinary floods), the weather parts of utilities.ts, advisors.ts, region.ts, vehicles.ts and history.ts, the weather card and notices, and the weather renderer's look and road-snow texture (read, not run).\n\nTried and found sound:\n- Ploughs: 24 runs of up to 160 random steps in deep snow (depots placed, moved, bulldozed and damaged, roads built, split, bulldozed, upgraded and made one-way, undo, redo, funding, save and load, invariants checked every tick). A depot's count of ploughs out was always true, none got stuck or lost its depot, and loaded copies went on to the same hash.\n- After a snowfall held at freezing, 3 ploughs cleared every reachable road within two game hours, highway included. The only roads left were one-way streets leading out of a dead end, which nobody can enter.\n- Weather kinds, dryness and river height stepped over 20 to 60 game years per land.\n- Desert flash floods warn and arrive on time on the generated desert.",
+  "notCovered": "- No browser runs: every find comes from the real sim and UI-text functions run headlessly, not from the page.\n- Snow, rain and season pictures on screen were read in code only.\n- Nuclear winter's arithmetic was read but not probed (it has tests of its own).\n- Seen but not reported as a fault: a winter thunderstorm gives solar 0.26 of its best against the 0.30 the forecast plans for, so an almost all-solar city sized exactly to the forecast could be a few percent short. I didn't catch such a city going dark because of it.\n- Not proved: the flash flood's \"dry riverbed\" wording on a player's own arid map without riverbeds. My test towns stood too far from the water for a flood to be planned.\n- Weather in rooms and matches, and what festivals, the beach and the paper make of the weather, were left to their own areas."
+ }
+}

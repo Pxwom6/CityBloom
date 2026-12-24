@@ -1,45 +1,9 @@
 import { piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import {
-  ball,
-  bend,
-  board,
-  cos,
-  drum,
-  facing,
-  hoop,
-  lathe,
-  p,
-  pipe,
-  sin,
-  soft,
-  star,
-  v,
-  type P2,
-  type Tris,
-  type V3,
-} from '../../../../inside/shapes';
+import { ball, bend, board, cos, drum, facing, hoop, lathe, p, pipe, sin, soft, star, v, type P2, type Tris, type V3 } from '../../../../inside/shapes';
 import { cup } from '../../../kit/shelves/insideHome';
-import {
-  shiny,
-  satin,
-  matt,
-  flat,
-  lit,
-  TAU,
-  SIDES,
-  egg,
-  plate,
-  appears,
-  someone,
-  smile,
-  around,
-  disc,
-  splat,
-  eyes,
-  townie,
-} from './_works-three';
+import { shiny, satin, matt, flat, lit, TAU, SIDES, egg, plate, appears, someone, smile, around, disc, splat, eyes, townie } from './_works-three';
 
 /** The toothpaste works: one tube, one very steady hand, and somebody with a great many teeth to try it on. */
 

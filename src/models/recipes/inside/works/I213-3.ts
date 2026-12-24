@@ -1,22 +1,7 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { speck } from '../../../../inside/shell';
-import {
-  ball,
-  bend,
-  board,
-  cos,
-  drum,
-  facing,
-  heart,
-  lathe,
-  p,
-  pipe,
-  sin,
-  soft,
-  v,
-  type V3,
-} from '../../../../inside/shapes';
+import { ball, bend, board, cos, drum, facing, heart, lathe, p, pipe, sin, soft, v, type V3 } from '../../../../inside/shapes';
 import { shiny, satin, matt, flat, lit, TAU, SIDES, egg, rod, plate, eyes, bird } from './_works-three';
 
 /** The accordion works: the biggest one breathes in and out along the wall, and two birds on it have nearly met. */

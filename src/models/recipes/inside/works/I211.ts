@@ -1,41 +1,9 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import {
-  ball,
-  bend,
-  cos,
-  drum,
-  facing,
-  hoop,
-  lathe,
-  p,
-  pipe,
-  sin,
-  soft,
-  v,
-  type P2,
-  type Tris,
-  type V3,
-} from '../../../../inside/shapes';
+import { ball, bend, cos, drum, facing, hoop, lathe, p, pipe, sin, soft, v, type P2, type Tris, type V3 } from '../../../../inside/shapes';
 import { catSitting } from '../../../kit/shelves/insideHome';
-import {
-  shiny,
-  satin,
-  flat,
-  lit,
-  TAU,
-  SIDES,
-  bx,
-  plate,
-  loop,
-  mat,
-  chip,
-  smile,
-  disc,
-  eyes,
-  beltOf,
-} from './_works-three';
+import { shiny, satin, flat, lit, TAU, SIDES, bx, plate, loop, mat, chip, smile, disc, eyes, beltOf } from './_works-three';
 
 /** The dice works: you are inside a die, the floor is the game, and what is thrown in the middle is done. */
 
@@ -615,7 +583,7 @@ const room: RoomRecipe = {
     { p: 'in_i211_testing', at: [3.95, 0, 2.2], deg: 0 },
     { p: 'in_i211_spotter', at: [-4.5, 0, 1.6], deg: 90, o: { w: 3.8 } },
     { p: 'in_i211_ladybird', at: [-3.3, 0, 2.7], deg: -60, o: { s: 1.1 } },
-    { p: 'in_i211_fluffy', at: [0.1, 0, -1.4], o: { drop: 0.3, s: 0.5, power: 2.4 } },
+    { p: 'in_i211_fluffy', at: [-1.75, 0, 0.55], o: { drop: 0.35, s: 0.45, power: 2.4 } },
     { p: 'in_i211_fluffy', at: [3.7, 0, 1.3], o: { drop: 1.1, skin: 'coral', power: 1.2 } },
     { p: 'in_i211_fluffy', at: [-3.5, 0, 0.6], o: { drop: 0.9, skin: 'pool', power: 1.3 } },
     { p: 'in_i211_tally', wall: ['back', -3.9, 2.3], o: { w: 2 } },

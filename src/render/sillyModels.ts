@@ -11,6 +11,7 @@ import {
   Mesh,
   Object3D,
   SRGBColorSpace,
+  Vector3,
   type Material,
 } from 'three';
 import { ModelBuilder } from './assets/builder';

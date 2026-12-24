@@ -592,6 +592,7 @@ export function Toolbar() {
       )}
       {(row === 'place' || row === 'stop') && (
         <div class="subbar panel" data-testid="place-options">
+          {row === 'place' && tools.place.category === 'landmark' && <BuildYourOwn />}
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
@@ -1325,6 +1326,24 @@ export function RadiationTip() {
   );
 }
 
+/** The landmarks' row begins with the way into the builder. */
+function BuildYourOwn() {
+  const game = useGame();
+  return (
+    <ToolButton
+      id="place-build"
+      active={false}
+      onClick={() => game.openBuilder()}
+      tip={{
+        title: 'Build your own',
+        lines: ['Put a building of your own together from walls, roofs and windows, then place it here.'],
+      }}
+    >
+      <span class="tool-label">Build your own…</span>
+    </ToolButton>
+  );
+}
+
 /** The district tool's options (M21): the district to paint, a new one, the eraser, the brush. */
 /**
  * The player's own landmarks among the city's (M46), each placed as it is, and My buildings, where
@@ -1341,17 +1360,6 @@ function OwnLandmarks() {
   });
   return (
     <>
-      <ToolButton
-        id="place-build"
-        active={false}
-        onClick={() => game.openBuilder()}
-        tip={{
-          title: 'Build your own',
-          lines: ['Put a building of your own together from walls, roofs and windows, then place it here.'],
-        }}
-      >
-        <span class="tool-label">Build your own…</span>
-      </ToolButton>
       {own.map(({ m, t }) => {
         const def = CIVIC.get(targetId(t))!;
         return (

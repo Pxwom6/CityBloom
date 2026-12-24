@@ -188,16 +188,18 @@ class Layer {
     const list = uses.map((u) => [u, pointsOf(shapeOf(u))] as const);
     const n = list.reduce((s, [, p]) => s + p.n, 0);
     this.grow(n);
-    const colours = ROLES.map((r) => {
-      const c = new Color(COLOURS[colourIn(paint, r)]);
+    const rgbOf = (r: Role, own?: Paint) => {
+      const c = new Color(COLOURS[own?.[r] ?? colourIn(paint, r)]);
       return [c.r, c.g, c.b];
-    });
+    };
+    const pots = ROLES.map((r) => rgbOf(r));
     const { pos, worn } = this;
     let at = 0;
     for (const [u, p] of list) {
       const a = ((u.turn ?? 0) * Math.PI) / 4;
       const [c, s, f] = [Math.cos(a), Math.sin(a), u.flip ? -1 : 1];
       const [px, py, pz] = u.at;
+      const colours = u.paint ? ROLES.map((r, k) => (u.paint![r] ? rgbOf(r, u.paint) : pots[k]!)) : pots;
       const place = Math.round(px * 20) * 73 + Math.round(py * 20) * 179 + Math.round(pz * 20) * 283;
       const row0 = table?.take(
         p.turns,

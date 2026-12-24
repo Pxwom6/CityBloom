@@ -18,18 +18,19 @@ import {
   type P2,
 } from '../../../../inside/shapes';
 import {
-  around,
-  bird,
-  cloth,
-  flat,
-  garment,
-  lamp,
-  lit,
+  shiny,
+  satin,
   matt,
+  flat,
+  lit,
   rod,
   rope,
-  satin,
-  shiny,
+  around,
+  ring,
+  cloth,
+  lamp,
+  bird,
+  garment,
   type Garment,
 } from './_terraces';
 

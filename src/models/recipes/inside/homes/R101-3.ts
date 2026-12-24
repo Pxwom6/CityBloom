@@ -4,19 +4,19 @@ import {
   ball,
   bend,
   board,
+  cos,
   drum,
   lathe,
   p,
   pipe,
   round,
+  sin,
   soft,
   v,
   type P2,
-  cos,
-  sin,
 } from '../../../../inside/shapes';
 import { legs, steam } from '../../../kit/shelves/insideHome';
-import { animal, bowl, disc, flat, lamp, lit, matt, rod, satin, shiny, show } from './_terraces';
+import { shiny, satin, matt, flat, lit, show, rod, disc, cloth, lamp, animal, bowl } from './_terraces';
 
 /** One of three: carved, with a bear's own ears on its back, in whatever size you are. */
 export const bearChair = piece({

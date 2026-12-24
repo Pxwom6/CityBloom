@@ -18,7 +18,7 @@ import {
   type Tris,
   type V3,
 } from '../../../../inside/shapes';
-import { bedding, eyes, flat, lamp, matt, rod, rope, satin, sheet, shiny, TAU } from './_terraces';
+import { shiny, satin, matt, flat, TAU, rod, rope, lamp, eyes, bedding, sheet } from './_terraces';
 
 /** The wall, folded like a fan: one colour to whoever comes from the left, another to whoever comes from the right. */
 export const folds = piece({

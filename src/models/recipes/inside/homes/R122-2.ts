@@ -599,6 +599,7 @@ const room: RoomRecipe = {
     { p: 'in_r122_2_egg', at: [-2.35, 0, 1.75], o: { h: 1.35 } },
     { p: 'in_counter', wall: [11, 0], o: { w: 1.7, skin: 'verdigris', has: 'both' } },
     { p: 'in_terrace_sconce', wall: [12, 0, 1.8], o: { kind: 'globe', skin: 'butter', arm: 'gold' } },
+    { nook: 'pet', at: [0.4, 0, -1.5], deg: 20 },
     { nook: 'table', at: [1.9, 0, -1.35], deg: 16 },
     {
       p: 'in_bed',

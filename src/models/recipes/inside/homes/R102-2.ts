@@ -16,7 +16,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { animal, around, bird, disc, flat, lamp, matt, rod, satin, shiny } from './_terraces';
+import { shiny, satin, matt, flat, rod, around, disc, lamp, bird, animal } from './_terraces';
 
 /** A number from a number, the same everywhere: which way a twig sticks out. */
 const odd = (i: number, k = 1): number => {

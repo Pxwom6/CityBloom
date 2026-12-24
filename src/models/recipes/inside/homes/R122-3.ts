@@ -777,6 +777,7 @@ const room: RoomRecipe = {
     { p: 'in_r122_3_fork', at: [-3.45, 0, 1.75], deg: 40 },
     { p: 'in_counter', wall: [5, -0.1], o: { w: 1.9, skin: 'jam', has: 'both', top: 'snow' } },
     { p: 'in_terrace_sconce', wall: [4, 0, 1.75], o: { kind: 'globe', skin: 'butter', arm: 'gold' } },
+    { nook: 'fond', at: [-1.9, 0, -2.15], deg: -70 },
     { nook: 'table', at: [2.15, 0, -1.5] },
     {
       p: 'in_bed',

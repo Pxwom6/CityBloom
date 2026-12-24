@@ -917,6 +917,7 @@ const room: RoomRecipe = {
     { p: 'in_r123_2_wellies', at: [3.5, 0, -2.75], deg: 180 },
     { p: 'in_counter', wall: ['left', 0.9], o: { w: 2, skin: 'verdigris', has: 'both', top: 'snow' } },
     { p: 'in_terrace_sconce', wall: ['left', -1.0, 1.85], o: { kind: 'candles', arm: 'gold' } },
+    { nook: 'pet', at: [2.3, 0, 1.75], deg: 20 },
     { nook: 'table', at: [2.55, 0, 0.1] },
     {
       p: 'in_bed',

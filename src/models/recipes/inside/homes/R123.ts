@@ -802,6 +802,7 @@ const room: RoomRecipe = {
     { p: 'in_r123_slippers', at: [-0.95, 0, -1.55], deg: 160 },
     { p: 'in_counter', wall: ['left', -1.1], o: { w: 2, skin: 'navy', has: 'both', top: 'snow' } },
     { p: 'in_terrace_sconce', wall: ['left', -2.5, 1.8], o: { kind: 'shade', skin: 'amber', arm: 'gold' } },
+    { nook: 'fond', at: [-2.35, 0, -1.75], deg: -75 },
     { nook: 'table', at: [2.35, 0, -1.6] },
     {
       p: 'in_bed',

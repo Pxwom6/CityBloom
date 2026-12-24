@@ -713,6 +713,7 @@ const room: RoomRecipe = {
     { p: 'in_counter', wall: [11, 0], o: { w: 1.7, skin: 'navy', has: 'both' } },
     { p: 'in_terrace_sconce', wall: [4, 0, 2.0], o: { kind: 'candles', arm: 'gold' } },
     { p: 'in_terrace_sconce', wall: [11, 0, 2.0], o: { kind: 'candles', arm: 'gold' } },
+    { nook: 'pet', at: [-1.5, 0, -2.3], deg: 20 },
     { nook: 'table', at: [2.55, 0, -1.55], deg: 20 },
     {
       p: 'in_bed',

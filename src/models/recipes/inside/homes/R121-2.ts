@@ -386,7 +386,7 @@ export const donkey = piece({
   name: 'Donkey at the window',
   shelf: 'pets',
   zero: 'wall',
-  params: { skin: skin('steel') },
+  params: { skin: skin('gunmetal') },
   build(o, m) {
     m.toy(
       {
@@ -803,6 +803,7 @@ const room: RoomRecipe = {
     { p: 'in_r121_2_lantern', at: [-4.2, 0, 1.0], o: { h: 0.6 } },
     { p: 'in_rug', at: [0.1, 0, 0.4], o: { w: 2.6, d: 1.5, kind: 'stripes', a: 'blue', b: 'snow' } },
     { p: 'in_terrace_sconce', wall: ['left', 0.55, 1.95], o: { kind: 'globe', skin: 'butter', arm: 'snow' } },
+    { nook: 'fond', at: [-1.95, 0, -2.0], deg: -75 },
     { nook: 'table', at: [1.8, 0, -1.4] },
     {
       p: 'in_bed',

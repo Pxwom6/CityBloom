@@ -139,8 +139,8 @@ export const hedgeSofa = piece({
         ],
       },
       () =>
-        m.move({ k: 'open', way: [0, 0.34, 0], time: 0.35 }, () =>
-          m.at({ at: [w - 0.66, 0.8, 0.3] }, () => {
+        m.move({ k: 'open', way: [0, 0.3, 0], time: 0.35 }, () =>
+          m.at({ at: [0.02, 0.88, 0.3] }, () => {
             m.part(
               'navy',
               (t) => {

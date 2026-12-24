@@ -1,7 +1,7 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, size, skin } from '../../../../inside/furniture';
 import { ball, bend, board, box, cos, drum, lathe, p, pipe, sin, soft, v } from '../../../../inside/shapes';
-import { bird, blot, block, cloth, eyes, flat, laidOut, lamp, lit, matt, rod, shiny } from './_terraces';
+import { shiny, matt, flat, lit, rod, laidOut, blot, cloth, lamp, eyes, bird, block } from './_terraces';
 
 /** How much smaller a shell is, i steps along. */
 const shrink = (i: number): number => {

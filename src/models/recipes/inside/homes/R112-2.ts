@@ -683,6 +683,7 @@ const room: RoomRecipe = {
     { p: 'in_r112_2_teabag', at: [-3.1, 0, 1.6], deg: -48 },
     { p: 'in_pendant', at: [-1.95, 0, 0.1], o: { drop: 0.55, kind: 'teacup', skin: 'coral' } },
     { p: 'in_counter', wall: [11, 0.1], o: { w: 1.7, skin: 'coral', has: 'both' } },
+    { nook: 'pet', at: [-0.95, 0, -1.75], deg: 20 },
     { nook: 'table', at: [2.2, 0, -1.35], deg: 20 },
     {
       p: 'in_bed',

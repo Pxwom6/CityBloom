@@ -1,9 +1,9 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
+import type { RoomMaker } from '../../../../inside/maker';
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import { ball, bend, box, drum, facing, hoop, lathe, p, pipe, soft, v } from '../../../../inside/shapes';
-import { fire, steam } from '../../../kit/shelves/insideHome';
-import { around, bird, block, disc, flat, matt, prints, rod, satin, shiny } from './_terraces';
-import type { RoomMaker } from '../../../../inside/maker';
+import { steam, fire } from '../../../kit/shelves/insideHome';
+import { shiny, satin, matt, flat, rod, around, disc, bird, prints, block } from './_terraces';
 
 /** Bricks that catch the light, here and there on a face looking to −z. */
 function bricks(m: RoomMaker, c: string, z: number, at: readonly (readonly [number, number])[]): void {

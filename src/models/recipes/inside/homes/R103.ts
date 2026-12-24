@@ -8,17 +8,17 @@ import {
   cos,
   drum,
   facing,
-  heart,
   lathe,
   p,
   pipe,
   sin,
   soft,
+  heart,
   v,
   type Tris,
 } from '../../../../inside/shapes';
-import { catSitting, laid } from '../../../kit/shelves/insideHome';
-import { blot, block, eyes, flat, lamp, lit, matt, mouse, rod, rope, satin, shiny, show } from './_terraces';
+import { laid, catSitting } from '../../../kit/shelves/insideHome';
+import { shiny, satin, matt, flat, lit, show, rod, rope, blot, lamp, eyes, mouse, block } from './_terraces';
 
 /** The bath, which is in the kitchen, with the board on it, which is the table. There is a system. */
 export const bathTable = piece({

@@ -17,7 +17,7 @@ import {
   v,
   type P2,
 } from '../../../../inside/shapes';
-import { bedding, block, castors, eyes, flat, lamp, lit, matt, rod, rope, satin, shiny } from './_terraces';
+import { shiny, satin, matt, flat, lit, rod, rope, lamp, eyes, bedding, block, castors } from './_terraces';
 
 /** The box's own steel, folded in and out: a stretch of it, for between the windows. */
 export const ribs = piece({

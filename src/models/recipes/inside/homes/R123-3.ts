@@ -944,6 +944,7 @@ const room: RoomRecipe = {
     { p: 'in_counter', wall: ['left', -0.75], o: { w: 2, skin: 'moss', has: 'both', top: 'birch' } },
     { p: 'in_r123_3_acorns', wall: ['left', 0.0, 2.0] },
     { p: 'in_r123_3_acorns', wall: ['right', 1.0, 2.0] },
+    { nook: 'pet', at: [0.9, 0, -1.9], deg: 20 },
     { nook: 'table', at: [2.35, 0, -1.45] },
     {
       p: 'in_bed',

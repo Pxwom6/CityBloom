@@ -14,6 +14,7 @@ import { PERMISSIONS, type Permission, type SharedRules } from '../src/sim/rules
 import type { Term } from '../src/data/diplomacy';
 import { cleanLooks, lookIds } from '../src/data/looks';
 import { MATCH } from '../src/data/match';
+import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './street';
 
 /**
  * 2: war (M34): a region's war rules, and the war commands a shared city may carry. 3: battles
@@ -46,8 +47,12 @@ import { MATCH } from '../src/data/match';
  * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
  * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
  * both only passed on; and `here` names what is being built.
+ * 11: the new buildings (docs/plans/new-buildings.md), on the branch that ships before this one.
+ * 12: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
+ * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
+ * `stwho`). A room keeps to 12; a region takes 5 to 12 and tells the street's news to pages that know it.
  */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -58,6 +63,8 @@ export const ATOM_PROTOCOL = 7;
 export const MATCH_PROTOCOL = 8;
 /** The first protocol with City Life: its commands in a shared city, and matches on its two lands. */
 export const LIFE_PROTOCOL = 10;
+/** The first protocol whose pages see each other down in the street (Step Inside). */
+export const STREET_PROTOCOL = 12;
 
 /**
  * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
@@ -390,6 +397,9 @@ export type ClientMsg =
    * it was made for (the receiving page cleans and checks both, and the model, again).
    */
   | ModelPartMsg
+  /** Down in the street (`relay/street.ts`): where this player is, and the games there. */
+  | StreetMsg
+  | NoMsg
   | { t: 'bye' };
 
 /** A part of a player's model passing through a room (M46). */
@@ -451,6 +461,8 @@ export type RoomMsg =
   /** An issue of the town's paper from another player's page, and a page asking this one for them. */
   | { t: 'paper'; from: number; data: string }
   | { t: 'pneed'; from: number; since: number }
+  /** Friends down in the street, and the game they play (`relay/street.ts`). */
+  | StreetNews
   | { t: 'notice'; text: string }
   | { t: 'error'; code: ErrorCode; text: string };
 
@@ -832,6 +844,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'mpart':
       return cleanModelPart(m);
+    case 'st':
+    case 'sg':
+      return cleanStreet(m);
     case 'cheer':
       return isInt(m.e, 0, MATCH.emotes.length - 1) ? { t: 'cheer', e: m.e } : null;
     case 'paper': {

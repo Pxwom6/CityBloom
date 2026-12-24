@@ -13,6 +13,7 @@ import { RegionRoom, type RegionConn, type RegionRoomMsg } from './region';
 import { RegionSqlStore, SqlStore, type Sql } from './sqlStore';
 import { MAX_DATA, MAX_PEERS, SIGNAL_BURST, SIGNAL_RATE } from './signal';
 import { TokenBucket } from './limits';
+import type { Visit } from './regionStreet';
 
 const DIGITS = CODE_ALPHABET.replace(/[A-Z]/g, '');
 const LETTERS = CODE_ALPHABET.replace(/[0-9]/g, '');
@@ -48,6 +49,8 @@ export interface SocketTag {
   slot?: number;
   /** A region page's protocol (M39: live battles need a page that speaks them), kept through hibernation. */
   v?: number;
+  /** A visitor to a city of the region, and where they walk about (Step Inside). */
+  visit?: Visit;
   /** Signalling: the peer's id, and whether it's the host. */
   id?: number;
   host?: boolean;
@@ -109,7 +112,7 @@ abstract class ObjectHost<H extends Hosted<C>, C> {
     const h = (this.hosted = this.build(code));
     for (const ws of open) {
       const id = this.idOf(ws.tag());
-      if (id) h.reattach(this.conn(ws), id, ws.tag());
+      if (id !== undefined) h.reattach(this.conn(ws), id, ws.tag());
       else h.open(this.conn(ws));
     }
     return h;
@@ -170,7 +173,7 @@ export class RoomHost extends ObjectHost<Room, Conn> {
     return this.store.loadMeta()?.info.code ?? null;
   }
   protected idOf(tag: SocketTag | null): number | undefined {
-    return tag?.player;
+    return tag?.player || undefined;
   }
   protected makeConn(ws: HostSocket): Conn {
     return {
@@ -204,13 +207,15 @@ export class RegionHost extends ObjectHost<RegionRoom, RegionConn> {
     return this.store.loadMeta()?.code ?? null;
   }
   protected idOf(tag: SocketTag | null): number | undefined {
-    return tag?.slot;
+    // (A visitor speaks for no city, and is known again by where they walk about.)
+    return tag?.slot || (tag?.visit ? 0 : undefined);
   }
   protected makeConn(ws: HostSocket): RegionConn {
     return {
       send: (m) => ObjectHost.send(ws, m),
       close: (code, reason) => ws.close(code, reason),
       bind: (slot, v) => ws.setTag({ ...ws.tag(), slot, ...(v !== undefined ? { v } : {}) }),
+      bindVisit: (visit) => ws.setTag({ ...ws.tag(), visit }),
       mayCreate: ws.tag()?.create === true,
     };
   }

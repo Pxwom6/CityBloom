@@ -36,6 +36,7 @@ import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { MATCH } from '../src/data/match';
 import { checkCommand } from '../src/sim/commandCheck';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
+import { StreetDesk } from './street';
 
 export interface Conn {
   send(msg: RoomMsg): void;
@@ -250,6 +251,8 @@ export class Room {
   private metaSaved = 0;
   private snapshotSeq: number | null = null;
   private lastSnapshot = 0;
+  /** Friends down in the street, once anybody has been (Step Inside): in memory only. */
+  private street: StreetDesk | null = null;
   /** Messages this room has received, for the free-plan accounting in tests. */
   received = 0;
   private readonly limits: RoomLimits;
@@ -534,6 +537,7 @@ export class Room {
     }
     this.conns.clear();
     for (const p of this.players.values()) p.conn = null;
+    this.street?.close();
   }
 
   closed(conn: Conn): void {
@@ -546,6 +550,11 @@ export class Room {
     this.waiting.delete(p.id);
     if (this.incoming?.from === p.id) this.incoming = null;
     this.forgetModels(p.id);
+    this.street?.left(p.id);
+    if (!this.online) {
+      this.street?.close();
+      this.street = null;
+    }
     this.choosePacer();
     this.broadcastPlayers();
     this.broadcastRoom();
@@ -648,6 +657,7 @@ export class Room {
         this.choosePacer();
         this.broadcastPlayers();
         this.broadcastRoom();
+        this.street?.came(p.id);
         return;
       }
     }
@@ -666,6 +676,7 @@ export class Room {
     this.serveSnapshot(p, 'join');
     this.broadcastPlayers();
     this.saveMeta();
+    this.street?.came(p.id);
   }
 
   /** The colour a player gets: theirs alone, and nobody else's changed for it. */
@@ -818,8 +829,15 @@ export class Room {
       case 'here': {
         const { t: _t, ...rest } = m;
         this.broadcast({ t: 'here', from: p.id, ...rest }, p.id);
+        if (m.cam) this.street?.saw(p.id, m.cam[0], m.cam[1], m.cam[2]);
         return;
       }
+      case 'st':
+      case 'sg':
+        this.street ??= new StreetDesk(this.env, () => this.streetPeers());
+        return this.street.message(p.id, m);
+      case 'none':
+        return;
       case 'ping':
         this.broadcast({ t: 'ping', from: p.id, at: m.at }, p.id);
         return;
@@ -1010,6 +1028,12 @@ export class Room {
       w.waiting.delete(player);
       if (!w.waiting.size || w.from === player) this.models.delete(hash);
     }
+  }
+
+  private streetPeers(): { id: number; send(m: RoomMsg): void }[] {
+    return [...this.players.values()].flatMap((p) =>
+      p.conn ? [{ id: p.id, send: (m: RoomMsg) => p.conn?.send(m) }] : [],
+    );
   }
 
   private broadcast(msg: RoomMsg, except = 0): void {

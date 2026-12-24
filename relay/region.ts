@@ -87,6 +87,7 @@ import {
   type LiveSide,
 } from './live';
 import type { RoomEnv } from './room';
+import { RegionStreets, streetWords, type RegionStreetNews, type Visit } from './regionStreet';
 import {
   autoStartDue,
   clockPhase,
@@ -380,6 +381,8 @@ export type RegionRoomMsg =
   | { t: 'winters'; winters: RegionWinter[] }
   | { t: 'atomFirst'; at: number }
   | { t: 'citysave'; slot: number; part: number; parts: number; data: string }
+  /** Down in the street of a city somebody is visiting (protocol 12). */
+  | RegionStreetNews
   /**
    * A battle fought against this city (M35); `late`: kept while it was away and offered on its
    * return; `away` (M36): its player wasn't here when it came, so it does half the damage.
@@ -517,6 +520,8 @@ export interface RegionConn {
   close(code: number, reason: string): void;
   /** The city this connection speaks for, and the protocol its page said (kept through hibernation). */
   bind?(slot: number, v?: number): void;
+  /** The city a visitor walks about in (Step Inside), kept likewise. */
+  bindVisit?(visit: Visit): void;
   /** May this connection make a region (F8)? As a room's `Conn.mayCreate`. */
   mayCreate?: boolean;
 }
@@ -819,6 +824,11 @@ interface ConnState {
   visits: TokenBucket;
   /** Order of opening, to drop the oldest silent socket when full. */
   n: number;
+  /** A visitor (Step Inside): who, the city whose street they are in, and their allowance there. */
+  who?: { name: string; color: number };
+  visit?: Visit;
+  walk?: TokenBucket;
+  cheered?: number;
   /** The save of a city whose player is leaving (M35): kept whatever the pace, once a connection. */
   lastSave?: string;
   lastUsed?: boolean;
@@ -1320,6 +1330,8 @@ export class RegionRoom {
   private lives = new Map<string, LiveRun>();
   /** Each city's allowance of diplomatic moves: declarations, proposals, ended pacts (M39). */
   private acts = new Map<number, TokenBucket>();
+  /** Friends in the streets of the cities they visit (Step Inside): in memory only. */
+  private readonly streets: RegionStreets<RegionConn, ConnState>;
 
   constructor(
     readonly code: string,
@@ -1333,6 +1345,14 @@ export class RegionRoom {
     this.meta = store.loadMeta();
     this.lastSaved = this.meta?.lastActive ?? now;
     this.budget = new DailyRows(this.limits.dailyRows, () => store.rowsWritten, this.meta?.budget, now);
+    this.streets = new RegionStreets(
+      env,
+      () => this.conns,
+      (slot) => {
+        const c = this.meta?.cities.find((x) => x.slot === slot);
+        return c ? { name: c.mayor, color: c.color } : null;
+      },
+    );
   }
 
   get exists(): boolean {
@@ -1387,6 +1407,7 @@ export class RegionRoom {
   close(text: string): void {
     this.shut = text;
     this.lives.clear();
+    this.streets.close();
     for (const c of [...this.conns.keys()]) {
       c.send({ t: 'error', code: 'closed', text });
       c.close(1000, 'closed');
@@ -1395,8 +1416,10 @@ export class RegionRoom {
   }
 
   /** After a Durable Object wakes: a socket, the city it spoke for and the protocol its page said. */
-  reattach(conn: RegionConn, slot: number, tag?: { v?: number } | null): void {
-    this.conns.set(conn, this.connState(slot, tag?.v));
+  reattach(conn: RegionConn, slot: number, tag?: { v?: number; visit?: Visit } | null): void {
+    const st = this.connState(slot, tag?.v);
+    this.conns.set(conn, st);
+    if (tag?.visit) Object.assign(st, { hello: true, visit: tag.visit });
     if (slot) this.slept.add(slot);
   }
 
@@ -1423,6 +1446,7 @@ export class RegionRoom {
     for (const r of this.lives.values()) r.watchers.delete(conn);
     // A combatant whose last connection has gone is handed over at once (M39), as one gone silent.
     this.sweep(this.env.now());
+    if (st) this.streets.closed(st);
     if (!st?.slot) return;
     if (!this.online(st.slot)) this.incoming.delete(st.slot);
     // A quick match (M43): a host whose page has gone keeps the part a while (a reload, a dropped
@@ -1861,6 +1885,13 @@ export class RegionRoom {
     const now = this.env.now();
     this.sweep(now, st.slot);
     this.advanceMatch(now);
+    // (Friends down in the street have an allowance of their own, and are nobody's city's business.)
+    if (st.hello && this.meta && streetWords(raw)) {
+      const over = this.streets.over(st);
+      if (over === 'close') return this.reject(conn, 'rate', 'Too many messages');
+      if (!over) this.streets.message(conn, st, raw);
+      return;
+    }
     const left = st.all.spend(now);
     if (left < -this.limits.burst) return this.reject(conn, 'rate', 'Too many messages');
     if (left < 0) return;
@@ -2283,6 +2314,7 @@ export class RegionRoom {
     if (!this.meta)
       return this.reject(conn, 'no-region', `No ${m.for === 'match' ? 'match' : 'region'} with that code`);
     if (m.visitor) {
+      st.who = { name: m.mayor, color: m.color };
       conn.send({ t: 'rwelcome', slot: 0, secret: '', region: this.view() });
       return;
     }
@@ -2395,6 +2427,7 @@ export class RegionRoom {
     // Proposals for it to answer and treaties it hasn't applied, oldest first.
     for (const msg of friends?.after ?? []) conn.send(msg);
     this.broadcast();
+    this.streets.came(city.slot);
   }
 
   /** The colour a city's player gets: theirs alone in the region. */

@@ -12,9 +12,11 @@ import type { Stranger } from '../render/roadFlow';
 import type { Car } from '../render/traffic';
 import { ROAD_TYPES } from '../data/roads';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { fileName, shareOrDownload } from '../client/shareFile';
 import { storedProfile } from '../client/profile';
 import type { Speed } from '../sim/time';
 import { Blobs } from './blobs';
+import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace } from './cityPlace';
 import { Controls } from './controls';
@@ -22,7 +24,10 @@ import { Glide } from './glide';
 import { landing, streetAt } from './landing';
 import { Pace } from './pace';
 import { Figure, Townsfolk, WAVE, type Coming } from './people';
+import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
+import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
+import { StreetSound, type Bus, type Under } from './sound';
 import { Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
 import { Walker } from './walker';
@@ -57,7 +62,7 @@ interface Bystander {
  * Down in the street: the player on foot or at the wheel in the city they built, from the moment the camera glides down
  * until it is back where it was. It reads the page's copy of the city and changes nothing in it: no command, no save.
  */
-export class Street {
+export class Street implements StreetHost {
   readonly controls = new Controls();
   readonly place: CityPlace;
   readonly walker = new Walker();
@@ -70,11 +75,14 @@ export class Street {
   phase: 'down' | 'on' | 'up' = 'down';
   /** What the big button would do now. */
   act: Act = null;
-  /** The door they stand by, if it can be gone in at. */
-  door: { building: number } | null = null;
+  /** What the nearest of the parts offers them (`parts.ts`), for the button over the big ones. */
+  offer: Offer | null = null;
+  /** A few words over the view, and when they were said (page clock, ms). */
+  said: { words: string; at: number } | null = null;
+  readonly parts: StreetPart[] = [];
   /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
   sign: { name: string; at: number } | null = null;
-  private readonly group = new Group();
+  readonly scene = new Group();
   private readonly figure: Figure;
   private readonly people = new Townsfolk();
   private readonly blobs: Blobs | null;
@@ -98,8 +106,12 @@ export class Street {
   private wasOn: string | null = null;
   private onIt = 0;
   private lookedFor = 0;
-  /** Told of what happens, for the sounds (`sound.ts`) and whoever else listens. */
-  on: (what: StreetEvent, how?: number) => void = () => undefined;
+  /** When they last took a picture (page clock, ms): the view blinks. */
+  flash = -Infinity;
+  private readonly sounds: StreetSound;
+  private readonly puffs = new Puffs();
+  private under: Under = 'stone';
+  private dust = 0;
 
   constructor(
     readonly game: Game,
@@ -127,15 +139,19 @@ export class Street {
     });
     this.figure = new Figure(this.self.colours);
     this.blobs = game.settings.shadows ? null : new Blobs();
-    this.group.add(this.figure.group, this.people.group);
-    if (this.blobs) this.group.add(this.blobs.mesh);
-    this.group.name = 'street';
-    r.scene.add(this.group);
+    this.sounds = new StreetSound(() => this.sound());
+    this.scene.add(this.figure.group, this.people.group, this.puffs.mesh);
+    if (this.blobs) this.scene.add(this.blobs.mesh);
+    this.scene.name = 'street';
+    r.scene.add(this.scene);
     r.pedestrians.group.visible = false;
     const dress = {} as Record<CarModel, BufferGeometry>;
     for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
     r.traffic.dress({ shapes: dress, paint: this.paint });
-    r.setStreet({ slice: 3, haze: 0.5, shadows: 170 });
+    r.setStreet({
+      ...{ slice: 3, haze: 0.5, shadows: 170 },
+      lamps: (l) => this.car?.light(l, this.braking),
+    });
 
     const phone = game.settings.quality === 'phone';
     this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? 2 : 0) : null;
@@ -157,6 +173,7 @@ export class Street {
     if (game.speed > 1 && !game.net) game.setSpeed(1);
     this.record();
     c.eye = this.eye;
+    for (const make of PARTS) this.parts.push(make(this));
   }
 
   /** Is the player's hand on it (not while the camera is on its way)? */
@@ -194,8 +211,9 @@ export class Street {
       if (controls.took('up')) return this.leave();
       if (controls.took('wave')) this.greet();
       if (controls.took('act')) this.doAct();
+      if (controls.took('enter') && !this.hop) this.offer?.go();
       if (controls.took('horn') && this.car) this.honk();
-      if (controls.took('photo')) this.on('photo');
+      if (controls.took('photo')) void this.snap();
       const look = controls.takeLook(dt, !!this.car);
       // (The view's right is a heading that grows.)
       this.view.turn(look.x, look.y);
@@ -207,7 +225,18 @@ export class Street {
       const b = this.car.body;
       place.look(b.x, b.z);
       const { roads } = this.game.renderer;
-      b.step(place, this.live ? controls.drive() : REST, dt, (x, z) => roads.onRoad(x, z, 0.4));
+      this.readRoad(b);
+      const ask = this.live ? controls.drive() : REST;
+      this.braking = ask.brake > 0 && b.v > 0.5;
+      b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
+      this.sounds.motor(b.v, ask.go > 0.1);
+      const quick = Math.abs(b.v);
+      if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
+        this.dust = 0;
+        const c = Math.cos(b.heading) * b.size.axle;
+        const s = Math.sin(b.heading) * b.size.axle;
+        this.puffs.throw(b.x - c, b.y, b.z - s, b.heading, 1 + quick * 0.12, this.litter(), 3);
+      }
       if (b.bumped) this.on('bump', b.bumped);
     } else {
       place.look(walker.x, walker.z);
@@ -218,15 +247,60 @@ export class Street {
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
       if (!flying && !walker.grounded && walker.vy > 0) this.on('jump');
       if (walker.landed > 1) this.on('land', walker.landed);
-      if (Math.floor(was / STEP) !== Math.floor(walker.gone / STEP)) this.on('step', walker.speed);
+      if (Math.floor(was / STEP) !== Math.floor(walker.gone / STEP)) {
+        this.under = this.underfoot();
+        this.on('step', walker.speed);
+        if (walker.speed > 3.6 && this.under !== 'stone' && this.under !== 'wood')
+          this.puffs.throw(walker.x, walker.y, walker.z, walker.heading, 1.1, this.litter(), 2);
+      }
       this.side = ask.side;
     }
     this.lookFor(dt);
     this.record();
+    for (const p of this.parts) p.frame?.(dt);
     this.show(dt);
   }
 
   private side = 0;
+  private braking = false;
+
+  private on(what: StreetEvent, how?: number): void {
+    this.sounds.play(what, how, this.under);
+    for (const p of this.parts) p.heard?.(what, how);
+  }
+
+  /** What they walk on: for its sound, and for what flies up. */
+  private underfoot(): Under {
+    const { world, renderer } = this.game;
+    const { x, y, z } = this.self;
+    if (y > world.ground.h(x, z) + 0.45 && world.ground.h(x, z) < 0.4) return 'wood';
+    if (renderer.weather.look.snow > 0.35) return 'snow';
+    if (renderer.roads.onRoad(x, z, 3)) return 'stone';
+    return y < 1.7 ? 'sand' : 'grass';
+  }
+
+  /** What flies up from it: in autumn, leaves. */
+  private litter(): Under | 'leaf' {
+    const under = this.underfoot();
+    const { season } = this.game.renderer.weather.look;
+    return under === 'grass' && season[2] > 0.45 ? 'leaf' : under;
+  }
+
+  /** The road under the wheels: which way it runs, and how fast it may be taken. */
+  private readRoad(b: ToyCar): void {
+    const { net, netState } = this.game.world;
+    const hit = net.nearestSegment(b, 14, (id) => !RAILS.has(netState.segments.get(id)?.type ?? ''));
+    const type = hit && ROAD_TYPES[netState.segments.get(hit.seg)!.type];
+    if (!hit || !type || hit.d > type.width / 2 + 1) {
+      b.road = null;
+      b.top = DRIVE.top;
+      return;
+    }
+    const t = net.curve(hit.seg).tangentAt(hit.s);
+    b.road = Math.atan2(t.z, t.x);
+    // A little more than the traffic does on the wide ones: 60 km/h is what a boulevard's cars drive at.
+    b.top = type.speed > 60 ? 38 : type.speed >= 60 ? 30 : DRIVE.top;
+  }
 
   /** `CameraController.eye`: the camera's turn, after the player has moved and before the city is drawn. */
   private readonly eye = { place: (dt: number, c: CameraController) => this.aim(dt, c) };
@@ -288,7 +362,7 @@ export class Street {
     const v = car.v * TICKS;
     r.traffic.flow.remove(car);
     mine.body.put(this.place, car.x, car.z, car.y + 2, car.heading, Math.min(v, 6));
-    this.group.add(mine.group);
+    this.scene.add(mine.group);
     const side = mine.beside(-1);
     this.bystanders.push({
       ...{ x: side.x, z: side.z, y: this.place.floor(side.x, side.z, car.y + 1.5) ?? car.y },
@@ -302,7 +376,30 @@ export class Street {
     this.board(mine, hop);
   }
 
-  private board(car: OwnCar, hop: boolean): void {
+  inTheWay(body: Stranger & { y: number }): () => void {
+    const { strangers } = this.game.renderer.traffic.flow;
+    strangers.push(body);
+    this.place.parked.push(body);
+    return () => {
+      drop(strangers, body);
+      drop(this.place.parked, body);
+    };
+  }
+
+  sound(): Bus | null {
+    return this.game.audio?.bus() ?? null;
+  }
+
+  say(words: string): void {
+    this.said = { words, at: performance.now() };
+    this.game.drawNow();
+  }
+
+  board(car: OwnCar, hop = true): void {
+    if (this.hop) return;
+    // (Out of one and into the next.)
+    if (this.car) this.getOut();
+    if (!car.group.parent) this.scene.add(car.group);
     const { walker, game } = this;
     this.car = car;
     const i = this.left.indexOf(car);
@@ -349,7 +446,8 @@ export class Street {
     b.v = 0;
     const stranger = car.stranger;
     this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
-    for (const side of [1, -1] as const) {
+    // Out on the kerb's side if there is room, away from the traffic.
+    for (const side of [-1, 1] as const) {
       const at = car.beside(side);
       if (
         walker.put(place, at.x, at.z, b.y + 1, b.heading) &&
@@ -357,8 +455,9 @@ export class Street {
       )
         break;
     }
-    this.group.add(this.figure.group);
+    this.scene.add(this.figure.group);
     this.car = null;
+    this.sounds.motor(null, false);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
     game.renderer.traffic.flow.strangers.push(this.foot);
@@ -424,7 +523,7 @@ export class Street {
     car.drop = 0;
     car.settle(place);
     car.show(0, true);
-    this.group.add(car.group);
+    this.scene.add(car.group);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
     this.place.parked.push(
@@ -492,6 +591,21 @@ export class Street {
     return true;
   }
 
+  /** A picture of what they see, without a button in it, handed over as the game's photos are. */
+  private async snap(): Promise<void> {
+    const { game } = this;
+    this.on('photo');
+    this.flash = performance.now();
+    game.drawNow();
+    // (Twice as fine as a phone shows it, within what a school laptop makes in a moment.)
+    const shot = game.renderer.capture(1);
+    const blob = await shot.blob;
+    if (!blob) return;
+    const { cityName } = game.world.stats;
+    const where = this.self.street ? `-${this.self.street.replace(/[^a-z0-9]+/gi, '_')}` : '';
+    await shareOrDownload(blob, fileName(cityName, `street${where}.png`), `Down in ${cityName}`);
+  }
+
   private greet(): void {
     if (this.car || !this.walker.grounded) return;
     this.wave = 0;
@@ -518,6 +632,9 @@ export class Street {
       this.act = 'in';
       this.actAt = this.clock;
     } else if (this.clock - this.actAt > 0.7) this.act = 'call';
+    const best = this.parts.flatMap((p) => p.offer?.() ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
+    if (best?.label !== this.offer?.label) this.game.drawNow();
+    this.offer = best;
     const name = streetAt(this.game.world, this.self.x, this.self.z);
     this.self.street = name;
     // (Over a junction the names come and go: a new one counts once they have been on it for a moment.)
@@ -566,6 +683,7 @@ export class Street {
     const still = game.lessMotion;
     blobs?.begin();
     const near = this.self;
+    this.puffs.update(dt);
     people.update(game.renderer.pedestrians.walkers, near, this.me, dt, this.clock, blobs);
     if (people.hopped) {
       this.on('hopped', people.hopped);
@@ -622,11 +740,12 @@ export class Street {
     const { game, home } = this;
     const r = game.renderer;
     const c = r.controller;
+    for (const p of this.parts) p.dispose?.();
     c.eye = null;
     r.setStreet(null);
     Object.assign(c.goal, home.pose);
     Object.assign(c.current, home.pose);
-    r.scene.remove(this.group);
+    r.scene.remove(this.scene);
     r.pedestrians.group.visible = true;
     r.traffic.dress(null);
     for (const g of this.dressed) g.dispose();
@@ -636,6 +755,8 @@ export class Street {
     forgetCars();
     this.figure.dispose();
     this.people.dispose();
+    this.puffs.dispose();
+    this.sounds.dispose();
     this.blobs?.dispose();
     this.place.clear();
     if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);

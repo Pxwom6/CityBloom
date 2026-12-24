@@ -73,3 +73,51 @@ agents worked (so the worst figures are pessimistic):
   new one is done; and the glide down is when the blocks round the landing are made.
 - **Shadows** double the calls and add 1.2 M triangles: left as the player's settings have them (off on Phone); what moves
   near the player gets a soft round shadow of its own instead.
+
+### How it is put together
+
+`Game.goDown({x, z, car?})` fetches the late part (`src/late/street.ts`, behind `STREET` in `src/client/streetPart.ts`)
+and makes a `Street` (`src/street/street.ts`), which is `game.street` until the camera is back up. While it is there it
+moves the player once a frame (`Street.frame`, called by `Game.frame`), stands the camera (`CameraController.eye`) and
+`TownApp` draws `StreetView` (`src/ui/street/`) in place of the city's interface.
+
+| File in `src/street/` | What it is |
+| --- | --- |
+| `solid.ts`, `place.ts` | The shape of anything near the ground from its triangles (floors, walls), and `Place`: the three questions a body asks of where it is. `SolidPlace` makes one of any solids: a room |
+| `cityPlace.ts` | The city as a `Place`: ground, roads, bridges, buildings, trees, lamp posts, vehicles |
+| `body.ts`, `walker.ts`, `car.ts` | Sliding along walls; a person on foot; a car. Pure sums on a `Place`, no city, no screen |
+| `shoulder.ts`, `glide.ts` | The camera behind them, brought in by walls; the way down and up |
+| `controls.ts` | Two thumbs, keys and mouse, all into one record |
+| `toys.ts`, `people.ts`, `cars.ts`, `puffs.ts`, `blobs.ts` | What is drawn: people and cars close up, leaves, soft shadows |
+| `self.ts` | `StreetSelf`: who the player is down here, written by `street.ts` alone |
+| `sound.ts` | The sounds |
+| `parts.ts` | The way in for everything else |
+
+### Joining in from outside (jobs, vehicles, friends, sounds)
+
+**A part** is a function added to `PARTS` in `src/street/parts.ts` (one line in the list, the rest in your own files).
+It is called when the player comes down, is given the `StreetHost`, and returns any of: `frame(dt)`, `offer()`,
+`heard(what, how)`, `View`, `dispose()`.
+
+- **Add something to the scene:** `host.scene.add(mesh)`, in the city's metres. Dispose of its geometry in `dispose`.
+- **Run each frame:** `frame(dt)`, after the player has moved and before the city is drawn. Keep a frame under half a
+  millisecond on this Mac: a phone is four to six times slower.
+- **Read the player:** `host.self` (`StreetSelf`): place, heading, speed, what they are doing, what they drive, their
+  colours, the street's name. Nobody else writes it. `host.car` is the car they are in.
+- **Offer a button near a place:** `offer()` is asked about seven times a second and returns
+  `{ label, away, go }` or null; the nearest one shows, over the thumb's big button (G on a keyboard).
+- **Play a sound:** `const b = host.sound()` gives `{ ctx, out }` or null (muted); use `tone` and `burst` from
+  `src/audio/synth.ts` into `b.out`. For what the player does, `heard('horn')`, `'step'`, `'bump'` and the rest
+  (`StreetEvent`) are told to every part.
+- **Say something:** `host.say('Delivered!')`, or a small `View` under the street's sign.
+- **Stand in the way:** `const gone = host.inTheWay({ x, y, z, heading, half, wide })`: the traffic brakes for it and the
+  player bumps into it. Move the record's numbers as you like; call `gone()` to take it away.
+- **Something else to drive:** make an `OwnCar` and call `host.board(car)`, for instance from an offer's `go`. Its shape
+  comes from `carParts(model)` in `toys.ts` (white takes the paint). A new kind is a new name in `CarModel` with its row in
+  `LOOKS` and its body.
+- **Somebody else in the street:** `Figure` (`people.ts`) draws one person from a place, a heading and a `Stance`.
+- **The sounds:** `StreetSound` in `sound.ts` has two methods the street calls, `play(what, how, under)` and
+  `motor(speed, go)`. Whoever does the sounds keeps those two and fills them from `src/audio/streetSounds.ts`.
+- **Indoors:** `goIn(buildingId, door)` in `doors.ts`, hidden behind `DOORS_OPEN`.
+
+Nothing here may send a command, write a save or import what draws a menu: a part lives in the street's own late file.

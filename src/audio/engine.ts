@@ -112,6 +112,12 @@ export class AudioEngine {
     this.played[name] = (this.played[name] ?? 0) + 1;
   }
 
+  /** The effects' own way out, for sounds that go on (a motor); null while there is nothing to hear. */
+  bus(): { ctx: AudioContext; out: AudioNode } | null {
+    const { ctx, sfx } = this;
+    return ctx && sfx && ctx.state === 'running' && !this.settings.muted ? { ctx, out: sfx } : null;
+  }
+
   /** Follow the view; call a few times a second. */
   update(scene: AmbientScene): void {
     if (!this.bed || !this.running) return;

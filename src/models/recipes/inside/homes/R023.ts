@@ -884,7 +884,7 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_r023_thrones', wall: ['back', 0], o: { carpet: 'tomato' } },
     { p: 'in_r023_shields', wall: ['back', -0.05, 2.75], o: { of: 3, apart: 0.95 } },
-    { p: 'in_r023_chandelier', at: [-2.95, 0, -1.2], o: { r: 0.6, drop: 0.45 } },
+    { p: 'in_r023_chandelier', at: [-2.3, 0, -1.5], o: { r: 0.6, drop: 0.45 } },
     { p: 'in_r023_torch', wall: ['back', -1.95, 2.35] },
     { p: 'in_r023_torch', wall: ['back', 1.85, 2.35] },
     { p: 'in_r023_armour', at: [2.55, 0, 2.6], deg: 12, o: { plume: 'tomato' } },

@@ -3745,3 +3745,15 @@ All of it, with the reasons, is in `docs/plans/silly-disasters.md`. The ones tha
 - *Where a visitor is at any tick is worked out, not kept*: the simulation and every page have it at the same spot.
 - *Bread is a few stalls the duck eats, not a building*: a plaza that stayed would be cheaper than a real one.
 - *Their two stickers aren't on the Silly page*, which is full at six, and count for none of the real disasters'.
+
+## Maps shared with a code
+- *A short code the relay keeps the map under, not the map as text*: a real map packs to 50 to 70 KB, far too long to paste.
+- *A map lives 60 days on the relay and the maker is told the date*; whoever keeps it has it for good. Looking at one doesn't
+  lengthen its life, which would cost a row written at every look.
+- *At most 100 new maps a day from everybody*, so the shelf can't fill the free plan however hard it is pushed.
+- *The maker's words never travel*: not the map's name, nor the seed they typed, which goes hashed part way (sealed), so that
+  the scenery past the edge stays the same. A program could still guess a short word from it; nobody reads one by looking.
+- *The same land always has the same code*: pressing Share twice, or passing a map on, costs nothing.
+- *Only a map that can be played can be shared*, so nobody is sent one they can't use.
+- *A map the owner takes down can't be shared again.*
+- *Play founds a city at once from a link or Create*; from the new-city screen it goes back there with the rest as it was.

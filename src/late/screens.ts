@@ -3,6 +3,7 @@ export { ChallengeScreen, RunViewerBar } from '../ui/Challenge';
 export { FriendsScreen, RoomChip, RoomPanel } from '../ui/Friends';
 export { LearnScreen } from '../ui/menus/Learn';
 export { MapsScreen } from '../ui/Maps';
+export { FriendMapScreen, ShareMapScreen } from '../ui/MapCodes';
 export { MatchHud, QuickMatchScreen } from '../ui/Match';
 export { ReportScreen } from '../ui/Report';
 export { GoalsButton, GoalsPanel, ScenarioBrief, ScenarioEnd, ScenarioScreen } from '../ui/Scenario';

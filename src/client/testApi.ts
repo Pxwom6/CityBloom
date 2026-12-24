@@ -673,6 +673,8 @@ export interface TestApi {
   setCamera(preset: CameraPresetName | Partial<CameraPose>): void;
   getCamera(): CameraPose;
   hash(): Promise<string>;
+  /** The land this page has (maps shared with a code): its ground, woods, ore, oil and water, and the scenery past its edges. */
+  landHash(): string;
   setSpeed(speed: 0 | 1 | 2 | 3): void;
   /** Every frame's interval (from one animation frame to the next) and work (the game's own frame), in ms, over `ms`. */
   recordFrames(ms: number): Promise<{ interval: number[]; work: number[] }>;
@@ -1962,6 +1964,15 @@ export function installTestApi(game: Game): TestApi {
       return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
     },
     hash: () => game.client.query<string>({ type: 'hash' }),
+    landHash: () => {
+      const w = game.world;
+      const past = [-300, 700, 2400].flatMap((x) => [-200, 900, 2300].map((z) => w.gen.height(x, z)));
+      let h = 0x811c9dc5;
+      for (const a of [w.heights, w.trees, w.ore, w.oil, w.groundwater, Float32Array.from(past)])
+        for (const b of new Uint8Array(a.buffer, a.byteOffset, a.byteLength))
+          h = Math.imul(h ^ b, 0x01000193);
+      return (h >>> 0).toString(16).padStart(8, '0');
+    },
     setSpeed: (s) => game.setSpeed(s),
     getPerf: () => ({
       tickMsAvg: game.perf.tickMsAvg,

@@ -289,6 +289,9 @@ export type Screen =
   | 'load'
   | 'settings'
   | 'maps'
+  /** Maps shared with a code: one's own to share, a friend's to play. */
+  | 'shareMap'
+  | 'friendMap'
   /** Play with friends (M30). */
   | 'friends'
   /** Report a problem (M41). */

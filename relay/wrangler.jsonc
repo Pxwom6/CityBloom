@@ -12,6 +12,7 @@
       { "name": "REPORTS", "class_name": "ReportsObject" },
       { "name": "CHALLENGES", "class_name": "ChallengeObject" },
       { "name": "SUBMISSIONS", "class_name": "SubmissionsObject" },
+      { "name": "MAPS", "class_name": "MapsObject" },
     ],
   },
   // Each new Durable Object class needs a migration of its own (phase 6 adds one per desk).
@@ -20,6 +21,7 @@
     { "tag": "v2", "new_sqlite_classes": ["ReportsObject"] },
     { "tag": "v3", "new_sqlite_classes": ["ChallengeObject"] },
     { "tag": "v4", "new_sqlite_classes": ["SubmissionsObject"] },
+    { "tag": "v5", "new_sqlite_classes": ["MapsObject"] },
   ],
   // OWNER_KEY is a secret (M41): set by the deploy workflow from the GitHub secret, never written here.
   "vars": { "ALLOWED_ORIGINS": "https://pxwom6.github.io" },

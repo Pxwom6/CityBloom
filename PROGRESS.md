@@ -130,6 +130,17 @@ together again when a building in it changes costs more: about 22 ms of work a s
 Inside, walking and driving in your own city. Smaller: the playtest's open ideas (a building's own name in its card,
 more designs for the commonest lots), dressing up for the seasons, sending a built building in.
 
+## Maps shared with a code (December 2026)
+Branch `map-codes`, on top of `new-buildings`; plan and the free plan's numbers in `docs/plans/map-codes.md`, reasons in
+`docs/DECISIONS.md`. No new save version or protocol. The relay gets one more Durable Object, `MapsObject` (migration `v5`), at
+its next deploy: nothing to set up, but another branch that adds a migration has to be numbered after it.
+
+- [x] A map made in the editor gets a code (`K7QM-2RXP`) that works for 60 days; a friend types it, or opens the link, sees the
+  land turn, names it, then keeps it or plays. Kept maps need no internet
+- [x] Nothing the maker wrote travels; a map from somebody else is checked on the relay and again in the page
+- [x] The owner sees the maps in the owner area, and can take one down for good
+- To try on the phone: "Send it…" opens the iPhone's own share sheet (the emulation has none)
+
 ## City Life (December 2026)
 Merged in pull request #29 (24 December 2026). The brief is `docs/plans/city-life.md`, how the work was split
 `docs/plans/city-life-parts.md`, reasons in `docs/DECISIONS.md`, "City Life". Its last round, tests, frame times and balance

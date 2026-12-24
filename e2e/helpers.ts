@@ -365,6 +365,7 @@ export const MAIN_MENU_HOME: Record<string, 'play' | 'multiplayer' | 'create'> =
   'main-builder': 'create',
   'main-buildings': 'create',
   'main-editor': 'create',
+  'main-friendmap': 'create',
 };
 
 /**

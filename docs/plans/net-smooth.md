@@ -49,4 +49,52 @@ paces it; `node scripts/dev/netfeel.mjs` presses real buttons in two real pages 
 
 ## Numbers
 
-See the end of the file.
+From the press to the picture in two real pages (`netfeel.mjs`, the iMac's graphics card, milliseconds, median and worst of
+a few tries each; there and back over the line; before is c3f6c25b):
+
+| Line | What | Own screen, before | after | The mate's, before | after |
+|---|---|---|---|---|---|
+| 60 ms (wifi) | road | 529 (747) | 39 (112) | 445 (460) | 141 (187) |
+| | zone | 461 (728) | 34 (39) | 412 (556) | 116 (191) |
+| | building | 473 (580) | 35 (186) | 450 (531) | 172 (187) |
+| | bulldoze | 407 (534) | 30 (39) | 378 (382) | 106 (113) |
+| | pause | 108 | 12 | 97 | 92 |
+| 150 ms (mobile) | road | 553 (600) | 30 (31) | 571 (594) | 231 (253) |
+| | zone | 389 (461) | 48 (66) | 461 (531) | 224 (244) |
+| | building | 624 (731) | 26 (28) | 661 (781) | 257 (270) |
+| | bulldoze | 578 (679) | 32 (56) | 679 (712) | 213 (216) |
+| | pause | 213 | 13 | 232 | 231 |
+| 400 ms (bad mobile) | road | 933 (1254) | 33 (34) | 1043 (1046) | 572 (622) |
+| | zone | 945 (1051) | 35 (41) | 895 (1247) | 646 (696) |
+| | building | 962 (1161) | 29 (31) | 1063 (1182) | 526 (595) |
+| | bulldoze | 704 (969) | 35 (37) | 951 (966) | 663 (668) |
+| | pause | 480 | 14 | 577 | 577 |
+
+The mate's can't be quicker than the line. A mate's cursor moved in 6 % of the frames, now in 83 to 98 %. The time on show stood
+still in 13 to 20 % of the frames on the 400 ms line, now in none.
+
+What goes wrong in an evening (`netdelay.ts`, no screens, 1x; until a command stands in the player's own city):
+
+| What | Line | before | after |
+|---|---|---|---|
+| after a stop of three seconds (a phone put away) | 60 ms | 4905 | 78 |
+| | 150 ms | 3565 | 183 |
+| | 400 ms | 641 (worst 2635) | 515 |
+| a phone at two thirds of the speed | 60 ms | 8378 | 1500 to 1700 |
+| | 150 ms | 7774 | 1750 to 2100 |
+| | 400 ms | 4127 | 1900 to 2000 |
+| the city's speed on the 400 ms line | | 73 % | 98 to 100 % |
+
+(On the page itself the player's own work is on show at once all the same.) At the end of every one of the twelve runs the two
+cities were the same to the bit.
+
+Cost (`netbudget.ts`, four players at 3x): 184 messages a minute from the page keeping time and 64 from each other, before and
+after; 1,126 requests and 160 rows written an hour, before and after. Each message is about a tenth longer. The question every ten seconds is
+answered by the room in its sleep; it counts as six messages a minute for each player looking at the city, some 18 requests an
+hour each at Cloudflare's twenty to one, and no rows.
+
+## Versions side by side
+
+The room and the pages stay on protocol 11. A new page in an older room, or beside an older page: `back` is missing, and that
+page is waited for as before (the lead), never thought slow. An older page in a new room gets one number more in a list it reads
+two of.

@@ -1,6 +1,6 @@
 import { wheel } from '../../../kit/shelves/insideCivic';
 import { good } from '../../../kit/shelves/insideGoods';
-import { piece, size, skin } from '../../../../inside/furniture';
+import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,
@@ -632,6 +632,102 @@ export const lines = piece({
   },
 });
 
+/** A stop, indoors, and a duck who read the timetable, with all of hers in line behind her. */
+export const stop = piece({
+  id: 'in_busdepot_stop',
+  name: 'Bus stop with a queue',
+  shelf: 'pets',
+  zero: 'middle',
+  solid: 'own',
+  params: { n: count('Ducklings', 4, 1, 7), skin: skin('two') },
+  build(o, m) {
+    m.part(
+      'gunmetal',
+      (t) => {
+        drum(t, 0, 0, 0, 0.07, 0.26, 16, 0.02);
+        rod(t, v(0, 0.05, 0), v(0, 2.25, 0), 0.035, 7);
+      },
+      half,
+    );
+    // (It faces the door, whichever way the queue does.)
+    m.at({ deg: 76 }, () => {
+      m.part(o.skin, (t) => board(t, round(24, 0.34, 0, 2.05), -0.065, 0.05, 0.012), shiny);
+      m.part('snow', (t) => board(t, round(22, 0.25, 0, 2.05), -0.085, 0.03, 0.008), half);
+      // The bus on it, from in front.
+      m.part(
+        'blue',
+        (t) => {
+          bx(t, 0, 1.92, -0.095, 0.24, 0.24, 0.02, 0.03);
+          for (const q of [-1, 1]) bx(t, q * 0.075, 1.885, -0.093, 0.05, 0.05, 0.016, 0.01);
+        },
+        half,
+      );
+      m.part('ice', (t) => bx(t, 0, 2.02, -0.108, 0.18, 0.09, 0.012, 0.012), half);
+      m.part('cream2', (t) => bx(t, 0, 1.12, -0.05, 0.3, 0.42, 0.03, 0.01), half);
+      m.part(
+        'navy',
+        (t) => {
+          for (let i = 0; i < 5; i++)
+            bx(t, i % 2 ? 0.03 : 0, 1.17 + i * 0.066, -0.07, i % 2 ? 0.16 : 0.22, 0.022, 0.01, 0.002);
+        },
+        flat,
+      );
+    });
+    m.toy(
+      {
+        name: 'queue',
+        kind: 'once',
+        secs: 2.4,
+        sound: 'quack',
+        says: [
+          'One and four halves to the pond, please.',
+          'She’s been here since the last one. She thinks it’s her in the timetable.',
+          'No pushing! They never push. It’s everybody else.',
+        ],
+      },
+      () => {
+        for (let i = 0; i <= o.n; i++) {
+          const z = i ? 0.2 + i * 0.36 : -0.12;
+          const k = i ? 1.5 : 3.6;
+          m.move(
+            { k: 'swing', axis: [0, 0, 1], at: [-0.5, 0, z], by: 0.2, every: 0.6, phase: i * 0.21 },
+            () =>
+              m.move({ k: 'bob', way: [0, 0.1, 0], every: 0.6, phase: i * 0.21 }, () => {
+                m.at({ at: [-0.5, 0, z], scale: k }, () => good(m, 'ducks', 0));
+                if (i) return;
+                // Her hat, for town, and her bag.
+                m.part(
+                  'periwinkle',
+                  (t) => {
+                    drum(t, -0.5, z - 0.12, 0.56, 0.585, 0.15, 14, 0.008);
+                    drum(t, -0.5, z - 0.12, 0.58, 0.66, 0.09, 12, 0.02);
+                  },
+                  { gloss: 0.1 },
+                );
+                m.part(
+                  'poppy',
+                  (t) => {
+                    ball(t, -0.42, 0.65, z - 0.2, 0.035, 1, 7, 5);
+                    bx(t, -0.78, 0.0, z - 0.1, 0.12, 0.17, 0.22, 0.03);
+                    pipe(
+                      t,
+                      bend([-0.78, 0.16, z - 0.17], [-0.78, 0.3, z - 0.1], [-0.78, 0.16, z - 0.03], 5),
+                      0.012,
+                      4,
+                    );
+                  },
+                  half,
+                );
+              }),
+          );
+        }
+      },
+    );
+    m.solidRound(0, 0, 0.27, 2.2);
+    m.solid(-0.8, -0.25, -0.4, 0.3 + o.n * 0.36, 0.4);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'busdepot',
@@ -678,6 +774,7 @@ const room: RoomRecipe = {
     { p: 'in_busdepot_wheel', at: [-3.5, 0, -0.85], o: { r: 0.72 } },
     { p: 'in_counter', wall: ['back', 4.4], o: { w: 2.2, skin: 'three', has: 'both' } },
     { p: 'in_busdepot_cones', at: [1.75, 0, 0.35] },
+    { p: 'in_busdepot_stop', at: [1.55, 0, -1.75], deg: -90, o: { n: 4, skin: 'two' } },
     { p: 'in_clock', wall: ['back', 3.05, 3.2], o: { r: 0.3, kind: 'round', skin: 'two' } },
     { p: 'in_pendant', at: [-3.6, 0, -1.5], o: { skin: 'two', drop: 0.6, power: 1.4 } },
     { p: 'in_pendant', at: [0.9, 0, -2.2], o: { skin: 'two', drop: 0.5, power: 1.4 } },

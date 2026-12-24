@@ -621,6 +621,142 @@ export const deckchair = piece({
     m.solid(-0.38, 0.38, -0.48, 0.5, 0.6);
   },
 });
+/** Sun cream, factor lots. A cat has been in it, and then for a walk. */
+export const cream = piece({
+  id: 'in_helioarray_cream',
+  name: 'The big sun cream',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { h: size('Height', 1.45, 0.8, 2.4, 0.05), skin: skin('apricot') },
+  build(o, m) {
+    const h = o.h;
+    const r = h * 0.27;
+    m.toy(
+      {
+        name: 'sun cream',
+        kind: 'once',
+        secs: 1.6,
+        sound: 'splash',
+        says: [
+          'Factor four hundred. You’ll come out paler.',
+          'Splup. That’s one elbow done.',
+          'Behind the ears! He hasn’t got any. Behind the ears anyway.',
+        ],
+      },
+      () => {
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, 0], by: 0.09, every: 0.8 }, () => {
+          m.part(
+            o.skin,
+            (t) =>
+              lathe(
+                t,
+                [
+                  p(0, 0),
+                  p(r * 0.92, 0),
+                  p(r, h * 0.05),
+                  p(r, h * 0.62),
+                  p(r * 0.86, h * 0.74),
+                  p(r * 0.4, h * 0.79),
+                  p(0, h * 0.79),
+                ],
+                22,
+              ),
+            shiny,
+          );
+          m.part(
+            'verdigris',
+            (t) => {
+              lathe(
+                t,
+                [
+                  p(r * 0.42, h * 0.78),
+                  p(r * 0.45, h * 0.8),
+                  p(r * 0.42, h * 0.92),
+                  p(r * 0.2, h * 0.94),
+                  p(0, h * 0.94),
+                ],
+                18,
+              );
+              rod(t, v(0, h * 0.93, 0), v(0, h * 0.97, 0), r * 0.13, 8);
+              pipe(
+                t,
+                [v(0, h * 0.985, r * 0.2), v(0, h * 0.985, -r * 0.5), v(0, h * 0.95, -r * 0.68)],
+                [r * 0.16, r * 0.14, r * 0.1],
+                8,
+              );
+            },
+            shiny,
+          );
+          // The label: him, on a good day.
+          m.part('snow', (t) => board(t, round(24, r * 0.72, 0, h * 0.36), -r * 1.04, 0.06, 0.012), half);
+          m.part(
+            'sunflower',
+            (t) => {
+              board(t, round(18, r * 0.36, 0, h * 0.36), -r * 1.04 - 0.02, 0.025, 0.006);
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * TAU;
+                const [c, s] = [cos(a), sin(a)];
+                board(
+                  t,
+                  [
+                    p(c * r * 0.42 - s * r * 0.08, h * 0.36 + s * r * 0.42 + c * r * 0.08),
+                    p(c * r * 0.62, h * 0.36 + s * r * 0.62),
+                    p(c * r * 0.42 + s * r * 0.08, h * 0.36 + s * r * 0.42 - c * r * 0.08),
+                  ],
+                  -r * 1.04 - 0.012,
+                  0.015,
+                );
+              }
+            },
+            half,
+          );
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1])
+                board(t, round(9, r * 0.045, s * r * 0.13, h * 0.38), -r * 1.04 - 0.032, 0.014);
+              pipe(
+                t,
+                bend(
+                  [-r * 0.15, h * 0.345, -r * 1.04 - 0.024],
+                  [0, h * 0.3, -r * 1.04 - 0.03],
+                  [r * 0.15, h * 0.345, -r * 1.04 - 0.024],
+                  5,
+                ),
+                r * 0.022,
+                4,
+              );
+            },
+            flat,
+          );
+        });
+        m.move({ k: 'flicker', at: [0, h * 0.5, -r * 0.7], by: 0, rate: 1 }, () =>
+          m.move({ k: 'ride', way: [0, -h * 0.86, -r * 0.9], every: 0.8, phase: 0 }, () =>
+            m.part('snow', (t) => egg(t, 0, h * 0.92, -r * 0.75, r * 0.13, r * 0.18, r * 0.13, 8, 5), shiny),
+          ),
+        );
+      },
+    );
+    // The splat, and the paws that went through it, one, two, three, and off for a lie down.
+    m.part(
+      'snow',
+      (t) => {
+        egg(t, 0, 0.012, -r * 1.75, r * 0.62, 0.02, r * 0.42, 14, 3);
+        egg(t, r * 0.5, 0.012, -r * 1.9, r * 0.26, 0.016, r * 0.2, 10, 3);
+        for (let i = 0; i < 7; i++) {
+          const x = r * 0.9 + i * 0.25;
+          const z = -r * 1.9 + (i % 2 ? 0.075 : -0.075) + i * i * 0.04;
+          egg(t, x, 0.008, z, 0.05, 0.008, 0.042, 7, 3);
+          for (const q of [-1, 0, 1]) egg(t, x + 0.062, 0.008, z + q * 0.035, 0.02, 0.007, 0.017, 5, 2);
+        }
+      },
+      { gloss: 0.8, casts: false },
+    );
+    m.solidRound(0, 0, r * 1.05, h);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'helioarray',
@@ -664,6 +800,7 @@ const room: RoomRecipe = {
     { p: 'in_helioarray_mirror', at: [2.6, 0, 2.9], deg: 10, o: { w: 1.15 } },
     { p: 'in_helioarray_deckchair', at: [-3.7, 0, -0.9], deg: -70, o: { a: 'one' } },
     { p: 'in_helioarray_deckchair', at: [-2.9, 0, -2.4], deg: -120, o: { a: 'three' } },
+    { p: 'in_helioarray_cream', at: [0.95, 0, -2.75], deg: 12, o: { h: 1.45 } },
     { p: 'in_flowers', at: [3.8, 0, 0.2], o: { s: 4.5, c: 'sunflower' } },
     { p: 'in_helioarray_mirror', at: [3.3, 0, -2.0], deg: 120, o: { w: 0.95, skin: 'one' } },
   ],

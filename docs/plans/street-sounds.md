@@ -108,3 +108,19 @@ a siren and sliding tyres too. A room sets its own.
 a phone's speaker (nothing under 350 Hz), how much of it grates, and its cost; `--sheet out.png` draws them, `--wav dir`
 writes them out to be listened to, `--set` writes the levels, `--webkit` does it in Safari's engine. After changing a
 recipe: `--set`, then look at the sheet.
+
+## Decided
+
+- **One set of recipes.** The street's own calls (`play` with a `StreetEvent`, `motor`) make these sounds too; the basic ones
+  they had are gone.
+- **The ringer switch is left to do its work.** Web Audio is silent on an iPhone with the switch off, as the whole game has
+  always been. There is a way round it (`navigator.audioSession`), which a player in a classroom wouldn't thank us for.
+  Waking the sound and bringing it back after a call is the game's own (`AudioEngine`): every lifted finger tries.
+- **Muted, nothing runs.** With the sound off, or taken by a call, every voice is let go of rather than played to nobody; what
+  goes on comes back by itself.
+- **The city's bed of sound makes room.** Down in the street its birds, crickets, rain, wind, building works and sirens are the
+  street's own, close to and from where they are; half its traffic stays, as the hum of the town (`AudioEngine.share`).
+- **What a phone can't play has something it can.** Every low sound has a knock or an overtone above 350 Hz, and the test
+  allows no sound to lose more than 9 dB to a phone's speaker.
+- **A pavement is stone, a pier is wood**, a home's lot and a park are grass, every other lot is paved
+  (`src/street/underfoot.ts`).

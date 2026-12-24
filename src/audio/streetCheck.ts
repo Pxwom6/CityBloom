@@ -153,19 +153,34 @@ export async function renderOnce(name: OnceName, how = 0.5, seed = 1, nth = 0): 
   return { buffer, took: (performance.now() - t) / 1000 };
 }
 
+export interface StreetRun {
+  sounds: StreetSounds;
+  /** The most there were at once. */
+  most: { voices: number; beds: number };
+  /** What a look round took of the page's own time (ms), on the whole and at worst. */
+  page: { mean: number; worst: number };
+}
+
 /** A while in the street as it is played, `each` told the time some twenty times a second. */
 export async function renderStreet(
   seconds: number,
   each: (sounds: StreetSounds, t: number) => void,
   seed = 1,
-): Promise<Rendered & { sounds: StreetSounds; most: { voices: number; beds: number } }> {
+): Promise<Rendered & StreetRun> {
   const ctx = context(seconds);
   const bus: Bus = { ctx: ctx as unknown as AudioContext, out: ctx.destination, amb: ctx.destination };
   const sounds = new StreetSounds(() => bus, dice(seed));
   const most = { voices: 0, beds: 0 };
+  const page = { mean: 0, worst: 0 };
+  const steps = seconds / 0.05;
   const step = (t: number) => {
+    const t0 = performance.now();
     each(sounds, t);
     sounds.tick();
+    const ms = performance.now() - t0;
+    page.mean += ms / steps;
+    // (The first makes the noise everything is cut from, which the game has long had by then.)
+    if (t > 0.2) page.worst = Math.max(page.worst, ms);
     const { voices, beds } = sounds.now;
     most.voices = Math.max(most.voices, voices);
     most.beds = Math.max(most.beds, beds);
@@ -178,7 +193,7 @@ export async function renderStreet(
     });
   const t0 = performance.now();
   const buffer = await ctx.startRendering();
-  return { buffer, took: (performance.now() - t0) / 1000, sounds, most };
+  return { buffer, took: (performance.now() - t0) / 1000, sounds, most, page };
 }
 
 /** What each loop is put through to be measured: how far along (0 to 1) says what it follows. */

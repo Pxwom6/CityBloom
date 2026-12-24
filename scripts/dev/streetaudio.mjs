@@ -132,9 +132,10 @@ try {
       const rows = [];
       const say = async (kind, name, make) => {
         if (only && !only.includes(name)) return;
-        const { buffer, took, most, sounds } = await make();
+        const { buffer, took, most, sounds, page } = await make();
         const row = S.measureStreet(kind, name, buffer, took / buffer.duration);
         row.most = most;
+        row.page = page;
         row.played = sounds?.played;
         row.trim = S.TRIM[name];
         if (wavs) {
@@ -187,7 +188,7 @@ try {
     const want = r.kind === 'all' ? null : (r.trim ?? 0) + aim(r.name) - Math.max(r.loud, r.phone + 2);
     r.should = want;
     console.log(
-      `${r.name.padStart(22)} ${f(r.seconds, 1, 5)} ${f(r.peak, 3)} ${f(r.loud)} ${f(r.phone)} ${f(r.sharp, 2, 5)} ${f(r.click, 3, 5)} ${f(r.cost * 100, 2, 5)} ${want === null ? '' : f(want, 1, 6)}${r.finite ? '' : '  NOT FINITE'}${r.most ? `  ${r.most.voices} voices ${r.most.beds} beds` : ''}`,
+      `${r.name.padStart(22)} ${f(r.seconds, 1, 5)} ${f(r.peak, 3)} ${f(r.loud)} ${f(r.phone)} ${f(r.sharp, 2, 5)} ${f(r.click, 3, 5)} ${f(r.cost * 100, 2, 5)} ${want === null ? '' : f(want, 1, 6)}${r.finite ? '' : '  NOT FINITE'}${r.most ? `  ${r.most.voices} voices ${r.most.beds} beds, page ${r.page.mean.toFixed(2)} ms, at worst ${r.page.worst.toFixed(1)}` : ''}`,
     );
   }
   if (sheet) await page.screenshot({ path: sheet, fullPage: true });

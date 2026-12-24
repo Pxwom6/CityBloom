@@ -35,6 +35,7 @@ import type { StreetSelf } from './self';
 import { StreetSound, type Bus, type Under } from './sound';
 import { Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
+import { underfoot } from './underfoot';
 import { WALK, Walker } from './walker';
 
 /** How far off a car may be to hop into (m): the button shows within the first, a press reaches to the second. */
@@ -282,11 +283,8 @@ export class Street implements StreetHost {
   private underfoot(): Under {
     const { world, renderer } = this.game;
     const { x, y, z } = this.self;
-    if (y < -0.05) return 'water';
-    if (y > world.ground.h(x, z) + 0.45 && world.ground.h(x, z) < 0.4) return 'wood';
-    if (renderer.weather.look.snow > 0.35) return 'snow';
-    if (renderer.roads.onRoad(x, z, 3)) return 'stone';
-    return y < 1.7 ? 'sand' : 'grass';
+    const { roads, weather } = renderer;
+    return underfoot(world, (a, b, margin) => roads.onRoad(a, b, margin), weather.look.snow, x, y, z);
   }
 
   /** What flies up from it: in autumn, leaves. */

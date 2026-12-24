@@ -48,6 +48,8 @@ test('feet, a car, its horn and its doors are heard as the player goes, and noth
     .poll(() => page.evaluate(() => window.__game!.street.now()?.phase), { timeout: 60_000 })
     .toBe('on');
 
+  // (The first time, a card says how; the street waits for it.)
+  await page.getByRole('button', { name: 'Off we go' }).click();
   await page.keyboard.down('KeyW');
   await expect
     .poll(async () => (await played('stepStone')) + (await played('stepGrass')), { timeout: 60_000 })

@@ -55,29 +55,50 @@ paces it; `node scripts/dev/netfeel.mjs` presses real buttons in two real pages 
 
 ## Numbers
 
-From the press to the picture in two real pages (`netfeel.mjs`, the iMac's graphics card, milliseconds, median and worst of
-a few tries each; there and back over the line; before is c3f6c25b):
+From the press to the picture in two real pages (`netfeel.mjs`, the iMac's graphics card, 25 December, one after the other;
+milliseconds, median and worst of four tries each; the line is there and back, with some jitter; before is c3f6c25b):
 
 | Line | What | Own screen, before | after | The mate's, before | after |
 |---|---|---|---|---|---|
-| 60 ms (wifi) | road | 529 (747) | 39 (112) | 445 (460) | 141 (187) |
-| | zone | 461 (728) | 34 (39) | 412 (556) | 116 (191) |
-| | building | 473 (580) | 35 (186) | 450 (531) | 172 (187) |
-| | bulldoze | 407 (534) | 30 (39) | 378 (382) | 106 (113) |
-| | pause | 108 | 12 | 97 | 92 |
-| 150 ms (mobile) | road | 553 (600) | 30 (31) | 571 (594) | 231 (253) |
-| | zone | 389 (461) | 48 (66) | 461 (531) | 224 (244) |
-| | building | 624 (731) | 26 (28) | 661 (781) | 257 (270) |
-| | bulldoze | 578 (679) | 32 (56) | 679 (712) | 213 (216) |
-| | pause | 213 | 13 | 232 | 231 |
-| 400 ms (bad mobile) | road | 933 (1254) | 33 (34) | 1043 (1046) | 572 (622) |
-| | zone | 945 (1051) | 35 (41) | 895 (1247) | 646 (696) |
-| | building | 962 (1161) | 29 (31) | 1063 (1182) | 526 (595) |
-| | bulldoze | 704 (969) | 35 (37) | 951 (966) | 663 (668) |
-| | pause | 480 | 14 | 577 | 577 |
+| 60 ms (wifi) | road | 439 (502) | 27 (31) | 423 (494) | 116 (124) |
+|  | zone | 405 (470) | 33 (71) | 452 (463) | 108 (115) |
+|  | building | 272 (475) | 27 (71) | 272 (458) | 107 (177) |
+|  | bulldoze | 402 (489) | 29 (35) | 346 (469) | 113 (115) |
+|  | pause | 91 (92) | 11 (12) | 91 (92) | 110 (129) |
+| 150 ms (mobile) | road | 527 (542) | 29 (30) | 523 (536) | 248 (251) |
+|  | zone | 508 (721) | 33 (37) | 445 (764) | 195 (196) |
+|  | building | 545 (546) | 27 (28) | 480 (591) | 231 (246) |
+|  | bulldoze | 719 (732) | 29 (35) | 664 (666) | 216 (231) |
+|  | pause | 193 (209) | 11 (17) | 217 (219) | 198 (236) |
+| 400 ms (bad mobile) | road | 746 (980) | 32 (39) | 733 (971) | 604 (672) |
+|  | zone | 713 (781) | 31 (34) | 799 (963) | 599 (745) |
+|  | building | 932 (987) | 28 (28) | 964 (980) | 480 (534) |
+|  | bulldoze | 713 (815) | 27 (29) | 650 (662) | 681 (706) |
+|  | pause | 628 (744) | 8 (12) | 679 (742) | 620 (657) |
 
-The mate's can't be quicker than the line. A mate's cursor moved in 6 % of the frames, now in 83 to 98 %. The time on show stood
-still in 13 to 20 % of the frames on the 400 ms line, now in none.
+The same with the guest's page on a processor four times slower, as a phone's is:
+
+| Line | What | Own screen, before | after | The mate's, before | after |
+|---|---|---|---|---|---|
+| 60 ms (wifi) | road | 245 (413) | 24 (35) | 163 (267) | 103 (123) |
+|  | zone | 566 (716) | 121 (123) | 502 (589) | 98 (112) |
+|  | building | 445 (479) | 34 (83) | 297 (375) | 107 (151) |
+|  | bulldoze | 548 (595) | 26 (28) | 345 (535) | 103 (107) |
+|  | pause | 122 (126) | 22 (25) | 112 (116) | 112 (145) |
+| 150 ms (mobile) | road | 529 (587) | 24 (24) | 439 (490) | 238 (261) |
+|  | zone | 828 (964) | 77 (103) | 773 (925) | 216 (265) |
+|  | building | 626 (626) | 34 (35) | 501 (621) | 215 (225) |
+|  | bulldoze | 527 (681) | 27 (29) | 515 (627) | 219 (226) |
+|  | pause | 221 (254) | 22 (27) | 228 (248) | 195 (234) |
+| 400 ms (bad mobile) | road | 748 (773) | 25 (25) | 840 (852) | 588 (639) |
+|  | zone | 974 (1015) | 47 (68) | 853 (916) | 503 (564) |
+|  | building | 1125 (1146) | 37 (68) | 1214 (1235) | 471 (616) |
+|  | bulldoze | 914 (1019) | 25 (26) | 854 (1218) | 599 (605) |
+|  | pause | 565 (670) | 26 (31) | 523 (548) | 588 (619) |
+
+The mate's can't be quicker than the line, and is as quick as that now: a pause, which no city has to work out, takes them just as
+long. A mate's cursor moved in 6 % of the frames and by up to 316 m at once; now in 79 to
+99 %, by 19 m at most. The time on show stood still in 16 to 20 % of the frames on the 400 ms line, now in none.
 
 What goes wrong in an evening (`netdelay.ts`, no screens, 1x; until a command stands in the player's own city):
 
@@ -104,3 +125,15 @@ hour each at Cloudflare's twenty to one, and no rows.
 The room and the pages stay on protocol 11. A new page in an older room, or beside an older page: `back` is missing, and that
 page is waited for as before (the lead), never thought slow. An older page in a new room gets one number more in a list it reads
 two of.
+
+## To try with a mate
+
+Two real phones on mobile data, building in the same street: whether what one builds is there at the press, how late the mate's
+comes, and whether a phone put away for a minute is level again within a few seconds of coming back.
+
+## What is left
+
+- Only roads, buildings, zones and the bulldozer (not of roads) are shown at once. Road upgrades, trams, stops, districts,
+  terrain, the beach, moving a building and undo still wait for the line, with the outline as before.
+- A road on its way lies over the trees and has no junction paint until the room answers.
+- A city goes at the pace of its slowest machine. A phone that manages two thirds of the speed slows it for everybody.

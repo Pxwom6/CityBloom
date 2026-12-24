@@ -1,0 +1,106 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "At peace, computer neighbours sign away money for nothing, and like the city more each time, so 'Reparations: they pay' is endless free money",
+    "severity": "high",
+    "files": [
+     "src/sim/systems/diplomacy.ts:842",
+     "src/sim/systems/diplomacy.ts:850",
+     "src/sim/systems/diplomacy.ts:1010",
+     "src/sim/systems/diplomacy.ts:1330",
+     "src/sim/systems/diplomacy.ts:1372",
+     "src/ui/Diplomacy.tsx:608"
+    ],
+    "player": "In any city with rivals, once the war room opens (military HQ, 2,000 residents, $45,000), the player presses Propose, picks Reparations (first in the list at peace, already filled in as '<neighbour> pays $13,800'), and presses Send. The neighbour pays at once with no war, threat or return favour, and its feeling for the city goes up by 10. Repeating it every couple of game hours makes a city with no residents richer by about $900,000 in two months at the interface's own default sums. After ten token $100 payments to warm one neighbour up, the city took $2.8 million in three months. It also takes every neighbour to 'friendly', where an alliance is signed on request. The game's money stops meaning anything.",
+    "repro": "Sim, default sums, three neighbours, no cheats: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/reparations2.ts\nOne neighbour warmed first, then the largest sums: same command with /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/reparations.ts\nReal page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/ui-treaty.mjs 4391 /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/shots (pictures ui-reparations.png and ui-after.png). That script opens the war room through the test API because the new city has no HQ yet; everything after that is clicks.",
+    "evidence": "reparations2.ts: 'citybloom after 24 h: treasury 421300 Calhaven (cautious) feels 79, Wilholm (honourable) feels 38, Norcombe (mercantile) feels 75'; 'citybloom treaties in the log (last 40 entries): 37 turned down: 0'; 'citybloom two months: residents 0, treasury 60000 -> 975700; reparationsIn 915700'; 'second two months: residents 0, treasury 60000 -> 1009800; reparationsIn 949800'.\nreparations.ts: 'ask 23 for $121700: ... relation 100; treasury 2827800', 'in 72 game hours (3 months): treasury 59000 -> 2827800; the neighbour's own taxes a month are $104024'.\nReal page: 'the term as it starts: them 13800', 'round 1 {\"t\":73800,...\"Calhaven\",\"rel\":9}' up to 'round 6 {\"t\":122300,...\"rel\":59}', with the notice 'A treaty signed with Calhaven: Calhaven pays $10,400 in reparations.'",
+    "cause": "termsRefusal() only caps reparations and tribute by the payer's taxes; it never asks for a war or for anything in return. weigh() prices money taken from the neighbour gently: 13,800 of about 45,000 a month costs only a couple of points. It then adds relation/10 and a random -4 to 4, and signs at 0 or more. sign() adds +10 relation for every treaty that isn't imposed, including one that only takes the neighbour's money, so each payment makes the next one easier. There is no cooldown. counterTerms() even offers a smaller sum when the first is too much. DECISIONS.md does not call this deliberate.",
+    "fix": "In weigh(), when there is no war with the neighbour and the treaty takes money from it (payer 'them') without giving anything (no release, no larger payment from the city), subtract a large fixed amount, as an alliance does below relation 40 (-60). In sign(), give the +10 only when the neighbour is not the net payer. Refusing it in termsRefusal() instead would need an exception for the neighbour's own peacetime offer to buy back an occupied quarter (release plus reparations from them, computerMoves()). Rerun tests/war/diplomacy.test.ts, warMayor.test.ts, the M36 golden and the war balance runs. The balance mayor only accepts such offers, so balance should hardly move."
+   },
+   {
+    "title": "One treaty can occupy the same quarter of a neighbour several times over, and the treaty builder does it by default",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/diplomacy.ts:826",
+     "src/sim/systems/diplomacy.ts:858",
+     "src/sim/systems/diplomacy.ts:975",
+     "src/ui/Diplomacy.tsx:681",
+     "src/ui/Diplomacy.tsx:859"
+    ],
+    "player": "A winner setting terms adds 'Occupied district' two or three times, expecting different quarters. Each new row starts on the north quarter again, and the treaty is accepted that way: 'the city occupies Calhaven's north quarter' listed twice. Every copy pays the full 15% of the town's taxes, so seven copies pay more than the town collects. When the neighbour later buys back 'the' quarter for the price of one, all the copies vanish, so the player loses the rest without payment.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/occupy.ts (it sets the war score to reach the capitulation). The builder in the real page: the end of /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/ui-treaty.mjs (Propose, Occupied district, Add term, Occupied district, Add term, Send).",
+    "evidence": "occupy.ts: 'impose peace + north quarter x7: ok', then seven pacts 'Calhaven's north quarter 6830', then 'occupationIn a month 47810 of 45492 taxes'. Two copies then one buy-back: 'two ok 2', 'cheat proposal ok', 'left 0'.\nReal page: 'two Occupied district terms start as: 1 1 | [its north quarter, its middle quarter, its south quarter]', 'sent: Waiting for an answer To Calhaven: the city occupies Calhaven's north quarter; the city occupies Calhaven's north quarter'.",
+    "cause": "The 'listed twice' check in termsRefusal() skips occupy, release and liberate because a treaty may hold several. Only liberate has its own check for the same town twice. occupy is compared only with pacts already in force, not with the other terms of the same proposal. In the interface, choices() leaves out districts already held but not those already in the draft, so Add term always takes the first free one. Signing 'release' filters out every pact on that district.",
+    "fix": "In termsRefusal(), for occupy and release, refuse when another term of the same kind names the same district (sameDistrict), as liberate does. In TermsBuilder, leave the draft's own districts out of choices() for a new row, keeping the row's own value in its list. Saves that already hold duplicates keep them. No test relies on duplicates."
+   },
+   {
+    "title": "When an enemy capitulates while the city's own peace offer is waiting, the winner can't set terms and the old, cheaper offer is signed instead",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/diplomacy.ts:723",
+     "src/sim/systems/diplomacy.ts:1096"
+    ],
+    "player": "The player is winning and offers peace for a modest sum. Before the two-hour answer comes, the war score passes 60 and the enemy capitulates: 'set your terms within 7 months'. Setting terms is refused with 'Wait for an answer to the last proposal'. Two hours later the old offer is signed as an ordinary treaty and the war is over. In the run the city got $20,000 where it could have set up to $546,240, plus districts and tribute.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/misc2.ts (first section, 'capitulation while the city's own proposal waits'; it sets the score to 59, proposes, then sets it to 61). The 'recovery' and 'trade with the enemy' sections of that script are unfinished and can be ignored.",
+    "evidence": "'at 59 the city offers peace for $20,000: ok'; 'capitulated: {\"by\":\"them\",\"until\":10908} Calhaven capitulates: set your terms within 7 months, or the usual terms stand'; 'the winner sets terms (peace + $400,000): REFUSED Wait for an answer to the last proposal'; 'A treaty signed with Calhaven: peace; Calhaven pays $20,000 in reparations ... the most it could have set 546240'.",
+    "cause": "capitulate() leaves d.proposals alone. propose() checks for a waiting proposal of the city's before it looks at war.capitulated, so the winner's terms are refused. diplomacyHour() then answers the stale proposal in the normal way.",
+    "fix": "In capitulate(), when by is 'them', drop the proposals with that neighbour: d.proposals = d.proposals.filter((p) => p.with !== n.id). The player can then set terms at once, and the default terms still stand after 7 months. It changes state only in a war where a proposal is waiting at that moment. Taking the offer back by hand ('Take back') is the only way round it now, and nothing says so."
+   },
+   {
+    "title": "A neighbour the city is at open war with goes on selling it water or power, and signs new deals with it in the middle of the war",
+    "severity": "medium",
+    "files": [
+     "src/sim/systems/region.ts:349",
+     "src/sim/systems/region.ts:509"
+    ],
+    "player": "The player declares war on the town that supplies the city's water. Two months into the war the enemy still delivers every unit at the usual price, and a new deal with it is accepted. An ally of the enemy, by contrast, sanctions the city and cuts all trade, so the one town that doesn't mind the war is the one being fought. SPEC-5.md (M38) says 'Peace brings back trade', but the war never stopped it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/enemytrade.ts (looks through seeds for a rival with no allies that sells power or water, signs a deal, declares war, plays two months, then signs a bigger deal; uses the unlock and money cheats only)",
+    "evidence": "'s1: two months at war with Stanstead (it declared on us? us): deals [{\"id\":1,\"neighbour\":2,\"resource\":\"water\",\"direction\":\"buy\",\"amount\":100,\"delivered\":100,\"since\":0}]', 'last month's books: {\"imports\":-300}', 'a new water deal with the enemy during the war: ok'. The same came out for s5 (Ashfield) and s6 (Larkwick).",
+    "cause": "dealStopped() and setDeal() ask about an embargo, sanctions and a town held by another, but never about a war. Stakes and loans with the same town do freeze on fightingWith() (frozenReason in warEconomy.ts). sanctionCause() gives the 'ally' cause only to a neighbour allied with the enemy, never to the enemy itself. I found nothing in DECISIONS.md calling this deliberate.",
+    "fix": "Add fightingWith(sim, id) to dealStopped(), and a refusal in setDeal() ('The city is at war with X'). The deal then delivers nothing while the war is open and resumes at peace or in a ceasefire, as stakes do. It would affect friends' deals in a region at war (Deal.remote) and any test city that buys from its enemy, so rerun the M36 golden, tests/war/friendsWar.test.ts and the war scenarios. A city that depends on that water should be warned in the declare-war form."
+   },
+   {
+    "title": "The blackout tower still darkens a neighbour that has signed peace and a pact during its one-hour charge",
+    "severity": "low",
+    "files": [
+     "src/sim/systems/supers.ts:138"
+    ],
+    "player": "The player aims the tower at an enemy, then accepts the enemy's waiting peace offer with a non-aggression pact. An hour later the tower fires anyway: the new partner is blacked out for 12 hours and its feelings drop another 15 points. Neither the pact nor the player stops it, though aiming the tower again under that pact is refused as breaking the city's word.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/tower.ts (loads a copy of the fuzz tool's 'bomb' town from the towns folder beside it; the town is too small to staff the tower, so the script sets its crew by hand, and the neighbour's offer comes from the proposal cheat)",
+    "evidence": "'at total war with Calhaven; tower aimed: ok'; 'its offer of peace and a pact comes in, and is signed at once: ok ok'; 'relation -21 reputation 55 pacts [nonAggression] wars 0'; 'two hours on: The blackout tower darkened Calhaven: its power, radar and maps are out for 12 hours'; 'relation -36 pacts [nonAggression] blackout {\"from\":230,\"until\":242}'; 'aimed anew under that pact it is refused: REFUSED That breaks your non-aggression pact with Calhaven'.",
+    "cause": "useBlackout() checks strikeRefusal() when the tower is aimed. supersHour() fires after the hour without asking again. Sabotage is checked again as the agent lands (DECISIONS.md line 920, and a test in intel.test.ts); the tower was missed.",
+    "fix": "In supersHour(), before setting n.rival.blackout for a computer neighbour, ask strikeRefusal(sim, n.id, 'power', false). If it refuses, stand the tower down with a notice and set tower.ready back to now. A shot aimed with breakPact has already ended its pact, so it still goes through."
+   },
+   {
+    "title": "A loan to an ally that was frozen for a while says '0 months left' while most of it is still owed",
+    "severity": "low",
+    "files": [
+     "src/sim/systems/warEconomy.ts:1111",
+     "src/ui/Trade.tsx:411"
+    ],
+    "player": "The Trade tab reads 'Owes $131,870 of $150,000 at 4%: $6,514 a month, 0 months left'. The ally goes on paying for another 21 months or so. After any shorter freeze (sanctions on either side), the months shown are too few by the length of the freeze.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/misc2.ts (section 'a loan frozen by a sanction': alliance, lend $150,000, two months of payments, sanction it for 24 months, lift the sanction, read the war room's row)",
+    "evidence": "'loan row {\"id\":9,\"principal\":150000,\"balance\":131870,\"payment\":6514,\"annualRate\":0.04,\"monthsLeft\":0,\"frozen\":false}'. The line on screen is read from Trade.tsx, which prints payment and monthsLeft as they are; I did not photograph it.",
+    "cause": "monthsLeft is the loan's term minus the calendar months since it was taken. warEconomyHour() skips the instalments while the loan is frozen, so the two drift apart.",
+    "fix": "Work the months out from what is owed: the number of payments that clear loan.balance at loan.payment and loan.annualRate, rounded up. It is display only. Bank loans, bonds and neighbours' loans to the city are never frozen and can stay as they are."
+   },
+   {
+    "title": "After a war the game says the mood lifts for '10 days', but by its own calendar the lift lasts ten months",
+    "severity": "low",
+    "files": [
+     "src/sim/systems/weariness.ts:118",
+     "src/ui/Diplomacy.tsx:63",
+     "src/ui/Diplomacy.tsx:85"
+    ],
+    "player": "The notice at peace, and the war room's 'easing away over N days', promise ten days. The date in the top bar moves on ten months before the lift ends. The sentence just before it in the war room counts in months ('Fading about 3.6 a month in peace'), and treaties, wars and repairs also count in months.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/war-world/enemytrade.ts (the lines printed after seed s1; it sets weariness to 0.3, as after a long war, and signs a peace)",
+    "evidence": "'The fighting is over: the city begins to recover, and its mood lifts for 10 days', then 'peace on May, Year 1 — 07:00 ; the lift ends on Mar, Year 2 — 07:00'.",
+    "cause": "The war rules' internal 'day' is one day and night, which is a calendar month (TICKS_PER_MONTH). The polish round moved such waits to calendarSpan(), but these two texts still print the raw number as days.",
+    "fix": "Use calendarSpan(WEARINESS.recovery.days * HOURS_PER_DAY) in the notice, and calendarSpan of the hours left in the war room line. Words only. I found no test that names the old wording, but the notice text is kept in the diplomacy log, so rerun the war goldens."
+   }
+  ],
+  "covered": "Read closely: diplomacy, friendsWar, research, supers, intel, warEconomy, offers, weariness, atom, atomImpact, atomWorld, atomRival, atomFriends, fallout and regionOps, their data files, the Diplomacy tab and the treaty builder.\n\nTried in runs and found sound:\n- Tribute signed at hours 0, 5 and 23 of a month books exactly its three months, then ends with a notice.\n- A sanction ends or refuses deals, including through the enemy's allies.\n- A loan freezes under a sanction and resumes when it is lifted.\n- The tower, the pact and the peace commands refuse with the right words when aimed afresh.\n- A dissolved occupied district keeps its pact and price.\n- The treaty builder in the real page: proposals, counters and answers through clicks, with no page errors from the game itself.\n\nChecked by reading only, against their tests:\n- Research taken out of the queue keeps its points and what was paid.\n- Clean-up crews are kept apart; a second pass pays again and halves again.\n- Winters are applied once by id, capped, with later ones weaker.\n- A launch called back pays half; a silo or plant holding the race can't be bulldozed or undone away.\n- Loans, debts, stakes and offers with a town that falls, or that a friend's city replaces.",
+  "notCovered": "Not tried in a run:\n- The bomb's flight, landing and winter, and a save made in the middle of them. These were only read; the existing atom tests cover them heavily.\n- Friends' treaties, spies, blackouts and strikes through a real region room with two players.\n- Conquest and rising in odd orders on top of existing pacts.\n- Whether a sanction for a broken pact is lifted too early when the 'ally' cause replaces it. I suspected this from reading sanctionsPass() but did not prove it.\n- Reparations the city offers to pay when the money is spent before the answer comes, which would leave it in debt. Read, not proved.\n- The phone layout of these panels.\n\nTwo smaller oddities were seen but not reported as faults:\n- A neutral city can still propose and sign an alliance with a computer neighbour, though going neutral drops waiting alliance offers and a friend's version refuses it.\n- A new district can take the number of a dissolved, still occupied one."
+ }
+}

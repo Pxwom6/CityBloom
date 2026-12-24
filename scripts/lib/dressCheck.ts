@@ -29,10 +29,19 @@ export function shell(m: BakedModel, mirror: boolean): Float64Array {
 export function round(s: Float64Array, x: number, y: number, z: number): number {
   let sum = 0;
   for (let i = 0; i < s.length; i += 9) {
-    const [ax, ay, az] = [s[i]! - x, s[i + 1]! - y, s[i + 2]! - z];
-    const [bx, by, bz] = [s[i + 3]! - x, s[i + 4]! - y, s[i + 5]! - z];
-    const [cx, cy, cz] = [s[i + 6]! - x, s[i + 7]! - y, s[i + 8]! - z];
-    const [a, b, c] = [Math.hypot(ax, ay, az), Math.hypot(bx, by, bz), Math.hypot(cx, cy, cz)];
+    // (Spelled out, and no `hypot`: this is most of what the test of every design does.)
+    const ax = s[i]! - x;
+    const ay = s[i + 1]! - y;
+    const az = s[i + 2]! - z;
+    const bx = s[i + 3]! - x;
+    const by = s[i + 4]! - y;
+    const bz = s[i + 5]! - z;
+    const cx = s[i + 6]! - x;
+    const cy = s[i + 7]! - y;
+    const cz = s[i + 8]! - z;
+    const a = Math.sqrt(ax * ax + ay * ay + az * az);
+    const b = Math.sqrt(bx * bx + by * by + bz * bz);
+    const c = Math.sqrt(cx * cx + cy * cy + cz * cz);
     const det = ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
     const div =
       a * b * c +
@@ -51,7 +60,9 @@ function away(s: Float64Array, x: number, y: number, z: number, most: number): n
   for (let i = 0; i < s.length; i += 9) {
     let far = 0;
     for (let c = 0; c < 3; c++) {
-      const [u, v, w] = [s[i + c]!, s[i + 3 + c]!, s[i + 6 + c]!];
+      const u = s[i + c]!;
+      const v = s[i + 3 + c]!;
+      const w = s[i + 6 + c]!;
       const d = Math.max(0, Math.min(u, v, w) - p[c]!, p[c]! - Math.max(u, v, w));
       far += d * d;
     }
@@ -139,9 +150,10 @@ export function tried(
       : Math.min(...all.map((c) => away(s, c[0]!, c[1]!, c[2]!, 0.3)));
     if (off > TOUCHES) faults.push({ what, why: `floats ${off.toFixed(2)} m off`, at: foot });
     for (const c of all) {
+      // (Near a wall it is no fault on either side of it, and that is soon told.)
+      if (away(s, c[0]!, c[1]!, c[2]!, NAIL + 0.01) <= NAIL) continue;
       if (round(s, c[0]!, c[1]!, c[2]!) < 0.5) continue;
       const deep = away(s, c[0]!, c[1]!, c[2]!, 1);
-      if (deep <= NAIL) continue;
       faults.push({ what, why: `is ${deep.toFixed(2)} m inside`, at: c });
       break;
     }

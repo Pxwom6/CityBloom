@@ -3,7 +3,7 @@ import type { DressId } from '../../data/dress';
 import type { BakedModel } from '../../models/baked';
 import { hypot } from '../../models/maths';
 import type { ModelData } from '../assets/builder';
-import { DROP_STEP, hooksOf, type Door, type Hooks, type Line, type Sill, type Spot } from './hooks';
+import { DROP_STEP, hooksOf, larger, type Door, type Hooks, type Line, type Sill, type Spot } from './hooks';
 import {
   bale,
   bat,
@@ -198,7 +198,8 @@ function wire(t: Trim, l: Line, col: Color, w = 0.05): void {
     if (l.kind === 'ridge') {
       a[1]! += 0.03;
       b[1]! += 0.03;
-      ridgeCord(t, a, b, col, w);
+      // (Lying down it is seen whole; and a wide one would stand off the roof's slopes.)
+      ridgeCord(t, a, b, col, w * 0.6);
     } else {
       const [ox, oz] = [l.out[k * 2]!, l.out[k * 2 + 1]!];
       const off = (p: number[]) => [p[0]! + ox * 0.03, p[1]! - 0.01, p[2]! + oz * 0.03];
@@ -268,6 +269,10 @@ function strings(
   }
 }
 
+/** A flag or a lantern on a ridge: its foot a little way into the roof, so that it doesn't stand on its edge. */
+const upright = (t: Trim, x: number, y: number, z: number, k: number, col: Color, glow?: number): void =>
+  peak(t, x, y - Math.min(0.065, 0.05 * k), z, Math.min(0.32, 0.24 * k), col, glow);
+
 /** The door people come in by, if it is one a person could knock on. */
 const knocker = (h: Hooks): Door | undefined => h.doors.find((d) => d.w <= 2.6);
 /** … and something can hang on. */
@@ -323,7 +328,7 @@ const SETS: Record<DressId, (j: Job) => void> = {
       const k = j.big(l.at[1]!);
       along(
         l,
-        Math.max(1.7 * k, l.length / 8),
+        Math.max(1.7 * k, l.length / 7),
         ([x, y, z, ox, oz], i, down) => {
           const flies = (i + look) % 2 === 1;
           const fit = Math.min(1, down / ((flies ? 0.42 : 0.82) * k));
@@ -404,7 +409,7 @@ const SETS: Record<DressId, (j: Job) => void> = {
         step,
         ([x, y, z, ox, oz], i, down, ends) => {
           // (On a ridge they stand up, so that they show from both its sides.)
-          if (l.kind === 'ridge') return peak(t, x, y - 0.04 * k, z, 0.24 * k, cols[i % cols.length]!);
+          if (l.kind === 'ridge') return upright(t, x, y, z, k, cols[i % cols.length]!);
           const long = Math.min(0.56 * k, down);
           if (long < 0.56 * k * TIGHT) return;
           const [a, b] = ends().map(([x, y, z]) => [x + ox * 0.045, y - 0.03, z + oz * 0.045]);
@@ -445,8 +450,7 @@ const SETS: Record<DressId, (j: Job) => void> = {
         l,
         Math.max(1.9 * k, (least * STRUNG) / 24),
         ([x, y, z, ox, oz], i, down) => {
-          if (l.kind === 'ridge')
-            return peak(t, x, y - 0.04 * k, z, 0.26 * k, cols[i % cols.length]!, PAPER_GLOW);
+          if (l.kind === 'ridge') return upright(t, x, y, z, k, cols[i % cols.length]!, PAPER_GLOW);
           const fit = Math.min(1, down / (LANTERN_LONG * r));
           if (fit > TIGHT)
             lantern(
@@ -628,7 +632,7 @@ export function trims(
       if (level) return afar(t, h, set, n, string, level === 2);
       SETS[set]({
         ...{ t, h, use, string, marks, look: n },
-        big: (y) => 1 + Math.min(1.2, Math.max(0, y - 8) / 40),
+        big: larger,
         r: dice(seedOf(design.id, n)),
       });
     });

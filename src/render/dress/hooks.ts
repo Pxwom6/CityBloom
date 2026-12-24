@@ -390,6 +390,8 @@ function dropsOf(s: Solid, l: Line): number[] {
         y - down > 0.5 &&
         !s.has(x + ox * 0.045, y - down - 0.1, z + oz * 0.045) &&
         !s.has(x + ox * 0.22, y - down - 0.1, z + oz * 0.22) &&
+        // (A sign's plate is no thicker than this.)
+        !s.has(x + ox * 0.32, y - down - 0.1, z + oz * 0.32) &&
         !s.has(x + ox * 0.42, y - down - 0.1, z + oz * 0.42)
       )
         down += 0.1;
@@ -588,6 +590,26 @@ function twice(r: Rated, o: Rated): boolean {
   return deep < 1.3 && along < (o.l.length + r.l.length) / 2 - 0.4;
 }
 
+/** A line less so much at both its ends: a ridge often runs on into the wall of a taller part. Is any of it left? */
+function shorter(l: Line, by: number): boolean {
+  if (l.length < 2 * by + LINE_SHORT) return false;
+  for (const back of [false, true]) {
+    const n = l.at.length;
+    const [e, i] = back ? [n - 3, n - 6] : [0, 3];
+    const [dx, dy, dz] = [0, 1, 2].map((c) => l.at[i + c]! - l.at[e + c]!) as [number, number, number];
+    const d = hypot(dx, dy, dz);
+    if (d < 2 * by) return false;
+    [dx, dy, dz].forEach((v, c) => (l.at[e + c]! += (v * by) / d));
+  }
+  l.length -= 2 * by;
+  return true;
+}
+
+/** How much larger things are on a building seen from further off, by how high they hang. */
+export const larger = (y: number): number => 1 + Math.min(1.2, Math.max(0, y - 8) / 40);
+/** The least room under an eave for something to hang there (m), on a house. */
+const ROOM = 0.25;
+
 /**
  * The best lines of all, the best first, each only where there is room, and no more than a building has a use for:
  * finding out whether there is room takes the time.
@@ -604,7 +626,12 @@ function chosen(s: Solid, m: BakedModel, all: Line[]): Line[] {
     for (const l of freeOf(s, m, w.l)) {
       const r = rated(l, m);
       if (r.by <= 0 || out.some((o) => twice(r, o)) || hidden(s, l)) continue;
-      if (l.kind === 'eave') l.drop = dropsOf(s, l);
+      if (l.kind === 'eave') {
+        l.drop = dropsOf(s, l);
+        // (A cord with nothing on it is no string of lights.)
+        const need = ROOM * larger(r.y);
+        if (l.drop.filter((d) => d < need).length * 2 > l.drop.length) continue;
+      } else if (!shorter(l, 0.45)) continue;
       out.push(r);
       long += l.length;
     }

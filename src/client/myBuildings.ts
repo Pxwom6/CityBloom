@@ -143,6 +143,7 @@ export class MyBuildings {
 
   constructor() {
     this.ready = this.loadAll().catch(() => undefined);
+    void this.ready.then(() => this.renew()).catch(() => undefined);
   }
 
   private async loadAll(): Promise<void> {
@@ -151,8 +152,15 @@ export class MyBuildings {
     );
     for (const m of all) this.models.set(m.hash, m);
     this.onChange?.();
-    // Buildings from the builder that an older game made: made again, one at a time, behind everything else.
-    for (const m of all) if (m.kit !== undefined && m.kit !== BUILD_ID) await this.again(m);
+  }
+
+  /**
+   * Buildings from the builder that an older game made: made again, one at a time, behind everything else. (Nobody
+   * waits for it: what is on the shelf can be placed, and a city's own models fetched, as it was made before.)
+   */
+  private async renew(): Promise<void> {
+    for (const m of [...this.models.values()])
+      if (m.kit !== undefined && m.kit !== BUILD_ID) await this.again(m);
   }
 
   private async again(m: StoredModel): Promise<void> {

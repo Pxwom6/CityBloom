@@ -4,6 +4,7 @@ import { STARTS } from '../../src/builder/starts';
 import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
+import { KeptDb } from '../../src/client/idb';
 import { MyBuildings, NAMELESS, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
@@ -113,6 +114,29 @@ describe('a building from the builder in a city’s save', () => {
 });
 
 describe('the shelf', () => {
+  it('is there at once in a new version of the game, which makes each again behind it', async () => {
+    const m = (await new MyBuildings().addRecipe(recipeText(shop), 'Shop', on(shop)))!;
+    const kept = [{ ...m, kit: 'older', tris: 1 }];
+    vi.spyOn(KeptDb.prototype, 'use').mockResolvedValueOnce(kept).mockResolvedValue(undefined);
+    // (A phone may take seconds over one, and there may be many.)
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class extends WorkerHere {
+        override postMessage(job: unknown) {
+          waiting.push(() => super.postMessage(job));
+        }
+      },
+    );
+    const next = new MyBuildings();
+    await next.ready;
+    expect(next.list()).toMatchObject([{ hash: m.hash, name: 'Shop', kit: 'older', tris: 1 }]);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]!();
+    await vi.waitFor(() => expect(next.get(m.hash)!.tris).toBe(m.tris));
+    expect(next.get(m.hash)!.kit).toBe(m.kit);
+  });
+
   it('has the last change even when the page went before the database was written', async () => {
     const w = readWork({
       id: 'b1',

@@ -49,8 +49,9 @@ WebKit, on the test build at the phone's own graphics; then at High on a laptop.
     the icing on the chocolate works, the school's pencil fence and the jam jar's lid. Idea: a plainer stand-in for
     each in `src/models/kit/distance.ts`, where the skyline's share allows.
 14. **Open, small: Neon Night by day** hides the windows of a few towers (`C203-5`): navy glass in navy walls.
-15. **Open, small, in the maker:** a second giant thing on a roof lands partly in the first (an apple in the duck), and
-    a chimney stack goes on top of a chimney. Idea: `place.ts` looks for free roof first, as balconies do for wall.
+15. **Mended, in the maker: a second giant thing landed in the first** (`maker-two.jpg`), and a chimney stack stood on a
+    chimney. It comes smaller beside it now, or on top of it (an ice cream on the cup, a duck on the robot's head), and
+    every chimney and tank looks for free roof (`onRoof`, `onSlope` in `place.ts`).
 16. **Idea, bigger: tell people what they are looking at.** Tap a house-sized telephone and the card says only its
     type. Every design has a name ("Telephone exchange"), left out of the download to save about 2.5 KB; put
     them in a late file and show them in the card.

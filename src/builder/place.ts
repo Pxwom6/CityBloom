@@ -1026,7 +1026,7 @@ function onRoof(uses: readonly Use[], p: Use, prefer: number, middle: boolean): 
         pieceOf(v).sits !== 'wall' &&
         v.at[1] > under - 1.5 &&
         !isRing(v) &&
-        off(boxOf(v), boxOf(c)) < 0.8 &&
+        off(boxOf(v), boxOf(c)) < Math.max(0.8, (b.x1 - b.x0) * 0.35) &&
         boxOf(v).y1 > top.y + 0.6 &&
         !isBody(v),
     );

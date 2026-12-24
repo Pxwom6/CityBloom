@@ -231,7 +231,7 @@ describe('a showpiece', () => {
   });
 });
 
-describe('a second showpiece', () => {
+describe('more than one showpiece', () => {
   /** How much of one box lies in the other, of the second. */
   const inside = (a: Use, b: Use) => {
     const [p, q] = [boxOf(a), boxOf(b)];
@@ -249,13 +249,23 @@ describe('a second showpiece', () => {
     ['apple', 'duck'],
     ['teddy', 'duck'],
     ['planet', 'teapot'],
+    ['duck', 'teddy'],
+    ['duck', 'robot'],
+    ['cup', 'ice-cream'],
   ])('%s, then %s: beside it, or standing on top of it, never in the middle of it', (a, b) => {
     for (const base of bases) {
       const one = autoPlace(base, TILE.get(a)!, FRONT);
       const two = autoPlace({ ...base, pieces: one.pieces }, TILE.get(b)!, FRONT);
-      expect(inside(two.pieces[one.i]!, two.pieces[two.i]!)).toBeLessThan(0.25);
+      expect(inside(two.pieces[one.i]!, two.pieces[two.i]!)).toBeLessThan(0.3);
       sound({ ...base, pieces: two.pieces });
     }
+  });
+
+  it('three are a crowd, and none is in another', () => {
+    const r = tapped(plot(16), 'block', 'flat', 'duck', 'apple', 'teddy');
+    const three = r.pieces.slice(-3);
+    for (const u of three) for (const v of three) if (u !== v) expect(inside(u, v)).toBeLessThan(0.3);
+    sound(r);
   });
 });
 

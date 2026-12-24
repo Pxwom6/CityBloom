@@ -647,7 +647,7 @@ export const parrot = piece({
         sound: 'squeak',
         says: [
           'I’m stuffed. I had two lunches.',
-          'Shh! I’m four hundred pounds if I keep still.',
+          'Shh! I’m four hundred dollars if I keep still.',
           'Pieces of ate. I ate the pieces.',
           'He’s very lifelike. He owes me money.',
         ],
@@ -849,7 +849,7 @@ export const carpet = piece({
           'It wants a walk.',
           'Hold on. No, really, hold on.',
           'It does nought to ceiling in two seconds.',
-          'Ex-display. Ex-Persia.',
+          'Ex-display. Ex-palace.',
         ],
       },
       () =>
@@ -1154,7 +1154,7 @@ export const throne = piece({
         kind: 'once',
         secs: 1.6,
         sound: 'tap',
-        says: ['Was: a kingdom. Now: £40.', 'You’re sitting in history. Mind the spring.'],
+        says: ['Was: a kingdom. Now: forty dollars.', 'You’re sitting in history. Mind the spring.'],
       },
       () =>
         m.move({ k: 'swing', axis: [0, 0, 1], at: [0.42, 0.98, -0.1], by: 0.4, every: 0.4 }, () => {

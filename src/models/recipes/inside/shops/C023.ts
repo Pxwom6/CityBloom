@@ -476,7 +476,7 @@ export const burger = piece({
       tillOn(
         m,
         'teal',
-        ['Ker-ching. That’s a burger, or £4.', 'One burger. Do you want to sit in it or on it?'],
+        ['Ker-ching. That’s one burger, or four dollars.', 'One burger. Do you want to sit in it or on it?'],
         0.95,
       ),
     );

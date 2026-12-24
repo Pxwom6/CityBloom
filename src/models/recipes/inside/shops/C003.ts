@@ -20,7 +20,7 @@ import {
 } from '../../../../inside/shapes';
 import { bird, disc, drawn, eyes, facing2, folk, hat, matt, satin, shiny } from './_folk';
 
-/** The street market: under the stripes, where everything is a pound or a story. */
+/** The street market: under the stripes, where everything is a dollar or a story. */
 
 /** Striped canvas for a wall, with a scalloped edge; the light comes through the pale stripes. */
 export const canvas = piece({
@@ -664,7 +664,7 @@ const room: RoomRecipe = {
     wood: 'larch',
   },
   says: [
-    'Two for a pound! Two what? Two of those.',
+    'Two for a dollar! Two what? Two of those.',
     'It hasn’t got a name. That’s why it’s cheap.',
     'Fresh this morning. So was I.',
     'Don’t haggle with the goose.',

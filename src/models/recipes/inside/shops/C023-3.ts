@@ -745,7 +745,7 @@ export const cloud = piece({
         says: [
           'Scattered showers, over the ferns.',
           'It’s house-trained. Mostly.',
-          'We had a bigger one. It went to Wales.',
+          'We had a bigger one. It went to sea.',
           'Do NOT upset it.',
         ],
       },

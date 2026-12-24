@@ -77,10 +77,13 @@ for (const [device, orient, make] of cases) {
       }
       const t = await page.evaluate(() => window.__game!.getTimelapse());
       expect(Math.min(t.frames.wide, t.frames.orbit)).toBeGreaterThanOrEqual(3);
-      expect([t.stored.wide.length, t.stored.orbit.length], 'every frame counted is kept').toEqual([
-        t.frames.wide,
-        t.frames.orbit,
-      ]);
+      // Every frame kept is counted. (One the game takes as this is read is in the store a moment before its count.)
+      await expect
+        .poll(async () => {
+          const { frames: n, stored } = await page.evaluate(() => window.__game!.getTimelapse());
+          return [stored.wide.length - n.wide, stored.orbit.length - n.orbit];
+        })
+        .toEqual([0, 0]);
       // City history: in the top bar's More on a phone.
       if (await page.getByTestId('open-more').isVisible()) await page.getByTestId('open-more').tap();
       await page.getByTestId('open-history').tap();

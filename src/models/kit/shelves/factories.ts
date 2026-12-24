@@ -2054,7 +2054,7 @@ export const cheeseWedge = piece({
     const line: P2[] = [[-x0, z0], [x0, z0], ...inside];
     const far = Math.min(...inside.map((p) => p[1])) - 0.01;
     m.part(o.skin === 'wall_alt' ? 'wall_alt' : 'wall', o.skin, (t) =>
-      prismY(t, line, 0, o.h, { skip: (a, b) => a[1] > far && b[1] > far }),
+      prismY(t, line, 0, o.h, { open: 'start', skip: (a, b) => a[1] > far && b[1] > far }),
     );
     m.part('rind', o.rind, (t) =>
       prismY(t, [...back, ...inside.reverse()], 0, o.h + 0.16, { open: 'start' }),

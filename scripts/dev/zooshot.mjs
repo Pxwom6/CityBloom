@@ -30,7 +30,16 @@ const server = spawn(
   ],
   { stdio: 'ignore', detached: true },
 );
-await new Promise((r) => setTimeout(r, 1800));
+for (let k = 0; k < 300; k++) {
+  if (
+    await fetch(`http://127.0.0.1:${port}/`).then(
+      (r) => r.ok,
+      () => false,
+    )
+  )
+    break;
+  await new Promise((r) => setTimeout(r, 200));
+}
 const browser = await chromium.launch({
   args:
     process.env.METAL === '0'

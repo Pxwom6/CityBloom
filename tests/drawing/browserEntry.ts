@@ -21,6 +21,7 @@ export function blocksOfBuildings(blocks: number): { looks: number; bad: number;
     });
     return [m, m.far!, m.sky!];
   });
+  if (!looks.some((m) => m.turning)) throw new Error('none of these looks has a part that turns');
   let [n, bad, h] = [0, 0, 0x811c9dc5];
   const add = (a: ArrayBufferView) => {
     const words = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -37,13 +38,15 @@ export function blocksOfBuildings(blocks: number): { looks: number; bad: number;
       const yaw = [0, Math.PI / 2, -Math.PI / 2, Math.PI][n % 4]!;
       // (On a slope a lot's base goes further down: part of what the engine got wrong.)
       const foot = n % 7 ? -5 : -6.25;
-      appendModel(out, m, 100.5 + (n % 900), 10.25, 200 + (n % 700), yaw, false, undefined, n, foot);
+      // (Two in three with a row of the table of what turns, as clocks have in the city: one more loop over the look.)
+      const row = n % 3 ? 1 + (n % 5000) : 0;
+      appendModel(out, m, 100.5 + (n % 900), 10.25, 200 + (n % 700), yaw, false, undefined, n, foot, row);
     }
     const g = out.geometry();
     const pos = g.getAttribute('position').array;
     for (let i = 0; i < pos.length; i++) if (!Number.isFinite(pos[i]!)) bad++;
     // (Every number of each tenth block: a hash takes longer than the block.)
-    if (b % 10 === 9) for (const k of ['position', 'face', 'paint']) add(g.getAttribute(k).array);
+    if (b % 10 === 9) for (const k of ['position', 'face', 'paint', 'pane']) add(g.getAttribute(k).array);
   }
   return { looks: n, bad, hash: (h >>> 0).toString(16) };
 }

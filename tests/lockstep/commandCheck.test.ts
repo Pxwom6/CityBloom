@@ -63,6 +63,7 @@ const SAMPLES: Record<CommandType, Command> = {
   renameDistrict: { type: 'renameDistrict', district: 1, name: 'New Town' },
   removeDistrict: { type: 'removeDistrict', district: 1 },
   setDistrictPolicy: { type: 'setDistrictPolicy', district: 1, policy: 'heritage', on: true },
+  setPaint: { type: 'setPaint', paint: 'seaside', district: 1 },
   buildRailLink: { type: 'buildRailLink', z: 900 },
   terraform: { type: 'terraform', mode: 'level', points: [P(500, 500)], radius: 48, level: 12, stroke: 3 },
   editMap: { type: 'editMap', brush: 'raise', points: [P(500, 500)], radius: 64, strength: 1 },

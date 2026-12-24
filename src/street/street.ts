@@ -569,7 +569,8 @@ export class Street implements StreetHost {
         const side = (walker.x - p.x) * -t.z + (walker.z - p.z) * t.x > 0 ? 1 : -1;
         const off = (type.width / 2 + 0.35) * side;
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
-        heading = Math.atan2(t.z * side, t.x * side);
+        const way = netState.segments.get(road.seg)!.oneway || side;
+        heading = Math.atan2(t.z * way, t.x * way);
         if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < 7)) continue;
         const front = { x: at.x + Math.cos(heading) * 2.6, z: at.z + Math.sin(heading) * 2.6 };
         const y = walker.y;

@@ -22,6 +22,7 @@ import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
 import type { LandKind } from '../data/lands';
+import type { PaintId } from '../data/paints';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { TRAFFIC, JUNCTION } from '../data/balance';
@@ -202,8 +203,12 @@ export class ClientWorld {
   private setDistricts(d: DistrictData): void {
     this.districts = new Map(d.list.map((x) => [x.id, x]));
     this.districtCells = d.cells;
+    this.paint = d.paint ?? null;
     this.districtsVersion++;
   }
+
+  /** The paint the whole city wears (src/data/paints.ts), or null: as built. */
+  paint: PaintId | null = null;
 
   /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;

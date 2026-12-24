@@ -14,6 +14,7 @@ import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
+import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import type { Personality } from '../data/war';
 
@@ -414,6 +415,8 @@ function repairState(state: SimState): void {
     if (shore) state.shore = shore;
     else delete state.shore;
   }
+  // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
+  repairPaints(state);
 }
 
 export function stateToCanonicalJson(state: SimState): string {

@@ -251,6 +251,43 @@ describe('engines on the road', () => {
   });
 });
 
+describe('one stroke that changes a thing and then takes it away', () => {
+  /** An avenue with a street across it, both tracked, and a tram stop a few metres from where they cross. */
+  const tracks = () => {
+    const sim = newSim({ sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const c = connectPoint(sim);
+    road(sim, [c, { x: c.x + 300, z: c.z }], 'avenue');
+    road(sim, [
+      { x: c.x + 150, z: c.z - 100 },
+      { x: c.x + 150, z: c.z + 100 },
+    ]);
+    const segs = [...sim.state.net.segments.values()]
+      .filter((s) => s.type === 'avenue' || s.type === 'street')
+      .map((s) => s.id);
+    const lay = (seg: number, on: boolean, stroke: number) =>
+      expect(sim.dispatch({ type: 'setTram', seg, on, stroke }).ok).toBe(true);
+    for (const seg of segs) lay(seg, true, 1);
+    return { sim, segs, lay, stop: { x: c.x + 140, z: c.z } };
+  };
+
+  it('is undone as one: tram track taken up over a crossing with a stop beside it', () => {
+    const { sim, segs, lay, stop } = tracks();
+    expect(sim.dispatch({ type: 'placeStop', ...stop, tram: true }).ok).toBe(true);
+    const before = sim.hash();
+    // The stop goes to the next piece of track as each is taken up, and then there is none.
+    const seg = [...sim.state.transit.stops.values()][0]!.seg;
+    for (const s of [seg, ...segs.filter((x) => x !== seg)]) lay(s, false, 2);
+    expect(sim.state.transit.stops.size).toBe(0);
+    const after = sim.hash();
+    expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true });
+    expect(sim.hash()).toBe(before);
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
+    expect(sim.hash()).toBe(after);
+    checkInvariants(sim);
+  });
+});
+
 describe('the weather on a road', () => {
   it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
     for (const [then, now] of [

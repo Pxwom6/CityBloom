@@ -345,11 +345,40 @@ export function diff(pre: Capture, post: Capture): Omit<Edit, 'label' | 'tick'> 
   return { changes, treasury: post.treasury - pre.treasury, ledger, newLines, orders };
 }
 
-/** Fold a later edit into an earlier one (a zoning stroke painted over several commands). */
-export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>): void {
+/** An entity's JSON with some of its fields as they were (`b`) or as they came to be (`a`). */
+function withFields(json: string, fields: Change[], side: 'b' | 'a'): string {
+  const o = dec(json) as Record<string, unknown>;
+  for (const { f, i, [side]: v } of fields)
+    if (i !== undefined) (o[f!] as Uint8Array)[i] = v as number;
+    else if (v === null) delete o[f!];
+    else o[f!] = dec(v as string);
+  return full(snap(o));
+}
+
+/**
+ * Fold a later edit into an earlier one (a zoning stroke painted over several commands). What the stroke changed
+ * and then took away is taken away as it was before the stroke, and what it made and then changed is made as it came
+ * to be: a tram stop that hopped from road to road as the track went, and went with the last of it, was looked for
+ * where it had been, and the stroke couldn't be undone. (`asRecorded`: as `applyEdit`'s.)
+ */
+export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>, asRecorded = false): void {
   const key = (ch: Change) => `${ch.c}|${ch.id ?? ''}|${ch.f ?? ''}|${ch.i ?? ''}`;
-  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
+  const entity = (ch: Change) => `${ch.c}|${ch.id}`;
+  const made = new Map<string, Change>();
+  for (const ch of into.changes)
+    if (ch.id !== undefined && ch.f === undefined && typeof ch.a === 'string') made.set(entity(ch), ch);
+  const changes: Change[] = [];
   for (const ch of later.changes) {
+    const mine = asRecorded || ch.id === undefined ? undefined : made.get(entity(ch));
+    if (mine && ch.f !== undefined) mine.a = withFields(mine.a as string, [ch], 'a');
+    else if (!asRecorded && ch.id !== undefined && ch.f === undefined && typeof ch.b === 'string') {
+      const was = into.changes.filter((x) => x.f !== undefined && entity(x) === entity(ch));
+      if (was.length) into.changes = into.changes.filter((x) => !was.includes(x));
+      changes.push(was.length ? { ...ch, b: withFields(ch.b, was, 'b') } : ch);
+    } else changes.push(ch);
+  }
+  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
+  for (const ch of changes) {
     const n = at.get(key(ch));
     if (n === undefined) {
       at.set(key(ch), into.changes.length);

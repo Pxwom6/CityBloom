@@ -2233,7 +2233,7 @@ export class Sim {
       cmd.type === 'editMap'
         ? cmd.stroke
         : undefined;
-    if (stroke !== undefined && top?.stroke === stroke) merge(top, d);
+    if (stroke !== undefined && top?.stroke === stroke) merge(top, d, !!lifeForbids(this));
     else {
       h.undo.push({
         label: this.undoLabel(cmd),

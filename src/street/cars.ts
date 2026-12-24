@@ -13,7 +13,7 @@ import type { VehicleLights } from '../render/vehicleLights';
 import type { Stranger } from '../render/roadFlow';
 import { ToyBoat } from './boat';
 import type { ToyCar } from './car';
-import { emptyGarage, isGarageKind, VEHICLES, type Horn } from './garage';
+import { emptyGarage, isGarageKind, voiceOf, type Voice } from './garage';
 import { bodyFor, Fittings } from './garageRide';
 import type { Place } from './place';
 import { Figure } from './people';
@@ -97,9 +97,9 @@ export class OwnCar {
       : null;
   }
 
-  /** What its horn is called (`garage.ts`): whoever makes the sounds gives each a voice. */
-  get horn(): Horn {
-    return isGarageKind(this.model) ? VEHICLES[this.model].horn : 'beep';
+  /** What its horn and its motor are called (`garage.ts`): whoever makes the sounds has each. */
+  get voice(): Voice {
+    return voiceOf(this.model);
   }
 
   /** The horn: with blue lights on the roof, those too. */

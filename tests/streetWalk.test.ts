@@ -46,13 +46,15 @@ function wander(town: StreetTown, seed: number, steps: number) {
       way = roll() * Math.PI * 2;
       pace = roll() < 0.1 ? 0 : 0.3 + roll() * 0.7;
     }
-    const [px, pz] = [w.x, w.z];
+    const [px, py, pz] = [w.x, w.y, w.z];
     place.look(w.x, w.z);
     w.step(place, { x: Math.cos(way) * pace, z: Math.sin(way) * pace, jump: roll() < 0.01 }, 1 / 30);
     const d = Math.hypot(w.x - px, w.z - pz);
     gone += d;
     if (d > (WALK.run + 0.5) / 30 + 0.05) say(`leapt ${d.toFixed(2)} m`, k);
-    around.gather(place, px, pz, 1, w.y + 0.55, w.y + 1.5);
+    // (A low wall may be stepped over from the side where the ground is high, and dropped off on the other.)
+    const y = Math.max(py, w.y);
+    around.gather(place, px, pz, 1, y + 0.55, y + 1.5);
     if (around.between(px, pz, w.x, w.z)) say('through a wall', k);
     const ground = town.world.ground.h(w.x, w.z);
     if (w.y < ground - 0.05) say(`${(ground - w.y).toFixed(2)} m under the ground`, k);
@@ -120,7 +122,7 @@ function overlap(a: Stranger, b: Stranger, slack: number): boolean {
 const SEDAN = { half: 2.2, wide: 0.88, axle: 1.35 };
 
 /** Somebody who drives a car as wildly as `wander` walks, among the town's own traffic. */
-function joyride(town: StreetTown, seed: number, steps: number) {
+function joyride(town: StreetTown, seed: number, steps: number, forward = false) {
   const place = new CityPlace(town.city);
   const car = new ToyCar(SEDAN);
   const roll = dice(seed);
@@ -137,6 +139,8 @@ function joyride(town: StreetTown, seed: number, steps: number) {
   let still = 0;
   let met = 0;
   let escape = -1;
+  let last = { x: 0, z: 0 };
+  let held = 0;
   for (let k = 0; k < steps; k++) {
     if (k % 1500 === 0) {
       const path = tour(town.world, { seed: seed + k, length: 200, by: 'lane' });
@@ -144,16 +148,23 @@ function joyride(town: StreetTown, seed: number, steps: number) {
         const p = along(path, m);
         return town.flow.movers.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 9);
       };
-      const t = along(path, [...Array(60).keys()].map((n) => 4 + n * 3).find(clear) ?? 4);
+      // (Room to set it down: the town is let go on until there is some.)
+      const spots = [...Array(60).keys()].map((n) => 4 + n * 3);
+      for (let n = 0; n < 200 && !spots.some(clear); n++) town.step(1);
+      const t = along(path, spots.find(clear) ?? 4);
       place.look(t.x, t.z);
       car.put(place, t.x, t.z, t.y + 3, t.heading);
     }
-    if (still > 20 && escape < k) {
+    if (forward) {
+      // A thumb that only ever pushes on, and steers now and then.
+      [go, brake] = [1, 0];
+      if (k % 25 === 0) steer = roll() < 0.6 ? 0 : (roll() * 2 - 1) ** 3;
+    } else if (still > 20 && escape < k) {
       // Up against something: back out of it for a second and a bit with the wheel over, as anybody would.
       escape = k + 36;
       [go, brake, steer] = go ? [0, 1, roll() < 0.5 ? -1 : 1] : [1, 0, roll() * 2 - 1];
     }
-    if (k % 20 === 0 && k > escape) {
+    if (!forward && k % 20 === 0 && k > escape) {
       const d = roll();
       [go, brake] = d < 0.72 ? [1, 0] : d < 0.92 ? [0, 1] : [0, 0];
       steer = roll() < 0.4 ? 0 : (roll() * 2 - 1) ** 3;
@@ -178,14 +189,40 @@ function joyride(town: StreetTown, seed: number, steps: number) {
       if (Math.abs(m.y - car.y) < 2 && overlap(me, { ...m, wide: 0.85 }, 0.45)) say(`in a ${m.kind}`, k);
     }
     still = d < 0.01 ? still + 1 : 0;
+    // Held up by something for this long is stuck, whatever else it does there.
+    if (k % 150 === 0) {
+      if (forward && k % 1500 && Math.hypot(car.x - last.x, car.z - last.z) < 0.5) held++;
+      last = { x: car.x, z: car.z };
+    }
     if (still > 30 * 10) {
       say('stuck', k);
       still = 0;
     }
   }
   town.flow.strangers.length = 0;
-  return { gone, top, met, trouble };
+  return { gone, top, met, trouble, held };
 }
+
+describe('what is underfoot', () => {
+  for (const [file, seed] of TOWNS)
+    it(`${file}: on a pavement they stand on the pavement as it is drawn, not in the ground under it`, async () => {
+      const town = await streetTown(file);
+      const place = new CityPlace(town.city);
+      const path = tour(town.world, { seed, length: 600, by: 'foot' });
+      let on = 0;
+      for (let m = 20; m < 600; m += 10) {
+        const p = along(path, m);
+        place.look(p.x, p.z);
+        const walker = new Walker();
+        if (!walker.put(place, p.x, p.z, p.y + 3, 0)) continue;
+        // (`roadHeight` is what the game lays people and cars on; the ground is a third of a metre lower.)
+        const ground = town.world.ground.h(walker.x, walker.z);
+        if (walker.y > ground + 0.12) on++;
+        else if (town.roads.onRoad(walker.x, walker.z, 0)) expect(walker.y - ground).toBeGreaterThan(0.12);
+      }
+      expect(on).toBeGreaterThan(40);
+    }, 120_000);
+});
 
 describe('at the wheel in real towns', () => {
   for (const [file, seed] of TOWNS)
@@ -197,5 +234,15 @@ describe('at the wheel in real towns', () => {
       expect(trouble).toEqual([]);
       // (That it drove about at all: this driver covers 1,600 m in an empty town, so wildly does it steer.)
       expect(gone).toBeGreaterThan(1200);
+    }, 240_000);
+
+  // Nobody who holds a phone thinks of reverse first: the pedal alone gets a car out of anything.
+  for (const [file, seed] of TOWNS)
+    it(`${file}: gets away from whatever it runs into with the pedal alone`, async () => {
+      const town = await streetTown(file);
+      const { gone, trouble, held } = joyride(town, seed + 1, 6000, true);
+      console.log(file, 'pedal alone: m', Math.round(gone), 'five seconds in one spot', held, 'of 40');
+      expect(trouble).toEqual([]);
+      expect(held).toBeLessThanOrEqual(4);
     }, 240_000);
 });

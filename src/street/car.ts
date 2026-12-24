@@ -33,6 +33,17 @@ export const DRIVE = {
   straighten: 0.55,
   /** How soon the car goes the way it points (s): its weight. */
   weight: 0.09,
+  /**
+   * Nose against a wall with the pedal down, it works its way round (radians a second) after so long (s): a thumb
+   * that only ever pushes forward is never stuck.
+   */
+  shuffle: 1.7,
+  patience: 0.12,
+  /** Getting less far than this (m) is getting nowhere. */
+  stir: 0.3,
+  /** Turning on the spot hasn't done it (s): it rolls back a little by itself, so long and so fast, and tries again. */
+  jammed: 1.3,
+  roll: { for: 0.75, v: 3.2 },
   step: 0.42,
   dt: 1 / 60,
 };
@@ -87,6 +98,18 @@ export class ToyCar {
   /** Which way it goes, a moment behind the way it points. */
   protected way = 0;
   private wasBack = false;
+  /**
+   * How long it has been pushing at something without getting anywhere (s), where that was and when it last touched it;
+   * which way it works round it (0: not chosen), and for how long that way has been shut too.
+   */
+  private pinned = 0;
+  private readonly from = { x: 0, z: 0 };
+  private touched = 1;
+  private side = 0;
+  private swung = 0;
+  /** Rolling back out of a corner by itself, for so much longer (s). */
+  private rolling = 0;
+  protected readonly wall = { x: 0, z: 0 };
   protected readonly around = new Around();
   protected readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
@@ -102,6 +125,9 @@ export class ToyCar {
     this.heading = this.way = heading;
     this.v = v;
     this.wheel = this.dip = this.lean = 0;
+    this.pinned = this.side = this.swung = this.rolling = 0;
+    this.from.x = x;
+    this.from.z = z;
     this.y = place.floor(x, z, up) ?? 0;
     this.settle(place, 1);
   }
@@ -129,8 +155,14 @@ export class ToyCar {
     const D = this.feel;
     const was = this.v;
     const top = this.rough ? D.offRoad : (this.top * D.top) / DRIVE.top;
+    if (this.rolling > 0) {
+      this.rolling = ask.go > 0.05 ? this.rolling - dt : 0;
+      this.v = this.rolling > 0 ? Math.max(-D.roll.v, this.v - D.pull * dt) : 0;
+      const turn = -this.side * Math.min(1, dt / D.over);
+      this.wheel = Math.max(-1, Math.min(1, this.wheel + turn));
+    }
     // Brake first, then back: a new press of the brake from a standstill reverses.
-    if (ask.brake > 0.05 && ask.go <= 0.05) {
+    else if (ask.brake > 0.05 && ask.go <= 0.05) {
       if (this.v > 0.3 && !this.wasBack) this.v = Math.max(0, this.v - D.brake * ask.brake * dt);
       else {
         this.wasBack = true;
@@ -151,9 +183,11 @@ export class ToyCar {
     if (this.v > top) this.v = Math.max(top, this.v - 14 * dt);
 
     const aim = Math.max(-1, Math.min(1, ask.steer));
-    const back = Math.abs(aim) < Math.abs(this.wheel) || aim * this.wheel < 0;
-    const turn = dt / (back ? D.centre : D.over);
-    this.wheel += Math.max(-turn, Math.min(turn, aim - this.wheel));
+    if (this.rolling <= 0) {
+      const back = Math.abs(aim) < Math.abs(this.wheel) || aim * this.wheel < 0;
+      const turn = dt / (back ? D.centre : D.over);
+      this.wheel += Math.max(-turn, Math.min(turn, aim - this.wheel));
+    }
     const rate = this.turnRate() * this.wheel * Math.sign(this.v);
     this.heading = wrap(this.heading + rate * dt);
     if (this.v > 0) this.v = Math.max(0, this.v - D.scrub * Math.abs(this.wheel) * (this.v / D.top) * dt);
@@ -166,7 +200,20 @@ export class ToyCar {
     this.way = wrap(this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)));
 
     const gone = this.v * dt;
-    if (gone) this.go(place, Math.cos(this.way) * gone, Math.sin(this.way) * gone);
+    this.touched += dt;
+    if (gone && this.go(place, Math.cos(this.way) * gone, Math.sin(this.way) * gone)) this.touched = 0;
+    if ((this.x - this.from.x) ** 2 + (this.z - this.from.z) ** 2 > D.stir ** 2 || !(ask.go || ask.brake)) {
+      this.pinned = 0;
+      this.from.x = this.x;
+      this.from.z = this.z;
+    } else if (this.touched < 0.1) this.pinned += dt;
+    if (this.rolling > 0) this.pinned = 0;
+    else if (this.pinned > D.jammed && !this.wasBack) {
+      this.rolling = D.roll.for;
+      this.pinned = 0;
+      this.side ||= 1;
+    } else if (this.pinned > D.patience) this.shuffle(place, aim, dt);
+    else if (!this.pinned && this.v > 2) this.side = this.swung = 0;
     this.settle(place, 1 - Math.exp(-dt / 0.06));
 
     const ease = 1 - Math.exp(-dt / 0.12);
@@ -174,8 +221,45 @@ export class ToyCar {
     this.lean += ((rate * this.v) / D.grip) * 0.07 * ease - this.lean * ease;
   }
 
+  /** Turn it where it stands, towards the way the thumb asks or the way that is more nearly along the wall. */
+  protected shuffle(place: Place, aim: number, dt: number): void {
+    const back = this.wasBack ? -1 : 1;
+    if (Math.abs(aim) > 0.15) this.side = Math.sign(aim) * back;
+    else if (!this.side) {
+      // Which of the wall's two ways is nearer to where it is going; square on, to the right.
+      const across = Math.cos(this.way) * this.wall.z - Math.sin(this.way) * this.wall.x;
+      this.side = across * back < -0.05 ? -1 : 1;
+    }
+    const { half, wide } = this.size;
+    const reach = Math.max(0.1, half - wide);
+    const was = this.heading;
+    const next = was + this.side * DRIVE.shuffle * dt;
+    const ends: number[] = [];
+    this.around.gather(place, this.x, this.z, half + 0.4, this.y + DRIVE.step, this.y + 1.4);
+    for (const end of [reach, -reach]) {
+      const [c, s] = [Math.cos(was) * end, Math.sin(was) * end];
+      const at = { x: this.x + c, z: this.z + s };
+      slide(this.around, at, Math.cos(next) * end - c, Math.sin(next) * end - s, wide, this.to);
+      ends.push(this.to.x, this.to.z);
+    }
+    const [ax, az, bx, bz] = ends as [number, number, number, number];
+    const heading = Math.atan2(az - bz, ax - bx);
+    const turned = Math.abs(wrap(heading - was));
+    this.x = (ax + bx) / 2;
+    this.z = (az + bz) / 2;
+    this.way = wrap(this.way + wrap(heading - was));
+    this.heading = heading;
+    this.wheel += (this.side * back - this.wheel) * Math.min(1, dt / 0.1);
+    // Jammed this way too (between a wall and a tree): the other way, then.
+    this.swung = turned < DRIVE.shuffle * dt * 0.25 ? this.swung + dt : 0;
+    if (this.swung > 0.35 && Math.abs(aim) <= 0.15) {
+      this.side = -this.side;
+      this.swung = 0;
+    }
+  }
+
   /** Move it, its two ends each kept out of the walls, so that it swings round what it catches on. */
-  protected go(place: Place, dx: number, dz: number): void {
+  protected go(place: Place, dx: number, dz: number): boolean {
     const { half, wide } = this.size;
     const reach = Math.max(0.1, half - wide);
     const far = Math.sqrt(dx * dx + dz * dz);
@@ -190,11 +274,14 @@ export class ToyCar {
     let x = (ax + to.x) / 2;
     let z = (az + to.z) / 2;
     let heading = this.heading;
+    let met = hit;
     if (hit) {
       heading = Math.atan2(az - to.z, ax - to.x);
       const nx = nax + to.nx;
       const nz = naz + to.nz;
       const n = Math.sqrt(nx * nx + nz * nz) || 1;
+      this.wall.x = nx / n;
+      this.wall.z = nz / n;
       // What was going into the wall is lost, and a little of it comes back: a toy's bump.
       const into = -(Math.cos(this.way) * nx + Math.sin(this.way) * nz) / n;
       const v = Math.abs(this.v) * Math.max(0, into * Math.sign(this.v));
@@ -205,6 +292,9 @@ export class ToyCar {
       // The water's edge: it stops there, and backs away from it.
       if (Math.abs(this.v) > 1.2) this.bumped = Math.max(this.bumped, Math.abs(this.v) * 0.6);
       this.v *= -0.15;
+      met = true;
+      this.wall.x = -Math.cos(this.way);
+      this.wall.z = -Math.sin(this.way);
       ({ x, z } = this);
       heading = this.heading;
     }
@@ -212,6 +302,7 @@ export class ToyCar {
     this.z = z;
     this.way = wrap(this.way + wrap(heading - this.heading));
     this.heading = heading;
+    return met;
   }
 
   /** Would a wheel stand in the water, where none does now? */
@@ -236,6 +327,6 @@ export class ToyCar {
     // Down hill it follows the ground; off a kerb or an edge it drops, no faster than it would fall.
     this.y = y < this.y - 0.6 ? this.y - 0.22 : this.y + (y - this.y) * Math.max(ease, 0.35);
     this.pitch += (Math.atan2((fl + fr - bl - br) / 2, 2 * axle) - this.pitch) * ease;
-    this.roll += (Math.atan2((fr + br - fl - bl) / 2, 2 * w) - this.roll) * ease;
+    this.roll += (Math.atan2((fl + bl - fr - br) / 2, 2 * w) - this.roll) * ease;
   }
 }

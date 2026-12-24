@@ -70,27 +70,39 @@ const RECIPES: Record<GarageKind, Recipe> = {
   ...{ scooter, bus, tram, tramMiddle, motorboat, rowboat },
 };
 
-/** What its horn is called: whoever makes the sounds gives each a voice. */
+/** Horns and motors by the names the street's sounds have for them (docs/plans/street-sounds.md). */
 export type Horn =
-  | 'toot'
-  | 'beep'
-  | 'honk'
-  | 'parp'
-  | 'moo'
-  | 'siren'
-  | 'blast'
-  | 'jingle'
-  | 'dingdong'
-  | 'bell'
-  | 'ahoy'
-  | 'quack';
+  | 'hornCar'
+  | 'hornTaxi'
+  | 'hornVan'
+  | 'hornBus'
+  | 'hornFire'
+  | 'hornTram'
+  | 'hornBoat'
+  | 'hornScooter';
+export type Engine =
+  | 'engineCar'
+  | 'engineTaxi'
+  | 'engineVan'
+  | 'engineBus'
+  | 'engineFire'
+  | 'engineTram'
+  | 'engineBoat'
+  | 'engineScooter';
+
+/** What one sounds like: its horn and how high (1: as it is), and its motor, if it has one. */
+export interface Voice {
+  horn: Horn;
+  pitch: number;
+  engine: Engine | null;
+}
 
 export interface Vehicle {
   /** What it is called on a button or a sign. */
   name: string;
   /** On what it goes: `road` anywhere a car can, `rails`, `water`. */
   on: 'road' | 'rails' | 'water';
-  horn: Horn;
+  voice: Voice;
   /** Its paint, if nobody chose one. */
   colour: string;
   /** How it drives, where that isn't as `DRIVE` has it (`car.ts`). */
@@ -103,85 +115,94 @@ export interface Vehicle {
   legs?: number;
 }
 
+const voice = (horn: Horn, pitch: number, engine: Engine | null): Voice => ({ horn, pitch, engine });
+
 export const VEHICLES: Record<GarageKind, Vehicle> = {
   bubble: {
-    ...{ name: 'Wind-up car', on: 'road', horn: 'toot', colour: '#59b8a9', sway: 1.5, view: { back: 5.4, up: 1.6 } },
+    ...{ name: 'Wind-up car', on: 'road', voice: voice('hornScooter', 1.25, 'engineScooter'), colour: '#59b8a9', sway: 1.5, view: { back: 5.4, up: 1.6 } },
     // Light, and round a corner before you have thought of it; it isn't fast.
     feel: { top: 19, back: 8, pull: 13.5, tight: 3.2, grip: 16, over: 0.16, weight: 0.05 },
   },
   estate: {
-    ...{ name: 'Holiday car', on: 'road', horn: 'beep', colour: '#5f8f4e', sway: 1.7, view: { back: 7, up: 2.2 } },
+    ...{ name: 'Holiday car', on: 'road', voice: voice('hornCar', 0.9, 'engineCar'), colour: '#5f8f4e', sway: 1.7, view: { back: 7, up: 2.2 } },
     feel: { top: 23, pull: 10, brake: 22, tight: 5, grip: 12, over: 0.26, weight: 0.14 },
   },
   cabrio: {
-    ...{ name: 'Open-top', on: 'road', horn: 'parp', colour: '#4fa3d8', sway: 0.8, view: { back: 6, up: 1.6 } },
+    ...{ name: 'Open-top', on: 'road', voice: voice('hornCar', 1.2, 'engineCar'), colour: '#4fa3d8', sway: 0.8, view: { back: 6, up: 1.6 } },
     feel: { top: 28, pull: 15, grip: 17, over: 0.19, weight: 0.07 },
   },
   pickup: {
-    ...{ name: 'Pickup', on: 'road', horn: 'moo', colour: '#c8553d', sway: 1.5, view: { back: 7.2, up: 2.2 } },
+    ...{ name: 'Pickup', on: 'road', voice: voice('hornVan', 0.8, 'engineVan'), colour: '#c8553d', sway: 1.5, view: { back: 7.2, up: 2.2 } },
     // The one for the fields.
     feel: { top: 24, offRoad: 18, pull: 12, tight: 5.2, grip: 13, weight: 0.12 },
   },
   taxi: {
-    ...{ name: 'Taxi', on: 'road', horn: 'beep', colour: '#f2b81c', sway: 1.2, view: { back: 6.6, up: 2 } },
+    ...{ name: 'Taxi', on: 'road', voice: voice('hornTaxi', 1, 'engineTaxi'), colour: '#f2b81c', sway: 1.2, view: { back: 6.6, up: 2 } },
     feel: { top: 26, pull: 14, tight: 4.4, grip: 15.5 },
   },
   police: {
-    ...{ name: 'Police car', on: 'road', horn: 'siren', colour: '#f2f4f7', sway: 0.8, view: { back: 6.5, up: 1.85 } },
+    ...{ name: 'Police car', on: 'road', voice: voice('hornCar', 1.1, 'engineCar'), colour: '#f2f4f7', sway: 0.8, view: { back: 6.5, up: 1.85 } },
     feel: { top: 29, pull: 15.5, brake: 28, grip: 17.5, over: 0.19, weight: 0.07 },
   },
   fire: {
-    ...{ name: 'Fire engine', on: 'road', horn: 'siren', colour: '#d0342c', sway: 1.4, view: { back: 10.4, up: 3.1 } },
+    ...{ name: 'Fire engine', on: 'road', voice: voice('hornFire', 1, 'engineFire'), colour: '#d0342c', sway: 1.4, view: { back: 10.4, up: 3.1 } },
     feel: { top: 22, offRoad: 9, back: 5, pull: 8.5, brake: 20, tight: 7.4, grip: 10.5, over: 0.34, centre: 0.2, weight: 0.17 },
   },
   ambulance: {
-    ...{ name: 'Ambulance', on: 'road', horn: 'siren', colour: '#f4f4f2', sway: 1.5, view: { back: 8.4, up: 2.7 } },
+    ...{ name: 'Ambulance', on: 'road', voice: voice('hornFire', 1.25, 'engineVan'), colour: '#f4f4f2', sway: 1.5, view: { back: 8.4, up: 2.7 } },
     feel: { top: 26, back: 6, pull: 11.5, brake: 23, tight: 5.8, grip: 12.5, over: 0.26, weight: 0.13 },
   },
   garbage: {
-    ...{ name: 'Dustcart', on: 'road', horn: 'blast', colour: '#3f8f4f', sway: 1.6, view: { back: 9.8, up: 3 } },
+    ...{ name: 'Dustcart', on: 'road', voice: voice('hornBus', 0.8, 'engineBus'), colour: '#3f8f4f', sway: 1.6, view: { back: 9.8, up: 3 } },
     feel: { top: 17, offRoad: 8, back: 5, pull: 7, brake: 18, tight: 7, grip: 9, over: 0.38, centre: 0.22, weight: 0.2 },
   },
   plough: {
-    ...{ name: 'Snow plough', on: 'road', horn: 'blast', colour: '#e8792a', sway: 1.3, view: { back: 9.8, up: 3 } },
+    ...{ name: 'Snow plough', on: 'road', voice: voice('hornBus', 0.9, 'engineBus'), colour: '#e8792a', sway: 1.3, view: { back: 9.8, up: 3 } },
     feel: { top: 16, offRoad: 13, back: 5, pull: 7.5, brake: 18, tight: 7, grip: 9.5, over: 0.38, centre: 0.22, weight: 0.2 },
   },
   delivery: {
-    ...{ name: 'Parcel van', on: 'road', horn: 'honk', colour: '#2f8f9d', sway: 1.6, view: { back: 7.8, up: 2.6 } },
+    ...{ name: 'Parcel van', on: 'road', voice: voice('hornVan', 1, 'engineVan'), colour: '#2f8f9d', sway: 1.6, view: { back: 7.8, up: 2.6 } },
     feel: { top: 23, pull: 11, brake: 23, tight: 5.2, grip: 12.5, over: 0.25, weight: 0.12 },
   },
   icecream: {
-    ...{ name: 'Ice cream van', on: 'road', horn: 'jingle', colour: '#f7a8c4', sway: 2, view: { back: 7.8, up: 2.7 } },
+    ...{ name: 'Ice cream van', on: 'road', voice: voice('hornVan', 1.5, 'engineVan'), colour: '#f7a8c4', sway: 2, view: { back: 7.8, up: 2.7 } },
     feel: { top: 16, pull: 8, brake: 19, tight: 5.2, grip: 10, over: 0.28, weight: 0.15 },
   },
   scooter: {
-    ...{ name: 'Scooter', on: 'road', horn: 'toot', colour: '#7ec8a0', sway: -6, view: { back: 4.6, up: 1.5 }, legs: 0.86 },
+    ...{ name: 'Scooter', on: 'road', voice: voice('hornScooter', 1, 'engineScooter'), colour: '#7ec8a0', sway: -6, view: { back: 4.6, up: 1.5 }, legs: 0.86 },
     feel: { top: 18, offRoad: 12, back: 3, pull: 11, brake: 22, tight: 2.5, grip: 14, over: 0.15, centre: 0.12, weight: 0.05 },
   },
   bus: {
-    ...{ name: 'Bus', on: 'road', horn: 'dingdong', colour: '#f2b31b', sway: 1.9, view: { back: 13, up: 3.4 } },
+    ...{ name: 'Bus', on: 'road', voice: voice('hornBus', 1, 'engineBus'), colour: '#f2b31b', sway: 1.9, view: { back: 13, up: 3.4 } },
     // Gently, there are people standing.
     feel: { top: 19, offRoad: 7, back: 4, pull: 5.6, brake: 14, coast: 2, tight: 9.6, grip: 7.6, over: 0.42, centre: 0.26, weight: 0.12, scrub: 4 },
   },
   tram: {
-    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
+    ...{ name: 'Tram', on: 'rails', voice: voice('hornTram', 1, 'engineTram'), colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
     feel: {},
   },
   tramMiddle: {
-    ...{ name: 'Tram', on: 'rails', horn: 'bell', colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
+    ...{ name: 'Tram', on: 'rails', voice: voice('hornTram', 1, 'engineTram'), colour: '#efe6cf', sway: 1, view: { back: 7.4, up: 3.5 } },
     feel: {},
   },
   motorboat: {
-    ...{ name: 'Motor boat', on: 'water', horn: 'ahoy', colour: '#c9423a', sway: 1, view: { back: 8.4, up: 2.4 } },
+    ...{ name: 'Motor boat', on: 'water', voice: voice('hornBoat', 1, 'engineBoat'), colour: '#c9423a', sway: 1, view: { back: 8.4, up: 2.4 } },
     feel: {},
   },
   rowboat: {
-    ...{ name: 'Rowing boat', on: 'water', horn: 'quack', colour: '#2b6f8f', sway: 1, view: { back: 6.4, up: 2 } },
+    ...{ name: 'Rowing boat', on: 'water', voice: voice('hornBoat', 1.5, null), colour: '#2b6f8f', sway: 1, view: { back: 6.4, up: 2 } },
     feel: {},
   },
 };
 
 export const isGarageKind = (kind: string): kind is GarageKind => (GARAGE_KINDS as readonly string[]).includes(kind);
+
+/** The four everyday ones have voices too. */
+export function voiceOf(kind: string): Voice {
+  if (isGarageKind(kind)) return VEHICLES[kind].voice;
+  if (kind === 'truck') return voice('hornBus', 1.1, 'engineBus');
+  return kind === 'van' ? voice('hornVan', 1, 'engineVan') : voice('hornCar', 1, 'engineCar');
+}
 
 // Shapes ---------------------------------------------------------------------------------------------
 

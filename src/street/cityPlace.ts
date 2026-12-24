@@ -46,7 +46,11 @@ const BULK: Record<Mover['kind'], { wide: number; tall: number }> = {
 const shapes = new WeakMap<object, Solid>();
 export function solidOf(of: ModelData | Float32Array): Solid {
   let s = shapes.get(of);
-  if (!s) shapes.set(of, (s = new Solid(of instanceof Float32Array ? of : of.pos)));
+  if (!s) {
+    // (Roads and what stands along them are laid at the land's own heights: there is no top to them.)
+    s = of instanceof Float32Array ? new Solid(of, { top: Infinity }) : new Solid(of.pos);
+    shapes.set(of, s);
+  }
   return s;
 }
 

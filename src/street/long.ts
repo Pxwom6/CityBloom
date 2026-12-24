@@ -51,7 +51,18 @@ export class LongCar extends ToyCar {
     return d;
   }
 
-  protected override go(place: Place, dx: number, dz: number): void {
+  /** Working its way round what it is up against, all of it has to have room. */
+  protected override shuffle(place: Place, aim: number, dt: number): void {
+    const { was } = this;
+    super.shuffle(place, aim, dt);
+    this.around.gather(place, this.x, this.z, this.size.half + 0.6, this.y + this.feel.step, this.y + 1.4);
+    if (this.tight(this.x, this.z, this.heading) < this.tight(was.x, was.z, was.heading) - 1e-4) {
+      this.way += was.heading - this.heading;
+      Object.assign(this, was);
+    } else this.remember();
+  }
+
+  protected override go(place: Place, dx: number, dz: number): boolean {
     const { half, wide } = this.size;
     const { rounds, spots, around } = this;
     const far = Math.sqrt(dx * dx + dz * dz);
@@ -60,6 +71,7 @@ export class LongCar extends ToyCar {
     let [mx, mz] = [dx, dz];
     let [nx, nz] = [0, 0];
     let hit = false;
+    let wet = false;
     // Each round slides along what it meets, and the whole is laid as near to where they came as it will go; again,
     // until they agree.
     for (let turn = 0; turn < 4; turn++) {
@@ -91,6 +103,8 @@ export class LongCar extends ToyCar {
     }
     if (hit) {
       const n = Math.sqrt(nx * nx + nz * nz) || 1;
+      this.wall.x = nx / n;
+      this.wall.z = nz / n;
       const into = -(Math.cos(this.way) * nx + Math.sin(this.way) * nz) / n;
       const v = Math.abs(this.v) * Math.max(0, into * Math.sign(this.v));
       if (v > 1.2) this.bumped = Math.max(this.bumped, v);
@@ -106,6 +120,9 @@ export class LongCar extends ToyCar {
     if (place.floor(x, z, this.y + this.feel.step) === null || this.wet(place, x, z, heading)) {
       if (Math.abs(this.v) > 1.2) this.bumped = Math.max(this.bumped, Math.abs(this.v) * 0.6);
       this.v *= -0.15;
+      wet = true;
+      this.wall.x = -Math.cos(this.way);
+      this.wall.z = -Math.sin(this.way);
       ({ x, z, heading } = this.was);
     }
     this.x = x;
@@ -113,5 +130,6 @@ export class LongCar extends ToyCar {
     this.way += heading - this.heading;
     this.heading = heading;
     this.remember();
+    return hit || wet;
   }
 }

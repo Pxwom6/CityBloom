@@ -330,6 +330,11 @@ function Bankrupt() {
           its finances.
         </p>
         <div class="modal-actions">
+          {game.scoreToPost && (
+            <button class="btn" data-testid="bankrupt-post" onClick={() => game.openChallengeEnd()}>
+              Post score
+            </button>
+          )}
           <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
             Load a saved city
           </button>

@@ -146,7 +146,15 @@ import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
 import { seasonNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
-import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
+import {
+  boardOpen,
+  ChallengeClient,
+  keepBest,
+  keepPosted,
+  loadGroups,
+  type ChallengeNow,
+  type PostReply,
+} from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
 import { keepOwnName, keptOwnName, ownName, sideName } from './client/sideNames';
@@ -2805,6 +2813,8 @@ export class Game {
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // Kept as it ended, so the score can still be posted another day.
+          if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
@@ -3017,12 +3027,34 @@ export class Game {
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
+      if (reply.ok && run) keepPosted(def.week, run.score);
     } catch (e) {
       reply = fail(e instanceof Error ? e.message : String(e));
     }
     this.challengePost = { busy: false, reply };
     this.notify();
     return reply;
+  }
+
+  /** This city's weekly challenge is over, and the board would still take its score. */
+  get scoreToPost(): boolean {
+    const ch = this.world.stats.scenario?.challenge;
+    return (
+      !!ch?.final && !!this.challengeDef && !this.watchingRun && this.challenges.online && boardOpen(ch.week)
+    );
+  }
+
+  /**
+   * A weekly challenge's end card again, which is where its score is posted from. It comes by itself once, as
+   * the challenge ends, and there was no way back to it.
+   */
+  openChallengeEnd(): void {
+    const sc = this.world.stats.scenario;
+    if (!sc || !this.scoreToPost) return;
+    const { stars, reason } = sc;
+    this.scenarioEnd = { won: sc.status === 'won', stars, reason, months: sc.monthsTaken };
+    if (!this.net) this.setSpeed(0);
+    this.drawNow();
   }
 
   /** Watching a run (M44): straight to its end, or back to watching it play. */

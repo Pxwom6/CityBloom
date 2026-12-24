@@ -683,6 +683,8 @@ async function boot(): Promise<void> {
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;
+    // A finished weekly challenge whose score is still to be posted (the challenge screen's button).
+    if (save && params.get('post') === '1') game.openChallengeEnd();
     if (scenario && save) {
       const r = await game.dispatch({ type: 'startScenario', id: scenario.id });
       if (r.ok) game.scenarioBrief = true;

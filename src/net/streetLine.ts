@@ -13,7 +13,12 @@ import type { RoomSession } from './session';
 
 export type { StreetPerson };
 /** What is heard of the street. `gone`: the line dropped, and nothing said before it counts. */
-export type StreetWord = StreetNews | { t: 'cheer'; from: number; e: number } | { t: 'gone' };
+export type StreetWord =
+  | StreetNews
+  | { t: 'cheer'; from: number; e: number }
+  /** The region's own words for the player (`relay/regionStreet.ts`). */
+  | { t: 'notice'; text: string }
+  | { t: 'gone' };
 
 /**
  * What has been heard so far: each friend's last word and the game, for whoever starts to listen later (the part that
@@ -207,6 +212,7 @@ export class VisitLine extends RegionEnd implements StreetLine {
           this.tries = 0;
           this.say({ t: 'stin', city: this.city });
         } else if (m.t === 'error') this.wanted = false;
+        else if (m.t === 'notice') this.box.hear({ t: 'notice', text: m.text });
         else this.take(m);
       };
       link.onclose = () => this.again();

@@ -38,7 +38,8 @@ export type RegionStreetMsg = StreetMsg | { t: 'stin'; city: number } | { t: 'ch
 export type RegionStreetNews =
   | StreetNews
   | { t: 'stwho'; city: number; you: number; list: StreetPerson[] }
-  | { t: 'cheer'; from: number; e: number };
+  | { t: 'cheer'; from: number; e: number }
+  | { t: 'notice'; text: string };
 
 /** Visitors in one city's street at once: with its own player, as many as a shared city has. */
 const MOST = MAX_PLAYERS - 1;
@@ -64,6 +65,8 @@ export interface StreetConnState {
   visit?: Visit;
   walk?: TokenBucket;
   cheered?: number;
+  /** An older page has been told that somebody walks about in its city. */
+  told?: boolean;
 }
 
 export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
@@ -162,6 +165,22 @@ export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
     conn.bindVisit?.(st.visit);
     this.who(city);
     this.desk(city)?.came(id);
+    this.missed(conn, city, st.visit.name, own.name);
+  }
+
+  /** Whose city it is, on a page from before the street: told what they are missing (once), and so is the visitor. */
+  private missed(conn: C, city: number, visitor: string, owner: string): void {
+    const theirs = [...this.conns()].filter(([, s]) => s.slot === city);
+    if (!theirs.length || theirs.some(([, s]) => s.v >= STREET_PROTOCOL)) return;
+    conn.send({ t: 'notice', text: `${owner} is here too, but has to reload to see you` });
+    for (const [c, s] of theirs) {
+      if (s.told) continue;
+      s.told = true;
+      c.send({
+        t: 'notice',
+        text: `${visitor} is walking about in your city. Reload Citybloom to see them there and go down to say hello: this page is from before that`,
+      });
+    }
   }
 
   /** Everybody in a city's street is told who else is. */

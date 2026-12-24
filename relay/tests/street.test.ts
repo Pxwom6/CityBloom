@@ -417,14 +417,21 @@ describe('a friend’s city in a region', () => {
     sam.say({ t: 'st', s: at(5, 5) });
     expect(of(ben, 'st')).toHaveLength(1);
     expect(of(ada, 'st')).toHaveLength(0);
-    // An older page has a city there, and hears nothing it wouldn't know.
+    // An older page has a city there: it hears nothing it wouldn't know, and is told once what it is missing. The
+    // visitor hears why whose city it is doesn't answer.
     const old = page('Old', { v: STREET_PROTOCOL - 1 });
     old.got.length = 0;
     const kit = page('Kit', { visitor: true });
-    kit.say({ t: 'stin', city: 3 });
+    for (const city of [3, 2, 3]) kit.say({ t: 'stin', city });
     kit.say({ t: 'st', s: at(1, 1) });
     expect(who(kit)!.list.map((p) => p.name)).toEqual(['Kit']);
-    expect(old.got).toEqual([]);
+    expect(old.got).toEqual([
+      { t: 'notice', text: expect.stringMatching(/^Kit is walking about in your city. Reload/) as string },
+    ]);
+    expect(of(kit, 'notice')[0]).toEqual({
+      t: 'notice',
+      text: 'Old is here too, but has to reload to see you',
+    });
   });
 
   it('a flood of it leaves the region’s own business its room, and a city reports as ever', () => {

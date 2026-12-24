@@ -167,6 +167,8 @@ describe('a page of another version (City Life took the protocol to 10)', () => 
     expect(PROTOCOL_VERSION).toBe(STREET_PROTOCOL);
     for (const v of [OLD, LIFE_PROTOCOL, PROTOCOL_VERSION - 1])
       expect(why(join('Old', 1, { v }))).toMatch(/newer version of Citybloom: reload to update/);
+    // And what they are missing, in plain words.
+    expect(why(join('Old', 1, { v: 11 }))).toMatch(/New in it: meet your friends down in the street/);
     expect(why(join('New', 1, { v: PROTOCOL_VERSION + 1 }))).toMatch(/newer .* than the server: try again/);
     // A friend's own page keeps a peer-to-peer room: it is theirs that must be reloaded.
     expect(versionWords('city', false, 'p2p')).toMatch(/ask them to reload the page and invite you again/);

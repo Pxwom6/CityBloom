@@ -113,6 +113,13 @@ const goUp = async (p) => {
   await p.waitForFunction(() => !window.__game.street.now(), null, { timeout: 30_000 });
 };
 const put = (p, x, z, h) => p.evaluate(([x, z, h]) => window.__game.street.put(x, z, h), [x, z, h]);
+/** F calls a car if there is none by them; then it hops in. */
+const hopIn = async (p) => {
+  if ((await p.evaluate(() => window.__game.street.now().act)) === 'call') await p.keyboard.press('f');
+  await p.waitForFunction(() => window.__game.street.now()?.act === 'in', null, { timeout: 20_000 });
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => window.__game.street.now()?.doing === 'drive', null, { timeout: 20_000 });
+};
 const hour = (p, h) =>
   p.evaluate(async (h) => {
     const g = window.__game;
@@ -190,8 +197,7 @@ try {
     await shot(sam, 'emote');
   }
   if (only.includes('cars')) {
-    await sam.keyboard.press('f');
-    await sam.waitForFunction(() => window.__game.street.now()?.doing === 'drive', null, { timeout: 20_000 });
+    await hopIn(sam);
     await sam.waitForTimeout(700);
     await key(sam, 'KeyW', 500);
     await ada.waitForTimeout(700);

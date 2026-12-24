@@ -246,17 +246,25 @@
   margin: var(--space-2) 0 0;
   font-size: var(--font-size-sm);
 }
+/* Up in the city it stands where the other cards do: under the top bar, or in a phone's one column. */
 .mates-card {
-  position: relative;
-  width: min(24rem, 100%);
-  padding: var(--space-3) var(--space-4);
-  text-align: center;
-}
-.mates-over .mates-card {
   position: absolute;
-  top: calc(var(--in-top) + 56px);
+  top: calc(var(--topbar-height) + var(--space-5));
   left: 50%;
   transform: translateX(-50%);
+  width: min(24rem, calc(100vw - 2 * var(--space-3)));
+  padding: var(--space-3) var(--space-4);
+  z-index: var(--z-panel);
+  text-align: center;
+}
+.under-bar .mates-card {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: auto;
+}
+.mates-over .mates-card {
+  top: calc(var(--in-top) + 56px);
   max-width: calc(100% - var(--in-left) - var(--in-right));
   max-height: calc(100% - var(--in-top) - 56px - var(--in-foot));
   overflow: auto;

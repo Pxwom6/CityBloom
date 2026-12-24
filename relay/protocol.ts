@@ -69,11 +69,18 @@ export const STREET_PROTOCOL = 12;
 /**
  * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
  * brings it up to date. Otherwise the room is: a friend's page keeps it (`p2p`), or the server, which is
- * minutes behind the site at most.
+ * minutes behind the site at most. `v`: the page's own version, to say what it is missing.
  */
-export function versionWords(what: 'city' | 'region' | 'match', old: boolean, kind: string): string {
-  if (old)
-    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code`;
+export function versionWords(
+  what: 'city' | 'region' | 'match',
+  old: boolean,
+  kind: string,
+  v: number = STREET_PROTOCOL,
+): string {
+  if (old) {
+    const news = what === 'city' && v < STREET_PROTOCOL;
+    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code${news ? '. New in it: meet your friends down in the street, race them and play hide and seek' : ''}`;
+  }
   return kind === 'p2p'
     ? `You have a newer version of Citybloom than the player this ${what} belongs to: ask them to reload the page and invite you again`
     : `You have a newer version of Citybloom than the server: try again in a few minutes`;

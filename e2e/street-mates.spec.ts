@@ -55,6 +55,14 @@ const off = async (page: Page, them: Page) => {
   return f?.at && me ? Math.hypot(f.at.x - me.x, f.at.z - me.z) : Infinity;
 };
 
+/** The wheel, by F: a car is called if there is none by them, and then they hop in. */
+async function hopIn(page: Page): Promise<void> {
+  if ((await now(page))!.act === 'call') await page.keyboard.press('KeyF');
+  await expect.poll(async () => (await now(page))!.act, { timeout: 30_000 }).toBe('in');
+  await page.keyboard.press('KeyF');
+  await expect.poll(async () => (await now(page))!.car, { timeout: 30_000 }).not.toBeNull();
+}
+
 test('two friends meet in the street, wave, honk, race and play hide and seek', async ({ browser }) => {
   test.setTimeout(600_000);
   const a = await player(browser, 'Ada', 0, false);
@@ -114,9 +122,11 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await expect.poll(async () => (await friend(sam))!.last!.doing).toMatch(/walk|run/);
   await ada.keyboard.up('KeyW');
   await expect.poll(() => off(sam, ada), { timeout: 30_000 }).toBeLessThan(0.3);
+  // (Somebody who runs doesn't wave.)
+  await expect.poll(async () => (await now(ada))!.doing).toBe('stand');
   await ada.keyboard.press('KeyV');
   await expect.poll(async () => (await friend(sam))!.last!.doing, { intervals: [60] }).toBe('wave');
-  await ada.keyboard.press('KeyF');
+  await hopIn(ada);
   await expect.poll(async () => (await friend(sam))!.car, { timeout: 30_000 }).not.toBeNull();
   expect((await now(ada))!.car!.model).toBe((await friend(sam))!.car);
 

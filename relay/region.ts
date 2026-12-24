@@ -829,6 +829,7 @@ interface ConnState {
   visit?: Visit;
   walk?: TokenBucket;
   cheered?: number;
+  told?: boolean;
   /** The save of a city whose player is leaving (M35): kept whatever the pace, once a connection. */
   lastSave?: string;
   lastUsed?: boolean;

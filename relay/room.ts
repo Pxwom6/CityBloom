@@ -594,7 +594,7 @@ export class Room {
 
   private hello(conn: Conn, m: Extract<ClientMsg, { t: 'hello' }>): void {
     if (m.v !== PROTOCOL_VERSION)
-      return this.reject(conn, 'version', versionWords('city', m.v < PROTOCOL_VERSION, this.info.kind));
+      return this.reject(conn, 'version', versionWords('city', m.v < PROTOCOL_VERSION, this.info.kind, m.v));
     const st = this.conns.get(conn)!;
     if (st.player) return;
     if (m.create) {

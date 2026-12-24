@@ -142,6 +142,7 @@ export class Mates {
       return;
     }
     if (w.t === 'cheer') return void this.cheered(w.from, w.e);
+    if (w.t === 'notice') return void this.g.street?.say(w.text);
     if (w.t === 'sg') return this.told(w.game, w.now, at);
     if ('slow' in w) return void (this.teller.slow = true);
     if (w.from === this.line.you) return;

@@ -532,15 +532,15 @@ function ufoNext(sim: Sim, d: Disaster, v: Visit): void {
     v.now = want;
     return flyTo(sim, v, want);
   }
-  const back = aboard[0];
-  if (back) {
+  // (What has nowhere to go back to is kept: its house, or its road, may have been cleared from under the beam.)
+  while (aboard.length) {
+    const back = aboard[0]!;
     const to = setDownAt(sim, back, d);
     if (to) {
       v.now = { what: back.what, x: round1(to.x), z: round1(to.z), id: to.id, down: true };
       return flyTo(sim, v, v.now);
     }
     aboard.shift();
-    return ufoNext(sim, d, v);
   }
   if (v.act !== 'press' && !v.field) {
     const field = openField(sim, d, v.dark ? u.circle.dark : u.circle.lit);

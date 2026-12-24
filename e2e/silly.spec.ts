@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, phoneInHand, phoneProblems } from './phone';
-import { findSpot, frames, screen, state } from './ui';
+import { findSpot, frames, screen, settings, state } from './ui';
 
 /**
  * The flying saucer and the giant duck (docs/plans/silly-disasters.md), set loose from the disasters tool, by mouse
@@ -180,12 +180,16 @@ test.describe('by touch, on a phone held sideways', () => {
     test(`a ${kind}: set loose, watched, dealt with and seen off`, async ({ page }) => {
       test.setTimeout(400_000);
       const errs = watchErrors(page);
+      // (As a phone draws it, which is quicker in software too.)
+      await settings(page, { quality: 'phone', shadows: false });
       const cz = await town(page);
       const f = await fingers(page);
       await look(page, 250, cz - 40, 380, 0.35);
       await page.getByTestId('tool-more').tap();
       await page.getByTestId('tool-disasters').tap();
       await page.getByTestId(`disaster-${kind}`).tap();
+      // (Drawn in software the button's own press comes a while after the finger has left it.)
+      await expect.poll(() => page.evaluate(() => window.__game!.getTools().active)).toBe('disaster');
       await f.tap(await screen(page, 250, cz - 40));
       await expect(page.getByTestId('silly-card')).toHaveAttribute('data-kind', kind);
       expect(await phoneProblems(page, '[data-testid="silly-card"]')).toEqual([]);

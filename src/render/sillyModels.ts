@@ -120,7 +120,7 @@ const BLACK = C('#17181c');
 const WHITE = C('#ffffff');
 
 /** Metres: its soles to the middle of its body, and how deep it sits when it swims. */
-export const DUCK = { legs: 6.4, middle: 15, floats: 9.6, tall: 41, foot: 6 };
+export const DUCK = { legs: 6.4, middle: 15, floats: 9.6, tall: 41, long: 45, foot: 6 };
 
 export interface DuckRig {
   root: Object3D;

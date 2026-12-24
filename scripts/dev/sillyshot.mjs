@@ -3,7 +3,7 @@
 //   coming@0: its card before it is here; act@k: as beam@0.6 (six tenths of the way through the first beam), beam#2@0.5 (the second one); `after@6` six hours
 //   after it left; `mark:circle@1` a crop circle (or duck, egg, car, shed, foot) that many hours after the visit.
 // Env: AT=x,z (where it is set loose; the middle of the town), HOUR=19.5, BREAD=x,z, DARK=1 (the lights out as it looks round),
-//   SEASON=winter|snow, DEVICE=land (the owner's phone sideways, 874 × 402), UI=1 (the interface stays), QUALITY, SETTINGS='{…}',
+//   SEASON=winter|snow, DEVICE=land|up (a phone sideways, 874 × 402, or upright), UI=1 (the interface stays), QUALITY, SETTINGS='{…}',
 //   WATCH=1 (each moment through the card's own "Watch it"), SOFT=1 (SwiftShader in place of the GPU), PORT=4531.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -37,7 +37,12 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext(
     env.DEVICE
-      ? { viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
+      ? {
+          viewport: env.DEVICE === 'up' ? { width: 402, height: 874 } : { width: 874, height: 402 },
+          deviceScaleFactor: 2,
+          hasTouch: true,
+          isMobile: true,
+        }
       : { viewport: { width: 1280, height: 800 } },
   );
   const page = await context.newPage();

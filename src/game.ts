@@ -3874,7 +3874,7 @@ export class Game {
     const now = this.sillyNow();
     if (!now || now.coming) return null;
     const { x, z } = now.at;
-    return { x, y: this.world.ground.h(x, z) + 25, z, tall: 50, a: null };
+    return { x, y: this.world.ground.h(x, z) + 25, z, tall: 50, across: 45, a: null };
   }
 
   /** The card's "Watch it": fly to it and stay with it, or stop. */

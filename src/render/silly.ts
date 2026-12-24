@@ -595,7 +595,12 @@ export class SillyEffects {
     }
     // (With its parachute over it, when it has one.)
     const chute = v.act === 'fall' || v.act === 'up' ? 34 : 0;
-    this.watched = { ...this.stands(x, z, y + DUCK.tall + chute), tall: DUCK.tall + chute, a };
+    this.watched = {
+      ...this.stands(x, z, y + DUCK.tall + chute),
+      tall: DUCK.tall + chute,
+      across: DUCK.long,
+      a,
+    };
     this.body.push({ x, y: y + 20, z, r: 20 });
     // (Its head is down in front of it, eating; and the parachute.)
     if (v.act === 'eat')
@@ -775,7 +780,12 @@ export class SillyEffects {
     const { root } = u;
     // (Not after it as it goes: over the horizon in a blink.)
     if (v.act !== 'leave' || !this.watched)
-      this.watched = { ...this.stands(x, z, y + 12), tall: u.alt + 12 - this.ground(x, z), a: null };
+      this.watched = {
+        ...this.stands(x, z, y + 12),
+        tall: u.alt + 12 - this.ground(x, z),
+        across: SAUCER.rim * 2,
+        a: null,
+      };
     this.body.push({ x, y, z, r: SAUCER.rim });
     root.visible = true;
     root.position.set(x, y, z);

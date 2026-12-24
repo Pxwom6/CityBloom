@@ -5,7 +5,7 @@
  */
 import type { View } from './battleFollow';
 
-/** The middle of whatever is watched, as it is drawn, how tall it stands, and the way it faces (null: every way is as good). */
+/** The middle of whatever is watched, as it is drawn, how tall and broad it is, and the way it faces (null: every way is as good). */
 export interface Watched {
   x: number;
   /** How high its middle is (m, as the ground's heights are). */
@@ -13,6 +13,8 @@ export interface Watched {
   z: number;
   /** From its feet (or the ground its beam falls on) to its top (m). */
   tall: number;
+  /** From side to side at its broadest (m). */
+  across: number;
   a: number | null;
 }
 
@@ -25,16 +27,17 @@ export interface Lens {
   wide: number;
 }
 
-/** The part of the picture that is free of cards and bars: its middle (-1 to 1, right and up) and its height (0 to 1). */
+/** The part of the picture that is free of cards and bars: its middle (-1 to 1, right and up), its height and its width (0 to 1). */
 export interface Free {
   x: number;
   y: number;
   tall: number;
+  wide: number;
 }
 
 /** No higher than this is looked up to: what comes down out of the sky is waited for near the ground (m). */
 const UP_MOST = 80;
-/** How much of the free height it fills, and the most the camera's distance (to the ground it looks at) may be (m). */
+/** How much of the free height or width it fills, and the most the camera's distance (to the ground it looks at) may be (m). */
 const FILLS = 0.84;
 const FARTHEST = 900;
 /** A duck is looked at from ahead and a little to one side (radians). */
@@ -56,7 +59,12 @@ export function freePart(
   }
   // (A window with next to nothing free: the middle of it all.)
   if (bottom - top < height * 0.25) [top, bottom] = [0, height];
-  return { x: (left + right) / width - 1, y: 1 - (top + bottom) / height, tall: (bottom - top) / height };
+  return {
+    x: (left + right) / width - 1,
+    y: 1 - (top + bottom) / height,
+    tall: (bottom - top) / height,
+    wide: (right - left) / width,
+  };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -64,7 +72,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class SillyFollow {
   private set: View | null = null;
   /** Where in the picture it is kept: clear of its own card. */
-  free: Free = { x: 0, y: 0, tall: 1 };
+  free: Free = { x: 0, y: 0, tall: 1, wide: 1 };
   /** How far from it the camera is, so that it fits in; null once the player has chosen how near to be. */
   private near: number | null = null;
   /** The heading the view has swung to. */
@@ -90,12 +98,12 @@ export class SillyFollow {
     return this.set;
   }
 
-  /** How near it fits in. */
+  /** How near it fits in, upright and from side to side (a phone held upright is narrower than a duck is long). */
   private fits(w: Watched, v: View, lens: Lens): number {
     const pitch = lens.pitch(v);
-    return (
-      (w.tall * Math.cos(pitch)) / (2 * lens.half * this.free.tall * FILLS) + (w.tall / 2) * Math.sin(pitch)
-    );
+    const high =
+      (w.tall * Math.cos(pitch)) / (2 * lens.half * this.free.tall * FILLS) + (w.tall / 2) * Math.sin(pitch);
+    return Math.max(high, w.across / (2 * lens.wide * this.free.wide * FILLS) + w.across / 4);
   }
 
   stop(): void {

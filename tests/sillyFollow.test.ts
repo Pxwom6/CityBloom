@@ -64,12 +64,13 @@ describe('Watch it', () => {
         const follow = new SillyFollow();
         follow.free = freePart(w, h, boxes);
         const lens: Lens = { pitch, ground, half, wide: (half * w) / h };
-        const tall = kind === 'ufo' ? 62 : 41;
+        const [tall, across] = kind === 'ufo' ? [62, 44] : [41, 45];
         const at = (x: number, z: number, a: number | null): Watched => ({
           x,
           y: ground(x, z) + tall / 2,
           z,
           tall,
+          across,
           a,
         });
         const seen = (v: View, x: number, y: number, z: number) => {
@@ -78,7 +79,16 @@ describe('Watch it', () => {
         };
         const check = (v: View, x: number, z: number) => {
           const [foot, top] = [0, tall].map((y) => seen(v, x, ground(x, z) + y, z).y) as [number, number];
-          expect((foot - top) / h / follow.free.tall, 'at least half the free height').toBeGreaterThan(0.5);
+          // From side to side too, however it stands to the camera: up where a saucer flies, or at a duck's middle.
+          const y = ground(x, z) + (kind === 'ufo' ? tall - 12 : tall / 2);
+          const [c, s] = [(Math.cos(v.yaw) * across) / 2, (Math.sin(v.yaw) * across) / 2];
+          const [left, right] = [seen(v, x - c, y, z + s).x, seen(v, x + c, y, z - s).x];
+          expect(left, 'its left side').toBeGreaterThan(0);
+          expect(right, 'its right side').toBeLessThan(w);
+          expect(
+            Math.max((foot - top) / h / follow.free.tall, (right - left) / w / follow.free.wide),
+            'at least half the free height, or width',
+          ).toBeGreaterThan(0.5);
           for (const y of [0, tall / 2, tall]) {
             const p = seen(v, x, ground(x, z) + y, z);
             expect(p.x).toBeGreaterThan(0);

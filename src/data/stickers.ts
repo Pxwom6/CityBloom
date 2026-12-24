@@ -106,6 +106,8 @@ export const STICKER_FACTS = [
   'beach',
   'islanders',
   'desertFolk',
+  // The zoo: kinds of animal in open enclosures.
+  'zooKinds',
 ] as const;
 export type StickerFact = (typeof STICKER_FACTS)[number];
 
@@ -461,6 +463,13 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     name: 'Buried treasure',
     blurb: 'Dig up ore, or pump oil, from a deposit.',
     check: city('diggings'),
+  },
+  {
+    id: 'wholeArk',
+    page: 'trade',
+    name: 'The whole ark',
+    blurb: 'A zoo with all twelve kinds of animal.',
+    check: city('zooKinds', 12),
   },
   // War.
   old('underTheDome'),

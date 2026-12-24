@@ -621,6 +621,18 @@ tell(
     'There is {aBuilding} near {street} now. Visitors have been taking its picture all month, and it has not blinked once.',
   ],
 );
+tell(
+  'opening',
+  'zoo',
+  [
+    '{town} has a zoo; please don’t wave back at the monkeys',
+    'The new zoo near {street} has its gate up, and the animals are choosing their rooms. The penguins would like it known that the slide is theirs.',
+  ],
+  [
+    'Zoo opens near {street}',
+    'Visitors are asked to keep hold of their hats, their lunch and, near the capybaras, their plans for the afternoon.',
+  ],
+);
 tell('opening', 'clocktower', [
   'Clock tower opens; {town} found to be late',
   'It says so on all four sides. People who had been early for years are taking it badly.',

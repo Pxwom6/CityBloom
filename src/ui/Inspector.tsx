@@ -31,6 +31,7 @@ import type { TransitMode } from '../sim/systems/transit';
 
 const MilitarySection = piece(WAR, (w) => w.MilitarySection);
 const LookChooser = piece(PANELS, (p) => p.LookChooser);
+const ZooSection = piece(PANELS, (p) => p.ZooSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -811,7 +812,7 @@ function CivicInspector({ id }: { id: number }) {
           ×
         </button>
       </header>
-      {!d.access && (
+      {!d.access && !(d.zoo && d.zoo.part !== 'gate') && (
         <div class="warn">
           {d.transit?.mode === 'train'
             ? 'Not facing a railway: no trains can call.'
@@ -1099,6 +1100,7 @@ function CivicInspector({ id }: { id: number }) {
         </dd>
       </dl>
       {d.military && <MilitarySection civicId={d.id} m={d.military} />}
+      {d.zoo && <ZooSection civicId={d.id} z={d.zoo} refund={d.refund} />}
       <LookChooser civicId={d.id} def={d.def} />
       <MakeItMine what={{ civic: d.id }} />
       <ModuleList civicId={d.id} def={d.def} />

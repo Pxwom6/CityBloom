@@ -173,6 +173,7 @@ export function stickerFacts(sim: Sim): StickerFacts {
     beach: beachCells(s.beach),
     islanders: s.options.preset === 'islands' ? pop : 0,
     desertFolk: s.options.preset === 'desert' ? pop : 0,
+    zooKinds: s.zoo?.kinds ?? 0,
   };
 }
 

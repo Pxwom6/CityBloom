@@ -46,6 +46,8 @@ import { stadiumTown } from './stadiumTown';
 import { twoDistricts } from './trafficTown';
 import { addUnit, friendTakesPlace, rivals, treaty, warCity } from './war/economyHelpers';
 import { islandTown } from './waterTown';
+import { addPiece, layZoo, zooTurn } from './zooTown';
+import { ANIMALS, zooId } from '../src/data/zoo';
 
 const load = (file: string): Sim => {
   const sim = Sim.fromSave(decodeSave(readFileSync(file)));
@@ -542,6 +544,18 @@ describe('every sticker of the city’s can be won', () => {
     }
     expect(seen[0]).toBeLessThan(3);
     expect(won(sim)).toEqual(expect.arrayContaining(['oohAah', 'backOfTheNet']));
+  });
+
+  it('a zoo with one of everything', () => {
+    const sim = rich(newSim({ seed: 'zoo', disasters: false }));
+    buildTown(sim, { length: 420, streets: 2 });
+    layZoo(sim, ANIMALS.slice(0, 11));
+    zooTurn(sim);
+    expect(see(sim).zooKinds).toBe(11);
+    expect(won(sim)).not.toContain('wholeArk');
+    addPiece(sim, zooId(ANIMALS[11]!));
+    zooTurn(sim);
+    expect(won(sim)).toContain('wholeArk');
   });
 
   it('and between them, those towns have won every one that this build has', () => {

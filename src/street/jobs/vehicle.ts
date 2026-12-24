@@ -14,6 +14,10 @@ const RIDES: Record<JobKind, { model: CarModel; colour: string }> = {
   fire: { model: 'van', colour: '#d8332a' },
   chase: { model: 'sedan', colour: '#f4f6f8' },
 };
+/** Is this one the job's own already? */
+export const isFor = (kind: JobKind, car: OwnCar): boolean =>
+  car.model === RIDES[kind].model && car.colour === RIDES[kind].colour;
+
 export function jobCar(kind: JobKind): OwnCar {
   const { model, colour } = RIDES[kind];
   return new OwnCar(model, colour);

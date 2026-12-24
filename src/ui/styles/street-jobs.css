@@ -271,7 +271,8 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
-/* The street's own sign and words make room for the line: the words under it, the sign under the way back up. */
+/* The street's own sign goes under the way back up, and what is said to the foot of the view, as in a film: nothing
+   stands before the road and the big arrow. */
 .street-view[data-job] .street-sign {
   left: var(--in-left);
   top: calc(var(--in-top) + 3.7rem);
@@ -280,7 +281,21 @@
   animation-name: jobs-sign;
 }
 .street-view[data-job] .street-said {
+  top: auto;
+  bottom: calc(var(--in-foot) + 0.5rem);
+  max-width: min(26rem, 40vw);
+  border-radius: 1.3rem;
+  font-size: var(--font-size-md);
+}
+/* (Beside the card, on a phone.) */
+.street-view[data-touch][data-job='card'] .street-said {
+  left: 66%;
   top: calc(var(--in-top) + 3.6rem);
+  bottom: auto;
+  max-width: 34vw;
+}
+.street-view[data-touch][data-hand='left'][data-job='card'] .street-said {
+  left: 34%;
 }
 @keyframes jobs-sign {
   0% {
@@ -465,12 +480,19 @@
     top: calc(var(--in-top) + 56px);
     width: calc(100% - var(--in-left) - var(--in-right));
   }
-  .street-view[data-job] .street-sign,
-  .street-view[data-job] .street-said {
+  .street-view[data-job] .street-sign {
     top: calc(var(--in-top) + 56px + 3.7rem);
   }
   .street-view[data-job] .street-said {
-    margin-top: 2.6rem;
+    top: calc(var(--in-top) + 56px + 6.3rem);
+    bottom: auto;
+    max-width: 80vw;
+  }
+  .street-view[data-touch][data-job='card'] .street-said {
+    left: 50%;
+    top: auto;
+    bottom: calc(var(--in-foot) + 12.5rem);
+    max-width: 80vw;
   }
   .jobs-open {
     padding: 0 var(--space-3);

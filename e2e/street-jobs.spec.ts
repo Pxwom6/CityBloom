@@ -138,6 +138,7 @@ test.describe('on a laptop', () => {
     // (Held still, the city's own clock stands: the jobs keep going, and it never hears of them.)
     await page.evaluate(() => window.__game!.setSpeed(0));
     const hash = await page.evaluate(() => window.__game!.hash());
+    const driven: string[] = [];
     for (const [key, kind, says] of [
       ['Digit1', 'taxi', 'Pick up'],
       ['Digit2', 'delivery', 'Fetch'],
@@ -148,11 +149,15 @@ test.describe('on a laptop', () => {
       await page.keyboard.press(key);
       await expect(page.getByTestId('jobs-line')).toContainText(says);
       expect((await jobs(page)).kind).toBe(kind);
+      // (The first drops out of the sky; the rest are what they drive already, turned into the job's own.)
       await expect.poll(async () => (await now(page)).doing, { timeout: 30_000 }).toBe('drive');
+      const { car } = await now(page);
+      driven.push(`${car!.model} ${car!.colour}`);
       await page.keyboard.press('KeyX');
       await expect(page.getByTestId('jobs-line')).toHaveCount(0);
       expect((await jobs(page)).kind).toBeNull();
     }
+    expect(new Set(driven).size, driven.join()).toBe(4);
     expect(await page.evaluate(() => window.__game!.hash())).toBe(hash);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.__game!.street.now(), null, { timeout: 60_000 });

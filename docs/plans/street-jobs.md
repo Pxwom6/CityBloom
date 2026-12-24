@@ -16,9 +16,10 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 
 ## Decisions
 
-- **Everybody can be served in whatever car they are in.** On foot, the job's own vehicle drops out of the sky beside the
-  player and they hop in. Already at the wheel, their car gets the job's hat (taxi sign, boxes, blue lamp): nobody has to
-  look for the right car, and it works before the garage's own vehicles are here (`jobs/vehicle.ts`, one table).
+- **Every job comes with its own vehicle, at once.** On foot it drops out of the sky beside the player and they hop in. At
+  the wheel already, theirs turns into it in a puff and goes on as it went (`StreetHost.swap`): whoever asks for the fire
+  engine drives the fire engine. Nobody has to look for one, and the hat (taxi sign, boxes, blue lamp) says what any other
+  car is doing for a job.
 - **Arriving is stopping in the ring.** No button to press at the kerb: a thumb has enough to do.
 - **Fail softly.** Only deliveries and the robber have a clock that can run out, and both pay for what was done.
 - **Time is fair to the way**, not to the straight line: seconds over the roads at what a careful thumb drives, plus some

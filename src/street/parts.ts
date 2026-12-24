@@ -50,6 +50,8 @@ export interface StreetHost {
   readonly car: OwnCar | null;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
+  /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */
+  swap(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
   inTheWay(body: Stranger & { y: number }): () => void;
   /** Where to play a sound, or null (muted, or nothing touched yet). */

@@ -38,7 +38,8 @@ export function JobView({ jobs }: { jobs: Jobs }) {
       if (now === was) return;
       was = now;
       // (The street's sign and its words keep clear of the line.)
-      view.toggleAttribute('data-job', !!jobs.job);
+      if (jobs.job) view.dataset.job = jobs.card ? 'card' : 'on';
+      else delete view.dataset.job;
       render(<Layer jobs={jobs} redraw={draw} />, layer);
     };
     draw();

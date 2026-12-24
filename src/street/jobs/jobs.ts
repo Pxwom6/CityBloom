@@ -22,7 +22,7 @@ import { Bubbles, JobScene } from './scene';
 import { jobSound, type JobSound } from './sound';
 import { Taxi } from './taxi';
 import type { Job, JobEvent, JobKind, Me, Result, Stop } from './types';
-import { goodsShape, Hat, jobCar } from './vehicle';
+import { goodsShape, Hat, jobCar, isFor } from './vehicle';
 import { GOODS, NAMES, NEEDS } from './words';
 
 const TINTS = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Color(v)])) as Record<
@@ -39,7 +39,7 @@ const LOST = { far: 14, long: 0.9 };
 const BESIDE = { car: 10, foot: 5.5 };
 
 /** How high over a car the arrow floats: clear of what is on its roof (m). */
-const OVER: Record<CarModel, number> = { sedan: 2.75, hatch: 2.75, van: 3.35, truck: 4.1 };
+const OVER: Partial<Record<CarModel, number>> = { sedan: 2.75, hatch: 2.75, van: 3.2, truck: 4.1 };
 
 /** The card at the end of a go. */
 export interface EndCard {
@@ -156,6 +156,7 @@ export class Jobs implements StreetPart {
     this.job = job;
     if (job instanceof Chase) job.roof = this.roof;
     if (!this.host.car) this.bring(kind);
+    else if (!isFor(kind, this.host.car)) this.turnInto(kind);
     this.host.game.drawNow();
     return true;
   }
@@ -215,6 +216,39 @@ export class Jobs implements StreetPart {
 
   // The vehicle ---------------------------------------------------------------------------------------
 
+  /** The first of these places along a road's kerb (metres from `on`) with nothing standing or driving there. */
+  private freeKerb(on: { seg: number; s: number }, side: 1 | -1, along: readonly number[]) {
+    const { game, place } = this.host;
+    const { map } = this.ready();
+    const long = game.world.net.curve(on.seg).length;
+    const others = [...game.renderer.traffic.flow.movers, ...place.parked];
+    for (const far of along) {
+      if (on.s + far < 3 || on.s + far > long - 3) continue;
+      const k = map.kerb(on.seg, on.s + far, side);
+      if (others.every((m) => Math.hypot(m.x - k.x, m.z - k.z) > 7)) return k;
+    }
+    return null;
+  }
+
+  /** At the wheel already: a puff, and what they drive is the job's own. (Off the roads it only gets the hat.) */
+  private turnInto(kind: JobKind): void {
+    const { host } = this;
+    const { x, y, z } = host.car!.body;
+    if (!this.ready().map.on(x, z, 14)) return;
+    const car = jobCar(kind);
+    host.swap(car);
+    this.wearHat(car);
+    this.puffOff({ x, y, z });
+    if (host.game.lessMotion) return;
+    // It pops up a little too big, and settles.
+    let t = 0;
+    this.acts.push((dt) => {
+      t = Math.min(1, t + dt / 0.4);
+      car.group.scale.setScalar(1 + 0.3 * Math.sin(t * Math.PI * 1.5) * (1 - t) - 0.35 * (1 - t) ** 4);
+      return t < 1;
+    });
+  }
+
   /** On foot, the job's own vehicle drops out of the sky on to the road beside them, and they hop in. */
   private bring(kind: JobKind): void {
     const { host } = this;
@@ -223,18 +257,10 @@ export class Jobs implements StreetPart {
     const on = map.on(x, z, 45);
     if (!on || this.coming) return;
     const { net } = host.game.world;
-    const { movers } = host.game.renderer.traffic.flow;
     const p = net.curve(on.seg).pointAt(on.s);
     const t = net.curve(on.seg).tangentAt(on.s);
     const side = (x - p.x) * -t.z + (z - p.z) * t.x >= 0 ? 1 : -1;
-    let at = map.kerb(on.seg, on.s + 4, side);
-    for (const along of [4, 7, -5, 11, -9, 15, -14]) {
-      const k = map.kerb(on.seg, on.s + along, side);
-      const others = [...movers, ...host.place.parked];
-      if (!others.every((m) => Math.hypot(m.x - k.x, m.z - k.z) > 7)) continue;
-      at = k;
-      break;
-    }
+    const at = this.freeKerb(on, side, [4, 7, -5, 11, -9, 15, -14]) ?? map.kerb(on.seg, on.s + 4, side);
     const way = net.curve(on.seg).tangentAt(at.s);
     const car = jobCar(kind);
     const y = host.game.world.roadHeight(on.seg, at.s, at.x, at.z);
@@ -664,9 +690,31 @@ export class Jobs implements StreetPart {
         ? hud.arrow
         : wrap(this.pointAt + wrap(hud.arrow - this.pointAt) * (1 - Math.exp(-dt / 0.1)));
     const { x, y, z } = host.self;
-    const up = host.car ? OVER[host.car.model] : 2.35;
+    const up = host.car ? (OVER[host.car.model] ?? 3.2) : 2.35;
     const nod = still ? 0 : Math.sin(this.clock * 4) * 0.07;
     this.scene.pointer({ x, y: y + up + nod, z }, yaw, this.pointAt, TINTS[job.kind]);
+  }
+
+  /** Traffic before it and behind it: in a puff it is by the kerb further along. */
+  private parkElsewhere(car: OwnCar): void {
+    const b = car.body;
+    const { map } = this.ready();
+    const on = map.on(b.x, b.z, 14);
+    if (!on) return;
+    const t = this.host.game.world.net.curve(on.seg).tangentAt(on.s);
+    const side = Math.cos(b.heading) * t.x + Math.sin(b.heading) * t.z >= 0 ? 1 : -1;
+    const at = this.freeKerb(on, side, [9, -9, 12, -12, 16, -16, 21, -21, 28, -28]);
+    if (!at) return;
+    const { x, y, z } = b;
+    this.acts.push(() => {
+      if (this.host.car === car) return true;
+      this.puffOff({ x, y, z });
+      const way = this.host.game.world.net.curve(on.seg).tangentAt(at.s);
+      b.put(this.host.place, at.x, at.z, y + 1.5, Math.atan2(way.z * side, way.x * side));
+      Object.assign(car.stranger, { x: b.x, z: b.z, heading: b.heading, y: b.y });
+      this.puffOff({ x: b.x, y: b.y, z: b.z });
+      return false;
+    });
   }
 
   /** The engine rolls on by a length or so, if the road there is free, or back: it stood between them and the fire. */
@@ -685,7 +733,7 @@ export class Jobs implements StreetPart {
       });
     };
     const way = free(1) ? 1 : free(-1) ? -1 : 0;
-    if (!way) return;
+    if (!way) return this.parkElsewhere(car);
     const from = { x: b.x, z: b.z };
     let t = 0;
     this.acts.push((dt) => {

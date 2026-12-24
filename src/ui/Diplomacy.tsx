@@ -60,7 +60,6 @@ function Weariness({ now }: { now: number }) {
   /** Approval points, to a tenth below one. */
   const points = (v: number) => (Math.abs(v) < 0.01 ? (Math.abs(v) * 100).toFixed(1) : String(pts(v)));
   const tone = w.value >= WEARINESS.growthFrom ? 'bad' : 'warn';
-  const days = w.recovery ? Math.max(1, Math.ceil((w.recovery.until - now) / (TICKS_PER_HOUR * 24))) : 0;
   return (
     <>
       <p class="war-row" data-testid="dip-weariness">
@@ -82,8 +81,8 @@ function Weariness({ now }: { now: number }) {
         {w.recovery && (
           <span class="dip-good" data-testid="dip-recovery">
             {' '}
-            Peace: approval +{points(w.recovery.cheer)} points, easing away over {days} day
-            {days === 1 ? '' : 's'}.
+            Peace: approval +{points(w.recovery.cheer)} points, easing away over {span(w.recovery.until, now)}
+            .
           </span>
         )}
       </p>

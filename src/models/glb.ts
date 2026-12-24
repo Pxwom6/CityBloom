@@ -1,5 +1,6 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { normaliseName } from './parts';
+import { readTurn, type PartTurn } from './turns';
 
 export { normaliseName };
 
@@ -32,10 +33,14 @@ export interface GlbPart {
   on?: number;
   /** It stays in those however small it is (a shop's giant fruit). */
   sure?: number;
+  /** A kit piece's own colour, in place of its role's (`BakedModel.own`): linear RGB. */
+  own?: [number, number, number];
   /** Not on the skyline, but there may be room for it (`BakeOptions.skyline`). */
   room?: boolean;
-  /** A window and its frame as one face: the frame's role, and where the glass is in it (`Rim` in kit/piece.ts). */
-  rim?: { role: string; at: number[] };
+  /** A window and its frame as one face: the frame's role (or its own colour), and where the glass is in it (`Rim` in kit/piece.ts). */
+  rim?: { role: string; at: number[]; own?: [number, number, number] };
+  /** What turns it, if it turns: a kit building's parts (in a file, the node's `extras.turn`). */
+  turn?: PartTurn;
 }
 
 export interface GlbFile {
@@ -266,6 +271,7 @@ function readGltf(g: Json, bin: DataView | null): GlbFile {
     const node = nodesJson[i]!;
     if (typeof node.mesh !== 'number') continue;
     const mesh = meshes[node.mesh];
+    const turn = readTurn((node.extras as { turn?: unknown } | undefined)?.turn);
     if (!mesh) throw new GlbError(`node ${i} names a missing mesh`);
     const w = worldOf(i);
     nm.getNormalMatrix(w);
@@ -351,6 +357,7 @@ function readGltf(g: Json, bin: DataView | null): GlbFile {
         color: matColor(mi),
         doubleSided: mi !== undefined && materials[mi]?.doubleSided === true,
         tris: new Float32Array(out),
+        ...(turn ? { turn } : {}),
       });
     }
   }

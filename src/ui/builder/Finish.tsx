@@ -4,6 +4,7 @@ import { goTo } from '../../client/goTo';
 import type { StoredModel } from '../../client/myBuildings';
 import { IconBack, IconCity, IconTick } from '../icons';
 import { customOff, placeOwn } from '../ownBuildings';
+import { SendCode } from './Code';
 import { targetWords } from './Panels';
 import type { Studio } from './studio';
 
@@ -81,12 +82,22 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
             }}
           />
         </label>
-        <p class="bld-kept" data-testid="builder-kept">
-          <IconTick /> Kept in My buildings, for all your cities.
-        </p>
+        {game.works.unkept ? (
+          <p class="bld-warn" data-testid="builder-unkept">
+            This device has no room to keep it. Send it to a friend, or copy its code and save that.
+          </p>
+        ) : (
+          <p class="bld-kept" data-testid="builder-kept">
+            <IconTick /> Kept in My buildings, for all your cities.
+          </p>
+        )}
         {model === null && (
           <p class="bld-warn">
-            {full ? 'It is too full for its plot: take a piece or two away.' : 'It has nothing on it yet.'}
+            {full
+              ? 'It is too full for its plot: take a piece or two away.'
+              : studio.session!.empty
+                ? 'It has nothing on it yet.'
+                : 'It couldn’t be got ready for a city just now. Go back to it, then press Done again.'}
           </p>
         )}
         <div class="bld-finish-ways">
@@ -145,6 +156,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
               {model === 'making' ? 'Getting it ready…' : 'Try it in a small town'}
             </button>
           )}
+          <SendCode studio={studio} ready={!!m} />
           <button class="bld-other" data-testid="builder-another" onClick={() => void studio.leave()}>
             Build another
           </button>

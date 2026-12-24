@@ -64,6 +64,7 @@ export class Fingers {
 
   stop(): void {
     clearTimeout(this.timer);
+    if (this.doing === 'carry') this.studio.letGo();
     for (const s of this.stops) s();
   }
 
@@ -88,6 +89,11 @@ export class Fingers {
       return;
     }
     if (this.down.size > 2) return;
+    // Another finger is bringing a piece from the tray: this one does nothing till it is lifted.
+    if (studio.session.carrying) {
+      this.doing = 'done';
+      return;
+    }
     if (e.button === 1 || e.button === 2) {
       this.doing = 'slide';
       return;
@@ -105,7 +111,7 @@ export class Fingers {
         const i = studio.pickAt(d.x, d.y, REACH);
         if (i < 0) return;
         studio.session!.select(i);
-        studio.lift(d.x, d.y);
+        if (!studio.lift(d.x, d.y)) return;
         studio.carryTo(d.x, d.y);
         studio.play('click');
         this.doing = 'carry';
@@ -131,10 +137,8 @@ export class Fingers {
     if (this.doing === 'wait') {
       if (Math.hypot(x - d.x0, y - d.y0) < (d.touch ? SLOP.touch : SLOP.mouse)) return;
       clearTimeout(this.timer);
-      if (this.onPiece) {
-        studio.lift(d.x0, d.y0);
-        this.doing = 'carry';
-      } else this.doing = 'turn';
+      if (!this.onPiece) this.doing = 'turn';
+      else this.doing = studio.lift(d.x0, d.y0) ? 'carry' : 'done';
     }
     [d.x, d.y] = [x, y];
     if (this.doing === 'turn') {

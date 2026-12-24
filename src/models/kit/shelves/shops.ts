@@ -20,6 +20,7 @@ import {
   type V3,
 } from '../geometry';
 import { frame, opening, pane, strip } from '../openings';
+import { turnsFor } from '../drawing';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
 
 /**
@@ -733,7 +734,10 @@ export const barberPole = piece({
         if (shape.length > 2) cap(parts[((j % 4) + 4) % 4]!, shape, [ox, 0, oz]);
       }
     }
-    parts.forEach((p, c) => p.length && m.part('pole_stripe', SKIN[c]!, (t) => t.push(...p)));
+    // Its stripes climb as it goes round.
+    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(r, 0.6, 8) }, () =>
+      parts.forEach((p, c) => p.length && m.part('pole_stripe', SKIN[c]!, (t) => t.push(...p))),
+    );
     m.part('pole_end', o.cap, (t) =>
       lathe(
         t,

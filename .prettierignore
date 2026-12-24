@@ -13,3 +13,5 @@ dist-*
 bench-results
 .wrangler
 .cache
+tests/fixtures/builder
+docs/plans/swarm-finds

@@ -1,4 +1,5 @@
 import type { Role } from '../roles';
+import type { PartTurn } from '../turns';
 import { linear } from './colours';
 import type { KitPart } from './piece';
 import { buildRecipe, colourOf, type Recipe } from './recipe';
@@ -19,7 +20,7 @@ export function partsGlb(
   const views: { buffer: 0; byteOffset: number; byteLength: number; target: number }[] = [];
   const accessors: Record<string, unknown>[] = [];
   const meshes: Record<string, unknown>[] = [];
-  const nodes: { name: string; mesh?: number; children?: number[] }[] = [];
+  const nodes: { name: string; mesh?: number; children?: number[]; extras?: { turn: PartTurn } }[] = [];
   const materials: Record<string, unknown>[] = [];
   const matOf = new Map<Role, number>();
   const roots: number[] = [];
@@ -100,7 +101,7 @@ export function partsGlb(
         { attributes: { POSITION: accessors.length - 2 }, indices: accessors.length - 1, material: mat },
       ],
     });
-    nodes.push({ name: p.name, mesh: meshes.length - 1 });
+    nodes.push({ name: p.name, mesh: meshes.length - 1, ...(p.turn ? { extras: { turn: p.turn } } : {}) });
     const node = nodes.length - 1;
     if (!p.group || p.unit === undefined) {
       roots.push(node);

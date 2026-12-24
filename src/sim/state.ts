@@ -20,6 +20,7 @@ import type { Crater, Disaster } from './systems/disasters';
 import type { TourismState } from './systems/specialisations';
 import { TERRAIN_VERSION } from './terrain/generate';
 import type { District } from './systems/districts';
+import type { PaintId } from '../data/paints';
 import type { WeatherState } from './systems/weather';
 import type { Fallout } from './systems/fallout';
 import type { MapData } from './terrain/customMap';
@@ -27,6 +28,7 @@ import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
 import type { ShoreState } from './systems/waterLeisure';
+import type { Silly } from './systems/silly';
 
 export type { Difficulty };
 
@@ -204,4 +206,11 @@ export interface SimState {
   beach?: Uint8Array;
   /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
   shore?: ShoreState;
+  /**
+   * The flying saucer and the giant duck (docs/plans/silly-disasters.md): one on its way, and what they left.
+   * Made when the first is seen; any other city has no such key.
+   */
+  silly?: Silly;
+  /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
+  paint?: PaintId;
 }

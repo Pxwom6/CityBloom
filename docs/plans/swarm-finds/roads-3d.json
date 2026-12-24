@@ -1,0 +1,165 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "A street drawn along (or down to) the water's edge is previewed as an ordinary street on dry land, then comes out as a bridge deck standing 6 m in the air",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/earthworks.ts:114",
+     "/home/user/CityBloom/src/sim/world/earthworks.ts:126",
+     "/home/user/CityBloom/src/sim/world/bridge.ts:51",
+     "/home/user/CityBloom/src/sim/sim.ts:815"
+    ],
+    "player": "They draw a riverside street. The preview shows it on the ground with no bridge. Once built, most of it is a pier-and-railing deck up to 6 m over the bank (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/riverside-0.png). It is charged bridge upkeep, and few lots beside it can be zoned. A street that simply ends at the shore can end as a ramp into the air (shots/shore-end-0.png).",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/riverside.ts ; same folder: riverup.ts (one street in detail), shoreend.ts (streets ending at the shore), shorealong.ts river,lakes. By hand: ?seed=citybloom&preset=river, a street from (1534,392) to (1442,192), or from (1225,381) to (1452,477).",
+    "evidence": "riverside.ts: \"39 riverside streets planned on dry land, 23 came out as a bridge\"; \"street {x:1534,z:392} to {x:1442,z:192}: preview $3727, viaduct 0 m, all on land; built with 96 m 'over water': 0: road 1.9 ground 1.9 | ... | 80: road 6.0 ground 0.5 | 100: road 6.0 ground 0.4\". riverup.ts: \"street of 220 m: 180 m of it stand more than 2 m over the ground under them; charged upkeep for 96 m of bridge; 82 of 216 cells beside it may be zoned; graded ground lowest on its line 0.13 m (shore is 0.6)\", \"before it was built, the lowest ground on its line: 0.81\". shoreend.ts river: \"ending on ground at 0.6-1 m: 9 of 35\" end up in the air.",
+    "cause": "planRoad decides dry or bridge from the ground before the earthworks. planEarthworks clamps each 8 m height sample so it stays above the shore, and leaves wet samples alone. It still lowers dry samples right next to wet ones, so the ground interpolated between them under the road drops below SHORE_HEIGHT. sim.deck() then works out deckProfile from the new ground, sees water, and lifts the road to clearance with ramps.",
+    "fix": "In planEarthworks (and planPad) never lower a sample that has a neighbour below SHORE_HEIGHT. Alternatively, check the road's own line against the planned heights and lift the dry samples until every point on it stays at or above SHORE_HEIGHT. This changes earthworks and prices near water, so weekly challenges before the current week need the old rule (lifeForbids), and goldens taken near a shore may move. Saves already built this way keep their decks unless the segment is marked dry."
+   },
+   {
+    "title": "Boulevards, city highways, ramps and railways are refused over water with \"Too steep beside the bridge\" even on dead flat banks, because of rounding",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:559",
+     "/home/user/CityBloom/src/sim/world/bridge.ts:105"
+    ],
+    "player": "They cannot put a boulevard, city highway, ramp or railway over a river where the bank is low. The reason tells them to use flatter banks, when the banks are flat. A street or avenue goes across in the same place, and a street bridge can then be upgraded to a boulevard.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/widebridge.ts ; same folder: widewhy.ts (the planner's own figure beside the limit, then the game's real maps), backdoor.ts.",
+    "evidence": "widebridge.ts: \"banks 2 m: street 40/40 | avenue 40/40 | boulevard 0/40 (40x Too steep beside the bridge) | motorway 0/40 | ramp 0/40 | rail 0/40\". widewhy.ts: \"dead flat banks 2 m up: motorway limit 0.05, steepest 16 m of the planned bridge 0.05000001192092896 -> Too steep beside the bridge: bring it in over flatter banks\"; on the real map \"river, motorway: 3 allowed; refused as too steep, though within its limit but for rounding: 39; refused, truly steeper: 201\", \"river, boulevard: 40 allowed; ... but for rounding: 28\". backdoor.ts: \"boulevard over 100 m of water, laid at once: REFUSED ...; as a street ($8000) made into boulevard: ok, $11400 more\".",
+    "cause": "deckProfile makes the ramps at min(0.08, the type's maxGrade), which is exactly the limit for these four types, and stores the heights in a Float32Array. The planner then compares the slope over 16 m with rt.maxGrade using a bare >, so a rounding error of 1e-8 fails it. regrade() in actions/roads.ts allows limit * 1.02 for the same check.",
+    "fix": "Compare with rt.maxGrade * 1.001 (or 1.02 as regrade does). It newly allows roads that were refused, so gate it with asItWas/lifeForbids for older weekly challenges, as the dry cuts were. Balance mayors may start building such bridges."
+   },
+   {
+    "title": "A new road that crosses another within 1 to 2 m of one of its own joints crosses it on the level with no junction, and nothing says so",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:315",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:136"
+    ],
+    "player": "Two streets visibly cross but are not joined, so nobody can drive from one to the other. If that crossing was the new road's only link, homes along it never grow. A city highway can also be laid flat across a street this way, at about $38,000 less than the flyover it should be. The preview is green. Picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/no-junction-0.png",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/cutnear.ts ; same folder: cutrate.ts (how often), unjoined.ts (what it costs). On the page: ?seed=citybloom&preset=lakes, a street (400,100)-(400,300), then a street (98.5,200)-(698.5,200).",
+    "evidence": "cutnear.ts: \"street cut 1.5 m from the crossing: preview ok | ok $6000 created 14,18 | splits 0 | street 9 crosses street 18 at 700.0,400.0: 0.0 m apart in height, no junction\"; \"motorway cut 1.5 m from the crossing: preview ok | ok $54000 ... no junction\" against $91686 at 2.1 m. cutrate.ts: \"free-form, 200 m across one street: 60 tries, 36 built, of which 3 cross a street with no junction\". unjoined.ts: cut 0 m off, \"long street reaches the highway: true,true | buildings along it after two months: 144\"; cut 1.5 m off, \"false,false | ... 8\".",
+    "cause": "planCut skips any crossing with x.sa < 2 or x.sa > length - 2, taking it for a crossing at a joined end. The joints it makes itself (every 400 m at most, and about every 48 m in a free-form road) only attach to a road within segmentTolerance (1 m). Between 1 and 2 m the crossing belongs to neither rule, and the clearance check skips the area round a joint.",
+    "fix": "Where the crossing lies within 2 m of an end that is a 'new' joint inside the stroke, move that joint onto the crossing (make it a 'split' or 'node' endpoint) or merge the two pieces. For a highway, move the cut away from the crossing. Gate it for older weekly challenges. Roads already built unjoined stay as they are."
+   },
+   {
+    "title": "Ordinary long or free-form roads across a street are refused with \"Too close to another road or junction\" because of the road's own hidden joints",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:503",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:136",
+     "/home/user/CityBloom/src/tools/snap.ts:151"
+    ],
+    "player": "On open flat land, a free-form road drawn across a street is refused about 4 times in 10, and a straight road over 400 m long about 1 time in 4. The reason is not true of anything on the map, and moving the end a few metres makes it work.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/cutrate.ts ; cutnear.ts in the same folder shows the band by distance.",
+    "evidence": "\"free-form, 200 m across one street: 60 tries, 36 built ...; refused: 24 'Too close to another road or junction'\"; \"straight, 560 m across one street: 60 tries, 45 built ...; refused: 15 'Too close to another road or junction'\"; \"straight, 720 m across eight streets 88 m apart, ends on the 8 m grid: 45 tries, 32 built ...; refused: 13\" (the probe really lays seven streets). cutnear.ts: at 0.9 m built, at 2.1, 4 and 8 m \"REFUSED: Too close to another road or junction\". A highway whose cut lands on the street is told \"The city highway meets other roads only by ramps: pass over this road, or end short of it\".",
+    "cause": "A stroke is cut into equal pieces of at most 400 m (free-form: about 48 m) before crossings are found. When a crossing falls 2 to 12 m from such a cut, the short piece between them is under ROAD_RULES.minLength and the whole road is refused.",
+    "fix": "Do as dryCuts already does for water: when the plan fails, try again with the cuts moved at least minLength (or a junction's skip) from every crossing, and for free-form roads merge a short piece into its neighbour. It allows roads that were refused, so gate it for older weekly challenges."
+   },
+   {
+    "title": "A road that passes under a flyover can never be upgraded, or even narrowed: \"Not enough room to widen here\"",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:180",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:171"
+    ],
+    "player": "Once a city highway (or a railway bridge) passes over a street, that street is stuck at its type. The Upgrade tool says there is no room, whatever type is chosen. The only way out is to bulldoze it and the buildings along it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/upgrade.ts",
+    "evidence": "\"street -> avenue REFUSED: Not enough room to widen here\", \"street -> boulevard REFUSED\", \"street -> dirt REFUSED: Not enough room to widen here\", \"the same street with nothing over it -> avenue ok $6400\", \"avenue -> street REFUSED: Not enough room to widen here\".",
+    "cause": "upgradeRoad compares its line with every other segment that shares no node with it, by distance on the map only. A road on a deck above crosses that line, so the distance is nearly 0. planRoad excuses such crossings (p.crossings, skip); upgradeRoad does not.",
+    "fix": "Skip points near a crossing where one road is a deck at least GRADE_SEP.clearance above the other (reuse separation()'s test), and skip the whole check when the new type is no wider. If the wider road would reach past the deck's raised stretch, still refuse. regrade() should also get the 'max' limit under the deck so the ground is not raised into it."
+   },
+   {
+    "title": "A flyover laid in one long stroke can be broken in two: the highway drops up to 5 m into a gap beside the road it crosses",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:856",
+     "/home/user/CityBloom/src/sim/world/earthworks.ts:117"
+    ],
+    "player": "The new city highway has a grass gap right across all its lanes next to the bridge, with the road surface folded down into it (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/flyover-notch-0.png). Railways and streets passing over do the same.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/flysweep.ts ; same folder: flystep.ts, airjoint.ts, rampjoint.ts. On the page: ?seed=citybloom&preset=lakes, a street (349.2,100)-(349.2,300), then a city highway (62.8,200)-(662.8,200).",
+    "evidence": "flysweep.ts: \"flat land: 154 built, 17 with a step in the highway, steps in metres: 1.8 2.4 1.0 3.2 4.9 4.0 4.1 3.3 ... 4.9 ... 5.0\" and the same count on the real lakes map (worst 5.1). Drawn height every 2 m: \"... 13.1 13.2 12.0 10.2 8.5 13.6 13.7\". flystep.ts: \"rail over boulevard ... 21 m: STEP 14:10.6 16:13.4\"; airjoint.ts: \"street over a city highway: 20 m: STEP 14:9.3 18:13.3\". These are cases where the cut fell within 30 m of the crossing.",
+    "cause": "The stroke is cut in two at most every 400 m. If the cut falls just outside the raised stretch, one piece has raisedLength 0 and so gets no stored deck and relies on its embankment. The height samples nearest the joint belong to the other piece's raised stretch, which planEarthworks skips, so the embankment is never filled up to the joint.",
+    "fix": "Store seg.deck for a piece whose neighbour in the same stroke is raised at (or within a couple of samples of) their joint, or move the cut away from the raised stretch. Storing a deck changes that segment's upkeep only where it stands more than 1 m over the ground. Hashes of new challenge runs change, so gate it."
+   },
+   {
+    "title": "A roundabout can be put in the middle of a bridge or out over the water: the bridge is cut and the ring floats on the river 6 m below it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:539",
+     "/home/user/CityBloom/src/render/roadMesh.ts:241"
+    ],
+    "player": "The preview accepts it and takes $3,519. The bridge then ends in mid-air on both sides of a green island lying on the water (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/ring-on-bridge-0.png). A ring beside the shore may also reach 24 m out over the river.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/ringbridge.ts ; same folder: drawn.ts, ring2.ts. On the page: ?seed=citybloom&preset=lakes, a street (1314,700)-(1614,700), then a roundabout at (1464,700).",
+    "evidence": "\"water bridge: ring at x 650 road there 6.0 ground -6.0 -> ok $3519\", \"built ok $3519\". drawn.ts, height every 5 m across it: before \"6.2 6.2 6.2 ...\", after \"6.2 6.2 6.2 6.2 6.2 4.8 4.8 4.8 4.8 4.8 4.8 4.8 6.2 ...\" (only the girders' underside is left). ring2.ts: \"ring 40 -> ok, radius 40, water 24 m into it\".",
+    "cause": "placeRoundabout's fit() looks at arms, other roads, rings and buildings, never at whether the site is on a deck or whether the ring lies on water. buildRoundabout and buildJunction drape on the ground only, with no deck.",
+    "fix": "Refuse a site where the road stands more than 1 m over the ground (sim.deck) or where any point of the ring out to ringOuter is below SHORE_HEIGHT, with its own reason. In fit(), let smaller sizes be tried for the water case. The same check belongs on viaducts. Nothing existing changes."
+   },
+   {
+    "title": "A street may be joined to the raised ramp of a bridge over water, leaving a step of up to about 5 m at the junction",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:463"
+    ],
+    "player": "They run a riverside street across a bridge's approach, or join one to it. The junction is laid on the ground, and the bridge then starts as a wall above it, railings and all, or as a cliff in the road (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/ramp-join-0.png). Viaducts on land refuse this with a clear reason, and DECISIONS says roads can't meet on a bridge.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/bridge1.ts ; drawn.ts in the same folder for what is drawn. On the page: ?seed=citybloom&preset=lakes, a street (1314,700)-(1614,700), then a street (1388,620)-(1388,700).",
+    "evidence": "\"street joins the ramp at x 590 road there 4.9 ground 1.0 -> ok\"; after building one at x 570: \"gaps [ { node: 9, at: [ 570, 400 ], ys: '10:1.0 13:3.4 17:1.0 21:1.0' } ]\". drawn.ts, before \"2.7 2.9 3.2 3.4 3.6 3.9 4.1 4.4 4.6 4.8 5.1 ...\", after \"1.2 1.2 1.2 1.2 1.2 1.2 1.2 1.2 3.2 3.4 5.1 ...\".",
+    "cause": "The check \"Roads can't meet on a viaduct\" reads seg.deck, which only viaducts store. A bridge over water has its deck worked out from the ground (deckProfile), so a split on its ramp passes. After the split, the dry half has no deck and lies on the ground, while the other half still starts at ramp height.",
+    "fix": "In that loop also work out deckProfile for the split segment when seg.deck is absent (separation() already does) and refuse when the deck there is more than 1 m over the ground. It refuses roads that were allowed, so gate it for older weekly challenges, and check that the balance mayor doesn't rely on it."
+   },
+   {
+    "title": "Widening the roads into a mini roundabout buries it: three boulevards run over a ring 12 m across",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:140",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:512"
+    ],
+    "player": "The roundabout they paid for vanishes under the tarmac: the lanes and medians run into each other, with a scrap of the ring's footway showing (picture: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/boulevard-ring-0.png). The sim still counts it as a roundabout. A new boulevard may be built into such a ring too.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/ring2.ts",
+    "evidence": "\"street into it -> boulevard: ok $3800\" three times; \"ring radius still 6 m; types [ 'boulevard', 'boulevard', 'boulevard' ]\"; \"new boulevard into it ok $7680\"; with the ring taken out and asked for again at 6 m, the game itself builds \"radius 13, minRadius 13\".",
+    "cause": "ringSizes() sets the smallest ring for the widest road meeting it, but only placeRoundabout asks. upgradeRoad and planRoad never compare a ring's radius with the new road's width.",
+    "fix": "In upgradeRoad and in planRoad's roundabout check, compare the ring at each end with ringSizes(road).mini, and either refuse, saying the roundabout is too small, or grow the ring if it fits. Growing can take buildings, so it would have to go into the preview's demolish list. Refusing is the smaller change."
+   },
+   {
+    "title": "Bridge piers are drawn standing on the road that passes underneath",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/roadMesh.ts:496"
+    ],
+    "player": "A concrete wall 2.2 m thick and almost as wide as the highway above stands in the lanes of the road below (picture, where it falls near the median: /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/shots/pier-0.png).",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/piers.ts",
+    "evidence": "\"street under a city highway: 8 of 23 have a pier standing on the carriageway. street at x 651.1: a pier from x 650.9 to 653.1, its carriageway from 647.1 to 655.1\"; \"avenue: 14 of 23\"; \"boulevard: 19 of 23\" (for avenues some of these fall mostly on the median).",
+    "cause": "buildBridgeStructure puts a pier every 24 m from 12 m in, whatever lies below.",
+    "fix": "Give it a test for \"on another road\" from RoadRenderer, and slide or drop a pier that lands on a carriageway. The bridge would then also need redrawing when a road is built under it later. ferries.ts assumes piers every 24 m over water, so leave those alone."
+   },
+   {
+    "title": "Where a bridge piece meets the next piece of the same long road, the approach can come out twice as steep as the type allows",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:567",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:578"
+    ],
+    "player": "A hump and a 21 to 33 % slope just before the bridge, on a road limited to 12 or 16 %.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/kink2.ts ; kink.ts in the same folder finds them (args: river citybloom 900, or highlands hill 900).",
+    "evidence": "kink2.ts, highlands hill, a street (673.9,1273.8) to (1587.8,1036.7): \"piece 3 bridge 204 m: 0: 13.5 | 8: 13.4 | 16: 13.1 | 24: 10.5 | 32: 7.9 | 40: 5.6\". kink.ts: \"33 % (limit 16 %) at 1216,1133 ... bridge; pieces land+land+bridge+land\". Three such bridges among the 86 roads with a bridge or viaduct it built on the two maps.",
+    "cause": "A bridge piece is planned over the raw ground and records no endHeights, so the land piece beside it is graded with a free end. Its cut or fill, and the slopes past its end, then move the ground under the bridge's approach after the bridge's steepness was checked.",
+    "fix": "Pin the land piece's end to the ground height at the joint, as an existing road's end is, and stop earthworks from reaching into the bridge piece's corridor. Slightly more roads would then be refused as too steep."
+   },
+   {
+    "title": "The Upgrade tool gets round two bridge rules: a dirt road over water, and a wide bridge at land prices",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:160",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:278"
+    ],
+    "player": "A street bridge can be turned into a dirt road for nothing, though the game says dirt roads can't cross water. An avenue bridge costs $20,800 laid at once, but $12,800 as a street bridge upgraded afterwards.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/backdoor.ts",
+    "evidence": "\"avenue over 100 m of water, laid at once: ok $20800; as a street ($8000) made into avenue: ok, $4800 more = $12800\"; \"dirt road over the water: REFUSED: Dirt roads can't cross water: use a street or wider ; street bridge made into dirt: ok $0\".",
+    "cause": "upgradeRoad charges length times the difference in price per metre and ignores BRIDGE.costFactor on the deck. regrade() only checks a deck's climb, not whether the type may stand on one.",
+    "fix": "In regrade() refuse 'dirt' when sim.deck(segId) exists, with planRoad's words. Add deck.overWater * the price difference * (BRIDGE.costFactor - 1) to the cost. DECISIONS says upgrades cost the difference between the two types, so the price half may be meant; the dirt half is not."
+   }
+  ],
+  "covered": "Probed against the real sim on flat hand-made maps and on the game's own river, lakes, coast and highlands maps. Eight faults were also looked at in the page's own pictures (shots/ in the probe folder).\n\nFound sound:\n- Cutting the middle of a viaduct whose deck is well above the ground is refused, and new roads starting on the raised deck right beside a crossing were refused.\n- On land away from water and flyovers, roads come out as the preview drew them. About 390 random streets, avenues and dirt roads on two maps gave one case off by 2 m, plus the shore fault.\n- A bridge started or ended in the water is refused for want of land for its ramps.\n- Roundabouts keep clear of other roads and other rings, and a bigger size is worked out for wider roads when the ring is placed.\n- Undo put back every road built in the sweeps, with no refusals.\n- One-way set, reverse and clear, and routing round one-way roads, were read in the code and its tests, not probed.\n\nAll probe scripts are kept in /tmp/claude-0/s/387275475300/scratchpad/probes/roads-3d/. shots.mjs takes the pictures (run it through bin/browser).",
+  "notCovered": "- Cars, buses and trams driving over the broken places (the flyover gap, the ring on a bridge, the ramp step) were not watched moving.\n- One-way loops that trap traffic were not run in a grown town.\n- Cuttings right against standing buildings, flyovers over flyovers, and roundabouts beside level crossings were only read, not tried.\n- The road tool was not driven with a real mouse or finger. The free-form figures use the tool's own fitFreeform on made-up strokes, and the page pictures were built through the test API.\n- Save and load halfway through these cases was not tried.\n- The bridge kink and the flyover gap were not swept on every map preset."
+ }
+}

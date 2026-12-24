@@ -1,0 +1,107 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "If the house in the flying saucer's beam is demolished (or the road in front of it is), the saucer's next step throws on every tick and the city stops for good.",
+    "severity": "critical",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/silly.ts:534-544",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:517-525",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:596-601"
+    ],
+    "player": "The card says \"It's taking a house. The family waves.\" The player bulldozes that house, bulldozes the street it stands on, or builds a road through it. This can be done with the game paused, or within 24 ticks (about 3 s) at 1x. When the beam ends the clock freezes and a modal says \"The city has stopped. Something went wrong in the game, and time can't go on here.\" Saving and opening again gets the city going, but the visitor is thrown away. There is no crop circle and no report, and the car and shed never come down.",
+    "repro": "Sim: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/beam-bulldoze.ts\nOther ways in (road bulldozed, road built through), plus reopening the save: ... npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/crash-variants.mts (reads inland.citybloom beside it, made by make.mts <that folder>).\nReal page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/page.mjs stopped 4718 /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/inland.citybloom (picture stopped-2.png in the same folder). In the page run my click with the bulldozer missed the lot, so the script sent the same bulldoze command through __game.dispatch.",
+    "evidence": "beam-bulldoze.ts: \"tick 4730: the house 181 is in the beam; bulldoze it: {\"ok\":true,...} stands: false / tick 4754: THREW TypeError: Cannot read properties of undefined (reading 'what') at ufoNext (src/sim/systems/silly.ts:518:50) at ufoNext (silly.ts:543:12) ... threw 20 ticks in a row\".\ncrash-variants.mts: \"the road in front of the house bulldozed while it is in the beam: THREW 11 times in 11 ticks\", \"a new road straight through the house ...: THREW 11 times in 11 ticks\", \"saved and opened again: goes on true visitor still there false crop circle false\".\nPage: \"STOPPED CARD text: The city has stoppedSomething went wrong in the game, and time can't go on here...\".",
+    "cause": "ufoNext() ends the 'beam' act, deletes v.now, and asks setDownAt() where the first thing aboard goes. For a house that is no longer in s.buildings that returns null. The code then does `aboard.shift(); return ufoNext(sim, d, v)`, but v.act is still 'beam' and v.now is gone, so the 'beam' branch reads v.now!.what and throws. Every later tick re-enters the same state. By reading, the same recursion is unsafe after a 'drop' (setDown(sim, d, undefined)) and after a 'go' with no field (pressCircle reads v.field!), which needs a car aboard and no active building left within 320 m. I did not run those two.",
+    "fix": "Don't recurse. Loop over what is aboard until something has a place to go: `while (aboard.length) { const back = aboard[0]!; const to = setDownAt(sim, back, d); if (to) { ...; return flyTo(...); } aboard.shift(); }`, then fall through to the field and leaving. It changes nothing for visits that did not throw. Add a test that bulldozes the house, and its road, in the beam. visitSound could also refuse a 'go' with neither `now` nor `field`."
+   },
+   {
+    "title": "A duck set loose while the last one is still afloat ends up floating in exactly the same spot, so the two are drawn through each other as one two-headed duck.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/silly.ts:769-771",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:792",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:801-807",
+     "/home/user/CityBloom/src/sim/systems/sillyWays.ts:186-211",
+     "/home/user/CityBloom/src/render/silly.ts:435-438"
+    ],
+    "player": "Set a giant duck loose from the disasters menu, watch it go for its swim, and set another loose within the next four game months (a few minutes of play). Two 45 m ducks then sit inside each other for months, with two heads on one body, or shimmering as one when their circles line up. Every further duck joins the pile, and each counts in full for visitors. In a town without water near, the eggs stack in one spot the same way.",
+    "repro": "Sim: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/two-ducks.mts Saves/Town20k.citybloom (also public/demo.citybloom for the eggs).\nPicture: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/page.mjs ducks 4714 /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/lake.citybloom, which writes ducks.png beside it.",
+    "evidence": "Town20k after three visits: three marks {k:'duck', x:1040.1, z:1392.9, a:'0.70'} with daysLeft 2.9, 3.4 and 4.0. demo: three eggs all at x:640, z:619. Page run: marks at 706.6,939 a -0.4736 from tick 5182 and 706.6,939 a -0.4736 from tick 6452, drawn {\"duck\":2}. ducks.png shows one yellow body with two heads facing opposite ways.",
+    "cause": "The duck always swims home to nearestWater(), which is fixed for a given park, and the 'duck' mark is laid there without looking at marks already standing. The setLoose tool has no gap between visits, and SILLY.duck.floatMonths is 4. Each mark is drawn going round its own 8 m circle by its own clock, so the copies drift apart and together.",
+    "fix": "When a new 'duck' (or 'egg') mark is laid within about 45 m of an older one of its kind, drop the older one, as if the earlier duck had left when the new one came. This is one filter in mark(). It also stops visitors being counted twice. It alters saved marks and the checksum, so check the cross-browser 'silly' section still agrees."
+   },
+   {
+    "title": "The giant duck comes up out of the water, and floats for four months, right through the middle of a bridge.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/sillyWays.ts:186-211",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:229-246",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:763-775"
+    ],
+    "player": "In a town with a bridge near its shore the duck rises through the road deck, or settles down in it for four months, with cars and lorries driving in one side of it and out of the other. Following the card's own advice (bread by the shore) makes it likelier, because the duck goes home to the water nearest the bread.",
+    "repro": "Sim: cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/bridge-bread.mts\nPicture: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/page.mjs bridge 4719 public/scenarios/stadium.citybloom. It writes bridge-2.png beside the script; bridge-1.png is it coming up through the deck.",
+    "evidence": "\"buildings 1142 of which a duck called there comes out inside a bridge 47 / it will come out at 1304,1496; roads there: avenue 4.0 m off, deck 6.0 m up / spots on the shore for bread 251 after which it should float in the bridge 76 / afloat at 1304,1496 for 4 months; roads there: avenue 4.0 m off, deck 6.0 m up; roads it damaged: 0\". bridge-2.png shows the avenue bridge running through the duck's body. Of the 20 or so saved cities I checked for water near the town, only this one has bridges.",
+    "cause": "nearestWater() accepts any wet cell whose eight neighbours are wet. It never asks what crosses over it, and the duck is about 45 m long and 41 m tall.",
+    "fix": "Have nearestWater() prefer cells with no road or rail segment, and no civic building on the water, within about 24 m, and fall back to today's answer when there is none. It moves where ducks come out in towns with bridges, so rerun tests/silly.test.ts and the cross-browser section. The extra lookup should run only for cells nearer than the best so far."
+   },
+   {
+    "title": "The giant duck's visit calls off that day's festival because \"the city has an emergency on its hands\".",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:253-260",
+     "/home/user/CityBloom/src/sim/systems/festivals.ts:262-278"
+    ],
+    "player": "The mayor has chosen a Harvest market (or any of the six festivals), and the duck comes for breakfast that morning. The year's festival is gone, with its visitors and good mood, and the notice blames an emergency. There is no second chance that day, even after the duck has left. Elsewhere the game says the visit is no emergency (the comment beside its severity in advisors.ts).",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/small.mts festival (about a minute or two: it plays the same town to October without and with a duck). How long the duck blocks festivals: ... npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/tool-hours.mts",
+    "evidence": "\"without: hour 8 festival {\"festival\":\"harvest\",\"size\":\"small\",\"visitors\":87} The Harvest market has begun.\" then \"with a duck: hour 8 festivalOff {\"festival\":\"harvest\",\"why\":\"the city has an emergency on its hands\"} The Harvest market was called off: the city has an emergency on its hands.\"\nTown20k: \"here from 8:00 to 20:xx; opening in that time: New Year fireworks (18:00), Blossom Day (10:00), Midsummer street fair (14:00), Harvest market (9:00), Winter lights (16:00), Town Day (12:00)\".",
+    "cause": "cityTrouble() tests `s.disasters.length`, and a silly visit is kept in s.disasters like an earthquake. openFestival then writes f.off for that start, so it is never tried again that day. A game month is one day and a duck comes at 8:00, so any festival in that month that opens before the duck leaves is lost.",
+    "fix": "`if (s.disasters.some((d) => !d.visit)) return 'the city has an emergency on its hands';`. Weekly challenges can't meet a silly visit, so nothing scored changes. A duck may then walk into a park full of stalls, which only shows on screen."
+   },
+   {
+    "title": "What the saucer takes and the duck treads on is called \"a house\" with a family even when it is a corner shop, a market hall or an office tower.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/silly.ts:436-470",
+     "/home/user/CityBloom/src/client/sillyWords.ts:145-157",
+     "/home/user/CityBloom/src/client/sillyWords.ts:204-219"
+    ],
+    "player": "The duck flattens an office tower and the notice says \"The duck trod on a house. Everybody had stepped outside to look.\" The saucer takes a shop for good and the card says \"It's taking a house ... The family waves\", with the notice \"The saucer took a house. The family is staying with friends.\" The report then counts it as \"1 house gone for good\".",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/zones.mts public/demo.citybloom 12",
+    "evidence": "\"squashed C2: Office tower -> \"The duck trod on a house. Everybody had stepped outside to look.\"\", \"beamed C0: Corner shop -> \"The saucer took a house. The family is staying with friends.\"\", \"beam house C0: Market hall -> card: \"It's taking a house. The family waves.\"\".\nTally over 12 visits of each in the demo town: squashed R0 41, R1 3, R2 2, C0 10, C1 2, C2 4 (16 of 62 not homes); beam house R0 9, C0 3; beam shed R0 9, C0 3; beam gone R0 10, C0 1.",
+    "cause": "wishList() takes `houses` as every building with density 0, whatever its zone, so low shops and workshops count. The 'squashed' notice has one fixed sentence for every building.",
+    "fix": "In wishList filter `houses` on b.zone === ZONE_R as well. For 'squashed' say \"a building\" unless it is a home (put the zone in the event's info). The filter changes which buildings a visit picks, so tests and goldens that replay a saucer's visit need a rerun."
+   },
+   {
+    "title": "Once the duck is full it no longer goes to bread, yet the game still offers it and takes $1,500 a time for it.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/silly.ts:293-333",
+     "/home/user/CityBloom/src/sim/systems/silly.ts:793-811",
+     "/home/user/CityBloom/src/client/sillyWords.ts:77-85"
+    ],
+    "player": "A mayor who keeps the duck busy with bread for more than 2,400 ticks (5 minutes at 1x, about seven meals) sees \"It's full, and waddling back to the water\" with the \"Put out bread\" button still lit. By touch the question promises \"The duck will come to them.\" The money goes, the duck walks on home, and the bread vanishes with it. The plan says three spreads at most, but only three uneaten at once is checked: seven were bought here before it was full.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/small.mts full",
+    "evidence": "\"+2428 walk meals 7 breads 1 card \"It's full, and waddling back to the water.\" bread button: true / +2448 (full) bread laid 60,0 m from it, treasury 628414 -> 626914; now walk for home / +2468 (full) bread laid -60,0 m from it, treasury 622961 -> 621461; now walk for home / +2724 settle meals 7 breads 3\".",
+    "cause": "walkOn() ignores bread when `v.meals && tick - d.start > SILLY.duck.most`, but layBread() refuses only during 'settle' and 'up', and sillyNow() offers the button by the act and the number of spreads alone.",
+    "fix": "Share one `full(d, tick)` test: layBread returns 'It has eaten its fill' when it holds, and sillyNow hides the button. Since the visit may still be eating at that moment, test the tick when it would finish (v.until) while v.act is 'eat', or the last spread bought is wasted too."
+   },
+   {
+    "title": "Reshaping the ground under a crop circle buries part of it, or leaves it at the old height, for up to eight game hours, and for as long as the city stays paused.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/silly.ts:1028-1034",
+     "/home/user/CityBloom/src/render/silly.ts:1120-1155",
+     "/home/user/CityBloom/src/render/silly.ts:1158-1200"
+    ],
+    "player": "After raising the land where the circle lies, its middle disappears and only the outer ring is left. Up to a minute later at 1x it suddenly comes back whole. By reading, footprints, puddles and bread stalls are laid the same way, but I only ran the circle.",
+    "repro": "/tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/page.mjs terra 4720 /tmp/claude-0/s/387275475300/scratchpad/probes/disasters/inland.citybloom, then look at terra-1.png (before), terra-2.png (raised, then 8 s of play) and terra-3.png (500 ticks later) in that folder.",
+    "evidence": "Log: \"raise {\"out\":[417,417,417],\"tick\":5227,\"marks\":1}\" then \"later 5727\". terra-1.png shows the whole circle. terra-2.png shows only its outer ring round bare grass, though the city had been running since. terra-3.png shows it whole again on the hill.",
+    "cause": "layMarks() builds the flat meshes at the ground's height of that moment and rebuilds them only when the list of marks changes or floor(tick / 480) does. Nothing in that key says that the ground has changed. layBread()'s key is the spreads' x and z alone.",
+    "fix": "Add the terrain's version (the one getTerrainEdits() reports) to markKey and breadKey. That costs one rebuild of at most 140 small patches after a terraform stroke."
+   }
+  ],
+  "covered": "Read closely: silly.ts, sillyWays.ts, disasters.ts, flashFlood.ts, data/silly.ts, render/silly.ts, sillyShow.ts, sillyWords/View/Follow, breadTool, Silly.tsx, the plan, tests/silly.test.ts, history.ts, and the parts of incidents, growth, totals, festivals, rules, sync, paper and worker that touch them.\n\nFuzz (probes/disasters/fuzz.ts, two long runs, about 8 minutes each): visits back to back on an inland and a lakeside town, with random bulldozing of buildings, services and roads, zoning, undo and redo, terraforming, bread, lights, and tornadoes, floods, meteors and quakes on top.\n- Invariants were checked every 15 ticks.\n- A copy saved and reopened mid-visit was compared by hash every tick.\n- No desync after a load, no broken invariant, and no preview that disagreed with its command (undo and redo left out). It did not happen to hit the beam crash.\n\nAlso found sound:\n- A visit saved at a random moment goes on to the same state.\n- A building damaged or demolished before the saucer reaches it is skipped.\n- Marks stay at 140 or fewer, dropping prints first, with several visits in a row.\n- A saucer over 49 spread-out spots always found something to take.\n- Terraforming can't fill in the water the duck swims to.\n- Bread for a duck and lights for a saucer are refused in the wrong moments with sensible words.\n- A lifted house gets another look, never the same one.\n- In the real page: the cards, both stickers, the crop circle, the floating duck and the stopped-city card.",
+  "notCovered": "- Co-op rooms: I only read the code. The beam crash is in sim.step, so it should stop every player's copy at once, but I did not run a room.\n- War: a raid or battle starting during a visit, or raiders arriving as a visitor is due. By reading, the visitor is then dropped, and bread already paid for goes with no notice. Not tried.\n- The sibling paths of the crash (nowhere to put the car after a drop, or a flight with no field): read, not run.\n- Phones, \"Watch it\" by touch, sounds, and the 100k-resident city.\n- The flash flood's own dice and warnings beyond reading them.\n- Repair prices were not checked in detail.\n- Undo's dry run says yes where the real undo then refuses. My fuzz saw this for bulldozing and zoning; I left it alone as outside this area."
+ }
+}

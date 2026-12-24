@@ -13,9 +13,17 @@ import { comebackFrom } from './progress';
 import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
+import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
+import { setLoose, sillyHour, sillyTick, type Visit } from './silly';
 
-export type DisasterKind = 'earthquake' | 'tornado' | 'flood' | 'meteor';
-export const DISASTER_KINDS: readonly DisasterKind[] = ['earthquake', 'tornado', 'flood', 'meteor'];
+export type DisasterKind = 'earthquake' | 'tornado' | 'flood' | 'meteor' | SillyKind;
+export const DISASTER_KINDS: readonly DisasterKind[] = [
+  'earthquake',
+  'tornado',
+  'flood',
+  'meteor',
+  ...SILLY_KINDS,
+];
 
 /** An active disaster (saved). Positions are pure functions of these fields and the tick. */
 export interface Disaster {
@@ -42,6 +50,9 @@ export interface Disaster {
   casualties: number;
   /** A desert's flash flood (City Life): up in an hour and gone in a few (`FLASH_FLOOD`). */
   quick?: true;
+  /** A silly one (`silly.ts`): what it is doing now, and what its report will say. */
+  visit?: Visit;
+  report?: Record<string, number>;
 }
 
 /** A meteor's scorched crater (drawn until it fades). */
@@ -99,6 +110,7 @@ export function disasterReach(kind: DisasterKind, size: number): number {
   if (kind === 'earthquake') return earthquakeRadius(size);
   if (kind === 'flood') return DISASTERS.flood.radius;
   if (kind === 'meteor') return size * DISASTERS.meteor.fireReach;
+  if (kind === 'ufo') return SILLY.ufo.reach;
   return size;
 }
 
@@ -128,7 +140,7 @@ function floodPeak(sim: Sim, x: number, z: number): number {
 }
 
 /** Population-weighted centre of the city (or the map centre if empty). */
-function cityCentre(sim: Sim): { x: number; z: number } {
+export function cityCentre(sim: Sim): { x: number; z: number } {
   let x = 0;
   let z = 0;
   let w = 0;
@@ -156,6 +168,7 @@ export function startDisaster(
     return { ok: false, reason: 'Outside city limits', at };
   if (s.disasters.length >= DISASTERS.maxActive)
     return { ok: false, reason: 'Enough is going wrong already. Wait for it to pass.', at };
+  if (isSilly(kind)) return setLoose(sim, kind, at, dryRun);
   if (kind === 'flood' && waterDistanceAt(sim, at.x, at.z) > DISASTERS.flood.maxWaterDistance)
     return { ok: false, reason: 'Floods need a river, lake or coast nearby', at };
   if (dryRun) return { ok: true, cost: 0 };
@@ -226,7 +239,7 @@ function collapse(sim: Sim, b: Building, d: Disaster): void {
   callAmbulance(sim, inc);
 }
 
-function damageRoad(sim: Sim, seg: number, hours: number, d: Disaster): void {
+export function damageRoad(sim: Sim, seg: number, hours: number, d: Disaster): void {
   const s = sim.state;
   if (!s.net.segments.has(seg) || seg === s.highway.segment) return;
   const had = s.roadDamage.get(seg) ?? 0;
@@ -235,7 +248,7 @@ function damageRoad(sim: Sim, seg: number, hours: number, d: Disaster): void {
   if (!had) sim.roadsBlockedChanged();
 }
 
-function damageCivic(sim: Sim, c: Civic, hours: number, d: Disaster): void {
+export function damageCivic(sim: Sim, c: Civic, hours: number, d: Disaster): void {
   const was = c.damage;
   c.damage = Math.max(c.damage, Math.round(hours));
   if (!was) {
@@ -435,6 +448,7 @@ function floodHour(sim: Sim): void {
 /** Every tick: advance active disasters; strike, sweep and finish them. */
 export function disastersTick(sim: Sim): void {
   const s = sim.state;
+  if (s.silly) sillyTick(sim);
   if (!s.disasters.length) return;
   for (const d of [...s.disasters]) {
     if (d.kind === 'earthquake' && !d.struck && s.tick >= d.start) {
@@ -459,6 +473,7 @@ export function disastersTick(sim: Sim): void {
           casualties: d.casualties,
           x: d.x,
           z: d.z,
+          ...d.report,
         },
       });
       if (d.kind === 'flood') floodHour(sim);
@@ -500,6 +515,7 @@ export function disastersHour(sim: Sim): void {
   if (s.craters.length !== craters) sim.disastersChanged();
   randomDisaster(sim);
   riverFlood(sim);
+  sillyHour(sim);
 }
 
 /**

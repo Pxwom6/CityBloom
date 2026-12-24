@@ -1176,6 +1176,22 @@ export const TIPS: Tip[] = [
     },
   },
   {
+    // Paints: once there is a town to see one on.
+    id: 'paints',
+    text:
+      'Your town can wear its own colours. City (P) → Paint has sets of them, from Seaside to Neon ' +
+      'Night: try one on, and keep it if you like it. It’s free, and a district can have its own.',
+    touch:
+      'Your town can wear its own colours. City → Paint has sets of them, from Seaside to Neon ' +
+      'Night: try one on, and keep it if you like it. It’s free, and a district can have its own.',
+    when: (g) =>
+      g.mode === 'play' &&
+      !g.readOnly &&
+      !g.challengeDef &&
+      !g.world.paint &&
+      g.world.stats.population >= 800,
+  },
+  {
     // The weekly challenge (M44): what the score is and where it goes, once the city is under way.
     id: 'challenge',
     text:

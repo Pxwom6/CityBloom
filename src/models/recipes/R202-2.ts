@@ -67,7 +67,7 @@ const recipe: Recipe = {
     {
       p: 'tow_ribbon',
       at: [0, 0, 1],
-      o: { w: 4, d: 13, h: 48.75, rise: 7, from: 3.75, stripes: 4, thick: 1 },
+      o: { w: 4, d: 13.25, h: 48.75, rise: 7, from: 3.75, stripes: 4, thick: 1 },
     },
     { p: 'green_edge', at: [0, 48.75, 1], o: { w: 14, d: 13, h: 0.75, wide: 0.75, from: 0.5 } },
 

@@ -73,6 +73,28 @@ describe('a sim worker that can’t start', () => {
     expect(await state(next)).toBe('failed: No such map');
   });
 
+  it('keeps what happened in a friend’s city while this page was still being set out', async () => {
+    const { client, worker } = make();
+    const says = (data: unknown) => worker.onmessage!({ data: data as WorkerToMain });
+    const frame = (tick: number) => ({ type: 'frame', diff: { tick, stats: { tick } }, perf: {}, speed: 1 });
+    // (Of a city there was before: no business of this one's.)
+    says(frame(1));
+    const city = client.loadShared({} as never, 2);
+    says({ type: 'ready', snapshot: {} });
+    await city;
+    // The room's city runs on: roads and houses the page has only its snapshot without.
+    says(frame(10));
+    says(frame(11));
+    const seen: number[] = [];
+    client.onFrame((diff) => seen.push(diff.tick));
+    // Not before whoever listens has finished being made, and before anything that comes after.
+    expect(seen).toEqual([]);
+    await Promise.resolve();
+    expect(seen).toEqual([10, 11]);
+    says(frame(12));
+    expect(seen).toEqual([10, 11, 12]);
+  });
+
   it('has plain words for a browser without 3D, and for anything else', () => {
     expect(bootProblem(new Error('Error creating WebGL context.'))).toMatch(/can’t draw 3D/);
     expect(bootProblem('x is not a function')).toMatch(/couldn’t start/);

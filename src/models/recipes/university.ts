@@ -91,7 +91,7 @@ const recipe: Recipe = {
       o: { w: 15.5, d: 8.5, rise: 3.5, eave: 0.4, verge: 0.5, seams: 0, ends: 'wall_alt', thick: 0.45 },
     },
     { p: 'civ_badge', at: [0, 11.35, -2], o: { shape: 'star', s: 2.25, out: 0.3, skin: 'sign' } },
-    { p: 'door', at: [0, 1.25, 1.9], o: { w: 3, h: 4.5, top: 'round', glass: 'over', leaves: 2 } },
+    { p: 'door', at: [0, 1.25, 1.65], o: { w: 3, h: 4.5, top: 'round', glass: 'over', leaves: 2 } },
 
     // The gate, and railings along the road.
     { p: 'flat_archway', at: [0, 0, -22.5], o: { w: 8, d: 1.5, h: 6.5, aw: 4, ah: 5, skin: 'wall' } },

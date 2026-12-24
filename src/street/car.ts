@@ -26,11 +26,10 @@ export const DRIVE = {
   /** What a hard turn at speed costs (m/s a second, wheel all the way over at the top): it slows into a corner. */
   scrub: 7,
   /**
-   * The road's own help: with the wheel left alone the car comes round to run along it, if it is off by no more
-   * than `lane` (radians), in about `straighten` seconds. A thumb can't hold a line as a hand on a wheel does.
+   * The road's own help (`guide.ts`): with the wheel left alone the car turns towards where its lane goes, in about so
+   * long (s). A thumb can't hold a line as a hand on a wheel does, and one on the pedal alone needn't.
    */
-  lane: 0.22,
-  straighten: 0.55,
+  follow: 0.32,
   /** How soon the car goes the way it points (s): its weight. */
   weight: 0.09,
   /**
@@ -84,17 +83,27 @@ export class ToyCar {
   /** How it lies on the ground, nose up and right side down (radians). */
   pitch = 0;
   roll = 0;
+  /** How far each wheel hangs below that, or is pushed up over it (m): front right, front left, back right, back left. */
+  readonly hang = [0, 0, 0, 0];
   /** How it leans on its springs, forward and to the side (radians): for show. */
   dip = 0;
   lean = 0;
   /** As fast as this road lets it go, if not `DRIVE.top`: a motorway is no lane. */
   top = DRIVE.top;
-  /** Which way the road runs here (radians, either way along it); null off the road. */
-  road: number | null = null;
+  /** Where the road goes on ahead, for when the wheel is left alone; null: straight on. */
+  guide: { heading: number; top: number } | null = null;
+  /** Is nobody steering, so that it follows that; and has it come off its road so? It looks for the way back then. */
+  led = false;
+  strayed = false;
   /** Off the road (slower, and it throws up grass and leaves). */
   rough = false;
+  /** Goes where its wheels point: a tram keeps to its rails instead, and a boat to the water. */
+  readonly steers: boolean = true;
   /** Set for a frame when it bumps into something: how hard (m/s). */
   bumped = 0;
+  /** How long it has had a pedal down and got nowhere (s): wedged, if it goes on. */
+  held = 0;
+  private readonly spot = { x: 0, z: 0 };
   /** Which way it goes, a moment behind the way it points. */
   protected way = 0;
   private wasBack = false;
@@ -126,8 +135,11 @@ export class ToyCar {
     this.v = v;
     this.wheel = this.dip = this.lean = 0;
     this.pinned = this.side = this.swung = this.rolling = 0;
-    this.from.x = x;
-    this.from.z = z;
+    this.strayed = false;
+    this.guide = null;
+    this.from.x = this.spot.x = x;
+    this.from.z = this.spot.z = z;
+    this.held = 0;
     this.y = place.floor(x, z, up) ?? 0;
     this.settle(place, 1);
   }
@@ -159,7 +171,8 @@ export class ToyCar {
   private tick(place: Place, ask: Pedals, dt: number): void {
     const D = this.feel;
     const was = this.v;
-    const top = this.rough ? D.offRoad : (this.top * D.top) / DRIVE.top;
+    const guide = ask.steer || this.v < 0 || this.wasBack ? null : this.guide;
+    const top = Math.min(this.rough ? D.offRoad : (this.top * D.top) / DRIVE.top, guide?.top ?? Infinity);
     if (this.rolling > 0) {
       this.rolling = ask.go > 0.05 ? this.rolling - dt : 0;
       this.v = this.rolling > 0 ? Math.max(-D.roll.v, this.v - D.pull * dt) : 0;
@@ -185,9 +198,16 @@ export class ToyCar {
       } else this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), D.coast * dt);
     }
     // On to the grass at speed: it slows, not stops.
-    if (this.v > top) this.v = Math.max(top, this.v - 14 * dt);
+    if (this.v > top) this.v = Math.max(top, this.v - (this.rough ? 14 : D.brake * 0.8) * dt);
 
-    const aim = Math.max(-1, Math.min(1, ask.steer));
+    const hand = Math.max(-1, Math.min(1, ask.steer));
+    this.led = !hand;
+    if (hand) this.strayed = false;
+    let aim = hand;
+    if (guide && this.v > 0.5) {
+      const want = wrap(guide.heading - this.heading) / D.follow / this.turnRate();
+      aim = Math.max(-0.9, Math.min(0.9, want));
+    }
     if (this.rolling <= 0) {
       const back = Math.abs(aim) < Math.abs(this.wheel) || aim * this.wheel < 0;
       const turn = dt / (back ? D.centre : D.over);
@@ -196,12 +216,6 @@ export class ToyCar {
     const rate = this.turnRate() * this.wheel * Math.sign(this.v);
     this.heading = wrap(this.heading + rate * dt);
     if (this.v > 0) this.v = Math.max(0, this.v - D.scrub * Math.abs(this.wheel) * (this.v / D.top) * dt);
-    if (this.road !== null && !aim && Math.abs(this.wheel) < 0.02 && this.v > 3) {
-      // (Along it one way or the other: whichever is nearer.)
-      const off = wrap((this.road - this.heading) * 2) / 2;
-      if (Math.abs(off) < D.lane)
-        this.heading = wrap(this.heading + off * (1 - Math.exp(-dt / D.straighten)));
-    }
     this.way = wrap(
       this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)),
     );
@@ -219,9 +233,15 @@ export class ToyCar {
       this.rolling = D.roll.for;
       this.pinned = 0;
       this.side ||= 1;
-    } else if (this.pinned > D.patience) this.shuffle(place, aim, dt);
+    } else if (this.pinned > D.patience) this.shuffle(place, hand, dt);
     else if (!this.pinned && this.v > 2) this.side = this.swung = 0;
     this.settle(place, 1 - Math.exp(-dt / 0.06));
+
+    if ((this.x - this.spot.x) ** 2 + (this.z - this.spot.z) ** 2 > 4) {
+      this.held = 0;
+      this.spot.x = this.x;
+      this.spot.z = this.z;
+    } else if (ask.go > 0.05 || ask.brake > 0.05) this.held += dt;
 
     const ease = 1 - Math.exp(-dt / 0.12);
     this.dip += (Math.max(-1, Math.min(1, (was - this.v) / dt / 26)) * 0.05 - this.dip) * ease;
@@ -233,9 +253,11 @@ export class ToyCar {
     const back = this.wasBack ? -1 : 1;
     if (Math.abs(aim) > 0.15) this.side = Math.sign(aim) * back;
     else if (!this.side) {
-      // Which of the wall's two ways is nearer to where it is going; square on, to the right.
+      // The way its lane lies, or whichever of the wall's two ways is nearer to where it was going.
       const across = Math.cos(this.way) * this.wall.z - Math.sin(this.way) * this.wall.x;
-      this.side = across * back < -0.05 ? -1 : 1;
+      const home = this.guide ? wrap(this.guide.heading - this.heading) : 0;
+      this.side = Math.abs(home) > 0.12 ? Math.sign(home) : across * back < -0.05 ? -1 : 1;
+      this.strayed = true;
     }
     const { half, wide } = this.size;
     const reach = Math.max(0.1, half - wide);
@@ -335,5 +357,10 @@ export class ToyCar {
     this.y = y < this.y - 0.6 ? this.y - 0.22 : this.y + (y - this.y) * Math.max(ease, 0.35);
     this.pitch += (Math.atan2((fl + fr - bl - br) / 2, 2 * axle) - this.pitch) * ease;
     this.roll += (Math.atan2((fl + bl - fr - br) / 2, 2 * w) - this.roll) * ease;
+    const [nose, side] = [Math.tan(this.pitch) * axle, Math.tan(this.roll) * w];
+    [fr - nose + side, fl - nose - side, br + nose + side, bl + nose - side].forEach((h, k) => {
+      const want = Math.max(-0.16, Math.min(0.16, h - this.y));
+      this.hang[k]! += (want - this.hang[k]!) * Math.max(ease, 0.3);
+    });
   }
 }

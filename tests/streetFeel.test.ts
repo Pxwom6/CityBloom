@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { ROAD_TYPES } from '../src/data/roads';
 import { afloat, MOTOR, OARS, pull, rise, sail, sweep, ToyBoat, type Way } from '../src/street/boat';
 import { Around } from '../src/street/body';
 import { DRIVE, ToyCar, type Pedals } from '../src/street/car';
@@ -9,8 +10,10 @@ import { GARAGE_KINDS, VEHICLES } from '../src/street/garage';
 import { bodyFor } from '../src/street/garageRide';
 import { partsFor } from '../src/street/garage';
 import { LongCar, swing } from '../src/street/long';
+import { lead } from '../src/street/guide';
 import type { Place } from '../src/street/place';
 import { railsAt, railsOf } from '../src/street/rails';
+import { laneFor } from '../src/street/rescue';
 import { along, tour } from '../src/street/tour';
 import { bendAt, paceAt, ToyTram, Track, TRAM_CARS, TRAMWAY, tramSpeed } from '../src/street/tram';
 import { streetTown } from './streetTown';
@@ -184,6 +187,98 @@ describe('a bus in real towns', () => {
       expect(trouble).toEqual([]);
       expect(gone).toBeGreaterThan(300);
     }, 240_000);
+});
+
+describe('with Go held and nobody steering', () => {
+  it('every one of them keeps to its lane, as well as its size lets it', async () => {
+    const town = await streetTown('Saves/Ashton.citybloom');
+    const quiet = { ...town.city, movers: [] };
+    const said: string[] = [];
+    for (const kind of ROAD) {
+      const b = bodyFor(kind, partsFor(kind));
+      const place = new CityPlace(quiet);
+      let [on, all, gone] = [0, 0, 0];
+      for (let run = 0; run < 4; run++) {
+        const way = tour(town.world, { seed: 21 + run, length: 200, by: 'lane' });
+        const [p, q] = [along(way, 10 + run * 14), along(way, 12 + run * 14)];
+        place.look(p.x, p.z);
+        b.put(place, p.x, p.z, p.y + 3, Math.atan2(q.z - p.z, q.x - p.x));
+        for (let k = 0; k < 30 * 20; k++) {
+          place.look(b.x, b.z);
+          lead(town.world, town.flow.shape, b);
+          const was = { x: b.x, z: b.z };
+          b.step(place, GO, 1 / 30, (x, z) => town.roads.onRoad(x, z, 0.4));
+          gone += Math.hypot(b.x - was.x, b.z - was.z);
+          all++;
+          const hit = town.world.net.nearestSegment(b, 40);
+          const wide = hit && ROAD_TYPES[town.world.netState.segments.get(hit.seg)!.type].width;
+          if (hit && hit.d < wide! / 2 + 0.6) on++;
+        }
+      }
+      said.push(`${kind} ${(on / all).toFixed(2)} ${Math.round(gone / 4)} m`);
+      expect(on / all, `${kind} on the road`).toBeGreaterThan(0.85);
+      expect(gone / 4, `${kind} gets along`).toBeGreaterThan(120);
+      expect(b.hang.every((h) => Math.abs(h) <= 0.161)).toBe(true);
+    }
+    console.log('Go alone, on the road:', said.join(', '));
+  }, 240_000);
+});
+
+describe('wedged', () => {
+  it('counts the seconds it gets nowhere with a pedal down, and only those', () => {
+    const b = new ToyCar({ half: 2, wide: 0.9, axle: 1.4 });
+    const wall = { ax: 4, az: -50, bx: 4, bz: 50, y0: -1, y1: 9 };
+    const back = { ...wall, ax: -4, bx: -4 };
+    const sides = [-3, 3].map((z) => ({ ...wall, ax: -4, bx: 4, az: z, bz: z }));
+    const box: Place = {
+      ...open(),
+      walls: (_x, _z, _r, _lo, _hi, each) => [wall, back, ...sides].forEach(each),
+    };
+    b.put(box, 0, 0, 1, 0);
+    for (let t = 0; t < 3; t += dt) b.step(box, { go: 0, brake: 0, steer: 0 }, dt, onRoad);
+    expect(b.held).toBe(0);
+    for (let t = 0; t < 5; t += dt) b.step(box, GO, dt, onRoad);
+    expect(b.held).toBeGreaterThan(1);
+    b.put(open(), 0, 0, 1, 0);
+    expect(b.held).toBe(0);
+    for (let t = 0; t < 4; t += dt) b.step(open(), GO, dt, onRoad);
+    expect(b.held).toBeLessThan(0.5);
+  });
+
+  it('is lifted out on to a lane with room for all of it, wherever wild driving got it stuck', async () => {
+    const town = await streetTown('Saves/Ashton.citybloom');
+    const quiet = { ...town.city, movers: [] };
+    for (const [kind, seed] of [
+      ['bus', 5],
+      ['fire', 6],
+      ['taxi', 7],
+    ] as const) {
+      const place = new CityPlace(quiet);
+      const b = bodyFor(kind, partsFor(kind));
+      const roll = dice(seed);
+      let [lifted, longest] = [0, 0];
+      let ask = GO;
+      const p = along(tour(town.world, { seed: 41, length: 200, by: 'lane' }), 12);
+      place.look(p.x, p.z);
+      b.put(place, p.x, p.z, p.y + 3, p.heading);
+      for (let k = 0; k < 30 * 240; k++) {
+        place.look(b.x, b.z);
+        if (k % 24 === 0) ask = { go: 1, brake: 0, steer: roll() < 0.5 ? 0 : roll() * 2 - 1 };
+        lead(town.world, town.flow.shape, b);
+        b.step(place, ask, 1 / 30, (x, z) => town.roads.onRoad(x, z, 0.4));
+        longest = Math.max(longest, b.held);
+        if (b.held < 2.5) continue;
+        const to = laneFor(town.world, town.flow.shape, place, b)!;
+        expect(to, `${kind} at ${b.x.toFixed(0)}, ${b.z.toFixed(0)}`).not.toBeNull();
+        expect(town.roads.onRoad(to.x, to.z, 0.4)).toBe(true);
+        b.put(place, to.x, to.z, to.y + 1, to.heading);
+        expect(Math.abs(b.y - to.y)).toBeLessThan(0.4);
+        lifted++;
+      }
+      expect(lifted, kind).toBeGreaterThan(0);
+      expect(longest).toBeLessThan(2.6);
+    }
+  }, 240_000);
 });
 
 describe('a tram', () => {

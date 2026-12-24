@@ -10,6 +10,7 @@ import { Fleet, type Going } from './fleet';
 import { recipeOf, VEHICLES, type GarageKind } from './garage';
 import type { MakePart, Offer, StreetHost, StreetPart } from './parts';
 import { railsAt, railsOf } from './rails';
+import { laneFor } from './rescue';
 import { ToyTram, TRAMWAY, TRAM_CARS, type Spot, type Track } from './tram';
 
 /**
@@ -33,6 +34,8 @@ const CITY: Record<string, GarageKind> = {
 };
 /** How near a bus or a tram one has to be to get in (m), and how slow it goes (m/s). */
 const REACH = { board: 4, slow: 3, boat: 6.5 };
+/** Getting nowhere with a pedal down for so long (s) is being stuck. */
+const STUCK = 2.5;
 /** Ticks of the city's clock to a second at 1x. */
 const TICKS = 8;
 
@@ -290,6 +293,20 @@ export class GaragePart implements StreetPart {
     street.board(car);
   }
 
+  /** Wedged somewhere: up it goes and down again on to its lane, as a hand would put a toy car back. */
+  private liftOut(car: OwnCar): void {
+    const { street } = this;
+    const { x, y, z, heading, size } = car.body;
+    const to = laneFor(street.game.world, this.flow.shape, street.place, { x, y, z, heading, size });
+    if (!to) {
+      street.say('No road near here');
+      return;
+    }
+    car.body.put(street.place, to.x, to.z, to.y + 1, to.heading);
+    car.drop = 0;
+    street.say('Back on the road');
+  }
+
   // Boats ------------------------------------------------------------------------------------------
 
   /** Is there room on the water near them for a boat? Looked for again when they have walked on a little. */
@@ -382,7 +399,10 @@ export class GaragePart implements StreetPart {
     const { car } = this.street;
     if (car) {
       const l = this.lent.find((o) => o.car === car);
-      return l && car.body instanceof ToyTram ? this.changeEnds(car.body, l) : null;
+      if (l && car.body instanceof ToyTram) return this.changeEnds(car.body, l);
+      return car.body.steers && car.body.held > STUCK
+        ? { label: 'Lift me out', away: 0, go: () => this.liftOut(car) }
+        : null;
     }
     const near = this.standing();
     if (near) {

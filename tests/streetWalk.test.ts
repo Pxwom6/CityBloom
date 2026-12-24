@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ROAD_TYPES } from '../src/data/roads';
 import type { Stranger } from '../src/render/roadFlow';
 import { Around } from '../src/street/body';
 import { DRIVE, ToyCar } from '../src/street/car';
 import { CityPlace } from '../src/street/cityPlace';
+import { lead } from '../src/street/guide';
 import { WALK, Walker } from '../src/street/walker';
 import { along, tour } from '../src/street/tour';
 import { streetTown, type StreetTown } from './streetTown';
@@ -244,5 +246,44 @@ describe('at the wheel in real towns', () => {
       console.log(file, 'pedal alone: m', Math.round(gone), 'five seconds in one spot', held, 'of 40');
       expect(trouble).toEqual([]);
       expect(held).toBeLessThanOrEqual(4);
+    }, 240_000);
+
+  for (const [file, seed] of TOWNS)
+    it(`${file}: with Go held and nobody steering it keeps to its lane, round bends and over junctions`, async () => {
+      const town = await streetTown(file);
+      const place = new CityPlace(town.city);
+      const [car, dt] = [new ToyCar(SEDAN), 1 / 30];
+      let [on, all, right] = [0, 0, 0];
+      for (let run = 0; run < 10; run++) {
+        const p = along(tour(town.world, { seed: seed + run, length: 200, by: 'lane' }), 10 + run * 14);
+        place.look(p.x, p.z);
+        const q = along(tour(town.world, { seed: seed + run, length: 200, by: 'lane' }), 12 + run * 14);
+        car.put(place, p.x, p.z, p.y + 3, Math.atan2(q.z - p.z, q.x - p.x));
+        // (No traffic: that is the other tests' business.)
+        const quiet = { ...town.city, movers: [] };
+        const empty = new CityPlace(quiet);
+        for (let k = 0; k < 30 * 25; k++) {
+          empty.look(car.x, car.z);
+          lead(town.world, town.flow.shape, car);
+          car.step(empty, { go: 1, brake: 0, steer: 0 }, dt, (x, z) => town.roads.onRoad(x, z, 0.4));
+          const hit = town.world.net.nearestSegment(car, 40);
+          all++;
+          if (!hit) continue;
+          const half = ROAD_TYPES[town.world.netState.segments.get(hit.seg)!.type].width / 2;
+          if (hit.d < half + 0.6) on++;
+          const t = town.world.net.curve(hit.seg).tangentAt(hit.s);
+          const side = (car.x - hit.x) * -t.z + (car.z - hit.z) * t.x;
+          if (side * (Math.cos(car.heading) * t.x + Math.sin(car.heading) * t.z) > -0.8) right++;
+        }
+      }
+      console.log(
+        file,
+        'Go alone: on the road',
+        (on / all).toFixed(3),
+        'on its own side',
+        (right / all).toFixed(3),
+      );
+      expect(on / all).toBeGreaterThan(0.9);
+      expect(right / all).toBeGreaterThan(0.85);
     }, 240_000);
 });

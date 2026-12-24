@@ -153,6 +153,8 @@ interface Neighbour {
   hop: number;
   wave: number;
   seen: number;
+  /** Drawn, 0 to 1: less while they stand between the camera and the player. */
+  shown: number;
 }
 
 /** What makes people step aside: the player, on foot or at the wheel. */
@@ -235,6 +237,7 @@ export class Townsfolk {
     dt: number,
     time: number,
     blobs: Blobs | null,
+    cam: { x: number; z: number } | null = null,
   ): void {
     this.frame++;
     this.n = 0;
@@ -243,7 +246,18 @@ export class Townsfolk {
       if (Math.abs(w.x - eye.x) > NEAR || Math.abs(w.z - eye.z) > NEAR) continue;
       let k = this.known.get(w.id);
       if (!k) {
-        k = { x: w.x, z: w.z, gone: w.id * 0.7, speed: 0, ox: 0, oz: 0, hop: -1, wave: -9, seen: 0 };
+        k = {
+          x: w.x,
+          z: w.z,
+          gone: w.id * 0.7,
+          speed: 0,
+          ox: 0,
+          oz: 0,
+          hop: -1,
+          wave: -9,
+          seen: 0,
+          shown: 1,
+        };
         this.known.set(w.id, k);
       }
       const d = Math.hypot(w.x - k.x, w.z - k.z);
@@ -258,7 +272,9 @@ export class Townsfolk {
       if (k.wave > WAVE) k.wave = -9;
       const waving = k.wave >= 0;
       const heading = waving ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
-      const size = 1 - (w.indoors ?? 0);
+      const inView = cam && blocks(w.x + k.ox, w.z + k.oz, cam, me) ? 0 : 1;
+      k.shown += (inView - k.shown) * (1 - Math.exp(-dt / 0.09));
+      const size = (1 - (w.indoors ?? 0)) * (k.shown > 0.97 ? 1 : k.shown);
       const lift = k.hop >= 0 ? Math.sin((k.hop / HOP) * Math.PI) * 0.45 : 0;
       this.put(
         w.x + k.ox,
@@ -277,7 +293,7 @@ export class Townsfolk {
           time: time + w.id,
         },
       );
-      blobs?.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34, 0.36, 0, lift);
+      if (size > 0.02) blobs?.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
     }
     if (this.frame % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.frame - 200) this.known.delete(id);
@@ -360,6 +376,17 @@ export class Townsfolk {
     for (const m of Object.values(this.meshes)) m.dispose();
     this.mat.dispose();
   }
+}
+
+/** Does somebody at (x, z) stand in the camera's face, or between it and the player? They aren't drawn then. */
+function blocks(x: number, z: number, cam: { x: number; z: number }, me: Coming): boolean {
+  const dx = me.x - cam.x;
+  const dz = me.z - cam.z;
+  const long = dx * dx + dz * dz;
+  // (Up to a step short of the player: who stands beside them is seen.)
+  const t = Math.max(0, Math.min(0.8, ((x - cam.x) * dx + (z - cam.z) * dz) / (long || 1)));
+  const off = Math.hypot(x - cam.x - dx * t, z - cam.z - dz * t);
+  return off < 0.62 + 0.75 * (1 - t);
 }
 
 const UP = new Vector3(0, 1, 0);

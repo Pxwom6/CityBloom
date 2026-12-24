@@ -7,7 +7,7 @@ import type { Place } from './place';
  * middle swings out and its tail follows round inside, as a bus's does.
  */
 export function swing(rate: number, rear: number, v: number): number {
-  return Math.abs(v) < 0.3 ? 0 : Math.atan((rate * rear) / v);
+  return Math.abs(v) < 0.3 ? 0 : Math.asin(Math.max(-0.95, Math.min(0.95, (rate * rear) / v)));
 }
 
 /** No nearer a wall than this share of its width may any of its rounds come (as `body.ts` has it). */

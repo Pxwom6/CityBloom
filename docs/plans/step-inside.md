@@ -71,8 +71,11 @@ agents worked (so the worst figures are pessimistic):
   (4x slower), and arriving somewhere new builds several at once (100 to 300 ms). So: `LodChunks.slice`, a chunk that is
   not missing from the picture is put together a few buildings a frame, the nearest first, the old mesh standing until the
   new one is done; and the glide down is when the blocks round the landing are made.
-- **Shadows** double the calls and add 1.2 M triangles: left as the player's settings have them (off on Phone); what moves
-  near the player gets a soft round shadow of its own instead.
+- **Shadows** as the map has them double the calls and add 1.2 M triangles. Down here only what stands within 45 m needs
+  one: tried back to back on the 20k city (CPU 4x slower, the Mac busy, two rounds each way), that costs 40 calls,
+  0.35 M triangles and about 1 ms a frame (3.4 to 4.4 ms walking, 3.9 to 4.2 driving, middle frame), and does more for the
+  picture than anything else tried. So a phone has them on in the street whatever its settings say, and a gear without
+  them, with a soft round patch under whoever moves, for one that can't keep up (`pace.ts`).
 
 ### How it is put together
 
@@ -88,10 +91,38 @@ moves the player once a frame (`Street.frame`, called by `Game.frame`), stands t
 | `body.ts`, `walker.ts`, `car.ts` | Sliding along walls; a person on foot; a car. Pure sums on a `Place`, no city, no screen |
 | `shoulder.ts`, `glide.ts` | The camera behind them, brought in by walls; the way down and up |
 | `controls.ts` | Two thumbs, keys and mouse, all into one record |
+| `guide.ts` | The lane ahead of a car with nobody steering: along its road, round bends, on over junctions, round at a dead end |
 | `toys.ts`, `people.ts`, `cars.ts`, `puffs.ts`, `blobs.ts` | What is drawn: people and cars close up, leaves, soft shadows |
+| `lawn.ts`, `stonework.ts` | Tufts and flowers near the feet; courses, a coping and ivy on the plinths lots stand on where the ground falls away |
+| `pace.ts` | How sharp, how often and with or without shadows a phone draws: it starts at the finest and shifts down until frames come on time |
+| `doors.ts` (and `src/models/kit/doors.ts`) | Each design's doors, read from its recipe when the game is built |
 | `self.ts` | `StreetSelf`: who the player is down here, written by `street.ts` alone |
 | `sound.ts` | The sounds |
 | `parts.ts` | The way in for everything else |
+
+### How it drives, and what was decided
+
+`npx tsx scripts/dev/drivepath.ts [out.svg]` prints these and draws the paths. A toy, not a simulator: quick off the mark,
+stops at once, never spins.
+
+| | |
+| --- | --- |
+| From rest to half its 25 m/s, and to 95 % | 1.1 s (8 m), 3.6 s (56 m) |
+| Brakes from there | 0.9 s, 12 m |
+| Turning circle at 4 to 8, 12, 18 and 25 m/s | 4.6, 9.6, 22 and 42 m |
+| A trembling thumb, straight on for 72 m | at most 0.15 m off the line |
+| Turning at a junction, right and left | 0.5 and 0.9 m off the new lane's middle |
+
+- **Nobody steering, it keeps to its lane** (`guide.ts`): a child who only holds Go gets a tour of the town. The stick has
+  the last word at once; a car steered off the road by hand goes straight on, one that came off it by itself goes back.
+- **It works its own way out**: nose against a wall it turns where it stands towards its lane, and after 1.3 s rolls back a
+  little and tries again. Reverse exists; nobody needs it.
+- **A called car parks half on the kerb, ahead of the player and in view**, clear of lamp posts: in the lane it held up the
+  traffic. One left in a lane is driven home after 7 s with nobody near.
+- **Doors are read when the game is built** (`virtual:citybloom-doors`), from the recipes: the packed models only hold
+  triangles, and finding a door among those on a phone would be guesswork.
+- **Dull grass was November**: the saved city's own season. In spring the lawns are the map's bright green down here too;
+  a design's tufts take its own lawn's colour.
 
 ### Joining in from outside (jobs, vehicles, friends, sounds)
 
@@ -158,6 +189,11 @@ Decided:
   already, and lets the player out only where there is a shore or a pier to step on to.
 - **What a long one already lies over is under it** (`LongCar.low`): a bus whose wheels drop off a deck while its tail is
   still over it drives on, where the deck's edge used to turn into a wall inside it.
+- **Go alone works in each of them** (`guide.ts` reckons with the car's own grip and brakes), so a bus turns tighter than
+  a real one (5.5 m): with 9.6 m it ended against the lamp post opposite every corner. Trams and boats have no use for it
+  (`ToyCar.steers`).
+- **Stuck for 2.5 s, "Lift me out"** (`rescue.ts`, `ToyCar.held`): up it goes and down again on the nearest lane with room
+  for all of it, as a hand puts a toy car back. Driven wildly in a dense town any of them can get wedged for good.
 - **Every shape is closed** (tested edge by edge): a slice too thin for its bevel takes a smaller one (`drawnIn`,
   `pinched`), and a cap uses every point of its outline (`tiles`), so that no light comes through a seam.
 

@@ -96,6 +96,7 @@ export const afloat = (place: Place, x: number, z: number): boolean =>
 
 /** A boat the player drives: a car to whoever asks, but on water. */
 export class ToyBoat extends ToyCar {
+  override readonly steers = false;
   readonly run: Way = { ahead: 0, aside: 0, spin: 0 };
   /** Seconds on the water (it rides the swell by them) and how far it is into a stroke. */
   time = 0;

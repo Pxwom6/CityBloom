@@ -2,6 +2,9 @@ import { DMath } from '../../sim/dmath';
 import type { Role } from '../roles';
 
 /**
+ * A colour here is never changed or taken away: buildings that players have made name them (docs/plans/builder.md).
+ * New ones are added.
+ *
  * The kit's colours by plain name, from the style reference sheet and the game's own palettes. A recipe
  * names one for each role it wants other than the usual. The game repaints walls, roofs, awnings and signs
  * for each copy from the family nearest the colour given here; the rest stay as they are.
@@ -83,6 +86,43 @@ export const COLOURS = {
   // For the war buildings, kept as they are.
   olive: '#7b8a2b',
   drill: '#ccad4a',
+  // The rest of the palettes the city paints its copies from, so that any copy can be opened in the builder in
+  // the colours it stands in ("Make it mine"). Homes and rich homes:
+  biscuit: '#e8c9a3',
+  linen: '#e9e4da',
+  vanilla: '#f5ecd9',
+  frost: '#eef1f4',
+  almond: '#f4ead8',
+  // Roofs:
+  rosewood: '#8d4a3a',
+  umber: '#7a5b45',
+  chestnut: '#a0673f',
+  bark: '#6b4e3d',
+  // Shops, their awnings and signs:
+  chalk: '#e7e2da',
+  sage: '#cfd8d4',
+  shell: '#e9d8c8',
+  cloud: '#dde3ea',
+  amber: '#f0ad4e',
+  violet: '#8e5bb5',
+  tangerine: '#e2744a',
+  salmon: '#ff6f59',
+  aqua: '#5ad1ff',
+  lime: '#9bf07a',
+  bubblegum: '#ff8fd8',
+  // Factories, bricks and offices:
+  pebble: '#bdb8ae',
+  drizzle: '#b3bcc0',
+  straw: '#c7baa3',
+  clay: '#9c5540',
+  sienna: '#c07a5a',
+  russet: '#8f4f3c',
+  milk: '#f4f4f1',
+  ash: '#e6e7e4',
+  silver: '#d9dcdf',
+  // The two the paints wear most that nothing above comes near:
+  fuchsia: '#f0559a',
+  lavender: '#a98de6',
 } as const;
 export type Colour = keyof typeof COLOURS;
 

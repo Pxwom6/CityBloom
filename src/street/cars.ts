@@ -147,6 +147,12 @@ export class OwnCar {
     this.tilt.rotation.set(still ? 0 : -b.lean, 0, still ? 0 : -b.dip);
     this.rolled += b.v * dt;
     const r = partsOf(this.model).radius;
+    // (Two in front and two behind; a lorry's third pair hangs as its second does, a scooter's one wheel is both.)
+    const hang = (k: number) => b.hang[k < 2 ? k : 2 + (k % 2)]!;
+    const { track } = partsOf(this.model);
+    this.wheels.forEach((w, k) => {
+      w.hub.position.y = r + (track > 0.1 ? hang(k) : (hang(k) + hang(k ^ 1)) / 2);
+    });
     for (const w of this.wheels) {
       if (w.front) w.hub.rotation.y = -b.wheel * 0.5;
       w.tyre.rotation.z = -this.rolled / r;

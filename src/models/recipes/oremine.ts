@@ -40,7 +40,7 @@ const recipe: Recipe = {
     { p: 'move_ore_cart', at: [-7, 0.25, -16], o: { l: 2.75, skin: 'door', ore: 'accent' } },
 
     // The winding tower and the house its ropes run to.
-    { p: 'move_headframe', at: [12, 0, -4], o: { h: 21, w: 6, back: 10.5, wheel: 3, rope: 15 } },
+    { p: 'move_headframe', at: [12, 0, -4], o: { h: 21, w: 6, back: 10.5, wheel: 3, rope: 15, seen: true } },
     { p: 'block', at: [12, 0, 13], o: { w: 12, d: 9, h: 6.5 } },
     { p: 'gable_roof', at: [12, 6.5, 13], turn: 2, o: { w: 9, d: 12, rise: 3, courses: 1 } },
     { p: 'gable', at: [12, 6.5, 13], turn: 2, o: { w: 9, d: 12, rise: 3 } },

@@ -17,14 +17,17 @@ import { FestivalsTab, useFestivals } from './Festivals';
 import { PANELS, piece } from './parts';
 
 const BookLink = piece(PANELS, (p) => p.BookLink);
+const PaintTab = piece(PANELS, (p) => p.PaintTab);
 
-type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
+type Tab = 'progress' | 'paint' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'progress', name: 'Progress' },
+  { id: 'paint', name: 'Paint' },
   { id: 'policies', name: 'Policies' },
   { id: 'festivals', name: 'Festivals' },
   { id: 'election', name: 'Election' },
-  { id: 'achievements', name: 'Achievements' },
+  // (Six in a line, on a phone too: the longest word gave way.)
+  { id: 'achievements', name: 'Awards' },
 ];
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
@@ -137,6 +140,7 @@ export function CityPanel() {
             </section>
           </>
         )}
+        {tab === 'paint' && <PaintTab game={game} />}
         {tab === 'festivals' && <FestivalsTab />}
         {tab === 'policies' && (
           <ul class="policy-list">

@@ -22,7 +22,8 @@ export function bodyFor(model: CarModel, p: CarParts): ToyCar {
   const v = VEHICLES[model];
   if (v.on === 'rails') return new ToyTram(size);
   if (v.on === 'water') return new ToyBoat(size, model === 'rowboat' ? OARS : MOTOR);
-  const feel = { ...DRIVE, ...v.feel };
+  // (They are bigger than the everyday cars, and need more room to try again in.)
+  const feel = { ...DRIVE, roll: { for: 1.5, v: 3.2 }, ...v.feel };
   // (A long one turns about its back wheels, wherever they are.)
   return p.half < LONG
     ? new ToyCar(size, feel)

@@ -107,9 +107,9 @@ last pictures. Recording can be turned off in Settings.
 
 ### Your own buildings, and sending them in
 
-Bring buildings you've made into your city, and learn to make them inside the game: see
-[Your own buildings](#your-own-buildings) below. Friends in a shared city see them too, and a building
-can be shared as a file. Your best ones, and your ideas, can be sent to the game's maker with **Send it
+Build your own out of pieces inside the game, on a phone too: see [Your own buildings](#your-own-buildings)
+below. Friends in a shared city see what you build as soon as it stands, and so does anyone who visits, by its
+shape and never by the name you gave it. **Send to a friend** gives you a link, or a code of about 150 letters. Your best ones, and your ideas, can be sent to the game's maker with **Send it
 in** and **Send an idea**; only the maker sees them, and the ones picked come in an update with your name.
 
 ![My buildings: a clock pavilion made in the Workshop, on its turntable, ready to place, share or send in](docs/screenshots/friends-buildings.jpg)
@@ -234,6 +234,11 @@ districts only: a **heavy-traffic ban** sends lorries round it (if there's anoth
 its land is worth more). The Districts panel shows each one's residents, jobs, happiness, land
 value, the taxes it pays and what its services and policies cost, and can show any data map for that
 district alone.
+
+**Paints** give the whole city or one district a set of colours: Seaside, Sweet shop, Rainbow, Autumn,
+Forest, Old Town, Paper or Neon Night, which shines after dark. City panel (P) → Paint, or a district's
+own panel: press a card to see it on the city behind, press Keep to keep it. It's free, it can be undone,
+and friends who visit see it too. Services, landmarks and the buildings you made keep their colours.
 
 **Seasons and weather.** A season is three months of the game's calendar, and a new city starts in
 spring. Each map has its own climate (temperate by the river, mild and wet on the coast, hot summers
@@ -367,7 +372,7 @@ town: lantern lamps, a bumblebee bus, a flag.
 | Cancel, leave a tool, close a panel, pause menu | right click | | Escape |
 | Undo / redo (last 30 actions) | toolbar | | ⌘Z / ⇧⌘Z on a Mac, Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y elsewhere; U / Shift+U |
 | Pause / speeds | top bar | | Space, 1, 2, 3 |
-| Budget / advisors / notifications / city (progress, policies, election, achievements) | top bar | | M / J / N / P |
+| Budget / advisors / notifications / city (progress, paint, policies, festivals, election, awards) | top bar | | M / J / N / P |
 | City history | top bar | | Y |
 | Region: neighbours, deals, commuters and visitors | top bar towns button | | Shift+N |
 | War room (with war on and a military HQ) | top bar war room button | | Shift+M |
@@ -396,16 +401,21 @@ goes on when you come back; shared cities, regions and matches carry on without 
 Make a building of your own and put it in your city: a landmark of 1×1 to 4×4 cells, or a new look for a
 building you place. **Build your own** (main menu → **Create**, or Tourism and landmarks) is a builder made of toy
 bricks: pick a plot, one of twelve buildings to change, or **Surprise me**, then tap walls, windows, doors, roofs,
-trees and a giant duck on, and they go where they belong. Drag them about, make them bigger, paint them, add a
-floor. It works by touch on a phone and saves itself as you go.
+trees and a giant duck on, and they go where they belong. Drag them about, make them bigger, paint one or all of
+them, add a floor. It works by touch on a phone and saves itself as you go. **Make it mine** on a building in the
+city opens that one, in the colours it stands in, to change. Learn has a lesson that takes four minutes.
+
+**Done** → **Send to a friend** sends a link that opens the game with your building in it, or only its code, for
+**A friend’s code** on the builder's first page. They look at it on its plot first; nothing is kept until they say
+**Keep it**. There is only a building in a code: no name, no words, nothing that runs or joins anything.
 
 ![Six buildings made in the builder on a phone, by touch alone](docs/screenshots/builder/made.jpg)
 
 **My buildings** keeps them. If you'd rather use a 3D program, its **Bring in a 3D file** tab walks you through it in
 five steps: pick what to make, make it (the prompt for an AI 3D tool written for you, or the basics in Blender),
 check it (what's wrong, why, and how to fix it), see it in a street by day and night, then place or share it. The
-guide, with a worked example: [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see the
-ones you bring in; the ones from the builder are only yours for now, and show there as the game's own buildings.
+guide, with a worked example: [docs/making-buildings.md](docs/making-buildings.md). Friends in a shared city see
+both kinds, unless they turn friends' buildings off (or the host turns custom buildings off for the room).
 
 **Send it in**: a building from My buildings, or an idea from the main menu's **Send an idea** (a
 building, a feature, a fix, a scenario; a picture of the game if you like). You see exactly what goes

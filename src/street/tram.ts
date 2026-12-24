@@ -150,6 +150,7 @@ export const TRAM_CARS = [
 
 /** A tram the player drives: a car to whoever asks (its first), and the two behind it. */
 export class ToyTram extends ToyCar {
+  override readonly steers = false;
   rails: Rails | null = null;
   /** Where the middle of its first car is along them. */
   s = 0;

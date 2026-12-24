@@ -347,6 +347,15 @@ function stand() {
       held = 0;
       fire(event('pointerup', x1, y1, 0, canvas, 'touch'), true);
     },
+    /** A finger drawn from one spot to another, and taken by the browser there. */
+    taken(x0: number, y0: number, x1: number, y1: number) {
+      held = 1;
+      fire(event('pointerdown', x0, y0, 0, canvas, 'touch'), true);
+      now += 60;
+      fire(event('pointermove', x1, y1, -1, canvas, 'touch'), true);
+      held = 0;
+      fire(event('pointercancel', x1, y1, 0, canvas, 'touch'), true);
+    },
     /** A click on a button or a card of the interface: `act` is its handler. */
     press(x: number, y: number, act: () => void = () => {}, pointerType = 'mouse') {
       held = 1;
@@ -680,6 +689,33 @@ describe('the map moved under a mouse that stays where it is', () => {
     pan(s, 50);
     g.question = null;
     expect(told, 'a question stands where it was asked').toBe(1);
+  });
+});
+
+describe('a finger the browser takes away in the middle of a drag', () => {
+  it('leaves nothing half drawn: the next drag is a road of its own', async () => {
+    const { g, tools, hand } = stand();
+    g.pointerType = 'touch';
+    tools.use('road');
+    for (const mode of ['straight', 'free'] as const) {
+      tools.road.setMode(mode);
+      hand.taken(500, 700, 580, 700);
+      expect(tools.road.drawing, mode).toBe(false);
+      hand.wait(1000);
+      hand.draw(620, 760, 720, 760);
+      await flush();
+      expect(g.question?.text, mode).toBe('This road costs $1,000.');
+      g.answer(false);
+    }
+  });
+
+  it('a chain’s start from an earlier tap stays', () => {
+    const { tools, hand } = stand();
+    tools.use('road');
+    hand.click(500, 700, 'touch');
+    hand.wait(1000);
+    hand.taken(560, 700, 640, 700);
+    expect(tools.road.drawing).toBe(true);
   });
 });
 

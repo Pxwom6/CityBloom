@@ -124,12 +124,16 @@ export class ToolManager {
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
-    // A touch the browser takes over (a scroll, a system gesture) is no press, and no click.
+    // A touch the browser takes over (a scroll, a system gesture) is no press, and no click. What the tool
+    // had begun with it goes: no release will come, and the next drag stretched the road half drawn.
     window.addEventListener('pointercancel', (e) => {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
-      if (this.leftDown === e.pointerId) this.leftDown = null;
+      if (this.leftDown === e.pointerId) {
+        this.leftDown = null;
+        this.active.pointerCancel?.();
+      }
       if (this.photoDown?.id === e.pointerId) this.photoDown = null;
       if (!this.pressed.size) this.pinch = false;
     });

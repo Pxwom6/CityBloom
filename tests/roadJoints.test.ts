@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest';
+import {
+  GRADE_SEP,
+  ROAD_RULES,
+  gradeSeparated,
+  isRail,
+  levelCrossing,
+  type RoadTypeId,
+} from '../src/data/roads';
+import { Curve, curveCrossings, dist, splitBezier, type Vec2 } from '../src/sim/geom';
+import type { CommandResult } from '../src/sim/commands';
+import type { Sim } from '../src/sim/sim';
+import { deckAt } from '../src/sim/world/bridge';
+import { parsePath, planRoad } from '../src/sim/world/roadPlanner';
+import { fitFreeform } from '../src/tools/snap';
+import { newSim, road } from './helpers';
+
+/**
+ * A road is laid in pieces: a long one is cut up, a free-hand one is a chain of them. Wherever the joints between
+ * them fall, a crossing must be a junction (or pass well clear), and no joint may be the reason a road is refused.
+ */
+
+/** Level, dry land from edge to edge, with everything unlocked. */
+function plain(): Sim {
+  const sim = newSim({ sandbox: true });
+  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+  sim.terrain.heights.fill(20);
+  sim.terrain.base.fill(20);
+  return sim;
+}
+
+const line = (x0: number, z0: number, x1: number, z1: number): Vec2[] => [
+  { x: x0, z: z0 },
+  { x: x1, z: z1 },
+];
+
+const surface = (sim: Sim, id: number, s: number): number => {
+  const p = sim.net.curve(id).pointAt(s);
+  const deck = sim.deck(id);
+  return deck ? deckAt(deck, s) : sim.terrain.heightAt(p.x, p.z);
+};
+
+/** Places the new roads cross something without joining it or passing well over or under it. */
+function unjoined(sim: Sim, created: number[]): string[] {
+  const out: string[] = [];
+  for (const id of created)
+    for (const o of sim.state.net.segments.values()) {
+      if (o.id === id || (created.includes(o.id) && o.id < id)) continue;
+      const s = sim.net.segment(id);
+      const shared = [s.a, s.b].filter((n) => n === o.a || n === o.b).map((n) => sim.net.node(n));
+      for (const x of curveCrossings(sim.net.curve(id), sim.net.curve(o.id))) {
+        if (shared.some((n) => dist(n, x) < 0.6)) continue;
+        const apart = Math.abs(surface(sim, id, x.sa) - surface(sim, o.id, x.sb));
+        if (apart > GRADE_SEP.clearance - 1) continue;
+        out.push(
+          `${s.type} #${id} over ${o.type} #${o.id} at ${x.x.toFixed(1)}, ${x.z.toFixed(1)}, ${apart.toFixed(1)} m apart`,
+        );
+      }
+    }
+  return out;
+}
+
+/**
+ * How far along a drawn road each thing it meets is: its own ends, roads it crosses on the level, road ends in its
+ * way. One junction is one of them, however many of its arms the line crosses.
+ */
+function meetings(sim: Sim, type: RoadTypeId, points: Vec2[]): number[] {
+  const at: number[] = [];
+  const junctions = new Set<number>();
+  let from = 0;
+  const curves = parsePath(points)!.map((p) => new Curve(...p));
+  const total = curves.reduce((n, c) => n + c.length, 0);
+  for (const c of curves) {
+    for (const o of sim.state.net.segments.values()) {
+      if (gradeSeparated(type) || gradeSeparated(o.type)) continue;
+      if (isRail(type) !== isRail(o.type) && !levelCrossing(isRail(type) ? o.type : type)) continue;
+      const arm = sim.net.curve(o.id);
+      for (const x of curveCrossings(c, arm)) {
+        const node = x.sb < 3 ? o.a : x.sb > arm.length - 3 ? o.b : -1;
+        if (junctions.has(node)) continue;
+        if (node >= 0) junctions.add(node);
+        at.push(from + x.sa);
+      }
+    }
+    for (const n of sim.state.net.nodes.values()) {
+      const pr = c.project(n);
+      if (pr.d <= ROAD_RULES.nodeOnPath && !junctions.has(n.id)) {
+        junctions.add(n.id);
+        at.push(from + pr.s);
+      }
+    }
+    from += c.length;
+  }
+  return [0, ...at.sort((a, b) => a - b), total];
+}
+
+/** The shortest stretch between two things a road truly meets (the same junction met twice is one). */
+function tightest(sim: Sim, type: RoadTypeId, points: Vec2[]): number {
+  const at = meetings(sim, type, points);
+  let least = Infinity;
+  for (let i = 1; i < at.length; i++) {
+    const d = at[i]! - at[i - 1]!;
+    if (d > 0.75) least = Math.min(least, d);
+  }
+  return least;
+}
+
+/** Random numbers that come out the same on every run. */
+function dice(seed: number) {
+  let h = seed;
+  return () => (h = (Math.imul(h, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
+}
+
+/** A line as a hand draws it: a point every few metres, bending gently one way and the other. */
+function wavy(rnd: () => number, from: Vec2, heading: number, length: number): Vec2[] {
+  const path = [from];
+  let a = heading;
+  let da = (rnd() - 0.5) * 0.04;
+  let p = from;
+  for (let s = 0; s < length; s += 6.5) {
+    a += da;
+    if (rnd() < 0.1) da = (rnd() - 0.5) * 0.06;
+    p = { x: p.x + Math.cos(a) * 6.5, z: p.z + Math.sin(a) * 6.5 };
+    path.push(p);
+  }
+  return fitFreeform(path);
+}
+
+describe('the joints between a road’s own pieces', () => {
+  it('a long street across another makes a junction wherever its cut falls', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090));
+    for (const type of ['street', 'avenue'] as const)
+      for (let off = -13; off <= 13; off += 0.5) {
+        const r = sim.dispatch({
+          type: 'buildRoad',
+          road: type,
+          points: line(600 + off, 900, 1200 + off, 900),
+        });
+        expect(r, `${type}, cut ${off} m past the street`).toMatchObject({ ok: true });
+        if (!r.ok) continue;
+        expect(unjoined(sim, r.created!), `${type}, cut ${off} m past the street`).toEqual([]);
+        const node = sim.net.nearestNode({ x: 900, z: 900 }, 1);
+        expect(node && sim.net.segmentsAt(node.id).length, `${type}, cut ${off} m past the street`).toBe(4);
+        sim.dispatch({ type: 'undo' });
+      }
+  });
+
+  it('a long highway passes over a street, and a street over a highway, wherever the cut falls', () => {
+    for (const [there, type] of [
+      ['street', 'motorway'],
+      ['motorway', 'street'],
+      ['rail', 'boulevard'],
+      ['boulevard', 'rail'],
+    ] as const) {
+      const sim = plain();
+      road(sim, line(900, 710, 900, 1090), there);
+      for (let off = -4; off <= 4; off += 0.5) {
+        const name = `a ${type} over a ${there}, cut ${off} m past it`;
+        const r = sim.dispatch({
+          type: 'buildRoad',
+          road: type,
+          points: line(600 + off, 900, 1200 + off, 900),
+        });
+        expect(r, name).toMatchObject({ ok: true });
+        if (r.ok) expect(unjoined(sim, r.created!), name).toEqual([]);
+        sim.dispatch({ type: 'undo' });
+      }
+    }
+  });
+
+  it('a railway’s cut on a street is still a level crossing', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090));
+    for (let off = -13; off <= 13; off += 1) {
+      const r = sim.dispatch({
+        type: 'buildRoad',
+        road: 'rail',
+        points: line(600 + off, 900, 1200 + off, 900),
+      });
+      expect(r, `cut ${off} m past the street`).toMatchObject({ ok: true });
+      if (r.ok) expect(unjoined(sim, r.created!)).toEqual([]);
+      sim.dispatch({ type: 'undo' });
+    }
+  });
+
+  it('a long avenue through a roundabout has none of its cuts beside the ring', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090));
+    road(sim, line(860, 900, 940, 900));
+    const node = sim.net.nearestNode({ x: 900, z: 900 }, 1)!.id;
+    for (const id of sim.net.segmentsAt(node).slice())
+      if (Math.abs(sim.net.directionAt(id, node).x) > 0.5)
+        sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } });
+    expect(sim.dispatch({ type: 'roundabout', node, radius: 16 })).toMatchObject({ ok: true });
+    for (let off = -45; off <= 45; off += 5) {
+      const points = line(600 + off, 900, 1200 + off, 900);
+      expect(
+        sim.preview({ type: 'buildRoad', road: 'avenue', points }),
+        `cut ${off} m past the middle`,
+      ).toMatchObject({ ok: true });
+    }
+  });
+
+  it('a weekly challenge from before week 56 keeps the roads its runs were built with', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090));
+    const asItWas = (off: number) =>
+      planRoad(
+        sim.net,
+        sim.terrain,
+        'street',
+        line(600 + off, 900, 1200 + off, 900),
+        1e9,
+        true,
+        undefined,
+        true,
+      );
+    expect(asItWas(6).reason).toBe('Too close to another road or junction');
+    expect(asItWas(1.5)).toMatchObject({ ok: true, splits: [] });
+    expect(asItWas(0).splits).toHaveLength(1);
+  });
+
+  it('roads drawn at random across a town are refused only for what is there, and join every road they cross', () => {
+    const rnd = dice(7);
+    let built = 0;
+    let crossed = 0;
+    let refused = 0;
+    for (const layout of [0, 1, 2]) {
+      const sim = plain();
+      // One street; a grid with streets close together and dead ends; and slanted, bent and big roads with joints of their own.
+      if (layout === 0) road(sim, line(900, 500, 900, 890));
+      if (layout === 1) {
+        for (const x of [640, 700, 790, 900, 960, 1080]) road(sim, line(x, 520, x, 820 + ((x * 7) % 90)));
+        for (const z of [600, 740]) road(sim, line(600, z, 990, z), 'avenue');
+      }
+      if (layout === 2) {
+        road(sim, line(700, 400, 760, 780));
+        road(sim, line(500, 700, 1300, 640), 'avenue');
+        road(sim, [
+          { x: 900, z: 420 },
+          { x: 1010, z: 560 },
+          { x: 960, z: 900 },
+        ]);
+        road(sim, line(1130, 400, 1100, 900), 'dirt');
+      }
+      for (let i = 0; i < 150; i++) {
+        const type = (['street', 'street', 'avenue', 'dirt'] as const)[Math.floor(rnd() * 4)]!;
+        const from = { x: 420 + rnd() * 250, z: 480 + rnd() * 380 };
+        const heading = (rnd() - 0.5) * 1.2;
+        const length = 200 + rnd() * 700;
+        const to = { x: from.x + Math.cos(heading) * length, z: from.z + Math.sin(heading) * length };
+        const bow = (rnd() - 0.5) * length * 0.5;
+        const middle = {
+          x: (from.x + to.x) / 2 - Math.sin(heading) * bow,
+          z: (from.z + to.z) / 2 + Math.cos(heading) * bow,
+        };
+        const kind = ['straight', 'curved', 'free-hand'][i % 3]!;
+        const points =
+          i % 3 === 0
+            ? [from, to]
+            : i % 3 === 1
+              ? [from, middle, to]
+              : wavy(rnd, from, heading, 130 + rnd() * 400);
+        const name = `town ${layout}, ${kind} ${type} ${i}: ${JSON.stringify(points)}`;
+        const tight = tightest(sim, type, points);
+        const r: CommandResult = sim.dispatch({ type: 'buildRoad', road: type, points });
+        if (r.ok) {
+          built++;
+          crossed += (r.info as { splits: number }).splits;
+          expect(unjoined(sim, r.created!), name).toEqual([]);
+          sim.dispatch({ type: 'undo' });
+          continue;
+        }
+        refused++;
+        // Two things it meets really are closer than the shortest road.
+        if (r.reason === 'Too close to another road or junction')
+          expect(tight, name).toBeLessThan(ROAD_RULES.minLength + 1.5);
+        // And the very same line with a joint of its own elsewhere is no better.
+        if (i % 3 === 2 || !/^Too close/.test(r.reason)) continue;
+        const [a, c, b] = parsePath(points)![0]!;
+        for (const t of [0.35, 0.65]) {
+          const h = splitBezier(a, c, b, t);
+          const again = sim.preview({
+            type: 'buildRoad',
+            road: type,
+            points: [a, h.left[1], h.left[2], h.right[1], b],
+          });
+          expect(again.ok, `${name}, refused (${r.reason}) but not with a joint at ${t}`).toBe(false);
+        }
+      }
+    }
+    expect(built).toBeGreaterThan(250);
+    expect(refused).toBeGreaterThan(100);
+    expect(crossed).toBeGreaterThan(250);
+  });
+});

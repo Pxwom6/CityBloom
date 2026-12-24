@@ -8,7 +8,6 @@ import {
   cos,
   drum,
   facing,
-  heart,
   hoop,
   lathe,
   p,
@@ -24,6 +23,15 @@ import {
 
 const shiny = { gloss: 1 };
 const flat = { crease: 0, casts: false, gloss: 0.8 };
+
+/** A heart, `s` across, as smooth as it was poured. */
+const heart = (s: number, y0: number): P2[] =>
+  Array.from({ length: 44 }, (_, i) => {
+    const a = (i / 44) * 6.28318;
+    const n = sin(a);
+    const y = 13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a);
+    return p((16 * n * n * n * s) / 32, y0 + (y * s) / 32);
+  });
 
 /** A flat ring between two outlines of as many corners. */
 function ring(t: Tris, a: readonly P2[], b: readonly P2[], y: number): void {
@@ -87,11 +95,7 @@ export const latte = piece({
       },
       () => {
         for (const [i, k] of [1.34, 1].entries())
-          m.part(
-            i ? 'milk' : 'crema+',
-            (t) => flatOutline(t, heart(o.s * k, 0, -0.8), 0.012 + i * 0.006),
-            flat,
-          );
+          m.part(i ? 'milk' : 'crema+', (t) => flatOutline(t, heart(o.s * k, -0.7), 0.012 + i * 0.006), flat);
         // Rings go out over it when it is trodden on.
         for (let i = 0; i < 3; i++)
           m.move({ k: 'flicker', at: [0, 0, -0.8], by: 0.12, rate: 1 + i * 0.4 }, () =>

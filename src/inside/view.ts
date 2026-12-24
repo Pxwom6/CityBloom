@@ -897,6 +897,8 @@ export class RoomView {
       const toy = v.toy >= 0 ? this.toys[v.toy]! : null;
       const time = toy && v.waits ? (this.calm ? 0 : toy.ran) : t;
       const k = toy ? toy.k : 1;
+      // (A flame goes out with its toy; a sleeping cat breathes whether or not anybody has stroked it.)
+      const size = v.waits ? k : 1;
       const m = v.m;
       let own = IDENTITY;
       switch (m.k) {
@@ -914,11 +916,11 @@ export class RoomView {
           break;
         case 'flicker': {
           const q = (((t * m.rate + i * 0.37) % 1) + 1) % 1;
-          if (m.rise) own = mul(shift([0, m.rise * q, 0]), grow(m.at, Math.sin(q * Math.PI) * k));
+          if (m.rise) own = mul(shift([0, m.rise * q, 0]), grow(m.at, Math.sin(q * Math.PI) * size));
           else {
             const f =
               1 + m.by * (Math.sin(t * m.rate * 6.3 + i) * 0.6 + Math.sin(t * m.rate * 15.7 + i * 2) * 0.4);
-            own = grow(m.at, (0.92 + 0.08 * f) * k, f * k);
+            own = grow(m.at, (0.92 + 0.08 * f) * size, f * size);
           }
           break;
         }

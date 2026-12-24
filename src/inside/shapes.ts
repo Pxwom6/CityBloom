@@ -278,34 +278,68 @@ export function smoothed(t: Tris, crease = 0.62): Float32Array {
   const face = new Float32Array(n * 3);
   const area = new Float32Array(n);
   const out = new Float32Array(t.length);
-  const at = new Map<string, number[]>();
-  const keys: string[] = new Array<string>(n * 3);
+  // The corners that are one point, as a chain of them for each: a room has fifty thousand, and a phone is waiting.
+  const point = new Map<number, number>();
+  const which = new Int32Array(n * 3);
+  const first = new Int32Array(n * 3);
+  const last = new Int32Array(n * 3);
+  const next = new Int32Array(n * 3).fill(-1);
   for (let i = 0; i < n; i++) {
     const k = i * 9;
-    const [ux, uy, uz] = [t[k + 3]! - t[k]!, t[k + 4]! - t[k + 1]!, t[k + 5]! - t[k + 2]!];
-    const [vx, vy, vz] = [t[k + 6]! - t[k]!, t[k + 7]! - t[k + 1]!, t[k + 8]! - t[k + 2]!];
-    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    const ax = t[k]!;
+    const ay = t[k + 1]!;
+    const az = t[k + 2]!;
+    const ux = t[k + 3]! - ax;
+    const uy = t[k + 4]! - ay;
+    const uz = t[k + 5]! - az;
+    const vx = t[k + 6]! - ax;
+    const vy = t[k + 7]! - ay;
+    const vz = t[k + 8]! - az;
+    const x = uy * vz - uz * vy;
+    const y = uz * vx - ux * vz;
+    const z = ux * vy - uy * vx;
     const l = Math.sqrt(x * x + y * y + z * z) || 1;
-    face.set([x / l, y / l, z / l], i * 3);
+    face[i * 3] = x / l;
+    face[i * 3 + 1] = y / l;
+    face[i * 3 + 2] = z / l;
     area[i] = l;
     if (crease >= 1) continue;
     for (let c = 0; c < 3; c++) {
       const q = k + c * 3;
-      const key = `${Math.round(t[q]! * 2000)},${Math.round(t[q + 1]! * 2000)},${Math.round(t[q + 2]! * 2000)}`;
-      keys[i * 3 + c] = key;
-      const list = at.get(key);
-      if (list) list.push(i);
-      else at.set(key, [i]);
+      // (Half a millimetre, up to 16 m from the middle: three numbers of 16 bits in one.)
+      const key =
+        (Math.round(t[q]! * 2000) + 32768) * 4294967296 +
+        (Math.round(t[q + 1]! * 2000) + 32768) * 65536 +
+        (Math.round(t[q + 2]! * 2000) + 32768);
+      const at = i * 3 + c;
+      const known = point.get(key);
+      if (known === undefined) {
+        const id = point.size;
+        point.set(key, id);
+        which[at] = id;
+        first[id] = last[id] = at;
+      } else {
+        which[at] = known;
+        next[last[known]!] = at;
+        last[known] = at;
+      }
     }
   }
   for (let i = 0; i < n; i++) {
-    const [fx, fy, fz] = [face[i * 3]!, face[i * 3 + 1]!, face[i * 3 + 2]!];
+    const fx = face[i * 3]!;
+    const fy = face[i * 3 + 1]!;
+    const fz = face[i * 3 + 2]!;
     for (let c = 0; c < 3; c++) {
-      let [x, y, z] = [fx, fy, fz];
+      let x = fx;
+      let y = fy;
+      let z = fz;
       if (crease < 1) {
-        [x, y, z] = [0, 0, 0];
-        for (const j of at.get(keys[i * 3 + c]!)!) {
-          const [gx, gy, gz] = [face[j * 3]!, face[j * 3 + 1]!, face[j * 3 + 2]!];
+        x = y = z = 0;
+        for (let at = first[which[i * 3 + c]!]!; at >= 0; at = next[at]!) {
+          const j = (at - (at % 3)) / 3;
+          const gx = face[j * 3]!;
+          const gy = face[j * 3 + 1]!;
+          const gz = face[j * 3 + 2]!;
           if (gx * fx + gy * fy + gz * fz < crease) continue;
           const w = area[j]!;
           x += gx * w;
@@ -313,9 +347,14 @@ export function smoothed(t: Tris, crease = 0.62): Float32Array {
           z += gz * w;
         }
         const l = Math.sqrt(x * x + y * y + z * z) || 1;
-        [x, y, z] = [x / l, y / l, z / l];
+        x /= l;
+        y /= l;
+        z /= l;
       }
-      out.set([x, y, z], i * 9 + c * 3);
+      const q = i * 9 + c * 3;
+      out[q] = x;
+      out[q + 1] = y;
+      out[q + 2] = z;
     }
   }
   return out;

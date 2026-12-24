@@ -77,8 +77,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
       floor: (['boards', 'parquet', 'boards'] as const)[g.roll % 3],
       paper: (['dado', 'stripes', 'plain', 'dots'] as const)[g.roll % 4],
       openings: [
-        door(-1, { h: 2.1 }),
-        window('front', 1.7),
+        door(1, { h: 2.1 }),
+        window('front', -1.7),
         window('left', -0.15, 1.4, { h: 1.15, up: 1.1 }),
         window('back', 2.3, 1.35, { h: 1.2, up: 1.1 }),
         ...(fire ? [] : [window('back', -0.4, 1.6)]),
@@ -142,7 +142,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: (['parquet', 'boards', 'carpet'] as const)[g.roll % 3],
     paper: (['plain', 'half', 'stripes', 'dots'] as const)[Math.floor(g.roll / 3) % 4],
     openings: [
-      door(0.2, { h: 2.1 }),
+      door(-0.2, { h: 2.1 }),
       window('back', 0.35, 3, { h: 1.7, up: 0.55, bars: 'middle' }),
       window('left', 0.4, 1.2, { h: 1.1, up: 1.15 }),
     ],
@@ -242,8 +242,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     paper: (['half', 'dado', 'stripes', 'planks'] as const)[g.roll % 4],
     openings: [
       door(0, { glass: true, w: 1.3 }),
-      window('front', 2.4, 1.9, { h: 1.7, up: 0.5, bars: 'none' }),
       window('front', -2.4, 1.9, { h: 1.7, up: 0.5, bars: 'none' }),
+      window('front', 2.4, 1.9, { h: 1.7, up: 0.5, bars: 'none' }),
       window('left', 0.9, 1.3, { up: 1.2, h: 1.1 }),
     ],
     pieces: [
@@ -288,8 +288,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     paper: (['half', 'stripes', 'tiles'] as const)[g.roll % 3],
     openings: [
       door(0, { glass: true, w: 1.3 }),
-      window('front', 2.5, 2.2, { h: 1.6, up: 0.6, bars: 'none' }),
       window('front', -2.5, 2.2, { h: 1.6, up: 0.6, bars: 'none' }),
+      window('front', 2.5, 2.2, { h: 1.6, up: 0.6, bars: 'none' }),
       window('right', 0.3, 1.8, { h: 1.4, up: 0.85 }),
       window('left', 0.6, 1.3, { h: 1.2, up: 1.1 }),
     ],
@@ -326,8 +326,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     paper: (['plain', 'dado', 'stripes'] as const)[g.roll % 3],
     openings: [
       door(0, { glass: true, w: 2, h: 2.5 }),
-      window('front', 3.6, 2.8, { h: 2, up: 0.4, bars: 'none' }),
       window('front', -3.6, 2.8, { h: 2, up: 0.4, bars: 'none' }),
+      window('front', 3.6, 2.8, { h: 2, up: 0.4, bars: 'none' }),
       window('back', 3.9, 1.5, { h: 1.7, up: 1, top: 'arch' }),
       window('back', -3.9, 1.5, { h: 1.7, up: 1, top: 'arch' }),
     ],
@@ -361,8 +361,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'parquet',
     paper: 'plain',
     openings: [
-      door(-2.6, { glass: true }),
-      window('front', 1.6, 3, { h: 2.2, up: 0.4, bars: 'none' }),
+      door(2.6, { glass: true }),
+      window('front', -1.6, 3, { h: 2.2, up: 0.4, bars: 'none' }),
       window('left', 0, 1.6, { h: 1.8, up: 1, bars: 'none' }),
     ],
     pieces: [
@@ -435,7 +435,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: (['carpet', 'parquet', 'carpet'] as const)[g.roll % 3],
     paper: (['plain', 'half', 'planks'] as const)[g.roll % 3],
     openings: [
-      door(-0.4, { glass: true, w: 1.5 }),
+      door(0.4, { glass: true, w: 1.5 }),
       window('back', -2.7, 3, { h: 1.6, up: 0.85, bars: 'middle' }),
       window('back', 2.3, 3, { h: 1.6, up: 0.85, bars: 'middle' }),
       window('left', 0.6, 1.8, { h: 1.6, up: 0.85, bars: 'middle' }),
@@ -515,7 +515,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'stone',
     paper: (['planks', 'brick'] as const)[g.roll % 2],
     openings: [
-      door(-0.6, { w: 1.7, h: 2.4 }),
+      door(0.6, { w: 1.7, h: 2.4 }),
       window('back', 2.7, 1.6, { h: 1.2, up: 1.1, bars: 'grid' }),
       window('left', 0.2, 1.8, { h: 1.2, up: 1.2, bars: 'grid' }),
     ],
@@ -576,7 +576,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'concrete',
     paper: (['half', 'brick'] as const)[g.roll % 2],
     openings: [
-      door(3.6, { w: 1.6, h: 2.4 }),
+      door(-3.6, { w: 1.6, h: 2.4 }),
       window('back', -3.9, 2.6, { h: 1.3, up: 2, bars: 'grid' }),
       window('back', 0, 2.6, { h: 1.3, up: 2, bars: 'grid' }),
       window('back', 3.9, 2.6, { h: 1.3, up: 2, bars: 'grid' }),
@@ -623,7 +623,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'tiles',
     paper: 'tiles',
     openings: [
-      door(-1.2, { glass: true, w: 1.5 }),
+      door(1.2, { glass: true, w: 1.5 }),
       window('back', 0, 5, { h: 1.4, up: 1, bars: 'middle' }),
       window('left', 0.4, 1.8, { h: 1.4, up: 1, bars: 'middle' }),
     ],
@@ -654,7 +654,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'tiles',
     paper: 'half',
     openings: [
-      door(0.6, { glass: true, w: 1.6 }),
+      door(-0.6, { glass: true, w: 1.6 }),
       window('back', -2.9, 1.5, { h: 1.4, up: 1 }),
       window('back', -0.6, 1.5, { h: 1.4, up: 1 }),
       window('back', 1.7, 1.5, { h: 1.4, up: 1 }),
@@ -685,7 +685,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'boards',
     paper: 'half',
     openings: [
-      door(3.2, { c: 'two' }),
+      door(-3.2, { c: 'two' }),
       window('left', -1.3, 1.5, { h: 1.5, up: 0.95 }),
       window('left', 1, 1.5, { h: 1.5, up: 0.95 }),
       window('back', 3.4, 1.5, { h: 1.5, up: 0.95 }),
@@ -767,8 +767,8 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
       floor: 'concrete',
       paper: 'half',
       openings: [
-        door(-3.1, { w: 1.3 }),
-        { kind: 'gap', wall: 'front', along: 1.2, w: 3, h: 2.8 },
+        door(3.1, { w: 1.3 }),
+        { kind: 'gap', wall: 'front', along: -1.2, w: 3, h: 2.8 },
         window('back', -2.9, 1.8, { h: 1.1, up: 1.8, bars: 'grid' }),
         window('back', 0, 1.8, { h: 1.1, up: 1.8, bars: 'grid' }),
         window('left', 0, 1.8, { h: 1.1, up: 1.6, bars: 'grid' }),
@@ -807,7 +807,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'check',
     paper: 'half',
     openings: [
-      door(-3.2, { w: 1.5 }),
+      door(3.2, { w: 1.5 }),
       window('back', -3.4, 1.9, { h: 2, up: 1.2, top: 'arch', bars: 'grid' }),
       window('back', 3.4, 1.9, { h: 2, up: 1.2, top: 'arch', bars: 'grid' }),
       window('left', 0.6, 1.8, { h: 2, up: 1.2, top: 'arch', bars: 'grid' }),
@@ -838,11 +838,11 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
     floor: 'boards',
     paper: 'planks',
     openings: [
-      door(-0.9, { h: 2.1 }),
+      door(0.9, { h: 2.1 }),
       window('back', -1.7, 1.7, { h: 1.3, up: 0.95 }),
       window('back', 2.2, 1.3, { h: 1.3, up: 0.95 }),
       window('left', 0.3, 1.5, { h: 1.2, up: 1 }),
-      window('front', 1.7, 1.5),
+      window('front', -1.7, 1.5),
     ],
     pieces: [
       by('in_shelves', 'back', 0.35, { w: 1.6, of: g.of, and: g.and, h: 1.7 }),

@@ -28,6 +28,8 @@ import { UNIT, WAR, type UnitKind } from '../data/war';
 import { cleanTerm, DIPLOMACY, type Term } from '../data/diplomacy';
 import { ARMS, INVEST, LENDING, WAR_AID } from '../data/warEconomy';
 import { MAP_SIZE } from '../data/world';
+import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../data/festivals';
+import { BEACH } from '../data/waterLife';
 
 /**
  * Commands only this page's own game sends, never another player: cheats, a region's news and
@@ -496,6 +498,24 @@ const CHECKS: Record<CommandType, Check> = {
   cancelLaunch: () => ({ type: 'cancelLaunch' }),
   cleanFallout: (c) =>
     isNum(c.x, 0, MAP_SIZE) && isNum(c.z, 0, MAP_SIZE) ? { type: 'cleanFallout', x: c.x, z: c.z } : BAD,
+  // City Life.
+  setFestival: (c) =>
+    oneOf(c.festival, FESTIVAL_IDS) &&
+    oneOf(c.size, FESTIVAL_SIZES) &&
+    (c.at === undefined || c.at === null || isInt(c.at))
+      ? {
+          type: 'setFestival',
+          festival: c.festival,
+          size: c.size,
+          ...(c.at !== undefined ? { at: c.at as number | null } : {}),
+        }
+      : BAD,
+  setClub: (c) => (oneOf(c.size, FESTIVAL_SIZES) ? { type: 'setClub', size: c.size } : BAD),
+  paintBeach: (c) => {
+    const area = brush(c.area, BEACH.brush.max);
+    const s = stroke(c);
+    return isBool(c.on) && area && s ? { type: 'paintBeach', on: c.on, area, ...s } : BAD;
+  },
 };
 
 /**

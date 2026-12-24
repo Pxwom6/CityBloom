@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settled, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
-import { pressAgain } from './ui';
+import { choose, pressAgain } from './ui';
 
 /**
  * Final playthrough (M12): a new player's first city, start to finish through the real UI. The main
@@ -87,7 +87,7 @@ async function place(page: Page, category: string, def: string, spots: [number, 
   if (!(await page.getByTestId('place-options').isVisible()) || !(await button.isVisible()))
     await page.getByTestId(`tool-${category}`).click();
   if (await button.isDisabled()) return false;
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   for (const [x, z] of spots) {
     const p = await screenAt(page, x, z);
     if (!p.onMap) continue;
@@ -145,7 +145,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await expect(page.getByTestId('tutorial')).toContainText('Lay a road');
   await topDown(page, cz);
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   const failed: string[] = [];
   const road = async (points: [number, number][]) => {
     const why = await drag(page, points);
@@ -156,7 +156,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
     [264, cz],
     [504, cz],
   ]);
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   for (const x of [120, 216, 312, 408])
     await road([
       [x, cz - 160],
@@ -183,7 +183,7 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await expect(page.getByTestId('tutorial')).toContainText('Zone homes');
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await at(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });

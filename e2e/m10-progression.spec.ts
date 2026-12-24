@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
-import { pressAgain } from './ui';
+import { choose, pressAgain } from './ui';
 
 async function state(page: Page) {
   return page.evaluate(() => window.__game!.getState());
@@ -139,7 +139,7 @@ test('M10: milestones celebrate and unlock, policies and modules work, specialis
   );
   await page.evaluate(() => window.__game!.waitFrames(2));
   await page.getByTestId('tool-special').click();
-  await page.getByTestId('place-oilwell').click();
+  await choose(page, 'place-oilwell');
   await expect(page.getByTestId('map-legend')).toContainText('Ore and oil');
   for (const [x, dz] of [
     [60, 20],

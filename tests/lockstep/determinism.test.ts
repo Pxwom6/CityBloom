@@ -1,3 +1,4 @@
+import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
@@ -51,6 +52,41 @@ describe('the cross-browser determinism script', () => {
     const [worn, , , [loaded, kept]] = [...run().looks.slice(0, 3), run().looks[3]!.split(' ')];
     expect(worn).toMatch(/^\d+:0123456789abcdef \d+:c581231f80504240 \d+:c581231f80504240$/);
     expect(loaded).toBe(kept);
+  });
+
+  // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
+  // with both in it loads to the same city a month on.
+  it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {
+    const { festivals, water, lands } = run().life;
+    const [chosen, calledOff, , held] = festivals;
+    const [painted, undone, taken, , saves] = water;
+    expect(JSON.parse(chosen!)).toMatchObject({ harvest: { size: 'big' }, lights: { size: 'small' } });
+    expect(calledOff).toBe('true false');
+    expect(undone).toBe('true false');
+    const cells = (s: string | undefined) => Number(s!.split(' ')[1]);
+    expect(cells(painted)).toBeGreaterThan(10);
+    expect(cells(taken)).toBeGreaterThan(0);
+    expect(cells(taken)).toBeLessThan(cells(painted));
+    // A festival held and a stadium's year: who won it is every browser's to agree on.
+    const [, , , , year, league, played] = festivals;
+    const [last] = JSON.parse(year!) as [Record<string, { times: number }>];
+    expect(Object.keys(last).sort()).toEqual(['midsummer', 'townday']);
+    if (league) expect(JSON.parse(league)).toMatchObject({ year: 2, titles: {} });
+    for (const both of [held, saves, ...(played ? [played] : [])]) {
+      const [loaded, kept] = both!.split(' ');
+      expect(loaded).toBe(kept);
+    }
+    // Two seeds of each new land, all four different ground.
+    expect(lands).toHaveLength(4);
+    expect(new Set(lands.map((l) => l.split(' ')[1])).size).toBe(4);
+    const refused = run().refused;
+    expect(refused).toContain('setFestival: A festival needs an open park or plaza');
+    expect(refused).toContain('paintBeach: Too far from the water for a beach');
+    if (!lifeReady('water')) return;
+    // A ferry past the river town's bridge, its way in the same points everywhere, and people on it.
+    const [way, riders] = water.slice(5);
+    expect(way).toMatch(/^ferry 3 piers \d{2,} points 0,/);
+    expect(Math.max(...riders!.split(' ').map((r) => Number(r.split(':')[1])))).toBeGreaterThan(50);
   });
 
   it('the challenge section plays a run to its end and replays it to the same city', () => {

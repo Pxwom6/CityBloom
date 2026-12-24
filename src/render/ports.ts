@@ -16,6 +16,7 @@ import { ModelBuilder, type ModelData } from './assets/builder';
 import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
+import type { Ship } from './ferryRun';
 import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, type Placed } from './portTracks';
 
 /**
@@ -94,6 +95,9 @@ export class PortRenderer {
   /** Drawn last frame (tests and stats), with their positions. */
   counts = { planes: 0, ships: 0 };
   readonly shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[] = [];
+  /** The ships drawn last frame and how they were moving, for the ferries to give way to (City Life). */
+  readonly sailing: (Ship & { id: string })[] = [];
+  private lastTick = 0;
 
   constructor(private world: ClientWorld) {
     this.group.name = 'ports';
@@ -166,6 +170,9 @@ export class PortRenderer {
     let np = 0;
     let ns = 0;
     this.shown.length = 0;
+    const were = new Map(this.sailing.splice(0).map((s) => [s.id, s]));
+    const dt = tick - this.lastTick;
+    this.lastTick = tick;
     for (const c of w.civics.values()) {
       const def = CIVIC.get(c.def);
       if (!def || (c.stage !== undefined && c.stage >= 0 && def.project)) continue;
@@ -198,6 +205,18 @@ export class PortRenderer {
           const z = berth.z - o.x * sin + o.z * cos;
           this.put(this.ships, ns++, x, 0, z, yaw + o.h, 0, o.size);
           this.shown.push({ kind: 'ship', x, y: 0, z });
+          const id = `${c.id}:${k}`;
+          const was = were.get(id);
+          // (Paused, it goes on as it was going.)
+          const moved = was && dt > 0 && dt < 60;
+          this.sailing.push({
+            id,
+            x,
+            z,
+            heading: yaw + o.h,
+            vx: moved ? (x - was.x) / dt : dt === 0 && was ? was.vx : 0,
+            vz: moved ? (z - was.z) / dt : dt === 0 && was ? was.vz : 0,
+          });
         }
       }
     }

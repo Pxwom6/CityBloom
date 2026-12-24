@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { TIPS } from '../src/client/tutorial';
 import { openGame, shot, watchErrors } from './helpers';
-import { frames, placeFromToolbar, screen, settings, state } from './ui';
+import { choose, frames, placeFromToolbar, screen, settings, state } from './ui';
 import { armTown, servedTown } from './war';
 
 /**
@@ -399,7 +399,7 @@ test('M40: the atom bomb raced for, launched from the Bomb tab and suffered, thr
   await expect(page.getByTestId('radiation-bands')).toBeVisible();
   expect((await atom(page)).radiationMap).toBe(true);
   await page.getByTestId('tool-zone').click();
-  await page.getByTestId('zone-R').click();
+  await choose(page, 'zone-R');
   const a = await screen(page, lane[0]!.x + 60, lane[0]!.z - 14);
   const b = await screen(page, lane[1]!.x - 60, lane[0]!.z - 14);
   await page.mouse.move(a.x, a.y);

@@ -1,6 +1,8 @@
+import { CLIMATES, type ClimateId } from '../data/climate';
 import type { PackedSave, SaveFile } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
-import { AUTO, planAutosave, tooMany, type PageCity } from './autosave';
+import { committed, inStore, withDb } from './idb';
+import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -25,6 +27,8 @@ export interface SlotInfo {
   bytes: number;
   /** A weekly challenge city (M44): its week, and whether its challenge has ended. */
   challenge?: { week: number; done: boolean };
+  /** What its land is like, for its picture. Older records have none. */
+  climate?: ClimateId;
   /** Whose save it is (`SaveMeta.city`), and the scenario it's a try at. Older records have neither. */
   city?: string;
   scenario?: string;
@@ -55,22 +59,13 @@ function openDb(version: number | undefined = 2): Promise<IDBDatabase> {
   });
 }
 
-export async function tx<T>(
+/** One request of a store; a change is answered once it is kept. */
+export function tx<T>(
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
   store = STORE,
 ): Promise<T> {
-  const db = await openDb();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const t = db.transaction(store, mode);
-      const req = fn(t.objectStore(store));
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
-    });
-  } finally {
-    db.close();
-  }
+  return withDb(openDb, (db) => inStore(db, store, mode, fn));
 }
 
 /** A fixed label for the special slots, else the player's own. */
@@ -89,6 +84,8 @@ export function newSlotId(): string {
 /** A save's record: a city's own comes from the worker finished (`SimClient.savePacked`), others whole. */
 export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: string): SlotRecord {
   const data = 'data' in save ? save.data : encodeSave(save);
+  // (A file may say anything: only a climate there is.)
+  const climate = (Object.keys(CLIMATES) as ClimateId[]).find((c) => c === save.meta.climate);
   return {
     slot,
     label: label?.trim() || defaultLabel(slot, save.meta.cityName),
@@ -99,6 +96,7 @@ export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: st
     bytes: data.byteLength,
     ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
     ...(save.meta.city ? { city: save.meta.city } : {}),
+    ...(climate ? { climate } : {}),
     data,
   };
 }
@@ -126,41 +124,46 @@ export async function writeAutosave(
   scenario?: string,
 ): Promise<SlotInfo> {
   const rec: SlotRecord = { ...slotRecord(AUTO, save), ...(scenario ? { scenario } : {}) };
-  const db = await openDb();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const t = db.transaction(STORE, 'readwrite');
-      t.oncomplete = () => resolve();
-      t.onerror = t.onabort = () => reject(t.error ?? new Error('IndexedDB request failed'));
-      const s = t.objectStore(STORE);
-      const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
-        const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
-        req.onsuccess = () => then(req.result);
+  await withDb(openDb, async (db) => {
+    const t = db.transaction(STORE, 'readwrite');
+    const done = committed(t);
+    const s = t.objectStore(STORE);
+    const get = (slot: string, then: (r: SlotRecord | undefined) => void) => {
+      const req = s.get(slot) as IDBRequest<SlotRecord | undefined>;
+      req.onsuccess = () => then(req.result);
+    };
+    /** The ones set aside under these names, by name. */
+    const aside = (names: string[], then: (found: Map<string, SlotRecord>) => void) => {
+      const found = new Map<string, SlotRecord>();
+      const next = (k: number): void => {
+        if (k === names.length) return then(found);
+        get(asideSlot(names[k]!), (r) => {
+          if (r) found.set(names[k]!, r);
+          next(k + 1);
+        });
       };
-      get(AUTO, (current) =>
-        get(`${AUTO}-${me.id}`, (mine) => {
-          const write = (before?: SlotRecord) => {
-            const plan = planAutosave(me, rec.cityName, current, (name) => (name === me.id ? mine : before));
-            Object.assign(rec, { slot: plan.slot, label: plan.label });
-            if (plan.drop) s.delete(plan.drop);
-            if (plan.aside && current) s.put({ ...current, ...plan.aside });
-            s.put(rec);
-            // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
-            if (!plan.aside && (plan.slot === AUTO || mine)) return;
-            const all = s.getAll() as IDBRequest<SlotRecord[]>;
-            all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
-          };
-          const first = planAutosave(me, rec.cityName, current, (name) =>
-            name === me.id ? mine : undefined,
-          );
-          if (first.aside && first.aside.city !== me.id) get(first.aside.slot, write);
-          else write();
-        }),
-      );
-    });
-  } finally {
-    db.close();
-  }
+      next(0);
+    };
+    get(AUTO, (current) =>
+      aside(asideNames(me.id), (mine) => {
+        const write = (theirs: Map<string, SlotRecord>) => {
+          const plan = planAutosave(me, rec.cityName, current, (name) => mine.get(name) ?? theirs.get(name));
+          Object.assign(rec, { slot: plan.slot, label: plan.label });
+          for (const slot of plan.drop) s.delete(slot);
+          if (plan.aside && current) s.put({ ...current, ...plan.aside });
+          s.put(rec);
+          // Another one in the list: the ones past keeping go. (A friend's room's own is always new or its own.)
+          if (!plan.aside && (plan.slot === AUTO || mine.size)) return;
+          const all = s.getAll() as IDBRequest<SlotRecord[]>;
+          all.onsuccess = () => tooMany(all.result.map(infoOf)).forEach((slot) => s.delete(slot));
+        };
+        const first = planAutosave(me, rec.cityName, current, (name) => mine.get(name));
+        if (first.aside && first.aside.city !== me.id) aside(asideNames(first.aside.city), write);
+        else write(new Map());
+      }),
+    );
+    await done;
+  });
   return infoOf(rec);
 }
 

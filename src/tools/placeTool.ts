@@ -1,17 +1,37 @@
 import { CIVIC, type CivicCategory } from '../data/civic';
+import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { roadsidePose } from '../sim/world/civic';
+import { roadEndPose, roadsidePose } from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
-import { CLICK_SLOP, type Tool, type ToolPointer, type ToolQuestion } from './tool';
+import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
-/** What a groundwater pump would give where it stands, for the hint: "" for a building the site doesn't change. */
-function givesHere(res: CommandResult): string {
+/**
+ * What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a
+ * building the site doesn't change. `cutOff`: the road it would face can't reach the highway.
+ */
+export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): string {
+  const joins = res.info?.joins as number | undefined;
+  // A ferry pier (City Life): the boats need somewhere to go, and join roads that no bridge does.
+  if (joins !== undefined) {
+    const opens = res.info?.opens as 'here' | 'there' | undefined;
+    if (opens === 'here') return ' · boats will join this road to the highway: homes can grow here';
+    if (opens === 'there') return ' · boats will join the roads across the water to the highway';
+    if (joins && cutOff) return ' · no pier on this water has a road to the highway yet';
+    return joins
+      ? ' · on the same water as another pier'
+      : ' · the first on this water: build a second to sail to';
+  }
+  // An oil well on the desert (City Life): the middle of a field pays, its edge doesn't.
+  const sells = res.info?.sells as number | undefined;
+  if (sells !== undefined) return ` · pays about $${sells.toLocaleString('en-US')} a month here`;
   const g = res.info?.gives as { water: number; of: number } | undefined;
-  return g ? ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here` : '';
+  if (!g) return '';
+  const foul = res.info?.foul ? ', but the ground here is polluted' : '';
+  return ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here${foul}`;
 }
 
 /**
@@ -32,6 +52,8 @@ export class PlaceTool implements Tool {
   /** A player's own model the building wears (M46: a landmark of their own), by its hash. */
   look: string | null = null;
   private pose: { x: number; z: number; angle: number; side: 1 | -1 } | null = null;
+  /** The road it faces. */
+  private road: number | null = null;
   private seq = 0;
   private last: { seq: number; res: CommandResult } | null = null;
   private pointer = { x: 0, y: 0 };
@@ -141,6 +163,13 @@ export class PlaceTool implements Tool {
     this.game.notify();
   }
 
+  /** City buildings have gone (burnt down, or cleared by a friend): one being moved is let go of, and it is said. */
+  gone(): void {
+    if (this.moving === null || this.game.world.civics.has(this.moving)) return;
+    this.stopMove();
+    this.game.toast('The move is off: that building isn’t there any more', 'bad', 5000);
+  }
+
   private stopMove(): void {
     this.moving = null;
     this.pose = null;
@@ -190,6 +219,16 @@ export class PlaceTool implements Tool {
     overlay.set(map);
   }
 
+  /** Is this the building that is picked (wearing this model of the player's own, or the game's look)? */
+  holds(def: string, look: string | null = null): boolean {
+    return this.armed && this.def === def && this.look === look;
+  }
+
+  /** Is the data map on show the one the building in hand put there? */
+  get lending(): boolean {
+    return !!this.lent && this.game.overlay.active === this.lent.map;
+  }
+
   private putMapAway(): void {
     const lent = this.lent;
     this.lent = null;
@@ -226,12 +265,12 @@ export class PlaceTool implements Tool {
 
   /** The hint for the current preview: what it costs, or why it can't go here. */
   private hintFor(res: CommandResult | undefined): void {
-    const def = CIVIC.get(this.def)!;
+    const def = civicOn(this.game.world.land, this.def)!;
     if (this.moving !== null) {
       const text = !res
         ? `Move the ${def.name.toLowerCase()} · Esc to leave it`
         : res.ok
-          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res)}`
+          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res, this.cutOff())}`
           : res.reason;
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
@@ -239,11 +278,13 @@ export class PlaceTool implements Tool {
     const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
+    // (Once it is known what it costs here, that: with the ground levelled for it, as the bill will say.)
+    const cost = res?.ok ? res.cost : def.cost;
     const price = p
       ? `$${p.stages[0]!.cost.toLocaleString('en-US')} now for the ${p.stages[0]!.name.toLowerCase()}, $${p.stages
           .reduce((a, s) => a + s.cost, 0)
           .toLocaleString('en-US')} in all over ${p.stages.reduce((a, s) => a + s.months, 0)} months`
-      : `$${def.cost.toLocaleString('en-US')}`;
+      : `$${cost.toLocaleString('en-US')}`;
     if (!res)
       this.game.setHint({
         ...this.pointer,
@@ -254,14 +295,20 @@ export class PlaceTool implements Tool {
       const demolish = (res.info?.demolish as number) ?? 0;
       this.game.setHint({
         ...this.pointer,
-        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res)}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
+        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res, this.cutOff())}${demolish ? ` · replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}`,
         tone: 'ok',
       });
     } else this.game.setHint({ ...this.pointer, text: res.reason, tone: 'bad' });
   }
 
+  /** Is the road it faces one that can't reach the highway? */
+  private cutOff(): boolean {
+    return this.road !== null && this.game.world.roadIslands().of.has(this.road);
+  }
+
   private computePose(p: { x: number; z: number }): void {
     const def = CIVIC.get(this.def)!;
+    this.road = null;
     if (def.railLink) {
       this.pose = { x: 14, z: p.z, angle: 0, side: 1 };
       return;
@@ -281,7 +328,21 @@ export class PlaceTool implements Tool {
       this.pose = { x: p.x, z: p.z, angle: 0, side: 1 };
       return;
     }
+    this.road = hit.seg;
     const curve = net.curve(hit.seg);
+    // A pier goes on where a road ends at the shore (City Life), with the pointer out beyond its end.
+    if (def.waterfront === 'pier' && (hit.s < 1 || hit.s > curve.length - 1)) {
+      const end = hit.s < 1 ? 0 : 1;
+      const seg = net.segment(hit.seg);
+      const at = end ? seg.b : seg.a;
+      const node = net.node(at);
+      const t = curve.tangentAt(end ? curve.length : 0);
+      const beyond = ((p.x - node.x) * t.x + (p.z - node.z) * t.z) * (end ? 1 : -1);
+      if (net.segmentsAt(at).length === 1 && beyond > net.halfWidth(hit.seg)) {
+        this.pose = roadEndPose(net, hit.seg, end, def.d);
+        return;
+      }
+    }
     const t = curve.tangentAt(hit.s);
     const left = { x: t.z, z: -t.x };
     const side: 1 | -1 = (p.x - hit.x) * left.x + (p.z - hit.z) * left.z >= 0 ? 1 : -1;
@@ -353,11 +414,16 @@ export class PlaceTool implements Tool {
           .filter((r) => net.st.segments.has(r.seg))
           .map((r) => {
             const seg = net.segment(r.seg);
-            return { curve: net.curve(r.seg), v: r.v, half: ROAD_TYPES[seg.type].width / 2 + 1 };
+            const half = ROAD_TYPES[seg.type].width / 2 + 1;
+            return { curve: net.curve(r.seg), v: r.v, half, deck: this.game.world.deckOf(r.seg) };
           });
         g.showCoverage(list);
         // The cursor may have moved on while we waited.
         if (this.pose !== pose) this.previewCoverage();
+      })
+      // (No shading this time; the next spot asks again. It was never asked again.)
+      .catch(() => {
+        this.covBusy = false;
       });
   }
 
@@ -398,9 +464,10 @@ export class PlaceTool implements Tool {
       this.game.setHint({ ...this.pointer, text: 'Pick a building from the bar below', tone: 'info' });
       return;
     }
-    if (!p.ground) return;
+    const ground = p.ground;
+    if (!ground) return;
     this.dropQuestion();
-    this.computePose(p.ground);
+    this.computePose(ground);
     const cmd = this.command();
     if (!cmd) return;
     this.last = null;
@@ -411,17 +478,23 @@ export class PlaceTool implements Tool {
       const money = (n: number) => '$' + n.toLocaleString('en-US');
       const demolish = (r.info?.demolish as number) ?? 0;
       const stages = def.project?.stages;
+      const cost = /[^s]s$/.test(this.nameOf()) ? 'cost' : 'costs';
       const text =
         cmd.type === 'moveBuilding'
           ? `Moving the ${def.name.toLowerCase()} here costs ${money(r.cost)}.`
           : stages
-            ? `${this.nameOf()} here costs ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
-            : `${this.nameOf()} here costs ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
+            ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost)} now, ${money(stages.reduce((a, s) => a + s.cost, 0))} in all.`
+            : `${this.nameOf()} here ${cost} ${money(r.cost)}${demolish ? ` and replaces ${demolish} building${demolish > 1 ? 's' : ''}` : ''}.`;
       const q: ToolQuestion = {
         ...this.pointer,
         text,
         yes: cmd.type === 'moveBuilding' ? 'Move it' : 'Build it',
         no: 'Cancel',
+        danger: demolish > 0,
+        about:
+          cmd.type === 'placeBuilding' || cmd.type === 'moveBuilding'
+            ? footprint({ x: cmd.x, z: cmd.z, angle: cmd.angle, hw: def.w / 2, hd: def.d / 2 })
+            : [ground],
         onYes: () => {
           this.asked = null;
           this.build(cmd, true);
@@ -437,8 +510,8 @@ export class PlaceTool implements Tool {
   }
 
   /**
-   * Build (or move) as previewed. The footprint is put away after: by touch the next tap sets it again,
-   * by mouse moving off the new building does.
+   * Build (or move) as previewed. The footprint is put away after: by touch with the tool, by mouse until
+   * it moves off the new building.
    */
   private build(cmd: Command, touch: boolean): void {
     const moving = this.moving;
@@ -460,10 +533,11 @@ export class PlaceTool implements Tool {
           this.stopMove();
           return;
         }
-        // A finger isn't over the spot any more: no footprint left on the building just built
-        // (it read "Overlaps another building").
+        // By touch it is put down: one finger moves the map again, and the row stays open for the next.
+        // (Still in hand it read "Overlaps another building" over the building just built.) Unless the
+        // player has something else in hand by now.
         if (touch) {
-          this.clearGhost();
+          if (this.game.tools.active === this) this.game.tools.putDown();
           return;
         }
         // Nor is there anything to say with the mouse still on it.

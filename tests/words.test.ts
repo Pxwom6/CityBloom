@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { percent, percentPoints } from '../src/data/percent';
-import { challengeFor, challengeWords, TWIST_INFO } from '../src/data/challenges';
+import { challengeFor, challengeWords, LANDS_WEEK, TWIST_INFO } from '../src/data/challenges';
 import { fnv1a } from '../src/sim/hash';
 import { changedTo, makeItHint } from '../src/tools/roadTool';
 
@@ -72,7 +72,12 @@ describe('one way of writing', () => {
   it('a week’s challenge keeps the words its cities are hashed with, and shows them written like the rest', () => {
     // The definition travels in the city's options, so a reworded one would turn away every run
     // already on the week's board ("The replay came to another city").
-    expect(fnv1a(JSON.stringify(Array.from({ length: 104 }, (_, w) => challengeFor(w))))).toBe('6e65c3e2');
+    // (Never rewrite the first: weeks already played. The second moved only while City Life was made, as its
+    // islands and desert joined from week 56 on, before any of them was: `LANDS_WEEK`.)
+    const hash = (weeks: number) =>
+      fnv1a(JSON.stringify(Array.from({ length: weeks }, (_, w) => challengeFor(w))));
+    expect(hash(LANDS_WEEK)).toBe('a3683b61');
+    expect(hash(104)).toBe('19418390');
     for (let w = 0; w < 104; w++) {
       const d = challengeFor(w);
       for (const t of [d.brief, d.blurb, ...d.goals.map((g) => g.label), d.extra.label]) {

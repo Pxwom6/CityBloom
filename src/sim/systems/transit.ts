@@ -5,6 +5,9 @@ import type { Sim } from '../sim';
 import { civicBuses, civicDef, civicOnline } from '../world/civic';
 import { routeBetween, type Leg } from './graph';
 import { DMath, formatInt } from '../dmath';
+import { FERRY } from '../../data/waterLife';
+import type { Vec2 } from '../geom';
+import { ferryLines } from './ferries';
 
 /**
  * Buses (DESIGN §3.8): the player places a depot and stops; each stop is served by the depot it
@@ -28,16 +31,23 @@ export interface TransitState {
   riders: Map<number, number>;
   /** Share of would-be riders who fit on each line (1 unless the buses are full). */
   load: Map<number, number>;
+  /**
+   * Trips a day on each ferry line by those with no road to take instead (City Life): people, and vans that
+   * crossed or wanted to. Absent in a city where no ferry joins roads that are apart.
+   */
+  crossing?: Map<number, [number, number]>;
 }
 
 export function emptyTransit(): TransitState {
   return { stops: new Map(), riders: new Map(), load: new Map() };
 }
 
+/** Buses and trams run from a depot, trains between stations (M20), ferries between piers (City Life). */
+export type TransitMode = 'bus' | 'tram' | 'train' | 'ferry';
+
 export interface BusLine {
-  /** Buses or trams (M20) from a depot, or trains between stations (M20). */
-  mode: 'bus' | 'tram' | 'train';
-  /** The depot (buses, trams), or the station at one end of the line (trains). */
+  mode: TransitMode;
+  /** The depot (buses, trams), or the station or pier at one end of the line (trains, ferries). */
   depot: number;
   /** Stop ids in the order the buses visit them (station ids for trains). */
   stops: number[];
@@ -48,8 +58,10 @@ export interface BusLine {
    * either way); buses go round a loop.
    */
   shuttle: boolean;
-  /** The whole loop from the depot through every stop and back. */
+  /** The whole loop from the depot through every stop and back (none for a ferry: it has `path`). */
   legs: Leg[];
+  /** A ferry's way over the water from its first pier to its last (City Life), which never crosses land. */
+  path?: Vec2[];
   /** Seconds from leaving the depot to reaching each stop. */
   stopTime: number[];
   /** Metres along `legs` to each stop (M20: where visible trams and trains call). */
@@ -154,9 +166,9 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
   return (Math.abs(l.s1 - l.s0) / Math.max(1e-6, len)) * free * (1 + (ratio - 1) * share);
 }
 
-/** Every bus, tram (M20) and train (M20) line. A pure function of the network, depots, stops, funding and traffic. */
+/** Every bus, tram (M20), train (M20) and ferry (City Life) line. A pure function of the network, depots, stops, funding and traffic. */
 export function computeLines(sim: Sim): BusLine[] {
-  return [...loopLines(sim, 'bus'), ...loopLines(sim, 'tram'), ...trainLines(sim)];
+  return [...loopLines(sim, 'bus'), ...loopLines(sim, 'tram'), ...trainLines(sim), ...ferryLines(sim)];
 }
 
 /**
@@ -351,6 +363,20 @@ export function trainLines(sim: Sim): BusLine[] {
   return out;
 }
 
+/** How much further than to a bus stop people walk, and the seconds a ride's comfort is worth to them. */
+const WALK_FACTOR: Record<TransitMode, number> = {
+  bus: 1,
+  tram: TRAM.walkFactor,
+  train: RAIL.walkFactor,
+  ferry: FERRY.walkFactor,
+};
+const COMFORT: Record<TransitMode, number> = {
+  bus: 0,
+  tram: TRAM.bonus,
+  train: RAIL.trainBonus,
+  ferry: FERRY.bonus,
+};
+
 /** Stops within walking distance of each graph node: line index, stop index and walking seconds. */
 export function stopsNearNodes(
   sim: Sim,
@@ -359,10 +385,8 @@ export function stopsNearNodes(
   const g = sim.graph();
   const out = new Map<number, { line: number; stop: number; walk: number }[]>();
   lines.forEach((line, li) => {
-    // People walk further to a train or a tram (M20).
-    const reach =
-      TRANSIT.walkRadius *
-      (line.mode === 'train' ? RAIL.walkFactor : line.mode === 'tram' ? TRAM.walkFactor : 1);
+    // People walk further to a train or a tram (M20), or a ferry.
+    const reach = TRANSIT.walkRadius * WALK_FACTOR[line.mode];
     line.stopPos.forEach((st, si) => {
       for (let n = 0; n < g.size; n++) {
         const node = sim.state.net.nodes.get(g.ids[n]!)!;
@@ -395,8 +419,7 @@ export function busTime(
       const ride = line.shuttle
         ? Math.abs(line.stopTime[y.stop]! - line.stopTime[x.stop]!)
         : (line.stopTime[y.stop]! - line.stopTime[x.stop]! + line.loopTime) % line.loopTime;
-      const comfort = line.mode === 'train' ? RAIL.trainBonus : line.mode === 'tram' ? TRAM.bonus : 0;
-      const t = x.walk + line.headway / 2 + ride + y.walk - comfort;
+      const t = x.walk + line.headway / 2 + ride + y.walk - COMFORT[line.mode];
       if (t < best.t) best = { t, line: x.line, a: x.stop, b: y.stop };
     }
   }
@@ -412,11 +435,11 @@ export function busShare(carSeconds: number, busSeconds: number, load: number): 
 
 /**
  * Bus and tram passes a day add a little traffic along each line (they run all day, not at the peak);
- * trains run on their own track.
+ * trains run on their own track, and ferries on the water.
  */
 export function busTraffic(lines: BusLine[], add: (seg: number, pcu: number) => void): void {
   for (const line of lines) {
-    if (line.mode === 'train') continue;
+    if (line.mode === 'train' || line.mode === 'ferry') continue;
     const passes = (18 * 3600) / line.headway;
     const pcu = (passes * (line.mode === 'tram' ? TRAM.pcu : TRANSIT.busPcu) * (1 / 18)) / TRAFFIC.peakShare;
     const segs = new Set(line.legs.map((l) => l.seg));

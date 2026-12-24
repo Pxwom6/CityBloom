@@ -8,6 +8,7 @@ import type { Sim } from '../sim';
 import { applyRoadPlan, planRoad, type RoadPlan } from '../world/roadPlanner';
 import { planEarthworks, reshapeGround, settledHeight, type EarthPlan } from '../world/earthworks';
 import { gradeProfile } from '../world/grading';
+import { lifeForbids } from '../systems/scenario';
 import { removeStop } from '../systems/transit';
 import { JUNCTION, TRAM } from '../../data/balance';
 import {
@@ -49,10 +50,19 @@ export function buildRoad(
   if (locked) return fail(locked);
   // Earthworks leave the ground under buildings alone, except those the road will replace.
   let doomed = new Set<number>();
-  const plan = planRoad(sim.net, sim.terrain, road, points, s.treasury, s.options.sandbox, (pieces) => {
-    doomed = new Set(buildingsInTheWay(sim, pieces, road));
-    return keepUnder(sim, doomed);
-  });
+  const plan = planRoad(
+    sim.net,
+    sim.terrain,
+    road,
+    points,
+    s.treasury,
+    s.options.sandbox,
+    (pieces) => {
+      doomed = new Set(buildingsInTheWay(sim, pieces, road));
+      return keepUnder(sim, doomed);
+    },
+    !!lifeForbids(sim),
+  );
   // What it takes away (P2): lots under its surface, and lots where it splits a street.
   const demolished = plan.ok ? roadLosses(sim, plan) : [];
   const preview = {

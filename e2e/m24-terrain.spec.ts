@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, serveTownViaApi, shot, watchErrors, clickMain } from './helpers';
-import { frames, openScenario, screen, settings, settledHint, state } from './ui';
+import { choose, frames, openScenario, screen, settings, settledHint, state } from './ui';
 
 const hash = (page: Page) => page.evaluate(() => window.__game!.hash());
 
@@ -20,7 +20,7 @@ async function settledHash(page: Page): Promise<string> {
 async function terrainTool(page: Page, mode: string): Promise<void> {
   if (!(await page.getByTestId('terrain-options').isVisible()))
     await page.getByTestId('tool-terrain').click();
-  await page.getByTestId(`terrain-${mode}`).click();
+  await choose(page, `terrain-${mode}`);
 }
 
 /** Drag the mouse through world points (a brush stroke), holding a moment at the end. */
@@ -51,7 +51,7 @@ test('M24: Over the Ridge through the UI: the terrain tool cuts a pass (a drag u
   // A street straight over the saddle: the road tool says it's too steep.
   const tryRoad = async (): Promise<boolean> => {
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const a = await screen(page, 530, hz);
     const b = await screen(page, 1100, hz);
     await page.mouse.move(a.x, a.y);
@@ -247,6 +247,8 @@ test('M24: the map editor from the main menu: brushes, entries, the check, save 
   await frames(page);
 
   // Brushes: a bay, a river, a hill, a wood, ore in the hill.
+  // (The mouse has been somewhere first: a button that comes up under one lying still says nothing yet.)
+  await page.mouse.move(640, 300);
   await page.getByTestId('brush-sea').hover();
   await expect(page.getByRole('tooltip')).toContainText('Deep water');
   await page.getByTestId('brush-sea').click();

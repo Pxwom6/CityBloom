@@ -19,6 +19,7 @@ import { MapFactsRow, MapStage, mapPicture } from './menus/MapStage';
 import { randomSeed } from './menus/common';
 import { FLAT_PRESET, drawOwnMaps, editorSource, flatSource, ownMapPicture } from './menus/mapPictures';
 import { CardAsk, IconExport, savedAgo, useFileDrop, useFocusAfterDelete } from './menus/Saves';
+import { goTo } from '../client/goTo';
 
 /** The land the cards show, as on the new-city screen (the one picked is shown with the player's code). */
 const CARD_SEED = 'postcard';
@@ -67,7 +68,7 @@ export function MapsScreen() {
     make: () => (id === 'flat' ? flatSource(CARD_SEED) : presetSource(CARD_SEED, id)),
   }));
   const open = (q: Record<string, string>) => {
-    location.href = `${location.pathname}?${new URLSearchParams(q).toString()}`;
+    goTo(`${location.pathname}?${new URLSearchParams(q).toString()}`);
   };
   const start = () =>
     open({

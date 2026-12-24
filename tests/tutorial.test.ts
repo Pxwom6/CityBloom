@@ -4,6 +4,7 @@
  * continued, skipped a step at a time and ended. A stand-in game holds just what the runner reads.
  */
 import { describe, expect, it } from 'vitest';
+import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
@@ -445,6 +446,60 @@ describe('what the cards and tips say (the first hour)', () => {
   });
 });
 
+describe('a lesson and the panels it uses', () => {
+  it('a panel a card stood beside is put away for the next card, unless that stays beside it or is the last', () => {
+    const { f, runner, at, game } = setup();
+    const card = (id: string, more: object = {}) => ({ id, title: id, text: id, ...more });
+    let met = false;
+    const steps = [
+      card('meet', { panel: 'people', done: () => met }),
+      card('diary', { panel: 'people' }),
+      card('party', { panel: 'city' }),
+      card('last'),
+    ];
+    runner.lesson = { id: 'x', title: '', blurb: '', minutes: 2, save: null, steps } as never;
+    f.panel = 'people';
+    runner.check();
+    expect([at(), f.panel]).toEqual(['meet', 'people']);
+    // Done by itself, and the next is about the same panel: it stays.
+    met = true;
+    runner.check();
+    expect([at(), f.panel]).toEqual(['diary', 'people']);
+    // (Left open it hid the next card, and the lesson seemed to be over.)
+    runner.next();
+    expect([at(), f.panel]).toEqual(['party', null]);
+    f.panel = 'city';
+    runner.next();
+    expect([at(), f.panel]).toEqual(['last', 'city']);
+    // A panel the player opened of their own accord is left alone.
+    expect(game).toBeTruthy();
+  });
+
+  it('the first card says what land the city is on, and the desert is told where its water is', () => {
+    const on = (preset: string, climate: string, map: object | null = null) =>
+      ({
+        world: {
+          options: { preset },
+          gen: { params: { land: preset === 'desert' ? { kind: 'desert' } : undefined } },
+          stats: { map, weather: { climate } },
+        },
+      }) as unknown as Game;
+    const step = (id: string) => TUTORIAL.find((t) => t.id === id)!;
+    const first = (g: Game) => cardWords(step('welcome'), g).text.split(' yours')[0];
+    expect(first(on('river', 'continental'))).toBe('This valley is');
+    expect(first(on('highlands', 'alpine'))).toBe('This valley is');
+    expect(first(on('islands', 'tropical'))).toBe('These islands are');
+    expect(first(on('desert', 'arid'))).toBe('This desert is');
+    expect(first(on('coast', 'maritime'))).toBe('This coast is');
+    // A map the player made is only "this land", whatever it began as.
+    expect(first(on('desert', 'arid', { name: 'Mine' }))).toBe('This land is');
+    expect(cardWords(step('water'), on('river', 'continental')).text).toMatch(/ground water is good/);
+    // The desert has a well by the highway (`WELL`); a dry map of the player's own has only what they gave it.
+    expect(cardWords(step('water'), on('desert', 'arid')).text).toMatch(/old well by the highway/);
+    expect(cardWords(step('water'), on('river', 'arid', { name: 'Mine' })).text).toMatch(/river pump/);
+  });
+});
+
 describe('the words on a touch screen (phase 6 end)', () => {
   // A mouse's or a keyboard's words: a phone's first city was told to right-drag, scroll and press Esc.
   const MOUSE =
@@ -484,6 +539,27 @@ describe('the words on a touch screen (phase 6 end)', () => {
       expect(sentences.length, c.where).toBeLessThanOrEqual(4);
       for (const x of sentences) expect(x.split(/\s+/).length, `${c.where}: ${x}`).toBeLessThanOrEqual(25);
     }
+  });
+
+  it('every card has a short line for a phone, and none of them speaks of a mouse', () => {
+    for (const step of [...TUTORIAL, ...TUTORIAL_EVENTS])
+      for (const w of [step, ...(step.instead ?? [])]) {
+        expect(w.short, step.id).toBeTruthy();
+        expect(w.short, step.id).not.toMatch(MOUSE);
+        expect(w.short!.length, `${step.id}: ${w.short}`).toBeLessThanOrEqual(85);
+      }
+  });
+
+  it('every tip has a heading of a few words and a short line for a phone', () => {
+    for (const t of TIPS) {
+      const w = TIP_WORDS[t.id];
+      expect(w, t.id).toBeTruthy();
+      expect(w!.title.length, `${t.id}: ${w!.title}`).toBeLessThanOrEqual(24);
+      expect(w!.short.length, `${t.id}: ${w!.short}`).toBeLessThanOrEqual(90);
+      if (t.id !== 'trackpad') expect(`${w!.title} ${w!.short}`, t.id).not.toMatch(MOUSE);
+    }
+    const ids = new Set(TIPS.map((t) => t.id));
+    expect(Object.keys(TIP_WORDS).filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it('a card shows its touch words on a touch screen and its own words otherwise', () => {

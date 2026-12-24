@@ -77,6 +77,8 @@ export interface NetworkHooks {
   buildingMoved(bld: number, block: number, col: number): void;
   /** A building lost its cells and must be demolished. */
   buildingLost(bld: number): void;
+  /** A segment (`was`, gone from the network now) became two. */
+  segmentSplit?(was: RoadSegment, first: RoadSegment, second: RoadSegment): void;
 }
 
 interface CellGeo {
@@ -526,6 +528,7 @@ export class Network {
       second.oneway = seg.oneway;
     }
     if (seg.tram) first.tram = second.tram = true;
+    this.hooks.segmentSplit?.(seg, first, second);
 
     for (const { side, block } of transfers) {
       const b1 = this.st.blocks.get(side === 1 ? first.left : first.right);

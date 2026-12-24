@@ -1,5 +1,14 @@
 import { UNIT } from '../data/war';
 import { roadIslands, type RoadIsland } from './world/islands';
+import {
+  boatState,
+  boatsWillDo,
+  ferryJoins,
+  ferryRoom,
+  roomFor,
+  type BoatState,
+  type FerryJoin,
+} from './systems/crossings';
 import { WEATHER_KINDS } from '../data/climate';
 import {
   queueResearch,
@@ -8,6 +17,7 @@ import {
   startTrial,
   stopTrial,
   unqueueResearch,
+  spinoff,
 } from './systems/research';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { fnv1a } from './hash';
@@ -26,6 +36,7 @@ import type {
   DistrictData,
   VehicleData,
   BuildingData,
+  TripHome,
   CityStats,
   FrameDiff,
   ForceData,
@@ -42,6 +53,7 @@ import type {
 import { checkInvariants } from './invariants';
 import { Network, type ZoneBlock } from './world/network';
 import {
+  BEACH_SCOPE,
   DISTRICT_SCOPE,
   FULL_SCOPE,
   HISTORY_LIMIT,
@@ -54,6 +66,7 @@ import {
   merge,
   type PlayerHistory,
   type Scope,
+  type Edit,
   type Touched,
 } from './history';
 import {
@@ -128,7 +141,7 @@ import {
 } from './systems/region';
 import { railTerminals } from './systems/rail';
 import { SpatialHash } from './world/spatial';
-import { seatHeight } from './world/earthworks';
+import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
@@ -161,6 +174,7 @@ import {
   civicOutput,
   emptyUtilityStats,
   supplyBalance,
+  supplyForEmptied,
   updateUtilities,
   utilityConsequences,
 } from './systems/utilities';
@@ -189,6 +203,7 @@ import {
 } from './systems/elections';
 import {
   scenarioBankrupt,
+  lifeForbids,
   scenarioForbids,
   scenarioMonth,
   scenarioSummary,
@@ -215,7 +230,8 @@ import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
 import { POLICY, type PolicyId } from '../data/policies';
 import { decayCrime, splatField } from './systems/pollution';
-import type { ServiceKind } from '../data/civic';
+import type { CivicDef, ServiceKind } from '../data/civic';
+import { defOn, type LandKind } from '../data/lands';
 import { CIVIC, GARBAGE, takesLook, UTILITIES, VEHICLE_SPEED_SCALE } from '../data/civic';
 import { MODULE } from '../data/modules';
 import { fieldAt, updateAirPollution, updateGroundPollution } from './systems/pollution';
@@ -307,6 +323,19 @@ import {
   updateFallout,
 } from './systems/fallout';
 import { atomFirst, friendWinter } from './systems/atomFriends';
+import {
+  festivalCheat,
+  festivalsHour,
+  festivalsMonth,
+  festivalsReport,
+  festivalsSummary,
+  setFestival,
+} from './systems/festivals';
+import { ferryPiers, ferryTrouble } from './systems/ferries';
+import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+import { setClub } from './systems/season';
+import { homeFacts } from './systems/homeFacts';
+import { stickerFacts } from './systems/stickerFacts';
 import { awayCity } from './battle/away';
 import type { Battle } from './battle/battle';
 import type { BattleFrame } from './battle/types';
@@ -384,6 +413,7 @@ export type SimEvent = {
     | 'season'
     | 'seasonsNew'
     | 'weather'
+    | 'flashFlood'
     // War (M34).
     | 'unitTrained'
     | 'bondRepaid'
@@ -442,11 +472,25 @@ export type SimEvent = {
     // A computer neighbour reaches a stage of its race for the bomb (M40 step 7, Hard only).
     | 'rivalBomb'
     // Diplomacy (M36): `info.what` says what happened, `info.text` in words.
-    | 'diplomacy';
+    | 'diplomacy'
+    // Festivals and match days (City Life; their facts and words are in `src/client/lifeNotices.ts`):
+    // one opens, one is over, one couldn't be paid for; a match's result, and a league or cup won.
+    | 'festival'
+    | 'festivalOver'
+    | 'festivalOff'
+    | 'matchResult'
+    | 'titleWon'
+    // Life on the water (City Life): a first ferry line, and a beach emptied by dirty water or open again.
+    | 'ferryStarted'
+    | 'beachDirty'
+    | 'beachClean';
   id: number;
   /** Extra details for the notification (disaster reports, destroyed buildings). */
   info?: Record<string, number | string>;
 };
+
+/** The save version the first weekly challenges' runs were hashed at: it stays, however far saves move on. */
+const RUN_HASH_VERSION = 34;
 
 /**
  * The simulation. Pure TypeScript, deterministic, runs in the worker and headlessly in tests.
@@ -479,6 +523,8 @@ export class Sim {
   private vehiclesDirty = true;
   /** Sampled trips for visible traffic (derived each assignment round; not saved). */
   tripSamples: TripSample[] = [];
+  /** The homes they are made from, as that round found them. */
+  tripHomes: TripHome[] = [];
   private trafficDirty = true;
   private congestedCache: { key: string; costs: Float64Array } | null = null;
   private flagCache = new Map<number, number>();
@@ -497,6 +543,18 @@ export class Sim {
       footprintBlocked: (rect) => this.civicBlocks(rect),
       buildingMoved: (id, block, col) => this.buildingMoved(id, block, col),
       buildingLost: (id) => this.removeBuilding(id),
+      // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
+      // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
+      segmentSplit: (was, ...halves) => {
+        const by = state.builtBy.get(was.id);
+        const hours = state.roadDamage.get(was.id);
+        for (const half of halves) {
+          if (by !== undefined) state.builtBy.set(half.id, by);
+          if (lifeForbids(this)) continue;
+          if (hours !== undefined) state.roadDamage.set(half.id, hours);
+          if (was.snow !== undefined) half.snow = was.snow;
+        }
+      },
     });
     for (const b of state.buildings.values()) this.indexBuilding(b);
     for (const c of state.civics.values()) this.indexCivic(c);
@@ -726,10 +784,20 @@ export class Sim {
     return t0 / congestedSeconds(t0, segVC(this, segId, hourShare(this.state.tick)));
   }
 
-  /** Congested seconds per graph edge at the current hour (cached per hour and assignment). */
+  /** Times the roads, their traffic or the snow on them changed, so routes know when their costs are old. */
+  private costEdits = 0;
+
+  /**
+   * Congested seconds per graph edge at the current hour, kept until the hour turns or something they are made
+   * of changes. (They were kept the hour out through a new road, a new round of traffic or a snow plough: a city
+   * opened in the middle of one worked them out again, and sent its fire engines another way.)
+   */
   congestedCosts(): Float64Array {
     const g = this.graph();
-    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${this.state.cursors.matchRound}:${g.size}:${g.cost.length}`;
+    const hour = Math.floor(this.state.tick / TICKS_PER_HOUR);
+    const key = lifeForbids(this)
+      ? `${hour}:${this.state.cursors.matchRound}:${g.size}:${g.cost.length}`
+      : `${hour}:${this.costEdits}`;
     if (this.congestedCache?.key !== key)
       this.congestedCache = { key, costs: congestedEdgeCosts(this, g, hourShare(this.state.tick)) };
     return this.congestedCache.costs;
@@ -759,6 +827,8 @@ export class Sim {
   /** New volumes and trip samples are ready for the client. */
   trafficChanged(): void {
     this.trafficDirty = true;
+    this.costEdits++;
+    this.loudEdits++;
     this.linesCache = null;
     this.peakCache = null;
     // Riders per line and stop come with each round (M20: the ridership map, line inspectors).
@@ -783,9 +853,26 @@ export class Sim {
     return this.linesCache;
   }
 
+  /**
+   * The lines a round of traffic rides (`costs`: its rush-hour seconds per road), always worked out afresh.
+   * Snow falls and melts between two rounds, and the ones kept were worked out when a page last drew them:
+   * a player whose page had drawn and one whose hadn't would run different buses, and fall out of step.
+   */
+  linesForRound(costs: Float64Array): BusLine[] {
+    this.peakCache = costs;
+    this.linesCache = null;
+    return this.lines();
+  }
+
+  /** A disaster flattened ten buildings, in a challenge from before City Life (`comebackFrom`). Not saved. */
+  flattened = false;
+
   /** Stops or depots changed: rebuild the lines and tell the client. */
   transitChanged(): void {
     this.linesCache = null;
+    // (A pier built or gone, or its water: what boats join, and so what is cut off.)
+    this.joinCache = null;
+    this.islandCache = null;
     this.transitDirty = true;
   }
 
@@ -800,13 +887,16 @@ export class Sim {
         stops: [...l.stops],
         stopDist: [...l.stopDist],
         legs: l.legs.map((x) => ({ ...x })),
+        ...(l.path ? { path: l.path.map((p) => ({ ...p })) } : {}),
         loopTime: l.loopTime,
         headway: l.headway,
         capacity: Math.round(l.capacityPerHour),
         buses: l.buses,
         riders: t.riders.get(l.depot) ?? 0,
         load: t.load.get(l.depot) ?? 1,
+        crossing: this.crossingOf(l),
       })),
+      joined: this.ferryJoinedRoads(),
       use: [...this.stopUse].sort((a, b) => a[0] - b[0]),
       freight: this.freightRoutes(),
     };
@@ -842,6 +932,7 @@ export class Sim {
     return {
       vol: [...this.state.traffic].sort((a, b) => a[0] - b[0]),
       trips: this.tripSamples.map((t) => ({ ...t, legs: t.legs.map((l) => ({ ...l })) })),
+      homes: this.tripHomes.map((h) => ({ ...h })),
       capScale: 0.8 + 0.2 * Math.min(1, this.fundingEff('roads')),
     };
   }
@@ -861,6 +952,12 @@ export class Sim {
   }
 
   private coverageCache: Coverage | null = null;
+
+  /** Roads, services or funding changed: what is worked out from them is worked out again. */
+  private servicesChanged(): void {
+    this.coverageCache = null;
+    this.loudEdits++;
+  }
 
   /** Per-node service coverage; cached, and dropped whenever roads, services or funding change. */
   get coverage(): Coverage {
@@ -924,6 +1021,28 @@ export class Sim {
   districtsChanged(): void {
     this.districtsDirty = true;
     this.districtPolicyCache = null;
+  }
+
+  private beachDirty = false;
+  /** Times the sand has changed in this sim, so what is worked out from it can be kept until it does. */
+  beachEdits = 0;
+  /** The same for the roads. */
+  roadEdits = 0;
+
+  /** The beach was painted or taken up (City Life): tell the client. */
+  beachChanged(painted = true): void {
+    this.beachDirty = true;
+    if (painted) this.beachEdits++;
+  }
+
+  /** Which of City Life's lands the city stands on, if either. */
+  get land(): LandKind | undefined {
+    return this.terrain.gen.params.land?.kind;
+  }
+
+  /** A building on the terms of the land the city stands on (`LAND_TERMS`): what it costs, opens at and gives. */
+  defHere(def: CivicDef): CivicDef {
+    return defOn(this.land, def);
   }
 
   /** Is something that unlocks at `population` available? (Unlocks keep once reached.) */
@@ -990,11 +1109,12 @@ export class Sim {
 
   /** Roads were damaged, repaired, flooded or drained: routing and everything built on it changes. */
   roadsBlockedChanged(): void {
+    this.costEdits++;
     this.blockedCache = null;
     this.graphCache = null;
     this.railGraphCache = null;
     this.tramGraphCache = null;
-    this.coverageCache = null;
+    this.servicesChanged();
     this.peakCache = null;
     this.transitChanged();
     this.disastersDirty = true;
@@ -1016,7 +1136,7 @@ export class Sim {
 
   /** A civic building went offline or came back (disaster damage, floods, repairs). */
   civicStatusChanged(id: number): void {
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.dirtyCivics.add(id);
   }
@@ -1075,20 +1195,106 @@ export class Sim {
 
   /** Roads that can't reach the highway (P1), largest first; derived, so neither saved nor hashed. */
   roadIslands(): RoadIsland[] {
-    return (this.islandCache ??= roadIslands(this.net, this.fullGraph(), this.state.highway.connect));
+    return (this.islandCache ??= roadIslands(
+      this.net,
+      this.fullGraph(),
+      this.state.highway.connect,
+      this.ferryJoins(),
+    ));
   }
 
-  isSegmentConnected(segId: number): boolean {
+  private joinCache: ReadonlyMap<number, FerryJoin> | null = null;
+
+  /** The stretches of road only a ferry joins to the highway (City Life), by their part of the whole network. */
+  private ferryJoins(): ReadonlyMap<number, FerryJoin> {
+    return (this.joinCache ??= ferryJoins(this, this.fullGraph(), this.fullHighwayComponent));
+  }
+
+  /** The part of the road network a road is in, as built: the highway's, or one that boats join to it, or -1. */
+  private partOf(segId: number): number {
     const seg = this.state.net.segments.get(segId);
     // Railways aren't roads: nothing drives onto them from the highway (M20).
-    if (!seg || isRail(seg.type)) return false;
-    const g = this.fullGraph();
-    return g.componentOfNode(seg.a) === this.fullHighwayComponent;
+    if (!seg || isRail(seg.type)) return -1;
+    const part = this.fullGraph().componentOfNode(seg.a);
+    return part === this.fullHighwayComponent || this.ferryJoins().has(part) ? part : -1;
+  }
+
+  /** Does a road reach the highway, by road or over the water by ferry (City Life)? */
+  isSegmentConnected(segId: number): boolean {
+    return this.partOf(segId) >= 0;
+  }
+
+  /** The boats a road's stretch is joined to the highway by, when nothing else joins it, or null. */
+  ferryOnly(segId: number): FerryJoin | null {
+    return this.ferryJoins().get(this.partOf(segId)) ?? null;
+  }
+
+  /** How it stands with those boats now (null for a road that needs none). */
+  boatsTo(segId: number): BoatState | null {
+    const part = this.partOf(segId);
+    return this.ferryJoins().has(part) ? boatState(this, this.ferryJoins(), part) : null;
+  }
+
+  /**
+   * May more of a zone's buildings, or people, come to a road? Always, where cars can drive; over the water, as
+   * the boats have room. Worked out once a stretch: good for the pass that asks, not to be kept.
+   */
+  boatGate(): (segId: number, zone: number) => boolean {
+    const joins = this.ferryJoins();
+    if (!joins.size) return () => true;
+    const known = new Map<number, BoatState>();
+    return (segId, zone) => {
+      const part = this.partOf(segId);
+      if (!joins.has(part)) return true;
+      let state = known.get(part);
+      if (!state) known.set(part, (state = boatState(this, joins, part)));
+      return roomFor(zone, state);
+    };
   }
 
   isBuildingConnected(b: Building): boolean {
     const block = this.state.net.blocks.get(b.block);
-    return !!block && this.isSegmentConnected(block.seg);
+    if (!block || !this.isSegmentConnected(block.seg)) return false;
+    // Heavy industry's lorries can't go by boat (City Life).
+    const join = b.zone === ZONE_I ? this.ferryOnly(block.seg) : null;
+    return !join || boatsWillDo(b, join);
+  }
+
+  /** The stretches of road that only boats join to the highway: each one's roads, in id order. */
+  ferryStretches(): { part: number; segs: number[]; join: FerryJoin }[] {
+    const joins = this.ferryJoins();
+    if (!joins.size) return [];
+    const g = this.fullGraph();
+    const segs = new Map<number, number[]>();
+    for (const [id, seg] of this.state.net.segments) {
+      const part = ROAD_TYPES[seg.type].access ? g.componentOfNode(seg.a) : -1;
+      if (!joins.has(part)) continue;
+      const list = segs.get(part);
+      if (list) list.push(id);
+      else segs.set(part, [id]);
+    }
+    return [...segs]
+      .map(([part, list]) => ({ part, segs: list.sort((a, b) => a - b), join: joins.get(part)! }))
+      .sort((a, b) => a.segs[0]! - b.segs[0]!);
+  }
+
+  /** One road of each, and how it stands with the boats, for the page. */
+  private ferryJoinedRoads(): TransitData['joined'] {
+    return this.ferryStretches().map(({ part, segs }) => ({
+      seg: segs[0]!,
+      ...boatState(this, this.ferryJoins(), part),
+    }));
+  }
+
+  /** Who and what goes by a ferry line because there is no road over (City Life), and the room for them; or null. */
+  private crossingOf(l: BusLine): TransitData['lines'][number]['crossing'] {
+    if (l.mode !== 'ferry') return null;
+    const joins = this.ferryJoins();
+    let only = false;
+    for (const j of joins.values()) only ||= l.stops.some((id) => j.piers.includes(id));
+    if (!only) return null;
+    const [people, vans] = this.state.transit.crossing?.get(l.depot) ?? [0, 0];
+    return { people, vans, room: ferryRoom(l) };
   }
 
   highwayConnectedBlocks(): number {
@@ -1108,6 +1314,8 @@ export class Sim {
   }
 
   markNetworkChanged(): void {
+    this.roadEdits++;
+    this.costEdits++;
     this.graphCache = null;
     this.fullGraphCache = null;
     this.islandCache = null;
@@ -1118,7 +1326,7 @@ export class Sim {
     // A damaged road that was bulldozed or rebuilt is no longer damaged.
     for (const id of [...this.state.roadDamage.keys()])
       if (!this.state.net.segments.has(id)) this.state.roadDamage.delete(id);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.peakCache = null;
     this.transitChanged();
     relocateStops(this);
@@ -1150,7 +1358,7 @@ export class Sim {
 
   addCivic(c: Civic): void {
     this.state.civics.set(c.id, c);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.indexCivic(c);
     this.dirtyCivics.add(c.id);
@@ -1173,7 +1381,7 @@ export class Sim {
     const from = box(c);
     Object.assign(c, to);
     this.indexCivic(c);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.dirtyCivics.add(c.id);
     this.net.revalidate(from);
@@ -1184,13 +1392,11 @@ export class Sim {
   removeCivic(id: number): void {
     const c = this.state.civics.get(id);
     if (!c) return;
-    for (const v of [...this.state.vehicles.values()]) if (v.home === id) this.state.vehicles.delete(v.id);
-    // A military base's units are stood down with it (M34).
-    baseRemoved(this, id);
+    this.leavesWith(id);
     // The atom bomb's plant halves its fuel, its silo loses the bomb (M40).
     atomCivicRemoved(this, c);
     this.state.civics.delete(id);
-    this.coverageCache = null;
+    this.servicesChanged();
     this.transitChanged();
     this.civHash.remove(id);
     this.dirtyCivics.delete(id);
@@ -1202,11 +1408,18 @@ export class Sim {
     this.events.push({ kind: 'civicRemoved', id });
   }
 
+  /** What goes with a civic building: its vehicles, and a military base's units and training (M34). */
+  private leavesWith(id: number): void {
+    for (const v of [...this.state.vehicles.values()]) if (v.home === id) this.state.vehicles.delete(v.id);
+    baseRemoved(this, id);
+  }
+
   /** Roads whose snow changed since the last frame (M22). */
   private snowDirty = new Set<number>();
 
   roadSnowChanged(id: number): void {
     this.snowDirty.add(id);
+    this.costEdits++;
   }
 
   markVehiclesDirty(): void {
@@ -1307,6 +1520,20 @@ export class Sim {
       if (pre) this.record(cmd, pre);
     }
     return result;
+  }
+
+  /** Who made what is gone again needn't be known: in a shared city the list only ever grew. */
+  private forgetBuilders(): void {
+    const s = this.state;
+    for (const id of s.builtBy.keys())
+      if (
+        !s.net.segments.has(id) &&
+        !s.net.nodes.has(id) &&
+        !s.civics.has(id) &&
+        !s.transit.stops.has(id) &&
+        !s.districts.has(id)
+      )
+        s.builtBy.delete(id);
   }
 
   /** Dry run: validity and cost without changing any state. */
@@ -1460,6 +1687,10 @@ export class Sim {
         if (cmd.cheat === 'rivalBomb') {
           if (!this.testMode) return fail('Test mode only');
           return rivalBombCheat(this, cmd.neighbour, cmd.stage, cmd.hours, dryRun);
+        }
+        if (cmd.cheat === 'festival') {
+          if (!this.testMode) return fail('Test mode only');
+          return festivalCheat(this, cmd.festival, cmd.size, dryRun);
         }
         if (cmd.cheat === 'electionIn') {
           if (!this.testMode) return fail('Test mode only');
@@ -1736,6 +1967,15 @@ export class Sim {
         return cleanFallout(this, cmd.x, cmd.z, dryRun);
       case 'repayBond':
         return repayBond(this, cmd.id, dryRun);
+      // City Life.
+      case 'setFestival':
+        return setFestival(this, cmd.festival, cmd.size, cmd.at, dryRun);
+      case 'setClub':
+        return setClub(this, cmd.size, dryRun);
+      case 'paintBeach': {
+        const no = cmd.on ? (lifeForbids(this) ?? scenarioForbids(this, { at: cmd.area.points })) : null;
+        return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);
+      }
       case 'createDistrict':
         // (In a weekly challenge, districts are named by number: M44.)
         return createDistrict(
@@ -1878,6 +2118,8 @@ export class Sim {
       case 'removeDistrict':
       case 'setDistrictPolicy':
         return DISTRICT_SCOPE;
+      case 'paintBeach':
+        return BEACH_SCOPE;
       case 'buildRoad':
       case 'setOneWay':
       case 'setTram':
@@ -1919,6 +2161,8 @@ export class Sim {
         return 'new district';
       case 'paintDistrict':
         return cmd.district ? 'district painting' : 'district erasing';
+      case 'paintBeach':
+        return cmd.on ? 'beach' : 'taking up the beach';
       case 'renameDistrict':
         return 'district name';
       case 'removeDistrict':
@@ -1956,6 +2200,7 @@ export class Sim {
       cmd.type === 'zone' ||
       cmd.type === 'setTram' ||
       cmd.type === 'paintDistrict' ||
+      cmd.type === 'paintBeach' ||
       cmd.type === 'terraform' ||
       cmd.type === 'editMap'
         ? cmd.stroke
@@ -1978,18 +2223,49 @@ export class Sim {
     const from = dir === 'undo' ? h.undo : h.redo;
     const edit = from[from.length - 1];
     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
-    const cost = dir === 'undo' ? edit.treasury : -edit.treasury;
+    const back = this.paidSince(edit, dir);
+    const cost = (dir === 'undo' ? edit.treasury : -edit.treasury) - back;
     if (dryRun) return ok(cost, { info: { label: edit.label } });
-    // The race's buildings can't be undone away while they hold something (the bulldozer's rule).
+    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
     const held = atomUndoRefusal(this, edit, dir);
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
-    const r = applyEdit(this.state, edit, dir);
+    const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
     if (!r.ok) return fail(`Can't ${dir} the ${edit.label}: ${r.reason}`, { info: { label: edit.label } });
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
+    if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
+    // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
+    // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
+    if (!lifeForbids(this))
+      for (const id of r.touched.ids.civics ?? [])
+        if (!this.state.civics.has(id)) {
+          this.leavesWith(id);
+          this.vehiclesDirty = true;
+        }
     this.afterEdit(r.touched);
     return ok(cost, { info: { label: edit.label } });
+  }
+
+  /**
+   * What the city has put into the buildings this undo or redo takes away since the edit was made (a big project's
+   * later stages, M17: the edit knows only of the first), and what of it comes back: all of it when a placement is
+   * undone, as its price does, and the bulldozer's share when a bulldozing is done again.
+   */
+  private paidSince(edit: Edit, dir: 'undo' | 'redo'): number {
+    let back = 0;
+    if (lifeForbids(this)) return back;
+    for (const ch of edit.changes) {
+      const [was, next] = dir === 'undo' ? [ch.a, ch.b] : [ch.b, ch.a];
+      if (ch.c !== 'civics' || ch.f !== undefined || next !== null || typeof was !== 'string') continue;
+      const c = this.state.civics.get(ch.id!);
+      // (The atom bomb's two buildings pay nothing back, M40.)
+      if (!c || civicDef(c).refundShare === 0) continue;
+      const then = (JSON.parse(was) as Civic).cost;
+      if (!(c.cost > then)) continue;
+      back += dir === 'undo' ? c.cost - then : civicRefund(c) - civicRefund({ ...c, cost: then });
+    }
+    return back;
   }
 
   /** Re-index and tell the client about everything an undo or redo changed. */
@@ -2018,6 +2294,14 @@ export class Sim {
     }
     // Units and training (M34) came back or went with their base.
     if (t.ids.units || t.ids.orders) this.warChanged();
+    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed, and on
+    // no list it would burn for ever, with no engine sent to it.
+    const burning = this.state.burning;
+    const alight = [...(t.ids.buildings ?? [])].filter(
+      (id) => (this.state.buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id),
+    );
+    if (alight.length && !lifeForbids(this))
+      this.state.burning = [...burning, ...alight].sort((a, b) => a - b);
     for (const id of t.ids.buildings ?? []) {
       if (this.state.buildings.has(id)) {
         this.removedBuildings.delete(id);
@@ -2041,21 +2325,28 @@ export class Sim {
       }
     }
     if (t.ids.civics || t.ids.stops || t.ids.segments) {
-      this.coverageCache = null;
+      this.servicesChanged();
       this.transitChanged();
     }
     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
     const ground = t.arrays.terrainDelta;
     if (ground?.length) {
+      // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit
+      // knew of has come back as it was, its height with it.)
+      const since = lifeForbids(this) ? [] : this.standingOn(samplesBox(ground), t);
       for (const i of ground) {
         this.terrain.heights[i] = this.terrain.base[i]! + this.state.terrainDelta[i]!;
         this.markTerrainDirty(i);
       }
+      for (const settle of since) settle();
       this.waterDistCache = null;
       this.deckCache.clear();
+      if (ferryPiers(this).length) this.transitChanged();
+      if (this.state.beach) this.beachChanged(false);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
     if (t.ids.districts || t.arrays.districtCells?.length) this.districtsChanged();
+    if (t.arrays.beach?.length) this.beachChanged();
     this.flagCache.clear();
   }
 
@@ -2064,24 +2355,33 @@ export class Sim {
   /** The commute matching round under way, if one is (it runs over four ticks). */
   private matchRound: MatchRound | null = null;
 
+  /**
+   * Who works at a business, for what the page shows: while a round is under way everybody is being placed again
+   * from none, and for its four ticks the month's money stood a few hundred dollars short, in red.
+   */
+  private readonly staffed = (b: Building): Pick<Building, 'pop' | 'shop'> =>
+    this.matchRound?.before.get(b.id) ?? b;
+
   /** Commute matching, a quarter of the origins per tick over `MATCH_SLICES` ticks. */
   private matchSlice(i: number): void {
     if (i === 0) {
-      this.matchRound?.finish();
+      this.finishMatching();
       this.matchRound = new MatchRound(this);
     }
     const r = this.matchRound;
     if (!r) return;
-    if (i >= MATCH_SLICES - 1) {
-      r.finish();
-      this.matchRound = null;
-    } else r.step(Math.ceil(r.size / MATCH_SLICES));
+    if (i >= MATCH_SLICES - 1) this.finishMatching();
+    else r.step(Math.ceil(r.size / MATCH_SLICES));
   }
 
   /** Complete any matching round under way (before a save, so a loaded city carries on the same). */
   finishMatching(): void {
-    this.matchRound?.finish();
-    this.matchRound = null;
+    // (Over even if it fails: a round kept would fail again at every one after it, and at every save.)
+    try {
+      this.matchRound?.finish();
+    } finally {
+      this.matchRound = null;
+    }
   }
 
   /** Optional hook around each system (benchmarks time them); the sim itself never reads a clock. */
@@ -2105,6 +2405,8 @@ export class Sim {
         recordMonth(s.chronicle, monthFigures(this));
         projectsMonth(this);
         projectEvents(this);
+        // The stadium's season (City Life), after its match day is called.
+        festivalsMonth(this);
         electionsMonth(this);
         regionMonth(this);
         // Computer neighbours arm (M34), only where war is on.
@@ -2120,6 +2422,7 @@ export class Sim {
           rivalBombMonth(this);
         }
         scenarioMonth(this);
+        this.forgetBuilders();
         for (const c of s.civics.values()) {
           c.lastDay = c.processedToday;
           c.processedToday = 0;
@@ -2219,6 +2522,9 @@ export class Sim {
             // Diplomacy (M36): wars open, seats of power held, proposals answered.
             diplomacyHour(this);
           });
+        // City Life, before the day's visitors are counted: a festival opens or closes, the beach fills.
+        if (s.festivals) run('festivals', () => festivalsHour(this));
+        if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2277,9 +2583,19 @@ export class Sim {
     return fnv1a(stateToCanonicalJson(this.state));
   }
 
+  /**
+   * The hash a weekly challenge's run is known by: the town, whatever save version keeps it. The number is
+   * part of the state, so a new save version alone made every run on the board come to "another city".
+   */
+  runHash(): string {
+    this.syncRng();
+    return fnv1a(stateToCanonicalJson({ ...this.state, version: RUN_HASH_VERSION }));
+  }
+
   // ---------------------------------------------------------------- views for the main thread
 
-  stats(): CityStats {
+  /** `shown`: for the page, which wants no figure from the middle of a matching round (`staffed`). */
+  stats(shown = false): CityStats {
     const t = this.state.totals;
     const d = this.state.demand;
     return {
@@ -2301,7 +2617,7 @@ export class Sim {
       buildings: t.buildings,
       abandoned: t.abandoned,
       highwayConnected: t.highwayConnected,
-      netMonthly: this.projectedNet(),
+      netMonthly: this.projectedNet(shown),
       loans: this.state.economy.loans.length,
       bankrupt: this.state.economy.bankrupt,
       negativeHours: this.state.economy.negativeHours,
@@ -2333,6 +2649,7 @@ export class Sim {
           }
         : null,
       war: this.warStats(),
+      festivals: festivalsSummary(this),
     };
   }
 
@@ -2341,7 +2658,7 @@ export class Sim {
   /** Season and weather for the client, worked out once a game hour (it walks every road). */
   private weatherStats(): WeatherSummary {
     const w = this.state.weather;
-    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${w.kind}:${w.until}:${w.intensity}:${w.seasons}:${w.winters?.length ?? 0}`;
+    const key = `${Math.floor(this.state.tick / TICKS_PER_HOUR)}:${w.kind}:${w.until}:${w.intensity}:${w.seasons}:${w.winters?.length ?? 0}:${w.climate}:${w.flash?.at ?? 0}`;
     if (this.weatherCache?.key !== key) this.weatherCache = { key, value: weatherSummary(this) };
     return this.weatherCache.value;
   }
@@ -2386,14 +2703,14 @@ export class Sim {
   }
 
   /** Projected net income per month at current rates (whole dollars). */
-  projectedNet(): number {
-    const r = monthlyRates(this);
+  projectedNet(shown = false): number {
+    const r = monthlyRates(this, shown ? this.staffed : undefined);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this);
+    const rates = monthlyRates(this, this.staffed);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -2451,6 +2768,7 @@ export class Sim {
     this.trafficDirty = false;
     this.transitDirty = false;
     this.districtsDirty = false;
+    this.beachDirty = false;
     this.events = [];
     return {
       options: { ...this.state.options },
@@ -2461,7 +2779,7 @@ export class Sim {
       groundwater: this.terrain.groundwater.slice(),
       ore: this.terrain.ore.slice(),
       oil: this.terrain.oil.slice(),
-      stats: this.stats(),
+      stats: this.stats(true),
       net: this.netData(),
       highway: { ...this.state.highway },
       railway: this.state.railway ? { ...this.state.railway } : null,
@@ -2473,6 +2791,7 @@ export class Sim {
       disasters: this.disasterData(),
       districts: this.districtData(),
       ...(this.state.war ? { forces: this.forceData()! } : {}),
+      ...(this.state.beach ? { beach: beachView(this)! } : {}),
     };
   }
 
@@ -2588,8 +2907,11 @@ export class Sim {
 
   /** Changes since the last call, for the main-thread mirror. */
   /**
-   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30): mark
-   * everything that may differ so the next frame brings the page's mirror up to date without a reload.
+   * This sim replaces `old` on the same map (a shared city resynced from a snapshot, M30, or settled): mark
+   * everything that may differ so the next frame brings the page's mirror up to date without a reload. That
+   * is more than how the two differ: the page may not have been shown yet what `old` last changed. A road cut
+   * in two in the same twentieth of a second as a friend came in stayed on the map whole, over its halves, for as
+   * long as the page was open.
    */
   takeOverFrom(old: Sim): void {
     const s = this.state;
@@ -2609,14 +2931,23 @@ export class Sim {
     for (const id of old.state.buildings.keys()) if (!s.buildings.has(id)) this.removedBuildings.add(id);
     for (const id of s.civics.keys()) this.dirtyCivics.add(id);
     for (const id of old.state.civics.keys()) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const id of old.net.removed.nodes) if (!n.nodes.has(id)) r.nodes.add(id);
+    for (const id of old.net.removed.segments) if (!n.segments.has(id)) r.segments.add(id);
+    for (const id of old.net.removed.blocks) if (!n.blocks.has(id)) r.blocks.add(id);
+    for (const id of old.removedBuildings) if (!s.buildings.has(id)) this.removedBuildings.add(id);
+    for (const id of old.removedCivics) if (!s.civics.has(id)) this.removedCivics.add(id);
+    for (const i of old.dirtyTrees) this.dirtyTrees.add(i);
+    for (const i of old.dirtyTerrain) this.dirtyTerrain.add(i);
+    // (A battle over in `old` is still on, on the page: it is told once that it has ended.)
+    if (!s.war?.battle) this.battleFrame ??= old.battleFrame;
     for (const id of n.segments.keys()) this.snowDirty.add(id);
     this.vehiclesDirty = this.trafficDirty = this.transitDirty = true;
     this.districtsDirty = this.disastersDirty = true;
-    this.warDirty = true;
+    this.warDirty = this.beachDirty = true;
   }
 
   collectFrame(): FrameDiff {
-    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats() };
+    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats(true) };
     if (this.dirtyTrees.size) {
       const idx = [...this.dirtyTrees].sort((a, b) => a - b);
       frame.trees = { idx, val: idx.map((i) => this.state.trees[i]!) };
@@ -2700,6 +3031,10 @@ export class Sim {
       frame.districts = this.districtData();
       this.districtsDirty = false;
     }
+    if (this.beachDirty) {
+      frame.beach = beachView(this);
+      this.beachDirty = false;
+    }
     if (this.disastersDirty) {
       frame.disasters = this.disasterData();
       this.disastersDirty = false;
@@ -2737,6 +3072,43 @@ export class Sim {
   terrainEdits = 0;
 
   /**
+   * Buildings on the ground of `box` that an undo or redo (`t`) knows nothing of, each with what sets it on the
+   * ground again once that has moved: one whose own ground stays as it was isn't touched.
+   */
+  private standingOn(box: Parameters<Sim['groundMoved']>[0], t: Touched): (() => void)[] {
+    const h = (x: number, z: number) => this.terrain.heightAt(x, z);
+    const out: (() => void)[] = [];
+    const add = (at: { y: number }, seat: () => number, changed: () => void) => {
+      const was = seat();
+      out.push(() => {
+        const y = seat();
+        if (y === was) return;
+        at.y = y;
+        changed();
+      });
+    };
+    for (const id of this.bldHash.query(box)) {
+      const b = this.state.buildings.get(id);
+      if (!b || t.ids.buildings?.has(id)) continue;
+      add(
+        b,
+        () => seatHeight(h, footprint(b), false),
+        () => this.markBuildingDirty(id),
+      );
+    }
+    for (const id of this.civHash.query(box)) {
+      const c = this.state.civics.get(id);
+      if (!c || t.ids.civics?.has(id)) continue;
+      add(
+        c,
+        () => seatHeight(h, civicRect(c), true),
+        () => this.dirtyCivics.add(id),
+      );
+    }
+    return out;
+  }
+
+  /**
    * The ground moved inside `box` (earthworks, M13): buildings and civic buildings settle onto it
    * and bridge decks near it are recomputed. Zone cells are rechecked by the caller.
    */
@@ -2761,6 +3133,9 @@ export class Sim {
     for (const id of this.net.segHash.query(box)) this.deckCache.delete(id);
     // Water distance and the land's setting (views) are derived from the ground.
     this.waterDistCache = null;
+    // Ferries (City Life) go where the water is deep, and a beach is a beach while it lies along it.
+    if (ferryPiers(this).length) this.transitChanged();
+    if (this.state.beach) this.beachChanged(false);
   }
 
   markTreesDirty(idx: number): void {
@@ -2782,7 +3157,7 @@ export class Sim {
       case 'hash':
         return this.hash();
       case 'summary':
-        return this.stats();
+        return this.stats(true);
       case 'building':
         return this.buildingDetails(q.id);
       case 'chronicle':
@@ -2810,6 +3185,14 @@ export class Sim {
           reading: q.x !== undefined && q.z !== undefined ? falloutReading(this, q.x, q.z) : null,
           summary: falloutSummary(this),
         };
+      case 'home':
+        return homeFacts(this, q.id);
+      case 'festivals':
+        return festivalsReport(this);
+      case 'water':
+        return waterReport(this);
+      case 'stickers':
+        return stickerFacts(this);
       case 'coveragePreview':
         return coveragePreview(this, q.def, q.x, q.z, q.angle, q.side);
       case 'advisors':
@@ -2855,7 +3238,8 @@ export class Sim {
         this.groundPollutionAt(c.x, c.z) > UTILITIES.pollutedPumpThreshold,
       garbage: d.garbage ? this.garbageDetails(c) : null,
       service: d.service ? this.serviceDetails(c) : null,
-      transit: d.transit || d.tram || d.rail ? this.transitDetails(c) : null,
+      transit: d.transit || d.tram || d.rail || d.ferry ? this.transitDetails(c) : null,
+      leisure: leisureDetails(this, c),
       railFreight: d.railFreight
         ? { linked: railTerminals(this).some((t) => t.id === c.id), trucks: this.railFreight.get(c.id) ?? 0 }
         : null,
@@ -2873,7 +3257,7 @@ export class Sim {
         ? {
             kind: 'resource',
             perDay: Math.round(extractionPerDay(this, c)),
-            left: Math.max(0, Math.round((1 - c.stored / d.resource.reserve) * 100)),
+            left: Math.max(0, Math.round((1 - c.stored / this.defHere(d).resource!.reserve) * 100)),
           }
         : d.tourism
           ? { kind: 'tourism', draw: d.tourism.draw ?? 0, rooms: d.tourism.rooms ?? 0 }
@@ -2909,9 +3293,11 @@ export class Sim {
 
   private transitDetails(c: Civic): NonNullable<CivicDetails['transit']> {
     const d = civicDef(c);
-    const mode = d.rail ? 'train' : d.tram ? 'tram' : 'bus';
+    const mode = d.rail ? 'train' : d.ferry ? 'ferry' : d.tram ? 'tram' : 'bus';
+    // A station or a pier is a stop on its line; a depot is where its line starts.
+    const calls = mode === 'train' || mode === 'ferry';
     const line = this.lines().find((l) =>
-      mode === 'train' ? l.mode === 'train' && l.stops.includes(c.id) : l.depot === c.id,
+      calls ? l.mode === mode && l.stops.includes(c.id) : l.depot === c.id,
     );
     const key = line?.depot ?? c.id;
     const min = (sec: number) => Math.round(sec / 6) / 10;
@@ -2923,11 +3309,13 @@ export class Sim {
       why =
         mode === 'train'
           ? 'Build another station on track connected to this one to start a train line.'
-          : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
-            ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
-            : stops < 2
-              ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
-              : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
+          : mode === 'ferry'
+            ? ferryTrouble(this, c)
+            : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
+              ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
+              : stops < 2
+                ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
+                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
     }
     return {
       mode,
@@ -2938,7 +3326,8 @@ export class Sim {
       capacity: line ? Math.round(line.capacityPerHour) : 0,
       riders: this.state.transit.riders.get(key) ?? 0,
       full: (this.state.transit.load.get(key) ?? 1) < 0.95,
-      here: mode === 'train' ? (this.stopUse.get(c.id) ?? 0) : 0,
+      here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
+      crossing: line ? this.crossingOf(line) : null,
       why,
     };
   }
@@ -2952,13 +3341,33 @@ export class Sim {
   /** Regional commuters, shoppers and visitors at the last assignment round (M23; not saved: null until one). */
   regionFlows: RegionFlows | null = null;
 
+  /** Times the roads, their traffic or the civic buildings changed (what homes hear). */
+  private loudEdits = 0;
+  private loudCache: { key: string; field: Float32Array } | null = null;
   private noiseCache: { key: string; field: Float32Array } | null = null;
 
-  /** The noise raster (M23), rebuilt every three game hours or when civic buildings change. */
-  noise(): Float32Array {
+  /** Three game hours of the clock and which civic buildings stand. */
+  private noiseHours(): string {
     let ids = 0;
     for (const id of this.state.civics.keys()) ids += id;
-    const key = `${Math.floor(this.state.tick / 180)}:${ids}`;
+    return `${Math.floor(this.state.tick / 180)}:${ids}`;
+  }
+
+  /**
+   * The noise homes mind: the same whenever it is asked for, whoever asks. (Moods read the page's map, kept for
+   * three game hours: with that map open, an airport moved, or a city just opened, homes heard another hour's
+   * traffic or the airport where it had been, and two copies of a city came apart. A challenge from before City
+   * Life still counts by those hours.)
+   */
+  loudness(): Float32Array {
+    const key = lifeForbids(this) ? this.noiseHours() : `${this.loudEdits}:${spinoff(this, 'quietjets')}`;
+    if (this.loudCache?.key !== key) this.loudCache = { key, field: computeNoise(this, false) };
+    return this.loudCache.field;
+  }
+
+  /** The noise raster (M23) for the page (its map, the advisors): every three game hours, and as things change. */
+  noise(): Float32Array {
+    const key = `${this.noiseHours()}:${this.loudEdits}`;
     if (this.noiseCache?.key !== key) this.noiseCache = { key, field: computeNoise(this) };
     return this.noiseCache.field;
   }
@@ -3034,7 +3443,7 @@ export class Sim {
     // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
     // does (it said nothing at all, and three texts send the player here to see why).
     const empty = b.state === BState.Abandoned;
-    const as = empty ? ifLivedIn(b) : b;
+    const as = empty ? ifLivedIn(b, supplyForEmptied(this).get(b.id)) : b;
     const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,
@@ -3059,6 +3468,7 @@ export class Sim {
       abandonAt: GROWTH.abandonAt,
       isResidential: b.zone === ZONE_R,
       connected: this.isBuildingConnected(b),
+      byBoat: !!this.ferryOnly(this.state.net.blocks.get(b.block)?.seg ?? 0),
       born: b.born,
       power: b.power,
       water: b.water,

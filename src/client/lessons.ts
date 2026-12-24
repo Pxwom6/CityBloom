@@ -6,6 +6,7 @@
  */
 import type { Game } from '../game';
 import type { TutorialStep } from './tutorial';
+import { placeView } from './clearView';
 import { CIVIC } from '../data/civic';
 import { isPlayerRoad } from '../data/roads';
 
@@ -31,6 +32,8 @@ export interface Lesson {
   optIn?: string;
   /** Not ready yet (the lesson's milestone hasn't come). */
   soon?: string;
+  /** Its people keep diaries and its paper comes out (City Life), as in a city of the player's own; none of it is kept. */
+  life?: true;
   steps: TutorialStep[];
 }
 
@@ -69,6 +72,22 @@ function town(g: Game) {
     n++;
   }
   return n ? { x: x / n, z: z / n, distance: 620, yaw: 0.6, tilt: 0.2 } : null;
+}
+
+/** Where a festival is held, or would be: the biggest park or plaza, the oldest of those (`festivalPlaces`). */
+function plaza(g: Game) {
+  const now = g.world.stats.festivals?.now;
+  const area = (def: string) => {
+    const d = CIVIC.get(def);
+    return d?.category === 'parks' && !d.leisure ? d.w * d.d : 0;
+  };
+  const [best] = [...g.world.civics.values()]
+    .filter((c) => (now ? c.id === now.civic : area(c.def) > 0))
+    .sort((a, b) => area(b.def) - area(a.def) || a.id - b.id);
+  // (Up its street: from anywhere, it was behind the tenements.)
+  return best
+    ? placeView(g.world, { x: best.x, z: best.z, civic: best.id }, 130, g.renderer.controller.goal.yaw)
+    : town(g);
 }
 
 const finish = (what: string): TutorialStep => ({
@@ -312,6 +331,98 @@ export const LESSONS: Lesson[] = [
         done: (g) => [...g.world.districts.values()].some((d) => d.policies.length > 0),
       },
       finish('districts and policies'),
+    ],
+  },
+  {
+    id: 'citylife',
+    title: 'City life',
+    blurb: 'Meet the people, throw them a party, and read about it in the paper.',
+    minutes: 4,
+    save: 'citylife.citybloom',
+    life: true,
+    steps: [
+      {
+        id: 'lifeIntro',
+        title: 'Everybody is somebody',
+        text:
+          'Everyone in this town has a name, a home, a job and something to say about the mayor. That’s you. ' +
+          'Time stands still while you say hello.',
+        camera: town,
+        pause: true,
+      },
+      {
+        id: 'lifeMeet',
+        title: 'Meet somebody',
+        text:
+          'Open People in the top bar and press Introduce me to someone. Then press Follow: they keep a diary, ' +
+          'and don’t mind you reading it.',
+        target: 'open-people',
+        panel: 'people',
+        done: (g) => g.life.people.followed.length > 0,
+      },
+      {
+        id: 'lifeDiary',
+        title: 'Dear diary',
+        text:
+          'That’s one friend made. Their diary fills up with what really happens to them: a new job, a power cut, ' +
+          'a good match. You can follow six people at once.',
+        panel: 'people',
+      },
+      {
+        id: 'lifeFestival',
+        title: 'Give them a party',
+        text:
+          'It’s July, and there could be a Midsummer street fair today. Open the City panel, then Festivals, and ' +
+          'choose a size for it.',
+        target: 'open-city',
+        panel: 'city',
+        done: (g) => {
+          const f = g.world.stats.festivals;
+          return f?.now?.id === 'midsummer' || f?.next?.id === 'midsummer';
+        },
+      },
+      {
+        id: 'lifeFair',
+        title: 'Two o’clock',
+        text:
+          'Press play. The stalls open at two, in the plaza you see, and people walk over from their homes. ' +
+          'Press 3 to hurry the morning along.',
+        touch:
+          'Press play. The stalls open at two, in the plaza you see, and people walk over from their homes. ' +
+          'The fastest button hurries the morning along.',
+        target: 'speed-1',
+        panel: 'city',
+        camera: plaza,
+        done: (g) => !!g.world.stats.festivals?.now && g.world.stats.tick >= g.world.stats.festivals.now.from,
+      },
+      {
+        id: 'lifeLook',
+        title: 'There they all are',
+        text:
+          'Have a look round. A festival brings visitors and cheers up every home nearby, and it comes back each ' +
+          'year. A park you like better can hold it next time.',
+        camera: plaza,
+      },
+      {
+        id: 'lifePaper',
+        title: 'Read all about it',
+        text:
+          'The town’s newspaper comes out as the month ends, at midnight. Let time run until it does, then open ' +
+          'it: the newspaper button in the top bar.',
+        target: 'open-paper',
+        panel: 'paper',
+        done: (g) => g.life.paper.issues.some((i) => i.opened),
+      },
+      {
+        id: 'lifeMore',
+        title: 'And the rest',
+        text:
+          'A city of your own has more: beaches to paint, ferries, and a team for its stadium. The sticker ' +
+          'book fills up as you go.',
+        panel: 'paper',
+        target: 'open-stickers',
+      },
+      finish('city life'),
     ],
   },
   {

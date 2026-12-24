@@ -77,4 +77,34 @@ describe('a sim worker that can’t start', () => {
     expect(bootProblem(new Error('Error creating WebGL context.'))).toMatch(/can’t draw 3D/);
     expect(bootProblem('x is not a function')).toMatch(/couldn’t start/);
   });
+
+  it('waits no longer for a worker given up as lost, and asks it again once it speaks', async () => {
+    const { client, worker } = make();
+    const all = [client.save(), client.query({ type: 'budget' }), client.command({} as never)];
+    client.giveUp(new Error('The city isn’t answering'));
+    expect(await Promise.all(all.map(state))).toEqual([
+      'failed: The city isn’t answering',
+      'failed: The city isn’t answering',
+      'done',
+    ]);
+    // A command always comes to something its button can show.
+    expect(await all[2]).toEqual({ ok: false, reason: 'The city isn’t answering' });
+    const asked = worker.sent.length;
+    expect(await state(client.save())).toMatch(/^failed/);
+    expect(await client.preview({} as never)).toMatchObject({ ok: false });
+    expect(worker.sent.length, 'nothing piles up in front of it').toBe(asked);
+    worker.onmessage!({ data: { type: 'error', message: 'back' } });
+    const again = client.save();
+    expect(await state(again)).toBe('waiting');
+    worker.onmessage!({ data: { type: 'reply', id: 4, result: 'saved' } });
+    expect(await state(again)).toBe('done');
+  });
+
+  it('fails what is asked of a worker that never came', async () => {
+    const { client, worker } = make();
+    const before = client.query({ type: 'budget' });
+    worker.onerror!({});
+    expect(await state(before)).toMatch(/^failed/);
+    expect(await state(client.save())).toMatch(/^failed/);
+  });
 });

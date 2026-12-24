@@ -348,6 +348,10 @@ export async function startRelay(
     const r = opts.strict ? route(url.pathname, url.search) : loose(url.pathname);
     if (!r) return ws.close(4004, 'not found');
     const { kind, code } = r;
+    // As the online relay does by itself (`setWebSocketAutoResponse`): how a page knows its socket is alive.
+    ws.on('message', (data) => {
+      if (String(data) === 'ping' && ws.readyState === ws.OPEN) ws.send('pong');
+    });
     const mayCreate = opts.strict ? { mayCreate: r.create } : {};
     if (kind === 'region') {
       const reg = regionFor(code);

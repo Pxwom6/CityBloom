@@ -1,0 +1,218 @@
+{
+  "river/citybloom/v1": {
+    "heights": "da9bee7a6053179c",
+    "trees": "b903ddc59df83b2f",
+    "groundwater": "89e69dc550677140",
+    "ore": "855d5dc590fdc9fe",
+    "oil": "5a279dc5b4109593",
+    "params": "9a444470af606184",
+    "beyond": "129519b551ff7ebf"
+  },
+  "river/citybloom/v2": {
+    "heights": "da0e5057a36eb4e9",
+    "trees": "47baddc5fd2119d4",
+    "groundwater": "5902fdc57180ee52",
+    "ore": "dbb0bdc59b69e4d4",
+    "oil": "5a279dc5b4109593",
+    "params": "9a444470af606184",
+    "beyond": "5e2603cba3167f98"
+  },
+  "river/golden/v1": {
+    "heights": "466913dd0ee1af7a",
+    "trees": "8ca31dc519671762",
+    "groundwater": "04537dc594d724d4",
+    "ore": "3461ddc53f6c7cbf",
+    "oil": "7454ddc5e23673c7",
+    "params": "f3adee2e350e09b9",
+    "beyond": "859117e919c7db14"
+  },
+  "river/golden/v2": {
+    "heights": "c8bd7fefb41549f1",
+    "trees": "bd971dc5e2422546",
+    "groundwater": "a258ddc549a4818d",
+    "ore": "78babdc5f209ebd5",
+    "oil": "7454ddc5e23673c7",
+    "params": "f3adee2e350e09b9",
+    "beyond": "6b741c5923a5fd96"
+  },
+  "river/7/v1": {
+    "heights": "6aa66a2c84238b94",
+    "trees": "807f1dc505de5be9",
+    "groundwater": "745efdc57b67aa74",
+    "ore": "eb467dc582a6f66e",
+    "oil": "87f53dc53498a3ac",
+    "params": "e9e4d343304bc545",
+    "beyond": "5ee17e1912fba4b3"
+  },
+  "river/7/v2": {
+    "heights": "1e467c203de0ebc9",
+    "trees": "807f1dc505de5be9",
+    "groundwater": "e8181dc5bb98e2ab",
+    "ore": "1d5e7dc5668d8ed3",
+    "oil": "87f53dc53498a3ac",
+    "params": "e9e4d343304bc545",
+    "beyond": "29453ee4b2018e63"
+  },
+  "coast/citybloom/v1": {
+    "heights": "7a0d9011ff865f71",
+    "trees": "26087dc597741876",
+    "groundwater": "f3379dc57c81719c",
+    "ore": "2e751dc5f24a107f",
+    "oil": "64e99dc572294f13",
+    "params": "77960cf2743893bf",
+    "beyond": "f14698a07a6d6dd3"
+  },
+  "coast/citybloom/v2": {
+    "heights": "b9fbe5d1ca871e99",
+    "trees": "28957dc5947c37a5",
+    "groundwater": "f6b47dc510cdc8d1",
+    "ore": "756afdc5927fb211",
+    "oil": "64e99dc572294f13",
+    "params": "77960cf2743893bf",
+    "beyond": "919ea318e76452fc"
+  },
+  "coast/golden/v1": {
+    "heights": "5d74dd1b692741ea",
+    "trees": "7d08fdc521d4990d",
+    "groundwater": "6af4ddc593f27244",
+    "ore": "4ccafdc58aea4a1e",
+    "oil": "db0bddc5eb1aab12",
+    "params": "516eb00f3a26a497",
+    "beyond": "9bb0dd570cc8cf09"
+  },
+  "coast/golden/v2": {
+    "heights": "48edb576a1875759",
+    "trees": "13eefdc5e5317567",
+    "groundwater": "6bcc7dc59f7b15be",
+    "ore": "1f9d7dc5f174956e",
+    "oil": "db0bddc5eb1aab12",
+    "params": "516eb00f3a26a497",
+    "beyond": "e18d883bf40362c5"
+  },
+  "coast/7/v1": {
+    "heights": "c0bdf00be030f930",
+    "trees": "50e43dc52f13172e",
+    "groundwater": "62761dc55fe47efc",
+    "ore": "d579ddc5d3aa0c4c",
+    "oil": "541cddc54f5e96f9",
+    "params": "b1d2f6703eae9ae3",
+    "beyond": "3d1ee4e2e7cd5d4a"
+  },
+  "coast/7/v2": {
+    "heights": "4abe317dc2c8edb4",
+    "trees": "50e43dc52f13172e",
+    "groundwater": "52583dc5585075a9",
+    "ore": "30137dc548b70bf8",
+    "oil": "541cddc54f5e96f9",
+    "params": "b1d2f6703eae9ae3",
+    "beyond": "2772139b2f4fd63d"
+  },
+  "lakes/citybloom/v1": {
+    "heights": "514c99b2bb0c7e13",
+    "trees": "6c4a1dc5dd31b4a3",
+    "groundwater": "016a9dc55bfa142b",
+    "ore": "f94afdc5f09ff8e7",
+    "oil": "678b9dc5f2be2471",
+    "params": "ab07bc4a4d966664",
+    "beyond": "b124f0aa0adde96e"
+  },
+  "lakes/citybloom/v2": {
+    "heights": "3b3a184dfd316248",
+    "trees": "6c4a1dc5dd31b4a3",
+    "groundwater": "390a3dc54e3b57d9",
+    "ore": "13105dc5d5d08cda",
+    "oil": "678b9dc5f2be2471",
+    "params": "ab07bc4a4d966664",
+    "beyond": "f1e22c5019ed873f"
+  },
+  "lakes/golden/v1": {
+    "heights": "ad3df4060dacf985",
+    "trees": "ae287dc58adb1f19",
+    "groundwater": "07525dc59d488a7c",
+    "ore": "a1307dc54e813120",
+    "oil": "beba9dc534669ad5",
+    "params": "720bd023f7d3d84a",
+    "beyond": "c5bdd03fd53418ff"
+  },
+  "lakes/golden/v2": {
+    "heights": "20eb86ddaf06f0b7",
+    "trees": "ae287dc58adb1f19",
+    "groundwater": "bd63bdc50a543aa2",
+    "ore": "1f24fdc501cced11",
+    "oil": "beba9dc534669ad5",
+    "params": "720bd023f7d3d84a",
+    "beyond": "5b525d323fa62777"
+  },
+  "lakes/7/v1": {
+    "heights": "ca9154fac77ae463",
+    "trees": "0cb9fdc5d513f1dd",
+    "groundwater": "5116fdc509675360",
+    "ore": "73d5bdc53a37fee0",
+    "oil": "60481dc58ad67e74",
+    "params": "4d4881a305829310",
+    "beyond": "f3ce0ac47f6f45a2"
+  },
+  "lakes/7/v2": {
+    "heights": "7aa61d5a09a7f7e7",
+    "trees": "0cb9fdc5d513f1dd",
+    "groundwater": "81623dc5b1cef45b",
+    "ore": "3ce7bdc53fd9968e",
+    "oil": "60481dc58ad67e74",
+    "params": "4d4881a305829310",
+    "beyond": "3ae396332f655493"
+  },
+  "highlands/citybloom/v1": {
+    "heights": "5746c7b710c960e7",
+    "trees": "59409dc5756c3279",
+    "groundwater": "1861ddc55c3207e1",
+    "ore": "1b671dc5e8dd99f3",
+    "oil": "ca579dc5545d3e5d",
+    "params": "6f92f068c2f94030",
+    "beyond": "702044d20989cf0b"
+  },
+  "highlands/citybloom/v2": {
+    "heights": "1cafe60c1edd93d4",
+    "trees": "979addc54e61ed1d",
+    "groundwater": "98673dc5387429c3",
+    "ore": "eb53fdc53e2f74d9",
+    "oil": "ca579dc5545d3e5d",
+    "params": "6f92f068c2f94030",
+    "beyond": "a6d5e6100c98a1c7"
+  },
+  "highlands/golden/v1": {
+    "heights": "899a661b59b85a52",
+    "trees": "c78b9dc529c8289f",
+    "groundwater": "e6d79dc525d93840",
+    "ore": "85f2fdc5e9070aa9",
+    "oil": "e1da5dc5ae264a42",
+    "params": "be35a7bb19cbb942",
+    "beyond": "be548009b2ac33ec"
+  },
+  "highlands/golden/v2": {
+    "heights": "c30ad44ed28dbc2b",
+    "trees": "20725dc5068fa160",
+    "groundwater": "1bbafdc5172bd2f7",
+    "ore": "9b809dc5a4d2c069",
+    "oil": "e1da5dc5ae264a42",
+    "params": "be35a7bb19cbb942",
+    "beyond": "06a0de5f9f28c686"
+  },
+  "highlands/7/v1": {
+    "heights": "e0e2819012f0cc68",
+    "trees": "d6adfdc5494af2fc",
+    "groundwater": "c7535dc5a4e18be7",
+    "ore": "dc4e5dc5b43b1948",
+    "oil": "2a8c9dc550cb8b34",
+    "params": "9cd352290ad98245",
+    "beyond": "94087551d0e9f45b"
+  },
+  "highlands/7/v2": {
+    "heights": "27d6e2866daa31f0",
+    "trees": "d6adfdc5494af2fc",
+    "groundwater": "4ce67dc51d84a002",
+    "ore": "98f27dc5bb9e3f75",
+    "oil": "2a8c9dc550cb8b34",
+    "params": "9cd352290ad98245",
+    "beyond": "32e0342f78cf24d2"
+  }
+}

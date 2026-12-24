@@ -4,6 +4,7 @@ import { IconBook, IconSwords, IconTick } from '../icons';
 import { MenuScreen } from './kit';
 import { LessonArt, hasLessonArt } from './lessonArt';
 import { IconClock } from './scenarioIcons';
+import { goTo } from '../../client/goTo';
 
 /**
  * Learn (M42): short lessons, each a few minutes on a small prepared town; a tick for the ones done, and
@@ -17,7 +18,7 @@ export function LearnScreen() {
   const next =
     LESSONS.find((l) => !done.has(l.id) && !l.soon && !l.optIn) ??
     LESSONS.find((l) => !done.has(l.id) && !l.soon);
-  const start = (l: Lesson) => (location.href = `${location.pathname}?lesson=${l.id}`);
+  const start = (l: Lesson) => goTo(`${location.pathname}?lesson=${l.id}`);
   return (
     <MenuScreen
       icon={IconBook}

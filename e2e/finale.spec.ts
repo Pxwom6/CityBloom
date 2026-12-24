@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settled, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
-import { pressAgain } from './ui';
+import { choose, pressAgain } from './ui';
 
 /**
  * The end of phase 2: a playthrough through the real UI that uses the new features. A map made in
@@ -64,7 +64,7 @@ async function place(page: Page, category: string, def: string, spots: [number, 
   if (!(await page.getByTestId('place-options').isVisible()) || !(await button.isVisible()))
     await page.getByTestId(`tool-${category}`).click();
   if (await button.isDisabled()) return false;
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   for (const [x, z] of spots) {
     const p = await screenAt(page, x, z);
     if (!p.onMap) continue;
@@ -211,13 +211,13 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
 
   // Roads: an avenue, four side streets, a service road (one-way, drawn with O) and a utility road.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   await drag(page, [
     [24, cz],
     [264, cz],
     [504, cz],
   ]);
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   for (const x of [120, 216, 312, 408])
     await drag(page, [
       [x, cz - 160],
@@ -244,7 +244,7 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
   // Zones, with Shift-click filling each block.
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await at(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });
@@ -336,7 +336,7 @@ test('finale: a map from the editor, a city on it, and the phase-2 tools through
   );
   await page.evaluate(() => window.__game!.waitFrames(2));
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await drag(page, [
     [264, cz - 160],
     [264, cz - 390],

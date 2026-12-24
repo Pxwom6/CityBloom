@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { CLIMATES, type ClimateId } from '../data/climate';
+import { CLIMATES, OFFERED_CLIMATES, type ClimateId } from '../data/climate';
 import { MAP_BRUSHES, MAP_EDIT, type MapBrush, type MapBrushGroup } from '../data/mapEditor';
 import { START_NEED } from '../sim/terrain/customMap';
 import type { MapToolMode } from '../tools/mapTool';
@@ -23,6 +23,7 @@ import {
   IconWater,
 } from './icons';
 import { MapLegend, ToolButton, ToolHintLabel } from './Toolbar';
+import { Brush } from './Slider';
 import { percent } from '../data/percent';
 
 /**
@@ -83,7 +84,7 @@ function EditorBar() {
             void game.dispatch({ type: 'setMapInfo', climate }).then((r) => r.ok && ed.changed());
           }}
         >
-          {(Object.keys(CLIMATES) as ClimateId[]).map((c) => (
+          {OFFERED_CLIMATES.map((c) => (
             <option key={c} value={c}>
               {CLIMATES[c].name}
             </option>
@@ -118,11 +119,7 @@ function EditorBar() {
       <button class="btn active" data-testid="editor-play" onClick={() => void ed.play()}>
         Play this map
       </button>
-      <button
-        class="btn"
-        data-testid="editor-exit"
-        onClick={() => void ed.save(true).finally(() => (location.href = location.pathname))}
-      >
+      <button class="btn" data-testid="editor-exit" onClick={() => void ed.leave()}>
         Main menu
       </button>
     </div>
@@ -140,38 +137,30 @@ function EditorTools() {
     <div class="toolbar-wrap">
       {!t.entry && (
         <div class="subbar panel" data-testid="editor-brush">
-          <label class="brush">
-            Brush
-            <input
-              type="range"
-              data-testid="editor-radius"
-              min={MAP_EDIT.radius.min}
-              max={MAP_EDIT.radius.max}
-              step={16}
-              value={t.radius}
-              onInput={(e) => {
-                t.radius = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{t.radius} m</span>
-          </label>
-          <label class="brush">
-            Strength
-            <input
-              type="range"
-              data-testid="editor-strength"
-              min={MAP_EDIT.strength.min}
-              max={MAP_EDIT.strength.max}
-              step={0.25}
-              value={t.strength}
-              onInput={(e) => {
-                t.strength = Number((e.target as HTMLInputElement).value);
-                game.notify();
-              }}
-            />
-            <span>{t.strength}×</span>
-          </label>
+          <Brush
+            testid="editor-radius"
+            min={MAP_EDIT.radius.min}
+            max={MAP_EDIT.radius.max}
+            step={16}
+            value={t.radius}
+            onInput={(m) => {
+              t.radius = m;
+              game.notify();
+            }}
+          />
+          <Brush
+            name="Strength"
+            testid="editor-strength"
+            min={MAP_EDIT.strength.min}
+            max={MAP_EDIT.strength.max}
+            step={0.25}
+            value={t.strength}
+            figure={`${t.strength}×`}
+            onInput={(v) => {
+              t.strength = v;
+              game.notify();
+            }}
+          />
           <span class="subbar-note">[ ] brush · , . strength · hold to keep going</span>
         </div>
       )}

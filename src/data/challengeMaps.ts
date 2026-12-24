@@ -90,3 +90,46 @@ export const CHALLENGE_MAPS: { seed: string; preset: MapPreset; budget?: true }[
   { seed: 'ch27', preset: 'highlands' },
   { seed: 'ch29', preset: 'highlands' },
 ];
+
+/**
+ * City Life's islands and desert, in a list of their own (`npx tsx scripts/challengeMaps.ts 24 --lands`): the
+ * generator draws from it only from week `LANDS_WEEK` on, so a week already played keeps its map.
+ */
+export const CHALLENGE_LANDS: { seed: string; preset: MapPreset; budget?: true }[] = [
+  { seed: 'ci0', preset: 'islands' },
+  { seed: 'ci1', preset: 'islands' },
+  { seed: 'ci2', preset: 'islands' },
+  { seed: 'ci3', preset: 'islands' },
+  { seed: 'ci4', preset: 'islands', budget: true },
+  { seed: 'ci5', preset: 'islands' },
+  { seed: 'ci6', preset: 'islands' },
+  { seed: 'ci7', preset: 'islands', budget: true },
+  { seed: 'ci9', preset: 'islands' },
+  { seed: 'ci10', preset: 'islands' },
+  { seed: 'ci12', preset: 'islands' },
+  { seed: 'ci13', preset: 'islands', budget: true },
+  { seed: 'ci14', preset: 'islands' },
+  { seed: 'ci15', preset: 'islands' },
+  { seed: 'ci16', preset: 'islands' },
+  { seed: 'ci17', preset: 'islands', budget: true },
+  { seed: 'ci18', preset: 'islands' },
+  { seed: 'ci20', preset: 'islands', budget: true },
+  { seed: 'ci21', preset: 'islands' },
+  { seed: 'ci22', preset: 'islands' },
+  { seed: 'ci23', preset: 'islands' },
+  { seed: 'cd1', preset: 'desert' },
+  { seed: 'cd5', preset: 'desert' },
+  { seed: 'cd6', preset: 'desert', budget: true },
+  { seed: 'cd7', preset: 'desert', budget: true },
+  { seed: 'cd8', preset: 'desert' },
+  { seed: 'cd11', preset: 'desert' },
+  { seed: 'cd12', preset: 'desert' },
+  { seed: 'cd13', preset: 'desert' },
+  { seed: 'cd14', preset: 'desert', budget: true },
+  { seed: 'cd15', preset: 'desert' },
+  { seed: 'cd16', preset: 'desert' },
+  { seed: 'cd17', preset: 'desert' },
+  { seed: 'cd19', preset: 'desert' },
+  { seed: 'cd22', preset: 'desert' },
+  { seed: 'cd23', preset: 'desert' },
+];

@@ -1,31 +1,88 @@
-import { QuickMatchScreen } from './Match';
-import { ChallengeScreen } from './Challenge';
-import { FriendsScreen } from './Friends';
-import { ScenarioScreen } from './Scenario';
+import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { useGameUpdates } from './hooks';
-import { MapsScreen } from './Maps';
-import { ReportScreen } from './Report';
-import { SubmitScreen } from './Submit';
+import type { Screen } from '../game';
+import { useGame, useGameUpdates } from './hooks';
+import { IconBook, IconChat, IconTerrain, IconTrophy } from './icons';
+import { OnItsWay, useLater } from './Later';
 import { BigCityCard, useSlots } from './menus/common';
-import { LearnScreen } from './menus/Learn';
 import { LoadScreen, SaveScreen } from './menus/Saves';
 import { MainMenu, onMenuPop } from './menus/MainMenu';
 import { NewGame } from './menus/NewCity';
-import { PauseMenu } from './menus/Pause';
+import { MenuScreen, type Tint } from './menus/kit';
+import { IconFriends, IconStopwatch } from './menus/playIcons';
 import { SettingsScreen } from './menus/Settings';
+import { IconBug } from './menus/SettingsIcons';
+import { SCREENS } from './parts';
 
 export { Segmented, Check } from './menus/common';
 export { menuSubFromHistory } from './menus/MainMenu';
 
-function FriendsScreenWithLatest() {
-  const [slots] = useSlots();
-  const latest = slots?.[0];
-  return <FriendsScreen latestSlot={latest?.slot ?? null} latestName={latest?.cityName ?? null} />;
+type Screens = typeof import('../late/screens');
+
+/** Those screens, each with the lid it has while it is on its way: its own colour, picture and name. */
+const LATER_SCREENS: Partial<
+  Record<
+    Screen,
+    { title: string; tint: Tint; size?: 's' | 'l'; icon: typeof IconBook; of: (s: Screens) => ComponentType }
+  >
+> = {
+  scenarios: { title: 'Scenarios', tint: 'blue', size: 'l', icon: IconTrophy, of: (s) => s.ScenarioScreen },
+  maps: { title: 'Map editor', tint: 'orange', size: 'l', icon: IconTerrain, of: (s) => s.MapsScreen },
+  friends: { title: 'Play with friends', tint: 'violet', icon: IconFriends, of: friendsWithLatest },
+  report: { title: 'Report a problem', tint: 'red', size: 's', icon: IconBug, of: (s) => s.ReportScreen },
+  submit: { title: 'Send it in', tint: 'green', icon: IconChat, of: (s) => s.SubmitScreen },
+  learn: { title: 'Learn', tint: 'green', size: 'l', icon: IconBook, of: (s) => s.LearnScreen },
+  match: {
+    title: 'Quick match',
+    tint: 'violet',
+    size: 'l',
+    icon: IconStopwatch,
+    of: (s) => s.QuickMatchScreen,
+  },
+  challenge: {
+    title: 'This week’s challenge',
+    tint: 'orange',
+    size: 'l',
+    icon: IconTrophy,
+    of: (s) => s.ChallengeScreen,
+  },
+};
+
+let friends: ComponentType | null = null;
+function friendsWithLatest({ FriendsScreen }: Screens): ComponentType {
+  // (Made once: another function each time would be another screen, and what was typed in it lost.)
+  friends ??= function FriendsScreenWithLatest() {
+    const [slots] = useSlots();
+    const latest = slots?.[0];
+    return <FriendsScreen latestSlot={latest?.slot ?? null} latestName={latest?.cityName ?? null} />;
+  };
+  return friends;
 }
 
-/** Main menu, new-game screen, pause menu, save/load screens and settings. */
-export function Shell() {
+function LaterScreen({ screen }: { screen: Screen }) {
+  const game = useGame();
+  const here = useLater(SCREENS);
+  const s = LATER_SCREENS[screen]!;
+  if (here) {
+    const Page = s.of(here);
+    return <Page />;
+  }
+  return (
+    <MenuScreen
+      icon={s.icon}
+      tint={s.tint}
+      title={s.title}
+      size={s.size ?? 'm'}
+      testid={`${screen}-waiting`}
+      back={() => game.closeScreen()}
+    >
+      <OnItsWay part={SCREENS} />
+    </MenuScreen>
+  );
+}
+
+/** Main menu, new-game screen, pause menu (a city's: `Pause`), save/load screens and settings. */
+export function Shell({ Pause }: { Pause?: ComponentType }) {
   const game = useGameUpdates(100);
   const screen = game.screen;
   useEffect(() => {
@@ -48,18 +105,11 @@ export function Shell() {
     <div class={`shell ${game.mode}`} data-testid="shell">
       {screen === 'main' && <MainMenu />}
       {screen === 'newGame' && <NewGame />}
-      {screen === 'scenarios' && <ScenarioScreen />}
-      {screen === 'pause' && <PauseMenu />}
+      {screen === 'pause' && Pause && <Pause />}
       {screen === 'save' && <SaveScreen />}
       {screen === 'load' && <LoadScreen />}
       {screen === 'settings' && <SettingsScreen />}
-      {screen === 'maps' && <MapsScreen />}
-      {screen === 'friends' && <FriendsScreenWithLatest />}
-      {screen === 'report' && <ReportScreen />}
-      {screen === 'submit' && <SubmitScreen />}
-      {screen === 'learn' && <LearnScreen />}
-      {screen === 'match' && <QuickMatchScreen />}
-      {screen === 'challenge' && <ChallengeScreen />}
+      {LATER_SCREENS[screen] && <LaterScreen key={screen} screen={screen} />}
       <BigCityCard />
     </div>
   );

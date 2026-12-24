@@ -3,6 +3,7 @@ import { roadHalfWidth } from '../data/roads';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import type { CommandResult } from '../sim/commands';
+import { nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
 
 const BRUSH_COLOURS: Record<ZoneLetter | 'none', string> = {
@@ -11,7 +12,6 @@ const BRUSH_COLOURS: Record<ZoneLetter | 'none', string> = {
   I: '#f3b93a',
   none: '#ffffff',
 };
-let strokeCounter = 1;
 
 /**
  * Where a brush point's front row is (phase 6 end): lots grow only from the row of cells against the
@@ -131,7 +131,7 @@ export class ZoneTool implements Tool {
     }
     this.painting = true;
     this.lastKerb = null;
-    this.stroke = strokeCounter++;
+    this.stroke = nextStroke();
     this.last = { x: p.ground.x, z: p.ground.z };
     this.paint([this.last]);
     this.game.audio?.play('zone');
@@ -157,8 +157,12 @@ export class ZoneTool implements Tool {
     this.last = next;
   }
 
-  pointerUp(): void {
+  pointerUp(p?: ToolPointer): void {
     this.painting = false;
+    // A finger that has lifted is nowhere: its brush and what it said go with it.
+    if (p?.type !== 'touch') return;
+    this.game.renderer.ghost.showBrush(null, 1);
+    this.game.setHint(null);
   }
 
   key(e: KeyboardEvent): boolean {

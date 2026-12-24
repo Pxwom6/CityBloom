@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import {
   BIG_CITY,
   DEPTS,
@@ -12,7 +12,8 @@ import {
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { Slider } from './Slider';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
 const TABS: { id: Tab; name: string }[] = [
@@ -22,6 +23,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'loans', name: 'Loans' },
   { id: 'history', name: 'History' },
 ];
+const ZONE_NAME = { R: 'Residential', C: 'Commercial', I: 'Industrial' };
 const WEALTH = ['Low', 'Medium', 'High'];
 const TIERS = ['Heavy', 'Manufacturing', 'High-tech'];
 
@@ -78,22 +80,15 @@ function BigCityNote({ factor }: { factor: number }) {
 export function BudgetPanel() {
   const game = useGameUpdates(250);
   const [tab, setTab] = useState<Tab>('overview');
-  const [b, setB] = useState<BudgetReport | null>(null);
   const order = useOneOrder();
   const open = game.panel === 'budget';
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () => void game.client.query<BudgetReport>({ type: 'budget' }).then((r) => live && setB(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game]);
+  const [changes, setChanges] = useState(0);
+  const refresh = () => setChanges((n) => n + 1);
+  const b = useAsked<BudgetReport>(game, open ? { type: 'budget' } : null, 700, {
+    again: changes,
+    failed: () => game.noAnswer('budget'),
+  });
   if (!open || !b) return null;
-  const refresh = () => void game.client.query<BudgetReport>({ type: 'budget' }).then(setB);
   const keys = [...new Set([...Object.keys(b.month), ...Object.keys(b.projection)])].sort();
   const rows = keys.map((k) => [k, b.month[k] ?? 0, b.projection[k]] as [string, number, number | undefined]);
   const income = rows.filter((r) => (r[2] ?? r[1]) > 0 || (r[2] === undefined && r[1] > 0));
@@ -154,14 +149,14 @@ export function BudgetPanel() {
           )}
           {(['R', 'C', 'I'] as const).map((z) => (
             <div key={z} class="tax-zone">
-              <h3>{{ R: 'Residential', C: 'Commercial', I: 'Industrial' }[z]}</h3>
+              <h3>{ZONE_NAME[z]}</h3>
               {[0, 1, 2].map((w) => {
                 const v = b.taxes[z][w]!;
                 const rev = b.projection[`tax${z}${w}`] ?? 0;
                 // A band nobody is in raises nothing, whatever its rate (P17).
                 const idle = b.payers[z][w] === 0;
                 return (
-                  <label
+                  <div
                     key={w}
                     class={`slider-row ${idle ? 'idle' : ''}`}
                     data-testid={`tax-row-${z}${w}`}
@@ -169,22 +164,18 @@ export function BudgetPanel() {
                       idle ? 'No one pays this yet: none of the city’s buildings is in this band' : undefined
                     }
                   >
-                    <span>{z === 'I' ? TIERS[w] : WEALTH[w]}</span>
-                    <input
-                      type="range"
+                    <span class="name">{z === 'I' ? TIERS[w] : WEALTH[w]}</span>
+                    <Slider
+                      label={`${ZONE_NAME[z]} tax, ${(z === 'I' ? TIERS[w] : WEALTH[w])!.toLowerCase()}`}
                       min={0}
                       max={TAX_MAX}
                       step={1}
                       value={v}
-                      data-testid={`tax-${z}${w}`}
-                      onInput={(e) => {
+                      valueText={`${v}%`}
+                      testid={`tax-${z}${w}`}
+                      onInput={(rate) => {
                         void game
-                          .dispatch({
-                            type: 'setTax',
-                            zone: z,
-                            wealth: w as 0 | 1 | 2,
-                            rate: Number((e.target as HTMLInputElement).value),
-                          })
+                          .dispatch({ type: 'setTax', zone: z, wealth: w as 0 | 1 | 2, rate })
                           .then((r) => {
                             if (!r.ok) game.toast(r.reason, 'bad');
                             refresh();
@@ -193,7 +184,7 @@ export function BudgetPanel() {
                     />
                     <span class="val">{v}%</span>
                     <span class="rev">{idle ? 'no one pays' : `${formatMoney(rev)}/mo`}</span>
-                  </label>
+                  </div>
                 );
               })}
             </div>
@@ -216,28 +207,23 @@ export function BudgetPanel() {
                 : (b.projection[`upkeep:${d.id}`] ?? 0) +
                   (d.id === 'defence' ? (b.projection.forces ?? 0) : 0);
             return (
-              <label key={d.id} class="slider-row" title={d.effect}>
-                <span>{d.name}</span>
-                <input
-                  type="range"
+              <div key={d.id} class="slider-row" title={d.effect}>
+                <span class="name">{d.name}</span>
+                <Slider
+                  label={`${d.name} funding`}
                   min={0}
                   max={150}
                   step={5}
                   value={v}
-                  data-testid={`funding-${d.id}`}
-                  onInput={(e) => {
-                    void game
-                      .dispatch({
-                        type: 'setFunding',
-                        dept: d.id as Dept,
-                        pct: Number((e.target as HTMLInputElement).value),
-                      })
-                      .then(refresh);
+                  valueText={`${v}%`}
+                  testid={`funding-${d.id}`}
+                  onInput={(pct) => {
+                    void game.dispatch({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
                   }}
                 />
                 <span class="val">{v}%</span>
                 <span class="rev">{formatMoney(cost)}/mo</span>
-              </label>
+              </div>
             );
           })}
         </div>

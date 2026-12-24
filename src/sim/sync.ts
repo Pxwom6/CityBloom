@@ -109,6 +109,23 @@ export function checksum(sim: Sim): string {
     m.num(fo.out.west);
     m.int(fo.jobs.length);
   }
+  // Festivals and the beach (City Life), only in a city that has them.
+  const fe = s.festivals;
+  if (fe) {
+    for (const w of fe.rng) m.int(w);
+    m.int(Object.keys(fe.choice).length);
+    m.int(fe.now ? fe.now.from : -1);
+    m.num(fe.now?.visitors ?? 0);
+    m.int(fe.season?.round ?? -1);
+    for (const r of fe.season?.results ?? []) m.int(r.tick + r.home * 7 + r.away);
+  }
+  if (s.beach) m.num(sumArray(s.beach));
+  if (s.shore) {
+    m.int(s.shore.sailed ?? -1);
+    m.int(s.shore.open);
+    m.int(s.shore.dirty);
+    m.int(s.shore.foul ? 1 : 0);
+  }
   // War (M34), only where it's on: a peaceful city's checksum is as before.
   const w = s.war;
   if (w) {

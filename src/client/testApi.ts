@@ -1,4 +1,8 @@
-import { TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
+import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
+import type { PeopleReport } from './people';
+import type { PaperReport } from './paper';
+import type { StickersReport } from './stickers';
+import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -41,7 +45,7 @@ import type { ClientWorld } from './world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CameraPose, CameraPresetName } from '../render/camera';
 import type { RenderStats } from '../render/renderer';
-import type { BuildingData, CityStats, DisasterData } from '../sim/protocol';
+import type { BuildingData, BuildingDetails, CityStats, DisasterData } from '../sim/protocol';
 import { ZONED_DEFS } from '../data/buildings';
 import { CELL } from '../data/zones';
 import { renderSounds, type SoundCheck } from '../audio/check';
@@ -68,6 +72,7 @@ import { buildCivicModel } from '../render/assets/civicModels';
 import { UNIT, type UnitKind } from '../data/war';
 import type { HelpView, LiveRunning, LiveState, OrderLogEntry } from './liveBattles';
 import type { OrderRequest } from '../sim/battle/live';
+import { WAR_PICTURE } from '../render/warScene';
 import { stageLive, stageNow, type StageRole } from './liveStage';
 import {
   fitView,
@@ -203,8 +208,16 @@ export interface TestApi {
     drawn: number;
   }>;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
+  /** Show a contextual tip, as its moment would (false: there is none by that name). */
+  showTip(id: string): boolean;
+  /** Show a milestone's card (`MILESTONES`), as the city reaching it would. */
+  celebrate(index: number): void;
+  /** Times the game was fitted to a new size of the page, and the camera's shape (width over height). */
+  getFit(): { fits: number; aspect: number };
   getTools(): {
     active: string;
+    /** Whose options are out: the active tool's, or a row left open with nothing in hand (touch). */
+    row: string;
     place: { armed: boolean; def: string; look: string | null; category: string };
   };
   /** Add a model as an import would (a base64 GLB, checked in the worker): its hash, or the problems. */
@@ -351,6 +364,18 @@ export interface TestApi {
   getAtomFx(): AtomStats;
   /** The fallout in the city and what the map's tooltip would say at a spot (the `fallout` query). */
   getFallout(x?: number, z?: number): Promise<FalloutQuery>;
+  /**
+   * City Life (docs/plans/city-life-parts.md): the residents followed and their diaries, the newspaper's
+   * issues, the sticker book, the festivals and the stadium's season, and the ferries and the beach. Each
+   * says whether its feature is `ready` for players; what each tells is its own file's to change.
+   */
+  getPeople(): PeopleReport;
+  /** The notices this page has had, the newest first, each with how many times it came. */
+  getNotices(): { text: string; count: number }[];
+  getPaper(): PaperReport;
+  getStickers(): StickersReport;
+  getFestivals(): Promise<FestivalsView>;
+  getWaterLife(): Promise<WaterView>;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
   /**
@@ -401,6 +426,13 @@ export interface TestApi {
   netDrop(): void;
   /** Knock this page's city out of step (the room should catch it and resync). */
   netPerturb(kind?: 'id'): void;
+  /** Something goes wrong in the city's worker, for good: every tick fails, no question is answered, or it goes silent. */
+  breakDown(kind: 'ticks' | 'questions' | 'silence'): void;
+  /** The next frames, this many of them, can't be drawn. */
+  breakDrawing(frames: number): void;
+  /** The browser takes the graphics away (it is asked to), and gives them back. */
+  loseGraphics(): void;
+  returnGraphics(): void;
   /** The tutorial (M42): the card showing, and a card shown on demand for pictures. */
   getTutorial(): {
     step: string | null;
@@ -438,7 +470,13 @@ export interface TestApi {
     at: { x: number; z: number } | null;
   };
   /** Roads cut off from the highway (P1), and those the traffic map paints red for it. */
-  getRoadIslands(): { islands: { segs: number[]; length: number }[]; painted: number[] };
+  getRoadIslands(): {
+    islands: { segs: number[]; length: number }[];
+    painted: number[];
+    /** Roads only a ferry joins to the highway (City Life), and how each stretch stands with its boats. */
+    over: number[];
+    boats: { seg: number; sails: boolean; people: boolean; vans: boolean }[];
+  };
   /** The sim's dry run of a command: what it would cost and do, changing nothing. */
   preview(cmd: Command): Promise<CommandResult>;
   getState(): Promise<
@@ -565,6 +603,8 @@ export interface TestApi {
   heightAt(x: number, z: number): number;
   /** Show a data map (or null to hide). */
   setOverlay(map: string | null): Promise<void>;
+  /** Residents of the homes nearer (x, z) than (to.x, to.z): who lives on one side of a water. */
+  residentsNearer(x: number, z: number, to: { x: number; z: number }): Promise<number>;
   /** Render-side building list (id, position, state). */
   getBuildings(): {
     id: number;
@@ -622,6 +662,8 @@ export interface TestApi {
     /** Column by column (repeating): under construction, abandoned, on fire, rubble… */
     states?: { state?: number; progress?: number; fire?: number; variant?: number }[],
   ): void;
+  /** Say that a new version is waiting, as the service worker does; it reloads the page as it is. */
+  updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
   showProjects(at: { x: number; z: number }): void;
   /**
@@ -1039,10 +1081,19 @@ export function installTestApi(game: Game): TestApi {
         drawn,
       };
     },
+    showTip: (id) => {
+      const tip = TIPS.find((t) => t.id === id);
+      if (tip) game.tip = tip;
+      game.notify();
+      return !!tip;
+    },
+    celebrate: (index) => game.celebrate(index),
+    getFit: () => ({ fits: game.screenFit.fits, aspect: game.renderer.camera.aspect }),
     getTools: () => {
       const p = game.tools.place;
       return {
         active: game.tools.activeId,
+        row: game.tools.row,
         place: { armed: p.armed, def: p.def, look: p.look, category: p.category },
       };
     },
@@ -1165,8 +1216,8 @@ export function installTestApi(game: Game): TestApi {
               outcome: f.outcome,
             }
           : null,
-        effects: { ...game.renderer.battle.counts },
-        drawn: game.renderer.units.shown.filter((u) => u.doing === 'battle').length,
+        effects: { ...(game.renderer.war?.battle.counts ?? { tracers: 0, puffs: 0 }) },
+        drawn: (game.renderer.war?.units.shown ?? []).filter((u) => u.doing === 'battle').length,
         incoming: w?.incoming ? { from: w.incoming.from, arrive: w.incoming.arrive } : null,
         reports: (w?.reports ?? []).map((r) => ({
           id: r.id,
@@ -1268,12 +1319,20 @@ export function installTestApi(game: Game): TestApi {
     getIntel: () => game.world.stats.war?.intel ?? null,
     getSupers: () => ({
       buildings: game.world.stats.war?.supers ?? null,
-      shown: { ...game.renderer.supers.shown },
+      shown: {
+        ...(game.renderer.war?.supers.shown ?? { dome: false, bubbles: 0, swirl: false, tower: false }),
+      },
       units: (game.world.forces?.units ?? [])
         .filter((u) => UNIT.get(u.kind)?.super)
         .map((u) => ({ id: u.id, kind: u.kind, away: !!u.away, ready: u.ready ?? null, hp: u.hp })),
     }),
     getLedger: () => game.client.query<BudgetReport>({ type: 'budget' }),
+    getPeople: () => game.life.people?.report(),
+    getNotices: () => game.notifications.map((n) => ({ text: n.text, count: n.count })),
+    getPaper: () => game.life.paper?.report(),
+    getStickers: () => game.life.stickers?.report(),
+    getFestivals: () => festivalsView(game),
+    getWaterLife: () => waterView(game),
     getAtom: () => {
       const st = game.world.stats;
       const a = st.war?.atom ?? null;
@@ -1336,6 +1395,18 @@ export function installTestApi(game: Game): TestApi {
     },
     netDrop: () => game.net?.session.dropForTest(),
     netPerturb: (kind) => game.client.perturb(kind),
+    breakDown: (kind) => game.client.breakDown(kind),
+    breakDrawing: (frames) => {
+      const r = game.renderer;
+      const draw = r.frame.bind(r);
+      let left = frames;
+      r.frame = (dt) => {
+        if (left-- > 0) throw new Error('Broken for a test');
+        draw(dt);
+      };
+    },
+    loseGraphics: () => game.renderer.renderer.forceContextLoss(),
+    returnGraphics: () => game.renderer.renderer.forceContextRestore(),
     getTutorial: () => {
       const c = game.tutorialCard();
       return {
@@ -1414,6 +1485,8 @@ export function installTestApi(game: Game): TestApi {
         .roadIslands()
         .list.map((i) => ({ segs: [...i.segs], length: Math.round(i.length) })),
       painted: game.overlay.active === 'traffic' ? [...game.overlay.islandPainted] : [],
+      over: [...game.world.roadIslands().over.keys()],
+      boats: game.world.joined.map((j) => ({ ...j })),
     }),
     getState: async () => {
       const stats = await game.client.query<CityStats>({ type: 'summary' });
@@ -1583,7 +1656,7 @@ export function installTestApi(game: Game): TestApi {
       })),
     }),
     getRailVehicles: () => game.renderer.railVehicles.fronts.map((f) => ({ ...f })),
-    getUnits: () => game.renderer.units.shown.map((u) => ({ ...u })),
+    getUnits: () => (game.renderer.war?.units.shown ?? []).map((u) => ({ ...u })),
     showWarModels: (ids, at, width) => {
       const scene = game.renderer.scene;
       const old = scene.getObjectByName('war-gallery');
@@ -1629,7 +1702,8 @@ export function installTestApi(game: Game): TestApi {
       return out;
     },
     showAtom: async (stage) => {
-      game.renderer.atom.stage = stage ? { ...stage } : null;
+      game.renderer.bringWar((await WAR_PICTURE.load()).WarPicture);
+      game.renderer.war!.atom.stage = stage ? { ...stage } : null;
       await new Promise<void>((resolve) => {
         let k = 0;
         const step = () => (++k >= 3 ? resolve() : requestAnimationFrame(step));
@@ -1691,6 +1765,14 @@ export function installTestApi(game: Game): TestApi {
     setOverlay: async (map) => {
       game.overlay.set(map as never);
       if (map) await game.overlay.refresh();
+    },
+    residentsNearer: async (x, z, to) => {
+      let n = 0;
+      for (const b of game.world.buildings.values()) {
+        if (b.zone !== 1 || Math.hypot(b.x - x, b.z - z) > Math.hypot(b.x - to.x, b.z - to.z)) continue;
+        n += (await game.client.query<BuildingDetails | null>({ type: 'building', id: b.id }))?.pop ?? 0;
+      }
+      return n;
     },
     getBuildings: () =>
       [...game.world.buildings.values()].map((b) => ({
@@ -2316,6 +2398,11 @@ export function installTestApi(game: Game): TestApi {
     getWarModels: () => {
       const { designs, units } = handmade.warList();
       return { asked: warModelsAsked(), designs: designs.map((m) => m.id), units: units.map((u) => u.id) };
+    },
+    updateWaiting: () => {
+      game.updates.waiting = true;
+      game.updates.apply = () => location.reload();
+      game.notify();
     },
     showProjects: (at) => {
       const w = game.world;

@@ -197,6 +197,13 @@ export const LEDGER_LABELS: Record<string, string> = {
   atomBomb: 'Atom bomb instalments',
   atomLaunch: 'Launch preparation',
   cleanup: 'Fallout clean-up',
+  // City Life.
+  festivals: 'Festivals',
+  matchTakings: 'Match day takings',
+  prizeMoney: 'Prize money',
+  clubBacking: 'Backing the city’s team',
+  beaches: 'Beaches',
+  moorings: 'Marina moorings',
 };
 
 export function ledgerLabel(key: string): string {

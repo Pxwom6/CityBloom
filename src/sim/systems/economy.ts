@@ -33,6 +33,7 @@ import { bondRates, forcesUpkeep } from './war';
 import { diplomacyRates } from './diplomacy';
 import { warEconomyRates } from './warEconomy';
 import { radiationWork } from './fallout';
+import { beachUpkeep, moorings } from './waterLeisure';
 
 export interface Loan {
   id: number;
@@ -115,12 +116,12 @@ export function accrue(sim: Sim, category: string, amount: number): void {
 const ZONE_KEY: Record<number, ZoneKey> = { [ZONE_R]: 'R', [ZONE_C]: 'C', [ZONE_I]: 'I' };
 
 /** Monthly tax a building pays at current rates. */
-export function buildingTax(sim: Sim, b: Building): number {
+export function buildingTax(sim: Sim, b: Building, at: Pick<Building, 'pop' | 'shop'> = b): number {
   const z = ZONE_KEY[b.zone];
-  if (!z || b.pop <= 0) return 0;
+  if (!z || at.pop <= 0) return 0;
   const rate = sim.state.economy.taxes[z][b.wealth]! / 100;
-  let base = b.pop * TAX_BASE[z][b.wealth]!;
-  if (z === 'C') base *= 0.5 + 0.5 * Math.min(1, b.shop);
+  let base = at.pop * TAX_BASE[z][b.wealth]!;
+  if (z === 'C') base *= 0.5 + 0.5 * Math.min(1, at.shop);
   // Fallout (M40): work done under it is worth less (exactly 1 without it).
   return base * rate * radiationWork(sim, b);
 }
@@ -192,7 +193,11 @@ export function taxPayers(sim: Sim): Record<ZoneKey, [number, number, number]> {
   return out;
 }
 
-export function monthlyRates(sim: Sim): Record<string, number> {
+/** `staff`: what counts as each business's staff and custom (as it stands, unless for the page: `Sim.staffed`). */
+export function monthlyRates(
+  sim: Sim,
+  staff: (b: Building) => Pick<Building, 'pop' | 'shop'> = (b) => b,
+): Record<string, number> {
   const s = sim.state;
   const e = s.economy;
   const out: Record<string, number> = {};
@@ -207,8 +212,10 @@ export function monthlyRates(sim: Sim): Record<string, number> {
   for (const b of s.buildings.values()) {
     if (b.state !== BState.Active && !(b.state === BState.Construction && b.pop > 0)) continue;
     const z = ZONE_KEY[b.zone];
-    if (!z || b.pop <= 0) continue;
-    add(`tax${z}${b.wealth}`, buildingTax(sim, b));
+    if (!z) continue;
+    const at = staff(b);
+    if (at.pop <= 0) continue;
+    add(`tax${z}${b.wealth}`, buildingTax(sim, b, at));
     if (districtPeople) {
       everyone += b.pop;
       const d = districtAt(s.districtCells, b.x, b.z);
@@ -235,6 +242,10 @@ export function monthlyRates(sim: Sim): Record<string, number> {
     if (p) add('policies', -policyCost(p, s.totals.population));
   }
   if (districtPeople) add('policies', -districtPolicyCosts(sim, districtPeople, everyone).total);
+  // The beach's care (City Life), at the parks' funding.
+  if (s.beach) add('beaches', -beachUpkeep(sim) * (fundingPct(e, 'parks') / 100) * scale);
+  // What the boats at the marina pay (City Life).
+  add('moorings', moorings(sim));
   for (const loan of e.loans) {
     const r = loan.annualRate / 12;
     const interest = Math.min(loan.balance * r, loan.payment);
@@ -342,8 +353,10 @@ export function setFunding(sim: Sim, dept: Dept, pct: number, dryRun: boolean): 
   if (!DEPTS.some((d) => d.id === dept)) return fail('Unknown department');
   if (!Number.isFinite(pct)) return fail('Invalid funding');
   const v = Math.max(FUNDING_MIN, Math.min(FUNDING_MAX, Math.round(pct)));
-  if (!dryRun) sim.state.economy.funding[dept] = v;
-  sim.markNetworkChanged();
+  if (!dryRun) {
+    sim.state.economy.funding[dept] = v;
+    sim.markNetworkChanged();
+  }
   return ok(0, { info: { funding: v } });
 }
 

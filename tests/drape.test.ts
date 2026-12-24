@@ -1,6 +1,6 @@
 import { Color, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DrawnGround } from '../src/client/drawnGround';
+import { DrawnGround, FINE_SHORE, SCENERY_RES } from '../src/client/drawnGround';
 import { HEIGHT_RES } from '../src/data/world';
 import { Drape, SURFACE, type Ground } from '../src/render/drape';
 import { GeoBuffer, mergeChunks } from '../src/render/geoBuffer';
@@ -47,6 +47,75 @@ describe('the drawn ground', () => {
       }
     }
     expect(checked).toBeGreaterThan(4000);
+  });
+});
+
+describe('the islands’ shore beyond the map', () => {
+  const w = worldOf(newSim({ seed: 'sandy1', preset: 'islands' }));
+  const g = w.ground;
+  const cells: [number, number][] = [];
+  for (let j = 0; j < SCENERY_RES; j++)
+    for (let i = 0; i < SCENERY_RES; i++) if (g.isFine(i, j)) cells.push([i, j]);
+
+  it('is cut finer near the map, and what is drawn is what things are laid on', () => {
+    expect(cells.length).toBeGreaterThan(300);
+    // (Some 30 triangles more a cell: a phone draws it too.)
+    expect(cells.length).toBeLessThan(1300);
+    const t = new TerrainRenderer(w);
+    const shores = t.group.getObjectByName('terrain-shores') as Mesh;
+    const pos = shores.geometry.getAttribute('position');
+    const idx = shores.geometry.getIndex()!;
+    expect(idx.count / 3).toBe(cells.length * 2 * FINE_SHORE.cut ** 2);
+    for (let k = 0; k < idx.count; k += 3 * 41) {
+      const v = [0, 1, 2].map((d) => idx.getX(k + d));
+      const mean = (at: (i: number) => number) => (at(v[0]!) + at(v[1]!) + at(v[2]!)) / 3;
+      const x = mean((i) => pos.getX(i));
+      const z = mean((i) => pos.getZ(i));
+      expect(g.h(x, z)).toBeCloseTo(
+        mean((i) => pos.getY(i)),
+        3,
+      );
+      expect(g.cell(x, z)).toBe(8);
+    }
+  });
+
+  it('opens no crack where it meets the coarser ground', () => {
+    const { cut } = FINE_SHORE;
+    let edges = 0;
+    for (const [i, j] of cells) {
+      if (g.isFine(i - 1, j)) continue;
+      const a = g.sceneryAt(i, j);
+      const b = g.sceneryAt(i, j + 1);
+      for (let v = 0; v <= cut; v++)
+        expect(g.fineAt(i * cut, j * cut + v)).toBeCloseTo(a + ((b - a) * v) / cut, 4);
+      edges++;
+    }
+    expect(edges).toBeGreaterThan(50);
+  });
+
+  it('is as it was on every other land', () => {
+    for (const preset of ['coast', 'river'] as const) {
+      const o = worldOf(newSim({ seed: 'sandy1', preset })).ground;
+      let fine = 0;
+      for (let j = 0; j < SCENERY_RES; j += 3)
+        for (let i = 0; i < SCENERY_RES; i += 3) if (o.isFine(i, j)) fine++;
+      expect(fine).toBe(0);
+    }
+  });
+
+  it('but for the desert: along the banks of its river, and nowhere else', () => {
+    const world = worldOf(newSim({ seed: 'sandy1', preset: 'desert' }));
+    let [fine, dry] = [0, 0];
+    for (let j = 0; j < SCENERY_RES; j++)
+      for (let i = 0; i < SCENERY_RES; i++) {
+        if (!world.ground.isFine(i, j)) continue;
+        fine++;
+        const at = [0, 1].flatMap((di) => [0, 1].map((dj) => world.ground.sceneryAt(i + di, j + dj)));
+        if (Math.min(...at) >= FINE_SHORE.high) dry++;
+      }
+    expect(fine).toBeGreaterThan(40);
+    expect(fine).toBeLessThan(700);
+    expect(dry).toBe(0);
   });
 });
 

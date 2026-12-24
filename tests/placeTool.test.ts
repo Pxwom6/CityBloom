@@ -2,20 +2,25 @@ import { describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
 import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
-import type { Sim } from '../src/sim/sim';
+import type { Vec2 } from '../src/sim/geom';
+import { Sim } from '../src/sim/sim';
 import { civicOutput } from '../src/sim/systems/utilities';
 import type { ToolHint, ToolPointer } from '../src/tools/tool';
-import { PlaceTool } from '../src/tools/placeTool';
+import { PlaceTool, givesHere } from '../src/tools/placeTool';
 import { connectPoint, newSim, road } from './helpers';
+import { lifeReady } from '../src/data/cityLife';
+import { SHORE_HEIGHT } from '../src/data/world';
 
 /**
  * The place tool in a stand-in for the game (the first hour, December 2026): a real sim answers its
  * previews and commands, and the test sees what the player would, the footprint, the hint and the map.
  */
-function rig() {
-  const sim: Sim = newSim();
+function rig(
+  sim: Sim = newSim(),
+  lay = (sim: Sim, c: Vec2) => void road(sim, [c, { x: c.x + 480, z: c.z }], 'avenue'),
+) {
   const c = connectPoint(sim);
-  road(sim, [c, { x: c.x + 480, z: c.z }], 'avenue');
+  lay(sim, c);
   const seen = {
     hint: null as ToolHint | null,
     foot: null as { state: string } | null,
@@ -68,8 +73,37 @@ function rig() {
   });
   /** Let the sim's answers arrive. */
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  return { sim, c, tool, overlay, seen, mouse, settle };
+  return { sim, c, tool, overlay, seen, mouse, settle, world: game.world };
 }
+
+describe('moving a building', () => {
+  it('ends when the building goes: burnt down in the meantime, or cleared by a friend', async () => {
+    const { sim, c, tool, seen, mouse, settle, world } = rig();
+    tool.setDef('wind');
+    tool.pointerMove(mouse(c.x + 200, c.z - 30));
+    await settle();
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const id = [...sim.state.civics.keys()].at(-1)!;
+    expect(sim.state.civics.get(id)?.def).toBe('wind');
+    seen.toasts.length = 0;
+    world.applyFrame(structuredClone(sim.collectFrame()));
+    tool.startMove(id, 'wind');
+    tool.pointerMove(mouse(c.x + 300, c.z - 30));
+    await settle();
+    // Something else goes: it is still in hand.
+    tool.gone();
+    expect(tool.moving).toBe(id);
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+    world.applyFrame(structuredClone(sim.collectFrame()));
+    tool.gone();
+    expect(tool.moving).toBeNull();
+    expect(seen.hint).toBeNull();
+    expect(seen.foot).toBeNull();
+    expect(seen.toasts).toHaveLength(1);
+  });
+});
 
 describe('placing a building with the mouse', () => {
   it('leaves nothing red on the building just built, until the mouse moves on', async () => {
@@ -182,5 +216,57 @@ describe('a groundwater pump in hand', () => {
     tool.pointerMove(mouse(c.x + 200, c.z - 30));
     await settle();
     expect(seen.hint!.text).not.toMatch(/water/);
+  });
+});
+
+describe('a ferry pier in hand', () => {
+  it.skipIf(!lifeReady('lands') || !lifeReady('water'))(
+    'goes on where a street ends at the shore, with the mouse out over the water, and beside it with the mouse there',
+    async () => {
+      const sim = Sim.create({ seed: 'isle2', preset: 'islands', disasters: false });
+      sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      let shore = 200;
+      while (sim.terrain.heightAt(shore, connectPoint(sim).z) >= SHORE_HEIGHT) shore += 2;
+      const { c, tool, seen, mouse, settle } = rig(
+        sim,
+        (sim, c) => void road(sim, [c, { x: shore - 9, z: c.z }], 'street'),
+      );
+      tool.setDef('ferrypier');
+      tool.pointerMove(mouse(shore + 20, c.z + 6));
+      await settle();
+      expect(seen.hint).toMatchObject({ tone: 'ok' });
+      expect(seen.hint!.text).toMatch(/Ferry pier · \$10,\d{3}/);
+      tool.pointerDown(mouse(shore + 20, c.z + 6));
+      await settle();
+      const pier = [...sim.state.civics.values()].find((x) => x.def === 'ferrypier')!;
+      // Straight on from the street, out over the water.
+      expect(Math.abs(pier.z - c.z)).toBeLessThan(1);
+      expect(pier.x).toBeGreaterThan(shore);
+      // Beside the street, back from the shore, it would face along the sand: told what to do instead.
+      tool.setDef('ferrypier');
+      tool.pointerMove(mouse(shore - 160, c.z + 22));
+      await settle();
+      expect(seen.hint!.tone).toBe('bad');
+      expect(seen.hint!.text).toMatch(/run a road down to the shore/);
+      // Nothing else goes on at a road's end: a clinic stays at its side.
+      tool.setDef('clinic');
+      tool.pointerMove(mouse(shore - 40, c.z - 18));
+      await settle();
+      tool.pointerDown(mouse(shore - 40, c.z - 18));
+      await settle();
+      const clinic = [...sim.state.civics.values()].find((x) => x.def === 'clinic');
+      if (clinic) expect(Math.abs(clinic.z - c.z)).toBeGreaterThan(10);
+    },
+  );
+
+  it('says where its boats would go, and which roads they would join to the highway', () => {
+    expect(givesHere({ info: {} })).toBe('');
+    expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
+    expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
+    expect(givesHere({ info: { joins: 1, opens: 'here' } }, true)).toMatch(/homes can grow here/);
+    expect(givesHere({ info: { joins: 1, opens: 'there' } })).toMatch(/across the water to the highway/);
+    expect(givesHere({ info: { joins: 1 } }, true)).toMatch(/no pier .* road to the highway/);
+    // Nothing else on such a road speaks of boats.
+    expect(givesHere({ info: {} }, true)).toBe('');
   });
 });

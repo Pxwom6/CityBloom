@@ -17,6 +17,7 @@ import type { Stamped } from '../src/sim/lockstep';
 import {
   MAX_PLAYERS,
   PROTOCOL_VERSION,
+  versionWords,
   MODEL_LIMITS,
   type ModelPartMsg,
   makeSecret,
@@ -29,8 +30,10 @@ import {
   type AdminAction,
   type Speed,
   playerColor,
+  MAX_CLOCK_STEP,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
+import { MATCH } from '../src/data/match';
 import { checkCommand } from '../src/sim/commandCheck';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
 
@@ -153,6 +156,8 @@ interface Player {
    * not waited for), M49: a slow phone joining a busy city fell behind for good.
    */
   holdUntil: number;
+  /** The last snapshot sent on this connection (its `seq`): what they say of an older copy isn't news. */
+  copy?: number;
   conn: Conn | null;
 }
 
@@ -166,6 +171,10 @@ interface ConnState {
   /** Players' own models (M46): asks for one, and base64 characters of them sent. */
   asks: TokenBucket;
   modelChars: TokenBucket;
+  /** Issues of the town's paper, and asks for them (City Life). */
+  papers: TokenBucket;
+  /** When it last cheered (ms). */
+  cheered: number;
   /** Order of opening, to drop the oldest silent socket when full. */
   n: number;
 }
@@ -178,8 +187,7 @@ interface Incoming {
   from: number;
 }
 
-/** How far the pacer may move time in one message (30 game minutes). */
-export const MAX_CLOCK_STEP = 30 * 60;
+export { MAX_CLOCK_STEP };
 /** A joining player is in step once within this many ticks of the frontier (the city keeps moving). */
 const CAUGHT_UP = 120;
 /**
@@ -198,6 +206,8 @@ const META_EVERY = 60_000;
 const BATCH_RUNNING = 30_000;
 /** …and this long when it stands still or nobody keeps time, so the room can soon sleep. */
 const BATCH_STILL = 2_000;
+/** How long time must have stood still before the record is saved with where it stopped (ms). */
+const TIME_STILL = 3_000;
 /** A batch is written at once at this many events or characters (a row stays well under 2 MB). */
 const BATCH_EVENTS = 100;
 const BATCH_CHARS = 256_000;
@@ -306,6 +316,9 @@ export class Room {
     return this.lastActive + this.limits.ttl;
   }
 
+  /** The frontier as the record in the store has it. */
+  private savedAllowed = 0;
+
   /** Brought back from the store and not yet moved on by the pacer. */
   private restored = false;
 
@@ -320,7 +333,7 @@ export class Room {
     for (const p of meta.players)
       this.players.set(p.id, { ...p, visible: false, joining: false, holdUntil: 0, conn: null });
     this.nextPlayer = meta.nextPlayer;
-    this.allowed = meta.allowed;
+    this.allowed = this.savedAllowed = meta.allowed;
     this.kicked = new Set(meta.kicked);
     this.snapshotSeq = meta.snapshotSeq;
     this.lastActive = meta.lastActive ?? this.lastActive;
@@ -353,6 +366,9 @@ export class Room {
       chat: new TokenBucket(1, 3, now),
       asks: new TokenBucket(MODEL_LIMITS.asksPerMinute / 60, 10, now),
       modelChars: new TokenBucket(MODEL_LIMITS.charsPerMinute / 60, MODEL_LIMITS.charsPerMinute / 2, now),
+      // (One a month, which is a minute at the fastest; and a newcomer is sent the last few at once.)
+      papers: new TokenBucket(0.2, 24, now),
+      cheered: -Infinity,
       n: ++this.opened,
     };
   }
@@ -383,6 +399,7 @@ export class Room {
       this.overSaved = now;
     }
     this.metaSaved = now;
+    this.savedAllowed = this.allowed;
     this.lastActive = now;
     this.store.saveMeta({
       info: this.info,
@@ -429,6 +446,43 @@ export class Room {
     this.batchTimer = later(wait, () => {
       this.batchTimer = null;
       this.flush();
+    });
+  }
+
+  /** When time last moved, and the timer that sees it stop. */
+  private movedAt = 0;
+  private stillTimer = false;
+
+  /**
+   * Time has moved on. Once it stops (the city paused, its pacer's laptop shut) the record is saved with
+   * where it stopped: a room that slept and woke with an older one stamped what its players did at a tick
+   * their games had passed, and none of them took it. A pause nearly always has a clock or two still on
+   * their way behind it.
+   */
+  private timeMoved(now: number): void {
+    this.movedAt = now;
+    if (!this.env.later) {
+      // (No timers: where time stands still, each move is written as it comes.)
+      if (this.info.speed === 0) this.saveMeta('seq');
+      return;
+    }
+    if (this.stillTimer) return;
+    this.stillTimer = true;
+    this.watchTime(TIME_STILL);
+  }
+
+  private watchTime(ms: number): void {
+    this.env.later!(ms, () => {
+      const now = this.env.now();
+      // Past the day's budget, no oftener than a running city's record.
+      const from = this.budget.over(now) ? Math.max(this.movedAt, this.metaSaved + META_EVERY) : this.movedAt;
+      const wait = from + TIME_STILL - now;
+      if (this.savedAllowed === this.allowed) this.stillTimer = false;
+      else if (wait > 0) this.watchTime(wait);
+      else {
+        this.stillTimer = false;
+        this.saveMeta('seq');
+      }
     });
   }
 
@@ -531,11 +585,7 @@ export class Room {
 
   private hello(conn: Conn, m: Extract<ClientMsg, { t: 'hello' }>): void {
     if (m.v !== PROTOCOL_VERSION)
-      return this.reject(
-        conn,
-        'version',
-        'This room runs a different version of Citybloom: reload to update',
-      );
+      return this.reject(conn, 'version', versionWords('city', m.v < PROTOCOL_VERSION, this.info.kind));
     const st = this.conns.get(conn)!;
     if (st.player) return;
     if (m.create) {
@@ -567,6 +617,7 @@ export class Room {
           old.close(4001, 'replaced');
         }
         p.conn = conn;
+        delete p.copy;
         p.name = m.name;
         p.color = this.colourFor(m.color, p);
         st.player = p.id;
@@ -576,10 +627,19 @@ export class Room {
         const seq = m.rejoin.seq;
         const from = this.snapshotSeq ?? (this.events[0]?.seq ?? this.seq + 1) - 1;
         const lost = this.lost.some(([after, upTo]) => seq > after && seq <= upTo);
-        if (seq >= from && seq <= this.seq && !lost && !this.waiting.has(p.id)) {
+        const missed = this.events.filter((e) => e.seq > seq);
+        // Their game may run as far as it was let. A room back from its record (a new version of it went
+        // up) may have forgotten the last minute's clock: time carries on from there, never behind them.
+        const ran = m.rejoin.allow ?? 0;
+        if (this.restored && ran > this.allowed && ran <= this.allowed + MAX_CLOCK_STEP) {
+          this.allowed = ran;
+          this.timeMoved(this.env.now());
+        }
+        const behind = ran > this.allowed || missed.some((e) => e.tick < ran);
+        if (seq >= from && seq <= this.seq && !lost && !behind && !this.waiting.has(p.id)) {
           p.joining = false;
           conn.send(this.welcome(p, 'events'));
-          conn.send({ t: 'ev', list: this.events.filter((e) => e.seq > seq), allow: this.allowed });
+          conn.send({ t: 'ev', list: missed, allow: this.allowed });
         } else {
           p.joining = true;
           conn.send(this.welcome(p, 'snapshot'));
@@ -677,18 +737,23 @@ export class Room {
         this.allowed = m.allow;
         this.restored = false;
         this.broadcastEvents([]);
+        this.timeMoved(now);
         if (now - this.metaSaved > META_EVERY) this.saveMeta();
         if (now - this.lastSnapshot > SNAPSHOT_EVERY && this.events.length) this.askSettle('snapshot');
         return;
       }
       case 'status': {
         // A room woken from sleep may have lost its last few clock moves: never stamp behind a player.
-        if (this.restored && m.tick > this.allowed && m.tick <= this.allowed + MAX_CLOCK_STEP)
+        if (this.restored && m.tick > this.allowed && m.tick <= this.allowed + MAX_CLOCK_STEP) {
           this.allowed = m.tick;
+          this.timeMoved(now);
+        }
         const moved = p.tick !== m.tick;
         p.tick = m.tick;
         if (moved) this.broadcast({ t: 'ticks', ticks: [[p.id, p.tick]] }, p.id);
-        if (p.joining && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {
+        // (Said before the fresh copy reached them, or while it was loading.)
+        const old = p.copy !== undefined && m.copy !== undefined && m.copy !== p.copy;
+        if (p.joining && !old && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {
           p.joining = false;
           p.holdUntil = 0;
           this.choosePacer();
@@ -699,7 +764,7 @@ export class Room {
           this.choosePacer();
           this.broadcastPlayers();
         }
-        if (m.sums) for (const [tick, sum] of m.sums) this.checkSum(p, tick, sum);
+        if (m.sums && !old) for (const [tick, sum] of m.sums) this.checkSum(p, tick, sum);
         return;
       }
       case 'snap':
@@ -757,6 +822,33 @@ export class Room {
       }
       case 'ping':
         this.broadcast({ t: 'ping', from: p.id, at: m.at }, p.id);
+        return;
+      case 'looks': {
+        // (Written with the room's record, so a change costs what a rule's does.)
+        if (!p.host || !st.ctl.take(now) || this.budget.over(now)) return;
+        if (JSON.stringify(m.looks) === JSON.stringify(this.info.looks ?? [])) return;
+        if (m.looks.length) this.info.looks = m.looks;
+        else delete this.info.looks;
+        this.broadcastRoom();
+        this.saveMeta();
+        return;
+      }
+      case 'cheer':
+        // (Chat or no chat, as in a quick match; one who is muted is muted.)
+        if (this.info.muted.includes(p.id) || now - st.cheered < MATCH.emoteEveryMs) return;
+        st.cheered = now;
+        this.broadcast({ t: 'cheer', from: p.id, e: m.e }, p.id);
+        return;
+      case 'paper': {
+        if (!st.papers.take(now)) return;
+        const out: RoomMsg = { t: 'paper', from: p.id, data: m.data };
+        if (m.to === undefined) this.broadcast(out, p.id);
+        else if (m.to !== p.id) this.players.get(m.to)?.conn?.send(out);
+        return;
+      }
+      case 'pneed':
+        if (m.to !== p.id && st.papers.take(now))
+          this.players.get(m.to)?.conn?.send({ t: 'pneed', from: p.id, since: m.since });
         return;
       case 'mneed':
         return this.needModel(p.id, m.hash, st, now, m.not);
@@ -1020,6 +1112,10 @@ export class Room {
     if (!p.conn) return;
     s.parts.forEach((data, part) => p.conn!.send({ t: 'snap', meta: s.meta, part, data, reason }));
     p.conn.send({ t: 'ev', list: this.events.filter((e) => e.seq > s.meta.seq), allow: this.allowed });
+    p.copy = s.meta.seq;
+    // The hours of the copy it had go with that copy (a slower player's sum for one of them would find
+    // it out of step again).
+    for (const at of this.sums.values()) at.delete(p.id);
     p.joining = true;
     // The city waits a while for them to catch up (M49); everyone hears so (the pacer counts them).
     p.holdUntil = this.env.now() + JOIN_HOLD;

@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
 import { armTown, servedTown } from './war';
 import { TIPS } from '../src/client/tutorial';
+import { choose } from './ui';
 
 /**
  * The end of phase 5 (SPEC-5.md, "When every milestone is done"): a war with a computer neighbour and one
@@ -172,7 +173,7 @@ async function place(page: Page, category: string, def: string, spots: [number, 
     log(`${def} is greyed: ${(await button.getAttribute('title')) ?? ''}`);
     return false;
   }
-  await button.click();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
   const why: string[] = [];
   for (const [x, z] of spots) {
     const p = await screenAt(page, x, z);
@@ -329,13 +330,13 @@ test('phase 5 end, 1: a war with a computer neighbour, from the main menu @playt
 
   // --- A town with the mouse: an avenue, side streets, zones, power, water and the services. ---
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-avenue').click();
+  await choose(page, 'road-avenue');
   await drag(page, [
     [24, cz],
     [264, cz],
     [504, cz],
   ]);
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   for (const x of [120, 216, 312, 408])
     await drag(page, [
       [x, cz - 160],
@@ -386,7 +387,7 @@ test('phase 5 end, 1: a war with a computer neighbour, from the main menu @playt
   await page.getByTestId('tool-select').click();
   await page.getByTestId('tool-zone').click();
   const fill = async (zone: string, spots: [number, number][]) => {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     for (const [x, z] of spots) {
       const p = await screenAt(page, x, z);
       await page.mouse.move(p.x, p.y, { steps: 2 });
@@ -412,7 +413,7 @@ test('phase 5 end, 1: a war with a computer neighbour, from the main menu @playt
     ]);
   await snap(page, 'a-zones-north');
   await view(cz + 50);
-  await page.getByTestId('zone-R').click();
+  await choose(page, 'zone-R');
   for (const x of [168, 264, 360])
     await drag(page, [
       [x, cz - 140],

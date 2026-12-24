@@ -58,6 +58,8 @@ import {
 } from './menus/challengeIcons';
 import { Empty, Field, MenuScreen, More, Tabs } from './menus/kit';
 import { MapStage } from './menus/MapStage';
+import { goTo } from '../client/goTo';
+import { useChallengeNow, weekName } from './menus/ChallengeCard';
 
 /**
  * The weekly challenge (M44): its entry on the main menu, its screen (the challenge, Play, the board:
@@ -66,91 +68,6 @@ import { MapStage } from './menus/MapStage';
  */
 
 const fmt = (n: number) => n.toLocaleString('en-US');
-
-/** The week as players count it (the first challenge is week 1). */
-export const weekName = (week: number) => `Week ${week + 1}`;
-
-/** Milliseconds left in the week by the board's clock, kept fresh every second. */
-function useTimeLeft(now: ChallengeNow | null): number | null {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-  return now ? now.end - (Date.now() + now.offset) : null;
-}
-
-let refreshedAt = -Infinity;
-/** Answers missed in a row: each makes the wait before asking again longer. */
-let missed = 0;
-
-/**
- * This week's challenge, asked of the board when the screen opens and again once the week is over (the
- * new challenge arrives with Monday, Adelaide time).
- */
-function useChallengeNow(): { now: ChallengeNow | null; left: number | null } {
-  const game = useGameUpdates(500);
-  const now = game.challengeNow;
-  const left = useTimeLeft(now);
-  const ask = () => {
-    refreshedAt = performance.now();
-    void game.refreshChallenge();
-  };
-  useEffect(() => {
-    if (performance.now() - refreshedAt >= 2000) ask();
-  }, []);
-  // Opened offline, it asks once the connection is back.
-  useEffect(() => {
-    addEventListener('online', ask);
-    return () => removeEventListener('online', ask);
-  }, []);
-  // No answer (a slow connection, a page busy past the request's time): the generator's challenge is
-  // shown meanwhile, and the board asked again after 10 s, 20 s, 40 s, at most every two minutes.
-  useEffect(() => {
-    if (now?.online) missed = 0;
-    if (!now || now.online || !game.challenges.online || navigator.onLine === false) return;
-    const t = setTimeout(ask, Math.min(120_000, 10_000 * 2 ** missed++));
-    return () => clearTimeout(t);
-  }, [now]);
-  // Once the week is over, asked again every few seconds until the board has the new one.
-  const over = left !== null && left <= 0;
-  useEffect(() => {
-    if (over && performance.now() - refreshedAt > 4000) ask();
-  }, [over ? Math.floor(performance.now() / 5000) : -1]);
-  return { now, left };
-}
-
-/**
- * The main menu's card for the week (Menu tidy): the challenge's name, the time left and the top
- * score, under the main buttons rather than one of them. Clicking it opens the challenge.
- */
-export function ChallengeMenuCard() {
-  const game = useGame();
-  const { now, left } = useChallengeNow();
-  const going = left !== null && left > 0;
-  return (
-    <button
-      class="mm-week"
-      data-testid="main-challenge"
-      title="The same challenge for everyone this week: play it as often as you like, your best score counts"
-      onClick={() => game.openScreen('challenge')}
-    >
-      <span class="mm-week-art" aria-hidden="true">
-        <IconTrophy />
-      </span>
-      <span class="mm-week-text" data-testid="main-challenge-line">
-        <small>{now ? 'This week’s challenge' : 'Weekly challenge'}</small>
-        <strong>{now ? now.def.name : 'A new one every Monday'}</strong>
-        {now && (
-          <small>
-            {going ? `${timeLeftWords(left!)} left` : 'a new one is coming'}
-            {now.top ? ` · top score ${fmt(now.top.score)}` : ''}
-          </small>
-        )}
-      </span>
-    </button>
-  );
-}
 
 /** A goal in big and small: "1,500" over "residents", "52 %" "or more" over "approval" (null: only its label). */
 export function goalParts(label: string): { big: string; tail: string; small: string } | null {
@@ -369,7 +286,7 @@ function BoardPlace(p: { r: BoardRow; ok: boolean; you: boolean }) {
           class="mbtn small"
           data-testid={`board-watch-${r.id}`}
           aria-label={`Watch ${r.name}’s run`}
-          onClick={() => (location.href = `${location.pathname}?challengeRun=${r.id}`)}
+          onClick={() => goTo(`${location.pathname}?challengeRun=${r.id}`)}
         >
           <IconPlay />
           <span>Watch</span>
@@ -683,7 +600,7 @@ export function ChallengeScreen() {
             <button
               class="mbtn"
               data-testid="challenge-continue"
-              onClick={() => (location.href = `${location.pathname}?load=challenge`)}
+              onClick={() => goTo(`${location.pathname}?load=challenge`)}
             >
               <span>Continue your try</span>
             </button>
@@ -695,7 +612,7 @@ export function ChallengeScreen() {
             onClick={() => {
               if (!def || !now) return;
               handChallenge(def);
-              location.href = `${location.pathname}?challenge=${now.week}`;
+              goTo(`${location.pathname}?challenge=${now.week}`);
             }}
           >
             <IconPlay />
@@ -815,7 +732,7 @@ export function ChallengeEnd() {
           <button
             class={`mbtn ${reply?.ok ? 'primary' : ''}`}
             data-testid="challenge-see-board"
-            onClick={() => (location.href = `${location.pathname}?screen=challenge`)}
+            onClick={() => goTo(`${location.pathname}?screen=challenge`)}
           >
             <span>See the board</span>
           </button>
@@ -824,7 +741,7 @@ export function ChallengeEnd() {
             data-testid="challenge-retry"
             onClick={() => {
               handChallenge(def);
-              location.href = `${location.pathname}?challenge=${def.week}`;
+              goTo(`${location.pathname}?challenge=${def.week}`);
             }}
           >
             <span>Try again</span>
@@ -887,7 +804,7 @@ export function RunViewerBar() {
         <button
           class="mbtn small"
           data-testid="run-back"
-          onClick={() => (location.href = `${location.pathname}?screen=challenge`)}
+          onClick={() => goTo(`${location.pathname}?screen=challenge`)}
         >
           <span>Back to the board</span>
         </button>

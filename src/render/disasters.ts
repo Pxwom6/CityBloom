@@ -297,6 +297,8 @@ export class DisasterRenderer {
       }),
     );
     this.fireball.frustumCulled = false;
+    this.fireball.visible = false;
+    this.fireball.name = 'meteor';
     this.group.add(this.fireball);
     const fg = new BufferGeometry();
     fg.setAttribute('position', new BufferAttribute(new Float32Array(3), 3));
@@ -318,11 +320,13 @@ export class DisasterRenderer {
       }),
     );
     this.flash.frustumCulled = false;
+    this.flash.visible = false;
+    this.flash.name = 'meteor-flash';
     this.group.add(this.flash);
     this.group.add(this.craters);
 
     // Closed roads: a red ribbon and striped barriers at each end.
-    this.closures = new RoadTint((x, z) => world.heightAt(x, z), 'traffic', 0.55);
+    this.closures = new RoadTint(world.ground, 'traffic', 0.55);
     this.group.add(this.closures.group);
     this.barriers = new InstancedMesh(
       new BoxGeometry(3.2, 1.0, 0.35).translate(0, 0.9, 0),
@@ -451,7 +455,7 @@ export class DisasterRenderer {
     // Closed roads.
     const damaged = d.damaged.filter((id) => w.netState.segments.has(id));
     this.closures.show(
-      damaged.map((id) => ({ curve: w.net.curve(id), v: [0.75, 0.75], half: 3.2 })),
+      damaged.map((id) => ({ curve: w.net.curve(id), v: [0.75, 0.75], half: 3.2, deck: w.deckOf(id) })),
       'traffic',
     );
     const m = new Matrix4();
@@ -641,6 +645,10 @@ export class DisasterRenderer {
       }
     }
     this.stats.meteors = meteors;
+    // Not drawn with none about: a point of no size is still drawn a pixel wide, and the last one's trail stood
+    // over the map's corner as a column of red dots in the sky.
+    this.fireball.visible = fu.uOn!.value > 0;
+    this.flash.visible = flu.uOn!.value > 0.004;
   }
 
   private boomed = new Set<number>();

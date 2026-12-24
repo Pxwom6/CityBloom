@@ -28,7 +28,8 @@ describe('terrain generation', () => {
         min = Math.min(min, h);
         max = Math.max(max, h);
       }
-      expect(land / t.heights.length).toBeGreaterThan(0.55);
+      // (Two fifths of the islands' map at least is land: the sea between them is the point of it.)
+      expect(land / t.heights.length).toBeGreaterThan(preset === 'islands' ? 0.38 : 0.55);
       if (preset !== 'lakes') expect(water).toBeGreaterThan(100);
       expect(max).toBeLessThan(200);
       expect(min).toBeGreaterThan(-30);

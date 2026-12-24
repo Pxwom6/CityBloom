@@ -9,12 +9,14 @@ import {
   MeshLambertMaterial,
 } from 'three';
 import type { ClientWorld } from '../client/world';
+import type { PersonId } from '../client/peopleWho';
 import { TRAFFIC } from '../data/balance';
 import { hourOfDay } from '../sim/time';
 import type { TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
+import { carPaints, lookVersion } from './looks';
 import { Mover, RoadFlow } from './roadFlow';
 import { INNER, LONG, OUTER, type HeightOn } from './roadShape';
 import { VehicleLights } from './vehicleLights';
@@ -90,12 +92,15 @@ const SIZE: Record<ModelName, { half: number; axle: number }> = {
 
 /** A visible car, van or lorry on one of the trips the sim sampled. */
 export class Car extends Mover {
+  /** Which resident is at the wheel, if one is (`TrafficRenderer.who`). */
+  who?: PersonId | number;
+
   constructor(
     id: number,
     readonly trip: TripSample,
     legs: Leg[],
     readonly model: ModelName,
-    readonly color: Color,
+    public color: Color,
     readonly lane: number,
   ) {
     const s = SIZE[model];
@@ -135,6 +140,9 @@ export class TrafficRenderer {
   readonly flow: RoadFlow;
   /** How clear of a battle's units (x, z) is: 1, falling to 0 (`BattleStreets.carShare`). */
   clearance: (x: number, z: number) => number = () => 1;
+
+  /** Who sets out on a trip (`People.setsOut`): nobody is out twice at once. Null: nobody is left to. */
+  who: ((trip: TripSample, driving: boolean) => PersonId | number | null | undefined) | null = null;
 
   /** Everyone's lights after dark (render/vehicleLights.ts). */
   readonly lights: VehicleLights;
@@ -219,6 +227,8 @@ export class TrafficRenderer {
     const trips = this.world.trips;
     if (!trips.length) return;
     const trip = trips[Math.floor(Math.random() * trips.length)]!;
+    // (On foot to the ferry, or from it: the walkers' own.)
+    if (trip.foot) return;
     if (!trip.legs.every((l) => this.world.netState.segments.has(l.seg))) return;
     // Commuters head to work in the morning and home in the evening.
     let back = false;
@@ -229,11 +239,25 @@ export class TrafficRenderer {
       back = Math.random() < 0.5;
     const freight = trip.purpose === 'freight' || trip.purpose === 'export' || trip.purpose === 'import';
     const r = Math.random();
-    const model: ModelName = freight ? 'truck' : r < 0.55 ? 'sedan' : r < 0.85 ? 'hatch' : 'van';
-    const paint = freight ? TRUCK_PAINT : PAINT;
-    const legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
+    // (Goods for the ferry go by van: City Life.)
+    const model: ModelName = freight
+      ? trip.ferry
+        ? 'van'
+        : 'truck'
+      : r < 0.55
+        ? 'sedan'
+        : r < 0.85
+          ? 'hatch'
+          : 'van';
+    const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
+    let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
     if (!this.world.netState.segments.has(legs[0]!.seg)) return;
     const closed = this.flow.closedStreets;
+    // (Driving to a festival or a match, they get out where its street is closed.)
+    if (closed.size && trip.purpose === 'event') {
+      const shut = legs.findIndex((l) => closed.has(l.seg));
+      if (shut > 0) legs = legs.slice(0, shut);
+    }
     if (closed.size && legs.some((l) => closed.has(l.seg))) return;
     const lane = Math.random() < 0.5 ? 1 : 0;
     const c = new Car(
@@ -249,11 +273,25 @@ export class TrafficRenderer {
     const t = this.flow.setOut(legs[0]!, c.half);
     if (t === null) return;
     if (!this.flow.free(legs[0]!, t, c.line, c.half) || this.flow.nearCrossing(legs[0]!, t, 12)) return;
+    const who = this.who?.(trip, true);
+    if (who === null) return;
+    c.who = who;
     this.cars.push(c);
     this.flow.add(c, 0, t);
   }
 
+  /** The looks as the cars out now were painted (the sticker book, City Life). */
+  private worn = 0;
+
+  /** A look put on or taken off: the cars already out are painted at once. */
+  private repaint(): void {
+    this.worn = lookVersion();
+    const paint = carPaints() ?? PAINT;
+    for (const c of this.cars) if (c.model !== 'truck') c.color = paint[c.id % paint.length]!;
+  }
+
   update(displayTick: number): void {
+    if (this.worn !== lookVersion()) this.repaint();
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
     const hour = hourOfDay(displayTick);

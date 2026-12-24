@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
-import { findSpot, frames, screen, settings, state } from './ui';
+import { choose, findSpot, frames, screen, settings, state } from './ui';
 
 /**
  * What every new player met in their first hour (December 2026), where only a page can show it: a tool's
@@ -39,6 +39,8 @@ const looking = (page: Page) =>
 test('a tool’s tooltip gets out of the way of the options its click opens', async ({ page }) => {
   const errs = watchErrors(page);
   await openGame(page);
+  // (The mouse has been somewhere first: a button that comes up under one lying still says nothing yet.)
+  await page.mouse.move(640, 300);
   const tips = page.locator('.tip');
   for (const [tool, options] of [
     ['tool-power', 'place-options'],
@@ -82,7 +84,7 @@ test('notices stand clear of the options of the tool in hand, and a new building
   await expect(page.getByTestId('place-wind')).toBeVisible();
   await expect(page.getByTestId('place-sunfield')).toHaveCount(0);
   // (Placed by hand: the shared step puts the tool away, and it is what stays with the tool out that counts.)
-  await page.getByTestId('place-wind').click();
+  await choose(page, 'place-wind');
   const at = await findSpot(
     page,
     [
@@ -126,7 +128,7 @@ test('a pump in hand shows the ground water, and what it would give at the spot'
   const cz = await looking(page);
   await page.getByTestId('tool-water').click();
   await expect(page.getByTestId('map-legend')).toHaveCount(0);
-  await page.getByTestId('place-pump').click();
+  await choose(page, 'place-pump');
   await expect(page.getByTestId('map-legend')).toContainText('Groundwater');
   await expect(page.getByTestId('map-legend')).toContainText('Plenty of water');
   await findSpot(
@@ -160,7 +162,7 @@ test('the tutorial waits for a road that reaches the highway, with the clock sti
   // Beside the highway's end, not on it.
   const draw = async (pts: [number, number][]) => {
     await page.getByTestId('tool-road').click();
-    await page.getByTestId('road-street').click();
+    await choose(page, 'road-street');
     const from = await screen(page, ...pts[0]!);
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();

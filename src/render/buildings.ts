@@ -15,6 +15,7 @@ import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
 import { VARIANTS, assets } from './assets/registry';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
+import { ROOF_UNIFORM } from './looks';
 import { Arrays, appendModel } from './modelMerge';
 import { releaseAfterUpload } from './release';
 import type { ModelData } from './assets/builder';
@@ -79,14 +80,20 @@ bool lodHidden(vec3 p, vec2 px) {
 
 /** How much of the snow on a roof lies on a parked car. */
 const CAR_SNOW = '0.35';
+/** No look: its strength (w) is 0. (A bare `Vector4` has 1 there, and painted every city building's roof black.) */
+const NO_ROOF = { value: new Vector4(0, 0, 0, 0) };
 
-/** `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). */
+/**
+ * `lod`: 0 for a mesh drawn at every distance; 1 near, 2 far, 3 skyline (see LodChunks). `roofs`: homes and
+ * businesses, whose pitched roofs take the look the player wears (the sticker book, City Life).
+ */
 export function makeMaterial(
   uniforms: BuildingUniforms,
   terrain: TerrainUniforms,
   clip: boolean,
   weather: WeatherUniforms | null = null,
   lod = 0,
+  roofs = false,
 ): Material {
   const mat = new MeshLambertMaterial({ vertexColors: true });
   // three.js caches programs by the onBeforeCompile source, which is the same text for every
@@ -103,6 +110,7 @@ export function makeMaterial(
       uSnow: weather?.uSnow ?? { value: 0 },
       uWet: weather?.uWet ?? { value: 0 },
       uGrade: weather?.uGrade ?? { value: new Vector2() },
+      uRoof: roofs ? ROOF_UNIFORM : NO_ROOF,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -134,6 +142,7 @@ uniform float uMapSize;
 uniform float uSnow;
 uniform float uWet;
 uniform vec2 uGrade;
+uniform vec4 uRoof;
 uniform vec4 uSeason;
 varying float vEmi;
 varying vec3 vWorldPos;
@@ -153,6 +162,11 @@ if (lodHidden(vWorldPos, gl_FragCoord.xy)) discard;
 #endif
 // Lawns and hedges in their season (a negative emissive tags them: see ModelData).
 if (vEmi < -0.5 && vEmi > -2.5) diffuseColor.rgb = vEmi < -1.5 ? seasonHedge(diffuseColor.rgb) : seasonGrass(diffuseColor.rgb);
+// Pitched roofs in the player's own colour (the sticker book's looks): not yards' trees, nor parked cars.
+if (uRoof.a > 0.0 && vEmi > -0.5 && vUp > 0.25 && vUp < 0.985) {
+  float tone = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uRoof.rgb * (0.7 + 1.1 * tone), uRoof.a);
+}
 // Snow on roofs and other flat tops, and rain-darkened ones (M22).
 {
   float up = smoothstep(0.62, 0.9, vUp);
@@ -276,7 +290,10 @@ export class BuildingRenderer {
       ],
       depth: [undefined, ...[1, 2, 3].map((l) => makeDepthMaterial(this.uniforms, l))],
     };
-    this.chunks = new LodChunks('buildings', CHUNKS, this.lodMaterials, (id) => this.item(id));
+    // Its own set, for the roofs' look alone: the same programs, so nothing more is compiled.
+    const roofed = [0, 1, 2, 3].map((l) => makeMaterial(this.uniforms, terrain, false, weather, l, true));
+    const mine: LodMaterials = { colour: roofed, depth: this.lodMaterials.depth };
+    this.chunks = new LodChunks('buildings', CHUNKS, mine, (id) => this.item(id));
     this.group.add(this.chunks.group);
     // In id order, so which of two alike neighbours moves on is the same every time.
     for (const b of [...world.buildings.values()].sort((a, c) => a.id - c.id)) this.place(b.id);

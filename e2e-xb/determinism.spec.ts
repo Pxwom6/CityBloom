@@ -66,6 +66,7 @@ test('the scripted town gives the same state hash at every month end as in Node'
     want.challenge,
   );
   expect(got.looks, `${browserName}, players' own buildings (M46)`).toEqual(want.looks);
+  expect(got.life, `${browserName}, City Life: festivals and the beach`).toEqual(want.life);
   expect(got.used).toEqual(want.used);
   expect(got.refused).toEqual(want.refused);
 });
@@ -109,5 +110,6 @@ test('the scripted town gives the same hashes in the SpiderMonkey shell', async 
   expect(got.match).toEqual(want.match);
   expect(got.challenge).toEqual(want.challenge);
   expect(got.looks).toEqual(want.looks);
+  expect(got.life).toEqual(want.life);
   expect(got.refused).toEqual(want.refused);
 });

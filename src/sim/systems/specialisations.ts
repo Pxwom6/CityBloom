@@ -6,6 +6,8 @@ import type { Sim } from '../sim';
 import { BState } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, railSiding, resourceRichness, type Civic } from '../world/civic';
 import { matchDayNow, openProject } from './projects';
+import { festivalVisitors } from './festivals';
+import { waterVisitors } from './waterLeisure';
 import { linkedToRegion } from './rail';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
@@ -38,7 +40,7 @@ function working(sim: Sim, has: (c: Civic) => boolean): Civic[] {
 
 /** Units a mine or well extracts a day now: richer deposits give more, and they run down. */
 export function extractionPerDay(sim: Sim, c: Civic): number {
-  const r = civicDef(c).resource;
+  const r = sim.defHere(civicDef(c)).resource;
   if (!r || !civicOnline(c) || !c.access) return 0;
   const rich = resourceRichness(sim, r.kind, civicRect(c));
   const left = Math.max(SPECIALISATION.depletedFloor, 1 - c.stored / r.reserve);
@@ -114,7 +116,8 @@ export function specialisationsHour(sim: Sim): void {
     if (d.airport) air += d.airport.visitors * eff * appeal + base * d.airport.boost;
     if (d.seaport) sea += d.seaport.visitors * eff * appeal;
   }
-  const visitors = base + air + sea + match * eff;
+  // A festival's crowd, and the shore's (City Life): nothing without them.
+  const visitors = base + air + sea + match * eff + (festivalVisitors(sim) + waterVisitors(sim)) * eff;
   const overnight = Math.min(visitors * SPECIALISATION.overnightShare, rooms * eff);
   // The rest come by road, or some by train where a station serves the regional line.
   const byLand = Math.max(0, visitors - air - sea);

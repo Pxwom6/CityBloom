@@ -42,7 +42,7 @@ function recorder(def: ChallengeDef) {
         def,
         entries: [...entries],
         end: sim.tick,
-        hash: sim.hash(),
+        hash: sim.runHash(),
         score: challengeScoreNow(sim),
       };
     },

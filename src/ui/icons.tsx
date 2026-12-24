@@ -191,6 +191,12 @@ export const IconMoney = (p: P) => (
     <path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.5M12 6.5v11" />
   </svg>
 );
+/** The advisors, where there is no room for the word: a bright idea. */
+export const IconAdvisor = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3a6 6 0 00-3.8 10.6c.8.7 1.1 1.4 1.1 2.4h5.4c0-1 .3-1.7 1.1-2.4A6 6 0 0012 3zM9.5 19h5M10.5 21.5h3" />
+  </svg>
+);
 export const IconBell = (p: P) => (
   <svg {...base} {...p}>
     <path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0" />
@@ -549,5 +555,71 @@ export const IconFolder = (p: P) => (
 export const IconLeaf = (p: P) => (
   <svg {...base} {...p}>
     <path d="M5 19c0-9 5-14 15-14 0 10-5 15-13 13M5 21c1-5 4-8 9-10" />
+  </svg>
+);
+
+/** City Life (docs/plans/city-life.md): two neighbours, the paper, a peeling sticker, a rocket and bunting. */
+export const IconPeople = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c0-4 2.8-6.5 6.5-6.5s6.5 2.5 6.5 6.5" />
+    <path d="M15.5 4.9a3.5 3.5 0 010 6.2M18 14.2c2.2.9 3.5 3 3.5 5.8" />
+  </svg>
+);
+export const IconPaper = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 5h13v13a2 2 0 002 2H6a2 2 0 01-2-2zM17 9h3v9a2 2 0 01-2 2" />
+    <path d="M7 8.5h7M7 12h3v4H7zM12.5 12H14M12.5 16H14" />
+  </svg>
+);
+export const IconSticker = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M20 12.5A8 8 0 1111.5 4L20 12.5zM11.5 4c-.6 4.8 3.7 9.1 8.5 8.5" />
+    <path d="M8.5 13.5c.6 1.5 1.8 2.3 3.4 2.4" />
+  </svg>
+);
+export const IconFestival = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 21v-8M12 10V7M9.8 11L7.6 8.8M14.2 11l2.2-2.2M9 13.6l-3 .5M15 13.6l3 .5" />
+    <path d="M3 3c3 2.4 6 3.2 9 3.2S18 5.4 21 3" />
+  </svg>
+);
+export const IconFerry = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 13h18l-2.5 5h-13zM6 13V9h9l3 4M9 9V5.5h3V9" />
+    <path d="M2 21.2c1.7 0 1.7-1 3.3-1s1.7 1 3.4 1 1.6-1 3.3-1 1.6 1 3.3 1 1.7-1 3.4-1 1.6 1 3.3 1" />
+  </svg>
+);
+export const IconBeach = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 12.5A8 8 0 0118 7.2zM11 9.8L15.5 20M3 20h18" />
+    <path d="M8.6 10.8C8.2 8 9 5.8 10.4 4.6" />
+  </svg>
+);
+export const IconMarina = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M11 3v13M11 4l7 10h-7M9 7l-4 7h4M3 17h18l-2.5 4h-13z" />
+  </svg>
+);
+export const IconFish = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M3 12c3-4.5 9-6 13-1.5L21 7v10l-5-3.5C12 18 6 16.5 3 12zM8 11.5h.01" />
+  </svg>
+);
+export const IconIsland = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M4 18c1.5-3 4.5-4 8-4s6.5 1 8 4M12 14c0-3 .4-5 1.5-7" />
+    <path d="M13.5 7c-2-2.2-4.6-2.2-6.5-.4 2.4-.5 4.4-.2 6.5.4zM13.5 7c1.6-2 4-2.4 6-1-2.3 0-4 .2-6 1z" />
+    <path d="M2 21h20" />
+  </svg>
+);
+export const IconCactus = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M10 20V6a2 2 0 014 0v14M10 14H8a2.5 2.5 0 01-2.5-2.5V10M14 12h2a2.5 2.5 0 002.5-2.5V8M4 20h16" />
+  </svg>
+);
+export const IconFlag = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 21V4c4-2 7 2 14 0v9c-7 2-10-2-14 0" />
   </svg>
 );

@@ -4,6 +4,8 @@
  */
 import { PROJECT_DEFS, type ProjectInfo } from './projects';
 import { MILITARY_DEFS, type MilitaryInfo } from './war';
+import { WATER_DEFS } from './waterLife';
+import { lifeReady } from './cityLife';
 import type { Dept } from './economy';
 
 export type Utility = 'power' | 'water' | 'sewage';
@@ -83,6 +85,10 @@ export interface CivicDef {
   rail?: { trains: number; capacity: number };
   /** Tram depot (M20): trams it runs round its tram stops and passengers per tram. */
   tram?: { trams: number; capacity: number };
+  /** Ferry pier (City Life): the boats it adds to its line, and how many each carries. */
+  ferry?: { boats: number; capacity: number };
+  /** Leisure on the shore (City Life): visitors a day it draws in fine weather. */
+  leisure?: { kind: 'marina' | 'fishingpier'; visitors: number };
   /** The track a building faces (M20): a railway instead of a road. */
   track?: 'rail';
   /**
@@ -135,9 +141,10 @@ export interface CivicDef {
   military?: MilitaryInfo;
   /**
    * A waterfront site (M34): its back edge stands in the water, deep enough for warships (`deep`, the
-   * naval yard) or at the shore (`shore`, the coastal gun).
+   * naval yard) or at the shore (`shore`, the coastal gun); or deep enough for a small boat (`pier`, City
+   * Life's ferry pier and marina).
    */
-  waterfront?: 'deep' | 'shore';
+  waterfront?: 'deep' | 'shore' | 'pier';
 }
 
 export const CIVIC_DEFS: CivicDef[] = [
@@ -869,6 +876,8 @@ CIVIC_DEFS.push(
 CIVIC_DEFS.push(...PROJECT_DEFS);
 // Military buildings (M34): placed only in cities with war on.
 CIVIC_DEFS.push(...MILITARY_DEFS);
+// The shore's buildings (City Life), once they are ready for players.
+if (lifeReady('water')) CIVIC_DEFS.push(...WATER_DEFS);
 
 export const CIVIC = new Map(CIVIC_DEFS.map((d) => [d.id, d]));
 

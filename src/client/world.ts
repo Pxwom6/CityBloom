@@ -8,6 +8,7 @@ import type {
   Snapshot,
   TrafficData,
   TransitData,
+  TripHome,
   VehicleData,
   DisasterData,
   DistrictData,
@@ -20,14 +21,15 @@ import type { Curve, ORect } from '../sim/geom';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
+import type { LandKind } from '../data/lands';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { TRAFFIC, JUNCTION } from '../data/balance';
 import type { TripSample } from '../sim/systems/traffic';
 import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
-import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
-import { DrawnGround } from './drawnGround';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
+import { DrawnGround, FINE_SHORE } from './drawnGround';
 import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
@@ -95,6 +97,8 @@ export class ClientWorld {
   /** Daily traffic per segment and sampled trips (updated every assignment round). */
   traffic = new Map<number, number>();
   trips: TripSample[] = [];
+  /** The homes they set out from, as that round found them. */
+  tripHomes = new Map<number, TripHome>();
   /** Bumped whenever traffic data arrives. */
   trafficVersion = 0;
   /** Bus stops and lines. */
@@ -129,11 +133,21 @@ export class ClientWorld {
   displayTick: number;
   private listeners = new Map<string, Set<Listener>>();
 
+  /** Which of City Life's lands the city stands on, if either: their buildings have terms of their own (`defOn`). */
+  get land(): LandKind | undefined {
+    return this.gen.params.land?.kind;
+  }
+
   constructor(snap: Snapshot) {
     this.options = snap.options;
     this.gen = new TerrainGen(snap.terrainParams);
     this.heights = snap.heights;
-    this.ground = new DrawnGround(this.heights, (x, z) => this.heightAt(x, z));
+    const land = this.gen.params.land?.kind;
+    this.ground = new DrawnGround(
+      this.heights,
+      (x, z) => this.heightAt(x, z),
+      land ? FINE_SHORE.reach[land] : 0,
+    );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
     this.trees = snap.trees;
     this.groundwater = snap.groundwater;
@@ -156,6 +170,7 @@ export class ClientWorld {
     this.setTransit(snap.transit);
     this.setDisasters(snap.disasters);
     this.setDistricts(snap.districts);
+    this.beach = snap.beach ?? null;
     this.forces = snap.forces ?? null;
     this.forcesTick = snap.stats.tick;
   }
@@ -190,6 +205,32 @@ export class ClientWorld {
     this.districtsVersion++;
   }
 
+  /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
+  beach: Uint8Array | null = null;
+  beachVersion = 0;
+
+  /** The beach's cell at a point (City Life), or null where there is no beach. */
+  beachAt(x: number, z: number): number | null {
+    const i = Math.floor(x / GRID_CELL);
+    const j = Math.floor(z / GRID_CELL);
+    if (!this.beach || i < 0 || j < 0 || i >= GRID_RES || j >= GRID_RES) return null;
+    if (this.beach[j * GRID_RES + i]) return j * GRID_RES + i;
+    // The sand below the height the sim builds from is no cell of it (`SHORE_HEIGHT`), and on the islands that
+    // is most of a beach to look at: it is part of the nearest stretch.
+    const y = this.ground.h(x, z);
+    if (y <= 0 || y > SHORE_HEIGHT) return null;
+    let best: number | null = null;
+    let near = 80;
+    for (let b = Math.max(0, j - 5); b <= Math.min(GRID_RES - 1, j + 5); b++)
+      for (let a = Math.max(0, i - 5); a <= Math.min(GRID_RES - 1, i + 5); a++) {
+        const d = Math.hypot((a + 0.5) * GRID_CELL - x, (b + 0.5) * GRID_CELL - z);
+        if (d >= near || !this.beach[b * GRID_RES + a]) continue;
+        near = d;
+        best = b * GRID_RES + a;
+      }
+    return best;
+  }
+
   /** The district at a point (0: none). */
   districtAt(x: number, z: number): number {
     const i = Math.floor(x / GRID_CELL);
@@ -208,6 +249,9 @@ export class ClientWorld {
     this.lines = t.lines;
     this.stopUse = new Map(t.use);
     this.freight = t.freight;
+    if (JSON.stringify(t.joined.map((j) => j.seg)) !== JSON.stringify(this.joined.map((j) => j.seg)))
+      this.islandMemo = null;
+    this.joined = t.joined;
     this.transitVersion++;
   }
 
@@ -228,6 +272,7 @@ export class ClientWorld {
   private setTraffic(t: TrafficData): void {
     this.traffic = new Map(t.vol);
     this.trips = t.trips;
+    this.tripHomes = new Map(t.homes.map((h) => [h.id, h]));
     this.capScale = t.capScale;
     this.trafficVersion++;
   }
@@ -275,6 +320,12 @@ export class ClientWorld {
     return d ? Math.max(g, deckAt(d, s)) : g;
   }
 
+  /** Its deck's height at arc length s, for what is laid along a road; undefined for one on the ground. */
+  deckOf(segId: number): ((s: number) => number) | undefined {
+    const d = this.deck(segId);
+    return d ? (s) => deckAt(d, s) : undefined;
+  }
+
   /** Volume over capacity on a segment at `share` of the rush-hour peak (mirrors the sim). */
   segVC(segId: number, share: number): number {
     const seg = this.netState.segments.get(segId);
@@ -289,20 +340,55 @@ export class ClientWorld {
     return ROAD_TYPES[seg.type].capacity * this.capScale * (seg.oneway ? TRAFFIC.oneWayCapacity : 1);
   }
 
-  private islandMemo: { version: number; list: RoadIsland[]; of: Map<number, number> } | null = null;
+  private islandMemo: {
+    version: number;
+    list: RoadIsland[];
+    of: Map<number, number>;
+    over: Map<number, number>;
+  } | null = null;
+  /** The stretches of road only a ferry joins to the highway (City Life), as the sim has them. */
+  joined: TransitData['joined'] = [];
 
   /**
    * Roads that can't reach the highway (P1), as the sim works them out (the same graph, without
-   * closures), with each cut-off road's island; worked out once per change to the roads.
+   * closures), with each cut-off road's island; worked out once per change to the roads, or to what
+   * ferries join (City Life: `over` has the roads that reach it only by boat).
    */
-  roadIslands(): { list: RoadIsland[]; of: Map<number, number> } {
+  roadIslands(): NonNullable<ClientWorld['islandMemo']> {
     if (this.islandMemo?.version !== this.roadsVersion) {
-      const list = roadIslands(this.net, new RoadGraph(this.net), this.highway.connect);
+      const graph = new RoadGraph(this.net);
+      const joined = new Map<number, number>();
+      for (const j of this.joined) {
+        const seg = this.netState.segments.get(j.seg);
+        if (seg) joined.set(graph.componentOfNode(seg.a), j.seg);
+      }
+      const list = roadIslands(this.net, graph, this.highway.connect, joined);
       const of = new Map<number, number>();
       list.forEach((isl, i) => isl.segs.forEach((id) => of.set(id, i)));
-      this.islandMemo = { version: this.roadsVersion, list, of };
+      const over = new Map<number, number>();
+      if (joined.size)
+        for (const seg of this.netState.segments.values()) {
+          const j = joined.get(graph.componentOfNode(seg.a));
+          if (j !== undefined && ROAD_TYPES[seg.type].access) over.set(seg.id, j);
+        }
+      this.islandMemo = { version: this.roadsVersion, list, of, over };
     }
     return this.islandMemo;
+  }
+
+  /** The road a civic building faces, or null. */
+  roadBy(civic: number): number | null {
+    const c = this.civics.get(civic);
+    const def = c && CIVIC.get(c.def);
+    if (!c || !def) return null;
+    const hit = this.net.nearestSegment(c, def.d + 12, (s) => ROAD_TYPES[this.net.segment(s).type].access);
+    return hit?.seg ?? null;
+  }
+
+  /** How it stands with the boats to a road only a ferry joins to the highway (City Life), or null. */
+  boatsTo(segId: number): TransitData['joined'][number] | null {
+    const j = this.roadIslands().over.get(segId);
+    return (j !== undefined && this.joined.find((x) => x.seg === j)) || null;
   }
 
   /** What kind of junction a node is (mirrors junctionKind in the sim, M19). */
@@ -362,7 +448,8 @@ export class ClientWorld {
   }
 
   /** Civic building whose footprint contains (x, z). */
-  civicAt(x: number, z: number): CivicData | null {
+  /** The city building at a spot, or (`share` under 1) only where its middle is: a clock tower's square isn't tall. */
+  civicAt(x: number, z: number, share = 1): CivicData | null {
     for (const id of this.civHash.queryPoint(x, z, 0)) {
       const c = this.civics.get(id)!;
       const d = CIVIC.get(c.def);
@@ -373,7 +460,7 @@ export class ClientWorld {
       const dz = z - c.z;
       const lx = dx * ca + dz * sa;
       const lz = -dx * sa + dz * ca;
-      if (Math.abs(lx) <= d.w / 2 && Math.abs(lz) <= d.d / 2) return c;
+      if (Math.abs(lx) <= (d.w / 2) * share && Math.abs(lz) <= (d.d / 2) * share) return c;
     }
     return null;
   }
@@ -531,13 +618,19 @@ export class ClientWorld {
   heightAt(x: number, z: number): number {
     if (x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE) return sampleHeights(this.heights, x, z);
     const g = this.gen.height(x, z);
-    if (!this.gen.params.custom) return g;
-    // A custom map (M24): its edge carries on outward, blending into the generated scenery.
+    const { custom, land } = this.gen.params;
+    if (!custom && land?.kind !== 'islands') return g;
+    // A custom map (M24): what the player changed at its edge carries on outward, less and less, over the
+    // generated scenery. (The edge itself did, so where nothing was changed an island that ran off the map was
+    // smeared straight out for 400 m.) The islands' neighbours beyond the map stop dead at the city limit on one
+    // map in nine, a beach 12 m high cut with a ruler: the same way they come down to the water there.
     const ex = Math.max(0, Math.min(MAP_SIZE, x));
     const ez = Math.max(0, Math.min(MAP_SIZE, z));
-    const t = Math.min(1, Math.hypot(x - ex, z - ez) / 400);
-    const edge = sampleHeights(this.heights, ex, ez);
-    return edge + (g - edge) * t * t * (3 - 2 * t);
+    const t = Math.hypot(x - ex, z - ez) / (custom ? 400 : 130);
+    if (t >= 1) return g;
+    const past = (v: number, e: number) => e + Math.sign(v - e) * 0.01;
+    const changed = sampleHeights(this.heights, ex, ez) - this.gen.height(past(x, ex), past(z, ez));
+    return g + changed * (1 - t * t * (3 - 2 * t));
   }
 
   /** The regional rail link was laid or taken away (Phase 2 review). */
@@ -650,6 +743,11 @@ export class ClientWorld {
       this.emit('transit');
     }
     if (diff.districts) this.setDistricts(diff.districts);
+    if (diff.beach !== undefined) {
+      this.beach = diff.beach;
+      this.beachVersion++;
+      this.emit('beach');
+    }
     if (diff.roadSnow) {
       for (const [id, v] of diff.roadSnow) {
         const seg = this.netState.segments.get(id);

@@ -5,8 +5,12 @@ export type BarsClass = 'compact' | 'tight' | 'full';
 
 /** Window width in scaled rem (pixels over 16 times the interface scale) below which the bars fold. */
 export const COMPACT_BELOW_REM = 72.5;
-/** Below this a scenario's top bar closes its gaps up: its Goals button (name and progress) is the widest item. */
-export const SCENARIO_TIGHT_BELOW_REM = 90;
+/**
+ * Below this the top bar closes its gaps up, and the advisors' button is a picture: a war city's bar with every
+ * button on it (City Life's three too) needs 94 rem with room between them, a scenario's (its Goals button, name and
+ * progress, is the widest item) 90.
+ */
+export const TIGHT_BELOW_REM = 96;
 
 /**
  * Size class of the interface for a window `rem` wide in scaled rem (`#ui[data-width]`): layouts
@@ -33,8 +37,8 @@ export const SHORT_BELOW_REM = 45;
 
 /**
  * `#ui[data-bars]`: `compact` below the width the bottom toolbar needs, when it wraps onto two rows
- * and the top bar folds its lesser buttons into the More menu; `tight` up to the width a scenario's
- * top bar needs, when only a scenario's top bar closes its gaps up; `full` above. The toolbar is about 70.7 rem of
+ * and the top bar folds its lesser buttons into the More menu; `tight` up to the width the top bar needs with
+ * room between its buttons, when it closes its gaps up; `full` above. The toolbar is about 70.7 rem of
  * buttons plus its margins, so raise `COMPACT_BELOW_REM` if a tool is added (the e2e in
  * fix-layout.spec.ts fails when the toolbar clips at 1160 px).
  */
@@ -51,7 +55,7 @@ export const TOOL_REM = 3.1;
  */
 export function barsClassWith(rem: number, extra: number): BarsClass {
   const compact = COMPACT_BELOW_REM + extra * TOOL_REM;
-  return rem < compact ? 'compact' : rem < Math.max(SCENARIO_TIGHT_BELOW_REM, compact) ? 'tight' : 'full';
+  return rem < compact ? 'compact' : rem < Math.max(TIGHT_BELOW_REM, compact) ? 'tight' : 'full';
 }
 
 /**
@@ -74,8 +78,9 @@ export function tipShift(left: number, right: number, viewport: number, margin =
 }
 
 /**
- * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu, 2 pinched as well, 3
- * (a phone held sideways only) without the population.
+ * How far the top bar folds: 0 not at all, 1 its lesser buttons into the More menu (the advisors, the notices and
+ * the war room stay out where the window isn't narrow), 2 all of them and pinched as well, 3 (a phone held sideways
+ * only) without the population.
  */
 export type TopbarFold = 0 | 1 | 2 | 3;
 
@@ -99,6 +104,16 @@ export function topbarFolds(
   if (content > room + 1) return Math.min(fold + 1, most) as TopbarFold;
   if (fold && content + saved <= room - 8) return (fold - 1) as TopbarFold;
   return fold;
+}
+
+/**
+ * How much of the city's name the top bar has cut off (px): the name gives way before anything else does, so the
+ * bar counts what is missing as content, and folds its lesser buttons away first. A name longer than most (about
+ * 24 letters, by its own type's size) is cut short all the same.
+ */
+export function nameCut(shown: number, whole: number, type: number): number {
+  const want = Math.min(whole, 12.5 * type);
+  return want - shown > 1 ? Math.ceil(want - shown) : 0;
 }
 
 /**
@@ -139,6 +154,31 @@ export function markMore(row: HTMLElement): () => void {
   };
 }
 
+/**
+ * Where a row that scrolls sideways should scroll to for a button (`left` from the start of the row's content)
+ * to stand clear of its faded ends, `room` px in: where it is already, if it does.
+ */
+export function scrollFor(
+  scrollLeft: number,
+  width: number,
+  content: number,
+  left: number,
+  size: number,
+  room = 56,
+): number {
+  let to = scrollLeft;
+  if (left + size + room > to + width) to = left + size + room - width;
+  if (left - room < to) to = left - room;
+  return Math.max(0, Math.min(content - width, to));
+}
+
+/** Bring a button of a sideways-scrolling row into plain view (`scrollFor`). */
+export function bringIn(row: HTMLElement, el: HTMLElement): void {
+  const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+  const to = scrollFor(row.scrollLeft, row.clientWidth, row.scrollWidth, left, el.offsetWidth);
+  if (Math.abs(to - row.scrollLeft) > 1) row.scrollLeft = to;
+}
+
 export interface Box {
   left: number;
   top: number;
@@ -167,4 +207,118 @@ export function clearSpot(
   };
   const to = { x: within(at.x, free.left, free.right), y: within(at.y, free.top, free.bottom) };
   return to.x === at.x && to.y === at.y ? null : to;
+}
+
+/** The part of two boxes that lies on each other (px²). */
+const lap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+/**
+ * Where a small card stands on a touch screen: as near `at` (what it is about) as it can, inside `free`,
+ * off the spots it is about (`clear`, with `gap` px round them) and off what else stands on the map
+ * (`others`). Above what it is about rather than below, where the hand is. Returns its top left corner.
+ */
+export function placeNear(
+  size: { width: number; height: number },
+  at: { x: number; y: number },
+  clear: readonly { x: number; y: number }[],
+  free: Box,
+  others: readonly Box[],
+  gap = 14,
+): { x: number; y: number } {
+  const [w, h] = [size.width, size.height];
+  const maxX = Math.max(free.left, free.right - w);
+  const maxY = Math.max(free.top, free.bottom - h);
+  let best = { x: free.left, y: free.top };
+  let least = Infinity;
+  const step = 8;
+  for (let y = free.top; ; y = Math.min(y + step, maxY)) {
+    for (let x = free.left; ; x = Math.min(x + step, maxX)) {
+      const box = { left: x, top: y, right: x + w, bottom: y + h };
+      let cost = Math.hypot(
+        Math.max(box.left - at.x, 0, at.x - box.right),
+        Math.max(box.top - at.y, 0, at.y - box.bottom),
+      );
+      cost += 0.2 * Math.hypot(x + w / 2 - at.x, y + h / 2 - at.y);
+      if (y + h / 2 > at.y) cost += 24;
+      for (const p of clear)
+        if (p.x > x - gap && p.x < x + w + gap && p.y > y - gap && p.y < y + h + gap) cost += 2_000;
+      for (const o of others) cost += (lap(box, o) / (w * h)) * 50_000;
+      if (cost < least) {
+        least = cost;
+        best = { x, y };
+      }
+      if (x >= maxX) break;
+    }
+    if (y >= maxY) break;
+  }
+  return best;
+}
+
+/** Which way the guide's arrow points: at a button above it (`up`), below it, to its left or its right. */
+export type ArrowWay = 'up' | 'down' | 'left' | 'right';
+/** The arrow, and the room it bobs in (px): across the way it points, and along it. */
+export const ARROW = { across: 22, along: 27 };
+
+/**
+ * Where the guide's arrow may stand to point at a button: beside it, inside `free`, covering none of `taken`
+ * (the other buttons and words). Null where there is no such place: the button's own ring says it (on the
+ * owner's phone the arrow lay on Police to point at Power, and on Roads to point at Build).
+ */
+export function arrowAt(
+  button: Box,
+  taken: readonly Box[],
+  free: Box,
+): { x: number; y: number; way: ArrowWay } | null {
+  const cx = (button.left + button.right) / 2;
+  const cy = (button.top + button.bottom) / 2;
+  const half = ARROW.across / 2;
+  const box: Record<ArrowWay, Box> = {
+    up: { left: cx - half, right: cx + half, top: button.bottom + 1, bottom: button.bottom + ARROW.along },
+    down: { left: cx - half, right: cx + half, top: button.top - ARROW.along, bottom: button.top - 1 },
+    left: { left: button.right + 1, right: button.right + ARROW.along, top: cy - half, bottom: cy + half },
+    right: { left: button.left - ARROW.along, right: button.left - 1, top: cy - half, bottom: cy + half },
+  };
+  const high = cy < (free.top + free.bottom) / 2;
+  for (const way of [
+    ...(high ? (['up', 'down'] as const) : (['down', 'up'] as const)),
+    'left',
+    'right',
+  ] as const) {
+    const b = box[way];
+    if (b.left < free.left || b.right > free.right || b.top < free.top || b.bottom > free.bottom) continue;
+    if (taken.some((t) => lap(b, t) > 0)) continue;
+    return way === 'up'
+      ? { x: cx, y: button.bottom, way }
+      : way === 'down'
+        ? { x: cx, y: button.top, way }
+        : way === 'left'
+          ? { x: button.right, y: cy, way }
+          : { x: button.left, y: cy, way };
+  }
+  return null;
+}
+
+/**
+ * Where the card of a held button stands: over the middle of the button, slid in from the edges of `free`; under
+ * it where there is no room over it, and beside it where there is room for neither (the tools, held sideways).
+ */
+export function heldTipAt(
+  size: { width: number; height: number },
+  button: Box,
+  free: Box,
+  gap = 8,
+): { x: number; y: number } {
+  const { width: w, height: h } = size;
+  const slide = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const x = slide((button.left + button.right - w) / 2, free.left, free.right - w);
+  const beside = button.right <= free.left;
+  if (!beside) {
+    if (button.top - gap - h >= free.top) return { x, y: button.top - gap - h };
+    if (button.bottom + gap + h <= free.bottom) return { x, y: button.bottom + gap };
+  }
+  const right = Math.max(button.right + gap, free.left);
+  const y = slide((button.top + button.bottom - h) / 2, free.top, free.bottom - h);
+  return { x: right + w <= free.right ? right : slide(button.left - gap - w, free.left, free.right - w), y };
 }

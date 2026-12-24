@@ -88,7 +88,7 @@ export function replayRun(run: ChallengeRun, each?: (sim: Sim) => void): ReplayR
     if (sim.tick >= run.end) break;
     sim.step();
   }
-  const hash = sim.hash();
+  const hash = sim.runHash();
   const score = challengeScoreNow(sim);
   const ok = hash === run.hash && score === run.score;
   return {

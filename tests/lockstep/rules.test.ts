@@ -21,6 +21,20 @@ describe('who built what, and who may do what (M31)', () => {
     expect(back.state.builtBy.size).toBe(0);
   });
 
+  it('a beach is work like any other: laid by anybody, taken up by whoever may bulldoze', () => {
+    const sand = (on: boolean): Command => ({
+      type: 'paintBeach',
+      on,
+      area: { kind: 'brush', points: [{ x: 100, z: 100 }], radius: 32 },
+    });
+    const rules: SharedRules = { perms: { 2: ['money'] }, host: 1, spendLimit: null, roles: true };
+    expect(roomRefusal(rules, 2, sand(true))).toBeNull();
+    expect(roomRefusal(rules, 2, sand(false))).toMatch(/hasn't let you take up the beach/);
+    expect(roomRefusal(rules, 3, sand(false))).toBeNull();
+    expect(roomRefusal(rules, 1, sand(false))).toBeNull();
+    expect(roomRefusal(null, 2, sand(false))).toBeNull();
+  });
+
   it('records the builder in a shared city and holds players to the host’s rules', () => {
     const sim = newTown(true);
     const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
@@ -65,6 +79,57 @@ describe('who built what, and who may do what (M31)', () => {
     expect(sim.dispatch({ type: 'setPolicy', id: 'recycling', on: true }, 1).ok).toBe(true);
     expect(roomRefusal(sim.rules, 2, { type: 'takeLoan', amount: 1000 })).toBeNull();
     expect(roomRefusal(sim.rules, 2, { type: 'promise', promise: 'jobs', on: true })).toMatch(/policies/);
+  });
+
+  it('forgets who made what is gone again, as the month closes', () => {
+    const sim = newTown();
+    sim.shared = true;
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const at = (z: number) => [
+      { x: n.x, z: n.z + z },
+      { x: n.x + 200, z: n.z + z },
+    ];
+    for (const z of [0, 120]) {
+      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: at(z) }, 2);
+      expect(r.ok).toBe(true);
+    }
+    const mine = [...sim.state.builtBy.keys()];
+    const gone = mine.at(-1)!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: gone } }, 1).ok).toBe(true);
+    // Taken back within the month, it's still theirs.
+    expect(sim.dispatch({ type: 'undo' }, 1).ok).toBe(true);
+    expect(sim.state.builtBy.get(gone)).toBe(2);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: gone } }, 1).ok).toBe(true);
+    sim.advance(1440);
+    expect([...sim.state.builtBy.keys()]).toEqual(mine.filter((id) => id !== gone));
+  });
+});
+
+describe('whose a road is, once another crosses it', () => {
+  it('both halves of a player’s road are that player’s still', () => {
+    const sim = Sim.create({ seed: 'citybloom', preset: 'river' });
+    sim.testMode = true;
+    sim.shared = true;
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const lay = (by: number, ...points: { x: number; z: number }[]) => {
+      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points }, by);
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    };
+    lay(1, { x: n.x, z: n.z }, { x: n.x + 300, z: n.z });
+    sim.rules = { host: 1, perms: { 2: ['money'] }, spendLimit: null };
+    lay(2, { x: n.x + 150, z: n.z - 80 }, { x: n.x + 150, z: n.z + 80 });
+    const halves = [...sim.state.net.segments.values()].filter(
+      (g) => g.type === 'street' && Math.abs(sim.net.curve(g.id).pointAt(1).z - n.z) < 0.5 && g.cz === n.z,
+    );
+    expect(halves).toHaveLength(2);
+    for (const { id } of halves)
+      expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } }, 2)).toMatchObject({
+        ok: false,
+        reason: "The host hasn't let you bulldoze what others built",
+      });
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: halves[0]!.id } }, 1).ok).toBe(
+      true,
+    );
   });
 });
 

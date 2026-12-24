@@ -1,6 +1,7 @@
 import type { Sim } from './sim';
 import { ATOM, RIVAL_STAGES, WINTER } from '../data/atom';
-import { MAP_SIZE } from '../data/world';
+import { FESTIVAL, LEAGUE, type FestivalId } from '../data/festivals';
+import { GRID_RES, MAP_SIZE } from '../data/world';
 import { TICKS_PER_HOUR } from './time';
 import { buildingCapacity } from './world/buildings';
 
@@ -83,6 +84,67 @@ export function checkInvariants(sim: Sim): void {
   checkPariah(sim);
   checkFallout(sim);
   checkWinters(sim);
+  checkFlash(sim);
+  checkFestivals(sim);
+  checkBeach(sim);
+}
+
+/** Festivals (City Life): known ones at known sizes, finite figures, and a table whose sums agree. */
+function checkFestivals(sim: Sim): void {
+  const f = sim.state.festivals;
+  if (!f) return;
+  const size = (what: string, v: string) => {
+    if (v !== 'small' && v !== 'big') throw new InvariantError(`festival ${what} size ${v}`);
+  };
+  for (const [id, c] of Object.entries(f.choice)) {
+    if (!FESTIVAL.has(id as FestivalId)) throw new InvariantError(`no such festival: ${id}`);
+    size(id, c.size);
+  }
+  for (const [id, h] of Object.entries(f.last)) {
+    if (!FESTIVAL.has(id as FestivalId)) throw new InvariantError(`no such festival: ${id}`);
+    size(id, h.size);
+    if (![h.tick, h.visitors, h.cost].every((v) => Number.isFinite(v) && v >= 0))
+      throw new InvariantError(`festival ${id} last held at ${h.tick}: ${h.visitors}, ${h.cost}`);
+  }
+  const now = f.now;
+  if (now) {
+    size(now.id, now.size);
+    if (![now.x, now.z, now.from, now.until, now.visitors].every(Number.isFinite) || now.until <= now.from)
+      throw new InvariantError(`festival ${now.id} from ${now.from} to ${now.until}`);
+  }
+  if (f.club !== undefined) size('club', f.club);
+  if (f.glow && !Object.values(f.glow).every(Number.isFinite)) throw new InvariantError('a festival’s glow');
+  const season = f.season;
+  if (!season) return;
+  for (const r of season.table)
+    if (r.won + r.drawn + r.lost !== r.played) throw new InvariantError(`team ${r.team} played ${r.played}`);
+  if (season.table.length !== LEAGUE.teams || season.table[0]!.team !== 0)
+    throw new InvariantError(`a league of ${season.table.length} teams`);
+  if (season.round > LEAGUE.rounds || season.results.length > LEAGUE.results)
+    throw new InvariantError(`round ${season.round}, ${season.results.length} results`);
+  const m = season.match;
+  if (m && (![m.kickOff, m.until, m.crowd].every(Number.isFinite) || m.until <= m.kickOff))
+    throw new InvariantError(`a match from ${m.kickOff} to ${m.until}`);
+}
+
+/** The beach (City Life): one byte a raster cell, painted or not, and gone once nothing is painted. */
+function checkBeach(sim: Sim): void {
+  const cells = sim.state.beach;
+  const shore = sim.state.shore;
+  if (shore) {
+    if (![shore.open, shore.dirty, shore.sailed ?? 0].every((n) => Number.isInteger(n) && n >= 0))
+      throw new InvariantError(`shore ${JSON.stringify(shore)}`);
+    if ((shore.sailed ?? 0) > sim.state.tick) throw new InvariantError(`a ferry sailed at ${shore.sailed}`);
+  }
+  // (Scanned once an hour, not every tick: it only changes when it is painted.)
+  if (!cells || sim.state.tick % TICKS_PER_HOUR !== 0) return;
+  if (cells.length !== GRID_RES * GRID_RES) throw new InvariantError(`beach of ${cells.length} cells`);
+  let n = 0;
+  for (const v of cells) {
+    if (v > 1) throw new InvariantError(`beach cell ${v}`);
+    n += v;
+  }
+  if (!n) throw new InvariantError('a beach with no cell painted');
 }
 
 /** Computer neighbours' races for the bomb (M40 step 7): a known stage, finite times, at most one still racing. */
@@ -98,6 +160,14 @@ function checkRivalBombs(sim: Sim): void {
     if (b.stage !== 'spent') racing++;
   }
   if (racing > 1) throw new InvariantError('two neighbours race for the atom bomb');
+}
+
+/** A flash flood on its way (City Life): when it comes, where, and how high it will stand. */
+function checkFlash(sim: Sim): void {
+  const f = sim.state.weather.flash;
+  if (!f) return;
+  if (!Number.isInteger(f.at) || ![f.x, f.z, f.level].every(Number.isFinite) || !(f.level > 0))
+    throw new InvariantError(`flash flood at ${f.at}, ${f.x}, ${f.z}, ${f.level} m`);
 }
 
 /** Nuclear winters (M40): each has a name of its own, a start in the past and a depth in range. */

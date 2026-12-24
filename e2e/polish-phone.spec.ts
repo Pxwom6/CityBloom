@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickMain, openGame, watchErrors } from './helpers';
+import { clickMain, openGame, tabKey, watchErrors } from './helpers';
 import { nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, pressAgain, settings } from './ui';
 
@@ -399,7 +399,7 @@ test('the demand bars by mouse, click and keyboard', async ({ page }) => {
   // The Tab key reaches them, their label says the figures, Enter opens the card and Escape closes it alone.
   await expect(bars).toHaveAccessibleName(/^Demand: homes [+−]?\d+, shops [+−]?\d+, industry [+−]?\d+$/);
   await page.getByTestId('open-budget').focus();
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(tabKey(page));
   await expect(bars).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(card).toBeVisible();

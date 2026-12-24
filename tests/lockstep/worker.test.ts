@@ -1,9 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { MainToWorker, WorkerToMain } from '../../src/sim/protocol';
 import type { Stamped } from '../../src/sim/lockstep';
 import { Lockstep } from '../../src/sim/lockstep';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import { Sim } from '../../src/sim/sim';
+import { ClientWorld } from '../../src/client/world';
+import type { Command } from '../../src/sim/commands';
+import { CHALLENGE_TOWN, type ChallengeRun } from '../../src/sim/runReplay';
+import { challengeOptions } from '../../src/data/challenges';
+import { placeAlong } from '../helpers';
 
 /**
  * The worker's shared mode (M29), run in Node with a stand-in worker scope: it applies stamped
@@ -122,6 +128,135 @@ describe('the worker in a shared city (M29)', () => {
       allow: TICKS_PER_MONTH,
     });
     expect(out.find((m) => m.type === 'late')).toMatchObject({ tick: 10, seq: 9 });
+  });
+
+  it('a player brought back from an older copy doesn’t hear the same news twice', () => {
+    const at = Sim.create(OPTIONS);
+    const n = at.state.net.nodes.get(at.state.highway.connect)!;
+    const cmd = (tick: number, seq: number, c: Command): Stamped => ({
+      tick,
+      seq,
+      ev: { kind: 'cmd', by: 1, cmd: c },
+    });
+    const events = [
+      cmd(5, 0, {
+        type: 'buildRoad',
+        road: 'avenue',
+        points: [
+          { x: n.x, z: n.z },
+          { x: n.x + 400, z: n.z },
+        ],
+      }),
+    ];
+    // Two parks along it, one before the copy's news was heard and one after.
+    at.dispatch(events[0]!.ev.kind === 'cmd' ? events[0]!.ev.cmd : (null as never));
+    const avenue = [...at.state.net.segments.values()].find((s) => s.type === 'avenue')!.id;
+    const parks = [0, 1].map((): Command => {
+      const { def, x, z, angle, side } = at.state.civics.get(placeAlong(at, 'park_small', avenue))!;
+      return { type: 'placeBuilding', def, x, z, angle, side };
+    });
+    events.push(cmd(100, 1, parks[0]!), cmd(300, 2, parks[1]!));
+
+    send({ type: 'init', options: OPTIONS });
+    out.length = 0;
+    send({ type: 'share', player: 1, lastSeq: -1 });
+    const copy = out.find((m) => m.type === 'snapshot');
+    if (copy?.type !== 'snapshot') throw new Error('no copy of the city');
+    const built = () =>
+      out
+        .flatMap((m) => (m.type === 'frame' ? (m.diff.events ?? []) : []))
+        .filter((e) => e.kind === 'civicBuilt').length;
+    send({ type: 'stamped', events: events.slice(0, 2), allow: 200 });
+    vi.advanceTimersByTime(1000);
+    expect(built()).toBe(1);
+    // Out of step: the room's copy, from before the park, played over again and past where it was.
+    send({ type: 'loadShared', snapshot: copy.snapshot, player: 1, resync: true });
+    send({ type: 'stamped', events, allow: 400 });
+    vi.advanceTimersByTime(2000);
+    const last = out.filter((m) => m.type === 'frame').at(-1);
+    expect(last?.type === 'frame' && last.diff.tick).toBe(400);
+    expect(built(), 'the first park once, and the second').toBe(2);
+    // (Somebody new to the city hears it all.)
+    out.length = 0;
+    send({ type: 'loadShared', snapshot: copy.snapshot, player: 2 });
+    send({ type: 'stamped', events, allow: 400 });
+    vi.advanceTimersByTime(2000);
+    expect(built()).toBe(2);
+  });
+
+  it('a page brought back from a copy sees the city as it is, not as it left it', () => {
+    send({ type: 'init', options: OPTIONS });
+    const frames = () => out.filter((m) => m.type === 'frame').map((m) => m.diff);
+    const first = out.filter((m) => m.type === 'ready').at(-1)!;
+    const world = new ClientWorld(structuredClone(first.snapshot));
+    send({ type: 'share', player: 2, lastSeq: -1 });
+    const { x, z } = world.netState.nodes.get(world.highway.connect)!;
+    const road = (ax: number, az: number, bx: number, bz: number): Command => ({
+      type: 'buildRoad',
+      road: 'street',
+      points: [
+        { x: x + ax, z: z + az },
+        { x: x + bx, z: z + bz },
+      ],
+    });
+    // One street that both have; then the page's line goes, and the others build on: a crossing that cuts the
+    // street in two, and homes along it.
+    const both = [road(0, 0, 320, 0)];
+    const others: Command[] = [
+      road(160, -140, 160, 140),
+      {
+        type: 'zone',
+        zone: 'R',
+        area: { kind: 'brush', points: [{ x: x + 160, z: z - 100 }], radius: 90 },
+      },
+    ];
+    const theirs = new Lockstep(Sim.create(OPTIONS));
+    const events = (list: Command[], from: number): Stamped[] =>
+      list.map((cmd, k) => ({ tick: 5, seq: from + k, ev: { kind: 'cmd', by: 1, cmd } }));
+    const shared = events(both, 0);
+    send({ type: 'stamped', events: shared, allow: 5 });
+    vi.advanceTimersByTime(400);
+    out.splice(0).forEach((m) => m.type === 'frame' && world.applyFrame(structuredClone(m.diff)));
+    for (const e of [...shared, ...events(others, 1)]) theirs.push(structuredClone(e));
+    theirs.allow(20);
+    theirs.run();
+    const save = theirs.rebirth();
+
+    send({
+      type: 'loadShared',
+      snapshot: { save, history: [], seq: 2, eventHash: theirs.eventHash },
+      player: 2,
+      resync: true,
+    });
+    // On for a day with nothing said but the time: every frame can be drawn, homes going up and all.
+    send({ type: 'stamped', events: [], allow: 1_500 });
+    vi.advanceTimersByTime(20_000);
+    for (const diff of frames()) world.applyFrame(structuredClone(diff));
+    theirs.allow(1_500);
+    theirs.run();
+    const { state } = theirs.sim;
+    const ids = (m: ReadonlyMap<number, unknown>) => [...m.keys()].sort((a, b) => a - b);
+    expect(world.stats.tick).toBe(1_500);
+    expect(state.buildings.size).toBeGreaterThan(0);
+    expect(ids(world.netState.segments)).toEqual(ids(state.net.segments));
+    expect(ids(world.netState.blocks)).toEqual(ids(state.net.blocks));
+    expect(ids(world.buildings)).toEqual(ids(state.buildings));
+    expect([...world.trees]).toEqual([...state.trees]);
+  });
+
+  it('a challenge run watched to its end comes to the town and score it claims', () => {
+    const run = JSON.parse(readFileSync('tests/fixtures/challenge/live-week50.json', 'utf8')) as ChallengeRun;
+    send({ type: 'unshare' });
+    send({ type: 'init', options: challengeOptions(run.def, CHALLENGE_TOWN) });
+    out.length = 0;
+    send({ type: 'watchRun', run });
+    send({ type: 'watchRush', on: true });
+    for (let i = 0; i < 2000 && !out.some((m) => m.type === 'runDone'); i++) vi.advanceTimersByTime(50);
+    expect(out.find((m) => m.type === 'runDone')).toMatchObject({
+      ok: true,
+      hash: run.hash,
+      score: run.score,
+    });
   });
 
   it('single player keeps its own clock', () => {

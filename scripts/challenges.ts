@@ -52,7 +52,12 @@ for (let w = first; w < first + weeks; w++) {
     // Tick by tick, to freeze the run the moment the challenge ends (the worker's `freezeRun`).
     for (let k = 0; k < TICKS_PER_HOUR * 6 && sim.state.scenario?.status === 'playing'; k++) sim.step();
     if (sim.state.scenario?.status !== 'playing')
-      final = { count: entries.length, end: sim.state.tick, hash: sim.hash(), score: challengeScoreNow(sim) };
+      final = {
+        count: entries.length,
+        end: sim.state.tick,
+        hash: sim.runHash(),
+        score: challengeScoreNow(sim),
+      };
   }
   const sc = sim.state.scenario!;
   const months = Math.round(((sc.end < 0 ? sim.state.tick : sc.end) - sc.start) / TICKS_PER_MONTH);

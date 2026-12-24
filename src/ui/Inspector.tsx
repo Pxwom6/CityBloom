@@ -1,8 +1,9 @@
-import { MilitarySection } from './Military';
+import { touchScreen } from '../client/touchWords';
+import { HomePeople, TripPerson } from './People';
 import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
-import { LookChooser } from './MyBuildings';
+import { PANELS, WAR, piece } from './parts';
 import { GROWTH, TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
@@ -10,10 +11,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
-import { formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
+import { StadiumSeason, guestWords } from './Festivals';
+import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
+import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
 import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
@@ -21,6 +24,68 @@ import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { IconBulldozer, IconMove } from './icons';
 import { percent } from '../data/percent';
+import { FERRY } from '../data/waterLife';
+import { BeachInspector, ShoreFigures } from './WaterLife';
+import type { TransitMode } from '../sim/systems/transit';
+
+const MilitarySection = piece(WAR, (w) => w.MilitarySection);
+const LookChooser = piece(PANELS, (p) => p.LookChooser);
+
+/** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
+function pierCutOff(game: Game, id: number): boolean {
+  const road = game.world.roadBy(id);
+  return road !== null && game.world.roadIslands().of.has(road);
+}
+
+/** A road only a ferry joins to the highway (City Life): how it stands with the boats, in a line. */
+function BoatsTo({ seg }: { seg: number }) {
+  const game = useGameUpdates(1000);
+  const boats = game.world.boatsTo(seg);
+  if (!boats) return null;
+  const storm = game.world.stats.weather.kind === 'storm';
+  const [text, bad] = storm
+    ? ['The boats are staying in port until the storm has passed.', true]
+    : !boats.sails
+      ? ['No boat is running now, so nobody can cross.', true]
+      : !boats.people
+        ? ['The boats are full: no more homes come here until there is room.', true]
+        : !boats.vans
+          ? ['The boats have no room for more vans: no more shops or works open here.', true]
+          : ['People and vans come and go by ferry. Lorries, power, water and fire engines don’t.', false];
+  return (
+    <div class={bad ? 'warn' : 'muted by-ferry'} data-testid="road-by-ferry">
+      {text}
+    </div>
+  );
+}
+
+type Crossing = NonNullable<NonNullable<CivicDetails['transit']>['crossing']>;
+/** Is every seat taken by those with no other way over, or the van deck full (as the sim has it: `boatState`)? */
+const ferryFull = (c: Crossing) => c.people >= c.room.people * FERRY.full;
+const vansFull = (c: Crossing) => c.vans >= c.room.vans * FERRY.full;
+
+/** What a ferry means to the place across the water that has nothing else, under its pier's name. */
+function CrossingNote({ c }: { c: Crossing }) {
+  const full = ferryFull(c);
+  const vans = vansFull(c);
+  return (
+    <div class={full || vans ? 'warn' : 'muted by-ferry'} data-testid="ferry-only">
+      {full
+        ? 'Every seat is taken, so no more homes come over the water. Another pier on either shore means more boats; shops and work over there, fewer trips; a bridge, no limit at all.'
+        : vans
+          ? 'The van deck is full, so no more shops or works open over the water. Build another pier on either shore, or a bridge.'
+          : 'This ferry is the only way over: homes and shops grow across the water while it has room.'}
+    </div>
+  );
+}
+
+/** A line's words by what runs on it: the inspector's rows. */
+const LINE_WORDS: Record<TransitMode, { stops: string; fleet: string; trip: string }> = {
+  bus: { stops: 'Stops served', fleet: 'Buses', trip: 'Round trip' },
+  tram: { stops: 'Stops served', fleet: 'Trams', trip: 'Round trip' },
+  train: { stops: 'Stations on the line', fleet: 'Trains', trip: 'There and back' },
+  ferry: { stops: 'Piers on the line', fleet: 'Boats', trip: 'There and back' },
+};
 
 const ZONE_NAMES = ['', 'Residential', 'Commercial', 'Industrial'];
 const EDU_NAMES = ['Little schooling', 'Primary school', 'High school', 'University'];
@@ -80,7 +145,12 @@ function BulldozeButton(props: {
         {modKey('Z')}) brings it back.
       </p>
       <div class="actions">
-        <button class="btn" data-testid="bulldoze-cancel" onClick={() => setAsking(false)} autoFocus>
+        <button
+          class="btn"
+          data-testid="bulldoze-cancel"
+          onClick={() => setAsking(false)}
+          autoFocus={!touchScreen()}
+        >
           Keep it
         </button>
         <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>
@@ -108,7 +178,8 @@ export function Inspector() {
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
-  return <BuildingInspector id={game.selected?.id ?? null} />;
+  if (game.selected?.kind === 'beach') return <BeachInspector />;
+  return game.selected && <BuildingInspector id={game.selected.id} />;
 }
 
 /** A bus or tram stop (M20): the line that calls there, how often, and how many use it. */
@@ -352,9 +423,11 @@ function RoadInspector({ id }: { id: number }) {
         <div class="warn" data-testid="road-island">
           Not connected to the highway
           {others ? ` (nor ${others === 1 ? 'the road' : `the ${others} roads`} joined to it)` : ''}: nothing
-          grows here, and nobody can drive to or from town. Join one of its ends to a road that is.
+          grows here, and nobody can drive to or from town. Join one of its ends to a road that is, or, over
+          the water, build a ferry pier here and another by such a road.
         </div>
       )}
+      <BoatsTo seg={id} />
       <dl data-testid="road-traffic">
         <dt>Traffic</dt>
         <dd>{Math.round(w.traffic.get(id) ?? 0).toLocaleString('en-US')} cars a day</dd>
@@ -574,36 +647,18 @@ function needsOf(factors: BuildingDetails['factors']): string[] {
   return out;
 }
 
-const PURPOSE: Record<string, [string, string]> = {
-  work: ['Commuter', 'Driving to work'],
-  shop: ['Shopper', 'Off to the shops'],
-  freight: ['Delivery truck', 'Taking goods from industry to a shop'],
-  export: ['Export truck', 'Taking goods out to the region'],
-  import: ['Import truck', 'Bringing goods in from the region'],
-  event: ['Match-day fan', 'Driving in from the region for the match at the stadium'],
-  incommute: ['Commuter from out of town', 'Driving in from a neighbouring town to work'],
-  outcommute: ['Commuter', 'Driving out to work in a neighbouring town'],
-  regionshop: ['Shopper from out of town', 'Driving in from a neighbouring town to the shops'],
-  visit: ['Visitor', 'Off to see the sights'],
-};
-
-const WALKING: Record<string, [string, string]> = {
-  work: ['Pedestrian', 'Walking to work'],
-  shop: ['Pedestrian', 'Walking to the shops'],
-};
-
 /** A clicked car or walker: where it's going and why (a real trip from the sim's assignment). */
 function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) {
   const game = useGameUpdates(300);
   const car = walker ? game.renderer.pedestrians.walker(id) : game.renderer.traffic.car(id);
   const name = (bid: number) => {
-    if (!bid) return 'the regional highway';
+    if (!bid) return 'Regional highway';
     const b = game.world.buildings.get(bid);
-    if (b) return ZONED_DEFS.get(b.def)?.name ?? 'a building';
+    if (b) return ZONED_DEFS.get(b.def)?.name ?? 'Building';
     // Rail freight (M20): trucks to and from a terminal.
     const c = game.world.civics.get(bid);
-    if (c) return `the ${(CIVIC.get(c.def)?.name ?? 'building').toLowerCase()}`;
-    return 'a building (since demolished)';
+    if (c) return CIVIC.get(c.def)?.name ?? 'City building';
+    return 'A building, since gone';
   };
   if (!car)
     return (
@@ -611,28 +666,37 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <header>
           <div>
             <h2>Arrived</h2>
-            <div class="sub">{walker ? 'They reached' : 'This vehicle reached'} its destination.</div>
+            <div class="sub">{walker ? 'They reached their' : 'This vehicle reached its'} destination.</div>
           </div>
           <button class="btn icon" aria-label="Close" onClick={() => game.select(null)}>
             ×
           </button>
         </header>
+        <TripPerson kind={walker ? 'walker' : 'car'} id={id} />
       </aside>
     );
-  const byRail = !walker && game.world.civics.get(car.trip.to)?.def === 'railfreight';
-  const bySea = !walker && game.world.civics.get(car.trip.to)?.def === 'seaport';
-  const [title, what] = bySea
-    ? car.trip.purpose === 'export'
-      ? ['Export truck', 'Taking goods to the seaport, to go on by ship']
-      : ['Import truck', 'Bringing goods off a ship at the seaport']
-    : byRail
-      ? car.trip.purpose === 'export'
-        ? ['Export truck', 'Taking goods to the rail freight terminal, to go on by train']
-        : ['Import truck', 'Bringing goods off the train at the rail freight terminal']
-      : ((walker ? WALKING : PURPOSE)[car.trip.purpose] ?? ['Vehicle', '']);
-  const forward = car.legs[0] === car.trip.legs[0];
+  const end = walker ? undefined : game.world.civics.get(car.trip.to)?.def;
+  const forward = 'homeward' in car ? !car.homeward : car.legs[0] === car.trip.legs[0];
+  const [title, what] =
+    car.trip.purpose === 'event'
+      ? guestWords(game, car.trip, walker, !forward)
+      : tripWords(car.trip.purpose, {
+          walker,
+          back: !forward,
+          // (Goods cross on the ferry in vans, City Life.)
+          by:
+            !walker && car.trip.ferry
+              ? 'van'
+              : end === 'seaport'
+                ? 'sea'
+                : end === 'railfreight'
+                  ? 'rail'
+                  : null,
+        });
+  // (Over the water by ferry, City Life: this is the drive or the walk at one end of it.)
+  const pier = car.trip.ferry && (forward === (car.trip.ferry === 'to') ? 'to' : 'off');
+  const afloat = pier === 'to' ? ', and catching the ferry' : pier === 'off' ? ', off the ferry' : '';
   const [from, to] = forward ? [car.trip.from, car.trip.to] : [car.trip.to, car.trip.from];
-  const home = (car.trip.purpose === 'work' || car.trip.purpose === 'outcommute') && !forward;
   const leg = car.legs[car.leg];
   const seg = leg ? game.world.netState.segments.get(leg.seg) : undefined;
   const vc = leg ? game.world.segVC(leg.seg, 1) : 0;
@@ -643,13 +707,15 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
         <div>
           <h2>{title}</h2>
           <div class="sub">
-            {home ? (walker ? 'Walking home from work' : 'Heading home from work') : what}
+            {what}
+            {afloat}
           </div>
         </div>
         <button class="btn icon" aria-label="Close" onClick={() => game.select(null)}>
           ×
         </button>
       </header>
+      <TripPerson kind={walker ? 'walker' : 'car'} id={id} trip={car.trip} back={!forward} who={car.who} />
       <dl data-testid="car-trip">
         <dt>From</dt>
         <dd>{name(from)}</dd>
@@ -680,16 +746,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
 /** In a shared city: who built it (M31). */
 function BuiltBy({ id }: { id: number }) {
   const game = useGame();
-  const [by, setBy] = useState<number | null>(null);
-  const shared = !!game.net;
-  useEffect(() => {
-    if (!shared) return;
-    let live = true;
-    void game.client.query<number | null>({ type: 'builtBy', id }).then((r) => live && setBy(r));
-    return () => {
-      live = false;
-    };
-  }, [id, game, shared]);
+  const by = useAsked<number | null>(game, game.net ? { type: 'builtBy', id } : null, null);
   const p = by ? game.net?.session.players.find((x) => x.id === by) : null;
   if (!p) return null;
   return (
@@ -707,18 +764,9 @@ function ownName(game: Game, id: number): string | null {
 
 function CivicInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
-  const [d, setD] = useState<CivicDetails | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      void game.client.query<CivicDetails | null>({ type: 'civic', id }).then((r) => live && setD(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [id, game]);
+  const d = useAsked<CivicDetails | null>(game, { type: 'civic', id }, 700, {
+    failed: () => game.noAnswer('selected'),
+  });
   if (!d) return null;
   const UNIT: Record<string, string> = { power: 'Power', water: 'Water', sewage: 'Sewage handled' };
   return (
@@ -767,11 +815,19 @@ function CivicInspector({ id }: { id: number }) {
         return null;
       })()}
       {d.project && <ProjectProgress p={d.project} />}
+      {d.def === 'stadium' && <StadiumSeason />}
       {d.transit?.why && (
         <div class="warn" data-testid="transit-why">
           {d.transit.why}
         </div>
       )}
+      {d.transit?.mode === 'ferry' && !d.transit.why && pierCutOff(game, d.id) && (
+        <div class="warn" data-testid="pier-cut-off">
+          None of the piers its boats call at has a road to the highway, so nothing grows here and there is
+          nobody to carry. Build one that has.
+        </div>
+      )}
+      {d.transit?.crossing && <CrossingNote c={d.transit.crossing} />}
       {d.railFreight && !d.railFreight.linked && (
         <div class="warn" data-testid="freight-unlinked">
           Its railway isn't linked to the regional railway: lay track from the rail link at the map's west
@@ -887,21 +943,26 @@ function CivicInspector({ id }: { id: number }) {
         )}
         {d.transit && (
           <>
-            <dt>{d.transit.mode === 'train' ? 'Stations on the line' : 'Stops served'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].stops}</dt>
             <dd data-testid="depot-stops">{d.transit.stops}</dd>
-            <dt>{d.transit.mode === 'train' ? 'Trains' : d.transit.mode === 'tram' ? 'Trams' : 'Buses'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].fleet}</dt>
             <dd data-testid="depot-vehicles">
               {d.transit.buses}
               {d.transit.headwayMinutes ? ` · every ${d.transit.headwayMinutes} min` : ''}
             </dd>
-            <dt>{d.transit.mode === 'train' ? 'There and back' : 'Round trip'}</dt>
+            <dt>{LINE_WORDS[d.transit.mode].trip}</dt>
             <dd>{d.transit.loopMinutes ? `${d.transit.loopMinutes} min` : '—'}</dd>
             <dt>Riders</dt>
-            <dd data-testid="depot-riders" class={d.transit.full ? 'neg' : ''}>
+            <dd
+              data-testid="depot-riders"
+              class={(d.transit.crossing ? ferryFull(d.transit.crossing) : d.transit.full) ? 'neg' : ''}
+            >
               {d.transit.riders.toLocaleString('en-US')} trips/day
-              {d.transit.full
-                ? ` (${d.transit.mode === 'train' ? 'trains' : d.transit.mode === 'tram' ? 'trams' : 'buses'} full)`
-                : ''}
+              {d.transit.crossing
+                ? `, room for ${formatNumber(d.transit.crossing.room.people)}`
+                : d.transit.full
+                  ? ` (${LINE_WORDS[d.transit.mode].fleet.toLowerCase()} full)`
+                  : ''}
             </dd>
             {d.transit.capacity > 0 && (
               <>
@@ -909,7 +970,16 @@ function CivicInspector({ id }: { id: number }) {
                 <dd>{d.transit.capacity.toLocaleString('en-US')} passengers an hour</dd>
               </>
             )}
-            {d.transit.mode === 'train' && (
+            {d.transit.crossing && (
+              <>
+                <dt>Vans</dt>
+                <dd data-testid="ferry-vans" class={vansFull(d.transit.crossing) ? 'neg' : ''}>
+                  {formatNumber(d.transit.crossing.vans)} a day, room for{' '}
+                  {formatNumber(d.transit.crossing.room.vans)}
+                </dd>
+              </>
+            )}
+            {(d.transit.mode === 'train' || d.transit.mode === 'ferry') && (
               <>
                 <dt>Here</dt>
                 <dd data-testid="station-use">
@@ -919,6 +989,7 @@ function CivicInspector({ id }: { id: number }) {
             )}
           </>
         )}
+        {d.leisure && <ShoreFigures l={d.leisure} />}
         {d.railLink && (
           <>
             <dt>Track</dt>
@@ -1013,7 +1084,7 @@ function CivicInspector({ id }: { id: number }) {
           key={d.id}
           name={d.name}
           refund={d.refund}
-          moveFee={moveFee(d.def)}
+          moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
           onConfirm={() => {
             void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
@@ -1188,25 +1259,12 @@ function EmptyBuilding({ d }: { d: BuildingDetails }) {
   );
 }
 
-function BuildingInspector({ id }: { id: number | null }) {
+function BuildingInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
-  const [d, setD] = useState<BuildingDetails | null>(null);
-  useEffect(() => {
-    if (id === null) {
-      setD(null);
-      return;
-    }
-    let live = true;
-    const load = () =>
-      void game.client.query<BuildingDetails | null>({ type: 'building', id }).then((r) => live && setD(r));
-    load();
-    const t = setInterval(load, 600);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [id, game]);
-  if (id === null || !d) return null;
+  const d = useAsked<BuildingDetails | null>(game, { type: 'building', id }, 600, {
+    failed: () => game.noAnswer('selected'),
+  });
+  if (!d) return null;
   const kind =
     d.zone === 3
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
@@ -1236,7 +1294,13 @@ function BuildingInspector({ id }: { id: number | null }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
-      {!d.connected && <div class="warn">No road link to the highway: nobody can reach this building.</div>}
+      {!d.connected && (
+        <div class="warn" data-testid="inspector-cut-off">
+          {d.byBoat
+            ? 'Its lorries can’t go by ferry: heavy industry needs a bridge, or a seaport on this shore.'
+            : 'No road link to the highway: nobody can reach this building.'}
+        </div>
+      )}
       {d.fire > 0 && (
         <div class="warn fire" data-testid="inspector-fire">
           On fire ({Math.round(d.fire * 100)}%).{' '}
@@ -1254,6 +1318,7 @@ function BuildingInspector({ id }: { id: number | null }) {
           {d.zone === 1 ? 'The residents are sitting it out upstairs.' : 'Closed until the water drains.'}
         </div>
       ) : null}
+      {d.isResidential && <HomePeople id={d.id} />}
       <dl>
         <dt>{people}</dt>
         <dd data-testid="inspector-pop">
@@ -1315,7 +1380,7 @@ function BuildingInspector({ id }: { id: number | null }) {
             <Supply label="Water" v={d.water} />
             <Supply label="Sewage" v={d.sewage} />
             <dt>Garbage waiting</dt>
-            <dd class={d.garbage >= 20 ? 'neg' : ''}>{d.garbage} units</dd>
+            <dd class={d.garbage >= 20 ? 'neg' : ''}>{plural(d.garbage, 'unit')}</dd>
           </>
         )}
       </dl>

@@ -1,7 +1,21 @@
 import type { Game } from '../game';
 import type { Advice, AdvisorId } from '../sim/systems/advisors';
 import { useGameUpdates } from './hooks';
-import { IconBolt, IconBook, IconHealth, IconMoney, IconRoad, IconShield, IconTree, IconZone } from './icons';
+import {
+  IconAdvisor,
+  IconBolt,
+  IconBook,
+  IconHealth,
+  IconMoney,
+  IconRoad,
+  IconShield,
+  IconTree,
+  IconZone,
+} from './icons';
+import { touchScreen, touchWords } from '../client/touchWords';
+
+/** The advisors' words are a mouse's ("click it"): a finger reads them as taps. */
+const words = (s: string) => (touchScreen() ? touchWords(s) : s);
 
 const ADVISORS: { id: AdvisorId; name: string; Icon: typeof IconBolt }[] = [
   { id: 'finance', name: 'Finance', Icon: IconMoney },
@@ -66,14 +80,14 @@ function AdviceItem({ a }: { a: Advice }) {
   const game = useGameUpdates(1000);
   return (
     <div class="advice" data-testid={a.segs?.length ? 'advice-island' : undefined}>
-      <div class="advice-title">{a.segs?.length ? islandTitle(game, a.segs) : a.title}</div>
+      <div class="advice-title">{words(a.segs?.length ? islandTitle(game, a.segs) : a.title)}</div>
       <div class="advice-text">
         {a.at &&
         !a.segs?.length &&
         (a.advisor === 'transport' || a.advisor === 'safety' || a.advisor === 'environment')
           ? `Near ${game.names.address(a.at.x, a.at.z)}. `
           : ''}
-        {a.text}
+        {words(a.text)}
       </div>
       {(a.at || a.map) && (
         <div class="advice-actions">
@@ -103,9 +117,11 @@ export function AdvisorsButton() {
       class={`btn advisors-btn ${game.panel === 'advisors' ? 'active' : ''}`}
       data-testid="open-advisors"
       title="Advisors (J)"
+      aria-label="Advisors"
       onClick={() => game.openPanel('advisors')}
     >
-      Advisors
+      <span class="advisors-word">Advisors</span>
+      <IconAdvisor class="advisors-icon" />
       {urgent > 0 && <span class={`badge ${TONE[worst]}`}>{urgent}</span>}
     </button>
   );

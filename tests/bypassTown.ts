@@ -48,6 +48,9 @@ export function mainStreetTown(sim: Sim): { centre: number; c: Vec2; bypass: () 
     [...sim.state.net.segments.values()].filter((s) => s.type === 'street').map((s) => s.id);
   for (const def of ['firestation', 'police', 'clinic', 'primary', 'firestation', 'police', 'clinic'])
     placeOnAny(sim, def, streets());
+  // (Three plants were a tenth short of what the grown town draws: its homes emptied in the dark and filled
+  // again, and its traffic went up and down with that.)
+  placeOnAny(sim, 'coal', streets());
   return {
     centre,
     c,

@@ -14,6 +14,7 @@ import { TerrainTool } from './terrainTool';
 import { MapTool } from './mapTool';
 import { PingTool } from './pingTool';
 import { CleanTool } from './cleanTool';
+import { BeachTool } from './beachTool';
 import { typingIn } from '../client/keys';
 
 export type ToolId =
@@ -28,7 +29,8 @@ export type ToolId =
   | 'terrain'
   | 'map'
   | 'ping'
-  | 'cleanup';
+  | 'cleanup'
+  | 'beach';
 
 /** A finger held this long without moving is a long press (M49), within this many px. */
 export const LONG_PRESS_MS = 500;
@@ -59,6 +61,8 @@ export class ToolManager {
   readonly ping: PingTool;
   /** Clean-up crews on the fallout map (M40). */
   readonly cleanup: CleanTool;
+  /** The beach brush (City Life). */
+  readonly beach: BeachTool;
   active: Tool;
   private rightDown: { x: number; y: number } | null = null;
   /** Where a left press began for a click-only tool (P3), until the button comes up. */
@@ -92,6 +96,7 @@ export class ToolManager {
     this.map = new MapTool(game);
     this.ping = new PingTool(game);
     this.cleanup = new CleanTool(game);
+    this.beach = new BeachTool(game);
     this.active = this.select;
     // Every press and key is noted before anything acts on it, to know a double click's second press.
     window.addEventListener(
@@ -184,12 +189,62 @@ export class ToolManager {
     else if (!this.game.presses.again()) this.use('select');
   }
 
-  /** Whether a building category's options are out now (public transport's include the stop tool). */
+  /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
   browsing(category: CivicCategory): boolean {
     return (
-      (this.activeId === 'place' && this.place.category === category) ||
-      (category === 'transit' && this.activeId === 'stop')
+      (this.row === 'place' && this.place.category === category) ||
+      (category === 'transit' && this.activeId === 'stop') ||
+      (category === 'parks' && this.activeId === 'beach')
     );
+  }
+
+  /**
+   * The row of choices left open with nothing in hand (the roads', a building category's, the zones'). On a
+   * touch screen what was just built is put down, so that one finger moves the map again, and its row stays
+   * for the next: "once I finish with a building, I don't want to build more without moving my camera". And
+   * the lit choice pressed again is put down the same way, by a finger or a mouse (`choose`).
+   */
+  shelf: ToolId | null = null;
+  /**
+   * The lit choice is the player's own: they pressed it, or have used it on the map. The one that comes lit
+   * with the tool (Street with Roads, Residential with Zones) isn't yet, so pressing it then is choosing it.
+   */
+  private chosen = false;
+
+  /** Whose options the toolbar shows: the tool in hand's, or the row left open. */
+  get row(): ToolId {
+    return this.shelf ?? this.activeId;
+  }
+
+  /**
+   * Put down what is in hand, with whatever it had begun (a half-drawn road, a question about the price), and
+   * leave its row of choices open.
+   */
+  putDown(): void {
+    const id = this.activeId;
+    if (id === 'select') return;
+    // (The stops are among public transport's buildings.)
+    if (id === 'stop') this.place.category = 'transit';
+    this.use('select');
+    this.shelf = id === 'stop' ? 'place' : id;
+    this.game.drawNow();
+    // (A step of the tutorial that waited for this ticks itself off now, not at its next look round.)
+    setTimeout(() => this.game.tutorial.check(), 200);
+  }
+
+  /**
+   * A choice in a tool's row was pressed: take it up, or, if it is the very one in hand (`lit`), put it down
+   * ("if I have selected a building to build, and tap the button again, I want to deselect the placement").
+   * The second press of a double click does neither.
+   */
+  choose(id: ToolId, lit: boolean, take: () => void): void {
+    if (lit && this.activeId === id && this.chosen) {
+      if (!this.game.presses.again()) this.putDown();
+      return;
+    }
+    take();
+    this.use(id);
+    this.chosen = true;
   }
 
   /** Pick up a civic building to move it (M14): the place tool carries it until it's put down. */
@@ -201,16 +256,27 @@ export class ToolManager {
 
   use(id: ToolId): void {
     const next = this[id];
-    if (next === this.active) return;
+    const shelf = this.shelf;
+    this.shelf = null;
+    if (next === this.active) {
+      if (shelf) this.game.drawNow();
+      return;
+    }
+    this.chosen = false;
     // On a phone the sheet that was open makes room for the map (the Districts panel comes with its tool).
     if (id !== 'select') this.game.oneSheet('tool', panelOf(id));
     this.active.deactivate();
     this.active = next;
     this.active.activate();
-    this.game.renderer.controller.leftDragPans = !next.usesLeftDrag;
+    this.dragging();
     this.game.renderer.terrain.uniforms.uGridOn.value = id === 'road' ? 1 : 0;
     this.game.renderer.terrain.limitStrong = LIMIT_TOOLS.has(id);
     this.game.drawNow();
+  }
+
+  /** Whose a finger's (or the left button's) drag is: the tool's, or the map's. */
+  dragging(): void {
+    this.game.renderer.controller.leftDragPans = !this.active.usesLeftDrag;
   }
 
   private pointer(e: PointerEvent): ToolPointer {
@@ -263,7 +329,10 @@ export class ToolManager {
       this.rightDown = { x: e.clientX, y: e.clientY };
       return;
     }
-    if (e.button === 0) this.leftDown = e.pointerId;
+    if (e.button === 0) {
+      this.leftDown = e.pointerId;
+      this.chosen = true;
+    }
     const again = this.game.presses.again();
     // A finger or a pen held still is a long press (M49), for the select tool and the tools that act
     // on a tap (a drawing tool's press starts its stroke).
@@ -460,6 +529,7 @@ export class ToolManager {
     if (this.game.mode === 'editor') return;
     if (this.active !== this.select) this.use('select');
     else if (this.game.panel) this.game.closePanel();
+    else if (this.shelf) this.use('select');
     else this.game.openScreen('pause');
   }
 

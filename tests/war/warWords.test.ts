@@ -164,6 +164,17 @@ describe('a new season’s notice under a nuclear winter', () => {
     expect(seasonNotice(3, true)).toBe(seasonNotice(3, false));
     expect(seasonNotice(7, false)).toBeNull();
   });
+
+  it('promises no snow and no heating where it is always warm (City Life)', () => {
+    for (const s of [0, 1, 2, 3])
+      expect(seasonNotice(s, false, 'tropical')).not.toMatch(/ploughed|heating|slows|three months away/);
+    expect(seasonNotice(3, false, 'tropical')).toMatch(/no snow/);
+    for (const s of [0, 1, 2, 3]) expect(seasonNotice(s, false, 'arid')).not.toMatch(/snow|ploughed/);
+    expect(seasonNotice(3, false, 'arid')).toMatch(/heating/);
+    // Under the ash even the islands are cold.
+    for (const s of [0, 1, 2, 3])
+      expect(seasonNotice(s, true, 'tropical')).toBe(seasonNotice(s, true, 'temperate'));
+  });
 });
 
 describe('the war scale in the declaration (phase 5 end)', () => {

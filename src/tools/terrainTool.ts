@@ -3,9 +3,8 @@ import { SHORE_HEIGHT } from '../data/world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
+import { nextStroke } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
-
-let strokeCounter = 1;
 
 const COLOUR: Record<TerraformMode, string> = {
   raise: '#f0c36a',
@@ -90,7 +89,7 @@ export class TerrainTool implements Tool {
     this.mode = m;
     this.preview = null;
     this.game.notify();
-    if (this.pointer) this.pointerMove(this.pointer);
+    if (this.pointer && this.game.tools.active === this) this.pointerMove(this.pointer);
   }
 
   private stop(): void {
@@ -139,7 +138,7 @@ export class TerrainTool implements Tool {
     if (p.button !== 0 || !p.ground) return;
     this.dropQuestion();
     const at = { x: p.ground.x, z: p.ground.z };
-    this.stroke = strokeCounter++;
+    this.stroke = nextStroke();
     this.level = Math.max(SHORE_HEIGHT + 0.1, this.game.world.heightAt(at.x, at.z));
     this.painting = true;
     this.spent = 0;
@@ -214,6 +213,7 @@ export class TerrainTool implements Tool {
       text: `${name}: this stroke costs ${money(pre.cost)}.`,
       yes: 'Do it',
       no: 'Cancel',
+      about: path,
       onYes: () => {
         this.asked = null;
         void this.game.dispatch(cmd).then((r) => {

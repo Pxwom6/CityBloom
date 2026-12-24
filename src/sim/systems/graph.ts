@@ -82,17 +82,7 @@ export class RoadGraph {
       }
       if (s.oneway) this.hasOneWay = true;
     }
-    if (this.hasOneWay) {
-      this.rstart = new Int32Array(n + 1);
-      for (let k = 0; k < m; k++) this.rstart[this.to[k]! + 1]!++;
-      for (let i = 0; i < n; i++) this.rstart[i + 1] = this.rstart[i + 1]! + this.rstart[i]!;
-      this.redge = new Int32Array(m);
-      const rfill = new Int32Array(n);
-      for (let k = 0; k < m; k++) {
-        const v = this.to[k]!;
-        this.redge[this.rstart[v]! + rfill[v]!++] = k;
-      }
-    }
+    if (this.hasOneWay) this.indexArrivals();
     this.component = new Int32Array(n).fill(-1);
     let comp = 0;
     const stack: number[] = [];
@@ -111,6 +101,75 @@ export class RoadGraph {
         }
       }
       comp++;
+    }
+  }
+
+  /**
+   * The same roads with ferry crossings (City Life) among them: link k is an edge each way between its two
+   * nodes, with `seg` -1 - k, after the node's roads. Nothing drives along one (its free-flow `cost` is
+   * Infinity: whoever may cross says what it costs them), and the components stay the roads' own. `moved` is
+   * where each of the old edges is now.
+   */
+  static withFerries(
+    g: RoadGraph,
+    links: readonly { a: number; b: number }[],
+  ): { g: RoadGraph; moved: Int32Array } {
+    const n = g.size;
+    const at = new Map<number, { link: number; to: number }[]>();
+    const add = (u: number, link: number, to: number) => {
+      const list = at.get(u);
+      if (list) list.push({ link, to });
+      else at.set(u, [{ link, to }]);
+    };
+    links.forEach((l, k) => {
+      add(l.a, k, l.b);
+      add(l.b, k, l.a);
+    });
+    const m = g.seg.length + 2 * links.length;
+    const out = Object.assign(Object.create(RoadGraph.prototype) as RoadGraph, g);
+    out.start = new Int32Array(n + 1);
+    out.to = new Int32Array(m);
+    out.from = new Int32Array(m);
+    out.seg = new Int32Array(m);
+    out.cost = new Float64Array(m);
+    out.length = new Float64Array(m);
+    const moved = new Int32Array(g.seg.length);
+    let e = 0;
+    for (let u = 0; u < n; u++) {
+      out.start[u] = e;
+      for (let k = g.start[u]!; k < g.start[u + 1]!; k++, e++) {
+        moved[k] = e;
+        out.to[e] = g.to[k]!;
+        out.from[e] = u;
+        out.seg[e] = g.seg[k]!;
+        out.cost[e] = g.cost[k]!;
+        out.length[e] = g.length[k]!;
+      }
+      for (const l of at.get(u) ?? []) {
+        out.to[e] = l.to;
+        out.from[e] = u;
+        out.seg[e] = -1 - l.link;
+        out.cost[e] = out.length[e] = Infinity;
+        e++;
+      }
+    }
+    out.start[n] = e;
+    if (out.hasOneWay) out.indexArrivals();
+    return { g: out, moved };
+  }
+
+  /** The edges by the node they arrive at, for searches backwards along one-way roads. */
+  private indexArrivals(): void {
+    const n = this.size;
+    const m = this.to.length;
+    this.rstart = new Int32Array(n + 1);
+    for (let k = 0; k < m; k++) this.rstart[this.to[k]! + 1]!++;
+    for (let i = 0; i < n; i++) this.rstart[i + 1] = this.rstart[i + 1]! + this.rstart[i]!;
+    this.redge = new Int32Array(m);
+    const rfill = new Int32Array(n);
+    for (let k = 0; k < m; k++) {
+      const v = this.to[k]!;
+      this.redge[this.rstart[v]! + rfill[v]!++] = k;
     }
   }
 

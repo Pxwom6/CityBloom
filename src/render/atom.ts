@@ -514,6 +514,12 @@ export class AtomEffects {
   }
 
   /**
+   * A picture is being drawn from another camera (`captureView`: the newspaper's, the timelapse's). The view
+   * isn't the player's, so it is no sign that they have looked away from the missile.
+   */
+  capturing = false;
+
+  /**
    * "Look at the missile": the camera goes to the bomb on its way in (else the city's own leaving)
    * and follows it, past the map's edge if need be, until it lands (then it stands back over ground
    * zero, as the player had it turned), it has gone (the player's own view back), or anything else
@@ -924,7 +930,7 @@ export class AtomEffects {
    */
   private follow(controller: CameraController, ended: FlightEnd | null): void {
     const fol = this.following;
-    if (!fol) return;
+    if (!fol || this.capturing) return;
     const g = controller.goal;
     if (controller.userMoves !== fol.moves) {
       this.endFollow(controller, null);

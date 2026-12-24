@@ -198,9 +198,9 @@ function readyToStrike(w: World, extra: Record<string, unknown> = {}): void {
 
 describe('M40: protocol 7', () => {
   it('is the room’s version; a region still serves 5 and 6, a shared city only the same', () => {
-    // Quick matches (M43) took the protocol to 8, players' own buildings (M46) to 9; the bomb's
-    // messages are for pages on 7 and later.
-    expect(PROTOCOL_VERSION).toBe(9);
+    // Quick matches (M43) took the protocol to 8, players' own buildings (M46) to 9, City Life to 10; the
+    // bomb's messages are for pages on 7 and later.
+    expect(PROTOCOL_VERSION).toBe(10);
     expect(ATOM_PROTOCOL).toBe(7);
     expect(MIN_REGION_PROTOCOL).toBe(5);
     expect(REGION_LIMITS.atomPrep).toBe(20 * 60_000);
@@ -233,6 +233,44 @@ describe('M40: protocol 7', () => {
     const late = raw(w.room);
     late.say(hello('Zed', { v: PROTOCOL_VERSION + 1 }));
     expect(late.got.find((m) => m.t === 'error')).toMatchObject({ code: 'version' });
+  });
+});
+
+describe('M40: the race in an online region, which sleeps between reports', () => {
+  it('says each step once, and the wait before a launch goes on', () => {
+    const w = world({ who: ['Ada', 'Sam'], limits: { atomPrep: 120_000 } });
+    // Ten seconds after the last word its memory goes, and its sockets stay.
+    const sleep = () => {
+      w.clock.advance(12_000);
+      expect(w.clock.pending).toBe(0);
+      w.room = new RegionRoom(
+        '7ATOM9',
+        'local',
+        w.store,
+        { now: w.clock.now, later: w.clock.later, roll: () => 0 },
+        { ...BUSY, atomPrep: 120_000 },
+      );
+      for (const who of ['Ada', 'Sam'] as const)
+        w.room.reattach(w.page[who].conn, SLOT[who], { v: PROTOCOL_VERSION });
+    };
+    const says = (who: Who, atom: object) =>
+      w.room.message(w.page[who].conn, JSON.stringify(report(`${who}ton`, { atom })));
+    for (let k = 0; k < 6; k++) {
+      sleep();
+      says('Ada', { stage: 2 });
+    }
+    const told = () => notices(w.sam).filter((x) => x.includes('Adaton'));
+    const steps = told().length;
+    expect(new Set(told()).size).toBe(steps);
+    sleep();
+    says('Ada', { stage: 6 });
+    const at = w.clock.now();
+    for (let k = 0; k < 12; k++) {
+      sleep();
+      says('Ada', { stage: 6 });
+    }
+    expect(new Set(told()).size).toBe(told().length);
+    expect(w.store.meta!.cities[0]!.atom!.prep).toBe(at);
   });
 });
 

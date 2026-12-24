@@ -1,27 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Thought } from '../sim/systems/thoughts';
-import { useGameUpdates } from './hooks';
+import { useAsked, useGameUpdates } from './hooks';
 import { IconChat } from './icons';
 
 /** A small feed of what residents and businesses are saying; click one to see where. */
 export function ThoughtsFeed() {
   const game = useGameUpdates(200);
-  const [list, setList] = useState<Thought[]>([]);
   const [shown, setShown] = useState(0);
   // Asked again as a battle starts and ends: what was said a moment before doesn't fit any more.
   const battle = !!game.world.battle;
+  const list = useAsked<Thought[]>(game, { type: 'thoughts', count: 6 }, 8000, { again: battle }) ?? [];
   useEffect(() => {
-    let live = true;
-    const load = () =>
-      void game.client.query<Thought[]>({ type: 'thoughts', count: 6 }).then((r) => live && setList(r));
-    load();
-    const t = setInterval(load, 8000);
     const r = setInterval(() => setShown((n) => n + 1), 4500);
-    return () => {
-      live = false;
-      clearInterval(t);
-      clearInterval(r);
-    };
+    return () => clearInterval(r);
   }, [game, battle]);
   // A press on the feed that turns into a drag pans the map, as it would anywhere else on it.
   const stopWatching = useRef<(() => void) | null>(null);
@@ -49,7 +40,7 @@ export function ThoughtsFeed() {
   // Side panels and the data-map legend sit where the feed does, and while building the map needs
   // every pixel: the feed steps aside for all of them.
   if (!list.length || game.world.stats.population === 0 || game.panel) return null;
-  if (game.tools.activeId !== 'select' || game.overlay.active) return null;
+  if (game.tools.row !== 'select' || game.overlay.active) return null;
   const items = [list[shown % list.length]!, list[(shown + 1) % list.length]!].filter(
     (x, i, a) => a.findIndex((y) => y.id === x.id) === i,
   );

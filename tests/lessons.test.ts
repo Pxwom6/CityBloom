@@ -5,7 +5,8 @@ import { LESSONS } from '../src/client/lessons';
 import { decodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
 import { SAVE_VERSION } from '../src/sim/save';
-import { TICKS_PER_HOUR } from '../src/sim/time';
+import { FESTIVAL } from '../src/data/festivals';
+import { TICKS_PER_HOUR, dateOf } from '../src/sim/time';
 
 describe('Learn', () => {
   it('covers what the brief asks, war marked opt-in and making buildings with the Workshop (M47)', () => {
@@ -15,6 +16,7 @@ describe('Learn', () => {
       'services',
       'disasters',
       'districts',
+      'citylife',
       'friends',
       'war',
       'buildings',
@@ -45,9 +47,26 @@ describe('Learn', () => {
     }
   });
 
+  it('City life opens on a July morning, in a town that may hold a fair that day and has chosen none', () => {
+    const l = LESSONS.find((x) => x.id === 'citylife')!;
+    expect(l.life).toBe(true);
+    const sim = Sim.fromSave(decodeSave(readFileSync(`public/lessons/${l.save}`)));
+    const at = dateOf(sim.tick);
+    expect(at.month).toBe(FESTIVAL.get('midsummer')!.month);
+    expect(at.hour).toBeLessThan(FESTIVAL.get('midsummer')!.hour - 2);
+    expect(sim.state.festivals).toBeUndefined();
+    expect(sim.dispatch({ type: 'setFestival', festival: 'midsummer', size: 'small' }).ok).toBe(true);
+    sim.advance((FESTIVAL.get('midsummer')!.hour - at.hour + 1) * TICKS_PER_HOUR);
+    expect(sim.stats().festivals!.now).toMatchObject({ id: 'midsummer' });
+    // Paid for with money to spare, and the lights still on that night.
+    expect(sim.state.treasury).toBeGreaterThan(5_000);
+    sim.advance(8 * TICKS_PER_HOUR);
+    expect(sim.stats().utilities.power.unserved).toBe(0);
+  });
+
   it('opens on towns with water, power and nothing on fire, but where that is the lesson', () => {
     // (Three of them were dry in most homes, and the Workshop's was burning: too few pumps for the ground.)
-    for (const id of ['traffic', 'money', 'districts', 'friends', 'buildings', 'disasters']) {
+    for (const id of ['traffic', 'money', 'districts', 'citylife', 'friends', 'buildings', 'disasters']) {
       const l = LESSONS.find((x) => x.id === id)!;
       const sim = Sim.fromSave(decodeSave(readFileSync(`public/lessons/${l.save}`)));
       const homes = [...sim.state.buildings.values()];

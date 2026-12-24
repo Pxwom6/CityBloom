@@ -29,7 +29,10 @@ const base = Sim.create({ seed: 'auto', preset: 'river' }).save('2026-12-22T00:0
 let clock = Date.parse('2026-12-22T10:00:00.000Z');
 
 /** A page with a city on it, as far as saving goes; `slot` opens one from the saves. */
-async function page(name: string, o: { pop?: number; tick?: number; slot?: string; scenario?: string } = {}) {
+async function page(
+  name: string,
+  o: { pop?: number; tick?: number; slot?: string; scenario?: string; climate?: string } = {},
+) {
   let { pop = 1000, tick = 5000 } = o;
   const g = Object.create(Game.prototype) as GameClass;
   const opened = o.slot ? await saves.readSlot(o.slot) : null;
@@ -51,13 +54,20 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
     hideSaves: 0,
     match: { active: false, kept: null },
     timelapse: { key: null },
+    life: { save: () => undefined },
     buildings: { forSave: () => [] },
     looksInCity: () => [],
     notify: () => undefined,
     toast: () => undefined,
     world: {
       options: {},
-      stats: { cityName: name, bankrupt: false, scenario: o.scenario ? { id: o.scenario } : null, tick },
+      stats: {
+        cityName: name,
+        bankrupt: false,
+        scenario: o.scenario ? { id: o.scenario } : null,
+        tick,
+        weather: { climate: o.climate ?? 'temperate' },
+      },
     },
     client: {
       // (The worker's part: the finished file, with the page's lines in its head.)
@@ -89,6 +99,15 @@ async function page(name: string, o: { pop?: number; tick?: number; slot?: strin
   };
 }
 const list = async () => (await saves.listSlots()).map((s) => `${s.label} | ${s.cityName} | ${s.population}`);
+
+describe('a save’s card', () => {
+  it('knows the land its town stands on, and nothing a file made up', async () => {
+    await (await page('Dustwater', { climate: 'arid' })).away();
+    expect((await saves.listSlots()).find((s) => s.cityName === 'Dustwater')!.climate).toBe('arid');
+    const odd = { ...structuredClone(base), meta: { ...base.meta, climate: '<b>moon</b>' } };
+    expect(saves.slotRecord('import', odd).climate).toBeUndefined();
+  });
+});
 
 describe('a second city and the first one’s autosave', () => {
   it('starting another and putting the page away keeps both, each by its name', async () => {
@@ -164,6 +183,29 @@ describe('a second city and the first one’s autosave', () => {
     expect(await now.g.saveTo('s2', undefined, true)).toBe(true);
     await (await page('', { slot: 's2' })).away();
     expect((await list()).filter((l) => l.includes('Kitsbury'))).toHaveLength(2);
+  });
+
+  it('going back to an earlier save and playing on: another city takes neither autosave away', async () => {
+    const a = await page('Ashford', { pop: 100, tick: 1000 });
+    expect(await a.g.saveTo('s1', 'Ashford, early', true)).toBe(true);
+    // On to a year that went wrong, and back to the save before it.
+    await a.away(90_000, 20_000);
+    const again = await page('', { slot: 's1' });
+    await again.away(40_000, 9_000);
+    await (await page('Brookton')).away();
+    await (await page('Kitsbury')).away();
+    const ashfords = async () =>
+      (await saves.listSlots()).filter((s) => s.label === 'Autosave: Ashford').map((s) => s.population);
+    expect((await ashfords()).sort((x, y) => x - y)).toEqual([9100, 20100]);
+    // Taken up again it's the autosave, and its place in the list goes; the other stays.
+    const kept = (await saves.listSlots()).find((s) => s.population === 9100)!;
+    const on = await page('', { slot: kept.slot });
+    await on.away(100, 1);
+    await on.away(100, 1);
+    expect((await saves.readSlot('auto'))!.meta.population).toBe(9102);
+    expect(await ashfords()).toEqual([20100]);
+    await (await page('Kitsbury')).away();
+    expect((await ashfords()).sort((x, y) => x - y)).toEqual([9102, 20100]);
   });
 });
 
@@ -272,6 +314,43 @@ describe('a friend’s room and the player’s own autosave', () => {
   });
 });
 
+describe('a save that can’t be kept, and one asked for in the middle of another', () => {
+  it('a full disk: nothing is said to be saved that isn’t, and what was there stays', async () => {
+    const a = await page('Ashford', { pop: 21_134 });
+    const said: string[] = [];
+    a.g.toast = (text: string) => said.push(text);
+    Object.assign(a.g, { unsavedSaid: -Infinity });
+    await a.away();
+    expect(await a.g.saveTo('s1', 'Ashford, early')).toBe(true);
+    idb.refuses = 'QuotaExceededError';
+    // (The browser answers the save, and throws it away as its transaction ends.)
+    expect(await a.g.saveTo('s1', 'Ashford, later')).toBe(false);
+    expect(await a.g.saveTo('s2', 'Ashford, copy')).toBe(false);
+    expect(await a.g.saveTo('auto', undefined, true)).toBe(false);
+    expect(said).toEqual([
+      'Saved “Ashford, early”',
+      ...Array<string>(3).fill(
+        'The city couldn’t be saved. There’s no room left for saves here: delete one you don’t need, or export the city to a file.',
+      ),
+    ]);
+    expect((await list()).sort()).toEqual(['Ashford, early | Ashford | 21134', 'Autosave | Ashford | 21134']);
+    // Room made: the next one lands.
+    idb.refuses = null;
+    expect(await a.g.saveTo('s2', 'Ashford, copy', true)).toBe(true);
+  });
+
+  it('leaving for the menu during an autosave saves the city as it is now, and says nothing is wrong', async () => {
+    const a = await page('Ashford', { pop: 100 });
+    const autosave = a.g.saveTo('auto', 'Autosave', true);
+    expect(a.g.saving).toBe(true);
+    const leaving = a.g.saveTo('auto', 'Autosave', true);
+    expect(await Promise.all([autosave, leaving])).toEqual([true, true]);
+    expect(a.g.saving).toBe(false);
+    // Its own is written over, not put aside as another city's.
+    expect(await list()).toEqual(['Autosave | Ashford | 100']);
+  });
+});
+
 describe('a save as a file, to give away', () => {
   it('says nothing that would let whoever opens it into a friend’s room or a region', () => {
     const invite = 'A7KQ2M-BCDF-GHJK-MNPQ';
@@ -287,5 +366,56 @@ describe('a save as a file, to give away', () => {
   it('keeps what is the city’s own', () => {
     const own = { ...base, meta: { ...base.meta, city: auto.newCity().id, timelapse: 'k3f9' } };
     expect(saves.forFile(own).meta).toEqual(own.meta);
+  });
+});
+
+describe('a save the browser won’t keep', () => {
+  it('isn’t said to be saved: a full device is only noticed as the change is committed', async () => {
+    const { g } = await page('Fullbridge');
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    idb.refuses = 'QuotaExceededError';
+    expect(await g.saveTo('s1', 'My town')).toBe(false);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/couldn’t be saved.*no room left/);
+    expect(await list()).toEqual([]);
+    idb.refuses = null;
+    expect(await g.saveTo('s1', 'My town')).toBe(true);
+    expect(said[1]).toBe('Saved “My town”');
+  });
+
+  it('is tried again in a minute, not with every frame, and said once in a while', async () => {
+    const { g } = await page('Fullbridge');
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    Object.assign(g, { autosaveFailed: -Infinity, unsavedSaid: -Infinity, lastSavedAt: 1 });
+    const asked = vi.spyOn(g.client, 'savePacked');
+    let now = 400_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    idb.refuses = 'QuotaExceededError';
+    // Five minutes of frames, as `Game.frame` offers it an autosave with each.
+    for (const end = now + 300_000; now < end; now += 1000) await g.autosave(now);
+    expect(asked).toHaveBeenCalledTimes(5);
+    expect(said).toHaveLength(1);
+    // Room again: the next one keeps it.
+    idb.refuses = null;
+    now += 60_000;
+    expect(await g.autosave(now)).toBe(true);
+    expect(await list()).toHaveLength(1);
+    vi.restoreAllMocks();
+  });
+
+  it('goes in on a new connection when the browser has dropped the last', async () => {
+    const { g } = await page('Lostford');
+    const open = idb.open.bind(idb);
+    // A phone's page back from an hour away: the first connection is dead as it opens.
+    idb.open = () => {
+      const r = open();
+      if (idb.opened === 1) idb.lost = 1;
+      return r;
+    };
+    expect(await g.saveTo('s1', 'My town', true)).toBe(true);
+    expect(idb.opened).toBe(2);
+    expect(await list()).toHaveLength(1);
   });
 });

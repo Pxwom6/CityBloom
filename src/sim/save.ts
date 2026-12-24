@@ -13,10 +13,12 @@ import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
+import { repairFestivals } from './systems/festivals';
+import { repairShore } from './systems/waterLeisure';
 import type { Personality } from '../data/war';
 
 /** Bump when the saved state shape changes, and add a migration from the previous version. */
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 export const SAVE_FORMAT = 'citybloom-save';
 
 export interface SaveMeta {
@@ -53,6 +55,15 @@ export interface SaveMeta {
   models?: { hash: string; name: string; target: unknown; glb: string }[];
   /** A weekly challenge city (M44): its week, and whether the challenge has ended (the load list's mark). */
   challenge?: { week: number; done: boolean };
+  /** What its land is like (`ClimateId`), for its picture in the lists; written by the page. Older saves have none. */
+  climate?: string;
+  /**
+   * City Life's page part, written by the page beside the city and never by the sim: the residents the
+   * player follows, with their diaries. (The newspaper's issues stay on the device, under `city` above, and
+   * the sticker book is the player's, not a city's.) Cleaned on opening (`cleanFollowed`); older saves have
+   * none. The copy a region keeps for visitors has the looks its town wears, by their ids (`cleanLooks`).
+   */
+  life?: { people?: unknown; looks?: unknown };
 }
 
 /**
@@ -335,6 +346,11 @@ export const migrations: Record<number, (state: Record<string, unknown>) => Reco
   // v33 → v34 (M46): players' own models for civic buildings (a civic’s optional `look`). An older city
   // has none: every building wears the game's own look.
   33: (s) => s,
+  // v34 → v35 (City Life): festivals and the stadium's season, the beach, ferry piers and the shore's
+  // buildings. A city saved before them has chosen no festival and painted no beach (`festivals` and
+  // `beach` appear when first used; a pier is a civic building like any other), so nothing changes but
+  // the version.
+  34: (s) => s,
 };
 
 export function encodeState(state: SimState): unknown {
@@ -378,6 +394,26 @@ function repairState(state: SimState): void {
   // is dropped, so no page asks a room for a name it would refuse (every player loads the same save).
   for (const c of state.civics.values())
     if (c.look !== undefined && !(typeof c.look === 'string' && LOOK_HASH.test(c.look))) delete c.look;
+  // City Life: who crosses by ferry, a line at a time; anything that isn't two counts is dropped.
+  const { transit } = state;
+  if (transit.crossing !== undefined) {
+    const count = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+    const ok =
+      transit.crossing instanceof Map &&
+      [...transit.crossing].every(
+        ([id, use]) => count(id) && Array.isArray(use) && use.length === 2 && use.every(count),
+      );
+    if (!ok) delete transit.crossing;
+  }
+  // City Life: a festival there isn't, or a beach of the wrong size, is dropped the same way.
+  if (state.festivals) repairFestivals(state.festivals);
+  if (state.beach && !(state.beach instanceof Uint8Array && state.beach.length === GRID_RES * GRID_RES))
+    delete state.beach;
+  if (state.shore) {
+    const shore = repairShore(state.shore);
+    if (shore) state.shore = shore;
+    else delete state.shore;
+  }
 }
 
 export function stateToCanonicalJson(state: SimState): string {

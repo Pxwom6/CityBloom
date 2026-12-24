@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'preact/hooks';
+import { touchScreen } from '../client/touchWords';
 import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
-import { formatMoney, useGameUpdates } from './hooks';
+import { formatMoney, useAsked, useGameUpdates } from './hooks';
 import { percent } from '../data/percent';
 
 /**
@@ -12,21 +12,10 @@ import { percent } from '../data/percent';
  */
 export function DistrictsPanel() {
   const game = useGameUpdates(300);
-  const [reports, setReports] = useState<DistrictReport[]>([]);
   const open = game.panel === 'districts';
   const version = game.world.districtsVersion;
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () =>
-      void game.client.query<DistrictReport[]>({ type: 'districts' }).then((r) => live && setReports(r));
-    load();
-    const t = setInterval(load, 1000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game, version]);
+  const reports =
+    useAsked<DistrictReport[]>(game, open ? { type: 'districts' } : null, 1000, { again: version }) ?? [];
   if (!open) return null;
   const w = game.world;
   const st = w.stats;
@@ -63,8 +52,9 @@ export function DistrictsPanel() {
       <div class="advisors-list">
         {!list.length && (
           <p class="muted" data-testid="districts-empty">
-            Paint a district with the district tool (I): it takes the neighbourhood's name, which you can
-            change here. A district can have its own policies, and data maps can show it alone.
+            Paint a district with the district tool{touchScreen() ? '' : ' (I)'}: it takes the neighbourhood's
+            name, which you can change here. A district can have its own policies, and data maps can show it
+            alone.
           </p>
         )}
         {list.length > 0 && (

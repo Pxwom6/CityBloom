@@ -60,7 +60,7 @@ export function runChallengeSection(note: (cmd: Command, r: CommandResult) => Co
     def,
     entries,
     end: sim.state.tick,
-    hash: sim.hash(),
+    hash: sim.runHash(),
     score: challengeScoreNow(sim),
   };
   out.push(`${sim.state.scenario!.status} ${run.end} ${run.hash} ${run.score} ${entries.length}`);

@@ -187,6 +187,7 @@ export async function openPage(o: {
   });
   live.attach(link);
   const away = new AwayBattles({
+    reachable: () => link.state === 'in',
     query: async (q) => sim.query(q) as never,
     report: async (expedition, result) => sim.dispatch({ type: 'battleReport', expedition, result }).ok,
     tick: () => sim.state.tick,

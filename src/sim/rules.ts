@@ -17,9 +17,13 @@ export type Permission =
 export const ROLES: readonly Permission[] = ['war', 'treaties', 'defence'];
 
 export const PERMISSIONS: readonly { id: Permission; label: string; blurb: string }[] = [
-  { id: 'bulldoze', label: 'Bulldoze others’ work', blurb: 'roads, buildings and stops someone else built' },
+  {
+    id: 'bulldoze',
+    label: 'Bulldoze others’ work',
+    blurb: 'roads, buildings, stops and beaches someone else laid',
+  },
   { id: 'money', label: 'Taxes, budget and loans', blurb: 'tax rates, department funding, loans' },
-  { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises' },
+  { id: 'policies', label: 'Policies', blurb: 'city and district policies, election promises, festivals' },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
   { id: 'spend', label: 'Spend above the limit', blurb: 'anything costing more than the limit at once' },
   { id: 'speed', label: 'Pause and speed', blurb: 'pause the city or change its speed' },
@@ -118,6 +122,10 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   setPolicy: 'policies',
   setDistrictPolicy: 'policies',
   promise: 'policies',
+  // Festivals (City Life) are the mayor's standing choice, as a policy is. (A beach is painted by anyone,
+  // like a road or a park; what it costs still counts against the host's spending limit.)
+  setFestival: 'policies',
+  setClub: 'policies',
 };
 
 const WORDS: Record<Permission, string> = {
@@ -130,6 +138,12 @@ const WORDS: Record<Permission, string> = {
   war: 'wage war',
   treaties: 'make or answer treaties',
   defence: 'spend on defence',
+};
+
+/** What a command is called where its permission's own words don't say it (City Life). */
+const OWN_WORDS: Partial<Record<Command['type'], string>> = {
+  setFestival: 'choose the festivals',
+  setClub: 'back the team',
 };
 
 /**
@@ -183,7 +197,12 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   )
     return NO_CUSTOM;
   const need = needOf(cmd);
-  if (need && !may(rules, player, need)) return `The host hasn't let you ${WORDS[need]}`;
+  if (need && !may(rules, player, need))
+    return `The host hasn't let you ${OWN_WORDS[cmd.type] ?? WORDS[need]}`;
+  // Sand doesn't remember who laid it (City Life): who may not bulldoze the others' work leaves it all, and
+  // takes their own up with undo.
+  if (cmd.type === 'paintBeach' && !cmd.on && !may(rules, player, 'bulldoze'))
+    return `The host hasn't let you take up the beach. Undo takes back your own`;
   if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;

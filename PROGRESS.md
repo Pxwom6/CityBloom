@@ -73,6 +73,98 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## City Life (December 2026)
+The next content update, six features the owner picked. Branch `city-life`, on top of the polish update; one pull request
+into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how the work was split
+`docs/plans/city-life-parts.md`, reasons in `docs/DECISIONS.md`, "City Life". Save version 35, protocol 10.
+
+- [x] 1 Residents with names: meet anyone in the street or at home; follow six, each with a diary
+- [x] 2 The town newspaper: an issue a month of what really happened, with a picture, to share
+- [x] 3 Festivals and match days: six celebrations to choose, a club with a season of its own
+- [x] 4 Life on the water: ferries, a beach to paint, a marina, a fishing pier, boats
+- [x] 5 The sticker book: 69 drawn stickers on 12 pages, and 21 looks they unlock
+- [x] 6 Two new lands: Islands and Desert (a well by the highway, flash floods), a tropical and an arid climate
+- [x] Joined up: the paper, the diaries, the stickers and the tips speak of each other; a Learn lesson, "City life"
+- [x] Friends, the weekly challenge, speed, balance and phones checked as a whole; the code read by somebody new; played
+  by fresh eyes on a phone
+- [x] Played by fresh eyes on a laptop too (about 30 faults, all fixed but five small ones)
+- [x] An island joined only by a ferry grows: people and vans cross, as many as the boats have room for
+- [x] A city can be renamed (the City panel); there had never been a way
+
+**Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
+from then the new lands join in.
+
+**The last round** (23 and 24 December: seven agents, then a second reading by somebody new):
+- [x] The owner's phone: what is built is put down, a lit choice pressed again too; a held button says what a building does;
+  sliders with − and +; smaller cards; nothing under the island; a real picture on the Home Screen
+- [x] Safari itself (a simulated iPhone, WebKit): pages left behind no longer pile up, sound starts, taps land where they
+  are made after the phone is turned
+- [x] With mates: one paper a room, the host's looks for everybody, cheers, a way back to a room the phone threw away
+- [x] The new lands played seven times from nothing; piers go on where a street ends, the ferry and the oil well come early
+- [x] A smaller first download; 13 of the 15 small faults left over; homes emptied in the dark fill again
+- [x] The second reading: seven faults, all real, all fixed (`tests/lifeReviewTwo.test.ts`)
+- [x] **A freeze, in the live game too:** a street built, split or bulldozed in the four ticks while people are matched to
+  work could stop the city for a month or more, unable to save (411 of 1,350 tries made to hit it; now none, and the other
+  939 come out as they did, to the hash)
+- [x] **Three hunts for faults of that kind**, most of them in the live game too, each with a test that fails without
+  its fix (24 December):
+  - The simulation: a fuzzer (`scripts/dev/fuzz.ts`) gives fifty towns random commands of every kind at random moments
+    (about 92,000 so far; the last 17,000 clean). A plough whose depot is cut off, and a road taken up in the middle of a
+    round under a heavy-traffic ban, stopped a city. Undo gave a road's old ids out again, paid back only the first
+    stage of a big project, and left a house burning for ever
+  - Saves and rooms: "Saved" is said once the browser has really kept it. Two copies of a city no longer come apart over
+    noise, routes, plough depots and a disaster's comeback. An online room that slept through a pause stamped what
+    everybody did next behind their games, so that nothing happened; a region that slept lost treaty terms and most
+    of its fair clock
+  - Pages: a city that stops says so, with a way back; a frame or a panel that can't be drawn no longer takes the rest with
+    it; dead connections are noticed within 40 seconds; the problem icons no longer fill the graphics chip
+
+**Performance** (the live version and this one back to back, the owner's Mac; ms):
+
+| | live | City Life |
+| --- | --- | --- |
+| 100,000 sim, month 6, average tick (two runs) | 0.247, 0.240 | 0.247, 0.269 |
+| Worst tick | 14.5, 15.5 | 15.5, 15.5 |
+| The same with the three hunts in, beside City Life without them (24 December, a busy Mac) | 0.300, 0.277 | 0.271, 0.261 |
+| High: overview / city / street (22 December) | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
+| Phone: overview / city / street (22 December) | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
+| 20,000 town's memory on a phone (budget 700 MB) | 447 MB | 437 MB, 507 with everything in it |
+| Before the main menu, gzipped | 1,844 KB | 1,706 KB, then 142 before a city and 163 behind it |
+
+A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.34. What a scene adds at High (budget
+0.5) and on Phone: beach 0.24 and 0.08, New Year 0.19 and 0.07, cup final 0.18 and 0.12, street fair 0.18 and 0.08, a
+match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
+or more piers took up to 33 ms (15 wanted), and the quicker search was not shown to meet it.
+
+**Balance** (careful mayor, 20 years, seed `balance`): River 55,317 residents, $1.24M, 72 % (59,592 and $1.14M on the live
+version); Islands 21,904, $1.56M, 80 %; Desert 38,881, $1.20M, 78 %. One river city says little: the three hunts' fixes moved
+twelve of them by -14 to +15 %, and by -1.1 % on average (give or take 2.3). All six festivals held big cost a 23,000 town
+about $3,200 a month of its $115,000.
+
+**Tests on the finished code:** the owner's Mac, 24 December 2026, with the three hunts in.
+- Unit: 3,141 tests in 335 files pass, 1 skipped.
+- Browser, on the GPU: 121 of 121 sets (376 tests), at the first try. In software, before the hunts, a spread of 21 sets
+  (the Mac was busy with seven other jobs): 18 pass at once. Festivals passes run again as it was. The seaside's test
+  now waits for the bathers to be gone from the picture and taps again if a slow page took a tap for a press; the
+  newspaper's longest test has ten minutes instead of five. Both then pass whole.
+- The relay's timing tests: 26 of 26 (one raced the clock on a busy Mac: it takes the next match now).
+- City Life's playthrough (`life-finale`), all three parts: a laptop and a phone both ways up.
+- Cross-browser: Chromium and WebKit give Node's hash on the Mac, and Firefox on GitHub.
+- WebKit, Safari's engine: a city that stops and its way back, the first hour, autosaves, the lobby, and an online race with
+  its rematches. Tests that send fingers through Chromium's own tools can't run there.
+- The weekly challenge's weeks 56 to 107: 52 of 52 won, 52 of 52 replayed to the same hash.
+
+**Known and left:**
+- If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` first (see below).
+- The highway town on Tough in the desert is slow to start; building a clinic and a fire station when asked evens it out.
+- A renamed city's battle reports keep the founding name. A crime the police miss is never gone back to.
+- War models aren't fetched again on a page where their download failed. A shared city's autosave made in the middle of a
+  round of matching can be a few hundred dollars out. Somebody joining at the very moment a room restarts is told to try again.
+- A page hidden for an hour and then come back to has only been tested in Node.
+- By mouse in WebKit the island spec ends at 991 residents, where it wants 1,000: read as the spec's margin.
+- The owner has played it on an iPhone; what came after that was tried only in the simulator. Not tried anywhere: Safari
+  with its bars hidden and several tabs open, then turned; a timelapse in a private tab.
+
 ## Fit and finish (the polish update, December 2026)
 The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the map picker and every
 menu that needs it done again. Branch `polish` (from `main` at PR #27's merge), one pull request into `main`, which the

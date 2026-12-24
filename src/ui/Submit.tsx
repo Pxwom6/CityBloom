@@ -27,6 +27,7 @@ import {
   IconWrench,
 } from './menus/challengeIcons';
 import { Choices, Empty, Field, MenuScreen, Section, Tabs, Toggle } from './menus/kit';
+import { goTo } from '../client/goTo';
 
 type Tab = 'send' | 'mine' | 'accepted';
 
@@ -375,7 +376,7 @@ function SendForm(p: {
             class="mbtn primary"
             data-testid="submit-workshop"
             onClick={() => {
-              if (game.mode === 'menu') location.href = `${location.pathname}?workshop=1`;
+              if (game.mode === 'menu') goTo(`${location.pathname}?workshop=1`);
               else {
                 game.resume();
                 game.openWorkshop();

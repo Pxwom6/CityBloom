@@ -27,7 +27,14 @@ export type SoundName =
   | 'atomTick'
   | 'atomBlast'
   | 'atomWind'
-  | 'atomStopped';
+  | 'atomStopped'
+  | 'firework'
+  | 'fireworkCrackle'
+  | 'fairBand'
+  | 'matchCrowd'
+  | 'matchCheer'
+  | 'matchGroan'
+  | 'matchWhistle';
 
 /**
  * Sound-effect recipes, all synthesised. `v` (0–1) varies pitch a little so repeats don't grate.
@@ -417,6 +424,161 @@ export const SOUNDS: Record<
         attack: 0.01,
         dur: 1.9,
       });
+    return end;
+  },
+
+  /** City Life: a rocket bursting high over the park: a dull thump, and the air after it. */
+  firework: (ctx, out, t, v) => {
+    burst(ctx, out, t, { f0: 1500 + v * 500, q: 0.7, gain: 0.1, dur: 0.07 });
+    tone(ctx, out, t, { f0: 105 + v * 35, f1: 42, gain: 0.3, dur: 0.34 });
+    return burst(ctx, out, t + 0.02, {
+      colour: 'brown',
+      filter: 'lowpass',
+      f0: 900,
+      f1: 120,
+      gain: 0.3,
+      dur: 0.85 + v * 0.3,
+    });
+  },
+
+  /** City Life: a shell that crackles out: a softer thump, then a handful of sparks one after another. */
+  fireworkCrackle: (ctx, out, t, v) => {
+    tone(ctx, out, t, { f0: 95 + v * 25, f1: 45, gain: 0.24, dur: 0.3 });
+    burst(ctx, out, t, { colour: 'brown', filter: 'lowpass', f0: 700, f1: 120, gain: 0.22, dur: 0.6 });
+    let end = t;
+    for (let k = 0; k < 14; k++) {
+      const at = t + 0.45 + k * 0.07 + ((k * 0.618 + v) % 1) * 0.06;
+      end = burst(ctx, out, at, {
+        f0: 3200 + ((k * 971) % 1900),
+        q: 3,
+        gain: 0.055 * (1 - k / 18),
+        dur: 0.03,
+      });
+    }
+    return end;
+  },
+
+  /**
+   * City Life: the band at a festival, two bars of a tune of the game's own on a squeeze-box and a bass
+   * drum (one of the four songs they know; `v` says which way round it is played).
+   */
+  fairBand: (ctx, out, t, v) => {
+    const beat = 0.29;
+    const tunes = [
+      [0, 4, 7, 4, 9, 7, 4, 2, 0, 4, 7, 12, 11, 7, 7, -1],
+      [7, 7, 9, 7, 4, 0, 2, 4, 5, 5, 7, 5, 2, -1, 0, -1],
+      [12, 11, 9, 7, 9, 7, 5, 4, 5, 4, 2, 0, 2, 4, 0, -1],
+      [0, 0, 7, 7, 9, 9, 7, -1, 5, 5, 4, 4, 2, 2, 0, -1],
+    ];
+    const tune = tunes[Math.min(3, Math.floor(v * 4))]!;
+    const note = (semis: number, base = 392) => base * 2 ** (semis / 12);
+    let end = t;
+    for (const [i, n] of tune.entries()) {
+      const at = t + i * beat;
+      if (n >= 0) {
+        for (const [d, g] of [
+          [1, 0.034],
+          [1.006, 0.028],
+        ] as const)
+          end = tone(ctx, out, at, {
+            type: 'square',
+            f0: note(n) * d,
+            gain: g,
+            attack: 0.02,
+            dur: beat * 1.05,
+            lp: 1500,
+          });
+      }
+      if (i % 4 === 0) tone(ctx, out, at, { f0: 92, f1: 48, gain: 0.16, dur: 0.16 });
+      if (i % 4 === 2) {
+        burst(ctx, out, at, { f0: 5200, q: 1, gain: 0.03, dur: 0.05 });
+        tone(ctx, out, at, { type: 'triangle', f0: note(i % 8 === 2 ? 0 : 5, 196), gain: 0.06, dur: 0.2 });
+      }
+    }
+    return end;
+  },
+
+  /** City Life: a full ground between goals: the murmur of it, swelling and falling away. */
+  matchCrowd: (ctx, out, t, v) => {
+    burst(ctx, out, t, {
+      colour: 'pink',
+      f0: 480 + v * 120,
+      f1: 620,
+      q: 0.7,
+      gain: 0.17,
+      attack: 1.6,
+      dur: 5.4,
+    });
+    return burst(ctx, out, t + 0.4, { colour: 'pink', f0: 950, q: 1.4, gain: 0.035, attack: 1.9, dur: 4.8 });
+  },
+
+  /** City Life: the city's team has scored: the whole ground at once. */
+  matchCheer: (ctx, out, t, v) => {
+    burst(ctx, out, t, {
+      colour: 'pink',
+      f0: 620,
+      f1: 1150 + v * 150,
+      q: 0.6,
+      gain: 0.75,
+      attack: 0.12,
+      dur: 3.1,
+    });
+    burst(ctx, out, t + 0.05, {
+      colour: 'pink',
+      f0: 1700,
+      f1: 1300,
+      q: 1.1,
+      gain: 0.3,
+      attack: 0.2,
+      dur: 2.4,
+    });
+    let end = t;
+    for (let k = 0; k < 5; k++)
+      end = tone(ctx, out, t + 0.1 + k * 0.13, {
+        type: 'triangle',
+        f0: 540 + ((k * 197 + v * 90) % 260),
+        f1: 700 + ((k * 131) % 180),
+        gain: 0.022,
+        attack: 0.12,
+        dur: 0.9,
+        lp: 1800,
+      });
+    return end + 1;
+  },
+
+  /** City Life: the visitors have: a long breath out. */
+  matchGroan: (ctx, out, t, v) => {
+    tone(ctx, out, t, {
+      type: 'triangle',
+      f0: 250 + v * 20,
+      f1: 150,
+      gain: 0.05,
+      attack: 0.12,
+      dur: 1.3,
+      lp: 700,
+    });
+    return burst(ctx, out, t, {
+      colour: 'pink',
+      f0: 560,
+      f1: 260,
+      q: 0.8,
+      gain: 0.4,
+      attack: 0.15,
+      dur: 1.7,
+    });
+  },
+
+  /** City Life: the referee's whistle, with its pea. */
+  matchWhistle: (ctx, out, t, v) => {
+    let end = t;
+    for (let k = 0; k < 9; k++)
+      end = tone(ctx, out, t + k * 0.045, {
+        f0: (k % 2 ? 2350 : 2520) + v * 60,
+        gain: 0.05,
+        attack: 0.008,
+        dur: 0.07,
+      });
+    burst(ctx, out, t, { f0: 2450, q: 8, gain: 0.05, dur: 0.42 });
     return end;
   },
 };

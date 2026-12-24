@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { TRANSIT } from '../src/data/balance';
 import { buildTownViaApi, openGame, shot, watchErrors } from './helpers';
-import { frames, settledHint, state } from './ui';
+import { choose, frames, settledHint, state } from './ui';
 
 /**
  * P12 (check first): bus stops refused on the road. Reproduced for bridges: the cursor's ground
@@ -41,7 +41,7 @@ test('P12: a click on a bridge deck puts a bus stop on the bridge, at street, cl
   expect(bridge.ok).toBe(true);
   expect(await page.evaluate((b) => window.__game!.heightAt(b.x, b.z), bridge)).toBeLessThan(0.6);
   await page.getByTestId('tool-transit').click();
-  await page.getByTestId('place-busstop').click();
+  await choose(page, 'place-busstop');
   const stops = () => page.evaluate(() => window.__game!.getTransit().stops);
   const place = async (
     x: number,

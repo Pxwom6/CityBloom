@@ -1,6 +1,6 @@
 import { isPhone, type Game, type MenuSub } from '../../game';
-import type { ComponentChildren, JSX } from 'preact';
-import { ChallengeMenuCard, weekName } from '../Challenge';
+import type { ComponentChild, ComponentChildren, JSX } from 'preact';
+import { ChallengeMenuCard, weekName } from './ChallengeCard';
 import { formatInvite, INVITE_INPUT_MAX, inviteProblem, parseInvite } from '../../../relay/protocol';
 import {
   IconAlert,
@@ -22,6 +22,7 @@ import { useGame, useGameUpdates } from '../hooks';
 import { REPORTS_NOTICE } from '../../client/reports';
 import { slotPicture } from '../../client/cityPicture';
 import type { SlotInfo } from '../../client/saves';
+import { lastRoom } from '../../client/lastRoom';
 import { formatMonth } from '../../sim/time';
 import { MenuScreen, type Tint } from './kit';
 import {
@@ -34,6 +35,7 @@ import {
   TownPicture,
 } from './MainMenuArt';
 import { Segmented, ago, openSlot, startTutorialCity, useSlots } from './common';
+import { goTo } from '../../client/goTo';
 
 /** Where each sub-menu sits in the browser's history, so a phone's back gesture closes it. */
 const MENU_STATE = 'citybloomMenu';
@@ -122,8 +124,8 @@ function JoinWithCode() {
     const why = inviteProblem(inv);
     if (why) return setProblem(kind === 'city' ? why : why.replace('a room', `a ${kind}`));
     const invite = formatInvite(inv!);
-    if (kind === 'city') location.href = `${location.pathname}?join=${invite}`;
-    else if (kind === 'match') location.href = `${location.pathname}?match=${invite}`;
+    if (kind === 'city') goTo(`${location.pathname}?join=${invite}`);
+    else if (kind === 'match') goTo(`${location.pathname}?match=${invite}`);
     else {
       game.pendingRegion = invite;
       game.openScreen('friends');
@@ -290,6 +292,8 @@ export function MainMenu() {
   const game = useGameUpdates(500);
   const [slots] = useSlots();
   const latest = slots?.[0];
+  // The friends' city this browser was in, still there: Continue would open a copy of it to play alone.
+  const [room] = useState(() => lastRoom());
   const fresh = slots !== null && slots.length === 0;
   const sub = game.menuSub;
   const [installing, setInstalling] = useState(false);
@@ -441,7 +445,7 @@ export function MainMenu() {
                   note="Make your own in the Workshop"
                   testid="main-buildings"
                   hint="Make a building of your own in the Workshop, then try it in a small town that isn’t saved"
-                  go={() => (location.href = `${location.pathname}?workshop=1`)}
+                  go={() => goTo(`${location.pathname}?workshop=1`)}
                 />
                 <Way
                   icon={IconTerrain}
@@ -456,6 +460,19 @@ export function MainMenu() {
         </MenuScreen>
       ) : (
         <nav class="mm-top" data-testid="main-top" aria-label="Main menu">
+          {room && (
+            <button
+              class="mm-tutorial mm-room"
+              data-testid="main-room"
+              onClick={() => goTo(`${location.pathname}?join=${room.invite}`)}
+            >
+              <IconFriends />
+              <span>
+                {room.host ? `${room.host}’s room: ` : 'Your room: '}
+                <b>Back to {room.city}</b>
+              </span>
+            </button>
+          )}
           {latest && <ContinueCard s={latest} />}
           <Place to="play" wide={fresh} />
           {fresh && (
@@ -470,7 +487,7 @@ export function MainMenu() {
           <Place to="create" />
         </nav>
       )}
-      <ReportsNotice />
+      <ReportsNotice then={fresh && !sub && game.install.apart ? <ApartNotice /> : null} />
       {!sub && <ChallengeMenuCard />}
       <footer class="mm-foot" data-testid="shell-foot">
         <InstallSteps open={installing} />
@@ -502,20 +519,41 @@ export function MainMenu() {
 
 /**
  * The one sentence about crash reports (M41), shown the first time the main menu opens after the
- * update that brought them (and to every new player once): what is sent, and where the switch is.
+ * update that brought them (and to every new player once): what is sent, and where the switch is. `then` has
+ * its place once it is read.
  */
-function ReportsNotice() {
+function ReportsNotice(p: { then: ComponentChild }) {
   const game = useGame();
   const [shown] = useState(() => !game.settings.reportsNotice);
   const [open, setOpen] = useState(shown);
   useEffect(() => {
     if (shown) game.updateSettings({ reportsNotice: true });
   }, []);
-  if (!open) return null;
+  if (!open) return <>{p.then}</>;
   return (
     <div class="mm-notice" data-testid="reports-notice">
       <p>{REPORTS_NOTICE}</p>
       <button data-testid="reports-notice-ok" onClick={() => setOpen(false)}>
+        OK
+      </button>
+    </div>
+  );
+}
+
+/**
+ * In Safari's installed app with nothing saved: a player who made a city before installing sees a menu without
+ * it, and thinks it gone. It goes for good with the first city here.
+ */
+function ApartNotice() {
+  const [open, setOpen] = useState(true);
+  if (!open) return null;
+  return (
+    <div class="mm-notice" data-testid="apart-notice">
+      <p>
+        <b>Made a city in Safari?</b> It’s safe, and still there: apps keep their own. Export it from Safari’s
+        Load city, then Import it from this one.
+      </p>
+      <button data-testid="apart-notice-ok" onClick={() => setOpen(false)}>
         OK
       </button>
     </div>

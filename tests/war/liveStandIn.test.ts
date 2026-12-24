@@ -79,7 +79,9 @@ function fought(orders: StampedOrder[]): { hits: Map<number, number>; wreck: num
 }
 
 beforeAll(() => {
-  const { ada, sam } = liveWorld();
+  // (A Sam whose city has a civic building wrecked well into the battle; 'sam-live' has none any more, since
+  // homes emptied in the dark are lived in again.)
+  const { ada, sam } = liveWorld(['ada-live', 'samford']);
   const sent = sendAgainst(ada.sim, 2);
   const call: LiveCall = { id: `exp-test-${sent.id}`, from: 1, force: sent.force };
   samSave = sam.sim.save();

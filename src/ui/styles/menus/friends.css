@@ -342,7 +342,8 @@
   padding-block: 0.3rem;
 }
 .match-lands .mpicks {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 /* The land fills its card, its name on a label in the corner: four alike green tiles in a wide sky said
    nothing about which is which. */
@@ -566,17 +567,16 @@
 /* (The words keep to the left, the scraps to the strip beside them: small white words over coloured
    scraps were hard to read.) */
 .match-results.won .mscreen-title {
-  --strip: 36%;
-  padding-right: var(--strip);
+  padding-right: 40%;
 }
-.confetti {
+.match-confetti {
   position: absolute;
   inset: 0 0 0 auto;
   width: 38%;
   z-index: -1;
   overflow: hidden;
 }
-.confetti i {
+.match-confetti i {
   position: absolute;
   top: var(--top);
   left: calc(0.35rem + var(--at) * (100% - 1.2rem));
@@ -585,12 +585,12 @@
   border-radius: 2px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
   transform: rotate(var(--turn));
-  animation: confetti-fall 1.9s ease-in var(--wait) both;
+  animation: match-scrap-falls 1.9s ease-in var(--wait) both;
 }
-.confetti .stays {
-  animation: confetti-land 1.1s var(--ease-out) var(--wait) backwards;
+.match-confetti .stays {
+  animation: match-scrap-lands 1.1s var(--ease-out) var(--wait) backwards;
 }
-@keyframes confetti-fall {
+@keyframes match-scrap-falls {
   from {
     transform: translateY(-7rem) rotate(calc(var(--turn) + 400deg));
   }
@@ -602,7 +602,7 @@
     transform: translateY(6rem) rotate(var(--turn));
   }
 }
-@keyframes confetti-land {
+@keyframes match-scrap-lands {
   from {
     opacity: 0;
     transform: translateY(-7rem) rotate(calc(var(--turn) + 300deg));
@@ -1088,21 +1088,41 @@
   width: 100%;
 }
 #ui[data-phone] .match-lands .mpicks {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0 calc(var(--space-3) * -1);
-  padding: 4px var(--space-3) 6px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  touch-action: pan-x pan-y;
+  gap: 0.5rem;
 }
-#ui[data-phone] .match-lands .mpick {
-  flex: 0 0 8.6rem;
-  scroll-snap-align: center;
+#ui[data-phone] .match-lands .mpick-text {
+  left: 0.3rem;
+  bottom: 0.3rem;
+  max-width: calc(100% - 0.6rem);
+  padding-inline: 0.45rem;
+}
+#ui[data-phone] .match-lands .mpick-text strong {
+  font-size: var(--font-size-sm);
+}
+/* (As the new city's: whole names on a small phone, and most of the picture.) */
+@media (max-width: 374px), (orientation: landscape) and (max-width: 640px) {
+  #ui[data-phone] .match-lands .mpick-text {
+    left: 0.2rem;
+    bottom: 0.2rem;
+    max-width: calc(100% - 0.4rem);
+    padding: 0.12rem 0.35rem 0.16rem;
+  }
+  #ui[data-phone] .match-lands .mpick-text strong {
+    font-size: 0.7rem;
+    line-height: 1.12;
+  }
+}
+#ui[data-phone] .match-lands .mpick-tick {
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 1.35rem;
+  height: 1.35rem;
 }
 #ui[data-phone] .match-lands .mpick-pic {
   aspect-ratio: 16 / 10;
+}
+#ui[data-phone][data-orient='landscape'] .match-lands .mpicks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 /* Sideways: the choices on the left, what they need on the right. */
 #ui[data-phone][data-orient='landscape'] .friends-screen .mscreen-body {
@@ -1223,12 +1243,12 @@
   font-size: 1.5rem;
 }
 #ui[data-phone][data-orient='portrait'] .match-results.won .mscreen-title {
-  padding-right: 3.2rem;
+  padding-right: 4.4rem;
 }
-#ui[data-phone][data-orient='portrait'] .confetti {
+#ui[data-phone][data-orient='portrait'] .match-confetti {
   width: 4.2rem;
 }
-#ui[data-phone][data-orient='portrait'] .confetti i:nth-child(3n) {
+#ui[data-phone][data-orient='portrait'] .match-confetti i:nth-child(3n) {
   display: none;
 }
 #ui[data-phone][data-orient='portrait'] .match-results .mscreen-foot {
@@ -1329,11 +1349,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .friends-panel,
-  .confetti .stays,
+  .match-confetti .stays,
   .match-countdown b {
     animation: none;
   }
-  .confetti i:not(.stays) {
+  .match-confetti i:not(.stays) {
     display: none;
   }
 }

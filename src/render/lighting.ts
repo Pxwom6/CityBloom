@@ -12,6 +12,7 @@ import {
 } from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { smoothstep } from '../sim/terrain/noise';
+import type { LandLook } from './landLook';
 import { CitySunShadow } from './sunShadow';
 import './lightChunks';
 
@@ -195,6 +196,9 @@ const REF_GROUND = new Color('#8c7d5c');
 const SUNRISE = 6.0;
 const SUNSET = 19.2;
 
+/** How near `hour` is to the sun's rising or setting at `at`, 0 to 1. */
+const lowSun = (hour: number, at: number) => smoothstep(0, 1, 1 - Math.abs(hour - at) / 1.4);
+
 /** Sky dome, sun/moon, hemisphere light and fog, all driven by the time of day. */
 export class Lighting {
   /** The sun (or moon): its shadows in two cascades fitted to the ground in view (M26). */
@@ -214,6 +218,8 @@ export class Lighting {
   light = 1;
   /** 0..1 how near the sun is to rising or setting (the golden and blue hours). */
   low = 0;
+  /** The land's own leaning of the sky, the sun and the bounced light (City Life; null: as drawn). */
+  land: LandLook['light'] = null;
   private skyMat: ShaderMaterial;
   private cA = new Color();
   private cB = new Color();
@@ -268,7 +274,11 @@ export class Lighting {
           float side = max(dot(normalize(vec3(d.x, 0.0, d.z)), sd), 0.0);
           col += uSunColor * uLow * pow(side, 3.0) * pow(1.0 - up, 5.0) * 0.35;
           vec3 cell = floor(d * 300.0);
-          float star = step(0.9975, hash(cell)) * uNight * uClear * smoothstep(0.05, 0.3, d.y);
+          // Round, and few of them bright: as whole cells they were white squares, and read as snow.
+          float lot = hash(cell);
+          float off = length(d - normalize(cell + 0.5)) * 300.0;
+          float star = step(0.9975, lot) * (1.0 - smoothstep(0.16, 0.44, off)) * (0.35 + 0.65 * fract(lot * 6400.0));
+          star *= uNight * uClear * smoothstep(0.05, 0.3, d.y);
           col += vec3(star);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
@@ -314,6 +324,23 @@ export class Lighting {
       1 - smoothstep(SUNRISE - 0.4, SUNRISE + 1.2, hour) + smoothstep(SUNSET - 1.0, SUNSET + 0.8, hour);
     this.night = Math.min(1, Math.max(0, this.night));
     this.light = 1 - this.night * 0.75;
+    if (this.land) {
+      // By day only, and less at a low sun: dawn, dusk and the night are the same over every land.
+      const L = this.land;
+      const low = Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9));
+      const day = (1 - this.night) * (1 - 0.7 * low);
+      this.zenith.lerp(L.zenith, L.lean * day);
+      this.horizon.lerp(L.horizon, L.lean * day);
+      this.sunColor.lerp(L.sun, L.sunLean * day);
+      // Ground as warm as the light on it went to mud at a low sun: there the sun pales and the sky cools.
+      const pale = L.pale * low * (1 - this.night);
+      if (pale > 0) {
+        this.sunColor.lerp(this.cA.set('#ffe4c4'), 0.6 * pale);
+        this.hemi.color.lerp(this.cB.set('#bcd0f2'), 0.7 * pale);
+        this.hemi.intensity *= 1 + 0.22 * pale;
+      }
+      this.sun.color.copy(this.sunColor);
+    }
     const u = this.skyMat.uniforms;
     u.uZenith!.value.copy(this.zenith);
     u.uHorizon!.value.copy(this.horizon);
@@ -321,8 +348,7 @@ export class Lighting {
     u.uSunColor!.value.copy(this.sunColor);
     u.uNight!.value = this.night;
     // How low the sun is: the glow round it on the horizon, from the blue hour to the golden.
-    const low = (h: number) => smoothstep(0, 1, 1 - Math.abs(hour - h) / 1.4);
-    this.low = Math.max(low(6.2), low(18.9));
+    this.low = Math.max(lowSun(hour, 6.2), lowSun(hour, 18.9));
     u.uLow!.value = this.low;
     this.setFog();
   }
@@ -378,7 +404,8 @@ export class Lighting {
    */
   groundBounce(season: readonly number[], snow: number): void {
     const c = this.cA.setRGB(0, 0, 0);
-    GROUNDS.forEach((g, i) => c.add(this.cB.copy(g).multiplyScalar(season[i] ?? 0)));
+    if (this.land) c.copy(this.land.bounce);
+    else GROUNDS.forEach((g, i) => c.add(this.cB.copy(g).multiplyScalar(season[i] ?? 0)));
     c.lerp(SNOW_GROUND, Math.min(1, Math.max(0, snow)));
     // Relative to the brown the keyframes were drawn with.
     this.hemi.groundColor.multiply(

@@ -1,0 +1,610 @@
+/* The newsstand and the paper itself (City Life, feature 2): every rule under `.paper-…`. */
+
+/* A front page wants a page's width: the panel is wider than its neighbours where there is room. */
+.life.panel[data-testid='paper-panel'] {
+  width: 35rem;
+}
+#ui[data-phone][data-orient='portrait'] .life.panel[data-testid='paper-panel'] {
+  width: auto;
+}
+#ui[data-phone][data-orient='landscape'] .life.panel[data-testid='paper-panel'] {
+  width: var(--side-sheet);
+}
+/* (A lesson's card beside it: it is wider than the panels the card usually stands by.) */
+#ui:is([data-width='m'], [data-width='l']):has([data-testid='paper-panel']) .guide.beside-panel {
+  left: calc(35rem + 2 * var(--space-3));
+}
+#ui:is([data-width='m'], [data-width='l']):has(aside.life.panel[data-testid='paper-panel']) .battle-bar {
+  left: calc(35rem + 2 * var(--space-3));
+  max-width: min(36rem, calc(100vw - 35rem - 3 * var(--space-3)));
+}
+#ui[data-phone][data-orient='landscape']:has([data-testid='paper-panel']) {
+  --side-sheet: min(calc(30rem + var(--safe-right)), 62vw);
+}
+.paper-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* (Small white words want a darker button than the game's blue.) */
+.paper-bar .btn.active {
+  border-color: var(--tint-deep);
+  background: var(--tint);
+}
+@media (hover: hover) {
+  .paper-bar .btn.active:hover:not(:disabled) {
+    background: var(--tint-deep);
+  }
+}
+.paper-which {
+  min-width: 5.5rem;
+  text-align: center;
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+.paper-space {
+  flex: 1;
+}
+.paper-shared {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: var(--space-2) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.paper-shared .player-dot {
+  flex: none;
+}
+.paper-bar .btn {
+  white-space: nowrap;
+}
+/* (A small phone: Share ran off the side of the panel, and on an iPhone SE "Show me" took two lines.) */
+@media (max-width: 389px), (orientation: landscape) and (max-width: 640px) {
+  #ui[data-phone] .paper-bar {
+    gap: 0.35rem;
+  }
+  #ui[data-phone] .paper-bar .btn:not(.icon) {
+    padding-inline: 0.65rem;
+  }
+  #ui[data-phone] .paper-which {
+    min-width: 0;
+  }
+  #ui[data-phone] .paper-which-more {
+    display: none;
+  }
+}
+
+/* ——— The page ——— */
+.paper-page {
+  --paper: #f6f0e1;
+  --ink: #221d17;
+  --ink-soft: #5b5146;
+  --rule: #9d9280;
+  --face: Georgia, 'Times New Roman', 'Noto Serif', serif;
+  --face-head: 'Times New Roman', Times, 'Noto Serif', Georgia, serif;
+  --face-name: Didot, 'Bodoni 72', 'Playfair Display', 'Times New Roman', 'Noto Serif', serif;
+  container-type: inline-size;
+  flex: none;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid rgba(60, 48, 30, 0.25);
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow:
+    0 0 2.2rem rgba(90, 70, 30, 0.13) inset,
+    3px 4px 0 -1px #e9e0cb,
+    3px 4px 0 0 rgba(60, 48, 30, 0.22),
+    var(--shadow-md);
+  color: var(--ink);
+  font-family: var(--face);
+  font-size: 0.875rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.paper-page :is(h2, h3, h4, p, dl, dd, figure, blockquote) {
+  margin: 0;
+}
+.paper-ears,
+.paper-date {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.paper-ears .paper-motto {
+  font-style: italic;
+  text-align: center;
+}
+/* (On a page too narrow for all three they broke into two lines each.) */
+@container (max-width: 19rem) {
+  .paper-ears .paper-motto {
+    display: none;
+  }
+}
+.life.panel .paper-page .paper-name {
+  padding: 0.1em 0 0.12em;
+  text-align: center;
+  font-family: var(--face-name);
+  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+@supports (width: 1cqi) {
+  .life.panel .paper-page .paper-name {
+    font-size: min(3.1rem, calc(178cqi / var(--letters)));
+    white-space: nowrap;
+  }
+}
+/* A long name on a narrow page goes on two lines, rather than on one nobody can read across a room. */
+@container (max-width: 27rem) {
+  .life.panel .paper-page .paper-name.long {
+    font-size: 1.45rem;
+    font-size: min(1.7rem, calc(340cqi / (var(--letters) + 8)));
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+.paper-date {
+  padding: 0.2rem 0.1rem;
+  border-block: 1px solid var(--ink);
+  border-top-width: 3px;
+  border-top-style: double;
+}
+.paper-headline {
+  padding: 0.45rem 0 0.5rem;
+  text-align: center;
+  font-family: var(--face-head);
+  font-weight: 700;
+  font-size: 1.9rem;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.paper-picture {
+  display: flex;
+  flex-direction: column;
+}
+.paper-print {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 5 / 3;
+  background: #d9cfb9;
+}
+.paper-print img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Printed, not shown on a screen: a little less colour, and the paper's warmth through it. */
+  filter: saturate(0.9) contrast(1.03) brightness(1.06) sepia(0.1);
+}
+.paper-page.solemn .paper-print img {
+  filter: grayscale(1) contrast(1.02) sepia(0.12);
+}
+.paper-page figcaption {
+  padding: 0.25rem 0.1rem 0;
+  font-style: italic;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.paper-nopicture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-3);
+  text-align: center;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.paper-nopicture svg {
+  width: 45%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.paper-lead {
+  padding: 0.55rem 0 0.7rem;
+  font-size: 0.95rem;
+}
+.paper-lead p + p {
+  margin-top: 0.4em;
+}
+.paper-stories {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.65rem 0 0.75rem;
+  border-top: 1px solid var(--ink);
+}
+.paper-story h4 {
+  margin-bottom: 0.2rem;
+  font-family: var(--face-head);
+  font-weight: 700;
+  font-size: 1.12rem;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.paper-story + .paper-story {
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--rule);
+}
+.paper-foot {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.7rem;
+  border-top: 3px double var(--ink);
+}
+.paper-box > h4 {
+  margin-bottom: 0.3rem;
+  font-family: var(--face);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.09em;
+  font-size: 1rem;
+  line-height: 1;
+}
+.paper-sky {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem !important;
+  font-size: 1.05rem;
+}
+.paper-sky svg {
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.paper-letters blockquote + blockquote {
+  margin-top: 0.55rem;
+}
+.paper-letters cite {
+  display: block;
+  text-align: right;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.paper-ads p {
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--rule);
+}
+.paper-ads p + p {
+  margin-top: -1px;
+}
+.paper-figures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.8rem !important;
+  padding: 0.5rem 0;
+  border-block: 1px solid var(--ink);
+}
+.paper-figures > div {
+  display: flex;
+  flex-direction: column;
+}
+.paper-figures dt {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+.paper-figures dd {
+  font-weight: 700;
+}
+.paper-correction {
+  padding-top: 0.55rem;
+  font-size: 0.8125rem;
+}
+/* Columns, where the page is wide enough for them. */
+@container (min-width: 27rem) {
+  .paper-headline {
+    font-size: 2.5rem;
+  }
+  .broadsheet .paper-lead,
+  .paper-lead {
+    columns: 2;
+    column-gap: 1.4rem;
+    column-rule: 1px solid var(--rule);
+  }
+  .paper-stories {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 1.4rem;
+  }
+  .paper-stories[data-n='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .paper-stories[data-n='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .paper-story {
+    position: relative;
+  }
+  .paper-story + .paper-story {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .paper-story + .paper-story::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -0.7rem;
+    border-left: 1px solid var(--rule);
+  }
+  .paper-foot {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.5fr) minmax(0, 1.15fr);
+    column-gap: 1.2rem;
+  }
+  .paper-figures {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+}
+
+/* ——— The village's newsletter: typed in the back room, with the picture stuck on ——— */
+.paper-page.newsletter {
+  --paper: #fbf7ea;
+  --ink: #27303a;
+  --ink-soft: #55606c;
+  --rule: #b9bfae;
+  --stamp: #2f6b4f;
+  --face: 'American Typewriter', Rockwell, 'Roboto Slab', 'Courier Prime', Georgia, serif;
+  --face-head: 'American Typewriter', Rockwell, 'Roboto Slab', 'Courier Prime', Georgia, serif;
+  --face-name: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Trebuchet MS', var(--font-family);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.newsletter .paper-name {
+  color: var(--stamp);
+  letter-spacing: 0;
+}
+.newsletter .paper-date {
+  border-block: 2px solid var(--stamp);
+  border-radius: 2px;
+}
+.newsletter .paper-headline {
+  font-size: 1.5rem;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.newsletter .paper-print {
+  border: 0.45rem solid #fff;
+  border-bottom-width: 0.6rem;
+  box-shadow: 0 1px 5px rgba(40, 40, 30, 0.35);
+  background: #fff;
+}
+.newsletter .paper-picture {
+  position: relative;
+  margin: 0.3rem 0.5rem 0.2rem;
+  rotate: -0.8deg;
+}
+/* Two strips of tape. */
+.newsletter .paper-picture::before,
+.newsletter .paper-picture::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -0.45rem;
+  width: 3.4rem;
+  height: 1.05rem;
+  background: rgba(243, 226, 160, 0.78);
+  box-shadow: 0 1px 1px rgba(60, 50, 20, 0.18);
+}
+.newsletter .paper-picture::before {
+  left: -0.7rem;
+  rotate: -32deg;
+}
+.newsletter .paper-picture::after {
+  right: -0.7rem;
+  rotate: 30deg;
+}
+.newsletter .paper-lead {
+  font-size: 0.875rem;
+}
+.newsletter .paper-stories {
+  border-top: 2px dashed var(--rule);
+}
+.newsletter .paper-story h4 {
+  font-size: 1rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.newsletter .paper-foot {
+  border-top: 2px solid var(--stamp);
+}
+.newsletter .paper-box > h4 {
+  color: var(--stamp);
+}
+.newsletter .paper-ads p {
+  border-style: dashed;
+  border-color: #8e9786;
+}
+.newsletter .paper-figures {
+  border-block: 2px dashed var(--rule);
+}
+@container (min-width: 27rem) {
+  .newsletter .paper-headline {
+    font-size: 1.95rem;
+  }
+}
+
+/* ——— The stand ——— */
+/* An issue that waits for its words to download. */
+.paper-held {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  font-size: var(--font-size-sm);
+}
+
+.paper-stand {
+  flex: none;
+  padding-top: var(--space-2);
+}
+.paper-stand h3 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+}
+.paper-covers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-3);
+}
+.paper-cover {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.4rem 0.4rem 0.55rem;
+  border: 1px solid rgba(60, 48, 30, 0.25);
+  border-radius: 3px;
+  background: #f6f0e1;
+  box-shadow: 2px 2px 0 rgba(60, 48, 30, 0.14);
+  color: #221d17;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: translate var(--duration-fast) var(--ease-out);
+}
+.paper-cover.newsletter {
+  background: #fbf7ea;
+}
+.paper-cover.on {
+  border-color: var(--tint-deep);
+  outline: 2px solid var(--tint-deep);
+}
+.paper-cover:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.paper-cover-picture {
+  aspect-ratio: 5 / 3;
+  background: #d9cfb9 center / cover;
+}
+.paper-cover small {
+  padding-top: 0.2rem;
+  font-size: 0.8125rem;
+  color: #5b5146;
+}
+.paper-cover strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-family: 'Times New Roman', Times, 'Noto Serif', Georgia, serif;
+  font-size: 0.95rem;
+  line-height: 1.12;
+}
+.paper-cover.newsletter strong {
+  font-family: 'American Typewriter', Rockwell, 'Roboto Slab', Georgia, serif;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+@media (hover: hover) {
+  .paper-cover:hover {
+    translate: 0 -2px;
+  }
+}
+
+/* ——— An issue is out ——— */
+.guide.paper-notice {
+  display: flex;
+  align-items: center;
+  width: 20rem;
+  padding: 0;
+  background: #f6f0e1;
+  color: #221d17;
+}
+.guide.paper-notice.newsletter {
+  background: #fbf7ea;
+}
+.paper-notice-open {
+  appearance: none;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.paper-notice-fold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: var(--radius-sm);
+  background: #475363;
+  color: #fff;
+  rotate: -6deg;
+}
+.paper-notice-fold svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+.paper-notice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.paper-notice-text small {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: #5b5146;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paper-notice-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-family: Georgia, 'Times New Roman', 'Noto Serif', serif;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+.paper-notice-close {
+  flex: none;
+  align-self: stretch;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+}
+#ui[data-phone] .under-bar .guide.paper-notice {
+  align-self: stretch;
+  width: auto;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar .guide.paper-notice {
+  max-width: 17rem;
+}
+#ui[data-phone] .paper-notice-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+#ui[data-phone] .paper-notice-text strong {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-cover {
+    transition: none;
+  }
+}

@@ -8,8 +8,9 @@
 import type { Command, CommandResult } from '../sim/commands';
 import type { Applied } from '../sim/lockstep';
 import { SPEED_TICKS_PER_SECOND } from '../sim/time';
-import { MAX_CLOCK_STEP } from '../../relay/room';
 import {
+  MAX_CLOCK_STEP,
+  MAX_PAPER,
   PROTOCOL_VERSION,
   type AdminAction,
   type ClientMsg,
@@ -25,6 +26,7 @@ import type { SharedMessage } from '../client/simClient';
 import type { SimDriver } from './driver';
 import { TokenBucket } from '../../relay/limits';
 import { permsOf, setPerms, type Permission } from '../sim/rules';
+import { MATCH } from '../data/match';
 import type { Link } from './link';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
@@ -71,6 +73,8 @@ interface Waiting {
   resolve(r: CommandResult): void;
   /** The room has ordered it: this game's sim will say how it went. */
   ordered: boolean;
+  /** Its number, once the room has ordered it. */
+  seq?: number;
   /** The connection it was sent on has gone. */
   dropped?: true;
   /**
@@ -144,6 +148,8 @@ export class RoomSession {
   /** Lines of chat, as the room takes them (one a second, three at once), a shade slower. */
   private lines: TokenBucket;
   private sums: [number, string][] = [];
+  /** The snapshot this game's city came from (`SnapshotMeta.seq`; -2: none, it made the room). */
+  private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
   private clockAcc = 0;
   private lastClock = 0;
@@ -162,6 +168,8 @@ export class RoomSession {
   /** Where the others are and what they're doing (M31), with when it was heard (ms). */
   readonly presence = new Map<number, Presence & { heard: number }>();
   onPing: ((from: number, at: [number, number]) => void) | null = null;
+  /** A quick reaction from another player, by its place in `MATCH.emotes`. */
+  onCheer: ((from: number, e: number) => void) | null = null;
   /** The room says a player fell out of step (M41: the page files a desync report). */
   onResync: ((m: Extract<RoomMsg, { t: 'resync' }>) => void) | null = null;
   onChange: (() => void) | null = null;
@@ -171,6 +179,9 @@ export class RoomSession {
   /** Players' own models (M46): another page lacks one; a part of one this page asked for. */
   onModelNeed: ((from: number, hash: string) => void) | null = null;
   onModelPart: ((m: ModelPartMsg & { from: number }) => void) | null = null;
+  /** The town's paper (City Life): an issue another page printed, and a page asking for those since a month. */
+  onPaper: ((from: number, data: string) => void) | null = null;
+  onPaperNeed: ((from: number, since: number) => void) | null = null;
 
   constructor(
     private readonly driver: SimDriver,
@@ -256,7 +267,13 @@ export class RoomSession {
         color: this.opts.color,
         ...(this.opts.create && !rejoin ? { create: this.opts.create } : {}),
         ...(rejoin
-          ? { rejoin: { id: this.you, secret: this.secret, seq: this.loadedOnce ? this.lastSeq : -2 } }
+          ? {
+              rejoin: {
+                id: this.you,
+                secret: this.secret,
+                ...(this.loadedOnce ? { seq: this.lastSeq, allow: this.allowed } : { seq: -2 }),
+              },
+            }
           : {}),
       });
     } catch (err) {
@@ -339,6 +356,10 @@ export class RoomSession {
   // ---------------------------------------------------------------- from the room
 
   private async receive(m: RoomMsg): Promise<void> {
+    // Left while messages waited behind a copy being opened: a welcome among them had this player back in the
+    // room with nobody at the page (the city stood still for the others, waiting for them), and a copy took
+    // the place of the city they had just been left with, waiting for a room that would never move it on.
+    if (this.state === 'closed') return;
     switch (m.t) {
       case 'welcome':
         this.you = m.you;
@@ -364,7 +385,10 @@ export class RoomSession {
           if (e.seq > this.lastSeq) this.lastSeq = e.seq;
           const w =
             e.ev.kind === 'cmd' && e.ev.by === this.you ? this.pending.get(e.ev.ref ?? -1) : undefined;
-          if (w) w.ordered = true;
+          if (w) {
+            w.ordered = true;
+            w.seq = e.seq;
+          }
         }
         if (this.missed) {
           // Everything ordered while the line was down is in this message: the rest never arrived.
@@ -382,8 +406,14 @@ export class RoomSession {
         if (!parts) return;
         const snap = decodeSnapshot(parts);
         await this.driver.loadShared(snap, this.you, m.reason === 'resync' || this.loadedOnce);
+        // (`state` may have changed meanwhile, whatever the compiler makes of it.)
+        if ((this.state as string) === 'closed') return this.driver.unshare();
         this.lastSeq = snap.seq;
+        this.copy = snap.seq;
         this.loadedOnce = true;
+        // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
+        // fallen out of step the moment it was back in it.
+        this.sums = [];
         // What was sent before may be in this copy, and then no event of it will follow.
         for (const w of this.pending.values()) {
           w.ordered = false;
@@ -425,11 +455,20 @@ export class RoomSession {
       case 'ping':
         this.onPing?.(m.from, m.at);
         return;
+      case 'cheer':
+        this.onCheer?.(m.from, m.e);
+        return;
       case 'mneed':
         this.onModelNeed?.(m.from, m.hash);
         return;
       case 'mpart':
         this.onModelPart?.(m);
+        return;
+      case 'paper':
+        this.onPaper?.(m.from, m.data);
+        return;
+      case 'pneed':
+        this.onPaperNeed?.(m.from, m.since);
         return;
       case 'ticks':
         for (const [id, tick] of m.ticks) {
@@ -521,7 +560,8 @@ export class RoomSession {
       }
       case 'late':
         // An event for a tick already passed: this game can't agree any more. The hourly checksum
-        // will show it within the hour and the room will resync it.
+        // will show it within the hour and the room will resync it. Nothing here will say how it went.
+        this.settle((w) => (w.seq === m.seq ? `Your game fell out of step ${NO_ANSWER}` : null));
         return;
       case 'monthHashes':
         return;
@@ -552,7 +592,7 @@ export class RoomSession {
     const catching = this.players.some((p) => p.id === this.you && p.joining);
     if (quiet && (this.state === 'joining' || catching) && now - this.lastStatus.at > 2000) {
       this.lastStatus.at = now;
-      this.send({ t: 'status', tick, visible });
+      this.send({ t: 'status', tick, visible, copy: this.copy });
       return;
     }
     if (quiet) {
@@ -564,7 +604,7 @@ export class RoomSession {
     }
     this.lastStatus = { tick, at: now, visible };
     const sums = this.sums.splice(0);
-    this.send({ t: 'status', tick, visible, ...(sums.length ? { sums } : {}) });
+    this.send({ t: 'status', tick, visible, copy: this.copy, ...(sums.length ? { sums } : {}) });
   }
 
   /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */
@@ -655,6 +695,16 @@ export class RoomSession {
     this.send({ t: 'speed', speed });
   }
 
+  private cheeredAt = -Infinity;
+  /** A quick reaction for the others. False while the room wouldn't take another so soon. */
+  cheer(e: number): boolean {
+    const now = this.now();
+    if (!this.link || this.state !== 'playing' || now - this.cheeredAt < MATCH.emoteEveryMs) return false;
+    this.cheeredAt = now;
+    this.send({ t: 'cheer', e });
+    return true;
+  }
+
   /**
    * Say something. False when it didn't go (the line is down, or it's faster than the room takes lines):
    * the box keeps what was typed.
@@ -722,6 +772,21 @@ export class RoomSession {
   /** The host: players' own buildings on or off in the room (M46). */
   setCustomBuildings(on: boolean): void {
     this.send({ t: 'rules', customBuildings: on });
+  }
+
+  /** The host: the looks the town wears for everyone in the room (City Life), by their ids. */
+  setLooks(looks: string[]): void {
+    this.send({ t: 'looks', looks });
+  }
+
+  /** An issue of the town's paper for the others, or for the one who asked (City Life). */
+  sendPaper(data: string, to?: number): void {
+    if (data.length <= MAX_PAPER) this.send({ t: 'paper', data, ...(to ? { to } : {}) });
+  }
+
+  /** Ask a player's page for the issues since a month (−1: any). */
+  askPaper(to: number, since: number): void {
+    this.send({ t: 'pneed', to, since });
   }
 
   /** Ask the others for a model the city's buildings wear (M46). */

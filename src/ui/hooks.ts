@@ -1,7 +1,9 @@
 import { createContext } from 'preact';
-import { useContext, useEffect, useReducer, useRef } from 'preact/hooks';
+import { useContext, useEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { Asker } from '../client/asker';
 import { OneOrder } from '../client/oneOrder';
 import type { Game } from '../game';
+import type { Query } from '../sim/protocol';
 import { Redraws, answersPress } from './redraws';
 
 export const GameContext = createContext<Game | null>(null);
@@ -33,6 +35,36 @@ export function useGameUpdates(throttleMs = 150): Game {
     };
   }, [game, throttleMs]);
   return game;
+}
+
+/**
+ * What the sim answers to `q`, asked again every `every` ms (null: once) while there is something to ask; null
+ * until the first answer, and the last one stays while the next is on its way. It is asked at once when `again`
+ * changes. When the first doesn't come, `failed` says what then (`Game.noAnswer`, for a panel that is nothing
+ * without it); by default nothing is shown, and it is asked again later (`Asker`).
+ */
+export function useAsked<T>(
+  game: Game,
+  q: Query | null,
+  every: number | null,
+  o: { again?: unknown; failed?: () => void } = {},
+): T | null {
+  const [answer, set] = useState<{ v: T } | null>(null);
+  const failed = useRef(o.failed);
+  failed.current = o.failed;
+  const none = useRef(true);
+  none.current = !answer;
+  useEffect(() => {
+    if (!q) return;
+    const asker = new Asker<T>(
+      () => game.client.query<T>(q),
+      every,
+      (v) => set({ v }),
+      (times) => times === 1 && none.current && failed.current?.(),
+    );
+    return () => asker.stop();
+  }, [game, q && JSON.stringify(q), every, o.again]);
+  return answer ? answer.v : null;
 }
 
 /**

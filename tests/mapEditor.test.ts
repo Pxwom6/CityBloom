@@ -121,6 +121,15 @@ describe('map editor (M24)', () => {
     });
   });
 
+  it('a lake dug is near at once, and so in the map opened from its save', () => {
+    const sim = editor();
+    const at = Math.floor(1000 / GRID_CELL) * GRID_RES + Math.floor(1000 / GRID_CELL);
+    expect(sim.waterDist()[at]).toBeGreaterThan(300);
+    drag(sim, 'water', [[1000, 1000]], 100);
+    expect(sim.waterDist()[at]).toBeLessThan(50);
+    expect(sim.waterDist()).toEqual(Sim.fromSave(sim.save('')).waterDist());
+  });
+
   it('brushes shape the ground, water, woods and resources, each drag one undo step', () => {
     const sim = editor();
     const h0 = sim.terrain.heightAt(1000, 1000);

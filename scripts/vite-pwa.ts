@@ -2,13 +2,15 @@
  * Vite plugin for the installable, offline app (M15). After a build it writes `sw.js` (from
  * src/pwa/sw.js) with the build's file list and a version hashed from their contents, so any change
  * to any file is a new version the service worker offers to switch to. It also adds the share
- * preview's absolute URLs to index.html when the site address is known (SITE_URL).
+ * preview's absolute URLs to index.html when the site address is known (SITE_URL), and what an iPhone's Home
+ * Screen wants of the page (homeScreen.ts).
  */
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
-import type { Plugin, ResolvedConfig } from 'vite';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { basename, join, relative, resolve, sep } from 'node:path';
+import type { HtmlTagDescriptor, Plugin, ResolvedConfig } from 'vite';
+import { homeScreenHead, LAUNCH_SCREENS, launchFile, launchPicture } from './homeScreen';
 
 /**
  * Built files the offline copy leaves out: source maps, the share image, the worker itself, and the
@@ -22,13 +24,22 @@ const SKIP = [
   /^assets\/war-models-[\w-]+\.bin$/,
   /^owner\.html$/,
   /^assets\/owner-[\w-]+\.(js|css)$/,
+  // An iPhone fetches its launch picture itself, as the game is added to its Home Screen.
+  /^icons\/launch-/,
 ];
 
 /**
  * Files the offline copy keeps only once they're first used (M49: a phone's data): the scenarios'
- * starting cities, the lessons' towns and the Workshop's style sheet (M47), most of the download otherwise and most never opened.
+ * starting cities, the lessons' towns and the Workshop's style sheet (M47), most of the download otherwise and most never opened;
+ * and the two workers that are the whole city's rules once more, for those who need them: battles away from
+ * home (a page at war keeps that one at once, `AppUpdates.keep`), and checking the weekly board's best runs.
  */
-export const EXTRAS = [/^scenarios\//, /^lessons\//, /^workshop\//];
+export const EXTRAS = [
+  /^scenarios\//,
+  /^lessons\//,
+  /^workshop\//,
+  /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
+];
 
 /** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */
 export function firstDownload(out: string, files: string[]): number {
@@ -63,17 +74,26 @@ export function pwa(opts: PwaOptions = {}): Plugin {
     configResolved(c) {
       config = c;
     },
-    transformIndexHtml() {
-      if (!opts.siteUrl) return [];
+    transformIndexHtml(page, ctx) {
+      const icon = resolve(config.publicDir, 'icons/apple-touch-icon.png');
+      const html =
+        basename(ctx.filename) === 'index.html'
+          ? homeScreenHead(page, readFileSync(icon), config.base)
+          : page;
+      if (!opts.siteUrl) return html;
       const url = opts.siteUrl.endsWith('/') ? opts.siteUrl : `${opts.siteUrl}/`;
-      return [
+      const tags: HtmlTagDescriptor[] = [
         { tag: 'meta', attrs: { property: 'og:url', content: url }, injectTo: 'head' },
         { tag: 'meta', attrs: { property: 'og:image', content: `${url}social.jpg` }, injectTo: 'head' },
         { tag: 'meta', attrs: { name: 'twitter:image', content: `${url}social.jpg` }, injectTo: 'head' },
       ];
+      return { html, tags };
     },
     closeBundle() {
       const out = resolve(config.root, config.build.outDir);
+      mkdirSync(join(out, 'icons'), { recursive: true });
+      for (const [w, h, ratio] of LAUNCH_SCREENS)
+        writeFileSync(join(out, launchFile(w, h, ratio)), launchPicture(w * ratio, h * ratio));
       const files = walk(out)
         .filter((f) => !SKIP.some((re) => re.test(f)))
         .sort();

@@ -1,7 +1,4 @@
-import { WarRoomButton } from './Military';
-import { RaidChip } from './Battle';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { GoalsButton } from './Scenario';
 import { dateOf, formatDate, formatMonth, type Speed } from '../sim/time';
 import { formatMoney, formatMoneyShort, formatNumber, useGameUpdates } from './hooks';
 import { WEATHER_ICON, weatherBrief, weatherLines, weatherName, winterBadgeText } from './weather';
@@ -10,13 +7,26 @@ import { Rci } from './Rci';
 import { SystemMenu } from './SystemMenu';
 import { AdvisorsButton } from './Advisors';
 import { CityButton } from './CityPanel';
-import { HistoryButton } from './History';
-import { RegionButton } from './Region';
+import { HistoryButton, RegionButton } from './barButtons';
+import { LifeButtons, panelsIn } from './Life';
 import { NotificationsButton } from './Notifications';
-import { RoomChip } from './Friends';
-import { topbarFolds, topbarRows, type TopbarFold } from './layout';
-import { isPhone, uiRem } from '../game';
+import { nameCut, topbarFolds, topbarRows, type TopbarFold } from './layout';
+import { isPhone, uiRem, type Game } from '../game';
 import { percent } from '../data/percent';
+import { SCREENS, WAR, atWar, piece } from './parts';
+
+const WarRoomButton = piece(WAR, (w) => w.WarRoomButton, atWar);
+const RaidChip = piece(WAR, (w) => w.RaidChip, atWar);
+const GoalsButton = piece(
+  SCREENS,
+  (s) => s.GoalsButton,
+  (g) => !!g.world.stats.scenario,
+);
+const RoomChip = piece(
+  SCREENS,
+  (s) => s.RoomChip,
+  (g) => !!g.net,
+);
 
 const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[] = [
   { s: 0, label: 'Pause', Icon: IconPause, key: 'Space' },
@@ -24,6 +34,12 @@ const SPEEDS: { s: Speed; label: string; Icon: typeof IconPause; key: string }[]
   { s: 2, label: 'Fast', Icon: IconSpeed2, key: '2' },
   { s: 3, label: 'Fastest', Icon: IconSpeed3, key: '3' },
 ];
+
+/** The names of City Life's buttons, for the More button's: ", people, newspaper, sticker book". */
+const lifeWords = (game: Game): string =>
+  panelsIn(game)
+    .map((p) => `, ${p.title.toLowerCase()}`)
+    .join('');
 
 export function TopBar() {
   const game = useGameUpdates(200);
@@ -91,7 +107,12 @@ export function TopBar() {
     const spill = isPhone()
       ? last.offsetLeft + last.offsetWidth + parseFloat(getComputedStyle(el).paddingRight)
       : 0;
-    const content = Math.max(el.scrollWidth, Math.ceil(spill));
+    // (Nor is what the city's name has given up: "Stone…", in a war city's bar full of buttons.)
+    const city = isPhone() ? null : el.querySelector<HTMLElement>('.city');
+    const cut = city
+      ? nameCut(city.clientWidth, city.scrollWidth, parseFloat(getComputedStyle(city).fontSize))
+      : 0;
+    const content = Math.max(el.scrollWidth, Math.ceil(spill)) + cut;
     // Just folded a step: what it gave back is the width before less the width now.
     if (fold && before.current) saved.current[fold] = Math.max(0, before.current - content);
     before.current = 0;
@@ -101,16 +122,33 @@ export function TopBar() {
   });
   // A phone's bar has no room for "$999,999,999" and "+$1,254,732/mo": the millions are rounded there.
   const phone = isPhone();
+  // Folded once in a window that isn't narrow, there is room still for what may need the player: the advisors, the
+  // notices and the war room stay on the bar, and the rest go in the menu (City Life brought three more).
+  const narrow = document.getElementById('ui')?.dataset.bars === 'compact';
+  const some = fold === 1 && !narrow;
+  const urgent = (
+    <>
+      <AdvisorsButton />
+      <NotificationsButton />
+      <WarRoomButton />
+    </>
+  );
   const treasury = phone ? formatMoneyShort(st.treasury) : formatMoney(st.treasury);
   const net = phone ? formatMoneyShort(st.netMonthly, 1_000_000) : formatMoney(st.netMonthly);
   return (
     <div
       ref={bar}
-      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
+      class={`topbar panel ${st.scenario ? 'scenario' : ''} ${rows ? 'rows' : ''} ${fold ? 'fold' : ''} ${some ? 'some' : ''} ${fold >= 2 ? 'pinch' : ''} ${fold === 3 ? 'squeeze' : ''}`}
       data-testid="topbar"
       data-fold={fold || undefined}
     >
-      {st.scenario ? <GoalsButton /> : <span class="city">{st.cityName}</span>}
+      {st.scenario ? (
+        <GoalsButton />
+      ) : (
+        <span class="city" title={st.cityName}>
+          {st.cityName}
+        </span>
+      )}
       <RoomChip />
       <span class="divider" />
       <button
@@ -158,7 +196,7 @@ export function TopBar() {
           aria-label="More"
           aria-haspopup="true"
           aria-expanded={moreOpen}
-          title={`More: city, history, region, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}
+          title={`More: city, history, region${lifeWords(game)}${some ? '' : `, advisors, notifications${game.world.stats.war?.hq != null ? ', war room' : ''}`}`}
           onClick={() => game.togglePopup('more')}
         >
           ⋯
@@ -171,11 +209,11 @@ export function TopBar() {
           <CityButton />
           <HistoryButton />
           <RegionButton />
-          <AdvisorsButton />
-          <NotificationsButton />
-          <WarRoomButton />
+          <LifeButtons />
+          {!some && urgent}
         </div>
       </div>
+      {some && urgent}
       <RaidChip />
       {winter && (
         <button

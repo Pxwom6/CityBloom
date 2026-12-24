@@ -9,7 +9,7 @@ import {
   type ProjectBuild,
 } from '../systems/projects';
 import { MODULE } from '../../data/modules';
-import { CIVIC, MOVE, SPECIALISATION, type CivicDef } from '../../data/civic';
+import { CIVIC, MOVE, SPECIALISATION, UTILITIES, type CivicDef } from '../../data/civic';
 import { GRADING, ROAD_RULES, ROAD_TYPES, isRail } from '../../data/roads';
 import { MAP_SIZE, SHORE_HEIGHT, GRID_CELL, GRID_RES } from '../../data/world';
 import { fail, ok, type CommandResult } from '../commands';
@@ -19,10 +19,13 @@ import { clearTreesUnder, footprint as zonedFootprint } from './buildings';
 import { sendHome } from '../systems/vehicles';
 import { planPad, reshapeGround, type EarthPlan } from './earthworks';
 import { RAIL } from '../../data/balance';
+import { defOn, type LandKind } from '../../data/lands';
+import { FERRY } from '../../data/waterLife';
 import { DMath, formatInt } from '../dmath';
 import { standsDown } from '../systems/diplomacy';
 import { civicLock } from '../systems/research';
 import { falloutRefusal } from '../systems/fallout';
+import { pierWouldJoin } from '../systems/ferries';
 import { pumpWouldGive } from '../systems/utilities';
 
 /** A player-placed civic building (utility, service, park, landmark). */
@@ -235,7 +238,17 @@ const SEAPORT_BERTH = { from: 10, to: 60, step: 10, depth: BERTH_DEPTH };
 export const WATERFRONT = {
   deep: { from: 0, to: 24, step: 4, depth: BERTH_DEPTH },
   shore: { from: -2, to: 12, step: 2, depth: SHORE_HEIGHT - 0.5 },
+  /** A ferry pier or a marina (City Life): water for a small boat at its far end. */
+  pier: { from: 0, to: 24, step: 4, depth: FERRY.depth },
 };
+
+/** Why a pier's back has no water for a boat (City Life), in plain words. */
+function noBerth(sim: Sim, c: { x: number; z: number; angle: number; side: 1 | -1; def: string }): string {
+  const { to, step } = WATERFRONT.pier;
+  const wet = berth(sim, c, { from: 0, to, step, depth: SHORE_HEIGHT - 0.1 });
+  if (wet) return 'Too shallow for a boat: try a shore with deep, dark water close by';
+  return 'Too far from the water: run a road down to the shore and it goes on at the end';
+}
 
 /** Nearest road the front edge touches (within its corridor plus a few metres). */
 export function findAccess(
@@ -251,6 +264,18 @@ export function findAccess(
   if (!hit) return null;
   if (hit.d > sim.net.halfWidth(hit.seg) + 4) return null;
   return { seg: hit.seg, s: hit.s };
+}
+
+/** How high the ground is where a pier meets its road (City Life), or null if no road there is on dry land. */
+function pierRoad(
+  sim: Sim,
+  c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
+): number | null {
+  const access = findAccess(sim, c);
+  if (!access) return null;
+  const p = sim.net.curve(access.seg).pointAt(access.s);
+  const h = sim.terrain.heightAt(p.x, p.z);
+  return h >= SHORE_HEIGHT ? h : null;
 }
 
 export interface PlacementCheck {
@@ -314,6 +339,11 @@ export function checkPlacement(
   // it's built up over a sloping shore.
   // A naval yard's quay and a coastal gun's sea wall (M34) stand in the water the same way.
   const quay = def.seaport || def.waterfront ? -side : 0;
+  // City Life's piers stand on piles all the way out: only the road they start from must be on the shore.
+  const pier = def.waterfront === 'pier';
+  const from = pier ? pierRoad(sim, { x, z, angle, side, def: defId }) : null;
+  if (pier && from === null)
+    return { ...res, reason: 'Must start from a road on the shore: run one down to the water' };
   let lo = Infinity;
   let hi = -Infinity;
   for (const p of pts) {
@@ -321,10 +351,13 @@ export function checkPlacement(
       return { ...res, reason: 'Outside the city limits' };
     const h = sim.terrain.heightAt(p.x, p.z);
     if (quay && p.v === quay) continue;
+    if (pier && h < SHORE_HEIGHT) continue;
     if (h < SHORE_HEIGHT) return { ...res, reason: "Can't build on water" };
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
+  // (All of it over the water: it stands as high as the road it starts from.)
+  if (from !== null && lo > hi) lo = hi = from;
   if (hi - lo > GRADING.padMax * (def.seaport || def.waterfront ? 2 : 1))
     return { ...res, reason: 'Ground is too steep' };
   // Ground that fallout has closed (M40): the worst point of the footprint decides.
@@ -396,13 +429,16 @@ export function checkPlacement(
     return { ...res, reason: 'Needs deep water along its back for the warships (the sea or a deep lake)' };
   if (def.waterfront === 'shore' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.shore))
     return { ...res, reason: 'Must stand on the shore with its back to the water' };
+  if (def.waterfront === 'pier' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.pier))
+    return { ...res, reason: noBerth(sim, { x, z, angle, side, def: defId }) };
   // Zoned buildings in the way are demolished.
   for (const id of sim.bldHash.queryPoint(x, z, rad + 40)) {
     const b = sim.state.buildings.get(id)!;
     if (rectsOverlap(shrunk, zonedFootprint(b, 0.5))) res.demolish.push(id);
   }
-  if (!ignoreCivic && !sim.isUnlocked(def.unlockPopulation))
-    return { ...res, reason: `Unlocks at ${formatInt(def.unlockPopulation)} residents` };
+  const opens = sim.defHere(def).unlockPopulation;
+  if (!ignoreCivic && !sim.isUnlocked(opens))
+    return { ...res, reason: `Unlocks at ${formatInt(opens)} residents` };
   if (def.project && !ignoreCivic) {
     const why = projectBlocked(sim, def);
     if (why) return { ...res, reason: why };
@@ -434,18 +470,47 @@ export function checkPlacement(
   }
   if (
     !sim.state.options.sandbox &&
-    sim.state.treasury < (price ?? placementPrice(def)) + (res.pad?.cost ?? 0)
+    sim.state.treasury < (price ?? placementPrice(sim.defHere(def))) + (res.pad?.cost ?? 0)
   )
     return { ...res, reason: 'Not enough money' };
   res.ok = true;
   return res;
 }
 
-/** A preview's facts, with what a pump would give there: its output follows the ground water. */
-function withOutput<T extends object>(sim: Sim, def: CivicDef, x: number, z: number, info: T): T {
-  const gives = pumpWouldGive(sim, def, x, z);
-  return gives ? { ...info, gives } : info;
+/**
+ * A preview's facts, with what a pump would give there (its output follows the ground water), how many piers a
+ * ferry pier's boats would reach, and what an oil well would earn (City Life).
+ */
+function withOutput<T extends object>(
+  sim: Sim,
+  site: Site,
+  def: CivicDef,
+  info: T,
+  access: Civic['access'],
+): T {
+  const gives = pumpWouldGive(sim, def, site.x, site.z);
+  if (def.ferry) return { ...info, ...pierWouldJoin(sim, site, access?.seg ?? null) };
+  // What a well or a mine would bring in a month: on the edge of a field it is hardly worth its upkeep, and the
+  // first one a player of the desert built went there.
+  const r = sim.land && sim.defHere(def).resource;
+  if (r) {
+    const eff = Math.min(1.25, sim.fundingEff('trade'));
+    const rich = resourceRichness(sim, r.kind, {
+      x: site.x,
+      z: site.z,
+      hw: def.w / 2,
+      hd: def.d / 2,
+      angle: site.angle,
+    });
+    return { ...info, sells: Math.round(r.perDay * rich * eff * r.price) };
+  }
+  if (!gives) return info;
+  // (In the desert the old well is a small patch, and a first town's works go up beside it.)
+  const foul =
+    sim.land === 'desert' && sim.groundPollutionAt(site.x, site.z) > UTILITIES.pollutedPumpThreshold;
+  return { ...info, gives, ...(foul ? { foul } : {}) };
 }
+type Site = { x: number; z: number; angle: number; side: 1 | -1; def: string };
 
 export function placeCivic(
   sim: Sim,
@@ -461,9 +526,10 @@ export function placeCivic(
   const earth = chk.pad ? { volume: chk.pad.volume, cost: chk.pad.cost } : null;
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth };
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
-  const price = placementPrice(def);
+  const price = placementPrice(sim.defHere(def));
   const total = price + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info: withOutput(sim, def, x, z, info) });
+  if (dryRun)
+    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info, chk.access) });
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -509,8 +575,8 @@ export function placeCivic(
  * What moving a civic building costs, before any earthworks for its new site (M14): a tenth of its
  * price. A big project has no price of its own: it is all its stages together.
  */
-export function moveFee(defId: string): number {
-  const def = CIVIC.get(defId)!;
+export function moveFee(defId: string, land?: LandKind): number {
+  const def = defOn(land, CIVIC.get(defId)!);
   const price = def.cost + (def.project?.stages.reduce((a, s) => a + s.cost, 0) ?? 0);
   return Math.max(MOVE.minFee, Math.round(price * MOVE.share));
 }
@@ -532,13 +598,16 @@ export function moveCivic(
   if (!c) return fail('Nothing to move');
   if (DMath.hypot(x - c.x, z - c.z) < 1 && Math.abs(angle - c.angle) < 1e-3 && side === c.side)
     return fail('It is already here');
-  const fee = moveFee(c.def);
+  const fee = moveFee(c.def, sim.land);
   const chk = checkPlacement(sim, c.def, x, z, angle, side, id, fee);
   const earth = chk.pad ? { volume: chk.pad.volume, cost: chk.pad.cost } : null;
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun) return ok(total, { info: withOutput(sim, civicDef(c), x, z, info) });
+  if (dryRun)
+    return ok(total, {
+      info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info, chk.access),
+    });
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.
@@ -573,6 +642,29 @@ export function bulldozeCivic(sim: Sim, id: number, dryRun: boolean, refundShare
   sim.removeCivic(id);
   sim.earn(refund, 'refunds');
   return ok(-refund, { info: { refund, buildings: [] } });
+}
+
+/**
+ * Centre, angle and side for a building of depth `d` that carries on where a road ends (City Life's piers: a
+ * street run down to the shore, and the pier straight on out). `end` is 0 for the segment's first end, 1 for its
+ * last.
+ */
+export function roadEndPose(
+  net: {
+    curve(id: number): { pointAt(s: number): Vec2; tangentAt(s: number): Vec2; length: number };
+    halfWidth(id: number): number;
+  },
+  segId: number,
+  end: 0 | 1,
+  d: number,
+): { x: number; z: number; angle: number; side: 1 | -1 } {
+  const curve = net.curve(segId);
+  const p = curve.pointAt(end ? curve.length : 0);
+  const t = curve.tangentAt(end ? curve.length : 0);
+  const out = end ? t : { x: -t.x, z: -t.z };
+  const off = net.halfWidth(segId) + d / 2 + 0.5;
+  // (`awayDir` of this angle, on side 1, is `out`.)
+  return { x: p.x + out.x * off, z: p.z + out.z * off, angle: DMath.atan2(out.x, -out.z), side: 1 };
 }
 
 /** Centre, angle and side for a civic building of depth `d` standing beside a segment at arc length s. */

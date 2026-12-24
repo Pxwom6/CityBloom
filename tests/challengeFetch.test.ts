@@ -47,7 +47,7 @@ async function playRun(def: ChallengeDef) {
   }
   expect(entries.length).toBe(2);
   for (let i = 0; i < 3000; i++) sim.step();
-  return { entries, end: sim.tick, hash: sim.hash(), score: challengeScoreNow(sim) };
+  return { entries, end: sim.tick, hash: sim.runHash(), score: challengeScoreNow(sim) };
 }
 
 /** The board's answer to /challenge/run, as the relay serves it (its def: `ChallengeBoard.challenge`). */

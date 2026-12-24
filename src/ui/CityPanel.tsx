@@ -1,31 +1,50 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
 import { POLICIES, policyCost } from '../data/policies';
+import { milestoneBlurb } from '../data/lands';
 import { unlocksAt } from '../data/unlocks';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
-import type { Game } from '../game';
+import { isPhone, type Game } from '../game';
 import { useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
+import { lifeReady } from '../data/cityLife';
+import { FestivalsTab, useFestivals } from './Festivals';
+import { PANELS, piece } from './parts';
 
-type Tab = 'progress' | 'policies' | 'election' | 'achievements';
+const BookLink = piece(PANELS, (p) => p.BookLink);
+
+type Tab = 'progress' | 'policies' | 'festivals' | 'election' | 'achievements';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'progress', name: 'Progress' },
   { id: 'policies', name: 'Policies' },
+  { id: 'festivals', name: 'Festivals' },
   { id: 'election', name: 'Election' },
   { id: 'achievements', name: 'Achievements' },
 ];
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
+/**
+ * May this player name the city? Their own, or the one they host: never a friend's or a neighbour's, a
+ * match's or a lesson's, nor a weekly challenge's (its run is played back for everybody).
+ */
+const mayRename = (game: Game): boolean =>
+  !game.readOnly &&
+  !game.lessonTown &&
+  !game.challengeDef &&
+  (!game.match.active || !!game.match.kept) &&
+  (!game.net || game.net.session.isHost);
+
 /** The city: milestones reached and next, policies in force, achievements. */
 export function CityPanel() {
   const game = useGameUpdates(400);
   const [tab, setTab] = useState<Tab>('progress');
+  useFestivals(game, () => setTab('festivals'));
   if (game.panel !== 'city') return null;
   const st = game.world.stats;
   const k = st.milestone;
@@ -41,7 +60,9 @@ export function CityPanel() {
         </button>
       </header>
       <nav class="tabs" role="tablist">
-        {TABS.filter((t) => t.id !== 'election' || st.election).map((t) => (
+        {TABS.filter(
+          (t) => (t.id !== 'election' || st.election) && (t.id !== 'festivals' || lifeReady('festivals')),
+        ).map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -57,8 +78,34 @@ export function CityPanel() {
       <div class="advisors-list">
         {tab === 'progress' && (
           <>
+            {mayRename(game) && (
+              <label class="city-rename">
+                <span>City’s name</span>
+                <input
+                  key={st.cityName}
+                  type="text"
+                  maxLength={40}
+                  autoComplete="off"
+                  defaultValue={st.cityName}
+                  data-testid="city-rename"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                    e.stopPropagation();
+                  }}
+                  onBlur={(e) => {
+                    const box = e.target as HTMLInputElement;
+                    const name = box.value.trim();
+                    if (!name) box.value = st.cityName;
+                    else if (name !== st.cityName)
+                      void game.dispatch({ type: 'renameCity', name }).then((r) => {
+                        if (!r.ok) game.toast(r.reason, 'bad');
+                      });
+                  }}
+                />
+              </label>
+            )}
             <section class="milestone-card">
-              <div class="milestone-now">{now.blurb}</div>
+              <div class="milestone-now">{milestoneBlurb(k, game.world.land)}</div>
               {next ? (
                 <>
                   <div class="milestone-bar" aria-label="Progress to the next milestone">
@@ -68,7 +115,7 @@ export function CityPanel() {
                     Next: <strong>{next.name}</strong> at {next.population.toLocaleString('en-US')} residents
                   </div>
                   <ul class="unlock-list" data-testid="next-unlocks">
-                    {unlocksAt(next.population, !!game.world.stats.war).map((u) => (
+                    {unlocksAt(next.population, !!game.world.stats.war, game.world.land).map((u) => (
                       <li key={u}>{u}</li>
                     ))}
                   </ul>
@@ -90,6 +137,7 @@ export function CityPanel() {
             </section>
           </>
         )}
+        {tab === 'festivals' && <FestivalsTab />}
         {tab === 'policies' && (
           <ul class="policy-list">
             {POLICIES.map((p) => {
@@ -154,6 +202,7 @@ export function CityPanel() {
           </ul>
         )}
         {tab === 'election' && st.election && <ElectionTab game={game} st={st} e={st.election} />}
+        {tab === 'achievements' && lifeReady('stickers') && <BookLink game={game} />}
         {tab === 'achievements' && (
           <ul class="achievement-list" data-testid="achievements">
             {ACHIEVEMENTS.map((a) => {
@@ -301,16 +350,45 @@ export function CityButton() {
   );
 }
 
-/** A celebratory banner when the city reaches a milestone, listing what it unlocked. */
+/** How long a milestone's card stays once it is in sight (ms). */
+const CELEBRATE_MS = 10_000;
+/** The most it lists of what is new. */
+const MOST_NEW = 8;
+/**
+ * What has the place first: a warning about money, a battle (its bar, or its map, which stands in for the bar
+ * and is where the orders are given), a bomb on its way, and on a phone whatever is open.
+ */
+const BEFORE_IT =
+  '.banner, .battle-bar, .battle-map, .atom-countdown, .cleanup-bar, .modal-backdrop, .fallen, .atom-after';
+
+/**
+ * A small card when the city reaches a milestone: its name, a line about it, what it unlocked, and a × to put it
+ * away. It goes by itself, and waits its turn: never over a warning, the tutorial's card or the tools (on a
+ * phone it stands in the column under the top bar with them, `UnderBar`).
+ */
 export function MilestoneBanner() {
   const game = useGameUpdates(250);
   const c = game.celebration;
-  if (!c) return null;
+  const busy =
+    c !== null &&
+    (!!document.querySelector(`#ui :is(${BEFORE_IT})`) ||
+      !!game.screen ||
+      (isPhone() && !!(game.panel || game.selected || game.popup || game.question)));
+  useEffect(() => {
+    if (c === null || busy) return;
+    const timer = setTimeout(() => game.dismissCelebration(), CELEBRATE_MS);
+    return () => clearTimeout(timer);
+  }, [c, busy]);
+  if (c === null || busy) return null;
   const m = MILESTONES[c]!;
+  // (The City panel has the whole list; a town's twelve made a column as high as a phone held sideways.)
+  const all = unlocksAt(m.population, !!game.world.stats.war, game.world.land);
+  const some = all.length > MOST_NEW ? all.slice(0, MOST_NEW - 1) : all;
   return (
     <div
       class="milestone-banner panel"
       data-testid="milestone-banner"
+      role="status"
       onClick={() => game.dismissCelebration()}
     >
       <div class="confetti" aria-hidden="true">
@@ -318,15 +396,17 @@ export function MilestoneBanner() {
           <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 6) * 0.15}s` }} />
         ))}
       </div>
-      <div class="milestone-kicker">Milestone reached</div>
+      <button class="btn icon milestone-close" aria-label="Close" data-testid="milestone-close">
+        ×
+      </button>
+      <div class="milestone-kicker">{m.population.toLocaleString('en-US')} residents</div>
       <h2>{m.name}!</h2>
-      <p>
-        {m.population.toLocaleString('en-US')} residents. {m.blurb}
-      </p>
-      <ul class="unlock-list">
-        {unlocksAt(m.population, !!game.world.stats.war).map((u) => (
+      <p>{milestoneBlurb(c, game.world.land)}</p>
+      <ul class="milestone-new" aria-label="Unlocked">
+        {some.map((u) => (
           <li key={u}>{u}</li>
         ))}
+        {some.length < all.length && <li>and {all.length - some.length} more</li>}
       </ul>
     </div>
   );

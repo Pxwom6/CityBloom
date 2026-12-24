@@ -1,5 +1,6 @@
 import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import type { SimState } from './state';
+import { GRID_RES } from '../data/world';
 
 /**
  * Undo and redo (M14). Rather than hand-written reversal code per command, every undoable command
@@ -33,7 +34,9 @@ export type Container =
   | 'districts'
   /** War (M34): units and training (a base's are stood down with it, and come back with an undo). */
   | 'units'
-  | 'orders';
+  | 'orders'
+  /** Who built what in a shared city (M31): forgotten with an undo, known again with a redo. */
+  | 'builtBy';
 
 export const CONTAINERS: readonly Container[] = [
   'buildings',
@@ -49,6 +52,7 @@ export const CONTAINERS: readonly Container[] = [
   'districts',
   'units',
   'orders',
+  'builtBy',
 ];
 
 /**
@@ -84,7 +88,10 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
   // A unit's coming and going is checked (one lost in battle isn't brought back by a redo and an
   // undo); its health and whereabouts change freely.
   units: ['kind', 'base'],
-  orders: false,
+  // So is training's: called off (or done) after an undo brought it back, a redo and an undo would bring it
+  // back again, to be called off again for its money.
+  orders: ['kind', 'base'],
+  builtBy: false,
 };
 
 /**
@@ -95,6 +102,7 @@ const ARRAYS = {
   terrainDelta: true,
   trees: false,
   districtCells: false,
+  beach: false,
   mapOre: false,
   mapOil: false,
 } as const;
@@ -105,8 +113,13 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
     if (!s.map) return new Uint8Array(0);
     return k === 'mapOre' ? s.map.ore : s.map.oil;
   }
+  // A city without a beach (City Life) has no such key: it reads as one with no cell painted.
+  if (k === 'beach') return s.beach ?? NO_BEACH;
   return s[k];
 }
+
+/** Never written to: an edit that puts beach back makes the city an array of its own first. */
+const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
 
 /** Other values a command can change (restored where untouched). */
 const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway'] as const;
@@ -164,7 +177,12 @@ export const EDITOR_SCOPE: Scope = {
   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
 };
 /** Districts (M21): their records and the painted cells. */
-export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
+export const DISTRICT_SCOPE: Scope = {
+  containers: ['districts', 'builtBy'],
+  arrays: ['districtCells'],
+};
+/** The beach (City Life): its painted cells, and the trees that stood on them. */
+export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
 
 /**
  * A captured entity: its JSON, or for one holding typed arrays (lots), the JSON of its other fields
@@ -364,6 +382,7 @@ const REASONS: Partial<Record<string, string>> = {
   stops: 'the bus stops there have changed since',
   terrainDelta: 'the ground there has been reshaped since',
   units: 'a unit there has been lost or moved since',
+  orders: 'the training there has ended since',
 };
 
 function structural(c: string, f?: string): boolean {
@@ -386,11 +405,19 @@ function sameStructure(c: Container, cur: unknown, recorded: string): boolean {
 /**
  * Apply an edit backwards (`undo`) or forwards (`redo`). Checks first, so a refused edit changes
  * nothing; returns what changed, or why it can't.
+ *
+ * Ids: an undo gives back the ones its action took, if none have been given out since, so a redo may find some
+ * of them given to something else (a house that grew in between). What comes back keeps its own ids, and the
+ * count goes on past them all, with one id left out: no older edit then finds the count as it left it, and none
+ * can take it back below what is standing. Without that the next road built got the ids of the one redone, and
+ * the two were one road, its lots and its buildings mixed up. (`asRecorded`: the weekly challenges whose runs
+ * were recorded with the count left where it was, and minus noughts in the ground.)
  */
 export function applyEdit(
   s: SimState,
   edit: Edit,
   dir: 'undo' | 'redo',
+  asRecorded = false,
 ): { ok: true; touched: Touched } | { ok: false; reason: string } {
   const from = (ch: Change) => (dir === 'undo' ? ch.a : ch.b);
   const to = (ch: Change) => (dir === 'undo' ? ch.b : ch.a);
@@ -428,15 +455,22 @@ export function applyEdit(
     const want = from(ch);
     const next = to(ch);
     if (ch.c in ARRAYS) {
+      if (ch.c === 'beach') s.beach ??= new Uint8Array(NO_BEACH);
       const arr = arrayOf(s, ch.c as ArrayKey);
       if (arr[ch.i!] !== want) continue; // trees regrown or cleared since: leave them
-      arr[ch.i!] = next as number;
+      // (Never a minus nought: a player who came into the city since was sent this edit as JSON, which has none,
+      // and the ground is compared bit by bit.)
+      arr[ch.i!] = asRecorded ? (next as number) : (next as number) + 0;
       (touched.arrays[ch.c as ArrayKey] ??= []).push(ch.i!);
       continue;
     }
     if (ch.c.startsWith('v:')) {
       const k = ch.c.slice(2) as ValueKey;
-      if (enc(valueOf(s, k)) !== want) continue;
+      if (enc(valueOf(s, k)) !== want) {
+        if (k === 'nextId' && dir === 'redo' && !asRecorded)
+          s.nextId = Math.max(s.nextId, dec(next as string) as number) + 1;
+        continue;
+      }
       setValue(s, k, dec(next as string));
       touched.values.add(k);
       continue;
@@ -477,6 +511,9 @@ export function applyEdit(
     }
     touch(c, ch.id!);
   }
+
+  // The last of a beach undone: the city has none, and no key for one, as before it was painted.
+  if (s.beach && !s.beach.some((v) => v)) delete s.beach;
 
   // 3. The order entries were in: the recorded order for those still there, then any others.
   for (const o of edit.orders) {

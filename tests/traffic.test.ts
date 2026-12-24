@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { BState } from '../src/sim/world/buildings';
-import { TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
-import { segVC } from '../src/sim/systems/traffic';
+import { HOURLY_AT, MATCH_SLICES, TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
+import { segVC, shownRoute } from '../src/sim/systems/traffic';
+import { MatchRound } from '../src/sim/systems/commute';
 import { segSpeed } from '../src/sim/systems/vehicles';
 import { ROAD_TYPES } from '../src/data/roads';
-import { buildTown, newSim, placeAlong, road, serveTown } from './helpers';
+import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
 import { TRANSIT } from '../src/data/balance';
+import { openSave } from './lifeTown';
 import { twoDistricts } from './trafficTown';
 
 function avgCommute(sim: Sim): number {
@@ -248,5 +250,110 @@ describe('traffic', () => {
     sim.advance(TICKS_PER_HOUR * 7);
     loaded.advance(TICKS_PER_HOUR * 7);
     expect(loaded.hash()).toBe(sim.hash());
+  });
+});
+
+/**
+ * Everybody is matched to work and shops over four ticks, on the roads as they were at the first of them. A
+ * street built between two of those ticks splits the ones it meets, and a trip looked up on a street that had
+ * gone threw: a test's `advance` never answered, and a player's city could not be saved for a month or more.
+ */
+describe('streets that change while people are being matched to work', () => {
+  /** The first tick of the matching hour, and on to `slice` slices of it. */
+  const into = (sim: Sim, slice: number) => {
+    while (sim.tick % (2 * TICKS_PER_HOUR) !== HOURLY_AT.matcher + slice - 1) sim.step();
+  };
+  const nodeAt = (sim: Sim, x: number, z: number) =>
+    [...sim.state.net.nodes.values()].find((n) => Math.hypot(n.x - x, n.z - z) < 1)!.id;
+  const busiest = (sim: Sim) => {
+    const v = (id: number) => sim.state.traffic.get(id) ?? 0;
+    return [...sim.state.net.segments.values()]
+      .filter((s) => s.id !== sim.state.highway.segment)
+      .sort((a, b) => v(b.id) - v(a.id));
+  };
+  const split = (sim: Sim) => {
+    let n = 0;
+    for (const s of busiest(sim).slice(0, 30)) {
+      const c = sim.net.curve(s.id);
+      const [p, q] = [c.pointAt(c.length * 0.45), c.pointAt(c.length * 0.55)];
+      const [dx, dz] = [(q.x - p.x) / (c.length * 0.1), (q.z - p.z) / (c.length * 0.1)];
+      const points = [p, { x: p.x - dz * 50, z: p.z + dx * 50 }];
+      if (sim.dispatch({ type: 'buildRoad', road: 'street', points }).ok) n++;
+    }
+    return n;
+  };
+  const clear = (sim: Sim) => {
+    let n = 0;
+    for (const s of busiest(sim).slice(0, 12))
+      if (sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: s.id } }).ok) n++;
+    return n;
+  };
+
+  for (const file of ['Saves/Ashton.citybloom', 'public/lessons/traffic.citybloom'])
+    it(`the round goes on, the trips shown keep to streets that stand, and the city saves (${file})`, () => {
+      const start = openSave(file);
+      start.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      start.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+      // (Free buses ask where each home's junction is, which may have gone too.)
+      start.dispatch({ type: 'setPolicy', id: 'freeTransit', on: true });
+      const save = start.save();
+      for (const slice of [1, 2, 3])
+        for (const change of [split, clear]) {
+          const sim = Sim.fromSave(structuredClone(save));
+          sim.testMode = true;
+          into(sim, slice);
+          expect(change(sim), `${change.name} after slice ${slice}`).toBeGreaterThan(3);
+          sim.advance(MATCH_SLICES);
+          expect(() => sim.save()).not.toThrow();
+          // The next round knows the streets as they are now.
+          into(sim, MATCH_SLICES);
+          expect(sim.tripSamples.length).toBeGreaterThan(0);
+          for (const t of sim.tripSamples)
+            for (const l of t.legs) expect(sim.state.net.segments.has(l.seg)).toBe(true);
+        }
+    }, 60_000);
+
+  it('the way out of town is found round a street that has gone, and there is none from one built since', () => {
+    const sim = newSim();
+    const { avenue, streets } = buildTown(sim, { zone: false });
+    const c = connectPoint(sim);
+    // A second way along the north ends, so that the avenue isn't the only one.
+    road(sim, [
+      { x: c.x + 96, z: c.z - 160 },
+      { x: c.x + 384, z: c.z - 160 },
+    ]);
+    const old = sim.graph();
+    const from = { seg: sim.net.segmentsAt(nodeAt(sim, c.x + 96, c.z + 160))[0]!, s: 0 };
+    const to = { seg: sim.net.segmentsAt(nodeAt(sim, c.x + 384, c.z + 160))[0]!, s: 0 };
+    const before = shownRoute(sim, old, from, to)!.map((l) => l.seg);
+    const gone = before.find((id) => avenue.includes(id) && !streets.includes(id))!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: gone } }).ok).toBe(true);
+    const after = shownRoute(sim, old, from, to)!.map((l) => l.seg);
+    expect(after).not.toContain(gone);
+    for (const id of after) expect(sim.state.net.segments.has(id)).toBe(true);
+    const added = road(sim, [
+      { x: c.x + 384, z: c.z + 160 },
+      { x: c.x + 384, z: c.z + 260 },
+    ]).created![0]!;
+    expect(shownRoute(sim, old, { seg: added, s: 50 }, to)).toBeNull();
+    expect(shownRoute(sim, old, { seg: gone, s: 5 }, to)).toBeNull();
+  });
+
+  it('a round that fails is over: the city saves, and the next one is a new one', () => {
+    const sim = openSave('Saves/Ashton.citybloom');
+    into(sim, 2);
+    // This round fails however often it is asked.
+    const real = MatchRound.prototype.finish;
+    const failing = new Set<MatchRound>();
+    const finish = vi.spyOn(MatchRound.prototype, 'finish').mockImplementation(function (this: MatchRound) {
+      if (!failing.size) failing.add(this);
+      if (failing.has(this)) throw new Error('a street too few');
+      real.call(this);
+    });
+    expect(() => sim.advance(MATCH_SLICES)).toThrow('a street too few');
+    expect(() => sim.save()).not.toThrow();
+    sim.advance(3 * TICKS_PER_HOUR);
+    expect(sim.tripSamples.length).toBeGreaterThan(0);
+    finish.mockRestore();
   });
 });

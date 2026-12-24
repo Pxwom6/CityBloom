@@ -7,9 +7,10 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { cleanName, MAX_NAME } from '../../relay/protocol';
 import { saveProfile, type Profile } from '../client/profile';
-import { Avatar, ColorPicker } from './Friends';
+import { Avatar, ColorPicker } from './Avatar';
 import { MenuScreen } from './menus/kit';
 import { IconFriends } from './menus/playIcons';
+import { goTo } from '../client/goTo';
 
 function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) => void }) {
   const [p, setP] = useState(props.start);
@@ -28,7 +29,7 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
       testid="join-name"
       size="s"
       class="join-prompt"
-      back={() => (location.href = location.pathname)}
+      back={() => goTo(location.pathname)}
       backLabel="Menu"
       backTestid="join-name-back"
       foot={

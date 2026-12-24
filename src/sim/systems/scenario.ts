@@ -1,6 +1,7 @@
 import { CIVIC } from '../../data/civic';
 import { goalMet, SCENARIO, starMet, type ScenarioDef, type ScenarioGoal } from '../../data/scenarios';
 import { UNIT } from '../../data/war';
+import { WATER_DEFS } from '../../data/waterLife';
 import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
 import { objectiveSpots } from '../battle/layout';
 import type { CommandResult } from '../commands';
@@ -12,7 +13,7 @@ import { BState } from '../world/buildings';
 import { CHRONICLE_SERIES, monthFigures, type SeriesKey } from './chronicle';
 import { openProject } from './projects';
 import { planRaid } from './raids';
-import { challengeScore, challengeWords, type ChallengeDef } from '../../data/challenges';
+import { challengeScore, challengeWords, LANDS_WEEK, type ChallengeDef } from '../../data/challenges';
 import { scriptedDisaster } from './disasters';
 
 /**
@@ -39,6 +40,8 @@ export interface ScenarioState {
   waves?: number[];
   /** Things that happened since it began (M39): wars won, districts lost, towns freed. */
   facts?: Partial<Record<ScenarioFact, number>>;
+  /** Truckloads a day onto ships at the last round of traffic, for a `shipped` goal. */
+  shipped?: number;
   /**
    * A weekly challenge (M44): where the highway comes in (the small map's middle), whether its
    * disaster has struck, and its score once it's over.
@@ -85,6 +88,28 @@ export function scenarioDef(sim: Sim): ScenarioDef | undefined {
 export function challengeDef(sim: Sim): ChallengeDef | undefined {
   const ch = sim.state.options.challenge;
   return ch && sim.state.scenario?.id === ch.id ? ch : undefined;
+}
+
+/**
+ * The weekly challenge whose run is still being played (its last tick with it): every page that checks the
+ * run plays it again and must come to the same town. Once it is over the town is like any other.
+ */
+export function challengeRunning(sim: Sim): ChallengeDef | undefined {
+  const def = challengeDef(sim);
+  const end = sim.state.scenario?.end ?? -1;
+  return def && (end < 0 || sim.state.tick <= end) ? def : undefined;
+}
+
+/**
+ * City Life in a weekly challenge: festivals, the beach and the shore's buildings join in with the new lands
+ * (`LANDS_WEEK`). A run with one of them in it would be thrown off the board by every page from before them,
+ * and the runs already there were made without. Why not, or null.
+ */
+export function lifeForbids(sim: Sim): string | null {
+  const def = challengeRunning(sim);
+  return def && def.week < LANDS_WEEK
+    ? 'This week’s challenge is played without festivals, beaches or boats'
+    : null;
 }
 
 /**
@@ -251,6 +276,21 @@ function fireScript(sim: Sim, sc: ScenarioState, def: ScenarioDef): void {
   (sc.waves ??= []).push(raid.id);
 }
 
+const seaports = (sim: Sim) => [...sim.state.civics.values()].filter((c) => CIVIC.get(c.def)?.seaport);
+
+const shippedNow = (sim: Sim): number =>
+  Math.round(seaports(sim).reduce((n, c) => n + (sim.railFreight.get(c.id) ?? 0), 0));
+
+/**
+ * A round of traffic is over: what went by sea is kept with the scenario that asks for it. (The round's own
+ * figures aren't saved, so a city opened between the month's last round and its close had shipped nothing.)
+ */
+export function scenarioShipped(sim: Sim): void {
+  const sc = sim.state.scenario;
+  if (sc?.status === 'playing' && scenarioDef(sim)?.goals.some((g) => g.measure === 'shipped'))
+    sc.shipped = shippedNow(sim);
+}
+
 /** A goal's current value (`figures` are the city history's figures, if already worked out). */
 export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number {
   const s = sim.state;
@@ -291,11 +331,8 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
       }
       return Math.round(most);
     }
-    case 'shipped': {
-      let n = 0;
-      for (const c of s.civics.values()) if (CIVIC.get(c.def)?.seaport) n += sim.railFreight.get(c.id) ?? 0;
-      return Math.round(n);
-    }
+    case 'shipped':
+      return seaports(sim).length ? (s.scenario?.shipped ?? shippedNow(sim)) : 0;
     case 'powered': {
       const u = s.utilityStats.power;
       const n = u.served + u.unserved;
@@ -407,6 +444,10 @@ export function scenarioForbids(
   const def = scenarioDef(sim);
   if (!sc || !def || sc.status !== 'playing') return null;
   const where = challengeDef(sim) ? 'in this challenge' : 'in this scenario';
+  if (what.civic && WATER_DEFS.some((d) => d.id === what.civic)) {
+    const no = lifeForbids(sim);
+    if (no) return no;
+  }
   for (const l of def.limits) {
     if (l.kind === 'noCivic' && what.civic && l.defs.includes(what.civic)) return `${l.label} ${where}`;
     if (l.kind === 'noLoans' && what.loan) return `${l.label} ${where}`;
@@ -435,7 +476,8 @@ export function scenarioSummary(sim: Sim): ScenarioSummary | null {
     status: sc.status,
     stars: sc.stars,
     reason: sc.reason,
-    monthsLeft: Math.max(0, (deadline(sc, def) - now) / TICKS_PER_MONTH),
+    // (Its time runs out as a month closes, so the first month is a longer one: it counts as one all the same.)
+    monthsLeft: Math.min(def.months, Math.max(0, (deadline(sc, def) - now) / TICKS_PER_MONTH)),
     monthsTaken: (now - sc.start) / TICKS_PER_MONTH,
     ...(challengeDef(sim)
       ? {

@@ -9,6 +9,7 @@ import { CUSTOM, type CustomProblem, type CustomTarget } from '../models/customC
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { checkModelFile, modelHash } from './modelCheck';
 import { cleanCityName } from '../../relay/protocol';
+import { KeptDb, inStore } from './idb';
 
 export interface StoredModel {
   hash: string;
@@ -109,16 +110,11 @@ export function readBuildingFile(
   }
 }
 
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error ?? new Error('IndexedDB request failed'));
-  });
-}
-
 export class MyBuildings {
   private models = new Map<string, StoredModel>();
-  private opening: Promise<IDBDatabase> | null = null;
+  private readonly kept = new KeptDb('citybloom-buildings', (db) => {
+    db.createObjectStore('models', { keyPath: 'hash' });
+  });
   /** Called when a model is added, renamed or removed (the renderer draws again). */
   onChange: (() => void) | null = null;
   /** The models the open city wears (never let go to make room). */
@@ -129,30 +125,23 @@ export class MyBuildings {
     this.ready = this.loadAll().catch(() => undefined);
   }
 
-  private db(): Promise<IDBDatabase> {
-    if (!this.opening)
-      this.opening = new Promise((resolve, reject) => {
-        const r = indexedDB.open('citybloom-buildings', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('models', { keyPath: 'hash' });
-        r.onsuccess = () => resolve(r.result);
-        r.onerror = () => reject(r.error ?? new Error('My Buildings would not open'));
-      });
-    return this.opening;
-  }
-
   private async loadAll(): Promise<void> {
-    const db = await this.db();
-    const all = await req(
-      db.transaction('models').objectStore('models').getAll() as IDBRequest<StoredModel[]>,
+    const all = await this.kept.use((db) =>
+      inStore(db, 'models', 'readonly', (s) => s.getAll() as IDBRequest<StoredModel[]>),
     );
     for (const m of all) this.models.set(m.hash, m);
     this.onChange?.();
   }
 
+  /** A model couldn't be put away (the device is full, say): it is here only until the page closes. */
+  onUnkept: ((m: StoredModel, why: unknown) => void) | null = null;
+
   private async put(m: StoredModel): Promise<void> {
     this.models.set(m.hash, m);
-    const db = await this.db();
-    await req(db.transaction('models', 'readwrite').objectStore('models').put(m));
+    // (It is drawn and used all the same: a city's other models were left out when one couldn't be kept.)
+    await this.kept
+      .use((db) => inStore(db, 'models', 'readwrite', (s) => s.put(m)))
+      .catch((e: unknown) => this.onUnkept?.(m, e));
     this.onChange?.();
   }
 
@@ -232,8 +221,9 @@ export class MyBuildings {
       return;
     }
     this.models.delete(hash);
-    const db = await this.db();
-    await req(db.transaction('models', 'readwrite').objectStore('models').delete(hash));
+    await this.kept
+      .use((db) => inStore(db, 'models', 'readwrite', (s) => s.delete(hash)))
+      .catch(() => undefined);
     this.onChange?.();
   }
 

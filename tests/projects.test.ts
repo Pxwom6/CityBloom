@@ -122,6 +122,40 @@ describe('big projects (M17)', () => {
     expect(sim.state.chronicle.events.some((e) => e.kind === 'project' && e.ref === 'stadium')).toBe(true);
   });
 
+  it('undone, pay back every stage paid for, and bulldozed again, their share of every stage', () => {
+    const { sim, seg } = projectTown();
+    grown(sim, 41_000);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000_000 });
+    const start = sim.state.treasury;
+    const id = placeAlong(sim, 'stadium', seg);
+    const placed = start - sim.state.treasury;
+    for (let m = 0; m < 4; m++) nextMonth(sim);
+    expect(sim.state.civics.get(id)!.cost).toBe(1_080_000);
+    // The groundworks and whatever earthworks there were, and the stands paid for three months later.
+    const dry = sim.preview({ type: 'undo' });
+    let before = sim.state.treasury;
+    const u = sim.dispatch({ type: 'undo' });
+    expect(u).toMatchObject({ ok: true, cost: -(placed + 700_000) });
+    expect(dry).toMatchObject({ ok: true, cost: -(placed + 700_000) });
+    expect(sim.state.treasury - before).toBe(placed + 700_000);
+    // Redone, it is a site at its first stage again, for the price of that.
+    before = sim.state.treasury;
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true, cost: placed });
+    expect(before - sim.state.treasury).toBe(placed);
+    expect(sim.state.civics.get(id)).toMatchObject({ cost: 380_000, build: { stage: 0 } });
+
+    // Bulldozed and brought back, a stage later the bulldozing done again pays a quarter of what it has cost by then.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } })).toMatchObject({
+      cost: -95_000,
+    });
+    expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true, cost: 95_000 });
+    for (let m = 0; m < 4; m++) nextMonth(sim);
+    expect(sim.state.civics.get(id)!.cost).toBe(1_080_000);
+    before = sim.state.treasury;
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true, cost: -270_000 });
+    expect(sim.state.treasury - before).toBe(270_000);
+  });
+
   it('wait when the city cannot pay for the next stage, and carry on once it can', () => {
     const { sim, seg } = projectTown();
     grown(sim, 41_000);

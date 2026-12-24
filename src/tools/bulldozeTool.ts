@@ -1,6 +1,7 @@
 import type { BulldozeTarget } from '../sim/commands';
 import type { Game } from '../game';
-import type { Tool, ToolPointer, ToolQuestion } from './tool';
+import type { Vec2 } from '../sim/geom';
+import { along, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 import { CIVIC } from '../data/civic';
 
 /** Click a building, civic building or road to demolish it. Hovering shows what would go. */
@@ -63,8 +64,25 @@ export class BulldozeTool implements Tool {
       return `Bulldoze road${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
     if (t.kind === 'stop') return `Remove bus stop${money}`;
     if (t.kind === 'civic')
-      return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}`;
+      return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}${this.cutsOff(t.id) ? ' · cuts off the place its boats go to' : ''}`;
     return 'Bulldoze building';
+  }
+
+  /** Would a ferry pier's going leave roads with no way to the highway (City Life)? */
+  private cutsOff(id: number): boolean {
+    const w = this.game.world;
+    const { over, of } = w.roadIslands();
+    if (!over.size) return false;
+    // Which side of the water a pier is on: one of the stretches only boats reach, or the highway's own.
+    const side = (pier: number): number | null => {
+      const road = w.roadBy(pier);
+      return road === null || of.has(road) ? null : (over.get(road) ?? 0);
+    };
+    const line = w.lines.find((l) => l.mode === 'ferry' && l.stops.includes(id));
+    const mine = side(id);
+    if (!line || mine === null) return false;
+    const others = line.stops.filter((s) => s !== id).map(side);
+    return !others.includes(mine) && others.some((s) => s !== null && s !== mine);
   }
 
   private highlight(t: BulldozeTarget | null): void {
@@ -131,7 +149,29 @@ export class BulldozeTool implements Tool {
       if (r.ok) this.game.audio?.play('bulldoze');
       this.hover = null;
       this.highlight(null);
+      // (It read "Bulldoze Ferry pier" over bare ground until the mouse moved.)
+      if (r.ok && this.game.tools.activeId === 'bulldoze') {
+        this.seq++;
+        this.game.setHint(null);
+      }
     });
+  }
+
+  /** Where the thing is, for its question to stand beside. */
+  private spots(t: BulldozeTarget): Vec2[] {
+    const w = this.game.world;
+    if (t.kind === 'segment') return along(w.net.curve(t.id));
+    if (t.kind === 'building') {
+      const b = w.buildings.get(t.id);
+      return b ? footprint({ x: b.x, z: b.z, hw: b.w * 4, hd: b.d * 4, angle: b.angle }) : [];
+    }
+    if (t.kind === 'civic') {
+      const c = w.civics.get(t.id);
+      const d = c && CIVIC.get(c.def);
+      return c && d ? footprint({ x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle }) : [];
+    }
+    const st = w.stops.get(t.id);
+    return st ? [{ x: st.x, z: st.z }] : [];
   }
 
   /** What a question calls the thing a tap is on. */
@@ -180,6 +220,8 @@ export class BulldozeTool implements Tool {
         text: `Clear ${this.nameOf(t)}?${more ? ' ' + more : ''}`,
         yes: 'Clear it',
         no: 'Keep it',
+        danger: true,
+        about: this.spots(t),
         onYes: () => {
           this.asked = null;
           this.clear(t);

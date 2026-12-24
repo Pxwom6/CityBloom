@@ -47,8 +47,8 @@ export function HelpStatus({ battle }: { battle?: string }) {
     h.side === null || !v || v.id !== h.battle
       ? 'your ally'
       : h.side === 0
-        ? v.input.attacker.name
-        : v.input.defender.name;
+        ? game.sideName(v.input.attacker.name, v.attacker)
+        : game.sideName(v.input.defender.name, v.defender);
   return (
     <p class={`help-status ${h.state}`} data-testid="help-status" data-state={h.state} role="status">
       {helpLine(h, side)}
@@ -78,11 +78,13 @@ export function HelpPicker({
   const send = async () => {
     if (busy || !chosen.length) return;
     setBusy(true);
-    const bad = await game.live.sendHelp(
-      battle,
-      ally.id,
-      chosen.map((u) => ({ id: u.id, kind: u.kind })),
-    );
+    const bad = await game.live
+      .sendHelp(
+        battle,
+        ally.id,
+        chosen.map((u) => ({ id: u.id, kind: u.kind })),
+      )
+      .catch(() => 'The force could not be sent');
     setBusy(false);
     setWhy(bad);
     if (bad === null) {

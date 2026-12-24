@@ -51,7 +51,9 @@ import {
   MIN_REGION_PROTOCOL,
   PLAYER_COLORS,
   playerColor,
+  LIFE_PROTOCOL,
   PROTOCOL_VERSION,
+  versionWords,
   SNAPSHOT_PART,
   boundedJson,
   cleanChat,
@@ -69,6 +71,8 @@ import {
   type FriendsRoomMsg,
   type FriendsWelcome,
   type WarEvent,
+  FAIR,
+  REGION_PROJECT,
 } from './protocol';
 import { FriendsWar, timeWords, type FriendsState, type FwContext, type FwOut } from './friendsWar';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
@@ -104,6 +108,7 @@ import {
   type MatchView,
 } from './match';
 import { MATCH, cleanMatchSettings, matchSeed, type MatchSettings } from '../src/data/match';
+import { NEW_LANDS } from '../src/data/world';
 
 export type { LiveEnd, LiveOrder, LiveOrderIn, LiveRecord, LiveSide } from './live';
 export type { FriendsClientMsg, FriendsRoomMsg, FriendsWelcome } from './protocol';
@@ -133,12 +138,7 @@ export const ATOM_MARKS = 16;
 export const ATOM_WINTERS_PER_CITY = 8;
 /** Winters one report may begin (a second bomb landing between two reports is a second winter; a third is a report gone wrong). */
 const WINTERS_PER_REPORT = 3;
-/**
- * The fair clock (M37, design call 15): a city's war clock may run at most this far ahead of the
- * hours the region has seen it play at 1× (a game hour is 7.5 s), and a report adds at most two
- * minutes' worth however long since the last.
- */
-export const FAIR = { msPerHour: 7_500, gapMax: 120_000, bank: 48 };
+export { FAIR };
 
 /**
  * What a friend's spy or the blackout tower does in another city of the region (M37), and (M40, protocol
@@ -148,8 +148,9 @@ export type RegionOp = SpyOp | 'blackout' | 'atom';
 export const REGION_OPS: readonly RegionOp[] = [...SPY_OPS, 'blackout', 'atom'];
 export type OpOutcome = 'success' | 'failed' | 'caught';
 
-/** The region project: what it costs all told, and the power it gives its contributors (MW). */
-export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };
+export { REGION_PROJECT };
+/** A region with something still to write down does it after this long with nobody speaking (ms). */
+const REST = 8_000;
 /** The biggest small picture of a city we keep (characters of a data URL). */
 const MAX_THUMB = 40_000;
 
@@ -163,6 +164,11 @@ export interface RegionCityView {
   thumb: string | null;
   /** Ms since the room last heard from it. */
   quietFor: number;
+  /**
+   * How old the report is (ms). An online region sleeps between one report and the next and wakes with what
+   * it last wrote down, so a page may be sent an older one than it has had (`RegionLink` keeps the newer).
+   */
+  toldFor?: number;
   /** A save of the city is kept for visitors. */
   visitable: boolean;
   /** Where war is allowed (M36): raids it may still take today (UTC), by the region's limit. */
@@ -524,6 +530,8 @@ interface City {
   report: RegionReport | null;
   thumb: string | null;
   heard: number;
+  /** When it sent the report kept here (ms). */
+  told?: number;
   /** A save of it is kept for visitors. */
   saved?: boolean;
   /** When that save was last kept (ms; F8). */
@@ -1301,6 +1309,8 @@ export class RegionRoom {
   /** Changes not yet written, and the timer that will write them. */
   private dirty = false;
   private saveTimer: (() => void) | null = null;
+  /** Writes down, once nobody has spoken for `REST`, what could otherwise wait for the slower pace. */
+  private restTimer: (() => void) | null = null;
   private saveDue = 0;
   private lastSaved: number;
   private readonly budget: DailyRows;
@@ -1387,6 +1397,24 @@ export class RegionRoom {
   /** After a Durable Object wakes: a socket, the city it spoke for and the protocol its page said. */
   reattach(conn: RegionConn, slot: number, tag?: { v?: number } | null): void {
     this.conns.set(conn, this.connState(slot, tag?.v));
+    if (slot) this.slept.add(slot);
+  }
+
+  /**
+   * Cities whose connection held while the region slept, until they next report. It sleeps between one
+   * report and the next (they come every half minute, and it's put to sleep after ten seconds), and what it
+   * heard since its record was last written, five minutes ago at most, went with it.
+   */
+  private slept = new Set<number>();
+
+  /** The fair clock goes on at 1× for the time since the city was last heard (M37). */
+  private playFair(city: City, now: number): void {
+    if (!city.fair) return;
+    // Two minutes at most, as a city away isn't playing here; one that was here all along while the region
+    // slept has as long as the record may be behind.
+    const most = FAIR.gapMax + (this.slept.delete(city.slot) ? this.limits.keepEvery : 0);
+    const gain = Math.min(Math.max(0, now - city.fair.at), most) / FAIR.msPerHour;
+    city.fair = { hours: Math.round((city.fair.hours + gain) * 1000) / 1000, at: now };
   }
 
   closed(conn: RegionConn): void {
@@ -1402,6 +1430,12 @@ export class RegionRoom {
     if (this.meta?.match && !this.online(st.slot)) {
       if ((this.meta.host ?? 1) === st.slot) this.meta.match.hostAway = this.env.now();
       this.advanceMatch(this.env.now());
+    }
+    // (Woken by its leaving: what it played since the record was written is put down first.)
+    const left = this.slept.has(st.slot) && this.meta?.cities.find((c) => c.slot === st.slot);
+    if (left && left.fair) {
+      this.playFair(left, this.env.now());
+      this.dirty = true;
     }
     // A city leaving: what's changed is written now, not left to a timer that may never run.
     if (this.dirty) this.save(this.conns.size ? 'change' : 'empty');
@@ -1427,6 +1461,8 @@ export class RegionRoom {
     }
     this.saveTimer?.();
     this.saveTimer = null;
+    this.restTimer?.();
+    this.restTimer = null;
     this.dirty = false;
     this.lastSaved = now;
     meta.lastActive = now;
@@ -1508,6 +1544,22 @@ export class RegionRoom {
   }
 
   /**
+   * A change that may wait for the region's slower pace of writing, but not be forgotten: an online region
+   * is asleep ten seconds after the last word, and what it hadn't written down never happened (terms put to
+   * a city were gone if it thought them over for a quarter minute, and a war that had begun began again at
+   * every report). So it is written just before, when it goes quiet, and with whatever else came meanwhile.
+   */
+  private beforeSleep(): void {
+    const later = this.env.later;
+    if (!later) return;
+    this.restTimer?.();
+    this.restTimer = later(REST, () => {
+      this.restTimer = null;
+      if (this.dirty) this.save();
+    });
+  }
+
+  /**
    * `thumbs`: with each city's picture. A quick match's broadcasts leave them out (M43): a picture goes
    * on its own as it changes (`mthumb`), and the welcome carries them all.
    */
@@ -1529,6 +1581,7 @@ export class RegionRoom {
         report: c.report,
         thumb: thumbs || !m.match ? c.thumb : null,
         quietFor: Math.max(0, now - c.heard),
+        ...(c.told !== undefined ? { toldFor: Math.max(0, now - c.told) } : {}),
         visitable: !!c.saved,
         ...(m.rules?.war
           ? {
@@ -1803,6 +1856,7 @@ export class RegionRoom {
     }
     const st = this.conns.get(conn);
     if (!st) return;
+    if (this.restTimer) this.beforeSleep();
     // A burst is fine, a flood is dropped, a torrent closes the connection.
     const now = this.env.now();
     this.sweep(now, st.slot);
@@ -1865,6 +1919,10 @@ export class RegionRoom {
         // report has no counts of the past to be news).
         if (st.v < ATOM_PROTOCOL) delete m.report.atom;
         const firstReport = city.report === null;
+        // (After a sleep, how old the record's is: one city's reports may never be the ones that find the
+        // region's record due, and they'd not be written down at all.)
+        const since = now - (city.told ?? now);
+        city.told = now;
         city.name = m.city;
         city.report = m.report;
         // The fair clock (M37): started at the city's war clock, then moved on at 1× for the time
@@ -1872,10 +1930,7 @@ export class RegionRoom {
         // the rest now and then.
         if (m.report.clock !== undefined) {
           if (!city.fair) city.fair = { hours: m.report.clock, at: now };
-          else {
-            const gain = Math.min(Math.max(0, now - city.fair.at), FAIR.gapMax) / FAIR.msPerHour;
-            city.fair = { hours: Math.round((city.fair.hours + gain) * 1000) / 1000, at: now };
-          }
+          else this.playFair(city, now);
         }
         if (m.thumb) city.thumb = m.thumb;
         const p = this.meta.project;
@@ -1888,7 +1943,7 @@ export class RegionRoom {
         if (built || atomKept || matters(city) !== was) this.changed(slot);
         else if (kept() !== before) {
           this.dirty = true;
-          if (now - this.lastSaved >= this.limits.keepEvery) this.save();
+          if (Math.max(now - this.lastSaved, since) >= this.limits.keepEvery) this.save();
         }
         return;
       }
@@ -2195,12 +2250,16 @@ export class RegionRoom {
       return this.reject(
         conn,
         'version',
-        'This region runs a different version of Citybloom: reload to update',
+        versionWords(m.for === 'match' ? 'match' : 'region', m.v < PROTOCOL_VERSION, this.kind),
       );
     st.v = m.v;
     // A quick match (M43) is for pages that speak it.
     if (m.v < MATCH_PROTOCOL && (m.create?.match || this.meta?.match))
-      return this.reject(conn, 'version', 'This quick match needs a newer Citybloom: reload to update');
+      return this.reject(conn, 'version', versionWords('match', true, this.kind));
+    // One on City Life's lands is for pages that know them: an older one would found its city elsewhere.
+    const map = (m.create?.match ?? this.meta?.match?.settings)?.preset;
+    if (m.v < LIFE_PROTOCOL && map && NEW_LANDS.includes(map))
+      return this.reject(conn, 'version', versionWords('match', true, this.kind));
     if (m.create?.match?.minutes === MATCH.testMinutes && !this.limits.testMatches)
       return this.reject(conn, 'bad-message', 'A match lasts 15, 20 or 30 minutes');
     if (m.create) {
@@ -2774,7 +2833,8 @@ export class RegionRoom {
    * the city's own landing elsewhere only if it fired at a computer neighbour (`rival`), never for a strike
    * on a friend (that one falls in the friend's city and is the friend's to report); the cloud it names
    * (`plume`) only where a bomb is on record and no thicker than those bombs could make. Returns whether
-   * something kept for good changed (the room then writes at once).
+   * what the room remembers of the race changed: it writes at once then (an online region is asleep before
+   * its next slow write, and said a step again for every report it woke for).
    */
   private raceReport(city: City, firstReport: boolean, now: number): boolean {
     const r = city.report?.atom;
@@ -2783,7 +2843,6 @@ export class RegionRoom {
     // (The first report's counts are taken like any other, within the same bounds, but are no news.)
     const quiet = firstReport;
     let changed = false;
-    let kept = false;
     const stage = r?.stage ?? 0;
     // Forward only: each step is announced once; a stage that falls (a silo lost) re-arms it. A report can
     // jump (the room saw no step between), and each step it crossed is announced; a city's first report
@@ -2822,12 +2881,12 @@ export class RegionRoom {
         if (first)
           for (const c of this.atomConns((x) => x === city.slot)) c.send({ t: 'atomFirst', at: now });
       }
-      kept = changed = true;
+      changed = true;
     }
     // The bomb has left (a launch at a computer neighbour, or a friend's strike the region kept first).
     if ((stage >= 7 || r?.fired) && !a.used) {
       this.fired(city, undefined, now);
-      kept = changed = true;
+      changed = true;
     }
     // Bombs that fell here, and bombs the dome stopped: only a rise is news, and only as far as the room
     // can account for the bombs.
@@ -2838,7 +2897,6 @@ export class RegionRoom {
       if (!quiet) {
         this.addMark(city, 'boom', now);
         this.announce(city, 'bomb', bombLine('boom', city.name));
-        kept = true;
       }
     }
     const stopped = Math.min(r?.stopped ?? 0, a.stopped + Math.max(0, this.incomingRoom(city)));
@@ -2848,7 +2906,6 @@ export class RegionRoom {
       if (!quiet) {
         this.addMark(city, 'stopped', now);
         this.announce(city, 'bomb', bombLine('stopped', city.name));
-        kept = true;
       }
     }
     // Bombs of this city's that landed anywhere begin a winter for the others. Those that fell here are
@@ -2857,7 +2914,6 @@ export class RegionRoom {
     if (boom > a.boom) {
       if (!quiet) {
         this.startWinters(city, a.boom, boom, now);
-        kept = true;
       }
       a.boom = boom;
       changed = true;
@@ -2874,9 +2930,8 @@ export class RegionRoom {
       if (plume.length) r.plume = plume;
       else delete r.plume;
     }
-    if (changed) this.dirty = true;
     this.flushMarks();
-    return kept;
+    return changed;
   }
 
   // ---- Wars and treaties between friends (M39, design calls 9 and 10) --------------------------
@@ -2941,11 +2996,12 @@ export class RegionRoom {
     for (const o of fw.out) this.fwSend(o);
     if (fw.dirty && save) this.changed(slot);
     else if (fw.dirty || fw.quiet) {
-      // What must be kept is written at the city's pace; what could be worked out again waits for the
-      // region's slower one (or for a city to leave), as the numbers in a report do.
+      // What must be kept is written at the city's pace; the rest waits for the region's slower one, or
+      // for a city to leave, or until nobody has anything more to say.
       this.dirty = true;
       if (!save) return;
       if (this.env.now() - this.lastSaved >= this.limits.keepEvery) this.save();
+      else this.beforeSleep();
     }
   }
 

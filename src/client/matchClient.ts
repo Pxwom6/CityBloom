@@ -11,8 +11,8 @@
  * moment the page is in the match, so a reload (or a phone closing the page) comes back to it, and the
  * host's part with it; a tab opened later takes it up from local storage (`places.ts`).
  */
-import { MATCH, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
-import { matchEndTick, type MatchPhase, type MatchRow, type MatchView } from '../../relay/match';
+import { MATCH, matchEndTick, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
+import type { MatchPhase, MatchRow, MatchView } from '../../relay/match';
 import type { RegionRoomMsg, RegionView } from '../../relay/region';
 import type { MatchSink, RegionLink } from '../net/regionLink';
 import type { RegionReport } from '../sim/systems/region';
@@ -387,7 +387,7 @@ export class MatchClient implements MatchSink {
     if (s.mode === 'race' && this.reached === undefined && population >= s.target && this.clockOn) {
       this.reached = tick;
       // Said at once, not at the next report: the first to the target ends the match.
-      void this.link?.reportNow();
+      void this.link?.reportNow().catch(() => undefined);
     }
     if (this.clockOn && tick >= this.endTick) void this.sendFinal();
   }
@@ -411,6 +411,8 @@ export class MatchClient implements MatchSink {
       );
       await this.link.reportNow(true);
       this.host.log?.('last report sent');
+    } catch {
+      // (The city couldn't answer: asked again with the next frame.)
     } finally {
       this.finalGoing = false;
     }

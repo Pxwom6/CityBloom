@@ -70,6 +70,7 @@ const GOLDEN: Record<string, [number, string]> = {
   'Saves/legacy/v21-lakes.citybloom': [35, '9af1c565'],
   'Saves/legacy/v21-river.citybloom': [30, '555304c9'],
   'Saves/legacy/v24-river.citybloom': [30, 'c47f6d89'],
+  'Saves/legacy/v34-coast.citybloom': [33, 'f87ac73a'],
   'public/demo.citybloom': [156, '794fba85'],
   'public/scenarios/brink.citybloom': [71, 'd8b3cfd4'],
   'public/scenarios/cleanslate.citybloom': [29, '4517cb00'],

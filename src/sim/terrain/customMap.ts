@@ -197,7 +197,8 @@ export function mapGroundwater(heights: Float32Array, gen: TerrainGen): Uint8Arr
         0.35 * gen.resourceNoise('water', x, z) +
         0.35 * (1 - smoothstep(0, 450, dist[k]!)) -
         Math.max(0, h[k]! - 18) / 70;
-      out[k] = Math.round(clamp(gw, 0, 1) * 255);
+      // (On City Life's lands ground water follows its own rule, by the water this map has.)
+      out[k] = Math.round(clamp(gen.landWater(x, z, dist[k]!) ?? gw, 0, 1) * 255);
     }
   return out;
 }

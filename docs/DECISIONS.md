@@ -3509,3 +3509,143 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *An exported file leaves out what would let its reader in*: a friend's room city and its timelapse are named after the
   room's code, and a region's binding holds its invite. The save in the browser keeps them; coming back needs that
   browser's own secret anyway.
+
+## City Life (December 2026)
+
+Six features the owner picked from a list (`docs/plans/city-life.md`), built side by side on one foundation. Save
+version 35; everything new in the state is absent until it is first used, so an old city plays on as before.
+
+**The whole**
+- *A weekly challenge's run is known by its town, not by its save version* (`Sim.runHash`): the version is part of the
+  state, so the new one alone made every run on the board come to "another city".
+- *Challenge towns have no season and no festival*, and weeks before 56 (1 February 2027) keep to the four old lands:
+  other pages replay a run by its hash.
+- *Nothing of the page's (people, paper, stickers) reaches the sim, a room or a server.*
+
+**Residents with names**
+- *A home's people are worked out from the city's seed, the home and the household, never stored*; only the followed (at
+  most six) are kept in the save, with their diaries. Friends in a room meet the same people.
+- *Households change over*: families stay until the children are grown, others until the eldest is about 80. Nobody ever
+  does worse than move away, and sends a postcard.
+- *The lists of names can't be extended once released*: a name is picked by its place in a list of that length.
+- *Diaries are in the first person, use street names only* (districts are typed by players), and say at most one small
+  thing a month and three in all. Sickness is never spoken of.
+
+**The town newspaper**
+- *Only what happened, with true numbers; the joke is invented, the grievance isn't.* Letters and quotes are signed by
+  residents whose home really has that complaint.
+- *A notice for the first issue and big news only*: a month is one to three minutes, so one each time would nag.
+- *A template leads at most once in twelve issues, and trifles are dropped rather than repeated.*
+- *No jokes about the atom bomb*: that page has no small ads, no weather and a grey picture.
+- *An earlier save played on prints over the later issues as its own months close, and deletes none*: the later save they
+  belong to may be opened again. (At first they went at once, and that save had lost its papers for good.)
+
+**Festivals and match days**
+- *None is held until the mayor chooses one*, and a choice stands every year. The first is only suggested, once.
+- *Six teams, five rounds, then finals day by place* (cup, plate or wooden spoon): one fair round robin fits a year, and
+  every match has a stake. Rounds missed are played away, so the table is whole.
+- *Money and moods move only if the mayor backs the team*: an old city with a stadium gets results to read, no more.
+- *The street closes on screen only*; the sim's traffic is untouched.
+- *Goals are decided just before kick-off and stored as offsets from it*, so every page sees the same goal at once.
+
+**Life on the water**
+- *Boats go under bridges between the piers*: as a wall, a new bridge would have ended a line.
+- *A ferry is the same at both ends*, so it never spins at a pier.
+- *Dirt is judged cell by cell*; half the sand closed empties the beach, and it reopens at a fifth.
+- *Nothing afloat casts a shadow*: it fell on the sea bed and looked like a wreck.
+
+- *A ferry joins an island to the town for people and vans only*, as many as the boats have room for (40 a boat; more
+  piers, more boats). Lorries, power, water, pipes, fire engines, ambulances, police and bins stay on their own side: the
+  advisors say what an island still needs. Heavy industry wants a bridge or a seaport there.
+- *A storm keeps the boats in port*: nobody new moves in, nobody loses a home. The usual rule for a cut road would have
+  emptied a quarter of an island every time.
+- *Challenges before week 56 refuse the long bridges they always refused* (`planRoad`'s `asItWas`). A run already on the
+  board replays either way, but one recorded now with such a bridge in it would be thrown out by a page on the old build.
+
+**The sticker book**
+- *The fourteen achievements keep their ids and meaning*; new stickers are counted by the page or read from the sim, never
+  as achievements, which would change saved cities.
+- *A town somebody else built gives nothing it already had*, and the sandbox wins nothing.
+- *Looks are only paint.* Guests in a room and visitors in a region see the host's, because it is the host's town. The flags
+  are no country's.
+
+**Two new lands**
+- *Each is laid out round where the highway comes in*, which makes a good start instead of searching for one.
+- *Islands may be as little as 38 % land* (the others 55 %): the sea is the point. Causeways stand above most floods.
+- *The look follows the climate, not the land*, so a player's own maps get it too.
+- *Flash floods have dice of their own*, by city and tick, and run down the dry riverbeds only.
+
+**With mates**
+- *A room has one newspaper*: the page that keeps the room's time prints it and the others get the same issue. Its text is
+  sent but checked on arrival: only the paper's own templates and words the game or the city knows get through, so nothing a
+  player types can.
+- *Looks travel as ids from a fixed list*, and only the host's page may set them.
+- *A guest who may not bulldoze may not take up sand either.*
+- *The menu offers the way back to a friend's room* for 14 days online and 2 hours peer to peer, unless the player pressed
+  Leave: a page the phone threw away used to lead to a private copy.
+
+**The new lands, played** (seven towns from nothing through the interface, by somebody who hadn't built them)
+- *A pier goes on where a street ends at the shore.* Piers faced sideways from the road only, and a beginner's street to
+  the beach was refused 34 times over.
+- *Each land's own thing comes in the first session*: the ferry pier at 800 residents for $10,000 (was 2,000 and $14,000),
+  the oil well at 800 for $20,000 (was 10,000 and $36,000), pumping half as much again so that it pays for itself in one
+  to two years. The place tool says what a spot would pay before it is bought.
+- *Tough on the desert keeps its prices.* It looked twice as hard as the river, but over nine seeds the difference was the
+  order of building: a clinic and a fire station when the advisors ask, and the two come out level.
+
+**The owner's phone** (an iPhone held sideways, played from the Home Screen)
+- *By touch, what is built is put down* and one finger moves the map again, its row still open; Upgrade and One-way stay in
+  hand, because people do several in a row.
+- *Pressing the lit choice puts it down*, but the choice that comes lit with a tool counts as chosen at its first press: a
+  new player told to tap Zones, who then taps Residential, would have put it away. Districts are left out: their panel goes
+  with the tool.
+- *Holding a building's button shows a card* (what it does, its price and upkeep, one figure, what unlocks it), and doesn't
+  pick it.
+- *The page is put back at its top before each frame's measure.* Opened from the Home Screen, iOS keeps the upright status
+  bar's height as a scroll when the phone is turned, and every press landed that far off.
+- *An iPhone claims room for its island on both sides*; only the side it is on gets it.
+
+**Safari**
+- *The Home Screen picture is built into the page* (a `data:` address): Safari's sheet fetches it as it opens, past the page's
+  service worker, and showed a letter C until it came.
+- *One page to the next by `location.replace`* (`goTo`): Safari keeps every page left behind whole, and a town opened four
+  times held a gigabyte.
+- *Sound starts as a finger lifts*, the only moment Safari allows.
+
+**The smaller download**
+- *What no first look needs is a file of its own* (`src/late/`), fetched as a city opens or behind it. A city waits for what
+  it shows at once (a war, a scenario, a festival that is on), so nobody sees a hole.
+- *The files are fetched first and imported after*, because a browser never asks again on that page for a module that didn't
+  come.
+- *What checks a friend's newspaper comes with the paper's words*: it needs every one of them. An issue that is here first
+  waits.
+
+**The leftovers**
+- *Homes emptied in the dark are lived in again if the power is back within 48 hours of it*; later they fall to ruin as
+  before. None ever filled again. Challenges before week 56 keep the old rule.
+- *A crime the police miss is still never gone back to*: trying again hourly caught 3 more of 163, and moved old cities.
+
+**Read again by somebody new** (seven faults, all real)
+- *A festival needs a road to its park.*
+- *Every brush takes its strokes' numbers from one counter* (`src/tools/strokes.ts`), so one Undo is one stroke. Not told
+  apart in the sim: a challenge's recorded undos must go on meaning what they did.
+- *A round of matching keeps to the roads it began with, and forgives what has gone since*: a trip over a vanished street
+  isn't shown, and a round that fails is over. Holding the player's streets back for four ticks would have moved every
+  shared city's order of events.
+- *A milestone's card waits while the battle map is open*, as it does for the battle's bar.
+- *The browser tests' web server answers its own computer alone*: one of its switches serves any folder.
+
+**Three hunts: what stops a city, loses a save or freezes a page**
+- *A city whose every tick fails is told to the player* after ten in a row, with a save, the last save and the menu to choose
+  from. It isn't restarted by itself: the same tick would fail again.
+- *A save counts once the browser has committed it*, not once it has taken it: a full disk takes a save and throws it away.
+- *Going back to an earlier save and playing on keeps both*: the autosave set aside is no longer the further one only.
+- *What homes hear, what a route costs and how far a plough depot reaches are worked out from the city as it stands*, never
+  from when somebody last asked, so a city and its copy agree. Challenges before week 56 count a comeback as they did.
+- *Fire engines, ambulances and bin lorries go by the roads as they are now*, not as they were at the turn of the hour. The
+  first four cities came out smaller for it (1 to 14 %), so twelve were played each way: level, -1.1 % give or take 2.3.
+- *Undo pays back every stage of a big project that was paid for.* It gave back the first alone.
+- *A road crossing one broken by an earthquake doesn't mend it.*
+- *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
+  after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
+- *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.

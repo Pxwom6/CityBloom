@@ -1,4 +1,4 @@
-import type { Vec2 } from '../sim/geom';
+import type { ORect, Vec2 } from '../sim/geom';
 
 export interface ToolPointer {
   clientX: number;
@@ -61,6 +61,22 @@ export interface Tool {
   key?(e: KeyboardEvent): boolean;
 }
 
+/** The corners and the middle of a footprint, for a question's `about`. */
+export function footprint(r: ORect): Vec2[] {
+  const [c, s] = [Math.cos(r.angle), Math.sin(r.angle)];
+  const at = (u: number, v: number): Vec2 => ({
+    x: r.x + c * u * r.hw - s * v * r.hd,
+    z: r.z + s * u * r.hw + c * v * r.hd,
+  });
+  return [at(0, 0), at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)];
+}
+
+/** Spots every 8 m or so along a road, for a question's `about`. */
+export function along(curve: { length: number; pointAt(s: number): Vec2 }): Vec2[] {
+  const n = Math.max(1, Math.ceil(curve.length / 8));
+  return Array.from({ length: n + 1 }, (_, k) => curve.pointAt((curve.length * k) / n));
+}
+
 export interface ToolHint {
   x: number;
   y: number;
@@ -78,6 +94,13 @@ export interface ToolQuestion {
   text: string;
   yes: string;
   no: string;
+  /** Yes takes something away: red, where a yes that only builds is not. */
+  danger?: boolean;
+  /**
+   * What it is about, as spots on the ground: by touch the card stands beside them, never over them (the
+   * finger's own spot, when a tool gives none).
+   */
+  about?: readonly Vec2[];
   onYes: () => void;
   onNo: () => void;
 }

@@ -12,6 +12,8 @@
 import type { Stamped } from '../src/sim/lockstep';
 import { PERMISSIONS, type Permission, type SharedRules } from '../src/sim/rules';
 import type { Term } from '../src/data/diplomacy';
+import { cleanLooks, lookIds } from '../src/data/looks';
+import { MATCH } from '../src/data/match';
 
 /**
  * 2: war (M34): a region's war rules, and the war commands a shared city may carry. 3: battles
@@ -37,8 +39,15 @@ import type { Term } from '../src/data/diplomacy';
  * `look`, `setLook`), the host's `customBuildings` rule, and the models themselves pass between
  * players through the room by hash (`mneed`, `mpart`), relayed and never kept. A region takes 5 to 9.
  * A room (a shared city) is stricter: every player runs the same sim.
+ * 10: City Life. A shared city's commands may be festivals, the club's backing, sand and piers, and its
+ * ground islands or desert: a page on 9 can play none of it, so a room keeps to 10. A region still takes 5
+ * to 10 (its cities share no sim, and a battle carries its town by facts, never by a building's name), but
+ * a quick match on one of the new lands is for pages that know them (`LIFE_PROTOCOL`): an older one would
+ * found its city on another map and be scored against the rest. In a room, too: the host's looks for the town
+ * (`looks`, kept with the room), one page's paper for everybody (`paper`, `pneed`) and a quick reaction (`cheer`),
+ * both only passed on; and `here` names what is being built.
  */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -47,6 +56,21 @@ export const LIVE_PROTOCOL = 6;
 export const ATOM_PROTOCOL = 7;
 /** The first protocol with quick matches (M43). */
 export const MATCH_PROTOCOL = 8;
+/** The first protocol with City Life: its commands in a shared city, and matches on its two lands. */
+export const LIFE_PROTOCOL = 10;
+
+/**
+ * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
+ * brings it up to date. Otherwise the room is: a friend's page keeps it (`p2p`), or the server, which is
+ * minutes behind the site at most.
+ */
+export function versionWords(what: 'city' | 'region' | 'match', old: boolean, kind: string): string {
+  if (old)
+    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code`;
+  return kind === 'p2p'
+    ? `You have a newer version of Citybloom than the player this ${what} belongs to: ask them to reload the page and invite you again`
+    : `You have a newer version of Citybloom than the server: try again in a few minutes`;
+}
 export const MAX_PLAYERS = 8;
 /** Room codes: no look-alike characters (no I, L, O, 0 or 1). */
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -83,6 +107,10 @@ export const MODEL_LIMITS = {
 const MODEL_HASH = /^[0-9a-f]{16}$/;
 export const MAX_NAME = 20;
 export const MAX_CHAT = 280;
+/** An issue of the town's paper through a room (City Life), in characters: a full page is about 4,000. */
+export const MAX_PAPER = 12_000;
+/** A tool's name with what it builds (`Presence.tool`). */
+const MAX_TOOL = 32;
 
 /**
  * Live battles (M39, design call 3): what the region room asks of a battle between two players'
@@ -250,6 +278,8 @@ export interface RoomInfo {
   rules: SharedRules;
   /** Players the host has muted in the chat. */
   muted: number[];
+  /** The looks the town wears (City Life): its host's, by their ids. Absent: the game's own. */
+  looks?: string[];
 }
 
 /** A snapshot's description; its data travels in parts (`snap`). */
@@ -279,7 +309,7 @@ export interface Shape {
 export interface Presence {
   /** The cursor on the ground, or null when it's off the map. */
   at: [number, number] | null;
-  /** The tool in hand ('select', 'road', 'zone'…). */
+  /** The tool in hand ('select', 'road', 'zone'…), and what it builds ('place:ferrypier'). */
   tool: string;
   ghost?: Shape;
   /** The camera, for following: x, z, distance, yaw, tilt. */
@@ -308,16 +338,20 @@ export type ClientMsg =
       create?: CreateRoom;
       /**
        * Coming back after a dropped connection: who, the proof, and the last event received (-2: this
-       * page has no city yet, send a snapshot).
+       * page has no city yet, send a snapshot), and how far the room had let this game run.
        */
-      rejoin?: { id: number; secret: string; seq: number };
+      rejoin?: { id: number; secret: string; seq: number; allow?: number };
     }
   /** A command for the room to order; `ref` comes back with its result. */
   | { t: 'cmd'; ref: number; cmd: { type: string } & Record<string, unknown> }
   /** The pacer moves time on: sims may run to `allow`. */
   | { t: 'clock'; allow: number }
-  /** How far this player's game has got, new hourly checksums, and whether it's in front. */
-  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][] }
+  /**
+   * How far this player's game has got, new hourly checksums, and whether it's in front. `copy` is the
+   * snapshot its city came from (`SnapshotMeta.seq`; -2: none), so that what it said of the city it had
+   * isn't taken for the fresh one the room has just sent it.
+   */
+  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number }
   /** A snapshot part (the city at a settle event, or the first upload). */
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string }
   | { t: 'speed'; speed: Speed }
@@ -325,6 +359,8 @@ export type ClientMsg =
   /** "Look here" (M31). */
   | { t: 'ping'; at: [number, number] }
   | { t: 'chat'; text: string }
+  /** A quick reaction (City Life: a goal cheered), one of a quick match's fixed ones (`MATCH.emotes`). */
+  | { t: 'cheer'; e: number }
   | { t: 'admin'; action: AdminAction; player?: number }
   /** The host sets a player's permissions, or the spending limit (M31), or custom buildings on or off (M46). */
   | {
@@ -339,6 +375,16 @@ export type ClientMsg =
    * for it was wrong (bytes that aren't the model its hash names), not to be passed on again.
    */
   | { t: 'mneed'; hash: string; not?: number[] }
+  /**
+   * The town's paper (City Life): the page that prints it sends each issue as it comes out to the others (or an
+   * older one to the player who asked), and one who has just come in asks whoever has them for those since month
+   * `since`. The room only passes them on; what is in one, the page that gets it checks, word by word
+   * (`src/client/paperCheck.ts`).
+   */
+  | { t: 'paper'; data: string; to?: number }
+  | { t: 'pneed'; to: number; since: number }
+  /** The host: the looks the town wears for everyone in it (City Life), ids from the game's own list. */
+  | { t: 'looks'; looks: string[] }
   /**
    * A part of a model another page asked for (M46): `parts` in all, the first with its name and what
    * it was made for (the receiving page cleans and checks both, and the model, again).
@@ -395,12 +441,16 @@ export type RoomMsg =
   /** The room turned a command down before ordering it (roles, rate). */
   | { t: 'refused'; ref: number; reason: string }
   | { t: 'chat'; from: number; text: string }
+  | { t: 'cheer'; from: number; e: number }
   | ({ t: 'here'; from: number } & Presence)
   | { t: 'ping'; from: number; at: [number, number] }
   /** A player's page lacks this model (M46): a page that has it answers with `mpart`. */
   | { t: 'mneed'; from: number; hash: string }
   /** A part of a model this page asked for, from the player answering. */
   | (ModelPartMsg & { from: number })
+  /** An issue of the town's paper from another player's page, and a page asking this one for them. */
+  | { t: 'paper'; from: number; data: string }
+  | { t: 'pneed'; from: number; since: number }
   | { t: 'notice'; text: string }
   | { t: 'error'; code: ErrorCode; text: string };
 
@@ -658,7 +708,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
           !isInt(r.seq, -2, 1e12)
         )
           return null;
-        out.rejoin = { id: r.id, secret: r.secret, seq: r.seq };
+        out.rejoin = {
+          id: r.id,
+          secret: r.secret,
+          seq: r.seq,
+          ...(isInt(r.allow, 0, 1e12) ? { allow: r.allow } : {}),
+        };
       }
       return out;
     }
@@ -680,6 +735,10 @@ export function parseClientMsg(raw: string): ClientMsg | null {
           if (!Array.isArray(s) || !isInt(s[0], 0, 1e12) || typeof s[1] !== 'string' || s[1].length > 40)
             return null;
         out.sums = m.sums as [number, string][];
+      }
+      if (m.copy !== undefined) {
+        if (!isInt(m.copy, -2, 1e12)) return null;
+        out.copy = m.copy as number;
       }
       return out;
     }
@@ -716,7 +775,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return isSpeed(m.speed) ? { t: 'speed', speed: m.speed } : null;
     case 'here': {
       const at = m.at === null ? null : point(m.at);
-      if (at === undefined || typeof m.tool !== 'string' || m.tool.length > 16) return null;
+      if (at === undefined || typeof m.tool !== 'string' || m.tool.length > MAX_TOOL) return null;
       const out: ClientMsg = { t: 'here', at, tool: m.tool };
       if (m.ghost !== undefined) {
         const g = shape(m.ghost);
@@ -773,6 +832,17 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'mpart':
       return cleanModelPart(m);
+    case 'cheer':
+      return isInt(m.e, 0, MATCH.emotes.length - 1) ? { t: 'cheer', e: m.e } : null;
+    case 'paper': {
+      if (typeof m.data !== 'string' || !m.data || m.data.length > MAX_PAPER) return null;
+      if (m.to !== undefined && !isInt(m.to, 1, 1e6)) return null;
+      return { t: 'paper', data: m.data, ...(m.to !== undefined ? { to: m.to } : {}) };
+    }
+    case 'pneed':
+      return isInt(m.to, 1, 1e6) && isInt(m.since, -1, 1e6) ? { t: 'pneed', to: m.to, since: m.since } : null;
+    case 'looks':
+      return Array.isArray(m.looks) ? { t: 'looks', looks: lookIds(cleanLooks(m.looks)) } : null;
     case 'admin': {
       const actions: AdminAction[] = ['lock', 'unlock', 'chatOff', 'chatOn', 'kick', 'mute', 'unmute'];
       if (typeof m.action !== 'string' || !actions.includes(m.action as AdminAction)) return null;
@@ -1105,3 +1175,16 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
   }
   return out;
 }
+
+/** How far the pacer may move time in one message (30 game minutes). */
+export const MAX_CLOCK_STEP = 30 * 60;
+
+/** The region project: what it costs all told, and the power it gives its contributors (MW). */
+export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };
+
+/**
+ * The fair clock (M37, design call 15): a city's war clock may run at most this far ahead of the
+ * hours the region has seen it play at 1× (a game hour is 7.5 s), and a report adds at most two
+ * minutes' worth however long since the last.
+ */
+export const FAIR = { msPerHour: 7_500, gapMax: 120_000, bank: 48 };

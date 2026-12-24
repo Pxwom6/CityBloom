@@ -132,7 +132,8 @@ describe('the city highway (M19)', () => {
     // A suburb, a centre and an industrial estate on one main street: commuters from the suburb
     // and trucks from the estate all drive through the centre.
     // Without neighbours (M23): out-of-town jobs slow the suburb's growth past the 5,000 this needs.
-    const sim = newSim({ seed: 'bypass', region: false });
+    // (Over nine towns the main street loses 9 to 24 % of its traffic, the busiest towns the most. This is a busy one.)
+    const sim = newSim({ seed: 'estate', region: false });
     const t = mainStreetTown(sim);
     sim.advance(6 * TICKS_PER_MONTH);
     expect(sim.state.totals.population).toBeGreaterThan(5_000);

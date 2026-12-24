@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { late } from './scripts/vite-late';
 import { models } from './scripts/vite-models';
 import { pwa } from './scripts/vite-pwa';
 
@@ -46,9 +47,16 @@ export default defineConfig({
         main: resolve(import.meta.dirname, 'index.html'),
         owner: resolve(import.meta.dirname, 'owner.html'),
       },
+      output: {
+        // The parts that come later (src/late) are known by their names; other chunks may share one of them.
+        chunkFileNames: (chunk) =>
+          /[\\/]src[\\/]late[\\/][^\\/]+$/.test(chunk.facadeModuleId ?? '')
+            ? 'assets/late-[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
     },
   },
   server: { port: 5173 },
   preview: { port: 4173 },
-  plugins: [models(), pwa({ siteUrl: process.env.SITE_URL })],
+  plugins: [models(), late(), pwa({ siteUrl: process.env.SITE_URL })],
 });

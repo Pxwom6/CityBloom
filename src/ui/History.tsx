@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { atomEventText } from '../data/atom';
 import { CIVIC } from '../data/civic';
+import { FESTIVAL, type FestivalId } from '../data/festivals';
 import { MILESTONES } from '../data/progression';
 import { CHRONICLE_SERIES, type Chronicle, type SeriesKey } from '../sim/systems/chronicle';
 import { dateOf, monthLabel } from '../sim/time';
 import { DISASTER_INFO } from '../tools/disasterTool';
 import type { AxisKind } from './chartAxis';
 import { TimeChart, compactMoney, type TimeMarker } from './charts';
-import { formatNumber, useGameUpdates } from './hooks';
-import { IconHistory } from './icons';
+import { formatNumber, useAsked, useGameUpdates } from './hooks';
 import { offersRegionHistory } from '../client/regionHistory';
 import { RegionAtWar } from './RegionHistory';
 import { TimelapseSection } from './Timelapse';
@@ -117,6 +117,8 @@ export const monthName = monthLabel;
 
 export function eventLabel(e: Chronicle['events'][number]): string {
   if (e.kind === 'atom') return atomEventText(e.ref);
+  if (e.kind === 'festival') return `First ${FESTIVAL.get(e.ref as FestivalId)?.name ?? 'festival'} held`;
+  if (e.kind === 'title') return `Won the ${e.ref}`;
   if (e.kind === 'election') return e.ref === 'won' ? 'Won the election' : 'Lost the election';
   if (e.kind === 'project')
     return `Opened the ${CIVIC.get(e.ref as string)?.name.toLowerCase() ?? 'project'}`;
@@ -134,19 +136,10 @@ export function HistoryPanel() {
   const [range, setRange] = useState<Range>('all');
   // The city's own story, or what the region has seen its cities do in a war (M39 step 7).
   const [view, setView] = useState<'city' | 'region'>('city');
-  const [c, setC] = useState<Chronicle | null>(null);
   const open = game.panel === 'history';
-  useEffect(() => {
-    if (!open) return;
-    let live = true;
-    const load = () => void game.client.query<Chronicle>({ type: 'chronicle' }).then((r) => live && setC(r));
-    load();
-    const t = setInterval(load, 2000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [open, game]);
+  const c = useAsked<Chronicle>(game, open ? { type: 'chronicle' } : null, 2000, {
+    failed: () => game.noAnswer('history'),
+  });
   if (!open || !c) return null;
   const startMonth = dateOf(c.start).totalMonths;
   const now = dateOf(game.world.stats.tick).totalMonths + dateOf(game.world.stats.tick).dayFraction;
@@ -268,20 +261,5 @@ export function HistoryPanel() {
         </>
       )}
     </aside>
-  );
-}
-
-export function HistoryButton() {
-  const game = useGameUpdates(500);
-  return (
-    <button
-      class={`btn icon ${game.panel === 'history' ? 'active' : ''}`}
-      data-testid="open-history"
-      title="City history: population, money, jobs, pollution and more over the city's life (Y)"
-      aria-label="City history"
-      onClick={() => game.openPanel('history')}
-    >
-      <IconHistory />
-    </button>
   );
 }

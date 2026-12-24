@@ -25,6 +25,8 @@ import type { Fallout } from './systems/fallout';
 import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
+import type { Festivals } from './systems/festivals';
+import type { ShoreState } from './systems/waterLeisure';
 
 export type { Difficulty };
 
@@ -189,4 +191,17 @@ export interface SimState {
    * the first stream in from a neighbour; a city that never has any has no such key.
    */
   fallout?: Fallout;
+  /**
+   * Festivals (City Life): the mayor's choices, the last of each held, the one on now, and the stadium's
+   * season. Made by the first choice or the first match day; any other city has no such key.
+   */
+  festivals?: Festivals;
+  /**
+   * The beach (City Life): a byte per raster cell (GRID_RES²; 1: beach), as `districtCells` is. Made with
+   * the first cell painted and gone with the last taken up; a city without one has no such key.
+   * (Ferries keep nothing here: their piers are civic buildings, and their riders are in `transit`.)
+   */
+  beach?: Uint8Array;
+  /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
+  shore?: ShoreState;
 }

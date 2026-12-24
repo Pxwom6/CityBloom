@@ -54,6 +54,8 @@ export const GROWTH = {
   reoccupyHours: 24,
   /** Abandoned buildings nobody moves back into crumble to rubble after this many hours, freeing the lot. */
   abandonedDecayHours: 96,
+  /** One emptied in the dark is lived in again if the lights come back within this many hours; later it is too far gone. */
+  darkHours: 48,
   reoccupyHappiness: 0.5,
   /** Max angle difference (radians) between adjacent columns of one lot. */
   maxLotBend: 0.1,

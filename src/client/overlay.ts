@@ -86,9 +86,24 @@ export class OverlayController {
       this.game.notify();
       return;
     }
-    void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), 1000);
+    this.ask();
+    this.timer = setInterval(() => this.ask(), 1000);
     this.game.notify();
+  }
+
+  /** The map a refresh is under way for: the next waits for it (a busy worker had one put to it every second). */
+  private drawing: OverlayMap | null = null;
+
+  /** Bring the map up to date, unless that is being done. One that can't be answered stays as it was last. */
+  private ask(): void {
+    const map = this.active;
+    if (!map || this.drawing === map) return;
+    this.drawing = map;
+    void this.refresh()
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.drawing === map) this.drawing = null;
+      });
   }
 
   /**
@@ -162,6 +177,9 @@ export class OverlayController {
         this.game.notify();
         if (this.pointer === p) break;
       }
+    } catch {
+      // (No reading this time: the next move asks again.)
+      this.reading = null;
     } finally {
       this.asking = false;
     }
@@ -171,7 +189,7 @@ export class OverlayController {
   setDistrict(id: number | null): void {
     this.district = id;
     this.roadsKey = '';
-    void this.refresh();
+    void this.refresh().catch(() => undefined);
     this.game.notify();
   }
 
@@ -246,7 +264,7 @@ export class OverlayController {
         v: [v, v],
         half: ROAD_TYPES[seg.type].width / 2 + 0.5,
         // Flyovers are tinted on their decks; one-way roads and ramps show which way they run (M19).
-        ...(seg.deck ? { surface: (s: number, x: number, z: number) => w.roadHeight(seg.id, s, x, z) } : {}),
+        deck: w.deckOf(seg.id),
         ...(seg.oneway ? { dir: seg.oneway } : {}),
       });
     }
@@ -289,7 +307,7 @@ export class OverlayController {
         curve: w.net.curve(id),
         v: [v, v],
         half: ROAD_TYPES[seg.type].width / 2 + 0.5,
-        ...(seg.deck ? { surface: (s: number, x: number, z: number) => w.roadHeight(id, s, x, z) } : {}),
+        deck: w.deckOf(id),
       });
     }
     this.game.renderer.coverageMap.show(list, 'sequential', []);
@@ -319,7 +337,7 @@ export class OverlayController {
         curve: w.net.curve(id),
         v: [v, v],
         half: isRail(seg.type) ? 3.5 : ROAD_TYPES[seg.type].width / 2 - 1,
-        ...(seg.deck ? { surface: (s: number, x: number, z: number) => w.roadHeight(id, s, x, z) } : {}),
+        deck: w.deckOf(id),
       });
     }
     const most = Math.max(1, ...w.stopUse.values());
@@ -355,6 +373,7 @@ export class OverlayController {
           curve: net.curve(r.seg),
           v: r.v,
           half: ROAD_TYPES[net.segment(r.seg).type].width / 2 + 0.5,
+          deck: this.game.world.deckOf(r.seg),
         })),
     );
   }

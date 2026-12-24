@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, watchErrors, clickMain, mainButton, settled } from './helpers';
-import { frames, state } from './ui';
+import { choose, frames, state } from './ui';
 
 closeContextsAfterEach();
 
@@ -140,7 +140,7 @@ async function playChallenge(page: Page, group: { make: true } | { join: string 
   await frames(page);
   // Roads: a street off the highway's end, then cross streets.
   await page.getByTestId('tool-road').click();
-  await page.getByTestId('road-street').click();
+  await choose(page, 'road-street');
   await drag(page, [
     [hx, hz],
     [hx + 190, hz],
@@ -161,7 +161,7 @@ async function playChallenge(page: Page, group: { make: true } | { join: string 
     ['C', 25],
     ['I', 90],
   ] as const) {
-    await page.getByTestId(`zone-${zone}`).click();
+    await choose(page, `zone-${zone}`);
     await drag(page, [
       [hx + 30, hz + dz],
       [hx + 200, hz + dz],

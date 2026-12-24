@@ -132,6 +132,39 @@ for (const [width, height, uiScale] of [
     await p.getByTestId('match-start').click({ trial: true });
   });
 
+/** The words of the results' lid that the scraps of coloured paper reach. */
+const wordsUnderPaper = (p: Page) =>
+  p.evaluate(() => {
+    const scraps = [...document.querySelectorAll('.match-confetti i')].map((e) => e.getBoundingClientRect());
+    const words: string[] = [];
+    for (const el of document.querySelectorAll('.match-results .mscreen-head :is(h2, small, p)')) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      for (const r of range.getClientRects())
+        if (scraps.some((c) => c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top))
+          words.push(el.textContent!);
+    }
+    return [...new Set(words)];
+  });
+
+for (const [width, height] of [
+  [1280, 800],
+  [820, 1180],
+] as const)
+  test(`a draw’s words are clear of the coloured paper at ${width} x ${height}`, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const p = await matchPlayer(browser, 0, { viewport: { width, height } });
+    const match = await stagedMatch(p);
+    match.show((r) => over(r, [row(1, 3_000), row(2, 3_000), row(4, 1_200), row(3, 900)]));
+    await expect(p.getByTestId('match-winner')).toHaveText('It’s a draw!');
+    expect(await p.locator('.match-confetti i').count()).toBeGreaterThan(10);
+    // (Falling, and once they lie still.)
+    expect(await wordsUnderPaper(p)).toEqual([]);
+    await p.waitForTimeout(2_600);
+    expect(await wordsUnderPaper(p)).toEqual([]);
+    await p.screenshot({ path: test.info().outputPath('draw.png'), animations: 'disabled' });
+  });
+
 for (const orient of ['landscape', 'portrait'] as const)
   test(`four cities on an iPhone held ${orient}: the scoreboard, a draw and its results`, async ({
     browser,
@@ -185,6 +218,8 @@ for (const orient of ['landscape', 'portrait'] as const)
     await expect(card).toBeVisible();
     await expect(p.getByTestId('match-winner')).toHaveText('It’s a draw!');
     await expect(card).toContainText('Adaton and Bartholomewville finished level');
+    expect(await wordsUnderPaper(p), 'words the coloured paper lies over').toEqual([]);
+    await p.screenshot({ path: test.info().outputPath('draw.png'), animations: 'disabled', scale: 'css' });
     for (const [slot, place] of [
       [1, '1'],
       [2, '1'],

@@ -1,4 +1,5 @@
 import { ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
+import type { LandKind } from '../../data/lands';
 import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
 import { happinessFactors } from './happiness';
@@ -119,14 +120,38 @@ const LINES: [RegExp, Line[]][] = [
   [/on fire/i, [() => 'FIRE! Call the fire brigade!']],
   // Good news.
   [/park nearby/i, [() => 'Love the park round the corner.', () => 'Picnic in the park this weekend!']],
+  // (City Life: the beach had no words of its own, so a home that loved it said nothing at all.)
+  [
+    /beach nearby/i,
+    [() => 'Straight to the beach after school.', () => 'Sand in the hall, and nobody minds.'],
+  ],
   [/short commute/i, [(b) => `${commuteWords(b)} to work. Perfect.`, () => 'I can walk to work!']],
   [/school nearby/i, [() => 'The kids love their new school.']],
   [/shops nearby/i, [() => 'Everything we need is a short walk away.']],
   [/plenty of customers/i, [() => 'Business is booming!', () => 'Busiest week we’ve ever had.']],
-  [/fully staffed/i, [() => 'Great team this year.']],
+  [/fully staffed/i, [() => 'Every desk taken, and somebody made tea.']],
   [/taxes are low/i, [() => 'Low taxes. Nice.']],
   [/fire station nearby/i, [() => 'Good to have the fire station close.']],
 ];
+
+/**
+ * What the cheerful at home say now and then on City Life's two lands: three years of a desert and an island
+ * told the mayor nothing that a valley wouldn't (the lands' first real playthrough).
+ */
+const ON_LAND: Record<LandKind, Line[]> = {
+  islands: [
+    () => 'You can hear the sea from our kitchen, if the kettle’s off.',
+    () => 'There is sand in everything. We wouldn’t swap.',
+    () => 'The neighbours bought a boat. It’s in the garden.',
+    () => 'A coconut came through the shed roof. Third this year.',
+  ],
+  desert: [
+    () => 'Washed the car. Nobody can tell.',
+    () => 'By noon the whole street is on the shady side.',
+    () => 'The cactus is doing well. I forgot about it.',
+    () => 'You should see the stars from our roof.',
+  ],
+};
 
 /** What the cheerful say instead while a battle is on in the city ("Business is booming!" under fire). */
 const UNDER_FIRE: Line[] = [
@@ -173,7 +198,11 @@ export function thoughts(sim: Sim, count = 6): Thought[] {
     const entry = LINES.find(([re]) => re.test(f.label));
     if (!entry) continue;
     const variants = f.value > 0.02 && s.war?.battle ? UNDER_FIRE : entry[1];
-    const line = variants[Math.floor(hash2(b.id, hour, 11) * variants.length)]!;
+    let line = variants[Math.floor(hash2(b.id, hour, 11) * variants.length)]!;
+    if (sim.land && b.zone === ZONE_R && f.value > 0.02 && !s.war?.battle && hash2(b.id, hour, 13) < 0.3) {
+      const local = ON_LAND[sim.land];
+      line = local[Math.floor(hash2(b.id, hour, 17) * local.length)]!;
+    }
     if (said.has(line)) continue;
     said.add(line);
     out.push({

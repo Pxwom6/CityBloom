@@ -21,11 +21,12 @@ import { DistrictView } from './client/districtView';
 import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
-import { FollowHeading } from './client/followHeading';
+import { FollowHeading, behind } from './client/followHeading';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
-import { newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import { outOfRoom } from './client/idb';
+import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
 import {
@@ -58,8 +59,8 @@ import {
   type CheckResult,
 } from './client/graphicsCheck';
 import { DEFAULT_FOV, type PhotoView } from './render/renderer';
-import { pickTip, type Tip } from './client/tutorial';
-import { TutorialRunner } from './client/tutorialRunner';
+import type { Tip } from './client/tutorial';
+import type { TutorialRunner } from './client/tutorialRunner';
 import {
   barsClassWith,
   besideClass,
@@ -79,9 +80,12 @@ import {
   type CityPort,
   type RegionLinkOptions,
 } from './net/regionLink';
-import { P2PHost, p2pConnect, wallClock } from './net/p2p';
+import { WAR_PICTURE } from './render/warScene';
+import { hostingKit } from './net/hub';
+import { p2pConnect, wallClock } from './net/p2p';
+import type { P2PHost } from './net/p2pHost';
 import { webSocketLink, type Link } from './net/link';
-import { RegionRoom, MemoryRegionStore, type RegionMeta } from '../relay/region';
+import type { RegionMeta, RegionRoom } from '../relay/region';
 import { codeKind, formatInvite, inviteProblem, makeCode, makeKey, parseInvite } from '../relay/protocol';
 import type { RegionGift, RegionReport } from './sim/systems/region';
 import { RegionOps, resolveOp } from './client/ops';
@@ -91,19 +95,24 @@ import { FriendsWarClient } from './client/friendsWar';
 import { RegionReplays } from './client/regionReplays';
 import { MatchClient, saveMatchSession, type MatchSession } from './client/matchClient';
 import { MATCH, type MatchSettings } from './data/match';
+import { cleanLooks, lookIds } from './data/looks';
 import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
 import { BUILD_ID, IS_TEST_BUILD } from './config';
 import { isIOS } from './client/platform';
 import { markAlive } from './client/alive';
 import { frameCap, frameDue, frameTurn } from './client/frameCap';
+import { ScreenFit, screenSize } from './client/screenSize';
 import { PageAway } from './client/pageAway';
+import { CityHealth, LOOK_MS } from './client/cityHealth';
 import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
-import { commandShape, shapesMeet } from './net/shapes';
+import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { PresenceMark } from './render/presence';
+import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
+import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
 import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
@@ -126,16 +135,24 @@ import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
+import { keepOwnName, keptOwnName, ownName, sideName } from './client/sideNames';
+import { lifeReady } from './data/cityLife';
+import { CityLife } from './client/cityLife';
+import { lifeNotice } from './client/lifeNotices';
 import { MyBuildings, REGION_MODEL_CHARS } from './client/myBuildings';
 import { RoomModels } from './client/roomModels';
 import { WorkshopState } from './client/workshopState';
 import { SubmitClient } from './client/submissions';
 import { fitsTarget, targetOfDef } from './models/customCheck';
 import type { BakedModel } from './models/baked';
-import type { RoomMsg } from '../relay/protocol';
+import type { PlayerInfo, RoomMsg } from '../relay/protocol';
 import { REPORT_CAPS, type ReportDesync } from '../relay/reports';
+import { goTo } from './client/goTo';
 
 type Listener = () => void;
+
+/** How long a tool's hint stays after a finger's last touch (ms). */
+const TOUCH_HINT_MS = 6000;
 
 /** What photo mode's camera can ride with (M16). */
 export interface FollowTarget {
@@ -163,7 +180,7 @@ let uiScale = 1;
 
 /** The window's width in scaled rem (pixels over 16 times the interface scale). */
 export function uiRem(): number {
-  return typeof window === 'undefined' ? 120 : window.innerWidth / (16 * uiScale);
+  return typeof window === 'undefined' ? 120 : screenSize().w / (16 * uiScale);
 }
 
 /**
@@ -173,18 +190,27 @@ export function uiRem(): number {
 function layoutUi(): void {
   const ui = document.getElementById('ui');
   if (!ui) return;
-  const rem = window.innerWidth / (16 * uiScale);
+  const { w, h } = screenSize();
+  const rem = w / (16 * uiScale);
   ui.dataset.width = widthClass(rem);
   ui.dataset.bars = barsClassWith(rem, extraTools);
   // Phones (M49): the bars and panels change shape, upright and sideways.
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-  phone = phoneLayout(window.innerWidth, window.innerHeight, coarse);
+  phone = phoneLayout(w, h, coarse);
   if (phone) ui.dataset.phone = '';
   else delete ui.dataset.phone;
-  ui.dataset.orient = window.innerWidth > window.innerHeight ? 'landscape' : 'portrait';
+  ui.dataset.orient = w > h ? 'landscape' : 'portrait';
+  // A finger's sizes for sliders, on tablets too.
+  ui.toggleAttribute('data-touch', coarse);
+  // Held sideways an iPhone keeps both sides clear for its camera, which is only on one: the top of the
+  // phone is at the left when it has been turned left (90). The other side is the game's to use.
+  const turned = /iPhone/.test(navigator.userAgent) ? window.orientation : undefined;
+  if (turned === 90) ui.dataset.island = 'left';
+  else if (turned === -90) ui.dataset.island = 'right';
+  else delete ui.dataset.island;
   // The menus: what stands beside them, and whether they close up.
   ui.dataset.beside = besideClass(rem, phone);
-  ui.toggleAttribute('data-short', !phone && window.innerHeight / (16 * uiScale) < SHORT_BELOW_REM);
+  ui.toggleAttribute('data-short', !phone && h / (16 * uiScale) < SHORT_BELOW_REM);
 }
 
 /** Whether the phone layout is on (M49), as last laid out. */
@@ -201,13 +227,14 @@ export function isPhone(): boolean {
 function freeMap(sheet: HTMLElement): Box {
   const box = (s: string) => document.querySelector(`#ui ${s}`)?.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
-  const upright = window.innerWidth < window.innerHeight;
+  const { w, h } = screenSize();
+  const upright = w < h;
   const over = ['.topbar', '.match-bar', ...(upright ? ['.legend'] : [])];
   const top = Math.max(0, ...over.map((s) => box(s)?.bottom ?? 0));
   const tallest = parseFloat(getComputedStyle(sheet).maxHeight) || r.height;
   return upright
-    ? { left: 0, right: window.innerWidth, top, bottom: Math.min(r.top, r.bottom - tallest) }
-    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: window.innerHeight };
+    ? { left: 0, right: w, top, bottom: Math.min(r.top, r.bottom - tallest) }
+    : { left: box('.phone-bar')?.right ?? 0, right: r.left, top, bottom: h };
 }
 
 /** Toolbar buttons beyond a peaceful city's (M34: the Military category with war on). */
@@ -219,7 +246,11 @@ export function setExtraTools(n: number): void {
   extraTools = n;
   layoutUi();
 }
-if (typeof window !== 'undefined') window.addEventListener('resize', layoutUi);
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', layoutUi);
+  // (Turned from one side straight over to the other, the window keeps its size.)
+  window.addEventListener('orientationchange', layoutUi);
+}
 
 /** Interface size: the UI root scales with a CSS variable (see main.css). */
 export function applyUiScale(scale: number): void {
@@ -231,6 +262,9 @@ export function applyUiScale(scale: number): void {
 /** Full-screen menus: the main menu and new-game screen, the pause menu and the screens inside it. */
 /** The main menu's sub-menus (Menu tidy). */
 export type MenuSub = 'play' | 'multiplayer' | 'create';
+
+/** A city's page beyond the menu's (`src/late/town.ts`). */
+type Town = typeof import('./late/town');
 
 export type Screen =
   | 'main'
@@ -255,8 +289,8 @@ export type Screen =
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
-  /** `stop`: a bus or tram stop (M20). */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop';
+  /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -296,6 +330,7 @@ export class Game {
   frameSamples: number[] | null = null;
   debugOpen = false;
   hint: ToolHint | null = null;
+  private hintTimer: ReturnType<typeof setTimeout> | null = null;
   /** A tool's question before it acts (P2), shown at the pointer with its two buttons. */
   question: ToolQuestion | null = null;
   /** The kind of pointer last pressed on the map: 'mouse', 'touch' or 'pen' (M49: touch confirms costs). */
@@ -322,6 +357,10 @@ export class Game {
     | 'battleMap'
     /** My Buildings (M46): the player's own models. */
     | 'buildings'
+    /** City Life: the residents followed, the newsstand, the sticker book (`src/ui/Life.tsx`). */
+    | 'people'
+    | 'paper'
+    | 'stickers'
     | null = null;
   /** The panel that was open before the last change, so a double click doesn't bring it back. */
   private panelBefore: Game['panel'] = null;
@@ -338,9 +377,18 @@ export class Game {
   scenarioBrief = false;
   /** How the scenario ended, shown until the player carries on. */
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
+  /**
+   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: checked before
+   * every frame (`main.ts`). Anything else that goes by the window's size hears of it as a `resize`.
+   */
+  readonly screenFit: ScreenFit = new ScreenFit(() => {
+    layoutUi();
+    this.renderer.resize();
+    window.dispatchEvent(new Event('resize'));
+    this.notify();
+  });
   /** Milestone being celebrated (index into MILESTONES), if any. */
   celebration: number | null = null;
-  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
   /** Street and neighbourhood names, and their labels on the map. */
   readonly names: StreetNames;
   readonly labels: StreetLabels;
@@ -379,6 +427,8 @@ export class Game {
   slot: string | null = null;
   lastSavedAt = 0;
   saving = false;
+  /** When the save being written is done, one way or the other. */
+  private saveDone: Promise<void> = Promise.resolve();
   /** Contextual tip on screen, if any. */
   tip: Tip | null = null;
   readonly tools: ToolManager;
@@ -413,6 +463,11 @@ export class Game {
   ) {
     install.onChange = () => this.notify();
     this.wireLive();
+    // Each walker and car is one resident (City Life), and nobody is out twice at once. (The town behind the main
+    // menu has no residents to ask: they come with a city's page.)
+    if (lifeReady('people'))
+      renderer.traffic.who = renderer.pedestrians.who = (trip, driving) =>
+        this.life.people?.setsOut(trip, driving);
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
@@ -438,6 +493,7 @@ export class Game {
       if (!this.inMenu() && !this.readOnly) this.match.frame(diff.stats.tick, diff.stats.population);
       // The city's own race for the atom bomb (M40): the region hears when its stage changes.
       if (!this.inMenu() && !this.readOnly && !this.net) this.atomRegion.frame(diff.stats.war?.atom?.stage);
+      if (!this.inMenu() && !this.readOnly) this.life.frame(diff);
       const sel = this.selected;
       if (sel?.kind === 'building' && diff.buildings) {
         if (diff.buildings.removed.includes(sel.id)) this.select(null);
@@ -445,6 +501,8 @@ export class Game {
       }
       if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
+      if (diff.civics?.removed.length) this.tools.place.gone();
+      this.panelGone();
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
       // would flip the speed buttons back for a moment. Only setSpeed() changes the speed.
@@ -457,18 +515,22 @@ export class Game {
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
-    renderer.atom.onBlast = (stopped) => {
+    renderer.onBlast = (stopped) => {
       for (const s of blastSounds(stopped))
         if (s.delay) setTimeout(() => this.audio?.play(s.name), s.delay);
         else this.audio?.play(s.name);
     };
+    // City Life: the rockets, the band and the crowd, as the page shows them.
+    renderer.life.festivals.onSound = (name) => {
+      if (!this.inMenu()) this.audio?.play(name);
+    };
     // The atom bomb in the sky (M40 step 11b): the countdown card's "Look at the missile".
     this.atomUi.missile = {
-      available: () => renderer.atom.canLook,
+      available: () => !!renderer.war?.atom.canLook,
       look: () => {
         // (Following a friend's camera in a shared city would take the view straight back.)
         this.following = 0;
-        renderer.atom.look(renderer.controller);
+        renderer.war?.atom.look(renderer.controller);
         this.notify();
       },
     };
@@ -489,6 +551,15 @@ export class Game {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.buildings.onUnkept = (m, why) => {
+      if (!m.mine) return;
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
+        'bad',
+        9000,
+      );
+    };
     renderer.controller.focus = () => {
       const hw = this.world.gen.params.highway;
       return { x: 260, z: hw.connectZ };
@@ -499,6 +570,8 @@ export class Game {
       void this.refreshAdvice();
       this.checkGuidance();
     }, 2000);
+    client.onStuck = (why) => this.health.stuck(why);
+    setInterval(() => this.health.look(performance.now()), LOOK_MS);
     // (Frames carry the live battle's reports while the page is in front; this keeps them coming in
     // a page whose frames the browser slows.)
     setInterval(() => this.live.pump(), 250);
@@ -512,7 +585,7 @@ export class Game {
 
   notify(): void {
     // What the tutorial waits for is noted as it opens, not at the next two-second check (phase 6 end).
-    // (Absent while the constructor runs.)
+    // (Absent while the constructor runs, and on the main menu.)
     this.tutorial?.noteSeen();
     this.listeners.forEach((l) => l());
   }
@@ -545,8 +618,9 @@ export class Game {
     return this.net.session
       .command(cmd)
       .then((r) => {
-        // Two players on the same spot: the room's order decided, so say who got there first.
-        if (r.ok || !shape) return r;
+        // Two players on the same spot: the room's order decided, so say who got there first. (Not of
+        // money that has run out or a thing nobody may build yet: that has nothing to do with the spot.)
+        if (r.ok || !shape || /^(Not enough money|Unlocks at|Spending over)|let you/.test(r.reason)) return r;
         const t = performance.now();
         const rival = this.recentOthers.find((o) => t - o.at < 6000 && shapesMeet(o.shape, shape));
         const who = rival && this.net?.session.players.find((p) => p.id === rival.by)?.name;
@@ -587,18 +661,61 @@ export class Game {
     this.closePanel('room');
     if (this.tools.activeId !== 'ping') this.tools.ping.back = this.tools.activeId;
     this.tools.use('ping');
-    this.toast('Tap the map where you want the others to look.', 'info', 4000);
+    this.pingPrompt = this.toast('Tap the map where you want the others to look.', 'info', 4000);
   }
+  /** That line, which on a phone lay over the very spot once it had been tapped. */
+  private pingPrompt = -1;
 
   /** Point the others at a spot ("look here"). */
   pingAt(at: { x: number; z: number }): void {
     const mp = this.net;
     if (!mp) return;
     const p: [number, number] = [Math.round(at.x), Math.round(at.z)];
+    this.dropToast(this.pingPrompt);
     mp.session.ping(p);
     const me = mp.session.me;
     this.renderer.presence.ping(p, PLAYER_COLORS[me?.color ?? 0], 'You', performance.now());
   }
+
+  /**
+   * What the tool in hand is about to do, for the others: what was last asked of the sim, while it is news or
+   * a card asks about it, or else the brush (which asks the sim nothing, so the others never saw it).
+   */
+  private toolGhost(now: number): Shape | null {
+    const { ghost, ghostAt } = this.here;
+    if (ghost && this.question) return ghost;
+    const at = this.renderer.ghost.brushAt();
+    if (at) return brush([{ x: at[0], z: at[1] }], at[2]);
+    return ghost && now - ghostAt < 1500 ? ghost : null;
+  }
+
+  /** A quick reaction for everybody in the room (a goal, mostly): one of a quick match's. */
+  cheer(e: number): void {
+    const s = this.net?.session;
+    if (s?.me && s.cheer(e)) this.showCheer(s.me, e);
+  }
+
+  /** Over the ground while a match is on there, or else over the one who sent it. */
+  private showCheer(p: PlayerInfo, e: number): void {
+    const s = this.net!.session;
+    const match = this.world.stats.festivals?.match;
+    const ground = match && this.world.civics.get(match.civic);
+    const at: [number, number] | null = ground
+      ? [ground.x, ground.z]
+      : p.id === s.you
+        ? this.here.at
+        : (s.presence.get(p.id)?.at ?? null);
+    if (at)
+      this.renderer.presence.cheer(
+        at,
+        PLAYER_COLORS[p.color]!,
+        `${p.name} ${MATCH.emotes[e]}`,
+        performance.now(),
+      );
+  }
+
+  /** When the way back to the room was last put down for the main menu (`lastRoom.ts`). */
+  private roomKept = -Infinity;
 
   /** Each frame in a shared city: tell the others where this player is, and show where they are. */
   private presenceFrame(now: number): void {
@@ -611,10 +728,22 @@ export class Game {
       return;
     }
     const s = mp.session;
+    if (now - this.roomKept > 20_000 && s.state === 'playing') {
+      this.roomKept = now;
+      const host = s.players.find((p) => p.host);
+      // (A room in this browser goes with this page: there is no way back to it.)
+      if (!mp.host)
+        keepLastRoom({
+          invite: mp.invite,
+          city: this.world.stats.cityName,
+          host: s.isHost ? null : (host?.name ?? 'a friend'),
+        });
+    }
     const here = this.here;
-    const tool = this.tools.activeId;
+    const active = this.tools.activeId;
+    const tool = active === 'place' ? `place:${this.tools.place.def}` : active;
     if (now - here.sentAt > 250) {
-      const ghost = tool !== 'select' && here.ghost && now - here.ghostAt < 1500 ? here.ghost : undefined;
+      const ghost = active === 'select' ? null : this.toolGhost(now);
       const g = r.controller.goal;
       const camDue = now - here.camAt > 600;
       const msg = { at: here.at, tool, ...(ghost ? { ghost } : {}) };
@@ -644,7 +773,7 @@ export class Game {
         color: PLAYER_COLORS[p.color],
         name: p.name,
         at: pr.at,
-        ...(pr.ghost ? { ghost: pr.ghost } : {}),
+        ...(pr.ghost ? { ghost: pr.ghost, doing: doing(pr.tool) } : {}),
       });
     }
     const mine = PLAYER_COLORS[s.me?.color ?? 0];
@@ -655,7 +784,14 @@ export class Game {
     // drag, the wheel, a pinch, the keys).
     if (this.following && r.controller.userMoves !== this.followMoves) this.following = 0;
     if (this.following) {
-      const f = s.presence.get(this.following)?.cam;
+      const who = s.players.find((p) => p.id === this.following);
+      const theirs = s.presence.get(this.following);
+      // Whoever was followed has gone (not just a phone that blinked): the view was held where theirs had last been.
+      if (!who || (!who.online && t - (theirs?.heard ?? -Infinity) > 30_000)) {
+        this.following = 0;
+        this.notify();
+      }
+      const f = this.following ? theirs?.cam : null;
       if (f) r.controller.setPose({ x: f[0], z: f[1], distance: f[2], yaw: f[3], tilt: f[4] }, false);
     }
   }
@@ -748,6 +884,7 @@ export class Game {
     changed: () => this.notify(),
     fetchSave: (slot) =>
       this.region ? this.region.fetchSave(slot) : Promise.reject(new Error('Not in a region')),
+    reachable: () => (this.region ? this.region.state === 'in' : !this.boundRegion),
     // Out of touch: waits (its region may come back); in no region at all now: nothing will answer.
     postBattle: (slot, input, away) =>
       this.region
@@ -890,6 +1027,8 @@ export class Game {
   viewerStart = 0;
   /** Watching a battle away from the city (M35, `?battle=`): its record and the slot to go back to. */
   viewing: { record: BattleRecord; back: string | null } | null = null;
+  /** City Life on the page: the residents, the newspaper and the sticker book. */
+  readonly life = new CityLife(this);
   /** The city's timelapse (M45): small frames from fixed views, kept on this device as it plays. */
   readonly timelapse = new TimelapseRecorder(this);
   /** Make timelapse's card is open (M45). */
@@ -998,6 +1137,9 @@ export class Game {
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
         const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
         if (models.length) s.meta.models = models;
+        // And the lamps, buses and flag the player's sticker book has dressed it in.
+        const looks = lookIds(this.life.stickers.record.looks);
+        if (looks.length) s.meta.life = { ...s.meta.life, looks };
         return s;
       },
       cityName: () => this.world.stats.cityName,
@@ -1156,6 +1298,7 @@ export class Game {
         if (!url) throw new Error("Online regions aren't set up yet: start one on this computer instead");
         connect = () => webSocketLink(`${url}/region/${code}?create=1`);
       } else {
+        const { MemoryRegionStore, P2PHost, RegionRoom } = await hostingKit();
         const hub = new RegionRoom(code, 'p2p', new MemoryRegionStore(), { now: wallClock });
         this.regionHost = new P2PHost(code, key!, signalling(), null, hub);
         await this.regionHost.listen();
@@ -1403,6 +1546,7 @@ export class Game {
         if (!url) throw new Error("Online matches aren't set up yet: start one in this browser instead");
         connect = () => webSocketLink(`${url}/region/${code}${again ? '' : '?create=1'}`);
       } else {
+        const { MemoryRegionStore, P2PHost, RegionRoom } = await hostingKit();
         const store = new MemoryRegionStore();
         if (again?.hub) store.meta = again.hub as RegionMeta;
         const hub = new RegionRoom(
@@ -1550,6 +1694,8 @@ export class Game {
     this.match.leave();
     this.leaveRegion(false);
     this.match.resultsOpen = false;
+    // City Life starts here for it: nobody is followed and no paper printed in a match.
+    this.life.begin(null);
     this.toast(`Carry on with ${this.world.stats.cityName}: it’s yours now, at your own speed.`, 'ok', 6000);
     this.notify();
   }
@@ -1616,7 +1762,12 @@ export class Game {
 
   attachNet(mp: Multiplayer): void {
     this.net = mp;
+    // (What was said in the last room stays there.)
+    this.chatLog = [];
+    this.recentOthers = [];
     this.roomModels.attach(mp.session);
+    mp.session.onPaper = (from, data) => this.life.paper.posted(from, data);
+    mp.session.onPaperNeed = (by, since) => this.life.paper.wanted(by, since);
     // Joining a friend's room for the first time (M42): a short card on how rooms work.
     // (A tip for new players: not for a player who has turned tips off.)
     if (!this.settings.roomIntro && this.settings.tips && !mp.session.isHost) this.roomIntro = true;
@@ -1655,6 +1806,13 @@ export class Game {
       this.audio?.play('alert');
       this.toast(`${p.name}: look here`, 'info', 4000, { x: at[0], z: at[1] });
     };
+    mp.session.onCheer = (from, e) => {
+      const p = mp.session.players.find((x) => x.id === from);
+      if (!p) return;
+      this.showCheer(p, e);
+      this.audio?.play('pop');
+      this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
+    };
     // A player fell out of step (M41): that page and the pacer's each file a desync report.
     mp.session.onResync = (m) => void this.reportCityDesync(m, mp.session.you);
     // Menus and photo mode don't pause a shared city; it runs at the room's speed.
@@ -1678,13 +1836,37 @@ export class Game {
         this.workerSpeed = room.speed;
         this.client.setSpeed(room.speed);
       }
+      this.shareLooks();
       if (mp.session.state === 'closed' && this.net === mp) {
         if (mp.session.error) this.toast(mp.session.error, 'bad', 8000);
         this.leaveRoom(false);
       }
       this.notify();
     })(mp.session.onChange);
+    this.shareLooks();
     this.notify();
+  }
+
+  /** The looks the host last asked the room for, and when: a room that is slow to answer isn't asked twice. */
+  private looksSent = { ids: '', at: -Infinity };
+
+  /** The town in a shared room wears its host's looks: told by the host's page, put on by the others'. */
+  shareLooks(): void {
+    const s = this.net?.session;
+    const room = s?.room;
+    if (!s || !room || s.state !== 'playing') return;
+    const book = this.life.stickers;
+    if (!s.isHost) {
+      const host = s.players.find((p) => p.host);
+      return book.dressAs(host ? { name: host.name, looks: cleanLooks(room.looks) } : null);
+    }
+    const ids = lookIds(book.record.looks);
+    const key = ids.join();
+    const now = performance.now();
+    if (key === (room.looks ?? []).join() || (key === this.looksSent.ids && now - this.looksSent.at < 3000))
+      return;
+    this.looksSent = { ids: key, at: now };
+    s.setLooks(ids);
   }
 
   /**
@@ -1695,13 +1877,26 @@ export class Game {
   /** The slot this page last saved to: where the city is opened again from. */
   savedIn: string | null = null;
 
+  /** The city on this page was opened from a slot: where a save by hand goes, and where it can go back to. */
+  openedFrom(slot: string): void {
+    this.slot = slot === 'import' ? null : slot;
+    this.savedIn = slot;
+    this.lastSavedAt = performance.now();
+  }
+
   /** Stop sharing (the others carry on, unless this browser was the room). */
   leaveRoom(say = true): void {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    this.following = 0;
+    this.panelGone();
+    this.roomKept = -Infinity;
+    // (Left by its button, or shut for good. One that couldn't be reached may be there again in a minute.)
+    if (say || mp.session.gone) forgetLastRoom(mp.invite);
     // From here on it's a city of its own: going back to the room later mustn't write over it.
     this.city = ownCopy(this.city, this.world.stats.tick);
+    this.life.stickers?.dressAs(null);
     this.roomModels.detach();
     mp.leave();
     this.client.setSpeed(0);
@@ -1726,10 +1921,21 @@ export class Game {
     if (p && this.panel === p) this.setPanel(null);
   }
 
+  /**
+   * A panel whose subject has gone (the room was left, the war is over) is closed with it: it stayed open with
+   * nothing to see, the thoughts and tips waiting for it and the first Escape spent on it.
+   */
+  private panelGone(): void {
+    const st = this.world.stats;
+    if ((this.panel === 'room' && !this.net) || (this.panel === 'war' && !st.war)) this.setPanel(null);
+  }
+
   private setPanel(p: Game['panel']): void {
     const was = this.panel;
     this.panel = p;
     this.panelBefore = was;
+    // (The zone tool's hint lay across the budget's title.)
+    if (p) this.setHint(null);
     // Watching a friend's battle lasts as long as its map is open.
     if (was === 'battleMap' && p !== 'battleMap') this.live.unwatch();
     if (p) this.oneSheet('panel');
@@ -1740,8 +1946,8 @@ export class Game {
   openPopup(p: Popup | null): void {
     if (this.popup === p) return;
     this.popup = p;
-    // The last tool's hint would float over a phone's sheet.
-    if (p === 'build' || p === 'tools') this.setHint(null);
+    // The last tool's hint would float over what opened.
+    if (p) this.setHint(null);
     if (p && BAR_SHEETS.has(p)) this.oneSheet('bar');
     this.drawNow();
   }
@@ -1753,11 +1959,12 @@ export class Game {
   }
 
   /**
-   * The card that covers the city until it is answered, if there is one: a scenario's brief, how it
-   * ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
+   * The card that covers the city until it is answered, if there is one: that it has stopped, a scenario's
+   * brief, how it ended, or the bankruptcy. The shortcuts and the tools' keys wait behind it.
    */
-  get modal(): 'brief' | 'end' | 'bankrupt' | null {
+  get modal(): 'stopped' | 'brief' | 'end' | 'bankrupt' | null {
     const st = this.world.stats;
+    if (this.health.trouble && this.mode === 'play') return 'stopped';
     if (this.scenarioBrief && st.scenario) return 'brief';
     if (this.scenarioEnd && st.scenario) return 'end';
     return st.bankrupt ? 'bankrupt' : null;
@@ -1782,8 +1989,8 @@ export class Game {
 
   /**
    * Escape or a phone's Back with a card over the city: the brief goes with the clock still stopped, the
-   * end card is "Keep playing", and from a bankrupt city there is only the pause menu to go to. False
-   * when there is no card.
+   * end card is "Keep playing", and from a bankrupt or a stopped city there is only the pause menu to go to.
+   * False when there is no card.
    */
   leaveModal(): boolean {
     const m = this.modal;
@@ -1912,7 +2119,10 @@ export class Game {
       sel = { ...sel, on: { x, z, type, name } };
     }
     this.selected = sel;
-    if (sel) this.oneSheet('card');
+    if (sel) {
+      this.setHint(null);
+      this.oneSheet('card');
+    }
     let rect: { x: number; z: number; hw: number; hd: number; angle: number } | null = null;
     // A selected car shows its whole route; a selected depot shows its bus loop.
     const car =
@@ -1924,7 +2134,10 @@ export class Game {
     // A depot or station, or a stop (M20), shows the line it runs or is on.
     const line =
       sel?.kind === 'civic'
-        ? this.world.lines.find((l) => l.depot === sel.id || (l.mode === 'train' && l.stops.includes(sel.id)))
+        ? this.world.lines.find(
+            (l) =>
+              l.depot === sel.id || ((l.mode === 'train' || l.mode === 'ferry') && l.stops.includes(sel.id)),
+          )
         : sel?.kind === 'stop'
           ? this.world.lines.find((l) => l.mode !== 'train' && l.stops.includes(sel.id))
           : undefined;
@@ -1932,25 +2145,27 @@ export class Game {
     const net = this.world.net;
     const road = sel?.kind === 'road' ? this.world.netState.segments.get(sel.id) : undefined;
     this.renderer.routeTint.show(
-      legs
-        ? [...new Set(legs.map((l) => l.seg))]
-            .filter((id) => this.world.netState.segments.has(id))
-            .map((id) => ({
-              curve: net.curve(id),
-              v: [1, 1],
-              half: 2.5,
-              surface: (s: number, x: number, z: number) => this.world.roadHeight(id, s, x, z),
-            }))
-        : road
-          ? [
-              {
-                curve: net.curve(road.id),
+      line?.path
+        ? ferryDashes(line.path)
+        : legs
+          ? [...new Set(legs.map((l) => l.seg))]
+              .filter((id) => this.world.netState.segments.has(id))
+              .map((id) => ({
+                curve: net.curve(id),
                 v: [1, 1],
-                half: net.halfWidth(road.id),
-                surface: (s: number, x: number, z: number) => this.world.roadHeight(road.id, s, x, z),
-              },
-            ]
-          : null,
+                half: 2.5,
+                deck: this.world.deckOf(id),
+              }))
+          : road
+            ? [
+                {
+                  curve: net.curve(road.id),
+                  v: [1, 1],
+                  half: net.halfWidth(road.id),
+                  deck: this.world.deckOf(road.id),
+                },
+              ]
+            : null,
     );
     if (sel?.kind === 'building') {
       const b = this.world.buildings.get(sel.id);
@@ -1966,14 +2181,40 @@ export class Game {
     else this.drawNow();
   }
 
-  toast(text: string, tone: 'info' | 'ok' | 'bad' = 'info', ms = 3500, at?: { x: number; z: number }): void {
+  toast(
+    text: string,
+    tone: 'info' | 'ok' | 'bad' = 'info',
+    ms = 3500,
+    at?: { x: number; z: number },
+  ): number {
+    if (touchScreen()) text = touchWords(text);
     const id = this.toastId++;
-    this.toasts = [...this.toasts, { id, text, tone, at }].slice(-4);
+    // (The same words again take the place of the first: two of them side by side say nothing more.)
+    const others = this.toasts.filter((t) => t.text !== text || t.tone !== tone);
+    this.toasts = [...others, { id, text, tone, at }].slice(-4);
     this.notify();
-    setTimeout(() => {
-      this.toasts = this.toasts.filter((t) => t.id !== id);
-      this.notify();
-    }, ms);
+    setTimeout(() => this.dropToast(id), ms);
+    return id;
+  }
+
+  /**
+   * A panel opened, or something was clicked on, and the sim couldn't answer for it: it isn't left open on
+   * nothing (its button lit and nothing there), and the player hears that it isn't their doing.
+   */
+  noAnswer(what: 'budget' | 'history' | 'selected'): void {
+    if (what === 'selected') this.select(null);
+    else if (this.panel === what) this.closePanel(what);
+    this.toast(
+      'That can’t be shown just now: something went wrong in the city. Try again in a moment.',
+      'bad',
+      5000,
+    );
+  }
+
+  /** Take a notice away before its time: what it asked for has been done. */
+  private dropToast(id: number): void {
+    this.toasts = this.toasts.filter((t) => t.id !== id);
+    this.notify();
   }
 
   private lastAlert = new Map<string, number>();
@@ -1994,6 +2235,7 @@ export class Game {
   ): void {
     // (Every notice ends as a sentence: the sim's diplomacy notes and the room's lines are kept without a stop.)
     text = asSentence(text);
+    if (touchScreen()) text = touchWords(text);
     const now = performance.now();
     const head = this.notifications.find((n) => n.kind === kind && now - n.time < 60_000);
     if (head) {
@@ -2097,6 +2339,9 @@ export class Game {
       const civicName = () => nameOf(e.id);
       // The city's own bomb: a strike put to the room, a launch held, a bomb gone (`atomNotices.ts`).
       const atomEvent = atomEventNotice(e);
+      // City Life: festivals, match days and the water (`lifeNotices.ts`).
+      const life = lifeNotice(e);
+      if (life) this.notice(life.key, life.text, life.tone, life.at ?? at, life.toast);
       if (e.kind === 'closed')
         this.notice('closed', 'A business closed: no power or water for 12 hours.', 'bad', at);
       else if (e.kind === 'abandoned')
@@ -2130,7 +2375,9 @@ export class Game {
         }
       } else if (e.kind === 'achievement') {
         const a = ACHIEVEMENTS[e.id];
-        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok');
+        // (A sticker the book hasn't got is the news: this notice is only kept.)
+        const say = !(a && this.life.stickers?.willStick(a.id));
+        if (a) this.notice(`achievement:${a.id}`, `Achievement: ${a.name}. ${a.blurb}`, 'ok', undefined, say);
       } else if (e.kind === 'disaster') this.disasterNotice(e.id);
       else if (e.kind === 'disasterOver' && e.info) this.disasterReport(e.info);
       else if (e.kind === 'collapsed') this.notice('collapsed', 'A building collapsed.', 'bad', at, false);
@@ -2145,12 +2392,16 @@ export class Game {
         );
       } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
-        const text = seasonNotice(e.id, this.world.stats.weather.winter > 0);
+        const text = seasonNotice(
+          e.id,
+          this.world.stats.weather.winter > 0,
+          this.world.stats.weather.climate,
+        );
         if (text) this.notice('season', text, 'info', undefined, true);
       } else if (e.kind === 'weather') {
         // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
         const text = {
-          3: 'A thunderstorm is rolling in: heavy rain, and the river will rise.',
+          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
           4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
           6: 'A heatwave: homes and shops use more power and water.',
         }[e.id as 3 | 4 | 6];
@@ -2208,7 +2459,7 @@ export class Game {
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
-        // (Its sounds come with its flash, when the display clock reaches the landing: `renderer.atom.onBlast`.)
+        // (Its sounds come with its flash, when the display clock reaches the landing: `renderer.onBlast`.)
       } else if (e.kind === 'bombStopped') {
         this.notice(
           `bomb:${e.id}`,
@@ -2472,6 +2723,8 @@ export class Game {
    * up as a toast; the rest go straight to the log, so a bad moment isn't a wall of red.
    */
   private adviceNotices(): void {
+    // (In somebody else's town it is somebody else's business: a visitor can build no clinic.)
+    if (this.readOnly) return;
     const keys = new Set<string>();
     let toasted = false;
     for (const a of this.advice) {
@@ -2504,11 +2757,9 @@ export class Game {
     this.lastAdviceKeys = keys;
   }
 
-  /** Show the milestone banner for a while. */
+  /** A milestone to show: its card waits for room, then stays a while (`MilestoneBanner`). */
   celebrate(index: number): void {
     this.celebration = index;
-    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
-    this.celebrationTimer = setTimeout(() => this.dismissCelebration(), 9000);
     this.audio?.play('fanfare');
     this.notify();
   }
@@ -2621,6 +2872,7 @@ export class Game {
       ground: q.ground,
       closeShadowHz: q.closeShadowHz,
       units: q.units,
+      quality: s.quality,
     });
     this.renderer.calm.reduceFlashes = s.reduceFlashes;
     this.renderer.controller.edgeScroll = s.edgeScroll;
@@ -2691,6 +2943,8 @@ export class Game {
     // A new city founded from anywhere but the friends screen is the player's own (F4).
     if (s === 'newGame' && this.screen !== 'friends') this.forgetFriendsChoice();
     if (this.mode === 'play' && this.screens.length === 0) {
+      // (On a phone what was being said lay across the menu's buttons. All of it is in Notifications.)
+      if (isPhone()) this.toasts = [];
       if (!this.net) {
         this.speedBeforeMenu = this.speed;
         this.setSpeed(0);
@@ -2729,6 +2983,38 @@ export class Game {
     this.speedBeforeMenu = null;
   }
 
+  /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
+  private saveHead(): Partial<SaveMeta> {
+    const add: Partial<SaveMeta> = {};
+    // The key its timelapse is kept under on this device goes with the city (M45).
+    if (this.timelapse.key) add.timelapse = this.timelapse.key;
+    // And the players' own models its buildings wear, so it opens anywhere with them (M46).
+    const models = this.buildings.forSave(this.looksInCity());
+    if (models.length) add.models = models;
+    // And the residents the player follows (City Life).
+    this.life.save(add);
+    // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
+    add.city = this.city.id;
+    // For its picture in the lists: a desert town isn't drawn in a meadow.
+    add.climate = this.world.stats.weather.climate;
+    return add;
+  }
+
+  /**
+   * The city as a file to keep or send, with all a save by hand has in its head but the city's seat in a
+   * shared region: whoever opens the file isn't to sit in it.
+   */
+  async exportCity(): Promise<void> {
+    try {
+      const save = await this.client.save();
+      Object.assign(save.meta, this.saveHead());
+      if ((await exportSave(save)) !== 'cancelled') this.backedUp();
+    } catch (e) {
+      this.toast('The city couldn’t be exported. Try again in a moment.', 'bad', 6000);
+      reportProblem('save', e, { message: 'An export failed' });
+    }
+  }
+
   /** Save the city to a slot (with an optional label for the slot list). */
   async saveTo(slot: string, label?: string, quiet = false): Promise<boolean> {
     // A neighbour's city seen read-only is theirs: it never lands in this browser's saves (F5).
@@ -2752,21 +3038,23 @@ export class Game {
       slot = newSlotId();
       label = undefined;
     }
-    if (this.saving) return false;
+    // One at a time: asked for while another is being written (leaving for the menu in the middle of an
+    // autosave), it's written after that one. It was said the city couldn't be saved.
+    for (let k = 0; this.saving; k++) {
+      if (k >= SAVE_TURNS) return false;
+      await Promise.race([this.saveDone, new Promise((r) => setTimeout(r, SAVE_WAIT_MS))]);
+    }
+    // A city that has stopped never takes the place of its last good save by itself (`saveAndReopen` keeps it).
+    if (auto && this.halted && this.savedIn) return false;
     this.saving = true;
+    let done = (): void => undefined;
+    this.saveDone = new Promise((r) => (done = r));
     this.notify();
     try {
-      const add: Partial<SaveMeta> = {};
+      const add = this.saveHead();
       // A city in a shared region rejoins it when this save is opened again (M32); the binding is the
       // city's, so another city saved over this slot later doesn't inherit it (F6).
       if (this.boundRegion) add.region = { ...this.boundRegion };
-      // The key its timelapse is kept under on this device goes with the city (M45).
-      if (this.timelapse.key) add.timelapse = this.timelapse.key;
-      // And the players' own models its buildings wear, so it opens anywhere with them (M46).
-      const models = this.buildings.forSave(this.looksInCity());
-      if (models.length) add.models = models;
-      // Whose save it is: an autosave never lands on another city's (`autosave.ts`).
-      add.city = this.city.id;
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
@@ -2784,11 +3072,18 @@ export class Game {
       if (!quiet) this.toast(`Saved “${info.label}”`, 'ok');
       return true;
     } catch (e) {
-      this.toast(`Save failed: ${e instanceof Error ? e.message : String(e)}`, 'bad');
+      // (By itself it is tried again before long: said now and then, not each time.)
+      const now = performance.now();
+      if (!auto || now - this.unsavedSaid > UNSAVED_SAY_MS) {
+        if (auto) this.unsavedSaid = now;
+        this.toast(`The city couldn’t be saved. ${storageWords(e)}`, 'bad', 9000);
+      }
+      if (auto) this.autosaveFailed = now;
       reportProblem('save', e, { message: auto ? 'An autosave failed' : 'A save failed' });
       return false;
     } finally {
       this.saving = false;
+      done();
       this.notify();
     }
   }
@@ -2809,6 +3104,8 @@ export class Game {
       return Promise.resolve(false);
     if (!this.lastSavedAt) this.lastSavedAt = now;
     if (now - this.lastSavedAt < every && !force) return Promise.resolve(false);
+    // One that failed (a full device) was tried again with every frame, the city stopping for each.
+    if (!force && now - this.autosaveFailed < AUTOSAVE_AGAIN_MS) return Promise.resolve(false);
     return this.saveTo('auto', 'Autosave', true);
   }
 
@@ -2823,6 +3120,10 @@ export class Game {
     this.hideSaves++;
     return this.autosave(now, true);
   }
+
+  /** When an autosave last failed, and when the player was last told of it (page clock). */
+  private autosaveFailed = -Infinity;
+  private unsavedSaid = -Infinity;
 
   /** Saves made because the page was hidden (tests). */
   hideSaves = 0;
@@ -2842,6 +3143,61 @@ export class Game {
 
   private quitUnsaved = false;
 
+  /** Whether the city still runs (`cityHealth.ts`). */
+  readonly health = new CityHealth({
+    messages: () => this.client.messages,
+    blind: () => this.renderer.blind || this.undrawn,
+    visible: () => document.visibilityState === 'visible',
+    giveUp: (why) => {
+      reportProblem('worker', why);
+      this.client.giveUp(why);
+    },
+    changed: () => {
+      // Its clock stands still, and says so.
+      if (this.health.trouble === 'stopped' && !this.net && !this.match.active) this.speed = 0;
+      this.drawNow();
+    },
+  });
+
+  /** The latest frame couldn't be drawn (`runFrames`). */
+  undrawn = false;
+
+  /** The city can't go on, so that what it is now is no good save of it (its picture gone, it is). */
+  get halted(): boolean {
+    const t = this.health?.trouble;
+    return t === 'stopped' || t === 'silent';
+  }
+
+  /** Is this a city whose saves are the player's: not a visit's, a lesson's, a friend's room's or a match's? */
+  get keepsSaves(): boolean {
+    return this.savesFirst && !this.net;
+  }
+
+  /** The save this city was opened from or last written to, and when that was (page clock). */
+  get lastSave(): { slot: string; at: number } | null {
+    return this.savedIn ? { slot: this.savedIn, at: this.lastSavedAt } : null;
+  }
+
+  /** Back to the city's last save (it has stopped). */
+  async openLastSave(): Promise<void> {
+    if (this.savedIn) goTo(`${location.pathname}?load=${encodeURIComponent(this.savedIn)}`);
+  }
+
+  /**
+   * A city that has stopped, saved as it stands and opened again: what the sim works out beside its saved state
+   * is worked out afresh then, which is most of what can go wrong. In a slot of its own, so the last good save
+   * is still there if it isn't put right.
+   */
+  async saveAndReopen(): Promise<void> {
+    if (!this.halted) {
+      if (await this.saveTo('auto', 'Autosave', true)) await this.openLastSave();
+      return;
+    }
+    const slot = 'stopped';
+    if (await this.saveTo(slot, `${this.world.stats.cityName}, as it stopped`, true))
+      goTo(`${location.pathname}?load=${slot}`);
+  }
+
   /** Autosave, then go back to the main menu (if saving fails, a second try leaves without it). */
   async quitToMenu(): Promise<void> {
     // A quick match's city (M43) isn't autosaved: its player leaves the match (out; it goes on).
@@ -2851,6 +3207,8 @@ export class Game {
       !this.lessonTown &&
       !this.world.stats.bankrupt &&
       !this.quitUnsaved &&
+      // (A stopped city's last save is left as it is.)
+      !(this.halted && this.savedIn) &&
       !(await this.saveTo('auto', 'Autosave', true))
     ) {
       this.quitUnsaved = true;
@@ -2863,9 +3221,24 @@ export class Game {
     const link = this.region;
     if (link) {
       this.region = null;
-      await Promise.race([link.leave(), new Promise((r) => setTimeout(r, 6000))]);
+      // (A last report that couldn't be made is no reason to stay: leaving did nothing.)
+      await Promise.race([link.leave().catch(() => undefined), new Promise((r) => setTimeout(r, 6000))]);
     }
-    location.href = location.pathname;
+    goTo(location.pathname);
+  }
+
+  /**
+   * Is there a city here to save before the page goes? Not a visit's, a lesson's (practice: it starts afresh
+   * from Learn), a quick match's or a bankrupt one.
+   */
+  get savesFirst(): boolean {
+    return (
+      this.mode === 'play' &&
+      !this.readOnly &&
+      !this.lessonTown &&
+      !(this.match.active && !this.match.kept) &&
+      !this.world.stats.bankrupt
+    );
   }
 
   /** Switch to a downloaded new version: save the city first (to the autosave), then reload. */
@@ -2873,12 +3246,7 @@ export class Game {
     if (this.updating) return;
     this.updating = true;
     this.notify();
-    if (
-      this.mode === 'play' &&
-      !this.readOnly &&
-      !this.world.stats.bankrupt &&
-      !(await this.saveTo('auto', 'Autosave', true))
-    ) {
+    if (this.savesFirst && !(await this.saveTo('auto', 'Autosave', true))) {
       this.updating = false;
       this.toast(
         'The city could not be saved, so the new version waits. Try again after saving.',
@@ -2956,7 +3324,7 @@ export class Game {
   }
 
   /** Where something that can be followed is this frame. */
-  private followPose(f: FollowTarget): { x: number; y: number; z: number } | null {
+  private followPose(f: FollowTarget): { x: number; y: number; z: number; heading?: number } | null {
     const r = this.renderer;
     if (f.kind === 'car') return r.traffic.car(f.id) ?? null;
     if (f.kind === 'walker') return r.pedestrians.walker(f.id) ?? null;
@@ -3051,8 +3419,14 @@ export class Game {
           note: `The ${p.follow.kind === 'vehicle' ? 'vehicle' : p.follow.kind} has arrived.`,
         });
       } else {
-        // The camera sits behind it.
-        this.followLast ??= new FollowHeading(pos.x, pos.z, c.goal.yaw);
+        // The camera sits behind it. (In a paused city it has yet to be seen moving: which way it faces will do.
+        // From wherever the view was, the camera was as likely as not inside a shop.)
+        const { heading } = pos;
+        this.followLast ??= new FollowHeading(
+          pos.x,
+          pos.z,
+          heading === undefined ? c.goal.yaw : behind(heading),
+        );
         c.follow = { x: pos.x, y: pos.y, z: pos.z, yaw: this.followLast.move(pos.x, pos.z, dt) };
       }
     }
@@ -3085,7 +3459,17 @@ export class Game {
   }
 
   /** The first-city tutorial (M42): its cards, pauses, camera moves and first-problem lessons. */
-  readonly tutorial: TutorialRunner = new TutorialRunner(this);
+  tutorial!: TutorialRunner;
+  /** Which tip's moment has come (`tutorial.ts`). */
+  private pickTip!: Town['pickTip'];
+
+  /** What a city's page has and the menu hasn't: the people, the paper and the stickers, and who teaches. */
+  bringTown(town: Pick<Town, 'People' | 'Paper' | 'StickerBook' | 'TutorialRunner' | 'pickTip'>): void {
+    this.life.bring(town);
+    this.tutorial = new town.TutorialRunner(this);
+    this.pickTip = town.pickTip;
+  }
+
   /** What the tutorial has seen the player open: the budget, the advisors, a coverage map. */
   get tutorialSaw(): Set<string> {
     return this.tutorial.saw;
@@ -3112,7 +3496,7 @@ export class Game {
     this.tutorial.start();
   }
   tutorialCard() {
-    return this.tutorial.card();
+    return this.tutorial?.card() ?? null;
   }
   tutorialNext(): void {
     this.tutorial.next();
@@ -3144,7 +3528,7 @@ export class Game {
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */
   backToLearn(): void {
     this.tutorial.next();
-    location.href = `${location.pathname}?screen=learn`;
+    goTo(`${location.pathname}?screen=learn`);
   }
   endLesson(): void {
     this.tutorial.endLesson();
@@ -3152,11 +3536,11 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play') return;
+    if (this.mode !== 'play' || !this.tutorial) return;
     this.tutorial.check();
     // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0) return;
-    const tip = pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
+    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
+    const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;
     if (tip && !this.settings.seenTips.includes(tip.id))
@@ -3189,7 +3573,15 @@ export class Game {
   setHint(h: ToolHint | null): void {
     if (!h && !this.hint) return;
     // The tools' words are a mouse's: a finger reads them as taps (phase 6 end).
-    this.hint = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    const shown = h && touchScreen() ? { ...h, text: touchWords(h.text) } : h;
+    this.hint = shown;
+    // A finger has no pointer to take off the map: what it left to read goes by itself.
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    if (shown && this.pointerType === 'touch')
+      this.hintTimer = setTimeout(() => {
+        if (this.hint === shown) this.setHint(null);
+      }, TOUCH_HINT_MS);
     this.notify();
   }
 
@@ -3242,6 +3634,7 @@ export class Game {
   setSpeed(speed: Speed): void {
     // A quick match runs at one speed for everyone, and nothing stops its clock (M43).
     if (this.match.active && !this.match.kept) return;
+    if (speed > 0) this.health.again();
     if (this.net) {
       // The room's speed: everyone's city changes together (the room says so back).
       this.net.session.setSpeed(speed);
@@ -3269,7 +3662,10 @@ export class Game {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
-    location.href = `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`;
+    if (!this.readOnly) keepOwnName(ownName(this.world));
+    goTo(
+      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`,
+    );
   }
 
   /**
@@ -3303,10 +3699,24 @@ export class Game {
     this.notify();
   }
 
+  /** What a battle's side is called now (`sideNames.ts`); `slot`: its place in the region, if it has one. */
+  sideName(name: string, slot?: number): string {
+    const own = this.viewing ? keptOwnName() : ownName(this.world);
+    return sideName(name, own, slot, this.region?.view?.cities);
+  }
+
+  /** The two sides of the battle in this town, as they are called now: attacker, defender. */
+  battleSides(): [string, string] {
+    const live = this.live.view();
+    const f = this.world.battle;
+    const of = (k: 0 | 1, slot?: number) => this.sideName(f?.sides[k]?.name ?? '', slot);
+    return [of(0, live?.attacker), of(1, live?.defender)];
+  }
+
   /** Leave a battle being watched for the city it came from. */
   backToCity(): void {
     const back = this.viewing?.back;
-    location.href = back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname;
+    goTo(back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname);
   }
 
   /** The camera staying with the fighting (`followBattle`). */
@@ -3356,12 +3766,20 @@ export class Game {
     this.notify();
   }
 
+  /** The advisors have been asked and haven't answered yet. */
+  private advising = false;
+
   async refreshAdvice(): Promise<void> {
     // The main menu's backdrop map has nothing to advise on.
-    if (this.inMenu()) return;
-    const advice = await this.client.query<Advice[]>({ type: 'advisors' });
+    if (this.inMenu() || this.advising) return;
+    this.advising = true;
+    const advice = await this.client
+      .query<Advice[]>({ type: 'advisors' })
+      // (Nothing new to say, then.)
+      .catch(() => null)
+      .finally(() => (this.advising = false));
     // (The mode is set just after construction, possibly while the first query is out.)
-    if (this.inMenu()) return;
+    if (!advice || this.inMenu()) return;
     this.advice = advice;
     this.adviceNotices();
     this.notify();
@@ -3397,12 +3815,21 @@ export class Game {
   private warModels(): void {
     if (this.warAsked || !this.world.stats?.war) return;
     this.warAsked = true;
+    // What fights its battles away from home, for playing it offline (M15).
+    this.updates.keep('battleWorker');
     void loadWarModels().then(({ models }) => {
       if (models) this.renderer.civics.redraw((def) => CIVIC.get(def)?.category === 'military');
     });
   }
 
-  /** Called every animation frame. */
+  /** What draws a war (`WAR_PICTURE`): brought as it opens or comes on, or a battle is watched. */
+  warPicture(): void {
+    if (this.renderer.war || !(this.world.stats?.war || this.viewing || this.world.battle)) return;
+    const { here } = WAR_PICTURE;
+    if (here) this.renderer.bringWar(here.WarPicture);
+    else void WAR_PICTURE.load();
+  }
+
   /** The display tick the atom bomb's beats were last read at (M40 step 11b), and when the fallout's tint was last asked for. */
   private atomBeatAt = -1;
   /** The bomb in the air the siren is sounding for (its warning tick), and when it last sounded (real ms). */
@@ -3447,7 +3874,7 @@ export class Game {
     if (!a?.fallout || !tint) {
       if (this.atomTintAt > -Infinity) {
         this.atomTintAt = -Infinity;
-        this.renderer.atom.setRadiation(null);
+        this.renderer.war?.atom.setRadiation(null);
       }
       return;
     }
@@ -3457,7 +3884,7 @@ export class Game {
     void this.client
       .query<OverlayResult>({ type: 'overlay', map: 'radiation' })
       .then((r) => {
-        if (this.world.stats.war?.atom?.fallout) this.renderer.atom.setRadiation(r.values);
+        if (this.world.stats.war?.atom?.fallout) this.renderer.war?.atom.setRadiation(r.values);
       })
       .catch(() => {})
       .finally(() => {
@@ -3556,6 +3983,7 @@ export class Game {
     this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1e-4)) * 0.1;
     const t0 = performance.now();
     const w = this.world;
+    this.warPicture();
     if (this.speed > 0) {
       const next = w.displayTick + dt * SPEED_TICKS_PER_SECOND[this.speed];
       w.displayTick = Math.min(next, w.stats.tick + 8);
@@ -3587,16 +4015,16 @@ export class Game {
     this.editor?.update();
     // The city's forces wear its player's colour; a shared city's wear the host's, so every player
     // sees the same (M34). Looked up once a second.
-    if (w.forces && now - this.ownerAt > 1000) {
+    const units = this.renderer.war?.units;
+    if (units && w.forces && now - this.ownerAt > 1000) {
       this.ownerAt = now;
       const host = this.net?.session.players.find((p) => p.host);
-      const units = this.renderer.units;
       // (In a region, the colour the region has it by, which may not be the one asked for.)
       const mine = this.region?.view?.cities.find((c) => c.slot === this.region!.slot)?.color;
       units.owner = this.net ? (host?.color ?? 0) : (mine ?? storedProfile()?.color ?? 0);
       // Watching a battle in another town: that town's units wear its colour, not this player's.
       const seen = this.viewing?.record;
-      units.ours = ourSide(seen ?? null);
+      units.ours = ourSide(seen ?? null, keptOwnName()?.was);
       units.townColour =
         seen && units.ours !== 1
           ? sideColours(units.ours, units.mine, [seen.input.attacker, seen.input.defender])[1]
@@ -3630,11 +4058,25 @@ function fairClockOff(): boolean {
   }
 }
 
+/** Why something couldn't be kept in the browser, and what can be done about it. */
+function storageWords(e: unknown): string {
+  return outOfRoom(e)
+    ? 'There’s no room left for saves here: delete one you don’t need, or export the city to a file.'
+    : 'Try again, or export the city to a file.';
+}
+
 /** When an iPhone is asked to export a backup (M49): after 20 minutes the first time, then weekly. */
 export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
 
+/** An autosave that failed is tried again after this long, and the player told again after that (ms). */
+export const AUTOSAVE_AGAIN_MS = 60_000;
+const UNSAVED_SAY_MS = 10 * 60_000;
+
 /** A page being hidden saves the city unless it was saved (or opened) within this long (ms). */
 export const SAVE_ON_HIDE_AFTER_MS = 15_000;
+/** How long a save waits for the one being written before it (ms), and how many it lets go first. */
+const SAVE_WAIT_MS = 10_000;
+const SAVE_TURNS = 3;
 
 /** A value kept in localStorage by a spec or a player's browser (null where storage is shut). */
 function localFlag(key: string): string | null {

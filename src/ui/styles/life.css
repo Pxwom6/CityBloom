@@ -1,0 +1,134 @@
+/*
+ * City Life's panels (docs/plans/city-life.md): the frame People, the Newspaper and the Sticker book share
+ * (src/ui/Life.tsx), and their colours. Each panel's own insides go in a file of its own beside this one
+ * (life/people.css, life/paper.css, life/festivals.css, life/water.css), imported below. They come with a
+ * city's page (src/late/town.ts), after every other style; life/stickers.css with the book itself
+ * (src/late/panels.ts).
+ */
+@import './life/people.css';
+@import './life/paper.css';
+@import './life/festivals.css';
+@import './life/water.css';
+
+/* White words are read on every tint (tests/cityLife.test.ts). `plum` is festivals', `sea` the water's. */
+.life,
+.life-tinted {
+  --tint: #4b6076;
+  --tint-deep: #324356;
+}
+[data-tint='rose']:is(.life, .life-tinted) {
+  --tint: #b3426a;
+  --tint-deep: #8c2e50;
+}
+[data-tint='ink']:is(.life, .life-tinted) {
+  --tint: #475363;
+  --tint-deep: #2f3945;
+}
+[data-tint='gold']:is(.life, .life-tinted) {
+  --tint: #8f6410;
+  --tint-deep: #6d4b08;
+}
+[data-tint='plum']:is(.life, .life-tinted) {
+  --tint: #8c4a94;
+  --tint-deep: #6b3372;
+}
+[data-tint='sea']:is(.life, .life-tinted) {
+  --tint: #19748a;
+  --tint-deep: #11586a;
+}
+
+/* (`.advisors header` and `.advisors h2` place these: the class is there twice to be the stronger.) */
+.life.panel {
+  overflow: hidden;
+}
+.life.panel > header {
+  flex: none;
+  gap: var(--space-2);
+  justify-content: flex-start;
+  padding: var(--space-2) var(--space-3);
+  background: var(--tint);
+  color: #fff;
+}
+.life.panel > header h2 {
+  flex: 1;
+  color: inherit;
+  font-family: var(--font-display);
+}
+.life-body {
+  padding-top: var(--space-3);
+}
+/* On a phone the panel is a sheet that pads its sides: the band runs from edge to edge all the same. */
+#ui[data-phone] aside.life.panel {
+  padding-left: 0;
+  padding-right: 0;
+}
+#ui[data-phone] aside.life.panel > header::before {
+  background: rgba(255, 255, 255, 0.6);
+}
+#ui[data-phone] .life-body {
+  padding-left: max(var(--space-3), var(--safe-left));
+  padding-right: max(var(--space-3), var(--safe-right));
+}
+/* The history chart's marks: a first festival, a title won. */
+.chart-marker:is(.festival, .title) line {
+  stroke: var(--color-warning);
+}
+.chart-marker:is(.festival, .title) circle {
+  fill: var(--color-warning);
+}
+.chart-tip-event:is(.festival, .title)::before,
+.history-events li:is(.festival, .title)::before {
+  content: '★ ';
+  color: var(--color-warning-text);
+}
+.life-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-strong);
+  color: var(--tint);
+}
+.life-badge svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Something new behind a button (an issue, a diary's page, a sticker) until it has been looked at; and on More,
+   where the buttons are folded away, unless something urgent has its own dot there. */
+.life-btn {
+  position: relative;
+}
+.life-dot,
+:is(#ui[data-bars='compact'], .topbar.fold)
+  .more-toggle:has(~ .topbar-panels .life-dot):not(:has(~ .topbar-panels .badge))::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--color-surface-strong);
+  border-radius: 50%;
+  background: var(--color-accent-strong);
+}
+/* (On its corner: inside, it hid the last of the button's three dots.) */
+:is(#ui[data-bars='compact'], .topbar.fold)
+  .more-toggle:has(~ .topbar-panels .life-dot):not(:has(~ .topbar-panels .badge))::after {
+  top: -3px;
+  right: -3px;
+}
+/* Sideways it stands at the right: only that side needs room for a notch, the band's × included, and the band
+   is as thin as its × lets it be. */
+#ui[data-phone][data-orient='landscape'] .life-body {
+  padding-left: var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] aside.life.panel {
+  padding-left: 0;
+}
+#ui[data-phone][data-orient='landscape'] aside.life.panel > header {
+  padding-block: 2px;
+  padding-right: max(var(--space-3), var(--safe-right));
+}

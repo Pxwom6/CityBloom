@@ -8,7 +8,8 @@ import { percentPoints } from '../data/percent';
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useGame, useGameUpdates, formatMoney } from './hooks';
-import { Avatar, CodeField, useYou } from './Friends';
+import { Avatar } from './Avatar';
+import { CodeField, useYou } from './Friends';
 import { Choices, MenuScreen, More, PickCard, Section, Toggle } from './menus/kit';
 import { useCardPictures, type CardKey } from './menus/cardPictures';
 import { IconComputer, IconFriends, IconLink, IconSmile, IconStopwatch } from './menus/playIcons';
@@ -33,6 +34,7 @@ import { EMOTES, clockText, countdownShown } from '../client/matchClient';
 import { IS_TEST_BUILD } from '../config';
 import { formatInt } from '../sim/dmath';
 import type { MatchResult, MatchResultRow } from '../../relay/match';
+import { goTo } from '../client/goTo';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
@@ -101,7 +103,7 @@ export function QuickMatchScreen() {
   const settings = { mode, minutes, target, preset, chat };
   const host = (kind: 'online' | 'p2p') => {
     you.keep();
-    location.href = `${location.pathname}?${newMatchQuery(kind, settings)}`;
+    goTo(`${location.pathname}?${newMatchQuery(kind, settings)}`);
   };
   const join = () => {
     if (!you.ready || !code.trim()) return;
@@ -109,7 +111,7 @@ export function QuickMatchScreen() {
     const why = inviteProblem(inv);
     if (why) return setProblem(why.replace('a room', 'a match'));
     you.keep();
-    location.href = `${location.pathname}?match=${formatInvite(inv!)}`;
+    goTo(`${location.pathname}?match=${formatInvite(inv!)}`);
   };
   return (
     <MenuScreen
@@ -633,7 +635,7 @@ function MatchCountdown() {
  * the strip the styles keep for them.) */
 function Confetti() {
   return (
-    <span class="confetti" aria-hidden="true">
+    <span class="match-confetti" aria-hidden="true">
       {Array.from({ length: 30 }, (_, i) => {
         const stays = i % 3 === 0;
         return (

@@ -6,6 +6,7 @@ import { GRADES, GRADE_IDS } from '../render/photo';
 import { hourOfDay } from '../sim/time';
 import { useGameUpdates } from './hooks';
 import { Check, Segmented } from './Shell';
+import { Slider } from './Slider';
 
 const FOLLOW_NAMES: Record<FollowTarget['kind'], string> = {
   car: 'a car',
@@ -20,7 +21,7 @@ function clock(h: number): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-function Slider(props: {
+function PhotoSlider(props: {
   label: string;
   value: number;
   min: number;
@@ -31,20 +32,21 @@ function Slider(props: {
   onInput: (v: number) => void;
 }) {
   return (
-    <label class="photo-slider">
+    <div class="photo-slider">
       <span>
         {props.label} <strong>{props.show}</strong>
       </span>
-      <input
-        type="range"
+      <Slider
+        label={props.label}
         min={props.min}
         max={props.max}
         step={props.step}
         value={props.value}
-        data-testid={props.testid}
-        onInput={(e) => props.onInput(Number((e.target as HTMLInputElement).value))}
+        valueText={props.show}
+        testid={props.testid}
+        onInput={props.onInput}
       />
-    </label>
+    </div>
   );
 }
 
@@ -97,7 +99,7 @@ export function PhotoMode() {
 
       <section>
         <h3>Camera</h3>
-        <Slider
+        <PhotoSlider
           label="Field of view"
           value={p.fov}
           min={15}
@@ -158,7 +160,7 @@ export function PhotoMode() {
 
       <section>
         <h3>Light</h3>
-        <Slider
+        <PhotoSlider
           label="Time of day"
           value={p.hour ?? liveHour}
           min={0}
@@ -209,7 +211,7 @@ export function PhotoMode() {
 
       <section>
         <h3>Lens</h3>
-        <Slider
+        <PhotoSlider
           label="Depth of field"
           value={p.dof}
           min={0}
@@ -219,7 +221,7 @@ export function PhotoMode() {
           testid="photo-dof"
           onInput={(dof) => game.setPhoto({ dof })}
         />
-        <Slider
+        <PhotoSlider
           label="Tilt-shift"
           value={p.tiltShift}
           min={0}
@@ -279,7 +281,7 @@ export function PhotoMode() {
           class="btn active"
           data-testid="photo-save"
           title="Save a PNG (Enter)"
-          onClick={() => void game.savePhoto()}
+          onClick={() => void game.savePhoto().then((p) => p && game.life.stickers.count('photos'))}
         >
           Save photo
         </button>

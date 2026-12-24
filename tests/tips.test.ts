@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
@@ -313,5 +314,88 @@ describe('the README on what the region refuses a friend’s raid for', () => {
     );
     const saved = live.slice(live.indexOf('saved copy'));
     expect(saved).toMatch(/Not in a peer-to-peer region/);
+  });
+});
+
+/** City Life's tips: each comes at the first of its thing, and none before. */
+describe('tips for City Life', () => {
+  const city = (o: {
+    civics?: object[];
+    peak?: number;
+    festivals?: object | null;
+    climate?: string;
+    population?: number;
+    beach?: boolean;
+    issues?: number;
+    unread?: boolean;
+    followed?: number;
+    /** The city's id, where it matters. */
+    id?: string;
+  }) =>
+    ({
+      challengeDef: null,
+      city: { id: o.id ?? 'tips' },
+      tip: null,
+      life: {
+        people: { followed: Array(o.followed ?? 0).fill({}) },
+        paper: { issues: Array(o.issues ?? 0).fill({}), unread: !!o.unread },
+      },
+      world: {
+        beach: o.beach ? new Uint8Array(4) : null,
+        civics: new Map((o.civics ?? []).map((c, k) => [k, c])),
+        stats: {
+          peak: o.peak ?? 0,
+          unlockAll: false,
+          population: o.population ?? 0,
+          festivals: o.festivals ?? null,
+          weather: { climate: o.climate ?? 'continental' },
+        },
+      },
+    }) as unknown as Game;
+  const says = (id: string, o: Parameters<typeof city>[0]) => tip(id).when(city(o));
+
+  it('the paper’s first issue, a festival to choose, the stadium’s team, a pier, a beach and a river pump', () => {
+    // Once there is a street of them, until one is followed.
+    expect(says('people', { population: 40 })).toBe(false);
+    expect(says('people', { population: 160 })).toBe(true);
+    expect(says('people', { population: 160, followed: 1 })).toBe(false);
+    // (Nobody who has opened the paper is told there is one.)
+    expect(says('paper', {})).toBe(false);
+    expect(says('paper', { issues: 1, unread: true })).toBe(true);
+    expect(says('paper', { issues: 1 })).toBe(false);
+    // Big enough, with a park, and nothing chosen.
+    const park = { def: 'park_small' };
+    expect(says('festivals', { peak: 700, civics: [park] })).toBe(false);
+    expect(says('festivals', { peak: 900 })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [{ def: 'fishingpier' }] })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park] })).toBe(true);
+    expect(says('festivals', { peak: 900, civics: [park], festivals: { next: { id: 'harvest' } } })).toBe(
+      false,
+    );
+    // The notice in the month before one says as much: a city that has had either isn't told again.
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+    });
+    expect(tellFestivals('told')).toBe(true);
+    expect(tellFestivals('told')).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park], id: 'told' })).toBe(false);
+    expect(says('festivals', { peak: 900, civics: [park], id: 'another' })).toBe(true);
+    vi.unstubAllGlobals();
+    expect(says('team', { civics: [{ def: 'stadium', stage: 2 }] })).toBe(false);
+    expect(says('team', { civics: [{ def: 'stadium' }] })).toBe(true);
+    expect([says('ferry', {}), says('ferry', { civics: [{ def: 'ferrypier' }] })]).toEqual([false, true]);
+    expect([says('beach', {}), says('beach', { beach: true })]).toEqual([false, true]);
+    expect(says('desertWater', { climate: 'arid', population: 90 })).toBe(true);
+    expect(says('desertWater', { climate: 'arid', population: 90, civics: [{ def: 'riverpump' }] })).toBe(
+      false,
+    );
+    expect(says('desertWater', { climate: 'tropical', population: 90 })).toBe(false);
+  });
+
+  it('are as short as the others, and speak of a finger’s taps on a touch screen', () => {
+    for (const id of ['people', 'paper', 'festivals', 'team', 'nextIsland', 'ferry', 'beach', 'desertWater'])
+      expect(tip(id).text.split(/\s+/).length, id).toBeLessThanOrEqual(56);
   });
 });

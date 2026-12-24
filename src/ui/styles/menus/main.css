@@ -717,7 +717,7 @@
   bottom: calc(var(--space-4) + 7rem);
 }
 /* Over a screen: where its frame says (notices.ts measures the open one). A phone's city keeps its own place. */
-#ui:is(:has(.shell.menu > .mscreen), :not([data-phone]):has(.shell > .mscreen)) .toasts {
+#ui:is(:has(.shell.menu > .mscreen), :not([data-phone]):has(:is(.shell, .tlback) > .mscreen)) .toasts {
   top: var(--notice-top, auto);
   right: var(--notice-right, var(--space-4));
   bottom: var(--notice-bottom, var(--space-4));
@@ -954,6 +954,35 @@
 }
 #ui[data-phone][data-orient='landscape'] .mm-continue {
   height: clamp(5.8rem, calc(var(--vh) * 28), 9rem);
+}
+/* (The way back to a friends' room has no height to spare for a line of its own: it stands beside Continue, or
+   beside the tutorial's line where there is no city yet.) */
+#ui[data-phone][data-orient='landscape'] .mm-top:has(.mm-continue) .mm-room {
+  grid-area: 1 / 3;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.3rem 0.5rem;
+  text-align: center;
+  line-height: 1.25;
+}
+#ui[data-phone][data-orient='landscape'] .mm-top:has(.mm-room) .mm-continue {
+  grid-area: 1 / 1 / 2 / 3;
+}
+#ui[data-phone][data-orient='landscape'] .mm-top:not(:has(.mm-continue)) .mm-room {
+  grid-area: 2 / 1;
+}
+#ui[data-phone][data-orient='landscape'] .mm-top:has(.mm-room) .mm-tutorial:not(.mm-room) {
+  grid-area: 2 / 2;
+}
+#ui[data-phone][data-orient='landscape'] .mm-room span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+#ui[data-phone][data-orient='landscape'] .mm-top:has(.mm-room) .mm-tutorial {
+  font-size: max(13px, min(0.875rem, 2.1vw));
 }
 #ui[data-phone][data-orient='landscape'] .mm-place.primary small {
   font-size: max(13px, min(0.875rem, 2.4vw));

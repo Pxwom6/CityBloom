@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import {
   DEAL_RESOURCES,
   NEIGHBOUR_KIND,
@@ -22,8 +22,8 @@ import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
-import { formatMoney, formatNumber, useGameUpdates } from './hooks';
-import { IconRegion } from './icons';
+import { formatMoney, formatNumber, useAsked, useGameUpdates } from './hooks';
+import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
@@ -111,17 +111,7 @@ function SupplyRow(props: { id: string; label: string; children: ComponentChildr
  */
 function Supply() {
   const game = useGameUpdates(500);
-  const [s, setS] = useState<SupplyBalance | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = () => void game.client.query<SupplyBalance>({ type: 'supply' }).then((r) => live && setS(r));
-    load();
-    const t = setInterval(load, 700);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [game]);
+  const s = useAsked<SupplyBalance>(game, { type: 'supply' }, 700);
   if (!s) return null;
   const g = s.garbage;
   // (Flag 16: garbage piling up at a building.)
@@ -233,15 +223,14 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
         </div>
       )}
       <div class="region-deal-set">
-        <input
-          type="range"
+        <Slider
           min={0}
           max={cap}
           step={1}
           value={value}
-          aria-label={`${dir === 'buy' ? 'Buy' : 'Sell'} how much ${WHAT[res]}`}
-          data-testid={`${id}-amount`}
-          onInput={(e) => setWant(Number((e.target as HTMLInputElement).value))}
+          label={`${dir === 'buy' ? 'Buy' : 'Sell'} how much ${WHAT[res]}`}
+          testid={`${id}-amount`}
+          onInput={setWant}
         />
         <span class="region-deal-value">{amount(res, value)}</span>
         <button class="btn small" data-testid={`${id}-sign`} disabled={value <= 0} onClick={() => act(value)}>
@@ -457,21 +446,6 @@ export function RegionPanel() {
         )}
       </div>
     </aside>
-  );
-}
-
-export function RegionButton() {
-  const game = useGameUpdates(500);
-  return (
-    <button
-      class={`btn icon ${game.panel === 'region' ? 'active' : ''}`}
-      data-testid="open-region"
-      title="Region: the neighbouring towns, deals for power, water and garbage, and who comes and goes (Shift+N)"
-      aria-label="Region"
-      onClick={() => game.openPanel('region')}
-    >
-      <IconRegion />
-    </button>
   );
 }
 

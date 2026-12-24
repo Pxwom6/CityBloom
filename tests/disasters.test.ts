@@ -3,6 +3,7 @@ import { Sim } from '../src/sim/sim';
 import { BState } from '../src/sim/world/buildings';
 import { civicOnline } from '../src/sim/world/civic';
 import { DISASTERS } from '../src/data/balance';
+import { ROAD_TYPES } from '../src/data/roads';
 import { floodLevel, tornadoAt } from '../src/sim/systems/disasters';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { buildTown, newSim, serveTown } from './helpers';
@@ -63,6 +64,38 @@ describe('disasters', () => {
     const e = sim.state.economy;
     const repairs = (e.month.repairs ?? 0) + e.history.reduce((a, m) => a + (m.lines.repairs ?? 0), 0);
     expect(repairs).toBeLessThan(0);
+  });
+
+  it('a cracked road crossed by a new one is still cracked, and mended for the same money', () => {
+    const sim = newSim();
+    const town = buildTown(sim);
+    serveTown(sim);
+    const id = town.streets.find((x) => sim.state.net.segments.has(x) && sim.net.curve(x).length > 60)!;
+    const c = sim.net.curve(id);
+    const at = c.pointAt(c.length / 2);
+    const [long, type] = [c.length, sim.state.net.segments.get(id)!.type];
+    sim.state.roadDamage.set(id, 5);
+    sim.state.net.segments.get(id)!.snow = 0.6;
+    const r = sim.dispatch({
+      type: 'buildRoad',
+      road: 'dirt',
+      points: [{ x: at.x - 40, z: at.z }, at, { x: at.x + 40, z: at.z }],
+    });
+    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    // It was open again at once, its repairs never paid for, and swept of its snow.
+    expect(sim.state.net.segments.has(id)).toBe(false);
+    const halves = [...sim.state.roadDamage.keys()].map((x) => sim.state.net.segments.get(x)!);
+    expect(halves).toHaveLength(2);
+    expect(halves.map((h) => [h.type, h.snow, sim.graph().seg.includes(h.id)])).toEqual([
+      [type, 0.6, false],
+      [type, 0.6, false],
+    ]);
+    const before = sim.state.economy.month.repairs ?? 0;
+    sim.advance(TICKS_PER_HOUR * 6);
+    expect(sim.state.roadDamage.size).toBe(0);
+    const paid = before - (sim.state.economy.month.repairs ?? 0);
+    const due = ROAD_TYPES[type].costPerMetre * long * DISASTERS.roadRepairShare;
+    expect(Math.abs(paid - due)).toBeLessThan(due * 0.02 + 2);
   });
 
   it('the city rebuilds after an earthquake', () => {

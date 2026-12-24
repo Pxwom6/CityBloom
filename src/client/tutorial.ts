@@ -2,10 +2,16 @@ import { ROAD_TYPES, isPlayerRoad } from '../data/roads';
 import { touchScreen, touchWords } from './touchWords';
 import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
+import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
 import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { RAIDS } from '../data/battle';
+import { BEACH } from '../data/waterLife';
+import { FESTIVALS } from '../data/festivals';
+import { festivalsTold } from './festivalsTold';
+import { lifeReady } from '../data/cityLife';
+import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import type { Screen } from '../game';
 
@@ -26,13 +32,27 @@ export interface TutorialStep {
    * city was told to right-drag, scroll and press Esc). Shown by `wordsFor`.
    */
   touch?: string;
+  /** The words on a phone's small card: a line or two (a tap on the card has the rest). */
+  short?: string;
   /** Test id of the button to point at. */
   target?: string;
+  /** The same where it depends on what is done already (a clinic once the fire station stands). */
+  aim?: (g: Game) => string;
+  /** On a phone, with the tool or its row out: which of the choices to point at (`aimOf` in Guide.tsx). */
+  pick?: (g: Game) => string;
+  /** It comes as its `panel` opens but isn't about it: a phone folds it to a line beside the panel. */
+  aside?: true;
   /**
    * Other words (and another button) while something holds, the first that does: a road drawn that
    * reaches nothing, time already running where the card says how to start it (see `cardWords`).
    */
-  instead?: { when: (g: Game) => boolean; text: string; touch?: string; target?: string }[];
+  instead?: {
+    when: (g: Game) => boolean;
+    text: string;
+    touch?: string;
+    short?: string;
+    target?: string;
+  }[];
   /** The step is done once this holds; steps without it wait for "Next". */
   done?: (g: Game) => boolean;
   /** Hold the game still while this is read; time runs again once the step is passed. */
@@ -69,6 +89,9 @@ function hasLinkedRoad(g: Game): boolean {
 }
 
 const pop = (g: Game) => g.world.stats.population;
+/** Has the city ever had this many residents (or may it build everything)? */
+const reached = (g: Game, residents: number): boolean =>
+  g.world.stats.unlockAll || g.world.stats.peak >= residents;
 
 /** The end of the highway, where a town starts. */
 function highwayEnd(g: Game): Partial<CameraPose> | null {
@@ -97,22 +120,45 @@ function burning(g: Game): { x: number; z: number } | null {
 
 const SERVICE_MAPS = new Set(['fire', 'police', 'health', 'education']);
 
+/** The first card's words, by the land there is (`TutorialStep.instead`): "This valley is" by default. */
+const welcome = (land: string) => ({
+  text:
+    `${land} yours to build. Drag to move around, right-drag to turn, scroll to zoom. ` +
+    'Settlers arrive along the highway.',
+  touch:
+    `${land} yours to build. Drag a finger to move around, pinch to zoom, twist two fingers to ` +
+    'turn. Settlers arrive along the highway.',
+  short: `${land} yours to build. Drag to move around, pinch to zoom, twist to turn.`,
+});
+/** The land a city stands on: a player's own map is just "this land", whatever it was made from. */
+const onLand = (g: Game, preset: MapPreset | 'own'): boolean =>
+  g.world.stats.map ? preset === 'own' : g.world.options.preset === preset;
+
+/** A desert as it was made, with the old well by its highway (`WELL`): the player's own map of one too. */
+const hasOldWell = (g: Game): boolean => g.world.gen.params.land?.kind === 'desert';
+
 export const TUTORIAL: TutorialStep[] = [
   {
     id: 'welcome',
     title: 'Welcome, Mayor',
-    text:
-      'This valley is yours to build. Drag to move around, right-drag to turn, scroll to zoom. ' +
-      'Settlers arrive along the highway.',
-    touch:
-      'This valley is yours to build. Drag a finger to move around, pinch to zoom, twist two fingers to ' +
-      'turn. Settlers arrive along the highway.',
+    ...welcome('This valley is'),
+    instead: [
+      { when: (g) => onLand(g, 'own'), ...welcome('This land is') },
+      { when: (g) => onLand(g, 'islands'), ...welcome('These islands are') },
+      { when: (g) => onLand(g, 'desert'), ...welcome('This desert is') },
+      { when: (g) => onLand(g, 'coast'), ...welcome('This coast is') },
+      { when: (g) => onLand(g, 'lakes'), ...welcome('This lakeland is') },
+    ],
     camera: highwayEnd,
   },
   {
     id: 'road',
     title: 'Lay a road',
     text: 'Pick the road tool. Drag out from the end of the highway. Every road must join the highway.',
+    touch:
+      'Tap Roads and drag out from the end of the highway, then tap Build it. Every road must join the ' +
+      'highway. Once built it is put down, so a finger moves the map: tap Street to draw another.',
+    short: 'Tap Roads, then drag out from the end of the highway.',
     target: 'tool-road',
     camera: highwayEnd,
     instead: [
@@ -121,6 +167,7 @@ export const TUTORIAL: TutorialStep[] = [
         text:
           'That road doesn’t reach the highway yet, so nobody can move in. Draw a road from the highway’s ' +
           'end to join it.',
+        short: 'That road misses the highway. Draw one from the highway’s end to join it.',
       },
     ],
     done: hasLinkedRoad,
@@ -129,21 +176,40 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'homes',
     title: 'Zone homes',
     text: 'Open the zone tool and paint homes (green) along your road. Houses grow where people want to live.',
+    short: 'Tap Zones and paint homes (green) along your road.',
     target: 'tool-zone',
+    pick: () => 'zone-R',
     done: (g) => hasZone(g, ZONE_R),
   },
   {
     id: 'jobs',
     title: 'Jobs and shops',
     text: 'People need work. Zone shops (blue) near the homes, and industry (yellow) a little way off: it’s noisy.',
+    short: 'Zone shops (blue) near the homes, and industry (yellow) a little way off.',
     target: 'tool-zone',
+    instead: [
+      {
+        // (Its smoke is no trouble to a river; what it does to the ground is to a well.)
+        when: hasOldWell,
+        text:
+          'People need work. Zone shops (blue) near the homes, and industry (yellow) a little way off. Keep it ' +
+          'away from the patch of grass by the highway: that’s the old well, and industry fouls the ground.',
+        short: 'Shops (blue) near the homes; industry (yellow) well away from the patch of grass.',
+      },
+    ],
+    pick: (g) => (hasZone(g, ZONE_C) ? 'zone-I' : 'zone-C'),
     done: (g) => hasZone(g, ZONE_C) && hasZone(g, ZONE_I),
   },
   {
     id: 'power',
     title: 'Power',
     text: 'Every building needs power. Place a power plant beside a road. Wind is cheap and clean.',
+    touch:
+      'Every building needs power. Tap Build, then Power, and place a power plant beside a road. Wind is cheap ' +
+      'and clean. Hold any button to read what it does and what it costs.',
+    short: 'Build, Power, then wind turbines by a road. Hold a button to read about it.',
     target: 'tool-power',
+    pick: () => 'place-wind',
     done: (g) => hasCivic(g, (_d, cat) => cat === 'power'),
   },
   {
@@ -152,7 +218,31 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Place a water pump where the ground water is good (the tool shows it). Then septic tanks for ' +
       'the sewage, away from homes.',
+    short: 'Build a water pump. Then septic tanks, away from the homes.',
     target: 'tool-water',
+    pick: (g) =>
+      hasCivic(g, (d) => d === 'pump' || d === 'riverpump')
+        ? 'place-septic'
+        : g.world.stats.weather.climate === 'arid' && g.world.gen.params.land?.kind !== 'desert'
+          ? 'place-riverpump'
+          : 'place-pump',
+    instead: [
+      {
+        when: hasOldWell,
+        text:
+          'A desert keeps its water in two places: the old well by the highway, where the grass is, and the ' +
+          'river. Place a pump on the grass (the tool shows what it gives). Then septic tanks for the ' +
+          'sewage, away from homes.',
+        short: 'Put a pump on the grass by the old well. Then septic tanks, away from the homes.',
+      },
+      {
+        when: (g) => g.world.stats.weather.climate === 'arid',
+        text:
+          'There is little water under dry land. Place a river pump on a river’s bank, or two pumps where ' +
+          'the tool shows most. Then septic tanks for the sewage, away from homes.',
+        short: 'Put a river pump on a river’s bank. Then septic tanks, away from the homes.',
+      },
+    ],
     done: (g) =>
       hasCivic(g, (d) => d === 'pump' || d === 'riverpump') &&
       hasCivic(g, (d) => d === 'septic' || d === 'outflow' || d === 'treatment'),
@@ -166,6 +256,7 @@ export const TUTORIAL: TutorialStep[] = [
     touch:
       'Press play. The faster buttons beside it speed time up. Watch the first families move in. Each day ' +
       'and night is a month.',
+    short: 'Press play and watch the first families move in.',
     target: 'speed-1',
     // (A press of the space bar would stop it.)
     instead: [
@@ -177,6 +268,7 @@ export const TUTORIAL: TutorialStep[] = [
         touch:
           'Time is running. The faster buttons speed it up. Watch the first families move in. Each day and ' +
           'night is a month.',
+        short: 'Time is running. The faster buttons speed it up.',
         target: 'speed-3',
       },
     ],
@@ -188,6 +280,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'The bars show what people want: green R homes, blue C shops, yellow I factories. ' +
       'Zone more of the tall ones. Click them to see why.',
+    short: 'Tall bars are what people want: green homes, blue shops, yellow industry.',
     target: 'rci',
     pause: true,
   },
@@ -195,6 +288,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow150',
     title: 'Grow to 150',
     text: 'Zone more where the bars ask, along new roads. Keep homes near shops and away from industry.',
+    short: 'Zone more where the bars ask, along new roads.',
     target: 'tool-zone',
     camera: townMiddle,
     done: (g) => pop(g) >= 150,
@@ -204,6 +298,7 @@ export const TUTORIAL: TutorialStep[] = [
     title: 'Your budget',
     text: 'Money matters now. Click your money in the top bar to open the budget.',
     touch: 'Money matters now. Tap your money in the top bar to open the budget.',
+    short: 'Tap your money in the top bar.',
     target: 'open-budget',
     pause: true,
     done: (g) => g.tutorialSaw.has('budget'),
@@ -214,6 +309,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Taxes pay for everything. Each point brings in more, but above 9% people stay away. Keep income ' +
       'above costs: the net figure under your money.',
+    short: 'Each point brings in more, but above 9% people stay away.',
     target: 'tax-R0',
     panel: 'budget',
     pause: true,
@@ -224,7 +320,10 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'A growing town needs services. Build a fire station, then a clinic or a police station, near ' +
       'the homes.',
+    short: 'Build a fire station, then a clinic or a police station, near the homes.',
     target: 'tool-fire',
+    aim: (g) => (hasCivic(g, (_d, cat) => cat === 'fire') ? 'tool-health' : 'tool-fire'),
+    pick: (g) => (hasCivic(g, (_d, cat) => cat === 'fire') ? 'place-clinic' : 'place-firestation'),
     camera: townMiddle,
     done: (g) =>
       hasCivic(g, (_d, cat) => cat === 'fire') &&
@@ -234,7 +333,9 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'coverage',
     title: 'Who is covered',
     text: 'Open the data maps and pick Fire. Blue streets are covered; red ones need another station.',
+    short: 'Tap Maps, then Fire. Blue streets are covered; red ones aren’t.',
     target: 'tool-maps',
+    pick: () => 'map-fire',
     done: (g) => g.tutorialSaw.has('coverage'),
   },
   {
@@ -243,6 +344,7 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Your advisors say what’s wrong and what to do. Open them now; they’re the first place to look ' +
       'when something goes wrong.',
+    short: 'Open your advisors: they say what’s wrong and what to do.',
     target: 'open-advisors',
     pause: true,
     done: (g) => g.tutorialSaw.has('advisors'),
@@ -251,9 +353,11 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow500',
     title: 'Grow to 500',
     text: 'Keep zoning where demand is high. Add a school once families arrive. Watch the advisors.',
+    short: 'Keep zoning where demand is high, and add a school.',
     target: 'tool-zone',
     // It comes as the advisors open (their card's step done): beside them, not hidden until they close.
     panel: 'advisors',
+    aside: true,
     done: (g) => pop(g) >= 500,
   },
   {
@@ -263,6 +367,7 @@ export const TUTORIAL: TutorialStep[] = [
     touch:
       'Open the menu (the ☰ button) and choose Save city or Quick save. The game also saves by itself every ' +
       'few minutes.',
+    short: 'Open the menu (☰) and choose Save city.',
     target: 'menu-button',
     pause: true,
     done: (g) => g.manualSaves > 0,
@@ -271,6 +376,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow1000',
     title: 'Grow to 1,000',
     text: 'Almost a real town. Keep power and water ahead of demand, and keep the books balanced.',
+    short: 'Keep power and water ahead of demand.',
     camera: townMiddle,
     done: (g) => pop(g) >= 1000,
   },
@@ -280,6 +386,23 @@ export const TUTORIAL: TutorialStep[] = [
     text:
       'Well done, Mayor. From here: bigger buildings unlock as you grow. Try Scenarios, or Learn (both under ' +
       'Play on the main menu) for short lessons on traffic, money and more.',
+    instead: [
+      {
+        when: (g) => onLand(g, 'islands'),
+        text:
+          'Well done, Mayor. Now for the next island. Save up for a ferry pier (Transit) on each shore, or a ' +
+          'bridge where the water is narrow. This one could do with a beach too (Parks).',
+        short: 'Well done, Mayor. Next, the next island: a ferry pier on each shore, or a bridge.',
+      },
+      {
+        when: (g) => onLand(g, 'desert'),
+        text:
+          'Well done, Mayor. Now for the oil. The data maps’ Ore and oil shows where it lies. Put an oil well ' +
+          '(Trade, research and ports) on the darkest blue and it pays over $1,000 a month, for years.',
+        short: 'Well done, Mayor. Next, the oil: put a well on the darkest blue of the oil map.',
+      },
+    ],
+    short: 'Well done, Mayor. Bigger buildings unlock as you grow.',
     pause: true,
   },
 ];
@@ -292,7 +415,9 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'A building is on fire. Fire stations send engines to put fires out; without one nearby, fire ' +
       'spreads along the street. Build one close to the homes.',
+    short: 'A building is burning. Put a fire station close to the homes.',
     target: 'tool-fire',
+    pick: () => 'place-firestation',
     pause: true,
     camera: (g) => {
       const b = burning(g);
@@ -307,7 +432,9 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'Some buildings have no power: the town uses more than your plants make. Build another plant. Homes ' +
       'without power for about two months start to empty.',
+    short: 'The town uses more power than your plants make. Build another.',
     target: 'tool-power',
+    pick: () => 'place-wind',
     pause: true,
     when: (g) => {
       const p = g.world.stats.utilities.power;
@@ -321,6 +448,7 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     text:
       'Cars are queueing. Give the town a second road out, upgrade busy streets to avenues, or open the ' +
       'data maps’ Traffic map to see where.',
+    short: 'Cars are queueing. Give the town a second road out.',
     target: 'tool-road',
     pause: true,
     when: (g) => g.advice.some((a) => a.advisor === 'transport' && a.severity >= 2),
@@ -340,9 +468,13 @@ export function wordsFor(c: { text: string; touch?: string }, touch: boolean): s
 export { touchScreen };
 
 /** What a card says and points at just now: its own words, or those it has for how things stand. */
-export function cardWords(step: TutorialStep, g: Game): { text: string; touch?: string; target?: string } {
+export function cardWords(
+  step: TutorialStep,
+  g: Game,
+): { text: string; touch?: string; short?: string; target?: string } {
   const now = step.instead?.find((w) => w.when(g));
-  return now ? { target: step.target, ...now } : step;
+  const target = step.aim?.(g) ?? step.target;
+  return now ? { target, ...now } : { ...step, target };
 }
 
 /** Every tutorial card's id (steps and first-problem lessons). */
@@ -795,6 +927,45 @@ export const TIPS: Tip[] = [
       (g.world.stats.unlockAll ? Infinity : g.world.stats.peak) >= TRAM.unlockPopulation &&
       g.world.stats.population > 0,
   },
+  // (City Life's lands: what each is known for comes before the general advice.)
+  {
+    // The desert, once there are pumps, or nobody has any water yet.
+    id: 'desertWater',
+    text:
+      'There is little water under a desert, and less after a dry spell. A river pump on the ' +
+      'river’s bank gives as much as several ground pumps, and minds no drought. Watch the forecast ' +
+      'too: a storm over the mesas sends a flood down the dry riverbeds.',
+    when: (g) =>
+      g.world.stats.weather.climate === 'arid' &&
+      g.world.stats.population > 60 &&
+      !hasCivic(g, (d) => d === 'riverpump'),
+  },
+  {
+    // On the islands, once there is a town to spread out from.
+    id: 'nextIsland',
+    text:
+      'The next island is yours to settle. A bridge carries everything to it. A ferry carries people and vans: ' +
+      'run a road down to each shore, and a pier (Transit) goes on at its end. Homes and shops grow over there ' +
+      'while the boats have room, on power, water and services of the island’s own.',
+    when: (g) =>
+      onLand(g, 'islands') &&
+      reached(g, LAND_TERMS.islands.ferrypier!.unlockPopulation!) &&
+      !hasCivic(g, (d) => !!CIVIC.get(d)?.ferry) &&
+      !g.challengeDef,
+  },
+  {
+    // The desert's own trade, as soon as it opens there.
+    id: 'desertOil',
+    text:
+      'There is oil under this desert, and the town is big enough to pump it. The data maps’ Ore and oil shows ' +
+      'where: take an oil well (Trade, research and ports) to the darkest blue, by a road and away from pumps ' +
+      'and homes. It says what it would pay, every month for years.',
+    when: (g) =>
+      onLand(g, 'desert') &&
+      reached(g, LAND_TERMS.desert.oilwell!.unlockPopulation!) &&
+      !hasCivic(g, (d) => !!CIVIC.get(d)?.resource) &&
+      !g.challengeDef,
+  },
   {
     id: 'region',
     text:
@@ -841,6 +1012,8 @@ export const TIPS: Tip[] = [
     when: (g) =>
       g.world.stats.weather.seasons &&
       g.world.stats.weather.season === 'autumn' &&
+      // (The islands stay warm.)
+      g.world.stats.weather.climate !== 'tropical' &&
       g.world.stats.population > 300,
   },
   {
@@ -918,6 +1091,69 @@ export const TIPS: Tip[] = [
       'Big projects unlocked (the crane button): a stadium, a solar tower and a convention centre. Each is ' +
       'built in stages over months, paid for as each stage starts, and gives the city a lasting perk.',
     when: (g) => g.world.stats.peak >= 20_000 && !g.world.options.sandbox,
+  },
+  // City Life.
+  {
+    // A street's worth of people, and nobody followed yet.
+    id: 'people',
+    text:
+      'Everybody here has a name. Click a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    touch:
+      'Everybody here has a name. Tap a home, a car or somebody in the street to meet them, and press ' +
+      'Follow: they keep a diary, and you are in it.',
+    when: (g) =>
+      lifeReady('people') && !g.readOnly && g.world.stats.population >= 150 && !g.life.people.followed.length,
+  },
+  {
+    // An issue is out and hasn't been opened (whoever has read one needs no telling).
+    id: 'paper',
+    text:
+      'Your town has a newspaper. It comes out at the end of every month, and prints only what really ' +
+      'happened, biscuits aside. The newspaper button in the top bar opens it; Share makes a picture of the page.',
+    when: (g) => lifeReady('paper') && g.life.paper.unread,
+  },
+  {
+    // Big enough to hold a festival, somewhere to hold it, and none chosen.
+    id: 'festivals',
+    text:
+      'The town is big enough to celebrate. The City panel’s Festivals tab (P) has the year: choose one, ' +
+      'small or big, and the park to hold it in. It comes round every year after that, and the neighbours ' +
+      'come too.',
+    when: (g) =>
+      lifeReady('festivals') &&
+      reached(g, Math.min(...FESTIVALS.map((f) => f.shows.small.unlockPopulation))) &&
+      hasCivic(g, (d, cat) => cat === 'parks' && !CIVIC.get(d)?.leisure) &&
+      !g.world.stats.festivals?.next &&
+      // (The notice in the month before one says it too: once is enough.)
+      (g.tip?.id === 'festivals' || !festivalsTold(g.city.id)),
+  },
+  {
+    id: 'team',
+    text:
+      'Your stadium has a team. It plays six times a year, for the league and then for a cup, and the ' +
+      'results are in the City panel’s Festivals tab (P). Back the team there and it plays better, and ' +
+      'shares its gate money.',
+    when: (g) =>
+      lifeReady('festivals') &&
+      !g.challengeDef &&
+      [...g.world.civics.values()].some((c) => c.def === 'stadium' && c.stage === undefined),
+  },
+  {
+    // One pier, and no line yet.
+    id: 'ferry',
+    text:
+      'A ferry needs somewhere to go: build a second pier on the same water, and the boats start by ' +
+      'themselves. They carry people and vans, so homes and shops grow on an island with no bridge. Give it ' +
+      'power, water and a fire station of its own: those don’t come by boat, and nor do lorries.',
+    when: (g) => hasCivic(g, (d) => !!CIVIC.get(d)?.ferry),
+  },
+  {
+    id: 'beach',
+    text:
+      `Your beach is open. It fills up on dry days over ${BEACH.warm}°C, and people like to live near it. ` +
+      'Keep sewage outflows, factories and landfills away from the sand: dirty water shuts it.',
+    when: (g) => !!g.world.beach,
   },
   {
     // Hearing about problems (M41): once a player has been at it a while, where to say something's wrong.

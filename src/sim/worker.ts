@@ -73,7 +73,12 @@ function freezeRun(): void {
   if (!run || run.final || !sim) return;
   const sc = sim.state.scenario;
   if (!sc || sc.status === 'playing' || !challengeDef(sim)) return;
-  run.final = { count: run.entries.length, end: sim.tick, hash: sim.hash(), score: challengeScoreNow(sim) };
+  run.final = {
+    count: run.entries.length,
+    end: sim.tick,
+    hash: sim.runHash(),
+    score: challengeScoreNow(sim),
+  };
 }
 
 /**
@@ -96,7 +101,7 @@ function watchTick(): boolean {
   if (s.tick >= w.end) {
     w.done = true;
     speed = 0;
-    const hash = s.hash();
+    const hash = s.runHash();
     const score = challengeScoreNow(s);
     post({ type: 'runDone', ok: hash === w.hash && score === w.score, hash, score, tick: s.tick });
     return false;
@@ -110,14 +115,32 @@ let lockstep: Lockstep | null = null;
 let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
+/** The tick of the last frame the page was sent: it has heard the city's news up to there. */
+let toldTick = 0;
 
 function post(msg: WorkerToMain, transfer: Transferable[] = []): void {
   ctx.postMessage(msg, transfer);
 }
 
+/**
+ * A city that can't go on: a fault that throws at every tick, or each time the page is to be told how the city
+ * stands. After this many in a row it has stopped, and the page is told so every `STUCK_SAY_MS` (the clock stood
+ * still and nothing said why). One that comes once is passed over, as ever: the next tick goes on.
+ */
+const STUCK_AFTER = 10;
+const STUCK_SAY_MS = 1000;
+let ticking = false;
+let badTicks = 0;
+let badFrames = 0;
+let stuck = false;
+let stuckSaidAt = 0;
+
 function timeTick(fn: () => void): void {
   const t0 = performance.now();
+  ticking = true;
   fn();
+  ticking = false;
+  badTicks = 0;
   const dt = performance.now() - t0;
   perf.tickMsAvg = perf.tickMsAvg * 0.98 + dt * 0.02;
   if (dt > perfWindowMax) perfWindowMax = dt;
@@ -203,7 +226,9 @@ function flush(): void {
   else delete perf.behind;
   // A quick match's city runs at the match speed between its start and its end (M43), whatever was chosen.
   const shown: Speed = match ? (now >= match.start && sim.tick < match.end ? 3 : 0) : speed;
+  toldTick = Math.max(toldTick, sim.tick);
   post({ type: 'frame', diff: sim.collectFrame(), perf: { ...perf }, speed: shown });
+  badFrames = 0;
 }
 
 /**
@@ -230,7 +255,45 @@ function loop(): void {
     const message = errorText(err);
     if (message !== lastLoopError) post({ type: 'error', message });
     lastLoopError = message;
+    failed();
   }
+  if (!stuck) return;
+  if (badTicks < STUCK_AFTER && badFrames < STUCK_AFTER) {
+    stuck = false;
+    post({ type: 'stuck', message: null });
+  } else if (performance.now() - stuckSaidAt >= STUCK_SAY_MS) sayStuck();
+}
+
+/** A turn of the loop threw: in a tick, or telling the page how the city stands. */
+function failed(): void {
+  const inTick = ticking;
+  ticking = false;
+  if (inTick) {
+    badTicks++;
+    // What did happen before it is still told: the page's picture is the city as it stands.
+    try {
+      flush();
+    } catch {
+      badFrames++;
+    }
+  } else badFrames++;
+  if (stuck || (badTicks < STUCK_AFTER && badFrames < STUCK_AFTER)) return;
+  stuck = true;
+  // Played alone it waits, rather than being dragged on a piece of a tick at a time; choosing a speed tries again.
+  if (!lockstep && !match) speed = 0;
+  sayStuck();
+}
+
+function sayStuck(): void {
+  stuckSaidAt = performance.now();
+  post({ type: 'stuck', message: lastLoopError });
+}
+
+/** Another city, or another try at this one. */
+function unstick(): void {
+  badTicks = badFrames = 0;
+  ticking = stuck = false;
+  lastLoopError = '';
 }
 
 function step(): void {
@@ -302,8 +365,12 @@ function share(s: Sim, lastSeq: number, eventHash?: number): void {
 }
 
 function handle(msg: MainToWorker): void {
+  // Asked of no city at all (the last one asked for wouldn't open): answered too, or it would be waited for.
+  if (!sim && 'id' in msg && msg.type !== 'desyncLog') return cantAnswer(msg, 'No city is open');
   switch (msg.type) {
     case 'init': {
+      unstick();
+      toldTick = 0;
       lockstep = null;
       match = null;
       player = 0;
@@ -320,6 +387,8 @@ function handle(msg: MainToWorker): void {
       break;
     }
     case 'load':
+      unstick();
+      toldTick = 0;
       lockstep = null;
       match = null;
       player = 0;
@@ -344,6 +413,7 @@ function handle(msg: MainToWorker): void {
       post({ type: 'ready', snapshot: sim.snapshot() });
       break;
     case 'loadShared': {
+      unstick();
       const old = sim;
       try {
         sim = Sim.fromSave(msg.snapshot.save);
@@ -356,11 +426,19 @@ function handle(msg: MainToWorker): void {
       sim.testMode = !!msg.testMode;
       sim.setHistoryState(msg.snapshot.history);
       sim.rules = msg.snapshot.rules ?? null;
-      // A resync keeps the page's city and brings it up to date in the next frame.
-      if (msg.resync && old) sim.takeOverFrom(old);
+      // A resync keeps the page's city and brings it up to date in the next frame. (Marked after the snapshot is
+      // taken, which wipes the marks: a page caught up went on showing the city as it was before, with what had
+      // been built since missing, and stopped at the first house to grow on a street it had never heard of.)
+      const again = !!msg.resync && !!old;
+      const snapshot = sim.snapshot();
+      if (again) sim.takeOverFrom(old);
       player = msg.player;
       origin = null;
       share(sim, msg.snapshot.seq, msg.snapshot.eventHash);
+      // The room's copy is a little old, and is played over to where the others are: news the page has had
+      // (a festival begun, a match won) isn't news a second time.
+      if (again) lockstep!.heardTo = toldTick;
+      else toldTick = 0;
       desyncLog.begin({
         tick: sim.tick,
         seq: msg.snapshot.seq,
@@ -369,7 +447,7 @@ function handle(msg: MainToWorker): void {
         rules: sim.rules,
       });
       applied = [];
-      post({ type: 'ready', snapshot: sim.snapshot() });
+      post({ type: 'ready', snapshot });
       break;
     }
     case 'share':
@@ -426,6 +504,16 @@ function handle(msg: MainToWorker): void {
         else sim.rng.growth.next();
       }
       break;
+    case 'breakDown': {
+      if (!sim?.testMode) break;
+      const fail = () => {
+        throw new Error('Broken for a test');
+      };
+      if (msg.kind === 'ticks') sim.step = fail;
+      else if (msg.kind === 'questions') sim.query = fail;
+      else for (;;);
+      break;
+    }
     case 'unshare':
       // This copy is the player's own now (F9): their undo, no room rules, no other players.
       sim?.leaveShared();
@@ -476,6 +564,7 @@ function handle(msg: MainToWorker): void {
       post({ type: 'reply', id: msg.id, result: sim.query(msg.q) });
       break;
     case 'setSpeed':
+      if (stuck && msg.speed > 0) unstick();
       speed = msg.speed;
       due = 0;
       break;
@@ -497,7 +586,15 @@ function handle(msg: MainToWorker): void {
       // A single player's save settles the city: a replay from its founding does the same here.
       if (!lockstep && origin) originSaves.push({ tick: sim.tick, at: sim.log.length });
       {
-        const file = sim.save(new Date().toISOString(), !lockstep);
+        const at = new Date().toISOString();
+        let file;
+        try {
+          file = sim.save(at, !lockstep);
+        } catch (err) {
+          // A city that has stopped may not be settled first either: kept as it stands, then, rather than not at all.
+          if (!stuck) throw err;
+          file = sim.save(at, false);
+        }
         // A challenge city's save settles it too, and carries its run (M44).
         if (run && !lockstep) {
           run.entries.push({ tick: sim.tick, settle: true });
@@ -525,7 +622,7 @@ function handle(msg: MainToWorker): void {
             : {
                 entries: run.entries,
                 end: sim.tick,
-                hash: sim.hash(),
+                hash: sim.runHash(),
                 score: challengeScoreNow(sim),
                 final: false,
               },
@@ -543,31 +640,36 @@ function handle(msg: MainToWorker): void {
   }
 }
 
+/** Everything asked for by number is answered, whatever goes wrong: the page would wait for it for ever. */
+function cantAnswer(msg: Extract<MainToWorker, { id: number }>, why: string): void {
+  // A command or preview is refused, in words the player may read; the rest fail, and their askers see to it.
+  if (msg.type === 'command' || msg.type === 'preview')
+    post({
+      type: 'reply',
+      id: msg.id,
+      result: { ok: false, reason: 'The game could not carry out that command' },
+    });
+  else post({ type: 'reply', id: msg.id, result: null, failed: why });
+}
+
+/** What answering has gone wrong with, told once each: a panel asks for its figures again and again. */
+const toldErrors = new Set<string>();
+
 ctx.onmessage = (e: MessageEvent<MainToWorker>) => {
   // Anything the page asks may change the city: the next loop tells the page at once.
   wake = true;
+  const msg = e.data;
   try {
-    handle(e.data);
+    handle(msg);
   } catch (err) {
-    post({ type: 'error', message: errorText(err) });
-    // A command or preview that threw still answers, or the page would wait for it for ever.
-    const msg = e.data;
-    if (msg.type === 'command' || msg.type === 'preview')
-      post({
-        type: 'reply',
-        id: msg.id,
-        result: { ok: false, reason: 'The game could not carry out that command' },
-      });
+    ticking = false;
+    const text = errorText(err);
+    if (msg.type !== 'query' || !toldErrors.has(text)) post({ type: 'error', message: text });
+    if (msg.type === 'query' && toldErrors.size < 100) toldErrors.add(text);
+    const why = err instanceof Error ? err.message : String(err);
+    if ('id' in msg) cantAnswer(msg, why);
     // A city that can't be founded or opened says so (the loading screen would wait for good).
     if (msg.type === 'init' || msg.type === 'load' || msg.type === 'loadShared')
-      post({ type: 'loadFailed', message: err instanceof Error ? err.message : String(err) });
-    // So does a save (the page would never save again).
-    if (msg.type === 'save')
-      post({
-        type: 'reply',
-        id: msg.id,
-        result: null,
-        failed: err instanceof Error ? err.message : String(err),
-      });
+      post({ type: 'loadFailed', message: why });
   }
 };

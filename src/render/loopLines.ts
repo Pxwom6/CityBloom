@@ -2,6 +2,7 @@ import type { ClientWorld } from '../client/world';
 import type { Leg } from '../sim/systems/graph';
 import { GAP, Mover, type RoadFlow } from './roadFlow';
 import type { Join, Line } from './roadShape';
+import { turnRound } from './turnRound';
 
 /** What runs round the loops: which lines, and what each vehicle is like. */
 export interface LoopKind {
@@ -96,21 +97,28 @@ export class LoopLines {
   }
 
   private make(l: ClientWorld['lines'][number], key: string): Loop {
-    const legs = l.legs;
+    let raw = 0;
+    const calls = turnRound(
+      this.world,
+      l.legs.map((leg) => {
+        raw += Math.abs(leg.s1 - leg.s0);
+        return { leg, stop: l.stopDist.some((x) => Math.abs(x - raw) < 0.5) };
+      }),
+      l.mode === 'tram',
+    );
+    const legs = calls.map((c) => c.leg);
     const s = this.flow.shape;
     const joins = legs.map((a, i) => s.join(a, legs[(i + 1) % legs.length]!, this.kind.line));
     const at: number[] = [];
     const dwells = legs.map(() => 0);
     const short = legs.map(() => 0);
     let d = 0;
-    let raw = 0;
     legs.forEach((leg, i) => {
       const len = Math.abs(leg.s1 - leg.s0);
       at.push(d);
-      raw += len;
       const j = joins[i]!;
-      d += len - j.cut - joins[(i - 1 + legs.length) % legs.length]!.lead + j.length;
-      if (!l.stopDist.some((x) => Math.abs(x - raw) < 0.5)) return;
+      d += len - j.cut - joins[(i - 1 + legs.length) % legs.length]!.lead + j.length - j.flip;
+      if (!calls[i]!.stop) return;
       dwells[i] = this.kind.dwell;
       // By a corner it draws up short of the stop, with its nose behind the line.
       const next = legs[(i + 1) % legs.length]!;
@@ -190,7 +198,7 @@ export class LoopLines {
 
   /** Metres round the loop a vehicle has got to. */
   private placeOf(loop: Loop, m: Mover): number {
-    return loop.at[m.leg]! + (m.join ? m.end - m.start + m.jt : m.t - m.start);
+    return loop.at[m.leg]! + (m.join ? m.end - m.start + m.jt - m.join.flip : m.t - m.start);
   }
 
   /** One that has closed up on the next waits longer at its stop, so they spread out again. */

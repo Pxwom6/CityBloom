@@ -12,6 +12,8 @@ import { safetyAt } from './war';
 import { tiredOfWar } from './weariness';
 import { falloutMood } from './fallout';
 import { homeShame } from './atomWorld';
+import { festivalMood, festivalNow } from './festivals';
+import { beachMood } from './waterLeisure';
 
 const ZONE_LETTER = ['R', 'R', 'C', 'I'] as const;
 
@@ -45,7 +47,15 @@ function schoolLack(b: Building): string | undefined {
 export function happinessFactors(sim: Sim, b: Building): Factor[] {
   const f: Factor[] = [];
   const connected = sim.isBuildingConnected(b);
-  if (!connected) f.push({ label: 'No road link to the highway', value: HAPPINESS.noHighwayAccess });
+  if (!connected)
+    f.push({
+      // (Heavy industry on roads only a ferry joins: City Life.)
+      label:
+        b.zone === ZONE_I && sim.ferryOnly(sim.state.net.blocks.get(b.block)?.seg ?? 0)
+          ? 'No bridge for its lorries'
+          : 'No road link to the highway',
+      value: HAPPINESS.noHighwayAccess,
+    });
   // Utilities (DESIGN §3.6).
   if (b.power < 0.999)
     f.push({
@@ -89,6 +99,15 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
         value: HAPPINESS.park * b.covPark * k,
       });
     }
+    // City Life: a festival on nearby, and a beach to walk to.
+    const fair = festivalMood(sim, b);
+    if (fair >= 0.005)
+      f.push({
+        label: festivalNow(sim) ? 'Festival nearby' : 'Still talking about the festival',
+        value: fair,
+      });
+    const beach = beachMood(sim, b);
+    if (beach >= 0.005) f.push({ label: 'Beach nearby', value: beach });
   } else {
     svc('Fire station', b.covFire, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);
     svc('Police', b.covPolice, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);
@@ -114,7 +133,7 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
     });
   // Noise (M23): an airport's flight path, a busy motorway or heavy industry next door.
   if (b.zone === ZONE_R) {
-    const loud = noiseMood(fieldAt(sim.noise(), b.x, b.z));
+    const loud = noiseMood(fieldAt(sim.loudness(), b.x, b.z));
     if (loud < 0) f.push({ label: 'Noise', value: loud });
     // Fallout (M40): people near it want out (move-outs follow happiness).
     const radiation = falloutMood(sim, b);

@@ -22,10 +22,13 @@ import type { Factor } from './systems/demand';
 import type { UtilityStats } from './systems/utilities';
 import type { OverlayMap } from './systems/overlays';
 import type { TripSample } from './systems/traffic';
-import type { BusStop } from './systems/transit';
+import type { BusStop, TransitMode } from './systems/transit';
+import type { FestivalsSummary } from './systems/festivals';
+import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
+import type { leisureDetails } from './systems/waterLeisure';
 
 export interface CityStats {
   tick: number;
@@ -93,6 +96,8 @@ export interface CityStats {
   } | null;
   /** War (M34): the forces' figures for the war room, budget and toolbar; null with war off. */
   war: WarSummary | null;
+  /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
+  festivals: FestivalsSummary | null;
 }
 
 export interface ElectionSummary {
@@ -157,11 +162,11 @@ export interface CivicDetails {
     used: number | null;
   } | null;
   /**
-   * Bus and tram depots: their line; stations (M20): the train line they're on. `here` is riders a
-   * day getting on or off at a station; `why` says why there's no line yet.
+   * Bus and tram depots: their line; stations (M20) and ferry piers (City Life): the line they're on.
+   * `here` is riders a day getting on or off at a station or pier; `why` says why there's no line yet.
    */
   transit: {
-    mode: 'bus' | 'tram' | 'train';
+    mode: TransitMode;
     stops: number;
     buses: number;
     loopMinutes: number;
@@ -170,8 +175,12 @@ export interface CivicDetails {
     riders: number;
     full: boolean;
     here: number;
+    /** A ferry that is the only way over for some (City Life): as `TransitData.lines`' own. */
+    crossing: TransitData['lines'][number]['crossing'];
     why: string | null;
   } | null;
+  /** The marina and the fishing pier (City Life): visitors a day now and at most, and what its moorings pay a month. */
+  leisure: ReturnType<typeof leisureDetails>;
   /** Rail freight terminals (M20): linked to the regional railway, and truckloads a day onto trains. */
   railFreight: { linked: boolean; trucks: number } | null;
   /**
@@ -224,6 +233,8 @@ export interface MilitaryDetails {
    * while it is closed for repairs, before its first shift has come, and for a shelter (always open).
    */
   idle: string | null;
+  /** On an island only a ferry reaches (City Life): its staff all live on its own side of the water. */
+  ownSide: boolean;
   hq: boolean;
   /** Residents it shelters; what it defends against; how far its radar sees (M35). */
   shelters: number;
@@ -311,6 +322,8 @@ export interface BuildingDetails {
   abandonAt: number;
   isResidential: boolean;
   connected: boolean;
+  /** On roads only a ferry joins to the highway (City Life). */
+  byBoat: boolean;
   born: number;
   power: number;
   water: number;
@@ -397,6 +410,8 @@ export interface Snapshot {
   districts: DistrictData;
   /** The city's forces (M34); absent with war off. */
   forces?: ForceData;
+  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
+  beach?: Uint8Array;
 }
 
 /** The city's units and the training under way (M34), sent whenever they change. */
@@ -464,6 +479,8 @@ export interface FrameDiff {
   /** A battle in the city (M35): every tick while it's on, then null once as it ends. */
   battle?: BattleFrame | null;
   districts?: DistrictData;
+  /** The beach's cells (City Life) when it was painted or taken up; null once it's all gone. */
+  beach?: Uint8Array | null;
   /** Snow on roads (M22): segments whose snow changed, with their new depth (0 = clear). */
   roadSnow?: [number, number][];
 }
@@ -477,10 +494,22 @@ export interface DisasterData {
   craters: Crater[];
 }
 
+/** A home as a round of traffic found it: its id, the tick it was built, and its people, workers and those with work. */
+export interface TripHome {
+  id: number;
+  born: number;
+  pop: number;
+  workers: number;
+  employed: number;
+  toRegion: number;
+}
+
 /** Traffic for the client: daily volumes per segment and sampled trips for visible vehicles. */
 export interface TrafficData {
   vol: [number, number][];
   trips: TripSample[];
+  /** The homes those trips are made from, as they stood then: who of each is on which comes of it (City Life). */
+  homes: TripHome[];
   /** Capacity factor from road maintenance funding. */
   capScale: number;
 }
@@ -489,14 +518,16 @@ export interface TrafficData {
 export interface TransitData {
   stops: BusStop[];
   lines: {
-    /** Buses, trams or trains (M20). */
-    mode: 'bus' | 'tram' | 'train';
+    /** Buses, trams or trains (M20), or ferries (City Life). */
+    mode: TransitMode;
     shuttle: boolean;
     depot: number;
     stops: number[];
     /** Metres along `legs` to each stop (M20). */
     stopDist: number[];
     legs: Leg[];
+    /** A ferry's way over the water (City Life), first pier to last; its `legs` are empty. */
+    path?: Vec2[];
     /** Seconds round the loop (there and back for a shuttle), and between vehicles. */
     loopTime: number;
     headway: number;
@@ -506,7 +537,17 @@ export interface TransitData {
     riders: number;
     /** Share of would-be riders who fit (1 unless it's full). */
     load: number;
+    /**
+     * A ferry that is the only way over for some (City Life): trips a day by them, and by vans, with the room
+     * there is for each. Null for every other line.
+     */
+    crossing: { people: number; vans: number; room: { people: number; vans: number } } | null;
   }[];
+  /**
+   * Roads only a ferry joins to the highway (City Life): one of each stretch, and how it stands with its boats
+   * (`sails`: they run now; `people`, `vans`: they have room for more). The page finds the rest of the stretch.
+   */
+  joined: { seg: number; sails: boolean; people: boolean; vans: boolean }[];
   /** Riders a day getting on or off at each stop or station (M20), by stop or station id. */
   use: [number, number][];
   /**
@@ -552,6 +593,14 @@ export type Query =
   | { type: 'coveragePreview'; def: string; x: number; z: number; angle: number; side: 1 | -1 }
   | { type: 'advisors' }
   | { type: 'thoughts'; count?: number }
+  /** City Life: what a home knows of the people in it (`HomeFacts`, or null: no such home). */
+  | { type: 'home'; id: number }
+  /** The year's festivals, the parks to hold them in, and the stadium's season (`FestivalsReport`). */
+  | { type: 'festivals' }
+  /** The ferries, the beach and the shore's buildings (`WaterReport`). */
+  | { type: 'water' }
+  /** Every figure the sticker book counts (`StickerFacts`). */
+  | { type: 'stickers' }
   /** Coverage samples along every road for one service (for the coverage data maps). */
   | { type: 'coverageRoads'; kind: ServiceKind }
   /** Districts' figures and budgets (M21). */
@@ -634,6 +683,8 @@ export type MainToWorker =
   | { type: 'unshare' }
   /** Test mode only: knock this machine's city out of step (a desync for the tests to catch). */
   | { type: 'perturb'; kind?: 'id' }
+  /** Test mode only: something goes wrong here (every tick fails, no question is answered, or nothing at all). */
+  | { type: 'breakDown'; kind: BreakDown }
   /** What a desync's replay needs (M41): the run's start, events and hourly sums; null when not shared. */
   | { type: 'desyncLog'; id: number }
   /** The room's events, in order, and how far the sim may now run. */
@@ -641,10 +692,12 @@ export type MainToWorker =
   /** Join or resync a shared city from a room snapshot (answers with `ready`). */
   | { type: 'loadShared'; snapshot: SharedSnapshot; player: number; testMode?: boolean; resync?: boolean };
 
+export type BreakDown = 'ticks' | 'questions' | 'silence';
+
 export type WorkerToMain =
   | { type: 'ready'; snapshot: Snapshot }
   | { type: 'frame'; diff: FrameDiff; perf: WorkerPerf; speed: Speed }
-  /** `failed`: it couldn't be done, and why (a save). */
+  /** `failed`: it couldn't be done, and why (a save, a question). */
   | { type: 'reply'; id: number; result: unknown; failed?: string }
   | { type: 'loadFailed'; message: string }
   /** Shared city (M29): what the room's events did, in order (commands with their results). */
@@ -659,6 +712,8 @@ export type WorkerToMain =
   | { type: 'late'; tick: number; seq: number }
   /** A watched run reached its end (M44): whether the city came to the hash and score it claimed. */
   | { type: 'runDone'; ok: boolean; hash: string; score: number; tick: number }
+  /** The city can't go on: every tick fails, for this reason (said again each second); null: it goes on again. */
+  | { type: 'stuck'; message: string | null }
   | { type: 'error'; message: string };
 
 /** A run to watch (M44): the entries at their ticks, where it ends, and the hash and score it claims. */

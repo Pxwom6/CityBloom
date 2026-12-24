@@ -70,7 +70,7 @@ describe('M46 players’ own models in the sim', () => {
     sim.dispatch({ type: 'setLook', civic: id, look: HASH });
     const file = sim.save('now');
     expect(file.version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(34);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(34);
     const back = Sim.fromSave(file);
     expect(back.state.civics.get(id)!.look).toBe(HASH);
     expect(back.hash()).toBe(sim.hash());

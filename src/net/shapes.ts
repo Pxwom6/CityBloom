@@ -5,6 +5,7 @@
 import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { CIVIC } from '../data/civic';
+import { nameInSentence } from '../ui/warWords';
 import type { Shape } from '../../relay/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -35,12 +36,42 @@ function roadLine(points: Vec2[]): number[] {
   return out.slice(0, 128);
 }
 
-function brush(points: Vec2[], radius: number): Shape {
-  const pts = points.slice(0, 8);
+/** Of a long list, `n` spread evenly from its first to its last. */
+function spread<T>(list: readonly T[], n: number): T[] {
+  if (list.length <= n) return [...list];
+  return Array.from({ length: n }, (_, k) => list[Math.round((k * (list.length - 1)) / (n - 1))]!);
+}
+
+/** A stroke of a brush: its line, and the brush here and there along it (a room takes eight circles). */
+export function brush(points: Vec2[], radius: number): Shape {
   return {
-    circles: pts.map((p) => [r1(p.x), r1(p.z), r1(radius)]),
-    ...(pts.length > 1 ? { lines: [pts.flatMap((p) => [r1(p.x), r1(p.z)])] } : {}),
+    circles: spread(points, 8).map((p) => [r1(p.x), r1(p.z), r1(radius)]),
+    ...(points.length > 1 ? { lines: [spread(points, 64).flatMap((p) => [r1(p.x), r1(p.z)])] } : {}),
   };
+}
+
+/** What a tool is called on its player's name tag, for those with a ghost to show (`Presence.tool`). */
+const TOOLS: Readonly<Record<string, string>> = {
+  road: 'road',
+  zone: 'zones',
+  district: 'district',
+  terrain: 'terrain',
+  stop: 'stop',
+  beach: 'beach',
+  disaster: 'disaster',
+};
+
+/**
+ * What a friend is about to do, in a word or two: "ferry pier", "beach". Worked out here from the tool's
+ * name and the building's id, so nothing but what this page knows is ever shown.
+ */
+export function doing(tool: string): string | null {
+  const [name, id] = tool.split(':');
+  if (name === 'place') {
+    const def = CIVIC.get(id ?? '');
+    return def ? nameInSentence(def.name) : null;
+  }
+  return Object.hasOwn(TOOLS, name!) ? TOOLS[name!]! : null;
 }
 
 /** A shape's bounding box [minX, minZ, maxX, maxZ], or null for an empty one. */
@@ -75,6 +106,7 @@ export function commandShape(cmd: Command): Shape | null {
     case 'zone':
       return cmd.area.kind === 'brush' ? brush(cmd.area.points, cmd.area.radius) : null;
     case 'paintDistrict':
+    case 'paintBeach':
     case 'terraform':
       return brush(
         cmd.type === 'terraform' ? cmd.points : cmd.area.points,

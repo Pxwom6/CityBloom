@@ -8,22 +8,22 @@ import type { Command, CommandResult } from '../sim/commands';
 import type { RaidVerdict, RegionGift, RegionReport, RegionUpdate } from '../sim/systems/region';
 import type { SaveFile } from '../sim/save';
 import {
+  FAIR,
   PROTOCOL_VERSION,
+  REGION_PROJECT,
   makeSecret,
   type FriendsClientMsg,
   type FriendsWelcome,
 } from '../../relay/protocol';
-import {
-  FAIR,
-  REGION_PROJECT,
-  type LiveRecord,
-  type OpOutcome,
-  type RegionAtomMark,
-  type RegionClientMsg,
-  type RegionOp,
-  type RegionRoomMsg,
-  type RegionView,
-  type RegionWinter,
+import type {
+  LiveRecord,
+  OpOutcome,
+  RegionAtomMark,
+  RegionClientMsg,
+  RegionOp,
+  RegionRoomMsg,
+  RegionView,
+  RegionWinter,
 } from '../../relay/region';
 import type { Link } from './link';
 import type { RegionWarRules, UnitKind } from '../data/war';
@@ -376,7 +376,10 @@ export class RegionLink {
   start(): Promise<void> {
     const p = new Promise<void>((resolve, reject) => (this.started = { resolve, reject }));
     void this.open();
-    this.timers.push(setInterval(() => void this.reportNow(), this.opts.reportEvery ?? 30_000));
+    // (A report the city couldn't make is left out: the next one is due soon enough.)
+    this.timers.push(
+      setInterval(() => void this.reportNow().catch(() => undefined), this.opts.reportEvery ?? 30_000),
+    );
     return p;
   }
 
@@ -479,6 +482,8 @@ export class RegionLink {
   }
 
   private async receive(m: RegionRoomMsg): Promise<void> {
+    // (Left: what was still on its way is nobody's.)
+    if (this.state === 'closed') return;
     if (this.replays?.message(m)) return;
     if (this.match?.message(m)) return;
     switch (m.t) {
@@ -516,9 +521,10 @@ export class RegionLink {
           // is handled after the welcome has set what it changes; one from a link since lost is dropped.)
           const held: RegionRoomMsg[] = (this.friendsHeld = []);
           try {
-            await this.take(m.region);
+            await this.take(this.newer(m.region));
             await this.sendGifts();
-            await this.reportNow(true);
+            // (The city's figures may come later; it is in the region now.)
+            await this.reportNow(true).catch(() => undefined);
             this.started?.resolve();
             this.started = null;
             this.live?.welcome();
@@ -532,7 +538,7 @@ export class RegionLink {
         }
         return;
       case 'region':
-        await this.take(m.region);
+        await this.take(this.newer(m.region));
         return;
       case 'gave':
         await this.giftAnswered(m.id, m.counted);
@@ -819,6 +825,34 @@ export class RegionLink {
   /** The latest save the region keeps of a city in it (M35: battles fought there are fought in it). */
   fetchSave(slot: number): Promise<SaveFile> {
     return fetchCitySave(this.connect, slot, this.opts.mayor);
+  }
+
+  /** Each city's newest report this page has had, and when it was made (this page's clock, ms). */
+  private newest = new Map<number, { at: number; report: RegionReport | null; fair?: number }>();
+
+  /**
+   * An online region sleeps between reports and wakes with its last record, minutes old: whoever speaks
+   * first is told of the others as they were then. What this page has heard since stands (their power for
+   * sale went and came back every quarter minute, and with it the lights of whoever bought it).
+   */
+  private newer(view: RegionView): RegionView {
+    // (A match's figures are its own: `MatchSink`.)
+    if (this.match) return view;
+    // (The clock on the wall: a laptop's other one stands still while its lid is shut.)
+    const now = Date.now();
+    return {
+      ...view,
+      cities: view.cities.map((c) => {
+        if (c.toldFor === undefined) return c;
+        const at = now - c.toldFor;
+        const had = this.newest.get(c.slot);
+        // (Give or take what the line takes.)
+        if (had && had.report && at < had.at - 5_000)
+          return { ...c, report: had.report, ...(had.fair !== undefined ? { fair: had.fair } : {}) };
+        this.newest.set(c.slot, { at, report: c.report, ...(c.fair !== undefined ? { fair: c.fair } : {}) });
+        return c;
+      }),
+    };
   }
 
   /** The region's news into this city's sim. */

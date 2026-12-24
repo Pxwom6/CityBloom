@@ -8,10 +8,11 @@
  */
 import { Rng } from '../sim/rng';
 import { formatInt } from '../sim/dmath';
+import { lifeReady } from './cityLife';
 import type { GoalMeasure, ScenarioDef, ScenarioGoal, ScenarioLimit } from './scenarios';
 import type { MapPreset } from './world';
 import type { GameOptions } from '../sim/state';
-import { CHALLENGE_MAPS } from './challengeMaps';
+import { CHALLENGE_LANDS, CHALLENGE_MAPS } from './challengeMaps';
 
 export type ChallengeTemplate = 'boom' | 'happy' | 'books' | 'clean' | 'jobs';
 export type ChallengeTwist = 'none' | 'budget' | 'noHighway' | 'disaster' | 'railOnly' | 'smallMap';
@@ -25,7 +26,20 @@ export const CHALLENGE_TWISTS: ChallengeTwist[] = [
   'railOnly',
   'smallMap',
 ];
-const PRESETS: MapPreset[] = ['river', 'coast', 'lakes', 'highlands'];
+const PRESETS: MapPreset[] = [
+  'river',
+  'coast',
+  'lakes',
+  'highlands',
+  ...(lifeReady('lands') ? (['islands', 'desert'] as const) : []),
+];
+/**
+ * The first week that may be played on City Life's islands or desert (1 February 2027): a few weeks after
+ * they are out, when every page that still draws a week's map the old way has gone. From then on one week in
+ * three is, on the balance mayor's own pick of them (`CHALLENGE_LANDS`).
+ */
+export const LANDS_WEEK = 56;
+const LANDS_SHARE = 1 / 3;
 
 /** What the score counts on top of the goals: a measure, and how many points each unit of it is worth (thousandths). */
 export interface ChallengeExtra {
@@ -121,7 +135,19 @@ export function challengeFor(week: number): ChallengeDef {
   // it manages on less money too.
   const budgetMaps = CHALLENGE_MAPS.filter((m) => m.budget);
   const maps = twist === 'budget' && budgetMaps.length ? budgetMaps : CHALLENGE_MAPS;
-  const map = pick(maps);
+  let map = pick(maps);
+  // (Dice of their own: a third of the weeks by number would always meet the same twists.)
+  if (
+    lifeReady('lands') &&
+    week >= LANDS_WEEK &&
+    Rng.fromSeed(`citybloom:lands:${week}`).next() < LANDS_SHARE
+  ) {
+    // (A small map's 650 m of an island is mostly beach: that twist goes to the desert.)
+    const lands = CHALLENGE_LANDS.filter(
+      (m) => (twist !== 'budget' || m.budget) && (twist !== 'smallMap' || m.preset !== 'islands'),
+    );
+    if (lands.length) map = pick(lands);
+  }
   const preset = map.preset;
   const seed = map.seed;
   // Targets vary a little week to week (in steps), lower with a twist that bites.

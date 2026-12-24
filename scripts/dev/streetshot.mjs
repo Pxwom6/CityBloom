@@ -1,6 +1,6 @@
 // Pictures from down in the street (Step Inside), played by a little script of moves with real touches or keys.
 // Usage: npm run build:test && node scripts/dev/streetshot.mjs <out> [--city Saves/Ashton.citybloom] [--device phone]
-//   (phone: the owner's, sideways; upright; laptop) [--hour 13] [--seed 3] [--at x,z,heading] [--card] [--webkit]
+//   (phone: the owner's, sideways; upright; laptop) [--hour 13] [--seed 3] [--at x,z,heading] [--card] [--webkit] [--throttle 4]
 //   [--quality phone] [--port 4511] [--slow 1]
 //   --do "walk 2; shot a; look 90; run 2; act; wait 1; go 3; steer 0.5 1; brake 1; shot b; act; jump; wave; horn"
 import { spawn } from 'node:child_process';
@@ -215,6 +215,49 @@ try {
         await page.waitForTimeout(60);
         await finger.up(2);
       } else await page.getByTestId(`street-${id}`).click();
+    },
+    // The frames of the real thing while a move is made: `time 8 go`, with the CPU slowed (--throttle 4).
+    time: async (s, move, ...args) => {
+      const slow = async (rate) => {
+        if (safari || !flag('throttle', '')) return;
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+        await cdp.detach();
+      };
+      await slow(Number(flag('throttle', '1')));
+      const [f] = await Promise.all([
+        page.evaluate((ms) => window.__game.recordFrames(ms), s * 1000),
+        MOVES[move](s, ...args),
+      ]);
+      await slow(1);
+      const at = (a, q) => [...a].sort((x, y) => x - y)[Math.floor(a.length * q)]?.toFixed(1);
+      const { calls, triangles, gear } = await page.evaluate(async () => {
+        const { calls, triangles } = (await window.__game.getState()).renderStats;
+        return { calls, triangles, gear: window.__game.street.now()?.gear };
+      });
+      console.log(
+        `${move} ${s} s: ${f.work.length} frames, work p50 ${at(f.work, 0.5)} p95 ${at(f.work, 0.95)} worst ${at(f.work, 0.9999)} ms, ` +
+          `apart p50 ${at(f.interval, 0.5)} p95 ${at(f.interval, 0.95)} worst ${at(f.interval, 0.9999)} ms, ` +
+          `${calls} calls, ${(triangles / 1e6).toFixed(2)}M triangles, gear ${gear}`,
+      );
+    },
+    // A run of pictures while a move is made: `film w 6 3 walk` shoots w0 to w5 over three seconds of walking.
+    film: async (name, n, s, move, ...args) => {
+      const going = MOVES[move](s, ...args);
+      for (let k = 0; k < n; k++) {
+        const next = page.waitForTimeout((s * 900) / n);
+        await page.screenshot({ path: `${out}/${name}${k}.png` });
+        await next;
+      }
+      await going;
+    },
+    // Into a car, whichever way: called for, or one that is near.
+    car: async () => {
+      for (let k = 0; k < 5; k++) {
+        if ((await page.evaluate(() => window.__game.street.now()?.doing)) === 'drive') return;
+        await MOVES.press('act');
+        await page.waitForTimeout(1300);
+      }
     },
     up: () => page.getByTestId('street-up').click(),
     eval: (...js) => page.evaluate(js.join(' ')),

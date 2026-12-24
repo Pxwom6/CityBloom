@@ -149,6 +149,8 @@ void main() {
   vec3 colour = vCol.rgb * light;
   float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
   colour += (spec * 0.55 + uUp * edge * 0.35) * shine;
+  // (A pale floor in full sun keeps its colour.)
+  colour /= 1.0 + max(0.0, max(colour.r, max(colour.g, colour.b)) - 0.45) * 0.55;
   colour += vCol.rgb * vGlow * 1.35;
   float alpha = 1.0;
   if (uClear > 0.5) {
@@ -247,19 +249,19 @@ void main() {
 
   // Hills.
   a = q + slip * vec2(1.3, 0.3);
-  a.y += uHigh * 1.2;
+  a.y += uHigh * 0.55;
   float hill = 1.55 + 0.22 * sin(a.x * 0.5) + 0.12 * sin(a.x * 1.3 + 2.0);
   if (a.y < hill) col = mix(leaf * light, haze, 0.45);
 
   // The houses over the way, or from high up the roofs of the town.
   a = q + slip * vec2(0.85, 0.24);
-  a.y += uHigh * 1.35;
+  a.y += uHigh * 0.45;
   float cell = mix(2.6, 1.15, uHigh);
   float c = floor(a.x / cell);
   float x = a.x - (c + 0.5) * cell;
   float r = h1(c + 3.0);
   float wide = cell * (0.36 + 0.08 * h1(c + 9.0));
-  float tall = mix(1.0 + 0.55 * h1(c + 5.0), 0.9 + 1.5 * r * r, uHigh);
+  float tall = mix(1.0 + 0.55 * h1(c + 5.0), 0.75 + 1.75 * r * r, uHigh);
   float roof = mix(0.55, 0.12, uHigh);
   vec3 wall = paint(r) * light;
   vec3 tile = mix(mix(vec3(0.72, 0.33, 0.24), vec3(0.36, 0.42, 0.50), step(0.5, h1(c + 1.0))), vec3(0.95, 0.97, 1.0), uSeason.w) * light;

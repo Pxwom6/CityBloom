@@ -394,7 +394,7 @@ export const platform = piece({
         },
         { gloss: 0.35 },
       );
-      m.at({ at: [x0 + (side * run) / 2, 0, -0.44], deg: side > 0 ? 90 : -90 }, () =>
+      m.at({ at: [x0 + (side * run) / 2, 0, -0.44], deg: side > 0 ? -90 : 90 }, () =>
         m.step(-0.42, 0.42, -run / 2, run / 2, 0, h),
       );
       if (o.rails)

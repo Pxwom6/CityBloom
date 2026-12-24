@@ -32,6 +32,8 @@ export interface Site {
   /** Which of the building's doors this is, and how many it has. */
   door: number;
   doors: number;
+  /** The street it is on. */
+  where?: string;
 }
 
 export interface Opened {

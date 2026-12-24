@@ -365,11 +365,11 @@ const room: RoomRecipe = {
   w: 11,
   d: 7.4,
   h: 3.5,
-  floor: 'parquet',
+  floor: 'boards',
   paper: 'plain',
   paint: {
-    floor: 'larch',
-    floor2: 'honey',
+    floor: 'mahogany',
+    floor2: 'mahogany',
     wall: 'butter',
     wall2: 'honey',
     trim: 'gold',
@@ -394,6 +394,7 @@ const room: RoomRecipe = {
     { p: 'in_c022_keys', at: [0, 0, -2.78], o: { n: 16, w: 0.68, d: 1.8 } },
     { p: 'in_c022_harp', wall: ['back', -1.45, 0.75], o: { w: 6.4, h: 2.35 } },
     { p: 'in_c022_hammers', wall: ['back', -1.45], o: { w: 6, n: 16 } },
+    { p: 'in_rug', at: [0.7, 0, 0.2], o: { w: 6.6, d: 3, kind: 'border', a: 'one', b: 'gold' } },
     { p: 'in_c022_metronome', at: [-3.1, 0, 2.6], deg: 18 },
     { p: 'in_c022_notes', at: [0.6, 0, -0.2] },
     // For sale.

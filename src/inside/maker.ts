@@ -90,20 +90,22 @@ export interface Toy {
 
 export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'dance' | 'float';
 /** Who a place is for. */
-export type PlaceFor =
-  | 'rest'
-  | 'sleep'
-  | 'eat'
-  | 'cook'
-  | 'play'
-  | 'desk'
-  | 'work'
-  | 'serve'
-  | 'shop'
-  | 'learn'
-  | 'teach'
-  | 'watch'
-  | 'baby';
+export const PLACE_FOR = [
+  'rest',
+  'sleep',
+  'eat',
+  'cook',
+  'play',
+  'desk',
+  'work',
+  'serve',
+  'shop',
+  'learn',
+  'teach',
+  'watch',
+  'baby',
+] as const;
+export type PlaceFor = (typeof PLACE_FOR)[number];
 
 /** Somewhere a person can be. */
 export interface Place {

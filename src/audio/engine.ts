@@ -32,9 +32,9 @@ export class AudioEngine {
   private sfx: GainNode | null = null;
   private amb: GainNode | null = null;
   private bed: AmbientBed | null = null;
-  private last = new Map<SoundName, number>();
+  private last = new Map<string, number>();
   /** Sounds actually scheduled, by name (tests and the debug panel read this). */
-  readonly played: Partial<Record<SoundName, number>> = {};
+  readonly played: Partial<Record<string, number>> = {};
 
   constructor(private settings: Settings) {
     for (const type of STARTS)
@@ -110,6 +110,21 @@ export class AudioEngine {
     this.last.set(name, now);
     SOUNDS[name](ctx, this.sfx, now + 0.01, Math.random());
     this.played[name] = (this.played[name] ?? 0) + 1;
+  }
+
+  /** A sound kept with whatever makes it (a room's toys), not among the game's own. */
+  playThis(
+    name: string,
+    make: (ctx: BaseAudioContext, out: AudioNode, t: number, v: number) => number,
+  ): boolean {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx || ctx.state !== 'running' || this.settings.muted) return false;
+    const now = ctx.currentTime;
+    if (now - (this.last.get(name) ?? -1e9) < 0.05) return false;
+    this.last.set(name, now);
+    make(ctx, this.sfx, now + 0.01, Math.random());
+    this.played[name] = (this.played[name] ?? 0) + 1;
+    return true;
   }
 
   /** Follow the view; call a few times a second. */

@@ -372,8 +372,8 @@ const room: RoomRecipe = {
   floor: 'concrete',
   paper: 'half',
   paint: {
-    floor: 'mist',
-    floor2: 'stone',
+    floor: 'concrete',
+    floor2: 'gravel',
     wall2: 'tomato',
     two: 'lagoon',
     three: 'sunflower',
@@ -387,7 +387,7 @@ const room: RoomRecipe = {
     'Mind the dog. She outranks you.',
   ],
   openings: [
-    { kind: 'gap', wall: 'front', along: -3.4, w: 3.4, h: 3.2 },
+    { kind: 'gap', wall: 'front', along: 3.4, w: 3.4, h: 3.2 },
     { kind: 'door', wall: 'front', along: 1.6, w: 1.2, h: 2.2, c: 'tomato' },
     { kind: 'window', wall: 'back', along: -4.7, w: 1.4, h: 1.9, up: 1.5, top: 'arch', bars: 'grid' },
     { kind: 'window', wall: 'back', along: 1.6, w: 1.2, h: 1, up: 2.65, top: 'arch' },
@@ -426,14 +426,14 @@ const room: RoomRecipe = {
     { p: 'in_table', at: [-3.6, 0, 1.45], o: { w: 2, laid: 'dinner', places: 4 } },
     // Ready to go.
     { p: 'in_firestation_boots', wall: ['right', 1.5], o: { n: 5 } },
-    { p: 'in_panel', at: [0.9, 0, 1.9], deg: 10, o: { w: 1, kind: 'one red button', skin: 'three' } },
+    { p: 'in_panel', at: [0.75, 0, -0.35], deg: 18, o: { w: 1, kind: 'one red button', skin: 'three' } },
     { p: 'in_firestation_candle', at: [-3.3, 0, -1.7] },
-    { p: 'in_firestation_cat', at: [-0.1, 0, 0.1], o: { h: 2.2 } },
-    { p: 'in_dog', at: [0.85, 0, -2.15], deg: 25, o: { spots: true, skin: 'dalmatian' } },
-    { p: 'in_bell', at: [1.35, 0, -0.4], o: { r: 0.26, drop: 0.7, rope: 1.6 } },
+    { p: 'in_firestation_cat', at: [1.45, 0, 1.75], o: { h: 2.2 } },
+    { p: 'in_dog', at: [0.9, 0, -2.15], deg: 15, o: { spots: true, skin: 'dalmatian' } },
+    { p: 'in_bell', at: [1.45, 0, 0.3], o: { r: 0.26, drop: 0.7, rope: 1.6 } },
     { p: 'in_pendant', at: [-3.4, 1.98, 1.6], o: { drop: 0.35, skin: 'tomato' } },
     { p: 'in_pendant', at: [3.4, 0, 0], o: { drop: 0.7, skin: 'three' } },
-    { p: 'in_doormat', at: [-1.6, 0, -3.6], o: { w: 1.1 } },
+    { p: 'in_doormat', at: [1.6, 0, -3.6], o: { w: 1.1 } },
   ],
 };
 export default room;

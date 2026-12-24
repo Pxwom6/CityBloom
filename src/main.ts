@@ -333,6 +333,8 @@ async function boot(): Promise<void> {
     'match',
     'challenge',
     'challengeRun',
+    // (A design's room, for whoever makes them: test builds only.)
+    ...(IS_TEST_BUILD ? ['room'] : []),
   ].some((k) => params.has(k));
   // The rest of a city's page comes while its city is made or fetched.
   if (!menu) void TOWN.load();
@@ -806,8 +808,11 @@ async function boot(): Promise<void> {
     () => game.back(),
   );
   // The tests' way in. (`IS_TEST_BUILD`, in the words the build can read: a player's has none of it.)
-  if (import.meta.env.DEV || import.meta.env.MODE === 'test')
-    (await import('./client/testApi')).installTestApi(game);
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+    const api = await import('./client/testApi');
+    api.installTestApi(game);
+    api.roomFromAddress(game, params);
+  }
   // Built pages keep a copy of the game for offline play and offer new versions (not the dev server).
   if (import.meta.env.PROD) game.updates.start(`${import.meta.env.BASE_URL}sw.js`, import.meta.env.BASE_URL);
   if (justUpdated())

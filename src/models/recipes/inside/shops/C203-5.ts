@@ -810,8 +810,8 @@ const room: RoomRecipe = {
   paint: {
     wall: 'vanilla',
     wall2: 'cocoa',
-    floor: 'cocoa',
-    floor2: 'cocoa',
+    floor: 'sienna',
+    floor2: 'sienna',
     trim: 'walnut',
     wood: 'walnut',
     metal: 'gold',

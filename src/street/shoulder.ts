@@ -74,9 +74,9 @@ export class Shoulder {
     }
   }
 
-  /** Something happened over there: it comes into view, unless the player is looking that way or takes over. */
+  /** Something happened over there: it turns that way by itself, unless the player takes over. */
   face(yaw: number): void {
-    if (Math.abs(wrap(yaw - this.yaw)) > 0.35) this.to = yaw;
+    this.to = yaw;
   }
 
   /**

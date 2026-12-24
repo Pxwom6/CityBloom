@@ -20,7 +20,7 @@ import { fileName, shareOrDownload } from '../client/shareFile';
 import { storedProfile } from '../client/profile';
 import type { Speed } from '../sim/time';
 import { Blobs } from './blobs';
-import { Around, slide, type Moved } from './body';
+import { Around, slide, wrap, type Moved } from './body';
 import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace } from './cityPlace';
@@ -99,7 +99,7 @@ export class Street implements StreetHost {
   readonly scene = new Group();
   private readonly figure: Figure;
   private readonly people = new Townsfolk();
-  private readonly blobs: Blobs | null;
+  private readonly blobs = new Blobs();
   private readonly foot: Stranger = { x: 0, z: 0, heading: 0, half: 0.4, wide: 0.4 };
   private readonly me: Coming = { x: 0, z: 0, heading: 0, speed: 0, half: 0.4, wide: 0.4 };
   private glide: Glide | null;
@@ -157,13 +157,12 @@ export class Street implements StreetHost {
       movers: r.traffic.flow.movers,
     });
     this.figure = new Figure(this.self.colours);
-    // (A phone draws none up on the map; down here there is little enough in view for the near ones.)
-    this.blobs = game.settings.shadows ? null : new Blobs();
+    this.blobs.shaded(game.settings.shadows);
     this.sounds = new StreetSound(() => this.sound());
     this.lawn = new Lawn(r.weather.uniforms);
     this.scene.add(this.figure.group, this.people.group, this.puffs.mesh);
     this.scene.add(this.lawn.mesh, this.lawn.blooms, ...this.stones.meshes);
-    if (this.blobs) this.scene.add(this.blobs.mesh);
+    this.scene.add(this.blobs.mesh);
     this.scene.name = 'street';
     r.scene.add(this.scene);
     r.pedestrians.group.visible = false;
@@ -591,7 +590,11 @@ export class Street implements StreetHost {
     );
     game.renderer.traffic.flow.strangers.push(car.stranger);
     this.on('call');
-    this.view.face(Math.atan2(at.z - walker.z, at.x - walker.x));
+    // Into view, and beside the player, not behind their own head.
+    const beside = game.renderer.controller.camera.aspect > 1 ? 0.28 : 0.15;
+    const bearing = Math.atan2(at.z - walker.z, at.x - walker.x);
+    const off = wrap(bearing - this.view.yaw);
+    if (off < 0.1 || off > beside + 0.15) this.view.face(bearing - beside);
   }
 
   private nearOwn(reach: number): OwnCar | null {
@@ -700,7 +703,7 @@ export class Street implements StreetHost {
     this.lookedFor = 0.15;
     const was = this.act;
     if (this.car) this.act = Math.abs(this.car.body.v) < 9 ? 'out' : null;
-    else if (this.nearOwn(HOP_IN) ?? this.nearCar(HOP_IN)) {
+    else if (this.nearOwn(HOP_REACH) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;
     } else if (this.clock - this.actAt > 0.7) this.act = 'call';
@@ -753,7 +756,7 @@ export class Street implements StreetHost {
   private show(dt: number): void {
     const { game, walker, car, people, blobs } = this;
     const still = game.lessMotion;
-    blobs?.begin();
+    blobs.begin();
     const near = this.self;
     this.puffs.update(dt);
     const { roads, weather } = game.renderer;
@@ -773,14 +776,14 @@ export class Street implements StreetHost {
       people.put(b.x, b.y, b.z, heading, size, lift, b.shirt, b.id, {
         ...{ gone: 0, speed: 0, air: lift > 0.05, wave, time: b.t },
       });
-      blobs?.add(b.x, b.y, b.z, 0, 0.34 * size, 0.36 * size);
+      blobs.add(b.x, b.y, b.z, 0, 0.34 * size, 0.36 * size);
     }
     this.bystanders = this.bystanders.filter((b) => b.t < 6);
     people.end();
     for (const c of car ? [car, ...this.left] : this.left) {
       c.show(dt, still);
       const b = c.body;
-      blobs?.add(b.x, b.y, b.z, b.heading, b.size.half * 1.12, b.size.wide * 1.25, b.pitch);
+      blobs.add(b.x, b.y, b.z, b.heading, b.size.half * 1.08, b.size.wide * 1.22, b.pitch, 0, b.roll);
     }
     if (!car || this.hop) {
       this.figure.set(walker.x, walker.y, walker.z, walker.heading, {
@@ -791,14 +794,13 @@ export class Street implements StreetHost {
         time: this.clock,
       });
       const floor = this.place.floor(walker.x, walker.z, walker.y + 0.2) ?? walker.y;
-      blobs?.add(walker.x, floor, walker.z, walker.heading, 0.36, 0.38, 0, walker.y - floor);
+      blobs.add(walker.x, floor, walker.z, walker.heading, 0.36, 0.38, 0, walker.y - floor);
     }
-    if (blobs)
-      for (const m of game.renderer.traffic.flow.movers) {
-        if (Math.abs(m.x - near.x) > 60 || Math.abs(m.z - near.z) > 60) continue;
-        blobs.add(m.x, m.y + 0.2, m.z, m.heading, m.half * 1.1, m.half > 3 ? 1.6 : 1.12, m.pitch);
-      }
-    blobs?.end();
+    for (const m of game.renderer.traffic.flow.movers) {
+      if (Math.abs(m.x - near.x) > 60 || Math.abs(m.z - near.z) > 60) continue;
+      blobs.add(m.x, m.y + 0.2, m.z, m.heading, m.half * 1.1, m.half > 3 ? 1.6 : 1.12, m.pitch);
+    }
+    blobs.end();
     // One left far behind has been driven home; sooner where it stands in everybody's way.
     for (const c of [...this.left]) {
       const away = c.away(near.x, near.z);
@@ -829,7 +831,7 @@ export class Street implements StreetHost {
     const { renderer, settings } = this.game;
     renderer.sharpness(sharp);
     renderer.setShadows(shade || settings.shadows);
-    if (this.blobs) this.blobs.mesh.visible = !shade;
+    this.blobs.shaded(shade || settings.shadows);
   }
 
   /** The whole of it is put away, and the map's camera is where it was. */
@@ -857,7 +859,7 @@ export class Street implements StreetHost {
     this.lawn.dispose();
     this.stones.dispose();
     this.sounds.dispose();
-    this.blobs?.dispose();
+    this.blobs.dispose();
     this.place.clear();
     if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
   }

@@ -92,7 +92,7 @@ function dress(place: CityPlace, b: NearBuilding): Laid {
     const n = Math.max(1, Math.round(long / RUN));
     const [ux, uz] = [(e.x - a.x) / long, (e.z - a.z) / long];
     // The stones face outwards whichever way round the design has its corners.
-    const flip = ux * nz - uz * nx > 0;
+    const flip = ux * nz - uz * nx < 0;
     const foot = (t: number) => {
       const x = a.x + ux * t + nx * 0.25;
       const z = a.z + uz * t + nz * 0.25;
@@ -130,7 +130,8 @@ function dress(place: CityPlace, b: NearBuilding): Laid {
       const out3 = [nx, 0, nz] as const;
       const [u0, u1] = [(t0 + side * 0.7) / SIZE, (t1 + side * 0.7) / SIZE];
       const v = (y: number) => (y - top) / SIZE;
-      const [b0, b1] = [l0 - 0.06, l1 - 0.06];
+      // (Where the hill comes up past the top at one end, no higher than that.)
+      const [b0, b1] = [Math.min(l0 - 0.06, top - 0.02), Math.min(l1 - 0.06, top - 0.02)];
       quad(out.courses, [at(t0, OUT, b0), at(t1, OUT, b1), at(t1, OUT, top), at(t0, OUT, top)], out3, STONE, [
         [u0, v(b0)],
         [u1, v(b1)],

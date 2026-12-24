@@ -252,6 +252,13 @@ describe('where an error came from', () => {
     );
     expect(firstFrame('placeZone@https://a.b/assets/index-AbC123x.js:1:2345')).toBe('placeZone');
     expect(firstFrame('@https://a.b/assets/worker-Qq12345.js:3:4')).toBe('worker.js');
+    expect(firstFrame('Error\n\tat   async  placeZone   (/assets/index.js:1:2)  ')).toBe('placeZone');
+  });
+
+  it('reads any line quickly, whatever its spaces', () => {
+    const t = performance.now();
+    expect(firstFrame(`at${' '.repeat(2000)}((`)).toBe('');
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });
 

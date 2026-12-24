@@ -92,11 +92,21 @@ protocol 11, so everybody in a shared city needs this version.
 - [x] The first two mends of a bug swarm: a weekly challenge played over two visits was thrown off the board, and the saucer
   tripped when the house it was after had been cleared
 
-**Tests**, on c3f6c25b (the branch's last commit, 2e1688ae, has three small mends more, whose own tests pass):
-- Types and lint clean. Unit: 7,611 tests; 7,610 pass on the iMac, and the last, `tests/war/m36Golden`, ran into its time
-  limit there and passes alone on the MacBook.
-- Cross-browser: Chromium, WebKit and Firefox pass on GitHub.
-- Browser: TODO-ROUND
+- [x] Two faults the last tests led to: the view hopped every three hours of the game, when the timelapse took its picture
+  (since M45; the camera is given back just as it was now), and in a paused city a paint crept over the town at the pace of
+  a still scene
+
+**Tests** (the round on c3f6c25b; what came after it has tests of its own, which pass on ab9caa03):
+- Types and lint clean. Unit, 7,618 tests on ac419151: 7,589 pass on the iMac with five suites on it at once, and 28 ran into
+  their time limits there; the 19 files they are in pass on the MacBook on ab9caa03 (826 tests).
+- Cross-browser: Chromium, WebKit and Firefox pass on GitHub, on 4301d28e.
+- Browser, 124 sets: on the GPU 123 pass, all but `m15-publish`, which is made for a page without one and passes there.
+- Browser, in software: 94 of 124 pass on the iMac Pro, an old and busy Intel Mac, where a page draws a frame a second or
+  less. 17 of the other 30 were tried again in software on the MacBook: 14 pass now (turning
+  once it was made fair to a page without a chip), five of the six tests in `paints` do and the last is still to be
+  finished on a quiet Mac, and two fail the same way on `main`: the challenge's
+  Monday roll-over (`m44-challenge`) and a building picked up by a double tap, sideways (`owner-phone`). The other 13, twelve
+  of them for two players or more and `fix-layout`, were not tried again in software.
 - Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.
 
 **The first download:** 1,558 KB before the main menu, gzipped (1,706 with City Life; `download.mjs`).

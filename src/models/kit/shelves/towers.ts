@@ -282,7 +282,7 @@ function dress(
         });
         for (let k = 1; k < spans; k++) {
           const y = at + (k - 1) * o.storey + high;
-          m.part('spandrel', o.frameSkin, (t) => face(t, f, a, b, y, y + o.storey - high, pane + 0.04));
+          m.part('spandrel', o.frameSkin, (t) => face(t, f, a, b, y, y + o.storey - high, pane + 0.05));
         }
         if ((o.life === 'boxes' || o.life === 'both') && (nth * 5) % 13 < 3) {
           const s = [a - 0.05, b + 0.05, at - 0.3, at + 0.05] as const;

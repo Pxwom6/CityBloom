@@ -8,6 +8,7 @@ import { challengeFor, challengeOptions } from '../src/data/challenges';
 import { CIVIC } from '../src/data/civic';
 import { MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../src/data/world';
 import { PortRenderer } from '../src/render/ports';
+import { jettyTo } from '../src/render/waterLife';
 import type { Vec2 } from '../src/sim/geom';
 import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
@@ -362,4 +363,46 @@ describe('harbours', () => {
     expect(tally.seen, says).toBe(tally.ports);
     expect(tally.away, says).toBe(0);
   }, 180_000);
+});
+
+describe('a building carrying on from a street’s end', () => {
+  it('has a jetty out to it where the water has begun, and none on dry land or beside a street', () => {
+    const sim = found('river');
+    road(sim, [
+      { x: 1354.73, z: 1843.55 },
+      { x: 1265.92, z: 1828.97 },
+    ]);
+    const seg = [...sim.state.net.segments.values()].find((s) => !!s.name && s.type === 'street')!.id;
+    const place = (def: string, end: 0 | 1) => ({
+      def,
+      ...roadEndPose(sim.net, seg, end, CIVIC.get(def)!.d),
+    });
+    const world = new ClientWorld(sim.snapshot());
+    const d = CIVIC.get('riverpump')!.d;
+    for (const end of [0, 1] as const) {
+      const c = { ...place('riverpump', end), y: 8 };
+      const between = {
+        x: c.x - awayDir(c.angle, c.side).x * (d / 2 + 2),
+        z: c.z - awayDir(c.angle, c.side).z * (d / 2 + 2),
+      };
+      const jetty = jettyTo(world, c);
+      expect(!!jetty, `end ${end}`).toBe(wet(sim, between));
+      if (!jetty) continue;
+      // From the street's end, straight out, to just inside the lot's front edge.
+      const node = sim.net.curve(seg).pointAt(end ? sim.net.curve(seg).length : 0);
+      expect(Math.hypot(jetty.x - node.x, jetty.z - node.z)).toBeLessThan(0.1);
+      const tip = {
+        x: jetty.x + Math.cos(jetty.yaw) * jetty.long,
+        z: jetty.z - Math.sin(jetty.yaw) * jetty.long,
+      };
+      const inside =
+        (tip.x - c.x) * awayDir(c.angle, c.side).x + (tip.z - c.z) * awayDir(c.angle, c.side).z + d / 2;
+      expect(inside).toBeGreaterThan(0.1);
+      expect(inside).toBeLessThan(0.6);
+    }
+    const ends = ([0, 1] as const).map((end) => !!jettyTo(world, { ...place('riverpump', end), y: 8 }));
+    expect(ends.sort()).toEqual([false, true]);
+    const beside = { def: 'riverpump', y: 8, ...roadsidePose(sim.net, seg, 40, 1, d) };
+    expect(jettyTo(world, beside)).toBeNull();
+  }, 60_000);
 });

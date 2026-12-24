@@ -251,6 +251,23 @@ describe('a lid shut on a friend’s laptop', () => {
   });
 });
 
+describe('a spending limit', () => {
+  it('as big as the host likes is the most a room takes, and they stay in their room', async () => {
+    const { room, all } = await players([{}, {}]);
+    const host = all[0]!.session;
+    for (const [limit, held] of [
+      [5000, 5000],
+      [10_000_000_000, 1_000_000_000],
+      [Number.MAX_VALUE, 1_000_000_000],
+      [null, null],
+    ] as const) {
+      host.setSpendLimit(limit);
+      await later(500);
+      expect([host.state, room.info.rules.spendLimit]).toEqual(['playing', held]);
+    }
+  });
+});
+
 describe('a brush dragged briskly', () => {
   it('paints all it passes over, however fast it goes, and the player stays in the room', async () => {
     const { all } = await players([{}, {}]);

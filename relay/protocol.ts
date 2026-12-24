@@ -117,6 +117,8 @@ export const MODEL_LIMITS = {
 const MODEL_HASH = /^[0-9a-f]{16}$/;
 export const MAX_NAME = 20;
 export const MAX_CHAT = 280;
+/** The highest spending limit a host may set in a shared city (M31). */
+export const MAX_SPEND_LIMIT = 1e9;
 /** An issue of the town's paper through a room (City Life), in characters: a full page is about 4,000. */
 export const MAX_PAPER = 12_000;
 /** A tool's name with what it builds (`Presence.tool`). */
@@ -825,7 +827,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         out.perms = [...new Set(m.perms as Permission[])];
       }
       if (m.spendLimit !== undefined) {
-        if (m.spendLimit !== null && !isInt(m.spendLimit, 0, 1e9)) return null;
+        if (m.spendLimit !== null && !isInt(m.spendLimit, 0, MAX_SPEND_LIMIT)) return null;
         out.spendLimit = m.spendLimit as number | null;
       }
       if (m.customBuildings !== undefined) {

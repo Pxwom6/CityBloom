@@ -12,6 +12,7 @@ import {
   COMMAND_RATE,
   MAX_CLOCK_STEP,
   MAX_PAPER,
+  MAX_SPEND_LIMIT,
   PROTOCOL_VERSION,
   type AdminAction,
   type ClientMsg,
@@ -795,7 +796,8 @@ export class RoomSession {
   }
 
   setSpendLimit(limit: number | null): void {
-    this.send({ t: 'rules', spendLimit: limit });
+    const spendLimit = limit === null ? null : Math.min(MAX_SPEND_LIMIT, Math.max(0, Math.round(limit) || 0));
+    this.send({ t: 'rules', spendLimit });
   }
 
   /** The host: players' own buildings on or off in the room (M46). */

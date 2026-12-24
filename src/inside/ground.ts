@@ -5,8 +5,7 @@ import { cos, rad, sin } from './shapes';
 
 /**
  * What of a room can be walked on, in plain data: its floor, whatever stands above it, what is in the way, the walls
- * and the door. This is what the room hands to whoever does the walking; `walk.ts` is the plain walker the rooms
- * have of their own until then.
+ * and the door. This is what the room hands to whoever does the walking: the street's own walker, by `roomPlace.ts`.
  */
 export interface RoomGround {
   /** The walls' inner faces, round the floor: a walker stays inside them. Metres; the street is at −z. */
@@ -35,7 +34,7 @@ export function floorUnder(g: Pick<RoomGround, 'steps'>, x: number, z: number, y
   return best;
 }
 /** How high a step is over a spot, or null: it isn't over it. */
-export function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
+function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
   const [dx, dz] = [x - s.x, z - s.z];
   const [c, n] = [cos(rad(s.deg)), sin(rad(s.deg))];
   // (Back into the step's own square: `at` turned x into x·c, −x·s.)

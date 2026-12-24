@@ -1,7 +1,7 @@
 import type { Place } from '../street/place';
 import type { Post, Wall } from '../street/solid';
 import { Walker } from '../street/walker';
-import { floorUnder, heightOn, WALKER, type RoomGround } from './ground';
+import { floorUnder, WALKER, type RoomGround } from './ground';
 import type { Solid, Step } from './maker';
 import { cos, rad, sin } from './shapes';
 
@@ -61,12 +61,7 @@ export class RoomPlace implements Place {
     }
   }
 
-  /** (Null, as over deep water, where a tread is too high to step on to and too low to walk under.) */
-  floor(x: number, z: number, up: number): number | null {
-    for (const s of this.g.steps) {
-      const h = heightOn(s, x, z);
-      if (h !== null && h > up + 1e-6 && h < up - WALKER.step + WALKER.tall) return null;
-    }
+  floor(x: number, z: number, up: number): number {
     let best = floorUnder(this.g, x, z, up - WALKER.step);
     for (const s of this.g.solids)
       if (s.y1 > best && s.y1 <= up && s.y1 <= PERCH && within(s, x, z)) best = s.y1;

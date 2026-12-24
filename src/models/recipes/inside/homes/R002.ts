@@ -1,10 +1,11 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, skin } from '../../../../inside/furniture';
-import { ball, bend, box, cos, drum, lathe, p, pipe, sin, soft, v } from '../../../../inside/shapes';
+import type { RoomMaker } from '../../../../inside/maker';
+import { ball, bend, box, cos, drum, facing, lathe, pipe, p, sin, soft, v } from '../../../../inside/shapes';
 import { good } from '../../../kit/shelves/insideGoods';
-import { laid } from '../../../kit/shelves/insideHome';
 import { wheel } from '../../../kit/shelves/insideCivic';
-import { bale, disc, flat, lantern, shiny } from './_small';
+import { armchair, laid } from '../../../kit/shelves/insideHome';
+import { shiny, flat, bale, lantern } from './_small';
 
 /** The half door, and who is always at it. Hangs in a gap in the wall 1.4 wide whose foot is a metre up. */
 export const horse = piece({
@@ -257,24 +258,30 @@ export const hen = piece({
   name: 'Hen who isn’t moving',
   shelf: 'pets',
   zero: 'middle',
-  solid: 'none',
   params: {},
   build(_o, m) {
-    m.toy(
-      {
-        name: 'hen',
-        kind: 'once',
-        secs: 2.4,
-        sound: 'cluck',
-        says: ['No.', 'She was here first. She was here before the chair.', 'All right, one egg.'],
-      },
-      () => {
-        m.part('snow', (t) => ball(t, 0.02, 0.09, 0, 0.09, 1.25, 9, 5), shiny);
-        m.move({ k: 'open', way: [0, 0.16, 0] }, () => m.at({ scale: 2.3 }, () => good(m, 'hens', 0)));
-      },
-    );
+    // (The armchair, but nobody else is to sit in it.)
+    armchair.build({ skin: 'three', pillow: 'one', wings: true }, m);
+    m.places.pop();
+    m.at({ at: [0, 0.46, -0.05], deg: 25 }, () => hers(m));
   },
 });
+
+function hers(m: RoomMaker): void {
+  m.toy(
+    {
+      name: 'hen',
+      kind: 'once',
+      secs: 2.4,
+      sound: 'cluck',
+      says: ['No.', 'She was here first. She was here before the chair.', 'All right, one egg.'],
+    },
+    () => {
+      m.part('snow', (t) => ball(t, 0.02, 0.09, 0, 0.09, 1.25, 9, 5), shiny);
+      m.move({ k: 'open', way: [0, 0.16, 0] }, () => m.at({ scale: 2.3 }, () => good(m, 'hens', 0)));
+    },
+  );
+}
 
 /** Wisps of it, wherever anybody has been. */
 export const straw = piece({
@@ -311,7 +318,18 @@ export const straw = piece({
       'honey',
       (t) => {
         for (let i = 0; i < 4; i++)
-          disc(t, i * 0.4 - 0.6, 0.003 + i * 0.0005, (i % 2) * 0.35 - 0.2, 0.2 + (i % 3) * 0.05, 9);
+          facing(
+            t,
+            Array.from({ length: 11 }, (_, k) => {
+              const r = (0.24 + (i % 3) * 0.05) * (0.7 + 0.45 * Math.abs(sin(k * 2.3 + i)));
+              return v(
+                i * 0.36 - 0.55 + cos(k * 0.5712) * r * 1.5,
+                0.003 + i * 0.0005,
+                (i % 2) * 0.22 - 0.1 + sin(k * 0.5712) * r,
+              );
+            }),
+            [0, 1, 0],
+          );
       },
       { ...flat, gloss: 0 },
     );
@@ -337,7 +355,7 @@ export const beam = piece({
     );
     for (const x of [-1.3, 1.4]) {
       m.part('ink', (t) => pipe(t, [v(x, 3.08, 0), v(x, 2.72, 0)], 0.01, 4), flat);
-      lantern(m, x, 2.2, 0, 'teal', 1.15, 1);
+      lantern(m, x, 2.1, 0, 'teal', 1.5, 1.7);
     }
     // A horseshoe, the lucky way up.
     m.part(
@@ -353,12 +371,12 @@ const room: RoomRecipe = {
   v: 1,
   id: 'R002',
   name: 'Little red barn',
-  w: 8.3,
-  d: 5.9,
+  w: 8,
+  d: 5.6,
   h: 3.3,
   floor: 'boards',
   paper: 'planks',
-  paint: { floor: 'crust', floor2: 'oak', wood: 'oak', trim: 'snow' },
+  paint: { floor: 'oak', floor2: 'crust', wood: 'larch', trim: 'snow' },
   openings: [
     { kind: 'door', wall: 'front', along: 0.2, w: 2.2, h: 2.5, c: 'tomato' },
     { kind: 'window', wall: 'front', along: 2.9, w: 1.25, h: 1.4 },
@@ -377,8 +395,7 @@ const room: RoomRecipe = {
     { p: 'in_r002_barrow', at: [1.75, 0, 0.35], deg: -8 },
     { p: 'in_r002_straw', at: [0.5, 0, -1.4] },
     { p: 'in_r002_straw', at: [-1.2, 0, 0.3], deg: 70 },
-    { p: 'in_armchair', at: [2.9, 0, -2.05], deg: -140, o: { skin: 'three', pillow: 'one' } },
-    { p: 'in_r002_hen', at: [2.87, 0.46, -2.03], deg: -30 },
+    { p: 'in_r002_hen', at: [2.95, 0, -2.05], deg: 28 },
     { p: 'in_r002_sofa', at: [-1.35, 0, -0.65], deg: 25 },
     { p: 'in_bed', wall: ['right', 1.75], o: { w: 1.5, l: 1.9, pattern: 'patch', head: 'square' } },
     { nook: 'fond', at: [0.25, 0, 2.05] },

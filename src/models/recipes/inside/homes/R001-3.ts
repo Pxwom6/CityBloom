@@ -8,15 +8,15 @@ import {
   cos,
   facing,
   lathe,
-  p,
   pipe,
+  p,
   rad,
   sin,
   soft,
   star,
   v,
 } from '../../../../inside/shapes';
-import { bird, cloth, disc, flat, rope, shiny, show } from './_small';
+import { shiny, flat, show, rope, cloth, disc, bird } from './_small';
 
 /** The end of the tent: canvas either side of a tall triangle, over the back wall. */
 export const gable = piece({

@@ -7,17 +7,18 @@ import {
   cos,
   drum,
   facing,
-  p,
+  lathe,
   pipe,
+  p,
   round,
   sin,
   soft,
   v,
   type P2,
 } from '../../../../inside/shapes';
-import { cup, lampOn } from '../../../kit/shelves/insideHome';
 import { good } from '../../../kit/shelves/insideGoods';
-import { disc, flat, mouse, shiny } from './_small';
+import { cup, lampOn } from '../../../kit/shelves/insideHome';
+import { shiny, flat, disc, mouse } from './_small';
 
 const [W, H] = [8.8, 3.2];
 /** How high the roof is over `x`: all the way up on the left of the picture, down to a mouse's height on the right. */
@@ -371,17 +372,72 @@ export const sausageDog = piece({
   },
 });
 
+/** One standard lamp, and the two it had. */
+export const lamps = piece({
+  id: 'in_r002_2_lamps',
+  name: 'Family of lamps',
+  shelf: 'lights',
+  zero: 'middle',
+  solid: 'own',
+  params: {},
+  build(_o, m) {
+    m.toy(
+      {
+        name: 'three lamps',
+        dusk: true,
+        sound: 'click',
+        says: ['Big, middle and night light.', 'They go on together or not at all.'],
+      },
+      () => {
+        for (const [x, z, s, c] of [
+          [0.32, 0, 1.02, 'tomato'],
+          [-0.12, -0.12, 0.66, 'sunflower'],
+          [-0.42, 0.05, 0.36, 'teal'],
+        ] as const)
+          m.at({ at: [x, 0, z], scale: s }, () => {
+            m.part(
+              'brass',
+              (t) =>
+                lathe(
+                  t,
+                  [
+                    p(0, 0),
+                    p(0.17, 0),
+                    p(0.15, 0.03),
+                    p(0.03, 0.06),
+                    p(0.018, 0.1),
+                    p(0.018, 1.2),
+                    p(0, 1.2),
+                  ],
+                  12,
+                ),
+              shiny,
+            );
+            m.part(c, (t) => lathe(t, [p(0.28, 1.06), p(0.15, 1.4), p(0.14, 1.4), p(0.26, 1.06)], 16), {
+              glow: 0.75,
+              casts: false,
+            });
+            m.part('bulb', (t) => ball(t, 0, 1.18, 0, 0.07, 1.1, 8, 5), { glow: 1, casts: false });
+            m.lamp([0, 1.2, 0], 'bulb', s > 1 ? 1.6 : s * 0.8, s > 1 ? 7 : 3);
+          });
+      },
+    );
+    m.solidRound(0.35, 0, 0.2, 1.5);
+    m.solidRound(-0.2, -0.05, 0.2, 0.9);
+  },
+});
+
 /** The long-backed house: the roof comes down to nothing, and the furniture has had to follow it. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R002-2',
   name: 'Long-backed house',
   w: W,
-  d: 5.6,
+  d: 5.3,
   h: H,
   floor: 'boards',
   paper: 'stripes',
-  paint: { floor: 'larch', floor2: 'oak', wood: 'oak' },
+  paint: { floor: 'oat', floor2: 'oat', wood: 'oak' },
   openings: [
     { kind: 'door', wall: 'front', along: 0.4, w: 1.25, h: 2.25, c: 'tomato' },
     { kind: 'window', wall: 'front', along: 2.6, w: 1.25, h: 1.5, up: 0.7 },
@@ -391,15 +447,16 @@ const room: RoomRecipe = {
   pieces: [
     { p: 'in_r002_2_slope', wall: ['back', 0] },
     { p: 'in_r002_2_cupboards', wall: ['back', 0] },
-    { p: 'in_r002_2_mouse', at: [-3.2, 0, 2.1] },
-    { p: 'in_r002_2_long_dog', at: [-0.5, 0, 1.15], deg: 8 },
-    { p: 'in_counter', wall: ['left', 0.55], o: { w: 2.1, skin: 'two', has: 'both' } },
+    { p: 'in_r002_2_mouse', at: [-3.3, 0, 1.8] },
+    { p: 'in_r002_2_long_dog', at: [-0.65, 0, 0.95], deg: 8 },
+    { p: 'in_r002_2_lamps', at: [-1.95, 0, 2.15] },
+    { p: 'in_counter', wall: ['left', 0.62], o: { w: 2, skin: 'two', has: 'both' } },
     { nook: 'table', at: [1.45, 0, -0.65] },
     { p: 'in_pendant', at: [1.45, 0, -0.65], o: { kind: 'cone', drop: 0.9, skin: 'two' } },
-    { nook: 'bed', wall: ['left', -1.75] },
-    { p: 'in_bed', wall: ['right', 1.1], o: { w: 1.5, l: 1.9, pattern: 'stripes', quilt: 'three' } },
+    { nook: 'bed', wall: ['left', -1.65] },
+    { p: 'in_bed', wall: ['right', 1.25], o: { w: 1.5, l: 1.9, pattern: 'stripes', quilt: 'three' } },
     { p: 'in_doormat', at: [0.4, 0, -2.4] },
-    { nook: 'fond', at: [-1.35, 0, -1.55] },
+    { nook: 'fond', at: [-1.35, 0, -1.4] },
   ],
 };
 export default room;

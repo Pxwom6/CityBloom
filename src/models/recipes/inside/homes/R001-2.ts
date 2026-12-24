@@ -1,8 +1,8 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, size, skin } from '../../../../inside/furniture';
-import { ball, bend, cos, drum, hoop, lathe, p, pipe, rad, sin, soft, v } from '../../../../inside/shapes';
+import { ball, bend, cos, drum, hoop, lathe, pipe, p, rad, sin, soft, v } from '../../../../inside/shapes';
 import { laid } from '../../../kit/shelves/insideHome';
-import { bedding, hammock, hat, rope, shiny, show, type HatKind } from './_small';
+import { shiny, show, rope, hammock, bedding, hat, type HatKind } from './_small';
 
 /** The hat the house is wearing, seen from inside: a straw brim for a ceiling fan. */
 export const brim = piece({
@@ -122,7 +122,7 @@ export const hungBed = piece({
           );
           for (const x of [-w / 2, w / 2])
             for (const z of [-0.08, -l]) {
-              rope(m, [v(x, y - 0.1, z), v(x * 0.96, m.high, z * 0.98)], 'linen-', 0.022);
+              rope(m, [v(x, y - 0.1, z), v(x * 0.96, m.high, z * 0.98)], 'honey-', 0.024);
               m.part('linen-', (t) => ball(t, x, y - 0.02, z, 0.05, 1, 7, 4), { gloss: 0 });
             }
           m.at({ at: [0, y, -0.08] }, () => bedding(m, w - 0.12, l - 0.12, 0, o.quilt, { kind: 'stripes' }));
@@ -179,7 +179,7 @@ export const swingTable = piece({
             () =>
               m.move({ k: 'swing', axis: [1, 0, 0], at: [0, m.high, 0], by: 0.09, every: 2.1 }, () => {
                 m.part(o.seat, (t) => soft(t, -0.25, 0.25, 0.41, 0.47, -0.17, 0.17, 0.02), { gloss: 0.5 });
-                for (const x of [-0.21, 0.21]) rope(m, [v(x, 0.42, 0), v(x, m.high, 0)]);
+                for (const x of [-0.21, 0.21]) rope(m, [v(x, 0.42, 0), v(x, m.high, 0)], 'honey-', 0.02);
               }),
           );
           m.place([0, 0.47, 0], 'eat', 'sit', 0);
@@ -343,7 +343,7 @@ export const slung = piece({
   solid: 'own',
   params: { skin: skin('three'), stripe: skin('snow', 'Stripes') },
   build(o, m) {
-    const L = 2.7;
+    const L = 2.6;
     m.part(
       'wood',
       (t) => {
@@ -386,17 +386,102 @@ export const slung = piece({
   },
 });
 
+/** A basket chair hung from the ceiling like a nest, with a lamp made of a hat over it. */
+export const pod = piece({
+  id: 'in_r001_2_pod',
+  name: 'Basket chair',
+  shelf: 'seats',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('crust'), pillow: skin('two', 'Cushion') },
+  build(o, m) {
+    m.solidRound(0, 0, 0.45, 1.1);
+    m.toy(
+      {
+        name: 'basket chair',
+        kind: 'once',
+        secs: 4,
+        sound: 'creak',
+        says: ['It turns to face whoever is talking.', 'Best seat. Worst for getting out of.'],
+      },
+      () =>
+        m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.7, every: 4 }, () => {
+          rope(m, [v(0, m.high, 0.05), v(0, 1.72, 0.05)], 'honey-', 0.026);
+          m.part(
+            o.skin,
+            (t) => {
+              // Hoops from the top of the nest round behind and under it.
+              for (let i = 0; i < 9; i++) {
+                const a = rad(-20 + i * 27.5);
+                const [c, s] = [cos(a), sin(a)];
+                pipe(
+                  t,
+                  bend(
+                    [0, 1.74, 0.05],
+                    [c * 0.78, 1.5, s * 0.72 + 0.05],
+                    [c * 0.46, 0.62, s * 0.42],
+                    5,
+                  ).concat([v(0, 0.36, 0)]),
+                  0.02,
+                  5,
+                );
+              }
+              for (const [y, r] of [
+                [1.35, 0.5],
+                [0.98, 0.56],
+                [0.6, 0.45],
+              ] as const)
+                pipe(
+                  t,
+                  Array.from({ length: 10 }, (_, i) =>
+                    v(cos(rad(-20 + i * 24.4)) * r, y, sin(rad(-20 + i * 24.4)) * r * 0.93 + 0.02),
+                  ),
+                  0.026,
+                  5,
+                );
+              pipe(t, bend([0.5, 0.98, -0.18], [0, 0.4, -0.5], [-0.5, 0.98, -0.18], 6), 0.03, 6);
+            },
+            { gloss: 0.2 },
+          );
+          m.part(o.pillow, (t) => {
+            soft(t, -0.32, 0.32, 0.4, 0.56, -0.3, 0.26, 0.07);
+            soft(t, -0.28, 0.28, 0.54, 1.02, 0.2, 0.38, 0.07);
+          });
+        }),
+    );
+    m.place([0, 0.56, -0.04], 'rest', 'sit');
+  },
+});
+
+/** A straw hat with a bulb in it: what else would you do with a spare one? */
+export const hatLamp = piece({
+  id: 'in_r001_2_hat_lamp',
+  name: 'Hat lamp',
+  shelf: 'lights',
+  zero: 'ceiling',
+  solid: 'none',
+  params: { drop: size('How far down', 0.8, 0.3, 2, 0.1), band: skin('one', 'Ribbon') },
+  build(o, m) {
+    m.toy({ name: 'hat lamp', dusk: true, sound: 'click', says: ['Hat’s on.', 'Hat’s off.'] }, () => {
+      rope(m, [v(0, 0, 0), v(0, -o.drop + 0.2, 0)], 'honey-', 0.014);
+      m.at({ at: [0, -o.drop, 0] }, () => hat(m, 'sun', 'honey', o.band, 1.15));
+      m.part('bulb', (t) => ball(t, 0, -o.drop - 0.03, 0, 0.09, 0.8, 9, 5), { glow: 1, casts: false });
+      m.lamp([0, -o.drop - 0.15, 0], 'bulb', 1.3, 6);
+    });
+  },
+});
+
 /** The sun-hat cottage: nothing in it stands if it can hang. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R001-2',
   name: 'Sun-hat cottage',
-  w: 7.8,
-  d: 5.4,
+  w: 7.4,
+  d: 5.2,
   h: 3,
   floor: 'boards',
   paper: 'half',
-  paint: { floor: 'birch', floor2: 'sand', wood: 'larch' },
+  paint: { floor: 'cream', floor2: 'oat', wood: 'larch' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.25, h: 2.2, c: 'sunflower' },
     { kind: 'window', wall: 'front', along: 2.3, w: 1.3, h: 1.2 },
@@ -405,21 +490,24 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 'back', along: 0.45, w: 1.4, h: 1.3, up: 1 },
   ],
   pieces: [
-    { p: 'in_doormat', at: [0, 0, -2.3] },
-    { p: 'in_r001_2_brim', at: [0.1, 0, 0.7] },
-    { p: 'in_r001_2_hats', wall: ['back', -2.35, 1.95] },
-    { p: 'in_r001_2_hammock', at: [2.1, 0, 1.75] },
-    { p: 'in_rug', at: [2, 0, 0.75], o: { w: 2.6, d: 1.1, kind: 'stripes', a: 'three', b: 'cream2' } },
-    { p: 'in_r001_2_hung_bed', wall: ['back', 2.35], o: { quilt: 'coral' } },
+    { p: 'in_doormat', at: [0, 0, -2.2] },
+    { p: 'in_r001_2_brim', at: [0.1, 0, 0.85] },
+    { p: 'in_r001_2_hats', wall: ['back', -2.2, 1.95] },
+    { p: 'in_r001_2_hammock', at: [1.95, 0, 1.65] },
+    { p: 'in_rug', at: [1.95, 0, 0.7], o: { w: 2.4, d: 1.1, kind: 'stripes', a: 'three', b: 'cream2' } },
+    { p: 'in_r001_2_hung_bed', wall: ['back', 2.25], o: { quilt: 'coral' } },
     { p: 'in_curtains', wall: ['back', 0.45, 2.4], o: { w: 1.6, h: 1.4, skin: 'sunflower' } },
-    { p: 'in_counter', wall: ['left', -1.35], o: { w: 2, skin: 'one', has: 'both' } },
+    { p: 'in_counter', wall: ['left', -1.3], o: { w: 2, skin: 'one', has: 'both' } },
     { p: 'in_fridge', wall: ['left', 0.1], o: { skin: 'cream2', who: 'penguin' } },
-    { p: 'in_shelf', wall: ['left', -1.35, 1.75], o: { w: 1.6, of: 'cups' } },
-    { p: 'in_r001_2_swing_table', at: [1.55, 0, -1.3], o: { seat: 'coral' } },
-    { p: 'in_r001_2_bucket', at: [-1.35, 0, -2.05] },
-    { nook: 'bed', wall: ['right', 1.5] },
-    { nook: 'fond', at: [-0.55, 0, 1.95] },
-    { nook: 'pet', at: [-1.1, 0.02, 0.1], deg: 30 },
+    { p: 'in_shelf', wall: ['left', -1.3, 1.75], o: { w: 1.6, of: 'cups' } },
+    { p: 'in_r001_2_swing_table', at: [1.4, 0, -1.2], o: { seat: 'coral' } },
+    { p: 'in_r001_2_pod', at: [-0.75, 0, -0.35], deg: -30, o: { pillow: 'one' } },
+    { p: 'in_r001_2_hat_lamp', at: [1.4, 0, -1.2], o: { drop: 0.85, band: 'one' } },
+    { p: 'in_r001_2_hat_lamp', at: [-1.95, 0, -0.2], o: { drop: 0.7, band: 'teal' } },
+    { p: 'in_r001_2_bucket', at: [-1.35, 0, -1.95] },
+    { nook: 'bed', wall: ['right', 1.45] },
+    { nook: 'fond', at: [-0.5, 0, 1.9] },
+    { nook: 'pet', at: [0.35, 0.02, -0.25], deg: 30 },
   ],
 };
 export default room;

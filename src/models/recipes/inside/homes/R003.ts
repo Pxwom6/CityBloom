@@ -1,10 +1,26 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, skin } from '../../../../inside/furniture';
-import { ball, bend, cos, drum, facing, lathe, p, pipe, rad, sin, soft, v } from '../../../../inside/shapes';
+import {
+  ball,
+  bend,
+  board,
+  box,
+  cos,
+  drum,
+  facing,
+  lathe,
+  pipe,
+  p,
+  rad,
+  round,
+  sin,
+  soft,
+  v,
+} from '../../../../inside/shapes';
 import { cog } from '../../../kit/shelves/insideWork';
-import { cat as catPiece, laid } from '../../../kit/shelves/insideHome';
 import { teddy } from '../../../kit/shelves/insideCivic';
-import { disc, flat, rope, shiny } from './_small';
+import { laid } from '../../../kit/shelves/insideHome';
+import { shiny, flat, rope, disc, curled, sheaf } from './_small';
 
 /** Turns a second: the great post's, and everything else goes by its teeth. */
 const SLOW = 0.035;
@@ -201,7 +217,7 @@ export const works = piece({
               'linen-',
               0.012,
             );
-          m.at({ at: [-1.9, 0.58, 0], deg: 30 }, () => catPiece.build({ skin: 'snow', pose: 'asleep' }, m));
+          m.at({ at: [-1.9, 0.58, 0], deg: 30 }, () => curled(m, 'ginger', 1.15));
         });
       },
     );
@@ -333,18 +349,54 @@ export const chute = piece({
   },
 });
 
+/** Spoons for a very large bowl, a sieve, and wheat hung up to dry. */
+export const tools = piece({
+  id: 'in_r003_tools',
+  name: 'Miller’s tools',
+  shelf: 'walls',
+  zero: 'wall',
+  params: {},
+  build(_o, m) {
+    m.part('wood', (t) => soft(t, -1.25, 1.25, 0.56, 0.64, -0.08, 0, 0.02), { gloss: 0.3 });
+    m.part(
+      'larch',
+      (t) => {
+        pipe(t, [v(0.95, 0.5, -0.06), v(0.95, -0.35, -0.06)], [0.03, 0.04], 6);
+        ball(t, 0.95, -0.52, -0.08, 0.14, 1.35, 10, 5);
+        board(t, round(20, 0.34, 0.35, -0.02), -0.13, 0.13, 0.02);
+        pipe(t, [v(-0.32, 0.3, -0.07), v(-0.32, -0.42, -0.07)], 0.09, 10);
+        pipe(t, [v(-0.32, 0.46, -0.07), v(-0.32, -0.58, -0.07)], 0.035, 7);
+      },
+      { gloss: 0.3 },
+    );
+    m.part('cream2', (t) => board(t, round(18, 0.28, 0.35, -0.02), -0.135, 0.02), { gloss: 0.1 });
+    m.part(
+      'larch-',
+      (t) => {
+        for (const q of [-0.14, 0, 0.14]) {
+          box(t, 0.35 + q - 0.006, 0.35 + q + 0.006, -0.26, 0.22, -0.142, -0.134);
+          box(t, 0.11, 0.59, -0.02 + q - 0.006, -0.02 + q + 0.006, -0.142, -0.134);
+        }
+      },
+      flat,
+    );
+    sheaf(m, -0.75, 0.56, -0.04, 'honey', 'tomato', 1.05);
+    sheaf(m, -1.12, 0.56, -0.04, 'honey', 'teal', 0.9);
+  },
+});
+
 /** The windmill home: the wind does the housework, and has done since Grandad's time. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R003',
   name: 'Windmill home',
-  w: 8.4,
-  d: 7,
+  w: 8,
+  d: 6.7,
   h: 3.2,
   shape: 'eight',
   floor: 'boards',
   paper: 'half',
-  paint: { floor: 'pinewood', floor2: 'oak', wood: 'walnut' },
+  paint: { floor: 'oak', floor2: 'oak', wood: 'larch' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.4, h: 2.4, top: 'arch', c: 'teal' },
     { kind: 'window', wall: 1, along: 0, w: 1.1, h: 1.3 },
@@ -358,11 +410,14 @@ const room: RoomRecipe = {
     { p: 'in_counter', wall: ['left', 0], o: { w: 2.4, skin: 'one', has: 'both', on: false } },
     { p: 'in_r003_chute', wall: [5, 0.35] },
     { p: 'in_r003_prints', at: [1.4, 0, 1.75], deg: 200 },
+    { p: 'in_r003_prints', at: [0.1, 0, -2.05], deg: 160 },
+    { p: 'in_pendant', at: [-1.7, 0, 1.3], o: { kind: 'paper', drop: 1 } },
     { p: 'in_shelf', wall: [5, -1.05, 1.5], o: { w: 0.7, of: 'jars', n: 2 } },
     { nook: 'fond', wall: ['back', 0] },
     { p: 'in_bed', wall: [3, -0.5], o: { w: 1.5, l: 1.9, pattern: 'dots', quilt: 'two' } },
     { nook: 'bed', wall: ['right', 0.55] },
-    { p: 'in_floor_lamp', at: [1.75, 0, -2.1], o: { skin: 'two' } },
+    { p: 'in_r003_tools', wall: [3, -0.15, 1.75] },
+    { p: 'in_floor_lamp', at: [2, 0, -1.75], o: { skin: 'two' } },
     { nook: 'pet', at: [-1.3, 0.02, -2], deg: 30 },
   ],
 };

@@ -8,15 +8,15 @@ import {
   drum,
   hoop,
   lathe,
-  p,
   pipe,
+  p,
   sin,
   soft,
   star,
   v,
 } from '../../../../inside/shapes';
 import { cup } from '../../../kit/shelves/insideHome';
-import { bedding, cloth, disc, flat, hammock, hull, lantern, rope, shiny, show } from './_small';
+import { shiny, flat, show, cloth, disc, hammock, bedding, lantern, hull } from './_small';
 
 /** The boat's ribs over your head, her keel along the top, and what was screwed to her floor when that was a floor. */
 export const ribs = piece({
@@ -281,19 +281,19 @@ export const anchor = piece({
           );
         }),
     );
-    rope(
-      m,
-      [
-        v(0, 0.92, 0.03),
-        v(0.18, 0.5, 0.1),
-        v(0.36, 0.03, 0.12),
-        v(0.62, 0.025, 0.02),
-        v(0.68, 0.025, -0.22),
-        v(0.4, 0.025, -0.34),
-        v(0.24, 0.025, -0.2),
-      ],
-      'linen-',
-      0.026,
+    // Its rope, coiled the way sailors do when somebody is looking.
+    m.part(
+      'honey-',
+      (t) => {
+        for (const [y, r] of [
+          [0.04, 0.22],
+          [0.1, 0.2],
+          [0.16, 0.17],
+        ] as const)
+          hoop(t, 0.62, y, -0.1, r, 0.036, 16, 5);
+        pipe(t, bend([0.02, 0.94, 0.03], [0.4, 0.9, 0.1], [0.58, 0.18, 0.06], 5), 0.03, 5);
+      },
+      { gloss: 0 },
     );
   },
 });
@@ -495,13 +495,13 @@ const room: RoomRecipe = {
   v: 1,
   id: 'R002-3',
   name: 'Upturned boat',
-  w: 7.8,
+  w: 7.6,
   d: 5.8,
   h: 3,
   shape: 'cut',
   floor: 'boards',
   paper: 'planks',
-  paint: { floor: 'larch', floor2: 'oak', wood: 'walnut', wall: 'ivory' },
+  paint: { floor: 'larch', floor2: 'waffle', wood: 'walnut', wall: 'ivory' },
   openings: [
     { kind: 'door', wall: 'front', along: 0.3, w: 1.35, h: 2.3, top: 'arch', c: 'sunflower' },
     { kind: 'window', wall: 'front', along: 2.3, w: 1.1, h: 1.1, top: 'round', up: 1.1, bars: 'none' },
@@ -557,15 +557,15 @@ const room: RoomRecipe = {
     { p: 'in_r002_3_helm', at: [1.05, 0, 1.75] },
     { p: 'in_r002_3_boat_bed', wall: ['back', 1.45], o: { skin: 'teal' } },
     { p: 'in_r002_3_net', wall: [4, 0, 2.45], o: { w: 1.6 } },
-    { p: 'in_r002_3_barrel', at: [2.65, 0, 1.85] },
+    { p: 'in_r002_3_barrel', at: [0.1, 0, 2.5] },
     { p: 'in_counter', wall: [5, -1.15], o: { w: 2, skin: 'one', has: 'both' } },
     { p: 'in_fridge', wall: [5, 0.35], o: { skin: 'snow', who: 'penguin' } },
     { nook: 'table', at: [1.05, 0, -0.85] },
     { p: 'in_r002_3_chest', at: [0.1, 0, 0.62], deg: 6 },
-    { p: 'in_r002_3_anchor', at: [-0.95, 0, -2.3], deg: 15 },
-    { p: 'in_r002_3_berths', at: [-3.1, 0, -1.55], deg: 90 },
-    { nook: 'bed', wall: ['right', -1.38] },
-    { nook: 'fond', at: [-1.75, 0, -1.1] },
+    { p: 'in_r002_3_anchor', at: [-0.8, 0, -1.55], deg: 15 },
+    { p: 'in_r002_3_berths', at: [-2.45, 0, -2.2] },
+    { nook: 'bed', wall: ['right', -0.95] },
+    { nook: 'fond', wall: [4, 0] },
     { nook: 'pet', at: [2.3, 0.02, 0.9], deg: 30 },
   ],
 };

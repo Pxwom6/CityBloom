@@ -464,3 +464,58 @@ export function hull(m: RoomMaker, L: number, W: number, H: number, c: string, r
     { gloss: 0.5 },
   );
 }
+
+/** A cat curled up like a bun, breathing. (No toy of its own: for one that is part of something else.) */
+export function curled(m: RoomMaker, c = 'ginger', s = 1): void {
+  m.at({ scale: s }, () => {
+    m.part(
+      c,
+      (t) => {
+        lathe(t, [p(0, 0), p(0.18, 0), p(0.225, 0.06), p(0.19, 0.14), p(0.09, 0.17), p(0, 0.17)], 12);
+        ball(t, -0.12, 0.12, -0.13, 0.085, 0.85, 10, 6);
+        for (const k of [-1, 1]) lathe(t, [p(0.032, 0.17), p(0, 0.23)], 5, -0.12 + k * 0.05, -0.12);
+      },
+      { gloss: 0.1 },
+    );
+    m.part(`${c}-`, (t) =>
+      pipe(
+        t,
+        bend([0.18, 0.06, 0.1], [0.2, 0.04, -0.24], [-0.06, 0.05, -0.2], 6),
+        [0.034, 0.034, 0.03, 0.026, 0.02],
+        6,
+      ),
+    );
+    m.part('snow', (t) => ball(t, -0.12, 0.1, -0.2, 0.03, 0.7, 6, 4));
+  });
+}
+
+/** Cloth bunting, plaits of onions, sheaves of wheat: something hung up to dry, its string's end at (x, y). */
+export function sheaf(
+  m: RoomMaker,
+  x: number,
+  y: number,
+  z: number,
+  c = 'honey',
+  tie = 'tomato',
+  s = 1,
+): void {
+  m.at({ at: [x, y, z], scale: s }, () => {
+    m.part(
+      c,
+      (t) => {
+        for (let i = 0; i < 7; i++) {
+          const a = (i - 3) * 0.17;
+          pipe(
+            t,
+            [v(-sin(a) * 0.12, 0, -0.02), v(0, -0.2, -0.03), v(sin(a) * 0.42, -0.62, -0.05 - (i % 2) * 0.03)],
+            0.014,
+            4,
+          );
+          ball(t, sin(a) * 0.47, -0.69, -0.05 - (i % 2) * 0.03, 0.036, 2, 6, 4);
+        }
+      },
+      { gloss: 0.1 },
+    );
+    m.part(tie, (t) => pipe(t, [v(-0.07, -0.2, -0.03), v(0.07, -0.2, -0.03)], 0.045, 7));
+  });
+}

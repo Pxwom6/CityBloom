@@ -38,7 +38,7 @@ async function player(browser: Browser, name: string, color: number): Promise<Pa
 }
 const hold = (p: Page) => p.evaluate(() => void ((window as unknown as { __hold: boolean }).__hold = true));
 const letGo = (p: Page) => p.evaluate(() => (window as unknown as { __letGo: () => void }).__letGo());
-const net = (p: Page) => p.evaluate(() => window.__game!.getNet());
+const net = (p: Page) => p.evaluate(() => window.__game?.getNet() ?? null);
 const show = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => window.__game!.onShow(x!, z!), [x, z]);
 const civics = (p: Page, def: string) =>
   p.evaluate((def) => window.__game!.getCivics().filter((c) => c.def === def), def);
@@ -178,7 +178,7 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   await sam.mouse.click(p.x, p.y);
   await expect.poll(async () => (await civics(sam, 'firestation')).length).toBe(1);
   const spent = (await show(sam, 0, 0)).purse;
-  await ada.evaluate(
+  const hers = await ada.evaluate(
     (c) =>
       window.__game!.dispatch({
         type: 'placeBuilding',
@@ -190,6 +190,7 @@ test('what I do is on show at once, before the room has heard of it, and taken b
       }),
     real!,
   );
+  expect(hers.ok, JSON.stringify(hers)).toBe(true);
   // Hers comes to his city while his still waits: both are on show for the moment, one is real.
   await expect.poll(async () => (await civics(ada, 'firestation')).length, { timeout: 20_000 }).toBe(1);
   await letGo(sam);

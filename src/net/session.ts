@@ -231,7 +231,7 @@ export class RoomSession {
     const p = new Promise<void>((resolve, reject) => (this.started = { resolve, reject }));
     void this.open(!!this.opts.rejoin);
     // A second between progress reports and half a second between clock moves: well inside the
-    // three-second lead, and few enough messages for an online room's free plan (M33).
+    // four-second lead, and few enough messages for an online room's free plan (M33).
     this.timers.push(setInterval(() => this.statusTick(), this.opts.statusEvery ?? 1000));
     this.timers.push(setInterval(() => this.clockTick(), this.opts.clockEvery ?? 500));
     this.timers.push(setInterval(() => this.askLine(), LINE.askEvery));

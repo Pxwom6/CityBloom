@@ -9,6 +9,13 @@ import { noise, type NoiseColour } from './synth';
 /** A number, or one that changes: [seconds from the start of the note, value], each above nothing. */
 export type Points = number | readonly (readonly [number, number])[];
 
+/** Points in one breath: seconds, value, seconds, value. */
+export function line(...at: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < at.length; i += 2) out.push([at[i]!, at[i + 1]!]);
+  return out;
+}
+
 export interface Note {
   f: Points;
   type?: OscillatorType;
@@ -309,7 +316,7 @@ export class Kit {
       // (A tale falls to its end; a question goes up.)
       const fall = i === o.n - 1 ? (o.ask ? 1.35 : 0.82) : 1.08 - (0.16 * i) / o.n;
       f.push([s, o.f * this.about(fall, 0.09)]);
-      s += long * this.about(1.12, 0.12);
+      s += long * this.about(1.18, 0.14);
     }
     this.sing(at, { f, say, beats, gain: o.gain, d: 0, mouth: o.mouth ?? 1.05, breath: 0.12 });
   }

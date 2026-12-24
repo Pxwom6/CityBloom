@@ -1,4 +1,4 @@
-import { BAR, BRASS, Kit, lazy, semis, WOOD } from './streetKit';
+import { BAR, BRASS, Kit, lazy, semis, WOOD, line } from './streetKit';
 import type { LoopKit, Running } from './streetLoops';
 import { noise, type NoiseColour } from './synth';
 
@@ -74,10 +74,7 @@ const SONGS: ((k: Kit) => void)[] = [
     const n = 4 + Math.floor(k.r() * 4);
     for (let i = 0; i < n; i++)
       k.tone(i * 0.075, {
-        f: [
-          [0, f * (1 + i * 0.03)],
-          [0.045, f * (1.22 + i * 0.03)],
-        ],
+        f: line(0, f * (1 + i * 0.03), 0.045, f * (1.22 + i * 0.03)),
         gain: 0.3,
         a: 0.012,
         d: 0.045,
@@ -104,21 +101,14 @@ const SONGS: ((k: Kit) => void)[] = [
   (k) => {
     const f = 1900 * k.about(1, 0.1);
     k.tone(0, {
-      f: [
-        [0, f],
-        [0.18, f * 1.12],
-      ],
+      f: line(0, f, 0.18, f * 1.12),
       gain: 0.3,
       a: 0.03,
       hold: 0.08,
       d: 0.1,
     });
     k.tone(0.26, {
-      f: [
-        [0, f * 1.5],
-        [0.07, f * 1.18],
-        [0.16, f * 1.62],
-      ],
+      f: line(0, f * 1.5, 0.07, f * 1.18, 0.16, f * 1.62),
       gain: 0.28,
       a: 0.02,
       hold: 0.05,
@@ -130,10 +120,7 @@ const SONGS: ((k: Kit) => void)[] = [
     for (let i = 0; i < 6; i++) {
       const f = 3000 * k.about(1, 0.2);
       k.tone(i * 0.11 + k.r() * 0.05, {
-        f: [
-          [0, f * 1.2],
-          [0.035, f * 0.85],
-        ],
+        f: line(0, f * 1.2, 0.035, f * 0.85),
         gain: 0.2,
         a: 0.006,
         d: 0.04,
@@ -165,10 +152,7 @@ const hammer = (k: Kit): number => {
     const at = i * 0.27 + k.r() * 0.02;
     k.bell(at, f * (1 + i * 0.012), 0.3, 0.09, BRASS);
     k.tone(at, {
-      f: [
-        [0, 260],
-        [0.05, 170],
-      ],
+      f: line(0, 260, 0.05, 170),
       gain: 0.5,
       d: 0.06,
     });
@@ -210,10 +194,7 @@ const whistler = (k: Kit): number => {
     const long = k.one([0.16, 0.16, 0.32]);
     const f = semis(FIVE[i]!, 1046.5);
     k.tone(at, {
-      f: [
-        [0, f * 0.97],
-        [0.04, f],
-      ],
+      f: line(0, f * 0.97, 0.04, f),
       gain: 0.2,
       a: 0.025,
       hold: long * 0.6,
@@ -239,10 +220,7 @@ const boards = (k: Kit): number => {
 const drip = (k: Kit, at: number, low: number, high: number, g: number): void => {
   const f = low * Math.pow(high / low, k.r());
   k.tone(at, {
-    f: [
-      [0, f],
-      [0.04, f * 1.5],
-    ],
+    f: line(0, f, 0.04, f * 1.5),
     gain: g,
     a: 0.002,
     d: 0.045,
@@ -309,17 +287,13 @@ export const AROUND = {
     outside: true,
   },
   water: {
-    bed: bed(['pink', 'lowpass', 620, 0.5, 0.45, [0.13, 0.3]]),
+    bed: bed(['pink', 'bandpass', 480, 0.5, 0.26, [0.13, 0.3]]),
     now(k) {
       // A small wave comes in, turns over, and draws back.
       const f = k.about(1, 0.15);
       k.puff(0, {
         colour: 'pink',
-        f: [
-          [0, 420 * f],
-          [1.0, 1150 * f],
-          [2.2, 600 * f],
-        ],
+        f: line(0, 420 * f, 1.0, 1150 * f, 2.2, 600 * f),
         q: 0.6,
         gain: 0.9,
         a: 0.95,
@@ -333,7 +307,7 @@ export const AROUND = {
     outside: true,
   },
   rain: {
-    bed: bed(['white', 'bandpass', 2300, 0.4, 0.32], ['pink', 'bandpass', 850, 0.7, 0.6]),
+    bed: bed(['white', 'bandpass', 2100, 0.4, 0.2], ['pink', 'bandpass', 850, 0.7, 0.6]),
     now(k, amount) {
       for (let i = 0; i < 3; i++) drip(k, k.r() * 0.3, 700, 1700, 0.09 + 0.05 * k.r());
       return (0.12 + k.r() * 0.25) / (0.3 + amount);
@@ -343,20 +317,17 @@ export const AROUND = {
     outside: true,
   },
   rainRoof: {
-    bed: bed(['pink', 'bandpass', 520, 0.6, 0.9], ['pink', 'bandpass', 1400, 0.8, 0.22]),
+    bed: bed(['pink', 'bandpass', 520, 0.6, 0.55], ['pink', 'bandpass', 1400, 0.8, 0.12]),
     now(k, amount) {
       // Drops on the slates, one by one if you listen.
       for (let i = 0; i < 4; i++) {
         const at = k.r() * 0.3;
         k.tone(at, {
-          f: [
-            [0, 520 * k.about(1, 0.35)],
-            [0.03, 330],
-          ],
-          gain: 0.13 * k.r() + 0.04,
+          f: line(0, 520 * k.about(1, 0.35), 0.03, 330),
+          gain: 0.24 * k.r() + 0.06,
           d: 0.035,
         });
-        k.puff(at, { f: 1300 * k.about(1, 0.4), q: 1.6, gain: 0.14, d: 0.012 });
+        k.puff(at, { f: 1300 * k.about(1, 0.4), q: 1.6, gain: 0.4, d: 0.012 });
       }
       return (0.14 + k.r() * 0.2) / (0.4 + amount);
     },
@@ -364,9 +335,9 @@ export const AROUND = {
     wide: 0.6,
   },
   fountain: {
-    bed: bed(['pink', 'bandpass', 1500, 0.45, 0.7], ['white', 'bandpass', 2700, 0.7, 0.12]),
+    bed: bed(['pink', 'bandpass', 1300, 0.45, 0.4], ['white', 'bandpass', 2500, 0.7, 0.05]),
     now(k) {
-      for (let i = 0; i < 3; i++) drip(k, k.r() * 0.3, 520, 1500, 0.14);
+      for (let i = 0; i < 3; i++) drip(k, k.r() * 0.3, 520, 1500, 0.24);
       return 0.16 + k.r() * 0.2;
     },
     near: 11,
@@ -385,22 +356,19 @@ export const AROUND = {
   },
   fire: {
     bed: bed(
-      ['brown', 'bandpass', 210, 0.7, 0.9, [0.7, 0.2]],
-      ['pink', 'bandpass', 620, 0.8, 0.3, [0.43, 0.3]],
+      ['brown', 'bandpass', 260, 0.7, 0.3, [0.7, 0.2]],
+      ['pink', 'bandpass', 620, 0.8, 0.16, [0.43, 0.3]],
     ),
     now(k) {
       const pops = 1 + Math.floor(k.r() * 4);
       for (let i = 0; i < pops; i++) {
         const at = k.r() * 0.22;
-        k.puff(at, { f: 900 + k.r() * 1900, q: 2, gain: 0.25 + 0.45 * k.r(), d: 0.012 + 0.014 * k.r() });
+        k.puff(at, { f: 900 + k.r() * 1900, q: 2, gain: 0.5 + 0.9 * k.r(), d: 0.012 + 0.014 * k.r() });
       }
       // A log settles.
       if (k.r() < 0.08) {
         k.tone(0.1, {
-          f: [
-            [0, 240],
-            [0.09, 150],
-          ],
+          f: line(0, 240, 0.09, 150),
           gain: 0.45,
           d: 0.1,
         });
@@ -413,8 +381,8 @@ export const AROUND = {
   },
   kitchen: {
     bed: bed(
-      ['white', 'bandpass', 2900, 0.6, 0.16, [0.6, 0.12]],
-      ['pink', 'bandpass', 520, 1.2, 0.4, [3.1, 0.14]],
+      ['white', 'bandpass', 2700, 0.6, 0.07, [0.6, 0.12]],
+      ['pink', 'bandpass', 520, 1.2, 0.2, [3.1, 0.14]],
     ),
     now(k) {
       const what = k.r();
@@ -423,10 +391,7 @@ export const AROUND = {
         const n = 4 + Math.floor(k.r() * 5);
         for (let i = 0; i < n; i++) {
           k.tone(i * 0.13, {
-            f: [
-              [0, 430],
-              [0.03, 310],
-            ],
+            f: line(0, 430, 0.03, 310),
             gain: 0.4,
             d: 0.04,
           });
@@ -478,10 +443,7 @@ export const AROUND = {
         const f = note(4);
         k.tone(0, {
           type: 'square',
-          f: [
-            [0, f],
-            [0.16, f * 2.1],
-          ],
+          f: line(0, f, 0.16, f * 2.1),
           gain: 0.15,
           a: 0.006,
           hold: 0.06,
@@ -513,7 +475,7 @@ export const AROUND = {
     wide: 0.8,
   },
   office: {
-    bed: bed(['pink', 'bandpass', 380, 0.8, 0.35]),
+    bed: bed(['pink', 'bandpass', 420, 0.8, 0.13]),
     now(k) {
       const what = k.r();
       if (what < 0.55) return typing(k, 5 + Math.floor(k.r() * 9), 0.45) + 0.2 + k.r() * 0.9;
@@ -526,10 +488,7 @@ export const AROUND = {
         for (let i = 0; i < 3; i++) {
           k.puff(i * 0.42, {
             colour: 'pink',
-            f: [
-              [0, 700],
-              [0.3, 1150],
-            ],
+            f: line(0, 700, 0.3, 1150),
             q: 1.8,
             gain: 0.45,
             a: 0.08,
@@ -591,8 +550,8 @@ export const AROUND = {
   },
   station: {
     bed: bed(
-      ['pink', 'bandpass', 560, 0.6, 0.75, [0.19, 0.12]],
-      ['pink', 'bandpass', 1250, 1.2, 0.14, [0.31, 0.2]],
+      ['pink', 'bandpass', 560, 0.6, 0.3, [0.19, 0.12]],
+      ['pink', 'bandpass', 1250, 1.2, 0.07, [0.31, 0.2]],
     ),
     now(k, amount) {
       const what = k.r();

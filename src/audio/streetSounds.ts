@@ -1,10 +1,10 @@
 import { AROUND, type Around, type AroundName } from './streetAmbience';
 import { Kit } from './streetKit';
 import { TRIM } from './streetLevels';
-import { LOOPS, type LoopName, type LoopSound, type Running } from './streetLoops';
+import { LOOPS, type EngineName, type LoopName, type LoopSound, type Running } from './streetLoops';
 import { ONCE, type Once, type OnceName } from './streetOnce';
 
-export type { AroundName, LoopName, OnceName };
+export type { AroundName, EngineName, LoopName, OnceName };
 
 /** Where the street's sounds go: through the game's own sliders (`AudioEngine.bus`). */
 export interface Bus {
@@ -30,6 +30,8 @@ export interface PlayOptions {
   pitch?: number;
   /** How hard, how fast, how full: 0 to 1. */
   how?: number;
+  /** Not at once, but so many seconds from now. */
+  after?: number;
 }
 
 export interface LoopState {
@@ -153,7 +155,15 @@ export class StreetSounds {
     if (!v) return false;
     this.last.set(name, now);
     const nth = (this.played[name] = (this.played[name] ?? 0) + 1);
-    const k = new Kit(m.ctx, v.out, now + 0.006, this.roll, o.pitch ?? 1, clamp(o.how ?? 0), nth);
+    const k = new Kit(
+      m.ctx,
+      v.out,
+      now + 0.006 + (o.after ?? 0),
+      this.roll,
+      o.pitch ?? 1,
+      clamp(o.how ?? 0),
+      nth,
+    );
     sound.make(k);
     v.sources = k.sources;
     v.end = k.end;

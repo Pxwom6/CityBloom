@@ -3,6 +3,39 @@
 Step Inside's sounds: feet, engines, horns, doors, the street near by, rooms, jobs, a zoo and a fair. All made in code
 (`src/audio/street*.ts`), no files, fetched with the street's own late part. **This list is what to call by name.**
 
+## The way in
+
+A part (`src/street/parts.ts`) has them as `street.sounds`; from anywhere else, `game.street?.sounds`:
+
+```ts
+sounds.play('coins'); // the player's own: heard as it is
+sounds.play('hornBus', { at: bus, gain: 0.8 }); // somewhere: quieter the farther off, on the left or the right
+sounds.play('wellDone', { after: 0.4 }); // in a moment
+sounds.play('stepWood', { how: 1 }); // how: gently 0, hard or fast or full 1
+sounds.play('duck', { pitch: 0.35 }); // lower and slower: a giant's; 1.4 is a baby's
+
+const hose = sounds.loop('hose'); // goes on until it is stopped
+hose.set({ n: 0.6, at: { x, z } }); // every frame if you like: what changes glides
+hose.stop();
+
+sounds.ambience('kitchen', 1); // 0 to 1; it gets there in a second and stays until it is set again
+sounds.ambience('fire', 0.8, { x, z }); // from one place
+sounds.indoors = 1; // shut in a room: the street is hardly heard, and rain is on the roof
+```
+
+- `at` is anything with `x` and `z` (the city's metres). Left out, it is the player's own, and the last to make way.
+- **At most 16 voices and 4 beds at once, the nearest first** (`MOST`). `play` says whether it is heard (false: too far
+  off, no room, the sound is off). A loop that finds no room waits and comes in when there is some: keep its handle and go
+  on setting it. A loop at `n` 0 that would be silent takes no place.
+- **Leaving the street stops everything**; nothing needs stopping on the way up.
+- The volume sliders and the mute hold for all of it: `play` and `loop` are Effects, `ambience` is Ambience. An iPhone's
+  ringer switch silences it as it does the rest of the game, which somebody in class is glad of, so it is left alone.
+- `sounds.play('horn')`, `'step'`, `'door'` and the other `StreetEvent`s are the street telling what the player did, and
+  `sounds.motor(speed, go, model)` is what they drive: `voiceOf(model)` (`src/street/sound.ts`) picks its engine and horn by
+  its name (`taxi`, `fire`, `bus`, `tram`, `boat`, `scoot`, `van`).
+- Somewhere other than the street (a fair seen from above): `new StreetSounds(() => game.audio?.bus() ?? null)`, then
+  `listen(x, z, yaw)` and `tick()` every frame and `dispose()` at the end. Load it late: it is no part of the first download.
+
 ## Once (`play`)
 
 | Name | When |
@@ -23,6 +56,7 @@ Step Inside's sounds: feet, engines, horns, doors, the street near by, rooms, jo
 | `wave` | Somebody says hello without words (the player waves, or is waved to) |
 | `hup` | Somebody hops out of the way |
 | `hail` | A whistle for a taxi: a fare is waiting |
+| `camera` | A picture is taken |
 | `coins` | Money (`how`: a few to a lot) |
 | `parcel` | A parcel picked up or handed over |
 | `countTick`, `countGo` | Three, two, one; go |
@@ -56,3 +90,21 @@ Step Inside's sounds: feet, engines, horns, doors, the street near by, rooms, jo
 | `works` | Building works: hammers, a saw, somebody whistling |
 | `fire` | A fire in a hearth |
 | `kitchen` `arcade` `office` `school` `station` | In such a room |
+
+The street sets the first nine for itself four times a second, from what is near (`src/street/ear.ts`), and cars going by,
+a siren and sliding tyres too. A room sets its own.
+
+## How they are made
+
+| File in `src/audio/` | What it is |
+| --- | --- |
+| `streetSounds.ts` | The way in, and the sixteen voices |
+| `streetKit.ts` | What a recipe is made of: a note, a puff of noise, a bell, a toy's voice, people talking without words |
+| `streetOnce.ts`, `streetAnimals.ts`, `streetLoops.ts`, `streetAmbience.ts` | The recipes |
+| `streetLevels.ts` | How far each is turned down: measured, never guessed |
+| `streetCheck.ts` | Renders and measures them without a loudspeaker (tests and tools only) |
+
+`node scripts/dev/streetaudio.mjs` renders every one and prints its peak, its loudness as an ear weighs it, the same through
+a phone's speaker (nothing under 350 Hz), how much of it grates, and its cost; `--sheet out.png` draws them, `--wav dir`
+writes them out to be listened to, `--set` writes the levels, `--webkit` does it in Safari's engine. After changing a
+recipe: `--set`, then look at the sheet.

@@ -1,194 +1,184 @@
-import { burst, tone } from '../audio/synth';
+import type {
+  AroundName,
+  EngineName,
+  Loop,
+  LoopName,
+  LoopState,
+  OnceName,
+  PlayOptions,
+  Spot,
+} from '../audio/streetSounds';
+import { StreetSounds, type Bus } from '../audio/streetSounds';
 import type { StreetEvent } from './street';
 
-/** What is underfoot, or under the wheels. */
-export type Under = 'stone' | 'grass' | 'sand' | 'snow' | 'wood';
+export type { Bus };
 
-/** Where sounds go: the game's own effects bus, when there is one and it isn't muted. */
-export interface Bus {
-  ctx: AudioContext;
-  out: AudioNode;
+/** What is underfoot, or under the wheels. */
+export type Under = 'stone' | 'grass' | 'sand' | 'snow' | 'wood' | 'water';
+
+const STEPS: Record<Under, OnceName> = {
+  stone: 'stepStone',
+  grass: 'stepGrass',
+  sand: 'stepSand',
+  snow: 'stepSnow',
+  wood: 'stepWood',
+  water: 'stepWater',
+};
+
+/** What each thing to drive sounds like, by the first of these its name has in it; anything else is a car. */
+const VOICES: readonly (readonly [RegExp, EngineName, OnceName])[] = [
+  [/taxi/, 'engineTaxi', 'hornTaxi'],
+  [/fire/, 'engineFire', 'hornFire'],
+  [/bus|coach/, 'engineBus', 'hornBus'],
+  [/tram/, 'engineTram', 'hornTram'],
+  [/boat|ferry|dinghy|launch/, 'engineBoat', 'hornBoat'],
+  [/scoot|moped|motorbike/, 'engineScooter', 'hornScooter'],
+  [/van|truck|lorry|ambulance|ice/, 'engineVan', 'hornVan'],
+];
+
+/** The engine and the horn of whatever the player drives. */
+export function voiceOf(model: string): { engine: EngineName; horn: OnceName } {
+  const v = VOICES.find(([is]) => is.test(model.toLowerCase()));
+  return v ? { engine: v[1], horn: v[2] } : { engine: 'engineCar', horn: 'hornCar' };
 }
 
-/** The street's own sounds, made as all the game's are: a few notes and a puff of noise each. */
+/** What happens to the player, told from the names of sounds (some are both: `jump`, `bump`). */
+const EVENTS: Record<StreetEvent, true> = {
+  step: true,
+  jump: true,
+  land: true,
+  hop: true,
+  hopped: true,
+  door: true,
+  bump: true,
+  horn: true,
+  answer: true,
+  wave: true,
+  call: true,
+  photo: true,
+  down: true,
+  up: true,
+};
+
+/**
+ * The street's sounds as the street has them. `play` takes what happened to the player (`StreetEvent`, as `street.ts`
+ * tells it) or any sound by its name (docs/plans/street-sounds.md); `motor` is what they drive; `loop` and `ambience` are
+ * `StreetSounds`' own.
+ */
 export class StreetSound {
-  private engine: { stop(): void; set(v: number, go: boolean): void } | null = null;
-  private left = false;
+  readonly all: StreetSounds;
+  private engine: Loop | null = null;
+  private model = 'sedan';
+  private driving: string | null = null;
+  /** They are in the air on their way into a car: the next door is its shutting. */
+  private hopping = false;
 
-  constructor(private readonly bus: () => Bus | null) {}
+  constructor(bus: () => Bus | null) {
+    this.all = new StreetSounds(bus);
+  }
 
-  play(what: StreetEvent, how = 0, under: Under = 'stone'): void {
-    const b = this.bus();
-    if (!b) return;
-    const { ctx, out } = b;
-    const t = ctx.currentTime + 0.005;
+  /** What happened to the player: how hard, or how many; and what is underfoot. */
+  play(what: StreetEvent, how?: number, under?: Under): void;
+  /** A sound by its name. */
+  play(name: OnceName, o?: PlayOptions): void;
+  play(what: StreetEvent | OnceName, how: number | PlayOptions = 0, under: Under = 'stone'): void {
+    if (typeof how === 'object') this.all.play(what as OnceName, how);
+    else if (what in EVENTS) this.event(what as StreetEvent, how, under);
+    else this.all.play(what as OnceName);
+  }
+
+  loop(name: LoopName, o?: LoopState): Loop {
+    return this.all.loop(name, o);
+  }
+
+  ambience(kind: AroundName, amount: number, at?: Spot): void {
+    this.all.ambience(kind, amount, at);
+  }
+
+  /** 0 out in the street, 1 shut in a room. */
+  set indoors(share: number) {
+    this.all.indoors = Math.max(0, Math.min(1, share));
+  }
+
+  get indoors(): number {
+    return this.all.indoors;
+  }
+
+  /** The motor of what they are in, its speed (m/s) and whether the pedal is down; null when they are on foot. */
+  motor(speed: number | null, go: boolean, model = this.model): void {
+    if (speed === null) {
+      this.engine?.stop();
+      this.engine = this.driving = null;
+      return;
+    }
+    if (this.driving !== model) {
+      this.engine?.stop();
+      this.engine = this.all.loop(voiceOf(model).engine);
+      this.driving = this.model = model;
+    }
+    this.engine!.set({ n: Math.abs(speed), load: go ? 1 : 0 });
+  }
+
+  private event(what: StreetEvent, how: number, under: Under): void {
+    const { all } = this;
     switch (what) {
       case 'step': {
-        this.left = !this.left;
-        const loud = 0.055 + Math.min(0.05, how * 0.009);
-        const lift = this.left ? 1 : 1.09;
-        if (under === 'stone')
-          burst(ctx, out, t, { f0: 1500 * lift, f1: 700, q: 0.9, gain: loud, dur: 0.045 });
-        else if (under === 'wood')
-          tone(ctx, out, t, { type: 'triangle', f0: 170 * lift, f1: 120, gain: loud * 2.4, dur: 0.07 });
-        else if (under === 'snow')
-          burst(ctx, out, t, { colour: 'pink', f0: 2600, f1: 1300, q: 0.7, gain: loud * 1.5, dur: 0.11 });
-        else
-          burst(ctx, out, t, {
-            colour: 'pink',
-            f0: under === 'sand' ? 900 : 620 * lift,
-            q: 0.6,
-            gain: loud * 1.6,
-            dur: 0.09,
-          });
+        // (2.6 m/s is a walk, 5.6 a run.)
+        const quick = Math.max(0, Math.min(1, (how - 2.6) / 3));
+        all.play(STEPS[under], { how: quick, gain: 0.62 + 0.38 * quick });
         break;
       }
       case 'jump':
-        tone(ctx, out, t, { type: 'triangle', f0: 260, f1: 520, gain: 0.05, dur: 0.12 });
+        all.play('jump');
         break;
       case 'land':
-        burst(ctx, out, t, {
-          colour: 'brown',
-          filter: 'lowpass',
-          f0: 500,
-          gain: 0.12 + how * 0.02,
-          dur: 0.1,
-        });
+        all.play('land', { how: how / 8, gain: 0.6 + Math.min(0.4, how / 14) });
+        all.play(STEPS[under], { how: 1 });
         break;
       case 'hop':
-        tone(ctx, out, t, { type: 'triangle', f0: 300, f1: 760, gain: 0.07, dur: 0.24 });
+        this.hopping = true;
+        all.play('carOpen');
+        all.play('jump', { after: 0.09, gain: 0.7 });
         break;
       case 'door':
-        burst(ctx, out, t, { colour: 'brown', filter: 'lowpass', f0: 380, gain: 0.34, dur: 0.1 });
-        burst(ctx, out, t + 0.035, { f0: 1900, q: 2, gain: 0.07, dur: 0.03 });
+        if (!this.hopping) all.play('carOpen');
+        all.play('carShut', { after: this.hopping ? 0 : 0.24 });
+        this.hopping = false;
         break;
       case 'bump':
-        burst(ctx, out, t, {
-          colour: 'brown',
-          filter: 'lowpass',
-          f0: 420,
-          gain: Math.min(0.42, 0.1 + how * 0.022),
-          dur: 0.16,
-        });
-        tone(ctx, out, t, {
-          type: 'triangle',
-          f0: 190,
-          f1: 120,
-          gain: Math.min(0.2, 0.04 + how * 0.012),
-          dur: 0.14,
-        });
+        all.play('bump', { how: how / 14, gain: 0.55 + Math.min(0.45, how / 24) });
         break;
       case 'horn':
-        this.meep(b, t, 1, 0.11);
-        break;
-      case 'answer':
-        // Each car has a voice of its own, and takes a moment to think of it.
-        this.meep(b, t + 0.45 + (how % 5) * 0.07, 0.72 + ((how * 0.618) % 1) * 0.6, 0.05);
+        all.play(voiceOf(this.model).horn);
         break;
       case 'hopped':
-        tone(ctx, out, t, { type: 'sine', f0: 560, f1: 980, gain: 0.05, dur: 0.13 });
+        for (let k = 0; k < Math.min(3, how); k++)
+          all.play('hup', { pitch: 0.85 + 0.45 * Math.random(), gain: 0.8, after: k * 0.14 });
         break;
       case 'wave':
-        for (let k = 0; k < Math.min(3, how); k++)
-          tone(ctx, out, t + 0.3 + k * 0.13, {
-            type: 'sine',
-            f0: 620 + k * 110,
-            f1: 780 + k * 110,
-            gain: 0.04,
-            dur: 0.1,
-          });
+        all.play('wave');
+        // Those who wave back say so too.
+        for (let k = 0; k < Math.min(2, how); k++)
+          all.play('wave', { pitch: 0.75 + 0.6 * Math.random(), gain: 0.55, after: 0.65 + k * 0.38 });
         break;
       case 'call':
-        tone(ctx, out, t, { type: 'sine', f0: 1300, f1: 420, gain: 0.06, dur: 0.38 });
-        for (const [d, g] of [
-          [0.41, 0.3],
-          [0.68, 0.14],
-        ] as const)
-          burst(ctx, out, t + d, { colour: 'brown', filter: 'lowpass', f0: 420, gain: g, dur: 0.13 });
+        all.play('carDrop');
         break;
       case 'photo':
-        burst(ctx, out, t, { f0: 3200, q: 1.5, gain: 0.09, dur: 0.03 });
-        burst(ctx, out, t + 0.09, { f0: 2300, q: 1.5, gain: 0.08, dur: 0.04 });
+        all.play('camera');
         break;
-      case 'down':
       case 'up':
+        all.rest();
+        break;
+      case 'answer':
+      case 'down':
+        // (`ear.ts` knows where the car that answers is.)
         break;
     }
-  }
-
-  private meep(b: Bus, t: number, pitch: number, gain: number): void {
-    for (const f of [392, 494])
-      tone(b.ctx, b.out, t, {
-        type: 'square',
-        f0: f * pitch,
-        gain: gain * 0.5,
-        attack: 0.012,
-        dur: 0.26,
-        lp: 1900,
-      });
-  }
-
-  /** The motor of the car they are in: a hum that climbs through its gears; null when there is none. */
-  motor(speed: number | null, go: boolean): void {
-    if (speed === null) {
-      this.engine?.stop();
-      this.engine = null;
-      return;
-    }
-    this.engine ??= this.start();
-    this.engine?.set(Math.abs(speed), go);
-  }
-
-  private start(): { stop(): void; set(v: number, go: boolean): void } | null {
-    const b = this.bus();
-    if (!b) return null;
-    const { ctx, out } = b;
-    const low = ctx.createOscillator();
-    const high = ctx.createOscillator();
-    low.type = 'triangle';
-    high.type = 'sawtooth';
-    const mix = ctx.createGain();
-    mix.gain.value = 0.28;
-    const soft = ctx.createBiquadFilter();
-    soft.type = 'lowpass';
-    soft.frequency.value = 420;
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    low.connect(soft);
-    high.connect(mix).connect(soft);
-    soft.connect(gain).connect(out);
-    low.start();
-    high.start();
-    let load = 0;
-    return {
-      set: (v, go) => {
-        const t = ctx.currentTime;
-        load += ((go ? 1 : 0) - load) * 0.12;
-        // Three gears: up through each, a drop between them.
-        const gear = v < 7 ? 0 : v < 15 ? 1 : 2;
-        const [from, to] = [
-          [0, 7],
-          [7, 15],
-          [15, 34],
-        ][gear]!;
-        const rev = Math.min(1, (v - from!) / (to! - from!));
-        const f = 46 + gear * 7 + rev * (gear ? 40 : 52);
-        low.frequency.setTargetAtTime(f, t, 0.05);
-        high.frequency.setTargetAtTime(f * 2.01, t, 0.05);
-        soft.frequency.setTargetAtTime(300 + rev * 420 + load * 260, t, 0.08);
-        gain.gain.setTargetAtTime(0.05 + 0.05 * load + 0.02 * rev, t, 0.08);
-      },
-      stop: () => {
-        const t = ctx.currentTime;
-        gain.gain.setTargetAtTime(0, t, 0.09);
-        low.stop(t + 0.6);
-        high.stop(t + 0.6);
-        setTimeout(() => gain.disconnect(), 900);
-      },
-    };
   }
 
   dispose(): void {
     this.motor(null, false);
+    this.all.dispose();
   }
 }

@@ -1,4 +1,4 @@
-import { BAR, Kit, lazy, semis, waveOf } from './streetKit';
+import { BAR, Kit, lazy, semis, waveOf, line } from './streetKit';
 import { noise, type NoiseColour } from './synth';
 
 /** What a sound that goes on is given to play with. */
@@ -282,10 +282,7 @@ function motor(m: Motor): (k: LoopKit) => Running {
               for (const late of [0, clamp(2.2 / fast, 0.05, 0.3)]) {
                 const c = new Kit(ctx, k.out, Math.max(ctx.currentTime, at + late), k.r);
                 c.tone(0, {
-                  f: [
-                    [0, 330],
-                    [0.05, 210],
-                  ],
+                  f: line(0, 330, 0.05, 210),
                   gain: 0.4,
                   d: 0.06,
                 });
@@ -586,7 +583,7 @@ export const LOOPS = {
         q: 0.6,
         loud: (n) => 0.9 * Math.pow(clamp(n / 16, 0, 1.5), 1.1),
       },
-      hum: { f: (n) => 62 + 3.4 * n, loud: (n) => 0.16 * clamp(n / 6), lp: 620 },
+      hum: { f: (n) => 62 + 3.4 * n, loud: (n) => 0.09 * clamp(n / 6), lp: 700 },
     }),
     near: 7,
     n0: 0,
@@ -679,7 +676,7 @@ export const LOOPS = {
       const hum = d.osc('sawtooth', 70);
       const g = d.gain(0);
       hum
-        .connect(d.filter('lowpass', 520, 0.8))
+        .connect(d.filter('bandpass', 420, 0.8))
         .connect(g)
         .connect(k.out);
       let v = 0;
@@ -692,7 +689,7 @@ export const LOOPS = {
           v = Math.abs(n);
           over = pitch;
           d.to(hum.frequency, (62 + 9 * v) * pitch);
-          d.to(g.gain, 0.22 * clamp(v / 1.5));
+          d.to(g.gain, 0.09 * clamp(v / 1.5));
         },
         tick(until) {
           if (v < 0.1) {
@@ -706,10 +703,7 @@ export const LOOPS = {
             const f = (nth++ % 2 ? 760 : 700) * c.about(1, 0.02);
             c.bell(0, f, 0.4, 0.07, [[2.76, 0.3]]);
             c.tone(0, {
-              f: [
-                [0, 300],
-                [0.04, 200],
-              ],
+              f: line(0, 300, 0.04, 200),
               gain: 0.5,
               d: 0.05,
             });

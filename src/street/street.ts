@@ -108,7 +108,7 @@ export class Street implements StreetHost {
   private lookedFor = 0;
   /** When they last took a picture (page clock, ms): the view blinks. */
   flash = -Infinity;
-  private readonly sounds: StreetSound;
+  readonly sounds: StreetSound;
   private readonly puffs = new Puffs();
   private under: Under = 'stone';
   private dust = 0;
@@ -229,7 +229,7 @@ export class Street implements StreetHost {
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
-      this.sounds.motor(b.v, ask.go > 0.1);
+      this.sounds.motor(b.v, ask.go > 0.1, this.car.model);
       const quick = Math.abs(b.v);
       if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
         this.dust = 0;
@@ -273,6 +273,7 @@ export class Street implements StreetHost {
   private underfoot(): Under {
     const { world, renderer } = this.game;
     const { x, y, z } = this.self;
+    if (y < -0.05) return 'water';
     if (y > world.ground.h(x, z) + 0.45 && world.ground.h(x, z) < 0.4) return 'wood';
     if (renderer.weather.look.snow > 0.35) return 'snow';
     if (renderer.roads.onRoad(x, z, 3)) return 'stone';

@@ -5,7 +5,8 @@ import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
 import type { CityPlace } from './cityPlace';
 import type { StreetSelf } from './self';
-import type { Bus } from './sound';
+import { ear } from './ear';
+import type { Bus, StreetSound } from './sound';
 import type { StreetEvent } from './street';
 
 /**
@@ -51,11 +52,13 @@ export interface StreetHost {
   board(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
   inTheWay(body: Stranger & { y: number }): () => void;
-  /** Where to play a sound, or null (muted, or nothing touched yet). */
+  /** The street's sounds, by name: `sounds.play('coins')` (docs/plans/street-sounds.md). */
+  readonly sounds: StreetSound;
+  /** Where to play a sound of your own making, or null (muted, or nothing touched yet). */
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [];
+export const PARTS: MakePart[] = [ear];

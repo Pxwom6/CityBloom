@@ -901,7 +901,7 @@ const room: RoomRecipe = {
     { p: 'in_clocktower_cuckoo', wall: ['left', -1.75, 2.6] },
     { p: 'in_clocktower_weights', at: [4.35, 0, 0.35], deg: -62, o: { drop: 3.9 } },
     { p: 'in_clocktower_lantern', at: [-4.9, 0, -2.9], o: { drop: 2.2 } },
-    { p: 'in_clocktower_lantern', at: [1.3, 0, -1.9], o: { drop: 2.2 } },
+    { p: 'in_clocktower_lantern', at: [0.9, 0, -2.7], o: { drop: 2.3 } },
     { p: 'in_rug', at: [3.0, 0, -2.0], o: { w: 2.3, d: 2.3, round: true, a: 'navy', b: 'ivory' } },
     { p: 'in_armchair', at: [3.35, 0, -1.85], deg: 24, o: { skin: 'verdigris', pillow: 'tomato' } },
     { p: 'in_side_table', at: [2.35, 0, -1.55], o: { on: 'lamp' } },

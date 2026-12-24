@@ -89,6 +89,40 @@ describe('raids (M35)', () => {
     expect(sim.state.roadDamage.size).toBe(0);
   });
 
+  it('the units fighting for the city can’t be sent off with a force till the battle is over', () => {
+    const { sim } = raidTown();
+    const w = sim.state.war!;
+    const [from, to] = sim.state.region.neighbours.filter((n) => n.rival);
+    sim.dispatch({
+      type: 'cheat',
+      cheat: 'raidIn',
+      hours: 0,
+      neighbour: from!.id,
+      units: Array(12).fill('tank'),
+    });
+    const ids = w.battle!.input.layout.defenders.map((u) => u.id);
+    expect(ids.length).toBeGreaterThan(0);
+    const send = (units: number[]) =>
+      sim.dispatch({
+        type: 'sendForce',
+        units,
+        to: to!.id,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      });
+    for (const id of ids) {
+      const r = send([id]);
+      expect(r.ok).toBe(false);
+      if (!r.ok)
+        expect(r.reason).toBe('The infantry squad is fighting for the city: send it when the battle is over');
+    }
+    // One that joined the forces since isn't in the battle, and may go.
+    const fresh = sim.state.nextId++;
+    w.units.set(fresh, { id: fresh, kind: 'infantry', base: 0, hp: 1, born: sim.state.tick });
+    expect(send([fresh]).ok).toBe(true);
+  });
+
   it('a city saved in the middle of a battle plays on exactly as if it never stopped', () => {
     const { sim } = raidTown();
     // A raid big enough to be fought a while (every neighbour well armed).

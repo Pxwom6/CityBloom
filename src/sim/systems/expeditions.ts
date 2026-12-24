@@ -201,6 +201,10 @@ function forceRefusal(
     const u = w.units.get(id);
     if (!u) return 'A unit isn’t in the city’s forces';
     if (u.away) return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is away already`;
+    // A battle's picture of the city is fixed when it starts: one that left would fight on there, and
+    // never be lost (a unit isn't sold meanwhile for the same reason).
+    if (w.battle?.input.layout.defenders.some((x) => x.id === id))
+      return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is fighting for the city: send it when the battle is over`;
     if (u.hp < 0.5) return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is still being repaired`;
     const d = UNIT.get(u.kind)!;
     if (!ROUTE_DOMAINS[route].includes(d.domain))

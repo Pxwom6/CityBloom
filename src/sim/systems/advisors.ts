@@ -254,7 +254,7 @@ export function advise(sim: Sim): Advice[] {
 
   // Finance.
   const e = s.economy;
-  const rates = monthlyRates(sim);
+  const rates = monthlyRates(sim, sim.figures);
   const net = Object.values(rates).reduce((a, b) => a + b, 0);
   if (e.bankrupt)
     out.push({ advisor: 'finance', severity: 3, title: 'Bankrupt', text: 'The city ran out of money.' });

@@ -241,11 +241,13 @@ export function districtFigures(sim: Sim): Map<number, DistrictFigures> {
     if (b.state !== BState.Active) continue;
     const f = get(districtAt(cells, b.x, b.z));
     f.buildings++;
+    // (Not from the middle of a matching round, when every works stands empty.)
+    const { pop, seekers } = sim.figures(b);
     if (b.zone === ZONE_R) {
-      f.population += b.pop;
-      f.workers += b.seekers;
-      f.hsum += b.happiness * b.pop;
-    } else f.jobs += b.pop;
+      f.population += pop;
+      f.workers += seekers;
+      f.hsum += b.happiness * pop;
+    } else f.jobs += pop;
   }
   const res = new Map<number, DistrictFigures>();
   for (const [id, f] of [...out].sort((a, b) => a[0] - b[0]))

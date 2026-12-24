@@ -82,9 +82,11 @@ export function monthFigures(sim: Sim): number[] {
     residents += b.pop;
     air += fieldAt(s.airPollution, b.x, b.z) * b.pop;
     crime += fieldAt(s.crime, b.x, b.z) * b.pop;
-    if (b.employed > 0) {
-      commuters += b.employed;
-      commute += b.commute * b.employed;
+    // (A scenario's goals ask for these at any minute.)
+    const at = sim.figures(b);
+    if (at.employed > 0) {
+      commuters += at.employed;
+      commute += at.commute * at.employed;
     }
   }
   // The month's ledger: income leaves out borrowing (loans taken, war bonds sold), capital coming

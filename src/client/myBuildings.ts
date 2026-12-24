@@ -54,9 +54,11 @@ export const REGION_MODEL_CHARS = 3_000_000;
 /**
  * Friends' models kept on this device (M46): at most this many and this many bytes; past either, the
  * ones added longest ago go first (never one the open city wears). A save's models are checked for at
- * most `adoptMs` in all.
+ * most `adoptMs` in all. `worn`: with so many different ones of friends' standing in the open city, no more are asked
+ * for: a building from the builder is a few letters to send and near a megabyte to draw, so a page that made up
+ * hundreds would fill every phone in the room.
  */
-export const FRIENDS_KEPT = { count: 48, bytes: 24 * 1_048_576, adoptMs: 60_000 } as const;
+export const FRIENDS_KEPT = { count: 48, bytes: 24 * 1_048_576, adoptMs: 60_000, worn: 120 } as const;
 
 /** What a save brought that isn't here: at most so many letters of it are held on to, to be saved again. */
 const BROUGHT_CHARS = 8_000_000;

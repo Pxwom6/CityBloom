@@ -4,6 +4,7 @@ import {
   ROAD_RULES,
   ROAD_TYPES,
   isRail,
+  levelCrossing,
   roadClass,
   roadHalfWidth,
   type RoadTypeId,
@@ -29,7 +30,7 @@ import type { Sim } from '../sim';
 import { applyRoadPlan, planRoad, type RoadPlan } from '../world/roadPlanner';
 import { planEarthworks, reshapeGround, settledHeight, type EarthPlan } from '../world/earthworks';
 import { gradeProfile, profileAt, type GradeLimit } from '../world/grading';
-import { deckAt, deckProfile } from '../world/bridge';
+import { BRIDGE, deckAt, deckProfile } from '../world/bridge';
 import { lifeForbids } from '../systems/scenario';
 import { removeStop } from '../systems/transit';
 import { JUNCTION, TRAM } from '../../data/balance';
@@ -103,6 +104,10 @@ export function buildRoad(
   if (!asItWas) {
     const civic = civicInTheWay(sim, plan);
     if (civic) return fail('A civic building is in the way', { at: civic, info: preview });
+    for (const p of plan.pieces)
+      for (const e of [p.ea, p.eb])
+        if (e.kind === 'node' && ringTooSmall(sim, e.id, road))
+          return fail(ringRefusal(road), { at: { x: e.x, z: e.z }, info: preview });
   }
   if (dryRun) return ok(plan.cost, { info: preview });
   // Railways run both ways (M20).
@@ -191,9 +196,17 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
   const at = curve.pointAt(len / 2);
   // (A weekly challenge from before week 56 keeps the rules its runs were recorded by.)
   const asItWas = !!lifeForbids(sim);
+  // What the road tool won't build is no upgrade either. (Roads that are so already stay as they are.)
+  const not = asItWas ? null : wontTake(sim, segId, road);
+  if (not) return not;
+  // Over water, or on a viaduct, both types cost as much more a metre as when they are built there.
+  const raised = asItWas ? 0 : (sim.deck(segId)?.overWater ?? 0);
   const cost = Math.max(
     0,
-    Math.round(len * (ROAD_TYPES[road].costPerMetre - ROAD_TYPES[seg.type].costPerMetre)),
+    Math.round(
+      (len + raised * (BRIDGE.costFactor - 1)) *
+        (ROAD_TYPES[road].costPerMetre - ROAD_TYPES[seg.type].costPerMetre),
+    ),
   );
   if (cost > s.treasury && !s.options.sandbox) return fail('Not enough money', { at });
   // Room for the new width, if it is any wider: other roads (not joined at the ends) and civic buildings.
@@ -254,6 +267,39 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
   sim.markNetworkChanged();
   return ok(total, { info });
 }
+
+/** Why a road can't become a `road` where it is: the rules the road tool builds by, in its words. */
+function wontTake(sim: Sim, segId: number, road: RoadTypeId): CommandResult | null {
+  const seg = sim.net.segment(segId);
+  const curve = sim.net.curve(segId);
+  if (road === 'dirt' && sim.deck(segId))
+    return fail(
+      seg.deck
+        ? "Dirt roads can't go on a viaduct: use a street or wider"
+        : "Dirt roads can't cross water: use a street or wider",
+      { at: curve.pointAt(curve.length / 2) },
+    );
+  for (const id of [seg.a, seg.b]) {
+    const n = sim.net.node(id);
+    const at = { x: n.x, z: n.z };
+    if (!levelCrossing(road) && sim.net.segmentsAt(id).some((x) => isRail(sim.net.segment(x).type)))
+      return fail(
+        `${capital(articled(ROAD_TYPES[road].name))} can't cross a railway on the level: build it as a new road, and it passes over`,
+        { at },
+      );
+    if (ringTooSmall(sim, id, road)) return fail(ringRefusal(road), { at });
+  }
+  return null;
+}
+
+/** Is there a roundabout at `node` smaller than the smallest a road this wide may meet (`placeRoundabout`)? */
+function ringTooSmall(sim: Sim, node: number, road: RoadTypeId): boolean {
+  const r = sim.net.node(node).roundabout;
+  return !!r && r < ringSizes(road).mini;
+}
+
+const ringRefusal = (road: RoadTypeId) =>
+  `The roundabout here is too small for ${articled(ROAD_TYPES[road].name)}: take it out first`;
 
 /** The least a road that passes over another may stand above it once either is widened (its deck and a lorry), metres. */
 const HEADROOM = GRADE_SEP.clearance - 1.5;
@@ -410,6 +456,8 @@ function regrade(
 function articled(name: string): string {
   return /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
 }
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 export function bulldoze(sim: Sim, target: BulldozeTarget, dryRun: boolean): CommandResult {
   if (target.kind === 'segment') {

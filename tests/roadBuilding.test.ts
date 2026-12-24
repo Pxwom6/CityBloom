@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { CIVIC } from '../src/data/civic';
-import { roadHalfWidth, type RoadTypeId } from '../src/data/roads';
+import { ROAD_TYPES, roadHalfWidth, type RoadTypeId } from '../src/data/roads';
 import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../src/data/world';
 import type { CommandResult } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
@@ -194,6 +194,8 @@ describe('roads beside the water', () => {
 describe('changing a road to another type', () => {
   const change = (sim: Sim, seg: number, road: RoadTypeId) =>
     sim.dispatch({ type: 'upgradeRoad', seg, road });
+  /** A lake 100 m across between two shores a metre up. */
+  const lake = () => cityOn((x) => (x > 600 && x < 700 ? -6 : 1));
 
   it('a street under a city highway takes any width there is room for, and the highway stays clear of it', () => {
     for (const to of ['avenue', 'boulevard', 'dirt'] as const) {
@@ -232,5 +234,62 @@ describe('changing a road to another type', () => {
     built(lay(sim, 'street', at(500, 415), at(800, 415)));
     expect(why(change(sim, street!, 'boulevard'))).toBe('Not enough room to widen here');
     expect(why(change(sim, street!, 'dirt'))).toBe('built');
+  });
+
+  it('a wider bridge costs what it costs to build, over the water too', () => {
+    const pts = [at(500, 400), at(800, 400)] as const;
+    const cost = (r: CommandResult) => (built(r), r.ok ? r.cost : 0);
+    const once = cost(lay(lake(), 'avenue', ...pts));
+    const sim = lake();
+    const street = lay(sim, 'street', ...pts);
+    const more = change(sim, built(street)[0]!, 'avenue');
+    expect(cost(street) + cost(more)).toBe(once);
+    // (No money back for a narrower one, as ever.)
+    expect(cost(change(sim, built(street)[0]!, 'street'))).toBe(0);
+  });
+
+  it('it can’t become what the road tool won’t build: dirt over water, a boulevard over the rails', () => {
+    const sim = lake();
+    const [bridge] = built(lay(sim, 'street', at(500, 400), at(800, 400)));
+    expect(why(change(sim, bridge!, 'dirt'))).toBe("Dirt roads can't cross water: use a street or wider");
+    const flat = cityOn(() => 6);
+    built(lay(flat, 'rail', at(500, 400), at(880, 400)));
+    const halves = built(lay(flat, 'street', at(700, 250), at(700, 550)));
+    expect(halves.length).toBe(2);
+    expect(why(change(flat, halves[0]!, 'boulevard'))).toMatch(
+      /^A boulevard can't cross a railway on the level/,
+    );
+    expect(why(change(flat, halves[0]!, 'avenue'))).toBe('built');
+  });
+
+  it('nor run over a roundabout too small for it, and neither does a new road', () => {
+    const sim = cityOn(() => 6);
+    const arms = [
+      ...built(lay(sim, 'street', at(500, 400), at(800, 400))),
+      ...built(lay(sim, 'street', at(650, 400), at(650, 550))),
+    ];
+    const node = [...sim.state.net.nodes.values()].find((n) => Math.hypot(n.x - 650, n.z - 400) < 1)!.id;
+    built(sim.dispatch({ type: 'roundabout', node, radius: 6 }));
+    const arm = arms.find((id) => sim.state.net.segments.has(id))!;
+    const small = 'The roundabout here is too small for a boulevard: take it out first';
+    expect(why(change(sim, arm, 'boulevard'))).toBe(small);
+    expect(why(lay(sim, 'boulevard', at(650, 400), at(650, 250)))).toBe(small);
+    expect(why(lay(sim, 'street', at(650, 400), at(650, 250)))).toBe('built');
+    expect(why(change(sim, arm, 'dirt'))).toBe('built');
+    // Taken out and asked for again, the ring is as big as the road needs.
+    expect(sim.dispatch({ type: 'removeRoundabout', node }).ok).toBe(true);
+    expect(why(change(sim, sim.net.segmentsAt(node)[0]!, 'boulevard'))).toBe('built');
+    expect(why(sim.dispatch({ type: 'roundabout', node, radius: 6 }))).toBe('built');
+    expect(sim.net.node(node).roundabout).toBe(13);
+  });
+
+  it('a weekly challenge from before keeps the old rules and prices', () => {
+    const sim = inOldChallenge(lake());
+    const street = lay(sim, 'street', at(500, 400), at(800, 400));
+    const more = sim.preview({ type: 'upgradeRoad', seg: built(street)[0]!, road: 'avenue' });
+    expect(more.ok && more.cost).toBe(
+      Math.round(300 * (ROAD_TYPES.avenue.costPerMetre - ROAD_TYPES.street.costPerMetre)),
+    );
+    expect(why(change(sim, built(street)[0]!, 'dirt'))).toBe('built');
   });
 });

@@ -145,6 +145,30 @@ export const rooftops = piece({
           facing(t, [v(a, low(a), z), v(b, low(b), z), v(b, top(b), z), v(a, top(a), z)], [0, 0, -1]);
       }
     };
+    // The far ones first: they are tall enough to be all there is to see.
+    m.part(
+      'periwinkle',
+      (t) => {
+        roof(t, -r, -r * 0.3, 0.5 * r, 0.114);
+        roof(t, -r * 0.36, r * 0.3, 0.4 * r, 0.112);
+        roof(t, r * 0.22, r, 0.56 * r, 0.114);
+      },
+      flat,
+    );
+    m.part(
+      'butter',
+      (t) => {
+        for (const [x, y] of [
+          [-0.62, 0.12],
+          [-0.12, 0.06],
+          [0.08, 0.06],
+          [0.5, 0.16],
+          [0.68, 0.16],
+        ] as const)
+          box(t, x * r - 0.022, x * r + 0.022, y * r - 0.034, y * r + 0.034, 0.104, 0.11, ['z+']);
+      },
+      { ...flat, glow: 0.7 },
+    );
     m.part(
       'dusk',
       (t) => {

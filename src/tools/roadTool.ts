@@ -2,7 +2,7 @@ import { nextStroke } from './strokes';
 import { JUNCTION, TRAM } from '../data/balance';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
-import { compass, mid, type Vec2 } from '../sim/geom';
+import { compass, Curve, mid, type Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import { modKey } from '../client/platform';
 import { fitFreeform, joinEnds, snapPoint, type SnapResult } from './snap';
@@ -14,6 +14,8 @@ import { percent } from '../data/percent';
 /** What a road build preview reports (see buildRoad in src/sim/actions/roads.ts). */
 interface PreviewInfo {
   pieces?: { a: Vec2; c: Vec2; b: Vec2 }[];
+  /** Metres of road, along its curves. */
+  length?: number;
   /** Buildings the road would demolish (P2). */
   demolished?: number[];
   grade?: {
@@ -638,7 +640,10 @@ export class RoadTool implements Tool {
     if (fresh) this.showDoomed(res?.ok ? doomedOf(info) : []);
     if (this.game.question) return;
     const doomed = res?.ok ? doomedOf(info).length : 0;
-    const len = pieces.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z), 0);
+    // (The length the price is for, once there is one: along the curves, not from end to end.)
+    const len =
+      (res?.info as PreviewInfo | undefined)?.length ??
+      pieces.reduce((s, p) => s + new Curve(p.a, p.c, p.b).length, 0);
     if (!res)
       this.game.setHint({ x: this.pointer.x, y: this.pointer.y, text: `${Math.round(len)} m`, tone: 'info' });
     else if (res.ok)

@@ -353,3 +353,17 @@ describe('a free-form road drawn up to a street', () => {
     expect(past.length).toBeGreaterThanOrEqual(18);
   });
 });
+
+describe('what the hint says', () => {
+  it('gives a curve’s metres along the curve, the ones its price is for', async () => {
+    const r = rig({ mode: 'curve' });
+    await r.hand.click([100, 60]);
+    await r.hand.click([300, 60]);
+    await r.hand.move([160, 260]);
+    const said = r.seen.hint?.text;
+    await r.hand.click([160, 260]);
+    const length = Math.round(r.seen.answers[0]?.info?.length as number);
+    expect(length).toBeGreaterThan(280);
+    expect(said).toContain(` · ${length} m`);
+  });
+});

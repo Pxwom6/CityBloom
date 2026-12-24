@@ -109,6 +109,45 @@ a phone's speaker (nothing under 350 Hz), how much of it grates, and its cost; `
 writes them out to be listened to, `--set` writes the levels, `--webkit` does it in Safari's engine. After changing a
 recipe: `--set`, then look at the sheet.
 
+## Measured
+
+Peak (1 clips), the loudest fifth of a second as an ear weighs it (dB), and the same through a phone's speaker, from
+`streetaudio.mjs` in Chromium; Safari's engine gives the same to within a decibel. The game's own `good` is -32, `alert` -29.
+
+| Sound | Peak | Loud | Phone | Sound | Peak | Loud | Phone | Sound | Peak | Loud | Phone |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `stepStone` | 0.21 | -36 | -38 | `liftDoors` | 0.11 | -32 | -38 | `engineBus` | 0.08 | -29 | -31 |
+| `stepGrass` | 0.11 | -36 | -40 | `schoolBell` | 0.16 | -29 | -29 | `engineFire` | 0.07 | -29 | -31 |
+| `stepSand` | 0.08 | -37 | -38 | `stationChime` | 0.12 | -28 | -29 | `engineTram` | 0.08 | -29 | -31 |
+| `stepWood` | 0.15 | -36 | -39 | `camera` | 0.14 | -36 | -36 | `engineBoat` | 0.10 | -29 | -31 |
+| `stepSnow` | 0.07 | -38 | -38 | `wave` | 0.10 | -27 | -30 | `engineScooter` | 0.06 | -30 | -31 |
+| `stepWater` | 0.06 | -38 | -38 | `hup` | 0.18 | -32 | -32 | `passing` | 0.08 | -32 | -33 |
+| `hornCar` | 0.09 | -29 | -29 | `hail` | 0.04 | -29 | -29 | `skid` | 0.05 | -33 | -33 |
+| `hornTaxi` | 0.08 | -28 | -29 | `coins` | 0.08 | -32 | -32 | `siren` | 0.04 | -33 | -33 |
+| `hornVan` | 0.13 | -27 | -30 | `parcel` | 0.19 | -32 | -39 | `hose` | 0.07 | -33 | -33 |
+| `hornBus` | 0.14 | -25 | -30 | `countTick` | 0.17 | -29 | -29 | `coasterClimb` | 0.32 | -31 | -33 |
+| `hornFire` | 0.14 | -25 | -32 | `countGo` | 0.13 | -27 | -27 | `coasterRush` | 0.13 | -28 | -29 |
+| `hornTram` | 0.14 | -29 | -29 | `wellDone` | 0.14 | -27 | -27 | `carousel` | 0.12 | -27 | -29 |
+| `hornBoat` | 0.15 | -25 | -32 | `neverMind` | 0.12 | -25 | -28 | `chatter` | 0.10 | -35 | -36 |
+| `hornScooter` | 0.06 | -29 | -29 | `whee` | 0.08 | -29 | -29 | `birds` | 0.02 | -39 | -39 |
+| `bikeBell` | 0.09 | -32 | -32 | `lion` | 0.20 | -27 | -28 | `crickets` | 0.03 | -39 | -39 |
+| `jump` | 0.17 | -32 | -36 | `elephant` | 0.10 | -28 | -28 | `wind` | 0.05 | -38 | -39 |
+| `land` | 0.17 | -32 | -36 | `monkey` | 0.11 | -28 | -28 | `water` | 0.05 | -38 | -39 |
+| `carOpen` | 0.18 | -34 | -34 | `seal` | 0.19 | -28 | -28 | `rain` | 0.06 | -36 | -36 |
+| `carShut` | 0.30 | -30 | -34 | `penguin` | 0.12 | -28 | -28 | `rainRoof` | 0.10 | -35 | -36 |
+| `carDrop` | 0.18 | -30 | -34 | `parrot` | 0.10 | -28 | -28 | `fountain` | 0.09 | -36 | -36 |
+| `bump` | 0.28 | -30 | -36 | `bear` | 0.22 | -26 | -28 | `works` | 0.09 | -36 | -36 |
+| `brakes` | 0.05 | -32 | -32 | `zebra` | 0.20 | -28 | -28 | `fire` | 0.07 | -37 | -43 |
+| `airBrakes` | 0.08 | -32 | -32 | `goat` | 0.13 | -28 | -28 | `kitchen` | 0.07 | -36 | -36 |
+| `doorOpen` | 0.09 | -33 | -34 | `duck` | 0.23 | -28 | -28 | `arcade` | 0.05 | -36 | -36 |
+| `doorShut` | 0.25 | -32 | -36 | `engineCar` | 0.08 | -29 | -31 | `office` | 0.08 | -38 | -39 |
+| `shopBell` | 0.07 | -32 | -32 | `engineTaxi` | 0.08 | -29 | -31 | `school` | 0.07 | -36 | -36 |
+| `liftDing` | 0.08 | -32 | -32 | `engineVan` | 0.09 | -29 | -31 | `station` | 0.10 | -35 | -36 |
+
+**The busiest street there could be** (a fire engine flat out in a storm, a siren, twelve vehicles, every horn and animal, eight
+kinds of round about): 16 voices and 4 beds, peak 0.47, -20 dB; it takes about 6 % of the audio thread in Chromium and
+10 % in Safari's engine on this Mac, busy with other work, and a third of a millisecond of the page's time twenty times a second.
+
 ## Decided
 
 - **One set of recipes.** The street's own calls (`play` with a `StreetEvent`, `motor`) make these sounds too; the basic ones

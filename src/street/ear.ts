@@ -68,16 +68,19 @@ export function ear(street: StreetHost): StreetPart {
   const pace = () => SPEED_TICKS_PER_SECOND[game.speed];
 
   function pass(dt: number): void {
-    const near: { m: Mover; far: number }[] = [];
+    const near: { m: Mover; far: number; rank: number }[] = [];
     const p = pace();
     let call: { m: Mover; far: number } | null = null;
     for (const m of r.traffic.flow.movers) {
       if (m.gone || Math.abs(m.x - self.x) > 160 || Math.abs(m.z - self.z) > 160) continue;
       const far = Math.hypot(m.x - self.x, m.z - self.z);
       if (m.blue && p && (!call || far < call.far)) call = { m, far };
-      if (far < EARSHOT && m.v * p > 1.5) near.push({ m, far });
+      // (One that is heard already stays so as it slows, and gives way only to one a good deal nearer.)
+      const heard = passing.has(m);
+      if (heard ? p && far < EARSHOT * 1.15 : far < EARSHOT && m.v * p > 1.5)
+        near.push({ m, far, rank: heard ? far * 0.7 : far });
     }
-    near.sort((a, b) => a.far - b.far);
+    near.sort((a, b) => a.rank - b.rank);
     const keep = new Set(near.slice(0, PASSING).map((n) => n.m));
     for (const [m, s] of passing)
       if (!keep.has(m)) {

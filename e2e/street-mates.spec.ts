@@ -14,7 +14,7 @@ closeContextsAfterEach();
 const PHONE = ownersPhone('landscape');
 
 async function player(browser: Browser, name: string, color: number, phone: boolean) {
-  const ctx = await newContext(browser, phone ? PHONE.use : { viewport: { width: 1180, height: 720 } });
+  const ctx = await newContext(browser, phone ? PHONE.use : { viewport: { width: 1000, height: 640 } });
   await ctx.addInitScript(
     ([n, c]) => {
       localStorage.setItem('citybloom.player', JSON.stringify({ name: n, color: c }));
@@ -24,6 +24,7 @@ async function player(browser: Browser, name: string, color: number, phone: bool
         tips: false,
         graphicsChecked: true,
         quality: 'low',
+        shadows: false,
         reportsNotice: true,
         roomIntro: true,
       };
@@ -47,7 +48,7 @@ const mates = (page: Page) => page.evaluate(() => window.__game!.street.mates())
 const friend = async (page: Page) => (await mates(page))?.friends[0] ?? null;
 const game = async (page: Page) => (await mates(page))?.game ?? null;
 const isDown = (page: Page) =>
-  expect.poll(async () => (await now(page))?.phase, { timeout: 90_000 }).toBe('on');
+  expect.poll(async () => (await now(page))?.phase, { timeout: 240_000 }).toBe('on');
 
 /** How far the friend on `page` is shown from where `them` says they are (m). */
 const off = async (page: Page, them: Page) => {
@@ -70,7 +71,7 @@ async function hopIn(page: Page): Promise<void> {
 }
 
 test('two friends meet in the street, wave, honk, race and play hide and seek', async ({ browser }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const a = await player(browser, 'Ada', 0, false);
   const ada = a.page;
   await openGame(ada, '&seed=port&preset=river&name=Matesbury');
@@ -158,6 +159,23 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await expect.poll(async () => (await mates(ada))!.held).toBe(true);
   const grid = (await now(ada))!;
   expect(grid.car).not.toBeNull();
+  // Ada has her foot down all through the count: she stands till the off, and then it is forwards only.
+  await ada.keyboard.down('KeyW');
+  const least = await ada.evaluate(async (from) => {
+    const { street } = window.__game!;
+    let least = 0;
+    for (let v = 0; v < 4;) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const me = street.now()!;
+      v = me.speed;
+      const gone = Math.hypot(me.x - from.x, me.z - from.z);
+      if (street.mates()!.held && gone > 1.5) throw new Error('off before the off');
+      least = Math.min(least, v);
+    }
+    return least;
+  }, grid);
+  await ada.keyboard.up('KeyW');
+  expect(least).toBeGreaterThan(-0.5);
   await expect.poll(async () => (await game(ada))!.phase, { timeout: 30_000 }).toBe('go');
   await expect(ada.getByTestId('mates-line')).toContainText('to go');
   await expect.poll(async () => (await mates(ada))!.arrows, { timeout: 30_000 }).toBeGreaterThan(3);

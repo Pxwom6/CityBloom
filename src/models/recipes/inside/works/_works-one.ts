@@ -652,8 +652,8 @@ export function chain(t: Tris, a: V3, b: V3, r = 0.06): void {
 
 /** A hole in the floor nobody planned: dark, with broken boards round it. */
 export function holeOn(m: RoomMaker, r: number, c = 'floor', seed = 0): void {
-  m.part('soot', (t) => patch(t, blot(r, 0, 0, seed, 15), 0.012), { ...flat, gloss: 0 });
-  m.part('ink', (t) => patch(t, blot(r * 0.8, 0, r * 0.12, seed, 15), 0.016), { ...flat, gloss: 0 });
+  m.part('soot', (t) => patch(t, blot(r, 0, 0, seed, 15), 0.02), { ...flat, gloss: 0 });
+  m.part('ink', (t) => patch(t, blot(r * 0.8, 0, r * 0.12, seed, 15), 0.042), { ...flat, gloss: 0 });
   m.part(`${c}-`, (t) => {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + seed;
@@ -790,4 +790,24 @@ export function brolly(
       },
       { gloss: 0.8 },
     );
+}
+
+/** A smooth line in the air through the points, `n` steps between each. */
+export function wander(q: V3[], n: number): V3[] {
+  const out: V3[] = [];
+  for (let i = 0; i + 1 < q.length; i++) {
+    const [a, b, c, d] = [q[Math.max(0, i - 1)]!, q[i]!, q[i + 1]!, q[Math.min(q.length - 1, i + 2)]!];
+    for (let k = 0; k < n; k++) {
+      const t = k / n;
+      const at = (j: 0 | 1 | 2) =>
+        0.5 *
+        (2 * b[j] +
+          (c[j] - a[j]) * t +
+          (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t +
+          (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+      out.push(v(at(0), at(1), at(2)));
+    }
+  }
+  out.push(q[q.length - 1]!);
+  return out;
 }

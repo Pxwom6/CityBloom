@@ -1167,8 +1167,8 @@ export class HandLook implements ModelData {
   trees?: Float32Array;
   stacks?: Float32Array;
   waiting?: readonly BakedModel[];
-  /** The same look in other paints: whatever isn't a colour is held once for all of them. */
-  twins: Iterable<HandLook> = [];
+  /** The same look in every paint (this one too): whatever isn't a colour is held once for all of them. */
+  twins: ReadonlyMap<string, HandLook> = new Map();
   /** Its paint shines after dark (`glowOf`). */
   glows = false;
   turns?: readonly Turn[];
@@ -1185,7 +1185,7 @@ export class HandLook implements ModelData {
     if (!m) {
       // (As tall as what is drawn close up, whichever level it is.)
       m = this.paint(level, level === TRI_NEAR ? (this.tall ?? undefined) : this.height);
-      for (const t of this.twins) {
+      for (const t of this.twins.values()) {
         const like = t.made.get(level);
         if (like && share(m, like, this.glows || t.glows)) break;
       }

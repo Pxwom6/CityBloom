@@ -65,6 +65,8 @@ export interface StreetLine {
   readonly color: number;
   /** Who else is there. */
   others(): readonly StreetPerson[];
+  /** How often somebody has come: whoever did may know nothing of this player yet. */
+  readonly comings: number;
   eye(id: number): Eye | null;
   send(m: StreetMsg): void;
   /** One of the set reactions; false: too soon after the last. */
@@ -74,6 +76,8 @@ export interface StreetLine {
 /** In a shared city: its room. */
 export class RoomLine implements StreetLine {
   readonly kind = 'room';
+  /** (A room keeps each one's last word, and tells whoever comes.) */
+  readonly comings = 0;
   constructor(private readonly s: RoomSession) {}
   get box(): StreetBox {
     return this.s.street;
@@ -106,9 +110,8 @@ class RegionEnd {
   readonly box = new StreetBox();
   you = 0;
   color = 0;
+  comings = 0;
   protected list: readonly StreetPerson[] = [];
-  /** Somebody came, or went. */
-  onWho: ((came: StreetPerson[]) => void) | null = null;
   private cheered = -Infinity;
 
   constructor(protected say: (m: object) => void) {}
@@ -124,7 +127,7 @@ class RegionEnd {
     this.you = m.you;
     this.color = m.list.find((p) => p.id === m.you)?.color ?? this.color;
     this.list = m.list.filter((p) => p.id !== m.you);
-    this.onWho?.(this.list.filter((p) => !was.has(p.id)));
+    this.comings += this.list.filter((p) => !was.has(p.id)).length;
     return true;
   }
 

@@ -101,7 +101,11 @@ const key = async (p, code, ms) => {
   await p.keyboard.up(code);
 };
 const down = async (p, at) => {
-  await p.evaluate((s) => window.__game.street.goDown(s), at);
+  const went = await p.evaluate((s) => window.__game.street.goDown(s), at);
+  if (!went)
+    throw new Error(
+      `not let down: ${JSON.stringify(await p.evaluate(() => window.__game.getShell().screens))}`,
+    );
   await p.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 90_000 });
 };
 const goUp = async (p) => {
@@ -135,7 +139,10 @@ try {
   const sam = await player('Sam', 3);
   await sam.goto(`http://127.0.0.1:${PORT}/?join=${invite}`);
   await playing(sam);
-  for (const p of [ada, sam]) await p.keyboard.press('Escape');
+  // (With nothing open Escape would open the menu.)
+  for (const p of [ada, sam])
+    for (let k = 0; k < 3 && (await p.evaluate(() => window.__game.getShell().screens.length)); k++)
+      await p.keyboard.press('Escape');
   const seed = Number(flag('seed', '3'));
   const spot = await ada.evaluate((s) => window.__game.street.spot(s), seed);
   for (const p of [ada, sam])

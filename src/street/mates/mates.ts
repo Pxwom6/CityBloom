@@ -72,6 +72,7 @@ export class Mates {
   private wayBy = 0;
   private asked = { due: 0, done: 0, off: 0 };
   private others = new Set<number>();
+  private comings = 0;
   private counted = -1;
   private readonly lit = (l: Parameters<Friend['light']>[0]) => {
     for (const f of this.friends.values()) f.light(l);
@@ -93,13 +94,14 @@ export class Mates {
   // ------------------------------------------------------------------ who is there
 
   /** Everybody else there, with what this page knows of each. */
-  people(): (StreetPerson & { down: boolean; where: string | null; away: number | null })[] {
+  people(): (StreetPerson & { down: boolean; hidden: boolean; where: string | null; away: number | null })[] {
     const me = this.g.street?.self;
     return this.line.others().map((p) => {
       const at = this.friends.get(p.id)?.at;
       return {
         ...{ id: p.id, name: p.name, color: p.color, ...(p.owner ? { owner: true as const } : {}) },
         down: !!at,
+        hidden: this.hides(p.id),
         where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
         away: at && me && !this.hides(p.id) ? Math.hypot(at.x - me.x, at.z - me.z) : null,
       };
@@ -230,6 +232,8 @@ export class Mates {
     const others = line.others();
     const ids = new Set(others.map((p) => p.id));
     for (const id of ids) if (!this.others.has(id)) this.teller.fresh();
+    if (line.comings !== this.comings) this.teller.fresh();
+    this.comings = line.comings;
     this.others = ids;
     this.say(s, now);
 
@@ -239,7 +243,7 @@ export class Mates {
     if (this.blobs) this.blobs.begin();
     const { strangers } = r.traffic.flow;
     const tags: TagWants[] = [];
-    this.named = tags;
+    this.named = g.photo ? [] : tags;
     for (const [id, f] of this.friends) {
       const last = f.track.last;
       const far =
@@ -562,8 +566,6 @@ export class Mates {
       this.counted = left;
     }
     if (g.phase === 'ready') return this.hold(down, g);
-    if (g.phase === 'gather' && Math.hypot(down.self.x - g.at[0], down.self.z - g.at[2]) > 60 && !down.car)
-      this.beside(down, g, 3);
     if (g.phase !== 'go') return;
     if (g.kind === 'race') this.race(down, g, room, now);
     else this.seek(down, g, room);

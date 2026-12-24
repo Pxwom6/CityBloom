@@ -37,7 +37,7 @@ export class StreetMates {
     line.box.onNews = null;
     void MATES.load().then((part) => {
       if (this.line === line && !this.here) this.here = new part.Mates(this.game, line);
-      this.game.drawNow();
+      this.game.notify();
     });
   }
 

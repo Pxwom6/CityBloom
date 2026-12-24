@@ -194,3 +194,55 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   a.check();
   b.check();
 });
+
+test('a visitor walks about in a friend’s city, and whose it is comes down to say hello', async ({
+  browser,
+}) => {
+  test.setTimeout(480_000);
+  const a = await player(browser, 'Ada', 0, false);
+  const ada = a.page;
+  await openGame(ada, '&seed=port&preset=river&name=Adaville');
+  await buildTownViaApi(ada);
+  await ada.evaluate(() => window.__game!.advance(1440));
+  await ada.keyboard.press('Shift+N');
+  await ada.getByTestId('region-start').click();
+  const region = () => ada.evaluate(() => window.__game!.getRegion());
+  await expect.poll(async () => (await region())?.state, { timeout: 120_000 }).toBe('in');
+  await ada.evaluate(() => window.__game!.regionReportNow());
+  await ada.keyboard.press('Shift+N');
+  const { invite, slot } = (await region())!;
+  const hash = await ada.evaluate(() => window.__game!.hash());
+
+  // Sam looks round on his phone, read-only as ever, and goes down.
+  const b = await player(browser, 'Sam', 3, true);
+  const sam = b.page;
+  await sam.goto(`./?visit=${invite}&city=${slot}`);
+  await sam.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  await expect(sam.getByTestId('visit-banner')).toContainText('Adaville');
+  expect(await phoneProblems(sam, '[data-testid="visit-banner"]')).toEqual([]);
+  const theirs = await sam.evaluate(() => window.__game!.hash());
+  await sam.getByTestId('visit-walk').tap();
+  await isDown(sam);
+
+  // Ada is told, and goes to him: each sees the other, in the same place.
+  await expect(ada.getByTestId('mates-guest')).toContainText('Sam', { timeout: 60_000 });
+  await ada.getByTestId('mates-meet').click();
+  await isDown(ada);
+  for (const [me, them] of [
+    [ada, sam],
+    [sam, ada],
+  ] as const)
+    await expect.poll(() => off(me, them), { timeout: 60_000 }).toBeLessThan(0.3);
+  await sam.getByTestId('mates-chip').tap();
+  await expect(sam.getByTestId('mates-panel')).toContainText('Ada');
+  await sam.getByTestId('mates-emote-0').tap();
+  await expect(ada.locator('.mate-emote')).toHaveText('👍');
+
+  // Sam goes: Ada has the street to herself, and neither city is any different.
+  await sam.getByTestId('street-up').tap();
+  await expect.poll(async () => (await mates(ada))!.friends.length, { timeout: 60_000 }).toBe(0);
+  expect(await ada.evaluate(() => window.__game!.hash())).toBe(hash);
+  expect(await sam.evaluate(() => window.__game!.hash())).toBe(theirs);
+  a.check();
+  b.check();
+});

@@ -65,4 +65,24 @@ takes the visitor joining the city itself, as a player without permissions, whic
 
 ## Network
 
-Measured by `npx tsx scripts/dev/streetbudget.ts`; the table goes here once the page sends.
+`npx tsx scripts/dev/streetbudget.ts [minutes]`: players who walk (40 %), drive (40 %) and stand (20 %), through the page's
+own `Teller` and the room's own `StreetDesk`. "All" adds what a shared city says anyway: `status` and `clock`, and `here` from
+whoever is above.
+
+| Down | How near | Each sends | Street, an hour | All, an hour | To each, an hour | Free hours a day |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2 | together | 2.0 a second | 14,100 (0.7 MB) | 28,500 | 0.4 MB | 70 |
+| 4 | together | 2.3 a second | 32,600 (1.6 MB) | 54,200 | 1.3 MB | 37 |
+| 8 | together | 2.3 a second | 67,400 (3.3 MB) | 103,400 | 3.0 MB | 19 |
+| 2 | 900 m apart | 0.9 a second | 6,100 (0.3 MB) | 20,500 | 0.2 MB | 98 |
+| 4 | 900 m apart | 0.8 a second | 11,900 (0.6 MB) | 33,500 | 0.5 MB | 60 |
+| 8 | 900 m apart | 0.8 a second | 24,000 (1.2 MB) | 60,000 | 1.3 MB | 33 |
+
+- **The free plan**: 100,000 requests a day, twenty messages in to a request, messages out free. So eight friends together all
+  hour cost 5,200 requests, about a quarter more than the same eight playing above (4,200: there `here` goes instead). No rows.
+- **Time awake** (13,000 GB-s a day, 28 h of one room) is the same with or without the street in a shared city, which is awake
+  while it is played. In a region it is new: a region sleeps between reports, and people walking there keep it awake.
+- **Less when it needn't be more**: nobody else online, nothing; everybody's page away, once in 5 s; the nearest who looks over
+  320 m off, once a second; within 320 m, 2.4 a second at most; standing still, nothing after the last word said twice.
+- **Caps** (`STREET_LIMITS`): 7 a second a player (burst 16), 40 a second a room (burst 80), 2 asks of a game a second. After
+  400,000 street messages in a UTC day, a fifth of the day's plan, the room asks everybody to keep to one a second.

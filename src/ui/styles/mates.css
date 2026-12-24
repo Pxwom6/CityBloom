@@ -89,7 +89,7 @@
 .mates-chip {
   position: absolute;
   top: var(--in-top);
-  left: calc(var(--in-left) + 6.9rem);
+  left: calc(var(--in-left) + 6.5rem);
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

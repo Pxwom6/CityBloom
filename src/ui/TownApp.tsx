@@ -136,7 +136,7 @@ export function TownApp({ game }: { game: Game }) {
       <GameContext.Provider value={game}>
         <Apart>
           <STREET.here.StreetView />
-          {MATES.here && game.mates.here && <MATES.here.MatesDown mates={game.mates.here} />}
+          <Friends down />
           <StoppedCard />
         </Apart>
       </GameContext.Provider>
@@ -183,7 +183,7 @@ export function TownApp({ game }: { game: Game }) {
               <LiveBar />
               <AtomCountdown />
               <CleanupBar />
-              <FriendsBelow />
+              <Friends />
               <MoneyBanner />
               <BackupCard />
               {isPhone() && <MilestoneBanner />}
@@ -329,11 +329,16 @@ function BackupCard() {
   );
 }
 
-/** Friends down in the street want a game, or one is looking round this city (Step Inside). */
-function FriendsBelow() {
-  const game = useGameUpdates(1000);
+/**
+ * Friends in the street (Step Inside): `down` there, their button and the games; from above, one who wants a game or is
+ * looking round this city. (What draws it comes when somebody first goes down, which may be after the player has.)
+ */
+function Friends({ down }: { down?: boolean }) {
+  const game = useGameUpdates(500);
   const part = useLater(MATES, false);
-  return part && game.mates.here ? <part.MatesUp mates={game.mates.here} /> : null;
+  const { here } = game.mates;
+  if (!part || !here) return null;
+  return down ? <part.MatesDown mates={here} /> : <part.MatesUp mates={here} />;
 }
 
 /** The end of a city that ran out of money. */

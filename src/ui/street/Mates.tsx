@@ -288,11 +288,13 @@ function Panel({ mates: m }: P) {
                     ? m.line.kind === 'region' || p.owner
                       ? 'not in the street'
                       : 'up above'
-                    : [p.where, p.away !== null && metres(p.away)].filter(Boolean).join(', ') ||
-                      'in the street'}
+                    : p.hidden
+                      ? 'hiding!'
+                      : [p.where, p.away !== null && metres(p.away)].filter(Boolean).join(', ') ||
+                        'in the street'}
                 </small>
               </span>
-              {p.down && (
+              {p.down && !p.hidden && (
                 <button
                   type="button"
                   class="btn"

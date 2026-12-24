@@ -57,7 +57,7 @@ export function OwnerMaps(props: { api: OwnerApi; note: (t: string) => void }) {
       {shown?.length === 0 && !error && <p class="muted">Nothing here.</p>}
       <ul class="owner-list">
         {shown?.map((r) => (
-          <li key={r.code} class="owner-entry" data-testid={`owner-map-${r.code}`}>
+          <li key={r.code} class="owner-group owner-entry" data-testid={`owner-map-${r.code}`}>
             <button
               class="owner-entry-line owner-sub-line"
               aria-expanded={open === r.code}
@@ -83,6 +83,7 @@ function Land(props: { api: OwnerApi; code: string; note: (t: string) => void; r
   const { api, code, note } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const [bad, setBad] = useState(false);
+  const [drawn, setDrawn] = useState(false);
   useEffect(() => {
     let live = true;
     void api.map(code).then(
@@ -91,7 +92,9 @@ function Land(props: { api: OwnerApi; code: string; note: (t: string) => void; r
         const map = bytes && unpackMap(bytes);
         if (!live) return;
         setBad(!map);
-        if (map && canvas.current) drawFlatMap(canvas.current, customSource(`owner:${code}`, map));
+        if (!map || !canvas.current) return;
+        drawFlatMap(canvas.current, customSource(`owner:${code}`, map));
+        setDrawn(true);
       },
       (e: Error) => note(e.message),
     );
@@ -117,7 +120,13 @@ function Land(props: { api: OwnerApi; code: string; note: (t: string) => void; r
       {bad ? (
         <p class="muted">Not a map the game would open: nobody can see it.</p>
       ) : (
-        <canvas ref={canvas} role="img" aria-label="The land from above" data-testid="owner-map-land" />
+        <canvas
+          ref={canvas}
+          role="img"
+          aria-label="The land from above"
+          aria-busy={!drawn}
+          data-testid="owner-map-land"
+        />
       )}
       <button class="owner-btn" data-testid="owner-map-delete" onClick={takeDown}>
         Take it down

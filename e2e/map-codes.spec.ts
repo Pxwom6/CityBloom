@@ -54,13 +54,13 @@ async function iphone(browser: Browser, orient: Orient): Promise<Page> {
 }
 
 /** A map of the maker's own: a generated land with a hill and a lake drawn on it. Different for every `seed`. */
-async function make(page: Page, seed: string, name: string): Promise<void> {
+async function make(page: Page, seed: string, name: string, oreAt = 1200): Promise<void> {
   await page.goto(`./?${new URLSearchParams({ editor: 'new', seed, preset: 'river', name }).toString()}`);
   await ready(page);
   for (const [brush, x, z] of [
     ['raise', 1500, 600],
     ['water', 700, 1650],
-    ['ore', 1200, 400],
+    ['ore', oreAt, 400],
   ] as const) {
     const r = await page.evaluate(
       ([brush, x, z]) =>
@@ -257,7 +257,8 @@ test('a link opens the map upright on a phone; kept, it plays with no internet',
 test('a draft can’t be shared, a code runs out, and the owner can take a map down', async ({ browser }) => {
   test.setTimeout(420_000);
   const maker = await laptop(browser);
-  await make(maker, 'harrow', 'Harrow');
+  // (Another land each time: one taken down stays down, on a relay that has been up since the last run too.)
+  await make(maker, 'harrow', 'Harrow', 1000 + (Date.now() % 600_000) / 1000);
   const code = await share(maker);
   await maker.getByTestId('shell-back').click();
   // The sea over the whole start area: nobody could play on it.
@@ -311,7 +312,7 @@ test('a draft can’t be shared, a code runs out, and the owner can take a map d
   await expect(row).toBeVisible();
   await expect(owner.locator('[data-testid="owner-maps"] .owner-entry')).toHaveCount(1);
   await row.getByRole('button').first().click();
-  await expect(owner.getByTestId('owner-map-land')).toBeVisible();
+  await expect(owner.getByTestId('owner-map-land')).toHaveAttribute('aria-busy', 'false');
   await picture(owner, 'owner');
   await owner.getByTestId('owner-map-delete').click();
   await expect(row).toContainText('Taken down');

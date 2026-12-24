@@ -205,10 +205,15 @@ export async function packRun(entries: RunEntry[], end: number): Promise<string>
   return bytesToBase64(await pipe(new TextEncoder().encode(json), new CompressionStream('gzip')));
 }
 
+/** A run that came from the board and doesn't open: the run's fault, not the network's. */
+export class BadRun extends Error {}
+
 /** A packed run back to its entries and end (null if it isn't one). */
 export async function unpackRun(
   packed: string,
 ): Promise<{ v: number; entries: RunEntry[]; end: number } | null> {
+  // (A browser that can't open any run has nothing to say about this one.)
+  if (typeof DecompressionStream === 'undefined') throw new Error('This browser can’t open runs');
   try {
     const bin = atob(packed);
     const bytes = new Uint8Array(bin.length);
@@ -358,7 +363,10 @@ export class ChallengeClient {
     }
   }
 
-  /** A kept run to watch: the week's challenge as the board knows it, the run's entries, its claims. */
+  /**
+   * A kept run to watch: the week's challenge as the board knows it, the run's entries, its claims.
+   * Throws `BadRun` for one that doesn't open.
+   */
   async fetchRun(id: number): Promise<FetchedRun> {
     const r = await this.get<{
       id: number;
@@ -378,7 +386,7 @@ export class ChallengeClient {
         : challengeFor(r.week);
     const packed = await unpackRun(r.run);
     if (!def) throw new Error('That run’s challenge can’t be read');
-    if (!packed) throw new Error('That run can’t be read');
+    if (!packed) throw new BadRun('That run can’t be read');
     return {
       id: r.id,
       name: r.name,
@@ -436,17 +444,14 @@ export async function checkBoard(
   for (const row of rows) {
     if (found.length >= max) break;
     if (!row.run || row.checked || wasChecked(row.id)) continue;
-    let fetched: FetchedRun;
-    try {
-      fetched = await client.fetchRun(row.id);
-    } catch {
-      continue;
-    }
     let ok: boolean;
     try {
-      ok = (await checkRun(fetched.run)).ok;
-    } catch {
-      continue;
+      ok = (await checkRun((await client.fetchRun(row.id)).run)).ok;
+    } catch (e) {
+      // A request that failed, or a worker that wouldn't start, says nothing about the run. One that came
+      // and doesn't open didn't replay.
+      if (!(e instanceof BadRun)) continue;
+      ok = false;
     }
     markChecked(row.id);
     await client.verdict(row.id, ok);

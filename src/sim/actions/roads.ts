@@ -313,6 +313,7 @@ function regrade(
     [{ curve: fine, type: road, prof, joined: [true, true] }],
     keepUnder(sim, new Set()),
     new Set([segId]),
+    !!lifeForbids(sim),
   );
   return { earth };
 }

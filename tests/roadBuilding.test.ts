@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { CIVIC } from '../src/data/civic';
 import { roadHalfWidth, type RoadTypeId } from '../src/data/roads';
-import { HEIGHT_RES, HEIGHT_STEP } from '../src/data/world';
+import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../src/data/world';
 import type { CommandResult } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
 import { mapFromGenerator, packHeights, unpackHeights } from '../src/sim/terrain/customMap';
 import { roadsidePose } from '../src/sim/world/civic';
+import { newSim } from './helpers';
 
 /** A city whose ground is `height`, with everything open to it. */
 function cityOn(height: (x: number, z: number) => number, opts: Parameters<typeof Sim.create>[0] = {}): Sim {
@@ -130,5 +131,62 @@ describe('roads and the civic buildings in their way', () => {
     expect(loaded.dispatch({ type: 'undo' }).ok).toBe(true);
     expect(loaded.state.net.segments.has(through!)).toBe(true);
     expect(why(lay(loaded, 'street', at(c.x + 9, c.z), at(c.x + 9, c.z - 100)))).toBe(IN_THE_WAY);
+  });
+});
+
+describe('roads beside the water', () => {
+  /** The street's own height above the ground under it, at its highest. */
+  const air = (sim: Sim, id: number) => {
+    const c = sim.net.curve(id);
+    let most = 0;
+    for (let s = 0; s <= c.length; s += 2) {
+      const p = c.pointAt(s);
+      most = Math.max(most, sim.roadHeightAt(id, s, p.x, p.z) - sim.terrain.heightAt(p.x, p.z));
+    }
+    return most;
+  };
+
+  it('a street planned on dry land along a river is built on it, not on a bridge', () => {
+    // (Both came out 6 m in the air on the first map a new player sees: the cutting beside the bank let the water in.)
+    for (const [a, b] of [
+      [at(1534, 392), at(1442, 192)],
+      [at(1225, 381), at(1452, 477)],
+    ] as const) {
+      const sim = newSim();
+      sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+      const r = lay(sim, 'street', a, b);
+      const [id] = built(r);
+      const { earth, viaduct } = (r.info as { grade: { earth: { cut: number }; viaduct: number } }).grade;
+      expect(viaduct).toBe(0);
+      expect(earth.cut, 'it is still graded').toBeGreaterThan(50);
+      expect(sim.deck(id!)).toBeNull();
+      expect(air(sim, id!)).toBe(0);
+      expect(sim.net.curve(id!).length).toBeGreaterThan(200);
+    }
+  });
+
+  it('and one that ends at the shore ends on it', () => {
+    // A bank falling to a lake between two height samples: dry at x 600, wet at 608.
+    const sim = cityOn((x) => (x > 600 ? -3 : 2 + (600 - x) * 0.05));
+    const h = (x: number) => sim.terrain.heightAt(x, 600);
+    const [id] = built(lay(sim, 'street', at(480, 600), at(602, 600)));
+    expect(sim.deck(id!)).toBeNull();
+    expect(h(602)).toBeGreaterThanOrEqual(SHORE_HEIGHT);
+  });
+
+  it('a road that stands there already keeps out of the water when the ground beside it is cut', () => {
+    // A steep bank, a dirt road at its foot and a wide street dug in above it.
+    const sim = cityOn((x) => (x > 600 ? -1 : 14 + Math.max(0, 590 - x) * 0.12));
+    const [track] = built(lay(sim, 'dirt', at(605.8, 480), at(605.8, 720)));
+    expect(sim.deck(track!)).toBeNull();
+    built(lay(sim, 'boulevard', at(585.5, 480), at(585.5, 720)));
+    expect(sim.deck(track!)).toBeNull();
+  });
+
+  it('a weekly challenge from before keeps the roads its runs were recorded with', () => {
+    const sim = inOldChallenge(newSim());
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+    const [id] = built(lay(sim, 'street', at(1534, 392), at(1442, 192)));
+    expect(sim.deck(id!)).not.toBeNull();
   });
 });

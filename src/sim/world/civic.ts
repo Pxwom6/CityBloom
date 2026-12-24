@@ -565,7 +565,7 @@ export function checkPlacement(
     const front = sim.terrain.heightAt(x - away.x * rect.hd, z - away.z * rect.hd);
     res.y = Math.min(hi, Math.max(lo, front));
     const doomed = new Set(res.demolish);
-    res.pad = planPad(sim.terrain, sim.net, rect, res.y, (px, pz) => {
+    const keep = (px: number, pz: number): boolean => {
       const p = { x: px, z: pz };
       for (const id of sim.bldHash.queryPoint(px, pz, 3))
         if (!doomed.has(id) && pointRectDistance(p, zonedFootprint(sim.state.buildings.get(id)!)) < 2)
@@ -573,7 +573,8 @@ export function checkPlacement(
       for (const id of sim.civHash.queryPoint(px, pz, 3))
         if (id !== ignoreCivic && pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < 2) return true;
       return false;
-    });
+    };
+    res.pad = planPad(sim.terrain, sim.net, rect, res.y, keep, !!lifeForbids(sim));
   }
   if (
     !sim.state.options.sandbox &&

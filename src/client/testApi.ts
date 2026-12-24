@@ -245,7 +245,7 @@ export interface TestApi {
   /** Test builds: a view's frames and a city's bytes at most (the thinning on a "long" city, quickly). */
   setTimelapseLimits(perView: number, cityBytes: number): void;
   /** Draw and keep the next timelapse frame now. */
-  captureTimelapse(): void;
+  captureTimelapse(): Promise<void>;
   /**
    * A quick match (M43) as this page sees it: the room's match (phase, round, settings, players, the
    * result), the scoreboard, this city's place, the page's clock (ms left), the hash it sent last,
@@ -1214,7 +1214,11 @@ export function installTestApi(game: Game): TestApi {
     setTimelapseStep: (ticks) => {
       game.timelapse.step = ticks;
     },
-    captureTimelapse: () => game.timelapse.capture(),
+    captureTimelapse: async () => {
+      // (One at a time, as the game's own are: two at once counted as one.)
+      while (game.timelapse.busy) await new Promise((r) => setTimeout(r, 5));
+      game.timelapse.capture();
+    },
     setTimelapseLimits: (perView, cityBytes) => {
       game.timelapse.limits = { perView, cityBytes };
     },

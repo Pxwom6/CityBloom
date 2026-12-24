@@ -16,6 +16,7 @@
  */
 import { BOARD_LIMITS, type ChallengeBoard } from './challengeBoard';
 import { bearer, NOT_SET_UP, type HttpReply, type HttpRequest } from './reportsHttp';
+import { homeOf } from './limits';
 import { normaliseCode } from './protocol';
 import { challengeWeek, weekStart } from './week';
 
@@ -41,9 +42,9 @@ export async function challengeHttp(
   now: number,
 ): Promise<HttpReply | null> {
   const { method, path, query } = req;
+  const home = homeOf(req.address);
   if (path.startsWith('/challenge/')) {
-    if (method === 'GET' && !board.mayRead(req.address, now))
-      return reply(429, { error: 'Slow down a little' });
+    if (method === 'GET' && !board.mayRead(home, now)) return reply(429, { error: 'Slow down a little' });
     const week = challengeWeek(now);
     if (path === '/challenge/current' && method === 'GET')
       return reply(200, {
@@ -77,7 +78,7 @@ export async function challengeHttp(
           ? reply(413, { error: 'That run is too big' })
           : reply(400, { error: 'Not JSON' });
       }
-      const r = board.post(raw, req.address, now);
+      const r = board.post(raw, home, now);
       return r.ok ? reply(200, r) : reply(r.status, { error: r.why });
     }
     if (path === '/challenge/verdict' && method === 'POST') {
@@ -87,13 +88,13 @@ export async function challengeHttp(
       } catch {
         return reply(400, { error: 'Not JSON' });
       }
-      const r = board.verdict(raw, req.address, now);
+      const r = board.verdict(raw, home, now);
       return r.ok ? reply(200, r) : reply(400, { error: r.why });
     }
     return reply(404, { error: 'Not found' });
   }
   if (!path.startsWith('/owner/challenge')) return null;
-  const who = board.owner(bearer(req), ownerKey, req.address, now);
+  const who = board.owner(bearer(req), ownerKey, home, now);
   if (who === 'unset') return reply(503, { error: NOT_SET_UP });
   if (who === 'busy') return reply(429, { error: 'Too many wrong keys: wait a minute' });
   if (who === 'wrong') return reply(401, { error: 'That isn’t the owner key' });

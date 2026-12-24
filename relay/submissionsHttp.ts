@@ -12,6 +12,7 @@
  *
  * Every `/owner/submissions` request needs `Authorization: Bearer <OWNER_KEY>`, checked on each one.
  */
+import { homeOf } from './limits';
 import { SUBMIT_LIMITS, type SubmissionsDesk } from './submissions';
 import { bearer, NOT_SET_UP, type HttpReply, type HttpRequest } from './reportsHttp';
 
@@ -37,6 +38,7 @@ export async function submissionsHttp(
   now: number,
 ): Promise<HttpReply | null> {
   const { method, path, query } = req;
+  const home = homeOf(req.address);
   if (path === '/submit' && method === 'POST') {
     let raw: unknown;
     try {
@@ -46,11 +48,11 @@ export async function submissionsHttp(
         ? reply(413, { error: 'That’s too big to send' })
         : reply(400, { error: 'Not JSON' });
     }
-    const r = await desk.submit(raw, req.address, now);
+    const r = await desk.submit(raw, home, now);
     return r.ok ? reply(200, r) : reply(r.status, { error: r.why });
   }
   if (path === '/submit/mine' && method === 'POST') {
-    if (!desk.mayRead(req.address, now)) return reply(429, { error: 'Slow down a little' });
+    if (!desk.mayRead(home, now)) return reply(429, { error: 'Slow down a little' });
     let raw: { token?: unknown } | null;
     try {
       raw = (await body(req, 200)) as { token?: unknown } | null;
@@ -62,13 +64,13 @@ export async function submissionsHttp(
   }
   if (path.startsWith('/submit/')) {
     if (method !== 'GET') return reply(404, { error: 'Not found' });
-    if (!desk.mayRead(req.address, now)) return reply(429, { error: 'Slow down a little' });
+    if (!desk.mayRead(home, now)) return reply(429, { error: 'Slow down a little' });
     if (path === '/submit/accepted')
       return reply(200, { accepted: desk.accepted(Number(query.get('limit') ?? 200)) });
     return reply(404, { error: 'Not found' });
   }
   if (!path.startsWith('/owner/submissions')) return null;
-  const who = desk.owner(bearer(req), ownerKey, req.address, now);
+  const who = desk.owner(bearer(req), ownerKey, home, now);
   if (who === 'unset') return reply(503, { error: NOT_SET_UP });
   if (who === 'busy') return reply(429, { error: 'Too many wrong keys: wait a minute' });
   if (who === 'wrong') return reply(401, { error: 'That isn’t the owner key' });

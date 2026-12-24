@@ -18,7 +18,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { dog, steam } from '../../../kit/shelves/insideHome';
+import { steam, dog } from '../../../kit/shelves/insideHome';
 import { shiny, flat } from './_small';
 
 /** Knitting: a round thing in rows of fat stitches, its colours by turns. `at` gives the row's radius and height. */
@@ -602,7 +602,7 @@ const room: RoomRecipe = {
   h: 2.8,
   floor: 'boards',
   paper: 'stripes',
-  paint: { floor: 'mist', floor2: 'mist', wood: 'larch', wall: 'butter' },
+  paint: { floor: 'powder', floor2: 'powder', wood: 'larch', wall: 'butter' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.25, h: 2.25, top: 'arch', c: 'plum' },
     { kind: 'window', wall: 'front', along: 2, w: 1.25, h: 1.2 },
@@ -614,22 +614,22 @@ const room: RoomRecipe = {
     { p: 'in_r011_teapot', wall: ['back', -2.05], o: { a: 'sunflower', b: 'coral' } },
     { p: 'in_curtains', wall: ['back', 0.4, 2.45], o: { w: 1.5, h: 1.35, skin: 'coral', kind: 'half' } },
     { p: 'in_r011_knitter', at: [-0.65, 0, 1.4], deg: 12 },
-    { p: 'in_r011_rug', at: [0.5, 0, 0.4], o: { r: 1.3 } },
-    { p: 'in_r011_armchair', at: [0.65, 0, 1.65], deg: -8 },
-    { p: 'in_r011_dog', at: [0.75, 0.05, 0.25], deg: 25 },
+    { p: 'in_r011_rug', at: [0.4, 0, 0.65], o: { r: 1.2 } },
+    { p: 'in_r011_armchair', at: [-0.05, 0, -0.35], deg: 190 },
+    { p: 'in_r011_dog', at: [0.7, 0.05, 0.75], deg: 40 },
     { p: 'in_r011_strand', at: [0, 0.02, 0] },
     { p: 'in_r011_wool', at: [-1.35, 0, -1.75] },
     { p: 'in_counter', wall: ['left', -1.05], o: { w: 1.9, skin: 'one', has: 'both' } },
-    { p: 'in_r011_telly', at: [-0.2, 0, -0.95], deg: 165 },
+    { p: 'in_r011_telly', at: [0.62, 0, 2.05], deg: 0 },
     { nook: 'table', at: [1.55, 0, -1.3] },
-    { p: 'in_pendant', at: [1.55, 0, -1.3], o: { kind: 'teacup', drop: 0.8, skin: 'three' } },
+    { p: 'in_pendant', at: [1.55, 0, -1.3], o: { kind: 'teacup', drop: 0.95, skin: 'three' } },
     {
       p: 'in_bed',
       wall: ['back', 2.5],
       o: { w: 1.5, l: 1.8, pattern: 'patch', quilt: 'lagoon', head: 'cushion' },
     },
     { nook: 'bed', wall: ['right', 1.05] },
-    { nook: 'fond', at: [-1.75, 0, 0.1] },
+    { nook: 'fond', at: [-2.35, 0, 0.1] },
   ],
 };
 export default room;

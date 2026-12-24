@@ -1,7 +1,7 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
-import { ball, bend, box, cos, drum, facing, lathe, pipe, p, sin, soft, v } from '../../../../inside/shapes';
+import { ball, bend, box, cos, drum, lathe, pipe, p, sin, soft, v } from '../../../../inside/shapes';
 import { good } from '../../../kit/shelves/insideGoods';
 import { wheel } from '../../../kit/shelves/insideCivic';
 import { armchair, laid } from '../../../kit/shelves/insideHome';
@@ -292,47 +292,32 @@ export const straw = piece({
   solid: 'none',
   params: {},
   build(_o, m) {
-    m.part(
-      'honey+',
-      (t) => {
-        for (let i = 0; i < 34; i++) {
-          const a = i * 2.4;
-          const r = 0.12 + ((i * 0.618) % 1) * 1.15;
-          const [x, z] = [cos(a) * r, sin(a) * r * 0.7];
-          const [dx, dz] = [0.1 * ((i % 5) - 2) * 0.5, 0.08 * ((i % 3) - 1) + 0.03];
-          box(
-            t,
-            Math.min(x, x + dx) - 0.012,
-            Math.max(x, x + dx) + 0.012,
-            0.004,
-            0.012,
-            Math.min(z, z + dz) - 0.01,
-            Math.max(z, z + dz) + 0.01,
-            ['y-'],
-          );
-        }
-      },
-      flat,
-    );
-    m.part(
-      'honey',
-      (t) => {
-        for (let i = 0; i < 4; i++)
-          facing(
-            t,
-            Array.from({ length: 11 }, (_, k) => {
-              const r = (0.24 + (i % 3) * 0.05) * (0.7 + 0.45 * Math.abs(sin(k * 2.3 + i)));
-              return v(
-                i * 0.36 - 0.55 + cos(k * 0.5712) * r * 1.5,
-                0.003 + i * 0.0005,
-                (i % 2) * 0.22 - 0.1 + sin(k * 0.5712) * r,
-              );
-            }),
-            [0, 1, 0],
-          );
-      },
-      { ...flat, gloss: 0 },
-    );
+    // (Thickest in the middle, where it was dropped, and a few that went out of the door on somebody's boots.)
+    for (const [q, c] of [
+      [0, 'honey'],
+      [1, 'sunflower-'],
+      [2, 'butter'],
+    ] as const)
+      m.part(
+        c,
+        (t) => {
+          for (let i = q; i < 96; i += 3) {
+            const a = i * 2.39996;
+            const r = 0.62 * Math.sqrt(i / 60) * (0.85 + 0.3 * sin(i * 1.7));
+            const [x, z, b] = [cos(a) * r * 1.35, sin(a) * r * 0.8, i * 1.13];
+            pipe(
+              t,
+              [
+                v(x - cos(b) * 0.1, 0.008 + (i % 4) * 0.006, z - sin(b) * 0.1),
+                v(x + cos(b) * 0.1, 0.012 + (i % 3) * 0.008, z + sin(b) * 0.1),
+              ],
+              0.011,
+              3,
+            );
+          }
+        },
+        flat,
+      );
   },
 });
 

@@ -13,8 +13,11 @@ import {
   p,
   round,
   sin,
+  soft,
   v,
+  prismZ,
 } from '../../../../inside/shapes';
+import { plant } from '../../../kit/shelves/insideHome';
 import { shiny, flat, show } from './_small';
 
 /** The tubes, each a size down from the last: their foot, their half width and how high their left side still stands. */
@@ -34,10 +37,9 @@ export const tubes = piece({
   params: {},
   build(_o, m) {
     TUBE.forEach((q, i) => {
-      const out = i ? TUBE[0].r : W;
       for (const s of [-1, 1]) {
         // (Its left side stands; the right is cut down, as a wall is that you look over.)
-        const h = s > 0 ? q.h : 0.42;
+        const h = s > 0 ? q.h : 0.46;
         const [a, b] = s > 0 ? [q.r, W] : [-W, -q.r];
         m.part(q.c, (t) => box(t, a, b, 0, h, q.z0, q.z1, ['y-', s > 0 ? 'x+' : 'x-', 'z+']), {
           gloss: 0.06,
@@ -45,15 +47,48 @@ export const tubes = piece({
         });
         m.part(
           'snow',
-          (t) => {
-            box(t, a - (s > 0 ? 0.02 : 0), b + (s > 0 ? 0 : 0.02), h, h + 0.04, q.z0 - 0.02, q.z1);
-            box(t, s * q.r - (s > 0 ? 0.03 : 0), s * q.r + (s > 0 ? 0 : 0.03), 0, 0.13, q.z0, q.z1);
-          },
+          (t) => box(t, s * q.r - (s > 0 ? 0.03 : 0), s * q.r + (s > 0 ? 0 : 0.03), 0, 0.13, q.z0, q.z1),
           flat,
         );
+        if (s > 0) {
+          // Roofed as it is outside, for from in here you can see the house getting smaller.
+          for (let k = 0; k < 4; k++) {
+            const [x0, x1] = [
+              a - 0.1 + ((b - a + 0.1) * k) / 4,
+              a - 0.1 + ((b - a + 0.1) * (k + 1)) / 4 + 0.04,
+            ];
+            m.part(
+              k % 2 ? 'navy' : 'navy+',
+              (t) =>
+                facing(
+                  t,
+                  [
+                    v(x0, h + 0.02 + k * 0.13, q.z0 - 0.05),
+                    v(x1, h + 0.17 + k * 0.13, q.z0 - 0.05),
+                    v(x1, h + 0.17 + k * 0.13, q.z1),
+                    v(x0, h + 0.02 + k * 0.13, q.z1),
+                  ],
+                  [-0.5, 1, 0],
+                ),
+              { gloss: 0.2 },
+            );
+          }
+          m.part(q.c, (t) => prismZ(t, [p(a, h), p(b, h), p(b, h + 0.6)], q.z0, q.z0 + 0.02));
+          m.part(
+            'snow',
+            (t) => {
+              pipe(t, [v(a - 0.1, h + 0.02, q.z0 - 0.05), v(a - 0.1, h + 0.02, q.z1)], 0.03, 5);
+              pipe(t, [v(a - 0.1, h + 0.02, q.z0 - 0.05), v(b, h + 0.66, q.z0 - 0.05)], 0.03, 5);
+            },
+            flat,
+          );
+        } else {
+          m.part('wood', (t) => soft(t, a, b + 0.04, h - 0.04, h + 0.015, q.z0 - 0.03, q.z1, 0.015), {
+            gloss: 0.4,
+          });
+        }
         m.solid(a, b, q.z0, q.z1, h);
       }
-      void out;
       // The ring where one slides into the other.
       m.part(
         'brass',
@@ -257,6 +292,77 @@ export const settee = piece({
   },
 });
 
+/** What is kept on the ledge: each thing a size down from the one before, because that is how one gets here. */
+export const ledge = piece({
+  id: 'in_r003_4_ledge',
+  name: 'Things in order of size',
+  shelf: 'storage',
+  zero: 'middle',
+  solid: 'none',
+  params: {},
+  build(_o, m) {
+    // Seven dolls from inside each other, the last of them no bigger than a thumb.
+    const cs = ['tomato', 'sunflower', 'teal', 'plum', 'coral', 'lagoon', 'marigold'];
+    let s = 1.5;
+    let z = -0.95;
+    m.toy(
+      {
+        name: 'seven dolls',
+        kind: 'once',
+        secs: 2,
+        sound: 'pop',
+        says: ['Pop. Another one. Pop. Another one.', 'The smallest one runs the house.'],
+      },
+      () => {
+        cs.forEach((c, i) => {
+          const [k, Z] = [s, z];
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, Z], by: 0.1, every: 0.4, phase: i / 7 }, () =>
+            m.at({ at: [0, 0, Z], scale: k, deg: 90 }, () => {
+              m.part(
+                c,
+                (t) =>
+                  lathe(
+                    t,
+                    [
+                      p(0, 0),
+                      p(0.1, 0),
+                      p(0.135, 0.09),
+                      p(0.12, 0.2),
+                      p(0.075, 0.27),
+                      p(0.095, 0.35),
+                      p(0.07, 0.43),
+                      p(0, 0.45),
+                    ],
+                    13,
+                  ),
+                shiny,
+              );
+              m.part('shell', (t) => ball(t, 0, 0.35, -0.04, 0.062, 1, 9, 5));
+              m.part('snow', (t) => board(t, round(10, 0.055, 0, 0.13), -0.137, 0.02, 0.006));
+              m.part(
+                'ink',
+                (t) => {
+                  for (const e of [-1, 1]) ball(t, e * 0.022, 0.36, -0.1, 0.008, 1, 5, 3);
+                },
+                flat,
+              );
+              m.part('tomato', (t) => ball(t, 0, 0.13, -0.142, 0.018, 0.9, 6, 3));
+            }),
+          );
+          z += s * 0.15 + s * 0.8 * 0.15 + 0.05;
+          s *= 0.8;
+        });
+      },
+    );
+    for (const [Z, k, kind] of [
+      [2.05, 0.6, 2],
+      [2.65, 0.45, 4],
+      [3.1, 0.32, 2],
+    ] as const)
+      m.at({ at: [0, 0, Z] }, () => plant.build({ h: k, kind }, m));
+  },
+});
+
 /** The telescope house: three rooms, each a size smaller, and the town at the far end, very small and quite clear. */
 const room: RoomRecipe = {
   v: 1,
@@ -293,6 +399,8 @@ const room: RoomRecipe = {
     { nook: 'table', at: [0.9, 0, -2.5] },
     { nook: 'bed', wall: ['right', 2.45] },
     { p: 'in_doormat', at: [0, 0, -3.55] },
+    // (Along the low side: whatever was too big for the next room.)
+    { p: 'in_r003_4_ledge', at: [-2.98, 0.475, 0] },
     // The second: the sofa, and a bed.
     { p: 'in_sofa', at: [2.5, 0, 0.1], deg: 90, o: { w: 1.9, skin: 'two', pillow: 'three' } },
     { p: 'in_picture', at: [2.55, 1.7, 0.1], deg: 90, o: { of: 'moon', w: 0.7, h: 0.5 } },

@@ -31,6 +31,7 @@ function cap(
   h: number,
   c: string,
   spots = 7,
+  n = 14,
 ): void {
   m.part(
     c,
@@ -45,7 +46,7 @@ function cap(
           p(r * 0.38, y + h * 0.95),
           p(0, y + h),
         ],
-        18,
+        n,
         x,
         z,
       ),
@@ -54,13 +55,13 @@ function cap(
   m.part(
     'cream2',
     (t) => {
-      lathe(t, [p(0, y - h * 0.02), p(r * 0.9, y - h * 0.06)], 18, x, z);
+      lathe(t, [p(0, y - h * 0.02), p(r * 0.9, y - h * 0.06)], n, x, z);
       for (let i = 0; i < spots; i++) {
         const a = i * 2.4 + 0.5;
         const q = 0.18 + 0.62 * ((i * 0.618) % 1);
         const R = r * q;
         const Y = y + h * Math.sqrt(Math.max(0, 1 - q * q * 0.94));
-        ball(t, x + cos(a) * R, Y - r * 0.03, z + sin(a) * R, r * (0.1 + 0.05 * (i % 3)), 0.42, 9, 4);
+        ball(t, x + cos(a) * R, Y - r * 0.03, z + sin(a) * R, r * (0.1 + 0.05 * (i % 3)), 0.42, 7, 3);
       }
     },
     { gloss: 0.4 },
@@ -83,8 +84,8 @@ export const bed_ = piece({
     m.part(
       'shell-',
       (t) => {
-        for (let i = 0; i < 28; i++) {
-          const a = (i / 28) * 6.2832;
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * 6.2832;
           const [c, s] = [cos(a), sin(a)];
           tri(
             t,
@@ -387,13 +388,13 @@ export const snail = piece({
             shiny,
           );
           // Its house: a curl of shell, with a door it doesn't use, a window, and a chimney.
-          for (let i = 0; i < 26; i++) {
-            const k = i / 25;
+          for (let i = 0; i < 40; i++) {
+            const k = i / 39;
             const a = rad(-200 + k * 760);
             const R = 0.3 * (1 - k * 0.84);
             const r = 0.165 * (1 - k * 0.78);
             m.part(
-              i % 2 ? o.shell : `${o.shell}-`,
+              Math.floor(i / 3) % 2 ? o.shell : `${o.shell}-`,
               (t) => ball(t, k * 0.03, 0.46 + sin(a) * R, 0.02 + cos(a) * R, r, 1, 9, 5),
               { gloss: 0.8 },
             );
@@ -434,45 +435,115 @@ function loftBody(t: Tris): void {
   }
 }
 
-/** The gills of the roof, all round the top of the wall at the back. */
+/** The lip of the cap, seen over the top of the wall, and the pleats under it. */
 export const gills = piece({
   id: 'in_r011_2_gills',
-  name: 'Gills',
+  name: 'Lip of the cap',
   shelf: 'walls',
   zero: 'middle',
   solid: 'none',
-  params: { r: size('Room', 3.35, 2, 6, 0.05) },
+  params: { r: size('Room', 3.3, 2, 6, 0.05) },
   build(o, m) {
     const y = m.high;
+    const at = (deg: number, r: number, h: number) => v(cos(rad(deg)) * r, h, sin(rad(deg)) * r);
+    m.part(
+      'poppy',
+      (t) =>
+        pipe(
+          t,
+          Array.from({ length: 33 }, (_, i) => at(-10 + i * 6.25, o.r + 0.02, y - 0.02)),
+          0.2,
+          10,
+        ),
+      { gloss: 0.6, casts: false },
+    );
+    m.part(
+      'snow',
+      (t) => {
+        for (let i = 0; i < 17; i++) {
+          const q = at(-4 + i * 11.75, o.r - 0.13 + (i % 3) * 0.07, y + 0.02 + (i % 3) * 0.06);
+          ball(t, q[0], q[1], q[2], 0.075 + (i % 2) * 0.04, 0.85, 9, 5);
+        }
+      },
+      { gloss: 0.4, casts: false },
+    );
     m.part(
       'shell',
       (t) => {
-        for (let i = 0; i < 40; i++) {
-          const a = rad(-8 + (i / 39) * 196);
-          const [c, s] = [cos(a), sin(a)];
-          const w = 0.02;
-          const [px, pz] = [-s * w, c * w];
-          const [R, r] = [o.r, o.r - (i % 2 ? 0.95 : 0.7)];
-          const pt = (q: number, h: number, k: number) => v(c * q + px * k, h, s * q + pz * k);
-          for (const k of [-1, 1])
-            facing(t, [pt(R, y - 0.52, k), pt(R, y, k), pt(r, y, k)], [px * k, 0, pz * k]);
-          facing(t, [pt(R, y - 0.52, -1), pt(R, y - 0.52, 1), pt(r, y, 1), pt(r, y, -1)], [-c, -1.5, -s]);
+        for (let i = 0; i < 30; i++) {
+          const a = -8 + i * 6.76;
+          pipe(
+            t,
+            [at(a, o.r - 0.08, y - 0.14), at(a, o.r - 0.03, y - 0.42), at(a, o.r + 0.03, y - 0.6)],
+            [0.07, 0.05, 0.015],
+            5,
+          );
         }
       },
       { gloss: 0.1, casts: false },
     );
+  },
+});
+
+/** Stepping stones, which are toadstools too, but flat ones: somebody has been treading on them. */
+export const stones = piece({
+  id: 'in_r011_2_stones',
+  name: 'Ring of little ones',
+  shelf: 'walls',
+  zero: 'middle',
+  solid: 'none',
+  params: {},
+  build(_o, m) {
     m.part(
-      'cream2',
-      (t) =>
-        pipe(
-          t,
-          Array.from({ length: 29 }, (_, i) =>
-            v(cos(rad(-8 + i * 7)) * o.r, y - 0.55, sin(rad(-8 + i * 7)) * o.r),
-          ),
-          0.05,
-          6,
-        ),
-      { gloss: 0.2 },
+      'sage',
+      (t) => {
+        for (const [x, z, r] of [
+          [0, 0, 0.42],
+          [0.28, 0.72, 0.34],
+          [-0.05, 1.32, 0.3],
+          [0.32, 1.85, 0.26],
+        ] as const)
+          lathe(t, [p(r, 0.002), p(r * 0.94, 0.03), p(0, 0.035)], 13, x, z);
+      },
+      { gloss: 0.1, casts: false },
+    );
+    m.toy(
+      {
+        name: 'fairy ring',
+        kind: 'once',
+        secs: 3,
+        sound: 'chime',
+        dusk: false,
+        says: ['They get up at night and go round.', 'Mind the little ones.'],
+      },
+      () => {
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.698;
+          const [x, z, s] = [1.55 + cos(a) * 0.62, 0.45 + sin(a) * 0.5, 0.3 + ((i * 0.37) % 1) * 0.3];
+          m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.5, phase: i / 9 }, () => {
+            m.part('cream2', (t) =>
+              lathe(t, [p(0, 0), p(0.13 * s, 0), p(0.09 * s, 0.3 * s), p(0, 0.3 * s)], 8, x, z),
+            );
+            cap(m, x, 0.28 * s, z, 0.26 * s, 0.2 * s, i % 3 ? 'poppy' : 'marigold', 3, 9);
+          });
+        }
+      },
+    );
+    m.part(
+      'snow',
+      (t) => {
+        for (const [x, z] of [
+          [-1.7, 0.9],
+          [-1.9, 1.2],
+          [2.2, 1.9],
+          [1.5, 0.35],
+          [-0.9, 0.3],
+          [0.9, 2.4],
+        ] as const)
+          for (let k = 0; k < 5; k++)
+            ball(t, x + cos(k * 1.257) * 0.045, 0.03, z + sin(k * 1.257) * 0.045, 0.026, 0.5, 5, 3);
+      },
+      { casts: false },
     );
   },
 });
@@ -482,8 +553,8 @@ const room: RoomRecipe = {
   v: 1,
   id: 'R011-2',
   name: 'Toadstool cottage',
-  w: 7,
-  d: 7,
+  w: 6.9,
+  d: 6.9,
   h: 3,
   shape: 'round',
   floor: 'carpet',
@@ -497,6 +568,7 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_r011_2_gills', at: [0, 0, 0] },
+    { p: 'in_r011_2_stones', at: [0, 0, -2.65] },
     { p: 'in_r011_2_bed', at: [-0.3, 0, 1.75], deg: 0 },
     { p: 'in_counter', wall: [11, 0], o: { w: 1.45, skin: 'one', has: 'both' } },
     { p: 'in_fridge', wall: [9, 0.1], o: { skin: 'snow' } },
@@ -510,7 +582,7 @@ const room: RoomRecipe = {
     { p: 'in_r011_2_stool', at: [1.95, 0, -0.55], o: { skin: 'poppy' } },
     { p: 'in_r011_2_stool', at: [0.95, 0, -1.6], o: { skin: 'two', s: 0.95 } },
     { p: 'in_r011_2_stool', at: [0.42, 0, -0.42], o: { skin: 'three', s: 0.9 } },
-    { p: 'in_r011_2_snail', at: [-1.15, 0, -1.55], deg: 35, o: { shell: 'sunflower' } },
+    { p: 'in_r011_2_snail', at: [-1.4, 0, -1.2], deg: 25, o: { shell: 'sunflower' } },
     { nook: 'bed', wall: [3, 0] },
     { nook: 'fond', at: [1.85, 0, 1.05], deg: 25 },
     { p: 'in_plant', at: [1.05, 0, 2.95], o: { h: 1, kind: 2 } },

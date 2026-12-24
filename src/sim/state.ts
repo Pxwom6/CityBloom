@@ -27,6 +27,7 @@ import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
+import type { ZooState } from './systems/zoo';
 import type { ShoreState } from './systems/waterLeisure';
 
 export type { Difficulty };
@@ -205,6 +206,8 @@ export interface SimState {
   beach?: Uint8Array;
   /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
   shore?: ShoreState;
+  /** The zoo as it was at the last hour (`systems/zoo.ts`); a city without a zoo gate has no such key. */
+  zoo?: ZooState;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
 }

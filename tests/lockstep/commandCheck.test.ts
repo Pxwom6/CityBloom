@@ -38,6 +38,7 @@ const SAMPLES: Record<CommandType, Command> = {
   repayLoan: { type: 'repayLoan', id: 1 },
   placeBuilding: { type: 'placeBuilding', def: 'firestation', x: 300, z: 330, angle: 0, side: 1 },
   setLook: { type: 'setLook', civic: 7, look: '0123456789abcdef' },
+  zooPen: { type: 'zooPen', civic: 7, animal: 'panda', name: 'Biscuit' },
   setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
   setClub: { type: 'setClub', size: 'big' },
   paintBeach: {

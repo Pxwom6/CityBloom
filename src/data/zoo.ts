@@ -259,6 +259,8 @@ export const ZOO = {
   rim: 2,
   /** Pieces closer than this (m) are joined. */
   joins: 1.5,
+  /** Enclosures at most: past this another adds nothing but work. */
+  most: 24,
   /** Enclosures the gate's own keeper looks after, and each keeper's house. */
   gateKeeps: 2,
   houseKeeps: 4,

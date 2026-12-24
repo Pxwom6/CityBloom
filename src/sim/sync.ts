@@ -126,6 +126,13 @@ export function checksum(sim: Sim): string {
     m.int(s.shore.dirty);
     m.int(s.shore.foul ? 1 : 0);
   }
+  // The zoo, only in a city that has one.
+  if (s.zoo) {
+    m.int(s.zoo.open * 64 + s.zoo.kinds);
+    m.int(s.zoo.guests);
+    m.int(s.zoo.tickets);
+    m.num(s.zoo.glad);
+  }
   // War (M34), only where it's on: a peaceful city's checksum is as before.
   const w = s.war;
   if (w) {

@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { asItStands } from '../../builder/stands';
+import { fromCode } from '../../builder/code';
+import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../builder/room';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
 import { useGame } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
+import { Coach } from './Coach';
+import { Looking } from './Code';
 import { Fingers } from './fingers';
 import { Finish } from './Finish';
 import { Front, newSeed } from './Front';
+import { Grip } from './Grip';
 import {
   IconCopy,
   IconFloor,
@@ -36,18 +42,28 @@ export function BuilderScreen() {
   useEffect(() => {
     const on = game.builderOn;
     game.builderOn = null;
-    if (on && 'target' in on) {
-      const r =
-        'text' in on
-          ? fromText(on.text)
-          : (unpackRecipes(readDesignFile(on.design.file))[on.design.i] ?? null);
+    if (on && 'code' in on) {
+      const got = fromCode(on.code);
+      if ('recipe' in got) studio.look(got.recipe);
+      else {
+        studio.code = got.why;
+        studio.notify();
+      }
+    } else if (on && 'target' in on) {
+      const design = 'design' in on && unpackRecipes(readDesignFile(on.design.file))[on.design.i];
+      const r = 'text' in on ? fromText(on.text) : design ? asItStands(design, on.design.copies) : null;
       if (r) studio.begin(r, on.name || r.name, on.target, on.civic ?? null);
     } else if (on)
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
         if (w) studio.resume(w, on.civic ?? null);
       });
-    return () => studio.dispose();
+    // (Learn's lesson goes on as it opens, and as it closes.)
+    studio.notify();
+    return () => {
+      studio.dispose();
+      if (studio.lesson) game.tutorial.check();
+    };
   }, [studio]);
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {
@@ -73,6 +89,9 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  /** Lay it out again: the tray at this height, or where it stands by itself. */
+  const lay = useRef<(tray?: number) => [low: number, high: number]>(() => [0, 0]);
   const s = studio.session!;
 
   useEffect(() => {
@@ -95,19 +114,38 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       el.dataset.shape = width < height ? 'tall' : 'wide';
       // A small phone: the buttons stand closer together, with no room between them for a name.
       el.toggleAttribute('data-tight', width < (width < height ? 390 : 720));
+      lay.current();
       fit();
     };
+    lay.current = (tray) => {
+      const { width: w, height: h } = el.getBoundingClientRect();
+      const part = (q: string) => el.querySelector<HTMLElement>(q)?.offsetHeight ?? 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const foot = parseFloat(getComputedStyle(under.current!).paddingBottom) || 0;
+      const room: Screen = { w, h, top: part('.bld-top'), bar: part('.bld-bar'), foot, scale: rem / 16 };
+      const { low, high } = trayRoom(room);
+      const px = tray === undefined ? (studio.roomy ? high : low) : Math.min(high, Math.max(low, tray));
+      el.style.setProperty('--under', `${px}px`);
+      el.style.setProperty('--rows', String(rowsIn(px, room)));
+      el.style.setProperty('--picture', `${pictureIn(px, room)}px`);
+      el.style.setProperty('--card', `${cardWide(w, room.scale)}px`);
+      return [low, high];
+    };
     shape();
-    const watch = new ResizeObserver(shape);
-    watch.observe(el);
-    watch.observe(stage.current!);
+    // (The stage's own size says only where the view is: laying it all out for that would go round and round.)
+    const watches = [new ResizeObserver(shape), new ResizeObserver(fit)] as const;
+    watches[0].observe(el);
+    watches[1].observe(stage.current!);
     studio.notify();
     return () => {
-      watch.disconnect();
+      for (const w of watches) w.disconnect();
       fingers.stop();
       studio.detach();
     };
   }, [studio]);
+
+  // The bar comes with the first change that is the player's to make.
+  useEffect(() => void lay.current(), [studio.looking]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -130,7 +168,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         studio.notify();
         return done();
       }
-      if (studio.finishing) return;
+      if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.code === 'KeyZ') {
         if (e.shiftKey) z.redo();
@@ -163,8 +201,13 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   }, [studio]);
 
   const { panel } = studio;
+  const pull = (up: boolean) => {
+    studio.roomy = up;
+    lay.current();
+    studio.notify();
+  };
   return (
-    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0}>
+    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0} data-looking={studio.looking}>
       <canvas
         ref={canvas}
         class="bld-canvas"
@@ -180,24 +223,28 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         >
           <IconBack />
         </button>
-        <button
-          class="bld-round"
-          aria-label="Undo"
-          data-testid="builder-undo"
-          disabled={!s.canUndo}
-          onClick={s.undo}
-        >
-          <IconUndo />
-        </button>
-        <button
-          class="bld-round"
-          aria-label="Redo"
-          data-testid="builder-redo"
-          disabled={!s.canRedo}
-          onClick={s.redo}
-        >
-          <IconRedo />
-        </button>
+        {!studio.looking && (
+          <>
+            <button
+              class="bld-round"
+              aria-label="Undo"
+              data-testid="builder-undo"
+              disabled={!s.canUndo}
+              onClick={s.undo}
+            >
+              <IconUndo />
+            </button>
+            <button
+              class="bld-round"
+              aria-label="Redo"
+              data-testid="builder-redo"
+              disabled={!s.canRedo}
+              onClick={s.redo}
+            >
+              <IconRedo />
+            </button>
+          </>
+        )}
         <span class="bld-gap">
           {s.i >= 0 && !s.carrying && (
             <button
@@ -229,17 +276,20 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
         >
           {studio.night ? <IconSun /> : <IconMoon />}
         </button>
-        <button
-          class="bld-done"
-          data-testid="builder-done"
-          disabled={s.empty}
-          onClick={() => studio.finish()}
-        >
-          <IconTick />
-          Done
-        </button>
+        {!studio.looking && (
+          <button
+            class="bld-done"
+            data-testid="builder-done"
+            disabled={s.empty}
+            onClick={() => studio.finish()}
+          >
+            <IconTick />
+            Done
+          </button>
+        )}
       </div>
       <div class="bld-stage" ref={stage}>
+        {studio.lesson && <Coach />}
         {studio.blind && <p class="bld-blind">This device can’t draw the builder.</p>}
         <Room studio={studio} />
         {studio.note && (
@@ -247,14 +297,30 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
             {studio.note.text}
           </p>
         )}
-        {s.empty && !studio.note && !s.carrying && (
+        {s.empty && !studio.note && !s.carrying && !studio.lesson && (
           <p class="bld-note bld-hello" data-testid="builder-hello">
             Tap a wall block to begin
           </p>
         )}
       </div>
-      <Bar studio={studio} />
-      <div class="bld-under">{panel ? <Panel key={panel} studio={studio} /> : <Tray studio={studio} />}</div>
+      {!studio.looking && <Bar studio={studio} />}
+      {!studio.looking && (
+        <Grip
+          up={studio.roomy}
+          height={() => under.current!.offsetHeight}
+          lay={(px) => lay.current(px)}
+          pull={pull}
+        />
+      )}
+      <div class="bld-under" ref={under}>
+        {studio.looking ? (
+          <Looking studio={studio} />
+        ) : panel ? (
+          <Panel key={panel} studio={studio} />
+        ) : (
+          <Tray studio={studio} />
+        )}
+      </div>
       {studio.finishing && <Finish studio={studio} leave={leave} />}
     </div>
   );

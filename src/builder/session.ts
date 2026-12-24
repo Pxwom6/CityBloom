@@ -1,7 +1,7 @@
 import type { Colour } from '../models/kit/colours';
 import type { Recipe, Setting } from '../models/kit/recipe';
 import type { Role } from '../models/roles';
-import { TILE, tileOfPiece, type Tile } from './catalogue';
+import { TILE, type Tile } from './catalogue';
 import {
   addFloor,
   bigger,
@@ -21,7 +21,7 @@ import {
 } from './change';
 import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
 import { carry, grip, type Grip, type Held } from './drag';
-import { colourName, dip, inSet, pour, type PaintSet } from './paint';
+import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, newRoof, roofUnder, type Eye } from './place';
 import { baseOf, isBase, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
@@ -228,20 +228,18 @@ export class BuilderSession {
 
   // ---- paint
 
+  /** The player has chosen a colour of it. */
+  painted = false;
   private paintTo(r: Recipe, tag = ''): void {
     this.landed = -1;
+    this.painted = true;
     this.history.push({ recipe: r, i: this.i }, tag);
     this.tell();
   }
-  /** The piece in hand, one of its colours. */
-  colour(key: string, c: Colour): void {
+  /** A part of the piece in hand in another colour: this one alone, or all like it. */
+  colour(part: string, c: Colour, all = false): void {
     if (this.i < 0) return;
-    const d = dip(this.kept, this.i, key, c);
-    if (d.others)
-      this.say(
-        `${d.others === 1 ? 'One more piece is' : `${d.others} more pieces are`} ${colourName(c).toLowerCase()} too: they share a pot of paint`,
-      );
-    this.paintTo(d.recipe);
+    this.paintTo((all ? paintAll : paintOne)(this.kept, this.i, part, c));
   }
   /** Everything in one pot. */
   pot(role: Role, c: Colour): void {
@@ -291,6 +289,6 @@ export class BuilderSession {
   /** What the piece in hand is called. */
   nameOf(i = this.i): string {
     const u = this.recipe.pieces[i];
-    return u ? (tileOfPiece(u.p)?.name ?? pieceOf(u).name) : '';
+    return u ? nameOf(u) : '';
   }
 }

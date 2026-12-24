@@ -13,3 +13,4 @@ dist-*
 bench-results
 .wrangler
 .cache
+tests/fixtures/builder

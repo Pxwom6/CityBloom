@@ -19,8 +19,6 @@ export interface Running {
 
 export interface LoopSound {
   start(k: LoopKit): Running;
-  /** Decibels, as `Once.trim`. */
-  trim: number;
   near: number;
   /** What `n` is if nobody says. */
   n0: number;
@@ -566,7 +564,6 @@ function carousel(k: LoopKit): Running {
 
 const engine = (name: keyof typeof MOTORS): LoopSound => ({
   start: motor(MOTORS[name] as Motor),
-  trim: 0,
   near: 14,
   n0: 0,
 });
@@ -591,7 +588,6 @@ export const LOOPS = {
       },
       hum: { f: (n) => 62 + 3.4 * n, loud: (n) => 0.16 * clamp(n / 6), lp: 620 },
     }),
-    trim: 0,
     near: 7,
     n0: 0,
     silentAt0: true,
@@ -626,7 +622,6 @@ export const LOOPS = {
         },
       };
     },
-    trim: 0,
     near: 14,
     n0: 0,
     silentAt0: true,
@@ -659,7 +654,6 @@ export const LOOPS = {
         },
       };
     },
-    trim: 0,
     near: 24,
     n0: 0,
     outside: true,
@@ -674,7 +668,6 @@ export const LOOPS = {
       },
       and: { colour: 'pink', band: (n) => 420 + 260 * n, q: 0.9, loud: (n) => 0.8 * Math.pow(clamp(n), 0.8) },
     }),
-    trim: 0,
     near: 12,
     n0: 1,
     silentAt0: true,
@@ -728,7 +721,6 @@ export const LOOPS = {
         },
       };
     },
-    trim: 0,
     near: 20,
     n0: 2,
     silentAt0: true,
@@ -749,12 +741,11 @@ export const LOOPS = {
       },
       hum: { f: (n) => 88 + 7 * n, loud: (n) => 0.24 * clamp(n / 10), lp: 780 },
     }),
-    trim: 0,
     near: 22,
     n0: 0,
     silentAt0: true,
   },
-  carousel: { start: carousel, trim: 0, near: 24, n0: 1, silentAt0: true },
+  carousel: { start: carousel, near: 24, n0: 1, silentAt0: true },
 } satisfies Record<string, LoopSound>;
 
 export type LoopName = keyof typeof LOOPS;

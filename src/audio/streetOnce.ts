@@ -4,8 +4,6 @@ import { BAR, BRASS, semis, WOOD, type Kit } from './streetKit';
 /** A sound made once and over: how it is made, and how it is heard. */
 export interface Once {
   make(k: Kit): void;
-  /** Decibels up or down from how it was made, so that each is as loud beside the others as it should be. */
-  trim: number;
   /** Half as loud this far off (m). */
   near: number;
   /** The shortest time between two of it (s). */
@@ -48,7 +46,6 @@ const STEPS = {
       // The toe comes after the heel.
       k.puff((0.055 + 0.02 * k.r()) * quick, { f: 3100 * f, q: 0.8, gain: 0.1 + 0.12 * k.r(), d: 0.024 });
     },
-    trim: 0,
     near: 5,
   },
   stepGrass: {
@@ -77,7 +74,6 @@ const STEPS = {
       for (let i = 0; i < blades; i++)
         k.puff(0.012 + k.r() * 0.09, { f: 2600 + k.r() * 2000, q: 2.5, gain: 0.16 + 0.12 * k.how, d: 0.014 });
     },
-    trim: 0,
     near: 4,
   },
   stepSand: {
@@ -97,7 +93,6 @@ const STEPS = {
       });
       k.puff(0.03 + 0.02 * k.r(), { f: 3400 * f, q: 0.6, gain: 0.07 + 0.05 * k.how, a: 0.02, d: 0.09 });
     },
-    trim: 0,
     near: 4,
   },
   stepWood: {
@@ -127,7 +122,6 @@ const STEPS = {
           d: 0.1,
         });
     },
-    trim: 0,
     near: 5,
   },
   stepSnow: {
@@ -144,7 +138,6 @@ const STEPS = {
         });
       k.puff(0, { colour: 'pink', f: 700 * f, q: 0.7, gain: 0.5, a: 0.02, d: long });
     },
-    trim: 0,
     near: 4,
   },
   stepWater: {
@@ -175,7 +168,6 @@ const STEPS = {
         });
       }
     },
-    trim: 0,
     near: 6,
   },
 } satisfies Record<string, Once>;
@@ -214,10 +206,9 @@ const HORNS = {
       ],
       { lp: 2200 },
     ),
-    trim: 0,
     near: 22,
   },
-  hornTaxi: { make: horn([370, 466.2], [[0, 0.32]], { lp: 1900, sag: 0.93, buzz: 0.22 }), trim: 0, near: 22 },
+  hornTaxi: { make: horn([370, 466.2], [[0, 0.32]], { lp: 1900, sag: 0.93, buzz: 0.22 }), near: 22 },
   hornVan: {
     make: horn(
       [330, 392],
@@ -227,10 +218,9 @@ const HORNS = {
       ],
       { lp: 1700 },
     ),
-    trim: 0,
     near: 22,
   },
-  hornBus: { make: horn([220, 277.2, 330], [[0, 0.42]], { lp: 1500, buzz: 0.24 }), trim: 0, near: 28 },
+  hornBus: { make: horn([220, 277.2, 330], [[0, 0.42]], { lp: 1500, buzz: 0.24 }), near: 28 },
   hornFire: {
     make: horn(
       [196, 246.9, 293.7],
@@ -240,14 +230,12 @@ const HORNS = {
       ],
       { lp: 1500, buzz: 0.26 },
     ),
-    trim: 0,
     near: 32,
   },
   hornTram: {
     make(k: Kit) {
       for (const at of [0, 0.24]) k.bell(at, 784 * k.about(1, 0.004), 0.5, 0.75, BRASS);
     },
-    trim: 0,
     near: 24,
   },
   hornBoat: {
@@ -255,7 +243,6 @@ const HORNS = {
       horn([146.8, 220], [[0, 0.85]], { lp: 1100, buzz: 0.3, sag: 0.985 })(k);
       k.puff(0, { colour: 'pink', f: 700, q: 0.8, gain: 0.12, a: 0.08, hold: 0.6, d: 0.4 });
     },
-    trim: 0,
     near: 45,
   },
   hornScooter: {
@@ -267,7 +254,6 @@ const HORNS = {
       ],
       { lp: 2500, buzz: 0.2 },
     ),
-    trim: 0,
     near: 16,
   },
   bikeBell: {
@@ -278,7 +264,6 @@ const HORNS = {
         for (let i = 0; i < 5; i++)
           k.bell(at + i * 0.042, f * (i % 2 ? 1.005 : 1), 0.32 - i * 0.03, i === 4 ? 0.5 : 0.09, BAR);
     },
-    trim: 0,
     near: 14,
   },
 } satisfies Record<string, Once>;
@@ -309,7 +294,6 @@ const DOORS = {
         d: 0.09,
       });
     },
-    trim: 0,
     near: 6,
   },
   land: {
@@ -336,7 +320,6 @@ const DOORS = {
         });
       }
     },
-    trim: 0,
     near: 6,
   },
   carOpen: {
@@ -362,7 +345,6 @@ const DOORS = {
         d: 0.12,
       });
     },
-    trim: 0,
     near: 10,
   },
   carShut: {
@@ -395,7 +377,6 @@ const DOORS = {
       });
       k.puff(0.03, { f: 1900, q: 2.2, gain: 0.25, d: 0.02 });
     },
-    trim: 0,
     near: 12,
   },
   carDrop: {
@@ -445,7 +426,6 @@ const DOORS = {
         });
       }
     },
-    trim: 0,
     near: 14,
   },
   bump: {
@@ -499,7 +479,6 @@ const DOORS = {
           d: 0.14,
         });
     },
-    trim: 0,
     near: 14,
     gap: 0.12,
   },
@@ -532,7 +511,6 @@ const DOORS = {
         d: 0.3,
       });
     },
-    trim: 0,
     near: 12,
     gap: 0.8,
   },
@@ -560,7 +538,6 @@ const DOORS = {
         d: 0.13,
       });
     },
-    trim: 0,
     near: 14,
     gap: 1,
   },
@@ -584,7 +561,6 @@ const DOORS = {
         lp: 1500,
       });
     },
-    trim: 0,
     near: 8,
   },
   doorShut: {
@@ -610,7 +586,6 @@ const DOORS = {
       });
       k.puff(0.045, { f: 1800, q: 2.5, gain: 0.22, d: 0.016 });
     },
-    trim: 0,
     near: 10,
   },
   shopBell: {
@@ -625,7 +600,6 @@ const DOORS = {
       ] as const)
         k.bell(at + k.r() * 0.015, f * (at === 0.11 || at === 0.34 ? 1.122 : 1), 0.4 * g, 0.55, BAR);
     },
-    trim: 0,
     near: 10,
   },
   liftDing: {
@@ -633,7 +607,6 @@ const DOORS = {
       k.bell(0, 880, 0.5, 1.1, BAR);
       k.tone(0, { f: 1318.5, gain: 0.16, d: 0.8 });
     },
-    trim: 0,
     near: 10,
   },
   liftDoors: {
@@ -673,7 +646,6 @@ const DOORS = {
       });
       k.puff(0.68, { f: 1300, q: 1.4, gain: 0.2, d: 0.025 });
     },
-    trim: 0,
     near: 8,
   },
   schoolBell: {
@@ -687,7 +659,6 @@ const DOORS = {
           BRASS,
         );
     },
-    trim: 0,
     near: 25,
   },
   stationChime: {
@@ -701,7 +672,6 @@ const DOORS = {
         ] as const)
           k.bell(i * 0.36 + late, semis(n), 0.36 * g, i === 3 ? 1.3 : 0.75, BAR);
     },
-    trim: 0,
     near: 30,
   },
 } satisfies Record<string, Once>;
@@ -742,7 +712,6 @@ const JOBS = {
         breath: 0.15,
       });
     },
-    trim: 0,
     near: 12,
   },
   hup: {
@@ -773,7 +742,6 @@ const JOBS = {
         d: 0.12,
       });
     },
-    trim: 0,
     near: 10,
     gap: 0.12,
   },
@@ -799,7 +767,6 @@ const JOBS = {
         k.puff(at, { f: 1950, q: 3, gain: 0.2, a: 0.015, hold: long, d: 0.06 });
       }
     },
-    trim: 0,
     near: 24,
   },
   coins: {
@@ -813,7 +780,6 @@ const JOBS = {
         ]);
       }
     },
-    trim: 0,
     near: 8,
   },
   parcel: {
@@ -859,7 +825,6 @@ const JOBS = {
       });
       k.puff(0.24, { f: 1400, q: 1, gain: 0.25, d: 0.022 });
     },
-    trim: 0,
     near: 8,
   },
   countTick: {
@@ -867,7 +832,6 @@ const JOBS = {
       k.bell(0, 587.3, 0.5, 0.2, WOOD);
       k.tone(0, { type: 'triangle', f: 587.3, gain: 0.25, a: 0.004, hold: 0.05, d: 0.1 });
     },
-    trim: 0,
     near: 15,
   },
   countGo: {
@@ -880,7 +844,6 @@ const JOBS = {
         k.tone(0, { type: 'triangle', f, gain: g, a: 0.006, hold: 0.2, d: 0.35 });
       k.bell(0, 1174.7, 0.3, 0.6, BAR);
     },
-    trim: 0,
     near: 15,
   },
   wellDone: {
@@ -900,7 +863,6 @@ const JOBS = {
           d: 0.022,
         });
     },
-    trim: 0,
     near: 15,
     gap: 0.4,
   },
@@ -933,7 +895,6 @@ const JOBS = {
       k.bell(0.74, semis(-5), 0.34, 0.3, WOOD);
       k.bell(0.86, semis(-1), 0.3, 0.4, WOOD);
     },
-    trim: 0,
     near: 15,
     gap: 0.4,
   },
@@ -960,7 +921,6 @@ const JOBS = {
         breath: 0.2,
       });
     },
-    trim: 0,
     near: 18,
     gap: 0.15,
   },

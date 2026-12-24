@@ -1,5 +1,6 @@
 import { AROUND, type AroundName } from './streetAmbience';
 import { Kit } from './streetKit';
+import { TRIM } from './streetLevels';
 import { LOOPS, type LoopName } from './streetLoops';
 import { ONCE, type OnceName } from './streetOnce';
 import { MOST, StreetSounds, type Bus } from './streetSounds';
@@ -144,7 +145,7 @@ export async function renderOnce(name: OnceName, how = 0.5, seed = 1, nth = 0): 
   ONCE[name].make(k0);
   const ctx = context(k0.end + 0.05);
   const out = ctx.createGain();
-  out.gain.value = decibels(ONCE[name].trim);
+  out.gain.value = decibels(TRIM[name]);
   out.connect(ctx.destination);
   ONCE[name].make(new Kit(ctx, out, 0.005, dice(seed), 1, how, nth));
   const t = performance.now();

@@ -8,8 +8,6 @@ export interface Around {
   bed?: (k: LoopKit) => Running;
   /** One of the things heard now and then, and the seconds until the next. */
   now?: (k: Kit, amount: number) => number;
-  /** Decibels, as `Once.trim`: for all of it. */
-  trim: number;
   /** Half as loud this far off, when it has a place (m). */
   near: number;
   /** How far to either side its now-and-thens lie, 0 (in front) to 1. */
@@ -275,7 +273,6 @@ export const AROUND = {
       });
       return (0.35 + k.r() * 1.3) / (0.25 + amount);
     },
-    trim: 0,
     near: 10,
     wide: 0.8,
     outside: true,
@@ -285,7 +282,6 @@ export const AROUND = {
       SONGS[Math.floor(Math.pow(k.r(), 1.15) * SONGS.length)]!(k);
       return (0.7 + k.r() * 3) / (0.3 + amount);
     },
-    trim: 0,
     near: 25,
     wide: 0.95,
     outside: true,
@@ -299,7 +295,6 @@ export const AROUND = {
           k.tone(j * 0.34 + i * 0.05, { f, gain: 0.2, a: 0.008, hold: 0.008, d: 0.026 });
       return (0.35 + k.r() * 0.9) / (0.35 + amount);
     },
-    trim: 0,
     near: 25,
     wide: 0.95,
     outside: true,
@@ -309,7 +304,6 @@ export const AROUND = {
       ['pink', 'bandpass', 460, 0.8, 0.9, [0.11, 0.35]],
       ['pink', 'bandpass', 980, 3.5, 0.45, [0.17, 0.3]],
     ),
-    trim: 0,
     near: 60,
     wide: 0.3,
     outside: true,
@@ -334,7 +328,6 @@ export const AROUND = {
       for (let i = 0; i < 3; i++) drip(k, 0.8 + k.r() * 1.1, 420, 900, 0.09);
       return 2.1 + k.r() * 2.2;
     },
-    trim: 0,
     near: 18,
     wide: 0.5,
     outside: true,
@@ -345,7 +338,6 @@ export const AROUND = {
       for (let i = 0; i < 3; i++) drip(k, k.r() * 0.3, 700, 1700, 0.09 + 0.05 * k.r());
       return (0.12 + k.r() * 0.25) / (0.3 + amount);
     },
-    trim: 0,
     near: 60,
     wide: 0.8,
     outside: true,
@@ -368,7 +360,6 @@ export const AROUND = {
       }
       return (0.14 + k.r() * 0.2) / (0.4 + amount);
     },
-    trim: 0,
     near: 60,
     wide: 0.6,
   },
@@ -378,7 +369,6 @@ export const AROUND = {
       for (let i = 0; i < 3; i++) drip(k, k.r() * 0.3, 520, 1500, 0.14);
       return 0.16 + k.r() * 0.2;
     },
-    trim: 0,
     near: 11,
     wide: 0.15,
     outside: true,
@@ -389,7 +379,6 @@ export const AROUND = {
       const long = what < 0.45 ? hammer(k) : what < 0.68 ? saw(k) : what < 0.85 ? boards(k) : whistler(k);
       return long + 0.5 + k.r() * 1.6;
     },
-    trim: 0,
     near: 18,
     wide: 0.4,
     outside: true,
@@ -419,7 +408,6 @@ export const AROUND = {
       }
       return 0.08 + k.r() * 0.34;
     },
-    trim: 0,
     near: 6,
     wide: 0.1,
   },
@@ -461,7 +449,6 @@ export const AROUND = {
       for (const at of [0, 0.16]) k.bell(at, 1396.9, 0.3, 0.4, BAR);
       return 2.5;
     },
-    trim: 0,
     near: 8,
     wide: 0.6,
   },
@@ -522,7 +509,6 @@ export const AROUND = {
         });
       return 1 + k.r();
     },
-    trim: 0,
     near: 9,
     wide: 0.8,
   },
@@ -560,7 +546,6 @@ export const AROUND = {
           k.tone(at + i * 0.05, { f: i % 2 ? 1046.5 : 1318.5, gain: 0.2, a: 0.004, hold: 0.02, d: 0.03 });
       return 2.6 + k.r() * 2;
     },
-    trim: 0,
     near: 8,
     wide: 0.7,
   },
@@ -601,7 +586,6 @@ export const AROUND = {
       }
       return n * 0.24 + 0.6;
     },
-    trim: 0,
     near: 10,
     wide: 0.8,
   },
@@ -638,7 +622,6 @@ export const AROUND = {
       k.babble(1.12, { f: 219, n: 12, gain: 0.13, mouth: 1.3, quick: 0.95 });
       return 5 + k.r() * 5;
     },
-    trim: 0,
     near: 14,
     wide: 0.7,
   },

@@ -1,5 +1,6 @@
 import { AROUND, type Around, type AroundName } from './streetAmbience';
 import { Kit } from './streetKit';
+import { TRIM } from './streetLevels';
 import { LOOPS, type LoopName, type LoopSound, type Running } from './streetLoops';
 import { ONCE, type Once, type OnceName } from './streetOnce';
 
@@ -300,9 +301,9 @@ export class StreetSounds {
   /** A voice for it, if it can be heard and there is room: one farther off makes way. */
   private voice(
     m: { ctx: AudioContext; fx: GainNode; amb: GainNode },
-    name: string,
+    name: keyof typeof TRIM,
     kind: Voice['kind'],
-    sound: { trim: number; near: number },
+    sound: { near: number },
     o: { at?: Spot; gain: number; away?: number; side?: number },
   ): Voice | null {
     const away = o.away ?? this.away(o.at);
@@ -318,7 +319,7 @@ export class StreetSounds {
     else out.connect(to);
     const v: Voice = {
       ...{ name, out, pan, away, end: Infinity, since: ctx.currentTime, sources: [] },
-      ...{ at: o.at, near: sound.near, gain: o.gain * decibels(sound.trim), kind },
+      ...{ at: o.at, near: sound.near, gain: o.gain * decibels(TRIM[name]), kind },
     };
     if (pan && o.side) pan.pan.value = o.side;
     this.place(v, ctx, 0);
@@ -415,7 +416,7 @@ export class StreetSounds {
       }
       const v = g.voice;
       v.at = state.at;
-      v.gain = loud * decibels(sound.trim);
+      v.gain = loud * decibels(TRIM[g.name]);
       this.place(v, m.ctx, 0.05);
       v.running!.set(state.n, state.load, state.pitch);
       v.running!.tick?.(now + AHEAD);
@@ -474,7 +475,7 @@ export class StreetSounds {
 
   private lay(m: { ctx: AudioContext; amb: GainNode }, l: Layer, a: number, now: number): void {
     const out = m.ctx.createGain();
-    out.gain.value = decibels(l.sound.trim);
+    out.gain.value = decibels(TRIM[l.name]);
     out.connect(m.amb);
     const running = l.sound.bed!({ ctx: m.ctx, out, r: this.roll });
     running.set(a, 0, 1);

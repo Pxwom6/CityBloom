@@ -23,7 +23,6 @@ export const ANIMALS = {
         ...{ gain: 1, a: 0.2, hold: 0.45, d: 0.7, mouth: 0.72, rough: [27, 0.65], breath: 0.6 },
       } as const);
     },
-    trim: 0,
     near: 22,
     gap: 0.4,
   },
@@ -70,7 +69,6 @@ export const ANIMALS = {
         d: 0.4,
       });
     },
-    trim: 0,
     near: 26,
     gap: 0.4,
   },
@@ -107,7 +105,6 @@ export const ANIMALS = {
         });
       }
     },
-    trim: 0,
     near: 18,
     gap: 0.3,
   },
@@ -131,7 +128,6 @@ export const ANIMALS = {
           ...{ gain: 1 - i * 0.12, a: 0.02, hold: 0.07, d: 0.1, mouth: 0.95, rough: [46, 0.45], breath: 0.3 },
         } as const);
     },
-    trim: 0,
     near: 18,
     gap: 0.3,
   },
@@ -168,7 +164,6 @@ export const ANIMALS = {
         ...{ gain: 0.9, a: 0.04, hold: 0.3, d: 0.25, rough: [38, 0.4], breath: 0.15 },
       } as const);
     },
-    trim: 0,
     near: 16,
     gap: 0.3,
   },
@@ -219,7 +214,6 @@ export const ANIMALS = {
         mouth: 1.2,
       });
     },
-    trim: 0,
     near: 16,
     gap: 0.3,
   },
@@ -244,7 +238,6 @@ export const ANIMALS = {
         ...{ gain: 1, a: 0.12, hold: 0.5, d: 0.5, mouth: 0.8, rough: [21, 0.5], breath: 0.45 },
       } as const);
     },
-    trim: 0,
     near: 20,
     gap: 0.4,
   },
@@ -269,7 +262,6 @@ export const ANIMALS = {
         });
       }
     },
-    trim: 0,
     near: 18,
     gap: 0.3,
   },
@@ -292,7 +284,6 @@ export const ANIMALS = {
         ...{ gain: 1, a: 0.04, hold: 0.45, d: 0.35, rough: [8.5, 0.75], vib: [8.5, 0.035], breath: 0.12 },
       } as const);
     },
-    trim: 0,
     near: 16,
     gap: 0.3,
   },
@@ -314,7 +305,6 @@ export const ANIMALS = {
           ...{ gain: 1 - i * 0.17, a: 0.012, hold: 0.05, d: 0.07, mouth: 1.18, rough: [62, 0.3] },
         } as const);
     },
-    trim: 0,
     near: 16,
     gap: 0.25,
   },

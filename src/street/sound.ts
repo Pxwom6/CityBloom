@@ -9,6 +9,7 @@ import type {
   Spot,
 } from '../audio/streetSounds';
 import { StreetSounds, type Bus } from '../audio/streetSounds';
+import type { ToyCar } from './car';
 import type { StreetEvent } from './street';
 
 export type { Bus };
@@ -40,6 +41,16 @@ const VOICES: readonly (readonly [RegExp, EngineName, OnceName])[] = [
 export function voiceOf(model: string): { engine: EngineName; horn: OnceName } {
   const v = VOICES.find(([is]) => is.test(model.toLowerCase()));
   return v ? { engine: v[1], horn: v[2] } : { engine: 'engineCar', horn: 'hornCar' };
+}
+
+/**
+ * How hard a car's engine pulls (0 to 1) with the pedal so far down. Left to follow its lane a car keeps behind whoever is
+ * in front, pedal or no pedal: it pulls as hard as it has room to, and one that stands in a queue only ticks over.
+ */
+export function pull(b: Pick<ToyCar, 'v' | 'led' | 'guide'>, go: number): number {
+  if (go <= 0.1) return 0;
+  const top = b.led && b.guide ? b.guide.top : Infinity;
+  return Math.max(0, Math.min(1, 0.3 + (top - b.v) / 3, top / 3));
 }
 
 /** What happens to the player, told from the names of sounds (some are both: `jump`, `bump`). */
@@ -104,8 +115,11 @@ export class StreetSound {
     return this.all.indoors;
   }
 
-  /** The motor of what they are in, its speed (m/s) and whether the pedal is down; null when they are on foot. */
-  motor(speed: number | null, go: boolean, model = this.model): void {
+  /**
+   * The motor of what they are in, its speed (m/s) and how hard it pulls (0 to 1, `pull`; or just whether the pedal is
+   * down); null when they are on foot.
+   */
+  motor(speed: number | null, load: number | boolean, model = this.model): void {
     if (speed === null) {
       this.engine?.stop();
       this.engine = this.driving = null;
@@ -116,7 +130,7 @@ export class StreetSound {
       this.engine = this.all.loop(voiceOf(model).engine);
       this.driving = this.model = model;
     }
-    this.engine!.set({ n: Math.abs(speed), load: go ? 1 : 0 });
+    this.engine!.set({ n: Math.abs(speed), load: Number(load) });
   }
 
   private event(what: StreetEvent, how: number, under: Under): void {
@@ -178,7 +192,7 @@ export class StreetSound {
   }
 
   dispose(): void {
-    this.motor(null, false);
+    this.motor(null, 0);
     this.all.dispose();
   }
 }

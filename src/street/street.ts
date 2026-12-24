@@ -37,7 +37,7 @@ import { Figure, Townsfolk, WAVE, type Coming } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
-import { StreetSound, type Bus, type Under } from './sound';
+import { pull, StreetSound, type Bus, type Under } from './sound';
 import { Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
 import { underfoot } from './underfoot';
@@ -250,7 +250,7 @@ export class Street implements StreetHost {
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
-      this.sounds.motor(b.v, ask.go > 0.1, this.car.model);
+      this.sounds.motor(b.v, pull(b, ask.go), this.car.model);
       const quick = Math.abs(b.v);
       if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
         this.dust = 0;
@@ -523,7 +523,7 @@ export class Street implements StreetHost {
     }
     this.scene.add(this.figure.group);
     this.car = null;
-    this.sounds.motor(null, false);
+    this.sounds.motor(null, 0);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
     game.renderer.traffic.flow.strangers.push(this.foot);

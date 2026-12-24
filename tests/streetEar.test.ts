@@ -1,13 +1,14 @@
 import { PerspectiveCamera } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ambientMix } from '../src/audio/mix';
+import { Foot, Gearbox } from '../src/audio/streetLoops';
 import { MOST, type Bus } from '../src/audio/streetSounds';
 import { ear } from '../src/street/ear';
 import { ToyCar, type Pedals } from '../src/street/car';
 import { CityPlace } from '../src/street/cityPlace';
 import { lead } from '../src/street/guide';
 import type { StreetHost } from '../src/street/parts';
-import { StreetSound } from '../src/street/sound';
+import { pull, StreetSound } from '../src/street/sound';
 import { along, tour } from '../src/street/tour';
 import { FakeAudio } from './fakeAudio';
 import { streetTown, type StreetTown } from './streetTown';
@@ -155,4 +156,98 @@ describe('the ear, in Ashton', () => {
     part.dispose!();
     sounds.dispose();
   }, 240_000);
+
+  it('in a queue the engine ticks over, and behind somebody it neither flutters nor hunts through its gears', () => {
+    const car = new ToyCar({ half: 2.2, wide: 0.88, axle: 1.35 });
+    const { ctx, sounds, self, part } = listen(car);
+    const place = new CityPlace(town.city);
+    const [dt, onRoad] = [1 / 60, (x: number, z: number) => town.roads.onRoad(x, z, 0.4)];
+    const [box, foot] = [new Gearbox([7, 15, 25, 40]), new Foot()];
+    let [queued, strain, behind, turns, flutter, gears, hunts, seconds, stood] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let seed = 0; seed < 10; seed++) {
+      const path = tour(town.world, { seed, length: 200, by: 'lane' });
+      const spots = [...Array(60).keys()].map((n) => 4 + n * 3);
+      const clear = (m: number) => {
+        const p = along(path, m);
+        return town.flow.movers.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 9);
+      };
+      for (let n = 0; n < 200 && !spots.some(clear); n++) town.step(1);
+      const p = along(path, spots.find(clear) ?? 4);
+      place.look(p.x, p.z);
+      car.put(place, p.x, p.z, p.y + 3, p.heading);
+      let [was, way, gear, turned, shifted, up, bump] = [0, 0, box.gear, -99, -99, 0, -99];
+      for (let k = 0; k < 60 * 40; k++) {
+        town.step(8 / 60);
+        place.look(car.x, car.z);
+        lead(town.world, town.flow.shape, car, town.flow.movers, 8, dt);
+        car.step(place, { go: 1, brake: 0, steer: 0 }, dt, onRoad);
+        sounds.motor(car.v, pull(car, 1));
+        const load = foot.to(pull(car, 1), ctx.currentTime);
+        if (car.bumped) bump = k;
+        Object.assign(self, { x: car.x, y: car.y, z: car.z });
+        ctx.currentTime += dt;
+        part.frame!(dt);
+        seconds += dt;
+        const top = car.guide?.top ?? Infinity;
+        if (top < 1 && Math.abs(car.v) < 0.3) {
+          // (Once it has stood there for a second.)
+          if ((queued += dt) && (stood += dt) > 1) strain = Math.max(strain, load);
+        } else {
+          stood = 0;
+          if (top < 20) behind += dt;
+        }
+        // (From pulling harder to easing off, by more than an ear would miss; twice within 0.4 s is no driver.)
+        if (Math.abs(load - was) > 0.25) {
+          const now = Math.sign(load - was);
+          if (way && now !== way) {
+            turns++;
+            if (k - turned < 24) flutter++;
+            turned = k;
+          }
+          [way, was] = [now, load];
+        }
+        box.rev(Math.abs(car.v));
+        if (box.gear !== gear) {
+          gears++;
+          const now = Math.sign(box.gear - gear);
+          // (Down at once after a bump is right.)
+          if (now !== up && k - shifted < 60 && k - bump > 60) hunts++;
+          [gear, up, shifted] = [box.gear, now, k];
+        }
+      }
+    }
+    const per = (n: number) => +((n / seconds) * 60).toFixed(1);
+    console.log(
+      'in traffic',
+      JSON.stringify({
+        seconds,
+        queued,
+        strain,
+        behind,
+        turns: per(turns),
+        flutter,
+        gears: per(gears),
+        hunts,
+      }),
+      JSON.stringify(sounds.all.played),
+    );
+    expect(queued).toBeGreaterThan(1);
+    expect(strain).toBeLessThan(0.1);
+    expect(per(flutter)).toBeLessThan(2);
+    expect(per(hunts)).toBeLessThan(2);
+    expect(sounds.all.played.brakes ?? 0).toBe(0);
+    part.dispose!();
+    sounds.dispose();
+  }, 240_000);
+
+  it('an engine takes the pedal the same at thirty frames a second as at a hundred and twenty', () => {
+    const after = (fps: number) => {
+      const foot = new Foot();
+      foot.to(0, 0);
+      for (let k = 1; k <= fps / 5; k++) foot.to(1, k / fps);
+      return foot.push;
+    };
+    expect(after(30)).toBeCloseTo(after(120), 6);
+    expect(after(60)).toBeGreaterThan(0.5);
+  });
 });

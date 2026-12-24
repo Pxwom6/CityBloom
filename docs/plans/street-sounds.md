@@ -167,3 +167,6 @@ page's time twenty times a second. It has not been timed on a phone.
 - **Tyres and brakes answer the driver.** They sound for a turn of the wheel or a foot on the brake (`StreetHost.braking`), never
   for the bends a car takes by itself or for a bump. Guessed from the loss of speed alone, the brakes squeaked 11 times in five
   minutes of driving with nobody braking.
+- **The engine pulls as hard as there is room to** (`pull` in `src/street/sound.ts`), not as hard as the pedal is pressed: with
+  Go held behind somebody the car keeps its distance by itself, and one standing in a queue ticks over. It takes a quarter of a
+  second to come round to the pedal, at any frame rate, for a car that slows for a bend by itself does it in steps.

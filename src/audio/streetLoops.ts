@@ -212,6 +212,21 @@ export class Gearbox {
   }
 }
 
+/**
+ * The pedal as an engine feels it: it comes round to it in about a quarter of a second, whether it is told thirty times a
+ * second or a hundred and twenty. (A car that slows for a bend by itself does it in steps, and would flutter.)
+ */
+export class Foot {
+  push = 0;
+  private at = -Infinity;
+
+  to(load: number, now: number): number {
+    this.push += (clamp(load) - this.push) * (1 - Math.exp((this.at - now) / 0.25));
+    this.at = now;
+    return this.push;
+  }
+}
+
 function motor(m: Motor): (k: LoopKit) => Running {
   return (k) => {
     const d = new Desk(k);
@@ -241,7 +256,7 @@ function motor(m: Motor): (k: LoopKit) => Running {
     const wash = d.gain(0);
     tyres.connect(band).connect(wash).connect(k.out);
 
-    let push = 0;
+    const foot = new Foot();
     let fast = 0;
     let gone = 0;
     let at = ctx.currentTime;
@@ -250,7 +265,7 @@ function motor(m: Motor): (k: LoopKit) => Running {
       sources: d.sources,
       set(n, load, pitch) {
         fast = Math.abs(n);
-        push += (clamp(load) - push) * 0.35;
+        const push = foot.to(load, ctx.currentTime);
         const rev = box.rev(fast);
         const f = (m.idle + (m.red - m.idle) * Math.pow(rev, 0.85) * (0.9 + 0.1 * push) + 5 * push) * pitch;
         d.to(main.frequency, f, 0.05);

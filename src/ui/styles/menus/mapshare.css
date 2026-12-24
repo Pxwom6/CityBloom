@@ -12,15 +12,21 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.mapshare-side > .mbtn {
-  align-self: flex-start;
+.mapshare-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
 }
 .mapshare-side p {
   margin: 0;
   line-height: 1.45;
 }
 .mapshare .mapstage canvas {
-  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 26rem);
+  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 23rem);
+}
+.mapshare .mapshare-side p.muted {
+  font-size: var(--font-size-md);
 }
 
 /* A code in toy letters: a tile to a letter, four and four. */
@@ -82,7 +88,7 @@
 .mystery {
   display: grid;
   place-items: center;
-  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 26rem);
+  height: clamp(12.5rem, calc(var(--vh) * 100 - 20rem), 23rem);
 }
 .mystery svg {
   width: min(70%, 19rem);
@@ -100,10 +106,13 @@
   }
 }
 
-#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mapshare .mscreen-body {
+#ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait']) .mapshare .mscreen-body {
   display: flex;
 }
-#ui:is([data-width='xs'], [data-phone][data-orient='portrait']) .mapshare .mscreen-body > * {
+#ui:is([data-width='xs']:not([data-phone]), [data-phone][data-orient='portrait'])
+  .mapshare
+  .mscreen-body
+  > * {
   flex: none;
   width: 100%;
 }
@@ -123,9 +132,66 @@
 #ui[data-phone] .mapshare .codetiles {
   gap: 0.5rem 0.9rem;
 }
+/* (Sideways: four over four, and Copy beside them.) */
+#ui[data-phone][data-orient='landscape'] .mapshare .codetiles {
+  flex-direction: column;
+}
 #ui[data-phone] .codetiles b {
   width: 2.3rem;
   font-size: 1.45rem;
+}
+
+/* The way in: on the new-city screen beside the land's own code, and with the player's own maps. */
+.newcity .mrow {
+  flex-wrap: wrap;
+}
+.newcity .mrow h3 {
+  flex: 1 0 auto;
+}
+.newcity .mrow .mbtn.small {
+  padding-inline: 0.5rem;
+}
+#ui:not([data-phone]) .newcity .mrow .mbtn.small svg {
+  display: none;
+}
+.newcity .mrow .mapcode input {
+  width: 6.2rem;
+}
+#ui[data-phone] .newcity .mrow .mapcode input {
+  width: auto;
+}
+.mapsnew-mine .mrow {
+  flex-wrap: wrap;
+}
+.mapsnew-mine .mrow h3 {
+  flex: 1 0 auto;
+}
+.mapsnew-mine .mrow .mbtn.small {
+  padding-inline: 0.5rem;
+}
+/* (A phone has its heading on a line of its own, and the two ways in under it.) */
+#ui[data-phone] .mapsnew-mine .mrow {
+  gap: 0;
+}
+#ui[data-phone] .mapsnew-mine .mrow h3 {
+  flex-basis: 100%;
+}
+#ui[data-phone] .mapsnew-mine .mrow .mbtn.small {
+  margin-left: -0.5rem;
+  margin-right: 0.7rem;
+}
+.mapsnew .savecard-act .mbtn:is(.go, .give) {
+  flex: 1 1 4rem;
+  min-width: 0;
+  gap: 0.35rem;
+  padding-inline: 0.4rem;
+  font-size: var(--font-size-md);
+}
+.mapsnew .savecard-act {
+  gap: 0.4rem 0.35rem;
+}
+.mapsnew .savecard-act .savecard-tools {
+  flex-basis: 100%;
 }
 @media (prefers-reduced-motion: reduce) {
   .mystery.busy .mystery-isle {

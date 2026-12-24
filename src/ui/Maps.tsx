@@ -163,11 +163,11 @@ export function MapsScreen() {
             <button
               class="mbtn quiet small"
               data-testid="maps-friend"
-              title="Play a friend’s map: type the code they sent you"
+              title="Type the code they sent you"
               onClick={() => openFriendMap(game)}
             >
               <IconTicket />
-              <span>A friend’s code</span>
+              <span>Play a friend’s map</span>
             </button>
             <button
               class={`mbtn quiet small ${over ? 'over' : ''}`}
@@ -235,17 +235,16 @@ export function MapsScreen() {
                           >
                             Edit
                           </button>
+                          <button
+                            class="mbtn give"
+                            data-testid={`maps-share-${m.id}`}
+                            title="Share this map: a short code for a friend to type"
+                            aria-label={`Share ${m.name}`}
+                            onClick={() => openShareMap(game, m.id)}
+                          >
+                            <span>Share</span>
+                          </button>
                           <span class="savecard-tools">
-                            <button
-                              class="mbtn quiet"
-                              data-testid={`maps-share-${m.id}`}
-                              title="Share this map: a short code for a friend to type"
-                              aria-label={`Share ${m.name}`}
-                              onClick={() => openShareMap(game, m.id)}
-                            >
-                              <IconTicket />
-                              <span>Share</span>
-                            </button>
                             <button
                               class="mbtn quiet"
                               data-testid={`maps-export-${m.id}`}

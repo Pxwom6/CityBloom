@@ -17,6 +17,7 @@ import {
 } from '../icons';
 import { Choices, Field, MenuScreen, PickCard, Section, Toggle } from './kit';
 import { MapFactsRow, MapStage, mapPicture } from './MapStage';
+import { drawOwnMaps, ownMapPicture } from './mapPictures';
 import { decodeMapFile, listMaps, newMapId, readMap, writeMap, type MapInfo } from '../../client/maps';
 import { checkMap, type MapData } from '../../sim/terrain/customMap';
 import { WAR_SCALES, WAR_SCALE_NAMES, type WarScale } from '../../data/war';
@@ -76,6 +77,12 @@ export function NewGame() {
       .then((l) => setMaps(l.filter((m) => m.playable)))
       .catch(() => setMaps([]));
   useEffect(refreshMaps, []);
+  // Their own maps have pictures too, as in the map editor.
+  useEffect(
+    () =>
+      maps.length ? drawOwnMaps(maps, game.settings.quality !== 'low', () => drawn((n) => n + 1)) : undefined,
+    [maps],
+  );
   const code = seed.trim() || 'citybloom';
   const src = useMemo(
     () => (mine ? customSource(mine.id, mine.map) : presetSource(code, preset)),
@@ -251,6 +258,7 @@ export function NewGame() {
               on={mine?.id === m.id}
               title={m.name}
               icon={IconTerrain}
+              picture={ownMapPicture(m)}
               testid={`newmap-${m.id}`}
               onPick={() => pickMap(m.id)}
             />

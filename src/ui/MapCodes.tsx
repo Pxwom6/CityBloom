@@ -83,7 +83,11 @@ export function ShareMapScreen() {
         if (!(err instanceof DOMException && err.name === 'AbortError')) void copy('link');
       });
   const link = (
-    <button class="mbtn" data-testid="mapcode-copy-link" onClick={() => void copy('link')}>
+    <button
+      class={`mbtn ${canSend() ? '' : 'primary'}`}
+      data-testid="mapcode-copy-link"
+      onClick={() => void copy('link')}
+    >
       {copied === 'link' ? <IconTick /> : <IconLink />}
       <span>{copied === 'link' ? 'Copied' : 'Copy link'}</span>
     </button>
@@ -141,11 +145,18 @@ export function ShareMapScreen() {
         {code ? (
           <>
             <h3>Your map’s code</h3>
-            <CodeTiles code={code} />
-            <button class="mbtn" data-testid="mapcode-copy" onClick={() => void copy('code')}>
-              {copied === 'code' ? <IconTick /> : <IconCopy />}
-              <span>{copied === 'code' ? 'Copied' : 'Copy the code'}</span>
-            </button>
+            <div class="mapshare-code">
+              <CodeTiles code={code} />
+              <button
+                class="mbtn"
+                data-testid="mapcode-copy"
+                aria-label={copied === 'code' ? 'Copied' : 'Copy the code'}
+                onClick={() => void copy('code')}
+              >
+                {copied === 'code' ? <IconTick /> : <IconCopy />}
+                <span>{copied === 'code' ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
             <p>
               Your friend types it under <b>Play a friend’s map</b>, in Create or New city.
             </p>
@@ -216,6 +227,7 @@ export function FriendMapScreen() {
       return setWhy(LOOK_WORDS[r.why satisfies CodeNo]);
     }
     setFound({ code, map: r.map });
+    setTyped(formatMapCode(code));
     (document.activeElement as HTMLElement | null)?.blur();
     const own = await sameLand(r.map);
     if (asked.current === code) setSame(own);

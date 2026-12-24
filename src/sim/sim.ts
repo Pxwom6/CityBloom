@@ -2369,6 +2369,13 @@ export class Sim {
       this.transitChanged();
     }
     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
+    // How many each building has out is how many there are: an engine that came home between a move's undo and its
+    // redo was counted out for good, and the station had one fewer to send.
+    if ((t.ids.vehicles || t.ids.civics) && !lifeForbids(this)) {
+      const out = new Map<number, number>();
+      for (const v of this.state.vehicles.values()) out.set(v.home, (out.get(v.home) ?? 0) + 1);
+      for (const c of this.state.civics.values()) c.out = out.get(c.id) ?? 0;
+    }
     const ground = t.arrays.terrainDelta;
     if (ground?.length) {
       // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit

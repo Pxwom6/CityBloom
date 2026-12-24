@@ -11,9 +11,10 @@ import { checkInvariants } from '../src/sim/invariants';
 import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_MONTH } from '../src/sim/time';
+import { spawnVehicle } from '../src/sim/systems/vehicles';
 import { civicRect } from '../src/sim/world/civic';
 import { footprint } from '../src/sim/world/buildings';
-import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
+import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 
 const segAt = (sim: Sim, p: { x: number; z: number }) => sim.net.nearestSegment(p, 3)!.seg;
 const clear = (id: number): Command => ({ type: 'bulldoze', target: { kind: 'segment', id } });
@@ -216,6 +217,37 @@ describe('homes that have grown since', () => {
     expect([...sim.state.civics.values()].some((c) => c.id === school.id)).toBe(false);
     for (const b of onSite()) expect(pointRectDistance({ x: b.x, z: b.z }, footprint(b))).toBe(0);
     checkInvariants(sim);
+  });
+});
+
+describe('engines on the road', () => {
+  it('are counted as they are when a station’s move is done again after one has come home', () => {
+    const sim = newSim({ sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const c = connectPoint(sim);
+    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
+    const main = road(sim, [at(0, 0), at(700, 0)]).created![0]!;
+    const apart = road(sim, [at(100, 300), at(400, 300)]).created![0]!;
+    const station = placeAlong(sim, 'firestation', main);
+    const engines = () => [...sim.state.vehicles.values()].filter((v) => v.home === station);
+    for (const s of [500, 650])
+      spawnVehicle(sim, 'fire', station, 0, [{ seg: main, s0: s, s1: 0 }]).phase = 'back';
+    const out = () => sim.state.civics.get(station)!.out;
+    expect(out()).toBe(2);
+    // Moved to a road joined to nothing, neither can get home.
+    const { d } = CIVIC.get('firestation')!;
+    const pose = roadsidePose(sim, apart, 100, 1, d);
+    expect(sim.dispatch({ type: 'moveBuilding', id: station, ...pose })).toMatchObject({ ok: true });
+    expect([out(), engines().length]).toEqual([0, 0]);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect([out(), engines().length]).toEqual([2, 2]);
+    for (let t = 0; t < 600 && engines().length > 1; t++) sim.step();
+    expect([out(), engines().length]).toEqual([1, 1]);
+    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    expect([out(), engines().length]).toEqual([0, 0]);
+    // And back again, with the one that was still out and not the one that was home.
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect([out(), engines().length]).toEqual([1, 1]);
   });
 });
 

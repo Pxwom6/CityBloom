@@ -4,7 +4,7 @@ import type { Stranger } from '../src/render/roadFlow';
 import { Around } from '../src/street/body';
 import { DRIVE, ToyCar } from '../src/street/car';
 import { CityPlace } from '../src/street/cityPlace';
-import { lead } from '../src/street/guide';
+import { backOnRoad, lead } from '../src/street/guide';
 import { WALK, Walker } from '../src/street/walker';
 import { along, tour } from '../src/street/tour';
 import { streetTown, type StreetTown } from './streetTown';
@@ -124,7 +124,7 @@ function overlap(a: Stranger, b: Stranger, slack: number): boolean {
 const SEDAN = { half: 2.2, wide: 0.88, axle: 1.35 };
 
 /** Somebody who drives a car as wildly as `wander` walks, among the town's own traffic. */
-function joyride(town: StreetTown, seed: number, steps: number, forward = false) {
+function joyride(town: StreetTown, seed: number, steps: number, forward = false, hands = true) {
   const place = new CityPlace(town.city);
   const car = new ToyCar(SEDAN);
   const roll = dice(seed);
@@ -143,6 +143,8 @@ function joyride(town: StreetTown, seed: number, steps: number, forward = false)
   let escape = -1;
   let last = { x: 0, z: 0 };
   let held = 0;
+  let bumps = 0;
+  let hops = 0;
   for (let k = 0; k < steps; k++) {
     if (k % 1500 === 0) {
       const path = tour(town.world, { seed: seed + k, length: 200, by: 'lane' });
@@ -160,7 +162,7 @@ function joyride(town: StreetTown, seed: number, steps: number, forward = false)
     if (forward) {
       // A thumb that only ever pushes on, and steers now and then.
       [go, brake] = [1, 0];
-      if (k % 25 === 0) steer = roll() < 0.6 ? 0 : (roll() * 2 - 1) ** 3;
+      if (k % 25 === 0) steer = !hands || roll() < 0.6 ? 0 : (roll() * 2 - 1) ** 3;
     } else if (still > 20 && escape < k) {
       // Up against something: back out of it for a second and a bit with the wheel over, as anybody would.
       escape = k + 36;
@@ -173,8 +175,19 @@ function joyride(town: StreetTown, seed: number, steps: number, forward = false)
     }
     town.step(8 / 30);
     place.look(car.x, car.z);
-    const [px, pz] = [car.x, car.z];
+    let [px, pz] = [car.x, car.z];
+    lead(town.world, town.flow.shape, car, town.flow.movers, 8, 1 / 30);
     car.step(place, { go, brake, steer }, 1 / 30, onRoad);
+    if (car.bumped > 3) bumps++;
+    if (car.lost) {
+      const to = backOnRoad(town.world, town.flow.shape, car, town.flow.movers);
+      if (to) {
+        hops++;
+        place.look(to.x, to.z);
+        car.put(place, to.x, to.z, to.y + 1.5, to.heading);
+        [px, pz] = [car.x, car.z];
+      }
+    }
     const d = Math.hypot(car.x - px, car.z - pz);
     gone += d;
     top = Math.max(top, Math.abs(car.v));
@@ -202,7 +215,7 @@ function joyride(town: StreetTown, seed: number, steps: number, forward = false)
     }
   }
   town.flow.strangers.length = 0;
-  return { gone, top, met, trouble, held };
+  return { gone, top, met, trouble, held, bumps, hops };
 }
 
 describe('what is underfoot', () => {
@@ -242,10 +255,46 @@ describe('at the wheel in real towns', () => {
   for (const [file, seed] of TOWNS)
     it(`${file}: gets away from whatever it runs into with the pedal alone`, async () => {
       const town = await streetTown(file);
-      const { gone, trouble, held } = joyride(town, seed + 1, 6000, true);
-      console.log(file, 'pedal alone: m', Math.round(gone), 'five seconds in one spot', held, 'of 40');
+      const { gone, trouble, held, hops } = joyride(town, seed + 1, 6000, true);
+      console.log(
+        file,
+        'pedal alone: m',
+        Math.round(gone),
+        'hops',
+        hops,
+        'five seconds in one spot',
+        held,
+        'of 40',
+      );
       expect(trouble).toEqual([]);
       expect(held).toBeLessThanOrEqual(4);
+      // (Set down on its road again because nothing else would do: hardly ever.)
+      expect(hops).toBeLessThanOrEqual(3);
+    }, 240_000);
+
+  for (const [file, seed] of TOWNS)
+    it(`${file}: with Go held and nobody steering it gets along in the traffic, behind whoever is in front`, async () => {
+      const town = await streetTown(file);
+      const { gone, trouble, held, bumps, hops, met } = joyride(town, seed + 2, 6000, true, false);
+      console.log(
+        file,
+        'Go alone in traffic: m',
+        Math.round(gone),
+        'bumps',
+        bumps,
+        'hops',
+        hops,
+        'met',
+        met,
+        'held',
+        held,
+        'of 40',
+      );
+      expect(trouble).toEqual([]);
+      expect(held).toBeLessThanOrEqual(4);
+      // (Set down on its road again because nothing else would do: hardly ever.)
+      expect(hops).toBeLessThanOrEqual(3);
+      expect(gone).toBeGreaterThan(1500);
     }, 240_000);
 
   for (const [file, seed] of TOWNS)

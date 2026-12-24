@@ -226,17 +226,24 @@ export interface CarParts {
 }
 
 const LOOKS: Record<CarModel, Pick<CarParts, 'axles' | 'track' | 'radius' | 'half' | 'wide' | 'seat'>> = {
-  sedan: { axles: [1.38, -1.38], track: 0.8, radius: 0.35, half: 2.2, wide: 0.9, seat: [-0.2, -0.42, -0.36] },
+  sedan: { axles: [1.38, -1.42], track: 0.86, radius: 0.4, half: 2.2, wide: 0.9, seat: [-0.2, -0.42, -0.36] },
   hatch: {
-    axles: [1.12, -1.1],
-    track: 0.78,
-    radius: 0.34,
+    axles: [1.12, -1.18],
+    track: 0.84,
+    radius: 0.4,
     half: 1.8,
     wide: 0.88,
     seat: [-0.25, -0.36, -0.36],
   },
-  van: { axles: [1.5, -1.5], track: 0.86, radius: 0.38, half: 2.4, wide: 0.97, seat: [0.95, 0.05, -0.42] },
-  truck: { axles: [3.1, -1.9, -3], track: 1.06, radius: 0.46, half: 4, wide: 1.2, seat: [2.9, 0.42, -0.5] },
+  van: { axles: [1.5, -1.62], track: 0.93, radius: 0.44, half: 2.4, wide: 0.97, seat: [0.95, 0.05, -0.42] },
+  truck: {
+    axles: [3.05, -1.9, -3.05],
+    track: 1.1,
+    radius: 0.52,
+    half: 4,
+    wide: 1.2,
+    seat: [2.9, 0.42, -0.5],
+  },
 };
 
 function lamps(t: Toy, x: number, y: number, z: number, back: number): void {
@@ -252,34 +259,39 @@ function bodyOf(model: CarModel): { body: Toy; glass: Toy } {
   const { half: h, wide: w } = LOOKS[model];
   if (model === 'sedan' || model === 'hatch') {
     const [back, front, top] = model === 'sedan' ? [-1.4, 0.95, 1.56] : [-1.68, 0.8, 1.62];
-    body.block([-h + 0.03, 0.34, -w], [h - 0.03, 0.98, w], WHITE, 0.17, [0.02, 0.05], 2);
+    body.block([-h + 0.03, 0.26, -w], [h - 0.03, 0.98, w], WHITE, 0.17, [0.02, 0.05], 2);
     glass.block([back, 0.9, -w + 0.06], [front, top - 0.08, w - 0.06], GLASS, 0.12, [0.26, 0.16]);
     const mid = (back + front) / 2;
     const long = ((front - back) / 2) * 0.76;
     body.block([mid - long, top - 0.14, -0.72], [mid + long, top, 0.72], WHITE, 0.065);
-    body.block([-h, 0.3, -w + 0.06], [-h + 0.2, 0.52, w - 0.06], TRIM, 0.06);
-    body.block([h - 0.2, 0.3, -w + 0.06], [h, 0.52, w - 0.06], TRIM, 0.06);
+    // (Dark inside: through the windows its own paint showed.)
+    body.block([back + 0.16, 0.95, -w + 0.16], [front - 0.3, 1.02, w - 0.16], '#2e3138', 0.02);
+    body.block([-h, 0.2, -w + 0.06], [-h + 0.2, 0.46, w - 0.06], TRIM, 0.06);
+    body.block([h - 0.2, 0.2, -w + 0.06], [h, 0.46, w - 0.06], TRIM, 0.06);
     body.block([h - 0.06, 0.6, -0.34], [h - 0.01, 0.76, 0.34], TRIM, 0.02);
     lamps(body, h - 0.02, 0.72, w - 0.26, -h + 0.02);
     for (const s of [1, -1]) body.block([0.62, 0.95, s * w - 0.07], [0.78, 1.09, s * w + 0.09], WHITE, 0.04);
   } else if (model === 'van') {
-    body.block([-h + 0.02, 0.38, -w], [h - 0.55, 2.2, w], WHITE, 0.16, [0, 0.05], 2);
-    body.block([h - 1.2, 0.38, -w], [h - 0.02, 1.2, w], WHITE, 0.16, [0.04, 0.03], 2);
+    body.block([-h + 0.02, 0.3, -w], [h - 0.55, 2.2, w], WHITE, 0.16, [0, 0.05], 2);
+    body.block([h - 1.2, 0.3, -w], [h - 0.02, 1.2, w], WHITE, 0.16, [0.04, 0.03], 2);
     glass.block([h - 1.5, 1.12, -w + 0.05], [h - 0.12, 2.06, w - 0.05], GLASS, 0.12, [0.36, 0.1]);
-    body.block([-h, 0.32, -w + 0.05], [-h + 0.16, 0.55, w - 0.05], TRIM, 0.05);
-    body.block([h - 0.2, 0.32, -w + 0.05], [h, 0.56, w - 0.05], TRIM, 0.05);
+    body.block([-h, 0.24, -w + 0.05], [-h + 0.16, 0.5, w - 0.05], TRIM, 0.05);
+    body.block([h - 0.2, 0.24, -w + 0.05], [h, 0.5, w - 0.05], TRIM, 0.05);
     lamps(body, h - 0.02, 0.86, w - 0.24, -h + 0.02);
   } else {
-    body.block([-h, 0.62, -0.95], [h - 0.1, 0.84, 0.95], TRIM, 0.05);
+    body.block([-h, 0.5, -0.95], [h - 0.1, 0.84, 0.95], TRIM, 0.05);
     body.block([-h, 0.86, -w], [2.05, 3.4, w], '#f1efe8', 0.12, undefined, 2);
-    body.block([2.15, 0.55, -1.12], [h, 1.62, 1.12], WHITE, 0.18, [0.02, 0.02], 2);
+    body.block([2.15, 0.42, -1.12], [h, 1.62, 1.12], WHITE, 0.18, [0.02, 0.02], 2);
     body.block([2.15, 2.36, -1.06], [h - 0.35, 2.62, 1.06], WHITE, 0.1);
     glass.block([2.2, 1.5, -1.08], [h - 0.03, 2.5, 1.08], GLASS, 0.12, [0.18, 0.04]);
-    body.block([h - 0.14, 0.5, -1.1], [h + 0.04, 0.78, 1.1], TRIM, 0.06);
+    body.block([h - 0.14, 0.38, -1.1], [h + 0.04, 0.72, 1.1], TRIM, 0.06);
     lamps(body, h + 0.0, 1.02, 0.82, -h + 0.02);
   }
   return { body, glass };
 }
+
+/** How wide a wheel is (m): fat, and standing a little out of the body, as a toy's do. */
+const TREAD = 0.28;
 
 const wheelShape = (r: number, wide: number, t = new Toy(), at: P3 = [0, 0, 0], side = 1): Toy =>
   t
@@ -298,7 +310,7 @@ export const isCar = (model: string): model is CarModel => Object.hasOwn(LOOKS, 
 export function carParts(model: CarModel): CarParts {
   const look = LOOKS[model];
   const { body, glass } = bodyOf(model);
-  return { ...look, body: body.build(), glass: glass.build(), wheel: wheelShape(look.radius, 0.24).build() };
+  return { ...look, body: body.build(), glass: glass.build(), wheel: wheelShape(look.radius, TREAD).build() };
 }
 
 /** The same car in one piece, for the traffic's many: wheels, windows and all. */
@@ -307,6 +319,6 @@ export function wholeCar(model: CarModel): BufferGeometry {
   const { body, glass } = bodyOf(model);
   const whole = body.with(glass);
   for (const x of look.axles)
-    for (const s of [1, -1]) wheelShape(look.radius, 0.24, whole, [x, look.radius, s * look.track], s);
+    for (const s of [1, -1]) wheelShape(look.radius, TREAD, whole, [x, look.radius, s * look.track], s);
   return whole.build();
 }

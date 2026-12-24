@@ -1,5 +1,6 @@
 import type { ClientWorld } from '../client/world';
 import { isRail, ROAD_TYPES } from '../data/roads';
+import { MAP_SIZE } from '../data/world';
 import { INNER, OUTER, type RoadShape } from '../render/roadShape';
 import { wrap } from './body';
 import { DRIVE, type ToyCar } from './car';
@@ -10,6 +11,17 @@ export interface Guide {
   heading: number;
   /** As fast as what is coming can be taken (m/s). */
   top: number;
+}
+
+/** What else is on the road (`Mover`): where, how long (half), and how fast in metres a tick. */
+export interface Ahead {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  half: number;
+  v: number;
+  gone: boolean;
 }
 
 /** How far off its road, and how far askew of it, a car still counts as driving along it (m, radians). */
@@ -26,6 +38,9 @@ const CORNER = 6.5;
 const STRAIGHT = 0.6;
 const MOST = 2.4;
 
+/** A road that runs off the map is turned round on so far before its end (m). */
+const EDGE = 20;
+
 /** A road and the way along it, from `s` on. */
 interface Leg {
   seg: number;
@@ -37,10 +52,13 @@ interface At {
   z: number;
   /** Which way the lane runs there. */
   way: number;
+  /** The road, and how far along it. */
+  seg: number;
+  s: number;
 }
 
 /** The lane ahead of a car, on the lines the traffic keeps to: as far as anybody asks. */
-class Ahead {
+class Lane {
   private readonly legs: Leg[] = [];
 
   constructor(
@@ -48,6 +66,8 @@ class Ahead {
     private readonly shape: RoadShape,
     from: Leg,
     private readonly car: { x: number; z: number },
+    /** So far to the right of it (m). */
+    private readonly beside: number,
   ) {
     this.legs.push(from);
   }
@@ -59,13 +79,23 @@ class Ahead {
     for (; k < 8; k++) {
       const leg = this.legs[k]!;
       const { length } = net.curve(leg.seg);
-      const left = leg.dir > 0 ? length - leg.s : leg.s;
+      const left = Math.max(0, (leg.dir > 0 ? length - leg.s : leg.s) - this.short(leg));
       if (far <= left) return this.on(leg, leg.s + leg.dir * far);
       far -= left;
       this.legs[k + 1] ??= this.next(leg);
     }
     const last = this.legs[k]!;
     return this.on(last, last.s);
+  }
+
+  /** How much of a road's end is as good as gone: where it runs off the map. */
+  private short(leg: Leg): number {
+    const { net, netState } = this.world;
+    const sd = netState.segments.get(leg.seg)!;
+    const id = leg.dir > 0 ? sd.b : sd.a;
+    const n = netState.nodes.get(id)!;
+    const out = Math.min(n.x, n.z, MAP_SIZE - n.x, MAP_SIZE - n.z);
+    return out < EDGE && net.segmentsAt(id).length === 1 ? EDGE - out : 0;
   }
 
   private on(leg: Leg, s: number): At {
@@ -82,7 +112,9 @@ class Ahead {
       const o = this.shape.offset(leg.seg, line) * (sd.oneway ? 1 : leg.dir);
       if (Math.abs(right - o) < least - 0.01) [lane, least] = [o, Math.abs(right - o)];
     }
-    return { x: p.x - t.z * lane, z: p.z + t.x * lane, way: Math.atan2(t.z * leg.dir, t.x * leg.dir) };
+    lane += this.beside * leg.dir;
+    const way = Math.atan2(t.z * leg.dir, t.x * leg.dir);
+    return { x: p.x - t.z * lane, z: p.z + t.x * lane, way, seg: leg.seg, s };
   }
 
   /** The road after this one: as good as straight on, or round the corner; at a dead end, back the way it came. */
@@ -94,7 +126,8 @@ class Ahead {
     const t = net.curve(leg.seg).tangentAt(end);
     const out = Math.atan2(t.z * leg.dir, t.x * leg.dir);
     const node = leg.dir > 0 ? sd.b : sd.a;
-    let best: Leg = { seg: leg.seg, dir: leg.dir > 0 ? -1 : 1, s: end };
+    const cut = this.short(leg);
+    let best: Leg = { seg: leg.seg, dir: leg.dir > 0 ? -1 : 1, s: end - leg.dir * cut };
     let least = Infinity;
     for (const id of net.segmentsAt(node)) {
       const to = netState.segments.get(id);
@@ -118,6 +151,27 @@ const drivable = (world: ClientWorld, id: number): boolean => {
   return !!s && !isRail(s.type) && ROAD_TYPES[s.type].lanes > 0;
 };
 
+/** The road a car drives along, or, looked for up to `far` metres off, the nearest that goes about its way. */
+function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number }, far: number): Leg | null {
+  const { net, netState } = world;
+  let best: Leg | null = null;
+  let least = Infinity;
+  const [c, s] = [Math.cos(car.heading), Math.sin(car.heading)];
+  for (const id of net.segHash.queryPoint(car.x, car.z, far || 22)) {
+    if (!drivable(world, id)) continue;
+    const curve = net.curve(id);
+    const at = curve.project(car);
+    const width = ROAD_TYPES[netState.segments.get(id)!.type].width / 2;
+    if (at.d > (far || width + NEAR.off)) continue;
+    const t = curve.tangentAt(at.s);
+    const along = c * t.x + s * t.z;
+    if (!far && Math.abs(along) < Math.cos(NEAR.askew)) continue;
+    const cost = at.d + (1 - Math.abs(along)) * 8;
+    if (cost < least) [best, least] = [{ seg: id, s: at.s, dir: along < 0 ? -1 : 1 }, cost];
+  }
+  return best;
+}
+
 /**
  * The lane ahead of a car with nobody's hand on its wheel: along its road, round its bends, straight over junctions,
  * round where the road ends in another and back where it just ends. Null: it isn't driving along any road, and goes
@@ -128,26 +182,12 @@ export function guideFor(
   shape: RoadShape,
   car: { x: number; z: number; heading: number; v: number },
   strayed = false,
+  beside = 0,
 ): Guide | null {
-  const { net, netState } = world;
-  let best: Leg | null = null;
-  let least = Infinity;
-  const [c, s] = [Math.cos(car.heading), Math.sin(car.heading)];
-  for (const id of net.segHash.queryPoint(car.x, car.z, strayed ? STRAYED : 22)) {
-    if (!drivable(world, id)) continue;
-    const curve = net.curve(id);
-    const at = curve.project(car);
-    const width = ROAD_TYPES[netState.segments.get(id)!.type].width / 2;
-    if (at.d > (strayed ? STRAYED : width + NEAR.off)) continue;
-    const t = curve.tangentAt(at.s);
-    const along = c * t.x + s * t.z;
-    if (!strayed && Math.abs(along) < Math.cos(NEAR.askew)) continue;
-    const cost = at.d + (1 - Math.abs(along)) * 8;
-    if (cost < least) [best, least] = [{ seg: id, s: at.s, dir: along < 0 ? -1 : 1 }, cost];
-  }
+  const best = roadBy(world, car, strayed ? STRAYED : 0);
   if (!best) return null;
 
-  const ahead = new Ahead(world, shape, best, car);
+  const ahead = new Lane(world, shape, best, car, beside);
   const v = Math.abs(car.v);
   // (Far off its road it makes for the nearest of it, not for somewhere further along.)
   const aim = ahead.at(AIM.least + v * AIM.by);
@@ -172,10 +212,65 @@ export function guideFor(
   return { heading, top };
 }
 
-/** Once a frame before a car moves: where its road goes on, or, if it came off it by itself, the way back. */
-export function lead(world: ClientWorld, shape: RoadShape, car: ToyCar): void {
-  const on = guideFor(world, shape, car);
+/** So much room is left behind whoever is in front (m), and so long is a car that doesn't move waited for (s). */
+const ROOM = 1.8;
+const WAIT = 2.5;
+
+/** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
+function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
+  const [c, s] = [Math.cos(car.heading), Math.sin(car.heading)];
+  const reach = 9 + (car.v * car.v) / (2 * LOOK.slow);
+  let top = Infinity;
+  for (const m of traffic) {
+    const [dx, dz] = [m.x - car.x, m.z - car.z];
+    const along = dx * c + dz * s;
+    if (m.gone || along < 0 || along > reach + m.half || Math.abs(dz * c - dx * s) > 1.75) continue;
+    const same = Math.cos(m.heading - car.heading);
+    if (same < 0.3 || Math.abs(m.y - car.y) > 3) continue;
+    const gap = Math.max(0, along - m.half - car.size.half - ROOM);
+    top = Math.min(top, Math.sqrt((m.v * ticks * same) ** 2 + 2 * LOOK.slow * gap));
+  }
+  return top;
+}
+
+/**
+ * Once a frame before a car moves: where its road goes on, or, if it came off it by itself, the way back; and no
+ * faster than whoever drives in front of it (`traffic`, at `ticks` a second), unless they won't move at all.
+ */
+export function lead(
+  world: ClientWorld,
+  shape: RoadShape,
+  car: ToyCar,
+  traffic: readonly Ahead[] = [],
+  ticks = 8,
+  dt = 1 / 60,
+): void {
+  const on = guideFor(world, shape, car, false, car.beside);
   // (Steered off it by hand it is where somebody wants it, and goes straight on.)
   car.strayed = !on && (car.strayed || (car.led && car.guide !== null));
   car.guide = on ?? (car.strayed ? guideFor(world, shape, car, true) : null);
+  if (!car.guide || car.beside) return;
+  const top = behind(car, traffic, ticks);
+  car.guide.top = Math.min(car.guide.top, Math.max(top, 0.01));
+  car.queued = top < 1 && Math.abs(car.v) < 0.5 ? car.queued + dt : top > 3 ? 0 : car.queued;
+  if (car.queued > WAIT) car.goBy();
+}
+
+/** A free place on the lane of the road nearest to a car that is lost, for it to hop to; null: there is none. */
+export function backOnRoad(
+  world: ClientWorld,
+  shape: RoadShape,
+  car: ToyCar,
+  traffic: readonly Ahead[] = [],
+): { x: number; y: number; z: number; heading: number } | null {
+  const road = roadBy(world, car, STRAYED) ?? roadBy(world, car, 160);
+  if (!road) return null;
+  const lane = new Lane(world, shape, road, car, 0);
+  // (Not where it has just come from: past what held it.)
+  for (let far = 9; far < 80; far += 6) {
+    const p = lane.at(far);
+    if (traffic.every((m) => m.gone || Math.hypot(m.x - p.x, m.z - p.z) > m.half + car.size.half + 3))
+      return { x: p.x, y: shape.heightOn(p.seg, p.s, p.x, p.z), z: p.z, heading: p.way };
+  }
+  return null;
 }

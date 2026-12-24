@@ -612,8 +612,9 @@ export class Mates {
     if (!at) return;
     s.controls.stick.x = s.controls.stick.y = 0;
     if (s.car && g.kind === 'race') {
+      // (Put there anew each time: a car that is only held thinks it is stuck, and backs out of it at the off.)
       const b = s.car.body;
-      Object.assign(b, { x: at.x, z: at.z, heading: at.heading, v: 0, wheel: 0 });
+      b.put(s.place, at.x, at.z, b.y + 1, at.heading);
     } else if (!s.car) Object.assign(s.walker, { x: at.x, z: at.z, vx: 0, vz: 0 });
   }
 

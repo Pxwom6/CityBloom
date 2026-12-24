@@ -850,7 +850,7 @@ export const bigLamp = piece({
     r: size('How wide', 0.42, 0.2, 0.9, 0.02),
     skin: skin('two'),
     kind: pick('Kind', ['dome', 'plate', 'ball', 'drum'], 'dome'),
-    light: skin('bulb', 'Its light'),
+    light: skin('amber', 'Its light'),
     power: size('How bright', 1.9, 0.3, 3, 0.1),
   },
   build(o, m) {
@@ -902,7 +902,7 @@ export const bigLamp = piece({
               ),
             { glow: 0.8, casts: false },
           );
-          m.part(o.light, (t) => ball(t, 0, low[1] + r * 0.12, 0, r * 0.2, 1, 9, 5), {
+          m.part('bulb', (t) => ball(t, 0, low[1] + r * 0.12, 0, r * 0.2, 1, 9, 5), {
             glow: 1,
             casts: false,
           });

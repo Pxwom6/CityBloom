@@ -6,7 +6,7 @@ import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civ
 import { ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import type { Vec2 } from '../geom';
-import { DISASTERS, EDUCATION, GROWTH, LONG_COMMUTE, TRAM } from '../../data/balance';
+import { DISASTERS, EDUCATION, GROWTH, HAPPINESS, LONG_COMMUTE, TRAM } from '../../data/balance';
 import { calendarSpan, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
@@ -902,8 +902,19 @@ export function advise(sim: Sim): Advice[] {
       ['education', 'a school'],
     ] as const
   ).filter(([cat]) => ![...s.civics.values()].some((c) => civicDef(c).category === cat && civicOnline(c)));
+  // (Not those a school or a clinic wouldn't save: cut off from the highway, in the dark, or worse off for
+  // something else.)
+  const served = (b: Building) =>
+    b.happiness +
+    missing.length * (HAPPINESS.serviceGain + HAPPINESS.serviceLoss * HAPPINESS.serviceExpect[b.wealth]!);
   const declining = homes.filter(
-    (b) => b.distress > 0 && b.happiness < GROWTH.distressHappiness && b.power >= 0.5 && b.water >= 0.5,
+    (b) =>
+      b.distress > 0 &&
+      b.happiness < GROWTH.distressHappiness &&
+      served(b) >= GROWTH.distressHappiness &&
+      b.power >= 0.5 &&
+      b.water >= 0.5 &&
+      sim.isBuildingConnected(b),
   );
   if (pop >= SERVICES_WANTED && missing.length && declining.length) {
     const soonest = firstToEmpty(sim, declining);

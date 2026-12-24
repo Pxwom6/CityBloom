@@ -18,6 +18,7 @@ import { waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
+import { hoursToEmpty } from './growth';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
@@ -61,9 +62,9 @@ const SERVICES_WANTED = 150;
 
 const money = (n: number) => `$${formatInt(Math.abs(n))}`;
 
-/** Game hours until a building in decline empties (distress climbs by 2 an hour when cut off, else 1). */
-function hoursToEmpty(sim: Sim, b: Building): number {
-  return Math.max(0, Math.ceil((GROWTH.abandonAt - b.distress) / (sim.isBuildingConnected(b) ? 1 : 2)));
+/** Game hours until the first of these, all in decline, empties. */
+function firstToEmpty(sim: Sim, list: readonly Building[]): number {
+  return Math.min(...list.map((b) => hoursToEmpty(sim, b) ?? GROWTH.abandonAt));
 }
 
 /** Hours as a player reads them, by the date on screen: "in about 20 hours", "in about 2 months". */
@@ -379,7 +380,7 @@ export function advise(sim: Sim): Advice[] {
     const buy = u !== 'sewage' && s.region.neighbours.length > 0;
     // Homes without power or water empty after 48 hours (M42: say how long is left, plainly).
     const dark = u !== 'sewage' ? without.filter((b) => b.zone === ZONE_R && b.pop > 0) : [];
-    const soonest = dark.length ? Math.min(...dark.map((b) => hoursToEmpty(sim, b))) : null;
+    const soonest = dark.length ? firstToEmpty(sim, dark) : null;
     const when =
       soonest === null
         ? `They’ll close or empty within about ${calendarSpan(GROWTH.abandonAt)}.`
@@ -905,7 +906,7 @@ export function advise(sim: Sim): Advice[] {
     (b) => b.distress > 0 && b.happiness < GROWTH.distressHappiness && b.power >= 0.5 && b.water >= 0.5,
   );
   if (pop >= SERVICES_WANTED && missing.length && declining.length) {
-    const soonest = Math.min(...declining.map((b) => hoursToEmpty(sim, b)));
+    const soonest = firstToEmpty(sim, declining);
     const names = missing.map(([, n]) => n);
     const lacks = names.map((n) => n.replace(/^an? /, ''));
     out.push({

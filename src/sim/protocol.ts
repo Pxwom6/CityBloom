@@ -321,7 +321,8 @@ export interface BuildingDetails {
   base: number;
   factors: Factor[];
   distress: number;
-  abandonAt: number;
+  /** Hours until its people are gone, or null for a building that is well (or getting over it). */
+  leaving: number | null;
   /** An abandoned building: the hours until people move back (null: nobody will), or that it's too late for it. */
   empty: { back: number | null; tooLate: boolean } | null;
   isResidential: boolean;

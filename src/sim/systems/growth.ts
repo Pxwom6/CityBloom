@@ -325,6 +325,22 @@ export function emptyOutlook(sim: Sim, b: Building): EmptyOutlook {
   return { as, back, tooLate: back === null && wanted(ifLivedIn(b, supply)) };
 }
 
+/**
+ * How fast a building's people are giving up on it, in points of distress an hour (they are gone at `abandonAt`):
+ * twice as fast cut off from the highway, and 0 where nothing drives them out.
+ */
+function distressRate(sim: Sim, b: Building): number {
+  if (!sim.isBuildingConnected(b)) return 2;
+  // Nobody stays long in a building without power or water, however nice the neighbourhood.
+  return b.happiness < GROWTH.distressHappiness || b.power < 0.5 || b.water < 0.5 ? 1 : 0;
+}
+
+/** Game hours until a building in decline empties, or null for one that is well, or getting over it. */
+export function hoursToEmpty(sim: Sim, b: Building): number | null {
+  const rate = distressRate(sim, b);
+  return rate ? Math.max(1, Math.ceil((GROWTH.abandonAt - b.distress) / rate)) : null;
+}
+
 /** Hourly lifecycle: distress and abandonment, recovery, upgrades. */
 export function lifecycle(sim: Sim): void {
   const s = sim.state;
@@ -359,11 +375,8 @@ export function lifecycle(sim: Sim): void {
     if (b.state !== BState.Active) continue;
     // Heritage districts (M21): buildings keep their character, never retooled or rebuilt grander.
     const heritage = sim.policyAt('heritage', b.x, b.z);
-    const unhappy = b.happiness < GROWTH.distressHappiness;
-    const cut = !sim.isBuildingConnected(b);
-    // Nobody stays long in a building without power or water, however nice the neighbourhood.
-    const dark = b.power < 0.5 || b.water < 0.5;
-    if (unhappy || cut || dark) b.distress += cut ? 2 : 1;
+    const rate = distressRate(sim, b);
+    if (rate) b.distress += rate;
     else b.distress = Math.max(0, b.distress - GROWTH.recoverRate);
     if (b.distress >= GROWTH.abandonAt) {
       b.state = BState.Abandoned;

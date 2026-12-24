@@ -1291,7 +1291,6 @@ function BuildingInspector({ id }: { id: number }) {
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
       : `${DENSITY_NAMES[d.density]} ${ZONE_NAMES[d.zone]!.toLowerCase()} · ${WEALTH_NAMES[d.wealth]}`;
   const people = d.isResidential ? 'Residents' : 'Workers';
-  const left = d.abandonAt - d.distress;
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -1415,10 +1414,10 @@ function BuildingInspector({ id }: { id: number }) {
           <Mood value={d.happiness} />
           <Factors list={d.factors} />
           <Needs list={d.factors} />
-          {d.distress > 0 && d.state === 1 && (
+          {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(Math.max(1, Math.round(left)), 'hour')} if nothing changes.
+              {plural(d.leaving, 'hour')} if nothing changes.
             </div>
           )}
         </section>

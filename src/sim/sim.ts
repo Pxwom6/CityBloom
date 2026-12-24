@@ -146,7 +146,7 @@ import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
-import { emptyOutlook, growthPass, lifecycle } from './systems/growth';
+import { emptyOutlook, growthPass, hoursToEmpty, lifecycle } from './systems/growth';
 import { computeHappiness, happinessFactors, updateHappiness } from './systems/happiness';
 import { MatchRound } from './systems/commute';
 import { advise } from './systems/advisors';
@@ -3497,7 +3497,7 @@ export class Sim {
       base: HAPPINESS.base,
       factors,
       distress: b.distress,
-      abandonAt: GROWTH.abandonAt,
+      leaving: b.state === BState.Active && b.distress > 0 ? hoursToEmpty(this, b) : null,
       empty: empty && { back: empty.back, tooLate: empty.tooLate },
       isResidential: b.zone === ZONE_R,
       connected: this.isBuildingConnected(b),

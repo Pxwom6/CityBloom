@@ -41,14 +41,19 @@ function later(sim: Sim, ids: number[], hours: number): { back: number; ruin: nu
   return { back: n('back'), ruin: n('ruin') };
 }
 
-/** The road to the highway gone for `hours`, and back (undone) for two more. */
-function cutOff(hours: number): { sim: Sim; empty: number[] } {
-  const { sim } = town();
+/** The road to the highway taken up. */
+function cutLink(sim: Sim): void {
   const c = sim.state.highway.connect;
   const link = [...sim.state.net.segments.values()].find(
     (s) => s.type === 'avenue' && (s.a === c || s.b === c),
   )!;
   expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: link.id } }).ok).toBe(true);
+}
+
+/** The road to the highway gone for `hours`, and back (undone) for two more. */
+function cutOff(hours: number): { sim: Sim; empty: number[] } {
+  const { sim } = town();
+  cutLink(sim);
   sim.advance(hours * TICKS_PER_HOUR);
   expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
   sim.advance(2 * TICKS_PER_HOUR);
@@ -122,5 +127,41 @@ describe('an empty building is promised only what comes', () => {
     expect(dark.length).toBeGreaterThan(20);
     for (const id of dark) expect(says(sim, id).better).toMatch(TOO_LATE);
     expect(later(sim, dark, GROWTH.abandonedDecayHours).back).toBe(0);
+  });
+});
+
+describe('the hours a home is given are the hours it has', () => {
+  const lived = (sim: Sim) =>
+    [...sim.state.buildings.values()].filter((b) => b.state === BState.Active && b.zone === 1 && b.pop > 0);
+
+  it('cut off from the highway it empties in half the time, and is told so', () => {
+    const { sim } = town();
+    cutLink(sim);
+    sim.advance(TICKS_PER_HOUR);
+    const homes = lived(sim).filter((b) => b.distress === 2);
+    expect(homes.length).toBeGreaterThan(20);
+    for (const b of homes) expect(sim.buildingDetails(b.id)!.leaving).toBe(23);
+    sim.advance(22 * TICKS_PER_HOUR);
+    expect(homes.every((b) => b.state === BState.Active)).toBe(true);
+    sim.advance(TICKS_PER_HOUR);
+    expect(homes.every((b) => b.state === BState.Abandoned)).toBe(true);
+  });
+
+  it('with the lights back on nobody is leaving, though it takes a while to forget', () => {
+    const { sim, civics } = town();
+    const plant = civics.find((id) => sim.state.civics.get(id)?.def === 'coal')!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: plant } }).ok).toBe(true);
+    sim.advance(20 * TICKS_PER_HOUR);
+    const dark = lived(sim).filter((b) => b.distress >= 15 && b.power < 0.5);
+    expect(dark.length).toBeGreaterThan(20);
+    for (const b of dark) expect(sim.buildingDetails(b.id)!.leaving).toBe(GROWTH.abandonAt - b.distress);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    sim.advance(3 * TICKS_PER_HOUR);
+    const well = dark.filter((b) => b.happiness >= GROWTH.distressHappiness && b.power >= 0.5);
+    expect(well.length).toBeGreaterThan(20);
+    for (const b of well) {
+      expect(b.distress).toBeGreaterThan(0);
+      expect(sim.buildingDetails(b.id)!.leaving).toBeNull();
+    }
   });
 });

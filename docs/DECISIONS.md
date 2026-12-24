@@ -3705,3 +3705,87 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
 - *Undo is refused where taking the change back would leave something hanging*: a road without its corner, a stop without
   its road, homes standing in a wider road. Snow that has fallen or been ploughed since is no reason to refuse.
 - *A building stays on its road when the road is made narrower*: its path is a little longer, that's all.
+
+**Building roads**
+
+- *Roads and railways are refused through civic buildings, judged by the road's own strip, and a deck may pass over
+  one it clears by 2 m*: the road tool was the one builder that didn't look. Heights are those of the game's own
+  models, 40 m where none is on record. Roads that already run through one stay.
+- *Earth beside the water is cut only as far as every road there stays dry*: a dry height sample lowered beside a wet
+  one drew the shore in under the road and made it a bridge. Pads for civic buildings follow the same rule, and roads
+  already built as decks this way stay as they are.
+- *A new road's preview lays its earthworks for a moment*, as an upgrade's does: it is the only way to name exactly
+  the lots the slopes will take.
+- *An upgrade follows the road tool's rules and costs the bridge price over water*: no dirt over water or on a
+  viaduct, no wide road on a level crossing, none too wide for the roundabout it meets. "The difference between the
+  two road types" is now true on bridges too, and roads that are so already stay.
+- *A road under a flyover may be widened where 6 m of headroom is left at the edges of both roads*: that is the build
+  clearance of 7.5 m less what the deck comes down by across a wider road. A road made no wider isn't asked for room.
+- *No roundabout on a bridge or out over the water, and no civic building on a ring*: a ring lies on the ground and
+  belongs to its junction, not to a road, so neither check had seen it.
+- *A bridge pier moves up to 10 m to keep off the road below, or is left out*: 10 m is short of the next pier's own
+  range. Piers over water keep their 24 m, which the ferries rely on.
+- *All of these but the preview and the piers keep out of weekly challenges before week 56*: recorded runs may hold
+  such roads, and pages replay them.
+
+**War with neighbours**
+
+- *A non-aggression pact, a defensive pact and an alliance stop raids and forces already on the road*: a ceasefire and
+  a peace already did, and a raid landing an hour after the signing read as the neighbour breaking its word.
+- *A computer neighbour gives money or land only to stop a war, to win back a quarter it lost or for its freedom*: at
+  peace it paid for nothing, and each signed treaty made it fonder, so its money was there for the asking; the answer
+  says why it refused.
+- *A money term in the treaty builder starts as the city's to pay when the city is at peace*: that is the only way
+  round a neighbour will sign it.
+- *Units in a home battle can't be sent away till it ends*: the battle's picture of the city is fixed when it starts,
+  so one that left fought in two places and could never be lost; selling a unit was already refused then.
+- *A unit away with a force can't be stood down, and a force with nobody left in it goes on the next tick*: an empty
+  force still marched and raided. It goes on the tick and not at the bulldozing, so an undo made at once finds it
+  still marching.
+- *A treaty names each district once*: one listed twice was paid for twice and occupied once.
+- *Offers still waiting are dropped when the enemy capitulates*: they were made for a war going on, and the winner's
+  own terms stand in their place.
+- *The blackout tower asks again as it fires whether it may, and keeps its charge if not*: a treaty signed in its
+  charging hour should hold, and the player should not lose the charge for keeping it.
+- *An enemy's trade deals stop while the city is fighting it, and are not ended*: a stake there thaws in the same way,
+  and a ceasefire or peace starts them again without signing them anew. A war declared but not yet begun still trades.
+- *None of these war rules is kept out of the weekly challenge*: a challenge city never has war on, so none of them
+  can change a run.
+- *A loan's months left are counted from what is still owed*: a frozen loan isn't paid, so counting from the day it
+  was made reached nought too soon.
+- *A battle report says what was damaged, not what is under repair*: the report is a record of the day, and the
+  buildings are mended or gone long before it is read again.
+- *The recovery after a war is told in calendar months*: the date on screen moves on a month for every game day.
+- *A computer neighbour's town is grown to the nearest thousand residents*: its population changes a little every
+  month, so to the head each raid grew a new town and kept every copy; a town it has outgrown goes with the last
+  battle that shows it.
+
+**Rooms**
+
+- *What stood in the city when the room opened is the host's*: nobody is on record as having built it, and it was the
+  host's city; homes, shops and works that grew stay nobody's.
+- *A district isn't "built" by anyone*: its number is also some road's or building's, so `builtBy` no longer lists
+  districts, and dissolving one goes with Policies (undo still takes back one just made).
+- *"Bulldoze others' work" covers moving, cutting back to a cheaper road, turning one-way, taking up tram track or a
+  roundabout, and setting off disasters*: each takes away what somebody else made; widening a road is building.
+- *Deals with neighbours go with the city's money*: they are signed for nothing and paid month by month, so the
+  spending limit never sees them.
+- *The city's name, elections, random disasters and weather go with Policies*: they are settings of the whole city,
+  and a guest without Policies could change them.
+- *A brush stroke that moves where a district's own policies or colours hold needs Policies; a plain district is
+  anybody's to paint*: otherwise a guest could move a policy they may not set.
+- *Nothing is ordered in a room until its first city is in*: the city says which event comes first; what the host
+  allows meanwhile is ordered straight after it, and a host gone for 20 seconds with the city half up ends the wait.
+- *A page queues its commands at the room's pace (now 10 a second, burst 50; was 8 and 40, the line in M33's F8
+  calls)*: a brush asks for thirty a second, and holding strokes back for a moment beats refusing them and leaving
+  gaps.
+- *A tab takes up the place it remembers only if no other tab holds it*: a duplicated tab starts with a copy of the
+  first one's memory; a reload waits up to 3 seconds for the page before it to let go, and where a browser has no
+  locks the newest tab has the place and the older one stops.
+- *A player the city waits for who says nothing for ten seconds while it runs is waited for no longer*: a sleeping
+  computer's connection can stay open for minutes; it is looked at only as others speak, so an empty online room still
+  sleeps, and pages held up say so every 2 seconds.
+- *A room asks for a fresh copy again once an ask is 8 seconds old and unanswered*: clearing it as its player left
+  would have left those waiting for it with nothing.
+- *The spending limit stops at a billion dollars*: more than that means "no limit" in practice, and the box shows what
+  the room took.

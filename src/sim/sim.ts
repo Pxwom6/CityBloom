@@ -2606,9 +2606,15 @@ export class Sim {
    * there (`settle: false`) leaves the round be (room snapshots settle every machine at once, M29).
    */
   save(savedAt = '', settle = true): SaveFile {
-    if (settle) this.finishMatching();
-    this.syncRng();
+    if (settle) this.settle();
+    else this.syncRng();
     return makeSaveFile(this.state, this.state.totals.population, savedAt);
+  }
+
+  /** All that a save does to the city, without the file: what a replay does where the player saved. */
+  settle(): void {
+    this.finishMatching();
+    this.syncRng();
   }
 
   hash(): string {

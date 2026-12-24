@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { challengeFor, challengeOptions, type ChallengeDef } from '../src/data/challenges';
 import type { Command } from '../src/sim/commands';
 import {
@@ -120,6 +120,23 @@ describe('M44 a challenge run replays to the same city', () => {
     expect(back).toMatchObject({ ok: true, hash: run.hash, score: run.score, tick: run.end });
     // And through JSON, as it travels.
     expect(replayRun(JSON.parse(JSON.stringify(run)) as ChallengeRun).ok).toBe(true);
+  });
+
+  it('settles the city where the player saved without making the save: a run of hundreds stays quick', () => {
+    const r = recorder(def);
+    r.sim.advance(20);
+    r.save();
+    const run = r.run();
+    // Paused, a player may save again and again: the city is as it was after the first.
+    const settle = { tick: run.end, settle: true } as const;
+    run.entries.push(...Array.from({ length: 500 }, () => settle));
+    const save = vi.spyOn(Sim.prototype, 'save');
+    try {
+      expect(replayRun(run)).toMatchObject({ ok: true, hash: run.hash });
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      save.mockRestore();
+    }
   });
 
   it('catches a forged hash or score, a cheat, and entries out of order', () => {

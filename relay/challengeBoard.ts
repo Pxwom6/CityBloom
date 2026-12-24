@@ -12,10 +12,11 @@
  * the owner, who can put it back).
  *
  * What it keeps, and for how long (DECISIONS "M44"): this week's and last week's entries (at most 500 a
- * week, the lowest go first), each top-100 entry's run (gzipped, at most 256 kB of base64), the owner's
- * pins and word list. Older weeks are deleted on the next write and by a daily alarm. At most 5,000 rows
- * written a UTC day. Nothing names a player beyond the display name they chose; addresses are hashed with
- * a salt that lives in memory only, and forgotten with it.
+ * week: the dropped and removed make room first, then the lowest), each top-100 entry's run (gzipped, at
+ * most 256 kB of base64), the owner's pins and word list. Older weeks are deleted on the next write and by
+ * a daily alarm. At most 5,000 rows written a UTC day. Nothing names a player beyond the display name they
+ * chose. Addresses are hashed with a salt that lives in memory only, and forgotten with it; who has judged
+ * an entry is kept beside it as a few digits of a hash, too few to say whose, and goes with it.
  */
 import { LazyTables, KV, type Sql } from './sqlStore';
 import { DailyRows, TokenBucket, type RowBudget } from './limits';
@@ -117,7 +118,6 @@ export class ChallengeBoard extends LazyTables {
   private addresses = new Map<string, number>();
   private players = new Map<string, number>();
   private verdictBuckets = new Map<string, TokenBucket>();
-  private voted = new Set<string>();
   private readBuckets = new Map<string, TokenBucket>();
   private ownerTries = new Map<string, TokenBucket>();
   private ownerTriesAll: TokenBucket;
@@ -202,7 +202,13 @@ export class ChallengeBoard extends LazyTables {
     const week = challengeWeek(now);
     const old =
       this.read<{ n: number }>('SELECT count(*) AS n FROM entries WHERE week < ?', week - 1)[0]?.n ?? 0;
-    if (old) this.write('DELETE FROM entries WHERE week < ?', week - 1);
+    if (old) {
+      this.write('DELETE FROM entries WHERE week < ?', week - 1);
+      this.write(
+        "DELETE FROM kv WHERE k LIKE 'judges:%' AND CAST(substr(k, 8) AS INTEGER) NOT IN (SELECT id FROM entries)",
+      );
+      this.write("DELETE FROM kv WHERE k LIKE 'salt:%' AND CAST(substr(k, 6) AS INTEGER) < ?", week - 1);
+    }
     const pins =
       this.read<{ n: number }>('SELECT count(*) AS n FROM pins WHERE week < ?', week - 1)[0]?.n ?? 0;
     if (pins) this.write('DELETE FROM pins WHERE week < ?', week - 1);
@@ -267,27 +273,39 @@ export class ChallengeBoard extends LazyTables {
     this.addresses.set(a, now);
     this.players.set(p, now);
     this.sweep(now);
+    const id = this.newId(now);
     // The player's best counts: a lower score than their own leaves the board as it was.
     const mine = this.read<Row>(
       `SELECT ${META} FROM entries WHERE week = ? AND player = ?`,
       week,
       r.player,
     )[0];
-    if (mine && mine.score >= score && mine.status !== 'dropped' && mine.status !== 'removed')
+    // What the owner took off stays off until they put it back. (A dropped one may be tried again: it's
+    // checked afresh.)
+    if (mine?.status === 'removed') return bad('Your score was taken off the board this week', 403);
+    if (mine && mine.score >= score && mine.status !== 'dropped')
       return { ok: true, id: mine.id, rank: this.rankOf(mine), best: false };
     const count =
       this.read<{ n: number }>('SELECT count(*) AS n FROM entries WHERE week = ?', week)[0]?.n ?? 0;
     if (!mine && count >= this.limits.perWeek) {
-      const lowest = this.read<{ id: number; score: number }>(
-        'SELECT id, score FROM entries WHERE week = ? ORDER BY score ASC, at DESC LIMIT 1',
+      // Full: one that isn't on the board makes room first (dropped, then removed), and after those the
+      // lowest there, if this one beats it.
+      const last = this.read<{ id: number; score: number; status: EntryStatus }>(
+        "SELECT id, score, status FROM entries WHERE week = ? ORDER BY status = 'dropped' DESC, status = 'removed' DESC, score ASC, at DESC LIMIT 1",
         week,
       )[0];
-      if (lowest && lowest.score >= score) return bad('Not in this week’s top 500', 200);
-      if (lowest) this.write('DELETE FROM entries WHERE id = ?', lowest.id);
+      if (last && SHOWN.includes(last.status) && last.score >= score)
+        return bad('Not in this week’s top 500', 200);
+      if (last) {
+        this.write('DELETE FROM entries WHERE id = ?', last.id);
+        this.write('DELETE FROM kv WHERE k = ?', `judges:${last.id}`);
+      }
     }
-    if (mine)
+    if (mine) {
+      this.write('DELETE FROM kv WHERE k = ?', `judges:${mine.id}`);
       this.write(
-        'UPDATE entries SET name = ?, groups = ?, score = ?, hash = ?, at = ?, status = ?, checks = 0, run = ? WHERE id = ?',
+        'UPDATE entries SET id = ?, name = ?, groups = ?, score = ?, hash = ?, at = ?, status = ?, checks = 0, run = ? WHERE id = ?',
+        id,
         name,
         JSON.stringify(groups),
         score,
@@ -297,9 +315,10 @@ export class ChallengeBoard extends LazyTables {
         r.run,
         mine.id,
       );
-    else
+    } else
       this.write(
-        'INSERT INTO entries (week, player, name, groups, score, hash, at, status, checks, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        'INSERT INTO entries (id, week, player, name, groups, score, hash, at, status, checks, run) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)',
+        id,
         week,
         r.player,
         name,
@@ -319,6 +338,15 @@ export class ChallengeBoard extends LazyTables {
     this.trimRuns(week as number);
     this.put('budget', JSON.stringify(this.budget.record(now)));
     return { ok: true, id: row.id, rank: this.rankOf(row), best: true };
+  }
+
+  /**
+   * A new run's number, a player's better one included: pages keep the numbers of those they have checked, and
+   * a verdict names one, so none is given twice. The time, so an empty table starts from no earlier ones.
+   */
+  private newId(now: number): number {
+    const last = this.read<{ id: number | null }>('SELECT max(id) AS id FROM entries')[0]?.id ?? 0;
+    return Math.max(now, last + 1);
   }
 
   private hasIndex = false;
@@ -406,6 +434,16 @@ export class ChallengeBoard extends LazyTables {
     };
   }
 
+  /** An address as an entry's judge: four digits of a hash, under a salt of the week's that goes with it. */
+  private judge(address: string, week: number): string {
+    let salt = this.get(`salt:${week}`);
+    if (!salt) {
+      salt = `${secureIndex(0x7fff_ffff)}-${secureIndex(0x7fff_ffff)}`;
+      this.put(`salt:${week}`, salt);
+    }
+    return fnv1a(`${salt}|${address}`).slice(0, 4);
+  }
+
   /**
    * A page replayed an entry's run: `ok` if it came to the hash and score claimed. A run that doesn't is
    * dropped, unless enough pages have already found it right (then it's disputed, for the owner).
@@ -424,25 +462,25 @@ export class ChallengeBoard extends LazyTables {
     if (!b.take(now)) return { ok: false, why: 'Too many verdicts: wait a while' };
     const row = this.read<Row>(`SELECT ${META} FROM entries WHERE id = ?`, r.id)[0];
     if (!row || !SHOWN.includes(row.status)) return { ok: false, why: 'No such entry' };
-    // One verdict from an address on an entry counts (in memory: one address can't make a run "checked"
-    // twice over, which would shield a forged run from the next page's "no").
-    const vote = `${this.key(address)}:${row.id}`;
-    if (this.voted.has(vote)) return { ok: true, status: row.status };
-    if (this.voted.size > 20_000) this.voted.clear();
-    this.voted.add(vote);
+    let status: EntryStatus;
+    if (r.ok) status = row.status === 'disputed' ? 'disputed' : 'checked';
+    else status = row.checks >= this.limits.trusted ? 'disputed' : 'dropped';
+    // Every page that shows the board checks its top runs: once enough have agreed, one more that says the
+    // same is thanked and not written down (the day's rows are for scores too).
+    if (status === row.status && row.checks >= this.limits.trusted) return { ok: true, status };
+    // One verdict from an address on an entry counts: two pages agreeing means two homes. Kept with the
+    // board, not in memory, so it holds however long there is between them.
+    const judges = (this.get(`judges:${row.id}`) ?? '').split(' ').filter(Boolean);
+    const judge = this.judge(address, row.week);
+    if (judges.includes(judge)) return { ok: true, status: row.status };
     if (this.budget.over(now)) return { ok: false, why: 'The board is full for today' };
-    let status: EntryStatus = row.status;
-    if (r.ok) {
-      this.write(
-        'UPDATE entries SET checks = checks + 1, status = ? WHERE id = ?',
-        row.status === 'disputed' ? 'disputed' : 'checked',
-        row.id,
-      );
-      status = row.status === 'disputed' ? 'disputed' : 'checked';
-    } else {
-      status = row.checks >= this.limits.trusted ? 'disputed' : 'dropped';
-      this.write('UPDATE entries SET status = ? WHERE id = ?', status, row.id);
-    }
+    this.put(`judges:${row.id}`, [...judges, judge].join(' '));
+    this.write(
+      'UPDATE entries SET checks = checks + ?, status = ? WHERE id = ?',
+      r.ok ? 1 : 0,
+      status,
+      row.id,
+    );
     this.put('budget', JSON.stringify(this.budget.record(now)));
     return { ok: true, status };
   }
@@ -503,15 +541,21 @@ export class ChallengeBoard extends LazyTables {
     return true;
   }
 
-  /** The owner pins a hand-made challenge for a week (or takes the pin away: null). */
+  /**
+   * The owner pins a hand-made challenge for a week (or takes the pin away: null), until it has scores: they
+   * were played on the challenge as it is, and pages checking them on another would throw them all off.
+   */
   setPin(week: number, raw: unknown): { ok: boolean; why?: string } {
     if (!Number.isInteger(week) || week < 0 || week > 100_000) return { ok: false, why: 'Not a week' };
-    if (raw === null) {
+    const def = raw === null ? null : cleanChallengeDef(raw, week);
+    if (raw !== null && !def) return { ok: false, why: 'That isn’t a challenge the game can play' };
+    if (JSON.stringify(def) === JSON.stringify(this.pin(week))) return { ok: true };
+    if (this.top(week))
+      return { ok: false, why: 'That week has scores already, so its challenge stays: change next week’s' };
+    if (!def) {
       this.write('DELETE FROM pins WHERE week = ?', week);
       return { ok: true };
     }
-    const def = cleanChallengeDef(raw, week);
-    if (!def) return { ok: false, why: 'That isn’t a challenge the game can play' };
     this.write(
       'INSERT INTO pins (week, def) VALUES (?, ?) ON CONFLICT (week) DO UPDATE SET def = excluded.def',
       week,

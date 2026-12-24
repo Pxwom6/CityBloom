@@ -535,8 +535,9 @@ export function applyEdit(
         const v = dec(next as string);
         // A unit brought back with a force that has since come home is home too.
         if (c === 'units') {
-          const u = v as { away?: number };
-          if (u.away !== undefined && !s.war?.expeditions?.some((e) => e.id === u.away)) delete u.away;
+          const u = v as { id: number; away?: number };
+          const out = s.war?.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id));
+          if (u.away !== undefined && !out) delete u.away;
         }
         map.set(ch.id!, v);
       } else continue;

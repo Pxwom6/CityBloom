@@ -20,7 +20,7 @@ import { BERTH_DEPTH, civicDef, civicOnline } from '../world/civic';
 import { seasonAt, winterTownDrag, type WeatherState } from './weather';
 import { cleanWarRules, type Personality, type RegionWarRules } from '../../data/war';
 import { raidThreat, startWar } from './war';
-import { embargoed, forgetNeighbour, heldBy, monthlyTaxes } from './diplomacy';
+import { embargoed, fightingWith, forgetNeighbour, heldBy, monthlyTaxes } from './diplomacy';
 import { DIPLOMACY } from '../../data/diplomacy';
 import { sanctionDrag, sanctionsBetween } from './warEconomy';
 import { BRANCH_IDS, cleanTiers } from '../../data/research';
@@ -341,14 +341,18 @@ export function neighbour(sim: Sim, id: number): Neighbour | undefined {
 }
 
 /**
- * Deals with a neighbour can't run while it is under embargo (M36) or sanctions stand between it and
- * the city (M38): the checks that end them (signing the embargo, putting the sanction on) and
- * refuse new ones are one thing, and this is the other, so a deal that somehow survives them
- * delivers nothing and earns nothing.
+ * Deals with a neighbour can't run while the city is fighting it (they start again with a ceasefire or
+ * peace, as a stake there thaws), while it is under embargo (M36) or while sanctions stand between it and
+ * the city (M38): the checks that end them (signing the embargo, putting the sanction on) and refuse new
+ * ones are one thing, and this is the other, so a deal that somehow survives them delivers nothing and
+ * earns nothing.
  */
 function dealStopped(sim: Sim, neighbourId: number): boolean {
   return (
-    embargoed(sim, neighbourId) || sanctionsBetween(sim, neighbourId) || heldBy(sim, neighbourId) !== null
+    fightingWith(sim, neighbourId) !== undefined ||
+    embargoed(sim, neighbourId) ||
+    sanctionsBetween(sim, neighbourId) ||
+    heldBy(sim, neighbourId) !== null
   );
 }
 
@@ -505,6 +509,8 @@ export function setDeal(
   // A town held by another (M39, scenarios) trades with nobody until it is freed.
   const holder = heldBy(sim, n.id);
   if (holder) return { ok: false, reason: `${n.name} is held by ${holder.name} and can’t trade` };
+  if (fightingWith(sim, n.id))
+    return { ok: false, reason: `The city is fighting ${n.name}: it trades again when the fighting stops` };
   // An embargo (M36) stops trade with that neighbour until a treaty resumes it.
   if (embargoed(sim, n.id)) return { ok: false, reason: `Trade with ${n.name} is under embargo` };
   // Sanctions (M38) stand in the way of new deals too, from either side.
@@ -536,7 +542,8 @@ export interface RegionSummary {
   neighbours: (Neighbour & {
     offers: Record<DealDirection, Record<DealResource, number>>;
   })[];
-  deals: Deal[];
+  /** (`stopped`: the city is fighting that neighbour, and nothing goes through.) */
+  deals: (Deal & { stopped?: true })[];
   season: string;
   /** Commuters, shoppers and visitors at the last traffic round. */
   /** Null until the first assignment round (a city just founded or loaded). */
@@ -556,7 +563,10 @@ export function regionSummary(sim: Sim): RegionSummary {
         for (const res of DEAL_RESOURCES) offers[dir][res] = capacity(sim, n, res, dir);
       return { ...n, history: [...n.history], offers };
     }),
-    deals: r.deals.map((d) => ({ ...d })),
+    deals: r.deals.map((d) => ({
+      ...d,
+      ...(fightingWith(sim, d.neighbour) ? { stopped: true as const } : {}),
+    })),
     season: seasonAt(sim.state.weather, sim.state.tick),
     flows: sim.regionFlows,
     greatWork: !!r.project?.funded && r.project.host && !r.project.built,

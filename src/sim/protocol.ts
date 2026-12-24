@@ -221,9 +221,9 @@ export interface MilitaryDetails {
   staffed: number;
   power: number;
   powered: number;
-  /** Units it keeps at most, and those based here now. */
+  /** Units it keeps at most, and those based here now (`away`: out with a force). */
   holds: number;
-  units: { id: number; kind: UnitKind; hp: number }[];
+  units: { id: number; kind: UnitKind; hp: number; away?: true }[];
   /** Training here, oldest (in progress) first: hours done of `hours`, gained an hour now. */
   training: { id: number; kind: UnitKind; done: number; hours: number; rate: number }[];
   /** What it can train, each with its price now (money, and materials bought in) or why not. */

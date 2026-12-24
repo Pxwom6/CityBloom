@@ -220,6 +220,7 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
           {deal.delivered < deal.amount ? 'only ' : ''}
           {amount(res, deal.delivered)} went through in the last hour · {formatMoney(deal.delivered * price)}
           /month {dir === 'buy' ? 'paid' : 'earned'} at that rate
+          {deal.stopped && `. Stopped while the city is fighting ${n.name}`}
         </div>
       )}
       <div class="region-deal-set">
@@ -370,6 +371,7 @@ function NeighbourCard({ n }: { n: N }) {
             {amount(d.resource, d.delivered)} went through in the last hour,{' '}
             {formatMoney(d.delivered * REGION.playerPrice[d.resource])}/month{' '}
             {d.direction === 'sell' ? 'earned' : 'paid'}.
+            {d.stopped && ` Stopped while the city is fighting ${n.name}.`}
           </p>
         ))}
       {offers

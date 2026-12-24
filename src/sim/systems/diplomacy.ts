@@ -735,6 +735,9 @@ function capitulate(sim: Sim, war: War, by: Party): void {
     sign(sim, n, imposedTerms(sim, n), true);
   } else {
     scenarioFact(sim, 'warWon');
+    // Terms still on the table were for a war going on: the winner's own stand in their place.
+    const d = dip(sim);
+    d.proposals = d.proposals.filter((p) => p.with !== n.id);
     note(
       sim,
       n.id,
@@ -831,6 +834,9 @@ export function termsRefusal(sim: Sim, to: number, terms: Term[]): string | null
   const L = DIPLOMACY.limits;
   const peace = kinds.includes('peace');
   for (const t of terms) {
+    // Several quarters can change hands in one treaty, each once (one named twice was paid for twice).
+    if (terms.some((x) => x !== t && x.k === t.k && sameDistrict(x, t)))
+      return 'That district is listed twice';
     switch (t.k) {
       case 'ceasefire':
         if (!war) return `The city isn’t at war with ${n.name}`;
@@ -974,12 +980,15 @@ function sign(sim: Sim, n: Neighbour, terms: Term[], imposed: boolean): void {
       case 'release':
         d.pacts = d.pacts.filter((p) => !(p.with === n.id && sameDistrict(p.term, t)));
         break;
+      // (Signed with a raid already on the road, these stop it as a ceasefire does.)
       case 'nonAggression':
         pact(t, { until: s.tick + t.months * M });
+        stopFighting(sim, n.id);
         break;
       case 'alliance':
       case 'defensivePact':
         pact(t);
+        stopFighting(sim, n.id);
         break;
       case 'embargo':
         pact(t);
@@ -1372,6 +1381,25 @@ export function weigh(sim: Sim, n: Neighbour, terms: Term[]): number {
   return v + (reputationOf(sim) - DIPLOMACY.reputation.start) / 4 + r.relation / 10;
 }
 
+/**
+ * Whether these terms have a computer neighbour hand over money or land and get nothing it had lost for it: no
+ * war stopped, no quarter handed back, no freedom. It signs no such treaty, however fond it is of the city
+ * (each one made it fonder still, so its money was there for the asking).
+ */
+function givesForNothing(n: Neighbour, terms: Term[]): boolean {
+  let paid = 0;
+  let land = false;
+  for (const t of terms) {
+    if (t.k === 'peace' || t.k === 'ceasefire') return false;
+    if (t.k === 'release' && t.side === 'them') return false;
+    if (t.k === 'independence' && n.rival?.vassal) return false;
+    if (t.k === 'occupy' && t.side === 'them') land = true;
+    const sum = t.k === 'reparations' ? t.amount : t.k === 'tribute' ? t.amount * t.months : 0;
+    if (sum) paid += 'payer' in t && t.payer === 'them' ? sum : -sum;
+  }
+  return land || paid > 0;
+}
+
 /** Terms a computer neighbour would sign instead, or null when nothing near would do. */
 function counterTerms(sim: Sim, n: Neighbour, terms: Term[]): Term[] | null {
   const tries: Term[][] = [];
@@ -1403,7 +1431,8 @@ function counterTerms(sim: Sim, n: Neighbour, terms: Term[]): Term[] | null {
     const amount = tributeDemand(sim, 0.1);
     tries.push([...terms, { k: 'tribute', payer: 'us', amount, months: 12 }]);
   }
-  for (const t of tries) if (!termsRefusal(sim, n.id, t) && weigh(sim, n, t) >= 0) return t;
+  for (const t of tries)
+    if (!termsRefusal(sim, n.id, t) && !givesForNothing(n, t) && weigh(sim, n, t) >= 0) return t;
   return null;
 }
 
@@ -1418,7 +1447,8 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
     return;
   }
   const v = weigh(sim, n, p.terms) + rng.range(-4, 4);
-  if (v >= 0) {
+  const forNothing = givesForNothing(n, p.terms);
+  if (v >= 0 && !forNothing) {
     sign(sim, n, p.terms, false);
     return;
   }
@@ -1426,7 +1456,14 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
   if (counter) {
     putToCity(sim, n, counter, p.id);
     note(sim, n.id, 'countered', `${n.name} answers the city’s proposal with terms of its own`);
-  } else note(sim, n.id, 'refused', `${n.name} turns down the city’s proposal`);
+    return;
+  }
+  const why = !forNothing
+    ? ''
+    : warWith(sim, n.id)
+      ? ': it gives up money or land only for peace or a ceasefire'
+      : ': in peace it gives up money or land only to win back what it has lost';
+  note(sim, n.id, 'refused', `${n.name} turns down the city’s proposal${why}`);
 }
 
 /** A computer neighbour puts terms to the city. */
@@ -1491,7 +1528,13 @@ export function diplomacyHour(sim: Sim): void {
     if (war.friend) continue;
     if (!war.opened && s.tick >= war.opens) {
       war.opened = true;
-      note(sim, war.with, 'opened', `The war with ${war.name} has begun`);
+      const trades = s.region.deals.some((x) => x.neighbour === war.with);
+      note(
+        sim,
+        war.with,
+        'opened',
+        `The war with ${war.name} has begun${trades ? ': its deals with the city stop until the fighting does' : ''}`,
+      );
     }
     if (war.hold && pactsWith(sim, war.with, 'ceasefire').length) {
       // A ceasefire freezes the front: the hold neither runs on nor counts.

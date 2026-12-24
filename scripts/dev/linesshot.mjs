@@ -46,7 +46,7 @@ try {
       const file = `${out}/${id}-${mood}.png`;
       await page.screenshot({ path: file });
       const f = r.facts;
-      pictures.push([file, `${mood[0].toUpperCase()}${mood.slice(1)}: ${f.score}, ${f.drop} m drop${f.over ? `, ${f.over} times upside down` : ''}`]); // prettier-ignore
+      pictures.push([file, `${mood[0].toUpperCase()}${mood.slice(1)}: ${f.score}, ${f.drop} m drop${f.over ? `, ${['', 'once', 'twice'][f.over] ?? `${f.over} times`} upside down` : ''}`]); // prettier-ignore
       console.log(`${r.id}: near ${r.near}, far ${r.far}, sky ${r.sky}; ${JSON.stringify(f)}`);
     }
   }

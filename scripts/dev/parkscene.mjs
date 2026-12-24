@@ -56,16 +56,15 @@ try {
   const mid = { x: 1000, z: 1000 };
   const stats = () => page.evaluate(async () => {
     const g = window.__game;
-    // (What is near and far is sorted out over some frames: once it has stopped changing.)
-    let was = '';
-    for (let i = 0, same = 0; i < 40 && same < 4; i++) {
-      await g.waitFrames(6);
-      await new Promise((r) => setTimeout(r, 120));
-      const { calls, triangles } = (await g.getState()).renderStats;
-      same = was === `${calls} ${triangles}` ? same + 1 : 0;
-      was = `${calls} ${triangles}`;
+    // What is near and far is sorted out over some frames; then the dearest of a second's (a phone draws its shadows
+    // anew only in some of them).
+    await g.waitFrames(30);
+    let [calls, triangles] = [0, 0];
+    for (let i = 0; i < 40; i++) {
+      await g.waitFrames(1);
+      const now = (await g.getState()).renderStats;
+      [calls, triangles] = [Math.max(calls, now.calls), Math.max(triangles, now.triangles)];
     }
-    const [calls, triangles] = was.split(' ').map(Number);
     return { calls, triangles };
   }); // prettier-ignore
   const look = (v) =>

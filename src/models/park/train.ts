@@ -20,7 +20,7 @@ export type TrainLook = 'caterpillar' | 'dipper' | 'noodle';
 export type CarKind = 'front' | 'middle' | 'back';
 
 /** Where the arms turn, about the axle across the car (m); for hands in the air, how far (radians) and how much longer. */
-export const ARMS = { y: 1.17, z: 0.24, up: 1.52, reach: 2 } as const;
+export const ARMS = { y: 1.17, z: 0.24, up: 1.52, reach: 1.75 } as const;
 const SEAT = { y: 0.62, z: 0.3, x: 0.37 } as const;
 
 /** What each train wears over the park's colours. */
@@ -189,8 +189,8 @@ function arms(seed: number): KitPart[] {
       for (const k of [-1, 1]) {
         // (Each other's elbows don't cross: the outer hand reaches wider.)
         const hand: V3 = [s * SEAT.x + k * (k === s ? 0.32 : 0.24), -0.06, -0.52];
-        rod(t, [s * SEAT.x + k * 0.27, 0, 0], hand, 0.075, 4, 0.07);
-        ball(t, hand, 0.12, 5);
+        rod(t, [s * SEAT.x + k * 0.27, 0, 0], hand, 0.062, 4, 0.05);
+        ball(t, hand, 0.13, 6);
       }
     });
   return aloft(m);

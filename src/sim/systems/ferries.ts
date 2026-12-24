@@ -894,9 +894,10 @@ export function pierWouldJoin(
   sim: Sim,
   site: Site,
   road: number | null,
+  moving?: number,
 ): { joins: number; opens?: 'here' | 'there' } {
   const landing = pierLanding(sim, site);
-  const piers = ferryPiers(sim);
+  const piers = ferryPiers(sim).filter((p) => p.civic.id !== moving);
   if (!landing || !piers.length) return { joins: 0 };
   const water = sameWater(sim, landing);
   const linked = (seg: number | null | undefined) => seg != null && sim.isSegmentConnected(seg);

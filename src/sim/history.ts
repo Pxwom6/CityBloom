@@ -1,5 +1,6 @@
 import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import type { SimState } from './state';
+import { roadHalfWidth, type RoadTypeId } from '../data/roads';
 import { GRID_RES } from '../data/world';
 
 /**
@@ -402,7 +403,46 @@ function sameStructure(c: Container, cur: unknown, recorded: string): boolean {
   const r = dec(recorded) as Record<string, unknown>;
   const o = cur as Record<string, unknown>;
   const fields = s === true ? [...new Set([...Object.keys(o), ...Object.keys(r)])] : s === false ? [] : s;
-  return fields.every((f) => enc(o[f]) === enc(r[f]));
+  return fields.every((f) => passing(c, f) || enc(o[f]) === enc(r[f]));
+}
+
+/** What the weather does to a road, not the player: a road built in the snow can be undone once it has melted. */
+const passing = (c: string, f?: string): boolean => c === 'segments' && f === 'snow';
+
+/**
+ * Why an edit whose own things are as it left them can't be applied all the same: something it takes away is leant on
+ * by what stays, what it brings back leans on something gone, or homes have grown beside a road whose width it changes.
+ * With one player the newest edit is always undone first, and the first two can't happen; in a shared city each has a
+ * history of their own, and a friend's road stood on a corner that went with an undo (nothing could be drawn or
+ * reckoned after that, on any machine).
+ */
+function leftHanging(s: SimState, order: Change[], next: (ch: Change) => Change['a']): string | null {
+  /** What each road, corner and stop the edit makes or takes away comes to in the end. */
+  const after = { nodes: new Map<number, unknown>(), segments: new Map<number, unknown>(), stops: new Map() };
+  const moved = new Set<number>();
+  for (const ch of order) {
+    if (ch.c === 'buildings') moved.add(ch.id!);
+    if (ch.f !== undefined || !(ch.c in after)) continue;
+    const v = next(ch);
+    after[ch.c as keyof typeof after].set(ch.id!, v === null ? null : dec(v as string));
+  }
+  const stands = (c: 'nodes' | 'segments', id: number) =>
+    after[c].has(id) ? after[c].get(id) !== null : s.net[c].has(id);
+  const footless = (g: { a: number; b: number }) => !stands('nodes', g.a) || !stands('nodes', g.b);
+  if ([...after.nodes.values()].some((n) => n === null))
+    for (const g of s.net.segments.values()) if (!after.segments.has(g.id) && footless(g)) return 'segments';
+  for (const g of after.segments.values())
+    if (g && footless(g as { a: number; b: number })) return 'segments';
+  for (const st of after.stops.values())
+    if (st && !stands('segments', (st as { seg: number }).seg)) return 'segments';
+  for (const ch of order) {
+    if (ch.c !== 'segments' || ch.f !== 'type') continue;
+    const g = s.net.segments.get(ch.id!)!;
+    if (roadHalfWidth(g.type) === roadHalfWidth(dec(next(ch) as string) as RoadTypeId)) continue;
+    for (const b of [g.left, g.right])
+      for (const id of s.net.blocks.get(b)?.bld ?? []) if (id && !moved.has(id)) return 'blocks';
+  }
+  return null;
 }
 
 /**
@@ -432,7 +472,7 @@ export function applyEdit(
 
   // 1. Check: every structural change must find things as the edit left them.
   for (const ch of order) {
-    if (!structural(ch.c, ch.f)) continue;
+    if (!structural(ch.c, ch.f) || passing(ch.c, ch.f)) continue;
     const want = from(ch);
     if (ch.c in ARRAYS) {
       if (arrayOf(s, ch.c as ArrayKey)[ch.i!] !== want) return { ok: false, reason: REASONS[ch.c]! };
@@ -449,7 +489,14 @@ export function applyEdit(
     const v = (cur as Record<string, unknown>)[ch.f];
     const now = ch.i !== undefined ? (v as ArrayLike<number>)[ch.i] : v === undefined ? null : enc(v);
     if (now !== want) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+    // A lot the edit makes unfit to build on has a home of its own by now.
+    if (c === 'blocks' && ch.f === 'valid' && !to(ch) && !asRecorded) {
+      const b = cur as { bld: Int32Array };
+      if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) return { ok: false, reason: REASONS.blocks! };
+    }
   }
+  const hanging = asRecorded ? null : leftHanging(s, order, to);
+  if (hanging) return { ok: false, reason: REASONS[hanging]! };
 
   // 2. Apply.
   const touched: Touched = { ids: {}, arrays: {}, values: new Set() };

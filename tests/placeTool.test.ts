@@ -219,6 +219,45 @@ describe('a groundwater pump in hand', () => {
   });
 });
 
+describe('a river pump in hand', () => {
+  it('turns its back to the water by itself, whichever side of the shore road the mouse is on', async () => {
+    let shore = 0;
+    const { sim, c, tool, seen, mouse, settle } = rig(newSim({ seed: 'd', preset: 'river' }), (sim, c) => {
+      shore = c.x;
+      while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+      // Down to the bank, and along it.
+      road(sim, [c, { x: shore - 60, z: c.z }], 'street');
+      road(
+        sim,
+        [
+          { x: shore - 60, z: c.z },
+          { x: shore - 10, z: c.z },
+        ],
+        'street',
+      );
+    });
+    tool.setDef('riverpump');
+    // By the end of the street, on either side of it, the pump goes on past the end into the river.
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 24, c.z + dz));
+      await settle();
+      expect(seen.hint?.tone, seen.hint?.text).toBe('ok');
+    }
+    tool.pointerDown(mouse(shore - 24, c.z + 16));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    expect(pump.def).toBe('riverpump');
+    expect(pump.x).toBeGreaterThan(shore - 10);
+    expect(sim.terrain.heightAt(pump.x + 12, pump.z)).toBeLessThan(SHORE_HEIGHT);
+    // Well back from the river nothing would do: it says what it wants.
+    tool.setDef('riverpump');
+    tool.pointerMove(mouse(shore - 160, c.z + 22));
+    await settle();
+    expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+  });
+});
+
 describe('a ferry pier in hand', () => {
   it.skipIf(!lifeReady('lands') || !lifeReady('water'))(
     'goes on where a street ends at the shore, with the mouse out over the water, and beside it with the mouse there',

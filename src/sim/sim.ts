@@ -170,6 +170,8 @@ import {
   placeCivic,
   railSiding,
   type Civic,
+  BERTH_DEPTH,
+  civicSeat,
 } from './world/civic';
 import {
   civicOutput,
@@ -654,6 +656,9 @@ export class Sim {
       state.railway = null;
       sim.buildRailway();
     }
+    // Piers that sank to the river bed when something was built beside them stand on their piles again.
+    for (const c of state.civics.values())
+      if (c.y < SHORE_HEIGHT && CIVIC.get(c.def)?.waterfront === 'pier') c.y = civicSeat(sim, c);
     // A city meeting seasons for the first time (Phase 2 review): say what winter will ask of it.
     const g = state.weather.grace;
     if (g && g.from === state.tick) sim.events.push({ kind: 'seasonsNew', id: g.until });
@@ -1314,6 +1319,17 @@ export class Sim {
     return this.blockOrderCache;
   }
 
+  private deepCache: { edits: number; deep: boolean } | null = null;
+  /** Is any water on this map deep enough for ships? */
+  hasDeepWater(): boolean {
+    if (this.deepCache?.edits !== this.terrainEdits)
+      this.deepCache = {
+        edits: this.terrainEdits,
+        deep: this.terrain.heights.some((h) => h <= BERTH_DEPTH),
+      };
+    return this.deepCache.deep;
+  }
+
   waterDist(): Float32Array {
     if (!this.waterDistCache) this.waterDistCache = waterDistance(this);
     return this.waterDistCache;
@@ -1339,7 +1355,7 @@ export class Sim {
     this.blockOrderCache = null;
     // Civic buildings re-attach to whatever road now runs past their front.
     for (const c of this.state.civics.values()) {
-      const acc = findAccess(this, c);
+      const acc = findAccess(this, c, !lifeForbids(this));
       const changed = (acc?.seg ?? -1) !== (c.access?.seg ?? -1);
       c.access = acc;
       if (changed) this.dirtyCivics.add(c.id);
@@ -3118,7 +3134,7 @@ export class Sim {
       if (!c || t.ids.civics?.has(id)) continue;
       add(
         c,
-        () => seatHeight(h, civicRect(c), true),
+        () => civicSeat(this, c),
         () => this.dirtyCivics.add(id),
       );
     }
@@ -3141,7 +3157,7 @@ export class Sim {
     }
     for (const id of this.civHash.query(box)) {
       const c = this.state.civics.get(id)!;
-      const y = seatHeight(h, civicRect(c), true);
+      const y = civicSeat(this, c);
       if (y !== c.y) {
         c.y = y;
         this.dirtyCivics.add(id);

@@ -1,0 +1,119 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "After a city is saved and opened again part way through a month, that month's newspaper forgets everything from before the load, and can print the opposite of what happened.",
+    "severity": "medium",
+    "files": [
+     "src/client/paper.ts:249",
+     "src/client/monthLog.ts:93",
+     "src/client/monthLog.ts:112",
+     "src/client/paperNews.ts:258"
+    ],
+    "player": "The first paper of every session after a mid-month load (any reload, any 'continue') is wrong. In the run, an earthquake flattened 45 buildings and 1,383 people left. After save and open, the paper has no earthquake and says '417 people can’t be wrong. That is how many chose Careful this month', with 'Residents 20,234 (+417)'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/reload.ts\nIt plays the same month of Saves/Town20k twice, with an earthquake at 3 h. The second time the city goes through encodeSave / decodeSave / Sim.fromSave at 18 h and gets a new page mirror, as Paper.begin does. Output is kept in reload.txt beside it.",
+    "evidence": "Played through: '# After the earthquake: tea, then bricks / 45 buildings came down around Station Way ...', '- 1,383 people leave Careful', '# Residents 20,234 (−1,383)'.\nSaved and opened again at hour 18, same month: '# After the fire, a whip-round / One building on and around Willow Row burned down', '- 417 people can’t be wrong / That is how many chose Careful this month. Asked why, most said the road came this way.', '# Residents 20,234 (+417)'. There is no word of the earthquake.",
+    "cause": "Paper.begin starts a new MonthLog(world.stats, known) at the moment of the load. The log (what happened, the counts, weather, shortages, and start.population/approval) is page-only and nothing of it goes in the save. The followed residents do go in, through SaveMeta.life. When the month closes, gatherNews treats the part since the load as the whole month: 'grown' is population minus population at the load.",
+    "fix": "Keep the month's log in SaveMeta.life beside the followed residents (save() and begin() already exist on LifePart) and take it up again when the save is of the same month. A smaller step: mark a log begun mid-month as partial, take the month's starting population from the sim's chronicle, and leave out the 'homes' and 'quiet' stories. Risks: a slightly larger save head, and the restored log must be cleaned on load like the diaries are."
+   },
+   {
+    "title": "The newspaper reports what the player took back with Undo: a clinic 'gone', homes 'cleared away' and a building 'moved', all still standing where they were.",
+    "severity": "medium",
+    "files": [
+     "src/client/paperNews.ts:430",
+     "src/client/paperNews.ts:442",
+     "src/client/paperNews.ts:448",
+     "src/client/paperNews.ts:449"
+    ],
+    "player": "After a wrong bulldoze and an immediate Undo, the month's paper still says 'Clinic gone. The mayor had it taken down this month', or 'four buildings have gone'. A move that was undone is told with an address the clinic isn't at. Repeated undos add up: a loop of moves that each displaced homes and was undone gave the lead 'now that 580 buildings have gone', with none gone.",
+    "repro": "cd /home/user/CityBloom && for w in civic homes move; do /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/undo.ts $w; done\nEach does one action on Saves/Town20k, sends {type:'undo'}, then plays to the month's end and prints the issue. Outputs are in undo-civic.txt, undo-homes.txt and undo-move.txt.",
+    "evidence": "civic: 'bulldozing clinic 634 ... standing again in the sim: true on the page: true', then the issue has '- Clinic gone / The mayor had it taken down this month. Anyone who left a coat there should ask the man with the bulldozer'.\nhomes: 'all standing again: true', then '- What was here? / Nobody on Cedar Road can quite remember, now that four buildings have gone.'\nmove: 'at 136.5 835 ... back at 424.49999999999994 836.9999999999997', then '- Anyone looking for the clinic / It is by Station Way now.' and 'now that three buildings have gone' (the ones the move had displaced).",
+    "cause": "An undo restores state and sends no event of its own. built() checks that a new building is still there ('Undone or bulldozed since: it never opened'), but the other three stories don't look: 'closing' never asks whether the civic exists again, 'moved' only asks that it exists and not that it moved, and 'cleared' is a bare count of 'demolished' events.",
+    "fix": "closing: also filter out !world.civics.has(e.id). moved: keep where the building stood when the month began and compare. cleared: keep the ids of demolished buildings (a Set in MonthLog instead of a counter) and count those not in world.buildings at the month's close. Building ids come back on undo, so this works. It should break nothing; the count needs a cap for large clearances."
+   },
+   {
+    "title": "A followed child writes 'First day at school' again and again, up to six times in under two years.",
+    "severity": "medium",
+    "files": [
+     "src/client/peopleDiary.ts:630",
+     "src/client/peopleDiary.ts:633"
+    ],
+    "player": "The diary of a child or teenager repeats the first day at the same school every few months, with both of its lines taking turns. In a town played plainly, with no disasters, 12 of the children followed did it, against 36 who had any first day at primary school in those two years.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/school.ts 24\nIt runs the real begin() and review() once a month for 400 children of Saves/Town20k. It was also seen in an ordinary lifeyears.ts run (life30.txt, Ida Bakare: 'Started at the high school on Orchid Parade' in Dec Year 7, then 'First day at the high school on Orchid Parade' in May Year 8). Pass public/demo.citybloom as the second argument for another town: 5 did it in 18 months.",
+    "evidence": "'Selma Virtanen, 9\n  Jun, Year 6 I go to school now, on Ivy Parade. I’ve got a peg with my name on.\n  Jan, Year 7 First day at school on Ivy Parade. I was very brave. My bag is bigger than me.\n  Apr, Year 7 I go to school now, on Ivy Parade...\n  Oct, Year 7 First day at school on Ivy Parade...\n  Dec, Year 7 I go to school now, on Ivy Parade...\n  Mar, Year 8 First day at school on Ivy Parade...'\n'12 of 400 wrote of a first day at the same level twice or more in 24 months' / 'with a first day at school at all: 36'",
+    "cause": "stepOn() deletes f.school when the home's share of school seats dips by more than 0.2 (a home at the edge of a full school gains and loses its places all the time). When the share returns, f.school !== level is true again, so it writes 'school' or 'highSchool' as though for the first time. DIARY_REST has no entry for either kind.",
+    "fix": "Write the first-day line only if the diary has no entry of that kind yet, and not for a child who was already a pupil at that level when met. f.school can still come and go for the card. A diary over 60 entries drops its oldest, so a small flag on Followed (started: level) is safer than searching the diary, and cleanFollowed must then let it through."
+   },
+   {
+    "title": "Undoing the demolition of a followed resident's workplace leaves them out of work, with 'That’s the factory closed, then' in their diary, though the factory stands.",
+    "severity": "medium",
+    "files": [
+     "src/client/peopleDiary.ts:371",
+     "src/client/peopleDiary.ts:379",
+     "src/client/peopleDiary.ts:380",
+     "src/client/peopleDiary.ts:445"
+    ],
+    "player": "One mis-click and an Undo a moment later costs the resident their job for a month or more. The diary permanently says that their work closed, and later that they got a 'new job' in the same building. A park placed and undone also stays in the diary as visited.",
+    "repro": "cd /home/user/CityBloom && for w in work park; do /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/diary.ts $w; done\nOutputs are in diary-work.txt and diary-park.txt.",
+    "evidence": "'works at 3331 factory on Chandler Parade' ... 'workplace stands again: true state 1'\n'--- right after the undo ... work=-1' / 'Apr, Year 6 [workShut]: That’s the factory closed, then. We had a good tea and swapped numbers. Something will turn up.'\nThree months on: 'work=3331' / 'May, Year 6 [job]: I’m a quality checker now, at the factory on Chandler Parade. I’ve been given a badge and a chair that goes round.'\nPark: 'park on the page after the undo: false' / 'Apr, Year 6 [newPark]: Went to see the new pocket park. Sat down. Very good place for that.'",
+    "cause": "watch() has an undo path for the home (comeBack within UNDONE = 12 h takes the 'movedAway' entry out), but none for the workplace: it sets f.work = NO_WORK and writes 'workShut' in the first frame the building is missing. tell() likewise writes newPark, newShop and so on at once, and nothing takes them back.",
+    "fix": "Remember the lost workplace and the tick in the page's Remembered record. If the same building is back within UNDONE while f.work is still NO_WORK, restore f.work and remove that workShut entry, as comeBack does for the home. For a new civic, drop the entry if its building goes within the same span. This touches only the last few entries."
+   },
+   {
+    "title": "A followed student still finishes university, years after the university was bulldozed.",
+    "severity": "low",
+    "files": [
+     "src/client/peopleDiary.ts:649",
+     "src/client/peopleDiary.ts:650"
+    ],
+    "player": "The diary says 'That’s university done' in a city that has had no university for nearly four years. Over that time the people model had him as a greengrocer or out of work, while the diary said nothing of losing his place or finding a job.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/diary.ts uni\nIt places a university in Town20k, follows a student of 18, bulldozes the university and plays on. Output is in diary-uni.txt.",
+    "evidence": "'bulldoze university 12191 {\"ok\":true,...}'; 'Jul, Year 6 18 {\"stage\":\"adult\",\"kind\":\"work\",\"job\":\"greengrocer\",\"at\":349}'; 'universities standing 0'; last entry 'Apr, Year 10 [graduated]: That’s university done. I know a great deal about one thing.'",
+    "cause": "In stepOn(), once f.school is 2 it returns until the age of 22 and then writes 'graduated'. It never asks whether there is still a university (schoolNear(town, 2, facts) === null), though doingOf does.",
+    "fix": "While f.school === 2, if schoolNear(town, 2, facts) is null, delete f.school and carry on into the work part, with no 'graduated' line. Two reviews in a row without one would keep a quick rebuild or an undo from ending their studies."
+   },
+   {
+    "title": "A resident gets 'my old job back' twice running, with no word between of having lost it.",
+    "severity": "low",
+    "files": [
+     "src/data/people.ts:1035",
+     "src/client/peopleDiary.ts:692"
+    ],
+    "player": "The diary contradicts itself: 'I’ve got my old job back at the industrial complex' in December, and 'The industrial complex has asked me back!' the next May, with nothing in between.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/jobback.ts 24 /home/user/CityBloom/public/demo.citybloom\nIt was also seen among only six people followed in an ordinary run: npx tsx scripts/dev/lifeyears.ts 30 --load public/demo.citybloom --follow 6 --upset (life-demo.txt, Saoirse Albrecht, Sep Year 7 and Feb Year 8).",
+    "evidence": "'Delphine Albrecht, 40\n  Nov, Year 7 [laidOff] Between jobs for a bit. The shed has never looked better.\n  Dec, Year 7 [jobBack] I’ve got my old job back at the industrial complex. We all pretended I’d been on holiday.\n  May, Year 8 [jobBack] The industrial complex has asked me back! They’d kept my mug. I’d kept their stapler.'\n'5 of 300 adults start (or get back) work twice running with nothing between, in 24 months; 108 had any news of work'. In Town20k it was 0 of 300.",
+    "cause": "DIARY_REST.laidOff is 6 months, but somebody can be laid off again 5 months after the last time (at least 1 month out of work, then 4 in it). write() then returns false and says nothing, while stepOn has already set f.work = NO_WORK, so the next review writes 'jobBack'.",
+    "fix": "Lower DIARY_REST.laidOff to 4, which can't clash since the shortest gap is 5. Or leave f.work as it was when write() returns false. The first is one number; it only lets a second layoff five months later be told."
+   },
+   {
+    "title": "'This newspaper has grown up' and 'You are holding the first Courier' are printed again each time the town passes 5,000 people, when the Courier has been out before.",
+    "severity": "low",
+    "files": [
+     "src/client/paperNews.ts:235",
+     "src/data/paperStories.ts:251"
+    ],
+    "player": "A town that drops under 5,000 at a month's end and grows back is told that No. 33 is 'the first Courier' and that it has a new name, though No. 29 and No. 31 on the same newsstand were already the Courier.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/style2.ts balance 36\nA careful mayor's town passes 5,000, and twice late in a month the probe knocks some streets of homes down. Output is in style2.txt.",
+    "evidence": "'No. 29 Jul, Year 3 The Ashford Courier 5489 broadsheet >>> Please mind the columns: They are new. ...'\n'No. 30 Aug, Year 3 The Ashford Newsletter 4526 newsletter'\n'No. 31 Sep, Year 3 The Ashford Courier 6855 broadsheet >>> This newspaper has grown up: With 6,855 people, Ashford needs a proper paper. This is one.'\n'No. 32 Oct, Year 3 The Ashford Newsletter 4568 newsletter'\n'No. 33 Nov, Year 3 The Ashford Courier 8734 broadsheet >>> New name, same biscuits: You are holding the first Courier.'",
+    "cause": "gatherNews compares only the last issue's style with today's masthead (m.before.style !== mast.style), and masthead() goes back to the newsletter whenever the population is under 5,000.",
+    "fix": "Once an issue has been a broadsheet, keep the masthead (choose it from the highest population reached), or add the 'paper' story only when no issue kept is a broadsheet. MonthNews.before would have to carry that fact, and paperCheck must accept the same masthead from a friend's page."
+   },
+   {
+    "title": "A month of mostly clear sky gets the 'wet month' story: 'Dry spell lasts eleven minutes' beside a weather box that says 'Mostly clear'.",
+    "severity": "low",
+    "files": [
+     "src/client/paperNews.ts:659",
+     "src/client/paperDesk.ts:213",
+     "src/data/paperStories.ts:1798"
+    ],
+    "player": "The same page contradicts itself about the weather. One of the five rain stories also says 'The rain came down for most of {month}', which is false in about half of the months the rain stories can run.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/people-paper/rain.ts river (and coast)\nThe page itself: npx tsx scripts/dev/paper.ts 24 --seed islesone --rivals, issue No. 12, Feb Year 2 (kept in paper-a.txt).",
+    "evidence": "Issue No. 12, Feb, Year 2: '- Dry spell lasts eleven minutes / Washing was got out on Granary Way, and got in. The Newsletter salutes everybody who tried.' and in the same issue '☁ 9° / 1°. Mostly clear. Suspicious.'\nrain.ts: 'river { months: 480, rainStory: 87, boxSaysClear: 10, rainNotMostOfMonth: 43 }', 'balance Nov, Year 2: clear 58%, rain 42%'; 'coast { months: 480, rainStory: 133, boxSaysClear: 13, rainNotMostOfMonth: 67 }'.",
+    "cause": "The rain story is allowed from 40 % of the month (share('rain') >= 0.4), while the weather box uses the kind there was most of (mainWeather). With 42 % rain and 58 % clear, both print.",
+    "fix": "Tell the rain story only when rain was the month's main weather and more than half of it. Fewer rain stories would appear (about half as many), and nothing else depends on it."
+   }
+  ],
+  "covered": "- Read all the area's code: people*, peopleDiary, peopleLife, peopleWho, monthLog, paper*, paperDesk, paperNews, paperLife, paperRoom, paperCheck, stickers, stickerFacts, their data files, and the People and Paper panels.\n- Printed and read about 130 issues with their diaries from seven towns. These were Town20k and the demo city (30 months each, with disasters, festivals and a stadium), careful mayors' towns on the river map (24 months, with rival cities), the islands and the desert, and one-month runs of Town20k.\n- No undefined, NaN, unfilled {fact}, doubled 'the' or wrong plural turned up in those.\n- Milestones, anniversaries, festivals, matches, cup finals, elections, treasury figures, loans, openings, fires, disasters and shortages read true and agreed within an issue, except the weather case reported.\n- Land-specific words were right: no frost or leaves in the desert or islands.\n- Articles were checked for every zoned and city building name.\n- A followed resident's home demolished and undone comes back clean (existing test read). Move-aways, postcards, coming back, power cuts and their lengths, work that really shuts, promotions and birthdays were right.\n- Over six months of Town20k no home stood lived-in with nobody in it, so the suspected repeating 'has moved away' notice does not happen in ordinary play.\n- Reading the sticker facts found none that can't be won.\n- docs/DECISIONS.md, PROGRESS.md and the plans were searched; none of the finds is listed there as deliberate or known.",
+  "notCovered": "- Everything ran without a screen, through the game's own sim, page mirror, MonthLog, composeIssue and People. The real Paper class with its store, pictures and notices, and the panels in a browser, were not driven.\n- Suspected from the code and not proven, so not reported as a find: a sticker won while an issue waits for its picture (up to 20 s) or for the room's copy could be told in two months' papers, because paper.ts asks wonBetween(log.since, Date.now()) when it writes.\n- Also unproven: a friend's shared map may count for the 'own map' sticker.\n- One newspaper in a shared room between two pages, war and atom bomb months, Learn's town, and every sticker won in play were only read, not run."
+ }
+}

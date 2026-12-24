@@ -145,6 +145,11 @@ export interface CivicDef {
    * Life's ferry pier and marina).
    */
   waterfront?: 'deep' | 'shore' | 'pier';
+  /**
+   * Works on a bank (the river pump's wheel, the sewage outflow's pipe): the back goes into the water, which must be
+   * there. Its front, and the road it faces, stay on the shore.
+   */
+  bank?: true;
 }
 
 export const CIVIC_DEFS: CivicDef[] = [
@@ -267,6 +272,7 @@ export const CIVIC_DEFS: CivicDef[] = [
     upkeep: 260,
     output: { water: 650 },
     nearWater: 36,
+    bank: true,
     blurb: 'Pumps from a river or the sea. Keep sewage outflows away from it.',
     unlockPopulation: 0,
     model: 'riverpump',
@@ -282,6 +288,7 @@ export const CIVIC_DEFS: CivicDef[] = [
     upkeep: 60,
     output: { sewage: 900 },
     nearWater: 36,
+    bank: true,
     groundPollution: 1,
     pollutionRadius: 160,
     landValue: { radius: 180, value: -0.15 },

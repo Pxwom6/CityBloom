@@ -3693,3 +3693,15 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
 - *An online room writes down where time stopped*, three seconds after a pause, and a region what it was told, eight seconds
   after the last word: both are put to sleep at ten. A few rows more an evening, well inside the free plan.
 - *Paying a loan off early still doesn't win Debt free*: the peace golden holds that, and a new rule there would move old cities.
+
+**The swarm's hunt: roads, shores and the rest** (December 2026; each fault is in `docs/plans/swarm-finds/`)
+
+- *A river pump and an outflow stand with their backs to the water*, and the tool turns them that way by itself: one could
+  be put with its wheel over a paddock and the road between it and the river. A pier or a marina needs water where its boats
+  tie up, and a street that stops at the shore may carry on as one. Challenges before week 56 keep the old rule.
+- *A pier keeps the height it was built at*, whatever is built beside it, and a flood closes it when the water reaches its
+  deck, not before.
+- *Ships keep to deep water*: a seaport needs a way out to the edge of the map, and its ships are drawn along it.
+- *Undo is refused where taking the change back would leave something hanging*: a road without its corner, a stop without
+  its road, homes standing in a wider road. Snow that has fallen or been ploughed since is no reason to refuse.
+- *A building stays on its road when the road is made narrower*: its path is a little longer, that's all.

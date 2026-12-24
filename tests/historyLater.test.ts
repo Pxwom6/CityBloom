@@ -1,0 +1,219 @@
+/**
+ * Undo after the city, or a friend, has moved on: what an edit takes away must not be leant on, and what it brings
+ * back must have something to stand on. Otherwise it is refused, and says why.
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Command } from '../src/sim/commands';
+import { pointRectDistance } from '../src/sim/geom';
+import { checkInvariants } from '../src/sim/invariants';
+import type { SaveFile } from '../src/sim/save';
+import { Sim } from '../src/sim/sim';
+import { TICKS_PER_MONTH } from '../src/sim/time';
+import { civicRect } from '../src/sim/world/civic';
+import { footprint } from '../src/sim/world/buildings';
+import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
+
+const segAt = (sim: Sim, p: { x: number; z: number }) => sim.net.nearestSegment(p, 3)!.seg;
+const clear = (id: number): Command => ({ type: 'bulldoze', target: { kind: 'segment', id } });
+/** The city goes on, drawn and played. */
+const goesOn = (sim: Sim) => {
+  checkInvariants(sim);
+  sim.collectFrame();
+  sim.advance(300);
+  sim.transitData();
+  checkInvariants(sim);
+};
+
+describe('two players’ undos in a shared city', () => {
+  /** An avenue in a city two are playing, each with a history of their own. */
+  const shared = () => {
+    const sim = newSim({ sandbox: true });
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const c = connectPoint(sim);
+    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
+    road(sim, [at(0, 0), at(400, 0)], 'avenue');
+    return { sim, at };
+  };
+  const play = (sim: Sim) => {
+    sim.setHistoryState([]);
+    sim.shared = true;
+  };
+
+  it('a road a friend has carried on stays', () => {
+    const { sim, at } = shared();
+    play(sim);
+    const street = (a: { x: number; z: number }, b: { x: number; z: number }): Command => ({
+      type: 'buildRoad',
+      road: 'street',
+      points: [a, b],
+    });
+    expect(sim.dispatch(street(at(150, 0), at(150, 120)), 1).ok).toBe(true);
+    expect(sim.dispatch(street(at(150, 120), at(150, 260)), 2).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }, 1)).toMatchObject({
+      ok: false,
+      reason: "Can't undo the road: the roads there have changed since",
+    });
+    goesOn(sim);
+    // The friend takes theirs back, and then it goes.
+    expect(sim.dispatch({ type: 'undo' }, 2).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }, 1).ok).toBe(true);
+    goesOn(sim);
+  });
+
+  it('a road doesn’t come back to a corner a friend has cleared', () => {
+    const { sim, at } = shared();
+    road(sim, [at(150, 0), at(150, 120)]);
+    road(sim, [at(150, 120), at(150, 260)]);
+    play(sim);
+    expect(sim.dispatch(clear(segAt(sim, at(150, 60))), 1).ok).toBe(true);
+    expect(sim.dispatch(clear(segAt(sim, at(150, 200))), 2).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }, 1)).toMatchObject({ ok: false });
+    goesOn(sim);
+    expect(sim.dispatch({ type: 'undo' }, 2).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }, 1).ok).toBe(true);
+    goesOn(sim);
+  });
+
+  it('a bus stop doesn’t come back to a street a friend has cleared', () => {
+    const { sim, at } = shared();
+    road(sim, [at(150, 0), at(150, 260)]);
+    road(sim, [at(300, 0), at(300, 260)]);
+    placeAlong(sim, 'busdepot', segAt(sim, at(300, 130)));
+    for (const [x, z] of [
+      [150, 200],
+      [250, 0],
+      [300, 200],
+    ] as const)
+      expect(sim.dispatch({ type: 'placeStop', ...at(x, z) }).ok).toBe(true);
+    play(sim);
+    const seg = segAt(sim, at(150, 200));
+    const stop = [...sim.state.transit.stops.values()].find((s) => s.seg === seg)!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'stop', id: stop.id } }, 1).ok).toBe(true);
+    expect(sim.dispatch(clear(seg), 2).ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }, 1)).toMatchObject({ ok: false });
+    goesOn(sim);
+  });
+});
+
+describe('homes that have grown since', () => {
+  let grown: SaveFile;
+  beforeAll(() => {
+    const sim = newSim({ sandbox: true });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    grown = sim.save('Grown', true) as SaveFile;
+  }, 120_000);
+  const town = () => {
+    const sim = Sim.fromSave(JSON.parse(JSON.stringify(grown)) as SaveFile);
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    return sim;
+  };
+  /** The street with the most homes along it. */
+  const busiest = (sim: Sim) => {
+    const homes = (id: number) => {
+      const s = sim.state.net.segments.get(id)!;
+      return new Set([s.left, s.right].flatMap((b) => [...(sim.state.net.blocks.get(b)?.bld ?? [])])).size;
+    };
+    return [...sim.state.net.segments.values()]
+      .filter((s) => s.type === 'street')
+      .sort((a, b) => homes(b.id) - homes(a.id) || a.id - b.id)[0]!.id;
+  };
+
+  it('keep a road from changing back to a width that would put it through them', () => {
+    const sim = town();
+    const seg = busiest(sim);
+    const lots = sim.net.segment(seg);
+    // Cleared of homes and made a boulevard: new ones grow along the wide road.
+    for (const b of [lots.left, lots.right])
+      for (const id of new Set(sim.state.net.blocks.get(b)?.bld ?? []))
+        if (id) sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id } });
+    expect(sim.dispatch({ type: 'upgradeRoad', seg, road: 'boulevard' }).ok).toBe(true);
+    // At once it goes back as ever.
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    sim.advance(TICKS_PER_MONTH);
+    const homes = [lots.left, lots.right].flatMap((b) => [...(sim.state.net.blocks.get(b)?.bld ?? [])]);
+    expect(homes.some((x) => x)).toBe(true);
+    expect(sim.dispatch({ type: 'undo' })).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/^Can't undo the road change: buildings have grown/),
+    });
+    expect(sim.net.segment(seg).type).toBe('boulevard');
+  });
+
+  it('keep a cleared school from coming back on top of them', () => {
+    const sim = town();
+    const school = [...sim.state.civics.values()].find((c) => c.def === 'primary')!;
+    const site = civicRect(school);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: school.id } }).ok).toBe(true);
+    const area = { kind: 'brush' as const, points: [{ x: school.x, z: school.z }], radius: 40 };
+    expect(sim.dispatch({ type: 'zone', zone: 'R', area }).ok).toBe(true);
+    const onSite = () =>
+      [...sim.state.buildings.values()].filter((b) => pointRectDistance({ x: b.x, z: b.z }, site) < 1);
+    for (let i = 0; i < 16 && !onSite().length; i++) sim.advance(TICKS_PER_MONTH / 2);
+    expect(onSite().length).toBeGreaterThan(0);
+    // The zoning goes (from under no home), the clearing stays done.
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    const u = sim.dispatch({ type: 'undo' });
+    expect(u).toMatchObject({ ok: false, reason: expect.stringMatching(/buildings have grown/) });
+    expect([...sim.state.civics.values()].some((c) => c.id === school.id)).toBe(false);
+    for (const b of onSite()) expect(pointRectDistance({ x: b.x, z: b.z }, footprint(b))).toBe(0);
+    checkInvariants(sim);
+  });
+});
+
+describe('the weather on a road', () => {
+  it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
+    for (const [then, now] of [
+      [0.6, undefined],
+      [undefined, 0.4],
+    ]) {
+      const sim = newSim({ sandbox: true });
+      const c = connectPoint(sim);
+      road(sim, [c, { x: c.x + 300, z: c.z }], 'avenue');
+      const snow = (depth: number | undefined) => {
+        for (const s of sim.state.net.segments.values())
+          if (depth === undefined) delete s.snow;
+          else s.snow = depth;
+      };
+      snow(then);
+      const built = road(sim, [
+        { x: c.x + 150, z: c.z },
+        { x: c.x + 150, z: c.z + 160 },
+      ]).created!;
+      snow(now);
+      expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true });
+      for (const id of built) expect(sim.state.net.segments.has(id)).toBe(false);
+      snow(then);
+      expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
+      checkInvariants(sim);
+    }
+  });
+});
+
+describe('a road narrowed', () => {
+  it('keeps the civic buildings along it on it', () => {
+    for (const wide of ['avenue', 'boulevard'] as const) {
+      const sim = newSim({ sandbox: true });
+      sim.testMode = true;
+      sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      const c = connectPoint(sim);
+      const seg = road(sim, [c, { x: c.x + 380, z: c.z }], wide).created![0]!;
+      const ids = ['primary', 'firestation', 'wind', 'clinic'].map((def) => placeAlong(sim, def, seg));
+      for (const to of ['street', 'dirt'] as const) {
+        expect(sim.dispatch({ type: 'upgradeRoad', seg, road: to }).ok).toBe(true);
+        for (const id of ids) {
+          const b = sim.state.civics.get(id)!;
+          expect(b.access?.seg, `${b.def} beside a ${wide} made a ${to}`).toBe(seg);
+        }
+      }
+      // A new one still goes up at the kerb, no further off.
+      sim.advance(200);
+      const kept = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('n', true))) as SaveFile);
+      for (const id of ids) expect(kept.state.civics.get(id)!.access?.seg).toBe(seg);
+    }
+  });
+});

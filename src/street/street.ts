@@ -38,6 +38,7 @@ import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { StreetSound, type Bus, type Under } from './sound';
+import { lookPast, lookPastNobody } from './seeThrough';
 import { Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
 import { WALK, Walker } from './walker';
@@ -384,6 +385,7 @@ export class Street implements StreetHost {
       heading: self.heading,
       speed: self.speed,
     };
+    view.tall = c.camera.aspect < 1;
     if (this.phase !== 'up')
       view.follow(this.place.still, who, dt, this.car ? 0 : this.side, this.place.roof);
     const cam = c.camera;
@@ -400,14 +402,17 @@ export class Street implements StreetHost {
       cam.position.set(view.x, view.y, view.z);
       const p = Math.cos(view.pitch);
       cam.lookAt(
-        view.x + Math.cos(view.yaw) * p,
+        view.x + Math.cos(view.look) * p,
         view.y + Math.sin(view.pitch),
-        view.z + Math.sin(view.yaw) * p,
+        view.z + Math.sin(view.look) * p,
       );
     }
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    if (this.phase === 'on')
+      lookPast(cam, who.x, who.y + 0.9, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
+    else lookPastNobody();
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
       Object.assign(pose, { x: self.x, z: self.z, distance: 14, yaw: -view.yaw - Math.PI / 2, tilt: 0 });
@@ -870,6 +875,7 @@ export class Street implements StreetHost {
     r.traffic.flow.strangers.length = 0;
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
+    lookPastNobody();
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();

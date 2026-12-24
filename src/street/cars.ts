@@ -14,6 +14,7 @@ import type { Stranger } from '../render/roadFlow';
 import { ToyCar } from './car';
 import type { Place } from './place';
 import { Figure } from './people';
+import { seeThrough } from './seeThrough';
 import { carParts, painted, type CarModel, type CarParts } from './toys';
 
 const parts = new Map<CarModel, CarParts>();
@@ -42,13 +43,10 @@ export class OwnCar {
   private readonly wheels: { hub: Group; tyre: Object3D; front: boolean }[] = [];
   private readonly shell: BufferGeometry;
   private readonly beam: Mesh;
-  private readonly plain = new MeshLambertMaterial({ vertexColors: true });
-  private readonly glass = new MeshLambertMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-  });
+  private readonly plain = seeThrough(new MeshLambertMaterial({ vertexColors: true }));
+  private readonly glass = seeThrough(
+    new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }),
+  );
   /** Metres its wheels have rolled. */
   private rolled = 0;
   /** Seconds since it dropped out of the sky (`call`): it bounces on its springs. */

@@ -6,11 +6,15 @@ export const FOLLOW = {
   /** On foot: how far behind, how high the point it looks past is, and how far to the side it stands. */
   foot: { back: 3.5, up: 1.5, side: 0.42, pitch: -0.13 },
   car: { back: 6.4, up: 1.75, side: 0, pitch: -0.17 },
+  /** On a phone held upright the picture is narrow: from further back, and they nearer its middle. */
+  tall: { back: 1.22, up: 0.25, side: 0.4 },
   /** No nearer a wall than this, and no nearer the ground. */
   ball: 0.32,
   low: 0.42,
   /** And with this much between its line to them and a post. */
   clear: 0.42,
+  /** Round them so far at most to see past one (radians). */
+  swing: 0.75,
   /** Up and down as far as it looks. */
   down: -1.05,
   upTo: 0.95,
@@ -44,8 +48,10 @@ export class Shoulder {
   distance = 3.5;
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
+  /** The picture is higher than it is wide. */
+  tall = false;
   private at = 0;
-  /** Stepped so far to the side, so that no lamp post stands before them (m). */
+  /** Swung so far round them, so that no lamp post stands before them (radians). */
   private dodge = 0;
   /** Lifted so far, to see over a car that stands between it and them (m). */
   private over = 0;
@@ -57,6 +63,11 @@ export class Shoulder {
   private to: number | null = null;
   private readonly around = new Around();
 
+  /** Which way it looks in the end: `yaw` is what the player holds, and what "on" means to the stick. */
+  get look(): number {
+    return wrap(this.yaw + this.dodge);
+  }
+
   /** Behind somebody, at once. */
   set(who: Followed, driving: boolean): void {
     this.driving = driving;
@@ -65,6 +76,7 @@ export class Shoulder {
     this.pitch = driving ? FOLLOW.car.pitch : FOLLOW.foot.pitch;
     this.height = who.y;
     this.share = 1;
+    this.dodge = 0;
     this.rest = 10;
   }
 
@@ -92,6 +104,7 @@ export class Shoulder {
     this.rest += dt;
     this.at += ((this.driving ? 1 : 0) - this.at) * (1 - Math.exp(-dt / 0.25));
     const mix = (k: 'back' | 'up' | 'side') => F.foot[k] + (F.car[k] - F.foot[k]) * this.at;
+    const { tall } = this;
     if (this.driving) {
       if (this.rest > F.rest) {
         // Behind the car, backwards as well as forwards: it swings round less the slower it goes.
@@ -111,13 +124,15 @@ export class Shoulder {
     this.height += (who.y - this.height) * (1 - Math.exp(-dt / 0.09));
 
     const px = who.x;
-    const py = this.height + mix('up');
+    const py = this.height + mix('up') + (tall ? F.tall.up : 0);
     const pz = who.z;
     const cp = Math.cos(this.pitch);
-    const fx = Math.cos(this.yaw);
-    const fz = Math.sin(this.yaw);
-    const back = mix('back');
-    const aside = mix('side') + this.dodge;
+    const back = mix('back') * (tall ? F.tall.back : 1);
+    const aside = mix('side') * (tall ? F.tall.side : 1);
+    this.swing(place, px, py, pz, back * cp, aside, dt);
+    const look = this.look;
+    const fx = Math.cos(look);
+    const fz = Math.sin(look);
     const dx = -fx * cp * back - fz * aside;
     const dy = -Math.sin(this.pitch) * back;
     const dz = -fz * cp * back + fx * aside;
@@ -127,7 +142,6 @@ export class Shoulder {
     this.x = px + dx * s;
     this.y = py + dy * s;
     this.z = pz + dz * s;
-    this.stepAside(place, px, py, pz, dt);
     let lift = 0;
     if (low && !this.driving)
       for (let t = 0.2; t < 1.05; t += 0.2) {
@@ -142,28 +156,43 @@ export class Shoulder {
     this.distance = back * s;
   }
 
-  /** A lamp post or a trunk between the camera and them: a step to whichever side is nearer, and back behind it. */
-  private stepAside(place: Place, px: number, py: number, pz: number, dt: number): void {
-    const [dx, dz] = [px - this.x, pz - this.z];
-    const long = Math.sqrt(dx * dx + dz * dz);
+  /**
+   * A lamp post or a trunk between the camera and them: round them it goes, to whichever side is nearer, and back
+   * once they are past it. They stay where they are in the picture.
+   */
+  private swing(
+    place: Place,
+    px: number,
+    py: number,
+    pz: number,
+    back: number,
+    aside: number,
+    dt: number,
+  ): void {
     let want = 0;
-    if (!this.driving && long > 1.2) {
-      const [ux, uz] = [dx / long, dz / long];
-      place.posts(this.x + dx / 2, this.z + dz / 2, long / 2 + 0.6, py - 1, py + 1, (p) => {
-        const along = (p.x - this.x) * ux + (p.z - this.z) * uz;
-        if (along < 0.15 || along > long - 0.35) return;
-        // How far right of the line from the camera to them it would stand if the camera hadn't stepped aside.
-        const share = 1 - along / long;
-        const right = (p.z - this.z) * ux - (p.x - this.x) * uz + this.dodge * share;
-        const clear = p.r + FOLLOW.clear;
-        if (Math.abs(right) >= clear) return;
-        const way = this.dodge && Math.abs(right) < clear * 0.6 ? Math.sign(this.dodge) : right > 0 ? -1 : 1;
-        const step = (way * clear + right) / share;
-        if (Math.abs(step) > Math.abs(want)) want = step;
+    if (!this.driving) {
+      // Where it would stand if it didn't swing, seen from them.
+      const [c, s] = [Math.cos(this.yaw), Math.sin(this.yaw)];
+      const [cx, cz] = [-c * back - s * aside, -s * back + c * aside];
+      const long = Math.sqrt(cx * cx + cz * cz);
+      const [ux, uz] = [cx / long, cz / long];
+      place.posts(px, pz, long + 0.4, py - 1, py + 1, (p) => {
+        const [dx, dz] = [p.x - px, p.z - pz];
+        const far = Math.sqrt(dx * dx + dz * dz);
+        if (far < 0.2 || far > long + 0.2) return;
+        // (Leaning on it, they show beside it.)
+        const clear = Math.min(p.r + FOLLOW.clear, far * 0.66);
+        const half = Math.asin(clear / far);
+        const at = Math.atan2(dz * ux - dx * uz, dx * ux + dz * uz);
+        if (Math.abs(at) >= half) return;
+        // (The side it has chosen it keeps, unless the other is much nearer.)
+        const way = this.dodge && Math.abs(at) < half * 0.6 ? Math.sign(this.dodge) : at > 0 ? -1 : 1;
+        const turn = at + way * half;
+        if (Math.abs(turn) > Math.abs(want)) want = turn;
       });
     }
-    want = Math.max(-1.3, Math.min(1.3, want));
-    this.dodge += (want - this.dodge) * (1 - Math.exp(-dt / (want ? 0.1 : 0.35)));
+    want = Math.max(-FOLLOW.swing, Math.min(FOLLOW.swing, want));
+    this.dodge += (want - this.dodge) * (1 - Math.exp(-dt / (want ? 0.12 : 0.4)));
     if (Math.abs(this.dodge) < 1e-3) this.dodge = 0;
   }
 

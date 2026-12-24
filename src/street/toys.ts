@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { seeThrough } from './seeThrough';
 
 /**
  * The toys seen from close by, down in the street: people and cars with rounded edges, of a few hundred triangles
@@ -128,8 +129,7 @@ export function manyPainted(): MeshLambertMaterial {
       #endif`,
     );
   };
-  m.customProgramCacheKey = () => 'street-painted';
-  return m;
+  return seeThrough(m, '-painted');
 }
 
 // People --------------------------------------------------------------------------------------------

@@ -83,7 +83,7 @@
 .wear-halves {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-bottom: var(--space-2);
+  margin: 4px 0 var(--space-2);
 }
 #ui[data-phone] .wear-halves button {
   min-height: 44px;

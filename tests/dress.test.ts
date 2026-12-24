@@ -84,7 +84,7 @@ describe('what dressing up costs', () => {
           const [near, far, sky] = trims(m, alone(false), useOf(m.def), set, look).map(
             (t) => t.triangles,
           ) as [number, number, number];
-          if (near > DRESS_MOST || far > 26 || sky > 3 || near < 12)
+          if (near > DRESS_MOST || far > 40 || sky > 4 || near < 12)
             over.push(`${id} ${set} ${look}: ${near}, ${far}, ${sky}`);
         }
     expect(over).toEqual([]);

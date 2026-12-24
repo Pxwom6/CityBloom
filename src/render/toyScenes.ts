@@ -511,12 +511,12 @@ const SCENES: Record<ToySceneId, (b: Builder) => void> = {
     b.zoned('R013', 2, 2, 1, -8.6, 8.6);
     b.zoned('C013', 2, 2, 0, 8.6, 8.6);
   },
-  /** Two homes and the shop between them, near enough to see what is up on them (`picture`'s `dress`). */
+  /** One home and its front garden, near enough to see what is up on it (`picture`'s `dress`). */
   corner: (b) => {
-    b.add(slab(52, 19, 4, 1.2, 0, b.dress ? GROUND[b.dress] : 0x8cc05a));
-    b.zoned('R013', 2, 2, 1, -16.6, 0);
-    b.zoned('C013', 2, 2, 0, 0, 0);
-    b.zoned('R013', 2, 2, 2, 16.6, 0);
+    const lawn = b.add(slab(15.6, 15.6, 2.5, 0.5, 0, b.dress ? GROUND[b.dress] : 0x8cc05a), 0, 0, 0.6);
+    // (The picture is of the house: the edges of its garden may run out of it.)
+    lawn.userData.unframed = true;
+    b.zoned('R013', 2, 2, 2, 0, 0);
   },
   /** A bit of each, and the cup. */
   mixed: (b) => {
@@ -588,7 +588,8 @@ export class ToyBox {
     const b = new Builder(paint, night, dress);
     this.sun.intensity = night ? 0.5 : 2.7;
     this.sun.color.set(night ? 0x9db4ff : 0xfff1d6);
-    this.sky.intensity = night ? 0.9 : 1.5;
+    // (What is up on a house has more in it to see than colours have.)
+    this.sky.intensity = night ? (dress ? 1.5 : 0.9) : 1.5;
     this.sky.color.set(night ? 0x8fa0ff : 0xe4f1ff);
     SCENES[id](b);
     if (b.waiting) return null;

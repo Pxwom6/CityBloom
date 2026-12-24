@@ -3645,6 +3645,17 @@ version 35; everything new in the state is absent until it is first used, so an 
   pastels read grey in daylight. A test holds that no earlier model takes it.
 - *The fruit shop's fruit is always red*: painted as a sign it came out blue.
 
+## Dressing up (buildings for the seasons and festivals)
+
+All of it, with the reasons, is in `docs/plans/dress-up.md`. The ones that bind later work:
+
+- *Places to hang things are read off the made building*, not written into its recipe: nothing to download, and a new
+  design is dressed without anybody doing anything.
+- *Homes, shops, offices and works only*, as with paints, and never an empty, burning, burnt or unfinished one.
+- *The lights are steady*: no clock for each bulb, and nothing that flashes.
+- *What is up must show from 230 m by day and by night*, or a player presses a card and thinks nothing happened: strings
+  go along the ridges too, and a far-off building has dashes, not dots.
+
 ## Paints (colours for a city or a district)
 
 All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:

@@ -116,9 +116,9 @@ export function DressChooser({ game, district }: { game: Game; district?: number
       <span class="paints-what">
         {d
           ? `Something to put up on the homes, shops and works in ${place}.`
-          : 'Something to put up on every home, shop, office and works.'}{' '}
+          : 'Something to put up on every home, shop, office and works, whatever colours they wear.'}{' '}
       </span>
-      {touchScreen() ? 'Tap' : 'Click'} one to see it on. It goes with any colours, and it’s free.
+      {touchScreen() ? 'Tap' : 'Click'} one to see it on. It’s free.
     </WearCards>
   );
 }

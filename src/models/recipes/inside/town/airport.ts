@@ -323,7 +323,7 @@ export const desk = piece({
         );
       },
     );
-    m.place([0.5, 0, -0.62], 'serve', 'serve');
+    m.place([0.75, 0, -0.62], 'serve', 'serve');
     m.solid(-w / 2, w / 2, -1.6, 0, 1.1);
   },
 });
@@ -781,7 +781,7 @@ export const xray = piece({
   solid: 'own',
   params: { skin: skin('verdigris') },
   build(o, m) {
-    const x = 1.05;
+    const x = 1.46;
     m.part(
       o.skin,
       (t) => {
@@ -1144,7 +1144,7 @@ const room: RoomRecipe = {
     { p: 'in_airport_board', wall: ['back', -0.2, 2.35], o: { w: 3.4, n: 5 } },
     { p: 'in_airport_tower', at: [-5.3, 0, 2.5], deg: -24, o: { h: 4.0 } },
     { p: 'in_airport_gull', at: [-4.6, 0, -1.5], deg: -38, o: { n: 4 } },
-    { p: 'in_airport_xray', at: [3.6, 0, -2.0], deg: 12 },
+    { p: 'in_airport_xray', at: [3.35, 0, -2.0], deg: 12 },
     { p: 'in_plant', at: [5.5, 0, 3.05], o: { h: 1.5 } },
     { p: 'in_pendant', at: [3.9, 0, -0.5], o: { skin: 'two', drop: 0.7, power: 1.5 } },
     { p: 'in_pendant', at: [-3.4, 0, -0.6], o: { skin: 'two', drop: 0.7, power: 1.5 } },

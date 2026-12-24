@@ -170,6 +170,19 @@ export class TrafficRenderer {
 
   private daily = 0;
   private dailyVersion = -1;
+  private plain: Map<string, { geometry: BufferGeometry; material: InstancedMesh['material'] }> | null = null;
+
+  /** Other shapes for the cars, seen from close by in the street (src/street/toys.ts); null: their own again. */
+  dress(as: { shapes: Record<ModelName, BufferGeometry>; paint: MeshLambertMaterial } | null): void {
+    this.plain ??= new Map(
+      [...this.meshes].map(([name, m]) => [name, { geometry: m.geometry, material: m.material }]),
+    );
+    for (const [name, mesh] of this.meshes) {
+      const was = this.plain.get(name)!;
+      mesh.geometry = as?.shapes[name as ModelName] ?? was.geometry;
+      mesh.material = as?.paint ?? was.material;
+    }
+  }
 
   /**
    * Are the streets as full as they should look? Cars stop setting out once a good few are standing in

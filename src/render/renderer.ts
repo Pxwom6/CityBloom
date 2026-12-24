@@ -162,6 +162,16 @@ const lotOf = (b: { x: number; z: number; w: number; d: number }): Ground => ({
   r: (Math.hypot(b.w, b.d) * CELL) / 2,
 });
 
+/** How the city is drawn from down in the street. */
+export interface StreetLook {
+  /** ms a frame for putting blocks of buildings together (`LodChunks.slice`). */
+  slice: number;
+  /** The share of the usual distance seen through the haze. */
+  haze: number;
+  /** How far shadows reach (m). */
+  shadows: number;
+}
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -671,7 +681,8 @@ export class GameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const cap = Number.isFinite(this.maxPixels) ? Math.sqrt(this.maxPixels / Math.max(1, w * h)) : Infinity;
     // Rounded so a resize by a pixel or two doesn't rebuild the post targets.
-    return Math.round(Math.min(window.devicePixelRatio || 1, this.wantedRatio, cap) * 100) / 100;
+    const wanted = this.streetRatio ?? this.wantedRatio;
+    return Math.round(Math.min(window.devicePixelRatio || 1, wanted, cap) * 100) / 100;
   }
 
   resize(): void {
@@ -792,7 +803,19 @@ export class GameRenderer {
    * selection, route and coverage ribbons), and lets the camera come lower and closer.
    */
   setPhoto(view: PhotoView | null): void {
-    if (view && !this.photo) {
+    if (view && !this.photo) this.hideMarks(true);
+    else if (!view && this.photo) {
+      this.hideMarks(false);
+      this.camera.fov = DEFAULT_FOV;
+      this.lens.dispose();
+    }
+    this.photo = view;
+    this.controller.photo = !!view;
+  }
+
+  /** What is drawn over the city but isn't part of it: gone, or back as it was. */
+  private hideMarks(away: boolean): void {
+    if (away) {
       this.hidden = [
         this.icons.points,
         this.ghost.group,
@@ -803,15 +826,38 @@ export class GameRenderer {
         ...this.life.water.marks,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
-    } else if (!view && this.photo) {
+    } else {
       for (const h of this.hidden) h.obj.visible = h.was;
       this.hidden = [];
-      this.camera.fov = DEFAULT_FOV;
-      this.lens.dispose();
     }
-    this.photo = view;
-    this.controller.photo = !!view;
   }
+
+  /** Down in the street (src/street): how the city is drawn from there, or null up here. */
+  private street: StreetLook | null = null;
+
+  /**
+   * The player goes down into the street, or comes back up: the map's marks go, blocks are put together a slice
+   * a frame as they come near, the haze is nearer and shadows are for what is close by.
+   */
+  setStreet(look: StreetLook | null): void {
+    if (!look === !this.street) {
+      this.street = look;
+      return;
+    }
+    this.street = look;
+    this.hideMarks(!!look);
+    for (const c of [this.buildings.chunks, this.civics.chunks]) c.slice = look?.slice ?? 0;
+    if (!look) this.camera.fov = DEFAULT_FOV;
+    this.sharpness(null);
+  }
+
+  /** Pixels to a CSS pixel in the street, as fine as the device keeps up with; null: the quality's own. */
+  sharpness(ratio: number | null): void {
+    if (this.streetRatio === ratio) return;
+    this.streetRatio = ratio;
+    this.resize();
+  }
+  private streetRatio: number | null = null;
 
   /** Scene groups hidden in photo mode (tests check nothing of the interface is drawn). */
   get photoHidden(): string[] {
@@ -1003,7 +1049,7 @@ export class GameRenderer {
       this.camera.far,
       lo - 4,
       hi + SHADOW_TOP,
-      Math.max(this.shadowFloor, dist * this.shadowReach),
+      this.street?.shadows ?? Math.max(this.shadowFloor, dist * this.shadowReach),
     );
     // The shadow maps from far off barely change between frames: drawn again 30 times a second
     // there, 60 at middle distance, close up every frame at High and 60 times a second at Medium
@@ -1021,7 +1067,8 @@ export class GameRenderer {
         castNearOnly(o, l.shadow);
       });
     // Fog, rain and snow close the view in; heat hazes the distance (M22).
-    const fog = fogRange(dist, this.fogScale, this.weather.fog, this.weather.haze);
+    const reach = this.fogScale * (this.street?.haze ?? 1);
+    const fog = fogRange(dist, reach, this.weather.fog, this.weather.haze);
     l.fog.near = fog.near;
     l.fog.far = fog.far;
     this.renderer.toneMappingExposure = l.exposure(dist) * (1 - 0.12 * this.weather.overcast);

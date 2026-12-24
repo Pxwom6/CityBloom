@@ -54,6 +54,7 @@ import {
   IconStraight,
   IconRedo,
   IconCamera,
+  IconWalk,
   IconCrane,
   IconUndo,
   IconZone,
@@ -798,6 +799,20 @@ export function Toolbar() {
             <IconRedo />
           </ToolButton>
           <ToolButton
+            id="tool-walk"
+            active={active === 'walk'}
+            onClick={() => tools.toggle('walk')}
+            tip={{
+              title: 'Step inside',
+              lines: [
+                'Go down into your city: walk its streets, hop into a car and drive. Click where to start.',
+              ],
+              key: 'Shift+I',
+            }}
+          >
+            <IconWalk />
+          </ToolButton>
+          <ToolButton
             id="tool-photo"
             active={false}
             onClick={() => game.enterPhoto()}
@@ -909,7 +924,10 @@ function PhoneBar() {
         id="tool-more"
         active={open === 'more' || more}
         onClick={() => game.togglePopup('tools')}
-        tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
+        tip={{
+          title: 'More',
+          lines: ['Walk about the city, districts, terrain, disasters, photo mode and redo.'],
+        }}
       >
         <IconMore />
         <span class="phone-label">More</span>
@@ -1007,6 +1025,15 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
       >
         <IconRedo />
         <span class="phone-label">Redo</span>
+      </ToolButton>
+      <ToolButton
+        id="tool-walk"
+        active={active === 'walk'}
+        onClick={() => use('walk')}
+        tip={{ title: 'Step inside', lines: ['Go down into your city, on foot or at the wheel.'] }}
+      >
+        <IconWalk />
+        <span class="phone-label">Walk</span>
       </ToolButton>
       <ToolButton
         id="tool-photo"

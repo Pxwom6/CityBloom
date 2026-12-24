@@ -30,6 +30,7 @@ import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
+import { STREET } from '../client/streetPart';
 
 const RoomPanel = piece(
   SCREENS,
@@ -106,16 +107,17 @@ function Shortcuts({ game }: { game: Game }) {
   return null;
 }
 
-/** Whether photo mode is on, re-rendering only when that changes (the rest of the app updates itself). */
-function usePhotoMode(game: Game): boolean {
-  const [on, setOn] = useState(!!game.photo);
-  useEffect(() => game.subscribe(() => setOn(!!game.photo)), [game]);
+/** Whether something of the game is so, re-rendering only when that changes (the rest of the app updates itself). */
+function useWhether(game: Game, is: (g: Game) => boolean): boolean {
+  const [on, setOn] = useState(is(game));
+  useEffect(() => game.subscribe(() => setOn(is(game))), [game]);
   return on;
 }
 
 /** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
 export function TownApp({ game }: { game: Game }) {
-  const photo = usePhotoMode(game);
+  const photo = useWhether(game, (g) => !!g.photo);
+  const street = useWhether(game, (g) => !!g.street);
   // The map editor (M24) has its own bars; on a phone it says plainly it needs a bigger screen (M49).
   if (game.mode === 'editor')
     return (
@@ -124,6 +126,16 @@ export function TownApp({ game }: { game: Game }) {
           {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
           <StoppedCard />
           <ToastLayer />
+        </Apart>
+      </GameContext.Provider>
+    );
+  // Down in the street there is only the street (src/ui/street).
+  if (street && STREET.here)
+    return (
+      <GameContext.Provider value={game}>
+        <Apart>
+          <STREET.here.StreetView />
+          <StoppedCard />
         </Apart>
       </GameContext.Provider>
     );

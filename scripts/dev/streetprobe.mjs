@@ -46,7 +46,10 @@ process.on('exit', () => {
     /* gone */
   }
 });
-await new Promise((r) => setTimeout(r, 2000));
+for (let k = 0; k < 60; k++) {
+  if (await fetch(`http://127.0.0.1:${PORT}/`).catch(() => null)) break;
+  await new Promise((r) => setTimeout(r, 300));
+}
 
 const pct = (a, p) => {
   const s = [...a].sort((x, y) => x - y);

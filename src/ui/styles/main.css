@@ -358,7 +358,7 @@ body {
 }
 /*
  * A window narrower than the toolbar's buttons (data-bars, set from the width in scaled rem): the
- * main toolbar wraps onto two rows, 12 buttons and 11, and everything that sits above it moves up.
+ * main toolbar wraps onto two rows, 12 or 13 buttons each, and everything that sits above it moves up.
  * Without the max-width the wrapped box would fill the whole window around the icons.
  */
 #ui[data-bars='compact'] {
@@ -367,7 +367,11 @@ body {
 #ui[data-bars='compact'] .toolbar-main {
   flex-wrap: wrap;
   justify-content: center;
-  max-width: min(38rem, calc(100vw - 2 * var(--space-3)));
+  max-width: min(41rem, calc(100vw - 2 * var(--space-3)));
+}
+/* A hair narrower each while the row only just fits its 24 (25 with war on). */
+#ui[data-bars='tight'] .toolbar-main .tool-btn {
+  min-width: 2.6rem;
 }
 .tool-btn {
   appearance: none;

@@ -48,6 +48,7 @@ const steady = (game: Game): boolean => {
     !c.fingers &&
     !c.gliding &&
     !game.photo &&
+    !game.street &&
     !game.makingVideo &&
     !game.timelapse.busy &&
     document.visibilityState === 'visible'

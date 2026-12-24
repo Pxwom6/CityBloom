@@ -49,6 +49,7 @@ function sections(): [string, Row[]][] {
         ['Budget, advisors', ['M', 'J']],
         ['Notifications, city', ['N', 'P']],
         ['City history, photo mode', ['Y', 'K']],
+        ['Step inside: walk and drive in the city', ['Shift+I']],
         ['Scenario goals', ['G']],
         ['War room (with a military HQ)', ['Shift+M']],
         ['Battle map (in a live battle with a friend)', ['O']],

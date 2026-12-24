@@ -19,11 +19,12 @@ import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
 import { whyEmpty } from '../client/whyEmpty';
+import type { Curve } from '../sim/geom';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { mineOf } from '../client/ownWork';
-import { IconBuild, IconBulldozer, IconMove } from './icons';
+import { IconBuild, IconBulldozer, IconMove, IconWalk, IconWheel } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -352,6 +353,13 @@ function loadText(vc: number): string {
  * A road (M19): its traffic, which way it runs (switchable), and the junctions at its ends, where a
  * roundabout can go in or come out.
  */
+/** The spot of a road nearest the middle of the view. */
+function nearView(game: Game, curve: Curve): { x: number; z: number } {
+  const { x, z } = game.renderer.controller.goal;
+  const at = curve.project({ x, z });
+  return { x: at.x, z: at.z };
+}
+
 function RoadInspector({ id }: { id: number }) {
   const game = useGameUpdates(400);
   // Track and roundabouts: the button becomes its opposite in the same place, so one order at a time.
@@ -429,6 +437,13 @@ function RoadInspector({ id }: { id: number }) {
         </div>
       )}
       <BoatsTo seg={id} />
+      {rt.access && !isRail(seg.type) && game.canGoDown && (
+        <footer class="step-inside">
+          <button class="btn" data-testid="walk-here" onClick={() => void game.goDown(nearView(game, curve))}>
+            <IconWalk /> Walk here
+          </button>
+        </footer>
+      )}
       <dl data-testid="road-traffic">
         <dt>Traffic</dt>
         <dd>{Math.round(w.traffic.get(id) ?? 0).toLocaleString('en-US')} cars a day</dd>
@@ -740,6 +755,17 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           </>
         )}
       </dl>
+      {!walker && game.canGoDown && (
+        <footer class="step-inside">
+          <button
+            class="btn"
+            data-testid="drive-car"
+            onClick={() => void game.goDown({ x: car.x, z: car.z, car: id })}
+          >
+            <IconWheel /> Drive
+          </button>
+        </footer>
+      )}
     </aside>
   );
 }

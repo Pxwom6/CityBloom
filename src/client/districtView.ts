@@ -53,6 +53,7 @@ export class DistrictView {
       (g.tools.activeId === 'district' || g.panel === 'districts') &&
       g.overlay.active === null &&
       !g.photo &&
+      !g.street &&
       g.mode === 'play'
     );
   }

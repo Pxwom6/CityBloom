@@ -313,6 +313,11 @@ export class StreetProps {
     for (const e of this.elements.values()) this.count += e.count;
   }
 
+  /** The triangles of what stands along a road's pavements (the street view walks round them). */
+  shapeOf(id: number): Float32Array | undefined {
+    return this.group.visible ? this.elements.get(id)?.geo.pos : undefined;
+  }
+
   private build(id: number): { chunk: number; geo: GeoChunk; count: number } | null {
     const w = this.world;
     const st = w.netState;

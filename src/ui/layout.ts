@@ -38,7 +38,7 @@ export const SHORT_BELOW_REM = 45;
 /**
  * `#ui[data-bars]`: `compact` below the width the bottom toolbar needs, when it wraps onto two rows
  * and the top bar folds its lesser buttons into the More menu; `tight` up to the width the top bar needs with
- * room between its buttons, when it closes its gaps up; `full` above. The toolbar is about 70.7 rem of
+ * room between its buttons, when it closes its gaps up; `full` above. The toolbar is about 70.2 rem of
  * buttons plus its margins, so raise `COMPACT_BELOW_REM` if a tool is added (the e2e in
  * fix-layout.spec.ts fails when the toolbar clips at 1160 px).
  */
@@ -46,7 +46,7 @@ export function barsClass(rem: number): BarsClass {
   return barsClassWith(rem, 0);
 }
 
-/** Width of one toolbar button and its gap, in rem (23 buttons are about 70.7 rem). */
+/** Width of one toolbar button and its gap, in rem (24 buttons at `tight` are about 70.2 rem). */
 export const TOOL_REM = 3.1;
 
 /**

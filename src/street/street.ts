@@ -1,0 +1,672 @@
+import {
+  Color,
+  Group,
+  Vector3,
+  type PerspectiveCamera,
+  type InstancedMesh,
+  type BufferGeometry,
+} from 'three';
+import type { Game } from '../game';
+import type { CameraController, CameraPose } from '../render/camera';
+import type { Stranger } from '../render/roadFlow';
+import type { Car } from '../render/traffic';
+import { ROAD_TYPES } from '../data/roads';
+import { PLAYER_COLORS } from '../../relay/protocol';
+import { storedProfile } from '../client/profile';
+import type { Speed } from '../sim/time';
+import { Blobs } from './blobs';
+import { forgetCars, OwnCar } from './cars';
+import { CityPlace } from './cityPlace';
+import { Controls } from './controls';
+import { Glide } from './glide';
+import { landing, streetAt } from './landing';
+import { Pace } from './pace';
+import { Figure, Townsfolk, WAVE, type Coming } from './people';
+import type { StreetSelf } from './self';
+import { Shoulder } from './shoulder';
+import { manyPainted, wholeCar, type CarModel } from './toys';
+import { Walker } from './walker';
+
+/** How far off a car may be to hop into (m): the button shows within the first, a press reaches to the second. */
+const HOP_IN = 6.5;
+const HOP_REACH = 11;
+/** Seconds the hop in takes. */
+const HOP = 0.42;
+/** Cars left standing at once: the oldest is driven home. */
+const KEPT = 2;
+const DOWN = { glide: 1.7, up: 1.1 };
+
+/** What the big button does now. */
+export type Act = 'in' | 'call' | 'out' | null;
+
+/** Which gear the last visit ended in (`Pace`): the next starts one up from it. */
+let lastGear = 0;
+
+/** A driver who has given up their car: they stand by the road, wave, and are gone. */
+interface Bystander {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  t: number;
+  shirt: Color;
+  id: number;
+}
+
+/**
+ * Down in the street: the player on foot or at the wheel in the city they built, from the moment the camera glides down
+ * until it is back where it was. It reads the page's copy of the city and changes nothing in it: no command, no save.
+ */
+export class Street {
+  readonly controls = new Controls();
+  readonly place: CityPlace;
+  readonly walker = new Walker();
+  readonly view = new Shoulder();
+  readonly self: StreetSelf;
+  /** The car they are in. */
+  car: OwnCar | null = null;
+  /** Cars they left standing. */
+  readonly left: OwnCar[] = [];
+  phase: 'down' | 'on' | 'up' = 'down';
+  /** What the big button would do now. */
+  act: Act = null;
+  /** The door they stand by, if it can be gone in at. */
+  door: { building: number } | null = null;
+  /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
+  sign: { name: string; at: number } | null = null;
+  private readonly group = new Group();
+  private readonly figure: Figure;
+  private readonly people = new Townsfolk();
+  private readonly blobs: Blobs | null;
+  private readonly foot: Stranger = { x: 0, z: 0, heading: 0, half: 0.4, wide: 0.4 };
+  private readonly me: Coming = { x: 0, z: 0, heading: 0, speed: 0, half: 0.4, wide: 0.4 };
+  private glide: Glide | null;
+  private readonly home: { pose: CameraPose; camera: PerspectiveCamera };
+  private readonly speedWas: Speed;
+  private wave = -1;
+  private clock = 0;
+  /** Hopping into a car: from where, and how far through it (s). */
+  private hop: { x: number; y: number; z: number; t: number } | null = null;
+  private bystanders: Bystander[] = [];
+  /** What the camera follows eases from one thing to the next: how far it still is from it. */
+  private readonly off = { x: 0, y: 0, z: 0 };
+  private readonly pace: Pace | null;
+  private dressed: BufferGeometry[] = [];
+  private readonly paint = manyPainted();
+  private actAt = 0;
+  private signFor = '';
+  private wasOn: string | null = null;
+  private onIt = 0;
+  private lookedFor = 0;
+  /** Told of what happens, for the sounds (`sound.ts`) and whoever else listens. */
+  on: (what: StreetEvent, how?: number) => void = () => undefined;
+
+  constructor(
+    readonly game: Game,
+    at: { x: number; z: number; car?: number },
+  ) {
+    const r = game.renderer;
+    const c = r.controller;
+    const world = game.world;
+    this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
+    this.speedWas = game.speed;
+    const me = PLAYER_COLORS[storedProfile()?.color ?? 1] ?? '#2f7fd0';
+    this.self = {
+      ...{ x: at.x, y: 0, z: at.z, heading: 0, speed: 0, doing: 'stand', car: null, street: null },
+      colours: { cap: '#d8433b', shirt: me },
+    };
+    this.place = new CityPlace({
+      world,
+      building: (b) => r.buildings.model(b),
+      civic: (v) => r.civics.model(v),
+      road: (key) => r.roads.shapeOf(key),
+      props: (id) => r.streetProps.shapeOf(id),
+      lamps: () => ({ at: r.streetLights.places, count: r.streetLights.count }),
+      trees: () => r.trees.group.children as InstancedMesh[],
+      movers: r.traffic.flow.movers,
+    });
+    this.figure = new Figure(this.self.colours);
+    this.blobs = game.settings.shadows ? null : new Blobs();
+    this.group.add(this.figure.group, this.people.group);
+    if (this.blobs) this.group.add(this.blobs.mesh);
+    this.group.name = 'street';
+    r.scene.add(this.group);
+    r.pedestrians.group.visible = false;
+    const dress = {} as Record<CarModel, BufferGeometry>;
+    for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
+    r.traffic.dress({ shapes: dress, paint: this.paint });
+    r.setStreet({ slice: 3, haze: 0.5, shadows: 170 });
+
+    const phone = game.settings.quality === 'phone';
+    this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? 2 : 0) : null;
+    if (this.pace) r.sharpness(this.pace.now.sharp);
+
+    const car = at.car === undefined ? undefined : r.traffic.car(at.car);
+    if (car) this.place.look(car.x, car.z);
+    else {
+      const lamps = this.place.city.lamps();
+      const l = landing(world, at.x, at.z, c.goal.yaw, lamps);
+      this.place.look(l.x, l.z);
+      if (!this.walker.put(this.place, l.x, l.z, l.y + 3, l.heading)) Object.assign(this.walker, l);
+      this.place.look(this.walker.x, this.walker.z);
+    }
+    r.traffic.flow.strangers.push(this.foot);
+    this.view.set(this.walker, false);
+    if (car) this.take(car, false);
+    this.glide = new Glide(c.camera, game.lessMotion ? 0 : DOWN.glide, true);
+    if (game.speed > 1 && !game.net) game.setSpeed(1);
+    this.record();
+    c.eye = this.eye;
+  }
+
+  /** Is the player's hand on it (not while the camera is on its way)? */
+  get live(): boolean {
+    return this.phase === 'on';
+  }
+
+  /** How fine and how often the picture is drawn, on a phone (`GEARS`). */
+  get gear(): number | null {
+    return this.pace?.gear ?? null;
+  }
+
+  /** The most frames a second worth drawing here (0: all the screen offers). */
+  get fps(): number {
+    return this.pace?.now.fps ?? 0;
+  }
+
+  /** The browser's Back, Escape and the button that is always there: up to the city. */
+  leave(): void {
+    if (this.phase === 'up') return;
+    this.phase = 'up';
+    this.controls.release();
+    const c = this.game.renderer.controller;
+    this.glide = new Glide(c.camera, this.game.lessMotion ? 0 : DOWN.up, false);
+    this.on('up');
+    this.game.drawNow();
+  }
+
+  /** A frame of the player's own doings, before the city is drawn. */
+  frame(dt: number): void {
+    if (this.phase === 'up') return;
+    this.clock += dt;
+    const { controls, walker, place } = this;
+    if (this.phase === 'on') {
+      if (controls.took('up')) return this.leave();
+      if (controls.took('wave')) this.greet();
+      if (controls.took('act')) this.doAct();
+      if (controls.took('horn') && this.car) this.honk();
+      if (controls.took('photo')) this.on('photo');
+      const look = controls.takeLook(dt, !!this.car);
+      // (The view's right is a heading that grows.)
+      this.view.turn(look.x, look.y);
+    } else controls.release();
+    if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
+
+    if (this.hop) this.hopping(dt);
+    else if (this.car) {
+      const b = this.car.body;
+      place.look(b.x, b.z);
+      const { roads } = this.game.renderer;
+      b.step(place, this.live ? controls.drive() : REST, dt, (x, z) => roads.onRoad(x, z, 0.4));
+      if (b.bumped) this.on('bump', b.bumped);
+    } else {
+      place.look(walker.x, walker.z);
+      const ask = this.live ? controls.steps(this.view.yaw) : { x: 0, z: 0, jump: false, side: 0 };
+      const was = walker.gone;
+      const flying = !walker.grounded;
+      walker.step(place, ask, dt);
+      if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
+      if (!flying && !walker.grounded && walker.vy > 0) this.on('jump');
+      if (walker.landed > 1) this.on('land', walker.landed);
+      if (Math.floor(was / STEP) !== Math.floor(walker.gone / STEP)) this.on('step', walker.speed);
+      this.side = ask.side;
+    }
+    this.lookFor(dt);
+    this.record();
+    this.show(dt);
+  }
+
+  private side = 0;
+
+  /** `CameraController.eye`: the camera's turn, after the player has moved and before the city is drawn. */
+  private readonly eye = { place: (dt: number, c: CameraController) => this.aim(dt, c) };
+
+  private aim(dt: number, c: CameraController): void {
+    const { self, view, off } = this;
+    const fade = Math.exp(-dt / 0.16);
+    off.x *= fade;
+    off.y *= fade;
+    off.z *= fade;
+    const who = {
+      x: self.x + off.x,
+      y: self.y + off.y,
+      z: self.z + off.z,
+      heading: self.heading,
+      speed: self.speed,
+    };
+    if (this.phase !== 'up') view.follow(this.place.still, who, dt, this.car ? 0 : this.side);
+    const cam = c.camera;
+    const { aspect } = cam;
+    cam.near = 0.2;
+    cam.far = 14000;
+    if (this.phase === 'up') {
+      cam.position.copy(this.home.camera.position);
+      cam.quaternion.copy(this.home.camera.quaternion);
+      cam.fov = this.home.camera.fov;
+    } else {
+      const fast = this.car && !this.game.lessMotion ? Math.max(0, Math.abs(self.speed) - 9) * 0.55 : 0;
+      cam.fov = (aspect > 1 ? 54 : 70) + fast;
+      cam.position.set(view.x, view.y, view.z);
+      const p = Math.cos(view.pitch);
+      cam.lookAt(
+        view.x + Math.cos(view.yaw) * p,
+        view.y + Math.sin(view.pitch),
+        view.z + Math.sin(view.yaw) * p,
+      );
+    }
+    const there = this.glide?.place(cam, dt) ?? true;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    c.target.set(self.x, self.y + 1.4, self.z);
+    for (const pose of [c.goal, c.current])
+      Object.assign(pose, { x: self.x, z: self.z, distance: 14, yaw: -view.yaw - Math.PI / 2, tilt: 0 });
+    // From inside a doorway the camera is all but in their hat: they aren't drawn then.
+    this.figure.group.visible = !!this.car || view.distance > 0.85 || this.phase !== 'on';
+    if (!there) return;
+    this.glide = null;
+    if (this.phase === 'down') {
+      this.phase = 'on';
+      this.on('down');
+      this.game.drawNow();
+    } else if (this.phase === 'up') this.game.streetOver();
+  }
+
+  /** Hop into a car: one of the city's, whose driver gets out and waves, or their own. */
+  private take(car: Car, hop = true): void {
+    const r = this.game.renderer;
+    const mine = new OwnCar(car.model, `#${car.color.getHexString()}`);
+    const v = car.v * TICKS;
+    r.traffic.flow.remove(car);
+    mine.body.put(this.place, car.x, car.z, car.y + 2, car.heading, Math.min(v, 6));
+    this.group.add(mine.group);
+    const side = mine.beside(-1);
+    this.bystanders.push({
+      ...{ x: side.x, z: side.z, y: this.place.floor(side.x, side.z, car.y + 1.5) ?? car.y },
+      ...{
+        heading: car.heading + Math.PI / 2,
+        t: 0,
+        id: car.id,
+        shirt: new Color(SHIRT[car.id % SHIRT.length]!),
+      },
+    });
+    this.board(mine, hop);
+  }
+
+  private board(car: OwnCar, hop: boolean): void {
+    const { walker, game } = this;
+    this.car = car;
+    const i = this.left.indexOf(car);
+    if (i >= 0) this.left.splice(i, 1);
+    const { strangers } = game.renderer.traffic.flow;
+    drop(strangers, this.foot);
+    if (!strangers.includes(car.stranger)) strangers.push(car.stranger);
+    drop(this.place.parked, car.stranger);
+    this.view.driving = true;
+    this.wave = -1;
+    if (hop) {
+      this.hop = { x: walker.x, y: walker.y, z: walker.z, t: 0 };
+      this.on('hop');
+    } else {
+      car.seat(this.figure);
+      this.view.set({ ...car.body, speed: 0 }, true);
+    }
+  }
+
+  private hopping(dt: number): void {
+    const h = this.hop!;
+    const car = this.car!;
+    h.t += dt;
+    const k = Math.min(1, h.t / (this.game.lessMotion ? 0.01 : HOP));
+    const { walker } = this;
+    const b = car.body;
+    walker.x = h.x + (b.x - h.x) * k;
+    walker.z = h.z + (b.z - h.z) * k;
+    walker.y = h.y + (b.y - h.y) * k + Math.sin(k * Math.PI) * 1.3;
+    walker.heading = Math.atan2(b.z - h.z, b.x - h.x);
+    if (k < 1) return;
+    this.hop = null;
+    this.off.x = 0;
+    car.seat(this.figure);
+    this.on('door');
+  }
+
+  /** Out of the car, which stays where it is; its people-sized door is on the left, or the right by a wall. */
+  private getOut(): void {
+    const car = this.car;
+    if (!car || this.hop) return;
+    const { walker, place, game } = this;
+    const b = car.body;
+    b.v = 0;
+    const stranger = car.stranger;
+    this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
+    for (const side of [1, -1] as const) {
+      const at = car.beside(side);
+      if (
+        walker.put(place, at.x, at.z, b.y + 1, b.heading) &&
+        Math.hypot(walker.x - at.x, walker.z - at.z) < 1.2
+      )
+        break;
+    }
+    this.group.add(this.figure.group);
+    this.car = null;
+    this.left.push(car);
+    while (this.left.length > KEPT) this.giveUp(this.left[0]!);
+    game.renderer.traffic.flow.strangers.push(this.foot);
+    this.ease(b.x, b.y, b.z);
+    this.view.driving = false;
+    this.on('door');
+  }
+
+  /** What the camera follows is suddenly elsewhere: it eases over from (x, y, z). */
+  private ease(x: number, y: number, z: number): void {
+    const t = this.car ? this.car.body : this.walker;
+    Object.assign(this.off, { x: x - t.x, y: y - t.y, z: z - t.z });
+  }
+
+  private giveUp(car: OwnCar): void {
+    const i = this.left.indexOf(car);
+    if (i >= 0) this.left.splice(i, 1);
+    drop(this.place.parked, car.stranger);
+    drop(this.game.renderer.traffic.flow.strangers, car.stranger);
+    car.dispose();
+  }
+
+  private doAct(): void {
+    if (this.hop) return;
+    if (this.car) return this.getOut();
+    const own = this.nearOwn(HOP_REACH);
+    const car = this.nearCar(HOP_REACH);
+    if (own && (!car || own.away(this.walker.x, this.walker.z) < 3)) this.board(own, true);
+    else if (car) this.take(car);
+    else this.call();
+  }
+
+  /** No car about: one of their own drops out of the sky on to the road beside them. */
+  private call(): void {
+    const { walker, game, place } = this;
+    const { net, netState } = game.world;
+    const road = net.nearestSegment(walker, 40, (id) => {
+      const seg = netState.segments.get(id);
+      return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
+    });
+    const car = new OwnCar('hatch', this.self.colours.cap);
+    let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
+    let heading = this.view.yaw;
+    if (road) {
+      const curve = net.curve(road.seg);
+      const type = ROAD_TYPES[netState.segments.get(road.seg)!.type];
+      const { flow } = game.renderer.traffic;
+      const tries = [5, 8, -6, 12, -10, 16, 20, -15];
+      for (const along of tries) {
+        const s = Math.max(3, Math.min(curve.length - 3, road.s + along));
+        const p = curve.pointAt(s);
+        const t = curve.tangentAt(s);
+        // By the kerb on their side of the road, pointing the way that side drives.
+        const side = (walker.x - p.x) * -t.z + (walker.z - p.z) * t.x > 0 ? 1 : -1;
+        const off = Math.max(1.2, type.width / 2 - 1.4) * side;
+        at = { x: p.x - t.z * off, z: p.z + t.x * off };
+        heading = Math.atan2(t.z * side, t.x * side);
+        if (flow.movers.every((m) => Math.hypot(m.x - at.x, m.z - at.z) > 7)) break;
+      }
+    }
+    place.look(at.x, at.z);
+    car.body.put(place, at.x, at.z, walker.y + 4, heading);
+    car.drop = 0;
+    car.settle(place);
+    car.show(0, true);
+    this.group.add(car.group);
+    this.left.push(car);
+    while (this.left.length > KEPT) this.giveUp(this.left[0]!);
+    this.place.parked.push(
+      Object.assign(car.stranger, { y: car.body.y }) as (typeof this.place.parked)[number],
+    );
+    game.renderer.traffic.flow.strangers.push(car.stranger);
+    this.on('call');
+  }
+
+  private nearOwn(reach: number): OwnCar | null {
+    const { x, z } = this.walker;
+    let best: OwnCar | null = null;
+    let d = reach;
+    for (const c of this.left) {
+      const a = c.away(x, z);
+      if (a < d) [best, d] = [c, a];
+    }
+    return best;
+  }
+
+  private nearCar(reach: number): Car | null {
+    const { x, y, z } = this.walker;
+    let best: Car | null = null;
+    let d = reach;
+    for (const c of this.game.renderer.traffic.cars) {
+      if (c.gone || c.leaving || c.size < 0.9 || Math.abs(c.y - y) > 2.5) continue;
+      const a = Math.max(0, Math.hypot(c.x - x, c.z - z) - 1.5);
+      if (a < d) [best, d] = [c, a];
+    }
+    return best;
+  }
+
+  /**
+   * A tap or a click on the view, as shares of it: a car near enough is hopped into, somebody on the pavement waved to.
+   * False: there was nothing there.
+   */
+  tap(nx: number, ny: number, w: number, h: number): boolean {
+    if (!this.live || this.car) return false;
+    const cam = this.game.renderer.camera;
+    const { x, z } = this.walker;
+    const hit = <T extends { x: number; y: number; z: number }>(
+      list: Iterable<T>,
+      up: number,
+      px: number,
+    ) => {
+      let best: T | null = null;
+      let d = px;
+      for (const o of list) {
+        if (Math.hypot(o.x - x, o.z - z) > 32) continue;
+        AT.set(o.x, o.y + up, o.z).project(cam);
+        if (AT.z > 1) continue;
+        const off = Math.hypot(((AT.x + 1) / 2 - nx) * w, ((1 - AT.y) / 2 - ny) * h);
+        if (off < d) [best, d] = [o, off];
+      }
+      return best;
+    };
+    const { traffic, pedestrians } = this.game.renderer;
+    const mine = hit(this.left.map((c) => c.body) as { x: number; y: number; z: number }[], 0.9, 60);
+    const car = hit(traffic.cars, 0.9, 55);
+    const own = mine && this.left.find((c) => (c.body as unknown) === mine);
+    if (own && own.away(x, z) < HOP_REACH) this.board(own, true);
+    else if (car && Math.hypot(car.x - x, car.z - z) < HOP_REACH + 2) this.take(car);
+    else if (hit(pedestrians.walkers, 1, 45)) this.greet();
+    else return false;
+    return true;
+  }
+
+  private greet(): void {
+    if (this.car || !this.walker.grounded) return;
+    this.wave = 0;
+    const n = this.people.greet(this.walker.x, this.walker.z);
+    this.on('wave', n);
+  }
+
+  private honk(): void {
+    const b = this.car!.body;
+    this.on('horn');
+    // Somebody near answers.
+    const near = this.game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - b.x, c.z - b.z) < 45);
+    if (near.length) this.on('answer', near[near.length >> 1]!.id);
+  }
+
+  /** What the big button would do, and which street this is: a few times a second. */
+  private lookFor(dt: number): void {
+    this.lookedFor -= dt;
+    if (this.lookedFor > 0) return;
+    this.lookedFor = 0.15;
+    const was = this.act;
+    if (this.car) this.act = Math.abs(this.car.body.v) < 9 ? 'out' : null;
+    else if (this.nearOwn(HOP_IN) ?? this.nearCar(HOP_IN)) {
+      this.act = 'in';
+      this.actAt = this.clock;
+    } else if (this.clock - this.actAt > 0.7) this.act = 'call';
+    const name = streetAt(this.game.world, this.self.x, this.self.z);
+    this.self.street = name;
+    // (Over a junction the names come and go: a new one counts once they have been on it for a moment.)
+    this.onIt = name === this.wasOn ? this.onIt + 0.15 : 0;
+    this.wasOn = name;
+    if (name && name !== this.signFor && (this.onIt > 0.8 || !this.signFor)) {
+      this.signFor = name;
+      this.sign = { name, at: performance.now() };
+      this.game.drawNow();
+    }
+    if (this.act !== was) this.game.drawNow();
+  }
+
+  /** Their one plain record, written here and nowhere else. */
+  private record(): void {
+    const { self, walker, car, hop } = this;
+    const at = car && !hop ? car.body : walker;
+    self.x = at.x;
+    self.y = at.y;
+    self.z = at.z;
+    self.heading = at.heading;
+    self.speed = car ? car.body.v : walker.speed;
+    self.car = car ? { model: car.model, colour: car.colour } : null;
+    self.doing = car
+      ? 'drive'
+      : !walker.grounded
+        ? 'jump'
+        : this.wave >= 0
+          ? 'wave'
+          : self.speed < 0.3
+            ? 'stand'
+            : self.speed < 3.2
+              ? 'walk'
+              : 'run';
+    Object.assign(this.foot, { x: walker.x, z: walker.z, heading: walker.heading });
+    const size = car ? car.body.size : FOOT;
+    Object.assign(this.me, {
+      ...{ x: self.x, z: self.z, heading: self.heading, speed: self.speed },
+      ...size,
+    });
+  }
+
+  /** Everything of theirs is drawn where it is now. */
+  private show(dt: number): void {
+    const { game, walker, car, people, blobs } = this;
+    const still = game.lessMotion;
+    blobs?.begin();
+    const near = this.self;
+    people.update(game.renderer.pedestrians.walkers, near, this.me, dt, this.clock, blobs);
+    if (people.hopped) {
+      this.on('hopped', people.hopped);
+      people.hopped = 0;
+    }
+    for (const b of this.bystanders) {
+      b.t += dt;
+      const size = Math.min(1, b.t / 0.15, Math.max(0, (6 - b.t) / 0.4));
+      const lift = b.t < 0.3 ? Math.sin((b.t / 0.3) * Math.PI) * 0.4 : 0;
+      const heading = b.t < 3.4 ? Math.atan2(near.z - b.z, near.x - b.x) : b.heading;
+      const wave = b.t > 0.4 && b.t < 3.4 ? (b.t - 0.4) % WAVE : -1;
+      people.put(b.x, b.y, b.z, heading, size, lift, b.shirt, b.id, {
+        ...{ gone: 0, speed: 0, air: lift > 0.05, wave, time: b.t },
+      });
+      blobs?.add(b.x, b.y, b.z, 0, 0.34 * size, 0.36 * size);
+    }
+    this.bystanders = this.bystanders.filter((b) => b.t < 6);
+    people.end();
+    for (const c of car ? [car, ...this.left] : this.left) {
+      c.show(dt, still);
+      const b = c.body;
+      blobs?.add(b.x, b.y, b.z, b.heading, b.size.half * 1.12, b.size.wide * 1.25, b.pitch);
+    }
+    if (!car || this.hop) {
+      this.figure.set(walker.x, walker.y, walker.z, walker.heading, {
+        gone: walker.gone,
+        speed: this.hop ? 0 : walker.speed,
+        air: !walker.grounded || !!this.hop,
+        wave: this.wave,
+        time: this.clock,
+      });
+      const floor = this.place.floor(walker.x, walker.z, walker.y + 0.2) ?? walker.y;
+      blobs?.add(walker.x, floor, walker.z, walker.heading, 0.36, 0.38, 0, walker.y - floor);
+    }
+    if (blobs)
+      for (const m of game.renderer.traffic.flow.movers) {
+        if (Math.abs(m.x - near.x) > 60 || Math.abs(m.z - near.z) > 60) continue;
+        blobs.add(m.x, m.y + 0.2, m.z, m.heading, m.half * 1.1, m.half > 3 ? 1.6 : 1.12, m.pitch);
+      }
+    blobs?.end();
+    // One that was left far behind has been driven home.
+    for (const c of [...this.left]) if (c.away(near.x, near.z) > 140) this.giveUp(c);
+  }
+
+  /** A frame took so long: the picture is made to fit (`Pace`). */
+  timed(gap: number, work: number): void {
+    if (this.phase !== 'on' || !this.pace?.note(gap, work)) return;
+    lastGear = this.pace.gear;
+    this.game.renderer.sharpness(this.pace.now.sharp);
+  }
+
+  /** The whole of it is put away, and the map's camera is where it was. */
+  dispose(): void {
+    const { game, home } = this;
+    const r = game.renderer;
+    const c = r.controller;
+    c.eye = null;
+    r.setStreet(null);
+    Object.assign(c.goal, home.pose);
+    Object.assign(c.current, home.pose);
+    r.scene.remove(this.group);
+    r.pedestrians.group.visible = true;
+    r.traffic.dress(null);
+    for (const g of this.dressed) g.dispose();
+    this.paint.dispose();
+    r.traffic.flow.strangers.length = 0;
+    for (const o of [this.car, ...this.left]) o?.dispose();
+    forgetCars();
+    this.figure.dispose();
+    this.people.dispose();
+    this.blobs?.dispose();
+    this.place.clear();
+    if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
+  }
+}
+
+export type StreetEvent =
+  | 'down'
+  | 'up'
+  | 'step'
+  | 'jump'
+  | 'land'
+  | 'hop'
+  | 'hopped'
+  | 'door'
+  | 'bump'
+  | 'horn'
+  | 'answer'
+  | 'wave'
+  | 'call'
+  | 'photo';
+
+const AT = new Vector3();
+const REST = { go: 0, brake: 0, steer: 0 };
+const FOOT = { half: 0.4, wide: 0.4 };
+const STEP = 0.8;
+/** Ticks of the city's clock to a second at 1x: vehicles' speeds are by the tick. */
+const TICKS = 8;
+const RAILS = new Set(['rail', 'mainline']);
+const SHIRT = ['#e07b39', '#4f9a6a', '#8e5bb5', '#3f6fb5', '#c94c4c', '#e8c547'];
+const drop = <T>(list: T[], one: T) => {
+  const i = list.indexOf(one);
+  if (i >= 0) list.splice(i, 1);
+};

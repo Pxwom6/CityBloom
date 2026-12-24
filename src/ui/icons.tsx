@@ -255,6 +255,21 @@ export const IconCrane = (p: P) => (
   </svg>
 );
 /** A camera: photo mode. */
+/** Somebody walking: down into the street. */
+export const IconWalk = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="13" cy="4" r="2" />
+    <path d="M12.5 8.5 11 14l3 3 1 5M11 14l-1.500 4L7 22M12.500 8.500 16 11l3 .5M12.500 8.500 9 10l-1.500 3.500" />
+  </svg>
+);
+/** A steering wheel: take the wheel of a car. */
+export const IconWheel = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="2.4" />
+    <path d="M3.4 10.5 9.7 11.5M20.6 10.5l-6.300 1M12 14.400V21" />
+  </svg>
+);
 export const IconCamera = (p: P) => (
   <svg {...base} {...p}>
     <path d="M3 8h4l2-3h6l2 3h4v11H3z" />

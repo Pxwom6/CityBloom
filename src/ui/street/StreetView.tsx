@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { typingIn } from '../../client/keys';
+import type { Press } from '../../street/controls';
+import type { Street } from '../../street/street';
+import { useGameUpdates } from '../hooks';
+import { IconWheel } from '../icons';
+import { StreetCard } from './StreetCard';
+import { IconBrake, IconDoor, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
+
+/** How far the thumb goes from where it landed to the stick's edge (px), and how far past it the stick comes along. */
+const EDGE = 52;
+const DRAG = 1.2;
+/** Radians the view turns for each px a thumb or a mouse goes. */
+const LOOK = { touch: 0.0058, mouse: 0.0034, locked: 0.0026 };
+/** Less than this far and this long is a tap (px, ms). */
+const TAP = { far: 9, long: 260 };
+
+const coarse = () => matchMedia('(pointer: coarse)').matches;
+
+/** Down in the street (src/street): the view takes every finger, and only what the player needs is over it. */
+export function StreetView() {
+  const game = useGameUpdates(120);
+  const s = game.street;
+  const [touch, setTouch] = useState(coarse);
+  if (!s) return null;
+  const card = !game.settings.streetCard && s.phase === 'on';
+  const read = () => game.updateSettings({ streetCard: true });
+  return (
+    <div
+      class="street-view"
+      data-testid="street"
+      data-phase={s.phase}
+      data-touch={touch ? '' : undefined}
+      data-hand={game.settings.leftHanded ? 'left' : 'right'}
+      data-driving={s.car ? '' : undefined}
+    >
+      <Pad street={s} off={card} touched={setTouch} />
+      <Keys street={s} card={card} done={read} />
+      <StreetSign street={s} />
+      {s.phase !== 'up' && (
+        <button
+          class="street-up"
+          data-testid="street-up"
+          aria-label="Back up to the city"
+          onClick={() => s.leave()}
+        >
+          <IconUp />
+          <span>City</span>
+          {!touch && <kbd>Esc</kbd>}
+        </button>
+      )}
+      {s.phase === 'on' && !card && <Buttons street={s} touch={touch} />}
+      {card && (
+        <StreetCard
+          touch={touch}
+          left={game.settings.leftHanded}
+          swap={() => game.updateSettings({ leftHanded: !game.settings.leftHanded })}
+          done={read}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The whole view: one thumb walks and steers from wherever it lands on its side, the other looks round. */
+function Pad({
+  street: s,
+  off,
+  touched,
+}: {
+  street: Street;
+  off: boolean;
+  touched: (touch: boolean) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+  const knob = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || off) return;
+    const { controls } = s;
+    let stick: { id: number; x: number; y: number } | null = null;
+    const looks = new Map<
+      number,
+      { x: number; y: number; x0: number; y0: number; t: number; mouse: boolean }
+    >();
+    const show = (x: number, y: number) => {
+      ring.current!.style.transform = `translate(${stick!.x}px, ${stick!.y}px)`;
+      knob.current!.style.transform = `translate(${x}px, ${y}px)`;
+      ring.current!.dataset.on = '';
+    };
+    const push = (e: PointerEvent) => {
+      const at = stick!;
+      let dx = e.clientX - at.x;
+      let dy = e.clientY - at.y;
+      const far = Math.hypot(dx, dy);
+      // A thumb that slides on takes the stick with it, so that turning back answers at once.
+      if (far > EDGE * DRAG) {
+        const k = 1 - (EDGE * DRAG) / far;
+        at.x += dx * k;
+        at.y += dy * k;
+        dx = e.clientX - at.x;
+        dy = e.clientY - at.y;
+      }
+      const now = Math.max(EDGE, Math.hypot(dx, dy));
+      [dx, dy] = [(dx / now) * EDGE, (dy / now) * EDGE];
+      controls.stick.x = dx / EDGE;
+      controls.stick.y = -dy / EDGE;
+      show(dx, dy);
+    };
+    const down = (e: PointerEvent) => {
+      if (s.phase !== 'on') return;
+      const mouse = e.pointerType === 'mouse';
+      touched(!mouse);
+      const r = el.getBoundingClientRect();
+      const left = e.clientX - r.left < r.width * 0.46;
+      const mine = s.game.settings.leftHanded ? !left : left;
+      el.setPointerCapture(e.pointerId);
+      if (!mouse && mine && !stick) {
+        stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        controls.stick.held = true;
+        push(e);
+      } else
+        looks.set(e.pointerId, {
+          ...{ x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), mouse },
+        });
+    };
+    const move = (e: PointerEvent) => {
+      if (stick?.id === e.pointerId) return push(e);
+      const l = looks.get(e.pointerId);
+      if (document.pointerLockElement === el) {
+        controls.look(e.movementX * LOOK.locked, -e.movementY * LOOK.locked);
+        return;
+      }
+      if (!l) return;
+      const k = l.mouse ? LOOK.mouse : LOOK.touch;
+      controls.look((e.clientX - l.x) * k, -(e.clientY - l.y) * k * 0.8);
+      l.x = e.clientX;
+      l.y = e.clientY;
+    };
+    const up = (e: PointerEvent) => {
+      if (stick?.id === e.pointerId) {
+        stick = null;
+        controls.stick.x = controls.stick.y = 0;
+        controls.stick.held = false;
+        delete ring.current?.dataset.on;
+        return;
+      }
+      const l = looks.get(e.pointerId);
+      looks.delete(e.pointerId);
+      if (!l || e.type !== 'pointerup') return;
+      const quick =
+        performance.now() - l.t < TAP.long && Math.hypot(e.clientX - l.x0, e.clientY - l.y0) < TAP.far;
+      if (!quick) return;
+      const r = el.getBoundingClientRect();
+      if (s.tap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r.width, r.height)) return;
+      // A click that hits nothing: the mouse looks round without a button held, until Escape.
+      if (l.mouse && document.pointerLockElement !== el) void askLock(el);
+    };
+    const wheel = (e: WheelEvent) => e.preventDefault();
+    const menu = (e: Event) => e.preventDefault();
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
+    el.addEventListener('contextmenu', menu);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', wheel);
+      el.removeEventListener('contextmenu', menu);
+      if (document.pointerLockElement === el) document.exitPointerLock();
+      controls.release();
+    };
+  }, [s, off]);
+  return (
+    <div class="street-pad" ref={ref} data-testid="street-pad">
+      <div class="street-stick" ref={ring}>
+        <div class="street-knob" ref={knob} />
+      </div>
+    </div>
+  );
+}
+
+/** The mouse to itself (a browser may refuse, and then dragging looks round as before). */
+async function askLock(el: HTMLElement): Promise<void> {
+  try {
+    await el.requestPointerLock();
+  } catch {
+    // (Refused: nothing is lost.)
+  }
+}
+
+function Keys({ street: s, card, done }: { street: Street; card: boolean; done: () => void }) {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || s.game.screen) return;
+      if (card) {
+        // (Its own button answers Enter and Space; Escape puts it away, and the next one goes up.)
+        if (e.code === 'Escape') done();
+      } else if (e.code === 'Escape') {
+        e.preventDefault();
+        s.leave();
+      } else if (s.controls.key(e.code, true, e.repeat)) e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => void s.controls.key(e.code, false);
+    const away = () => s.controls.release();
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', away);
+    document.addEventListener('visibilitychange', away);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', away);
+      document.removeEventListener('visibilitychange', away);
+    };
+  }, [s, card]);
+  return null;
+}
+
+/** A big round button that answers the moment it is touched, held for as long as the thumb is on it. */
+function Big(p: {
+  id: string;
+  label: string;
+  class?: string;
+  hint?: string | null;
+  press?: () => void;
+  hold?: (on: boolean) => void;
+  children: ComponentChildren;
+}) {
+  const last = useRef(-Infinity);
+  const on = (e: PointerEvent) => {
+    last.current = performance.now();
+    e.preventDefault();
+    e.stopPropagation();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    (e.currentTarget as HTMLElement).dataset.on = '';
+    p.press?.();
+    p.hold?.(true);
+  };
+  const off = (e: PointerEvent) => {
+    delete (e.currentTarget as HTMLElement).dataset.on;
+    p.hold?.(false);
+  };
+  return (
+    <button
+      type="button"
+      class={`street-big ${p.class ?? ''}`}
+      data-testid={`street-${p.id}`}
+      aria-label={p.label}
+      onPointerDown={on}
+      onPointerUp={off}
+      onPointerCancel={off}
+      onLostPointerCapture={off}
+      // (Enter on it, or a reader's own press: no finger went down first.)
+      onClick={() => performance.now() - last.current > 900 && p.press?.()}
+    >
+      {p.children}
+      {p.hint && <kbd>{p.hint}</kbd>}
+    </button>
+  );
+}
+
+const ACTS = { in: 'Hop in', out: 'Hop out', call: 'Call a car' } as const;
+
+function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
+  const press = (p: Press) => () => s.controls.press(p);
+  const { pedals } = s.controls;
+  const key = (k: string) => (touch ? null : k);
+  return (
+    <>
+      <div class="street-small">
+        <Big id="photo" class="small" label="Take a photo" hint={key('P')} press={press('photo')}>
+          <IconSnap />
+        </Big>
+        {s.car ? (
+          <Big id="horn" class="small" label="Horn" hint={key('H')} press={press('horn')}>
+            <IconHorn />
+          </Big>
+        ) : (
+          <Big id="wave" class="small" label="Wave" hint={key('V')} press={press('wave')}>
+            <IconWave />
+          </Big>
+        )}
+      </div>
+      <div class="street-buttons">
+        {s.door && (
+          <Big id="enter" class="act" label="Go in" hint={key('G')} press={press('enter')}>
+            <IconDoor />
+            <span>Go in</span>
+          </Big>
+        )}
+        {s.act && (
+          <Big id="act" class="act" label={ACTS[s.act]} hint={key('F')} press={press('act')}>
+            <IconWheel />
+            <span>{ACTS[s.act]}</span>
+          </Big>
+        )}
+        {touch &&
+          (s.car ? (
+            <div class="street-pedals">
+              <Big id="brake" class="brake" label="Brake and reverse" hold={(on) => (pedals.brake = on)}>
+                <IconBrake />
+              </Big>
+              <Big id="go" class="go" label="Go" hold={(on) => (pedals.go = on)}>
+                <IconGo />
+              </Big>
+            </div>
+          ) : (
+            <Big id="jump" class="go" label="Jump" press={press('jump')}>
+              <IconJump />
+            </Big>
+          ))}
+      </div>
+    </>
+  );
+}
+
+/** The street's name, as its sign says it, for a few seconds after they come into it. */
+function StreetSign({ street: s }: { street: Street }) {
+  const { sign } = s;
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    if (!sign) return;
+    const t = setTimeout(() => redraw((n) => n + 1), 4200);
+    return () => clearTimeout(t);
+  }, [sign]);
+  if (!sign || s.phase !== 'on' || performance.now() - sign.at > 4100) return null;
+  return (
+    <div class="street-sign" data-testid="street-sign" key={sign.name} role="status">
+      {sign.name}
+    </div>
+  );
+}

@@ -242,6 +242,22 @@ const TURN_ASK = 8;
 /** How far beyond a corner a long vehicle's ends still are as its middle goes by it, metres. */
 const LONG_REACH = 2.5;
 const noOne = (): Held => ({ n: 0, who: [], by: [] });
+/** Half how wide a lane's traffic is, and room beside it, for the ways the player's own car may be in (m). */
+const HALF_WIDE = 1.25;
+/** Vehicles are put down no nearer than this to the player down in the street. */
+const NOT_BY = 14;
+
+/**
+ * Somebody on the roads who goes by no rules but their own: the player down in the street (src/street), on foot or at
+ * the wheel, and later their friends. Everyone else sees them coming, brakes and waits.
+ */
+export interface Stranger {
+  x: number;
+  z: number;
+  heading: number;
+  half: number;
+  wide: number;
+}
 
 export class RoadFlow {
   readonly shape: RoadShape;
@@ -265,6 +281,8 @@ export class RoadFlow {
   readonly afoot: Afoot[] = [];
   /** Those turning back in the road or swinging round a corner, or waiting to: people keep out of their way. */
   readonly turning: Mover[] = [];
+  /** Whoever goes by no rules but their own (the player down in the street); nobody, most of the time. */
+  readonly strangers: Stranger[] = [];
   /** Cars that turned off after getting nowhere for too long (tests, probes). */
   gaveUp = 0;
   private lanes = new Map<number, Lane>();
@@ -692,8 +710,13 @@ export class RoadFlow {
       const j = ahead.way[i]!;
       if (m.join === j && j.from === key && len - j.cut + m.jt - m.half < u + half + GAP) return false;
     }
-    // Nor in front of someone crossing the road.
     const at = l.s0 + (l.s1 >= l.s0 ? t : -t);
+    if (this.strangers.length) {
+      const p = this.world.net.curve(l.seg).pointAt(at);
+      for (const s of this.strangers)
+        if (Math.abs(s.x - p.x) < NOT_BY + half && Math.abs(s.z - p.z) < NOT_BY + half) return false;
+    }
+    // Nor in front of someone crossing the road.
     return !this.crossed(l.seg, at - half, at + half);
   }
 
@@ -968,6 +991,29 @@ export class RoadFlow {
     return room;
   }
 
+  /** Metres its nose may go along its way before it would come to a stranger. */
+  private strangerAhead(m: Mover, look: number): number {
+    let room = Infinity;
+    for (const s of this.strangers) {
+      const far = look + m.half + s.half + 4;
+      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far) continue;
+      const c = Math.cos(s.heading);
+      const q = Math.sin(s.heading);
+      const p = this.a;
+      // (From a little behind its nose: one that has come in at its side holds it as well.)
+      for (let d = Math.min(room, m.half - 0.6); d < m.half + look; d += 1.2) {
+        this.point(m, d, p);
+        const dx = p.x - s.x;
+        const dz = p.z - s.z;
+        if (Math.abs(dx * c + dz * q) > s.half + 0.7 || Math.abs(dz * c - dx * q) > s.wide + HALF_WIDE)
+          continue;
+        room = Math.min(room, d - m.half - 1.6);
+        break;
+      }
+    }
+    return room;
+  }
+
   /** Is the road clear for one to turn back across it here? */
   private mayTurnBack(m: Mover, j: Join): boolean {
     const s = j.b.s0;
@@ -1126,6 +1172,7 @@ export class RoadFlow {
     const look = brakes + cap * dt + 6;
     let room = this.roomAhead(m, look + 6);
     if (this.afoot.length && this.feet.size) room = Math.min(room, this.someoneAhead(m, look));
+    if (this.strangers.length) room = Math.min(room, this.strangerAhead(m, look));
     // What it is held by: itself a cause of the queue, or only standing in it.
     let held = room;
     let leads = false;

@@ -50,6 +50,33 @@ export function streetTests(game: Game) {
       Object.assign(p, { x: a.x, z: a.z, distance: 14, yaw: h + Math.PI, tilt: 0 });
   };
   return {
+    /** Down into the street, as the tool bar's button and a tap would (`Game.goDown`). */
+    goDown: (at: { x: number; z: number; car?: number }) => game.goDown(at),
+    /** The player down there: their record, and what is going on round them; null up here. */
+    now() {
+      const s = game.street;
+      if (!s) return null;
+      const near = game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - s.self.x, c.z - s.self.z) < 60);
+      return {
+        ...s.self,
+        ...{ phase: s.phase, act: s.act, sign: s.sign?.name ?? null, gear: s.gear },
+        ...{ cars: near.length, waiting: near.filter((c) => c.waited > 0).length, left: s.left.length },
+        view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
+      };
+    },
+    /** Set the player down elsewhere, facing `heading` (tests and pictures). */
+    put(x: number, z: number, heading: number) {
+      const s = game.street;
+      if (!s || s.car) return false;
+      s.place.look(x, z);
+      const ok = s.walker.put(s.place, x, z, game.world.ground.h(x, z) + 6, heading);
+      s.view.set(s.walker, false);
+      return ok;
+    },
+    /** Where a tour starts: a spot on a pavement, `m` metres along it. */
+    spot(seed: number, m = 0, by: 'foot' | 'lane' = 'foot') {
+      return along(tour(game.world, { seed, length: m + 80, by }), m);
+    },
     /** Stand the eye on a tour, `m` metres along it, for a picture (null: back to the map's camera). */
     stand(o: (TourOptions & { m: number }) | null): void {
       if (!o) {

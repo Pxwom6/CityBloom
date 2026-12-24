@@ -55,7 +55,7 @@ export class StreetLabels {
 
   update(): void {
     // Photo mode hides them at once rather than on the next refresh.
-    const display = this.game.photo ? 'none' : '';
+    const display = this.game.photo || this.game.street ? 'none' : '';
     if (this.root.style.display !== display) this.root.style.display = display;
     const now = performance.now();
     const eye = this.game.renderer.camera;
@@ -65,6 +65,7 @@ export class StreetLabels {
     const show =
       this.enabled &&
       !this.game.photo &&
+      !this.game.street &&
       this.game.overlay.active === null &&
       controller.current.distance < SHOW_BELOW;
     if (!show) {

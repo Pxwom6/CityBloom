@@ -28,6 +28,8 @@ import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { loadWarModels } from './client/models';
+import { STREET } from './client/streetPart';
+import type { Street } from './street/street';
 import { formatNumber } from './ui/hooks';
 import {
   AwayBattles,
@@ -3179,6 +3181,7 @@ export class Game {
    */
   back(): void {
     if (this.screen) this.closeScreen();
+    else if (this.street) this.street.leave();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
@@ -3300,11 +3303,57 @@ export class Game {
     this.updates.apply();
   }
 
+  // ------------------------------------------------------------------ down in the street (src/street)
+
+  /** The player down in the street, on foot or at the wheel; null up here. */
+  street: Street | null = null;
+  private goingDown = false;
+
+  /** May the player go down into the street now? */
+  get canGoDown(): boolean {
+    return this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
+  }
+
+  /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */
+  async goDown(at: { x: number; z: number; car?: number }): Promise<boolean> {
+    if (this.street || this.goingDown || !this.canGoDown) return false;
+    this.goingDown = true;
+    const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
+    try {
+      const part = await STREET.load();
+      if (this.street || !this.canGoDown) return false;
+      this.tools.use('select');
+      this.select(null);
+      this.overlay.set(null);
+      this.panel = null;
+      this.popup = null;
+      this.shortcutsOpen = false;
+      this.street = part.goDown(this, at);
+    } finally {
+      this.goingDown = false;
+      clearTimeout(slow);
+    }
+    this.notify();
+    return true;
+  }
+
+  /** The camera is back up where it was. */
+  streetOver(): void {
+    this.street?.dispose();
+    this.street = null;
+    this.drawNow();
+  }
+
+  /** The player (or their system) asks for less movement on screen. */
+  get lessMotion(): boolean {
+    return prefersReducedMotion();
+  }
+
   // ------------------------------------------------------------------ photo mode (M16)
 
   /** Photo mode: the interface hides and the camera is free to come down to street level. */
   enterPhoto(): void {
-    if (this.photo || this.mode !== 'play' || this.screen) return;
+    if (this.photo || this.street || this.mode !== 'play' || this.screen) return;
     this.tools.use('select');
     this.select(null);
     this.overlay.set(null);
@@ -3993,7 +4042,7 @@ export class Game {
    * turning view, photo mode and a battle on show always move.
    */
   isStill(now: number): boolean {
-    if (this.mode !== 'play' || this.photo || this.net || this.viewing) return false;
+    if (this.mode !== 'play' || this.photo || this.street || this.net || this.viewing) return false;
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
     if (this.world.stats.war?.battle) return false;
@@ -4004,6 +4053,7 @@ export class Game {
   frameLimit(now: number): number {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
     if (this.screen === 'builder') return BEHIND_FPS;
+    if (this.street) return this.street.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4033,6 +4083,9 @@ export class Game {
       w.displayTick = Math.min(next, w.stats.tick + 8);
     }
     if (this.photo) this.photoFrame(dt);
+    // (Something that must be answered came up over the city: back up to it.)
+    if (this.street && (this.modal || this.viewing)) this.streetOver();
+    this.street?.frame(dt);
     if (this.battleFollow.on) {
       const c = this.renderer.controller;
       const view = this.battleFollow.aim(w.battle, c.goal);
@@ -4076,7 +4129,7 @@ export class Game {
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).
-    this.timelapse.frame();
+    if (!this.street) this.timelapse.frame();
     this.renderer.frame(dt);
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
@@ -4090,6 +4143,7 @@ export class Game {
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.frameSamples && interval > 0) this.frameSamples.push(interval, work);
+    this.street?.timed(interval, work);
   }
 }
 

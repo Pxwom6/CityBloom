@@ -1,0 +1,261 @@
+import type { InstancedMesh } from 'three';
+import type { ClientWorld } from '../client/world';
+import { MAP_SIZE } from '../data/world';
+import type { ModelData } from '../render/assets/builder';
+import { buildingYaw } from '../render/buildings';
+import type { Mover } from '../render/roadFlow';
+import type { BuildingData, CivicData } from '../sim/protocol';
+import { Standing, type Place } from './place';
+import { Solid, type Post, type Wall } from './solid';
+
+/** What the street view asks of whatever draws the city (`GameRenderer`; a test's stand-in has no screen). */
+export interface CityShapes {
+  readonly world: ClientWorld;
+  building(b: BuildingData): ModelData;
+  civic(c: CivicData): ModelData;
+  /** A road's (`s12`) or a junction's (`n12`) own triangles, and what stands along a road's pavements. */
+  road(key: string): Float32Array | undefined;
+  props(seg: number): Float32Array | undefined;
+  /** Lamp posts, a matrix each. */
+  lamps(): { at: Float32Array; count: number };
+  /** The woods and gardens, a mesh for each region (`TreeRenderer`). */
+  trees(): readonly InstancedMesh[];
+  /** Everything on the roads. */
+  readonly movers: readonly Mover[];
+}
+
+/** How deep one may wade (m under the water's face at 0), and how near the edge of the map one may come. */
+const WADE = -0.45;
+const EDGE = 6;
+/** What stands within this of the player is known; looked for again once they have gone `STIR` metres. */
+const NEAR = 34;
+const STIR = 7;
+/** Looked for again after this many frames all the same: buildings go up and come down. */
+const AGAIN = 90;
+const TRUNK = 0.28;
+const LAMP = 0.12;
+/** Half how wide each kind of vehicle is, and how tall. */
+const BULK: Record<Mover['kind'], { wide: number; tall: number }> = {
+  car: { wide: 0.92, tall: 1.55 },
+  service: { wide: 1.15, tall: 2.6 },
+  bus: { wide: 1.2, tall: 3 },
+  tram: { wide: 1.25, tall: 3.2 },
+};
+
+/** Shapes by what they were worked out from: once per design, and once per road until it is drawn anew. */
+const shapes = new WeakMap<object, Solid>();
+export function solidOf(of: ModelData | Float32Array): Solid {
+  let s = shapes.get(of);
+  if (!s) shapes.set(of, (s = new Solid(of instanceof Float32Array ? of : of.pos)));
+  return s;
+}
+
+/** A building near the player, and where it stands. */
+export interface NearBuilding {
+  id: number;
+  kind: 'building' | 'civic';
+  model: ModelData;
+  standing: Standing;
+  /** How far its lot reaches from its middle (m). */
+  reach: number;
+}
+
+/**
+ * The city's streets to walk about in: the ground as it is drawn, the roads, bridges, buildings, parks, piers, trees
+ * and lamp posts by their own triangles, and the vehicles where they are now.
+ */
+export class CityPlace implements Place {
+  /** What stands about, as of the last look round. */
+  private parts: Standing[] = [];
+  buildings: NearBuilding[] = [];
+  private round: Post[] = [];
+  private at = { x: Infinity, z: Infinity };
+  private seen = '';
+  private age = 0;
+  /** Shapes still to be worked out (the far ones, one a frame). */
+  private waiting: (() => void)[] = [];
+  /** The vehicle that isn't in its own way. */
+  without: Mover | null = null;
+  /** More that stands in the way: the player's own car as they walk, a friend's. */
+  readonly parked: { x: number; y: number; z: number; heading: number; half: number; wide: number }[] = [];
+
+  constructor(readonly city: CityShapes) {}
+
+  /** Once a frame, before anybody moves: what is near (x, z). */
+  look(x: number, z: number): void {
+    const w = this.city.world;
+    const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}`;
+    const far = Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.z));
+    if (far < STIR && seen === this.seen && ++this.age < AGAIN) {
+      this.waiting.pop()?.();
+      return;
+    }
+    this.at = { x, z };
+    this.seen = seen;
+    this.age = 0;
+    this.waiting = [];
+    this.parts = [];
+    this.buildings = [];
+    this.gatherBuildings(x, z);
+    this.gatherRoads(x, z);
+    this.gatherPosts(x, z);
+  }
+
+  /** Forget it all (the player has gone back up). */
+  clear(): void {
+    this.parts = [];
+    this.buildings = [];
+    this.round = [];
+    this.waiting = [];
+    this.seen = '';
+    this.at = { x: Infinity, z: Infinity };
+  }
+
+  private stand(
+    kind: NearBuilding['kind'],
+    o: { id: number; x: number; y: number; z: number; angle: number; side: number },
+    model: ModelData,
+    near: boolean,
+    reach: number,
+  ): void {
+    const put = () => {
+      const standing = new Standing(solidOf(model), { x: o.x, y: o.y, z: o.z, yaw: buildingYaw(o) });
+      this.parts.push(standing);
+      this.buildings.push({ id: o.id, kind, model, standing, reach });
+    };
+    if (near || shapes.has(model)) put();
+    else this.waiting.push(put);
+  }
+
+  private gatherBuildings(x: number, z: number): void {
+    const w = this.city.world;
+    const box = { minX: x - NEAR, minZ: z - NEAR, maxX: x + NEAR, maxZ: z + NEAR };
+    for (const id of w.bldHash.query(box)) {
+      const b = w.buildings.get(id);
+      // (One going up is a bare lot with its scaffold: nothing to walk into but the ground.)
+      if (!b || b.state === 0) continue;
+      const reach = Math.hypot(b.w, b.d) * 4;
+      this.stand(
+        'building',
+        b,
+        this.city.building(b),
+        Math.hypot(b.x - x, b.z - z) < reach + STIR + 3,
+        reach,
+      );
+    }
+    for (const id of w.civHash.query(box)) {
+      const c = w.civics.get(id);
+      if (!c) continue;
+      const model = this.city.civic(c);
+      this.stand('civic', c, model, true, 0);
+    }
+  }
+
+  private gatherRoads(x: number, z: number): void {
+    const w = this.city.world;
+    const keys = new Set<string>();
+    for (const id of w.net.segHash.queryPoint(x, z, NEAR)) {
+      const seg = w.netState.segments.get(id);
+      if (!seg) continue;
+      keys.add(`s${id}`);
+      keys.add(`n${seg.a}`);
+      keys.add(`n${seg.b}`);
+      const props = this.city.props(id);
+      if (props) this.lay(props);
+    }
+    for (const key of keys) {
+      const pos = this.city.road(key);
+      if (pos) this.lay(pos);
+    }
+  }
+
+  private lay(pos: Float32Array): void {
+    this.parts.push(new Standing(solidOf(pos), { x: 0, y: 0, z: 0, yaw: 0 }));
+  }
+
+  private gatherPosts(x: number, z: number): void {
+    this.round = [];
+    const put = (m: ArrayLike<number>, i: number, r: number, tall: number) => {
+      const px = m[i + 12]!;
+      const pz = m[i + 14]!;
+      if (Math.abs(px - x) > NEAR || Math.abs(pz - z) > NEAR) return;
+      const y = m[i + 13]!;
+      this.round.push({ x: px, z: pz, r, y0: y - 0.5, y1: y + tall });
+    };
+    const { at, count } = this.city.lamps();
+    for (let k = 0; k < count; k++) put(at, k * 16, LAMP, 6);
+    for (const mesh of this.city.trees()) {
+      const u = mesh.userData as { cx: number; cz: number; radius: number };
+      if (Math.abs(u.cx - x) > u.radius + NEAR || Math.abs(u.cz - z) > u.radius + NEAR) continue;
+      const m = mesh.instanceMatrix.array;
+      for (let k = 0; k < mesh.count; k++) put(m, k * 16, TRUNK, 2.4);
+    }
+  }
+
+  floor(x: number, z: number, up: number): number | null {
+    if (x < EDGE || z < EDGE || x > MAP_SIZE - EDGE || z > MAP_SIZE - EDGE) return null;
+    const ground = this.city.world.ground.h(x, z);
+    let best = ground <= up ? ground : -Infinity;
+    for (const p of this.parts) {
+      const y = p.floor(x, z, up);
+      if (y > best) best = y;
+    }
+    // Under the land is nowhere; and past wading depth, with nothing over the water to stand on, neither.
+    if (best < ground - 0.02 && ground > up) return null;
+    return best < WADE ? null : best;
+  }
+
+  /** The same place without what moves: the camera isn't pushed about by a car that draws up behind. */
+  readonly still: Place = {
+    floor: (x, z, up) => this.floor(x, z, up),
+    posts: () => undefined,
+    walls: (x, z, r, lo, hi, each) => {
+      for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
+    },
+  };
+
+  walls(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void {
+    for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
+    for (const m of this.city.movers) {
+      if (m === this.without || m.gone || m.size < 0.6) continue;
+      if (Math.abs(m.x - x) > r + 9 || Math.abs(m.z - z) > r + 9) continue;
+      const b = BULK[m.kind];
+      box(m.x, m.y + 0.2, m.z, m.heading, m.half, b.wide, b.tall, lo, hi, each);
+    }
+    for (const c of this.parked)
+      if (Math.abs(c.x - x) < r + 6 && Math.abs(c.z - z) < r + 6)
+        box(c.x, c.y, c.z, c.heading, c.half, c.wide, 1.55, lo, hi, each);
+  }
+
+  posts(x: number, z: number, r: number, lo: number, hi: number, each: (p: Post) => void): void {
+    for (const p of this.round) {
+      if (p.y1 <= lo || p.y0 >= hi) continue;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2) each(p);
+    }
+  }
+}
+
+/** The four sides of a vehicle. */
+function box(
+  x: number,
+  y: number,
+  z: number,
+  heading: number,
+  half: number,
+  wide: number,
+  tall: number,
+  lo: number,
+  hi: number,
+  each: (w: Wall) => void,
+): void {
+  if (y + tall <= lo || y >= hi) return;
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const at = (u: number, v: number) => [x + c * u - s * v, z + s * u + c * v] as const;
+  const corners = [at(half, wide), at(-half, wide), at(-half, -wide), at(half, -wide)];
+  for (let k = 0; k < 4; k++) {
+    const a = corners[k]!;
+    const b = corners[(k + 1) % 4]!;
+    each({ ax: a[0], az: a[1], bx: b[0], bz: b[1], y0: y, y1: y + tall });
+  }
+}

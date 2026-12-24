@@ -2635,10 +2635,10 @@ export class RegionRoom {
       }
       case 'mleave': {
         const p = match.players.find((x) => x.slot === slot);
-        if (!p || p.out) return;
-        // (After the result, out means only that a rematch won't wait for it: the result stands.)
+        if (!p || p.left) return;
+        // (After the result it means only that a rematch won't wait for it: the result stands.)
         if (match.phase === 'lobby') this.dropCity(slot);
-        else p.out = true;
+        else p.out = p.left = true;
         this.toAll({ t: 'notice', text: `${city.name} left the match` });
         this.handOver(slot);
         this.changed(slot);

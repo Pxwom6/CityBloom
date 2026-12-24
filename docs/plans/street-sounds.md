@@ -109,6 +109,25 @@ a phone's speaker (nothing under 350 Hz), how much of it grates, and its cost; `
 writes them out to be listened to, `--set` writes the levels, `--webkit` does it in Safari's engine. After changing a
 recipe: `--set`, then look at the sheet.
 
+## For the street jobs
+
+`jobSound` (`src/street/jobs/sound.ts`, on `street-jobs`) plays small stand-ins. These are the sounds here that can take their
+place; `StreetHost.sounds.play(name)` plays one, `sounds.loop(name)` starts one that goes on.
+
+| The jobs' name | Here |
+| --- | --- |
+| `start` | `countGo` |
+| `aboard` | `carShut` |
+| `coin` | `coins` (`how` makes it more coins, it doesn't climb) |
+| `cheer` | `whee` |
+| `hurry` | `countTick`, once a second |
+| `boing` | `jump` |
+| `hiss` | `hose`, a loop: start it once, `set({ n })` as it opens, `stop()`; not several a second |
+| `siren` | `siren`, a loop, for as long as they are on the way |
+| `done`, `away` | `wellDone`, `neverMind` |
+| `ouch` | `hup` is near, but is somebody hopping aside, not a bumped passenger |
+| `throw`, `giggle`, `out`, `press` | Nothing here: the stand-ins stay |
+
 ## Measured
 
 Peak (1 clips), the loudest fifth of a second as an ear weighs it (dB), and the same through a phone's speaker, from

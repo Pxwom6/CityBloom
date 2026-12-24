@@ -248,6 +248,8 @@ export class RoomSession {
       if (this.state === 'closed') return link.close();
       this.link = link;
       link.onmessage = (t) => {
+        // (A line given up for dead may still bring something: this player is back on another, or will be.)
+        if (this.link !== link) return;
         this.received.messages++;
         this.received.bytes += t.length;
         if (t === 'pong') return;
@@ -263,7 +265,7 @@ export class RoomSession {
       };
       // After any messages still being handled (an error comes just before its close).
       link.onclose = (why) => {
-        this.chain = this.chain.then(() => this.dropped(why));
+        this.chain = this.chain.then(() => (this.link === link ? this.dropped(why) : undefined));
       };
       this.retry = 0;
       this.send({

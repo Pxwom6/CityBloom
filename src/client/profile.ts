@@ -85,11 +85,13 @@ export function keepRoomCredentials(code: string, id: number, secret: string): v
 
 /**
  * Who this page comes back to a room as: this tab's own player (a reload), else one this browser was in a
- * tab closed since (a host opening their room again), but never one another tab is being now: two tabs
- * are two players. Null for somebody new.
+ * tab closed since (a host opening their room again), but never one another tab is being now, which a
+ * duplicated tab remembers as its own: two tabs are two players. Null for somebody new.
  */
 export async function roomPlace(code: string): Promise<{ id: number; secret: string } | null> {
-  return roomCredentials(code) ?? (await places.claim<{ id: number; secret: string }>('room', code));
+  const mine = roomCredentials(code);
+  if (mine && (await places.back('room', code, mine.id))) return mine;
+  return places.claim<{ id: number; secret: string }>('room', code);
 }
 
 /** Keep this tab's place in a room, for its reload and for a later tab (`places.ts`). */

@@ -91,10 +91,14 @@ function wire(room: () => Room, state: { lag: number; eat: boolean; closed?: () 
         const t = JSON.stringify(m);
         setTimeout(() => open && link.onmessage?.(t), state.lag);
       },
+      // (What was said just before is heard first, as on a real socket.)
       close: () => {
         if (!open) return;
-        open = false;
-        setTimeout(() => link.onclose?.('closed'), state.lag);
+        setTimeout(() => {
+          if (!open) return;
+          open = false;
+          link.onclose?.('closed');
+        }, state.lag);
       },
     };
     // The network goes: the room hears the socket close, and so does the page.
@@ -149,6 +153,40 @@ beforeEach(() => {
 afterEach(() => {
   for (const s of running.splice(0)) s.leave();
   vi.useRealTimers();
+});
+
+describe('one player in two tabs', () => {
+  it('the tab they came in from last has the place, and the other says so and stops', async () => {
+    const { room, all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const other = new RoomSession(
+      new StubDriver(),
+      wire(() => room, { lag: 5, eat: false }),
+      { name: 'Sam', color: 1, rejoin: sam.session.credentials! },
+    );
+    running.push(other);
+    let states = 0;
+    other.onChange = () => states++;
+    void other.start();
+    await later(30_000);
+    expect(other.state).toBe('playing');
+    expect(sam.session.state).toBe('closed');
+    expect(sam.session.error).toMatch(/another tab/);
+    // Neither puts the other out again.
+    expect(sam.texts().filter((t) => t === 'Reconnecting…')).toHaveLength(0);
+    expect(room.info.pacer).toBe(1);
+    expect(states).toBeLessThan(20);
+  });
+
+  it('a line that was given up for dead doesn’t put out the player who is back on a new one', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    // Sam's page gives the line up; the room hasn't noticed, and says goodbye to it as Sam comes back.
+    (sam.session as unknown as { dropped(why: string): void }).dropped('nothing came down it any more');
+    await later(3000);
+    expect(sam.session.state).toBe('playing');
+    expect(sam.texts()).toEqual(expect.arrayContaining(['Reconnecting…', 'Back in the room']));
+  });
 });
 
 describe('a brush dragged briskly', () => {

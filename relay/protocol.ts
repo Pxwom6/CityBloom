@@ -478,6 +478,8 @@ export type ErrorCode =
   | 'gone'
   /** The room shut for good: a peer-to-peer host's browser left (F10). */
   | 'closed'
+  /** The same player came in from somewhere else: another tab has their place now. */
+  | 'replaced'
   /** The room has written all it may today (F8). */
   | 'limit';
 

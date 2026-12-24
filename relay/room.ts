@@ -633,6 +633,8 @@ export class Room {
         if (p.conn && p.conn !== conn) {
           const old = p.conn;
           this.conns.delete(old);
+          // (Said for a tab still there: it would take a bare close for a dropped line, come back, and put this one out.)
+          old.send({ t: 'error', code: 'replaced', text: 'You’re in this room from another tab' });
           old.close(4001, 'replaced');
         }
         p.conn = conn;

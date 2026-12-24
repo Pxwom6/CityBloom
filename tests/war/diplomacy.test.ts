@@ -509,6 +509,27 @@ describe('a computer neighbour gives nothing away in peace', () => {
   });
 });
 
+describe('an enemy that gives up while the city’s offer of peace waits', () => {
+  it('takes the winner’s terms, not the old offer', () => {
+    const { sim, n } = fondCity();
+    ok(sim, { type: 'declareWar', neighbour: n.id, scale: 'war', reason: '' });
+    sim.advance(DIPLOMACY.warningHours * H + 60);
+    const war = dip(sim).wars.find((w) => w.with === n.id)!;
+    war.score = 50;
+    const terms = (amount: number): Term[] => [{ k: 'peace' }, { k: 'reparations', payer: 'them', amount }];
+    ok(sim, { type: 'propose', neighbour: n.id, terms: terms(2_000) });
+    expect(dip(sim).proposals).toHaveLength(1);
+    war.score = -DIPLOMACY.score.capitulate;
+    sim.advance(H);
+    expect(war.capitulated?.by).toBe('them');
+    ok(sim, { type: 'propose', neighbour: n.id, terms: terms(9_000) });
+    sim.advance(3 * H);
+    expect(dip(sim).wars).not.toContain(war);
+    const paid = [...sim.state.economy.history.map((h) => h.lines), sim.state.economy.month];
+    expect(paid.reduce((a, l) => a + (l.reparationsIn ?? 0), 0)).toBe(9_000);
+  });
+});
+
 describe('a treaty names each district once', () => {
   it('to occupy or to hand back: two quarters are two, and one twice over is refused', () => {
     const { sim, n } = fondCity();

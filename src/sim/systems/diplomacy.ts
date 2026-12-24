@@ -735,6 +735,9 @@ function capitulate(sim: Sim, war: War, by: Party): void {
     sign(sim, n, imposedTerms(sim, n), true);
   } else {
     scenarioFact(sim, 'warWon');
+    // Terms still on the table were for a war going on: the winner's own stand in their place.
+    const d = dip(sim);
+    d.proposals = d.proposals.filter((p) => p.with !== n.id);
     note(
       sim,
       n.id,

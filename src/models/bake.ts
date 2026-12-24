@@ -674,6 +674,14 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const turns: Turn[] = [];
   const turnNumber = turnList(turns);
   const colors: Record<number, [number, number, number]> = {};
+  /** Colours of pieces' own (`BakedModel.own`), and which each triangle wears. */
+  const owns: [number, number, number][] = [];
+  const own: number[] = [];
+  const ownOf = (c: GlbPart['own']): number => {
+    if (!c) return 0;
+    const had = owns.findIndex((o) => o.every((v, k) => v === c[k]));
+    return had >= 0 ? had + 1 : owns.push(c);
+  };
 
   // Each part's surface as seen from one side: a sheet's area, half a closed solid's.
   const areas = kept.map((p, pi) => {
@@ -780,11 +788,13 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const emit = (p: GlbPart, pi: number) => {
     const r = ROLE_INDEX.get(p.material) ?? 0;
     colors[r] ??= p.color;
-    if (p.rim && !rimOf.has(p))
-      rimOf.set(
-        p,
-        rims.push([ROLE_INDEX.get(p.rim.role) ?? 0, ...p.rim.at.map((v) => Math.round(v * 1e4) / 1e4)]),
-      );
+    const wears = ownOf(p.own);
+    if (p.rim && !rimOf.has(p)) {
+      // (A window in a frame of its own colour says so at the end of its row.)
+      const framed = ownOf(p.rim.own);
+      const row = [ROLE_INDEX.get(p.rim.role) ?? 0, ...p.rim.at.map((v) => Math.round(v * 1e4) / 1e4)];
+      rimOf.set(p, rims.push(framed ? [...row, framed] : row));
+    }
     const { ext, ground, u, frame } = info[pi]!;
     const [farPart, skyPart] = info[pi]!.keep as [boolean, boolean];
     // Which way a pane faces: its thinnest direction.
@@ -797,6 +807,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       for (let k = 0; k < 9; k++) pos.push(v[at + k]! + (k % 3 === 1 && ground ? lift : 0));
       role.push(r);
       group.push(driven);
+      own.push(wears);
       flags.push(f);
       unit.push(un);
       rim.push(rimOf.get(p) ?? 0);
@@ -963,7 +974,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const skyline = () => skyOf.reduce((s, n) => s + n, 0);
   // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
   const again = () => {
-    for (const list of [pos, role, group, flags, unit, rim, turn]) list.length = 0;
+    for (const list of [pos, role, group, own, flags, unit, rim, turn]) list.length = 0;
     options.tally?.clear();
     skyOf.fill(0);
     farOf.fill(0);
@@ -1351,6 +1362,7 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
     ...(rims.length ? { rims, triRim: Uint16Array.from(rim) } : {}),
     ...(turns.length ? { turns, triTurn: Uint8Array.from(turn) } : {}),
     colors,
+    ...(owns.length ? { own: owns, triOwn: Uint8Array.from(own) } : {}),
     units: Uint8Array.from(unitKinds),
     occupied,
     approach,

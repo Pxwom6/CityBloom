@@ -4,7 +4,9 @@ import { surprise } from '../../builder/surprise';
 import type { Work } from '../../client/works';
 import type { CustomTarget } from '../../models/customCheck';
 import { IconBack, IconDice, IconTrash } from '../icons';
-import { IconCopy } from './icons';
+import { Coach } from './Coach';
+import { PasteCode } from './Code';
+import { IconCopy, IconGift } from './icons';
 import { PLOTS } from './Panels';
 import type { Studio } from './studio';
 import { startPictures } from './startPictures';
@@ -48,6 +50,7 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
         </button>
         <h2>Build your own</h2>
       </header>
+      {studio.lesson && <Coach />}
       <div class="bld-front-body">
         {works.length > 0 && (
           <section>
@@ -125,6 +128,19 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
               </span>
               <b>Surprise me</b>
             </button>
+            <button
+              class="bld-card bld-friend"
+              data-testid="builder-code"
+              onClick={() => {
+                studio.code = true;
+                studio.notify();
+              }}
+            >
+              <span>
+                <IconGift />
+              </span>
+              <b>A friend’s code</b>
+            </button>
             {STARTS.map((s) => (
               <button
                 key={s.id}
@@ -139,6 +155,15 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
           </div>
         </section>
       </div>
+      {studio.code && (
+        <PasteCode
+          studio={studio}
+          done={() => {
+            studio.code = false;
+            studio.notify();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import type { ClientWorld } from './client/world';
 import type { GameRenderer } from './render/renderer';
 import type { CameraPresetName, CameraPose } from './render/camera';
 import type { Command, CommandResult } from './sim/commands';
-import type { WorkerPerf } from './sim/protocol';
+import type { BudgetReport, WorkerPerf } from './sim/protocol';
 import { MONTH_NAMES, SPEED_TICKS_PER_SECOND, dateOf, type Speed } from './sim/time';
 import { ToolManager } from './tools/manager';
 import { CIVIC, LOOK_HASH } from './data/civic';
@@ -22,6 +22,7 @@ import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
+import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
@@ -108,7 +109,9 @@ import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
+import type { ShelfId } from './builder/catalogue';
 import type { PresenceMark } from './render/presence';
+import type { Stands } from './render/assets/handmade';
 import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
@@ -306,15 +309,17 @@ export interface BuilderState {
   work: { id: string; name: string; hash: string | null; made?: string } | null;
 }
 
-/** A building the builder opens on: one of the player's, or a recipe to begin another with. */
+/** A building the builder opens on: one of the player's, a friend's to look at, or a recipe to begin another with. */
 export type BuilderOpening =
   | { work: string; civic?: number }
+  /** Out of a link: a friend's building's code, not read yet. */
+  | { code: string }
   | ({
       name: string;
       target: CustomTarget | null;
       /** The building in the city it came from, which may wear what it becomes. */
       civic?: number;
-    } & ({ text: string } | { design: { file: Uint8Array; i: number } }));
+    } & ({ text: string } | { design: { file: Uint8Array; i: number; copies: Stands[] } }));
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
@@ -574,14 +579,28 @@ export class Game {
     this.regionView = new RegionView(this);
     // Players' own models (M46): drawn when here, and a friend's only with friends' buildings shown.
     renderer.civics.customLook = (hash, def) => this.customModel(hash, def);
+    watchFunding(
+      world,
+      () => client.query<BudgetReport>({ type: 'budget' }),
+      (funding) => renderer.civics.paid(funding),
+    );
     this.buildings.inUse = () => this.looksInCity();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.works.onUnkept = (w, why) => {
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${w.name}” couldn’t be kept on this device${full}. To keep it, press Done, then Send to a friend, and save its code.`,
+        'bad',
+        9000,
+      );
+    };
     this.buildings.onUnkept = (m, why) => {
-      if (!m.mine) return;
+      // (One from the builder is made again from its pieces: those are what must be kept.)
+      if (!m.mine || m.kit !== undefined) return;
       const full = outOfRoom(why) ? ', which has no room left' : '';
       this.toast(
         `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
@@ -1084,6 +1103,12 @@ export class Game {
   /** The open builder, as the tests read it (`getBuilder`). */
   builderProbe: (() => BuilderState | null) | null = null;
 
+  /** One step back inside the open builder; false when there is none left to take but out of it. */
+  builderBack: (() => boolean) | null = null;
+
+  /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
+  builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
+
   openBuilder(on: BuilderOpening | null = null): void {
     this.builderOn = on;
     void this.works.ready;
@@ -1180,7 +1205,7 @@ export class Game {
       save: async () => {
         const s = await this.client.save();
         // The models its buildings wear, so a friend visiting sees them (M46), within the region's cap.
-        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS, false);
+        const models = this.buildings.forSave(this.looksInCity(), REGION_MODEL_CHARS);
         if (models.length) s.meta.models = models;
         // And the lamps, buses and flag the player's sticker book has dressed it in.
         const looks = lookIds(this.life.stickers.record.looks);
@@ -3014,6 +3039,11 @@ export class Game {
     this.drawNow();
   }
 
+  /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
+  stepOut(): void {
+    if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
+  }
+
   /** Close every menu and carry on playing. */
   resume(): void {
     if (this.mode !== 'play') return;
@@ -3181,7 +3211,7 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.closeScreen();
+    if (this.screen) this.stepOut();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
@@ -3561,13 +3591,7 @@ export class Game {
   /** Play one of Learn's lessons on the town it opened (M42). */
   startLesson(id: string): boolean {
     this.lessonTown = true;
-    const ok = this.tutorial.startLesson(id);
-    // Making buildings (M47) is the Workshop's lesson: it opens on the Workshop's first step.
-    if (ok && id === 'buildings') {
-      this.workshop.go(0);
-      this.openWorkshop();
-    }
-    return ok;
+    return this.tutorial.startLesson(id);
   }
 
   /** Back to the main menu's Learn screen, the lesson's town left as it is (it isn't saved). */

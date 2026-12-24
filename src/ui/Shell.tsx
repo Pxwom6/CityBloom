@@ -121,7 +121,7 @@ export function Shell({ Pause }: { Pause?: ComponentType }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Escape' || !game.screen || e.defaultPrevented) return;
       e.preventDefault();
-      game.closeScreen();
+      game.stepOut();
     };
     // The phone's back gesture steps out of the main menu's sub-menus (Menu tidy).
     const onPop = () => onMenuPop(game);

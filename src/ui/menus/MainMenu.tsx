@@ -82,7 +82,7 @@ function backFromSub(game: Game): void {
 export function onMenuPop(game: Game): void {
   if (game.mode !== 'menu' || !game.menuSub) return;
   if (game.screens.length > 1) {
-    game.closeScreen();
+    game.stepOut();
     history.pushState({ [MENU_STATE]: game.menuSub }, '');
     return;
   }

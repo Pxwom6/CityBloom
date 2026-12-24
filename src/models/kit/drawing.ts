@@ -77,6 +77,17 @@ export function hoop(
   }
 }
 
+/**
+ * Faces made one after another round a ring (a `lathe` between two of its rings, a `hoop`), shared out in `n` equal
+ * sectors: those of the sectors `is` says. For paint on what goes round: one plain colour looks the same whichever way
+ * round it is, and seems to stand still. (The ring is of a whole number of faces to a sector.)
+ */
+export function sectors(t: Tris, ring: Tris, n: number, is: (sector: number) => boolean): void {
+  const tris = ring.length / 9;
+  for (let i = 0; i < tris; i++)
+    if (is(Math.floor((i * n) / tris))) t.push(...ring.slice(i * 9, (i + 1) * 9));
+}
+
 /** A bent pipe in the upright plane facing the road: its middle line [x, y], its radius at each point (0: a tip). */
 export function pipe(t: Tris, way: readonly P2[], r: readonly number[], n: number, z = 0): void {
   const last = way.length - 1;

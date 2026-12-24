@@ -45,7 +45,7 @@ const recipe: Recipe = {
       o: { w: 5, d: 6, rise: 1.75, eave: 0.3, verge: 0.4, seams: 3, ends: 'wall_alt' },
     },
     { p: 'block', at: [-3.5, 0, -4], o: { w: 9.5, d: 1.5, h: 1.6, skin: 'accent' } },
-    { p: 'fac_saw_blade', at: [-3.5, 1.5, -4], o: { r: 4, up: 3, teeth: 14 } },
+    { p: 'fac_saw_blade', at: [-3.5, 1.5, -4], o: { r: 4, up: 3, teeth: 14, seen: true } },
     { p: 'door', at: [7.25, 0.05, -7.5], o: { w: 1.5, h: 2.5 } },
     { p: 'window', at: [5.25, 1, -7.5], o: { w: 1.5, h: 1.5, bars: 'cross' } },
     { p: 'window', at: [9, 1, -4.5], turn: 6, o: { w: 2.5, h: 1.5, bars: 'cross' } },

@@ -1,4 +1,4 @@
-import { RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
+import { JUNCTION, RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
 import { ROAD_TYPES } from '../../data/roads';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
@@ -90,13 +90,41 @@ function snapToRoad(
   return hit ? { seg: hit.seg, s: hit.s, x: hit.x, z: hit.z } : null;
 }
 
+type StopAt = Pick<BusStop, 'seg' | 's' | 'x' | 'z'>;
+
+/**
+ * A stop's place slid along its road, clear of the mouths of the streets, the railway or the roundabout at either
+ * end of it: its shelter stood across a side street, between a level crossing's barriers or on the island's grass.
+ */
+function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
+  if (lifeForbids(sim)) return at;
+  const seg = sim.net.segment(at.seg);
+  const curve = sim.net.curve(at.seg);
+  // (Half a tram's platform, or a shelter and its sign, and a step more.)
+  const own = tram ? 9 : 4;
+  const taken = (id: number) => {
+    const ring = sim.net.node(id).roundabout;
+    if (ring) return ring + JUNCTION.ringWidth / 2 + ROAD_TYPES.street.sidewalk + own;
+    const others = sim.net.segmentsAt(id).filter((x) => x !== at.seg);
+    return others.length < 2 ? 0 : Math.max(...others.map((x) => sim.net.halfWidth(x))) + own;
+  };
+  const from = taken(seg.a);
+  const to = curve.length - taken(seg.b);
+  // (Between two so near each other that there's no room, as far from both as it can be.)
+  const s = from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at.s));
+  if (Math.abs(s - at.s) < 0.5) return at;
+  const p = curve.pointAt(s);
+  return { seg: at.seg, s, x: p.x, z: p.z };
+}
+
 export function placeStop(sim: Sim, x: number, z: number, dryRun: boolean, tram = false): CommandResult {
   const s = sim.state;
-  const at = snapToRoad(sim, x, z, tram);
-  if (!at)
+  const hit = snapToRoad(sim, x, z, tram);
+  if (!hit)
     return fail(tram ? 'Tram stops go on a road with tram track' : 'Bus stops go beside a road', {
       at: { x, z },
     });
+  const at = clearOfJunctions(sim, hit, tram);
   if (tram && !sim.isUnlocked(TRAM.unlockPopulation))
     return fail(`Trams unlock at ${formatInt(TRAM.unlockPopulation)} residents`, { at });
   // A tram stop can stand beside a bus stop (people change there), not beside another tram stop.
@@ -135,11 +163,10 @@ export function relocateStops(sim: Sim): boolean {
   let changed = false;
   for (const st of [...sim.state.transit.stops.values()].sort((a, b) => a.id - b.id)) {
     const seg = sim.state.net.segments.get(st.seg);
-    if (seg && (!st.tram || seg.tram)) {
-      const p = sim.net.curve(st.seg).project({ x: st.x, z: st.z });
-      if (p.d < 1) continue;
-    }
-    const at = snapToRoad(sim, st.x, st.z, !!st.tram);
+    const stays = seg && (!st.tram || seg.tram) && sim.net.curve(st.seg).project({ x: st.x, z: st.z }).d < 1;
+    const hit = stays ? st : snapToRoad(sim, st.x, st.z, !!st.tram);
+    const at = hit && clearOfJunctions(sim, hit, !!st.tram);
+    if (at === st) continue;
     if (!at) sim.state.transit.stops.delete(st.id);
     else Object.assign(st, at);
     changed = true;

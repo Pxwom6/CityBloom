@@ -781,7 +781,7 @@ const room: RoomRecipe = {
     { p: 'in_seaport_net', wall: ['back', 1.6, 2.9], o: { w: 3.4, h: 0.9 } },
     { p: 'in_pond', at: [-1.5, 0, -1.6], o: { w: 2, d: 1.3, who: 'seal', edge: 'verdigris' } },
     { p: 'in_pallet', at: [-4.7, 0, -1.7], deg: 20, o: { n: 4, of: 'fish', shape: 'boxes' } },
-    { p: 'in_pendant', at: [-2.4, 0, -0.2], o: { skin: 'three', drop: 0.7 } },
+    { p: 'in_pendant', at: [-2.4, 0, -0.2], o: { skin: 'three', drop: 0.7, power: 1.5 } },
   ],
 };
 export default room;

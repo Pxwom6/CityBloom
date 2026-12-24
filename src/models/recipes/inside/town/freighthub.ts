@@ -1034,8 +1034,8 @@ const room: RoomRecipe = {
     { p: 'in_freighthub_bubbles', at: [0.6, 0, -1.5], o: { nx: 5, nz: 3 } },
     { p: 'in_freighthub_tape', at: [-3.2, 0, -1.7], deg: -14, o: { s: 0.95, skin: 'blue', tape: 'poppy' } },
     { p: 'in_freighthub_string', at: [5.0, 0, 0.4], o: { r: 0.5 } },
-    { p: 'in_pendant', at: [2.6, 0, -0.4], o: { skin: 'two', drop: 0.7 } },
-    { p: 'in_pendant', at: [-1.6, 0, -0.4], o: { skin: 'one', drop: 0.7 } },
+    { p: 'in_pendant', at: [2.6, 0, -0.4], o: { skin: 'two', drop: 0.7, power: 1.5 } },
+    { p: 'in_pendant', at: [-1.6, 0, -0.4], o: { skin: 'one', drop: 0.7, power: 1.5 } },
   ],
 };
 export default room;

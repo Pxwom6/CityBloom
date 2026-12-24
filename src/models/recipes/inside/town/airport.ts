@@ -1146,9 +1146,9 @@ const room: RoomRecipe = {
     { p: 'in_airport_gull', at: [-4.6, 0, -1.5], deg: -38, o: { n: 4 } },
     { p: 'in_airport_xray', at: [3.6, 0, -2.0], deg: 12 },
     { p: 'in_plant', at: [5.5, 0, 3.05], o: { h: 1.5 } },
-    { p: 'in_pendant', at: [3.9, 0, -0.5], o: { skin: 'two', drop: 0.7 } },
-    { p: 'in_pendant', at: [-3.4, 0, -0.6], o: { skin: 'two', drop: 0.7 } },
-    { p: 'in_pendant', at: [0.4, 0, -0.9], o: { skin: 'two', drop: 0.7 } },
+    { p: 'in_pendant', at: [3.9, 0, -0.5], o: { skin: 'two', drop: 0.7, power: 1.5 } },
+    { p: 'in_pendant', at: [-3.4, 0, -0.6], o: { skin: 'two', drop: 0.7, power: 1.5 } },
+    { p: 'in_pendant', at: [0.4, 0, -0.9], o: { skin: 'two', drop: 0.7, power: 1.5 } },
   ],
 };
 export default room;

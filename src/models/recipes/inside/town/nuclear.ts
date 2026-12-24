@@ -643,6 +643,7 @@ const room: RoomRecipe = {
       o: { w: 0.95, round: true, laid: 'tea', places: 2, skin: 'verdigris' },
     },
     { p: 'in_cat', at: [1.4, 0, -2.5], deg: 30, o: { pose: 'sitting', skin: 'ginger' } },
+    { p: 'in_pendant', at: [0.9, 0, -2.2], o: { skin: 'teal', kind: 'paper', drop: 0.7, power: 1.3 } },
   ],
 };
 export default room;

@@ -1012,6 +1012,8 @@ const room: RoomRecipe = {
     { p: 'in_recycling_swing', at: [1.45, 0, -1.3], o: { drop: 3.3, r: 0.5 } },
     { p: 'in_recycling_box', at: [4.4, 0, -1.9], deg: 30, o: { s: 1.15 } },
     { p: 'in_pegs', wall: ['right', -1.1, 1.6], o: { n: 3, of: 'aprons', boots: false } },
+    { p: 'in_pendant', at: [4.1, 0, -0.9], o: { skin: 'leaf', drop: 0.7, power: 1.4 } },
+    { p: 'in_pendant', at: [-4.5, 0, -0.3], o: { skin: 'sunflower', drop: 0.7, power: 1.4 } },
   ],
 };
 export default room;

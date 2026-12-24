@@ -792,8 +792,8 @@ const room: RoomRecipe = {
     { p: 'in_gas_globes', at: [4.35, 0, 0.55], deg: 90, o: { r: 0.5 } },
     { p: 'in_pegs', wall: ['right', -1.2, 1.55], o: { n: 3, of: 'aprons', boots: false } },
     { p: 'in_rug', at: [0.4, 0, -1.55], o: { w: 3.2, d: 1.1, kind: 'dots', a: 'one', b: 'snow' } },
-    { p: 'in_pendant', at: [2.6, 0, -1.2], o: { skin: 'one', drop: 0.7 } },
-    { p: 'in_pendant', at: [-3.1, 0, 0], o: { skin: 'one', drop: 0.7 } },
+    { p: 'in_pendant', at: [2.6, 0, -1.2], o: { skin: 'one', drop: 0.7, power: 1.5 } },
+    { p: 'in_pendant', at: [-3.1, 0, 0], o: { skin: 'one', drop: 0.7, power: 1.5 } },
   ],
 };
 export default room;

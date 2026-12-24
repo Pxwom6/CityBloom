@@ -31,12 +31,16 @@ paces it; `node scripts/dev/netfeel.mjs` presses real buttons in two real pages 
   their sound and the money gone, if this page's own sim says the city would take it (a preview, as the tools ask all the
   time). Only the page's mirror is touched, never the sim. The city's own next frame takes its place; refused, it is taken
   back with the reason. The outline in the player's colour comes back when the room takes over 0.7 s.
+- `SimClient.justLooked`/`takeLooked`: what a tool has just been told of the very thing pressed is used instead of asking the
+  sim again. On a slow phone that question alone took a quarter of a second.
 - The road pen goes on at once from the end of a road on its way; by touch the tools are put down at once.
 - Pause and speed answer at once on one's own page.
 - `src/client/showTime.ts`: the time on show (cars, light) follows the city evenly instead of standing and starting. Shared
   cities only.
 - `src/render/glide.ts`: mates' cursors, outlines and the view one follows glide between their pages' words.
 - The players' list says how each connection is: good, slow or lost.
+- A page back from a pocket, or back on a network, asks the room at once and gives a dead line 4 s (`BACK_MS`), where it was 20;
+  if it was trying to get back in, it tries now, not when its last wait is up (`RoomSession.wake`).
 
 ## Small decisions
 
@@ -44,6 +48,8 @@ paces it; `node scripts/dev/netfeel.mjs` presses real buttons in two real pages 
   player waits for is what they just did.
 - **Bulldozed roads stay red until the room answers**: taking a road away moves its junctions, and a wrong guess would show.
 - **The frontier still moves twice a second**: what a player does no longer waits for it, so more words would only cost.
+- **A road that would take buildings still asks first**, from an answer at most a second old; the picture ahead takes one up to
+  five seconds old, for it is only a picture and is taken back if it was wrong.
 - **One question every ten seconds** (`ping`, answered by the room in its sleep) measures the line.
 - **Protocol stays 11.** `back` is optional both ways: an older room drops it, an older page ignores it.
 

@@ -154,8 +154,12 @@ Decided:
 - **A tram has pedals and no wheel.** It slows itself for bends and for whatever stands on the rails; at the end of a
   line "Turn round" walks its driver to the other cab.
 - **No red cross on the ambulance** (the emblem is protected by law): two crossed plasters.
-- **A boat comes when deep water is near**, a motor boat and a rowing boat in turn, and lets the player out only where
-  there is a shore or a pier to step on to.
+- **A boat comes when deep water is near**, a motor boat and a rowing boat in turn, never on top of one that lies there
+  already, and lets the player out only where there is a shore or a pier to step on to.
+- **What a long one already lies over is under it** (`LongCar.low`): a bus whose wheels drop off a deck while its tail is
+  still over it drives on, where the deck's edge used to turn into a wall inside it.
+- **Every shape is closed** (tested edge by edge): a slice too thin for its bevel takes a smaller one (`drawnIn`,
+  `pinched`), and a cap uses every point of its outline (`tiles`), so that no light comes through a seam.
 
 What it costs (a 20k city by day on the owner's phone's picture, sideways, the CPU four times slower, while other
 helpers kept the Mac busy; none, near, far, none … turn and turn about): thirty more of them standing in the street add

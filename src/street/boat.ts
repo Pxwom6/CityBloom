@@ -253,6 +253,8 @@ export class ToyBoat extends ToyCar {
         w.ahead = ox * c + oz * s;
         w.aside = oz * c - ox * s;
       }
+      // (Held fast between things: it has no way on, whatever its motor does.)
+      if (Math.hypot(x - this.x, z - this.z) < far * 0.1) w.ahead *= 0.9;
     }
     this.x = x;
     this.z = z;

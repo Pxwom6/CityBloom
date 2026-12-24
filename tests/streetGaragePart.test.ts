@@ -169,4 +169,43 @@ describe('the garage down in the street', () => {
     expect(part.offer()?.label).not.toBe('Boat');
     part.dispose();
   }, 120_000);
+
+  it('a second boat isn’t put on top of the first, and gets away from beside it', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom');
+    const { part, host, boarded } = downIn(town, { x: 1030, y: 0.5, z: 1390 });
+    const { place } = host;
+    place.look(1030, 1390);
+    part.offer()!.go();
+    const first = boarded[0]!;
+    // Out again where they got in: it lies there still.
+    host.car = null;
+    first.show(1 / 60, false);
+    expect(Math.hypot(first.stranger.x - 1030, first.stranger.z - 1390)).toBeLessThan(8);
+    place.parked.push(Object.assign(first.stranger, { y: 0 }) as never);
+    const offer = part.offer();
+    expect(offer?.label).toBe('Boat');
+    offer!.go();
+    const [a, b] = [first.body, boarded[1]!.body as ToyBoat];
+    const [c, s] = [Math.cos(a.heading), Math.sin(a.heading)];
+    for (const k of [-1, 0, 1]) {
+      const [u, v] = [
+        b.x + Math.cos(b.heading) * b.size.half * k - a.x,
+        b.z + Math.sin(b.heading) * b.size.half * k - a.z,
+      ];
+      const beside = Math.abs(v * c - u * s) > a.size.wide + b.size.wide * 0.9;
+      expect(beside || Math.abs(u * c + v * s) > a.size.half).toBe(true);
+    }
+    // Ahead or astern, as anybody would try: one of them takes it away.
+    const from = { x: b.x, z: b.z, heading: b.heading };
+    const far = [1, 0].map((go) => {
+      b.put(place, from.x, from.z, 0, from.heading);
+      for (let i = 0; i < 180; i++) {
+        place.look(b.x, b.z);
+        b.step(place, { go, brake: 1 - go, steer: 0 }, 1 / 30);
+      }
+      return Math.hypot(b.x - from.x, b.z - from.z);
+    });
+    expect(Math.max(...far)).toBeGreaterThan(5);
+    part.dispose();
+  }, 120_000);
 });

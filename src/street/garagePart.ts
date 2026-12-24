@@ -306,9 +306,23 @@ export class GaragePart implements StreetPart {
         if (!place.deep(x, z)) continue;
         // Along the shore, or its nose out to sea.
         for (const heading of [a + Math.PI / 2, a])
-          if (this.probe.floats(place, x, z, heading)) return (this.berth = { x, z, heading, away: out });
+          if (this.probe.floats(place, x, z, heading) && this.clearOf(x, z, heading))
+            return (this.berth = { x, z, heading, away: out });
       }
     return null;
+  }
+
+  /** Not on top of the boat they came in, or a friend's. */
+  private clearOf(x: number, z: number, heading: number): boolean {
+    const { half, wide } = this.probe.size;
+    const [c, s] = [Math.cos(heading), Math.sin(heading)];
+    return this.street.place.parked.every((p) => {
+      const [pc, ps] = [Math.cos(p.heading), Math.sin(p.heading)];
+      return [-1, -0.5, 0, 0.5, 1].every((k) => {
+        const [u, v] = [x + c * half * k - p.x, z + s * half * k - p.z];
+        return Math.abs(u * pc + v * ps) > p.half + wide || Math.abs(v * pc - u * ps) > p.wide + wide + 0.4;
+      });
+    });
   }
 
   private launch(at: { x: number; z: number; heading: number }): void {

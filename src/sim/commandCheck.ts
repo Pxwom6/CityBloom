@@ -70,10 +70,14 @@ export const PAGE_ONLY: ReadonlySet<CommandType> = new Set<CommandType>([
   'atomFirst',
 ]);
 
-const DISASTERS = { earthquake: true, tornado: true, flood: true, meteor: true } as const satisfies Record<
-  DisasterKind,
-  true
->;
+const DISASTERS = {
+  earthquake: true,
+  tornado: true,
+  flood: true,
+  meteor: true,
+  ufo: true,
+  duck: true,
+} as const satisfies Record<DisasterKind, true>;
 
 type Fields = Record<string, unknown>;
 type Check = (c: Fields) => Command | string;
@@ -237,6 +241,11 @@ const CHECKS: Record<CommandType, Check> = {
       : BAD;
   },
   setDisasters: (c) => (isBool(c.on) ? { type: 'setDisasters', on: c.on } : BAD),
+  layBread: (c) => {
+    const at = vec(c.at);
+    return at ? { type: 'layBread', at } : BAD;
+  },
+  lightsOut: (c) => (isBool(c.on) ? { type: 'lightsOut', on: c.on } : BAD),
   setWeather: (c) => {
     if (c.seasons !== undefined && !isBool(c.seasons)) return BAD;
     if (c.intensity !== undefined && !oneOf(c.intensity, [0, 1, 2, 3] as const)) return BAD;

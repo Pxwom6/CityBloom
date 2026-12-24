@@ -128,6 +128,8 @@ export const PAGE_COUNTS = [
   'challenges',
   'followed',
   'papers',
+  'ducks',
+  'saucers',
 ] as const;
 export type PageCount = (typeof PAGE_COUNTS)[number];
 
@@ -432,6 +434,13 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     blurb: 'Build a park beside a meteor’s crater.',
     check: city('craterParks'),
   },
+  {
+    id: 'bigBreakfast',
+    page: 'disasters',
+    name: 'Mind the duck',
+    blurb: 'See a giant duck through its breakfast, and off again.',
+    check: page('ducks'),
+  },
   // Trade.
   old('touristTrap'),
   {
@@ -461,6 +470,13 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     name: 'Buried treasure',
     blurb: 'Dig up ore, or pump oil, from a deposit.',
     check: city('diggings'),
+  },
+  {
+    id: 'foreignExchange',
+    page: 'trade',
+    name: 'Foreign exchange',
+    blurb: 'See off a flying saucer: some things go, some things come back.',
+    check: page('saucers'),
   },
   // War.
   old('underTheDome'),

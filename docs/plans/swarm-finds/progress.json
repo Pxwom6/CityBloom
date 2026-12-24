@@ -1,0 +1,124 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Every weekly challenge played over more than one visit is thrown off the board: loading the saved try records a page-only command (`giftsBack`) into the run, and the replay refuses any run that holds one",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/main.ts:787",
+     "/home/user/CityBloom/src/sim/worker.ts:550",
+     "/home/user/CityBloom/src/sim/runReplay.ts:58",
+     "/home/user/CityBloom/src/sim/commandCheck.ts:45",
+     "/home/user/CityBloom/src/sim/systems/region.ts:266"
+    ],
+    "player": "A player starts the week's challenge, closes or reloads the page, comes back with \"Continue your try\", finishes and posts. The card says \"On the board: 1st this week.\" The next player to open the challenge screen checks the run, their page reports it false, and the honest score is dropped without a word. Only runs played from start to finish in one sitting stay on the board. The command was added to src/main.ts in the commits of 22-23 December and is in origin/main, so it affects this week's board on the live site.",
+    "repro": "Whole flow, real pages and a real local board on port 8797: `/tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 580 node /tmp/claude-0/s/387275475300/scratchpad/probes/progress/twovisits.mjs` (about 2.5 minutes; it stops its own servers). Ada plays over two visits with the Continue button, Bea plays the same in one sitting, both post, then Kit opens the challenge screen. Short form, on a run the real page posted (caught by /tmp/claude-0/s/387275475300/scratchpad/probes/progress/strokepage.mjs into out/posted.json): `cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/strokecheck2.ts`",
+    "evidence": "twovisits.mjs: `Ada (two visits; road and homes true,true): \"On the board: 1st this week.\"` / `Bea (one sitting; road and homes true,true): \"On the board: 2nd this week.\"` / `the board [ '1. Ada 0', '2. Bea 0' ]` / `a page's verdict: {\"id\":1,\"ok\":false} -> {\"ok\":true,\"status\":\"dropped\"}` / `a page's verdict: {\"id\":2,\"ok\":true} -> {\"ok\":true,\"status\":\"checked\"}` / `after Kit looked at it [ '1. Bea 0 (checked)' ]`. strokecheck2.ts: `as posted: {\"ok\":false,\"hash\":\"\",\"score\":0,\"tick\":0,\"why\":\"A command no player could give (giftsBack)\"}`. (Both towns score 0 in twovisits because they have only a road and homes; the verdicts are what matters.)",
+    "cause": "main.ts sends `giftsBack` to every loaded city that is not in a region (`else if (loadSlot && save)`), a weekly challenge's city included. `giftsBack` always answers ok, even with no gifts, and the worker pushes every ok command into `run.entries`. `runProblem` then puts each entry through `checkCommand`, which turns away everything in PAGE_ONLY, so the whole run is refused before a tick is played. (`warClock`, sent beside it, fails without war and so is not recorded.) The M44 e2e never reloads in the middle of a try, so nothing caught it.",
+    "fix": "In the worker, don't record a command that is in PAGE_ONLY (`if (run && result.ok && !PAGE_ONLY.has(msg.cmd.type))`). It does nothing in a challenge city, which has no region and no gifts, so the city is the same. Also skip `giftsBack` entries in `runProblem` and `replayRun`, because tries already saved and scores already posted this week hold it. Skip them there rather than filtering them out on load, or `run.final.count` (an index into the entries) would point at the wrong place. The other page-only commands must still be refused. Add a reload in the middle of a try to the M44 test."
+   },
+   {
+    "title": "A weekly challenge over two visits replays to another city after an Undo, because the page's brush stroke numbers start at 1 again on each load",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/tools/strokes.ts:1",
+     "/home/user/CityBloom/src/sim/sim.ts:2223",
+     "/home/user/CityBloom/src/sim/runReplay.ts:75",
+     "/home/user/CityBloom/src/sim/worker.ts:401"
+    ],
+    "player": "The player paints a zone, leaves, comes back, paints another and presses Undo. Their own city is right, but anyone replaying the run gets a different one, so the honest score comes off the board. This is separate from the giftsBack fault and still happens once that is fixed.",
+    "repro": "Sim only: `cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/stroke.ts`. From the real page (one brush stroke of homes, reload, one of shops, Ctrl+Z, played out and posted): `/tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 500 node /tmp/claude-0/s/387275475300/scratchpad/probes/progress/strokepage.mjs`, then `cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/strokecheck2.ts`",
+    "evidence": "stroke.ts: `counted from 1 again: {\"ok\":false,\"hash\":\"500773e1\",\"score\":6,\"tick\":3220,\"why\":\"The replay came to another city\"} player hash 2e5dafea zoned lots: player 179 replay 24`, and with strokes that count on: `{\"ok\":true,\"hash\":\"2e5dafea\",\"score\":11,\"tick\":3220} ... player 179 replay 179`. From the real page's posted run: `claimed 2d36063a 13` / `without giftsBack: {\"ok\":false,\"hash\":\"e955b8a3\",\"score\":2,\"tick\":70140,\"why\":\"The replay came to another city\"}` / `and the strokes told apart: {\"ok\":true,\"hash\":\"2d36063a\",\"score\":13,\"tick\":70140}`. The posted run's list shows `zone R stroke 1`, `save`, `zone C stroke 1`, `undo`.",
+    "cause": "`nextStroke` counts from 0 in a module variable, so every page load starts at stroke 1. `Sim.record` merges an edit into the last one when both carry the same stroke number. After a reload the player's sim has an empty undo history, but the replay is one sim that kept it: the new stroke 1 merges with the old stroke 1, and one Undo takes back both. Zoning was run; the tram, district, beach and terrain brushes take the same number.",
+    "fix": "Page side only: start the counter from a number of the visit's own (for example from the clock or random, kept within what checkCommand accepts for `stroke`) instead of 0. The sim's rule stays, so runs already recorded keep their meaning."
+   },
+   {
+    "title": "A finished weekly challenge's score can only be posted from the end card, and once that card is closed there is no way to post it",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/game.ts:2074",
+     "/home/user/CityBloom/src/game.ts:2796",
+     "/home/user/CityBloom/src/ui/Challenge.tsx:571",
+     "/home/user/CityBloom/src/ui/Challenge.tsx:728",
+     "/home/user/CityBloom/src/ui/Challenge.tsx:753",
+     "/home/user/CityBloom/src/ui/Scenario.tsx:704"
+    ],
+    "player": "The challenge ends and the card comes up. If the player presses Escape or \"Keep playing\", reloads, or the board was unavailable just then, the score can never be posted. The goals panel shows it with no button, the pause menu has nothing, the challenge screen offers only \"Try again\", and opening the finished city again brings no card. Hours of play are lost to the board.",
+    "repro": "`/tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 500 node /tmp/claude-0/s/387275475300/scratchpad/probes/progress/postlater.mjs` (pictures: /tmp/claude-0/s/387275475300/scratchpad/probes/progress/out/post1.png to post4.png)",
+    "evidence": "`at the end: {\"endCard\":true,\"postButton\":true,\"anythingThatPosts\":[\"Post score\",\"See the board\"],...}` / `after Escape: {\"endCard\":false,\"postButton\":false,\"anythingThatPosts\":[],...}` / `with the goals panel open (G): {\"endCard\":false,\"postButton\":false,\"anythingThatPosts\":[],...}` / `the challenge screen: { best: 'Your best: 0', buttons: [ 'Back', 'How the score works', 'This week', 'Friends', 'Last week', 'Try again' ] }` / `the finished city opened again: {\"endCard\":false,\"postButton\":false,\"anythingThatPosts\":[],\"scenario\":{\"status\":\"lost\"}}`. In post2.png the goals panel reads \"The scenario is over. The city plays on. Score: 0\" with nothing to press.",
+    "cause": "The only button that calls `postChallenge` is on the end card, which shows while `game.scenarioEnd` is set. That is set only by the scenarioWon or scenarioLost event, so once, and `leaveModal` (Escape, a phone's Back) and \"Keep playing\" clear it. The challenge screen leaves out a try that is `done`. The run itself is not lost: by reading, the worker saves it with its `final` and `postChallenge` would still take it. I found no decision in docs/DECISIONS.md that this is meant.",
+    "fix": "Put a \"Post score\" button in the goals panel of an ended challenge city (it can reopen the end card by setting `scenarioEnd` from `stats.scenario`), and let the challenge screen offer a finished try of this week as \"Post your score\". Page side only. The board already keeps only a player's best, and takes last week's scores for an hour after the change, so the button should go or say so after that."
+   },
+   {
+    "title": "The \"Green grid\" achievement and its sticker can't be won with the Solar tower array, the game's own clean big project",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/progress.ts:37",
+     "/home/user/CityBloom/src/data/projects.ts:185",
+     "/home/user/CityBloom/src/data/achievements.ts:22"
+    ],
+    "player": "\"Power 2,000 residents with nothing but wind and sun.\" A city that runs on wind turbines, solar farms and the Solar tower array never wins it. The biggest solar plant in the game takes the achievement away, even while it is still being built and gives no power.",
+    "repro": "`cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/green.ts`",
+    "evidence": "The same town without the tower wins it (`greenGrid\":80688`). With it: `{\"withTower\":true,\"residents\":21558,\"power\":{\"supply\":7040,\"demand\":5561,\"served\":928,\"unserved\":0},\"plants\":{\"wind\":1,\"helioarray\":1,\"solar\":40},\"greenGrid\":\"not won\"}`",
+    "cause": "The check wants every building with a power output to be `wind` or `solar` by id. The tower's id is `helioarray`, added later, and its own text says it gives clean power from the sun with no smoke at all. Buildings still under construction are counted too.",
+    "fix": "Count `helioarray` as sun, and leave out plants still under construction (`!c.build`). Keep the old rule where `lifeForbids(sim)` holds, so runs of challenges before week 56 replay the same (one with a tower at 20,000 residents is very unlikely)."
+   },
+   {
+    "title": "The election promise \"Open a new hospital\" is judged by counting undamaged hospitals, so it is kept when none was opened and broken when one was",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/elections.ts:115",
+     "/home/user/CityBloom/src/sim/systems/elections.ts:137",
+     "/home/user/CityBloom/src/sim/systems/elections.ts:157",
+     "/home/user/CityBloom/src/data/elections.ts:49"
+    ],
+    "player": "The panel says \"A hospital opened after the promise and is running on election day.\" A player who replaces the old hospital with a new one is told the promise is broken and loses 6 points of the vote instead of gaining 4. A player whose only hospital was shut for repairs when they promised keeps it by opening nothing, and a hospital on a road that reaches nowhere counts too.",
+    "repro": "`cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/hospital.ts`",
+    "evidence": "`C the old one pulled down, a new one opened 379 {... \"promises\":[{\"id\":\"hospital\",\"kept\":false}]}` / `B one hospital, shut for repairs, damage 20`, `B baseline [ 0 ]`, `B repaired, none opened: {... \"promises\":[{\"id\":\"hospital\",\"kept\":true}]} hospitals 1` / `hospital 383 on a road that reaches the highway? false`, `A on an island road: kept? true {... \"promises\":[{\"id\":\"hospital\",\"kept\":true}]}`",
+    "cause": "`promiseKept` compares the number of hospitals that are `civicOnline` now with the number when the promise was made. `civicOnline` looks only at damage, floods and construction, never at when a hospital was placed or whether its road reaches the city.",
+    "fix": "Judge by any hospital with `born` later than the promise that is online and stands on a connected road, as the big projects' `openProject` does. A promise already in a save has no tick of its own, so keep the count for those. Moving a hospital keeps its `born`, so a move would not count as opening one. `lifeForbids` should keep the old rule for runs of challenges before week 56."
+   },
+   {
+    "title": "Long Winter and Smokestack Valley can be won by pulling down every home",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/data/scenarios.ts:360",
+     "/home/user/CityBloom/src/data/scenarios.ts:463",
+     "/home/user/CityBloom/src/sim/systems/chronicle.ts:119"
+    ],
+    "player": "Bulldoze all the houses on the first day and wait. Three months later both scenarios say won, with 0 residents: Smokestack Valley with all 3 stars, Long Winter with 2. Those are the scenarios about keeping a town warm and cleaning the air where people live.",
+    "repro": "`cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/razed.ts smokestack` (and `razed.ts winter`)",
+    "evidence": "Smokestack: `start: pop 1323 jobs 4135 / Air pollution at homes under 4.5%, 3 months running: 8.41 (not met...)`, `homes pulled down 255`, `month 3: won, pop 0, jobs 3972, Air pollution at homes under 4.5%, 3 months running: 0 (met, held 3/3)`, `ended won stars 3 of 3`. Winter: `homes pulled down 243`, `month 3: won, pop 0, jobs 588, ... Average commute under 1.88 minutes, 3 months running: 0 (met, held 3/3)`, `ended won stars 2 of 3`",
+    "cause": "With no homes, `monthFigures` gives 0 for both air and commute, and the goals are `max` ones, so nothing measured counts as met. Neither scenario has a goal about residents. The election promise about commutes guards against this (`m.commute > 0`); the scenarios don't. Jobs counts positions, filled or not.",
+    "fix": "Don't count a month as holding a `pollution` or `traffic` goal when nobody lives there (or commutes) to measure. This changes no ordinary city. The weekly challenges share this code, so keep the old rule where `lifeForbids(sim)` holds, or put the guard in the two scenarios' own data."
+   },
+   {
+    "title": "\"Skyline: Build three landmarks\" is won with big projects that are only groundworks",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/progress.ts:56"
+    ],
+    "player": "Paying for the first stage of a convention centre and a garden expo, with one clock tower standing, gives the achievement within the hour, months before either project opens. The project can then be pulled down and the achievement stays.",
+    "repro": "`cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/skyline.ts` (the probe turns sandbox on only to skip the projects' requirements while placing, and off again before time runs)",
+    "evidence": "`to start [] skyline not won` / `an hour on [ 'convention (stage 1 of 3 being built)', 'gardenexpo (stage 1 of 3 being built)', 'clocktower' ] Skyline 80688`",
+    "cause": "The check counts every civic building whose kind has a tourist draw, without looking at `c.build`.",
+    "fix": "Add `!c.build` to the filter, with the old rule kept where `lifeForbids(sim)` holds so older challenge runs replay the same."
+   },
+   {
+    "title": "The reason a convention centre or launch complex can't be started is garbled: \"Needs the city runs a hotel (not yet)\"",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/projects.ts:81",
+     "/home/user/CityBloom/src/data/projects.ts:97"
+    ],
+    "player": "When a hotel or a research park is what is missing, the refusal the city gives is not a sentence. The other requirements read correctly.",
+    "repro": "`cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/progress/words.ts`",
+    "evidence": "`launchsite | Needs the city runs a research park (not yet)` / `convention | Needs the city runs a hotel (not yet)`, beside `helioarray | Needs 60% of workers with a basic education (33% now)`. This is the text `projectBlocked` returns, which src/sim/world/civic.ts:443 gives as the placement's reason; I did not photograph it in the page.",
+    "cause": "`projectBlocked` puts \"Needs\" in front of the requirement's lower-cased label, and the label for a needed building is a whole sentence, \"The city runs a hotel\".",
+    "fix": "For a requirement of kind `civic`, say `Needs ${r.label}` (\"Needs a hotel (not yet)\") and keep the longer label for the checklist. Only words change."
+   }
+  ],
+  "covered": "Tried and found sound:\n- Challenge runs against their replays in the sim. The careful mayor on weeks 50-55 with 11-34 random reloads a try: all six replay the same. Random player commands of every kind, with undo, redo, queries, 5-34 reloads and stroke numbers kept apart, on weeks 50-53 (two seeds each) and 56-66 (one seed each): all 19 replay the same. These drive the sim directly, so they never sent the page's own giftsBack; the browser probes did.\n- Generated challenges can be won: weeks 100-139 with the careful mayor, 40 of 40 won, in 4-35 months, scores 4,701-9,215.\n- The real pages with a real local board: a try played in one sitting posts, is checked by another page and stays on the board.\n- By reading, with no fault found: when elections are called and what pausing or turning them off does, scenario deadlines and month counting, scripted waves, project stage payments, waits and undo refunds, the freeze of a run at its last tick, the board's rules for who may post and when.\n\nSeen, but judged too small to list: on a small-map challenge a building can be moved just past the 650 m limit where placing it is refused (`653 m out: place says \"Only within 650 m of where the highway comes in in this challenge\", move says \"OK\"`, probe /tmp/claude-0/s/387275475300/scratchpad/probes/progress/smallmap.ts; src/sim/world/civic.ts:308 skips the scenario's limits for a move). Roads still stop at 650 m, so it gains a few metres.\n\nPaying a loan off early not winning Debt free is a recorded decision (docs/DECISIONS.md:3695), so it is not reported.",
+  "notCovered": "- Stroke numbers colliding for a player who rejoins a co-op room: the undo history comes with the room's copy, so the same merge looks possible, but I did not run it.\n- Winning the scenarios by honest play (their own tests do that), and the war scenarios beyond reading.\n- The sticker book's page and its art, the owner's challenge area, group boards, and the change of week.\n- Posting a finished try later through the page's own call: I read that the run is kept and would be taken, but did not post one that way.\n- The garbled project requirement in the real interface: seen only as the text the sim returns.\n- Real phones and WebKit."
+ }
+}

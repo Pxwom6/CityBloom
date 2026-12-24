@@ -36,6 +36,7 @@ import {
   type Material,
 } from 'three';
 import { boxOf, shapeOf, toWorld, type Box, type Ray, type Shape } from '../builder/shapes';
+import { comeRound } from '../builder/comeRound';
 import { colourIn, type Paint } from '../builder/paint';
 import { COLOURS } from '../models/kit/colours';
 import type { Recipe, Use } from '../models/kit/recipe';
@@ -798,6 +799,12 @@ export class BuilderView {
     );
     if (y > this.free.y - 4) return;
     this.go(this.fitting(b));
+  }
+  /** Round to a wall that looks `turn`, if it can't be seen from here. */
+  seeWall(turn: number): void {
+    const from = this.goal ?? this.pose;
+    const yaw = comeRound(from.yaw, turn);
+    if (yaw !== null) this.go({ ...from, yaw });
   }
   private go(p: Pose, now = false): void {
     this.spin = 0;

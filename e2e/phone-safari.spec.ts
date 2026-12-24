@@ -320,6 +320,68 @@ test('iPhone: a tap starts the sound, and the next one brings it back after a ca
   errs.check();
 });
 
+test('iPhone: a photo goes to the share sheet, says so, and hidden controls come back at a tap', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  await openCity(page);
+  // The share sheet, stood in for: what it was handed, and what the player did with it.
+  await page.evaluate(() => {
+    const w = window as unknown as { shared: { name: string; type: string; size: number }[]; does: string };
+    w.shared = [];
+    w.does = 'save';
+    navigator.canShare = (d) => !!d?.files?.length;
+    navigator.share = (d) => {
+      const f = d!.files![0]!;
+      w.shared.push({ name: f.name, type: f.type, size: f.size });
+      return w.does === 'save' ? Promise.resolve() : Promise.reject(new DOMException('', w.does));
+    };
+  });
+  const shared = () =>
+    page.evaluate(
+      () => (window as unknown as { shared: { name: string; type: string; size: number }[] }).shared,
+    );
+  const does = (what: string) =>
+    page.evaluate((what) => ((window as unknown as { does: string }).does = what), what);
+  await page.getByTestId('tool-more').tap();
+  await page.getByTestId('tool-photo').tap();
+  await expect(page.getByTestId('photo-panel')).toContainText('pinch to zoom');
+
+  // Closed again: nothing was saved, and nothing says so.
+  await does('AbortError');
+  await page.getByTestId('photo-save').tap();
+  await expect.poll(async () => (await shared()).length, { timeout: 60_000 }).toBe(1);
+  await frames(page, 2);
+  await expect(page.getByTestId('photo-saved')).toHaveCount(0);
+  // Save Image: a PNG as big as the screen, and the words for it where they can be read.
+  await does('save');
+  await page.getByTestId('photo-save').tap();
+  const [w, h] = await page.evaluate(() => [innerWidth * devicePixelRatio, innerHeight * devicePixelRatio]);
+  await expect(page.getByTestId('photo-saved')).toContainText(`Done: ${w} × ${h}`, { timeout: 60_000 });
+  await expect(page.getByTestId('photo-saved')).toBeInViewport({ ratio: 1 });
+  const [, photo] = await shared();
+  expect(photo).toMatchObject({ type: 'image/png' });
+  expect(photo!.name).toMatch(/\.png$/);
+  expect(photo!.size).toBeGreaterThan(20_000);
+  // No share sheet to be had: a download, as ever.
+  await does('NotAllowedError');
+  const [file] = await Promise.all([
+    page.waitForEvent('download', { timeout: 60_000 }),
+    page.getByTestId('photo-save').tap(),
+  ]);
+  expect(file.suggestedFilename()).toBe(photo!.name);
+  await expect(page.getByTestId('photo-saved')).toContainText(`Saved ${w} × ${h}`);
+
+  // Hidden for a clear view: a tap on the picture has them back.
+  await page.getByTestId('photo-hide').tap();
+  await expect(page.getByTestId('photo-panel')).toHaveCount(0);
+  await expect(page.getByTestId('photo-hint')).toContainText('Tap the picture');
+  await page.touchscreen.tap(195, 300);
+  await expect(page.getByTestId('photo-panel')).toBeVisible();
+  errs.check();
+});
+
 test('iPhone: from the menu to a city and back leaves no page behind to be kept', async ({ page }) => {
   test.setTimeout(300_000);
   const errs = watchErrors(page);

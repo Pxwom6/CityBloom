@@ -40,7 +40,7 @@ const recipe: Recipe = {
         lipOut: 0.2,
       },
     },
-    { p: 'off_portal', at: [0, 0, -5.2], o: { w: 3.75, h: 5.25, out: 1.25, top: 'round' } },
+    { p: 'off_portal', at: [0, 0, -5.65], o: { w: 3.75, h: 5.25, out: 1.25, top: 'round' } },
     {
       p: 'off_floors',
       at: [0, 6, 2.5],

@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { SHOW, type Show } from '../../data/showpieces';
+import { LETTERED, SHOW, type Show } from '../../data/showpieces';
 import {
   DRIVEN_GROUPS,
   TRI_FAR,
@@ -486,7 +486,7 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
     copies.push({
       x: -o.W / 2 + model.w * (k + 0.5),
       z,
-      mirror: o.mirror && flip,
+      mirror: o.mirror && flip && !LETTERED.has(model.id),
       paint,
       unit0: k * model.units.length,
       turn0: k * (model.turns?.length ?? 0),
@@ -903,6 +903,45 @@ function patch(
   out.tri(x0, y, z0, x1, y, z1, x1, y, z0, col, tag, 0);
 }
 
+/** Garden sheds: the boards, the roof and the door. */
+const SHEDS = [
+  ['#a0724f', '#5b6470', '#f4f1ea'],
+  ['#7fcabf', '#8d4a3a', '#f4f1ea'],
+  ['#b5553b', '#6b4e3d', '#f4f1ea'],
+  ['#f7cf63', '#4f6b5a', '#5b6470'],
+].map((s) => s.map((c) => new Color(c)) as [Color, Color, Color]);
+
+/**
+ * A garden shed, 2.2 m by 2 from its corner (x0, z0): a pitched roof over the edges, and its door to the house (−z).
+ * (A flat lid was the ground's own white under snow, and left a box standing open.)
+ */
+function shed(
+  out: Soup,
+  x0: number,
+  z0: number,
+  y: number,
+  [boards, roof, door]: readonly [Color, Color, Color],
+  near: boolean,
+): void {
+  const [x1, z1, xm] = [x0 + 2.2, z0 + 2, x0 + 1.1];
+  const [eaves, ridge] = [y + 1.55, y + 2.45];
+  soupBox(out, x0, x1, y, eaves, z0, z1, boards, 0, false);
+  out.tri(x0, eaves, z0, xm, ridge, z0, x1, eaves, z0, boards, 0, 0);
+  out.tri(x1, eaves, z1, xm, ridge, z1, x0, eaves, z1, boards, 0, 0);
+  // The roof comes 15 cm past the walls all round.
+  const [a, b] = [z0 - 0.15, z1 + 0.15];
+  const low = eaves + 0.05 - (0.15 * (ridge - eaves)) / 1.1;
+  const top = ridge + 0.05;
+  out.tri(x0 - 0.15, low, a, x0 - 0.15, low, b, xm, top, b, roof, 0, 0);
+  out.tri(x0 - 0.15, low, a, xm, top, b, xm, top, a, roof, 0, 0);
+  out.tri(xm, top, a, xm, top, b, x1 + 0.15, low, b, roof, 0, 0);
+  out.tri(xm, top, a, x1 + 0.15, low, b, x1 + 0.15, low, a, roof, 0, 0);
+  if (!near) return;
+  const z = z0 - 0.03;
+  out.tri(xm - 0.45, y, z, xm - 0.45, y + 1.5, z, xm + 0.45, y + 1.5, z, door, 0, 0);
+  out.tri(xm - 0.45, y, z, xm + 0.45, y + 1.5, z, xm + 0.45, y, z, door, 0, 0);
+}
+
 /**
  * The yard behind a shallow hand-made model, from `z0` to the back of the lot (M27): a car park
  * with marked bays and a few cars behind shops and offices, a marked loading yard with crates (or
@@ -996,9 +1035,7 @@ function yard(
     patch(out, px - 0.55, px + 0.55, z0, z1 - 1.2, y + 0.01, PALETTES.pave);
     if (z1 - za >= 5 && W >= 7) {
       const sx = px > 0 ? x0 + 0.4 : x1 - 2.6;
-      soupBox(out, sx, sx + 2.2, y, y + 2.1, z1 - 2.2, z1 - 0.2, PALETTES.wood, 0, near);
-      if (near) soupBox(out, sx - 0.1, sx + 2.3, y + 2.1, y + 2.3, z1 - 2.3, z1 - 0.1, PALETTES.roofs[3]!);
-      else patch(out, sx - 0.1, sx + 2.3, z1 - 2.3, z1 - 0.1, y + 2.3, PALETTES.roofs[3]!);
+      shed(out, sx, z1 - 2.2, y, SHEDS[Math.floor(r() * SHEDS.length)]!, near);
     }
   }
 }

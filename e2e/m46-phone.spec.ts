@@ -104,7 +104,8 @@ for (const [device, orient, place] of cases) {
       // The good one, added and on the turntable.
       await page.getByTestId('buildings-file').setInputFiles(glb('pavilion.glb', models.good));
       await measured(page);
-      await page.getByTestId('buildings-name').fill('Pocket pavilion');
+      // (As long as a name may be: its card in the city has to hold it.)
+      await page.getByTestId('buildings-name').fill('Pocket pavilion by the longest river walk');
       await page.getByTestId('buildings-add').tap();
       await expect(page.getByTestId('buildings-list')).toBeVisible({ timeout: 30_000 });
       await page.getByTestId('buildings-night').tap();
@@ -139,6 +140,22 @@ for (const [device, orient, place] of cases) {
         .poll(async () => (await page.evaluate(() => window.__game!.getMyBuildings())).drawn)
         .toBe(1);
       await phoneShot(page, `m46-phone-${tag}-placed`);
+
+      // Tapped, its card shows which look it wears: the box with the name keeps inside the card.
+      if (await page.getByTestId('tool-select').isVisible()) await page.getByTestId('tool-select').tap();
+      const at = await page.evaluate((hash) => {
+        const g = window.__game!;
+        const b = g.getCivics().find((x) => x.look === hash)!;
+        g.setCamera({ x: b.x, z: b.z, distance: 160, yaw: 0, tilt: 0.75 });
+        return { x: b.x, z: b.z };
+      }, hash);
+      await frames(page, 4);
+      await f.tap(await page.evaluate((at) => window.__game!.worldToScreen(at.x, at.z), at));
+      const look = page.getByTestId('inspector-look');
+      await expect(look).toBeVisible();
+      await look.scrollIntoViewIfNeeded();
+      const [box, card] = [(await look.boundingBox())!, (await page.getByTestId('inspector').boundingBox())!];
+      expect(box.x + box.width, 'the look box ends inside its card').toBeLessThanOrEqual(card.x + card.width);
     });
   });
 }

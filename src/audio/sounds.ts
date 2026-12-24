@@ -34,7 +34,14 @@ export type SoundName =
   | 'matchCrowd'
   | 'matchCheer'
   | 'matchGroan'
-  | 'matchWhistle';
+  | 'matchWhistle'
+  | 'saucer'
+  | 'beam'
+  | 'saucerAway'
+  | 'poof'
+  | 'squeak'
+  | 'gobble'
+  | 'splash';
 
 /**
  * Sound-effect recipes, all synthesised. `v` (0–1) varies pitch a little so repeats don't grate.
@@ -579,6 +586,123 @@ export const SOUNDS: Record<
         dur: 0.07,
       });
     burst(ctx, out, t, { f0: 2450, q: 8, gain: 0.05, dur: 0.42 });
+    return end;
+  },
+
+  /** The flying saucer's hum, a breath of it: a wobbling whistle over two low notes a shade apart. */
+  saucer: (ctx, out, t, v) => {
+    tone(ctx, out, t, { type: 'triangle', f0: 98, f1: 104, gain: 0.07, attack: 0.35, dur: 1.2, lp: 420 });
+    tone(ctx, out, t, { type: 'triangle', f0: 101.5, f1: 98, gain: 0.06, attack: 0.35, dur: 1.2, lp: 420 });
+    const base = [392, 440, 494, 523][Math.min(3, Math.floor(v * 4))]!;
+    let end = t;
+    for (let k = 0; k < 6; k++)
+      end = tone(ctx, out, t + k * 0.19, {
+        f0: base * (k % 2 ? 1.09 : 0.94),
+        f1: base * (k % 2 ? 0.94 : 1.09),
+        gain: 0.032,
+        attack: 0.08,
+        dur: 0.24,
+      });
+    return Math.max(end, t + 1.55);
+  },
+
+  /** Its beam: a ladder of little notes going up, with a shimmer round them. */
+  beam: (ctx, out, t, v) => {
+    burst(ctx, out, t, { f0: 900, f1: 4200, q: 3, gain: 0.05, attack: 0.3, dur: 1.5 });
+    let end = t;
+    for (let k = 0; k < 14; k++) {
+      const f0 = 330 * 2 ** ([0, 4, 7, 11][k % 4]! / 12 + Math.floor(k / 4) * 0.5 + v * 0.1);
+      end = tone(ctx, out, t + k * 0.1, { f0, f1: f0 * 1.05, gain: 0.05, attack: 0.02, dur: 0.22 });
+    }
+    return end;
+  },
+
+  /** Off it goes: a gulp, and a whistle that is soon out of hearing. */
+  saucerAway: (ctx, out, t, v) => {
+    tone(ctx, out, t, { f0: 420 + v * 40, f1: 160, gain: 0.1, dur: 0.3 });
+    burst(ctx, out, t + 0.25, {
+      colour: 'pink',
+      f0: 300,
+      f1: 3800,
+      q: 1,
+      gain: 0.16,
+      attack: 0.25,
+      dur: 1.1,
+    });
+    return tone(ctx, out, t + 0.25, { f0: 240, f1: 2900, gain: 0.09, attack: 0.12, dur: 1.2 });
+  },
+
+  /** Something is suddenly there: a cork and a puff of air. */
+  poof: (ctx, out, t, v) => {
+    tone(ctx, out, t, { f0: 260 + v * 60, f1: 720, gain: 0.12, dur: 0.1 });
+    burst(ctx, out, t + 0.05, { colour: 'pink', filter: 'lowpass', f0: 2600, f1: 300, gain: 0.2, dur: 0.4 });
+    return tone(ctx, out, t + 0.12, { f0: 1050 + v * 200, f1: 1600, gain: 0.03, dur: 0.25 });
+  },
+
+  /** A giant duck's step: a soft thud, and the squeak of rubber pressed and let go. */
+  squeak: (ctx, out, t, v) => {
+    tone(ctx, out, t, { f0: 82, f1: 44, gain: 0.26, dur: 0.26 });
+    burst(ctx, out, t, { colour: 'brown', filter: 'lowpass', f0: 420, f1: 110, gain: 0.2, dur: 0.22 });
+    const f = 610 + v * 170;
+    tone(ctx, out, t + 0.04, {
+      type: 'square',
+      f0: f,
+      f1: f * 1.75,
+      gain: 0.034,
+      attack: 0.02,
+      dur: 0.12,
+      lp: 3000,
+    });
+    tone(ctx, out, t + 0.04, { f0: f * 2, f1: f * 3.4, gain: 0.04, attack: 0.02, dur: 0.12 });
+    burst(ctx, out, t + 0.17, { f0: 2600, f1: 1500, q: 2, gain: 0.05, dur: 0.1 });
+    return tone(ctx, out, t + 0.2, {
+      type: 'square',
+      f0: f * 1.5,
+      f1: f * 0.72,
+      gain: 0.026,
+      attack: 0.015,
+      dur: 0.17,
+      lp: 2600,
+    });
+  },
+
+  /** It has found the bread: four quick mouthfuls. */
+  gobble: (ctx, out, t, v) => {
+    let end = t;
+    for (let k = 0; k < 5; k++) {
+      const at = t + k * 0.13;
+      burst(ctx, out, at, { f0: 1100 + ((k * 0.37 + v) % 1) * 500, f1: 500, q: 2.5, gain: 0.16, dur: 0.07 });
+      end = tone(ctx, out, at + 0.02, {
+        type: 'triangle',
+        f0: 300 + (k % 2) * 60 + v * 40,
+        f1: 210,
+        gain: 0.09,
+        dur: 0.08,
+      });
+    }
+    return end;
+  },
+
+  /** Something as big as a block of flats, in or out of the water. */
+  splash: (ctx, out, t, v) => {
+    burst(ctx, out, t, {
+      colour: 'pink',
+      filter: 'lowpass',
+      f0: 3600,
+      f1: 260,
+      gain: 0.5,
+      attack: 0.03,
+      dur: 1.5,
+    });
+    burst(ctx, out, t + 0.12, { f0: 2400, f1: 900, q: 0.7, gain: 0.14, attack: 0.08, dur: 1.3 });
+    let end = t;
+    for (let k = 0; k < 7; k++)
+      end = tone(ctx, out, t + 0.5 + k * 0.12 + ((k * 0.618 + v) % 1) * 0.08, {
+        f0: 520 + ((k * 293) % 480),
+        f1: 900 + ((k * 211) % 500),
+        gain: 0.035 * (1 - k / 9),
+        dur: 0.07,
+      });
     return end;
   },
 };

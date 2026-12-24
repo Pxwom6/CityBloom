@@ -1,0 +1,168 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Bus and tram stops are never drawn in a city that had none when it opened",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/render/transit.ts:148",
+     "/home/user/CityBloom/src/render/transit.ts:152",
+     "/home/user/CityBloom/src/render/transit.ts:188"
+    ],
+    "player": "In a new city the player pays for bus or tram stops and nothing appears on the street: no shelter, no sign, only a bare road. The stops do work in the sim.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/rail/scene3.mjs . It runs the test build in dist-test twice, once as built and once with frustumCulled=false patched into the two stop meshes in the served script. It counts the pixels drawn by the transit group and writes shots/stops-as-built.png and shots/stops-not-culled.png beside it.",
+    "evidence": "'as-built pixels drawn by the transit group 0' and 'not-culled pixels drawn by the transit group 66'. The only difference is the flag on the two meshes. The as-built picture shows a bare avenue; the other shows the green tram shelter and the blue bus shelter.",
+    "cause": "The stops and tramStops InstancedMeshes start with count = 0 and are left frustum culled (the buses mesh at line 161 sets frustumCulled = false). three.js computes an InstancedMesh's bounding sphere once, on the first culled frame. With no instances that sphere is empty, and rebuild() sets new matrices and counts without recomputing it, so the meshes are culled for good.",
+    "fix": "Set frustumCulled = false on both meshes, as for the buses, or call computeBoundingSphere() at the end of rebuild(). The first costs at most two extra draw calls. By the same reasoning, in a loaded city that already has stops, new ones outside the old stops' sphere should vanish when the old ones are off screen; I did not run that case."
+   },
+   {
+    "title": "Roads and railways can be built straight through a station, fire station or other city building",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:41",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:128",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:185",
+     "/home/user/CityBloom/src/sim/world/civic.ts:403"
+    ],
+    "player": "A street or railway dragged over a city building is accepted with no warning. The building stays, and the road or track runs in one wall and out of the other.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p2.ts (a street through a station). For the picture: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/rail/scene1.mjs (a railway through a fire station, shots/rail-through-firestation.png). Both send the buildRoad command directly, not by dragging the tool.",
+    "evidence": "p2: 'street through station OK cost=2000 created=[25,29] reason []', then 'station still there true'. scene1: 'buildRoad rail: ok $19600' with nothing listed as demolished. The picture shows the track running into and out of the fire station.",
+    "cause": "Neither buildRoad nor planRoad compares the new corridor with civic footprints; keepUnder only leaves the ground under them alone. The opposite order is refused ('Overlaps a road' in checkPlacement), and so is widening a road into one ('A civic building is in the way' in upgradeRoad).",
+    "fix": "In buildRoad, refuse when a planned piece's corridor at ground level overlaps a civicRect, using the test upgradeRoad already has and leaving out decks high enough to clear it. This could break scenario or lesson recipes and the balance mayor if any rely on it. Recorded weekly challenge runs would need the old rule kept, for example through lifeForbids(sim)."
+   },
+   {
+    "title": "After a road or railway is bulldozed at a level crossing, it cannot be drawn there again",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:337",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:364",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:434"
+    ],
+    "player": "The player removes a street or railway that crossed the other and tries to put it back on the same line. It is refused because of a 'junction' that is not visible. The same happens at the hidden joint in the middle of any long street, even one never touched.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p1.ts , then the same with p12.ts (a railway over three streets bulldozed whole and redrawn; a railway over the middle of a new 800 m street).",
+    "evidence": "p1: '1 redraw whole after both gone REFUSED: A railway crosses roads away from their junctions', and still refused when shifted 1 m and 2 m, but '1  redraw shifted 3 OK cost=4000'. With one half left: '1 redraw north half from the crossing REFUSED: Roads cross railways but can't start or end on one'. p12: 'rail left 0 joints left in the streets [ '2 roads', '2 roads', '2 roads' ]' then 'the same railway drawn again REFUSED: A railway crosses roads away from their junctions'. On an untouched street: 'rail across its middle REFUSED: A railway crosses roads away from their junctions' and 'rail across 10 m further on OK cost=21000'.",
+    "cause": "Bulldozing leaves the crossing's node behind, joining two pieces of the surviving road, and roads over 400 m are laid in pieces with such nodes. The planner snaps a crossing within 3 m of a node to that node, then refuses every rail and road meeting at a node, without checking whether it is a real junction or just a joint in one straight road.",
+    "fix": "Allow a crossing at a node whose only segments are two pieces of the same kind, nearly in line, and at a crossing node that has lost one arm. Alternatively, merge a leftover two-piece node when bulldozing. Merging changes segment ids, which stops, buildings' access and undo all hold, so relaxing the test is the smaller change."
+   },
+   {
+    "title": "One stop with no way back shuts down the depot's whole bus or tram line, and the reason shown is wrong",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:240",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:258",
+     "/home/user/CityBloom/src/sim/sim.ts:3321"
+    ],
+    "player": "Making one side street one-way stops every bus and tram from that depot. The depot says it can reach no stops, although it still reaches all of them, so the player is sent to look for the wrong fault.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p4.ts (the lines starting with 'b'). Four stops, one of them on a dead-end spur, which is then made one-way outward.",
+    "evidence": "'b before: tram stops 4 trams 1 why: null | bus stops 4 trams 6 why: null'. After the one-way: 'tram stops 0 trams 0 why: No tram stops this depot can reach along the track (another depot may be nearer). | bus stops 0 trams 0 why: No bus stops this depot can reach (another depot may be nearer).'",
+    "cause": "loopLines gives a stop to a depot if the depot can reach it, without checking for a way back. If any leg of the loop then has no route, okLine is false and the whole line is dropped. transitDetails sees no line and falls back to the 'no stops this depot can reach' text.",
+    "fix": "Leave out only the stops that cannot be left again (check for a route back to the depot when stops are assigned) and run the line on the rest, with a reason on the stop left out. This changes which stops are served in cities with such streets, so recorded weekly challenge runs would need the old rule kept."
+   },
+   {
+    "title": "Buses and trams drive the wrong way up a one-way street when they start and finish on the same piece of road",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/graph.ts:409"
+    ],
+    "player": "On a one-way street that holds the depot and its stops, buses and trams drive against the arrows. Their loops are also timed too short, because they never go round the block.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p3.ts for the routes, and the same with p11.ts, which runs the game's own vehicle renderers without a screen and counts which way vehicles on the street face.",
+    "evidence": "p3: 'a line tram stops 2 legs 37:34>60 37:60>240 37:240>34 loop 87 WRONG WAY: [ '37:240>34' ]' and 'a2 line bus stops 2 ... WRONG WAY: [ '37:250>28' ]'. p11: 'the street is one-way 1 and in 4000 ticks the frames in which a vehicle on it faced {\"tram\":{\"right\":3196,\"wrong\":768,...},\"bus\":{\"right\":20201,\"wrong\":2910,...}}'. The block has another way round.",
+    "cause": "routeBetween returns a single leg straight from one place to the other when both are on the same segment ('if (from.seg === to.seg) return [...]') and never looks at the segment's oneway. Service vehicles and shown trips use the same function (vehicles.ts route, traffic.ts shownRoute); I only ran buses and trams.",
+    "fix": "Take the shortcut only when the segment is two-way or the move goes the allowed way. Otherwise search for a route out of the segment's end and back in at its start. On a one-way dead end that finds no route, which would then trigger the whole-line shutdown reported separately, so fix that one first or together."
+   },
+   {
+    "title": "Trains, trams, buses and rail freight keep running on track or road closed by a disaster when their stations or stops are on it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:286",
+     "/home/user/CityBloom/src/sim/systems/rail.ts:12",
+     "/home/user/CityBloom/src/sim/systems/graph.ts:409"
+    ],
+    "player": "After a quake, a broken piece of railway with stations on it still carries its trains, and a freight terminal on a broken siding still ships. Broken track between stations does stop them, so what the player sees is inconsistent.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p5.ts (trains), and the same with p15.ts (bus, tram, freight). Both put the damage in state.roadDamage directly rather than by running a quake.",
+    "evidence": "p5: 'segment 8 (two stations on it) broken by a quake [ '2 stations 1 trains legs 8' ]' and 'last station's own segment 12 broken [ '3 stations 1 trains legs 12,10,8,8' ]'. p15: 'street 8 closed for repairs, blocked: [ 8 ] lines still running: bus 2 stops on 8 | tram 2 stops on 8', and 'siding 10 broken: shipping terminals 1' against 'track before it 8 broken: shipping terminals 0'.",
+    "cause": "The graph leaves blocked segments out of its edges, but the first and last segments of a route are used without checking whether they are blocked. trainLines and linkedToRegion only ask which component the segment's end node belongs to.",
+    "fix": "Leave out stations, stops, depots and sidings whose access segment is in sim.blockedSegments(), in trainLines, loopLines and linkedToRegion. Lines would then shorten or stop during repairs, which changes ridership after disasters and so any recorded run that includes one."
+   },
+   {
+    "title": "A street already over a railway can be upgraded to a boulevard at a level crossing, which the road tool never allows",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:144",
+     "/home/user/CityBloom/src/data/roads.ts:255"
+    ],
+    "player": "Drawing a boulevard across a railway builds a bridge for the difference in price. Drawing a street and upgrading it gives a boulevard crossing the rails on the level, far cheaper.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p1.ts (the lines starting with '3').",
+    "evidence": "'3 boulevard across rail OK cost=41395' against '3 upgrade street to boulevard at crossing OK cost=7675' and '3 upgrade other half OK cost=7621', leaving '[ 'crossing', [ 'boulevard', 'boulevard', 'rail', 'rail' ] ]'.",
+    "cause": "The rule that only dirt roads, streets and avenues cross on the level (levelCrossing, also in DECISIONS M20) is applied when planning a road, but upgradeRoad does not check whether either end is a level crossing.",
+    "fix": "Refuse in upgradeRoad when an end node also has a railway and levelCrossing(road) is false, saying why. Cities that already have such a crossing keep it."
+   },
+   {
+    "title": "One railway cannot be drawn across another at any angle, though the same track is accepted in two halves",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:343",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:673",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:927"
+    ],
+    "player": "Every attempt to cross two railways is refused. The advice is no help either: shallow crossings are 'too shallow' for 'roads', and steeper ones are told a railway can't turn a corner, though the line drawn is straight.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p6.ts (the lines starting with '6a').",
+    "evidence": "10 to 26 degrees: 'REFUSED: Roads cross at too shallow an angle'. 28 to 90 degrees: 'REFUSED: A railway can’t turn a corner: curve it round, or branch off at a shallow angle'. Then '6a2 20 degrees in one stroke REFUSED', '6a2 first half OK cost=10500', '6a2 second half OK cost=10500'.",
+    "cause": "A crossing must be at least 28 degrees (ROAD_RULES.minAngleDeg), while the railway corner rule refuses any two arms meeting at 25 to 155 degrees. No angle passes both. The comment in separation() says railways cross other railways at a junction, so a crossing seems to be intended.",
+    "fix": "For rail over rail, use the shallower merge angle and do not apply the corner rule between two lines that both run straight on. Trains could then route from one line to the other at the crossing, so check that. If crossings are not wanted, say so in the refusal."
+   },
+   {
+    "title": "A bus or tram stop can stand in the middle of a crossroads, on a level crossing or on a roundabout's island",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:92",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:133"
+    ],
+    "player": "The shelter stands across the mouth of a side street, on the railway sleepers between the barriers, or alone on the island's grass.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/rail/scene5.mjs . It makes the stop meshes visible (they are otherwise hidden by the first find) and writes shots/stop-crossroads.png, shots/stop-level-crossing.png and shots/stop-island.png beside it.",
+    "evidence": "All placed without a word: 'placeStop : ok $400' three times, then 'roundabout : ok $3519' around one of them. The pictures show a green tram shelter blocking the side street at the crossroads, one standing on the rails at the level crossing, and one on the roundabout's island.",
+    "cause": "placeStop only checks for a road, the unlock, money and another stop within 40 m. It does not check how close the spot is to a junction, ring or level crossing. relocateStops keeps a stop where it is when a roundabout or railway is built there later.",
+    "fix": "In placeStop, slide the stop along its road to clear the junction, or refuse it there, and do the same in relocateStops. Saved cities would keep their stops until the road next changes, and recorded challenge runs that place a stop at a junction would replay differently."
+   },
+   {
+    "title": "A station can be built at the foot of a viaduct, far below the railway it serves",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:254",
+     "/home/user/CityBloom/src/sim/world/civic.ts:291"
+    ],
+    "player": "Trains stop in mid-air while the station stands about 9 m below on the valley floor, and it still counts as connected.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p7.ts (highlands, seed hill). I checked heights in the sim and took no picture.",
+    "evidence": "'valley 960 300 viaduct 232 station OK cost=39100 created=[10] station floor 16.8 rails beside it at 26.1'",
+    "cause": "findAccess and checkPlacement compare plan distances only. Neither compares the height of the road or rail at the access point with the ground the building stands on.",
+    "fix": "Refuse access where the deck is more than a metre or two above the building's floor, for example with 'The railway is on a viaduct here'. Roads on viaducts go through the same functions, so check ordinary hillside lots are not refused."
+   },
+   {
+    "title": "Trains stand and run past the end of the rails when stations are at the ends of the track",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/railVehicles.ts:552"
+    ],
+    "player": "At a terminus, the nose of the train sticks out over bare grass about 9 m beyond the last sleeper.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p13.ts . Two stations are placed as near each end of a 380 m track as the place tool allows (half the station's width), and the game's train renderer is run without a screen. I took no picture.",
+    "evidence": "'track from x 124 to 504 ; a train goes 9.2 m past its end; frames with it over the end by more than 2 m 989 of 3000'",
+    "cause": "The renderer centres the train on the station and extends the drawn path by half a train's length beyond the last stop, whether or not there is track there. A train is longer than the station is wide, so a station at the very end leaves too little track.",
+    "fix": "When laying the run, slide the train's standing place back so its front stays within the track, if the end segment is a dead end. It is drawing only. On a very short track the train may then stand off-centre at the platform."
+   },
+   {
+    "title": "Trying to cross the regional railway is refused with words about the regional highway",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:326"
+    ],
+    "player": "A street or railway drawn across the regional railway at the map's edge is told it can't cross the highway, which is somewhere else.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/rail/p12.ts (the first four lines).",
+    "evidence": "'street over the regional railway REFUSED: Can't cross the regional highway', 'rail over the regional railway REFUSED: Can't cross the regional highway', 'upgrade it REFUSED: The regional highway can't be changed'",
+    "cause": "The planner gives the highway's text for any road type that is not buildable, and the regional railway (mainline) is one of those. upgradeRoad's text has the same mix-up.",
+    "fix": "Choose the words by isRail(seg.type) in both places. Nothing else changes."
+   }
+  ],
+  "covered": "Tried and found sound:\n- Random play: scripts/dev/fuzz.ts on the rail and tram towns with only road, rail, tram, stop, roundabout, undo, redo, place and move commands: 44 trials of 40 steps, 0 kinds of failure.\n- Regional rail link: built, joined to track, undone twice and redone twice, invariants fine.\n- A line cut in the middle by bulldozing splits properly: the stations left without track say to build another, and undo brings the line back (p14). Broken track between stations stops the line there (p5).\n- A street built between stations splits the track and the line carries on.\n- Roundabouts are refused within 24 m of a level crossing and allowed from about 28 m.\n- Rail laid over a stop, then undone, puts the stop back.\n- Streets cross rail on the level; boulevards get a deck.\n- A single station on linked track starts no line and says why.\n- Garbage piles use the same mesh pattern as the invisible stops, but in a loaded city that already had piles they were drawn as built (43 pixels, seen in the picture), so I do not report them.\n- The finds were made by sending commands to the sim or the page, not by dragging the tools. The browser ones used the existing dist-test build, which may be older than the current source; the sim ones ran the source.",
+  "notCovered": "- The road and rail tools driven by hand through the interface, and anything on a phone.\n- Garbage piles in a city opened with none: same code pattern as the invisible stops, not run.\n- New stops in a loaded city that already has some: expected to vanish when the old ones are off screen, not run.\n- Service vehicles going the wrong way on a one-way street: they share the routing function, not run.\n- Trams on screen going round a roundabout. In one picture the tram rails stop at the ring; I could not tell whether that is a fault or was left out on purpose.\n- Barrier timing against trains on screen, freight volumes and riders over months, co-op rooms with rail, and rail in the scenarios.\n- Whether the suggested rule changes would disturb scenario recipes, lessons, the balance mayor or recorded weekly challenge runs."
+ }
+}

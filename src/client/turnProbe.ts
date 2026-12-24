@@ -1,11 +1,17 @@
 import { TURN_GLSL, type TurnTable } from '../render/turning';
 
+/** The angles the device's own sine is tried at (radians): a step that comes round to somewhere new each time. */
+const ROUND_STEP = 0.0123;
+
 /**
  * Dev and tests: does the shader turn a point as `TurnTable.carry` says? The very GLSL of the buildings' material, on
  * a graphics context of its own, given every row of the city's table and the clocks as they stand; what comes back is
  * read from its own numbers, not from pixels. The furthest any point and any normal is off (m, and out of 1).
+ *
+ * `fair` is how far off a point may be for the device's own sine alone (m): next to nothing on a graphics chip, but the
+ * software renderer's is out by 0.0002, which is several millimetres at the end of a long sail.
  */
-export function probeTurns(table: TurnTable): { rows: number; off: number; way: number } {
+export function probeTurns(table: TurnTable): { rows: number; off: number; way: number; fair: number } {
   const { data, width, height } = table.uniforms.uTurns.value.image as {
     data: Float32Array;
     width: number;
@@ -23,10 +29,13 @@ in vec3 at;
 in vec3 way;
 out vec3 toAt;
 out vec3 toWay;
+out vec2 round;
 ${TURN_GLSL}
 void main() {
   toAt = at;
   toWay = way;
+  float a = float(gl_VertexID) * ${ROUND_STEP};
+  round = vec2(cos(a), sin(a));
   turnVertex(int(row + 0.5), toAt, toWay);
   gl_Position = vec4(0.0);
 }`;
@@ -41,7 +50,7 @@ void main() {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'no shader');
     gl.attachShader(program, s);
   }
-  gl.transformFeedbackVaryings(program, ['toAt', 'toWay'], gl.INTERLEAVED_ATTRIBS);
+  gl.transformFeedbackVaryings(program, ['toAt', 'toWay', 'round'], gl.INTERLEAVED_ATTRIBS);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw new Error(gl.getProgramInfoLog(program) ?? 'no');
@@ -75,21 +84,31 @@ void main() {
   const back = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, back);
-  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, points.length * 24, gl.STREAM_READ);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, points.length * 32, gl.STREAM_READ);
   gl.enable(gl.RASTERIZER_DISCARD);
   gl.beginTransformFeedback(gl.POINTS);
   gl.drawArrays(gl.POINTS, 0, points.length);
   gl.endTransformFeedback();
-  const got = new Float32Array(points.length * 6);
+  const got = new Float32Array(points.length * 8);
   gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, got);
   gl.getExtension('WEBGL_lose_context')?.loseContext();
-  let [off, way] = [0, 0];
+  let [off, way, sine, arm] = [0, 0, 0, 0];
   points.forEach((q, i) => {
     const want = table.carry(q.r, q.p, q.n);
+    const a = Math.fround(i * Math.fround(ROUND_STEP));
+    sine = Math.max(sine, Math.abs(Math.cos(a) - got[i * 8 + 6]!), Math.abs(Math.sin(a) - got[i * 8 + 7]!));
+    // (What stands on something that turns goes round that as well.)
+    let reach = 0;
+    for (let k = 0, r = q.r; k < 3 && r > 0; k++) {
+      const { at, on } = table.row(r);
+      reach += Math.hypot(...at.map((v, j) => v - q.p[j]!));
+      r = on;
+    }
+    arm = Math.max(arm, reach);
     for (let k = 0; k < 3; k++) {
-      off = Math.max(off, Math.abs(want.p[k]! - got[i * 6 + k]!));
-      way = Math.max(way, Math.abs(want.n[k]! - got[i * 6 + 3 + k]!));
+      off = Math.max(off, Math.abs(want.p[k]! - got[i * 8 + k]!));
+      way = Math.max(way, Math.abs(want.n[k]! - got[i * 8 + 3 + k]!));
     }
   });
-  return { rows: rows.length, off, way };
+  return { rows: rows.length, off, way, fair: 2 * sine * arm };
 }

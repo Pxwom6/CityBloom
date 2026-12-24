@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodeSave } from '../src/sim/saveBytes';
+import { Sim } from '../src/sim/sim';
+import { emptyGround } from '../src/sim/systems/growth';
+import { zonedDef } from '../src/data/buildings';
+import { ZONE_C, ZONE_I, ZONE_R, type ZoneCode } from '../src/data/zones';
 import { advise, type Advice } from '../src/sim/systems/advisors';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { thoughts } from '../src/sim/systems/thoughts';
@@ -425,5 +431,39 @@ describe('an abandoned building says why it stands empty', () => {
     const hash = sim.hash();
     sim.buildingDetails(home!.id);
     expect(sim.hash()).toBe(hash);
+  });
+});
+
+describe('the city wants more homes', () => {
+  const wants = (sim: Sim) => advise(sim).find((a) => a.title === 'The city wants more homes')!;
+
+  it('says why the ground already zoned stays empty, where nothing fits on it', () => {
+    // (The playtest city stood at 1,331 residents for years, short of homes, with homes zoned all over town.)
+    const sim = Sim.fromSave(decodeSave(readFileSync('Saves/Ashton.citybloom')));
+    expect(sim.state.demand.R).toBeGreaterThan(0.5);
+    const ground = emptyGround(sim, ZONE_R);
+    expect(ground.lots).toBe(0);
+    expect(ground.useless).toBeGreaterThan(20);
+    const a = wants(sim);
+    expect(a.text).toBe(
+      `Zone more residential land along roads with access to the highway. Nothing can be built on ${ground.useless} of the empty roadside squares already zoned: the smallest home needs one square by the road and one behind it, both zoned for homes and not too steep.`,
+    );
+    expect(a.at).toEqual(ground.at);
+    // (What it says of the smallest home and works is what they are; a shop takes any square.)
+    const lot = (zone: ZoneCode) => [zonedDef(zone, 0, 0, 1).w, zonedDef(zone, 0, 0, 1).d];
+    expect([lot(ZONE_R), lot(ZONE_C), lot(ZONE_I)]).toEqual([
+      [1, 2],
+      [1, 1],
+      [2, 2],
+    ]);
+  });
+
+  it('and only asks for more where all of it can be built on', () => {
+    const sim = newSim();
+    buildTown(sim);
+    sim.state.demand.R = 1;
+    const ground = emptyGround(sim, ZONE_R);
+    expect(ground.lots).toBeGreaterThan(50);
+    expect(wants(sim).text).toBe('Zone more residential land along roads with access to the highway.');
   });
 });

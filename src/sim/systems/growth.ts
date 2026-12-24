@@ -12,7 +12,7 @@ import {
 import { ROAD_TYPES } from '../../data/roads';
 import { CELL, ROWS, ZONE_I, ZONE_R, type ZoneCode } from '../../data/zones';
 import type { Utility } from '../../data/civic';
-import { angleDiff } from '../geom';
+import { angleDiff, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { coverageOnSegment } from './services';
 import {
@@ -189,6 +189,40 @@ export function createBuilding(sim: Sim, block: ZoneBlock, col: number, def: Zon
   clearTreesUnder(sim, footprint(b, 1));
   sim.markBuildingDirty(b.id);
   return b;
+}
+
+/**
+ * The zoned ground along connected roads that still stands empty: how many of a zone's smallest lots could
+ * begin there, and the roadside squares that none of them can ever cover, with where most of those are (for
+ * the advisors, who said "zone more" for years over a strip one row deep).
+ */
+export function emptyGround(sim: Sim, zone: ZoneCode): { lots: number; useless: number; at?: Vec2 } {
+  const { w, d } = zonedDef(zone, 0, 0, 1);
+  let lots = 0;
+  let useless = 0;
+  let most = 0;
+  let at: Vec2 | undefined;
+  for (const id of sim.blockOrder()) {
+    const block = sim.state.net.blocks.get(id);
+    if (!block || !sim.isSegmentConnected(block.seg)) continue;
+    /** The last column a lot that fits reaches. */
+    let covered = -1;
+    const none: number[] = [];
+    for (let c = 0; c < block.cols; c++) {
+      const i = c * ROWS;
+      if (block.zone[i] !== zone || !block.valid[i] || block.bld[i]) continue;
+      if (lotFits(sim, block, c, w, d, zone)) {
+        lots++;
+        covered = c + w - 1;
+      } else if (c > covered) none.push(i);
+    }
+    useless += none.length;
+    if (none.length > most) {
+      most = none.length;
+      at = sim.net.cellCenter(id, none[none.length >> 1]!);
+    }
+  }
+  return { lots, useless, at };
 }
 
 /** Growth pass every GROWTH.passInterval ticks: construction, spawning, occupancy. */

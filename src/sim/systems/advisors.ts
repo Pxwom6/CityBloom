@@ -3,7 +3,7 @@ import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
 import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
-import { ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
+import { ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import type { Vec2 } from '../geom';
 import { DISASTERS, EDUCATION, GROWTH, HAPPINESS, LONG_COMMUTE, TRAM } from '../../data/balance';
@@ -18,7 +18,7 @@ import { waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
-import { hoursToEmpty } from './growth';
+import { emptyGround, hoursToEmpty } from './growth';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
@@ -59,6 +59,12 @@ export interface Advice {
 
 /** A town this big wants its services: smaller, a missing one is only mentioned. */
 const SERVICES_WANTED = 150;
+
+/** What a zone's smallest building stands on. (The smallest shop stands on a single square.) */
+const SMALLEST_LOT: Partial<Record<'R' | 'C' | 'I', string>> = {
+  R: 'the smallest home needs one square by the road and one behind it, both zoned for homes and not too steep',
+  I: 'the smallest works needs two squares side by side on a straight road and two behind them, all zoned for industry and not too steep',
+};
 
 const money = (n: number) => `$${formatInt(Math.abs(n))}`;
 
@@ -943,13 +949,22 @@ export function advise(sim: Sim): Advice[] {
   const d = s.demand;
   const names = { R: 'homes', C: 'shops and offices', I: 'industry' } as const;
   for (const z of ['R', 'C', 'I'] as const)
-    if (d[z] > 0.5)
+    if (d[z] > 0.5) {
+      const ground = emptyGround(sim, z === 'R' ? ZONE_R : z === 'C' ? ZONE_C : ZONE_I);
+      // (Paint that nothing can stand on looks like land enough: say why it stays empty.)
+      const useless = ground.useless >= 4 && ground.useless > ground.lots ? SMALLEST_LOT[z] : undefined;
       out.push({
         advisor: 'planning',
         severity: 1,
         title: `The city wants more ${names[z]}`,
-        text: `Zone more ${z === 'R' ? 'residential' : z === 'C' ? 'commercial' : 'industrial'} land along roads with access to the highway.`,
+        text:
+          `Zone more ${z === 'R' ? 'residential' : z === 'C' ? 'commercial' : 'industrial'} land along roads with access to the highway.` +
+          (useless
+            ? ` Nothing can be built on ${formatInt(ground.useless)} of the empty roadside squares already zoned: ${useless}.`
+            : ''),
+        ...(useless ? { at: ground.at } : {}),
       });
+    }
   out.push(...ferryAdvice(sim));
   out.push(...weatherAdvice(sim));
   out.push(...regionAdvice(sim));

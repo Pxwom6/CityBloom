@@ -635,7 +635,7 @@ const room: RoomRecipe = {
       o: { w: 1.4, h: 3.3, seed: i, bars: false },
     })),
     { p: 'in_c001_2_melted', at: [0.3, 0, -1.7], o: { r: 1.35 } },
-    { p: 'in_c001_2_tubs', at: [0.3, 0, 2.3], o: { r: 1.65, n: 10, skin: 'one' } },
+    { p: 'in_c001_2_tubs', at: [0.3, 0, 2.3], deg: 18, o: { r: 1.65, n: 10, skin: 'one' } },
     { p: 'in_c001_2_swirler', at: [-2.55, 0, 1.35], deg: -24, o: { skin: 'two' } },
     { p: 'in_c001_2_drip', wall: [9, 0.05], o: { h: 3.05 } },
     { p: 'in_c001_2_snowman', at: [-2.35, 0, -0.5], deg: -28 },

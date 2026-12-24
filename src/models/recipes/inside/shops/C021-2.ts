@@ -752,7 +752,7 @@ const room: RoomRecipe = {
     })),
     { p: 'in_c021_2_mat', at: [0, 0, -3.0], o: { w: 1.7, d: 0.9 } },
     { p: 'in_c021_2_stone', at: [0, 0, 0.1], o: { r: 0.66, reach: 3.45 } },
-    { p: 'in_c021_2_magpie', at: [2.35, 0, 1.05], deg: -42, o: { w: 2 } },
+    { p: 'in_c021_2_magpie', at: [2.15, 0, 1.4], deg: -42, o: { w: 2 } },
     { p: 'in_c021_2_safe', wall: [4, -0.35], o: { s: 1 } },
     { p: 'in_c021_2_ringbox', at: [-2.5, 0, 1.25], deg: 42, o: { skin: 'teal' } },
     { p: 'in_mannequin', at: [-2.85, 0, -0.75], deg: 60, o: { kind: 'crown', skin: 'red' } },

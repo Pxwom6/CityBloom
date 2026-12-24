@@ -1,6 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { covered } from '../scripts/dev/covered.mjs';
-import { auditButtons, auditText, blackShare, clickMain, shot, watchErrors } from './helpers';
+import {
+  auditButtons,
+  auditText,
+  blackShare,
+  clickMain,
+  closeContextsAfterEach,
+  newContext,
+  shot,
+  watchErrors,
+} from './helpers';
 import { phone, phoneProblems, phoneShot, type Orient } from './phone';
 import { choose, frames, screen, settings } from './ui';
 
@@ -9,6 +18,8 @@ import { choose, frames, screen, settings } from './ui';
  * laptop and by touch on a phone held both ways. A card pressed shows on the town at once and is taken off again;
  * kept, it is the city's, undone and done again like other work, and there after a save and a reload.
  */
+closeContextsAfterEach();
+
 type Box = { x: number; y: number; width: number; height: number };
 
 /** The menu's demo town, stopped at one in the afternoon, seen from where most homes are. */
@@ -259,3 +270,74 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
       errs.check();
     });
   });
+
+test('in a shared city everybody sees the paint that was kept, and nobody the one being tried', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const [ada, sam] = await Promise.all(
+    ['Ada', 'Sam'].map(async (name, color) => {
+      const context = await newContext(browser, { viewport: { width: 1100, height: 720 } });
+      await context.addInitScript(
+        ([name, color]) => localStorage.setItem('citybloom.player', JSON.stringify({ name, color })),
+        [name, color] as const,
+      );
+      return context.newPage();
+    }),
+  );
+  const paintTab = async (page: Page) => {
+    // (With a room's button in it the top bar may be too full for this one.)
+    if (!(await page.getByTestId('open-city').isVisible())) await page.getByTestId('open-more').click();
+    await page.getByTestId('open-city').click({ timeout: 20_000 });
+    await page.getByTestId('city-tab-paint').click();
+  };
+  const worn = async (page: Page) => Object.keys((await paint(page)).worn);
+  const net = (page: Page) => page.evaluate(() => window.__game!.getNet());
+  await town(ada!, { quality: 'low' });
+  await ada!.keyboard.press('Escape');
+  await ada!.getByTestId('pause-invite').click();
+  await expect.poll(async () => (await net(ada!))?.state, { timeout: 60_000 }).toBe('playing');
+  await ada!.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+  await settings(sam!, { quality: 'low', reportsNotice: true });
+  await sam!.goto(`./?join=${(await net(ada!))!.code}`);
+  await sam!.waitForFunction(() => window.__game?.ready === true && !!window.__game.getNet(), null, {
+    timeout: 120_000,
+  });
+  await expect.poll(async () => (await net(sam!))?.state, { timeout: 90_000 }).toBe('playing');
+
+  await paintTab(ada!);
+  await ada!.getByTestId('paint-autumn').click();
+  await painted(ada!);
+  expect(await worn(ada!)).toEqual(['autumn']);
+  expect(await paint(sam!)).toMatchObject({ city: null, trial: null });
+  expect(await worn(sam!)).toEqual(['built']);
+  await ada!.getByTestId('paint-keep').click();
+  await expect.poll(async () => (await paint(sam!)).city, { timeout: 30_000 }).toBe('autumn');
+  await painted(sam!);
+  expect(await worn(sam!)).toEqual(['autumn']);
+  // And the other way round: the friend changes it, and the host's page follows.
+  await paintTab(sam!);
+  await expect(sam!.getByTestId('paint-autumn')).toContainText('On now');
+  await sam!.getByTestId('paint-paper').click();
+  await sam!.getByTestId('paint-keep').click();
+  await expect.poll(async () => (await paint(ada!)).city, { timeout: 30_000 }).toBe('paper');
+  await expect(ada!.getByTestId('paint-paper')).toContainText('On now');
+
+  // Ada keeps the city's rules to herself: Sam may still try one on, but not keep it, and is told why.
+  const id = (await net(sam!))!.you;
+  await ada!.getByTestId('room-chip').click();
+  await ada!.getByTestId(`room-perms-${id}`).click();
+  await ada!.getByTestId(`perm-${id}-policies`).click();
+  await expect(ada!.getByTestId(`perm-${id}-policies`)).not.toBeChecked();
+  // (The room tells both everything in one order: once Sam has the forest, he has the new rule.)
+  await paintTab(ada!);
+  await ada!.getByTestId('paint-forest').click();
+  await ada!.getByTestId('paint-keep').click();
+  await expect.poll(async () => (await paint(sam!)).city, { timeout: 30_000 }).toBe('forest');
+  await sam!.getByTestId('paint-neon').click();
+  await sam!.getByTestId('paint-keep').click();
+  await expect(sam!.getByTestId('toast').filter({ hasText: /hasn.t let you paint the city/ })).toHaveCount(1);
+  await painted(sam!);
+  expect(await paint(sam!)).toMatchObject({ city: 'forest', trial: null });
+  expect(await worn(sam!)).toEqual(['forest']);
+});

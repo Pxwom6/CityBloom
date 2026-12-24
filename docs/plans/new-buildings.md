@@ -675,8 +675,10 @@ picture is done; the Mac was never quite quiet, so a per cent either way means n
 - Memory: 28 bytes a vertex still; the table is 98 KB, room for 2,048 parts, and grows by doubling. No draw call and no
   triangle more.
 - With every flag turning on the skyline too, 22 of the whole city's 29 blocks had something in them and it cost 2 to 4 %. So from
-  there only what reaches over 5.25 m from its axle goes on (great wheel, turbine, pumps, carousel), and clock hands, which must not
-  tell another time from afar.
+  there only what moves over 5.25 m goes on (the great wheel, turbines, pumps, a carousel; a swaying beam or a lava lamp's blob
+  stands), and clock hands, which must not tell another time from afar.
+- On an iPhone's screen in the same city (`phoneprobe.mjs`, before and after): geometry kept on the processor's side 150 and 151 MB,
+  the page's own memory 633 and 637 MB.
 
 **What stands still, and why.** The giant record (cut flat by the shop's roof), the jukebox's and turntable's records (round and plain:
 nobody could tell), the giant drone and the airship (parked), the bell, the claws, dials and gauges. The page

@@ -457,7 +457,7 @@ export function appearance(
     .join('|');
 }
 
-/** What reaches further than this from its axle (m) turns on the skyline too. */
+/** What moves further than this from where it stands (m) turns on the skyline too. */
 const SKY_TURNS = 5.25;
 const skyTurnsOf = new WeakMap<BakedModel, boolean[]>();
 
@@ -484,7 +484,9 @@ function skyTurns(model: BakedModel): boolean[] {
   told = [];
   // (What carries another comes before it.)
   for (const [i, t] of model.turns.entries())
-    told.push(t.by === 'hour' || reach[i]! > SKY_TURNS || (!!t.on && told[t.on - 1]!));
+    told.push(
+      t.by === 'hour' || reach[i]! * Math.min(1, t.swing ?? 1) > SKY_TURNS || (!!t.on && told[t.on - 1]!),
+    );
   skyTurnsOf.set(model, told);
   return told;
 }

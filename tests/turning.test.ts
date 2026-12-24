@@ -186,6 +186,9 @@ describe('a building that turns', () => {
     expect(await sky('clocktower')).toEqual(new Set(['hour']));
     expect(await sky('works')).toEqual(new Set());
     expect(await sky('I103-5')).toEqual(new Set());
+    // (What only sways counts by how far it sways: a blob in a lava lamp, a pump's beam.)
+    expect(await sky('C203-4')).toEqual(new Set());
+    expect(await sky('oilwell')).toEqual(new Set());
   });
 
   it('gives each of its copies rows of its own, near and far', async () => {

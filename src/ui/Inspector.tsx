@@ -794,7 +794,7 @@ function GoInside({ what }: { what: { building: number } | { civic: number } }) 
         class="btn"
         data-testid="inspector-inside"
         title="Go in and have a look round"
-        onClick={() => game.openRoom({ door: what })}
+        onClick={() => game.goInside({ door: what })}
       >
         <IconHouse />
         <span>Go inside</span>

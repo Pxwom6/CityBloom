@@ -217,14 +217,14 @@ export interface TestApi {
   /** The builder's building, the piece in hand and where each is on the screen (null: it isn't open on one). */
   getBuilder(): BuilderState | null;
   /** Go into a building, by a door (`{building}`, `{civic}`), or into a design's room with made-up people. */
-  openRoom(
+  goInside(
     on: { building: number } | { civic: number } | { design: string; seed?: number; when?: Partial<When> },
     n?: number,
   ): void;
   /** Out of it. */
-  leaveRoom(): void;
+  comeOut(): void;
   /** The room the player is in (null: they are outside). */
-  getRoom(): RoomState | null;
+  getInside(): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -1014,7 +1014,7 @@ export function roomFromAddress(game: Game, params: URLSearchParams): void {
   if (!design) return;
   const n = (key: string) => (params.has(key) ? Number(params.get(key)) : undefined);
   const high = n('high');
-  game.openRoom({
+  game.goInside({
     pretend: {
       design,
       seed: n('roomSeed'),
@@ -1148,14 +1148,14 @@ export function installTestApi(game: Game): TestApi {
       return out;
     },
     getBuilder: () => game.builderProbe?.() ?? null,
-    openRoom: (on, n) =>
-      game.openRoom(
+    goInside: (on, n) =>
+      game.goInside(
         'design' in on
           ? { pretend: { ...on, when: { hour: 11, season: 'summer', weather: 'clear', ...on.when } } }
           : { door: on, n },
       ),
-    leaveRoom: () => game.back(),
-    getRoom: () => game.roomProbe?.() ?? null,
+    comeOut: () => game.comeOut(),
+    getInside: () => game.insideProbe?.() ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -2579,7 +2579,7 @@ export function installTestApi(game: Game): TestApi {
     },
     getAudio: () => ({
       running: game.audio?.running ?? false,
-      played: { ...game.audio?.played },
+      played: { ...game.audio?.played } as Record<string, number>,
       ambient: game.audio?.ambient ?? null,
     }),
   };

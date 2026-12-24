@@ -66,25 +66,26 @@ try {
         Number(opt('hour', 10)),
       );
     const photograph = async (name) => {
-      await page.waitForFunction(() => window.__game.getRoom()?.phase !== 'coming', null, {
+      await page.waitForFunction(() => window.__game.getInside()?.phase !== 'coming', null, {
         timeout: 60_000,
       });
       await page.waitForFunction(
-        () => (window.__game.getRoom()?.view.frames ?? 0) > 20 || window.__game.getRoom()?.phase !== 'open',
+        () =>
+          (window.__game.getInside()?.view.frames ?? 0) > 20 || window.__game.getInside()?.phase !== 'open',
       );
       await page.waitForTimeout(500);
-      const { toys, people, view, ...r } = await page.evaluate(() => window.__game.getRoom());
+      const { toys, people, view, ...r } = await page.evaluate(() => window.__game.getInside());
       console.log(on, name, JSON.stringify(r));
       console.log('  ', people.map((p) => `${p.name} (${p.as}, ${p.role}, ${p.pose})`).join('; '));
       console.log('  ', toys.map((t) => t.name).join(', '), JSON.stringify(view));
       await page.screenshot({ path: `${out}/${on}-${name}.png`, scale: 'device' });
       await page
-        .getByTestId(r.phase === 'open' ? 'room-out' : 'room-shut')
+        .getByTestId(r.phase === 'open' ? 'inside-out' : 'inside-shut')
         .getByRole('button')
-        .or(page.getByTestId('room-out'))
+        .or(page.getByTestId('inside-out'))
         .first()
         .click();
-      await page.waitForFunction(() => !window.__game.getRoom());
+      await page.waitForFunction(() => !window.__game.getInside());
     };
     for (const what of city ? list('doors', 'R,C,I') : []) {
       const [kind, n] = what.split(':');
@@ -101,13 +102,13 @@ try {
         console.log(`no ${kind} in this town`);
         continue;
       }
-      await page.evaluate(([d, n]) => window.__game.openRoom(d, n), [door, Number(n ?? 0)]);
+      await page.evaluate(([d, n]) => window.__game.goInside(d, n), [door, Number(n ?? 0)]);
       await photograph(what.replace(':', '-'));
     }
     for (const what of list('rooms', '')) {
       const [design, hour] = what.split('@');
       await page.evaluate(
-        ([design, hour]) => window.__game.openRoom({ design, when: { hour } }),
+        ([design, hour]) => window.__game.goInside({ design, when: { hour } }),
         [design, Number(hour ?? 11)],
       );
       await photograph(what.replace('@', '-'));

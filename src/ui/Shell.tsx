@@ -100,7 +100,7 @@ function BuilderHere() {
 }
 
 /** Inside a building: the room fills the screen. */
-function RoomHere() {
+function InsideHere() {
   const game = useGame();
   const here = useLater(INSIDE);
   if (here) return <here.RoomScreen />;
@@ -109,7 +109,7 @@ function RoomHere() {
       icon={IconHouse}
       tint="orange"
       title="Knock, knock…"
-      testid="room-waiting"
+      testid="inside-waiting"
       back={() => game.closeScreen()}
     >
       <OnItsWay part={INSIDE} />
@@ -147,7 +147,7 @@ export function Shell({ Pause }: { Pause?: ComponentType }) {
       {screen === 'settings' && <SettingsScreen />}
       {LATER_SCREENS[screen] && <LaterScreen key={screen} screen={screen} />}
       {screen === 'builder' && <BuilderHere />}
-      {screen === 'room' && <RoomHere />}
+      {screen === 'inside' && <InsideHere />}
       <BigCityCard />
     </div>
   );

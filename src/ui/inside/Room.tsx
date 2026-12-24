@@ -31,9 +31,9 @@ export function RoomScreen() {
   const [side, setSide] = useState<'left' | 'right'>('left');
   const touch = useMemo(byTouch, []);
 
-  const on = game.roomOn;
+  const on = game.insideOn;
   const stage = useMemo(() => (on ? new RoomStage(game, on) : null), [on]);
-  const leave = () => game.leaveRoom();
+  const leave = () => game.comeOut();
 
   useEffect(() => {
     if (!stage) return;
@@ -69,14 +69,14 @@ export function RoomScreen() {
       if (knob.current) knob.current.style.transform = s ? `translate(${s.dx}px, ${s.dy}px)` : '';
     };
     stage.onFrame = () => follow(stage, over.current, bubble.current);
-    game.roomProbe = () => stage.state();
+    game.insideProbe = () => stage.state();
     void stage.enter();
     el.focus({ preventScroll: true });
     return () => {
       watch.disconnect();
       h.stop();
       hands.current = null;
-      game.roomProbe = null;
+      game.insideProbe = null;
       stage.leave();
     };
   }, [stage]);
@@ -109,12 +109,12 @@ export function RoomScreen() {
       tabIndex={-1}
       role="dialog"
       aria-label={name || 'Inside'}
-      data-testid="room"
+      data-testid="inside"
       data-phase={phase}
       data-side={side}
       data-touch={touch || undefined}
     >
-      <canvas ref={canvas} class="ins-canvas" data-testid="room-canvas" />
+      <canvas ref={canvas} class="ins-canvas" data-testid="inside-canvas" />
       <div class="ins-over" ref={over} aria-hidden="true">
         {phase === 'open' &&
           stage.people.map((p) => (
@@ -124,26 +124,26 @@ export function RoomScreen() {
           ))}
       </div>
       {said && (
-        <div class="ins-said" ref={bubble} key={said.n} role="status" data-testid="room-said">
+        <div class="ins-said" ref={bubble} key={said.n} role="status" data-testid="inside-said">
           {said.title && <b>{said.title}</b>}
           <span>{said.text}</span>
         </div>
       )}
 
       <header class="ins-top">
-        <button class="ins-out" data-testid="room-out" onClick={leave}>
+        <button class="ins-out" data-testid="inside-out" onClick={leave}>
           <IconBack />
           <span>Out</span>
         </button>
         {site && phase === 'open' && (
           <div class="ins-plate">
-            <h2 data-testid="room-name">{name}</h2>
-            <p data-testid="room-under">{stage.underName}</p>
+            <h2 data-testid="inside-name">{name}</h2>
+            <p data-testid="inside-under">{stage.underName}</p>
           </div>
         )}
         <div class="ins-gap" />
         {site && site.doors > 1 && phase === 'open' && (
-          <button class="ins-next" data-testid="room-next" onClick={() => void stage.enter(site.door + 1)}>
+          <button class="ins-next" data-testid="inside-next" onClick={() => void stage.enter(site.door + 1)}>
             <span>Next door</span>
             <small>
               {site.door + 1} of {site.doors}
@@ -153,7 +153,7 @@ export function RoomScreen() {
         {phase === 'open' && (
           <button
             class="ins-help"
-            data-testid="room-help"
+            data-testid="inside-help"
             aria-label="How to walk about"
             aria-expanded={asked || !told}
             onClick={() => {
@@ -169,21 +169,21 @@ export function RoomScreen() {
       <div class="ins-free" ref={free} />
 
       {touch && phase === 'open' && (
-        <div class="ins-stick" ref={stick} aria-hidden="true" data-testid="room-stick">
+        <div class="ins-stick" ref={stick} aria-hidden="true" data-testid="inside-stick">
           <span ref={knob} />
         </div>
       )}
       {phase === 'open' && (
         <div class="ins-foot">
           {(!told || asked) && (
-            <p class="ins-how" data-testid="room-how">
+            <p class="ins-how" data-testid="inside-how">
               {touch ? (
                 <>
                   <span>
                     Drag {side === 'left' ? 'on the left' : 'on the right'} to walk, on the other side to look
                     round. Tap anything.
                   </span>
-                  <button data-testid="room-swap" onClick={swap}>
+                  <button data-testid="inside-swap" onClick={swap}>
                     Other hand
                   </button>
                 </>
@@ -196,7 +196,7 @@ export function RoomScreen() {
             </p>
           )}
           {words && (
-            <button class="ins-act" data-testid="room-act" onClick={() => stage.act()}>
+            <button class="ins-act" data-testid="inside-act" onClick={() => stage.act()}>
               {words}
               {!touch && <kbd>E</kbd>}
             </button>
@@ -209,7 +209,7 @@ export function RoomScreen() {
         </p>
       )}
       {(phase === 'shut' || phase === 'blind') && (
-        <div class="ins-shut" data-testid="room-shut">
+        <div class="ins-shut" data-testid="inside-shut">
           <p>{stage.why}</p>
           <button onClick={leave}>Back out</button>
         </div>

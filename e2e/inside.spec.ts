@@ -28,10 +28,10 @@ async function openTown(page: Page, tap: boolean): Promise<void> {
   );
 }
 
-const room = (page: Page) => page.evaluate(() => window.__game!.getRoom());
+const room = (page: Page) => page.evaluate(() => window.__game!.getInside());
 /** The room is there, drawn, and its colours reached the screen. */
 async function inside(page: Page): Promise<NonNullable<Awaited<ReturnType<typeof room>>>> {
-  await expect(page.getByTestId('room')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
+  await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
   await expect.poll(async () => (await room(page))?.view.frames ?? 0, { timeout: 60_000 }).toBeGreaterThan(4);
   expect(await blackShare(page, await page.screenshot())).toBeLessThan(0.01);
   return (await room(page))!;
@@ -99,7 +99,7 @@ test.describe('on an iPhone held sideways', () => {
     let r = await inside(page);
     expect(await fetched(page)).not.toEqual([]);
     expect(r.people.length + r.toys.length).toBeGreaterThan(3);
-    expect(await phoneProblems(page, '[data-testid="room"]')).toEqual([]);
+    expect(await phoneProblems(page, '[data-testid="inside"]')).toEqual([]);
 
     // The left thumb walks, wherever it comes down on its side: away from the door.
     const f = await fingers(page);
@@ -145,12 +145,14 @@ test.describe('on an iPhone held sideways', () => {
       await expect(async () => {
         const [p] = (await room(page))!.people;
         await f.tap({ x: p!.x, y: p!.y + 14 });
-        await expect(page.getByTestId('room-said')).toContainText(p!.name.split(' ')[0]!, { timeout: 3_000 });
+        await expect(page.getByTestId('inside-said')).toContainText(p!.name.split(' ')[0]!, {
+          timeout: 3_000,
+        });
       }).toPass({ timeout: 60_000 });
 
     // Out by the button, and the city is as it was; nothing is left of the room.
-    await page.getByTestId('room-out').tap();
-    await expect(page.getByTestId('room')).toHaveCount(0);
+    await page.getByTestId('inside-out').tap();
+    await expect(page.getByTestId('inside')).toHaveCount(0);
     expect(await room(page)).toBeNull();
     expect(await page.evaluate(() => window.__game!.getShell().mode)).toBe('play');
 
@@ -163,15 +165,15 @@ test.describe('on an iPhone held sideways', () => {
           .map((b) => b.id)[0],
     );
     if (flats !== undefined) {
-      await page.evaluate((id) => window.__game!.openRoom({ building: id }), flats);
+      await page.evaluate((id) => window.__game!.goInside({ building: id }), flats);
       r = await inside(page);
       expect(r.doors).toBeGreaterThan(1);
-      await page.getByTestId('room-next').tap();
+      await page.getByTestId('inside-next').tap();
       await expect.poll(async () => (await room(page))?.door).toBe(1);
       await inside(page);
       // The phone's own Back is a way out as well.
-      await page.evaluate(() => window.__game!.leaveRoom());
-      await expect(page.getByTestId('room')).toHaveCount(0);
+      await page.evaluate(() => window.__game!.comeOut());
+      await expect(page.getByTestId('inside')).toHaveCount(0);
     }
     errs.check();
   });
@@ -193,14 +195,14 @@ test.describe('on an iPhone held sideways', () => {
       'primary',
       'I001',
     ]) {
-      if (design !== 'R001') await page.evaluate((design) => window.__game!.openRoom({ design }), design);
+      if (design !== 'R001') await page.evaluate((design) => window.__game!.goInside({ design }), design);
       await expect.poll(async () => (await room(page))?.design, { timeout: 60_000 }).toBe(design);
       const r = await inside(page);
       seen.push(`${design} ${r.own}`);
       expect(r.view.tris, design).toBeLessThan(45_000);
       expect(r.view.calls, design).toBeLessThan(14);
-      await page.getByTestId('room-out').tap();
-      await expect(page.getByTestId('room')).toHaveCount(0);
+      await page.getByTestId('inside-out').tap();
+      await expect(page.getByTestId('inside')).toHaveCount(0);
     }
     // (The last has no room of its own yet: it is dressed for its trade.)
     expect(seen.slice(0, 8).every((s) => s.endsWith('true'))).toBe(true);
@@ -216,7 +218,7 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
   const r = await inside(page);
   expect(r.name).toBeTruthy();
   // How to walk is said until they have, and again whenever they ask.
-  await expect(page.getByTestId('room-how')).toContainText('arrows');
+  await expect(page.getByTestId('inside-how')).toContainText('arrows');
 
   // W walks up the picture, until something is in reach; E uses it, or talks to them.
   await page.keyboard.down('KeyW');
@@ -236,7 +238,7 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
     }
     expect((await room(page))!.hand).not.toBeNull();
   }).toPass({ timeout: 120_000 });
-  await expect(page.getByTestId('room-act')).toBeVisible();
+  await expect(page.getByTestId('inside-act')).toBeVisible();
   const before = (await room(page))!;
   await page.keyboard.press('KeyE');
   await expect
@@ -246,15 +248,15 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
     })
     .toBe(true);
 
-  await expect(page.getByTestId('room-how')).toHaveCount(0);
-  await page.getByTestId('room-help').click();
-  await expect(page.getByTestId('room-how')).toBeVisible();
+  await expect(page.getByTestId('inside-how')).toHaveCount(0);
+  await page.getByTestId('inside-help').click();
+  await expect(page.getByTestId('inside-how')).toBeVisible();
 
   await page.keyboard.press('Escape');
-  await expect(page.getByTestId('room')).toHaveCount(0);
+  await expect(page.getByTestId('inside')).toHaveCount(0);
 
   // And by the door itself: up the room, and back down through it.
-  await page.evaluate(() => window.__game!.openRoom({ design: 'primary' }));
+  await page.evaluate(() => window.__game!.goInside({ design: 'primary' }));
   const p = await inside(page);
   await page.keyboard.down('ArrowUp');
   await expect
@@ -262,13 +264,13 @@ test('on a laptop: in, about by keys, a toy by E, and out by Escape or by the do
     .toBeGreaterThan(p.you.z + 1.1);
   await page.keyboard.up('ArrowUp');
   await expect(async () => {
-    if (!(await page.getByTestId('room').count())) return;
+    if (!(await page.getByTestId('inside').count())) return;
     // (Straight at the doormat.)
     const { you } = (await room(page))!;
     const key =
       Math.abs(you.x - p.you.x) > 0.3 ? (you.x > p.you.x ? 'ArrowRight' : 'ArrowLeft') : 'ArrowDown';
     await page.keyboard.press(key, { delay: 220 });
-    await expect(page.getByTestId('room')).toHaveCount(0, { timeout: 100 });
+    await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 100 });
   }).toPass({ timeout: 120_000 });
   errs.check();
 });
@@ -282,10 +284,10 @@ test('twenty doors one after another: every room gives its memory back', async (
   await inside(page);
   let most = 0;
   for (let k = 0; k < 20; k++) {
-    await page.evaluate(() => window.__game!.leaveRoom());
-    await expect(page.getByTestId('room')).toHaveCount(0);
-    await page.evaluate((k) => window.__game!.openRoom({ design: k % 2 ? 'primary' : 'C011-2' }), k);
-    await expect(page.getByTestId('room')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
+    await page.evaluate(() => window.__game!.comeOut());
+    await expect(page.getByTestId('inside')).toHaveCount(0);
+    await page.evaluate((k) => window.__game!.goInside({ design: k % 2 ? 'primary' : 'C011-2' }), k);
+    await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
     await expect
       .poll(async () => (await room(page))?.view.frames ?? 0, { timeout: 60_000 })
       .toBeGreaterThan(1);
@@ -301,8 +303,8 @@ test('a building nobody can go into says why', async ({ page }) => {
   await settings(page, { reportsNotice: true });
   await page.goto('./?seed=rooms&paused=1');
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
-  await page.evaluate(() => window.__game!.openRoom({ building: 987_654 }));
-  await expect(page.getByTestId('room-shut')).toContainText('nothing there', { timeout: 60_000 });
-  await page.getByTestId('room-shut').getByRole('button').click();
-  await expect(page.getByTestId('room')).toHaveCount(0);
+  await page.evaluate(() => window.__game!.goInside({ building: 987_654 }));
+  await expect(page.getByTestId('inside-shut')).toContainText('nothing there', { timeout: 60_000 });
+  await page.getByTestId('inside-shut').getByRole('button').click();
+  await expect(page.getByTestId('inside')).toHaveCount(0);
 });

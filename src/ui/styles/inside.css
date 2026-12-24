@@ -147,14 +147,19 @@
   flex: 1;
   min-width: 0;
 }
-/* A phone held upright: whose room it is goes under the buttons. */
+/* A phone held upright: whose room it is goes in a row of its own, under the buttons. */
 @media (max-width: 520px) {
   .ins-top {
     flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ins-top::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
   }
   .ins-plate {
-    order: 5;
-    flex: 0 1 auto;
+    order: 2;
     max-width: 100%;
   }
 }
@@ -298,6 +303,16 @@
   align-self: center;
   max-width: none;
   padding: 0.5rem 0.9rem;
+}
+/* A phone held sideways has room to spare beside the room, and none in front of it. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .ins[data-touch] .ins-how {
+    flex-direction: column;
+    align-items: stretch;
+    width: 164px;
+    padding: 0.6rem;
+    font-size: var(--font-size-xs);
+  }
 }
 .ins .ins-how button {
   flex: none;

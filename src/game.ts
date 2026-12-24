@@ -290,7 +290,7 @@ export type Screen =
   /** Building one of one's own from pieces. */
   | 'builder'
   /** Inside a building (docs/plans/inside.md). */
-  | 'room'
+  | 'inside'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
 
@@ -1092,21 +1092,21 @@ export class Game {
     else this.drawNow();
   }
 
-  /** The door the room screen is behind, and the open room as the tests read it (`getRoom`). */
-  roomOn: RoomOpening | null = null;
-  roomProbe: (() => RoomState) | null = null;
+  /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
+  insideOn: RoomOpening | null = null;
+  insideProbe: (() => RoomState) | null = null;
 
   /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
-  openRoom(on: RoomOpening): void {
-    this.roomOn = on;
-    if (this.screen === 'room') return this.drawNow();
+  goInside(on: RoomOpening): void {
+    this.insideOn = on;
+    if (this.screen === 'inside') return this.drawNow();
     const alone = this.mode === 'play' && !this.net && !this.screens.length;
-    this.openScreen('room');
-    if (alone) this.setSpeed(Math.min(1, this.speedBeforeMenu ?? 0));
+    this.openScreen('inside');
+    if (alone && this.speedBeforeMenu) this.setSpeed(1);
   }
   /** Out onto the street again. */
-  leaveRoom(): void {
-    if (this.screen === 'room') this.closeScreen();
+  comeOut(): void {
+    if (this.screen === 'inside') this.closeScreen();
   }
 
   /** My buildings' tab (M47): the player's models, or the Workshop. */
@@ -4024,7 +4024,7 @@ export class Game {
   frameLimit(now: number): number {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
     // (Nor in a room: its windows have a view of their own.)
-    if (this.screen === 'builder' || this.screen === 'room') return BEHIND_FPS;
+    if (this.screen === 'builder' || this.screen === 'inside') return BEHIND_FPS;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,

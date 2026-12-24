@@ -762,7 +762,16 @@ export const seat = piece({
   params: { c: skin('tomato', 'Frame'), pad: skin('lagoon', 'Lens') },
   build(o, m) {
     for (const s of SIDES) {
-      m.part(o.pad, (t) => egg(t, s * 0.72, 0.28, 0, 0.56, 0.2, 0.5, 18, 6), matt);
+      m.part(
+        o.pad,
+        (t) =>
+          warp(
+            t,
+            (q) => lathe(q, [p(0, 0.18), p(0.56, 0.2), p(0.56, 0.36), p(0.42, 0.45), p(0, 0.47)], 22),
+            (x, y, z) => v(s * 0.72 + x, y, z * 0.9),
+          ),
+        matt,
+      );
       m.part(
         o.c,
         (t) => {
@@ -800,12 +809,12 @@ const room: RoomRecipe = {
   w: 10.2,
   d: 6.4,
   h: 3.4,
-  floor: 'tiles',
+  floor: 'check',
   paper: 'plain',
   dim: 0.4,
   paint: {
     floor: 'snow',
-    floor2: 'mintice',
+    floor2: 'powder',
     wall: 'lagoon',
     wall2: 'lagoon',
     trim: 'navy',

@@ -798,8 +798,8 @@ const room: RoomRecipe = {
   paper: 'plain',
   dim: 0.35,
   paint: {
-    floor: 'honey',
-    floor2: 'larch',
+    floor: 'walnut',
+    floor2: 'cocoa',
     wall: 'periwinkle',
     wall2: 'blue',
     trim: 'gold',

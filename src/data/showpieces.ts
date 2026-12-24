@@ -44,4 +44,10 @@ export const SHOW = {
   looks: { 1: 2, 2: 2 } satisfies Record<Show, number>,
   /** How far apart (m) two of one character, or of one showpiece, stand at the least. */
   sight: { 1: 80, 2: 150 } satisfies Record<Show, number>,
+  /** A tower taller than this (m) is seen over the roofs from all over town: its like stand this much further off. */
+  tower: { over: 40, times: 4 },
 };
+
+/** From how far (m) another of a design would be one too many. */
+export const sightOf = (show: Show, tall: number): number =>
+  SHOW.sight[show] * (tall > SHOW.tower.over ? SHOW.tower.times : 1);

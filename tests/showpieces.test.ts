@@ -3,7 +3,7 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { reachable } from '../scripts/lib/zonedLots';
 import type { ClientWorld } from '../src/client/world';
 import { ZONED_DEFS } from '../src/data/buildings';
-import { LETTERED, SHOW, SHOWS } from '../src/data/showpieces';
+import { LETTERED, SHOW, SHOWS, sightOf } from '../src/data/showpieces';
 import { CELL } from '../src/data/zones';
 import { assets, VARIANTS } from '../src/render/assets/registry';
 import { appearance, handmade } from '../src/render/assets/handmade';
@@ -175,6 +175,25 @@ describe('a city of them', () => {
       const before = loud.filter((o) => o.id < b.id && apart(o, b) < SHOW.sight[design(o).show!]);
       const others = new Set(before.map((o) => design(o).id));
       if (others.size < 2) expect([...others]).not.toContain(design(b).id);
+    }
+  });
+
+  it('has one tower of letters to a skyline, however long the row of towers', () => {
+    const letters = known(zoned.find((r) => r.id === 'R203-2')!);
+    expect(letters.show).toBe(2);
+    // (Towers as tall as they are made: what is known of the others here is a house's height.)
+    handmade.set(designs.map((m) => (/^[RC]2/.test(m.id) ? { ...m, h: 60 } : m)));
+    try {
+      const towers = town(11, [`R203@${letters.w / CELL}x${letters.d / CELL}`, 'R003@1x2']);
+      const seen = new Looks(towers.world);
+      const abc = inOrder(towers.world).filter((b) => look(seen, b).design?.id === letters.id);
+      expect(abc.length).toBeGreaterThan(0);
+      for (const a of abc)
+        for (const b of abc) if (a.id < b.id) expect(apart(a, b)).toBeGreaterThanOrEqual(sightOf(2, 60));
+      expect(sightOf(2, 60)).toBeGreaterThan(SHOW.sight[2]);
+      expect(sightOf(2, 10)).toBe(SHOW.sight[2]);
+    } finally {
+      handmade.set(designs);
     }
   });
 

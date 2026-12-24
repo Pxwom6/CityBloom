@@ -31,7 +31,7 @@ export const still = piece({
   solid: 'round',
   params: {
     r: size('How big', 1.35, 0.7, 1.8, 0.05),
-    skin: skin('copper'),
+    skin: skin('sienna'),
     neck: size('Its neck goes', 2.2, 0.5, 5, 0.1),
   },
   build(o, m) {

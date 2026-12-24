@@ -4162,6 +4162,8 @@ export class Game {
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
     if (this.world.stats.war?.battle) return false;
+    // A town being painted takes a block a frame: at a still scene's pace a paint tried on would crawl over it.
+    if (this.renderer.buildings.paintwork.busy) return false;
     return this.renderer.controller.settled();
   }
 

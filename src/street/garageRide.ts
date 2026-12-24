@@ -41,6 +41,8 @@ export class Fittings {
   private readonly m = new Matrix4();
   /** Seconds since the horn, while its blue lights still go round. */
   private call: number | null = null;
+  /** They go round until somebody says otherwise: it is on its way to something (`OwnCar.beacons`). */
+  calling = false;
   private time = 0;
   private spun = 0;
   who: Figure | null = null;
@@ -94,13 +96,15 @@ export class Fittings {
   off(): void {
     this.glow.value.fill(0);
     this.call = null;
+    this.calling = false;
     this.who = null;
   }
 
   show(b: ToyCar, dt: number, still: boolean): void {
     const { tilt, group } = this;
     this.time += dt;
-    if (this.call !== null && (this.call += dt) > CALLED) this.call = null;
+    if (this.calling && this.call === null) this.honk();
+    if (this.call !== null && (this.call += dt) > CALLED && !this.calling) this.call = null;
     const { sway, on } = VEHICLES[this.kind];
     const lean = still ? 0 : -b.lean * sway;
     if (sway < 0) {

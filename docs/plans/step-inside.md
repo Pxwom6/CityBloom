@@ -186,6 +186,10 @@ car), motor boat, rowing boat. Each has one joke, in the shape itself.
 
 - **Drive one:** `new OwnCar('taxi', recipeOf('taxi').paint ?? theirColour)` and `host.board(car)`. `car.honk()` starts blue
   lights for six seconds where there are any.
+- **For a job:** `RIDES` (`jobs/vehicle.ts`) names `taxi`, `delivery`, `fire` and `police` with `VEHICLES[kind].colour`; "is it
+  the job's own already" goes by the model alone (one that was called has the same shape). Its sign, ladder and blue lights
+  are its own, so a hat is only for the parcel van's goods, at `ROOF.delivery`; `car.beacons(true)` keeps blue lights
+  going until `beacons(false)` or the driver gets out.
 - **Draw many (friends, a job's cars):** a `Fleet` (`fleet.ts`): `begin(night, time, soft)` each frame, then
   `add(kind, place, lift, { rolled, steer, call, braking, colour, empty, level })`. Two draw calls a kind near by, one far off.
 - **What it is:** `VEHICLES[kind]`: name for a button, road, rails or water, `voice` (its horn and motor by the names in

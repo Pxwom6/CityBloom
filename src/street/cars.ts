@@ -107,6 +107,11 @@ export class OwnCar {
     this.fit?.honk();
   }
 
+  /** On its way to a fire, or after somebody: its blue lights go round, horn or no horn, until told otherwise. */
+  beacons(on: boolean): void {
+    if (this.fit) this.fit.calling = on;
+  }
+
   /** May they get out here? Out on the water there is nowhere to. */
   lands(place: Place): boolean {
     if (!(this.body instanceof ToyBoat)) return true;

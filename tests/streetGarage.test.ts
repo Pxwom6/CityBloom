@@ -1,4 +1,4 @@
-import { Color, type BufferGeometry } from 'three';
+import { Color, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { VEHICLE_MODELS } from '../src/render/vehicles';
 import { LAMP } from '../src/street/chunky';
@@ -12,6 +12,7 @@ import {
   nextCalled,
   partsFor,
   recipeOf,
+  ROOF,
   VEHICLES,
   voiceOf,
   wholeOf,
@@ -208,6 +209,51 @@ describe('the garage', () => {
       car.dispose();
       who.dispose();
       expect(car.group.parent).toBeNull();
+    }
+  });
+
+  it('its blue lights go round for six seconds after the horn, or for as long as a job keeps them on', () => {
+    const car = new OwnCar('fire', VEHICLES.fire.colour);
+    const lamps = car.fit as unknown as { glow: { value: number[] } };
+    /** How brightly they shone at most in a second, after `s` seconds. */
+    const after = (s: number) => {
+      for (let t = 0; t < s; t += 0.1) car.show(0.1, false);
+      let most = 0;
+      for (let t = 0; t < 1; t += 0.1) {
+        car.show(0.1, false);
+        car.light({ night: 0, add: () => undefined } as never, false);
+        most = Math.max(most, lamps.glow.value[LAMP.blueA]!, lamps.glow.value[LAMP.blueB]!);
+      }
+      return most;
+    };
+    expect(after(0)).toBe(0);
+    car.honk();
+    expect(after(1)).toBeGreaterThan(1);
+    expect(after(8)).toBe(0);
+    car.beacons(true);
+    expect(after(1)).toBeGreaterThan(1);
+    expect(after(30)).toBeGreaterThan(1);
+    car.beacons(false);
+    expect(after(8)).toBe(0);
+    car.beacons(true);
+    car.show(0.1, false);
+    car.leave();
+    expect(after(1)).toBe(0);
+    car.dispose();
+  });
+
+  it('has room on its roof where it says so, in front of the giraffe', () => {
+    for (const [kind, [x, y]] of Object.entries(ROOF) as [keyof typeof VEHICLES, [number, number]][]) {
+      const body = new Mesh(partsFor(kind).body, new MeshBasicMaterial());
+      const down = new Vector3(0, -1, 0);
+      const highs = [-0.45, 0, 0.45].flatMap((dx) =>
+        [-0.45, 0, 0.45].map((z) => {
+          const ray = new Raycaster(new Vector3(x + dx, 9, z), down);
+          return ray.intersectObject(body)[0]!.point.y;
+        }),
+      );
+      expect(Math.max(...highs), kind).toBeLessThan(y + 0.03);
+      expect(Math.min(...highs), kind).toBeGreaterThan(y - 0.25);
     }
   });
 });

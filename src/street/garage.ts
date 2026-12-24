@@ -110,6 +110,11 @@ export interface Vehicle {
   legs?: number;
 }
 
+/** Where something can be put on a roof: how far along it, and how high (m). A parcel van's is in front of its giraffe. */
+export const ROOF: Partial<Record<GarageKind, readonly [number, number]>> = {
+  delivery: [0.2, 2.3],
+};
+
 const voice = (horn: Horn, pitch: number, engine: Engine | null): Voice => ({ horn, pitch, engine });
 
 export const VEHICLES: Record<GarageKind, Vehicle> = {

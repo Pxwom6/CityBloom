@@ -474,7 +474,7 @@ export const escalator = piece({
           shiny,
         );
         for (let i = 0; i < n; i++)
-          m.move({ k: 'ride', way: [run, rise, 0], every: 0.7 }, () => {
+          m.move({ k: 'ride', way: [run, rise, 0], every: 0.7, phase: 0 }, () => {
             m.part(
               'gunmetal',
               (t) => box(t, X(i), X(i) + run, Math.max(0, i * rise - 0.02), (i + 1) * rise - 0.01, -z, z),

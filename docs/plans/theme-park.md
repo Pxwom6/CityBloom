@@ -30,8 +30,10 @@ tricks.* In that order, each on its own is already a coaster that runs, so one c
    along with its two runs and the track is laid afresh at every move (about a millisecond), so it always shows what would be built.
    Hold two beads' run in the middle to add a corner; drop a bead on its neighbour to lose one.
 3. **Tap in the tricks.** Tap a run: the camera comes down beside it, so that height can be seen, and six cards as big
-   as a thumb come up: **Hill, Drop, Loop, Corkscrew, Brakes, Smooth**. Each says what it would do to the score (+0.8),
-   and one that doesn't fit is grey and says why. Two fat arrows on whatever is picked make it taller or lower by a metre.
+   as a thumb come up: **Hill, Drop, Loop, Corkscrew, Brakes, Smooth**. Nobody is asked for metres: a trick goes in as
+   large as fits there and still gets the train home, and where the stretch is full the hills on it make room (`withTrick`,
+   5 ms a card). Each says what it would do to the score (+1.1), and one that can't go there is grey and says why. Two fat
+   arrows on whatever is picked make it taller or lower by a metre.
 4. **Build it.** A card at the side shows the name, the score, the biggest drop, the top speed and the price all along;
    its button is *Build $75,000*, and when something is wrong it is grey, with the one thing to mend in words.
 
@@ -171,17 +173,21 @@ The hourly sums are a few dozen multiplications.
 | | |
 | --- | --- |
 | `src/sim/park/track.ts` | Nine pieces joined end to end; the line through the air; the train's speed from its height, with friction; the push its riders feel; twelve things that can be wrong, each in words; the score |
-| `src/sim/park/ring.ts` | The ring, laid in pieces; one from a stranger brought into range; one from a drawn line |
+| `src/sim/park/ring.ts` | The ring, laid in pieces; one from a stranger brought into range; one from a drawn line; a trick tapped on to a run |
 | `src/data/park.ts` | Three ready-made coasters, and what the park's things may cost to draw |
 | `src/models/kit/parkToys.ts`, `shelves/park.ts`, `shelves/parkFair.ts`, `parkPieces.ts` | The park's shelf of the kit: 13 pieces, all with settings. Kept apart: the city's buildings, the first download and the building maker know nothing of it |
 | `src/models/recipes/park/` | 14 recipes, 3 to 5 lines each |
 | `src/models/park/` | Colours; a coaster drawn along any track, steel or wooden; its three trains; the three looks |
 | `src/render/parkTrain.ts` | A train on its track, arms and all, and the front seat's camera |
 | `tests/park/`, and the `park` section of the cross-browser test | |
-| `scripts/dev/parkshot.mjs`, `coastershot.mjs`, `scripts/dev/park/` | The pictures, in the game's own light |
+| `scripts/dev/parkshot.mjs` (rides), `coastershot.mjs`, `linesshot.mjs` (lines and what becomes of them), `parkscene.mjs` (a whole park, and its cost), `thumbsketch.mjs` (the three thumb steps), `scripts/dev/park/` | The pictures, in the game's own light, on port 4270 |
+
+Pictures are in `docs/screenshots/theme-park/`: `rides.jpg`, `coasters-day.jpg`, `coasters-night.jpg`, `front-seat.jpg` (an
+iPhone's size), `lines.jpg`, `thumb.jpg`, `park-day.jpg`, `park-night.jpg`.
 
 **The three:** _The Hungry Caterpillar_ (gentle), _Grandad's Dipper_ (wooden, exciting) and _The Mighty Noodle_ (wild:
-two loops and a dive under its own first climb).
+two loops and a dive under its own first climb). They were found by trying some thousands of small changes to a sketch and
+keeping what scored best without wobbling.
 
 ### Decided on the way
 
@@ -195,7 +201,7 @@ two loops and a dive under its own first climb).
 - **Brakes are strong** (a bit over a weight, as no real ride's are): eight metres stop anything a drawn line can make. With
   gentler ones half the lines drawn "came home too fast", which is no mistake a player could see coming.
 - **A line is read four ways, closely to freely,** and dressed in some fifty for each; the best that runs is kept. An oval
-  the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (15 to 160 ms, in a worker).
+  the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (30 to 450 ms on this Mac while it was busy, so in a worker).
 - **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
 - **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
@@ -210,14 +216,13 @@ Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/pa
 | Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,180, 1,948, 1,483, 1,752 | 410, 154, 112, 164 |
 | Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,314, 817, 978, 700 | 254, 208, 176, 118 |
 | Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 312, 718, 290 to 540, 46 | 0, 156, 70 to 160, 0 |
-| The Hungry Caterpillar, 170 m | @cat |
-| Grandad's Dipper, 505 m | @dip |
-| The Mighty Noodle, 634 m | @noo |
+| The Hungry Caterpillar, 170 m | 6,103 | 1,999 | 242 |
+| Grandad's Dipper, 505 m | 18,854 | 4,548 | 443 |
+| The Mighty Noodle, 634 m | 16,719 | 4,901 | 568 |
 | A train of five cars with ten people | 2,400 to 3,700 | 960 | none |
 
 Rides and coasters are drawn as the city's buildings are, many to a call, so they add triangles and hardly any calls. A train
-is @calls calls of its own (front, middle and back car, their lamps, and the arms): one mesh for all of it is the first
-thing to save if a park is dear on a phone, and far away its cars are a third as many triangles.
+is one mesh for its cars, people and arms, and one for its lamps; far away its cars are a third as many triangles.
 
 **A whole park** (three coasters, eight rides, three stalls, gate, queues, benches) against the same field without it:
 

@@ -21,7 +21,7 @@ export const LINES: Record<string, { name: string; line: P2[] }> = {
       const a = t + 0.5;
       return [
         62 * Math.sin(a) ** 3,
-        -4 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) - 8,
+        3.4 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) + 8,
       ];
     }),
   },

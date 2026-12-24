@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PARK_BUDGETS, READY_COASTERS } from '../../src/data/park';
 import type { BakedModel } from '../../src/models/baked';
@@ -9,7 +9,7 @@ import { PARK_PIECES } from '../../src/models/kit/parkPieces';
 import { Maker, type Param, type Piece } from '../../src/models/kit/piece';
 import { PIECES } from '../../src/models/kit/pieces';
 import { readRecipe, readSettings, type Recipe, type Setting } from '../../src/models/kit/recipe';
-import { coasterModel, coasterParts } from '../../src/models/park/coaster';
+import { bestSpot, coasterModel, coasterParts } from '../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../src/models/park/looks';
 import { ARMS, trainShapes } from '../../src/models/park/train';
 import { readTurn } from '../../src/models/turns';
@@ -296,10 +296,9 @@ describe('a coaster drawn along its track', () => {
         if (kind !== 'front') expect(Math.min(...z)).toBeGreaterThan(-1.36);
         if (kind !== 'back') expect(Math.max(...z)).toBeLessThan(1.36);
       }
-      // Made about the shoulder, forward and down: turned by `ARMS.up` they are over the riders' heads.
+      // Made about the shoulder, forward and down on the bar.
       const hand = Math.min(...Array.from({ length: t.arms.at.length / 3 }, (_, i) => t.arms.at[i * 3 + 2]!));
       expect(hand).toBeLessThan(-0.4);
-      expect(ARMS.y + Math.sin(ARMS.up) * -hand).toBeGreaterThan(1.5);
     }
   });
 });
@@ -332,6 +331,39 @@ describe('a train by the city’s clock', () => {
     expect(at(WAIT + 20)).not.toBeNull();
     for (let t = all + 1; t < all * 3; t += 5) expect(at(t), `${t}`).toBeNull();
     expect(at(Math.ceil(all * 3 + WAIT + 5))).toBeGreaterThan(3);
+  });
+
+  it('has hands on the bar on the flat, and in the air over the riders’ heads going down', () => {
+    const best = bestSpot(track, ride);
+    const train = new ParkTrain(track, ride, 'dipper');
+    const mesh = train.group.children[0] as SkinnedMesh;
+    const index = mesh.geometry.getAttribute('skinIndex');
+    /** How high over its own car's rails everything of a bone goes, and how far forward. */
+    const reach = (s: number, bone: number) => {
+      train.update(s);
+      mesh.skeleton.update();
+      const car = train.bones[bone % TRAIN.cars]!.matrixWorld.clone().invert();
+      const p = new Vector3();
+      let [high, ahead] = [0, 0];
+      for (let i = 0; i < index.count; i++) {
+        if (index.getX(i) !== bone) continue;
+        mesh.getVertexPosition(i, p).applyMatrix4(car);
+        high = Math.max(high, p.y);
+        ahead = Math.max(ahead, -p.z);
+      }
+      return { high, ahead };
+    };
+    const station = track.plan.pieces.findIndex((q) => q.p === 'station');
+    const flat = track.s[track.piece.indexOf(station)]! + 8;
+    const row = TRAIN.cars + 2;
+    // A rider's hair ends 1.8 m over the rails.
+    expect(reach(flat, row).high).toBeLessThan(1.4);
+    expect(reach(flat, row).ahead).toBeGreaterThan(0.25);
+    expect(reach(best, row).high).toBeGreaterThan(2.1);
+    // Nobody waves into the eyes of whoever looks out of the front seat.
+    train.seated = true;
+    expect(reach(best, TRAIN.cars).high).toBeLessThan(ARMS.y + 0.1);
+    expect(reach(best, row).high).toBeGreaterThan(2.1);
   });
 
   it('has every car on the rails, the front one ahead, and each rider’s arms at their shoulders', () => {

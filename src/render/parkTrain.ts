@@ -24,7 +24,7 @@ import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/par
  * Where the camera sits at the front: over the rails (higher behind the caterpillar's big head), back from the front
  * car's middle, and how far ahead it looks (m).
  */
-export const FRONT = { up: { caterpillar: 2.3, dipper: 1.72, noodle: 1.8 }, back: -0.15, ahead: 9 } as const;
+export const FRONT = { up: { caterpillar: 2.75, dipper: 1.72, noodle: 1.8 }, back: -0.15, ahead: 9 } as const;
 
 const KINDS: readonly CarKind[] = Array.from({ length: TRAIN.cars }, (_, i) =>
   i === 0 ? 'front' : i === TRAIN.cars - 1 ? 'back' : 'middle',
@@ -85,6 +85,7 @@ const RIGHT = new Vector3();
 const UP = new Vector3();
 const WAY = new Vector3();
 const AT = new Vector3();
+const STRETCH = new Vector3();
 
 /** A place on the track as a matrix: x to the rider's right, y up, −z the way it goes. */
 export function carMatrix(track: Track, s: number, out: Matrix4): Matrix4 {
@@ -173,7 +174,11 @@ export class ParkTrain {
       const a = up * (ARMS.up + Math.sin(time * 9 + i * 2.1) * 0.13);
       const arms = this.bones[KINDS.length + i]!.matrixWorld;
       if (!i && this.seated) arms.makeScale(0, 0, 0);
-      else arms.makeRotationX(a).setPosition(0, ARMS.y, ARMS.z);
+      else {
+        // (Toy arms: short enough for the bar, and as long as it takes to wave over a head.)
+        arms.makeRotationX(a).scale(STRETCH.set(1, 1, 1 + up * (ARMS.reach - 1)));
+        arms.setPosition(0, ARMS.y, ARMS.z);
+      }
       arms.premultiply(car);
     }
   }

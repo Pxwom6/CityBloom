@@ -30,6 +30,7 @@ const VIEWS = {
   sky: { yaw: 0.62, pitch: 0.3, far: 1.5, hour: 13, lod: 'sky' },
   small: { yaw: 0.6, pitch: 0.7, at: 160, hour: 13 },
 };
+const FOV = 34;
 /** The camera's own lean at a distance (src/render/camera.ts), which `tilt` is added to. */
 const lean = (d) => {
   const t = Math.min(1, Math.max(0, (d - 25) / (2600 - 25)));
@@ -39,7 +40,7 @@ const lean = (d) => {
 const { page, browser, all, close } = await open({
   port: Number(flag('port', '4270')),
   width: W,
-  height: Math.round(H * 1.3),
+  height: H,
 });
 try {
   const list = all.filter((r) =>
@@ -69,25 +70,33 @@ try {
           'park-icecream': 8.5,
           'park-balloons': 7.5,
         }[r.id] ?? Math.min(r.w, 8);
-      const reach = Math.max(Math.hypot(r.w, r.d) * 0.62, tall * 1.02);
+      // A ball round all of it, and the camera so far off that the ball fills the picture.
+      const reach = Math.hypot(Math.hypot(r.w, r.d) * 0.4, tall * 0.52);
       for (const v of views.filter((x) => VIEWS[x].hour === hour)) {
         const o = VIEWS[v];
-        const distance = o.at ?? reach * o.far + 8;
+        const distance = o.at ?? ((reach * 1.04) / Math.sin((FOV / 360) * Math.PI)) * (o.far / 1.5);
         await page.evaluate(
-          async ({ at, o, distance, tilt }) => {
+          async ({ at, o, distance, tilt, tall, fov }) => {
             const g = window.__game;
-            g.setLod(o.lod ?? null);
+            g.setLod(o.lod ?? 'near');
             g.setCamera({ x: at.x, z: at.z, distance, yaw: o.yaw, tilt });
+            const y = (await window.__stage.ground(at.x, at.z)) + tall * 0.48;
+            const flat = Math.cos(o.pitch) * distance;
+            await window.__stage.look({
+              eye: [
+                at.x + Math.sin(o.yaw) * flat,
+                y + Math.sin(o.pitch) * distance,
+                at.z + Math.cos(o.yaw) * flat,
+              ],
+              at: [at.x, y, at.z],
+              fov,
+            });
             await g.waitFrames(10);
           },
-          { at, o, distance, tilt: o.pitch - lean(distance) },
+          { at, o, distance, tilt: o.pitch - lean(distance), tall, fov: FOV },
         );
         await page.waitForTimeout(Number(flag('run', '0')) * 1000);
-        // The camera looks at its foot: keep more of the picture above that than below.
-        await page.screenshot({
-          path: `${out}/${r.id}-${v}.png`,
-          clip: { x: 0, y: H * 0.02, width: W, height: H },
-        });
+        await page.screenshot({ path: `${out}/${r.id}-${v}.png` });
       }
     }
   }

@@ -15,9 +15,10 @@ const { page, browser, close } = await open({ port: Number(flag('port', '4270'))
 const CSS = `
   #sketch { position: fixed; inset: 0; z-index: 99; font-family: var(--font-display); color: var(--color-text); }
   #sketch svg.lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #sketch .hint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 9px 20px; border-radius: 99px;
+  #sketch .say { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 9px 20px; border-radius: 99px;
     background: var(--color-surface-strong); box-shadow: var(--shadow-md); font-weight: 700; font-size: 17px; white-space: nowrap; }
   #sketch .row { position: absolute; bottom: 27px; left: 59px; display: flex; gap: 8px; }
+  #sketch .row.up { flex-direction: column; }
   #sketch .pill { min-width: 92px; height: 48px; display: grid; place-items: center; border-radius: 99px; padding: 0 16px;
     background: var(--color-surface-strong); box-shadow: var(--shadow-md); font-weight: 700; font-size: 17px; }
   #sketch .pill.on { background: var(--color-accent-strong); color: #fff; }
@@ -33,7 +34,7 @@ const CSS = `
     box-shadow: var(--shadow-md); display: grid; place-items: center; align-content: center; gap: 1px; font-weight: 700; font-size: 14px; }
   #sketch .trick svg { width: 40px; height: 30px; fill: none; stroke: var(--color-accent-strong); stroke-width: 4;
     stroke-linecap: round; stroke-linejoin: round; }
-  #sketch .trick i { font-style: normal; color: #1d7541; font-size: 14px; }
+  #sketch .trick i { font-style: normal; color: var(--color-text-muted); font-size: 14px; } #sketch .trick i.good { color: #1d7541; }
   #sketch .trick.no { opacity: 0.55; } #sketch .trick.no svg { stroke: #7b858f; } #sketch .trick.no i { color: var(--color-text-muted); }
   #sketch .arrows { position: absolute; right: 59px; bottom: 27px; display: grid; gap: 8px; }
   #sketch .arrows div { width: 60px; height: 56px; border-radius: 18px; background: var(--color-surface-strong); box-shadow: var(--shadow-md);
@@ -48,9 +49,11 @@ const ART = {
 };
 const finger = ([x, y]) =>
   `<circle cx="${x}" cy="${y}" r="30" fill="#fff" fill-opacity="0.35"/><circle cx="${x}" cy="${y}" r="21" fill="#fff" fill-opacity="0.75" stroke="#24303c" stroke-opacity="0.35" stroke-width="2"/>`; // prettier-ignore
+const worth = (g) =>
+  g === null ? 'no room' : Math.abs(g) < 0.05 ? 'the same' : `${g < 0 ? '−' : '+'}${Math.abs(g).toFixed(1)}`;
 const path = (at) => `M${at.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}`;
 const pills = (on) =>
-  `<div class="row">${['Gentle', 'Classic', 'Wild'].map((t) => `<div class="pill${t === on ? ' on' : ''}">${t}</div>`).join('')}</div>`; // prettier-ignore
+  `<div class="row up">${['Gentle', 'Classic', 'Wild'].map((t) => `<div class="pill${t === on ? ' on' : ''}">${t}</div>`).join('')}</div>`; // prettier-ignore
 const cardOf = (name, f, b) => `<div class="card"><b>${name}</b>
   <div class="score">${f.score.toFixed(1)} <small>${b.word}</small></div>
   <div class="facts">${f.drop} m drop · ${f.speed} km/h<br>${f.length} m long</div>
@@ -88,7 +91,8 @@ try {
         const { x, z } = (window.__at ??= { x: 1068, z: 968 });
         const y = await st.ground(x, z);
         g.setCamera({ x, z, distance: 200, yaw: 0, tilt: 0 });
-        await st.look({ eye: [x, y + 148, z + 40], at: [x, y, z], fov: 45 });
+        // (Between the words on the left and the card on the right, and clear of the line of words above.)
+        await st.look({ eye: [x + 9, y + 158, z + 32], at: [x + 9, y, z - 7], fov: 45 });
         await g.waitFrames(16);
         return { x, z };
       },
@@ -101,7 +105,7 @@ try {
   const drawn = await spots(c, line.slice(0, 73).map(([x, z]) => [x, 0, z])); // prettier-ignore
   await put(`<svg class="lines"><path d="${path(drawn)}" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
       <circle cx="${drawn[0][0]}" cy="${drawn[0][1]}" r="25" fill="#f2b21d" stroke="#fff" stroke-width="6"/>${finger(drawn[72])}</svg>
-    <div class="hint">Draw a loop, and end where you began</div>${pills('Classic')}`);
+    <div class="say">Draw a loop, and end where you began</div>${pills('Classic')}`);
   await page.screenshot({ path: `${out}/1-draw.png` });
 
   // 2. What it became, with a bead at each corner.
@@ -111,7 +115,7 @@ try {
   const beads = await spots(c, b.corners.map(([x, , z]) => [x, 1, z])); // prettier-ignore
   const held = beads.reduce((a, p, i) => (p[0] < beads[a][0] ? i : a), 0);
   await put(`<svg class="lines">${beads.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="${i === held ? '#2f86c9' : '#fff'}" stroke="${i === held ? '#fff' : '#2f86c9'}" stroke-width="5"/>`).join('')}${finger(beads[held])}</svg>
-    <div class="hint">Pull a dot to bend it</div>${pills('Classic')}${cardOf('The Hasty Heart', f, b)}`);
+    <div class="say">Pull a dot to bend it</div>${pills('Classic')}${cardOf('The Hasty Heart', f, b)}`);
   await page.screenshot({ path: `${out}/2-bend.png` });
 
   // 3. Beside one run, with what can be put on it: the emptiest long one.
@@ -145,8 +149,8 @@ try {
     },
     { c, p, q },
   );
-  await put(`<div class="hint">Tap one to put it here</div>
-    <div class="row">${tricks.map((t) => `<div class="trick${t.gain === null ? ' no' : ''}"><svg viewBox="0 0 40 32"><path d="${ART[t.trick]}"/></svg>${t.trick[0].toUpperCase()}${t.trick.slice(1)}<i>${t.gain === null ? 'no room' : `${t.gain < 0 ? '−' : '+'}${Math.abs(t.gain).toFixed(1)}`}</i></div>`).join('')}</div>
+  await put(`<div class="say">Tap one to put it here</div>
+    <div class="row">${tricks.map((t) => `<div class="trick${t.gain === null ? ' no' : ''}"><svg viewBox="0 0 40 32"><path d="${ART[t.trick]}"/></svg>${t.trick[0].toUpperCase()}${t.trick.slice(1)}<i${t.gain > 0.05 ? ' class="good"' : ''}>${worth(t.gain)}</i></div>`).join('')}</div>
     <div class="arrows"><div>▲</div><div>▼</div></div>`);
   await page.screenshot({ path: `${out}/3-tricks.png` });
   console.log(JSON.stringify({ run, tricks, price: b.price, f }));

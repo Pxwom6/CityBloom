@@ -16,10 +16,10 @@ try {
   const pictures = [];
   for (const { id, name, line } of await page.evaluate(() => window.__stage.lines())) {
     // Seen from above with the road at the bottom, as the thumb sees it.
-    const at = line.map(([x, z]) => [450 - x * 5.2, 280 - z * 5.2]);
+    const at = line.map(([x, z]) => [450 - x * 3.7, 280 - z * 3.7]);
     const flat = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
     await flat.setContent(`<style>body{margin:0}</style><svg width="${width}" height="${height}" style="background:#8fc46f">
-      <path d="M${at.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="#fff" stroke-width="16"
+      <path d="M${at.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}" fill="none" stroke="#fff" stroke-width="13"
         stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="${at[0][0]}" cy="${at[0][1]}" r="26" fill="#f2b21d" stroke="#fff" stroke-width="7"/></svg>`);
     await flat.screenshot({ path: `${out}/${id}.png` });
@@ -37,7 +37,7 @@ try {
           await st.board(r.id, c.x, c.z);
           const y = await st.ground(c.x, c.z);
           g.setCamera({ x: c.x, z: c.z, distance: 200, yaw: 0.4, tilt: 0 });
-          await st.look({ eye: [c.x, y + 104, c.z + 112], at: [c.x, y + 4, c.z + 4], fov: 44 });
+          await st.look({ eye: [c.x, y + 92, c.z + 98], at: [c.x, y + 4, c.z + 8], fov: 44 });
           await g.waitFrames(14);
         },
         { r },

@@ -6,6 +6,7 @@ import { ball, folk, put, rod, SHIRTS, solid } from '../kit/parkToys';
 import { Maker, type KitPart } from '../kit/piece';
 import { colourOf, finish } from '../kit/recipe';
 import { sin } from '../maths';
+import { TRI_FAR, TRI_NEAR } from '../baked';
 import type { Role } from '../roles';
 import { FAIR } from './colours';
 
@@ -18,8 +19,8 @@ import { FAIR } from './colours';
 export type TrainLook = 'caterpillar' | 'dipper' | 'noodle';
 export type CarKind = 'front' | 'middle' | 'back';
 
-/** Where the arms turn, about the axle across the car (m), and how far for hands in the air (radians). */
-export const ARMS = { y: 1.17, z: 0.24, up: 2.15 } as const;
+/** Where the arms turn, about the axle across the car (m); for hands in the air, how far (radians) and how much longer. */
+export const ARMS = { y: 1.17, z: 0.24, up: 1.52, reach: 2 } as const;
 const SEAT = { y: 0.62, z: 0.3, x: 0.37 } as const;
 
 /** What each train wears over the park's colours. */
@@ -172,9 +173,10 @@ function arms(seed: number): KitPart[] {
   for (const [i, s] of [-1, 1].entries())
     m.part('rider_arm', (seed + i) % 3 === 1 ? 'metal' : 'wood', (t) => {
       for (const k of [-1, 1]) {
-        const hand: V3 = [s * SEAT.x + k * 0.21, -0.06, -0.52];
-        rod(t, [s * SEAT.x + k * 0.27, 0, 0], hand, 0.075, 4, 0.065);
-        ball(t, hand, 0.1, 5);
+        // (Each other's elbows don't cross: the outer hand reaches wider.)
+        const hand: V3 = [s * SEAT.x + k * (k === s ? 0.32 : 0.24), -0.06, -0.52];
+        rod(t, [s * SEAT.x + k * 0.27, 0, 0], hand, 0.075, 4, 0.07);
+        ball(t, hand, 0.12, 5);
       }
     });
   return finish(m);
@@ -228,7 +230,12 @@ export function trainShapes(look: TrainLook): TrainShapes {
   const paint = TRAIN_PAINT[look];
   const one = (kind: CarKind, seed: number) => {
     const parts = build(look, kind, seed);
-    return { near: coloured(parts, paint), far: coloured(parts, paint, (p) => PLAIN.has(p.name)) };
+    const on = (level: number) => (p: KitPart) => ((p.on ?? level) & level) !== 0;
+    const far = on(TRI_FAR);
+    return {
+      near: coloured(parts, paint, on(TRI_NEAR)),
+      far: coloured(parts, paint, (p) => far(p) && PLAIN.has(p.name)),
+    };
   };
   return {
     look,

@@ -1,4 +1,5 @@
 import { cos, hypot, sin } from '../maths';
+import { TRI_NEAR } from '../baked';
 import type { Role } from '../roles';
 import { drawn, nearer } from './drawing';
 import { box, cap, lathe, loft, quad, rect, tri, volume6, type P2, type Tris, type V3 } from './geometry';
@@ -214,15 +215,19 @@ export interface Folk {
   k?: number;
 }
 
-/** Toy people, close up only, all the parts of a colour in one. */
+/**
+ * Toy people, all the parts of a colour in one: whole close up, a body and a head as two dabs of colour from afar (never
+ * a shirt without its head), and nobody on the skyline.
+ */
 export function folk(m: Maker, list: readonly Folk[]): void {
-  const parts = new Map<string, Tris>();
-  const into = (name: string, role: Role): Tris => {
+  const parts = new Map<string, { near: Tris; far: Tris }>();
+  const of = (name: string, role: Role) => {
     const key = `${name}|${role}`;
     let t = parts.get(key);
-    if (!t) parts.set(key, (t = []));
+    if (!t) parts.set(key, (t = { near: [], far: [] }));
     return t;
   };
+  const into = (name: string, role: Role): Tris => of(name, role).near;
   for (const [i, f] of list.entries()) {
     const skin = f.skin ?? (i % 3 === 1 ? 'metal' : 'wood');
     const hair = f.hair && f.hair !== skin ? f.hair : skin === 'metal' ? 'door' : 'metal';
@@ -269,10 +274,27 @@ export function folk(m: Maker, list: readonly Folk[]): void {
         0.02,
       ),
     );
+    place(of('rider_shirt', f.shirt).far, (t) => {
+      const ring = (w: number, d: number, h: number): V3[] => rect(w, d).map(([x, z]) => [x, h, z]);
+      solid(t, [ring(0.4, 0.28, 0), ring(0.52, 0.32, y + 0.6)], [0, -1, 0], [0, 1, 0]);
+    });
+    place(of('rider_hair', hair).far, (t) =>
+      lathe(
+        t,
+        [
+          [0, y + 0.58],
+          [0.28, y + 0.86],
+          [0, y + 1.18],
+        ],
+        5,
+      ),
+    );
   }
-  for (const [key, tris] of parts) {
+  for (const [key, { near, far }] of parts) {
     const [name, role] = key.split('|') as [string, Role];
-    drawn(m, name, role, (t) => void t.push(...tris), undefined, null);
+    const as = (tris: Tris) => (t: Tris) => void t.push(...tris);
+    if (far.length || !m.levels) drawn(m, name, role, as(near), as(far), null);
+    else m.only(TRI_NEAR, () => m.part(name, role, as(near)));
   }
 }
 

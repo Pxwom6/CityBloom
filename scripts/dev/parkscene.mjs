@@ -56,8 +56,16 @@ try {
   const mid = { x: 1000, z: 1000 };
   const stats = () => page.evaluate(async () => {
     const g = window.__game;
-    await g.waitFrames(12);
-    const { calls, triangles } = (await g.getState()).renderStats;
+    // (What is near and far is sorted out over some frames: once it has stopped changing.)
+    let was = '';
+    for (let i = 0, same = 0; i < 40 && same < 4; i++) {
+      await g.waitFrames(6);
+      await new Promise((r) => setTimeout(r, 120));
+      const { calls, triangles } = (await g.getState()).renderStats;
+      same = was === `${calls} ${triangles}` ? same + 1 : 0;
+      was = `${calls} ${triangles}`;
+    }
+    const [calls, triangles] = was.split(' ').map(Number);
     return { calls, triangles };
   }); // prettier-ignore
   const look = (v) =>

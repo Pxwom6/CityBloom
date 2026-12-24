@@ -508,7 +508,7 @@ export const pod = piece({
               const at = (i: number, j: number): V3 => {
                 const a = -0.42 + (i / n) * (Math.PI + 0.84);
                 const y = 0.26 + (j / k) * 0.86;
-                const w = r * Math.sqrt(Math.max(0, 1 - Math.pow((j / k - 0.42) / 0.62, 2)));
+                const w = r * Math.sqrt(Math.max(0, 1 - ((j / k - 0.42) / 0.62) * ((j / k - 0.42) / 0.62)));
                 return [cos(a) * w, y, 0.02 + sin(a) * w];
               };
               for (let i = 0; i < n; i++)

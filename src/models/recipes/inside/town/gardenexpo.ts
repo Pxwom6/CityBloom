@@ -56,7 +56,7 @@ export const petals = piece({
       const n = 10;
       const at = (i: number, j: number): V3 => {
         const u = i / n;
-        const top = u > 0.66 ? Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.66) / 0.34, 2))) : 1;
+        const top = u > 0.66 ? Math.sqrt(Math.max(0, 1 - ((u - 0.66) / 0.34) * ((u - 0.66) / 0.34))) : 1;
         const s = j / 3 - 1;
         // Cupped, with a crease up the middle.
         const cup = (1 - s * s) * 0.07 - (j === 3 ? 0.035 : 0);
@@ -97,7 +97,7 @@ export const bath = piece({
         const u = j / 5;
         const out =
           rr * (0.55 + 0.45 * sin(Math.min(1, u * 1.25) * 1.57)) + (u > 0.8 ? curl * (u - 0.8) * 5 : 0);
-        const top = h * (1 - 0.55 * Math.pow(Math.abs(s) * 2, 2.4));
+        const top = h * (1 - 0.55 * 4 * s * s * Math.sqrt(Math.abs(s) * 2));
         return [cos(b) * out, 0.06 + u * top - (u > 0.9 ? curl * 0.3 : 0), sin(b) * out];
       };
       for (let i = 0; i < n; i++)

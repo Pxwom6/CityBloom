@@ -882,7 +882,7 @@ export const hammock = piece({
         const at = (i: number, j: number): V3 => {
           const u = i / n - 0.5;
           const s = (j / 4 - 0.5) * 2;
-          const wide = 0.42 * (1 - Math.pow(Math.abs(u) * 2, 3));
+          const wide = 0.42 * (1 - Math.abs(u * u * u) * 8);
           return [u * (o.w - 0.72), 0.62 + u * u * 2.2 + s * s * 0.17 * (1 - Math.abs(u)), s * wide];
         };
         for (const c of [0, 1])

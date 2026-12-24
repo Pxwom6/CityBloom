@@ -117,10 +117,6 @@ export function pie(
     );
 }
 
-/** A flat four-sided patch on the floor. */
-export const patch = (t: Tris, x0: number, x1: number, z0: number, z1: number, y: number): void =>
-  facing(t, [v(x0, y, z0), v(x1, y, z0), v(x1, y, z1), v(x0, y, z1)], [0, 1, 0]);
-
 /** An outline [x, z] lying on the floor, looking up; fanned from `from`, so it may be a star or a heart. */
 export function lay(t: Tris, q: readonly P2[], y: number, from: P2 = [0, 0]): void {
   for (let i = 0; i < q.length; i++) {
@@ -369,36 +365,6 @@ export function bow(m: RoomMaker, c: string, s: number, tails = 0.7): void {
   m.part(`${c}+`, (t) => soft(t, -0.08 * s, 0.08 * s, -0.07 * s, 0.09 * s, -0.15 * s, 0, 0.03 * s), {
     gloss: 0.7,
   });
-}
-
-/** Two eyes, looking along −z: whites and pupils, `gap` from the middle. `lid`: a colour to half close them with. */
-export function eyes(
-  m: RoomMaker,
-  x: number,
-  y: number,
-  z: number,
-  gap: number,
-  r: number,
-  lid?: string,
-): void {
-  m.part(
-    'snow',
-    (t) => {
-      for (const s of [-1, 1]) ball(t, x + s * gap, y, z, r, 1.1, 9, 5);
-    },
-    shiny,
-  );
-  m.part(
-    'ink',
-    (t) => {
-      for (const s of [-1, 1]) ball(t, x + s * gap * 0.94, y - r * 0.08, z - r * 0.62, r * 0.5, 1.15, 7, 4);
-    },
-    shiny,
-  );
-  if (lid)
-    m.part(lid, (t) => {
-      for (const s of [-1, 1]) ball(t, x + s * gap, y + r * 0.42, z - r * 0.05, r * 1.06, 0.8, 9, 5);
-    });
 }
 
 export interface Folk {

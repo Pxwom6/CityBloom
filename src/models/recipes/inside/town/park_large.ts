@@ -1262,9 +1262,9 @@ export const upturned = piece({
     const n = 12;
     const at = (i: number, j: number): V3 => {
       const u = (i / n) * 2 - 1;
-      const wide = 0.46 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 2.6)));
+      const wide = 0.46 * Math.sqrt(Math.max(0, 1 - u * u * Math.sqrt(Math.abs(u))));
       const a = (j / 8) * Math.PI;
-      return [u * k, 0.59 + Math.pow(sin(a), 0.6) * (0.4 - 0.12 * u * u), cos(a) * wide];
+      return [u * k, 0.59 + Math.sqrt(Math.max(0, sin(a))) * (0.4 - 0.12 * u * u), cos(a) * wide];
     };
     // Half done: the old colour one end, the new one the other.
     for (const half of [0, 1])

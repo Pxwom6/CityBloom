@@ -12,13 +12,12 @@ import {
   lathe,
   p,
   pipe,
-  round,
   sin,
   soft,
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { appears, bow, disc, during, flat, folk, lit, matt, satin, shiny, smile, TAU } from './_towers';
+import { appears, bow, during, flat, folk, lit, matt, satin, shiny, smile, TAU } from './_towers';
 
 /** The comb-topped tower: a salon for wigs, poodles and one lion. The sheep is sweeping up himself. */
 

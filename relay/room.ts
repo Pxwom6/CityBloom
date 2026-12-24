@@ -1046,6 +1046,11 @@ export class Room {
       }
     }
     if (w) {
+      // Asked again, and nobody has begun to answer: whoever has it may have been busy, or not had it yet.
+      if (w.waiting.has(player) && w.from === null && now - w.at > MODEL_LIMITS.repeatMs) {
+        w.at = now;
+        this.broadcast({ t: 'mneed', from: player, hash }, player);
+      }
       w.waiting.add(player);
       return;
     }

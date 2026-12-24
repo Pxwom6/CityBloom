@@ -110,6 +110,8 @@ export const MODEL_LIMITS = {
   roomCharsPerMinute: 12_000_000,
   /** An ask nobody answers, or a transfer that stops, is forgotten after this long (ms). */
   staleMs: 30_000,
+  /** Asked again by a player still waiting for it after this long (ms), the others are asked again too. */
+  repeatMs: 5_000,
 } as const;
 /** A model's hash (M46): the first 16 hex digits of its SHA-256. */
 const MODEL_HASH = /^[0-9a-f]{16}$/;

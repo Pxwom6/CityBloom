@@ -110,6 +110,59 @@ describe('a save’s card', () => {
   });
 });
 
+describe('a city file brought in, whose head says anything', () => {
+  /** A good city's file, its head as the test would have it. */
+  const file = (meta: object, more: object = {}) => ({
+    ...base,
+    ...more,
+    meta: { title: 'Citybloom', ...meta } as unknown as SaveMeta,
+  });
+  const whole = { cityName: 'Good', population: 1610, tick: 11_520, savedAt: '2026-12-20T00:00:00.000Z' };
+  /** What the menu and the list of saves ask of each save they show. */
+  const shows = (s: Awaited<ReturnType<typeof saves.listSlots>>[number]) =>
+    `${s.label} | ${s.cityName} | ${s.population.toLocaleString('en-US')}`;
+
+  it('is listed among the others: the main menu was gone on every visit after', async () => {
+    await saves.writeSlot('s1', file(whole), 'Good');
+    // Nothing at all, and everything of the wrong kind.
+    await saves.writeSlot('s2', file({}));
+    const odd = { cityName: 7, population: '12', tick: -4, savedAt: 9, city: {}, challenge: { week: 'x' } };
+    await saves.writeSlot('s3', file(odd), 'Odd');
+    const all = await saves.listSlots();
+    expect(all.map(shows).sort()).toEqual(['City | City | 0', 'Good | Good | 1,610', 'Odd | City | 0']);
+    expect(all[0]).toMatchObject({ slot: 's1', tick: 11_520 });
+    expect(all.map((s) => s.challenge ?? s.city)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('kept before this, it is put right as it is listed, and doesn’t stop the autosave', async () => {
+    const a = await page('Ashford', { pop: 300 });
+    await a.away();
+    // As the last version stored what the file said.
+    const rows = idb.stores.get('saves')!.rows;
+    for (const slot of ['s2', 'auto-c1', 'auto-c2'])
+      rows.set(slot, { slot, label: 'No figures (imported)', bytes: 9, data: new Uint8Array(1) });
+    expect((await saves.listSlots()).map(shows)).toContain('No figures (imported) | City | 0');
+    const b = await page('Brookton', { pop: 50 });
+    await b.away();
+    expect(await list()).toEqual(
+      expect.arrayContaining(['Autosave | Brookton | 50', 'Autosave: Ashford | Ashford | 300']),
+    );
+  });
+
+  it('is a city of this game’s', async () => {
+    const read = (f: object) => saves.importSaveFile(new File([JSON.stringify(f)], 'a.citybloom'));
+    const good = await read(file(whole));
+    expect(good.meta.cityName).toBe('Good');
+    for (const not of [
+      {},
+      { meta: {}, state: {} },
+      { ...base, format: 'citybloom-map' },
+      { ...base, state: null },
+    ])
+      await expect(read(not)).rejects.toThrow();
+  });
+});
+
 describe('a second city and the first one’s autosave', () => {
   it('starting another and putting the page away keeps both, each by its name', async () => {
     const a = await page('Ashford', { pop: 21_134 });

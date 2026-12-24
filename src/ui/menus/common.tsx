@@ -6,6 +6,7 @@ import { weekName } from './ChallengeCard';
 import { useEffect, useState } from 'preact/hooks';
 import { dateOf, formatDate } from '../../sim/time';
 import {
+  cityNameOf,
   saveAccept,
   importSaveFile,
   listSlots,
@@ -195,11 +196,9 @@ export function ImportInput({ inputRef }: { inputRef: { current: HTMLInputElemen
         let read = false;
         try {
           const s = await importSaveFile(f);
-          if (!s?.meta || !s.state) throw new Error('no city in it');
           read = true;
           const slot = newSlotId();
-          await writeSlot(slot, s, `${s.meta.cityName} (imported)`);
-          openSlot(slot, s.meta);
+          openSlot(slot, await writeSlot(slot, s, `${cityNameOf(s.meta)} (imported)`));
         } catch (err) {
           reportProblem('load', err, { message: 'An imported file wouldn’t open' });
           game.toast(

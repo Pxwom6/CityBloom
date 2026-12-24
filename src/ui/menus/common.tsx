@@ -7,6 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { dateOf, formatDate } from '../../sim/time';
 import {
   cityNameOf,
+  fromNewer,
   saveAccept,
   importSaveFile,
   listSlots,
@@ -196,6 +197,15 @@ export function ImportInput({ inputRef }: { inputRef: { current: HTMLInputElemen
         let read = false;
         try {
           const s = await importSaveFile(f);
+          // (Kept, it was the main menu's Continue, and couldn't open.)
+          if (fromNewer(s)) {
+            game.toast(
+              'That city was saved by a newer version of the game. Reload the page to update, then bring it in again.',
+              'bad',
+              9000,
+            );
+            return;
+          }
           read = true;
           const slot = newSlotId();
           openSlot(slot, await writeSlot(slot, s, `${cityNameOf(s.meta)} (imported)`));

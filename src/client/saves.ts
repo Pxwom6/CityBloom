@@ -1,5 +1,5 @@
 import { CLIMATES, type ClimateId } from '../data/climate';
-import { SAVE_FORMAT, type PackedSave, type SaveFile, type SaveMeta } from '../sim/save';
+import { SAVE_FORMAT, SAVE_VERSION, type PackedSave, type SaveFile, type SaveMeta } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';
@@ -267,3 +267,6 @@ export async function importSaveFile(file: File): Promise<SaveFile> {
   if (s?.format !== SAVE_FORMAT || !s.meta || !s.state) throw new Error('no city in it');
   return s;
 }
+
+/** Made by a newer version of the game than this one, which can't open it. */
+export const fromNewer = (save: SaveFile): boolean => save.version > SAVE_VERSION;

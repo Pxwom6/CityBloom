@@ -149,10 +149,12 @@ describe('a city file brought in, whose head says anything', () => {
     );
   });
 
-  it('is a city of this game’s', async () => {
+  it('is a city of this game’s, and one a newer version made is known by its version', async () => {
     const read = (f: object) => saves.importSaveFile(new File([JSON.stringify(f)], 'a.citybloom'));
     const good = await read(file(whole));
     expect(good.meta.cityName).toBe('Good');
+    expect(saves.fromNewer(good)).toBe(false);
+    expect(saves.fromNewer(await read(file(whole, { version: base.version + 1 })))).toBe(true);
     for (const not of [
       {},
       { meta: {}, state: {} },

@@ -551,10 +551,10 @@ const room: RoomRecipe = {
     { p: 'in_c201_adder', at: [4.35, 0, 1.75], o: { skin: 'tomato' } },
     {
       p: 'in_tower_lamp',
-      at: [2.4, 0, -1.6],
+      at: [4.0, 0, -2.5],
       o: { drop: 0.35, skin: 'marigold', kind: 'plate', r: 0.5, power: 2.2 },
     },
-    { p: 'in_tower_lamp', at: [-2.6, 0, -1.7], o: { drop: 0.35, skin: 'tomato', power: 1.7 } },
+    { p: 'in_tower_lamp', at: [-2.6, 0, -2.0], o: { drop: 0.35, skin: 'tomato', power: 1.7 } },
     { p: 'in_c201_carried', at: [-3.5, 0, 2.4], deg: 12 },
     { p: 'in_shelf', wall: ['left', 1.7, 1.5], o: { w: 1.6, of: 'jars', n: 2, skin: 'marigold' } },
     { p: 'in_plant', at: [4.9, 0, -3.3], o: { h: 0.8, kind: 3 } },

@@ -565,10 +565,11 @@ export function applyEdit(
         if (cur !== undefined) map.delete(ch.id!);
       } else if (cur === undefined || structural(c) || enc(cur) === want) {
         const v = dec(next as string);
-        // A unit brought back with a force that has since come home is home too.
+        // A unit brought back with a force that has since come home is home too, and one whose force set off for
+        // home without it: nothing else would ever call it back.
         if (c === 'units') {
           const u = v as { away?: number };
-          if (u.away !== undefined && !s.war?.expeditions?.some((e) => e.id === u.away)) delete u.away;
+          if (!s.war?.expeditions?.some((e) => e.id === u.away && e.units.includes(ch.id!))) delete u.away;
         }
         map.set(ch.id!, v);
       } else continue;

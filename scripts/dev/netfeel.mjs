@@ -313,9 +313,10 @@ for (const ms of lines) {
     for (const [what, to] of [
       ['pause', 0],
       ['go on', 1],
-    ])
-      (add(what, await timed('speed', x, cz, to, () => guest.getByTestId(`speed-${to}`).click())),
-        await sleep(800));
+    ]) {
+      add(what, await timed('speed', x, cz, to, () => guest.getByTestId(`speed-${to}`).click()));
+      await sleep(800);
+    }
   }
   // Fifteen seconds of the city running and the guest pointing about.
   const watch = (p) =>

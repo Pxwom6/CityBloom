@@ -4,6 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
+import { CIVIC } from '../src/data/civic';
 import type { Command } from '../src/sim/commands';
 import { pointRectDistance } from '../src/sim/geom';
 import { checkInvariants } from '../src/sim/invariants';
@@ -120,6 +121,32 @@ describe('a page that catches up', () => {
     expect([...page.civics.keys()]).toEqual([...fresh.civics.keys()]);
     for (const n of page.netState.nodes.keys()) expect(page.junctionKind(n)).toBe(fresh.junctionKind(n));
     expect(page.roadIslands().list).toEqual(fresh.roadIslands().list);
+  });
+});
+
+describe('money spent since', () => {
+  it('keeps a redo from building what the city can no longer pay for, until it can', () => {
+    const sim = newSim();
+    const c = connectPoint(sim);
+    road(sim, [c, { x: c.x + 300, z: c.z }], 'avenue');
+    const built = placeAlong(sim, 'clinic', segAt(sim, { x: c.x + 150, z: c.z }));
+    const price = CIVIC.get('clinic')!.cost;
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    // The money goes on something else in the meantime.
+    const had = sim.state.treasury;
+    sim.state.treasury = price - 1_000;
+    const no = { ok: false, reason: "Can't redo the clinic: not enough money" };
+    expect(sim.preview({ type: 'redo' })).toMatchObject(no);
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject(no);
+    expect(sim.state.treasury).toBe(price - 1_000);
+    sim.state.treasury = had;
+    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    expect(sim.state.civics.has(built)).toBe(true);
+    // An undo that takes back a refund always may: the mistake can be put right in a city in debt.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: built } }).ok).toBe(true);
+    sim.state.treasury = -500;
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(sim.state.civics.has(built)).toBe(true);
   });
 });
 

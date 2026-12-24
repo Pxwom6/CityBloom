@@ -2256,6 +2256,11 @@ export class Sim {
     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
     const back = this.paidSince(edit, dir);
     const cost = (dir === 'undo' ? edit.treasury : -edit.treasury) - back;
+    // Doing it again costs what it costs, and needs the money as the first time did. (An undo only takes back what
+    // the action gave, however little is left: a mistake can be put right in a city in debt.)
+    const { treasury, options } = this.state;
+    if (dir === 'redo' && cost > 0 && cost > treasury && !options.sandbox && !lifeForbids(this))
+      return fail(`Can't redo the ${edit.label}: not enough money`, { info: { label: edit.label } });
     if (dryRun) return ok(cost, { info: { label: edit.label } });
     // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
     const held = atomUndoRefusal(this, edit, dir);

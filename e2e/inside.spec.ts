@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { blackShare, clickMain, watchErrors } from './helpers';
 import { fingers, insets, phoneInHand, phoneProblems } from './phone';
 import { frames, settings, untilHour } from './ui';
@@ -9,7 +10,7 @@ import { frames, settings, untilHour } from './ui';
  * out again; by touch on an iPhone held sideways, and by keys on a laptop. In Chromium and in WebKit alike:
  *   npm run build:e2e && npx playwright test inside && npx playwright test -c playwright.webkit.config.ts inside
  */
-const TOWN = readFileSync('Saves/legacy/v34-coast.citybloom');
+const TOWN = readFileSync(join(import.meta.dirname, '../Saves/legacy/v34-coast.citybloom'));
 
 async function openTown(page: Page, tap: boolean): Promise<void> {
   await settings(page, { reportsNotice: true, shadows: false, drawDistance: 'near', installOffered: true });

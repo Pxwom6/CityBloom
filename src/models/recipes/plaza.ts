@@ -42,8 +42,7 @@ const recipe: Recipe = {
     {
       p: 'shopfront',
       at: [7.25, 0.1, -6],
-      turn: 6,
-      flip: true,
+      turn: 2,
       o: { w: 5, h: 2.5, panes: 2, door: 'middle' },
     },
     { p: 'awning', at: [7.15, 3.1, -6], turn: 2, o: { w: 5.5, out: 1.25, stripes: 7, edge: 0.3 } },

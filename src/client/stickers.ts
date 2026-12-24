@@ -10,6 +10,7 @@
  * (riding along with a car, a room with friends in it, a match that ended). Nothing is sent to the sim, a
  * room or a region.
  */
+import { isSilly } from '../data/silly';
 import type { Game } from '../game';
 import { lifeReady } from '../data/cityLife';
 import { seasonOf } from '../data/climate';
@@ -257,8 +258,13 @@ export class StickerBook implements LifePart {
       if (e.kind === 'achievement') earned = true;
       else if (e.kind === 'fireOut') this.count('fires');
       else if (e.kind === 'disasterOver') {
-        this.collect('disastersSeen', String(e.info?.kind));
-        if (Number(e.info?.damaged) > 0 && !Number(e.info?.destroyed)) this.count('scratches');
+        const kind = String(e.info?.kind);
+        // (A silly one is no part of the full set, and what it does is no scratch.)
+        if (isSilly(kind)) this.count(kind === 'duck' ? 'ducks' : 'saucers');
+        else {
+          this.collect('disastersSeen', kind);
+          if (Number(e.info?.damaged) > 0 && !Number(e.info?.destroyed)) this.count('scratches');
+        }
       }
     }
     const kind = diff.stats.weather.kind;

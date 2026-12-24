@@ -1,0 +1,90 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "Making a road one-way in the \"other\" direction (b to a, oneway -1) silently kills every bus line that uses it: its times become NaN and nobody rides.",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/transit.ts:149",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:163"
+    ],
+    "player": "The road inspector has two direction buttons, and the One-way tool cycles two-way, one way, the other way. One of the two directions stops the line dead. The depot's panel shows Stops served 2, Buses 6, Round trip \"-\", Riders 0 trips/day, with no reason given, while the buses still drive round empty and every rider goes back to the car. The transport advisor itself recommends one-way pairs on a jammed road.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/bus-oneway.ts (a test town with a bus line, one avenue segment made one-way each way). On saved cities: npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/lines-oneway.ts Saves/legacy/v34-coast.citybloom (and tests/fixtures/streets/rail.citybloom). Real page: run drawnbus.ts first (it writes line-1.citybloom), then /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/page.mjs; the picture is depot.png in the same folder.",
+    "evidence": "bus-oneway.ts, one day after the change:\ndir 0: riders 829 ... headway 28.49 capacity 6318\ndir 1: riders 775 ... headway 44.64 capacity 4032\ndir -1: riders 0, panel {\"mode\":\"bus\",\"stops\":4,\"buses\":6,\"loopMinutes\":null,\"headwayMinutes\":null,\"capacity\":null,\"riders\":0,...,\"why\":null}, line for the page loopTime NaN headway NaN capacity NaN\nlines-oneway.ts on v34-coast (759 riders):\nbus 150, one road one-way 1: runs 5, every NaN s 0, no line 1\nbus 150, one road one-way -1: runs 0, every NaN s 4 (Skylark Avenue), no line 2\nrail.citybloom: bus 211 one-way 1: runs 17, NaN 0; one-way -1: runs 8, every NaN s 11 (Birch Row)\nReal page: \"Bus depot ... Stops served 2, Buses 6, Round trip -, Riders 0 trips/day\"",
+    "cause": "legSeconds works out a road's congested/free ratio from \"any of its edges\", but takes the first edge leaving seg.a. On a oneway -1 road that edge is the forbidden direction, so g.cost[k] and peak[k] are both Infinity, and Infinity / Infinity is NaN. NaN then spreads to stopTime, loopTime, headway and capacity; `t <= 0` is false for NaN, so the line is kept, and busTime never finds it better than nothing. Trams use the same function (no tram line reached NaN in the two saves tried).",
+    "fix": "In legSeconds, use an edge of the segment with a finite cost: if the one leaving seg.a is Infinity, take the one leaving seg.b. That one-line guard is enough. It changes riders and traffic in any city that already has such a line, so weekly challenge runs from before week 56 should keep the old result through lifeForbids(sim), like the other rule changes. Worth a test with a line on a road in both directions."
+   },
+   {
+    "title": "Joining a street to a busy road wipes that road's traffic to zero: both halves start again from nothing.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:554",
+     "/home/user/CityBloom/src/sim/world/network.ts:531",
+     "/home/user/CityBloom/src/sim/systems/traffic.ts:229"
+    ],
+    "player": "Join any side street to a jammed road and the jam vanishes at once from the traffic map, the road inspector and the advisor (\"Rush-hour jam\" becomes \"Traffic flows\"), then creeps back over most of a game day. It looks as though the side street cured it. It also makes a scenario trivially winnable: Market Town (\"busiest road in Old Market under 2,000 a day, two months running\") is won with 2 stars by two $80 dirt stubs built just before the month closes.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/split.ts public/scenarios/gridlock.citybloom (also runs on Saves/Ashton.citybloom). Scenario: npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/market.ts, against the control market.ts left, which builds nothing.",
+    "evidence": "split.ts, gridlock: Juniper Lane carried 2340.5 cars a day, v/c 1.46; cut into 482, 485 by a new side street\n+ 0 h  untouched 2340.5 v/c 1.46   halves 0 v/c 0.00   0 v/c 0.00\n+ 2 h  untouched 2335 v/c 1.46   halves 462.6 v/c 0.29\n+10 h  halves 1547.9 v/c 0.97\n+24 h  untouched 2302.6 v/c 1.44   halves 2141.7 v/c 1.34\ntransport advisor before: Rush-hour jam\nthe moment the side street is built: Traffic flows\nmarket.ts:\n25 minutes before the month closes: busiest 2231 -> 1575, side streets so far 1 ($80)\n25 minutes before the month closes: busiest 1910 -> 1682, side streets so far 2 ($160)\n{\"id\":\"market\",...,\"status\":\"won\",\"stars\":2,\"end\":16860}\nmarket.ts left: \"busiest 2231 / 2298 / 2320 ... status playing\"",
+    "cause": "splitSegment gives the two halves new ids. The segmentSplit hook in sim.ts hands on who built the road, its damage and its snow, but not state.traffic. applyVolumes then moves each half only a fifth of the way (TRAFFIC.msa 0.2) from 0 towards the new assignment every two hours, and the next matching round also routes people as if the road were empty.",
+    "fix": "In the segmentSplit hook, after the lifeForbids check, copy the volume: `const vol = state.traffic.get(was.id); if (vol !== undefined) state.traffic.set(half.id, vol)`, then mark the traffic dirty so the page hears of it. It moves the numbers of any scripted town that splits roads after traffic has built up, so rerun the goldens, scenario tests and balance; undo of such a road should be checked as well, since the traffic container is part of the diff."
+   },
+   {
+    "title": "While people are being matched to work (3 ticks in every 120), the inspector, Districts panel, thoughts and residents' diaries are told that shops and works are empty and homes are jobless, and a followed resident's diary keeps \"laid off\" for good.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2377",
+     "/home/user/CityBloom/src/sim/sim.ts:3456",
+     "/home/user/CityBloom/src/sim/systems/homeFacts.ts:41",
+     "/home/user/CityBloom/src/sim/systems/commute.ts:120",
+     "/home/user/CityBloom/src/client/peopleDiary.ts:689"
+    ],
+    "player": "With a works or shop selected at normal speed (the panel asks every 600 ms), it can flick to \"Workers 0 / 114, Not enough workers\" in red around each round, every 15 seconds. Pause in that moment and it stays wrong, with advice to build more homes. The Districts panel can show about a tenth of the jobs and half the taxes. Worst, a named resident being followed is written down as laid off when nothing happened, and that entry is saved with the city.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/midround.ts (steps minutes 29 to 34 and prints what each query answers). Diary: npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/diary.ts 8, against the control diary.ts 8 wait, which asks only between rounds. Real page: page.mjs as in the first find; picture midround.png.",
+    "evidence": "midround.ts:\nminute 29  shop 48/48 ... Fully staffed 0.06; Plenty of customers 0.08 | works 114/114 | districts jobs 1613, taxes 18934\nminute 30  shop 0/48 ... Not enough workers -0.20; Too few customers -0.15 | works 0/114 | home 51/51 employed 0, Residents without jobs -0.15 | thoughts \"Another rejection letter today.\" | districts jobs 194, taxes 8371\nminute 33  shop 48/48 | works 114/114 | jobs 1614, taxes 18942\nReal page, paused at minute 30: \"Workers 10 / 18 ... Not enough workers -9% ... WOULD HELP More homes within commuting distance\"; at minutes 29 and 33: \"Workers 18 / 18 ... Fully staffed +6%\"\ndiary.ts 8: 865 answers, 23 of them from the middle of a round; 3 of 6 followed have laidOff then jobBack (\"Between jobs for a bit. The shed has never looked better.\")\ndiary.ts 8 wait: 865 answers, 0 from the middle of a round; no laidOff at all",
+    "cause": "The MatchRound constructor clears pop and shop of every business and employed, commute, shop and toRegion of every home, then fills them over four ticks. The earlier fix (Sim.staffed, MatchRound.before) keeps the old figures only for businesses' pop and shop, and only the money in stats and budget reads them. The building, home, districts and thoughts queries read the half-filled buildings directly, and the page's diary review treats employed 0 as a lost job.",
+    "fix": "Have `before` keep the homes' figures too (employed, commute, shop, toRegion, seekers) and the businesses' fromRegion, and let the page-only queries (buildingDetails, homeFacts, districtReports, thoughts) read a building through that view while a round is under way. It must stay out of the sim's own systems, or results would change; state and hash are untouched if only queries use it. Watch homes or shops removed mid-round."
+   },
+   {
+    "title": "After an earthquake, cars go on driving along the closed roads, through the barriers drawn at both ends.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/commute.ts:40",
+     "/home/user/CityBloom/src/sim/systems/traffic.ts:305",
+     "/home/user/CityBloom/src/render/traffic.ts:225"
+    ],
+    "player": "The game paints damaged roads as closed, puts barriers across both ends and says \"N roads closed for repairs\", yet for most of a day about a quarter of the cars out in a small town drive along exactly those roads. The closed roads also go on counting traffic. Trips over flooded roads are handed to the page the same way, though the advisor calls them impassable.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/closedcars.ts (Ashton, magnitude 6; reads back the cars actually drawn through tests/streets.ts), and closedcars.ts Saves/Town20k.citybloom 7. Trips and volumes on closed roads: closed.ts Saves/Ashton.citybloom earthquake. Flood: flooded.ts.",
+    "evidence": "closedcars.ts, Ashton:\nbefore { shut: 0, cars: 52, on: 0 }\nhour 7: 8 roads closed, 83 cars out, 21 of them on a closed road\nhour 10: 8 roads closed, 94 cars out, 29 of them on a closed road\nhour 14: 8 roads closed, 62 cars out, 19 of them on a closed road\nin all 237 of 1105\nTown20k: in all 315 of 3806\nclosed.ts, magnitude 7: \"closed 11 roads (damaged 11); trips shown 16, over a closed road 16 (0 in the middle, 16 at an end)\"\nflooded.ts (few trips): \"3 roads shut (0 damaged), trips shown 2, driving over a shut road 2 (mean 128 m of it)\"",
+    "cause": "Closed roads are left out of the graph's edges, so nobody drives through one, but attachmentOf still joins a building on a closed road to that road's end node, and legsThroughTree adds the stretch along the building's own road at each end without asking whether it is closed. The car renderer only refuses festival streets (closedStreets), not the damaged or flooded roads the page already knows of.",
+    "fix": "Smallest and safe for the sim: in TrafficRenderer.spawn, trim a trip's first and last legs that lie on a road in world.disasters.damaged or .flooded (people walk to the open road), and send off cars already on one. The matching itself can stay as it is, so nothing in the sim or shared cities changes. After a bad quake far fewer cars will be out, which is right."
+   },
+   {
+    "title": "Two stops on the same one-way road send the bus back up it against the traffic.",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/graph.ts:392",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:180"
+    ],
+    "player": "Buses are seen driving the wrong way along a one-way avenue between its two stops, with the line's round trip counted shorter than any legal one. Bin lorries and ambulances do the same, now and then, between two addresses on one one-way street.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/sameseg.ts (the line's legs) and drawnbus.ts (the buses as drawn, through tests/streets.ts). Service vehicles: lorries.ts Saves/Town20k.citybloom.",
+    "evidence": "sameseg.ts, segment 12 (marked *) one-way 1:\ndir 1 16:28>0 28:160>0 35:320>0 20:0>160 12*:0>256 12*:256>64 WRONG WAY 12*:64>320 16:0>28\ndrawnbus.ts:\none-way 1: riders 112, most buses drawn at once 6, seen on the avenue 2581 times, against its one way 708\none-way 0 and one-way -1: against its one way 0\nlorries.ts, Town20k with 30 one-way streets, 3 days: 9 single-street drives against the arrow (the larger totals it prints are mostly vehicles already out before the streets were made one-way)",
+    "cause": "routeBetween returns straight away when both ends are on the same segment ([{ seg, s0: from.s, s1: to.s }]) without looking at oneway, although every other start and end in the function respects it.",
+    "fix": "Take that shortcut only when the road is two-way or the direction agrees with oneway; otherwise fall through to the search, leaving by the road's exit end and arriving at its entry end. The search handles it, but the final walk back must allow the first and last leg to be the same segment. Where there is no way round it returns null, so a line could lose that stop, as happens today with stops on different roads. It changes bus loop times, so guard it with lifeForbids for older weekly challenges."
+   },
+   {
+    "title": "A business flattened while people are being matched to work still takes on out-of-town commuters, so the ruin has staff until its rubble is cleared.",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/systems/regionFlows.ts:235"
+    ],
+    "player": "After a disaster lands in that moment (3 ticks in 120), the inspector of a ruin says \"Workers 76 / 76, 76 of the workers commute in from the neighbours\" for about a day and a half, and those commuters are counted as driving in to it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/traffic/ruins.ts (a meteor timed to strike at minutes 31, 32 and 33).",
+    "evidence": "struck at minute 31 of the round's hours; ruins with staff: 55 (76 staff, 76 from out of town), 57 (76 staff, 76 from out of town), 61 (76 staff, 76 from out of town), 62 (48 staff, 48 from out of town)\n  inspector: state 3 workers 76/76, from out of town 76\n  still so for 36 hours",
+    "cause": "MatchRound's own `live` check asks that the building is Active and still in the city, but regionRound has a `live` of its own that only asks whether the building still exists. A ruin does, and its open places are still in jobsAt. A ruin isn't Active, so later rounds never clear it.",
+    "fix": "Add `b.state === BState.Active` to `live` in regionRound (it is used for jobs, shops and homes there), the same rule as in commute.ts. It touches only cities where a building is destroyed inside those ticks."
+   }
+  ],
+  "covered": "Read closely: commute.ts, traffic.ts, graph.ts, regionFlows.ts, crossings.ts, transit.ts, the military staffing in war.ts, the scheduler in sim.ts, and the split, undo and invariant code around them.\n\nFound sound by running:\n- Conservation of people (conserve.ts, 1 to 2 months on Ashton, City Life lesson, Harbour, Resort, Railhead, Hold the Line, Liberation, several with a fifth of the streets one-way): workers placed equal jobs filled. The only differences were military posts, and buildings being rebuilt, which keep their staff while it lasts. No home employed more than its job seekers, no business over capacity, no shop over 100%, no commute above the 30-minute limit, no negative or non-finite traffic.\n- Trips shown: unbroken, on roads that exist, never the wrong way in the middle of a route.\n- Streets split between the slices of a round: the round finishes and the city goes on. Trips can show a jump (up to 187 m) only when dozens of streets were built in those three ticks, so I left it out.\n- The hour's route costs do follow a change in road funding.",
+  "notCovered": "- Ferry crossings under load and with lines filling up: read only, not probed.\n- Rail and seaport freight limits, match-day and festival crowds, and heavy-traffic bans: read only, apart from the ban's data in Market Town.\n- Trams on a one-way road: they share the faulty function, but neither saved city produced a NaN tram line (most one-way changes simply left the tram no line).\n- Flooded roads: one small flood with very few trips, so the evidence there is thin compared with the earthquake.\n- Shared cities and weekly challenge replays: not run; the fixes above that change sim results need the usual guard for older challenges.\n- The big bench city and long-run performance of a round: not measured.\n- Undoing a road that had split a busy one after a round has passed: by reading, its traffic also restarts from zero, but I did not run it."
+ }
+}

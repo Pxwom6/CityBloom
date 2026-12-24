@@ -1,3 +1,4 @@
+import { isSilly } from '../../data/silly';
 import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
@@ -437,19 +438,29 @@ export function advise(sim: Sim): Advice[] {
 
   // Safety: disasters first.
   const floodTicks = DISASTERS.flood.riseTicks + DISASTERS.flood.holdTicks + DISASTERS.flood.fallTicks;
-  const NAMES = { earthquake: 'Earthquake', tornado: 'Tornado', flood: 'Flood', meteor: 'Meteor strike' };
+  const TITLES = {
+    earthquake: 'Earthquake under way',
+    tornado: 'Tornado under way',
+    flood: 'Flood under way',
+    meteor: 'Meteor strike under way',
+    ufo: 'A flying saucer over the town',
+    duck: 'A giant duck in the town',
+  };
   const ADVICE = {
     earthquake:
       'Fire engines and ambulances will answer the collapses; damaged roads and services are being repaired.',
     tornado: 'It will blow itself out soon. Keep fire and health services funded so they can respond.',
     flood: `The water will drain within ${calendarSpan(floodTicks / TICKS_PER_HOUR)}. Flooded homes and businesses are closed; roads under water are impassable.`,
     meteor: 'Brace for impact. Fire engines will be needed around the crater.',
+    ufo: 'Nobody is in danger. With the lights out it soon finds the town dull; with them on it takes a souvenir or two and leaves a bigger crop circle.',
+    duck: 'It only wants its breakfast. Bread put out clear of the houses keeps its feet off them.',
   };
   for (const d of s.disasters)
     out.push({
       advisor: 'safety',
-      severity: 3,
-      title: `${NAMES[d.kind]} under way`,
+      // (A silly one has a card of its own on screen, and is no emergency.)
+      severity: isSilly(d.kind) ? 2 : 3,
+      title: TITLES[d.kind],
       text: ADVICE[d.kind],
       at: { x: d.x, z: d.z },
     });

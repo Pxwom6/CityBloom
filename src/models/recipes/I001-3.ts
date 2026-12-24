@@ -33,7 +33,7 @@ const recipe: Recipe = {
     // The kilns.
     { p: 'work_oast', at: [-4.1, 0, -3.5], o: { r: 2.75, h: 4.5, rise: 5.25 } },
     { p: 'work_oast', at: [-4.1, 0, 2.25], o: { r: 2.75, h: 4.5, rise: 5.25 } },
-    { p: 'door', at: [-4.1, 0.05, -6.25], o: { w: 1.25, h: 2.25, glass: 'none' } },
+    { p: 'door', at: [-4.1, 0.05, -6.35], o: { w: 1.25, h: 2.25, glass: 'none' } },
     { p: 'window', at: [-6.85, 1.75, -3.5], turn: 2, o: { w: 1.25, h: 1.5 } },
     { p: 'window', at: [-6.85, 1.75, 2.25], turn: 2, o: { w: 1.25, h: 1.5 } },
     // The hops.

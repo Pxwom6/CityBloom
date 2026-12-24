@@ -177,6 +177,7 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
 /** The City panel's Paint tab. */
 export function PaintTab({ game }: { game: Game }) {
   const own = [...game.world.districts.values()].filter((d) => d.paint);
+  const some = game.world.districts.size > 0;
   if (paintRefusal(game)) return <PaintChooser game={game} />;
   return (
     <>
@@ -185,19 +186,19 @@ export function PaintTab({ game }: { game: Game }) {
         {own.length
           ? `${own.map((d) => d.name).join(', ')} ${own.length === 1 ? 'wears its' : 'wear their'} own. `
           : ''}
-        A district can wear colours of its own: choose them in the Districts panel. Landmarks, services and
-        the buildings you made keep theirs.
+        A district can wear colours of its own
+        {some ? ': choose them in the Districts panel' : ': mark one out on the map first'}. Landmarks,
+        services and the buildings you made keep theirs.
       </p>
-      {game.world.districts.size > 0 ? (
-        <button
-          type="button"
-          class="btn small paints-note"
-          data-testid="paint-districts"
-          onClick={() => game.openPanel('districts')}
-        >
-          Districts
-        </button>
-      ) : null}
+      {/* (With none yet, the tool that makes one, which brings the panel with it.) */}
+      <button
+        type="button"
+        class="btn small paints-note"
+        data-testid="paint-districts"
+        onClick={() => (some ? game.openPanel('districts') : game.tools.use('district'))}
+      >
+        {some ? 'Districts' : 'Make a district'}
+      </button>
     </>
   );
 }

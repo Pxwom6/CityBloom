@@ -139,7 +139,7 @@ try {
           const v = act.startsWith('mark') || act === 'after' ? at : (g.getSilly().visit ?? at);
           g.setCamera({ x: v.x, z: v.z, distance, yaw, tilt });
         };
-        place();
+        if (!watch) place();
         g.setSpeed(1);
         await g.waitFrames(12);
         if (watch) document.querySelector('[data-testid="silly-watch"][aria-pressed="false"]')?.click();

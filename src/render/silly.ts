@@ -19,6 +19,8 @@ import {
   MeshPhongMaterial,
   Object3D,
   Points,
+  Vector3,
+  type PerspectiveCamera,
   RingGeometry,
   ShaderMaterial,
   type Texture,
@@ -277,6 +279,8 @@ export class SillyEffects {
   onSound: ((name: SoundName) => void) | null = null;
   town: TownShapes | null = null;
   watched: Watched | null = null;
+  /** The ball the one that is here fills, more or less (`over`). */
+  private body: { x: number; y: number; z: number; r: number } | null = null;
   stats: SillyStats = { duck: 0, saucer: 0, beam: 0, people: 0, marks: 0, ms: 0 };
 
   private readonly toy = new MeshPhongMaterial({
@@ -332,6 +336,14 @@ export class SillyEffects {
     private readonly world: ClientWorld,
     private readonly calm: Calm,
   ) {
+    // The duck's own light after dark is of its own paint: a black eye stays black.
+    this.toy.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance *= vColor;',
+      );
+    };
+    this.toy.customProgramCacheKey = () => 'silly-toy';
     this.beam = new Mesh(
       beamGeometry(),
       new ShaderMaterial({
@@ -361,6 +373,18 @@ export class SillyEffects {
     this.pool.visible = false;
     this.group.add(this.beam, this.pool, this.puffs.points, this.crowd.group, this.marks, this.bread);
   }
+
+  /** Is the one that is here drawn over this spot of the picture? (Street names keep off it.) */
+  over(nx: number, ny: number, camera: PerspectiveCamera): boolean {
+    const b = this.body;
+    if (!b) return false;
+    const at = this.spot.set(b.x, b.y, b.z).applyMatrix4(camera.matrixWorldInverse);
+    if (at.z > -1) return false;
+    const [px, py] = [camera.projectionMatrix.elements[0]!, camera.projectionMatrix.elements[5]!];
+    const [dx, dy] = [nx * -at.z - at.x * px, ny * -at.z - at.y * py];
+    return Math.hypot(dx / px, dy / py) < b.r;
+  }
+  private readonly spot = new Vector3();
 
   private get less(): boolean {
     return this.calm.reduceFlashes || prefersReducedMotion();
@@ -392,7 +416,7 @@ export class SillyEffects {
     const light = 0.35 + 0.65 * (1 - f.night);
     this.puffs.update(this.clock, f.pxPerMetre, light);
     // Rubber and paint take a little light of their own after dark, or a yellow duck is a black one.
-    this.toy.emissive.setRGB(0.16, 0.125, 0.02).multiplyScalar(f.night);
+    this.toy.emissive.setScalar(0.17 * f.night);
 
     const here = this.world.disasters.active.filter((d) => d.visit);
     const duck = here.find((d) => d.kind === 'duck');
@@ -402,7 +426,7 @@ export class SillyEffects {
     const fresh = act !== this.act;
     this.act = act;
     this.crowd.begin();
-    if (!visit) this.watched = null;
+    if (!visit) this.watched = this.body = null;
 
     const { silly } = this.world.disasters;
     const marks = silly?.marks ?? [];
@@ -468,7 +492,8 @@ export class SillyEffects {
     const less = this.less;
     const span = Math.max(1, v.until - v.from);
     const k = clamp01((t - v.from) / span);
-    const p = sillyAt(v, t);
+    // (Walking, its body is half a step behind its feet: each comes down ahead of it, and is picked up behind.)
+    const p = sillyAt(v, v.act === 'walk' ? t - SILLY.duck.stride / 2 : t);
     d.at.move(p.x, p.z, `${v.act}:${v.from}`, dt);
     const [x, z] = [d.at.x, d.at.z];
     // It turns as it goes, not at each step.
@@ -503,7 +528,7 @@ export class SillyEffects {
       }
     } else if (v.act === 'fall' || v.act === 'up') {
       const h =
-        v.act === 'fall' ? Math.pow(1 - k, 1.35) * 380 : Math.pow(smooth((k - 0.22) / 0.78), 1.6) * 460;
+        v.act === 'fall' ? Math.pow(1 - k, 1.25) * 210 : Math.pow(smooth((k - 0.22) / 0.78), 1.6) * 460;
       y = d.y + h;
       const sway = Math.sin(this.clock * 1.5) * 0.1 * calm * clamp01(h / 60);
       roll = sway;
@@ -561,7 +586,8 @@ export class SillyEffects {
         d.chute.scale.y = Math.max(0.02, gone);
       }
     }
-    this.watched = { x, z, a, up: y - ground + 17 };
+    this.watched = { x, y: y + 17, z, a };
+    this.body = { x, y: y + 20, z, r: 20 };
     root.position.set(x, y, z);
     root.rotation.y = -a;
     body.position.set(nose * -4, DUCK.middle + bob + Math.min(0, nose) * 3.5, 0);
@@ -734,7 +760,8 @@ export class SillyEffects {
     const { root } = u;
     // (Not after it as it goes: over the horizon in a blink.)
     if (v.act !== 'leave' || !this.watched)
-      this.watched = { x, z, a: null, up: (y - this.ground(x, z)) * 0.7 };
+      this.watched = { x, y: mix(this.ground(x, z), y, 0.7), z, a: null };
+    this.body = { x, y, z, r: SAUCER.rim };
     root.visible = true;
     root.position.set(x, y, z);
     // It leans the way it flies.
@@ -1078,6 +1105,9 @@ export class SillyEffects {
       const half = m.k === 'foot' ? 10 : m.r;
       const left = clamp01((m.until - tick) / (m.until - m.from));
       const base = pos.length / 3;
+      // (Not down the face of a cliff.)
+      const at = (a: number) => this.ground(m.x + Math.cos(a) * half, m.z + Math.sin(a) * half);
+      if (Math.abs(at(0) - at(Math.PI)) + Math.abs(at(Math.PI / 2) - at(-Math.PI / 2)) > half * 2) continue;
       for (let j = 0; j <= N; j++)
         for (let i = 0; i <= N; i++) {
           const [u, v] = [(i / N) * 2 - 1, (j / N) * 2 - 1];

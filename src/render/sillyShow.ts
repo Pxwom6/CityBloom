@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type PerspectiveCamera } from 'three';
 import { Later } from '../client/later';
 import type { Watched } from '../client/sillyFollow';
 import type { ClientWorld } from '../client/world';
@@ -41,6 +41,11 @@ export class SillyShow {
   /** The one that is here, as it was last drawn: what "Watch it" keeps in the middle of the picture. */
   get watched(): Watched | null {
     return this.effects?.watched ?? null;
+  }
+
+  /** Is it drawn over this spot of the picture? */
+  over(nx: number, ny: number, camera: PerspectiveCamera): boolean {
+    return this.effects?.over(nx, ny, camera) ?? false;
   }
 
   /** The city's own lights, 0 to 1: put out for a saucer, a few candles are left. */

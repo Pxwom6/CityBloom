@@ -23,7 +23,7 @@ import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
-import { SillyFollow } from './client/sillyFollow';
+import { SillyFollow, type Lens } from './client/sillyFollow';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
@@ -3811,6 +3811,10 @@ export class Game {
 
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
+  private readonly sillyLens: Lens = {
+    pitch: (v) => this.renderer.controller.pitchFor(v),
+    ground: (x, z) => Math.max(0, this.world.ground.h(x, z)),
+  };
 
   /** What the card about one of them says now, or null with none about. */
   sillyNow(): SillyNow | null {
@@ -3843,10 +3847,7 @@ export class Game {
       this.following = 0;
       this.battleFollow.stop();
       this.oneSheet('map');
-      c.setPose(
-        this.sillyFollow.start(now.kind, seen, c.goal, (v) => c.pitchFor(v)),
-        false,
-      );
+      c.setPose(this.sillyFollow.start(now.kind, seen, c.goal, this.sillyLens), false);
       this.sillyFollow.sent(c.goal);
     }
     this.notify();
@@ -4115,7 +4116,7 @@ export class Game {
       const view = this.sillyFollow.aim(
         this.renderer.silly.watched,
         c.goal,
-        (v) => c.pitchFor(v),
+        this.sillyLens,
         dt,
         prefersReducedMotion(),
       );

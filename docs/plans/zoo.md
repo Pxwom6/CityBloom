@@ -118,7 +118,7 @@ from the noise. Drawing it, on a MacBook that was doing other things too: the wh
 against 10.13 with the animals and visitors hidden (phone quality: 2.23 against 2.10), and one enclosure close up made no
 difference. That is 11 to 14 draws and 16,000 to 37,000 triangles for up to 91 animals and 70 visitors.
 
-**Download**, gzipped: 21 KB more before the menu (1,558 to 1,579) and 6 KB more behind the city. 10 KB of it are the new kit
+**Download**, gzipped: 21 KB more before the menu (1,558 to 1,579) and 6 KB more behind the city. 9 KB of it are the new kit
 pieces, which the design worker and the workshop both carry, 4 the rules in the sim, 3 the fifteen recipes, 2 the placing.
 The animals, the visitors and the enclosure's card are late parts.
 

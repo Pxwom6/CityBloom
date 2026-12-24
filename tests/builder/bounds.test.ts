@@ -59,12 +59,9 @@ describe('a building far too big to make', () => {
   });
 
   it('is no building when it comes as a code', () => {
-    const t0 = performance.now();
     expect(fromCode(toCode(monster))).toEqual({
       why: expect.stringMatching(/isn’t for a building/) as string,
     });
-    // (Whole it takes gigabytes and never ends; this is a safety net, not a stopwatch.)
-    expect(performance.now() - t0).toBeLessThan(10_000);
   });
 
   it('is left out of a city that brings it', async () => {

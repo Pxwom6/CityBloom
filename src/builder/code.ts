@@ -202,6 +202,8 @@ export type ReadCode = { recipe: Recipe; code: string } | { why: string };
 
 /** Longer than any building's (300 pieces, no two alike, are some 9,000). */
 const LONGEST = 16_000;
+/** How many places in a text are looked at for one. */
+const TRIES = 50;
 const WHY = {
   none: 'There is no building’s code in that. One starts with CB1.',
   newer: 'That code is from a newer version of the game. Reload the page, then try it again.',
@@ -217,8 +219,10 @@ const WHY = {
 export function fromCode(text: string): ReadCode {
   const given = text.slice(0, LONGEST * 2).replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
   let why: string = WHY.none;
-  // (Words may have those letters in them too: every one is tried, and the best answer given.)
+  let tried = 0;
+  // (Words may have those letters in them too: they are tried one after another, and the best answer given.)
   for (const m of given.matchAll(/CB([0-9A-Za-z])/g)) {
+    if (++tried > TRIES) break;
     const rest = given.slice(m.index + 3).replace(/\s+/g, '');
     const letters = /^[0-9A-Za-z]*/.exec(rest)![0];
     if (m[1] !== VERSION) {
@@ -226,7 +230,9 @@ export function fromCode(text: string): ReadCode {
       continue;
     }
     const got = read(letters);
-    if ('recipe' in got) return got;
+    // (One that arrived whole is the code, whatever is in it. Going on to the next, a page of them, each a building
+    // too big to make, kept the game busy for minutes.)
+    if ('recipe' in got || got.why === WHY.strange || got.why === WHY.newer) return got;
     if (why === WHY.none) why = got.why;
   }
   return { why };
@@ -246,7 +252,8 @@ function read(letters: string): ReadCode {
   if (check(body).some((b, i) => b !== all[size - 3 + i])) return { why: WHY.wrong };
   try {
     const { recipe, notes } = readRecipe(building(new Reader(body.subarray(2)), null));
-    if (!recipe || notes.length || tooMuch(recipe, buildRecipe(recipe, worthMaking(recipe)))) return { why: WHY.strange };
+    if (!recipe || notes.length || tooMuch(recipe, buildRecipe(recipe, worthMaking(recipe))))
+      return { why: WHY.strange };
     return { recipe, code: MARK + VERSION + mine };
   } catch (e) {
     return { why: e instanceof Unknown ? WHY.newer : WHY.strange };

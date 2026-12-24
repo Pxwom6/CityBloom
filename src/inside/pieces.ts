@@ -1,5 +1,9 @@
 import type { InPiece } from './furniture';
+import * as civic from '../models/kit/shelves/insideCivic';
+import * as goods from '../models/kit/shelves/insideGoods';
 import * as home from '../models/kit/shelves/insideHome';
+import * as shop from '../models/kit/shelves/insideShop';
+import * as work from '../models/kit/shelves/insideWork';
 
 /** Every piece of furniture, by id. Two with one name would be one lost. */
 function shelve(shelves: readonly object[]): ReadonlyMap<string, InPiece> {
@@ -14,4 +18,4 @@ function shelve(shelves: readonly object[]): ReadonlyMap<string, InPiece> {
   return pieces;
 }
 
-export const FURNITURE = shelve([home]);
+export const FURNITURE = shelve([home, goods, shop, work, civic]);

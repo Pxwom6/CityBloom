@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, shot } from './helpers';
+import { phone } from './phone';
 import { choose, findSpot, screen } from './ui';
 
 closeContextsAfterEach();
@@ -210,4 +211,120 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   await letGo(sam);
   await expect.poll(async () => (await net(ada))!.speed).toBe(0);
   await same(ada, sam);
+});
+
+test('a third joins on a phone; its line goes and it sleeps; back again it stands where the others are', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const ada = await player(browser, 'Ada', 0);
+  await openGame(ada, '&seed=together&preset=river&name=Twinbrook');
+  const cz = await ada.evaluate(async () => {
+    const g = window.__game!;
+    const z = (await g.getState()).highwayZ;
+    await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+    await g.dispatch({
+      type: 'buildRoad',
+      road: 'avenue',
+      points: [
+        { x: 24, z },
+        { x: 504, z },
+      ],
+    });
+    return z;
+  });
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('pause-invite').click();
+  await expect.poll(async () => (await net(ada))?.state, { timeout: 30_000 }).toBe('playing');
+  const link = `./?join=${(await net(ada))!.code}`;
+  const sam = await player(browser, 'Sam', 1);
+  await sam.goto(link);
+  await expect.poll(async () => (await net(sam))?.state, { timeout: 120_000 }).toBe('playing');
+  await ada.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+  await ada.getByTestId('speed-1').click();
+
+  // Kit's phone, held sideways, joins the running city.
+  const ctx = await newContext(browser, phone('iPhone 13', 'landscape'));
+  await ctx.addInitScript(() => {
+    localStorage.setItem('citybloom.player', JSON.stringify({ name: 'Kit', color: 2 }));
+    localStorage.setItem(
+      'citybloom.settings',
+      JSON.stringify({
+        tips: false,
+        graphicsChecked: true,
+        quality: 'phone',
+        roomIntro: true,
+        reportsNotice: true,
+      }),
+    );
+  });
+  const kit = await ctx.newPage();
+  await kit.goto(link);
+  await expect.poll(async () => (await net(kit))?.state, { timeout: 120_000 }).toBe('playing');
+  const road = (p: Page, x: number) =>
+    p.evaluate(
+      ([x, z]) =>
+        window.__game!.dispatch({
+          type: 'buildRoad',
+          road: 'street',
+          points: [
+            { x: x!, z: z! },
+            { x: x!, z: z! + 80 },
+          ],
+        }),
+      [x, cz] as const,
+    );
+  // Two build in the same street at once, over and over: whatever each gets, all three have the same.
+  for (let i = 0; i < 4; i++)
+    await Promise.all([road(ada, 120 + i * 48), road(sam, 120 + i * 48), road(kit, 144 + i * 48)]);
+  for (let i = 0; i < 4; i++)
+    for (const p of [ada, sam, kit])
+      await expect.poll(async () => (await show(p, 144 + i * 48, cz + 50)).road).toBe(true);
+
+  // Its line goes for a while. The others play on, and what they build meanwhile is there when it is back.
+  await ctx.setOffline(true);
+  await kit.evaluate(() => window.__game!.netDrop());
+  await expect.poll(async () => (await net(kit))!.state, { timeout: 30_000 }).toBe('reconnecting');
+  await road(sam, 400);
+  const at = (await net(ada))!.tick;
+  await expect.poll(async () => (await net(ada))!.tick, { timeout: 60_000 }).toBeGreaterThan(at + 24);
+  await ctx.setOffline(false);
+  await expect.poll(async () => (await net(kit))!.state, { timeout: 30_000 }).toBe('playing');
+  await expect.poll(async () => (await show(kit, 400, cz + 50)).road, { timeout: 30_000 }).toBe(true);
+
+  // Asleep in a pocket: nothing on its page runs at all. Awake, it is level again, and stays so.
+  const cdp = await ctx.newCDPSession(kit);
+  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  const slept = (await net(ada))!.tick;
+  await road(ada, 448);
+  await expect.poll(async () => (await net(ada))!.tick, { timeout: 60_000 }).toBeGreaterThan(slept + 40);
+  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await expect.poll(async () => (await show(kit, 448, cz + 50)).road, { timeout: 30_000 }).toBe(true);
+  // (Within a second and a half of play of the frontier: it used to stay seconds behind for good.)
+  await expect
+    .poll(
+      async () => {
+        const n = (await net(kit))!;
+        return n.state === 'playing' && n.allowed - n.tick <= 12;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+
+  // The players' list says how everybody's line is, on a laptop and on the phone.
+  for (const [p, name] of [
+    [ada, 'laptop'],
+    [kit, 'phone'],
+  ] as const) {
+    if (!(await p.getByTestId('room-panel').isVisible())) await p.getByTestId('room-chip').click();
+    await expect(p.getByTestId('line-sign')).toHaveCount(3);
+    await expect(p.getByTestId('line-sign').first()).toBeVisible();
+    await shot(p, `net-smooth-line-${name}`);
+  }
+  await ada.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+  await ada.getByTestId('speed-0').click();
+  await expect.poll(async () => (await net(kit))!.speed).toBe(0);
+  await same(ada, sam);
+  await same(ada, kit);
 });

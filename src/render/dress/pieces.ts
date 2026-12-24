@@ -324,7 +324,7 @@ export function snowman(t: Trim, f: Place): void {
     turnery(
       t,
       f,
-      7,
+      6,
       [
         [0.42, 0],
         [0.62, 0.36],
@@ -386,12 +386,12 @@ export function snowman(t: Trim, f: Place): void {
 /** A small fir with lights on it, in a tub or out of the lawn. */
 export function firTree(t: Trim, f: Place, h: number, lights: readonly Color[], glow: number): void {
   t.thing('fir tree', () => {
-    const n = 7;
+    const n = 6;
     t.casting = true;
     turnery(
       t,
       f,
-      5,
+      4,
       [
         [0.16 * h, 0],
         [0.18 * h, 0.13 * h],
@@ -421,11 +421,11 @@ export function firTree(t: Trim, f: Place, h: number, lights: readonly Color[], 
     t.casting = false;
     const ring = round(8);
     // Up round it, as one winds a string.
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const [c, s] = ring[(i * 3) % 8]!;
-      const low = i < 5;
-      const y = low ? 0.17 + i * 0.05 : 0.48 + (i - 5) * 0.12;
-      const r = (low ? 0.33 * (1 - (y - 0.13) / 0.49) : 0.25 * (1 - (y - 0.44) / 0.54)) * h * 0.94;
+      const low = i < 4;
+      const y = low ? 0.17 + i * 0.065 : 0.52 + (i - 4) * 0.18;
+      const r = (low ? 0.33 * (1 - (y - 0.13) / 0.49) : 0.25 * (1 - (y - 0.44) / 0.54)) * h * 0.92;
       // (Facing away from the trunk.)
       const [nx, nz] = [c * f.nz - s * f.nx, -c * f.nx - s * f.nz];
       bloom(
@@ -440,36 +440,36 @@ export function firTree(t: Trim, f: Place, h: number, lights: readonly Color[], 
   });
 }
 
-/** A star that shows from both sides. */
+/** A star, to be seen from the street. */
 export function star(t: Trim, f: Place, s: number, col: Color, glow?: number): void {
   const n = 5;
-  for (const g of [f, { ...f, nx: -f.nx, nz: -f.nz }])
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI / 2 + (2 * Math.PI * i) / n;
-      const p = (r: number, b: number): P3 => [r * s * Math.cos(b), r * s * Math.sin(b), 0.02];
-      face(t, g, p(0.42, a - Math.PI / n), p(1, a), p(0.42, a + Math.PI / n), col, glow);
-      // … and its middle.
-      if (i > 1)
-        face(
-          t,
-          g,
-          p(0.42, Math.PI / 2 + Math.PI / n),
-          p(0.42, a - Math.PI / n),
-          p(0.42, a + Math.PI / n),
-          col,
-          glow,
-        );
-    }
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI / 2 + (2 * Math.PI * i) / n;
+    const p = (r: number, b: number): P3 => [r * s * Math.cos(b), r * s * Math.sin(b), 0.02];
+    face(t, f, p(0.42, a - Math.PI / n), p(1, a), p(0.42, a + Math.PI / n), col, glow);
+    // … and its middle.
+    if (i > 1)
+      face(
+        t,
+        f,
+        p(0.42, Math.PI / 2 + Math.PI / n),
+        p(0.42, a - Math.PI / n),
+        p(0.42, a + Math.PI / n),
+        col,
+        glow,
+      );
+  }
 }
 
 /** A pumpkin, with a smile that shines after dark if it has one. */
 export function pumpkin(t: Trim, f: Place, r: number, smile: boolean): void {
   t.thing('pumpkin', () => {
     t.casting = true;
+    // (Turned so that one of its six sides looks at the street, for the smile to lie on.)
     turnery(
       t,
-      f,
-      8,
+      turned(f, Math.sqrt(0.75), 0.5),
+      6,
       [
         [0.7 * r, 0],
         [r, 0.62 * r],
@@ -489,7 +489,7 @@ export function pumpkin(t: Trim, f: Place, r: number, smile: boolean): void {
     );
     if (!smile) return;
     const out = (y: number) =>
-      (y < 0.62 ? 0.7 + (0.3 * y) / 0.62 : 1 - (0.55 * (y - 0.62)) / 0.7) * 0.93 + 0.05;
+      (y < 0.62 ? 0.7 + (0.3 * y) / 0.62 : 1 - (0.55 * (y - 0.62)) / 0.7) * 0.866 + 0.05;
     const q = (u: number, y: number): P3 => [u * r, y * r, out(y) * r];
     for (const u of [-0.3, 0.3]) face(t, f, q(u - 0.15, 0.78), q(u + 0.15, 0.78), q(u, 1.06), INK.gold, 1.4);
     // A round, silly grin.
@@ -702,7 +702,7 @@ export function pool(t: Trim, f: Place, r: number, a: Color, b: Color): void {
     turnery(
       t,
       f,
-      10,
+      8,
       [
         [r, 0],
         [r, 0.3],
@@ -715,7 +715,7 @@ export function pool(t: Trim, f: Place, r: number, a: Color, b: Color): void {
     turnery(
       t,
       f,
-      10,
+      8,
       [
         [0.84 * r, 0.2],
         [0, 0.2],

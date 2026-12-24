@@ -24,6 +24,16 @@ export const DISASTER_INFO: Record<DisasterKind, { name: string; blurb: string; 
     blurb: 'Flattens everything in its crater and sets fires around it.',
     aim: 'Click the impact point',
   },
+  ufo: {
+    name: 'Flying saucer',
+    blurb: 'Looks the town over, borrows a thing or two and puts most of them back wrong. Nobody is harmed.',
+    aim: 'Click the part of town it should look at',
+  },
+  duck: {
+    name: 'Giant duck',
+    blurb: 'Comes out of the water for its breakfast and treads on what is in its way. Nobody is harmed.',
+    aim: 'Click near the water it should come out of; far from any, it drops in by parachute',
+  },
 };
 
 /** Aim a disaster: a ring shows how far it reaches; click to set it off. */
@@ -47,6 +57,8 @@ export class DisasterTool implements Tool {
     if (this.kind === 'earthquake') return disasterReach('earthquake', 6.5);
     if (this.kind === 'tornado') return 60;
     if (this.kind === 'meteor') return disasterReach('meteor', 38);
+    if (this.kind === 'ufo') return disasterReach('ufo', 0);
+    if (this.kind === 'duck') return 26;
     return DISASTERS.flood.radius;
   }
 

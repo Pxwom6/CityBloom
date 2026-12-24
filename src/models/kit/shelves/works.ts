@@ -1121,16 +1121,17 @@ export const fruitCrate = piece({
     }
     m.part('crate_post', o.skin, (t) => {
       const p = 0.32;
+      // (A hair out from the crate's own sides, which would show through them.)
       for (const s of [-1, 1])
         for (const e of [-1, 1])
           box(
             t,
-            s > 0 ? x - p - 0.2 : -x + 0.2,
-            s > 0 ? x - 0.2 : -x + p + 0.2,
+            s > 0 ? x - p - 0.18 : -x + 0.18,
+            s > 0 ? x - 0.18 : -x + p + 0.18,
             0,
             h + 0.25,
-            e > 0 ? z - p - 0.2 : -z + 0.2,
-            e > 0 ? z - 0.2 : -z + p + 0.2,
+            e > 0 ? z - p - 0.18 : -z + 0.18,
+            e > 0 ? z - 0.18 : -z + p + 0.18,
             ['y-'],
           );
     });

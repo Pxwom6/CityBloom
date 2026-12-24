@@ -23,7 +23,7 @@ const recipe: Recipe = {
     // The hangar, and the way from it to the track.
     { p: 'war_shoebox', at: [15, 0.05, -4.5], o: { w: 13, d: 11, h: 7 } },
     { p: 'ground', at: [15, 0, -13], o: { w: 8, d: 6, of: 'asphalt', layer: 1 } },
-    { p: 'window', at: [21.5, 2, -4.5], turn: 6, o: { w: 1.5, h: 1.5, frame: 'flat' }, row: [1, 3] },
+    { p: 'window', at: [21.55, 2, -4.5], turn: 6, o: { w: 1.5, h: 1.5, frame: 'flat' }, row: [1, 3] },
     // What there is to aim at.
     { p: 'war_cutout', at: [-1.5, 0.05, 10], o: { shape: 'castle', w: 18 } },
     { p: 'war_cutout', at: [-16.5, 0.05, 3], o: { shape: 'monster', w: 14 } },

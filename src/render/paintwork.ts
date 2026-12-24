@@ -107,7 +107,11 @@ export class Paintwork {
       this.trial = null;
       this.keeping = false;
     }
-    if (this.seen !== this.world.districtsVersion || this.seenTrial !== this.trial) this.plan(eye);
+    if (this.seen !== this.world.districtsVersion || this.seenTrial !== this.trial) {
+      this.plan(eye);
+      // (Taken off before a block of it was done: what was made ready for it goes too.)
+      if (!this.queue.length) this.finish();
+    }
     if (!this.queue.length || (!all && this.painter.behind() > 1)) return;
     const from = performance.now();
     while (this.queue.length) {
@@ -125,7 +129,11 @@ export class Paintwork {
       this.painter.done(block.ids);
       if (!all) break;
     }
-    if (this.queue.length) return;
+    if (!this.queue.length) this.finish();
+  }
+
+  /** Nothing is waiting for its paint: only what is worn need be kept. */
+  private finish(): void {
     const worn = new Set<PaintId | null>(this.worn.values());
     if (this.worn.size < this.world.buildings.size || !worn.size) worn.add(null);
     this.painter.finished(worn);

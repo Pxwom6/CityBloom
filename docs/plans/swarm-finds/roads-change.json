@@ -1,0 +1,179 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "In a shared city, undoing a road a friend has carried on, or a road or stop next to one a friend has cleared, breaks the city for everyone",
+    "severity": "critical",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:433",
+     "/home/user/CityBloom/src/sim/history.ts:448",
+     "/home/user/CityBloom/src/sim/sim.ts:2236",
+     "/home/user/CityBloom/src/sim/sim.ts:2287"
+    ],
+    "player": "Ada draws a street, Sam carries it straight on from its end, Ada presses Undo. Ada is told 'The game could not carry out that command'. From then on both players' cities throw errors as they run. Any save made after that will not open ('no node 18'). The same happens when two friends each clear one piece of a street, or one clears a stop and the other its road, and the first presses Undo.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/coopnode.ts (street carried on). coopmore.ts beside it has case A (each clears a piece) and case B (stop, then its road). coopmore2.ts has cases F and G (railway and avenue). roomundo.mts plays it through a real Room with two sessions.",
+    "evidence": "coopnode.ts: 'straight on: p1 built true | p2 carried on true | p1 undo: THREW no node 18 / road 23 (street) stands on node 18, which is gone / the city stops: no curve 23 / its save does not open: no node 18'. coopmore.ts A: 'THREW no node 18 / road 19 stands on node 18 which is gone / the city stops: no curve 19'. coopmore.ts B: undo ok, then 'stop 34 on no road / the city stops: no segment 19'. roomundo.mts: 'Ada undoes {\"ok\":false,\"reason\":\"The game could not carry out that command\"}', with errors 'undo by 1 at 901: Error: no node 18' and then a run of 'Error: no curve 23' for both players.",
+    "cause": "applyEdit checks only the things the edit itself changed. It never checks what those things lean on, or what leans on them. An undone road deletes its end node although a friend's segment uses it. An undone bulldozing restores a segment whose shared node a friend's bulldozing has since removed. A stop comes back with a segment id that is gone, and relocateStops doesn't run for a stops-only edit. rebuildDerived then throws half way through afterEdit, with the state already changed. In single player the last-in-first-out stack prevents this. With one history per player it does not.",
+    "fix": "Before step 2 of applyEdit, work out what would exist afterwards. Refuse with 'the roads there have changed since' if any segment left or restored would lack an end node, or if a restored stop's segment is missing (a stop could instead go through relocateStops). This only turns crashes into refusals. Every machine in a room must run the same rule, so it needs the usual lifeForbids guard for recorded challenge runs."
+   },
+   {
+    "title": "Undoing (or redoing) a road change after homes have grown along it leaves those homes standing in the road",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2287",
+     "/home/user/CityBloom/src/sim/history.ts:433",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:209"
+    ],
+    "player": "Make an avenue a dirt road or a boulevard a street, let homes grow, press Undo. The road goes back to its full width with every new house 6.5 to 8 m inside it, and a save keeps it that way. Undoing a widening leaves the new homes 4.5 to 8 m off the kerb. Change a street to a boulevard, undo, let homes grow, press Redo: 31 houses stood in it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/changelater.ts for undo; redolate.ts beside it for redo ('wider road'). In the real page: /tmp/claude-0/s/387275475300/scratchpad/bin/browser node /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/page.mjs, then compare a-before.png and a-after.png in that folder.",
+    "evidence": "'avenue -> dirt: after 0.25 months: 44 houses, from -0.0 to 0.0 m from the kerb line / undo {\"ok\":true,...} / now avenue 44 houses, from -6.5 to -6.5 m from the kerb line'. 'boulevard -> street ... now boulevard 30 houses, from -8.0 to -8.0 m'. 'street -> boulevard ... now street 30 houses, from 8.0 to 8.0 m'. Redo: '\"ok\":true,\"cost\":8696 ... houses standing in it: [\"R101 413\",\"R001 414\", ...]' (31 of them). The page screenshot a-after.png shows roofs on the carriageway of Dale Parade, with the toast 'Undone: road change'.",
+    "cause": "The edit records the segment's type and the positions of the buildings that stood there at the time. Buildings that grew since are in no change, so nothing refuses. afterEdit re-indexes the lots at the new width but never calls relocateBuildingsOn, which upgradeRoad itself does call.",
+    "fix": "In afterEdit, for each touched segment whose type changed, call relocateBuildingsOn for the buildings the edit knows nothing of, then recheck the lots around it. Or refuse with 'buildings have grown there since', as DECISIONS M14 says ('Refusing beats quietly demolishing what the city built on top'). Relocating can drop corner lots, so refusing is the safer choice. Keep the old rule for recorded challenges."
+   },
+   {
+    "title": "Pressing Undo twice, or Redo later, puts a cleared school or street back on top of homes that have grown there since",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:433",
+     "/home/user/CityBloom/src/sim/history.ts:504"
+    ],
+    "player": "Clear a school (or a side street), zone the ground, let homes grow, press Undo twice. The first Undo takes back the zoning but leaves the homes, as designed. The second puts the school, or the street, straight through them. Also: place a school on zoned empty lots, undo, let homes grow, press Redo, and the school stands on three houses. The message says it worked.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/twoundos.ts, then redolate.ts in the same folder (its 'school' case).",
+    "evidence": "twoundos.ts: 'undo 1: {\"ok\":true,...\"zoning\"} buildings still there 4 / undo 2: {\"ok\":true,\"cost\":2500,...\"bulldozing\"} buildings still there 4 / houses standing in the school: [\"R101 398\",\"R102 400\"]'. For the street: 'houses standing in the street: [\"R002 400\",\"R102 401\"]', and 'lot 112[16] holds 398 but is not valid'. redolate.ts: 'redo {\"ok\":true,\"cost\":10000,...} houses before 221 after 221 / houses standing in it: [\"R101 417\",\"R101 427\",\"R001 451\"]'.",
+    "cause": "The edit holds the lots' `valid` flags going from 1 back to 0. The check only asks that `valid` is what the edit left (it is). It never asks whether a building now stands on that lot. A guard of that kind exists for `zone` (line 504) but not for `valid`, so an occupied lot is marked unbuildable and the school or road returns over it.",
+    "fix": "In step 1 of applyEdit, for a `blocks` change to `valid` whose next value is 0, refuse with REASONS.blocks when bld[i] is non-zero and that lot is not in lotsInEdit. This refuses only cases that go wrong today. Recorded challenge runs need the old rule."
+   },
+   {
+    "title": "Narrowing a road cuts every civic building along it off from the road, without a word",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/world/civic.ts:254",
+     "/home/user/CityBloom/src/sim/actions/roads.ts:141",
+     "/home/user/CityBloom/src/sim/sim.ts:1342"
+    ],
+    "player": "Change an avenue to a street and the power station, pumps, school, fire station, police and clinic along it all lose their road and stop working. In the probe the town's power went from 900 to 0 and residents fell from 77 to 42. The preview said $0 and nothing demolished. Homes slide up to the new kerb; civic buildings do not. Changing the road back costs full price ($6,080 here) unless the player undoes in time.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/downgrade2.ts for a town; downgrade.ts beside it for every pair of road types.",
+    "evidence": "downgrade2.ts: 'before residents 77 | power {\"supply\":900,...} | no road: none / preview: {\"ok\":true,\"cost\":0,\"info\":{...\"demolish\":0,\"demolished\":[]}} / a month on residents 42 | power {\"supply\":0,\"demand\":11,\"served\":0,\"unserved\":21} | no road: coal, pump, primary, firestation, police, clinic'. downgrade.ts: 'avenue -> street primary true->false NO ROAD | park_small ... NO ROAD | busdepot ... NO ROAD | coal ... NO ROAD | firestation ... NO ROAD | clinic ... NO ROAD'. boulevard to avenue cuts off some, street to dirt cuts off none.",
+    "cause": "findAccess counts a road as touched only if the building's front is within the road's half width plus 4 m. Avenue to street moves the kerb 4.5 m and boulevard to street 8 m, so the front is just out of reach. upgradeRoad slides the zoned lots in with the road, but neither moves, counts nor mentions civic buildings.",
+    "fix": "Smallest: in upgradeRoad, find the civics whose access is this segment and would lose it at the new width, and either refuse, or put them in `info` so the tool asks first. Better: let a civic keep the road it already faces after a narrowing, with a wider reach in findAccess for its own current segment. That changes placement and access rules, so keep recorded challenges on the old rule."
+   },
+   {
+    "title": "A road built in snowy weather can't be undone once snow has fallen, melted or been ploughed off it",
+    "severity": "high",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:82",
+     "/home/user/CityBloom/src/sim/history.ts:400",
+     "/home/user/CityBloom/src/sim/systems/weather.ts:377"
+    ],
+    "player": "In winter, draw a road, let a few game hours pass (about 20 s at 1x), press Undo: 'Can't undo the road: the roads there have changed since', though nothing was touched. The bulldozer gives back only 25%. Every older action behind it on the undo list is out of reach too.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/snowyear.ts (natural weather, no cheats); snow.ts beside it is the minimal case.",
+    "evidence": "snowyear.ts counts refusals per month when undoing 170 ticks after building: 'river ... Dec1 5/8 ...' and 'highlands ... Nov1 8/8 Dec1 3/8 Jan2 0/8 Feb2 5/8 Mar2 6/8 ... [\"Can't undo the road: the roads there have changed since\"]'. No refusals in any snow-free month.",
+    "cause": "STRUCTURAL.segments is `true`, so sameStructure compares every field of the segment, including `snow`, which the weather changes hourly. `snow` came with M22, after the undo was written.",
+    "fix": "Leave `snow` out of the comparison: list the segment fields that count as structure, or skip `snow` in sameStructure. A restored road then takes its recorded snow back, which soon melts or grows. Recorded challenge runs with a refused undo in them must keep the old answer."
+   },
+   {
+    "title": "In a shared city, undoing a bulldozed road lays it across what a friend has built since, with no junction",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:433",
+     "/home/user/CityBloom/src/sim/sim.ts:2236"
+    ],
+    "player": "One friend clears a street, the other builds a street across the empty ground, the first presses Undo. The two streets now cross with no junction and their building lots lie on top of each other. Likewise one narrows an avenue, the other puts a school beside it, and Undo widens the avenue into the school.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/coopundo.ts, first block (its 'park' rows only repeat the road case: the park command was refused). coopmore.ts case C is the school.",
+    "evidence": "coopundo.ts: 'bulldoze, then undo | road | p2 builds: true / p1 undo {\"ok\":true,\"cost\":375,\"info\":{\"label\":\"bulldozing\"}} / now: [\"street 19 crosses street 24 at (174,690) with no junction\"] overlapping lots 256'. coopmore.ts C: undo '{\"ok\":true,...\"road change\"}' then 'wrong: [\"primary 22 in road 19\"]'.",
+    "cause": "Restoring a segment checks only that its id is free. Nothing asks whether another road, civic building or lot now occupies the ground, and the lots are not rechecked after an undo. DECISIONS says undo holds 'only while nothing since (by anyone, or the city itself) has changed what it touched', and this case slips past that.",
+    "fix": "For each segment an undo or redo brings back or widens, refuse if its corridor now crosses a road that isn't part of the edit and doesn't share a node with it, or touches a civic building placed since. Only shared cities can reach it, so single player is unaffected."
+   },
+   {
+    "title": "Taking up tram track in one drag past a tram stop near a junction can't be undone",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/history.ts:351",
+     "/home/user/CityBloom/src/sim/history.ts:448",
+     "/home/user/CityBloom/src/sim/systems/transit.ts:133"
+    ],
+    "player": "Drag the Tram track tool over a crossroads to take the track up, with a tram stop within 14 m of the junction. Undo says 'the bus stops there have changed since', though nothing has changed. The track ($45/m, no refund) and the stop are lost, and every older undo is stuck behind it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/tramstroke.ts",
+    "evidence": "The stop hops 12 -> 15 -> 19 -> 23 as each piece's track goes, and then is gone ('track off 23 true stops []'). Then: 'undo -> {\"ok\":false,\"reason\":\"Can't undo the tram track: the bus stops there have changed since\"} / as before false'. No time passed between the drag and the undo.",
+    "cause": "One drag is one stroke and merge() folds its commands together. The first commands change the stop's fields (seg, s, x, z) and the last deletes it. The merged edit holds both kinds for the same stop. The check in step 1 looks at the state as it is now, where the stop is absent, so the field changes fail with `cur === undefined`.",
+    "fix": "In merge(), when a later change deletes an entity whose fields the edit already changed, fold them into one whole-entity change: `b` is the entity with the recorded old fields put back, `a` is null, and the field changes are dropped. The same applies in reverse for one created and then changed. Only strokes with FULL_SCOPE (tram track) are touched."
+   },
+   {
+    "title": "A street passing under a city highway or a raised railway can never be changed to another type, not even a narrower one",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:173"
+    ],
+    "player": "With a flyover over a street, Upgrade always refuses that piece with 'Not enough room to widen here', even when making it narrower. Bulldozing it and drawing the wider road on the same line works, at the cost of the buildings along it.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/upgrade1.ts, part 1.",
+    "evidence": "'1. motorway over the street: ok $76475 / street 23 len 330 to avenue: REFUSED: Not enough room to widen here | to dirt REFUSED: Not enough room to widen here / street taken out, an avenue built new on the same line: ok $10918 | dirt ok $1526 | boulevard ok $18743'.",
+    "cause": "upgradeRoad's clearance check runs over every road not sharing an end node. A road that crosses over on a deck has a distance of 0 at the crossing. The road planner skips such crossings (`p.crossings`), but upgradeRoad does not.",
+    "fix": "In that loop, skip points near a grade-separated crossing with the other road (a crossing with no shared node where either is on a deck), as the planner does. Also skip the check when the new type is no wider than the old. The deck's posts and height limit should be checked for the wider road as `separation` does."
+   },
+   {
+    "title": "Roads can be built straight through civic buildings, with no warning",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:38",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:225"
+    ],
+    "player": "A street drawn through a school, power station or landfill is accepted, demolishes nothing, asks nothing, and runs through the building. (Seen while testing my area. The folder for the roads-draw area has civic probes too, so this may be a duplicate.)",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/through.ts",
+    "evidence": "'street straight through its middle: preview true demolish 0 / built true / metres of street inside the school: 33 school still there: true'. The random runs in later.ts gave the same for 'coal 124 in road 490', 'treatment 127 in road 486' and 'landfill 128 in road 429'.",
+    "cause": "planRoad knows only the network and the terrain, and buildRoad adds a check for zoned buildings alone. The other builders do look: upgradeRoad refuses with 'A civic building is in the way', and the roundabout and rail link refuse too.",
+    "fix": "In buildRoad, after planning, refuse when a piece's corridor comes within the road's half width of a civicRect, as upgradeRoad does. Pieces on a high deck over the building may be let through. Scripted scenario and challenge maps should be re-run, and recorded challenge runs kept on the old rule."
+   },
+   {
+    "title": "A bridge upgraded to a bigger road is charged as if it stood on land, so building small and upgrading costs about 40% less",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:163",
+     "/home/user/CityBloom/src/sim/world/roadPlanner.ts:753"
+    ],
+    "player": "A new avenue bridge costs $20,800. A street bridge changed to an avenue comes to $12,160 for the same bridge.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/rules.ts, first lines.",
+    "evidence": "'citybloom bridge: street new ok $8000 | avenue new ok $20800 | street bridge upgraded to avenue ok $4160 => total 12160 against 20800'. Two other seeds gave 11960 against 20280 and 11560 against 19240.",
+    "cause": "planRoad charges the stretch over water at BRIDGE.costFactor (6) times the price per metre. upgradeRoad charges length times the difference in price per metre, with no factor for the part over water or on a viaduct.",
+    "fix": "Add the over-water (or raised) length times the price difference times (costFactor - 1) to the upgrade's cost. DECISIONS says an upgrade costs 'the difference between the two road types', and this makes that true for bridges. The mayor's upgrades and balance runs may shift slightly."
+   },
+   {
+    "title": "Upgrade makes roads the road tool refuses to build: a dirt bridge over water, a boulevard over a level crossing, boulevards into a 6 m mini roundabout",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/actions/roads.ts:141"
+    ],
+    "player": "The road tool says 'Dirt roads can't cross water: use a street or wider', yet changing a street bridge to dirt is allowed and free. A boulevard drawn over a railway has to be carried over it, yet an avenue on a level crossing can be made a boulevard for $4,480 and keeps the level crossing.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/rules.ts",
+    "evidence": "'dirt new: REFUSED: Dirt roads can't cross water: use a street or wider | street bridge changed to dirt: ok $0 dirt over water: true'. 'across a railway: avenue ok $5270 meets it on the level (splits 1) | boulevard ok $32621 splits 0 / avenue 22 made a boulevard: ok $1980 / avenue 26 made a boulevard: ok $2500 / meeting at the crossing now: rail, rail, boulevard, boulevard'. 'its roads made boulevard,boulevard,boulevard,boulevard ring still 6 m; a new one there would be at least 13'.",
+    "cause": "upgradeRoad checks class, unlock, tram, clearance and grade, but not the planner's rules on dirt over water or viaducts, on which types cross rail on the level (`levelCrossing`), or on the smallest ring for a road's width (`ringSizes`).",
+    "fix": "Add those three refusals to upgradeRoad, with the planner's own words. Cities that already have such roads must keep them, so test only on the change."
+   },
+   {
+    "title": "Redo builds without checking there is money for it",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/sim/sim.ts:2236"
+    ],
+    "player": "Build an avenue, undo it, repay a loan with the money, press Redo. The avenue is built and the treasury goes below zero, where drawing the same road is refused with 'Not enough money'.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/money.ts",
+    "evidence": "'repay the loan ... treasury 20805 / the same avenue drawn again: false Not enough money / redo offers {\"ok\":true,\"cost\":21351,...} -> redo {\"ok\":true,\"cost\":21351,\"info\":{\"label\":\"road\"}} treasury -546'.",
+    "cause": "undoRedo applies the edit's money as a delta and never compares it with the treasury. Everything that spends directly does.",
+    "fix": "In undoRedo, when dir is 'redo' and cost is above both 0 and the treasury outside sandbox, fail with 'Not enough money'. Undo should stay free of the check. Recorded challenge runs keep the old rule."
+   },
+   {
+    "title": "The bulldozer calls a tram stop a bus stop",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/tools/bulldozeTool.ts:65"
+    ],
+    "player": "Point the bulldozer at a tram stop and the hint reads 'Remove bus stop · refund $100'. Where a bus stop and a tram stop stand side by side it doesn't say which would go.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/roads-change/bulltool.mts (the real BulldozeTool class with a stand-in page)",
+    "evidence": "'over a tram stop: {\"x\":100,\"y\":100,\"text\":\"Remove bus stop · refund $100\",\"tone\":\"bad\"}'. The same run also shows a road's late preview reply redrawing its hint once the pointer has left for bare ground: 'the road's answer comes a moment later, the mouse at rest on bare ground: {...\"text\":\"Bulldoze road · refund $250\"}'.",
+    "cause": "describe() returns fixed words for kind 'stop' without looking at the stop's `tram` flag. For the late hint, pointerMove only raises `seq` when there is a new target, so an answer for the last road still passes the check after moving off it.",
+    "fix": "Read `world.stops.get(t.id)?.tram` for the word, and raise `this.seq` in pointerMove whenever the hovered thing changes, including to nothing. Nothing else depends on either."
+   }
+  ],
+  "covered": "Read closely: src/sim/history.ts, Network (split, revalidate, buildingsUnder, setSegmentType), src/sim/actions/roads.ts, Sim.dispatch / undoRedo / afterEdit / markNetworkChanged, relocateStops, roundabout straightening, bulldozeTool, and the road tool's upgrade, one-way, tram and roundabout modes.\n\nFound sound:\n- Single player: 24 random towns of 45 road changes each (upgrade, downgrade, bulldoze, tram, one-way, roundabouts, stops, new roads, undo and redo, up to a game month between steps, weather off). Prices, money and preview demolition lists always matched what happened. No invariant broke, no lots overlapped, no stop lost its road. The few refused undos were true ones (homes had grown). These runs did not do the zone, grow, undo-twice sequences that fail above.\n- Bridge decks were the same live and loaded after a street to avenue upgrade (31 bridges on three presets).\n- A stem road upgraded towards a T junction with a school across it is allowed.\n- Joining a friend's new roundabout, or turning off at a corner from their road, makes their undo refuse properly.\n- 30 random two-player trials on the grown town: 29 ended without an exception; the one that failed was the 'stop restored to a missing road' case reported here.",
+  "notCovered": "- The shared-city crash was run in the sim and through the in-process Room, not in two real browser pages, so the exact card a player sees there is unseen. In that Room run a third player joining after the crash showed as 'playing' at tick 0; I did not look into why.\n- In the real page I saw only the 'houses in the avenue after Undo' case. The school version was tried there, but no homes had grown in the time given, so it rests on the sim probe.\n- Bulldozing and upgrading by touch, and bulldozing bridges from the screen, were not tried. Picking a road on a raised deck with those tools is already listed as a known gap in DECISIONS.\n- Not probed: undo with war damage, floods or craters in between; military bases, piers and big projects hanging on a bulldozed road; undo across a room's snapshot and rejoin (stroke numbers restart at 1 on a reload, which could merge a new stroke into the last one of the earlier visit; suspected from the code only).\n- Seen but not reported as faults: bulldozing roads down to one arm leaves a roundabout on a single road; a friend's undone new district leaves its painted cells pointing at a district that is gone (18 cells, nothing broke in the run)."
+ }
+}

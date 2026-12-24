@@ -38,8 +38,8 @@ const recipe: Recipe = {
     },
     { p: 'roll_door', at: [3.5, 0.05, -4], o: { w: 3.75, h: 4, ribs: 5 } },
     { p: 'window', at: [8.25, 1.6, -4], o: { w: 2.25, h: 2.75, top: 'arch', bars: 'grid' } },
-    { p: 'window', at: [-0.75, 1.6, -4], o: { w: 2.25, h: 2.75, top: 'arch', bars: 'grid' } },
-    { p: 'door', at: [-8.25, 0.05, -4], o: { w: 1.5, h: 2.75, top: 'arch' } },
+    // (Beside the kiln, not behind it.)
+    { p: 'door', at: [-0.5, 0.05, -4.2], o: { w: 1.5, h: 2.75, top: 'arch' } },
     {
       p: 'window',
       at: [10.5, 1.6, 2.5],

@@ -54,7 +54,7 @@ const recipe: Recipe = {
       turn: 4,
       o: { w: 17, h: 3, runs: 5, frame: 'flat', role: 'shop_glass' },
     },
-    { p: 'door', at: [6, 0.1, -38], turn: 2, o: { w: 2.5, h: 3.25, leaves: 2 } },
+    { p: 'door', at: [5, 0.1, -38], turn: 2, o: { w: 2.5, h: 3.25, leaves: 2 } },
     { p: 'off_dish', at: [24, 9, -36.5], o: { r: 5, arm: 1.5 } },
     { p: 'move_post', at: [24, 7, -36], o: { w: 1, h: 3.5, skin: 'metal' } },
     { p: 'move_field', at: [-24, 0, -34], o: { w: 30, d: 18, of: 'asphalt', up: 0.15 } },

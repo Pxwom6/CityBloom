@@ -25,7 +25,7 @@ const recipe: Recipe = {
     // Two towers and the bay between them.
     { p: 'block', at: [5.5, 0, -2], o: { w: 4, d: 11, h: 12 } },
     { p: 'block', at: [-5.5, 0, -2], o: { w: 4, d: 11, h: 12 } },
-    { p: 'block', at: [0, 0, 2.5], o: { w: 7.5, d: 2, h: 12, skin: 'wall_alt' } },
+    { p: 'block', at: [0, 0, 2.5], o: { w: 7, d: 2, h: 12, skin: 'wall_alt' } },
     { p: 'band', at: [5.5, 11.5, -2], o: { w: 4, d: 11, style: 'line', h: 0.5, out: 0.2, skin: 'accent' } },
     { p: 'band', at: [-5.5, 11.5, -2], o: { w: 4, d: 11, style: 'line', h: 0.5, out: 0.2, skin: 'accent' } },
 

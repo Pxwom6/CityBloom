@@ -59,6 +59,7 @@ const TOOLS: Readonly<Record<string, string>> = {
   stop: 'stop',
   beach: 'beach',
   disaster: 'disaster',
+  bread: 'bread',
 };
 
 /**
@@ -125,6 +126,8 @@ export function commandShape(cmd: Command): Shape | null {
       return cmd.at ? { circles: [[r1(cmd.at.x), r1(cmd.at.z), cmd.radius ?? 20]] } : null;
     case 'disaster':
       return { circles: [[r1(cmd.at.x), r1(cmd.at.z), 30]] };
+    case 'layBread':
+      return { circles: [[r1(cmd.at.x), r1(cmd.at.z), 9]] };
     default:
       return null;
   }

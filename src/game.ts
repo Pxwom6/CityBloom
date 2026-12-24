@@ -581,8 +581,17 @@ export class Game {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.works.onUnkept = (w, why) => {
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${w.name}” couldn’t be kept on this device${full}. To keep it, press Done, then Send to a friend, and save its code.`,
+        'bad',
+        9000,
+      );
+    };
     this.buildings.onUnkept = (m, why) => {
-      if (!m.mine) return;
+      // (One from the builder is made again from its pieces: those are what must be kept.)
+      if (!m.mine || m.kit !== undefined) return;
       const full = outOfRoom(why) ? ', which has no room left' : '';
       this.toast(
         `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,

@@ -23,6 +23,7 @@ import { runMatchSection } from './matchSection';
 import { runChallengeSection } from './challengeSection';
 import { runLooksSection } from './looksSection';
 import { runPaintSection } from './paintSection';
+import { runParkSection } from '../park/parkSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
 
 export interface DeterminismResult {
@@ -67,6 +68,8 @@ export interface DeterminismResult {
   paints: string[];
   /** City Life: festivals chosen, a beach painted, undone and kept, the new lands' ground (`lifeSection.ts`). */
   life: LifeResult;
+  /** The theme park's coasters, laid and ridden: every number's bits (`tests/park/parkSection.ts`). */
+  park: string[];
   used: CommandType[];
   refused: string[];
 }
@@ -767,6 +770,7 @@ export function runDeterminism(
   // City Life, in towns of its own, last.
   const life = runLifeSection(note);
   const paints = runPaintSection(note);
+  const park = runParkSection();
   return {
     months: hashes,
     population: sim.state.totals.population,
@@ -785,6 +789,7 @@ export function runDeterminism(
     looks,
     life,
     paints,
+    park,
     used: [...used].sort(),
     refused,
   };

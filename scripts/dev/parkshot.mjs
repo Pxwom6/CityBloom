@@ -3,9 +3,8 @@
 //        [--port 4270] [--url http://…] [--sheet sheet.jpg] [--cols 4] [--run 0.6]
 // A Vite dev server is started on the port unless one answers there already (leave one running to be quick:
 // npx vite --config scripts/dev/park/vite.config.ts --mode test --port 4270 --strictPort --host 127.0.0.1). Draws on the Mac's graphics chip, without a window.
-import { chromium } from '@playwright/test';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { serve } from './park/serve.mjs';
+import { mkdirSync } from 'node:fs';
+import { open, sheet } from './park/open.mjs';
 
 const argv = process.argv.slice(2);
 const VALUES = ['views', 'size', 'port', 'sheet', 'cols', 'run', 'title'];
@@ -37,28 +36,16 @@ const lean = (d) => {
   return 0.32 + (1 - 0.32) * t * t * (3 - 2 * t);
 };
 
-const { url, stop } = await serve(Number(flag('port', '4270')));
-const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+const { page, browser, all, close } = await open({
+  port: Number(flag('port', '4270')),
+  width: W,
+  height: Math.round(H * 1.3),
+});
 try {
-  const page = await browser.newPage({
-    viewport: { width: W, height: Math.round(H * 1.3) },
-    deviceScaleFactor: 2,
-  });
-  page.on('pageerror', (e) => console.log(`page: ${e}`));
-  await page.addInitScript(() =>
-    localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
+  const list = all.filter((r) =>
+    ids.length ? ids.some((id) => r.id === id || r.id === `park-${id}`) : r.id.startsWith('park-'),
   );
-  await page.goto(`${url}/?editor=new&flat=1&seed=models&preset=lakes&name=Studio`);
-  await page.waitForFunction(() => window.__game?.ready, null, { timeout: 120000 });
-  await page.waitForTimeout(2500);
-  await page.addStyleTag({ content: '#ui { display: none !important; }' });
-  const all = await page.evaluate(async () => {
-    const stage = await import('/scripts/dev/park/stage.ts');
-    return stage.rides();
-  });
-  const list = ids.length ? all.filter((r) => ids.some((id) => r.id === id || r.id === `park-${id}`)) : all;
   for (const r of list) console.log(`${r.id}: near ${r.near}, far ${r.far}, sky ${r.sky}`);
-  await page.evaluate((s) => window.__game.setSpeed?.(s), 1);
   const hours = [...new Set(views.map((v) => VIEWS[v].hour))].sort((a, b) => a - b);
   for (const hour of hours) {
     await page.evaluate((hour) => window.__game.setHour(hour), hour);
@@ -73,10 +60,14 @@ try {
         {
           'park-tower': 27,
           'park-ship': 12,
-          'park-wheel': 17,
-          'park-slide': 17,
-          'park-haunted': 13,
-          'park-gate': 9,
+          'park-wheel': 16,
+          'park-slide': 16,
+          'park-haunted': 12.5,
+          'park-gate': 10,
+          'park-dodgems': 8,
+          'park-popcorn': 6.5,
+          'park-icecream': 8.5,
+          'park-balloons': 7.5,
         }[r.id] ?? Math.min(r.w, 8);
       const reach = Math.max(Math.hypot(r.w, r.d) * 0.62, tall * 1.02);
       for (const v of views.filter((x) => VIEWS[x].hour === hour)) {
@@ -100,28 +91,13 @@ try {
       }
     }
   }
-  await page.close();
-  const sheet = flag('sheet');
-  if (sheet) {
-    const cols = Number(flag('cols', '4'));
-    const src = (f) => `data:image/png;base64,${readFileSync(`${out}/${f}.png`).toString('base64')}`;
-    const html = `<!doctype html><meta charset="utf8"><style>
-      body { margin: 0; padding: 24px; width: 1600px; box-sizing: border-box; background: #fbf7ee; color: #2f3a46;
-        font: 700 19px ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; }
-      h1 { font-size: 34px; margin: 0 0 14px; }
-      .grid { display: grid; grid-template-columns: repeat(${cols}, 1fr); gap: 14px; }
-      img { display: block; width: 100%; border-radius: 14px; }
-      p { margin: 5px 4px 8px; }</style>
-      <h1>${flag('title', 'The theme park’s rides')}</h1><div class="grid">${list
-        .flatMap((r) =>
-          views.map((v, i) => `<div><img src="${src(`${r.id}-${v}`)}"><p>${i ? '&nbsp;' : r.name}</p></div>`),
-        )
-        .join('')}</div>`;
-    const p = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
-    await p.setContent(html, { waitUntil: 'load' });
-    await p.screenshot({ path: sheet, fullPage: true, type: 'jpeg', quality: 84 });
-  }
+  const to = flag('sheet');
+  if (to)
+    await sheet(browser, to, {
+      title: flag('title', 'The theme park’s rides'),
+      cols: Number(flag('cols', '4')),
+      pictures: list.flatMap((r) => views.map((v, i) => [`${out}/${r.id}-${v}.png`, i ? '' : r.name])),
+    });
 } finally {
-  await browser.close();
-  stop();
+  await close();
 }

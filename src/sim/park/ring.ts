@@ -593,9 +593,43 @@ export function ringFromLine(
       if (homes.slice(0, 2).some((home) => dressed(home, hold))) break;
   }
   best = best as (Made & { worth: number }) | null;
-  if (best) return { ring: best.ring, coaster: best.coaster };
+  if (best) {
+    // Wide, easy bends wherever there is nothing to make room for: as round as it was drawn.
+    const easy = eased(best.ring);
+    const coaster = readyRing(easy, site);
+    const { score, wobble } = best.coaster.thrill;
+    if (!coaster.say && coaster.thrill.score > score - 0.4 && coaster.thrill.wobble < wobble + 0.5)
+      return { ring: easy, coaster };
+    return { ring: best.ring, coaster: best.coaster };
+  }
   if (!drawn) return { ring: null, say: 'Draw a bigger ring: about as big as a football pitch is wide.' };
   return { ring: null, say: why ?? 'It’s a bit tight for a train. Draw it bigger, with one long side.' };
+}
+
+/** The same ring with its bends as wide as the empty runs beside them let them be. */
+function eased(ring: Ring): Ring {
+  const { corners, runs } = ring;
+  const n = corners.length;
+  const way = (k: number) => {
+    const [a, b] = [corners[k]!, corners[(k + 1) % n]!];
+    return { turn: atan2(b.x - a.x, a.z - b.z) / RAD, l: hypot(b.x - a.x, b.z - a.z) };
+  };
+  return {
+    runs,
+    corners: corners.map((c, k) => {
+      const [a, b] = [way((k + n - 1) % n), way(k)];
+      const half = (Math.abs(wrap(b.turn - a.turn)) * RAD) / 2;
+      const wide = (t: number) => (t * cos(half)) / Math.max(0.05, sin(half));
+      // Half of an empty run is this bend's to take; of one with things on it, only what it has.
+      const had = c.r ?? RING.bend[2];
+      const room = [
+        runs[(k + n - 1) % n]!.length ? had : wide(a.l * 0.48),
+        runs[k]!.length ? had : wide(b.l * 0.48),
+      ];
+      const r = Math.min(RING.bend[1], Math.max(had, Math.min(...room)));
+      return { ...c, r: Math.round(r * 2) / 2 };
+    }),
+  };
 }
 
 /**

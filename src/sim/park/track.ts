@@ -240,7 +240,8 @@ export function layTrack(plan: TrackPlan): Track {
     if (p.p === 'loop') {
       const r = Math.max(2, num(p.r, 6));
       const [e, side] = [TRACK.tear, p.side === -1 ? -1 : 1];
-      const n = steps(TAU * r);
+      // (It goes along fastest at the foot, where the loop is widest.)
+      const n = steps(TAU * r * (1 + e));
       for (let i = from; i <= n; i++) {
         const t = i / n;
         const o = TAU * t;
@@ -546,6 +547,8 @@ export function rideTrack(track: Track): Ride {
     i = j;
   }
   ride.seconds = t;
+  // Home again at the point it set out from, which is where the clock starts.
+  ride.time[ride.from] = 0;
   if (closed && !ride.stops) ride.speed[n - 1] = ride.speed[0]!;
   feel(track, ride);
   return ride;

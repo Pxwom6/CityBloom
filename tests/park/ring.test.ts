@@ -1,0 +1,289 @@
+import { describe, expect, it } from 'vitest';
+import { READY_COASTERS } from '../../src/data/park';
+import {
+  cornersOf,
+  layRing,
+  readRing,
+  readyRing,
+  RING,
+  ringFromLine,
+  sayRing,
+  type Ring,
+} from '../../src/sim/park/ring';
+import { thrillWord } from '../../src/sim/park/track';
+import { drawn, runParkSection } from './parkSection';
+
+/** A coaster as a ring of corners (src/sim/park/ring.ts): it always closes, whoever made it and whatever they did. */
+
+/** The same rolls every time. */
+function dice(seed: number): () => number {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+const wide = (ring: Ring) => JSON.stringify(ring).length;
+
+describe('the three ready-made coasters', () => {
+  it.each(READY_COASTERS.map((r) => [r.id, r] as const))(
+    '%s can open as it is, inside the room it says',
+    (_, r) => {
+      const c = readyRing(r.ring);
+      expect(c.problems).toEqual([]);
+      expect(c.wrong).toEqual([]);
+      expect(c.say).toBeNull();
+      expect(c.track.closed).toBe(true);
+      for (let i = 0; i < c.track.n; i++) {
+        expect(Math.abs(c.track.at[i * 3]!)).toBeLessThan(r.w / 2 - 1.3);
+        expect(Math.abs(c.track.at[i * 3 + 2]!)).toBeLessThan(r.d / 2 - 1.3);
+      }
+      // It is written down as it would be kept: a few hundred bytes that come back the same.
+      expect(readRing(JSON.parse(JSON.stringify(r.ring)))).toEqual(r.ring);
+      expect(wide(r.ring)).toBeLessThan(900);
+    },
+  );
+
+  it('are gentle, exciting and wild, and nobody goes home green from any of them', () => {
+    const all = READY_COASTERS.map((r) => readyRing(r.ring).thrill);
+    expect(all.map((t) => thrillWord(t.score))).toEqual(['gentle', 'exciting', 'wild']);
+    for (const t of all) expect(t.wobble).toBeLessThan(4);
+    expect(all[2]!.facts.over).toBe(2);
+  });
+});
+
+describe('a ring', () => {
+  it('always closes when there is room for what is on it, however it was made', () => {
+    const roll = dice(11);
+    let [laid, tight] = [0, 0];
+    for (let i = 0; i < 1500; i++) {
+      const n = 3 + Math.floor(roll() * 9);
+      const corners = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * Math.PI * 2 + roll() * 0.5;
+        const r = 30 + roll() * 50;
+        return {
+          x: Math.cos(a) * r * 1.4,
+          z: Math.sin(a) * r,
+          r: 6 + roll() * 20,
+          ...(roll() < 0.1 ? { to: 1.2 + roll() * 8 } : {}),
+        };
+      });
+      const some = [
+        () => ({ t: 'hill', h: 2 + roll() * 10 }),
+        () => ({ t: 'loop', r: 4 + roll() * 5, side: roll() < 0.5 ? -1 : 1 }),
+        () => ({ t: 'corkscrew', side: roll() < 0.5 ? -1 : 1 }),
+        () => ({ t: 'drop', to: 1.2 + roll() * 9 }),
+        () => ({ t: 'lift', to: 5 + roll() * 20 }),
+      ];
+      const st = Math.floor(roll() * n);
+      const runs = corners.map((_, k) => {
+        const l: unknown[] = Array.from({ length: Math.floor(roll() * 2.6) }, () =>
+          some[Math.floor(roll() * 5)]!(),
+        );
+        if (k === st) l.splice(Math.floor(roll() * (l.length + 1)), 0, { t: 'station' });
+        return l;
+      });
+      const ring = readRing({ corners, runs })!;
+      const c = readyRing(ring);
+      for (const v of c.track.at) expect(Number.isFinite(v)).toBe(true);
+      if (c.problems.length) {
+        tight++;
+        expect(c.say).toBe(sayRing(c.problems[0]!));
+        continue;
+      }
+      laid++;
+      expect(c.track.closed, JSON.stringify(ring)).toBe(true);
+      expect(c.track.gap.away).toBeLessThan(0.2);
+      // Every piece knows which corner or run it is of, so that a tap on it means something.
+      expect(c.of).toHaveLength(c.plan.pieces.length);
+    }
+    expect(laid).toBeGreaterThan(300);
+    expect(tight).toBeGreaterThan(300);
+  });
+
+  it('stays shut while a corner is dragged about', () => {
+    const { ring } = READY_COASTERS[1]!;
+    for (let i = -8; i <= 8; i++) {
+      const moved: Ring = {
+        ...ring,
+        corners: ring.corners.map((c, k) => (k === 2 ? { ...c, x: c.x + i, z: c.z + i / 2 } : c)),
+      };
+      const c = readyRing(moved);
+      if (!c.problems.length) expect(c.track.closed).toBe(true);
+    }
+  });
+
+  it('has its station where its run is, and its train sets out along it', () => {
+    const { ring } = READY_COASTERS[0]!;
+    const { plan } = layRing(ring);
+    expect(plan.pieces[0]!.p).toBe('station');
+    expect(plan.turn).toBeCloseTo(90, 6);
+    expect(plan.z).toBeCloseTo(-16, 1);
+  });
+
+  it('comes down to the station by itself when nobody said so', () => {
+    const ring: Ring = {
+      corners: [
+        { x: -50, z: -20 },
+        { x: 50, z: -20 },
+        { x: 50, z: 20 },
+        { x: -50, z: 20 },
+      ],
+      runs: [[{ t: 'brakes' }, { t: 'station' }, { t: 'lift', to: 12 }], [], [], []],
+    };
+    const c = readyRing(ring);
+    expect(c.track.closed).toBe(true);
+    const down = c.plan.pieces.filter((p) => p.p === 'straight' && (p.up ?? 0) < 0);
+    expect(down).toHaveLength(1);
+    // Before the brakes, or it would come home in a hurry.
+    expect(c.plan.pieces.indexOf(down[0]!)).toBeLessThan(c.plan.pieces.findIndex((p) => p.p === 'brakes'));
+  });
+
+  it('says what doesn’t fit, and where', () => {
+    const ring: Ring = {
+      corners: [
+        { x: -25, z: -15 },
+        { x: 25, z: -15 },
+        { x: 25, z: 15 },
+        { x: -25, z: 15 },
+      ],
+      runs: [[{ t: 'station' }, { t: 'lift', to: 30 }], [], [], []],
+    };
+    const { problems } = layRing(ring);
+    expect(problems[0]).toMatchObject({ kind: 'room', run: 0 });
+    expect(sayRing(problems[0]!)).toMatch(
+      /^There isn’t room for all this here: \d+ m more, or one thing less\.$/,
+    );
+    const sharp = layRing({
+      corners: [
+        { x: 0, z: 0 },
+        { x: 80, z: 1 },
+        { x: 0, z: 6 },
+      ],
+      runs: [[{ t: 'station' }], [], []],
+    });
+    expect(sharp.problems.some((p) => p.kind === 'sharp')).toBe(true);
+  });
+});
+
+describe('a ring from anybody', () => {
+  const good = READY_COASTERS[2]!.ring;
+  it('comes back with every number in range, one station and no more than there may be', () => {
+    const wildly = {
+      corners: good.corners.map((c) => ({ ...c, x: c.x * 1e6, r: -4, to: 900, name: '<b>hello</b>' })),
+      runs: good.corners.map(() =>
+        Array.from({ length: 50 }, (_, i) => ({
+          t: ['station', 'hill', 'loop', 'lift', 'drop', 'boom'][i % 6],
+          h: 1e9,
+          r: 'x',
+          to: null,
+          side: 7,
+        })),
+      ),
+    };
+    const ring = readRing(wildly)!;
+    expect(
+      ring.corners.every((c) => Math.abs(c.x) <= RING.far && c.r! >= RING.bend[0] && c.to! <= RING.tops[1]),
+    ).toBe(true);
+    expect(ring.runs.every((r) => r.length <= RING.things[0])).toBe(true);
+    const all = ring.runs.flat();
+    expect(all.length).toBeLessThanOrEqual(RING.things[1]);
+    expect(all.filter((t) => t.t === 'station')).toHaveLength(1);
+    expect(JSON.stringify(ring)).not.toMatch(/hello|boom|"side":7/);
+    // Read again, it is the same: a save doesn't creep.
+    expect(readRing(ring)).toEqual(ring);
+    expect(wide(ring)).toBeLessThan(2500);
+  });
+
+  it.each([
+    ['nothing', null],
+    ['a word', 'ring'],
+    ['no corners', { corners: [], runs: [] }],
+    ['two corners', { corners: good.corners.slice(0, 2), runs: [[], []] }],
+    [
+      'too many',
+      {
+        corners: Array.from({ length: 40 }, () => ({ x: 0, z: 0 })),
+        runs: Array.from({ length: 40 }, () => []),
+      },
+    ],
+    ['runs that don’t match', { corners: good.corners, runs: [[]] }],
+    [
+      'a corner nowhere',
+      { corners: good.corners.map((c, i) => (i ? c : { x: Number.NaN, z: 0 })), runs: good.runs },
+    ],
+  ])('is none at all from %s', (_, data) => {
+    expect(readRing(data)).toBeNull();
+  });
+});
+
+describe('a line drawn with a finger', () => {
+  it.each(['oval', 'eight', 'bean'] as const)(
+    'an %s makes a coaster that can open, gentle, classic and wild',
+    (shape) => {
+      const scores = (['gentle', 'classic', 'wild'] as const).map((mood) => {
+        const c = ringFromLine(drawn(shape), mood);
+        expect(c.ring, 'say' in c ? c.say : '').not.toBeNull();
+        if (!c.ring) return 0;
+        expect(c.coaster.say).toBeNull();
+        expect(readRing(c.ring)).toEqual(c.ring);
+        // It goes where the finger went: every corner is by the line.
+        for (const p of c.ring.corners)
+          expect(Math.min(...drawn(shape).map(([x, z]) => Math.hypot(x - p.x, z - p.z)))).toBeLessThan(16);
+        return c.coaster.thrill.score;
+      });
+      expect(scores[0]).toBeLessThan(4);
+      expect(scores[1]).toBeGreaterThan(scores[0]!);
+      expect(scores[2]).toBeGreaterThan(scores[1]!);
+    },
+  );
+
+  it('puts the station by where the finger set out', () => {
+    const line = drawn('oval');
+    for (const from of [0, 22, 45, 70]) {
+      const c = ringFromLine([...line.slice(from), ...line.slice(0, from)], 'gentle');
+      if (!c.ring) throw new Error(c.say);
+      const { plan } = c.coaster;
+      expect(Math.hypot(plan.x - line[from]![0], plan.z - line[from]![1])).toBeLessThan(46);
+    }
+  });
+
+  it('a wobbly thumb, a line that stops short, and one that goes on past its start will do', () => {
+    const roll = dice(5);
+    const shaky = drawn('oval').map(([x, z]) => [x + (roll() - 0.5) * 5, z + (roll() - 0.5) * 5] as const);
+    for (const line of [shaky, drawn('oval').slice(0, 84), [...drawn('oval'), ...drawn('oval').slice(0, 6)]])
+      expect(ringFromLine(line, 'classic').ring).not.toBeNull();
+  });
+
+  it('what can’t be done is said kindly', () => {
+    const say = (line: ReturnType<typeof drawn>) => (ringFromLine(line, 'classic') as { say: string }).say;
+    expect(say(drawn('oval', 0.15))).toMatch(/^Draw a bigger ring/);
+    expect(say([])).toMatch(/^Draw a bigger ring/);
+    expect(
+      cornersOf([
+        [0, 0],
+        [Number.NaN, 4],
+      ] as never),
+    ).toBeNull();
+    // There’s a lake all over it.
+    const c = ringFromLine(drawn('oval'), 'classic', { inside: () => false });
+    expect(c.ring).toBeNull();
+    expect((c as { say: string }).say).toMatch(/outside your park/);
+  });
+
+  it('goes over a hill in the ground when it can', () => {
+    const ground = (x: number, z: number) => Math.max(0, 3 - Math.hypot(x + 60, z) * 0.2);
+    const c = ringFromLine(drawn('oval'), 'classic', { ground });
+    if (c.ring) expect(c.coaster.wrong).toEqual([]);
+    else expect(c.say).toMatch(/hill|higher|ground/);
+  });
+});
+
+it('comes out the same to the last bit (and in every browser: the cross-browser test runs this too)', () => {
+  expect(runParkSection()).toMatchInlineSnapshot(`
+    [
+      "caterpillar 1ae705d8 2.9 0.3 144.78879803649966",
+      "dipper 5bfcf20e 6.7 1.8 83.68681151885215",
+      "noodle c6809953 9.4 2.5 87.12294670497795",
+      "oval 006ad1f7 {"runs":[[{"t":"drop","to":1.5},{"t":"hill","h":3.4}],[],[],[],[],[],[],[],[{"t":"brakes"},{"t":"station"},{"t":"lift","to":8}]],"corners":[{"x":66,"z":0,"r":11},{"x":47.5,"z":26.5,"r":11},{"x":7,"z":38,"r":26},{"x":-40.5,"z":30,"r":26},{"x":-65.5,"z":5.5,"r":18.5},{"x":-60.5,"z":-15.5,"r":26},{"x":-37,"z":-31.5,"r":26},{"x":-2.5,"z":-38,"r":26},{"x":33,"z":-33,"r":11}]}",
+      "eight bd312a27 {"runs":[[{"t":"hill","h":2.8}],[],[{"t":"hill","h":4}],[{"t":"hill","h":2.6}],[],[{"t":"brakes"},{"t":"station"},{"t":"lift","to":22},{"t":"drop","to":1.5}],[],[{"t":"loop","r":6.2}],[{"t":"loop","r":5.6,"side":-1}],[{"t":"loop","r":5}],[{"t":"hill","h":8.4}]],"corners":[{"x":17,"z":17,"r":13},{"x":40,"z":31.5,"r":13},{"x":55.5,"z":25,"r":13},{"x":61.5,"z":-6.5,"r":13},{"x":51.5,"z":-29.5,"r":13},{"x":29,"z":-26.5,"r":13},{"x":-42.5,"z":30.5,"r":13},{"x":-59,"z":19,"r":13},{"x":-61.5,"z":-6.5,"r":13},{"x":-47,"z":-29.5,"r":13},{"x":-17,"z":-17,"r":13}]}",
+      "bean 49bbff77 {"runs":[[{"t":"lift","to":15},{"t":"drop","to":1.5},{"t":"hill","h":6.9},{"t":"hill","h":5.7}],[],[{"t":"hill","h":2.9},{"t":"hill","h":2.7},{"t":"hill","h":2.5}],[],[{"t":"brakes"},{"t":"station"}]],"corners":[{"x":53,"z":15.5,"r":13},{"x":-51.5,"z":26.5,"r":13},{"x":-59,"z":12.5,"r":13},{"x":-17.5,"z":-41.5,"r":13},{"x":31.5,"z":-31,"r":13}]}",
+    ]
+  `);
+});

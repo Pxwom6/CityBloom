@@ -100,4 +100,49 @@ describe('railways in the network (M20)', () => {
     const loaded = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())));
     expect(loaded.hash()).toBe(sim.hash());
   });
+
+  it('are laid again where one was taken up, and across the unseen joints of a long street', () => {
+    const { sim, at } = town('goods');
+    const clear = (type: string) => {
+      for (const s of [...sim.state.net.segments.values()])
+        if (s.type === type) sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: s.id } });
+    };
+    const kindAt = (x: number, z: number) => {
+      const n = sim.net.nearestNode(at(x, z), 3)!;
+      return [junctionKind(sim, n.id), sim.net.segmentsAt(n.id).length];
+    };
+    road(sim, [at(0, 0), at(690, 0)], 'avenue');
+    for (const x of [200, 330]) road(sim, [at(x, 0), at(x, -300)]);
+    const track = [at(120, -150), at(520, -150)];
+    road(sim, track, 'rail');
+    // The whole railway, over the two joints it left in the streets.
+    clear('rail');
+    road(sim, track, 'rail');
+    expect(kindAt(200, -150)).toEqual(['crossing', 4]);
+    // Half a street, from the crossing or to it; and half the railway.
+    const part = (x: number, z: number) => sim.net.nearestSegment(at(x, z), 2)!.seg;
+    for (const [x, z, type, from, to] of [
+      [200, -250, 'street', at(200, -150), at(200, -300)],
+      [200, -250, 'street', at(200, -300), at(200, -150)],
+      [450, -150, 'rail', at(330, -150), at(520, -150)],
+    ] as const) {
+      sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: part(x, z) } });
+      road(sim, [from, to], type);
+      expect(kindAt(200, -150)).toEqual(['crossing', 4]);
+      expect(kindAt(330, -150)).toEqual(['crossing', 4]);
+    }
+    // But no other road starts at a crossing, nor turns a corner on one.
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: part(200, -250) } });
+    expect(
+      sim.preview({ type: 'buildRoad', road: 'street', points: [at(200, -150), at(270, -250)] }),
+    ).toMatchObject({ ok: false, reason: expect.stringMatching(/start or end on one/) });
+    // The joint in the middle of a long street, never touched; a true junction is still no place for one.
+    const { sim: long, at: there } = town('goods');
+    road(long, [there(0, 0), there(800, 0)]);
+    road(long, [there(400, -150), there(400, 150)], 'rail');
+    road(long, [there(600, 0), there(600, 100)]);
+    expect(
+      long.preview({ type: 'buildRoad', road: 'rail', points: [there(600, -150), there(600, 90)] }),
+    ).toMatchObject({ ok: false });
+  });
 });

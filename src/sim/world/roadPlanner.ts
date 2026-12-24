@@ -150,6 +150,19 @@ function runsOn(net: Network, one: number, two: number): boolean {
 }
 
 /**
+ * Two lengths of one road and nothing else: a joint a long road was laid with, or what a crossing since bulldozed
+ * left behind. No junction to a player, so a railway may cross a road at one, and a road a railway (M20).
+ */
+function plainJoint(net: Network, segs: number[]): boolean {
+  const crossable = (t: RoadTypeId) => t === 'rail' || levelCrossing(t);
+  return (
+    segs.length === 2 &&
+    segs.every((sid) => crossable(net.segment(sid).type)) &&
+    runsOn(net, segs[0]!, segs[1]!)
+  );
+}
+
+/**
  * Does a road that passes over or under the roads `passed` go by junction `n` too, joining nothing there? A highway
  * goes by local junctions (M19), but the regional highway's end is for joining.
  */
@@ -492,7 +505,11 @@ function planCut(
           return fail(plan, "Can't cross the regional highway", x);
         const ep = meetingPoint(net, sid, x.sb);
         // A level crossing (M20) is mid-road, never at a junction.
-        if (isRail(type) !== isRail(seg.type) && ep.kind === 'node')
+        if (
+          isRail(type) !== isRail(seg.type) &&
+          ep.kind === 'node' &&
+          (asItWas || !plainJoint(net, net.segmentsAt(ep.id)))
+        )
           return fail(plan, 'A railway crosses roads away from their junctions', x);
         // Crossing angle.
         const ta = curve.tangentAt(x.sa);
@@ -519,7 +536,11 @@ function planCut(
       const passed = over.map((o) => o.seg);
       if (!asItWas && passed.length && goesBy(net, type, n.id, passed)) continue;
       // Railways and roads never join where one ends on the other (M20).
-      if (net.segmentsAt(n.id).some((sid) => isRail(net.segment(sid).type) !== isRail(type)))
+      const there = net.segmentsAt(n.id);
+      if (
+        there.some((sid) => isRail(net.segment(sid).type) !== isRail(type)) &&
+        (asItWas || !plainJoint(net, there))
+      )
         return fail(
           plan,
           isRail(type)
@@ -585,9 +606,15 @@ function planCut(
             ? [net.segment(e.seg).type]
             : [];
       if (!existing.length || existing.every((t) => isRail(t) === isRail(type))) continue;
-      const road = isRail(type) ? existing[0]! : type;
+      const road = isRail(type) ? existing.find((t) => !isRail(t))! : type;
+      const through = newEnds.get(endKeyOf(e)) === 2;
       const crossing =
-        e.kind === 'split' && existing.length === 1 && newEnds.get(endKeyOf(e)) === 2 && levelCrossing(road);
+        levelCrossing(road) &&
+        (e.kind === 'split'
+          ? through
+          : !asItWas &&
+            e.kind === 'node' &&
+            (through ? plainJoint(net, net.segmentsAt(e.id)) : lostArm(net, e.id, type, p)));
       if (!crossing)
         return fail(
           plan,
@@ -1101,6 +1128,17 @@ function firstWet(curve: Curve, terrain: Terrain): Vec2 {
   for (let i = 0; i < curve.xs.length; i++)
     if (terrain.heightAt(curve.xs[i]!, curve.zs[i]!) < SHORE_HEIGHT) return v2(curve.xs[i]!, curve.zs[i]!);
   return v2(curve.xs[0]!, curve.zs[0]!);
+}
+
+/** Is junction `n` a level crossing with one arm bulldozed, and `p` that arm again, straight on from the other? */
+function lostArm(net: Network, n: number, type: RoadTypeId, p: PlanPiece): boolean {
+  const at = net.segmentsAt(n);
+  const mine = at.filter((sid) => isRail(net.segment(sid).type) === isRail(type));
+  const others = at.filter((sid) => !mine.includes(sid));
+  if (mine.length !== 1 || !plainJoint(net, others)) return false;
+  const end = p.ea.kind === 'node' && p.ea.id === n ? p.a : p.b;
+  const to = v2(p.c.x - end.x, p.c.z - end.z);
+  return angleDiff(angleOf(to), angleOf(net.directionAt(mine[0]!, n))) > 155 * DEG;
 }
 
 function articled(name: string): string {

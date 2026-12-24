@@ -1,0 +1,385 @@
+/*
+ * Inside a building: the room fills the screen (docs/plans/inside.md). Nothing lies under a phone's island or its
+ * home bar, every press is 44 px or more, and all but the way out keeps to the edges.
+ */
+.ins {
+  --ins-ink: #24303c;
+  --ins-soft: #4e5a66;
+  --ins-paper: #fffdf8;
+  --in-top: max(var(--space-2), env(safe-area-inset-top));
+  --in-left: max(var(--space-2), var(--safe-left, env(safe-area-inset-left)));
+  --in-right: max(var(--space-2), var(--safe-right, env(safe-area-inset-right)));
+  --in-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  outline: none;
+  color: var(--ins-ink);
+  background: #efe9dc;
+  font-size: var(--font-size-sm);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ins button {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ins button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ins h2,
+.ins p {
+  margin: 0;
+}
+.ins-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  transition: opacity 0.28s ease;
+}
+.ins-canvas:active {
+  cursor: grabbing;
+}
+.ins[data-phase='coming'] .ins-canvas,
+.ins[data-phase='shut'] .ins-canvas,
+.ins[data-phase='blind'] .ins-canvas {
+  opacity: 0;
+}
+
+/* ——— The top: the way out, whose room it is, next door ——— */
+.ins-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--in-top) var(--in-right) 0 var(--in-left);
+  pointer-events: none;
+}
+.ins-top button {
+  pointer-events: auto;
+}
+.ins .ins-out,
+.ins .ins-next {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 46px;
+  padding: 0 1rem 0 0.7rem;
+  border-radius: 23px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+.ins-out svg {
+  width: 22px;
+  height: 22px;
+}
+.ins .ins-next {
+  flex-direction: column;
+  gap: 0;
+  justify-content: center;
+  align-items: center;
+  padding: 0 1rem;
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.ins .ins-help {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+.ins-next small {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-normal, 400);
+  color: var(--ins-soft);
+}
+.ins-plate {
+  min-width: 0;
+  min-height: 46px;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.2rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.9);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(20, 30, 40, 0.18));
+}
+.ins-plate h2 {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ins-plate p {
+  font-size: var(--font-size-xs);
+  line-height: 1.25;
+  color: var(--ins-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ins-gap {
+  flex: 1;
+  min-width: 0;
+}
+/* A phone held upright: whose room it is goes in a row of its own, under the buttons. */
+@media (max-width: 520px) {
+  .ins-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ins-top::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ins-plate {
+    order: 2;
+    max-width: 100%;
+  }
+}
+/* The room is framed in what nothing covers. */
+.ins-free {
+  pointer-events: none;
+  margin: var(--space-1) var(--in-right) var(--in-bottom) var(--in-left);
+}
+
+/* ——— Names, and what is said ——— */
+.ins-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ins-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: rgba(255, 253, 248, 0.86);
+  font-size: 11.5px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  will-change: transform;
+}
+.ins-said {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(17rem, 60vw);
+  padding: 0.45rem 0.75rem 0.5rem;
+  border-radius: 14px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  pointer-events: none;
+}
+.ins-said b {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--ins-soft);
+}
+.ins-said::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--tail, 0px) - 7px);
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-radius: 3px;
+  transform: rotate(45deg) scale(0.8);
+  z-index: -1;
+}
+
+/* ——— The foot: the stick, how to walk, what is in reach ——— */
+.ins-stick {
+  position: absolute;
+  left: calc(var(--in-left) + 14px);
+  bottom: calc(var(--in-bottom) + 10px);
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.3);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 253, 248, 0.75),
+    0 1px 5px rgba(20, 30, 40, 0.22);
+  pointer-events: none;
+  opacity: 0.8;
+}
+.ins[data-side='right'] .ins-stick {
+  left: auto;
+  right: calc(var(--in-right) + 14px);
+}
+.ins-stick span {
+  position: absolute;
+  left: 26px;
+  top: 26px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+}
+.ins-stick[data-held] {
+  opacity: 1;
+}
+.ins-foot {
+  position: absolute;
+  z-index: 2;
+  left: var(--in-left);
+  right: var(--in-right);
+  bottom: calc(var(--in-bottom) + 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.ins[data-touch][data-side='right'] .ins-foot {
+  align-items: flex-start;
+}
+.ins-foot button {
+  pointer-events: auto;
+}
+.ins .ins-act {
+  min-width: 8rem;
+  max-width: 16rem;
+  min-height: 52px;
+  padding: 0.3rem 1.2rem;
+  border-radius: 26px;
+  background: #ffd766;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+}
+.ins-how {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(27rem, calc(100% - 128px));
+  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(36, 48, 60, 0.86);
+  color: #fff;
+  line-height: 1.35;
+}
+.ins:not([data-touch]) .ins-how {
+  align-self: center;
+  max-width: none;
+  padding: 0.5rem 0.9rem;
+}
+/* A phone held sideways has room to spare beside the room, and none in front of it. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .ins[data-touch] .ins-how {
+    flex-direction: column;
+    align-items: stretch;
+    width: 164px;
+    padding: 0.6rem;
+    font-size: var(--font-size-xs);
+  }
+}
+.ins .ins-how button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: var(--font-weight-bold);
+}
+.ins kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  margin: 0 1px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ins-ink);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.ins-act kbd {
+  margin-left: 0.5rem;
+}
+
+/* ——— Nobody comes to the door ——— */
+.ins-wait,
+.ins-shut {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: 4rem 1.5rem 1.5rem;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  pointer-events: none;
+}
+.ins-wait {
+  opacity: 0;
+  animation: ins-wait 0.3s ease 0.45s forwards;
+}
+@keyframes ins-wait {
+  to {
+    opacity: 1;
+  }
+}
+.ins-shut p {
+  max-width: 24rem;
+}
+.ins .ins-shut button {
+  pointer-events: auto;
+  min-height: 46px;
+  padding: 0 1.3rem;
+  border-radius: 23px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-weight: var(--font-weight-bold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins-canvas,
+  .ins-name {
+    transition: none;
+  }
+}

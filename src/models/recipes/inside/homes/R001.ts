@@ -22,8 +22,8 @@ const room: RoomRecipe = {
     trim: 'snow',
   },
   openings: [
-    { kind: 'door', wall: 'front', along: -1, w: 1.2, h: 2.2, top: 'arch', c: 'sunflower' },
-    { kind: 'window', wall: 'front', along: 1.7, w: 1.6, h: 1.2 },
+    { kind: 'door', wall: 'front', along: 1, w: 1.2, h: 2.2, top: 'arch', c: 'sunflower' },
+    { kind: 'window', wall: 'front', along: -1.7, w: 1.6, h: 1.2 },
     { kind: 'window', wall: 'left', along: -0.15, w: 1.4, h: 1.15, up: 1.1 },
     { kind: 'window', wall: 'back', along: 2.35, w: 1.35, h: 1.2, up: 1.1 },
     { kind: 'window', wall: 'back', along: -2.55, up: 1.2, w: 0.95, h: 0.95, top: 'round' },

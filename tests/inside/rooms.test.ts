@@ -52,10 +52,16 @@ describe('rooms dressed for their trade', () => {
     expect(all.filter((id) => !/^R\d/.test(id) && !TRADES[id] && !rooms.has(id))).toEqual([]);
   });
 
-  it('every other design opens on a room that is fit to be', () => {
-    const wrong = all
-      .filter((id) => !rooms.has(id))
-      .flatMap((id) => checkRoom(id, null).problems.map((p) => `${id}: ${p}`));
-    expect(wrong).toEqual([]);
-  });
+  // (Some twenty at a time, so that a slow machine isn't stopped half way through three hundred.)
+  const dressed = all.filter((id) => !rooms.has(id)).sort();
+  const lots = Array.from({ length: Math.ceil(dressed.length / 20) }, (_, k) =>
+    dressed.slice(k * 20, k * 20 + 20),
+  );
+  it.each(lots.map((ids) => [`${ids[0]} to ${ids.at(-1)}`, ids] as const))(
+    'every other design opens on a room that is fit to be: %s',
+    (_, ids) => {
+      const wrong = ids.flatMap((id) => checkRoom(id, null).problems.map((p) => `${id}: ${p}`));
+      expect(wrong).toEqual([]);
+    },
+  );
 });

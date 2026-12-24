@@ -185,11 +185,12 @@ export class ToyBoat extends ToyCar {
   private ride(ease: number): void {
     const { boat, run: w } = this;
     const [h, roll, pitch] = swell(this.x, this.z, -this.heading, this.time, 1);
-    this.y = h;
     const nose = boat.stroke
       ? 0.02 * pull(this.at) * Math.max(this.oars.left, this.oars.right)
       : rise(w.ahead, boat.top);
     this.pitch += (pitch + nose - this.pitch) * ease;
+    // (It comes up about its stern, which stays as deep as it was.)
+    this.y = h + Math.max(0, this.pitch) * this.size.half * 0.85;
     this.roll += (roll + w.spin * Math.max(-1, Math.min(1, w.ahead / 6)) * 0.2 - this.roll) * ease;
   }
 

@@ -157,6 +157,11 @@ Decided:
 - **A boat comes when deep water is near**, a motor boat and a rowing boat in turn, and lets the player out only where
   there is a shore or a pier to step on to.
 
+What it costs (a 20k city by day on the owner's phone's picture, sideways, the CPU four times slower, while other
+helpers kept the Mac busy; none, near, far, none … turn and turn about): thirty more of them standing in the street add
+0.2 ms to a frame's work (5.7 to 5.9 ms), 7 draw calls and 51,000 triangles; as from afar, 5 calls and 18,000. The late part
+grows by 25 kB gzipped, the first download by nothing.
+
 `node scripts/dev/garagesheet.mjs <out.png> [--kinds …] [--views front,side,back,chase,seat] [--night] [--as near|far]`
 draws the sheets, `npx tsx scripts/dev/garagecount.ts` counts triangles, and `scripts/dev/garagecost.mjs` measures a street with
 thirty of them. Test API: `street.drive(kind)`, `street.crowd(n)`.

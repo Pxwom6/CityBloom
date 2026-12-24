@@ -328,6 +328,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       scrub: 4,
     },
   },
+  // (Followed from above the wire, which would be right across the view.)
   tram: {
     ...{
       name: 'Tram',
@@ -335,7 +336,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       voice: voice('hornTram', 1, 'engineTram'),
       colour: '#efe6cf',
       sway: 1,
-      view: { back: 9, up: 5.6 },
+      view: { back: 8.4, up: 6.5 },
     },
     feel: {},
   },
@@ -346,7 +347,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       voice: voice('hornTram', 1, 'engineTram'),
       colour: '#efe6cf',
       sway: 1,
-      view: { back: 9, up: 5.6 },
+      view: { back: 8.4, up: 6.5 },
     },
     feel: {},
   },

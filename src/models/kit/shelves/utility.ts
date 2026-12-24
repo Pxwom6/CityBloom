@@ -778,6 +778,8 @@ export const pinwheel = piece({
     heart: pick('Button', COLOUR, 'sign'),
     pole: pick('Stick', COLOUR, 'trim'),
     stripe: pick('Stripes', COLOUR, 'accent'),
+    /** (Added later: off, it looks the way it was built.) */
+    faces: yes('Comes round into the wind', false),
   },
   build(o, m) {
     const { h, r, sails: n } = o;
@@ -804,7 +806,7 @@ export const pinwheel = piece({
         k % 2 ? null : (t) => stripe(t, line, y0, y1, 5, 0.1),
       );
     }
-    // Clear of the stick, so it can turn: against the clock, into the open side of each sail.
+    // Clear of the stick, so it can turn: with the clock, the fold of each sail first.
     const back = -p * 0.62 - 0.35;
     const out = r * 0.2 + 0.1;
     const rotor = () => {
@@ -853,21 +855,26 @@ export const pinwheel = piece({
       );
     };
     const goes = { at: [0, h, back] as V3, axis: [0, 0, 1] as V3, by: 'wind' as const, rate: turnsFor(r, 4) };
-    m.in('rotor', () => m.turn(goes, rotor));
-    nearer(m, 'axle', o.heart, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, back - 0.02],
-          [p * 0.45, back - 0.02],
-          [p * 0.45, p * 0.62 + 0.3],
-          [0, p * 0.62 + 0.3],
-        ],
-        6,
-        [0, h, 0],
-      ),
-    );
+    // The whole head comes round on the stick to look into the wind.
+    const head = () => {
+      m.in('rotor', () => m.turn(goes, rotor));
+      nearer(m, 'axle', o.heart, (t) =>
+        spun(
+          t,
+          'z',
+          [
+            [0, back - 0.02],
+            [p * 0.45, back - 0.02],
+            [p * 0.45, p * 0.62 + 0.3],
+            [0, p * 0.62 + 0.3],
+          ],
+          6,
+          [0, h, 0],
+        ),
+      );
+    };
+    if (o.faces) m.turn({ at: [0, h, 0], axis: [0, 1, 0], by: 'vane', rate: 0, rest: Math.PI / 2 }, head);
+    else head();
   },
 });
 
@@ -1520,6 +1527,8 @@ export const bucketWheel = piece({
     spoke: pick('Spokes', COLOUR, 'wood'),
     bucket: pick('Buckets’ colour', COLOUR, 'accent'),
     leg: pick('Legs', COLOUR, 'wood'),
+    /** (Added later: off, it is as it always was.) */
+    seen: yes('Marked, to be seen to turn', false),
   },
   build(o, m) {
     const { r, n, wide } = o;
@@ -1588,7 +1597,8 @@ export const bucketWheel = piece({
     };
     const bucket = (i: number) => {
       const [cx, cy] = hang(i);
-      nearer(m, 'bucket', o.bucket, (t) => {
+      // (Ten alike look the same a tenth of the way round: one can be followed.)
+      nearer(m, 'bucket', o.seen && i % 5 === 0 ? 'sign' : o.bucket, (t) => {
         const ring = (q: number, h: number): V3[] =>
           rect(q * 2, z * 1.7).map(([u, v]) => [cx + u, cy + h, v]);
         const [low, high] = [ring(b * 0.66, -b * 1.5), ring(b, b * 0.35)];

@@ -38,11 +38,13 @@ export function recipeText(r: Recipe): string {
   return JSON.stringify({ v: 1, id: 'mine', name: 'Mine', w: r.w, d: r.d, paint, pieces });
 }
 
-/** A building read back from its text, or null when it can't be one. */
-export function fromText(text: string): Recipe | null {
+/** A building read back from its text (null when it can't be one), and whether that is all of it. */
+export function readText(text: string): { recipe: Recipe | null; whole: boolean } {
   try {
-    return readRecipe(JSON.parse(text)).recipe;
+    const { recipe, notes } = readRecipe(JSON.parse(text));
+    return { recipe, whole: !notes.length };
   } catch {
-    return null;
+    return { recipe: null, whole: false };
   }
 }
+export const fromText = (text: string): Recipe | null => readText(text).recipe;

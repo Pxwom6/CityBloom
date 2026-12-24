@@ -1,15 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { recipeText } from '../../src/builder/text';
 import { STARTS } from '../../src/builder/starts';
 import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
+import { KeptDb } from '../../src/client/idb';
 import { MyBuildings, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
 import { targetOfDef } from '../../src/models/customCheck';
 import type { Recipe } from '../../src/models/kit/recipe';
-import { pageHere } from './pageHere';
+import { pageHere, WorkerHere } from './pageHere';
 
 /**
  * A building from the builder kept, put in a city's save and taken out of one: the recipe travels, what the player
@@ -82,7 +83,44 @@ describe('a building from the builder in a city’s save', () => {
   });
 });
 
+describe('words hidden in a friend’s building', () => {
+  it('aren’t passed on: a key given twice, or a text spaced out, is no building the game wrote', async () => {
+    const mine = new MyBuildings();
+    const text = recipeText(shop);
+    const twice = text.replace('"name":"Mine"', '"name":"call me on this number","name":"Mine"');
+    const spaced = text.replace('"v":1,', `"v":1,${' '.repeat(400)}`);
+    for (const t of [twice, spaced]) {
+      expect(JSON.parse(t)).toEqual(JSON.parse(text));
+      expect(await mine.take(await hashOf(t), t, on(shop))).toBeNull();
+    }
+    expect(await mine.take(await hashOf(text), text, on(shop))).not.toBeNull();
+  });
+});
+
 describe('the shelf', () => {
+  it('is there at once in a new version of the game, which makes each again behind it', async () => {
+    const m = (await new MyBuildings().addRecipe(recipeText(shop), 'Shop', on(shop)))!;
+    const kept = [{ ...m, kit: 'older', tris: 1 }];
+    vi.spyOn(KeptDb.prototype, 'use').mockResolvedValueOnce(kept).mockResolvedValue(undefined);
+    // (A phone may take seconds over one, and there may be many.)
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal(
+      'Worker',
+      class extends WorkerHere {
+        override postMessage(job: unknown) {
+          waiting.push(() => super.postMessage(job));
+        }
+      },
+    );
+    const next = new MyBuildings();
+    await next.ready;
+    expect(next.list()).toMatchObject([{ hash: m.hash, name: 'Shop', kit: 'older', tris: 1 }]);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    waiting[0]!();
+    await vi.waitFor(() => expect(next.get(m.hash)!.tris).toBe(m.tris));
+    expect(next.get(m.hash)!.kit).toBe(m.kit);
+  });
+
   it('has the last change even when the page went before the database was written', async () => {
     const w = readWork({
       id: 'b1',

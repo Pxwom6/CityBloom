@@ -23,14 +23,9 @@ const recipe: Recipe = {
     { p: 'ground', at: [-3, 0, -8.25], o: { w: 2, d: 7.5, of: 'paving', layer: 1 } },
 
     // The mill.
-    { p: 'taper_tower', at: [-3, 0, -2], o: { r: 2.75, h: 9, lean: 0.1, sides: 8, skin: 'wall' } },
+    { p: 'taper_tower', at: [-3, 0, -2], o: { r: 2.75, h: 10, lean: 0.1, sides: 8, skin: 'wall' } },
     { p: 'turret_band', at: [-3, 0, -2], o: { r: 2.75, h: 0.75, out: 0.15, skin: 'accent' } },
-    {
-      p: 'hat_roof',
-      at: [-3, 9, -2],
-      o: { w: 3.75, d: 3.75, corner: 'cut', r: 1, rise: 2.25, eave: 0.35, courses: 3 },
-    },
-    { p: 'sails', at: [-3, 8.1, -3.95], o: { r: 5, wide: 1.25 } },
+    { p: 'mill_cap', at: [-3, 10, -2], o: { r: 2, h: 2.25, sails: 4.5, wide: 1.25 } },
     { p: 'door', at: [-3, 0.1, -4.75], o: { w: 1.5, h: 2.5, top: 'round' } },
     { p: 'taper_window', at: [-3, 4, -4.35], o: { w: 1, h: 1.25 } },
     { p: 'taper_window', at: [-5.35, 4, -2], turn: 2, o: { w: 1, h: 1.25 } },

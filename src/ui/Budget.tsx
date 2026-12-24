@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import {
   BIG_CITY,
   DEPTS,
@@ -88,6 +88,10 @@ export function BudgetPanel() {
     again: changes,
     failed: () => game.noAnswer('budget'),
   });
+  // (What is switched off here stands still at once: `watchFunding` reads the budget only monthly.)
+  useEffect(() => {
+    if (b) game.renderer.civics.paid(b.funding);
+  }, [b]);
   if (!open || !b) return null;
   const keys = [...new Set([...Object.keys(b.month), ...Object.keys(b.projection)])].sort();
   const rows = keys.map((k) => [k, b.month[k] ?? 0, b.projection[k]] as [string, number, number | undefined]);

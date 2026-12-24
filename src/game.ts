@@ -9,7 +9,7 @@ import type { ClientWorld } from './client/world';
 import type { GameRenderer } from './render/renderer';
 import type { CameraPresetName, CameraPose } from './render/camera';
 import type { Command, CommandResult } from './sim/commands';
-import type { WorkerPerf } from './sim/protocol';
+import type { BudgetReport, WorkerPerf } from './sim/protocol';
 import { MONTH_NAMES, SPEED_TICKS_PER_SECOND, dateOf, type Speed } from './sim/time';
 import { ToolManager } from './tools/manager';
 import { CIVIC, LOOK_HASH } from './data/civic';
@@ -22,6 +22,7 @@ import { OverlayController } from './client/overlay';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
+import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
@@ -575,14 +576,28 @@ export class Game {
     this.regionView = new RegionView(this);
     // Players' own models (M46): drawn when here, and a friend's only with friends' buildings shown.
     renderer.civics.customLook = (hash, def) => this.customModel(hash, def);
+    watchFunding(
+      world,
+      () => client.query<BudgetReport>({ type: 'budget' }),
+      (funding) => renderer.civics.paid(funding),
+    );
     this.buildings.inUse = () => this.looksInCity();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
       this.notify();
     };
+    this.works.onUnkept = (w, why) => {
+      const full = outOfRoom(why) ? ', which has no room left' : '';
+      this.toast(
+        `“${w.name}” couldn’t be kept on this device${full}. To keep it, press Done, then Send to a friend, and save its code.`,
+        'bad',
+        9000,
+      );
+    };
     this.buildings.onUnkept = (m, why) => {
-      if (!m.mine) return;
+      // (One from the builder is made again from its pieces: those are what must be kept.)
+      if (!m.mine || m.kit !== undefined) return;
       const full = outOfRoom(why) ? ', which has no room left' : '';
       this.toast(
         `“${m.name}” couldn’t be kept on this device${full}. It’s here until you close the game: share its file to keep it.`,
@@ -1084,6 +1099,9 @@ export class Game {
 
   /** The open builder, as the tests read it (`getBuilder`). */
   builderProbe: (() => BuilderState | null) | null = null;
+
+  /** One step back inside the open builder; false when there is none left to take but out of it. */
+  builderBack: (() => boolean) | null = null;
 
   /** What stands in the open builder, for the lesson about it: how many pieces off each shelf, and any painted. */
   builderNow: (() => { shelves: Partial<Record<ShelfId, number>>; painted: boolean } | null) | null = null;
@@ -3018,6 +3036,11 @@ export class Game {
     this.drawNow();
   }
 
+  /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
+  stepOut(): void {
+    if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
+  }
+
   /** Close every menu and carry on playing. */
   resume(): void {
     if (this.mode !== 'play') return;
@@ -3185,7 +3208,7 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.closeScreen();
+    if (this.screen) this.stepOut();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }

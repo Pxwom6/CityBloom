@@ -3473,6 +3473,8 @@ export const lavaLamp = piece({
     foot: pick('Foot and cap', SKINS, 'metal'),
     collar: pick('Collars', SKINS, 'sign'),
     rows: count('Rows of windows', 11, 3, 24),
+    /** (Added later: off, they rise and fall as they always did.) */
+    lively: yes('Drops that dance', false),
   },
   build(o, m) {
     const { r, h } = o;
@@ -3594,15 +3596,19 @@ export const lavaLamp = piece({
     });
     // Each rises and sinks a little, no two together and none out of the gap its windows leave it.
     for (const [i, b] of blobs.entries())
-      m.bob(b.r[1] * 0.1, 1.1 + ((i * 7) % 5) * 0.17, 'power', () =>
-        drawn(
-          m,
-          LAMP,
-          'shop_glass',
-          (t) => ball(t, b.at, b.r, 8, 6),
-          undefined,
-          i < 6 ? (t) => ball(t, b.at, b.r, 5, 3) : null,
-        ),
+      m.bob(
+        b.r[1] * (o.lively ? 0.13 : 0.1),
+        o.lively ? 1.7 + ((i * 7) % 5) * 0.26 : 1.1 + ((i * 7) % 5) * 0.17,
+        'power',
+        () =>
+          drawn(
+            m,
+            LAMP,
+            'shop_glass',
+            (t) => ball(t, b.at, b.r, 8, 6),
+            undefined,
+            i < 6 ? (t) => ball(t, b.at, b.r, 5, 3) : null,
+          ),
       );
     const clear = (p: V3) =>
       blobs.every((b) => {

@@ -28,6 +28,32 @@ picture. A wall between you and the room folds down to its skirting board, and w
 Nothing of it is in the sim, a save or a message: it is a picture of the city, never a hand on it. The same building
 gives the same room to everybody, because everything that varies comes from a hash of the building and the door.
 
+## Going in, about and out
+
+`game.goInside({ door: { building: id } | { civic: id }, n? })` opens the screen `inside` (a late part, `src/late/inside.ts`:
+`src/ui/inside/Room.tsx`, its hands `hands.ts` and its working half `stage.ts`); `game.comeOut()`, the Out button,
+Escape, the phone's Back and walking out of the door all come out again. In the city the button is "Go inside", at the
+top of a building's panel. While you are in, the city goes on at 1× (or stays paused) and is drawn once a second.
+
+- **Who is in** (`census.ts`): a home has those of its household City Life has at home at that hour; a workplace those of
+  the nearest twenty homes who work or learn there, made up to two or three with somebody from out of town; a shop
+  whoever's shopping trip is there now. Nobody is ever in two places: at the shops, on the street or at work, they are
+  missing from their own sofa. It asks the sim its read-only `home` question and nothing else.
+- **As the hours go by** (`crowd.ts`) people get up and walk round the furniture to where they are next, out by the door to
+  work and in by it at five.
+- **Hands**: a thumb down on the walking side is a stick wherever it lands (`Other hand` swaps the sides, and it is
+  remembered); a finger on the other side turns the room, two come closer, a tap uses a thing, talks to somebody or walks
+  to that spot. A mouse drags, scrolls and clicks; W A S D or the arrows walk, E uses, Q and R turn.
+- **Nobody answers** a door that is still being built, stands empty, is under water or has gone: it says so, kindly.
+
+**For the street's walker.** What a room hands over is `RoomGround` (`ground.ts`), plain numbers in metres: `walls` (a line
+and the way in from it), `solids` (boxes turned by an angle, and round ones, each from one height to another), `steps`
+(floors, stairs, pits: `floorUnder` says how high the floor is), `door`, and `start` with the heading to come in at. What
+the walker hands back is one small record: `x, z, y`, which way it faces, how fast it goes and how far it has come
+(`walk.ts` `Walker`), and its looks (`Build`: a face, an age). Put the street's own in `YOU` in `stage.ts`, and its step in
+place of `walk.ts`'s `step`; nothing else knows who is walking. `goInside({ …, left })` is told when they
+are out on the pavement again.
+
 ## Making a room
 
 One file, `src/models/recipes/inside/<zone>/<design>.ts`; the zone is `homes` (R…), `shops` (C…), `works` (I…), `town`
@@ -47,7 +73,7 @@ const room: RoomRecipe = {
   floor: 'boards',
   paper: 'dado',
   openings: [
-    { kind: 'door', wall: 'front', along: -1, top: 'arch', c: 'sunflower' },
+    { kind: 'door', wall: 'front', along: 1, top: 'arch', c: 'sunflower' }, // where the building's own door is
     { kind: 'window', wall: 'back', along: 2.35, w: 1.35, h: 1.2, up: 1.1 },
   ],
   pieces: [
@@ -65,9 +91,12 @@ export default room;
 `z: 2` is at the back. **+x is on the left of the picture.** `deg: 0` faces the street (you), 90 the right-hand wall, 180
 into the room, −90 the left-hand wall. On a wall, `along` is to the *right as you stand looking at that wall*: on the back
 wall +along is −x; on the left wall +along is towards the back; on the right wall +along is towards the street.
+On the **front wall +along is +x**, the picture's left (you stand inside, looking out), as in the building's own recipe: a
+door at `x: 1` there is `along: 1` here, and its doormat is at `[1, 0, −d/2 + 0.4]`. `roomcheck` says so if the mat isn't
+at the door.
 What hangs from the ceiling hangs at height 0; give it a height to hang it from under something (a lamp under an upstairs).
 
-**What a recipe may say.** `shape`: `square`, `cut` (the two far corners off), `eight`, `round` (walls are numbered from
+**What a recipe may say.** `shape`: `'square'`, `'cut'` (the two far corners off), `'eight'`, `'round'` (walls are numbered from
 the front one, to the right). `floor`: boards, check, tiles, carpet, stone, concrete, parquet.
 `paper`: plain, stripes, dado, tiles, brick, planks, dots, half.
 `openings`: `window`, `door` (`glass: true` for a shop's), `gap`, each with `along`, `w`, `h`, `up`, `top` (flat, arch,
@@ -168,6 +197,10 @@ eight at a time throw light on the room: the strongest that are on. Never a text
 - **All the furniture against the walls and a bare middle**, or every room the same rectangle: a round room, a step up, a
   counter across the corner make it a place.
 - **A floor of its own colour that is the furniture's.** Wood on wood vanishes. Say `paint: { floor, floor2 }`.
+- **The door on the other side from its mat.** On the front wall `along` goes the other way from the back wall (see above).
+  Three of the first eight had it wrong, and half of the plain layouts.
+- **A lamp in front of what glows** bleaches it: a strong `m.lamp` just before a coloured bulb or a neon makes it white. Put
+  the lamp inside the glowing part or behind it, or turn it down.
 - **Too small.** From where the player is, a cup is six pixels. Goods are half as big again as life, jokes three times.
 
 ## Looking at it
@@ -210,6 +243,11 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
   without a connection from then on.
 - **Its own figures**, with City Life's faces: a room's people sit, lie, cook and dance, which the street's walkers don't.
 - **Extra wings (`annex-…`) have no rooms of their own**: a door of the hospital's new ward is the hospital's.
+- **The city goes on at 1× at the most while you are inside** (a shared one at its own speed): an hour is seven seconds, long
+  enough to say hello, and people come home before your eyes.
+- **A workplace asks its twenty nearest homes, not the whole city**, so that a door opens in a moment on a phone in a town of
+  a hundred thousand; whoever is missing comes in from out of town. So a neighbour is met at work, a stranger now and then.
+- **Out by the button or by the door**: walking back through the door you came in at leaves, as it should.
 - **Players' own buildings** open on the plain lodge for now. A recipe is data that is read as a stranger's (`readRoom`),
   so the builder can furnish one later; `says` from anybody but us is never shown.
 

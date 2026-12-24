@@ -1,0 +1,510 @@
+import type { Game } from '../../game';
+import { prefersReducedMotion } from '../../client/settings';
+import { Crowd, wayTo } from '../../inside/crowd';
+import { noEntry, siteAt, whenOf, type Door } from '../../inside/census';
+import { NOISES } from '../../inside/noises';
+import type { Pretend } from '../../inside/pretend';
+import { pretend } from '../../inside/pretend';
+import { roomOf } from '../../inside/rooms';
+import type { RoomSound } from '../../inside/sounds';
+import { openAt, openSite, type Opened, type Site } from '../../inside/site';
+import type { InRoom } from '../../inside/who';
+import { RoomView, type Rect, type Shown } from '../../inside/view';
+import { step, walkerAt, type Walker } from '../../inside/walk';
+
+/**
+ * Being in a room: the site behind the door, its view, whoever is walking about in it, and what a finger or a key
+ * does there. The screen round it (`Room.tsx`) draws the buttons and tells it when to stop.
+ */
+
+/** What the room screen opens on: a door in the city, or (test builds) a made-up one. */
+export type RoomOpening = (
+  | {
+      door: Door;
+      /** Which of a home's doors. */
+      n?: number;
+    }
+  | { pretend: Pretend }
+) & {
+  /** Told once they are out again: whoever walks the street puts them back on the pavement. */
+  left?: () => void;
+};
+
+/** What the test API tells of an open room. */
+export interface RoomState {
+  phase: Phase;
+  design: string;
+  name: string;
+  /** Whether the design has a room of its own, or was dressed for its trade. */
+  own: boolean;
+  door: number;
+  doors: number;
+  hour: number;
+  you: { x: number; z: number; y: number; face: number };
+  toys: { name: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
+  people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
+  hand: string | null;
+  said: string | null;
+  free: Rect;
+  view: { frames: number; calls: number; tris: number; ms: number; bytes: number };
+}
+
+type Phase = 'coming' | 'open' | 'shut' | 'blind';
+type Hand = { toy: number } | { who: string };
+export interface Said {
+  /** Over whom, or over which toy. */
+  over: Hand;
+  title: string;
+  text: string;
+  n: number;
+}
+
+/** The player, until the street's own walker comes in here too. */
+const YOU = {
+  key: 'you',
+  build: { face: { skin: 1, hair: 1, cut: 3, hat: 1, shirt: 2, glasses: false }, age: 14 },
+  pose: 'stand' as const,
+};
+/** How long a line stays up (ms), and a toy's. */
+const SAID = 5_200;
+/** How near a toy or a person is within reach (m). */
+const REACH = 0.95;
+
+export class RoomStage {
+  phase: Phase = 'coming';
+  why = '';
+  site: Site | null = null;
+  opened: Opened | null = null;
+  own = false;
+  view: RoomView | null = null;
+  hand: Hand | null = null;
+  said: Said | null = null;
+  /** The thumb stick, or the keys: right and away, 1 at full tilt. */
+  push = { x: 0, y: 0 };
+  walker: Walker | null = null;
+  private crowd: Crowd | null = null;
+  private route: [number, number, number][] = [];
+  private canvas: HTMLCanvasElement | null = null;
+  private size = { w: 0, h: 0 };
+  free: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  private raf = 0;
+  private last = 0;
+  private drawn = -Infinity;
+  private clock = 0;
+  private hour = 0;
+  private asking = 0;
+  /** How near this shape of screen looks from: 0 until a room is on show. */
+  private near = 0;
+  private on = new Set<number>();
+  private greeted = new Set<string>();
+  private turns = new Map<string, number>();
+  private saidUntil = 0;
+  /** Out through the door: not until they have come away from it once. */
+  private away = false;
+  private readonly calm = prefersReducedMotion();
+  private readonly told = new Set<() => void>();
+  /** Each frame, once drawn: the names over heads follow. */
+  onFrame: () => void = () => undefined;
+  /** They walked out of the door. */
+  onOut: () => void = () => undefined;
+
+  constructor(
+    private readonly game: Game,
+    private readonly to: RoomOpening,
+  ) {}
+
+  subscribe(fn: () => void): () => void {
+    this.told.add(fn);
+    return () => this.told.delete(fn);
+  }
+  notify(): void {
+    for (const fn of this.told) fn();
+  }
+
+  // ---- coming in
+
+  private siteFor(n: number): Promise<Site | null> {
+    return 'pretend' in this.to
+      ? Promise.resolve(pretend(this.to.pretend))
+      : siteAt(this.game, this.to.door, n);
+  }
+
+  async enter(n = 'n' in this.to ? (this.to.n ?? 0) : 0): Promise<void> {
+    const ask = ++this.asking;
+    this.phase = 'coming';
+    this.said = this.hand = null;
+    this.notify();
+    const no = 'door' in this.to ? noEntry(this.game, this.to.door) : null;
+    const site = no ? null : await this.siteFor(n).catch(() => null);
+    const recipe = site && (await roomOf(site.design));
+    if (ask !== this.asking) return;
+    if (!site) {
+      this.phase = 'shut';
+      this.why = no ?? 'Nobody answered the door.';
+      this.notify();
+      return;
+    }
+    this.site = site;
+    this.own = !!recipe;
+    this.opened = openSite(site, recipe);
+    this.walker = walkerAt(this.opened.ground);
+    this.crowd = new Crowd(this.opened.ground, this.opened.cast, this.calm);
+    this.hour = site.when.hour;
+    this.route = [];
+    this.on.clear();
+    this.greeted.clear();
+    this.away = false;
+    if (this.phase === 'coming') this.phase = 'open';
+    this.show();
+    // A shop's bell, or the latch.
+    this.sound(site.kind === 'C' ? 'chime' : 'clunk');
+    this.notify();
+  }
+
+  private sound(name: RoomSound, note = 0): void {
+    const noise = NOISES[name];
+    this.game.audio?.playThis(`room:${name}:${note}`, (ctx, out, t, v) =>
+      noise(ctx, out, t, v, 2 ** (note / 12)),
+    );
+  }
+
+  attach(canvas: HTMLCanvasElement): void {
+    this.canvas = canvas;
+    const { quality } = this.game.settings;
+    const small = Math.min(window.innerWidth, window.innerHeight) < 600;
+    try {
+      this.view = new RoomView(canvas, {
+        pixelRatio: Math.min(quality === 'low' ? 1 : 2, window.devicePixelRatio || 1),
+        shadows: quality !== 'low',
+        shadowSize: small || quality === 'phone' ? 1024 : 1536,
+      });
+      this.view.calm = this.calm;
+    } catch (e) {
+      console.warn('A room can’t be drawn here', e);
+      this.phase = 'blind';
+      this.why = 'This browser has no picture left to draw a room with. Close another tab, and knock again.';
+      this.notify();
+      return;
+    }
+    this.show();
+    this.raf = requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Out: the canvas and everything on the graphics chip go back. */
+  leave(): void {
+    this.asking++;
+    cancelAnimationFrame(this.raf);
+    this.view?.dispose();
+    this.view = this.crowd = this.opened = null;
+    this.canvas = null;
+    this.told.clear();
+    this.to.left?.();
+  }
+
+  private show(): void {
+    const { view, opened, site } = this;
+    if (!view || !opened || !site) return;
+    view.show(opened.built);
+    view.setWhen(site.when);
+    this.near = 0;
+    if (this.size.w) this.fit();
+  }
+
+  place(w: number, h: number, free: Rect): void {
+    this.size = { w, h };
+    this.free = free;
+    this.fit();
+  }
+  private fit(): void {
+    const { w, h } = this.size;
+    this.view?.resize(w, h, this.free);
+    // Upright, a room is a strip across the middle: nearer, then, and it goes along with the player.
+    const tall = this.free.h / Math.max(1, this.free.w);
+    const near = tall > 1.1 ? Math.min(2.1, 1 + (tall - 0.7) * 0.85) : 1;
+    // (Safari's bars come and go: whatever the player has zoomed to stays, unless the phone was turned.)
+    if (Math.abs(near - this.near) > 0.25) this.view?.setPose({ near });
+    this.near = near;
+  }
+
+  // ---- a frame
+
+  private frame(now: number): void {
+    this.raf = requestAnimationFrame((t) => this.frame(t));
+    if (document.hidden || !this.view || !this.opened || !this.walker) return;
+    const { fpsCap, batterySaver } = this.game.settings;
+    const cap = batterySaver ? 30 : fpsCap;
+    if (cap && now - this.drawn < 1000 / cap - 3) return;
+    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+    this.last = this.drawn = now;
+    this.walk(dt);
+    this.crowd!.step(dt);
+    this.look();
+    const w = this.walker;
+    const you: Shown = { ...YOU, at: [w.x, w.y, w.z], face: w.face, walk: w.pace, phase: w.far };
+    this.view.setPeople([...this.crowd!.shown, you]);
+    this.view.follow(w.x, w.z);
+    this.view.draw(now);
+    if (this.said && now > this.saidUntil) {
+      this.said = null;
+      this.notify();
+    }
+    this.onFrame();
+    if ((this.clock += dt) > 0.5) {
+      this.clock = 0;
+      this.time();
+    }
+  }
+
+  private walk(dt: number): void {
+    const { ground } = this.opened!;
+    const w = this.walker!;
+    const view = this.view!;
+    let [dx, dz] = [0, 0];
+    const { x, y } = this.push;
+    if (x * x + y * y > 0.01) {
+      this.route = [];
+      // (Away is up the picture, right is right of it, whichever way the room is turned.)
+      const [c, s] = [Math.cos(view.yaw), Math.sin(view.yaw)];
+      [dx, dz] = [-c * x + s * y, s * x + c * y];
+    } else if (this.route.length) {
+      const [px, , pz] = this.route[0]!;
+      const [ax, az] = [px - w.x, pz - w.z];
+      const d = Math.hypot(ax, az);
+      if (d < 0.14) this.route.shift();
+      else [dx, dz] = [ax / d, az / d];
+    }
+    const before = [w.x, w.z];
+    step(w, ground, dx, dz, dt);
+    // (Stuck on somebody's chair: near enough.)
+    if (this.route.length && Math.hypot(w.x - before[0]!, w.z - before[1]!) < 0.0005) this.route = [];
+
+    // Out by the door they came in at.
+    const { door } = ground;
+    const wall = ground.walls[door.wall]!;
+    const off = (w.x - wall.mid[0]) * wall.n[0] + (w.z - wall.mid[1]) * wall.n[1];
+    const side = Math.hypot(w.x - door.x - wall.n[0] * off, w.z - door.z - wall.n[1] * off);
+    if (off > 1 || side > 1.3) this.away = true;
+    else if (this.away && off < 0.34 && side < door.w / 2 && dx * wall.n[0] + dz * wall.n[1] < -0.6) {
+      this.away = false;
+      this.onOut();
+    }
+  }
+
+  /** What is underfoot, what is within reach, and who. */
+  private look(): void {
+    const { built, ground } = this.opened!;
+    const w = this.walker!;
+    let hand: Hand | null = null;
+    let least = REACH;
+    built.toys.forEach((t, i) => {
+      const { min, max } = t.box;
+      const dx = Math.max(min[0] - w.x, 0, w.x - max[0]);
+      const dz = Math.max(min[2] - w.z, 0, w.z - max[2]);
+      const d = Math.hypot(dx, dz);
+      if (t.tread) {
+        const here = d < 0.02 && Math.abs(w.y - max[1]) < 0.4;
+        if (here && !this.on.has(i)) this.use(i, false);
+        if (here) this.on.add(i);
+        else this.on.delete(i);
+        return;
+      }
+      // (Upstairs is out of reach from under it.)
+      if (min[1] > w.y + 1.9 || max[1] < w.y - 0.4 || !ground.toys[i]?.from) return;
+      if (d < least) [hand, least] = [{ toy: i }, d];
+    });
+    for (const p of this.crowd!.shown) {
+      const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.2;
+      if (Math.abs(p.at[1] - w.y) > 1 || d > REACH) continue;
+      if (d < least) [hand, least] = [{ who: p.key }, d];
+      if (!this.greeted.has(p.key) && !this.said && this.away && d < 0.7) this.greet(p);
+    }
+    if (JSON.stringify(hand) !== JSON.stringify(this.hand)) {
+      this.hand = hand;
+      this.notify();
+    }
+  }
+
+  /** The city's clock goes on out there: the light with it, and on the hour, whoever is in. */
+  private time(): void {
+    const { site, view } = this;
+    if (!site || !view || 'pretend' in this.to) return;
+    site.when = whenOf(this.game, site.when.high);
+    view.setWhen(site.when);
+    const { hour } = site.when;
+    if (Math.floor(hour) === Math.floor(this.hour) || this.phase !== 'open') return;
+    const before = this.hour;
+    this.hour = hour;
+    const ask = this.asking;
+    void this.siteFor(site.door).then(
+      (next) => {
+        if (!next || ask !== this.asking || !this.crowd) return;
+        this.crowd.update(next.guests, before, hour, site.roll);
+        site.guests = next.guests;
+        this.notify();
+      },
+      () => undefined,
+    );
+  }
+
+  // ---- hands
+
+  /** A tap or a click at a spot of the canvas: what is there answers, or the player walks to it. */
+  tap(x: number, y: number, touch: boolean): void {
+    const { view, crowd, opened, walker } = this;
+    if (!view || !crowd || !opened || !walker) return;
+    const hit = view.pick(x, y, touch ? 24 : 7);
+    if (hit && 'toy' in hit) this.use(hit.toy);
+    else if (hit) {
+      const p = crowd.shown[hit.who];
+      if (p) this.greet(p);
+    } else {
+      const at = view.floorAt(x, y);
+      const way = at && wayTo(opened.ground, [walker.x, walker.y, walker.z], [at[0], 0, at[1]]);
+      if (way) this.route = way.slice(1);
+    }
+  }
+
+  /** The thing in reach, by its button or a key. */
+  act(): void {
+    const { hand } = this;
+    if (!hand) return;
+    if ('toy' in hand) return void this.use(hand.toy);
+    const p = this.crowd?.shown.find((q) => q.key === hand.who);
+    if (p) this.greet(p);
+  }
+
+  private use(i: number, aloud = true): void {
+    const toy = this.opened!.built.toys[i]!;
+    const on = this.view!.press(i);
+    this.sound(toy.sound, toy.note);
+    if (toy.says.length && (on || toy.kind === 'once') && aloud)
+      this.say({ toy: i }, '', this.next(`toy:${toy.name}`, toy.says));
+    else if (aloud) this.notify();
+  }
+
+  private greet(p: InRoom): void {
+    const { guest: g } = p;
+    this.greeted.add(p.key);
+    const own = this.own || !this.opened ? this.opened?.recipe.says : undefined;
+    // Whoever works here has the room's own lines, and now and then says what is on their mind.
+    const lines =
+      own?.length && (g.as === 'work' || g.as === 'teacher') && !g.asleep ? [...own, g.says] : [g.says];
+    const at = (this.site!.roll + [...p.key].reduce((n, c) => n + c.charCodeAt(0), 0)) % lines.length;
+    this.say(
+      { who: p.key },
+      `${g.person.first} ${g.person.family}${g.role ? ` · ${g.role}` : ''}`,
+      this.next(`who:${p.key}`, lines, at),
+    );
+  }
+
+  private next(key: string, of: readonly string[], first = 0): string {
+    const n = this.turns.get(key) ?? first;
+    this.turns.set(key, n + 1);
+    return of[n % of.length]!;
+  }
+
+  private say(over: Hand, title: string, text: string): void {
+    this.said = { over, title, text, n: (this.said?.n ?? 0) + 1 };
+    this.saidUntil = performance.now() + SAID;
+    this.notify();
+  }
+
+  // ---- for the screen
+
+  /** The words on the button for what is in reach. */
+  get handWords(): string | null {
+    const { hand } = this;
+    if (!hand || !this.opened) return null;
+    if ('toy' in hand) {
+      const { name } = this.opened.built.toys[hand.toy]!;
+      return name[0]!.toUpperCase() + name.slice(1);
+    }
+    const p = this.crowd?.shown.find((q) => q.key === hand.who);
+    return p ? `Talk to ${p.guest.person.first}` : null;
+  }
+
+  /** Where on the canvas to hang a name or a line. */
+  over(h: Hand): [number, number] | null {
+    const { view, opened, crowd } = this;
+    if (!view || !opened || !crowd) return null;
+    if ('toy' in h) {
+      const { min, max } = opened.built.toys[h.toy]!.box;
+      return view.toScreen((min[0] + max[0]) / 2, Math.min(max[1], 2.6), (min[2] + max[2]) / 2);
+    }
+    const p = crowd.shown.find((q) => q.key === h.who);
+    if (!p) return null;
+    const tall = p.pose === 'lie' ? 0.75 : p.pose === 'sit' ? 1.02 : 1.52;
+    return view.toScreen(p.at[0], p.at[1] + tall * (p.guest.person.age < 12 ? 0.78 : 1), p.at[2]);
+  }
+
+  get people(): InRoom[] {
+    return this.crowd?.shown ?? [];
+  }
+
+  /** Under the name: whose it is, or that nobody is in, and when they will be. */
+  get underName(): string {
+    const { site } = this;
+    if (!site) return '';
+    const n = site.guests.length;
+    if (site.kind === 'R') {
+      const family = site.house?.people[0]?.family;
+      if (!family) return 'Nobody lives here yet';
+      const who =
+        site.house!.people.length > 1
+          ? `The ${/(s|x|z|ch|sh)$/.test(family) ? `${family}es` : `${family}s`}`
+          : `${site.house!.people[0]!.first} ${family}`;
+      return n ? who : `${who}: nobody in just now`;
+    }
+    if (n || openAt(site, site.when.hour)) return site.where ?? '';
+    return 'Closed for the night. The door was open.';
+  }
+
+  state(): RoomState {
+    const { site, opened, view, walker } = this;
+    const at = (h: Hand) => {
+      const p = this.over(h) ?? [0, 0];
+      return { x: Math.round(p[0]), y: Math.round(p[1]) };
+    };
+    return {
+      phase: this.phase,
+      design: site?.design ?? '',
+      name: opened?.recipe.name ?? '',
+      own: this.own,
+      door: site?.door ?? 0,
+      doors: site?.doors ?? 1,
+      hour: site?.when.hour ?? 0,
+      you: walker
+        ? { x: walker.x, z: walker.z, y: walker.y, face: walker.face }
+        : { x: 0, z: 0, y: 0, face: 0 },
+      toys: (opened?.built.toys ?? []).map((t, i) => {
+        const { min, max } = t.box;
+        const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [
+          0, 0,
+        ];
+        return {
+          name: t.name,
+          on: !!view?.toys[i]?.on,
+          tread: !!t.tread,
+          reached: !!opened!.ground.toys[i]?.from,
+          x: Math.round(p[0]),
+          y: Math.round(p[1]),
+        };
+      }),
+      people: this.people.map((p) => ({
+        name: `${p.guest.person.first} ${p.guest.person.family}`,
+        as: p.guest.as,
+        role: p.guest.role ?? '',
+        pose: p.pose,
+        ...at({ who: p.key }),
+      })),
+      hand: this.handWords,
+      said: this.said?.text ?? null,
+      free: this.free,
+      view: { ...(view?.stats ?? { frames: 0, calls: 0, tris: 0, ms: 0 }), bytes: view?.bytes() ?? 0 },
+    };
+  }
+
+  get ready(): boolean {
+    return this.phase === 'open' && !!this.canvas;
+  }
+}

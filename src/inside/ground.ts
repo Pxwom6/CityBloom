@@ -29,15 +29,19 @@ export const WALKER = { r: 0.24, step: 0.3, tall: 1.35, reach: 1.7, speed: 2.6 }
 export function floorUnder(g: Pick<RoomGround, 'steps'>, x: number, z: number, y: number): number {
   let best = 0;
   for (const s of g.steps) {
-    const [dx, dz] = [x - s.x, z - s.z];
-    const [c, n] = [cos(rad(s.deg)), sin(rad(s.deg))];
-    // (Back into the step's own square: `at` turned x into x·c, −x·s.)
-    const [u, v] = [dx * c - dz * n, dx * n + dz * c];
-    if (Math.abs(u) > s.w / 2 || Math.abs(v) > s.d / 2) continue;
-    const h = s.to === undefined ? s.y : s.y + (s.to - s.y) * (v / s.d + 0.5);
-    if (h <= y + WALKER.step && h > best) best = h;
+    const h = heightOn(s, x, z);
+    if (h !== null && h <= y + WALKER.step && h > best) best = h;
   }
   return best;
+}
+/** How high a step is over a spot, or null: it isn't over it. */
+function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
+  const [dx, dz] = [x - s.x, z - s.z];
+  const [c, n] = [cos(rad(s.deg)), sin(rad(s.deg))];
+  // (Back into the step's own square: `at` turned x into x·c, −x·s.)
+  const [u, v] = [dx * c - dz * n, dx * n + dz * c];
+  if (Math.abs(u) > s.w / 2 || Math.abs(v) > s.d / 2) return null;
+  return s.to === undefined ? s.y : s.y + (s.to - s.y) * (v / s.d + 0.5);
 }
 
 /** Whether a walker standing at `y` would be inside something here. */
@@ -50,6 +54,12 @@ export function blocked(
 ): boolean {
   if (!insidePlan(g.walls, x, z)) return true;
   for (const w of g.walls) if ((x - w.mid[0]) * w.n[0] + (z - w.mid[1]) * w.n[1] < r) return true;
+  // The body of a flight of stairs, or a slide, where it is too high to step on and too low to walk under.
+  for (const s of g.steps) {
+    if (s.to === undefined) continue;
+    const h = heightOn(s, x, z);
+    if (h !== null && h > y + WALKER.step && h < y + WALKER.tall) return true;
+  }
   for (const s of g.solids) {
     if (s.y1 <= y + WALKER.step || s.y0 >= y + WALKER.tall) continue;
     const [dx, dz] = [x - s.x, z - s.z];
@@ -68,19 +78,26 @@ export function blocked(
 
 const CELL = 0.12;
 
+/** A square of the floor at a height, as one number: under an upstairs and on it, or a stair and beside it, are two. */
+export const spotKey = (i: number, j: number, y: number): number =>
+  ((i + 200) * 1000 + j + 200) * 64 + Math.min(63, Math.round(y / 0.25) + 8);
+
 /** Where can be walked to from the door, by the square; and how to look a spot up. */
 export function reach(g: Pick<RoomGround, 'walls' | 'solids' | 'steps' | 'start'>): {
   has(x: number, z: number): boolean;
   spots: [x: number, z: number, y: number][];
 } {
-  const key = (i: number, j: number) => (i + 200) * 1000 + j + 200;
-  const seen = new Map<number, number>();
+  const key = spotKey;
+  const flat = (i: number, j: number) => (i + 200) * 1000 + j + 200;
+  const seen = new Set<number>();
+  const any = new Set<number>();
   const spots: [number, number, number][] = [];
   const q: [number, number, number][] = [[Math.round(g.start.x / CELL), Math.round(g.start.z / CELL), 0]];
-  seen.set(key(q[0]![0], q[0]![1]), 0);
+  seen.add(key(q[0]![0], q[0]![1], 0));
   while (q.length) {
     const [i, j, y] = q.shift()!;
     spots.push([i * CELL, j * CELL, y]);
+    any.add(flat(i, j));
     for (const [a, b] of [
       [1, 0],
       [-1, 0],
@@ -88,14 +105,14 @@ export function reach(g: Pick<RoomGround, 'walls' | 'solids' | 'steps' | 'start'
       [0, -1],
     ] as const) {
       const [x, z] = [(i + a) * CELL, (j + b) * CELL];
-      if (seen.has(key(i + a, j + b))) continue;
       const h = floorUnder(g, x, z, y);
+      if (seen.has(key(i + a, j + b, h))) continue;
       if (blocked(g, x, z, h, WALKER.r - 0.03)) continue;
-      seen.set(key(i + a, j + b), h);
+      seen.add(key(i + a, j + b, h));
       q.push([i + a, j + b, h]);
     }
   }
-  return { has: (x, z) => seen.has(key(Math.round(x / CELL), Math.round(z / CELL))), spots };
+  return { has: (x, z) => any.has(flat(Math.round(x / CELL), Math.round(z / CELL))), spots };
 }
 
 export function groundOf(room: Built): RoomGround {

@@ -137,6 +137,9 @@ const wallName = (v: unknown): WallName | null =>
 const isWhen = (v: unknown): v is When =>
   typeof v === 'string' && (WHEN as readonly string[]).includes(v.replace(/^!/, ''));
 
+/** Every word a recipe may say of a room. */
+const WORDS = new Set('v id name w d h shape paint floor paper openings pieces dim yaw says also'.split(' '));
+
 export type ReadRoom = { room: RoomRecipe; notes: string[] } | { room: null; notes: string[] };
 
 /** A room from anything: what isn't known is left out with a note, what is out of range is brought into it. */
@@ -147,6 +150,8 @@ export function readRoom(data: unknown): ReadRoom {
   const r = data as Record<string, unknown>;
   if (r.v !== 1) return no('made by another version of the furniture');
   if (!isId(r.id)) return no('has no proper id');
+  for (const k of Object.keys(r).slice(0, 40))
+    if (!WORDS.has(k)) notes.push(`a room has no "${k.slice(0, 20)}"`);
   if (!num(r.w) || !num(r.d) || r.w < ROOM_LIMITS.least || r.d < ROOM_LIMITS.least)
     return no('is no size to stand up in');
   if (r.w > ROOM_LIMITS.widest || r.d > ROOM_LIMITS.deepest) return no('is too big for one picture');

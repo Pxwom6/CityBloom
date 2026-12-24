@@ -7018,6 +7018,9 @@ body {
 .inspector-mine {
   padding: 0 var(--space-4) var(--space-2);
 }
+.inspector-inside {
+  padding: var(--space-1) var(--space-4) var(--space-2);
+}
 .buildings-import {
   display: flex;
   flex-direction: column;

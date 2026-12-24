@@ -94,6 +94,9 @@ class Builder {
   private building = new MeshLambertMaterial({ vertexColors: true });
   private shining = new MeshBasicMaterial({ vertexColors: true });
 
+  /** What the picture is of, where that isn't all there is in the scene. */
+  focus: Box3 | null = null;
+
   /** The paint its homes, shops and works wear, and whether its lamps are lit (`glowOf`). */
   constructor(
     private paint: PaintId | null = null,
@@ -513,9 +516,9 @@ const SCENES: Record<ToySceneId, (b: Builder) => void> = {
   },
   /** One home and its front garden, near enough to see what is up on it (`picture`'s `dress`). */
   corner: (b) => {
-    const lawn = b.add(slab(15.6, 15.6, 2.5, 0.5, 0, b.dress ? GROUND[b.dress] : 0x8cc05a), 0, 0, 0.6);
-    // (The picture is of the house: the edges of its garden may run out of it.)
-    lawn.userData.unframed = true;
+    b.add(slab(15.6, 15.6, 2.5, 0.5, 0, b.dress ? GROUND[b.dress] : 0x8cc05a), 0, 0, 0.6);
+    // (Of the house and its door: the lot's edges and what it stands on may run out of the picture.)
+    b.focus = new Box3(new Vector3(-7.6, 0, 0), new Vector3(7.6, 9.6, 5));
     b.zoned('R013', 2, 2, 2, 0, 0);
   },
   /** A bit of each, and the cup. */
@@ -598,7 +601,7 @@ export class ToyBox {
     });
     this.scene.add(b.group);
     this.renderer.setSize(width, height, false);
-    this.frame(b.group, width / height);
+    this.frame(b.group, width / height, b.focus);
     this.renderer.render(this.scene, this.camera);
     const url = this.renderer.domElement.toDataURL('image/webp', 0.9);
     this.scene.remove(b.group);
@@ -613,7 +616,7 @@ export class ToyBox {
   }
 
   /** The camera on the whole of a group: from over the front corner, everything in the picture. */
-  private frame(group: Group, aspect: number): void {
+  private frame(group: Group, aspect: number, focus: Box3 | null): void {
     const [yaw, tilt, reach] = [-0.5, 0.5, 420];
     const c = this.camera;
     c.aspect = aspect;
@@ -628,15 +631,17 @@ export class ToyBox {
     group.updateMatrixWorld(true);
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
     const p = new Vector3();
-    group.traverse((o) => {
-      if (!(o as Mesh).isMesh || o.userData.unframed) return;
-      const box = new Box3().setFromObject(o);
+    const boxes: Box3[] = focus ? [focus] : [];
+    if (!focus)
+      group.traverse((o) => {
+        if ((o as Mesh).isMesh && !o.userData.unframed) boxes.push(new Box3().setFromObject(o));
+      });
+    for (const box of boxes)
       for (let i = 0; i < 8; i++) {
         p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
         p.project(c);
         [x0, x1, y0, y1] = [Math.min(x0, p.x), Math.max(x1, p.x), Math.min(y0, p.y), Math.max(y1, p.y)];
       }
-    });
     // Then the picture is moved and scaled to what was found.
     // (The boxes' lower corners stand out past the trays' round ones, so those may run off it a little.)
     const k = Math.min(2 / (x1 - x0), 1.9 / (y1 - y0));

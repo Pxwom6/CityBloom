@@ -849,7 +849,7 @@ const room: RoomRecipe = {
     { p: 'in_r113_3_slope', wall: ['back', 0], o: { w: 8.78, gap: 1.5, apart: 2.75, skin: 'periwinkle' } },
     ...[-2.75, 0, 2.75].map((along, i) => ({
       p: 'in_r113_3_roofs',
-      wall: ['back', along, 1.42] as [string, number, number],
+      wall: ['back', along, 1.42] as ['back', number, number],
       o: { r: 0.48, of: i },
     })),
     { p: 'in_r113_3_pigeons', at: [0.05, 0, 0.95], deg: 0, o: { up: 0.82, back: 1.88 } },

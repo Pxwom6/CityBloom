@@ -234,7 +234,7 @@ interface Mark {
 }
 
 /** The most things on a building's strings together (a tower's stand further apart). */
-const STRUNG = 58;
+const STRUNG = 50;
 /** How far apart things are along a building's lines: `step`, or further where there would be too many. */
 const spread = (lines: readonly Line[], step: number): number =>
   Math.max(step, lines.reduce((d, l) => d + l.length, 0) / STRUNG);
@@ -621,7 +621,7 @@ export function trims(
 ): Trim[] {
   const own = hooksOf(design);
   // As much string as goes twice along its front and once down a side, more on a tower.
-  const string = Math.min(46, 1.5 * design.w + 0.5 * design.d + Math.min(16, design.h * 0.25));
+  const string = Math.min(40, 1.5 * design.w + 0.5 * design.d + Math.min(16, design.h * 0.25));
   const marks: Mark[] = [];
   return [0, 1, 2].map((level) => {
     const t = new Trim();

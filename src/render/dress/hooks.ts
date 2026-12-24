@@ -109,8 +109,14 @@ class Solid {
   /** Its corners as the model numbers them, for finding what shares an edge. */
   readonly corner: Uint32Array;
   readonly count: number;
-  private cells = new Map<number, number[]>();
-  private static readonly CELL = 1.5;
+  /** Each face's bounds: x, y and z, the least and the most of each. */
+  private readonly box: Float64Array;
+  /** Which faces lie over or stand on each square of the ground plan: those one can meet going up, and all of them. */
+  private readonly lying: Grid;
+  private readonly all: Grid;
+  /** The last few upright lines asked about: finding out how far down it is clear asks about the same ones over and over. */
+  private readonly lines: { x: number; z: number; hits: number[] }[] = [];
+  private turn = 0;
 
   constructor(m: BakedModel) {
     const some: number[] = [];
@@ -123,7 +129,8 @@ class Solid {
     this.role = new Uint8Array(n);
     this.unit = new Uint16Array(n);
     this.corner = new Uint32Array(3 * n);
-    const { p } = this;
+    this.box = new Float64Array(6 * n);
+    const { p, box } = this;
     some.forEach((t, i) => {
       for (let k = 0; k < 3; k++) {
         const v = m.index[t * 3 + k]!;
@@ -138,30 +145,29 @@ class Solid {
       const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
       const l = hypot(nx, ny, nz) || 1;
       this.n.set([nx / l, ny / l, nz / l], i * 3);
-      // (An upright face stands over nothing.)
-      if (Math.abs(ny / l) < 0.02) return;
-      const C = Solid.CELL;
-      const [x0, x1] = [Math.min(p[a]!, p[a + 3]!, p[a + 6]!), Math.max(p[a]!, p[a + 3]!, p[a + 6]!)];
-      const [z0, z1] = [Math.min(p[a + 2]!, p[a + 5]!, p[a + 8]!), Math.max(p[a + 2]!, p[a + 5]!, p[a + 8]!)];
-      for (let cx = Math.floor(x0 / C); cx <= Math.floor(x1 / C); cx++)
-        for (let cz = Math.floor(z0 / C); cz <= Math.floor(z1 / C); cz++) {
-          const key = cx * 4096 + cz;
-          const list = this.cells.get(key);
-          if (list) list.push(i);
-          else this.cells.set(key, [i]);
-        }
+      for (let c = 0; c < 3; c++) {
+        box[i * 6 + c * 2] = Math.min(p[a + c]!, p[a + 3 + c]!, p[a + 6 + c]!);
+        box[i * 6 + c * 2 + 1] = Math.max(p[a + c]!, p[a + 3 + c]!, p[a + 6 + c]!);
+      }
     });
+    // (An upright face stands over nothing.)
+    this.lying = new Grid(box, 0.5, (t) => Math.abs(this.n[t * 3 + 1]!) >= 0.02);
+    this.all = new Grid(box, 1, () => true);
   }
 
-  /** Every face an upright line through (x, z) meets: how high, and whether it looks up. */
-  over(x: number, z: number, each: (y: number, up: boolean, t: number) => void): void {
-    const C = Solid.CELL;
-    const list = this.cells.get(Math.floor(x / C) * 4096 + Math.floor(z / C));
-    if (!list) return;
+  /** The faces an upright line through (x, z) meets: how high, 1 where it looks up, and which, in threes. */
+  private line(x: number, z: number): number[] {
+    for (const l of this.lines) if (l.x === x && l.z === z) return l.hits;
+    const hits: number[] = [];
     const { p, n } = this;
-    for (const t of list) {
+    for (const t of this.lying.at(x, z)) {
       const a = t * 9;
-      const [ax, az, bx, bz, cx, cz] = [p[a]!, p[a + 2]!, p[a + 3]!, p[a + 5]!, p[a + 6]!, p[a + 8]!];
+      const ax = p[a]!;
+      const az = p[a + 2]!;
+      const bx = p[a + 3]!;
+      const bz = p[a + 5]!;
+      const cx = p[a + 6]!;
+      const cz = p[a + 8]!;
       const e0 = (bx - ax) * (z - az) - (bz - az) * (x - ax);
       const e1 = (cx - bx) * (z - bz) - (cz - bz) * (x - bx);
       const e2 = (ax - cx) * (z - cz) - (az - cz) * (x - cx);
@@ -169,9 +175,18 @@ class Solid {
       const inside = e0 >= 0 && e1 >= 0 && e2 > 0 ? true : e0 < 0 && e1 < 0 && e2 <= 0;
       if (!inside) continue;
       const i = t * 3;
-      const y = p[a + 1]! - (n[i]! * (x - ax) + n[i + 2]! * (z - az)) / n[i + 1]!;
-      each(y, n[i + 1]! > 0, t);
+      const up = n[i + 1]!;
+      hits.push(p[a + 1]! - (n[i]! * (x - ax) + n[i + 2]! * (z - az)) / up, up > 0 ? 1 : 0, t);
     }
+    this.lines[this.turn] = { x, z, hits };
+    this.turn = (this.turn + 1) % 8;
+    return hits;
+  }
+
+  /** Every face an upright line through (x, z) meets: how high, and whether it looks up. */
+  over(x: number, z: number, each: (y: number, up: boolean, t: number) => void): void {
+    const hits = this.line(x, z);
+    for (let i = 0; i < hits.length; i += 3) each(hits[i]!, hits[i + 1] === 1, hits[i + 2]!);
   }
 
   /** Is a point inside the building? (Going up from it, one leaves more of it than one enters.) */
@@ -213,24 +228,24 @@ class Solid {
 
   /** How far away on the ground plan the nearest face is that reaches between two heights, up to `most`. */
   apart(x: number, z: number, y0: number, y1: number, most: number): number {
-    const { p } = this;
+    const { p, box } = this;
     let best = most;
-    for (let a = 0; a < p.length; a += 9) {
-      if (Math.min(p[a + 1]!, p[a + 4]!, p[a + 7]!) > y1 || Math.max(p[a + 1]!, p[a + 4]!, p[a + 7]!) < y0)
-        continue;
-      if (
-        Math.min(p[a]!, p[a + 3]!, p[a + 6]!) > x + best ||
-        Math.max(p[a]!, p[a + 3]!, p[a + 6]!) < x - best
-      )
-        continue;
+    this.all.within(x - most, x + most, z - most, z + most, (t) => {
+      const b = t * 6;
+      if (box[b + 2]! > y1 || box[b + 3]! < y0) return;
+      if (box[b]! > x + best || box[b + 1]! < x - best) return;
+      if (box[b + 4]! > z + best || box[b + 5]! < z - best) return;
+      const a = t * 9;
       for (let k = 0; k < 9; k += 3) {
-        const [i, j] = [a + k, a + ((k + 3) % 9)];
-        const [ex, ez] = [p[j]! - p[i]!, p[j + 2]! - p[i + 2]!];
+        const i = a + k;
+        const j = a + ((k + 3) % 9);
+        const ex = p[j]! - p[i]!;
+        const ez = p[j + 2]! - p[i + 2]!;
         const f = ((x - p[i]!) * ex + (z - p[i + 2]!) * ez) / (ex * ex + ez * ez || 1);
         const g = Math.min(1, Math.max(0, f));
         best = Math.min(best, hypot(p[i]! + ex * g - x, p[i + 2]! + ez * g - z));
       }
-    }
+    });
     return best;
   }
 
@@ -239,27 +254,101 @@ class Solid {
    * (`from` to `to`, m), or null if there is none.
    */
   front(x: number, y: number, z: number, nx: number, nz: number, from: number, to: number): number | null {
-    const { p, n } = this;
+    const { p, n, box } = this;
     let best: number | null = null;
-    for (let t = 0, a = 0; t < this.count; t++, a += 9) {
-      const facing = n[t * 3]! * nx + n[t * 3 + 2]! * nz;
-      if (facing < 0.6) continue;
-      if (Math.min(p[a + 1]!, p[a + 4]!, p[a + 7]!) > y || Math.max(p[a + 1]!, p[a + 4]!, p[a + 7]!) < y)
-        continue;
-      const behind =
-        (x - p[a]!) * n[t * 3]! + (y - p[a + 1]!) * n[t * 3 + 1]! + (z - p[a + 2]!) * n[t * 3 + 2]!;
+    const look = (t: number) => {
+      const i3 = t * 3;
+      const facing = n[i3]! * nx + n[i3 + 2]! * nz;
+      if (facing < 0.6) return;
+      if (box[t * 6 + 2]! > y || box[t * 6 + 3]! < y) return;
+      const a = t * 9;
+      const behind = (x - p[a]!) * n[i3]! + (y - p[a + 1]!) * n[i3 + 1]! + (z - p[a + 2]!) * n[i3 + 2]!;
       const o = -behind / facing;
-      if (o < from || o > to || (best !== null && o <= best)) continue;
-      let within = true;
-      for (let k = 0; k < 9 && within; k += 3) {
-        const [i, j] = [a + k, a + ((k + 3) % 9)];
-        const [eu, ev] = [(p[j]! - p[i]!) * nz - (p[j + 2]! - p[i + 2]!) * nx, p[j + 1]! - p[i + 1]!];
-        const [u, v] = [(x - p[i]!) * nz - (z - p[i + 2]!) * nx, y - p[i + 1]!];
-        within = eu * v - ev * u >= -0.004 * hypot(eu, ev);
+      if (o < from || o > to || (best !== null && o <= best)) return;
+      for (let k = 0; k < 9; k += 3) {
+        const i = a + k;
+        const j = a + ((k + 3) % 9);
+        const eu = (p[j]! - p[i]!) * nz - (p[j + 2]! - p[i + 2]!) * nx;
+        const ev = p[j + 1]! - p[i + 1]!;
+        const u = (x - p[i]!) * nz - (z - p[i + 2]!) * nx;
+        const v = y - p[i + 1]!;
+        if (!(eu * v - ev * u >= -0.004 * hypot(eu, ev))) return;
       }
-      if (within) best = o;
-    }
+      best = o;
+    };
+    // (A little to every side: a face counts to a few millimetres past its edge.)
+    const [x0, x1, z0, z1] = [x + nx * from, x + nx * to, z + nz * from, z + nz * to];
+    this.all.within(
+      Math.min(x0, x1) - 0.05,
+      Math.max(x0, x1) + 0.05,
+      Math.min(z0, z1) - 0.05,
+      Math.max(z0, z1) + 0.05,
+      look,
+    );
     return best;
+  }
+}
+
+/** Faces by the squares of the ground plan they lie over, so that a look at one place goes over those near it alone. */
+class Grid {
+  private readonly cells: number[][] = [];
+  private readonly x0: number;
+  private readonly z0: number;
+  private readonly wide: number;
+  private readonly deep: number;
+  /** When each face was last gone over, so that one in several squares is gone over once. */
+  private readonly seen: Uint32Array;
+  private look = 0;
+
+  constructor(
+    box: Float64Array,
+    private readonly size: number,
+    wanted: (t: number) => boolean,
+  ) {
+    const count = box.length / 6;
+    this.seen = new Uint32Array(count);
+    let [x0, x1, z0, z1] = [0, 0, 0, 0];
+    for (let b = 0; b < box.length; b += 6) {
+      x0 = Math.min(x0, box[b]!);
+      x1 = Math.max(x1, box[b + 1]!);
+      z0 = Math.min(z0, box[b + 4]!);
+      z1 = Math.max(z1, box[b + 5]!);
+    }
+    [this.x0, this.z0] = [x0, z0];
+    this.wide = Math.floor((x1 - x0) / size) + 1;
+    this.deep = Math.floor((z1 - z0) / size) + 1;
+    for (let i = this.wide * this.deep; i > 0; i--) this.cells.push([]);
+    for (let t = 0; t < count; t++) {
+      if (!wanted(t)) continue;
+      const b = t * 6;
+      const [i0, i1] = [Math.floor((box[b]! - x0) / size), Math.floor((box[b + 1]! - x0) / size)];
+      const [j0, j1] = [Math.floor((box[b + 4]! - z0) / size), Math.floor((box[b + 5]! - z0) / size)];
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.cells[j * this.wide + i]!.push(t);
+    }
+  }
+
+  /** The faces over the square a point is in. */
+  at(x: number, z: number): readonly number[] {
+    const i = Math.floor((x - this.x0) / this.size);
+    const j = Math.floor((z - this.z0) / this.size);
+    return i < 0 || j < 0 || i >= this.wide || j >= this.deep ? [] : this.cells[j * this.wide + i]!;
+  }
+
+  /** Each face over any square of a rectangle, once. */
+  within(x0: number, x1: number, z0: number, z1: number, each: (t: number) => void): void {
+    const { seen, size, wide } = this;
+    const look = ++this.look;
+    const i0 = Math.max(0, Math.floor((x0 - this.x0) / size));
+    const i1 = Math.min(wide - 1, Math.floor((x1 - this.x0) / size));
+    const j0 = Math.max(0, Math.floor((z0 - this.z0) / size));
+    const j1 = Math.min(this.deep - 1, Math.floor((z1 - this.z0) / size));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++)
+        for (const t of this.cells[j * wide + i]!)
+          if (seen[t] !== look) {
+            seen[t] = look;
+            each(t);
+          }
   }
 }
 

@@ -41,7 +41,8 @@ Every place is read off the made building, on the page, the first time a dressed
 
 - **Lines**: edges between a face that looks up and one that looks out (eaves, gables, cornices, awnings), and between two
   slopes (ridges), chained corner to corner. Only the stretches with free air in front, at least 2.1 m up and on the lot.
-  For each quarter metre it notes how far something may hang down before it meets anything.
+  For each quarter metre it notes how far something may hang down before it meets anything, and an eave without room under
+  most of it is no line. A ridge stops 45 cm short at both ends, since many run on into a taller part's wall.
 - **Doors**: a patch of door a person could walk up to; how far its knocker stands out; the ground on either side.
 - **Sills**: the foot of a window with a wall behind it and room for a box in front.
 - **Yard**: ground with nothing on it and open sky over it, away from the door and the game's own tree.
@@ -87,3 +88,13 @@ shows two cards at a time.
 - Something this version doesn't know is dropped on load, and that place is undressed.
 - Permission `policies`, free, undone like other work, refused in weekly challenges before week 56: all as for paints.
 - Nothing in the rules reads it. A dressed town and its twin grow to the same hash.
+
+## What comes next
+
+- **Services and landmarks** could wear one thing each (a wreath on the fire station), never strings: they are found by
+  their look.
+- **Players' own buildings**: the places can be found on them as they are; it wants a switch on the building, not a city's
+  choice.
+- **A festival's own set**: a midsummer or lights festival already brings its season's set; a duck festival could bring
+  its own.
+- **Bulbs that twinkle slowly**, for players who like it: one more uniform and no more geometry.

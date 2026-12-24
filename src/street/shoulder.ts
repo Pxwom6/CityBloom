@@ -9,6 +9,8 @@ export const FOLLOW = {
   /** No nearer a wall than this, and no nearer the ground. */
   ball: 0.32,
   low: 0.42,
+  /** And with this much between its line to them and a post. */
+  clear: 0.42,
   /** Up and down as far as it looks. */
   down: -1.05,
   upTo: 0.95,
@@ -43,6 +45,8 @@ export class Shoulder {
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
   private at = 0;
+  /** Stepped so far to the side, so that no lamp post stands before them (m). */
+  private dodge = 0;
   /** Lifted so far, to see over a car that stands between it and them (m). */
   private over = 0;
   /** The height it looks from, following the feet a little behind (a kerb is no jolt). */
@@ -113,7 +117,7 @@ export class Shoulder {
     const fx = Math.cos(this.yaw);
     const fz = Math.sin(this.yaw);
     const back = mix('back');
-    const aside = mix('side');
+    const aside = mix('side') + this.dodge;
     const dx = -fx * cp * back - fz * aside;
     const dy = -Math.sin(this.pitch) * back;
     const dz = -fz * cp * back + fx * aside;
@@ -123,6 +127,7 @@ export class Shoulder {
     this.x = px + dx * s;
     this.y = py + dy * s;
     this.z = pz + dz * s;
+    this.stepAside(place, px, py, pz, dt);
     let lift = 0;
     if (low && !this.driving)
       for (let t = 0.2; t < 1.05; t += 0.2) {
@@ -135,6 +140,31 @@ export class Shoulder {
     const floor = place.floor(this.x, this.z, Math.max(this.y, who.y) + 0.9);
     if (floor !== null) this.y = Math.max(this.y, floor + F.low);
     this.distance = back * s;
+  }
+
+  /** A lamp post or a trunk between the camera and them: a step to whichever side is nearer, and back behind it. */
+  private stepAside(place: Place, px: number, py: number, pz: number, dt: number): void {
+    const [dx, dz] = [px - this.x, pz - this.z];
+    const long = Math.sqrt(dx * dx + dz * dz);
+    let want = 0;
+    if (!this.driving && long > 1.2) {
+      const [ux, uz] = [dx / long, dz / long];
+      place.posts(this.x + dx / 2, this.z + dz / 2, long / 2 + 0.6, py - 1, py + 1, (p) => {
+        const along = (p.x - this.x) * ux + (p.z - this.z) * uz;
+        if (along < 0.15 || along > long - 0.35) return;
+        // How far right of the line from the camera to them it would stand if the camera hadn't stepped aside.
+        const share = 1 - along / long;
+        const right = (p.z - this.z) * ux - (p.x - this.x) * uz + this.dodge * share;
+        const clear = p.r + FOLLOW.clear;
+        if (Math.abs(right) >= clear) return;
+        const way = this.dodge && Math.abs(right) < clear * 0.6 ? Math.sign(this.dodge) : right > 0 ? -1 : 1;
+        const step = (way * clear + right) / share;
+        if (Math.abs(step) > Math.abs(want)) want = step;
+      });
+    }
+    want = Math.max(-1.3, Math.min(1.3, want));
+    this.dodge += (want - this.dodge) * (1 - Math.exp(-dt / (want ? 0.1 : 0.35)));
+    if (Math.abs(this.dodge) < 1e-3) this.dodge = 0;
   }
 
   /** How far back along its way the camera can stand (0 to 1): as a ball, clear of walls and of what is overhead. */

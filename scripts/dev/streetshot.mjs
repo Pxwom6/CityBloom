@@ -241,6 +241,24 @@ try {
           `${calls} calls, ${(triangles / 1e6).toFixed(2)}M triangles, gear ${gear}`,
       );
     },
+    // A run of pictures while a move is made: `film w 6 3 walk` shoots w0 to w5 over three seconds of walking.
+    film: async (name, n, s, move, ...args) => {
+      const going = MOVES[move](s, ...args);
+      for (let k = 0; k < n; k++) {
+        const next = page.waitForTimeout((s * 900) / n);
+        await page.screenshot({ path: `${out}/${name}${k}.png` });
+        await next;
+      }
+      await going;
+    },
+    // Into a car, whichever way: called for, or one that is near.
+    car: async () => {
+      for (let k = 0; k < 5; k++) {
+        if ((await page.evaluate(() => window.__game.street.now()?.doing)) === 'drive') return;
+        await MOVES.press('act');
+        await page.waitForTimeout(1300);
+      }
+    },
     up: () => page.getByTestId('street-up').click(),
     eval: (...js) => page.evaluate(js.join(' ')),
   };

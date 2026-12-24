@@ -2,6 +2,7 @@ import { touchScreen } from '../client/touchWords';
 import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
+import { isOpen, opensAt } from '../client/opensAt';
 import { formatMoney, useAsked, useGameUpdates } from './hooks';
 import { DistrictPaint, DistrictPaints } from './Paints';
 import { percent } from '../data/percent';
@@ -42,7 +43,6 @@ export function DistrictsPanel() {
       if (!r.ok) game.toast(r.reason, 'bad');
       else if (done) game.toast(done, 'ok', 2000);
     });
-  const peak = st.unlockAll ? Infinity : st.peak;
   const filter = game.overlay.district;
   return (
     <aside class="advisors districts panel" data-testid="districts-panel">
@@ -129,7 +129,7 @@ export function DistrictsPanel() {
               {POLICIES.filter((p) => p.scope !== 'city').map((p) => {
                 const city = st.policies.includes(p.id);
                 const on = d.policies.includes(p.id);
-                const locked = peak < p.unlockPopulation;
+                const locked = !isOpen(game.world, p.unlockPopulation);
                 const share = rep && everyone > 0 ? (rep.population + rep.jobs) / everyone : 0;
                 return (
                   <li key={p.id} class={`policy ${on || city ? 'on' : ''} ${locked ? 'locked' : ''}`}>
@@ -161,7 +161,9 @@ export function DistrictsPanel() {
                       </span>
                     </label>
                     <div class="policy-effect">
-                      {locked ? `Unlocks at ${p.unlockPopulation.toLocaleString('en-US')} residents. ` : ''}
+                      {locked
+                        ? `Unlocks at ${opensAt(game.world, p.unlockPopulation).toLocaleString('en-US')} residents. `
+                        : ''}
                       {p.effect}
                     </div>
                   </li>

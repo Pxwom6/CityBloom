@@ -5,6 +5,7 @@ import { MILESTONES } from '../data/progression';
 import { POLICIES, policyCost } from '../data/policies';
 import { milestoneBlurb } from '../data/lands';
 import { unlocksAt } from '../data/unlocks';
+import { isOpen, opensAt } from '../client/opensAt';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
@@ -146,7 +147,7 @@ export function CityPanel() {
           <ul class="policy-list">
             {POLICIES.map((p) => {
               const on = st.policies.includes(p.id);
-              const locked = !st.unlockAll && st.peak < p.unlockPopulation;
+              const locked = !isOpen(game.world, p.unlockPopulation);
               if (p.scope === 'district') {
                 // District-only policies (M21) are set in the Districts panel; say where they're on.
                 const where = [...game.world.districts.values()]
@@ -166,7 +167,9 @@ export function CityPanel() {
                       <span class="policy-cost">Per district</span>
                     </div>
                     <div class="policy-effect">
-                      {locked ? `Unlocks at ${p.unlockPopulation.toLocaleString('en-US')} residents. ` : ''}
+                      {locked
+                        ? `Unlocks at ${opensAt(game.world, p.unlockPopulation).toLocaleString('en-US')} residents. `
+                        : ''}
                       {p.effect}{' '}
                       {where.length
                         ? `On in ${where.join(', ')}.`
@@ -197,7 +200,9 @@ export function CityPanel() {
                     </span>
                   </label>
                   <div class="policy-effect">
-                    {locked ? `Unlocks at ${p.unlockPopulation.toLocaleString('en-US')} residents. ` : ''}
+                    {locked
+                      ? `Unlocks at ${opensAt(game.world, p.unlockPopulation).toLocaleString('en-US')} residents. `
+                      : ''}
                     {p.effect}
                   </div>
                 </li>

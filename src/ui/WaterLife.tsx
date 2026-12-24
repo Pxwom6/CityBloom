@@ -1,4 +1,5 @@
 import { upkeepHere } from '../client/upkeep';
+import { isOpen, opensAt } from '../client/opensAt';
 import { BEACH } from '../data/waterLife';
 import type { Game } from '../game';
 import type { CivicDetails } from '../sim/protocol';
@@ -30,8 +31,7 @@ function busy(w: WaterReport): string {
 /** The beach brush, on the Parks row. */
 export function BeachButton() {
   const game = useGameUpdates(500);
-  const st = game.world.stats;
-  const locked = !st.unlockAll && st.peak < BEACH.unlockPopulation;
+  const locked = !isOpen(game.world, BEACH.unlockPopulation);
   return (
     <ToolButton
       id="tool-beach"
@@ -43,7 +43,9 @@ export function BeachButton() {
         price: `$${BEACH.cost} for each 16 m · $${upkeepHere(game.world, BEACH.upkeep)} a month`,
         does: 'Sand along a shore: brings visitors and lifts the homes near it. Dirty water closes it.',
         ...(locked
-          ? { unlock: `Unlocks at ${BEACH.unlockPopulation.toLocaleString('en-US')} residents` }
+          ? {
+              unlock: `Unlocks at ${opensAt(game.world, BEACH.unlockPopulation).toLocaleString('en-US')} residents`,
+            }
           : {}),
       }}
     >

@@ -1767,6 +1767,8 @@ export class Game {
       this.toast(r.reason, 'bad');
       return null;
     }
+    // The fast start is over, here as in the sim: what opens when goes by the ordinary figures again.
+    delete this.world.options.match;
     const label = `${this.world.stats.cityName} (match)`;
     this.match.keptAs(label);
     const slot = `s${Date.now().toString(36)}`;

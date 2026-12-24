@@ -18,6 +18,7 @@ import { PLAYER_COLORS } from '../../relay/protocol';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
+import { isOpen, opensAt } from '../client/opensAt';
 import { whyEmpty } from '../client/whyEmpty';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
@@ -1184,20 +1185,21 @@ function ModuleList({ civicId, def }: { civicId: number; def: string }) {
   const list = modulesFor(def).filter((m) => !m.trucks);
   if (!list.length) return null;
   const installed = game.world.civics.get(civicId)?.modules ?? [];
-  const st = game.world.stats;
   return (
     <section class="modules" data-testid="modules">
       <h3>Modules</h3>
       {list.map((m) => {
         const has = installed.includes(m.id);
-        const locked = !st.unlockAll && st.peak < m.unlockPopulation;
+        const locked = !isOpen(game.world, m.unlockPopulation);
         return (
           <div key={m.id} class="module-row">
             <div>
               <strong>{m.name}</strong>
               <div class="muted">
                 {m.blurb} +${upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
-                {locked ? ` Unlocks at ${m.unlockPopulation.toLocaleString('en-US')} residents.` : ''}
+                {locked
+                  ? ` Unlocks at ${opensAt(game.world, m.unlockPopulation).toLocaleString('en-US')} residents.`
+                  : ''}
               </div>
             </div>
             {has ? (

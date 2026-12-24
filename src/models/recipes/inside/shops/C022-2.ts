@@ -187,20 +187,18 @@ export const sea = piece({
           { gloss: 1, crease: 60 },
         );
         for (let i = 0; i < 6; i++)
-          m.move({ k: 'ride', way: [0, -(y0 - 0.1), -0.1], every: 1.1, phase: i / 6 }, () =>
+          m.move({ k: 'ride', way: [0, -(y0 - 0.12), -0.12], every: 1.3, phase: i / 6 }, () =>
             m.part(
-              'snow',
-              (t) =>
-                soft(
+              i % 2 ? 'mintice' : 'sky',
+              (t) => {
+                const x = (speck(i, 2) - 0.5) * w * 0.78;
+                pipe(
                   t,
-                  (speck(i, 2) - 0.5) * w * 0.8 - 0.09,
-                  (speck(i, 2) - 0.5) * w * 0.8 + 0.09,
-                  y0 - 0.12,
-                  y0 + 0.04,
-                  -0.43,
-                  -0.38,
-                  0.02,
-                ),
+                  [v(x, y0 - 0.02, -0.33), v(x + 0.02, y0 - 0.14, -0.35), v(x, y0 - 0.3, -0.34)],
+                  [0.008, 0.045, 0.012],
+                  6,
+                );
+              },
               { gloss: 1, casts: false },
             ),
           );
@@ -985,7 +983,7 @@ const room: RoomRecipe = {
     { p: 'in_c022_2_cats', wall: ['left', 0.6, 2.35] },
     { p: 'in_c022_2_picture', wall: ['left', -1.85, 2.2], o: { k: 0, w: 1.2, h: 1.5, c: 'snow' } },
     { p: 'in_c022_2_picture', wall: ['back', 3.45, 2.6], o: { k: 2, w: 1.1, h: 1.35, c: 'butter' } },
-    { p: 'in_c022_2_mop', at: [-1.2, 0, -1.0], deg: 14 },
+    { p: 'in_c022_2_mop', at: [3.65, 0, -0.55], deg: -24 },
     { p: 'in_c022_2_statue', at: [-3.55, 0, 0.35], deg: 20 },
     { p: 'in_bench', at: [2.6, 0, -2.1], deg: 180, o: { w: 1.7, skin: 'red' } },
     {

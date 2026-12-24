@@ -17,6 +17,7 @@ import {
   soft,
   v,
   type P2,
+  type Tris,
   type V3,
 } from '../../../../inside/shapes';
 import { bow, facing2, flat, matt, mouse, satin, shiny, tillOn } from './_folk';
@@ -120,6 +121,53 @@ export const ribbonWall = piece({
             m.at({ at: [o.at, o.up, -0.04] }, () => bow(m, o.skin, o.tied, 0.62)),
           ),
       );
+  },
+});
+
+/** And under your feet, because it goes the whole way round. */
+export const ribbonFloor = piece({
+  id: 'in_c021_under',
+  name: 'Ribbon underfoot',
+  shelf: 'walls',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    w: size('Width', 8.1, 1, 12, 0.1),
+    d: size('Depth', 5.9, 1, 12, 0.1),
+    x: size('Crosses at, across', 0, -5, 5, 0.1),
+    z: size('Crosses at, along', 0, -5, 5, 0.1),
+    skin: skin('tomato'),
+  },
+  build(o, m) {
+    const flatOn = (t: Tris, x: number, z: number, w: number, d: number, y: number) =>
+      facing(
+        t,
+        [
+          v(x - w / 2, y, z - d / 2),
+          v(x + w / 2, y, z - d / 2),
+          v(x + w / 2, y, z + d / 2),
+          v(x - w / 2, y, z + d / 2),
+        ],
+        [0, 1, 0],
+      );
+    m.part(
+      o.skin,
+      (t) => {
+        flatOn(t, o.x, 0, 0.48, o.d, 0.006);
+        flatOn(t, 0, o.z, o.w, 0.48, 0.008);
+      },
+      { gloss: 0.8, casts: false, crease: 0 },
+    );
+    m.part(
+      `${o.skin}+`,
+      (t) => {
+        for (const s of [-1, 1]) {
+          flatOn(t, o.x + s * 0.17, 0, 0.03, o.d, 0.011);
+          flatOn(t, 0, o.z + s * 0.17, o.w, 0.03, 0.013);
+        }
+      },
+      { gloss: 0.8, casts: false, crease: 0 },
+    );
   },
 });
 
@@ -744,6 +792,7 @@ const room: RoomRecipe = {
     { p: 'in_c021_ribbon', wall: ['back', 0], o: { w: 8.1, h: 3.6, at: 0.4, up: 2.1, tied: 2.1 } },
     { p: 'in_c021_ribbon', wall: ['right', 0], o: { w: 5.9, h: 3.6, at: -0.6, up: 2.1 } },
     { p: 'in_c021_ribbon', wall: ['left', 0], o: { w: 5.9, h: 3.6, at: 0.6, up: 2.1 } },
+    { p: 'in_c021_under', at: [0, 0, 0], o: { w: 8.1, d: 5.9, x: -0.4, z: 0.6 } },
     { p: 'in_c021_tissue', at: [0, 0, -0.4], o: { w: 7.6, d: 4.6, n: 50 } },
     { p: 'in_c021_wrapper', wall: ['back', 2.45], o: { w: 2.6 } },
     { p: 'in_c021_nested', at: [-0.15, 0, -0.75], deg: 12, o: { s: 1.05 } },

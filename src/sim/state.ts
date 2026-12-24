@@ -20,6 +20,7 @@ import type { Crater, Disaster } from './systems/disasters';
 import type { TourismState } from './systems/specialisations';
 import { TERRAIN_VERSION } from './terrain/generate';
 import type { District } from './systems/districts';
+import type { PaintId } from '../data/paints';
 import type { WeatherState } from './systems/weather';
 import type { Fallout } from './systems/fallout';
 import type { MapData } from './terrain/customMap';
@@ -210,4 +211,6 @@ export interface SimState {
    * Made when the first is seen; any other city has no such key.
    */
   silly?: Silly;
+  /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
+  paint?: PaintId;
 }

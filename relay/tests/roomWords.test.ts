@@ -156,7 +156,7 @@ describe('a quick match’s words', () => {
   });
 });
 
-describe('a page of another version (City Life took the protocol to 10, silly disasters to 11)', () => {
+describe('a page of another version (City Life took the protocol to 10, paints and silly disasters to 11)', () => {
   const OLD = LIFE_PROTOCOL - 1;
   const why = (r: Raw<RoomMsg> | Raw<RegionRoomMsg>) =>
     (r.got as { t: string; text?: string }[]).find((m) => m.t === 'error')?.text;

@@ -66,6 +66,7 @@ import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
 import { SillyShow, parkingSpot } from './sillyShow';
+import { breeze } from './turning';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
 
@@ -982,6 +983,15 @@ export class GameRenderer {
   }
   private landClimate: ClimateId | null = null;
 
+  /** Wheels, sails, hands and flags, at the display clock's time and in the weather on show (render/turning.ts). */
+  private turnBuildings(dt: number, windWay: number, hour?: number): void {
+    const { turns } = this.buildings;
+    const { kind, strength } = this.weather.look;
+    const tick = this.world.displayTick;
+    turns.time.frame(tick, dt, breeze(kind, strength, tick), windWay, this.calm.rest, hour);
+    turns.tell();
+  }
+
   frame(dt: number): void {
     this.time += dt;
     const p = this.photo;
@@ -1004,6 +1014,7 @@ export class GameRenderer {
     const base = worldLook(this.world);
     const look = frameLook(base, this.weatherOverride, p ? photoWeather(p, base) : null, mapOn);
     this.wearLand(look);
+    const windWay = windAngle(this.world.options.seed, this.world.displayTick);
     this.weather.update(
       dt,
       this.time,
@@ -1013,6 +1024,7 @@ export class GameRenderer {
       pxm,
       this.camera.position,
     );
+    this.turnBuildings(dt, windWay, p?.hour ?? this.hourOverride ?? undefined);
     l.update(hour);
     l.groundBounce(this.weather.look.season, this.weather.look.snow);
     l.applyWeather(this.weather);
@@ -1115,23 +1127,11 @@ export class GameRenderer {
     const pxPerMetre = bufH / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     // Smoke, dust and flood water aren't lights: they take the light of the hour (M26).
     const smokeLight = 0.35 + 0.65 * l.light;
-    this.effects.update(
-      this.time,
-      pxPerMetre,
-      windAngle(this.world.options.seed, this.world.displayTick),
-      smokeLight,
-    );
+    this.effects.update(this.time, pxPerMetre, windWay, smokeLight);
     this.disasters.update(dt, this.world.displayTick, pxPerMetre, smokeLight);
     this.war?.battle.update(this.time, pxPerMetre, smokeLight);
     this.war?.supers.update(this.time);
-    this.war?.atom.update(
-      this.time,
-      this.world.displayTick,
-      this.camera,
-      l,
-      this.controller,
-      windAngle(this.world.options.seed, this.world.displayTick),
-    );
+    this.war?.atom.update(this.time, this.world.displayTick, this.camera, l, this.controller, windWay);
     this.life.water.ships = this.ports.sailing;
     const frame = {
       time: this.time,

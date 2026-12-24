@@ -39,6 +39,8 @@ export class DistrictView {
   private v = new Vector3();
   /** The district picked in the tool or panel: drawn stronger than the rest. */
   selected = 0;
+  /** The district whose colours are being chosen: its panel shows those alone, and the ground isn't tinted. */
+  painting = 0;
 
   constructor(private game: Game) {
     this.labels = document.createElement('div');
@@ -52,6 +54,7 @@ export class DistrictView {
     return (
       (g.tools.activeId === 'district' || g.panel === 'districts') &&
       g.overlay.active === null &&
+      !this.painting &&
       !g.photo &&
       g.mode === 'play'
     );

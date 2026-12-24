@@ -48,8 +48,10 @@ import { MATCH } from '../src/data/match';
  * both only passed on; and `here` names what is being built.
  * 11: silly disasters. A shared city may be visited by a flying saucer or a giant duck (by itself, or let loose with
  * `disaster`), and its commands may be `layBread` and `lightsOut`: a page on 10 knows none of it and would come to
- * another town, so a room keeps to 11. A region takes 5 to 11, as before. (Two other branches, the builder and the
- * paints, took 11 too: they ship together, as one version.)
+ * another town, so a room keeps to 11. A region takes 5 to 11, as before.
+ * 11, too: paints. A shared city's commands may be `setPaint`, for the city or a district: a page on 10 can't play it, so
+ * a room keeps to 11. A region takes 5 to 11: an older page visiting a painted city sees it as it was built.
+ * (The builder, a branch of its own, took 11 for its recipes too: they all ship together, as one version.)
  */
 export const PROTOCOL_VERSION = 11;
 /** The oldest page a region still serves (no live battles for it). */

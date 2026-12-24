@@ -340,7 +340,7 @@ export class SillyEffects {
     this.toy.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance *= vColor;',
+        'totalEmissiveRadiance *= vColor.rgb;',
       );
     };
     this.toy.customProgramCacheKey = () => 'silly-toy';

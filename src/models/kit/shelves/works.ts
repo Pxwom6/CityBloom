@@ -21,7 +21,7 @@ import {
   type V3,
 } from '../geometry';
 import { count, pick, piece, size, wallAndGround, yes, type Maker } from '../piece';
-import { drawn, drum, fine, hoop, mirrored, nearer, pipe, slab, type Make } from '../drawing';
+import { drawn, drum, fine, hoop, mirrored, nearer, pipe, slab, turnsFor, type Make } from '../drawing';
 import { WALL_SKINS } from '../walls';
 import { arc, ball, fireInto, leant, rod, spun } from './factories';
 
@@ -351,24 +351,26 @@ export const oast = piece({
     const c = top * 1.35;
     const lean = (q: number, up: number, back: number): V3[] =>
       ngon(6, q).map(([x, z]) => [x, y + up, z + back]);
-    drawn(
-      m,
-      'smoke_stack',
-      o.cowl,
-      (t) => {
-        const rings = [lean(c, 0, 0), lean(c * 1.05, c * 0.5, 0), lean(c * 0.28, c * 3.4, c * 0.55)];
-        loft(t, rings);
-        cap(t, rings[0]!, [0, -1, 0]);
-        cap(t, rings[2]!, [0, 1, 0]);
-      },
-      undefined,
-      (t) => {
-        const ring = (q: number, up: number, back: number) =>
-          rect(q * 2, q * 2).map(([x, z]): V3 => [x, y + up, z + back]);
-        const rings = [ring(c * 0.9, 0, 0), ring(c * 0.25, c * 3.4, c * 0.55)];
-        loft(t, rings);
-        cap(t, rings[1]!, [0, 1, 0]);
-      },
+    m.turn({ at: [0, y, 0], axis: [0, 1, 0], by: 'vane', rate: 3, swing: 0.12, rest: Math.PI / 2 }, () =>
+      drawn(
+        m,
+        'smoke_stack',
+        o.cowl,
+        (t) => {
+          const rings = [lean(c, 0, 0), lean(c * 1.05, c * 0.5, 0), lean(c * 0.28, c * 3.4, c * 0.55)];
+          loft(t, rings);
+          cap(t, rings[0]!, [0, -1, 0]);
+          cap(t, rings[2]!, [0, 1, 0]);
+        },
+        undefined,
+        (t) => {
+          const ring = (q: number, up: number, back: number) =>
+            rect(q * 2, q * 2).map(([x, z]): V3 => [x, y + up, z + back]);
+          const rings = [ring(c * 0.9, 0, 0), ring(c * 0.25, c * 3.4, c * 0.55)];
+          loft(t, rings);
+          cap(t, rings[1]!, [0, 1, 0]);
+        },
+      ),
     );
     fine(m, 'metal', (t) => {
       const [low, high] = [y + c * 0.55, y + c * 2.3];
@@ -2204,63 +2206,66 @@ export const waterWheel = piece({
     const y = r * 1.05;
     const n = o.paddles;
     const [z0, z1] = [-wide - 0.35, -0.35];
-    for (const [a, b] of [
-      [z0, z0 + 0.16],
-      [z1 - 0.16, z1],
-    ] as const)
-      drawn(
-        m,
-        'wheel_rim',
-        o.rim,
-        (t) => hoop(t, [0, y], r * 0.96, r * 0.78, a, b, n),
-        undefined,
-        a === z0
-          ? (t) => hoop(t, [0, y], r, r * 0.72, a, b, 8, true)
-          : (t) => box(t, -0.2, 0.2, y - 0.2, y + 0.2, a, b),
-      );
-    m.part('wheel_paddle', o.skin, (t) => {
-      for (let k = 0; k < n; k++) {
-        const [c, s] = cosSin((k * 4) / n);
-        const at = (q: number, side: number): P2 => [c * q - s * side, y + s * q + c * side];
-        prismZ(
-          t,
-          [at(r * 0.7, -0.07), at(r * 1.04, -0.07), at(r * 1.04, 0.07), at(r * 0.7, 0.07)],
-          z0 + 0.1,
-          z1 - 0.1,
+    // The water comes over its top from the left and takes its right side down with it.
+    m.turn({ at: [0, y, 0], axis: [0, 0, 1], by: 'power', rate: turnsFor(r, 1.2) }, () => {
+      for (const [a, b] of [
+        [z0, z0 + 0.16],
+        [z1 - 0.16, z1],
+      ] as const)
+        drawn(
+          m,
+          'wheel_rim',
+          o.rim,
+          (t) => hoop(t, [0, y], r * 0.96, r * 0.78, a, b, n),
+          undefined,
+          a === z0
+            ? (t) => hoop(t, [0, y], r, r * 0.72, a, b, 8, true)
+            : (t) => box(t, -0.2, 0.2, y - 0.2, y + 0.2, a, b),
         );
-      }
-    });
-    m.part('wheel_spoke', o.skin, (t) => {
-      for (const k of [0, 1, 2]) {
-        const [c, s] = cosSin((k * 2) / 3 + 0.2);
-        const [a, w] = [r * 0.86, r * 0.045];
-        prismZ(
+      m.part('wheel_paddle', o.skin, (t) => {
+        for (let k = 0; k < n; k++) {
+          const [c, s] = cosSin((k * 4) / n);
+          const at = (q: number, side: number): P2 => [c * q - s * side, y + s * q + c * side];
+          prismZ(
+            t,
+            [at(r * 0.7, -0.07), at(r * 1.04, -0.07), at(r * 1.04, 0.07), at(r * 0.7, 0.07)],
+            z0 + 0.1,
+            z1 - 0.1,
+          );
+        }
+      });
+      m.part('wheel_spoke', o.skin, (t) => {
+        for (const k of [0, 1, 2]) {
+          const [c, s] = cosSin((k * 2) / 3 + 0.2);
+          const [a, w] = [r * 0.86, r * 0.045];
+          prismZ(
+            t,
+            [
+              [c * a - s * w, y + s * a + c * w],
+              [-c * a - s * w, y - s * a + c * w],
+              [-c * a + s * w, y - s * a - c * w],
+              [c * a + s * w, y + s * a - c * w],
+            ],
+            z0 + 0.02,
+            z0 + 0.14,
+          );
+        }
+      });
+      m.part('wheel_axle', o.rim, (t) =>
+        spun(
           t,
+          'z',
           [
-            [c * a - s * w, y + s * a + c * w],
-            [-c * a - s * w, y - s * a + c * w],
-            [-c * a + s * w, y - s * a - c * w],
-            [c * a + s * w, y + s * a - c * w],
+            [0, z0 - 0.3],
+            [r * 0.13, z0 - 0.3],
+            [r * 0.13, 0],
+            [0, 0],
           ],
-          z0 + 0.02,
-          z0 + 0.14,
-        );
-      }
+          6,
+          [0, y, 0],
+        ),
+      );
     });
-    m.part('wheel_axle', o.rim, (t) =>
-      spun(
-        t,
-        'z',
-        [
-          [0, z0 - 0.3],
-          [r * 0.13, z0 - 0.3],
-          [r * 0.13, 0],
-          [0, 0],
-        ],
-        6,
-        [0, y, 0],
-      ),
-    );
     if (!o.trough) return;
     // Water comes along a trough from the left, and falls over the wheel's near side.
     const [top, w] = [y + r * 1.12, wide * 0.42];

@@ -1,0 +1,150 @@
+/* The paints: cards to try on the city (src/ui/Paints.tsx). */
+.paints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.paints-lead,
+.paints-note {
+  margin: 0;
+}
+.paint-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.paint-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px var(--space-2);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: pan-x pan-y;
+}
+.paint-card > strong,
+.paint-card > small {
+  padding: 0 4px;
+}
+.paint-card > strong {
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.paint-card > small {
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+.paint-picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 8 / 5;
+  margin-bottom: 2px;
+  border-radius: calc(var(--radius-md) - 4px);
+  background: linear-gradient(#bfe3f6, #eaf6f1);
+  overflow: hidden;
+}
+.paint-picture.dark {
+  background: linear-gradient(#171a44, #3b2a6b);
+}
+.paint-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.paint-now {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-size: 0.68rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.5;
+}
+@media (hover: hover) {
+  .paint-card:hover {
+    border-color: var(--color-border-strong);
+  }
+}
+.paint-card.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.paint-foot {
+  position: sticky;
+  /* Over the list's own foot, so that no card shows under it. */
+  bottom: calc(-1 * var(--space-3));
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+  padding: var(--space-2) var(--space-3);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--color-surface-strong);
+}
+.paint-foot .btn {
+  flex: 1;
+  white-space: nowrap;
+}
+.paint-foot .btn.primary {
+  flex: 1.4;
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: #fff;
+}
+.district-paint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.district-paint > span {
+  display: flex;
+  flex-direction: column;
+}
+/* Held upright: one row of cards to flick along, so that most of the town stays in sight. */
+#ui[data-phone][data-orient='portrait'] .paint-cards {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 2px var(--space-3);
+}
+#ui[data-phone][data-orient='portrait'] .paint-card {
+  flex: 0 0 9rem;
+  scroll-snap-align: center;
+}
+/* (What a paint is called says enough where room is short.) */
+#ui[data-phone] .paint-card > small {
+  display: none;
+}
+/* Held sideways: the first cards whole, above the buttons. */
+#ui[data-phone][data-orient='landscape'] .paints-what {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .paint-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#ui[data-phone][data-orient='landscape'] .paint-foot {
+  bottom: calc(-1 * max(var(--space-3), env(safe-area-inset-bottom)));
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+}
+/* The buttons take the note's place, so that the sheet keeps its height. */
+#ui[data-phone] .paints:has(.paint-foot) ~ .paints-note {
+  display: none;
+}
+#ui[data-phone][data-orient='portrait'] .paint-foot {
+  position: static;
+}

@@ -81,6 +81,7 @@ interface Entry {
     | 'occupied'
     | 'approach'
     | 'triRim'
+    | 'triTurn'
   >;
   /** Metres per unit of the 16-bit vertices. */
   scale: number;
@@ -97,7 +98,7 @@ interface Entry {
     | 'occupied'
     | 'approach',
     [number, number]
-  > & { triRim?: [number, number] };
+  > & { triRim?: [number, number]; triTurn?: [number, number] };
 }
 
 /** The arrays of a model, in the order the file holds them. */
@@ -147,6 +148,7 @@ export function encodeModels(models: BakedModel[]): Uint8Array {
       occupied,
       approach,
       triRim,
+      triTurn,
       ...meta
     } = m;
     const arrays: Record<(typeof KINDS)[number], ArrayBufferView & { length: number }> = {
@@ -162,13 +164,14 @@ export function encodeModels(models: BakedModel[]): Uint8Array {
     };
     void positions;
     const entry: Entry = { meta, scale, wide, at: {} as Entry['at'] };
-    return { entry, arrays, triRim };
+    return { entry, arrays, triRim, triTurn };
   });
   // Kind by kind, so like numbers sit together for gzip.
   for (const kind of KINDS)
     for (const { entry, arrays } of packed) entry.at[kind] = [put(arrays[kind]), arrays[kind].length];
   // (A model without any keeps the file it had.)
   for (const { entry, triRim } of packed) if (triRim) entry.at.triRim = [put(triRim), triRim.length];
+  for (const { entry, triTurn } of packed) if (triTurn) entry.at.triTurn = [put(triTurn), triTurn.length];
   const entries = packed.map((p) => p.entry);
   let json = new TextEncoder().encode(JSON.stringify({ version: VERSION, models: entries }));
   if (json.length % 4) {
@@ -228,6 +231,7 @@ export function decodeModels(bytes: Uint8Array): BakedModel[] {
       triUnit: new Uint16Array(copy(e.at.triUnit, 2)),
       triGroup: new Uint8Array(copy(e.at.triGroup, 1)),
       ...(e.at.triRim ? { triRim: new Uint16Array(copy(e.at.triRim, 2)) } : {}),
+      ...(e.at.triTurn ? { triTurn: new Uint8Array(copy(e.at.triTurn, 1)) } : {}),
       units: new Uint8Array(copy(e.at.units, 1)),
       occupied: new Uint8Array(copy(e.at.occupied, 1)),
       approach: new Uint8Array(copy(e.at.approach, 1)),

@@ -1,6 +1,7 @@
 import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../baked';
 import type { Role } from '../roles';
-import { box, moved, type Place, type Tris, type V3 } from './geometry';
+import { putTurn, tidyTurn, type PartTurn } from '../turns';
+import { box, cosSin, moved, type Place, type Tris, type V3 } from './geometry';
 
 /**
  * What a piece of the kit is: an id, a plain name, where it sits, the sizes it comes in, and a function
@@ -22,6 +23,8 @@ export interface KitPart {
   sure?: number;
   /** Not on the skyline, unless there is room for it (`BakeOptions.skyline`). */
   room?: boolean;
+  /** What turns it, if it turns (`Maker.turn`). */
+  turn?: PartTurn;
   /** A window with its frame, as one face (`frames.ts`): the frame's colour, and where in it the glass is. */
   rim?: Rim;
 }
@@ -112,6 +115,13 @@ export const pick = <const T extends readonly string[]>(name: string, of: T, def
   ({ kind: 'pick', name, of, def }) as const;
 export const yes = (name: string, def: boolean) => ({ kind: 'yes', name, def }) as const;
 
+/** Where a place puts a point. */
+function placed(p: V3, { at, turn, flip }: Place): V3 {
+  const [c, s] = cosSin(turn / 2);
+  const x = flip ? -p[0] : p[0];
+  return [x * c + p[2] * s + at[0], p[1] + at[1], -x * s + p[2] * c + at[2]];
+}
+
 /** What says what a thing is, small as it may be, is drawn from afar: a clock without hands is a blank disc. */
 const TELLS = /(^|_)hands?$/;
 
@@ -126,6 +136,9 @@ export class Maker {
   private sure = 0;
   /** What lies between these, flat against the wall, is in a frame (`holds`). */
   private held: { x: [number, number]; y: [number, number] } | null = null;
+
+  /** What turns the parts being made. */
+  private turning: PartTurn | undefined;
 
   /** `levels`: make what a building looks like from far off too (the game's model), not only close up (its file). */
   constructor(readonly levels = false) {}
@@ -199,6 +212,42 @@ export class Maker {
     return true;
   }
 
+  /**
+   * Parts made inside turn: about a point and an axle given at the place they are made, driven as `Turn` says. A turn
+   * inside a turn is carried round by it (a ring in a ring); `level` hangs level while it is (a big wheel's cars).
+   * They are made as they stand when nothing moves; how they turn is the display's, near and far.
+   */
+  turn(t: Omit<PartTurn, 'on'>, make: () => void): void {
+    const before = this.turning;
+    let put: Omit<PartTurn, 'on'> = t;
+    for (let i = this.stack.length - 1; i >= 0; i--) {
+      const { at, turn, flip } = this.stack[i]!;
+      const [c, s] = cosSin(turn / 2);
+      put = putTurn(put, { at, angle: (turn * Math.PI) / 4, c, s, flip });
+    }
+    this.turning = tidyTurn({ ...put, ...(before ? { on: before } : {}) });
+    make();
+    this.turning = before;
+  }
+
+  /** Inside a turn: parts that hang level from this point while it carries them round. */
+  level(at: V3, make: () => void): void {
+    const by = this.turning;
+    if (!by) return make();
+    let hung = at;
+    for (let i = this.stack.length - 1; i >= 0; i--) hung = placed(hung, this.stack[i]!);
+    this.turning = tidyTurn({ ...by, at: hung, level: true, on: by });
+    make();
+    this.turning = by;
+  }
+
+  /** Parts made inside go up and down: `rise` metres each way from where they are made, `rate` times a minute. */
+  bob(rise: number, rate: number, by: PartTurn['by'], make: () => void): void {
+    // (Along an arc about a point a quarter of a mile off: as straight as makes no odds.)
+    const far = 400;
+    this.turn({ at: [far, 0, 0], axis: [0, 0, 1], by, rate, swing: rise / far }, make);
+  }
+
   /** Parts made inside belong to one named thing: a `window` with its glass and its frame. */
   in(name: string, make: () => void): void {
     const before = this.group;
@@ -220,6 +269,7 @@ export class Maker {
       ...(this.group ? { group: this.group.name, unit: this.group.unit } : {}),
       ...(this.on === undefined ? {} : { on: this.on }),
       ...(sure ? { sure } : {}),
+      ...(this.turning ? { turn: this.turning } : {}),
       tris,
     });
   }

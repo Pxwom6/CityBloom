@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { ZONED_DEFS, type ZonedDef } from '../../data/buildings';
 import { CIVIC, type CivicDef } from '../../data/civic';
 import { CELL, ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
+import type { PaintId } from '../../data/paints';
 import { ModelBuilder, type ModelData } from './builder';
 import { PALETTES, buildZonedModel } from './models';
 import { buildAnnexModel, buildCivicModel, buildRubbleModel } from './civicModels';
@@ -11,6 +12,7 @@ import {
   buildHandModel,
   clearPlace,
   handmade,
+  HandLook,
   nearestClear,
   VARIANTS,
   type Inset,
@@ -63,6 +65,8 @@ function bareLot(model: BakedModel, o: Parameters<typeof buildHandModel>[1]): Mo
 export class AssetRegistry {
   private cache = new Map<string, ModelData>();
   private overrides = new Map<string, () => ModelData>();
+  /** Each zoned look in every paint it is worn in: they differ in their colours alone. */
+  private twins = new Map<string, Map<string, HandLook>>();
   private handVersion = handmade.version;
 
   key(def: string, w: number, d: number, variant: number): string {
@@ -81,11 +85,17 @@ export class AssetRegistry {
     if (this.handVersion === handmade.version) return;
     this.handVersion = handmade.version;
     this.cache.clear();
+    this.twins.clear();
   }
 
-  zoned(def: string, w: number, d: number, variant: number): ModelData {
+  /**
+   * A zoned building's model, in the paint of the city or district it stands in (`src/render/paints.ts`) or, with
+   * none, as built. (The generator's stand-ins, seen only if the models can't be had, take no paint.)
+   */
+  zoned(def: string, w: number, d: number, variant: number, paint: PaintId | null = null): ModelData {
     this.fresh();
-    const k = this.key(def, w, d, variant);
+    const own = this.key(def, w, d, variant);
+    const k = paint ? `${own}|${paint}` : own;
     let m = this.cache.get(k);
     if (!m || stale(m)) {
       const o = this.overrides.get(def);
@@ -100,11 +110,28 @@ export class AssetRegistry {
               lit: LIT[zd.zone] ?? 0.6,
               base: lotSurface(zd),
               yard: zd.zone === ZONE_R ? 'R' : zd.zone === ZONE_C ? 'C' : 'I',
+              paint,
             })
           : buildZonedModel(zd, w, d, look);
       this.cache.set(k, m);
+      if (m instanceof HandLook) {
+        let all = this.twins.get(own);
+        if (!all) this.twins.set(own, (all = new Map()));
+        m.twins = all.values();
+        all.set(paint ?? '', m);
+      }
     }
     return m;
+  }
+
+  /** Let go of the looks in paints nothing wears any more (null: as built). */
+  keepPaints(worn: ReadonlySet<PaintId | null>): void {
+    for (const [own, all] of this.twins)
+      for (const paint of [...all.keys()]) {
+        if (worn.has((paint || null) as PaintId | null)) continue;
+        all.delete(paint);
+        this.cache.delete(paint ? `${own}|${paint}` : own);
+      }
   }
 
   /** The hand-made design a zoned building of this look wears, or null for a generated one. */
@@ -130,10 +157,11 @@ export class AssetRegistry {
    * look the same. A hand-made design's copies, paint and mirroring (the same on a deeper lot); a
    * generated look is its own.
    */
-  zonedAppearance(def: string, w: number, d: number, variant: number): string {
+  zonedAppearance(def: string, w: number, d: number, variant: number, paint: PaintId | null = null): string {
     const look = variant % VARIANTS;
     const hand = this.zonedDesign(def, w, d, look);
-    return hand ? appearance(hand, handLook(def, w, d, look)) : `${this.key(def, w, d, variant)}`;
+    if (hand) return appearance(hand, { ...handLook(def, w, d, look), paint });
+    return `${this.key(def, w, d, variant)}`;
   }
 
   /**

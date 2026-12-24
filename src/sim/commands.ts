@@ -23,6 +23,7 @@ import type { UnitKind } from '../data/war';
 import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
+import type { PaintId } from '../data/paints';
 
 export type ZoneArea = { kind: 'brush'; points: Vec2[]; radius: number } | { kind: 'segment'; id: number };
 export type BulldozeTarget =
@@ -157,6 +158,11 @@ export type Command =
   | { type: 'removeDistrict'; district: number }
   /** Put a policy in force in one district, or lift it (M21). */
   | { type: 'setDistrictPolicy'; district: number; policy: PolicyId; on: boolean }
+  /**
+   * Paint the whole city, or one district: a set of `src/data/paints.ts`, 'built' for as built, or null for a
+   * district that wears the city's again. Colours alone, and free.
+   */
+  | { type: 'setPaint'; paint: PaintId | 'built' | null; district?: number }
   /**
    * A regional rail link for a city without one (Phase 2 review): the mainline link coming in at
    * `z` on the west edge, with its junction building.
@@ -411,6 +417,7 @@ const COMMAND_KINDS = {
   renameDistrict: true,
   removeDistrict: true,
   setDistrictPolicy: true,
+  setPaint: true,
   buildRailLink: true,
   terraform: true,
   editMap: true,

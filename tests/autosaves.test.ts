@@ -430,6 +430,33 @@ describe('a friend’s room and the player’s own autosave', () => {
   });
 });
 
+describe('a city shared from this browser', () => {
+  it('has its copies of each evening told apart by when they were kept, and known as the player’s city', async () => {
+    const { keepRoomCopy } = await import('../src/net/multiplayer');
+    const { encodeSnapshot } = await import('../src/net/snapshot');
+    const a = await page('Ashford', { pop: 300 });
+    vi.useFakeTimers({ now: Date.parse('2026-12-20T20:00:00.000Z'), toFake: ['Date'] });
+    for (const code of ['AMDEWS', 'AYFGAT']) {
+      // The room's own has no date: every player makes the same bytes of it.
+      const save = { ...base, meta: { ...base.meta, cityName: 'Ashford', savedAt: '' } };
+      const { parts } = encodeSnapshot({ save, history: [], seq: 0, eventHash: 0 }, 's');
+      await keepRoomCopy(code, parts, { city: a.g.city.id });
+      vi.setSystemTime(Date.now() + 86_400_000);
+    }
+    vi.useRealTimers();
+    expect((await saves.listSlots()).map((s) => [s.slot, s.label, s.savedAt])).toEqual([
+      ['roomAYFGAT', 'Shared: Ashford', '2026-12-21T20:00:00.000Z'],
+      ['roomAMDEWS', 'Shared: Ashford', '2026-12-20T20:00:00.000Z'],
+    ]);
+    // Opened again it's the same city, with the one autosave, not another of the same name.
+    const back = await page('', { slot: 'roomAYFGAT' });
+    await back.away();
+    expect((await saves.listSlots()).filter((s) => s.slot.startsWith('auto')).map((s) => s.city)).toEqual([
+      a.g.city.id,
+    ]);
+  });
+});
+
 describe('a save that can’t be kept, and one asked for in the middle of another', () => {
   it('a full disk: nothing is said to be saved that isn’t, and what was there stays', async () => {
     const a = await page('Ashford', { pop: 21_134 });

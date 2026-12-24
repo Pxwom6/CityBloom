@@ -12,6 +12,7 @@ import { p2pConnect, type Signalling } from './p2p';
 import type { P2PHost } from './p2pHost';
 import { RoomSession, type SessionOptions } from './session';
 import { writeSlot } from '../client/saves';
+import type { SaveMeta } from '../sim/save';
 import { decodeSnapshot } from './snapshot';
 import { keepRoomPlace, roomPlace, type Profile } from '../client/profile';
 import { places } from '../client/places';
@@ -47,6 +48,16 @@ export function signalling(): Signalling {
 /** The invite link for a room (its code, and its key for a room in a player's browser): opens the game straight into it. */
 export function inviteLink(invite: string): string {
   return `${location.origin}${location.pathname}?join=${invite}`;
+}
+
+/**
+ * A room's snapshot kept among this player's own saves. The room's has no date, as every player must make the
+ * same bytes of it: the copy says when it was kept, and whose city it is (`head`), as the player's other saves do.
+ */
+export async function keepRoomCopy(code: string, parts: string[], head: Partial<SaveMeta>): Promise<void> {
+  const { save } = decodeSnapshot(parts);
+  const meta = { ...save.meta, ...head, savedAt: new Date().toISOString() };
+  await writeSlot(`room${code}`, { ...save, meta }, `Shared: ${meta.cityName}`);
 }
 
 export class Multiplayer {
@@ -104,6 +115,8 @@ export class Multiplayer {
     driver: SimDriver,
     profile: Profile,
     cityName: string,
+    /** What this page writes beside the city in its saves, for the copies of it kept here. */
+    head: () => Partial<SaveMeta>,
     /** The speed the city is at: the room starts there (0: paused). */
     speed: Speed = 1,
   ): Promise<Multiplayer> {
@@ -119,16 +132,13 @@ export class Multiplayer {
     } else {
       // The city lives in this browser: each snapshot the room keeps is saved here too.
       const { P2PHost } = await hostingKit();
-      host = new P2PHost(code, key!, signalling(), (s) => {
-        try {
-          const snap = decodeSnapshot(s.parts);
-          void writeSlot(`room${code}`, snap.save, `Shared: ${snap.save.meta.cityName}`).catch(
-            () => undefined,
-          );
-        } catch {
-          /* a part that won't decode: the next snapshot will do */
-        }
-      });
+      // (One that can't be read or kept: the next snapshot will do.)
+      host = new P2PHost(
+        code,
+        key!,
+        signalling(),
+        (s) => void keepRoomCopy(code, s.parts, head()).catch(() => undefined),
+      );
       await host.listen();
       connect = () => host!.connectSelf();
     }

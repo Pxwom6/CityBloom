@@ -1835,6 +1835,7 @@ export class Game {
         this.client,
         loadProfile(),
         this.world.stats.cityName,
+        () => this.saveHead(),
         this.speedBeforeMenu ?? this.speed,
       );
       this.attachNet(mp);

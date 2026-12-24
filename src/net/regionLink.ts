@@ -301,6 +301,8 @@ export class RegionLink {
   /** No region has this code (any more): a city bound to it should let it go (M37). */
   missing = false;
   private link: Link | null = null;
+  /** The city has a new place in this region, and its sim hasn't been told yet. */
+  private fresh = false;
   private misses = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
   private started: { resolve: () => void; reject: (e: Error) => void } | null = null;
@@ -500,6 +502,8 @@ export class RegionLink {
           this.link?.close();
           return;
         }
+        // (Not the place it held before, if it had one: the friends its city knows are another region's.)
+        if (m.slot !== this.slot || m.secret !== this.secret) this.fresh = true;
         this.slot = m.slot;
         this.secret = m.secret;
         this.retry = 0;
@@ -866,7 +870,11 @@ export class RegionLink {
       return;
     }
     if (this.slot) {
-      const news = regionUpdateFor(view, this.slot, this.atWar);
+      const news = {
+        ...regionUpdateFor(view, this.slot, this.atWar),
+        ...(this.fresh ? { fresh: true as const } : {}),
+      };
+      this.fresh = false;
       const update = this.city.command({ type: 'regionUpdate', update: news });
       // The fair clock (M37): the city's war clock may run this far, told again once it moves by an
       // hour or more (or comes off, where war is off). The first word on a link is always told: a cap

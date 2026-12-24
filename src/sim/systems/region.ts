@@ -19,7 +19,8 @@ import type { RegionFlows } from './regionFlows';
 import { BERTH_DEPTH, civicDef, civicOnline } from '../world/civic';
 import { seasonAt, winterTownDrag, type WeatherState } from './weather';
 import { cleanWarRules, type Personality, type RegionWarRules } from '../../data/war';
-import { raidThreat, startWar } from './war';
+import { markRivals, raidThreat, startWar } from './war';
+import { leaveFriends } from './regionOps';
 import { embargoed, forgetNeighbour, heldBy, monthlyTaxes } from './diplomacy';
 import { DIPLOMACY } from '../../data/diplomacy';
 import { sanctionDrag, sanctionsBetween } from './warEconomy';
@@ -606,13 +607,18 @@ export interface RegionUpdate {
   project: Omit<RegionProjectState, 'mine'> | null;
   /** The region's war rules (M34); none from an older region: peace. */
   rules?: RegionWarRules;
+  /**
+   * The city has just been given a place of its own here: the friends it knows are from the region it
+   * was in before (a region in its host's browser is a new one each time), and theirs were places there.
+   */
+  fresh?: true;
 }
 
 /**
  * The shared region's latest news (M32): the other cities take the neighbours' places (in the
  * order they joined; places nobody has taken keep their simulated towns), the deals they signed
  * with this city become its side of them, and the region project's progress. Returns the names of
- * the neighbours whose places were taken while the city had deals with them.
+ * the neighbours that went from their places while the city had deals with them.
  */
 export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
   const r = sim.state.region;
@@ -624,9 +630,26 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
     r.deals = r.deals.filter((d) => d.neighbour !== n.id);
     forgetNeighbour(sim, n.id);
   };
+  const old = u.fresh ? r.neighbours.filter((n) => n.player) : [];
+  if (old.length) {
+    // The city's last region: its friends give their places back to the towns that stood there.
+    if (sim.state.war) leaveFriends(sim);
+    const towns = initialRegion(sim.state.options.seed).neighbours;
+    for (const n of old) {
+      part(n);
+      delete n.player;
+      const town = towns.find((t) => t.id === n.id);
+      if (town) Object.assign(n, town);
+    }
+    if (sim.state.war) markRivals(sim);
+  }
+  const here = new Set(u.cities.map((c) => c.slot));
   for (const c of [...u.cities].sort((a, b) => a.slot - b.slot)) {
     const known = r.neighbours.find((x) => x.player?.slot === c.slot);
-    const n = known ?? r.neighbours.find((x) => !x.player);
+    // (A region has four cities at most, so there's a place for each: one held by a city that isn't in
+    // this region, from before `fresh` was said, is free too.)
+    const n =
+      known ?? r.neighbours.find((x) => !x.player) ?? r.neighbours.find((x) => !here.has(x.player!.slot));
     if (!n) continue;
     // A friend's city isn't a computer rival: its war stance is its own (M36).
     if (!known) part(n);
@@ -690,7 +713,7 @@ export function applyRegionUpdate(sim: Sim, u: RegionUpdate): string[] {
     });
   }
   r.deals = keep;
-  r.project = u.project ? { ...u.project, mine: r.project?.mine ?? 0 } : null;
+  r.project = u.project ? { ...u.project, mine: u.fresh ? 0 : (r.project?.mine ?? 0) } : null;
   // War (M34): the region's host turns it on, and the city raises forces. Turned off again, the
   // city keeps what it built and trained, but can't fight (later milestones say what that means).
   const rules = u.rules ? cleanWarRules(u.rules) : null;

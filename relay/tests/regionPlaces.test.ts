@@ -4,7 +4,7 @@ import { loopbackPair, type Link } from '../../src/net/link';
 import { RegionLink, type CityPort } from '../../src/net/regionLink';
 import { dealRows } from '../../src/client/regionWords';
 import { Sim } from '../../src/sim/sim';
-import { capacity, regionReport, regionSummary } from '../../src/sim/systems/region';
+import { capacity, initialRegion, regionReport, regionSummary } from '../../src/sim/systems/region';
 
 /**
  * Who stands at a city's neighbours' places in a shared region (M32), and whose the deals there are:
@@ -157,5 +157,116 @@ describe('a friend’s city in a town’s place', () => {
     at.player!.offers.buy.power = 100;
     ada.sim.dispatch({ type: 'setDeal', neighbour: at.id, resource: 'power', direction: 'sell', amount: 0 });
     expect(dealsOf(ada)).toEqual(['theirs: sell 40 power, Samton']);
+  });
+});
+
+describe('friends who meet again in another region', () => {
+  /** Who each city has for neighbours: a friend by name, `x` for a town of the computer's. */
+  const neighboursOf = (p: Player) =>
+    p.sim.state.region.neighbours.map((n) => n.player?.mayor ?? 'x').sort((a, b) => a.localeCompare(b));
+  const towns = (p: Player) => initialRegion(p.sim.state.options.seed).neighbours.map((n) => n.name);
+
+  it('all have each other, whatever order they come in, and bring no deal with them', async () => {
+    const [ada, bob, cy, di] = ['Ada', 'Bob', 'Cy', 'Di'].map(player) as [Player, Player, Player, Player];
+    const all = [ada, bob, cy, di];
+    await meet(newRoom('RGNABC'), all);
+    for (const p of all) expect(neighboursOf(p)).toEqual(all.filter((o) => o !== p).map((o) => o.name));
+    const bobs = ada.sim.state.region.neighbours.find((n) => n.player?.mayor === 'Bob')!;
+    ada.sim.dispatch({
+      type: 'setDeal',
+      neighbour: bobs.id,
+      resource: 'power',
+      direction: 'buy',
+      amount: 40,
+    });
+    await everyoneReports(all);
+    expect(dealsOf(bob)).toEqual(['theirs: sell 40 power, Adaton']);
+    // The region closes: some leave it properly, and one just shuts the page.
+    for (const p of all) {
+      if (p === di) p.link!.forget();
+      else await p.link!.leave();
+    }
+
+    // The next evening's region, in another order: three of them first, then the fourth.
+    const room = newRoom('RGNXYZ');
+    await meet(room, [bob, di, ada]);
+    for (const [p, others] of [
+      [ada, ['Bob', 'Di', 'x']],
+      [bob, ['Ada', 'Di', 'x']],
+      [di, ['Ada', 'Bob', 'x']],
+    ] as const)
+      expect(neighboursOf(p)).toEqual(others);
+    // The place nobody has taken is its own town's again.
+    for (const p of [ada, bob, di])
+      expect(towns(p)).toContain(p.sim.state.region.neighbours.find((n) => !n.player)!.name);
+    for (const p of [ada, bob, di]) expect(dealsOf(p)).toEqual([]);
+    expect(ada.told).toContain('Your deals with Bobton have ended: it isn’t your neighbour any more');
+    await meet(room, [cy]);
+    await everyoneReports([bob, di, ada, cy]);
+    for (const p of all) expect(neighboursOf(p)).toEqual(all.filter((o) => o !== p).map((o) => o.name));
+  });
+
+  it('a city that comes back to its place in a region keeps its friends there and its deals with them', async () => {
+    const ada = player('Ada');
+    const bob = player('Bob');
+    const room = newRoom('RGNABC');
+    await meet(room, [ada, bob]);
+    const n = ada.sim.state.region.neighbours.find((x) => x.player)!;
+    ada.sim.dispatch({ type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 40 });
+    await everyoneReports([ada, bob]);
+    const { slot, secret } = ada.link!;
+    await ada.link!.leave();
+    const back = new RegionLink(portOf(ada.sim), loopTo(room), {
+      mayor: 'Ada',
+      color: 0,
+      rejoin: { slot, secret },
+    });
+    links.push((ada.link = back));
+    await back.start();
+    await everyoneReports([ada, bob]);
+    expect(dealsOf(ada)).toEqual(['own: buy 40 power, Bobton']);
+    expect(dealsOf(bob)).toEqual(['theirs: sell 40 power, Adaton']);
+  });
+
+  it('a city that already holds a friend twice makes room for the one it was missing', () => {
+    // (Saved in its second region by an older version: three places held, two by friends who aren’t here.)
+    const { sim } = player('Ada');
+    const none = { power: 0, water: 0, garbage: 0 };
+    const friend = (slot: number, mayor: string) => ({
+      slot,
+      name: `${mayor}ton`,
+      mayor,
+      color: slot,
+      population: 4_000,
+      kind: 'suburb' as const,
+      offers: { buy: { ...none }, sell: { ...none } },
+      workers: 0,
+      jobs: 0,
+      shoppers: 0,
+      online: true,
+    });
+    const say = (...cities: ReturnType<typeof friend>[]) =>
+      sim.dispatch({ type: 'regionUpdate', update: { cities, contracts: [], project: null } });
+    say(friend(2, 'Bob'), friend(3, 'Cy'), friend(5, 'Di'));
+    say(friend(1, 'Bob'), friend(2, 'Di'), friend(4, 'Cy'));
+    expect(sim.state.region.neighbours.map((n) => `${n.player?.mayor} ${n.player?.slot}`).sort()).toEqual([
+      'Bob 1',
+      'Cy 4',
+      'Di 2',
+    ]);
+  });
+
+  it('in a city at war, the towns that come back are its rivals again', async () => {
+    const [ada, bob, cy] = ['Ada', 'Bob', 'Cy'].map(player) as [Player, Player, Player];
+    await meet(newRoom('RGNABC'), [ada, bob, cy]);
+    ada.link!.setRules({ war: true, scale: 'war', supers: true });
+    await everyoneReports([ada, bob, cy]);
+    expect(cy.sim.state.war).toBeDefined();
+    cy.link!.forget();
+    ada.link!.forget();
+    await meet(newRoom('RGNXYZ'), [cy, ada]);
+    const n = cy.sim.state.region.neighbours;
+    expect(neighboursOf(cy)).toEqual(['Ada', 'x', 'x']);
+    expect(n.filter((x) => x.rival).map((x) => x.name)).toEqual(towns(cy).filter((_, k) => !n[k]!.player));
   });
 });

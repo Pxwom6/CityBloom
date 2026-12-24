@@ -115,7 +115,7 @@ import { forgetRegionSecret, keepRegionSecret } from './client/profile';
 import type { RegionBinding, SaveMeta } from './sim/save';
 import { brush, commandShape, doing, shapesMeet } from './net/shapes';
 import { Glide, nearTurn } from './render/glide';
-import { may } from './sim/rules';
+import { may, roomRefusal } from './sim/rules';
 import { PLAYER_COLORS, type Shape } from '../relay/protocol';
 import type { ShelfId } from './builder/catalogue';
 import type { PresenceMark } from './render/presence';
@@ -548,7 +548,9 @@ export class Game {
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
       // would flip the speed buttons back for a moment. Only setSpeed() changes the speed.
       // Keep the smooth display clock close to the authoritative tick.
-      if (Math.abs(this.world.displayTick - diff.tick) > 30 || speed === 0)
+      // (In a shared city it comes after by itself, a little quicker, from up to four seconds off: `showTime`.)
+      const far = this.net ? Math.max(30, SPEED_TICKS_PER_SECOND[this.speed] * 4) : 30;
+      if (Math.abs(this.world.displayTick - diff.tick) > far || speed === 0)
         this.world.displayTick = diff.tick;
       this.notify();
     });
@@ -703,15 +705,17 @@ export class Game {
   private showAhead(key: number, cmd: Command): (r: CommandResult) => void {
     let answered = false;
     let sound: AheadSound | null = null;
-    if (Ahead.can(cmd))
+    const s = this.net!.session;
+    // (What the host hasn't let this player do, the room turns down: the sim knows nothing of that.)
+    if (Ahead.can(cmd) && s.room && !roomRefusal(s.room.rules, s.you, cmd))
       void this.client.preview(cmd, true).then((p) => {
         if (answered || !this.net) return;
         sound = this.ahead.show(key, cmd, p);
         if (sound) this.audio?.play(sound);
-        // The outline in hand goes: the thing itself stands there now.
+        if (!this.ahead.shows(key)) return;
+        // The outline in hand goes: the building itself stands there now.
         if (cmd.type === 'placeBuilding') this.renderer.ghost.showFootprint(null, 'ok');
-        if (cmd.type === 'buildRoad') this.renderer.ghost.showRoad(null, cmd.road, 'ok');
-        if (this.ahead.shows(key)) this.notify();
+        this.notify();
       });
     return (r) => {
       answered = true;

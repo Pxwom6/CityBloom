@@ -102,3 +102,12 @@ whoever is above.
 - **A frame** with 1, 3 and 7 friends driving round the player at an iPhone's size sideways (`matesshot.mjs --only crowd`):
   0.05, 0.06 and 0.07 ms of work on the owner's Mac, and 0, 16 and 45 draw calls (15,600 triangles) more than the 99 (677,000)
   of the street without them. Not measured on a phone.
+
+## Looking and measuring
+
+`node scripts/dev/matesshot.mjs <out> --only meet,cars,night,panel,race,hide,above,heights,crowd [--device
+phone|laptop|upright] [--city save] [--seed n] [--port 4310] [--relay 8910]` (after `VITE_RELAY_URL=ws://127.0.0.1:8910 npx
+vite build --mode test --outDir dist-mates`) plays two friends on two pages and takes both their pictures. `npx tsx
+scripts/dev/streetspots.ts save …` says which saves have a street bridge or a hilly street, `scripts/dev/streetbudget.ts` is
+the network's. Test API `__game.street.mates()`, `mate()`, `heights()`, `crowd(n)`, `short(m)`. Tests:
+`relay/tests/{street,streetGame}.test.ts`, `tests/street{Mates,Line,Friend,Tags,Apart}.test.ts`, `e2e/street-mates.spec.ts`.

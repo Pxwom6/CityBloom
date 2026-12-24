@@ -581,7 +581,10 @@ export const basket = piece({
       'snow',
       (t) => {
         for (let i = 0; i < o.n; i++) {
-          const [a, b] = [(((i * i * 37 + i * 11) % 101) / 101 - 0.5) * o.w, (((i * i * 53 + i * 29 + 7) % 103) / 103 - 0.5) * o.d];
+          const [a, b] = [
+            (((i * i * 37 + i * 11) % 101) / 101 - 0.5) * o.w,
+            (((i * i * 53 + i * 29 + 7) % 103) / 103 - 0.5) * o.d,
+          ];
           const r = 0.08 + ((i * 7) % 5) * 0.014;
           if (a * a + b * b < 0.16) continue;
           crumple(t, a, r * 0.86, b, r, i);

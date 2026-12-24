@@ -118,7 +118,7 @@ export const column = piece({
           0.2,
           h - 0.5,
           26,
-          0.72,
+          0.5,
         );
         // What has stayed at the bottom, and what has stuck at the top.
         m.part(

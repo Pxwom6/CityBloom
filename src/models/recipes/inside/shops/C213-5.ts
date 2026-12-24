@@ -20,7 +20,6 @@ import {
 } from '../../../../inside/shapes';
 import {
   appears,
-  during,
   eyes,
   facing2,
   flat,
@@ -235,7 +234,7 @@ export const sizes = piece({
           ),
       );
     }
-    m.lamp([0, 1.95, -1.35], 'amber', 1.7, 5);
+    m.lamp([0, 1.95, -1.4], 'amber', 1.3, 4.4);
     m.solid(-x, x, -0.88, 0, 1.2);
     m.place([x - 1.5, 0, -1.4], 'shop', 'stand', 180);
     m.place([-x + 1.2, 0, -1.5], 'shop', 'stand', 180);
@@ -249,9 +248,10 @@ export const elephant = piece({
   shelf: 'show',
   zero: 'back',
   solid: 'own',
-  params: { s: size('How big', 1, 0.7, 1.3, 0.05), skin: skin('mist') },
+  params: { s: size('How big', 1, 0.7, 1.3, 0.05), skin: skin('slate') },
   build(o, m) {
     const s = o.s;
+    const grey = `${o.skin}++`;
     m.at({ scale: s }, () => {
       // The hole he made, and the bricks. He's said sorry.
       m.part(
@@ -317,7 +317,7 @@ export const elephant = piece({
               m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 1.3, 0.3], by: 0.05, every: 2 }, make);
             nod(() => {
               m.part(
-                o.skin,
+                grey,
                 (t) => {
                   ball(t, 0, 1.5, -0.45, 0.78, 1.02, 22, 14);
                   ball(t, 0, 1.95, -0.42, 0.55, 0.85, 18, 10);
@@ -325,7 +325,7 @@ export const elephant = piece({
                 },
                 { gloss: 0.15 },
               );
-              eyes(m, 0, 1.68, -1.17, 0.27, 0.105, 'mist');
+              eyes(m, 0, 1.68, -1.17, 0.27, 0.105, grey);
               m.part(
                 'ink',
                 (t) => {
@@ -363,7 +363,7 @@ export const elephant = piece({
               // The trunk: it holds up the small mirror, to see how he looks.
               m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 1.4, -1.1], by: 0.16, every: 2 }, () => {
                 m.part(
-                  o.skin,
+                  grey,
                   (t) =>
                     pipe(
                       t,
@@ -382,7 +382,7 @@ export const elephant = piece({
                   { gloss: 0.15 },
                 );
                 m.part(
-                  `${o.skin}-`,
+                  `${o.skin}+`,
                   (t) => {
                     for (const [a, b, c, r] of [
                       [0, 1.02, -1.38, 0.195],
@@ -428,7 +428,7 @@ export const elephant = piece({
                       return [cos(a) * 0.56 + 0.44 + (sin(a) < 0 ? -0.08 : 0.06), sin(a) * 0.66] as const;
                     });
                     m.part(
-                      o.skin,
+                      grey,
                       (t) => {
                         const q = ear.map(([a, b]) => v(e * (0.55 + a), 1.62 + b, -0.45 - a * 0.22));
                         facing(t, q, [0, 0, -1]);
@@ -713,7 +713,7 @@ export const footman = piece({
       () => {
         for (const s of [-1, 1])
           m.at({ at: [(s * o.gap) / 2, 0, 0], deg: s * 78, scale: 1.35 }, () =>
-            m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.14, 0], by: -0.42, every: 3.2 }, () =>
+            m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.14, 0], by: -0.5 }, () =>
               folk(m, {
                 c: 'snow',
                 belly: 'snow',
@@ -758,6 +758,18 @@ export const footman = piece({
                     },
                     satin,
                   );
+                  // Trumpets, before the bow and all the way through it.
+                  m.part(
+                    'gold',
+                    (t) =>
+                      pipe(
+                        t,
+                        [v(0, -0.03, -0.35), v(0, 0.14, -0.66), v(0, 0.2, -0.78)],
+                        [0.018, 0.026, 0.1],
+                        9,
+                      ),
+                    shiny,
+                  );
                   m.part(
                     'gold',
                     (t) => pipe(t, [v(-0.24, 0.21, -0.1), v(0, 0.2, -0.12), v(0.24, 0.21, -0.1)], 0.014, 4),
@@ -790,26 +802,6 @@ export const footman = piece({
                   );
                 },
               }),
-            ),
-          );
-        // A paper trumpet's worth of trumpet: long, with its flag.
-        for (const s of [-1, 1])
-          during(m, 0.2, 2.9, () =>
-            m.part(
-              'gold',
-              (t) => {
-                pipe(
-                  t,
-                  [
-                    v(s * (o.gap / 2 - 0.42), 1.35, -0.04),
-                    v(s * (o.gap / 2 - 0.95), 1.6, -0.04),
-                    v(s * (o.gap / 2 - 1.1), 1.68, -0.04),
-                  ],
-                  [0.025, 0.035, 0.12],
-                  8,
-                );
-              },
-              shiny,
             ),
           );
       },

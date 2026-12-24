@@ -1008,8 +1008,8 @@ const room: RoomRecipe = {
     { p: 'in_c212_venn', at: [0, 0, -1.3], o: { r: 1.4 } },
     { p: 'in_c212_scatter', at: [-3.7, 0, -1.6], deg: 12, o: { s: 2.0 } },
     { p: 'in_desk', at: [-4.2, 0, 0.7], deg: 62, o: { w: 1.4, skin: 'navy', on: 'computer', seat: 'coral' } },
-    { p: 'in_tower_lamp', at: [2.6, 0, 0.6], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
-    { p: 'in_tower_lamp', at: [-2.3, 0, 0.2], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
+    { p: 'in_tower_lamp', at: [3.6, 0, -3.0], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
+    { p: 'in_tower_lamp', at: [-1.3, 0, -3.0], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
     { p: 'in_doormat', at: [0, 0, -3.8], o: { w: 1.4, skin: 'coral' } },
   ],
 };

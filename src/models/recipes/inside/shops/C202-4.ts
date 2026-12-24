@@ -743,7 +743,7 @@ const room: RoomRecipe = {
     { p: 'in_c202_4_balloons', at: [3.4, 0, -1.6] },
     { p: 'in_till', at: [-4.3, 0, -0.3], deg: 70, o: { w: 1.4, skin: 'navy', front: 'star' } },
     { p: 'in_flag', wall: ['back', 0, 3.55], o: { w: 9.6, kind: 'bunting' } },
-    { p: 'in_tower_lamp', at: [2.6, 0, -3.1], o: { drop: 0.3, skin: 'navy', power: 1.9 } },
+    { p: 'in_tower_lamp', at: [3.9, 0, -3.2], o: { drop: 0.3, skin: 'navy', power: 1.9 } },
     { p: 'in_tower_lamp', at: [-3.6, 0, -2.9], o: { drop: 0.3, skin: 'navy', power: 1.9 } },
     { p: 'in_doormat', at: [0, 0, -3.7], o: { w: 1.8, skin: 'navy' } },
   ],

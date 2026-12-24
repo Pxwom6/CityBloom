@@ -913,7 +913,7 @@ const room: RoomRecipe = {
     { p: 'in_c213_2_net', at: [4.2, 0, -3.0], deg: 20 },
     { p: 'in_c213_2_delayed', at: [-4.6, 0, 0.7], o: { drop: 1.3 } },
     { p: 'in_c213_2_glider', at: [3.0, 0, 2.4], deg: 28, o: { s: 2, drop: 0.75 } },
-    { p: 'in_tower_lamp', at: [-4.0, 0, -2.6], o: { drop: 0.4, skin: 'coral', power: 2.2 } },
+    { p: 'in_tower_lamp', at: [-3.3, 0, -3.3], o: { drop: 0.4, skin: 'coral', power: 2.2 } },
     { p: 'in_doormat', at: [0, 0, -4.0], o: { w: 1.5, skin: 'navy' } },
   ],
 };

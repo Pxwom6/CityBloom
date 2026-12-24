@@ -855,7 +855,7 @@ const room: RoomRecipe = {
       o: { drop: 0.4, skin: 'marigold', kind: 'ball', light: 'flame', power: 1.6 },
     },
     { p: 'in_doormat', at: [3.5, 0, -3.7], o: { w: 1.3, skin: 'marigold' } },
-    { p: 'in_doormat', at: [-3.5, 0, -3.7], o: { w: 1.3, skin: 'marigold' } },
+    { p: 'in_rug', at: [-3.5, 0, -3.6], o: { w: 1.3, d: 0.7, kind: 'border', a: 'marigold', b: 'choc' } },
   ],
 };
 export default room;

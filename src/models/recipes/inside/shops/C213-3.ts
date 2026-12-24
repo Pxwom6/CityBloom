@@ -549,16 +549,22 @@ export const sheep = piece({
       () => {
         m.at({ scale: o.s }, () => {
           folk(m, {
-            c: 'shell',
-            belly: 'icing',
+            c: 'slate',
             ear: 'none',
-            muzzle: 'shell',
-            nose: 'coral',
+            muzzle: 'mist',
+            nose: 'ink',
             arms: 'none',
-            feet: 'umber',
+            feet: 'ink',
             head: () => {
               m.part(
-                'shell',
+                'snow',
+                (t) => {
+                  for (const s of [-1, 1]) ball(t, s * 0.08, 0.05, -0.158, 0.05, 1.15, 9, 5);
+                },
+                shiny,
+              );
+              m.part(
+                'slate',
                 (t) => {
                   for (const s of [-1, 1])
                     pipe(
@@ -574,9 +580,12 @@ export const sheep = piece({
                 'snow',
                 (t) => {
                   for (const [a, b, c, r] of [
-                    [0, 0.21, -0.02, 0.085],
-                    [-0.07, 0.19, 0.03, 0.06],
-                    [0.07, 0.19, 0.03, 0.06],
+                    [0, 0.2, -0.06, 0.1],
+                    [-0.1, 0.17, 0.0, 0.085],
+                    [0.1, 0.17, 0.0, 0.085],
+                    [0, 0.24, 0.05, 0.1],
+                    [-0.05, 0.13, 0.13, 0.1],
+                    [0.06, 0.12, 0.13, 0.1],
                   ] as const)
                     ball(t, a, b, c, r, 0.9, 8, 5);
                 },
@@ -584,7 +593,13 @@ export const sheep = piece({
               );
             },
             body: () => {
-              // Two buttons of wool they forgot, and a towel, for decency.
+              // Shorn pink, but for two buttons of wool they forgot; and a towel, for decency.
+              m.part(
+                'shell',
+                (t) =>
+                  lathe(t, [p(0.157, 0.06), p(0.218, 0.15), p(0.203, 0.33), p(0.139, 0.5), p(0, 0.558)], 14),
+                { gloss: 0.12 },
+              );
               m.part(
                 'pool',
                 (t) => {

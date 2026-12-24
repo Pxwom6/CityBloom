@@ -697,30 +697,6 @@ export const rope = piece({
   },
 });
 
-/** Somebody who is always here: one of the town's own faces. `held` turns arms and head (degrees, forwards and out). */
-export function someone(
-  m: RoomMaker,
-  build: Build,
-  held: Partial<Record<(typeof JOINTS)[number], readonly [number, number]>> = {},
-  legs = false,
-): void {
-  for (const f of figureParts(build)) {
-    const name = JOINTS[f.joint]!;
-    if (!legs && (name === 'legL' || name === 'legR')) continue;
-    const [lean, tip] = held[name] ?? [0, 0];
-    const [x, y, z] = PIVOT[name];
-    const make = () =>
-      m.at({ at: [-x, -y, -z] }, () =>
-        m.part(f.part.c, (t) => t.push(...f.part.t), {
-          gloss: f.part.gloss,
-          glow: f.part.glow,
-          casts: f.part.casts,
-        }),
-      );
-    m.at({ at: [x, y, z], lean, tip }, make);
-  }
-}
-
 // ---- shapes
 
 /** Made with the toy, but not a part of what a finger has to hit: a picture on the wall that a key in the floor lights. */
@@ -845,7 +821,7 @@ export const bigLamp = piece({
   solid: 'none',
   params: {
     drop: size('How far down', 0.9, 0.2, 2.6, 0.05),
-    r: size('How wide', 0.42, 0.2, 0.9, 0.02),
+    r: size('How wide', 0.36, 0.2, 0.9, 0.02),
     skin: skin('two'),
     kind: pick('Kind', ['dome', 'plate', 'ball', 'drum'], 'dome'),
     light: skin('amber', 'Its light'),

@@ -403,8 +403,8 @@ const room: RoomRecipe = {
   paper: 'plain',
   paint: { floor: 'stone', floor2: 'stone', wood: 'larch', wall: 'linen', trim: 'snow' },
   openings: [
-    { kind: 'door', wall: 'front', along: 1.4, w: 1.25, h: 2.4, glass: true, c: 'sunflower' },
-    { kind: 'window', wall: 'front', along: -1.6, w: 2.4, h: 1.9, up: 0.5, bars: 'none' },
+    { kind: 'door', wall: 'front', along: -1.4, w: 1.25, h: 2.4, glass: true, c: 'sunflower' },
+    { kind: 'window', wall: 'front', along: 1.55, w: 2.4, h: 1.9, up: 0.5, bars: 'none' },
     { kind: 'window', wall: 'back', along: -1.55, w: 2.5, h: 1.6, up: 0.85, bars: 'none' },
     { kind: 'window', wall: 'left', along: -1.2, w: 1.9, h: 0.6, up: 1.6, bars: 'none' },
   ],
@@ -423,8 +423,8 @@ const room: RoomRecipe = {
       o: { w: 1.5, l: 1.9, quilt: 'snow', pattern: 'plain', head: 'square', skin: 'snow' },
     },
     { nook: 'bed', wall: ['right', -0.35] },
-    { nook: 'fond', at: [-0.75, 0, -0.95] },
-    { p: 'in_doormat', at: [1.4, 0, -2.55], o: { skin: 'coal' } },
+    { nook: 'fond', at: [-0.05, 0, -1.05] },
+    { p: 'in_doormat', at: [-1.4, 0, -2.55], o: { skin: 'coal' } },
   ],
 };
 export default room;

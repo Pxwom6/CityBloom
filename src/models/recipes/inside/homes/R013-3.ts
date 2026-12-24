@@ -171,31 +171,32 @@ export const stove = piece({
     m.solid(-w, -w + 0.5, -0.55, 0, 3, h);
     m.step(-w, w, -d, 0, h);
     // Up: steps made of stacked logs.
-    m.at({ at: [-w - 0.42, 0, -d + 0.1] }, () => {
-      for (let i = 0; i < 4; i++) {
+    m.at({ at: [-w - 0.42, 0, -d - 0.45] }, () => {
+      for (let i = 0; i < 5; i++) {
         const z = i * 0.36;
-        const y = ((i + 1) * h) / 4;
+        const y = (Math.min(4, i + 1) * h) / 4;
         m.part(
           i % 2 ? 'larch' : 'larch+',
           (t) => soft(t, -0.36, 0.36, y - 0.09, y, z - 0.02, z + 0.4, 0.02),
           { gloss: 0.3 },
         );
         m.part('walnut', (t) => {
-          for (let j = 0; j <= i; j++)
+          for (let j = 0; j <= Math.min(3, i); j++)
             for (const x of [-0.24, 0, 0.24])
               pipe(t, [v(x, j * 0.355 + 0.14, z + 0.03), v(x, j * 0.355 + 0.14, z + 0.36)], 0.115, 9);
         });
         m.part(
           'crema',
           (t) => {
-            for (let j = 0; j <= i; j++)
+            for (let j = 0; j <= Math.min(3, i); j++)
               for (const x of [-0.24, 0, 0.24])
                 board(t, round(9, 0.088, x, j * 0.355 + 0.14), z + 0.022, 0.01);
           },
           flat,
         );
       }
-      m.step(-0.36, 0.36, -0.02, 1.42, 0.1, h);
+      m.step(-0.36, 0.44, -0.02, 1.42, 0.1, h);
+      m.step(-0.36, 0.44, 1.42, 1.84, h);
     });
   },
 });

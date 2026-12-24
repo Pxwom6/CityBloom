@@ -721,9 +721,8 @@ const room: RoomRecipe = {
   paper: 'plain',
   paint: { floor: 'mist', wood: 'walnut', wall: 'oat', trim: 'walnut', two: 'tomato' },
   openings: [
-    { kind: 'door', wall: 'front', along: 0, w: 1.4, h: 2.25, glass: true, c: 'tomato' },
-    { kind: 'window', wall: 'front', along: 2.4, w: 1.9, h: 1.5, bars: 'grid' },
-    { kind: 'window', wall: 'front', along: -2.4, w: 1.9, h: 1.5, bars: 'grid' },
+    { kind: 'door', wall: 'front', along: -2.2, w: 1.4, h: 2.25, glass: true, c: 'tomato' },
+    { kind: 'window', wall: 'front', along: 1.3, w: 2.9, h: 1.5, bars: 'grid' },
     { kind: 'window', wall: 'left', along: -1.6, w: 1.5, h: 1.2, up: 1.05, bars: 'grid' },
     { kind: 'window', wall: 'left', along: 1.1, w: 1.2, h: 1.2, up: 1.2, top: 'round', bars: 'grid' },
   ],
@@ -740,7 +739,7 @@ const room: RoomRecipe = {
     { p: 'in_r023_3_lantern', at: [3.35, 0, 1.7], o: { r: 0.16, drop: 0.95, skin: 'tomato' } },
     { p: 'in_r023_3_bonsai', at: [3.1, 0.25, 2.35], deg: 10, o: { s: 1.2 } },
     { p: 'in_counter', wall: ['left', -1.95], o: { w: 1.9, skin: 'walnut', top: 'larch', has: 'both' } },
-    { p: 'in_r023_3_shoes', at: [-1.15, 0, -1.2], deg: 0 },
+    { p: 'in_r023_3_shoes', at: [-0.75, 0, -1.25], deg: 0 },
     {
       p: 'in_bed',
       at: [-2.35, 0.25, 2.75],
@@ -748,7 +747,7 @@ const room: RoomRecipe = {
     },
     { nook: 'bed', wall: ['right', 1.85] },
     { nook: 'fond', at: [1.35, 0, -1.75] },
-    { p: 'in_doormat', at: [0, 0, -2.65], o: { skin: 'moss' } },
+    { p: 'in_doormat', at: [-2.2, 0, -2.65], o: { skin: 'moss' } },
   ],
 };
 export default room;

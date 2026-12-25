@@ -1,5 +1,6 @@
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fewerPieces, filesOfPart, roomName } from '../scripts/vite-late';
+import { fewerPieces, fileOf, filesOfPart, roomName } from '../scripts/vite-late';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { bringPieces, PIECES as few } from '../src/models/kit/latePieces';
 import { bringPieces as noWait, PIECES } from '../src/models/kit/pieces';
@@ -55,6 +56,30 @@ describe('the kit in the worker that makes a city’s buildings', () => {
     // (The rooms' furniture has a file of that name too.)
     expect(await ask('./pieces', '/game/src/inside/pieces.ts')).toBeNull();
     expect(await ask('./piece', '/game/src/models/kit/piece.ts')).toBeNull();
+  });
+});
+
+describe('the built files', () => {
+  it('have what only the game’s page needs from the start in one, and what the owner’s page has too apart', () => {
+    const root = join(import.meta.dirname, '..');
+    const at = (f: string) => join(root, f);
+    const needs: Record<string, string[]> = {
+      'src/main.ts': ['src/game.ts', 'src/ui/styles/main.css', 'node_modules/three/build/three.module.js'],
+      'src/game.ts': ['src/client/world.ts', 'src/game.ts', 'src/main.ts'],
+      'src/owner/main.tsx': ['src/client/world.ts', 'node_modules/three/build/three.module.js'],
+    };
+    const modules = {
+      getModuleInfo: (id: string) => ({ importedIds: (needs[relative(root, id)] ?? []).map(at) }),
+    };
+    const of = (f: string) => fileOf(at(f), modules);
+    expect(of('src/game.ts')).toBe('game');
+    for (const f of [...needs['src/owner/main.tsx']!, 'src/ui/styles/main.css', 'src/late/street.ts'])
+      expect(of(f), f).toBeNull();
+    // (The page's own first file stays its own.)
+    expect(of('src/main.ts')).toBeNull();
+    for (const f of ['src/models/kit/shelves/insideHome.ts', 'src/inside/shapes.ts'])
+      expect(of(f)).toBe('furniture');
+    for (const f of ['src/inside/view.ts', 'src/models/kit/shelves/houses.ts']) expect(of(f)).toBeNull();
   });
 });
 

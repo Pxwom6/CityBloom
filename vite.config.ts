@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { fewerPieces, late, roomName } from './scripts/vite-late';
+import { fewerPieces, fileOf, late, roomName } from './scripts/vite-late';
 import { models } from './scripts/vite-models';
 import { pwa } from './scripts/vite-pwa';
 
@@ -48,23 +48,15 @@ export default defineConfig({
     },
     // The game, and the owner area (phase 6): a page of its own, linked from nowhere in the game.
     rolldownOptions: {
+      // (What two parts share is a file of its own, never a corner of one of them: the rooms' part fetched all of the
+      // builder for a helper of the bundler's that had ended up in there. `late` stops a build where one does.)
+      experimental: { chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false } },
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         owner: resolve(import.meta.dirname, 'owner.html'),
       },
       output: {
-        // What every room is furnished from is one file beside the rooms' own part, which the rooms then need nothing
-        // of. (Left to itself the bundler had them share, with a helper it had put into the builder's part: the first
-        // door somebody opened fetched the builder.)
-        codeSplitting: {
-          includeDependenciesRecursively: false,
-          groups: [
-            {
-              name: 'furniture',
-              test: /[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/,
-            },
-          ],
-        },
+        codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: fileOf }] },
         // The parts that come later (src/late) are known by their names, and so are the rooms; other chunks may
         // share one of them.
         chunkFileNames: (chunk) =>

@@ -4,7 +4,7 @@
  * that the page can fetch them as often as it takes before it imports them. A part's files are named by their
  * content and the game's own names each of them already, so its own name still changes whenever theirs do.
  */
-import { basename, dirname } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** The text in `later.ts` that the list takes the place of, as a string's insides. */
@@ -67,6 +67,36 @@ export function fewerPieces(): Plugin {
         : null;
     },
   };
+}
+
+/** What is known of a module while the built files are made up (Rolldown's `ChunkingContext`). */
+interface Modules {
+  getModuleInfo(id: string): { importedIds: readonly string[] } | null;
+}
+const closures = new WeakMap<Modules, { game: Set<string>; owner: Set<string> }>();
+
+/**
+ * Which file a module goes in where that isn't left to the bundler, which cuts a file for every handful of parts that
+ * share something.
+ *
+ * - `game`: what the page needs before it is a page, but for what the owner's page has too (three.js among it: files of
+ *   their own that stay as they are from one version of the game to the next, so a returning player has them).
+ * - `furniture`: what every room is furnished from, beside the rooms' own part, so that a room needs nothing of that.
+ */
+export function fileOf(id: string, modules: Modules): string | null {
+  if (/[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/.test(id))
+    return 'furniture';
+  if (!/\.[mc]?[jt]sx?$/.test(id) || /[\\/]src[\\/](owner[\\/])?main\.tsx?$/.test(id)) return null;
+  let of = closures.get(modules);
+  if (!of) {
+    const all = (from: string) => {
+      const has = new Set<string>([resolve(import.meta.dirname, '..', from)]);
+      for (const m of has) for (const next of modules.getModuleInfo(m)?.importedIds ?? []) has.add(next);
+      return has;
+    };
+    closures.set(modules, (of = { game: all('src/main.ts'), owner: all('src/owner/main.tsx') }));
+  }
+  return of.game.has(id) && !of.owner.has(id) ? 'game' : null;
 }
 
 export function late(): Plugin {

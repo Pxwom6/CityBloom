@@ -35,6 +35,7 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
+import { atRest } from './atRest';
 import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
@@ -455,6 +456,10 @@ export class GameRenderer {
       return out;
     };
     this.scene.add(this.trees.group);
+    this.scene.matrixAutoUpdate = false;
+    for (const it of [this.terrain, this.roads, this.zones, this.buildings, this.civics, this.trees])
+      atRest(it.group);
+    for (const it of [this.streetProps, this.streetLights]) atRest(it.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
     this.nearShadowsOnly = [

@@ -458,6 +458,9 @@ function handle(msg: MainToWorker): void {
       // no rules until its host sets some.
       sim.setHistoryState([]);
       sim.rules = null;
+      // A challenge's run is one player's: from here on it would be missing what friends do, and come to another
+      // city when replayed. (One that is over stands as it was.)
+      if (run && !run.final) run = null;
       share(sim, msg.lastSeq);
       {
         // The city the room is made from: this machine carries on from it as the others will.
@@ -599,12 +602,18 @@ function handle(msg: MainToWorker): void {
           file = sim.save(at, false);
         }
         // A challenge city's save settles it too, and carries its run (M44).
-        if (run && !lockstep) {
-          run.entries.push({ tick: sim.tick, settle: true });
+        if (run) {
+          if (!lockstep) run.entries.push({ tick: sim.tick, settle: true });
           file.meta.run = { entries: run.entries, ...(run.final ? { final: run.final } : {}) };
-          const week = sim.state.options.challenge?.week;
-          if (week !== undefined) file.meta.challenge = { week, done: !!run.final };
         }
+        // It says whose challenge it is with or without one: a save that didn't was taken for a city of the
+        // player's own, and each autosave of a shared challenge moved the last to a slot of its own.
+        const week = sim.state.options.challenge?.week;
+        if (week !== undefined)
+          file.meta.challenge = {
+            week,
+            done: run ? !!run.final : sim.state.scenario?.status !== 'playing',
+          };
         if (msg.pack) {
           Object.assign(file.meta, msg.pack);
           const packed = packSave(file);

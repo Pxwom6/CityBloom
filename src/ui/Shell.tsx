@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Screen } from '../game';
+import { latestToShare } from '../client/autosave';
 import { useGame, useGameUpdates } from './hooks';
 import { IconBook, IconBuild, IconChat, IconTerrain, IconTrophy } from './icons';
 import { OnItsWay, useLater } from './Later';
@@ -53,7 +54,7 @@ function friendsWithLatest({ FriendsScreen }: Screens): ComponentType {
   // (Made once: another function each time would be another screen, and what was typed in it lost.)
   friends ??= function FriendsScreenWithLatest() {
     const [slots] = useSlots();
-    const latest = slots?.[0];
+    const latest = slots && latestToShare(slots);
     return <FriendsScreen latestSlot={latest?.slot ?? null} latestName={latest?.cityName ?? null} />;
   };
   return friends;

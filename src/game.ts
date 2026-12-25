@@ -36,6 +36,7 @@ import {
   exportSave,
   newSlotId,
   openSave,
+  slotInfo,
   writeAutosave,
   writeChallenge,
   writeSlot,
@@ -139,6 +140,7 @@ import {
   gamesOwn,
   inFriendsRoom,
   isAutosave,
+  isTheTry,
   newCity,
   ownCopy,
   type PageCity,
@@ -467,8 +469,8 @@ export class Game {
   private noticeId = 1;
   private toastId = 1;
   audio: AudioEngine | null = null;
-  /** Random disasters on (a per-city option; the disasters menu toggles it). */
-  randomDisasters: boolean;
+  /** Random disasters as just chosen here, until the city has heard. */
+  private chosenDisasters: boolean | null = null;
   /** Player settings (volumes now; graphics and controls with the game shell). */
   settings: Settings = loadSettings();
   private ambientAt = 0;
@@ -582,7 +584,6 @@ export class Game {
         this.world.displayTick = diff.tick;
       this.notify();
     });
-    this.randomDisasters = world.options.disasters;
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
@@ -724,6 +725,17 @@ export class Game {
         return who ? { ...r, reason: `${r.reason} (${who} got there first)` } : r;
       })
       .finally(() => this.pending.delete(key));
+  }
+
+  /**
+   * A command from a panel's button or switch. What the city or the room turns down is said, with the reason: a
+   * switch that sprang back, or a building that stood after "Bulldoze", said nothing.
+   */
+  async order(cmd: Command): Promise<CommandResult> {
+    const r = await this.dispatch(cmd);
+    // (`showAhead` has said it already of a building that was gone from the picture and is back.)
+    if (!r.ok && !this.toasts.some((t) => t.text.endsWith(r.reason))) this.toast(r.reason, 'bad');
+    return r;
   }
 
   /** Who waits for the city's next frame to be on the page. */
@@ -1646,6 +1658,8 @@ export class Game {
         // A region in its host's browser that can't be found again won't answer for a gift either.
         else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
+        // Its time is its player's alone from here.
+        this.pageAway.wait();
       }
       this.notify();
     };
@@ -2642,7 +2656,7 @@ export class Game {
           'bad',
         );
         this.audio?.play('raid');
-        if (this.speed > 1) this.setSpeed(1);
+        if (this.speed > 1) this.slowTo(1);
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
@@ -2888,11 +2902,17 @@ export class Game {
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
-          if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // (One played with friends has no run of its own, and never goes on the board.)
+          const score = sc?.challenge?.score;
+          if (score !== undefined)
+            void this.client
+              .challengeRun()
+              .catch(() => true)
+              .then((run) => run && keepBest(ch.week, score));
           // Kept as it ended, so the score can still be posted another day.
           if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
-        this.setSpeed(0);
+        this.slowTo(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
         const share = Math.round(Number(e.info?.share ?? 0) * 100);
@@ -2958,13 +2978,18 @@ export class Game {
     this.notify();
   }
 
+  /** Random disasters on? The disasters menu and Settings switch it, and in a shared city so may friends. */
+  get randomDisasters(): boolean {
+    return this.chosenDisasters ?? this.world.stats.randomDisasters;
+  }
+
   setRandomDisasters(on: boolean): void {
-    this.randomDisasters = on;
+    this.chosenDisasters = on;
     void this.dispatch({ type: 'setDisasters', on }).then((r) => {
-      if (r.ok) return;
+      if (this.chosenDisasters === on) this.chosenDisasters = null;
       // (In a friend's city it may not be this player's to choose.)
-      this.randomDisasters = !on;
-      this.toast(r.reason, 'bad');
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
     });
     this.notify();
   }
@@ -3104,7 +3129,7 @@ export class Game {
     let reply: PostReply;
     try {
       const run = await this.client.challengeRun();
-      if (!run) reply = fail('This city has no run to post');
+      if (!run) reply = fail('Played with friends, this try’s score can’t go on the board');
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
@@ -3202,6 +3227,7 @@ export class Game {
     this.renderer.controller.inputEnabled = true;
     if (this.speedBeforeMenu !== null) this.setSpeed(this.speedBeforeMenu);
     this.speedBeforeMenu = null;
+    this.quitUnsaved = false;
   }
 
   /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
@@ -3280,12 +3306,15 @@ export class Game {
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
-      if (slot === AUTO) {
+      // (Not over the player's own try, by a friend's they went on with, say.)
+      if (slot === CHALLENGE && !isTheTry(this.city, await slotInfo(CHALLENGE))) slot = AUTO;
+      if (slot === AUTO)
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
-        this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      if (auto) this.city = { ...this.city, wrote: info.savedAt };
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
+      this.quitUnsaved = false;
       if (!auto) {
         this.slot = slot;
         this.manualSaves++;
@@ -3365,6 +3394,7 @@ export class Game {
     else this.tools.back();
   }
 
+  /** Quit couldn't save, and the next Quit leaves without: until the player plays on, or a save goes in. */
   private quitUnsaved = false;
 
   /** Whether the city still runs (`cityHealth.ts`). */
@@ -3893,6 +3923,15 @@ export class Game {
     this.speed = speed;
     if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
+  }
+
+  /**
+   * The game stops or slows the city itself (a scenario over, a bomb on its way). In a shared city the players
+   * who may do it: the others were told that the host hasn't let them, and had touched nothing.
+   */
+  private slowTo(speed: Speed): void {
+    const s = this.net?.session;
+    if (!s?.room || may(s.room.rules, s.you, 'speed')) this.setSpeed(speed);
   }
 
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */

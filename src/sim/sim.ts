@@ -2756,6 +2756,7 @@ export class Sim {
       treasury: this.state.treasury,
       cityName: this.state.cityName,
       population: t.population,
+      randomDisasters: this.state.options.disasters,
       undoAvailable: this.history.undo.length > 0,
       redoAvailable: this.history.redo.length > 0,
       undoLabel: this.history.undo[this.history.undo.length - 1]?.label ?? null,

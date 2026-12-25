@@ -182,7 +182,7 @@ export function CityPanel() {
                       disabled={locked}
                       data-testid={`policy-${p.id}`}
                       onChange={(e) =>
-                        void game.dispatch({
+                        void game.order({
                           type: 'setPolicy',
                           id: p.id,
                           on: (e.target as HTMLInputElement).checked,

@@ -1,3 +1,4 @@
+import { FLOOR } from '../client/roadAt';
 import type { ClientWorld } from '../client/world';
 import { isRail, ROAD_TYPES } from '../data/roads';
 import { MAP_SIZE } from '../data/world';
@@ -193,7 +194,11 @@ const drivable = (world: ClientWorld, id: number): boolean => {
 };
 
 /** The road a car drives along, or, looked for up to `far` metres off, the nearest that goes about its way. */
-function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number }, far: number): Leg | null {
+function roadBy(
+  world: ClientWorld,
+  car: { x: number; y?: number; z: number; heading: number },
+  far: number,
+): Leg | null {
   const { net, netState } = world;
   let best: Leg | null = null;
   let least = Infinity;
@@ -207,7 +212,10 @@ function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number
     const t = curve.tangentAt(at.s);
     const along = c * t.x + s * t.z;
     if (!far && Math.abs(along) < Math.cos(NEAR.askew)) continue;
-    const cost = at.d + (1 - Math.abs(along)) * 8;
+    // (The flyover over their head, or the street under it, is another road.)
+    const other = car.y !== undefined && Math.abs(world.roadHeight(id, at.s, at.x, at.z) - car.y) > FLOOR;
+    if (other && !far) continue;
+    const cost = at.d + (1 - Math.abs(along)) * 8 + (other ? 30 : 0);
     if (cost < least) [best, least] = [{ seg: id, s: at.s, dir: along < 0 ? -1 : 1 }, cost];
   }
   return best;
@@ -221,7 +229,7 @@ function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number
 export function guideFor(
   world: ClientWorld,
   shape: RoadShape,
-  car: { x: number; z: number; heading: number; v: number; feel?: Drive; long?: boolean },
+  car: { x: number; y?: number; z: number; heading: number; v: number; feel?: Drive; long?: boolean },
   strayed = false,
   beside = 0,
   between: Between | null = null,
@@ -263,8 +271,11 @@ export function guideFor(
 
 /** So much room is left behind whoever is in front (m). */
 const ROOM = 1.8;
-/** One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. */
-const WAIT = { one: 3, queue: 14, long: 9, blue: 1 };
+/**
+ * One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. (A queue before a
+ * full road may not move for a quarter of a minute: ten seconds with Go held and nothing happening is a game that hangs.)
+ */
+const WAIT = { one: 3, queue: 9, long: 9, blue: 1 };
 
 /** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
 function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {

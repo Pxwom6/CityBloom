@@ -1,3 +1,4 @@
+import { roadAt } from '../client/roadAt';
 import type { ClientWorld } from '../client/world';
 import { isRail, ROAD_TYPES } from '../data/roads';
 
@@ -78,8 +79,8 @@ function roomiest(here: number, room: (s: number) => number, long: number): numb
 }
 
 /** The name of the street at a spot, or null off the streets. */
-export function streetAt(world: ClientWorld, x: number, z: number): string | null {
-  const hit = world.net.nearestSegment({ x, z }, 14, (id) => !!world.netState.segments.get(id)?.name);
+export function streetAt(world: ClientWorld, at: { x: number; y: number; z: number }): string | null {
+  const hit = roadAt(world, at, 14, (id) => !!world.netState.segments.get(id)?.name);
   if (!hit) return null;
   const seg = world.netState.segments.get(hit.seg)!;
   return hit.d <= ROAD_TYPES[seg.type].width / 2 + 5 ? (seg.name ?? null) : null;

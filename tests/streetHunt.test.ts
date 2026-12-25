@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { roadAt } from '../src/client/roadAt';
 import type { ClientWorld } from '../src/client/world';
 import { ToyCar, type Pedals } from '../src/street/car';
 import { partsFor } from '../src/street/garage';
 import { bodyFor } from '../src/street/garageRide';
 import { Arrive } from '../src/street/jobs/arrive';
 import type { Stop } from '../src/street/jobs/types';
-import { landing } from '../src/street/landing';
+import { CityMap } from '../src/street/jobs/cityMap';
+import { landing, streetAt } from '../src/street/landing';
 import { SolidPlace, Standing, type Place } from '../src/street/place';
 import { FOLLOW, Shoulder } from '../src/street/shoulder';
 import { Solid, type Post } from '../src/street/solid';
 import { Walker } from '../src/street/walker';
+import { VehicleLights } from '../src/render/vehicleLights';
+import { Mover, RoadFlow } from '../src/render/roadFlow';
+import { INNER } from '../src/render/roadShape';
 import { worldOf } from './drawn';
 import { drives } from './longDrive';
 import { streetTown } from './streetTown';
@@ -309,4 +314,101 @@ describe('blue lights in the traffic', () => {
     expect(blue.metres).toBeGreaterThan(dark.metres * 1.15);
     expect(blue.leaps).toBeLessThanOrEqual(dark.leaps);
   }, 240_000);
+});
+
+describe('a flyover and the street under it', () => {
+  /** A motorway over a street, and where they cross. */
+  const crossing = () => {
+    const sim = newSim({ seed: 'x' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9e6 });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const { x, z } = connectPoint(sim);
+    const line = (...at: [number, number][]) => at.map(([dx, dz]) => ({ x: x + dx, z: z + dz }));
+    road(sim, line([0, 0], [420, 0]));
+    road(sim, line([200, 0], [200, 420]));
+    expect(
+      sim.dispatch({ type: 'buildRoad', road: 'motorway', points: line([60, 200], [400, 200]) }).ok,
+    ).toBe(true);
+    const world = worldOf(sim);
+    const [cx, cz] = [x + 200, z + 200];
+    const ids = [...world.net.segHash.queryPoint(cx, cz, 4)];
+    const over = ids.find((id) => world.netState.segments.get(id)!.type === 'motorway')!;
+    const under = ids.find((id) => world.netState.segments.get(id)!.type === 'street')!;
+    const high = (id: number) =>
+      world.roadHeight(id, world.net.curve(id).project({ x: cx, z: cz }).s, cx, cz);
+    return { world, x: cx, z: cz, over, under, up: high(over), low: high(under) };
+  };
+
+  it('is the road of whoever stands on it, and the other of whoever stands below', () => {
+    const { world, x, z, over, under, up, low } = crossing();
+    expect(up - low).toBeGreaterThan(4);
+    const [a, b] = [over, under].map((id) => world.netState.segments.get(id)!.name);
+    expect(a).not.toBe(b);
+    // (Nearer the middle of the other one, each time.)
+    expect(streetAt(world, { x: x + 3, y: low, z: z + 0.5 })).toBe(b);
+    expect(streetAt(world, { x: x + 0.5, y: up, z: z + 6 })).toBe(a);
+    expect(roadAt(world, { x: x + 3, z: z + 0.5 }, 20)!.seg).toBe(over);
+    const map = new CityMap(world, []);
+    expect(map.on(x + 3, z + 0.5, 20, low)!.seg).toBe(under);
+    expect(map.on(x + 0.5, z + 6, 20, up)!.seg).toBe(over);
+  });
+
+  it('the traffic below drives on under a car that stands on the flyover', () => {
+    const { world, x, z, under, up, low } = crossing();
+    const drive = (y: number): number => {
+      const flow = new RoadFlow(world, (seg, s, px, pz) => world.roadHeight(seg, s, px, pz));
+      const { length } = world.net.curve(under);
+      const down = world.net.curve(under).pointAt(0).z < z;
+      const m = new Mover(
+        1,
+        'car',
+        [{ seg: under, s0: down ? 0 : length, s1: down ? length : 0 }],
+        INNER,
+        2,
+        1.2,
+      );
+      flow.strangers.push({ x, y, z, heading: 0, half: 4, wide: 6 });
+      flow.follow();
+      flow.add(m, 0, Math.max(0, length / 2 - 70));
+      for (let k = 1; k < 400 && !m.gone; k++) flow.advance(480 + k);
+      return m.z - z;
+    };
+    expect(drive(low)).toBeLessThan(-6);
+    // (Its road ends ten metres on.)
+    expect(drive(up)).toBeGreaterThan(8);
+  });
+});
+
+describe('a car set down', () => {
+  it('further down than the road is, it stands on the road, not under the ground', () => {
+    const bank: Place = {
+      floor: (_x, _z, up) => (up >= 6 ? 6 : null),
+      walls: () => undefined,
+      posts: () => undefined,
+    };
+    const car = new ToyCar({ half: 2, wide: 0.9, axle: 1.2 });
+    car.put(bank, 0, 0, 1, 0);
+    expect(car.y).toBeCloseTo(6, 1);
+  });
+});
+
+describe('a car between the camera and the player', () => {
+  it('fades away with its lamps: none of them hangs in the air without it', () => {
+    const lit = (at: { x: number; z: number }) => {
+      const l = new VehicleLights();
+      l.night = 1;
+      // Looked at from the west, eight metres behind.
+      l.past = { eye: { x: -8, z: 0 }, x: 0, y: 0, z: 0, clear: 2.5 };
+      l.begin();
+      l.add({ ...at, y: 0, heading: 0, pitch: 0 }, 2, 2, 0.6, 0.7);
+      return l.count;
+    };
+    // In the way, and half a metre beside it: its outer lamp is over a metre from the line of sight.
+    expect(lit({ x: -5.5, z: 0 })).toBe(0);
+    expect(lit({ x: -5.5, z: 0.5 })).toBe(0);
+    // Their own car, one that passes, one behind the camera, and one on the road below.
+    expect(lit({ x: 0, z: 0 })).toBe(4);
+    expect(lit({ x: -5.5, z: 3 })).toBe(4);
+    expect(lit({ x: -14, z: 0 })).toBe(4);
+  });
 });

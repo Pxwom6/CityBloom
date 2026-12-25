@@ -1,3 +1,4 @@
+import { roadAt } from '../../client/roadAt';
 import type { ClientWorld } from '../../client/world';
 import { ZONED_DEFS } from '../../data/buildings';
 import { CIVIC } from '../../data/civic';
@@ -103,8 +104,8 @@ export class CityMap {
     ROAD_TYPES[this.world.netState.segments.get(id)!.type].access &&
     !this.world.deck(id);
 
-  on(x: number, z: number, within = 60): On | null {
-    return this.world.net.nearestSegment({ x, z }, within, this.drivable);
+  on(x: number, z: number, within = 60, y?: number): On | null {
+    return roadAt(this.world, { x, y, z }, within, this.drivable);
   }
 
   /** What one stands on at a spot, as it is drawn: a road, the pavement beside it, or the land. */
@@ -313,8 +314,8 @@ export class CityMap {
   }
 
   /** The best way from a spot to a stop, as somebody facing `heading` would drive it. Null: there is none. */
-  route(from: { x: number; z: number; heading?: number }, to: Stop): Route | null {
-    const on = this.on(from.x, from.z);
+  route(from: { x: number; y?: number; z: number; heading?: number }, to: Stop): Route | null {
+    const on = this.on(from.x, from.z, 60, from.y);
     if (!on || !this.drivable(to.seg)) return null;
     const heading = from.heading ?? null;
     const legs = this.legs(on, to, heading);

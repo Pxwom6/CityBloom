@@ -252,7 +252,7 @@ export class OwnCar {
     }
     this.fit?.show(b, dt, still);
     b.blue = !!this.fit?.lit;
-    Object.assign(this.stranger, { x: b.x, z: b.z, heading: b.heading, blue: b.blue });
+    Object.assign(this.stranger, { x: b.x, y: b.y, z: b.z, heading: b.heading, blue: b.blue });
   }
 
   /** Its lamps after dark, and what they light of the road in front. */

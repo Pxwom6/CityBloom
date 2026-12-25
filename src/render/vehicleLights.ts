@@ -6,12 +6,53 @@ import {
   MeshLambertMaterial,
   Points,
   ShaderMaterial,
-  Vector4,
 } from 'three';
 import type { ModelData } from './assets/builder';
 
 /** Most points of light at once: four a vehicle. */
 const MAX = 4096;
+
+/** Down in the street: from where (`eye`) who is looked at, and so far round them (m) nothing fades. */
+export interface Sight {
+  eye: { x: number; z: number };
+  x: number;
+  y: number;
+  z: number;
+  clear: number;
+}
+
+/** Half how wide a car is, to that sum (m). */
+const WIDE = 0.75;
+
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How much of a vehicle is drawn, 0 to 1: one between the camera and the player fades, and its lamps with it. The same
+ * sum as the paint's (`street/seeThrough.ts`), or lamps would hang in the air without their car. `half`: how long it is.
+ */
+export function wholeIn(
+  s: Sight,
+  v: { x: number; y: number; z: number; heading: number },
+  half: number,
+): number {
+  if (Math.abs(v.y - s.y) > 3) return 1;
+  const far = Math.max(0.01, Math.hypot(s.x - s.eye.x, s.z - s.eye.z));
+  const [wx, wz] = [(s.x - s.eye.x) / far, (s.z - s.eye.z) / far];
+  const reach = Math.max(0, half - WIDE) / 2;
+  let whole = 1;
+  for (let k = -2; k <= 2; k++) {
+    const x = v.x + Math.cos(v.heading) * reach * k - s.eye.x;
+    const z = v.z + Math.sin(v.heading) * reach * k - s.eye.z;
+    const along = x * wx + z * wz;
+    const off = Math.abs(x * wz - z * wx) - 0.35 * Math.min(1, Math.max(0, along / far));
+    const between = smooth(-2, -1.2, along) * (1 - smooth(far - s.clear - 0.8, far - s.clear, along));
+    whole = Math.min(whole, Math.max(smooth(WIDE, WIDE + 0.3, off), 1 - between));
+  }
+  return whole;
+}
 
 /**
  * The lights of everything that moves, after dark: white in front, red behind. Cars, buses, trams,
@@ -28,11 +69,8 @@ export class VehicleLights {
   private pos = new Float32Array(MAX * 3);
   private col = new Float32Array(MAX * 3);
   private glow = { value: 0 };
-  /**
-   * Down in the street: who is looked at, and so far from them (m) a lamp counts as before them. Whatever stands between
-   * them and the camera fades (`street/seeThrough.ts`), and its lamps with it.
-   */
-  readonly past = { value: new Vector4(0, -1e4, 0, 1) };
+  /** Down in the street: who is looked at from where. Null: nobody. */
+  past: Sight | null = null;
 
   constructor() {
     const g = new BufferGeometry();
@@ -52,11 +90,10 @@ export class VehicleLights {
         depthWrite: false,
         blending: AdditiveBlending,
         vertexColors: true,
-        uniforms: { uScale: { value: 1 }, uPast: this.past },
+        uniforms: { uScale: { value: 1 } },
         vertexShader: /* glsl */ `
           varying vec3 vCol;
           uniform float uScale;
-          uniform vec4 uPast;
           void main() {
             vCol = color;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -64,15 +101,6 @@ export class VehicleLights {
             gl_PointSize = max(2.0, 0.9 * uScale / max(1.0, -mv.z));
             // (Down in the street a car may brush by the camera: its lamps don't fill the picture.)
             vCol *= smoothstep(1.0, 3.2, -mv.z);
-            if (abs(position.y - uPast.y) < 3.0) {
-              vec2 way = uPast.xz - cameraPosition.xz;
-              float far = max(length(way), 0.01);
-              way /= far;
-              vec2 q = position.xz - cameraPosition.xz;
-              float along = dot(q, way);
-              float off = abs(q.x * way.y - q.y * way.x);
-              vCol *= max(smoothstep(1.0, 1.4, off), smoothstep(far - uPast.w - 0.4, far - uPast.w, along));
-            }
           }`,
         fragmentShader: /* glsl */ `
           varying vec3 vCol;
@@ -112,7 +140,7 @@ export class VehicleLights {
     side: number,
     up: number,
   ): void {
-    const k = this.strength;
+    const k = this.strength && this.strength * (this.past ? wholeIn(this.past, v, Math.max(nose, tail)) : 1);
     if (k <= 0) return;
     const flat = Math.cos(v.pitch);
     const hx = Math.cos(v.heading);

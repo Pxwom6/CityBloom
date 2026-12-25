@@ -3517,13 +3517,16 @@ export class Sim {
     const eff = Math.min(1.25, this.fundingEff(d.dept));
     const mine = new Map<number, Float32Array>();
     stationCoverage(this, this.graph(), c, mine);
+    // (Half of the best it can do as it is funded: below half funding no building had half cover, and a
+    // station that answered everybody "covered" nobody.)
+    const half = Math.min(1, eff) / 2;
     let reach = 0;
     for (const b of this.state.buildings.values()) {
       if (b.state !== BState.Active) continue;
       const acc = this.buildingAccess(b);
       if (!acc) continue;
       const arr = mine.get(acc.seg);
-      if (arr && sampleAt(arr, acc.s, this.net.curve(acc.seg).length) >= 0.5) reach++;
+      if (half > 0 && arr && sampleAt(arr, acc.s, this.net.curve(acc.seg).length) >= half) reach++;
     }
     return {
       kind: svc.kind,

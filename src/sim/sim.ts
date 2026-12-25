@@ -1345,7 +1345,8 @@ export class Sim {
     return this.waterDistCache;
   }
 
-  markNetworkChanged(): void {
+  /** `putBack`: by an undo or a redo, which leaves the stops where it put them. */
+  markNetworkChanged(putBack = false): void {
     this.roadEdits++;
     this.costEdits++;
     this.graphCache = null;
@@ -1361,7 +1362,7 @@ export class Sim {
     this.servicesChanged();
     this.peakCache = null;
     this.transitChanged();
-    relocateStops(this);
+    relocateStops(this, putBack);
     this.blockOrderCache = null;
     // Civic buildings re-attach to whatever road now runs past their front.
     for (const c of this.state.civics.values()) {
@@ -2385,7 +2386,7 @@ export class Sim {
             net.removed[k].add(id);
           }
         }
-      this.markNetworkChanged();
+      this.markNetworkChanged(true);
       this.deckCache.clear();
     }
     // Units and training (M34) came back or went with their base.

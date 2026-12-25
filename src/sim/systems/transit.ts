@@ -108,8 +108,9 @@ function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
     const others = sim.net.segmentsAt(id).filter((x) => x !== at.seg);
     return others.length < 2 ? 0 : Math.max(...others.map((x) => sim.net.halfWidth(x))) + own;
   };
-  const from = taken(seg.a);
-  const to = curve.length - taken(seg.b);
+  // (Off a roundabout a short street may be all taken, and more: its end is as far as a stop can go.)
+  const from = Math.min(curve.length, taken(seg.a));
+  const to = Math.max(0, curve.length - taken(seg.b));
   // (Between two so near each other that there's no room, as far from both as it can be.)
   const s = from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at.s));
   if (Math.abs(s - at.s) < 0.5) return at;
@@ -158,14 +159,17 @@ export function removeStop(sim: Sim, id: number, dryRun: boolean, refundShare = 
   return ok(-refund, { info: { refund } });
 }
 
-/** After the road network changes, stops follow their road (tram stops, its track) or go if it's gone. */
-export function relocateStops(sim: Sim): boolean {
+/**
+ * After the road network changes, stops follow their road (tram stops, its track) or go if it's gone. `putBack`: an
+ * undo or a redo has just put them where they were, and there they stay, or it couldn't be taken back in its turn.
+ */
+export function relocateStops(sim: Sim, putBack = false): boolean {
   let changed = false;
   for (const st of [...sim.state.transit.stops.values()].sort((a, b) => a.id - b.id)) {
     const seg = sim.state.net.segments.get(st.seg);
     const stays = seg && (!st.tram || seg.tram) && sim.net.curve(st.seg).project({ x: st.x, z: st.z }).d < 1;
     const hit = stays ? st : snapToRoad(sim, st.x, st.z, !!st.tram);
-    const at = hit && clearOfJunctions(sim, hit, !!st.tram);
+    const at = hit && (putBack ? hit : clearOfJunctions(sim, hit, !!st.tram));
     if (at === st) continue;
     if (!at) sim.state.transit.stops.delete(st.id);
     else Object.assign(st, at);
@@ -252,10 +256,12 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
       reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
     }
     if (!reach.length) continue;
-    reach.sort((a, b) => a.t - b.t || a.id - b.id);
-    const list = byDepot.get(reach[0]!.id) ?? [];
-    list.push({ stop: st, depots: reach });
-    byDepot.set(reach[0]!.id, list);
+    // (Compared one by one, not taken from a sorted list: in an old challenge a time can be NaN, which has no place
+    // in one, and each browser would put it somewhere else.)
+    const first = reach.reduce((a, b) => (b.t < a.t ? b : a));
+    const list = byDepot.get(first.id) ?? [];
+    list.push({ stop: st, depots: reach.sort((a, b) => a.t - b.t || a.id - b.id) });
+    byDepot.set(first.id, list);
   }
   // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
   // built beside a stop took it off the line that called there. (The newest first: the old line stays as it was.)

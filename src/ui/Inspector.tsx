@@ -126,8 +126,8 @@ function BulldozeButton(props: {
   const game = useGame();
   const order = useOneOrder();
   const [asking, setAsking] = useState(false);
-  // It closes once the thing is gone, and says why where it stays: a guest whom the host hadn't let clear things
-  // away saw the card go, and the building stand.
+  // It closes once the thing is gone, and says why where it stays: the card went whatever the answer was. (In a room
+  // it is gone from sight at the press; where the room says no, the notice "Still there" comes with the reason.)
   const clear = () =>
     game.act({ type: 'bulldoze', target: props.target }).then((r) => {
       if (!r.ok) return void game.toast(r.reason, 'bad');

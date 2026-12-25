@@ -15,6 +15,7 @@ import { SEAT } from '../client/seatPart';
 import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
 import { comers, funOf, gladToPay } from '../sim/park/crowd';
+import { STAND_IN } from '../sim/ahead';
 import { coasterOf, gateOf, infoOf, nameOf, rectOf, frameOf, type ParkThing } from '../sim/park/plan';
 import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
@@ -72,6 +73,10 @@ export function ParkOptions() {
     const k = t.kind === 'coaster' ? `coaster:${t.look}` : t.kind;
     have.set(k, (have.get(k) ?? 0) + 1);
   }
+  // The newest coaster there is: what was just built is what one wants to try.
+  const newest = [...game.world.park.things.values()]
+    .filter((t) => t.kind === 'coaster' && t.id < STAND_IN)
+    .reduce<ParkThing | null>((a, t) => (a && a.id > t.id ? a : t), null);
   return (
     <div class="subbar panel park-row" data-testid="park-options">
       <button
@@ -129,6 +134,19 @@ export function ParkOptions() {
         </>
       ) : (
         [
+          tab === 'coasters' && newest && (
+            <button
+              key="ride"
+              class="park-card park-ride-now"
+              data-testid="park-ride-now"
+              aria-label={`Ride ${coasterName(newest.called ?? [0, 0])}`}
+              onPointerEnter={() => void SEAT.load()}
+              onClick={() => void game.rideCoaster(newest.id)}
+            >
+              <ParkFace of={`coaster:${newest.look ?? 'noodle'}`} />
+              <span>Ride it!</span>
+            </button>
+          ),
           tab === 'coasters' && (
             <button
               key="draw"

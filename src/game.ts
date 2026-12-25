@@ -4411,6 +4411,7 @@ export class Game {
     // (Nor in a room, once it is all there: its windows have a view of their own.)
     if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
     if (this.street) return this.street.fps;
+    if (this.seat?.fps) return this.seat.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4515,6 +4516,7 @@ export class Game {
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.frameSamples && interval > 0) this.frameSamples.push(interval, work);
     this.street?.timed(interval, work);
+    this.seat?.timed(interval, work);
   }
 }
 

@@ -273,6 +273,9 @@
   white-space: nowrap;
 }
 /* The best of all of them: into the front seat. */
+.park-card.park-ride-now {
+  background: #ffd257;
+}
 .btn.park-ride {
   width: 100%;
   min-height: 48px;

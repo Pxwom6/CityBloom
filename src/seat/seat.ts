@@ -10,10 +10,12 @@ import { coasterName } from '../data/park';
 import { COASTER_LOOKS } from '../models/park/looks';
 import type { CameraController } from '../render/camera';
 import { byLamps, carMatrix, FRONT, ParkTrain } from '../render/parkTrain';
+import { STAND_IN } from '../sim/ahead';
 import { along, placeAt, spotAt, type Ride, type Track } from '../sim/park/track';
 import { coasterOf, frameOf, toWorld, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
 import { Glide } from '../street/glide';
+import { Pace, THIRTY } from '../street/pace';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';
@@ -28,6 +30,9 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 const SHADE = { phone: 45, else: 170 };
 /** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
 const PHOTO = { ahead: 3, up: 2.5, side: 2.7, fov: 47 };
+
+/** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
+let lastGear = 0;
 
 export type SeatPhase = 'in' | 'sit' | 'on' | 'home' | 'out';
 
@@ -79,6 +84,8 @@ export class ParkSeat {
   private readonly level = new Level();
   private readonly high: number;
   private glide: Glide | null = null;
+  /** How fine a phone's picture may be to come on time; the street keeps its own (null then, and on a computer). */
+  private readonly pace: Pace | null;
   private readonly home: { pose: CameraController['goal']; camera: PerspectiveCamera };
   private readonly before: CameraController['eye'];
   private readonly speedWas: Speed;
@@ -129,13 +136,19 @@ export class ParkSeat {
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.before = c.eye;
     this.speedWas = game.speed;
+    const phone = game.settings.quality === 'phone';
+    this.pace =
+      phone && !game.street
+        ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0)
+        : null;
     // (Down in the street already: the city is drawn for somebody in it.)
     if (!game.street) {
       r.setStreet({
-        ...{ slice: 3, haze: 0.5, shadows: game.settings.quality === 'phone' ? SHADE.phone : SHADE.else },
+        ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
       });
       if (game.speed > 1 && !game.net) game.setSpeed(1);
     }
+    this.shift();
     this.place(0);
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : TIMES.in, true);
     c.eye = this.eye;
@@ -153,6 +166,25 @@ export class ParkSeat {
       if (passed(track, placeAt(track, ride, t - 0.1) + LEAD, placeAt(track, ride, t) + LEAD, moments.photo))
         return t;
     return 0;
+  }
+
+  /** The most frames a second worth drawing here (0: nothing of its own to say). */
+  get fps(): number {
+    return this.pace?.now.fps ?? 0;
+  }
+
+  /** A frame took so long: the picture is made to fit (`Pace`). */
+  timed(gap: number, work: number): void {
+    if (!this.riding || !this.pace?.note(gap, work)) return;
+    lastGear = this.pace.gear;
+    this.shift();
+  }
+  private shift(): void {
+    if (!this.pace) return;
+    const { sharp, shade } = this.pace.now;
+    const { renderer, settings } = this.game;
+    renderer.sharpness(sharp);
+    renderer.setShadows(shade || settings.shadows);
   }
 
   /** Is it the ride, or the way there and back? */
@@ -463,6 +495,7 @@ export class ParkSeat {
     Object.assign(c.current, home.pose);
     if (!game.street) {
       r.setStreet(null);
+      if (this.pace) r.setShadows(game.settings.shadows);
       if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
     }
     r.life.park.ridden = null;
@@ -479,5 +512,6 @@ const where = (t: ParkThing): string => JSON.stringify([t.u, t.v, t.turn, t.y, t
 /** May the player sit down in it: is it there, a coaster, and one that runs all the way round? */
 export const canRide = (game: Game, id: number): boolean => {
   const t = game.world.park?.things.get(id);
-  return !!t && t.kind === 'coaster' && !!t.ring && !coasterOf(t.ring).ride.stops;
+  // (One that is only on its way to the room gets its own number in a moment: then.)
+  return !!t && t.id < STAND_IN && t.kind === 'coaster' && !!t.ring && !coasterOf(t.ring).ride.stops;
 };

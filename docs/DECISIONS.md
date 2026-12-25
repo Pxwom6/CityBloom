@@ -4287,3 +4287,19 @@ Each fault is in `docs/plans/swarm-finds/`.
   (`latestToShare`): shared from there its score was lost unasked. The pause menu still shares it, and asks first. A
   try that is over may be picked: its run is kept.
 - *A city that starts to wait after its page has gone away is saved then*, as it is when the page goes.
+
+**Roads, drawn by hand**
+
+- *Between two roads that slant, the kerbs run on along both to where they meet, and turn there with a radius of 4 m*:
+  straight from road end to road end the junction lay over the lots the sim gives out, which keep only to the roads'
+  own strips.
+- *A square crossroads, and the point between two roads of a kind that meet sharply, keep the cut corner they had*:
+  there the pavements' backs meet at the roads' ends already, and a rounder kerb would come under the cars that turn
+  there.
+- *Each half of a corner is paved like the road it is on*: at a level crossing or a dirt road, the first road round
+  used to decide for both.
+- *A road that only runs on at its other end needs room for one crossing, not two*: free-hand roads come in pieces of
+  about 50 m.
+- *Where a short road's kerbs end is one sum, asked by the drawing and by the people walking* (`stopsAt`, `standBack`
+  in src/render/roadShape.ts): between two slanting junctions close together the kerbs end past the road's middle, and
+  people used to turn at the middle, in the carriageway.

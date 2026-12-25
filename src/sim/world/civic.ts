@@ -294,6 +294,12 @@ function openWater(sim: Sim, at: Vec2): boolean {
 /** On Lakelands, River Valley and Highlands: looking for a deeper lake there would never end. */
 const NO_DEEP_WATER = 'No water on this map is deep enough for ships: they need the sea';
 
+/** Why a harbour (or a coastal gun) can't stand where more of it than its quay would be in the water. */
+const quayOnLand = (sim: Sim, def: CivicDef): string =>
+  def.waterfront !== 'shore' && !sim.hasDeepWater()
+    ? NO_DEEP_WATER
+    : `Only its back edge goes in the water: lay its road about ${Math.round(def.d / 10) * 10} m back from the shore`;
+
 /** Why a pier's back has no water for a boat (City Life), in plain words. */
 function noBerth(sim: Sim, c: { x: number; z: number; angle: number; side: 1 | -1; def: string }): string {
   const { to, step } = WATERFRONT.pier;
@@ -432,7 +438,7 @@ export function checkPlacement(
     const h = sim.terrain.heightAt(p.x, p.z);
     if (quay && p.v === quay) continue;
     if ((pier || bank) && h < SHORE_HEIGHT) continue;
-    if (h < SHORE_HEIGHT) return { ...res, reason: "Can't build on water" };
+    if (h < SHORE_HEIGHT) return { ...res, reason: quay ? quayOnLand(sim, def) : "Can't build on water" };
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }

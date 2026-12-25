@@ -14,6 +14,7 @@ import { MILESTONES } from '../src/data/progression';
 import { LOOKS, STICKERS, STICKER_FACTS, STICKER_PAGES } from '../src/data/stickers';
 import { BEACH, WATER_DEFS } from '../src/data/waterLife';
 import { ALL_PRESETS, MAP_PRESETS } from '../src/data/world';
+import { CityLife, type LifeMeta } from '../src/client/cityLife';
 import { cleanFollowed, diaryText, personOf, residentsOf } from '../src/client/people';
 import { masthead, type Issue } from '../src/client/paper';
 import { composeIssue, rankNews, writeIssue, writeStory } from '../src/client/paperDesk';
@@ -49,6 +50,31 @@ describe('City Life’s flags', () => {
     expect(lifePanels().map((p) => p.id)).toEqual(
       LIFE_PANELS.filter((p) => CITY_LIFE[p.feature]).map((p) => p.id),
     );
+  });
+
+  it('a fault in one of them is no reason for the city not to be saved', () => {
+    class Part {
+      begin(): void {}
+    }
+    const kinds = {
+      People: class extends Part {
+        save(): void {
+          throw new Error('a diary gone wrong');
+        }
+      },
+      Paper: class extends Part {
+        save(meta: LifeMeta): void {
+          meta.life = { ...meta.life, paper: 'the month in hand' };
+        }
+      },
+      StickerBook: Part,
+    };
+    const life = new CityLife({ world: { stats: { tick: 0 } } } as never);
+    life.bring(kinds as never);
+    life.begin(null);
+    const meta: LifeMeta = {};
+    life.save(meta);
+    expect(meta).toEqual({ life: { paper: 'the month in hand' } });
   });
 
   it('the panels’ colours are dark enough for white words', () => {

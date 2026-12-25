@@ -178,7 +178,10 @@ export class ToyCar {
     this.guide = null;
     this.from.x = x;
     this.from.z = z;
-    this.y = place.floor(x, z, up) ?? 0;
+    // (Nothing there so low: the first there is further up. Never under the ground.)
+    let y = place.floor(x, z, up);
+    for (let more = 2; y === null && more <= 64; more *= 2) y = place.floor(x, z, up + more);
+    this.y = y ?? 0;
     this.settle(place, 1);
   }
 

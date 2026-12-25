@@ -688,6 +688,8 @@ export class Street implements StreetHost {
     const { half, wide } = car.body.size;
     let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
     let heading = this.view.yaw;
+    // (A road down in a dip or up on a bank is not as high as they are.)
+    let high = walker.y + 2.5;
     if (road) {
       const curve = net.curve(road.seg);
       const type = ROAD_TYPES[netState.segments.get(road.seg)!.type];
@@ -708,16 +710,17 @@ export class Street implements StreetHost {
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         const way = netState.segments.get(road.seg)!.oneway || side;
         heading = Math.atan2(t.z * way, t.x * way);
-        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         const nose = half + 0.4;
         const front = { x: at.x + Math.cos(heading) * nose, z: at.z + Math.sin(heading) * nose };
-        const y = walker.y;
+        const y = game.world.roadHeight(road.seg, s, at.x, at.z);
+        high = y + 1.5;
+        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         around.gather(place, front.x, front.z, 5, y + 0.5, y + 1.4);
         if (around.clearance(front.x, front.z, 5) > wide + 0.18) break;
       }
     }
     place.look(at.x, at.z);
-    car.body.put(place, at.x, at.z, walker.y + 4, heading);
+    car.body.put(place, at.x, at.z, high, heading);
     car.drop = 0;
     car.settle(place);
     car.show(0, true);

@@ -792,7 +792,8 @@ export class Jobs implements StreetPart {
       if (this.host.car === car) return true;
       this.puffOff({ x, y, z });
       const way = this.host.game.world.net.curve(on.seg).tangentAt(at.s);
-      b.put(this.host.place, at.x, at.z, y + 1.5, Math.atan2(way.z * side, way.x * side));
+      const high = this.host.game.world.roadHeight(on.seg, at.s, at.x, at.z);
+      b.put(this.host.place, at.x, at.z, high + 1.5, Math.atan2(way.z * side, way.x * side));
       Object.assign(car.stranger, { x: b.x, z: b.z, heading: b.heading, y: b.y });
       this.puffOff({ x: b.x, y: b.y, z: b.z });
       return false;

@@ -363,3 +363,16 @@ describe('a flyover and the street under it', () => {
     expect(drive(up)).toBeGreaterThan(8);
   });
 });
+
+describe('a car set down', () => {
+  it('further down than the road is, it stands on the road, not under the ground', () => {
+    const bank: Place = {
+      floor: (_x, _z, up) => (up >= 6 ? 6 : null),
+      walls: () => undefined,
+      posts: () => undefined,
+    };
+    const car = new ToyCar({ half: 2, wide: 0.9, axle: 1.2 });
+    car.put(bank, 0, 0, 1, 0);
+    expect(car.y).toBeCloseTo(6, 1);
+  });
+});

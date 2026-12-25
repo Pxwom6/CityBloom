@@ -316,7 +316,7 @@ ${GRADE_GLSL}`,
       const dir = start ? tan : v2(-tan.x, -tan.z);
       approaches.push({ p, dir, out: it.dir, style: it.style, seg: it.sid });
     }
-    return { trims, approaches, ...this.junctionPaint(approaches, trims) };
+    return { trims, approaches, ...this.junctionPaint(nodeId, approaches, trims) };
   }
 
   /**
@@ -325,6 +325,7 @@ ${GRADE_GLSL}`,
    * Elsewhere a side road narrower than the road it joins gets a give-way line.
    */
   private junctionPaint(
+    nodeId: number,
     approaches: Approach[],
     trims: Map<number, number>,
   ): { zebra: Set<number>; giveWay: Set<number> } {
@@ -343,9 +344,12 @@ ${GRADE_GLSL}`,
     for (const a of roads) {
       const id = a.seg!;
       if (busy) {
-        // Only where the road is long enough to hold a crossing at both ends.
-        if (net.curve(id).length - 2 * (trims.get(id) ?? 0) >= 2 * (ZEBRA.stop + 2) && !this.world.deck(id))
-          zebra.add(id);
+        // Only where the road is long enough to hold a crossing, and one at its other end where it doesn't just
+        // run on there, as one drawn by hand does every fifty metres.
+        const s = net.segment(id);
+        const other = this.standBack(s.a === nodeId ? s.b : s.a).get(id);
+        const room = net.curve(id).length - (trims.get(id) ?? 0) - (other ?? 0);
+        if (room >= (other === undefined ? 1 : 2) * (ZEBRA.stop + 2) && !this.world.deck(id)) zebra.add(id);
       } else if (a.style.asphaltHalf < widest) giveWay.add(id);
     }
     return { zebra, giveWay };

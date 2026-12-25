@@ -249,6 +249,32 @@ describe('the corners of a slanting junction', () => {
   });
 });
 
+describe('the crossings of a slanting junction', () => {
+  it('are painted on every road that has room for one, in however many pieces it was drawn', () => {
+    const paint = coloured(new Color('#f4f2ea'));
+    for (const [first, crossed] of [
+      [45, true],
+      [22, false],
+    ] as const) {
+      const { sim, at } = city();
+      road(sim, [at(0, 0), at(300, 0)], 'avenue');
+      // A road drawn by hand comes in pieces that run on into one another.
+      const end = (d: number) => at(150 + d * Math.cos(0.9), d * Math.sin(0.9));
+      road(sim, [end(0), end(first)]);
+      road(sim, [end(first), end(140)]);
+      const drawn = new Drawn(new RoadRenderer(worldOf(sim)).group, (n) => n.startsWith('regional'));
+      const stripes = [];
+      for (let d = 12; d < 40; d += 0.2)
+        for (let o = -3; o <= 3; o += 0.2) {
+          const p = end(d);
+          const [x, z] = [p.x - Math.sin(0.9) * o, p.z + Math.cos(0.9) * o];
+          if (drawn.over(x, z, paint).length) stripes.push(d);
+        }
+      expect(stripes.length > 100).toBe(crossed);
+    }
+  });
+});
+
 describe('the pavement of an avenue', () => {
   const { sim, at } = city();
   road(sim, [at(0, 0), at(300, 0)], 'avenue');

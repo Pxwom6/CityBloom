@@ -106,7 +106,7 @@ export class Riders {
         // (One place for the names of all of them, over the first car: in it they sit too close for a name each.)
         shown.root.updateMatrixWorld();
         const over = new Vector3(...spotAt(track, along(track, s + LEAD)).at);
-        over.y += 2.1;
+        over.y += 3.3;
         shown.root.localToWorld(over);
         list.forEach((o, nth) => this.where.set(o.id, { at: over, nth }));
       }

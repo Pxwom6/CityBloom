@@ -66,9 +66,20 @@ export class RegionView {
       }
       el.style.display = '';
       el.textContent = neighbourLabel(a.arrow, nb);
-      el.style.transform = `translate(${((this.v.x + 1) / 2) * rect.width}px, ${((1 - this.v.y) / 2) * rect.height}px) translate(-50%, -50%)`;
+      const x = keptInside(((this.v.x + 1) / 2) * rect.width, el.offsetWidth, rect.width);
+      const y = keptInside(((1 - this.v.y) / 2) * rect.height, el.offsetHeight, rect.height);
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
     });
   }
+}
+
+/**
+ * The middle of a label `size` long on a screen `room` long, moved in from the edge so that all of it can be read:
+ * what stands at the map's edge is mostly at the screen's too ("…muter suburb · 27k" was all a phone showed).
+ */
+export function keptInside(middle: number, size: number, room: number): number {
+  const half = size / 2 + 6;
+  return half * 2 >= room ? room / 2 : Math.min(room - half, Math.max(half, middle));
 }
 
 /**

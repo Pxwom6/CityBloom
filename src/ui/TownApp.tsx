@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { Apart } from './Apart';
 import { DebugPanel } from './DebugPanel';
-import { GameContext } from './hooks';
+import { GameContext, useGame } from './hooks';
 import { TopBar } from './TopBar';
 import { HeldTip } from './choice';
 import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
@@ -34,6 +34,8 @@ import { goTo } from '../client/goTo';
 import { SEAT } from '../client/seatPart';
 import { STREET } from '../client/streetPart';
 import { MATES } from '../client/streetMates';
+import { WalkDown } from './WalkDown';
+import { newsDue } from '../client/news';
 
 const RoomPanel = piece(
   SCREENS,
@@ -117,6 +119,32 @@ function useWhether(game: Game, is: (g: Game) => boolean): boolean {
   return on;
 }
 
+/** A lesson that goes on down in the street (Learn's "Down in the street"): its card, under the buttons at the top. */
+function StreetLesson() {
+  const game = useGameUpdates(300);
+  const s = game.street;
+  if (!game.tutorial?.lesson || !s || s.phase !== 'on' || s.indoors.away) return null;
+  return (
+    <div class="street-lesson">
+      <TutorialCard />
+    </div>
+  );
+}
+
+/** What's new, once, at a quiet moment: twice in a row nothing else going on (`src/client/news.ts`). */
+function TellNews() {
+  const game = useGame();
+  useEffect(() => {
+    let calm = 0;
+    const timer = setInterval(() => {
+      calm = newsDue(game) ? calm + 1 : 0;
+      if (calm > 1) game.openScreen('news');
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [game]);
+  return null;
+}
+
 /** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
 export function TownApp({ game }: { game: Game }) {
   const photo = useWhether(game, (g) => !!g.photo);
@@ -151,6 +179,7 @@ export function TownApp({ game }: { game: Game }) {
         <Apart>
           <STREET.here.StreetView />
           <Friends down />
+          <StreetLesson />
           {/* (A room, from one of its doors.) */}
           <Shell />
           <StoppedCard />
@@ -176,6 +205,8 @@ export function TownApp({ game }: { game: Game }) {
         {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
         {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
         <RunViewerBar />
+        {isPhone() && <WalkDown />}
+        <TellNews />
         <ToolHintLabel />
         <ToolQuestionCard />
         <HeldTip />

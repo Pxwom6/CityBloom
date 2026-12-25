@@ -327,6 +327,8 @@ export type Screen =
   | 'builder'
   /** Inside a building (docs/plans/inside.md). */
   | 'inside'
+  /** What's new, once after an update (`src/client/news.ts`). */
+  | 'news'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
 
@@ -404,6 +406,8 @@ const AFTER_ALL: Partial<Record<Command['type'], string>> = {
 /** Main-thread game glue: owns the client, mirror and renderer; the UI and tools talk to this. */
 export class Game {
   speed: Speed = 1;
+  /** A saved city stands still as it opens, and nobody has set it going or stopped it by hand since: it wakes for whoever goes down into it. */
+  openedStill = false;
   perf: WorkerPerf = { tickMsAvg: 0, tickMsMax: 0, ticksPerSecond: 0, droppedTicks: 0 };
   fps = 0;
   frameMs = 0;
@@ -2447,6 +2451,8 @@ export class Game {
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
     }
     this.renderer.ghost.showSelection(rect);
+    // (What is told about a card comes with it, not two seconds later.)
+    if (!!was !== !!sel) this.checkGuidance();
     // (A building that grew while it is inspected is selected again: nothing opened or closed.)
     if (was?.kind === sel?.kind && was?.id === sel?.id) this.notify();
     else this.drawNow();
@@ -4070,6 +4076,7 @@ export class Game {
       return;
     }
     this.speed = speed;
+    if (speed > 0) this.openedStill = false;
     if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
   }

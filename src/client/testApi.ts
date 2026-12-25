@@ -2091,7 +2091,10 @@ export function installTestApi(game: Game): TestApi {
           h = Math.imul(h ^ b, 0x01000193);
       return (h >>> 0).toString(16).padStart(8, '0');
     },
-    setSpeed: (s) => game.setSpeed(s),
+    setSpeed: (s) => {
+      game.openedStill = false;
+      game.setSpeed(s);
+    },
     getPerf: () => ({
       tickMsAvg: game.perf.tickMsAvg,
       tickMsMax: game.perf.tickMsMax,

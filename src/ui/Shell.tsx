@@ -2,7 +2,7 @@ import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Screen } from '../game';
 import { useGame, useGameUpdates } from './hooks';
-import { IconBook, IconBuild, IconChat, IconHouse, IconTerrain, IconTrophy } from './icons';
+import { IconBook, IconBuild, IconChat, IconHouse, IconTerrain, IconTrophy, IconWalk } from './icons';
 import { OnItsWay, useLater } from './Later';
 import { BigCityCard, useSlots } from './menus/common';
 import { LoadScreen, SaveScreen } from './menus/Saves';
@@ -46,6 +46,7 @@ const LATER_SCREENS: Partial<
   report: { title: 'Report a problem', tint: 'red', size: 's', icon: IconBug, of: (s) => s.ReportScreen },
   submit: { title: 'Send it in', tint: 'green', icon: IconChat, of: (s) => s.SubmitScreen },
   learn: { title: 'Learn', tint: 'green', size: 'l', icon: IconBook, of: (s) => s.LearnScreen },
+  news: { title: 'What’s new', tint: 'orange', size: 'l', icon: IconWalk, of: (s) => s.NewsScreen },
   match: {
     title: 'Quick match',
     tint: 'violet',

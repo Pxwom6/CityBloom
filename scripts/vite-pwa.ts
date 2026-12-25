@@ -38,6 +38,8 @@ export const EXTRAS = [
   /^scenarios\//,
   /^lessons\//,
   /^workshop\//,
+  // The pictures of what's new: for whoever had the game before it, once.
+  /^news\//,
   /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
   // The builder, with every piece of the kit: somebody who never opens it never needs it.
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,

@@ -1,3 +1,4 @@
+import { LANDS_WEEK } from '../data/challenges';
 import { CIVIC, type CivicCategory, type CivicDef } from '../data/civic';
 import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
@@ -353,7 +354,17 @@ export class PlaceTool implements Tool {
     const s = Math.max(def.w / 2, Math.min(curve.length - def.w / 2, hit.s));
     const beside = (at: 1 | -1) => roadsidePose(net, hit.seg, curve.length > def.w ? s : hit.s, at, def.d);
     this.pose =
-      (def.bank && this.bankPose(hit, def.d, [beside(side), beside(-side as 1 | -1)])) || beside(side);
+      (def.bank && !this.oldBanks && this.bankPose(hit, def.d, [beside(side), beside(-side as 1 | -1)])) ||
+      beside(side);
+  }
+
+  /**
+   * A weekly challenge from before week 56 still wants all of a river pump on dry land (`checkPlacement`), as its
+   * runs were played: turned to the water there, it could not be built beside a street along the shore at all.
+   */
+  private get oldBanks(): boolean {
+    const sc = this.game.world.stats.scenario;
+    return sc?.status === 'playing' && (sc.challenge?.week ?? LANDS_WEEK) < LANDS_WEEK;
   }
 
   /**

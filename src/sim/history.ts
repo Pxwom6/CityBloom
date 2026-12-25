@@ -288,6 +288,11 @@ export interface Edit {
   stroke?: number;
   /** The next id when it was last done or undone: what has that one or a later one was built since (`groundTaken`). */
   since?: number;
+  /**
+   * Roads and civic buildings with older ids that other players have put on the ground since all the same: widened,
+   * moved, or brought back by an undo or a redo of their own.
+   */
+  back?: number[];
 }
 
 /** One player's undo and redo stacks (newest last). */

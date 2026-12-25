@@ -65,6 +65,7 @@ import {
   capture,
   diff,
   merge,
+  type Change,
   type PlayerHistory,
   type Scope,
   type Edit,
@@ -2268,27 +2269,32 @@ export class Sim {
       });
       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
     }
-    this.builtFrom(h.undo[h.undo.length - 1]!);
+    this.builtFrom(h.undo[h.undo.length - 1]!, 'a');
     h.redo = [];
   }
 
-  /** The civic buildings other players have moved since an edit was made (a move gives no new id). */
-  private movedSince(edit: Edit): Set<number> {
-    const out = new Set<number>();
-    for (const [player, h] of this.histories)
-      if (player !== this.actor)
-        for (const e of h.undo)
-          if (e.tick >= edit.tick)
-            for (const ch of e.changes) if (ch.c === 'civics' && ch.f === 'x') out.add(ch.id!);
-    return out;
-  }
-
-  /** This edit is of now: what is built from here on is new to it, as it is to every edit whose ids are given back. */
-  private builtFrom(edit: Edit): void {
+  /**
+   * This edit has just been done (`side` a) or undone (b): what is built from here on is new to it, as it is to every
+   * edit whose ids are given back. What it has put on the ground is new to the other players' edits, by name where the
+   * id is an old one: a road or a building brought back, a road made wider, a building moved.
+   */
+  private builtFrom(edit: Edit, side: 'a' | 'b'): void {
     const { nextId } = this.state;
     edit.since = nextId;
-    for (const h of this.histories.values())
-      for (const e of [...h.undo, ...h.redo]) if ((e.since ?? 0) > nextId) e.since = nextId;
+    delete edit.back;
+    const comes = (ch: Change) =>
+      ch.f === undefined
+        ? (ch.c === 'segments' || ch.c === 'civics') && ch[side] !== null
+        : (ch.c === 'segments' && ch.f === 'type') ||
+          (ch.c === 'civics' && (ch.f === 'x' || ch.f === 'z' || ch.f === 'angle'));
+    const ids = edit.changes.filter(comes).map((ch) => ch.id!);
+    for (const [player, h] of this.histories)
+      for (const e of [...h.undo, ...h.redo]) {
+        if (e.since === undefined) continue;
+        if (e.since > nextId) e.since = nextId;
+        const old = player === this.actor ? [] : ids.filter((id) => id < e.since!);
+        if (old.length) e.back = [...new Set([...(e.back ?? []), ...old])];
+      }
   }
 
   private undoRedo(dir: 'undo' | 'redo', dryRun: boolean): CommandResult {
@@ -2307,8 +2313,7 @@ export class Sim {
     // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule), and
     // nothing comes back on top of what a friend has built since.
     const held =
-      atomUndoRefusal(this, edit, dir) ??
-      (lifeForbids(this) ? null : groundTaken(this, edit, dir, this.movedSince(edit)));
+      atomUndoRefusal(this, edit, dir) ?? (lifeForbids(this) ? null : groundTaken(this, edit, dir));
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
     const out = lifeForbids(this) ? null : underway(this);
@@ -2331,7 +2336,7 @@ export class Sim {
           this.vehiclesDirty = true;
         }
     this.afterEdit(r.touched);
-    this.builtFrom(edit);
+    this.builtFrom(edit, dir === 'undo' ? 'b' : 'a');
     if (out) driveOnAsBuilt(this, out);
     return ok(cost, { info: { label: edit.label } });
   }

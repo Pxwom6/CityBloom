@@ -19,13 +19,7 @@ const APART = 1 / DMath.sin((ROAD_RULES.minAngleDeg * Math.PI) / 180);
  * beside an avenue since narrowed, or built the city's one stadium elsewhere. (Homes on lots that were there are
  * `applyEdit`'s own to find.)
  */
-export function groundTaken(
-  sim: Sim,
-  edit: Edit,
-  dir: 'undo' | 'redo',
-  /** Civic buildings friends have moved since. */
-  moved: ReadonlySet<number>,
-): string | null {
+export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string | null {
   const s = sim.state;
   const segments = outcome(s.net.segments, edit, dir, 'segments');
   const civics = outcome(s.civics, edit, dir, 'civics');
@@ -49,7 +43,9 @@ export function groundTaken(
 
   // Only what is new is asked about: a road may run across a building's grounds that were there before it.
   const first = edit.since ?? Infinity;
-  const built = others.filter((c) => c.id >= first || moved.has(c.id));
+  const returned = new Set(edit.back);
+  const fresh = (id: number) => id >= first || returned.has(id);
+  const built = others.filter((c) => fresh(c.id));
 
   // What comes back, and the roads built since around it, as a network of their own.
   const blocks = outcome(s.net.blocks, edit, dir, 'blocks');
@@ -74,8 +70,13 @@ export function groundTaken(
   }
   const since = new Set<number>();
   for (const box of boxes)
-    for (const id of sim.net.segHash.query(box)) if (id >= first && !segments.has(id)) since.add(id);
-  for (const id of since) add(s.net.segments.get(id)!);
+    for (const id of sim.net.segHash.query(box)) if (fresh(id) && !segments.has(id)) since.add(id);
+  for (const id of since) {
+    const g = s.net.segments.get(id)!;
+    // It stands on a corner that goes: a street carried on from the junction this road made.
+    if (!corner(g.a) || !corner(g.b)) return BUILT;
+    add(g);
+  }
 
   /** Does a road's surface run over a building's site? */
   const covers = (seg: number, c: { x: number; z: number; angle: number; def: string }) => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
 import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
@@ -255,6 +256,27 @@ describe('a river pump in hand', () => {
     tool.pointerMove(mouse(shore - 160, c.z + 22));
     await settle();
     expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+  });
+
+  it('stays on the mouse’s side of the road in a weekly challenge that keeps the old rule', async () => {
+    // (Turned to the water there, it was refused on either side: "Can't build on water".)
+    const def = Array.from({ length: 6 }, (_, k) => challengeFor(50 + k)).find((d) => d.preset === 'river')!;
+    expect(def.week).toBeLessThan(LANDS_WEEK);
+    let shore = 0;
+    const { c, tool, seen, mouse, settle } = rig(
+      Sim.create(challengeOptions(def, 'Challenge town')),
+      (sim, c) => {
+        shore = c.x;
+        while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+        road(sim, [c, { x: shore - 14, z: c.z }], 'street');
+      },
+    );
+    tool.setDef('riverpump');
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 30, c.z + dz));
+      await settle();
+      expect(seen.hint?.tone, seen.hint?.text).toBe('ok');
+    }
   });
 });
 

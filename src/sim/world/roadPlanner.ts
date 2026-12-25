@@ -753,6 +753,16 @@ function planCut(
     if (deck) {
       // Across water: a bridge with ramps; the land either side is checked the old way (M6).
       const at = firstWet(curve, terrain);
+      // (Let go a little past the shore, it was told what a bridge needs. A piece of a longer road may end there.)
+      const drowned = [points[0]!, points[points.length - 1]!].some(
+        (q) => terrain.heightAt(q.x, q.z) < SHORE_HEIGHT,
+      );
+      if (drowned)
+        return fail(
+          plan,
+          'It ends in the water: stop at the shore, or go right across to the other side',
+          at,
+        );
       if (type === 'dirt') return fail(plan, "Dirt roads can't cross water: use a street or wider", at);
       if (deck.longestSpan > BRIDGE.maxSpan)
         return fail(plan, `Too far for a bridge (${BRIDGE.maxSpan} m at most)`, at);

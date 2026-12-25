@@ -88,7 +88,7 @@ try {
     await until((k) => window.__game.getPark().then((p) => p.things.length > k), n);
   };
   await put('coasters', coaster);
-  for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch((e) => console.log(r, String(e).slice(0, 120))); // prettier-ignore
+  for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
   await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
   await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
   if (args.includes('--winter'))
@@ -110,7 +110,7 @@ try {
   await page.waitForTimeout(800);
   await shot('card');
   await press('park-ride');
-  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'in'));
+  await until(() => window.__game.getPark().then((p) => !!p.seat));
   await page.waitForTimeout(700);
   await shot('way-in');
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'sit'));

@@ -65,10 +65,21 @@ and one crowd are easier to understand than three.
 
 ### The front seat and the best spot
 
-Tap the train, or *Ride it*: the camera sits down in the front row. Hold a finger anywhere and your arms go up. At the
-best spot the park's camera flashes, and a photo waits at the end. With "less movement" on (`src/render/calm.ts`) the
-camera follows beside the train and never rolls. With Step Inside, one can also walk in at the gate, queue and get on:
-the same camera, reached on foot (`CameraController.eye`).
+*Ride it!* on a coaster's card: the camera sits down in the front row (`src/seat`, a late part of its own, 9 kB gzipped).
+One big button puts both hands up, a finger anywhere else turns the head, *Get off* is always there (Escape and the browser's
+Back do the same). At the best spot the park's camera flashes, and the photo waits at the end with *Again!* and *Keep the
+photo*. On foot, the same button comes up by a coaster's station, in through the gate.
+
+- **It is the player's own train:** it takes the place of the park's while they ride, on a clock of its own. So it sets out
+  the moment they sit down, in a paused city and a shut park too, and nobody else in a shared city waits for it or sees it.
+- **A tap keeps the hands up, a hold only as long as it lasts:** whichever a thumb tries first is right. (*Hold anywhere* was
+  the plan; looking round needed that finger more.)
+- **The front car is empty but for them,** and the camera by the track takes them in what they wear in the street.
+- **Everybody shouts "Wheee!"** a moment before each drop, more of them the further it falls; the player too, with their
+  hands up. Nobody screams: they are having the time of their lives.
+- **With less movement asked for** the horizon stays level through bends and loops, the view turns softly, nothing trembles or
+  widens, and one is there and back at once, without the flight. With flashes softened the photo only glows.
+- **If a friend changes the coaster under them,** they are off it, with a word of why.
 
 ## 2. What it earns and costs
 
@@ -245,6 +256,13 @@ keeping what scored best without wobbling.
 - **A pulled coaster always runs when it is let go.** Four pulls in ten broke it at first, with a riddle in words of how to put it
   right. Now it takes the least off that makes it run again, or makes one dot of two that are together, or goes as far as it can.
 - **One more dot** is a card among the tricks of a stretch; dropping a dot on its neighbour loses it.
+- **On a small ring the moods part ways too.** From 50 to 70 m wide, Classic and Wild came out as the same tame coaster, scoring
+  under 3: there was no room for more. One that is no better than that is now tried 1.25 and 1.6 times as large, and kept if
+  it is clearly better: Wild then has a loop or a corkscrew and at least 5 points, Classic about 4.
+- **In a shared city all of it shows at the press** (`ahead.ts`, `foresee.ts`), as roads and buildings do: gate, field, paths,
+  rides and coasters are tried on a piece of the city, and taken back with a word if the room says no.
+- **The park is part of protocol 12 and save 35,** which had not gone out yet: raising them again would have told nobody
+  anything. Test builds of 12 from before it must not meet newer ones.
 - **Not made of what is planned above:** the two arrows for a metre taller or lower, and the camera that comes down beside a
   stretch.
 
@@ -293,11 +311,11 @@ Each step ends playable and is worth keeping by itself.
    can be put down whole. The models come as a late part (`src/late`), fetched when a city has a park or one is begun.)
 3. **Draw your own:** the line, the beads, the cards: made, except what is listed above. The one to try with real people early: does a new player get a
    coaster they like in two minutes, on their own phone, without being told?
-4. **The front seat:** the camera, sounds (the chain, the wheels, the wind, "wheee"), arms, the photo.
+4. **The front seat:** made: the camera, sounds (the chain, the wheels, the wind, "wheee"), arms, the photo; from the card
+   and from the street.
 5. **Queues and wobble people can see**, the paper's stories, festivals in the park, lights at night, a lesson in Learn.
 6. **On foot:** in at the gate, along the queue and into a seat, and beside a friend.
 
-**Weak spots to watch:** a ring 70 to 90 m wide scores about 3 in every mood, Wild too, so the card should say that a bigger one
-would be wilder; points are rounded off, as a train can't turn on one, so a star comes out as a
+**Weak spots to watch:** points are rounded off, as a train can't turn on one, so a star comes out as a
 pebble and a heart keeps only its bottom tip; a park on a slope (`ground` is checked, but nothing levels it yet: the plan
 is to let the legs do it, 8 m of difference at most); and three wild coasters side by side on a phone.

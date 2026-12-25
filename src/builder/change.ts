@@ -719,13 +719,15 @@ const taller = (u: Use, by: 1 | -1): Use | null => {
   return null;
 };
 
+/** What every storey has again. */
+const BAYS = new Set<Fit | null>(['bay', 'storey', 'sill', 'shutter']);
+
 /** What a storey's piece becomes in the storey above it: a door or a shop window turns into windows. */
 function above(u: Use, w: OnWall): { u: Use; s: number; rise: number }[] {
   const fit = fitOf(u);
   const own = onWall(u);
   const mid = (own.u0 + own.u1) / 2;
-  if (fit === 'bay' || fit === 'storey' || fit === 'sill' || fit === 'shutter')
-    return [{ u: u.up ? (({ up: _u, ...rest }) => rest)(u) : u, s: mid, rise: NaN }];
+  if (BAYS.has(fit)) return [{ u: u.up ? (({ up: _u, ...rest }) => rest)(u) : u, s: mid, rise: NaN }];
   if (fit !== 'foot' && fit !== 'front') return [];
   const plain = useOf({ p: 'window', o: { w: 1.25, h: 1.5 } });
   const wide = own.u1 - own.u0;
@@ -757,8 +759,12 @@ export function addFloor(r: Recipe, prefer = -1): Changed {
     const own = onWall(u);
     const last = u.up ? u.at[1] + (u.up[0] - 1) * u.up[1] : u.at[1];
     if (Math.max(own.y0, last) < top - 0.35 && own.y1 < top + 1.2) return;
-    // Something that went up with the top edge isn't made twice.
-    if (pieces[k]!.at[1] > u.at[1] + 0.1) return;
+    // One that went up with the top edge is the new storey's: where it was there is another.
+    if (pieces[k]!.at[1] > u.at[1] + 0.1) {
+      const { up: _u, ...one } = u;
+      if (BAYS.has(fitOf(u))) added.push(one);
+      return;
+    }
     for (const a of above(u, w)) {
       const y = Number.isNaN(a.rise) ? last + up : top + up + a.rise;
       const c = hang(a.u, w, a.s, y);
@@ -841,12 +847,7 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
       const { up: _u, ...rest } = u;
       return fits > 1 ? { ...rest, up: [fits, u.up[1]] as [number, number] } : rest;
     }
-    if (
-      (fit === 'bay' || fit === 'storey' || fit === 'sill' || fit === 'shutter' || !fit) &&
-      own.y1 > top + 0.05 &&
-      own.y0 > boxOf(body).y0 + 1.5
-    )
-      gone.add(k);
+    if ((BAYS.has(fit) || !fit) && own.y1 > top + 0.05 && own.y0 > boxOf(body).y0 + 1.5) gone.add(k);
     return u;
   });
   const left = kept.filter((_, k) => !gone.has(k));

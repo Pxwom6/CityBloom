@@ -357,3 +357,25 @@ describe('a floor off', () => {
     }
   });
 });
+
+describe('a floor on and off again', () => {
+  it('leaves every window it had, those under the top edge as well', () => {
+    const s = new BuilderSession({
+      ...blankPlot(16, 16),
+      pieces: [
+        ...blankPlot(16, 16).pieces,
+        { p: 'block', at: [0, 0, 0], o: { w: 9, d: 7, h: 6 } },
+        { p: 'window', at: [-2, 0.9, -3.5] },
+        { p: 'window', at: [-2, 4.2, -3.5] },
+        { p: 'window', at: [2, 4.2, -3.5] },
+      ],
+    });
+    const windows = () =>
+      s.kept.pieces.flatMap((u) => (u.p === 'window' ? [`${u.at[0]}, ${u.at[1]}`] : [])).sort();
+    const was = windows();
+    s.floor(1);
+    expect(windows()).toEqual([...was, '-2, 7.2', '2, 7.2'].sort());
+    s.floor(-1);
+    expect(windows()).toEqual(was);
+  });
+});

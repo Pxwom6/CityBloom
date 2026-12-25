@@ -146,4 +146,22 @@ describe('a building’s own part of the shelf', () => {
     await next.game.works.ready;
     expect(next.game.works.list().map((w) => w.name)).toEqual(['Rose Cottage']);
   });
+
+  it('is for a plot of its size, also when the plot is undone', async () => {
+    const p = page();
+    p.studio.begin(STARTS.find((s) => s.id === 'cafe')!.recipe, 'Corner café', null);
+    const { target } = p.studio.work!;
+    p.studio.aim({ kind: 'landmark', size: 4 });
+    expect(p.studio.work!.target).toEqual({ kind: 'landmark', size: 4 });
+    p.studio.undo();
+    expect(p.studio.work!.target).toEqual(target);
+    p.studio.redo();
+    expect(p.studio.work!.target).toEqual({ kind: 'landmark', size: 4 });
+    // What it was for on a plot is remembered: a building of the city's, and not the landmark of that size.
+    p.studio.undo();
+    p.studio.aim({ kind: 'look', def: 'clinic' });
+    p.studio.aim({ kind: 'landmark', size: 1 });
+    p.studio.undo();
+    expect(p.studio.work!.target).toEqual({ kind: 'look', def: 'clinic' });
+  });
 });

@@ -62,6 +62,8 @@ export class Studio {
   private size = { w: 2, h: 2 };
   private framed = false;
   private paintedWith = '';
+  /** What this building was last for on each size of plot. */
+  private aims = new Map<string, CustomTarget>();
 
   constructor(readonly game: Game) {
     game.builderProbe = () => this.probe();
@@ -180,6 +182,8 @@ export class Studio {
     this.finishing = false;
     this.framed = false;
     this.shelf = s.empty ? 'walls' : this.shelf;
+    this.aims.clear();
+    this.forPlot();
     this.draw();
     this.notify();
   }
@@ -193,6 +197,16 @@ export class Studio {
     if (same) return same;
     const n = Math.min(4, Math.max(1, Math.ceil(Math.max(r.w, r.d) / 8 - 0.01)));
     return { kind: 'landmark', size: n as 1 | 2 | 3 | 4 };
+  }
+
+  /** It is for something with a plot of its size: undone to another plot, for what it was for on that one. */
+  private forPlot(): void {
+    const { session: s, work: w } = this;
+    const site = w && siteOf(w.target);
+    if (!s || !site) return;
+    const plot = `${s.kept.w}x${s.kept.d}`;
+    if (site.w === s.kept.w && site.d === s.kept.d) this.aims.set(plot, w.target);
+    else this.work = { ...w, target: this.aims.get(plot) ?? this.targetFor(s.kept), hash: null };
   }
 
   /** Back to the front page, the building kept as it is. */
@@ -314,6 +328,7 @@ export class Studio {
       this.tell(s.said.text);
     }
     if (s.i < 0 && this.panel && !['paint', 'plot'].includes(this.panel)) this.panel = null;
+    this.forPlot();
     this.keepSoon();
     this.notify();
   }
@@ -525,6 +540,7 @@ export class Studio {
       this.session.plot(site.w, site.d);
       this.frame();
     } else {
+      this.forPlot();
       this.write(this.work);
       this.notify();
     }

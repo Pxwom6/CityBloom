@@ -451,5 +451,5 @@ export function cast(uses: readonly Use[], ray: Ray, skip?: (i: number) => boole
 }
 
 /** Straight down on to the building at (x, z): the highest thing there, or null for the bare plot. */
-export const drop = (uses: readonly Use[], x: number, z: number, skip?: (i: number) => boolean) =>
-  cast(uses, { from: [x, 400, z], dir: [0, -1, 0] }, skip);
+export const drop = (uses: readonly Use[], x: number, z: number, skip?: (i: number) => boolean, from = 400) =>
+  cast(uses, { from: [x, from, z], dir: [0, -1, 0] }, skip);

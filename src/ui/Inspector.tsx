@@ -168,9 +168,8 @@ function BulldozeButton(props: {
 /** Bulldoze what the card is about. The card goes at once, and a refusal says why. */
 export function clearAway(game: Game, target: BulldozeTarget): void {
   game.select(null);
-  void game.dispatch({ type: 'bulldoze', target }).then((r) => {
+  void game.order({ type: 'bulldoze', target }).then((r) => {
     if (r.ok) game.audio?.play('bulldoze');
-    else game.toast(r.reason, 'bad');
   });
 }
 

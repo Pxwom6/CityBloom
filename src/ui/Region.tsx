@@ -377,7 +377,7 @@ function NeighbourCard({ n }: { n: N }) {
                   class="btn small"
                   data-testid={`remote-deal-${n.id}-${d.direction}-${d.resource}-end`}
                   onClick={() =>
-                    void game.dispatch({
+                    void game.order({
                       type: 'setDeal',
                       neighbour: n.id,
                       resource: d.resource,

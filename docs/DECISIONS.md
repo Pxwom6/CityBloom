@@ -4259,3 +4259,67 @@ Each fault is in `docs/plans/swarm-finds/`.
   upright Overwrite's yes lies where Overwrite was, and a saved city written over can't be brought back.
 - *By touch the clean-up tool doesn't look at a spot again after sending a crew there*: a finger has no hover to move
   on, and the refusal of a second crew read as the first one failing.
+
+**The page and its worker**
+
+- *A weekly challenge still being played may be shared with friends, but the pause menu says first that its score
+  can't go on the board, and the worker drops its run as it is shared*: a run is one player's moves played back by
+  everybody, and what friends do isn't in it. Refusing to share would have taken away playing the week's challenge
+  together. A try that was over before it was shared keeps its run and can still be posted.
+- *A challenge city's save always says which week's it is, with or without a run*: a save that didn't was taken for a
+  city of the player's own, and each autosave moved the last one to a slot of its own.
+- *A score made with friends doesn't count as this device's best for the week*: that figure is what offers "Post your
+  score".
+- *Whether disasters come by themselves is in the city's stats (`CityStats.randomDisasters`), not remembered by the
+  page*: anyone in a shared city may switch it. It is only for show, and nothing in the sim's state, saves or protocol
+  changed.
+- *A panel's button or switch sends its command with `Game.order`, which says why when it is turned down*; `dispatch`
+  is for callers that handle the answer themselves.
+- *A stop or slow-down the game makes by itself (`Game.slowTo`) is asked of the room only by players who may change
+  the speed.*
+- *"Choose Quit again to leave without saving" holds for the next press only*: playing on, or any save that goes in,
+  ends it.
+- *The weekly challenge's own slot takes only a try begun on this page, or the city that is there already* (`isTheTry`
+  in `src/client/autosave.ts`): a friend's town played on after leaving their room, last week's opened from a save, or
+  an earlier save of a try that is further on, goes with the ordinary autosaves, where no city is written over by
+  another. A new try still takes the last one's place, as ever.
+- *Play with friends, on the main menu, never picks the week's challenge while it is still being played*
+  (`latestToShare`): shared from there its score was lost unasked. The pause menu still shares it, and asks first. A
+  try that is over may be picked: its run is kept.
+- *A city that starts to wait after its page has gone away is saved then*, as it is when the page goes.
+
+**Roads, drawn by hand**
+
+- *Between two roads that slant, the kerbs run on along both to where they meet, and turn there with a radius of 4 m*:
+  straight from road end to road end the junction lay over the lots the sim gives out, which keep only to the roads'
+  own strips.
+- *A square crossroads, and the point between two roads of a kind that meet sharply, keep the cut corner they had*:
+  there the pavements' backs meet at the roads' ends already, and a rounder kerb would come under the cars that turn
+  there.
+- *Each half of a corner is paved like the road it is on*: at a level crossing or a dirt road, the first road round
+  used to decide for both.
+- *A road that only runs on at its other end needs room for one crossing, not two*: free-hand roads come in pieces of
+  about 50 m.
+- *Where a short road's kerbs end is one sum, asked by the drawing and by the people walking* (`stopsAt`, `standBack`
+  in src/render/roadShape.ts): between two slanting junctions close together the kerbs end past the road's middle, and
+  people used to turn at the middle, in the carriageway.
+
+**The builder's pieces**
+
+- *A copy in the maker stands on something or isn't made*: a chimney's copy looks for roof first and then for what is
+  under it there, a door's never goes upstairs, and a roof on its walls isn't copied alone ("Copy the walls: their
+  roof comes along").
+- *Undo of a plot undoes what the building is for*: the plot and the target are one choice for the player, so the last
+  target of that size comes back, and a building kept with a target of another size is put right as it is opened.
+- *A size that can't be brought back on to the plot is refused, not trimmed*: the kit's odd sizes (how far out a ring
+  of flowers goes) aren't among those that shrink with the piece, and a press that does nothing but say why is plainer
+  than one that takes the piece over the street.
+- *On a smaller plot each piece shrinks at its own turn, never before the wall it is on*: pushed in early, windows and
+  storeys lost their wall and hung in the air.
+- *What comes in one size and is longer than the plot is left behind, hung pieces too*: the building can then be sent,
+  placed and opened again as it is seen.
+- *Walls stop short of the plot's edge for what hangs on them*: brought to a smaller plot, a house gives up at most a
+  quarter of its room so that its awning, canopy or porch stays in front of the wall; at the very edge it was inside
+  it.
+- *+ on Width or Depth stops when the awning has no more room, not when the wall has none*: the press says 'That is as
+  big as this plot takes' and nothing changes, plainer than an awning that sinks into its wall.

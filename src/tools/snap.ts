@@ -188,6 +188,30 @@ export function joinEnds(path: Vec2[], end: Vec2): Vec2[] {
   return pathTo(back.slice(0, -1), back[back.length - 1]!).reverse();
 }
 
+/** A free-form path turns a corner, rather than a curve, where it goes round by this much in twice this far (m). */
+const CORNER = { turn: (55 * Math.PI) / 180, reach: 14 };
+
+/**
+ * Where a drawn path turns a corner, along it. One piece has to end there and the next begin: no curve a road
+ * can take goes round a square corner, so a path that did was refused wherever a piece lay across it.
+ */
+function corners(at: (s: number) => Vec2, total: number): number[] {
+  const { turn, reach } = CORNER;
+  const out: number[] = [];
+  let best = turn;
+  for (let s = reach; s <= total - reach; s += 1) {
+    const [a, p, b] = [at(s - reach), at(s), at(s + reach)];
+    const by = angleDiff(Math.atan2(p.z - a.z, p.x - a.x), Math.atan2(b.z - p.z, b.x - p.x));
+    const last = out[out.length - 1];
+    const apart = last === undefined || s - last > 2 * reach;
+    if (by <= (apart ? turn : best)) continue;
+    best = by;
+    if (apart) out.push(s);
+    else out[out.length - 1] = s;
+  }
+  return out;
+}
+
 /** Fit a drawn polyline with a chain of quadratic pieces: returns [a, c, b, c, b, ...]. */
 export function fitFreeform(path: Vec2[], spacing = 48): Vec2[] {
   if (path.length < 2) return path.slice();
@@ -205,16 +229,20 @@ export function fitFreeform(path: Vec2[], spacing = 48): Vec2[] {
       z: path[i - 1]!.z + (path[i]!.z - path[i - 1]!.z) * f,
     };
   };
-  const pieces = Math.max(1, Math.round(total / spacing));
   const out: Vec2[] = [path[0]!];
-  for (let k = 0; k < pieces; k++) {
-    const s0 = (total * k) / pieces;
-    const s1 = (total * (k + 1)) / pieces;
-    const a = k === 0 ? path[0]! : at(s0);
-    const b = k === pieces - 1 ? path[path.length - 1]! : at(s1);
-    const m = at((s0 + s1) / 2);
-    // Quadratic through m at t = ½: c = 2m − (a + b) / 2.
-    out.push({ x: 2 * m.x - (a.x + b.x) / 2, z: 2 * m.z - (a.z + b.z) / 2 }, b);
+  const ends = [0, ...corners(at, total), total];
+  for (let e = 1; e < ends.length; e++) {
+    const [from, to] = [ends[e - 1]!, ends[e]!];
+    const pieces = Math.max(1, Math.round((to - from) / spacing));
+    for (let k = 0; k < pieces; k++) {
+      const s0 = from + ((to - from) * k) / pieces;
+      const s1 = from + ((to - from) * (k + 1)) / pieces;
+      const a = s0 === 0 ? path[0]! : at(s0);
+      const b = s1 === total ? path[path.length - 1]! : at(s1);
+      const m = at((s0 + s1) / 2);
+      // Quadratic through m at t = ½: c = 2m − (a + b) / 2.
+      out.push({ x: 2 * m.x - (a.x + b.x) / 2, z: 2 * m.z - (a.z + b.z) / 2 }, b);
+    }
   }
   return out;
 }

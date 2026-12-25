@@ -638,11 +638,7 @@ export function SendForce() {
                   <button
                     class="btn"
                     data-testid={`recall-${e.id}`}
-                    onClick={() =>
-                      void game.dispatch({ type: 'recallForce', expedition: e.id }).then((r) => {
-                        if (!r.ok) game.toast(r.reason, 'bad');
-                      })
-                    }
+                    onClick={() => void game.order({ type: 'recallForce', expedition: e.id })}
                   >
                     Call back
                   </button>

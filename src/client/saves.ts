@@ -219,6 +219,15 @@ export async function writeChallenge(save: SaveFile | PackedSave, label?: string
   return infoOf(rec);
 }
 
+/** What a slot holds, as the lists show it. */
+export async function slotInfo(slot: string): Promise<SlotInfo | undefined> {
+  const rec = await tx<SlotRecord | undefined>(
+    'readonly',
+    (s) => s.get(slot) as IDBRequest<SlotRecord | undefined>,
+  );
+  return rec && infoOf(rec);
+}
+
 export async function readSlot(slot: string): Promise<SaveFile | null> {
   const rec = await tx<SlotRecord | undefined>(
     'readonly',

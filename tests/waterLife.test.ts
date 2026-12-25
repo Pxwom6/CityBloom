@@ -306,6 +306,49 @@ describe('what a beach does', () => {
     expect([...sim.collectFrame().beach!].filter((v) => v === 3)).toHaveLength(use.built.length);
   });
 
+  it('sand that is built over is no beach to walk to, with another open far away', () => {
+    const { sim, shore } = shoreTown();
+    const mid = { x: shore[0]!.x - 60, z: (shore[0]!.z + shore[1]!.z) / 2 };
+    const mood = () => {
+      waterHour(sim);
+      return beachMood(sim, mid as Building);
+    };
+    at(sim, 6, 13);
+    sky(sim, 'clear');
+    sim.dispatch(paint(shore));
+    const cells = beachUse(sim).open;
+    const by = mood();
+    expect(by).toBeGreaterThan(0);
+    // One stretch on the far side of the map, and the near sand under a road, a city building, or a hill.
+    const middleOf = (k: number) => ({
+      x: ((k % GRID_RES) + 0.5) * GRID_CELL,
+      z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL,
+    });
+    const away = (k: number) => Math.hypot(middleOf(k).x - mid.x, middleOf(k).z - mid.z);
+    let far = -1;
+    for (let k = 0; k < GRID_RES * GRID_RES; k++)
+      if (away(k) > Math.max(BEACH.walk + 60, far < 0 ? 0 : away(far)) && sandyCell(sim, k)) far = k;
+    sim.dispatch({
+      type: 'paintBeach',
+      on: true,
+      area: { kind: 'brush', points: [middleOf(far)], radius: 8 },
+    });
+    expect(mood()).toBeCloseTo(by, 9);
+    const over = middleOf(cells[Math.floor(cells.length / 2)]!);
+    const park = { id: 9_999, def: 'park_large', ...over, y: 1, angle: 0, side: 1, access: null };
+    sim.addCivic({ ...park, damage: 0, flooded: false, modules: [] } as unknown as Civic);
+    const less = mood();
+    expect(less).toBeLessThan(by);
+    sim.removeCivic(9_999);
+    expect(mood()).toBeCloseTo(by, 9);
+    for (let n = 0; n < 14; n++)
+      for (const k of cells)
+        sim.dispatch({ type: 'terraform', mode: 'raise', points: [middleOf(k)], radius: 30, stroke: 5 });
+    expect(beachUse(sim).open).toEqual([far]);
+    expect(sim.state.shore!.foul).toBeUndefined();
+    expect(mood()).toBe(0);
+  });
+
   it('ground raised far under the sand is no beach; put back, it is again', () => {
     const { sim, shore } = shoreTown();
     sim.dispatch(paint(shore));

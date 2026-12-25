@@ -977,6 +977,7 @@ export class Sim {
   private servicesChanged(): void {
     this.coverageCache = null;
     this.loudEdits++;
+    this.civicEdits++;
   }
 
   /** Per-node service coverage; cached, and dropped whenever roads, services or funding change. */
@@ -1048,6 +1049,8 @@ export class Sim {
   beachEdits = 0;
   /** The same for the roads. */
   roadEdits = 0;
+  /** And for the civic buildings (with the roads and the funding they work by). */
+  civicEdits = 0;
 
   /** The beach was painted or taken up (City Life): tell the client. */
   beachChanged(painted = true): void {

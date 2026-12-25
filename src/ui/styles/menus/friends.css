@@ -88,6 +88,28 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+.you-look {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.1rem 0 0.8rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #ffd257;
+  color: var(--color-text);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  box-shadow: 0 3px 0 rgba(40, 52, 66, 0.24);
+  cursor: pointer;
+}
+.you-look svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
 .you-colors {
   display: flex;
   gap: 0.15rem;

@@ -101,11 +101,51 @@ export function readLook(v: unknown): Look {
 export const sameLook = (a: Look, b: Look): boolean => a === b || SLOTS.every((s) => a[s] === b[s]);
 export const isPlain = (look: Look): boolean => sameLook(look, PLAIN);
 
+/** Has it a colour of its own? */
+export const comesDyed = (thing: string): boolean => Object.hasOwn(COMES_IN, thing);
+
 /** What one of its things is dyed: the colour chosen, else what it comes in, else the player's own. */
 export function dyeOf(n: number, thing: string, mine: string): string {
   const c = DYES[n] ?? 'own';
   if (c !== 'own') return c;
-  return Object.hasOwn(COMES_IN, thing) ? COMES_IN[thing as keyof typeof COMES_IN]! : mine;
+  return comesDyed(thing) ? COMES_IN[thing as keyof typeof COMES_IN]! : mine;
+}
+
+/** Under a costume none of these is seen: choosing one takes it off. */
+export const UNDER: ReadonlySet<Slot> = new Set<Slot>([
+  'top',
+  'topDye',
+  'trim',
+  'legs',
+  'legsDye',
+  'shoes',
+  'shoeDye',
+]);
+/** Things that come in a colour of their own go back to it when they are put on. */
+const OWN_DYE: Partial<Record<Slot, { dye: Slot; of: readonly (readonly [string, string])[] }>> = {
+  hat: { dye: 'hatDye', of: HATS },
+  top: { dye: 'topDye', of: TOPS },
+  shoes: { dye: 'shoeDye', of: SHOES },
+  back: { dye: 'backDye', of: BACKS },
+  suit: { dye: 'suitDye', of: SUITS },
+};
+
+/** The look with `n` in its slot `s`, and what goes with that. `before`: what a costume took off them. */
+export function put(look: Look, s: Slot, n: number, before: Look | null = null): Look {
+  const next: Record<Slot, number> = { ...look, [s]: n };
+  if (UNDER.has(s)) next.suit = 0;
+  // (One that has a colour of its own comes in it: the duck is yellow until they say otherwise.)
+  const own = OWN_DYE[s];
+  if (own && look[s] !== n && comesDyed(own.of[n]![0])) next[own.dye] = 0;
+  if (s === 'suit' && n && !look.suit) next.hat = next.back = 0;
+  if (s === 'suit' && !n && before)
+    Object.assign(next, {
+      hat: before.hat,
+      hatDye: before.hatDye,
+      back: before.back,
+      backDye: before.backDye,
+    });
+  return next;
 }
 
 /** The colour one remembers them by: their hat, or their costume. The car that drops out of the sky for them is this. */

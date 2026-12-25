@@ -38,6 +38,8 @@ import {
 } from './icons';
 import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
 import { goTo } from '../client/goTo';
+import { IconTop } from './look/icons';
+import { openWardrobe } from './look/open';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
@@ -48,6 +50,7 @@ type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
  * opens. Open by itself the first time; after that this browser remembers them.
  */
 export function useYou() {
+  const game = useGame();
   const [profile, setProfile] = useState(loadProfile);
   const [open, setOpen] = useState(() => !storedProfile());
   const name = cleanName(profile.name);
@@ -96,8 +99,14 @@ export function useYou() {
             onPick={(color) => change({ ...profile, color })}
           />
         </div>
+        <button class="you-look" data-testid="friends-look" onClick={() => void openWardrobe(game)}>
+          <IconTop />
+          Choose your look
+        </button>
         <small>
-          {name ? 'All the others see of you.' : 'Type a name first: it’s all the others see of you.'}
+          {name
+            ? 'This is all the others see of you.'
+            : 'Type a name first. Your name, colour and look are all the others see.'}
         </small>
       </div>
     ),

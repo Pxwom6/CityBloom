@@ -42,7 +42,7 @@ const SETS = {
   legs: ['LEGS', 'legs', { hat: 0, back: 0 }, { turn: back ? 160 : 25 }, 7],
   shoes: ['SHOES', 'shoes', { hat: 0, back: 0 }, { turn: 40 }, 8],
   backs: ['BACKS', 'back', { hat: 0 }, { turn: back ? 25 : 155 }, 6],
-  suits: ['SUITS', 'suit', { hat: 0, back: 0 }, { turn: back ? 150 : 25 }, 8],
+  suits: ['SUITS', 'suit', { hat: 0, back: 0 }, { turn: Number(flag('turn', back ? 150 : 25)) }, 8],
 };
 const only = flag('only', '').split(',').filter(Boolean);
 for (const [name, [list, slot, base, cell, cols]] of Object.entries(SETS)) {

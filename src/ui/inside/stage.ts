@@ -16,6 +16,7 @@ import { myColour } from '../../client/profile';
 import { myLook } from '../../look/look';
 import { Carry, Controls } from '../../street/controls';
 import type { Walker } from '../../street/walker';
+import { openWardrobe } from '../look/open';
 
 /**
  * Being in a room: the site behind the door, its view, whoever is walking about in it, and what a finger or a key
@@ -313,7 +314,8 @@ export class RoomStage {
 
   private frame(now: number): void {
     this.raf = requestAnimationFrame((t) => this.frame(t));
-    if (document.hidden || this.isOut || !this.view || !this.opened || !this.walker) return;
+    if (document.hidden || this.game.cover || this.isOut || !this.view || !this.opened || !this.walker)
+      return;
     const { fpsCap, batterySaver } = this.game.settings;
     const cap = batterySaver ? 30 : fpsCap;
     if (cap && now - this.drawn < 1000 / cap - 3) return;
@@ -458,7 +460,14 @@ export class RoomStage {
   act(): void {
     const { hand } = this;
     if (!hand) return;
-    if ('toy' in hand) return void this.use(hand.toy);
+    if ('toy' in hand) {
+      this.use(hand.toy, !this.dresses(hand.toy));
+      if (this.dresses(hand.toy)) {
+        this.controls.release();
+        void openWardrobe(this.game);
+      }
+      return;
+    }
     const p = this.crowd?.shown.find((q) => q.key === hand.who);
     if (p) this.greet(p);
   }
@@ -502,10 +511,16 @@ export class RoomStage {
   // ---- for the screen
 
   /** The words on the button for what is in reach. */
+  /** A wardrobe, or a mirror to look in: the player changes there. */
+  private dresses(i: number): boolean {
+    return /^(wardrobe|mirror)$/.test(this.opened!.built.toys[i]!.name);
+  }
+
   get handWords(): string | null {
     const { hand } = this;
     if (!hand || !this.opened) return null;
     if ('toy' in hand) {
+      if (this.dresses(hand.toy)) return 'Change clothes';
       const { name } = this.opened.built.toys[hand.toy]!;
       return name[0]!.toUpperCase() + name.slice(1);
     }

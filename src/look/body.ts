@@ -160,6 +160,20 @@ export class Trunk {
         );
       }
     }
+    // (A part of the way round has edges.)
+    if (last - first < n)
+      for (let k = 0; k + 1 < ys.length; k++)
+        for (const [i, s] of [
+          [first, -1],
+          [last, 1],
+        ] as const) {
+          const [lo, hi, w] = [ys[k]!, ys[k + 1]!, a(i)];
+          facing(
+            t,
+            [this.at(lo, w, out), this.at(hi, w, out), this.at(hi, w, -0.004), this.at(lo, w, -0.004)],
+            [Math.cos(w) * s, 0, Math.sin(w) * s],
+          );
+        }
     if (!lids) return;
     for (const [y, up] of [
       [y0, -1],

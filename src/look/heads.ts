@@ -53,6 +53,14 @@ export function hood(
       return [q[0] * (1 - lip), y + (q[1] - y) * (1 - lip), q[2] + lip * 0.3];
     };
     facing(t, [at(i, 0), at(i + 1, 0), inner(i + 1), inner(i)], [0, 0, -1]);
+    // And its lining, back to the head: nobody looks past their ears into nothing.
+    const lining = (j: number): V3 => {
+      const [x, h] = inner(j);
+      const k = 0.955 / Math.hypot(x, h);
+      return [x * k, h * k, -0.12];
+    };
+    const q = [inner(i), inner(i + 1), lining(i + 1), lining(i)];
+    facing(t, q, [-q[0]![0], -q[0]![1], -0.6]);
   }
 }
 
@@ -398,7 +406,7 @@ export const HAIR: Record<HairId, (k: Kit, under: boolean) => void> = {
       c,
       (t) => {
         hood(t, under ? 1.07 : 1.13, 0.9, { high: 1.04, lip: 0.14, n: 20 });
-        lathe(t, [p(1.02, -1.42), p(1.0, -1.22), p(0.86, -0.9), p(0.72, -0.62)], 16, 0, 0.1);
+        lathe(t, [p(0, -1.4), p(1.02, -1.42), p(1.0, -1.22), p(0.86, -0.9), p(0.72, -0.62)], 16, 0, 0.1);
       },
       CLOTH,
     );
@@ -492,11 +500,12 @@ const glasses = (m: RoomMaker, frame: string, lens: string | null, line: (s: num
       lens,
       (t) => {
         for (const s of both)
-          facing(
-            t,
-            line(s).map((q) => at(q, s, 0.004)),
-            [0, 0, -1],
-          );
+          for (const way of [-1, 1])
+            facing(
+              t,
+              line(s).map((q) => at(q, s, -way * 0.004)),
+              [0, 0, way],
+            );
       },
       { gloss: 1 },
     );
@@ -882,6 +891,11 @@ export const HAT: Record<HatId, (k: Kit) => void> = {
             return [Math.sin(a) * r * 1.08, j % 2 ? dip : tip, -Math.cos(a) * r * 1.08];
           };
           facing(t, [at(i, 0.98), at(i + 1, 0.98), at(i + 1, 0.89), at(i, 0.89)], [0, 1, 0]);
+          const under = (j: number, r: number): V3 => {
+            const a = (j / (n * 2)) * TAU;
+            return [Math.sin(a) * r, low, -Math.cos(a) * r];
+          };
+          facing(t, [under(i, 0.98), under(i + 1, 0.98), under(i + 1, 0.89), under(i, 0.89)], [0, -1, 0]);
         }
         band(t, [p(0.9, 0.52), p(1.04, 0.56), p(1.04, 0.7), p(0.97, 0.74)], 18);
       },

@@ -307,7 +307,7 @@ export const TOP: Record<TopId, (f: Fit) => void> = {
             f.chest.shell(t, f.chest.up(y), f.chest.up(y + 0.1), { out: 0.004 });
           for (let i = 0; i < 8; i++)
             f.chest.shell(t, f.chest.low, f.chest.up(0.93), {
-              ...{ out: 0.0055, n: 48, lids: false },
+              ...{ out: 0.0055, n: 48 },
               ...{ from: ((i * 6 + 2) / 48) * TAU, to: ((i * 6 + 4) / 48) * TAU },
             });
         },

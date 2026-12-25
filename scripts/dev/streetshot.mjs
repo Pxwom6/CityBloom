@@ -2,6 +2,7 @@
 // Usage: npm run build:test && node scripts/dev/streetshot.mjs <out> [--city Saves/Ashton.citybloom] [--device phone]
 //   (phone: the owner's, sideways; upright; laptop) [--hour 13] [--seed 3] [--at x,z,heading] [--card] [--webkit] [--throttle 4]
 //   [--quality phone] [--port 4511] [--slow 1]
+//   "tap <test id>" and "dress hat=22 suit=5" (places in src/look/wardrobe.ts) are moves too
 //   --do "walk 2; shot a; look 90; run 2; act; wait 1; go 3; steer 0.5 1; brake 1; shot b; act; jump; wave; horn"
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -177,6 +178,24 @@ try {
     for (const c of codes) await page.keyboard.up(c);
   };
   const MOVES = {
+    // Any button by its test id, and what they have on by its numbers (`dress 3 5 2 …`) or by its places (`hat=22`).
+    tap: async (id) => {
+      const b = page.getByTestId(id);
+      await (phone ? b.tap() : b.click());
+    },
+    dress: (...what) =>
+      page.evaluate((what) => {
+        const s = window.__game.street;
+        const list = s.look().list;
+        const slots =
+          'skin hair hairDye face hat hatDye top topDye trim legs legsDye shoes shoeDye back backDye suit suitDye';
+        what.forEach((w, i) => {
+          const [k, v] = `${w}`.split('=');
+          if (v === undefined) list[i] = Number(w);
+          else list[slots.split(' ').indexOf(k)] = Number(v);
+        });
+        s.look(list);
+      }, what),
     wait: (s) => page.waitForTimeout(s * 1000),
     shot: async (name) => {
       await page.screenshot({ path: `${out}/${name}.png` });

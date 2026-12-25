@@ -69,6 +69,17 @@ export const DYES = [
   '#353941',
 ] as const;
 
+/** What the colours are called, for whoever can't see them. */
+export const DYE_NAMES: readonly string[] = [
+  'As it comes',
+  ...['Red', 'Orange', 'Yellow', 'Lime', 'Green', 'Teal', 'Sky blue', 'Blue', 'Denim', 'Navy', 'Purple'],
+  ...['Lilac', 'Pink', 'Raspberry', 'Brown', 'Sand', 'White', 'Grey', 'Black'],
+];
+export const HAIR_NAMES: readonly string[] = [
+  ...['Black', 'Dark brown', 'Brown', 'Chestnut', 'Ginger', 'Honey', 'Blond', 'Pale blond', 'Grey', 'White'],
+  ...['Blue', 'Teal', 'Green', 'Purple', 'Pink', 'Red'],
+];
+
 export const HAIRS = rows([
   ['none', 'No hair'],
   ['short', 'Short'],

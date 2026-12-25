@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { ROAD_TYPES } from '../data/roads';
 import type { Game } from '../game';
+import { isPlain, keepLook, listOf, myLook, readLook } from '../look/look';
 import type { Fire } from './jobs/fire';
 import type { Jobs } from './jobs/jobs';
 import type { JobKind } from './jobs/types';
@@ -155,6 +156,11 @@ export function streetTests(game: Game) {
         .filter((o) => o.away < reach && s.place.floor(o.from.x, o.from.z, o.y + 1.5) !== null)
         .sort((a, b) => a.away - b.away);
     },
+    /** What the player has on (`look/look.ts`), put on them first if it is given: at once, as out of the wardrobe. */
+    look(list?: readonly number[]) {
+      if (list) keepLook(readLook(list));
+      return { list: listOf(myLook()), plain: isPlain(myLook()) };
+    },
     /** Friends in the street and the game with them, as this page has them; null while there is nobody. */
     mates: () => game.mates.here?.report() ?? null,
     /** Ask something of a game, or for one (`Mates.act`, `Mates.ask`). */
@@ -163,8 +169,9 @@ export function streetTests(game: Game) {
     /**
      * What so many friends near by cost this page, driving round the player: the friends' own work a frame (ms) and
      * the draw calls and triangles of the picture, without them and with. (Made up on this page: nobody hears of it.)
+     * `looks`: on foot, in these.
      */
-    async crowd(n: number, seconds = 3) {
+    async crowd(n: number, seconds = 3, looks?: readonly (readonly number[])[]) {
       const m = game.mates.here;
       const s = game.street;
       if (!m || !s) return null;
@@ -184,14 +191,16 @@ export function streetTests(game: Game) {
             Math.round(y * 100),
             Math.round((z + Math.sin(a) * (12 + k * 3)) * 100),
             Math.round(Math.atan2(Math.cos(a), -Math.sin(a)) * 1000),
-            800,
-            5,
+            looks ? 160 : 800,
+            looks ? 1 : 5,
           ];
           m.line.box.hear({
             t: 'st',
             from: 900 + k,
             s: by,
-            w: { cap: '#d8433b', car: ['sedan', '#2f7fd0'] },
+            w: looks
+              ? { cap: '#d8433b', car: null, l: [...looks[k % looks.length]!] }
+              : { cap: '#d8433b', car: ['sedan', '#2f7fd0'] },
           });
         }
       };

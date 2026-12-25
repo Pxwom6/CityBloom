@@ -205,16 +205,28 @@ const stopProfile = async () => (await cdp.send('Profiler.stop')).profile;
 function costly(prof: Profile): string[] {
   const by = new Map(prof.nodes.map((n) => [n.id, n]));
   const self = new Map<string, number>();
+  // (And with all they call: `~`.)
+  const above = new Map<number, number>();
+  for (const n of prof.nodes) for (const c of n.children ?? []) above.set(c, n.id);
+  const named = (c?: { functionName: string; url: string; lineNumber: number }) =>
+    `${c?.functionName || '(anonymous)'} ${c?.url.split('/').pop()?.split('-')[0] ?? ''}:${(c?.lineNumber ?? 0) + 1}`;
+  const whole = new Map<string, number>();
   prof.samples?.forEach((id, i) => {
+    const ms = (prof.timeDeltas?.[i + 1] ?? 0) / 1000;
+    const seen = new Set<string>();
+    for (let n: number | undefined = id; n !== undefined; n = above.get(n))
+      seen.add(named(by.get(n)?.callFrame));
+    for (const k of seen) whole.set(k, (whole.get(k) ?? 0) + ms);
     const c = by.get(id)?.callFrame;
     if (!c || ['(idle)', '(program)', '(root)'].includes(c.functionName)) return;
-    const k = `${c.functionName || '(anonymous)'} ${c.url.split('/').pop()?.split('-')[0] ?? ''}:${c.lineNumber + 1}`;
-    self.set(k, (self.get(k) ?? 0) + (prof.timeDeltas?.[i + 1] ?? 0) / 1000);
+    self.set(named(c), (self.get(named(c)) ?? 0) + ms);
   });
-  return [...self]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 34)
-    .map(([k, ms]) => `    ${ms.toFixed(0).padStart(5)} ms  ${k}`);
+  const top = (m: Map<string, number>, tag: string) =>
+    [...m]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 60)
+      .map(([k, ms]) => `    ${ms.toFixed(0).padStart(5)} ms ${tag} ${k}`);
+  return [...top(self, ' '), ...top(whole, '~')];
 }
 
 /** What the page's own thread did, by kind and by its own time (ms a frame). */

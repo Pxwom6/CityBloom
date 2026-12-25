@@ -295,6 +295,8 @@ const POOLS = {
   rides: ['#ff9a5c', '#ffb36b', '#ff8fb0', '#ffd27a', '#e79cff'],
   sides: 14,
   most: 90,
+  /** The nearest two of one coaster's may be to each other (m). */
+  apart: 13,
 };
 
 /** Pools of light, bright in the middle and gone at the rim, laid on the ground. */
@@ -303,7 +305,7 @@ export function pools(
   f: ParkFrame,
   height: (x: number, z: number) => number,
 ): BufferGeometry | null {
-  const spots: { u: number; v: number; r: number; c: Color; k: number }[] = [];
+  const spots: { u: number; v: number; r: number; c: Color; k: number; of?: number }[] = [];
   const warm = new Color(POOLS.warm);
   for (const t of park.things.values()) {
     if (t.kind === 'coaster') {
@@ -311,7 +313,9 @@ export function pools(
       const step = Math.ceil(track.n / Math.max(4, track.length / 24));
       for (let i = 0; i < track.n; i += step) {
         const p = spin(t, track.at[i * 3]!, track.at[i * 3 + 2]!);
-        spots.push({ u: p.x, v: p.z, r: 11, c: new Color(POOLS.rides[t.id % 5]!), k: 0.5 });
+        // (Where it goes over itself, in a loop or a corkscrew, one lamp is enough: they add up to a glare.)
+        if (spots.some((s) => s.of === t.id && Math.hypot(s.u - p.x, s.v - p.z) < POOLS.apart)) continue;
+        spots.push({ u: p.x, v: p.z, r: 11, c: new Color(POOLS.rides[t.id % 5]!), k: 0.5, of: t.id });
       }
       continue;
     }

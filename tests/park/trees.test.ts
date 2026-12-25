@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { READY_COASTERS } from '../../src/data/park';
+import { pools } from '../../src/render/parkTrim';
 import {
   coasterOf,
   FINE_SIZE,
@@ -58,5 +59,28 @@ describe('where no tree is drawn in a park', () => {
       expect(none.has(fineOf(40 + w! / 2 + 5, 40))).toBe(false);
       expect(none.has(fineOf(40, 40 - d! / 2 - 5))).toBe(false);
     }
+  });
+});
+
+describe('the lamps on the ground after dark', () => {
+  it.each(READY_COASTERS.map((r) => [r.name, r] as const))('never add up to a glare under %s', (_, r) => {
+    const t = put({ ring: r.ring, w: r.w, d: r.d });
+    const g = pools(
+      { things: new Map([[1, t]]), land: new Uint8Array(1024), paths: new Uint8Array(FINE_SIZE) },
+      { x: 0, z: 0, angle: 0 },
+      () => 0,
+    )!;
+    const [pos, col] = [g.getAttribute('position'), g.getAttribute('color')];
+    // A pool's middle is the brightest there is of it.
+    const middles: [number, number][] = [];
+    const lit = new Map<string, number>();
+    for (let i = 0; i < pos.count; i++) lit.set(`${pos.getX(i)},${pos.getZ(i)}`, col.getX(i));
+    const best = Math.max(...lit.values());
+    for (const [at, b] of lit)
+      if (b > best * 0.99) middles.push(at.split(',').map(Number) as [number, number]);
+    expect(middles.length).toBeGreaterThan(3);
+    for (const [i, a] of middles.entries())
+      for (const b of middles.slice(i + 1))
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(12.9);
   });
 });

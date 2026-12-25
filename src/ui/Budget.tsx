@@ -16,6 +16,7 @@ import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
 import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
+import { TabRow } from './TabRow';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
 const TABS: { id: Tab; name: string }[] = [
@@ -118,20 +119,7 @@ export function BudgetPanel() {
           ×
         </button>
       </header>
-      <nav class="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            class={`tab ${tab === t.id ? 'active' : ''}`}
-            data-testid={`budget-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.name}
-          </button>
-        ))}
-      </nav>
+      <TabRow tabs={TABS} tab={tab} setTab={setTab} testid="budget-tab" />
       {tab === 'overview' && (
         <div class="tab-body">
           <Lines rows={income} title="Income" />

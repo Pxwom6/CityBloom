@@ -3,7 +3,7 @@ import { OneOrder, ORDER_REST_MS } from '../src/client/oneOrder';
 import { DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP, DOUBLE_TAP_SLOP, Presses } from '../src/client/presses';
 import { saveFromScreen } from '../src/client/saveOnce';
 import type { Game } from '../src/game';
-import type { Command } from '../src/sim/commands';
+import type { Command, CommandResult } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
 import { LONG_PRESS_MS, ToolManager } from '../src/tools/manager';
 import type { ToolQuestion } from '../src/tools/tool';
@@ -73,6 +73,8 @@ describe('what a double click is', () => {
     // A screen reader's click seconds later has no press of its own.
     now = 5000;
     expect(p.again()).toBe(false);
+    // (Unless it is only the page that was slow, and the click says when it was made.)
+    expect(p.again(180), 'a double tap on a bin, on a busy phone').toBe(true);
     p.press(mouse(5, 5, 6000), true);
     p.press(mouse(5, 5, 6100), true);
     now = 6150;
@@ -231,9 +233,9 @@ function stand() {
       },
     },
     world: { net: sim.net, netState: sim.state.net, heightAt: () => 5, buildings: new Map(), stats: {} },
-    overlay: { active: null },
+    overlay: { active: null as string | null },
     client: {
-      preview: (cmd: Command) => Promise.resolve(sim.preview(cmd)),
+      preview: (cmd: Command): Promise<CommandResult> => Promise.resolve(sim.preview(cmd)),
     },
     dispatch: (cmd: Command) => {
       sent.push(cmd);
@@ -909,6 +911,62 @@ describe('a question goes with its tool', () => {
     tools.use('select');
     await flush();
     expect(g.question).toBeNull();
+  });
+
+  it('by touch, a clean-up crew’s price; a mouse, whose hint has said it, sends the crew', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    g.client.preview = () => Promise.resolve({ ok: true, cost: 350_000 });
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.sent).toEqual([]);
+    expect(g.question?.text).toBe('A clean-up crew here costs $350,000.');
+    g.answer(false);
+    expect(g.sent).toEqual([]);
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    expect(g.sent).toEqual([{ type: 'cleanFallout', x: c.x + 300, z: c.z - 300 }]);
+    // Put down with the question up: it goes with the tool.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.question).not.toBeNull();
+    tools.use('select');
+    expect(g.question).toBeNull();
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300);
+    expect(g.sent).toHaveLength(2);
+  });
+
+  it('a crew sent by touch isn’t called one too many over its own ground', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    let crews = 0;
+    g.client.preview = () =>
+      Promise.resolve(
+        crews ? { ok: false, reason: 'A crew is already working there' } : { ok: true, cost: 350_000 },
+      );
+    g.dispatch = () => Promise.resolve({ ok: true, cost: 350_000 * ++crews });
+    const hints: (string | null)[] = [];
+    g.setHint = (h?: { text: string } | null) => void hints.push(h?.text ?? null);
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    await flush();
+    expect(crews).toBe(1);
+    expect(hints.at(-1)).toBeNull();
+    // Another tap there is told so.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(hints.at(-1)).toBe('A crew is already working there');
   });
 });
 

@@ -13,6 +13,7 @@ import { dateOf } from '../sim/time';
 import type { People } from './people';
 import type { Paper } from './paper';
 import type { StickerBook } from './stickers';
+import { reportProblem } from './reports';
 
 /** The part of a save's head that is City Life's. */
 export type LifeMeta = Pick<SaveMeta, 'life'>;
@@ -93,8 +94,14 @@ export class CityLife {
     for (const p of parts) p.month?.(k - 1);
   }
 
+  /** (A fault in one of them is no reason for the city not to be saved.) */
   save(meta: LifeMeta): void {
     if (this.monthNow < 0) return;
-    for (const p of this.parts()) p.save?.(meta);
+    for (const p of this.parts())
+      try {
+        p.save?.(meta);
+      } catch (e) {
+        reportProblem('save', e, { message: 'City Life left out of a save' });
+      }
   }
 }

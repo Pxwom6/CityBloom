@@ -6,6 +6,7 @@ export class MiniNode {
   childNodes: MiniNode[] = [];
   attributes: { name: string; value: string }[] = [];
   style = { cssText: '', setProperty: () => undefined };
+  dataset = {};
   data = '';
   /** (Preact asks whether an element knows an event, `onclick`, before it writes the event's name small.) */
   onclick = null;
@@ -19,6 +20,9 @@ export class MiniNode {
   ) {}
   get firstChild() {
     return this.childNodes[0] ?? null;
+  }
+  get children() {
+    return this.childNodes.filter((n) => n.nodeType === 1);
   }
   get nextSibling(): MiniNode | null {
     const all = this.parentNode?.childNodes ?? [];
@@ -63,9 +67,20 @@ export class MiniNode {
   click() {
     this.fire('click');
   }
-  /** (A listener whose event the element doesn't say it knows goes by Preact's name for it: `MouseMove`.) */
-  fire(type: 'click' | 'input' | 'change' | 'MouseMove' | 'PointerEnter', event: object = {}) {
-    this.heard.get(type)?.call(this, { type, target: this, ...event });
+  /**
+   * `more`: what else the event says of itself (when it was made, say). A listener whose event the element
+   * doesn't say it knows goes by Preact's name for it: `MouseMove`.
+   */
+  fire(type: 'click' | 'input' | 'change' | 'MouseMove' | 'PointerEnter', more: object = {}) {
+    this.heard.get(type)?.call(this, { type, target: this, ...more });
+  }
+  focus() {}
+  closest() {
+    return null;
+  }
+  /** (Nothing here has a size or a place, so nothing is found to be measured.) */
+  querySelector() {
+    return null;
   }
   /** Typed into, in place of what it held. */
   enter(value: string) {
@@ -81,5 +96,12 @@ export function miniPage(): MiniNode {
     createElementNS: (_: string, name: string) => new MiniNode(1, name),
     createTextNode: (data: string) => Object.assign(new MiniNode(3, ''), { data }),
   });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   return new MiniNode(1, 'div');
 }

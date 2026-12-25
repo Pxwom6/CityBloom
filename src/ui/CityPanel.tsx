@@ -17,6 +17,7 @@ import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
 import { FestivalsTab, useFestivals } from './Festivals';
 import { PANELS, piece } from './parts';
+import { TabRow } from './TabRow';
 
 const BookLink = piece(PANELS, (p) => p.BookLink);
 const PaintTab = piece(PANELS, (p) => p.PaintTab);
@@ -64,22 +65,14 @@ export function CityPanel() {
           ×
         </button>
       </header>
-      <nav class="tabs" role="tablist">
-        {TABS.filter(
+      <TabRow
+        tabs={TABS.filter(
           (t) => (t.id !== 'election' || st.election) && (t.id !== 'festivals' || lifeReady('festivals')),
-        ).map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            class={`tab ${tab === t.id ? 'active' : ''}`}
-            data-testid={`city-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.name}
-          </button>
-        ))}
-      </nav>
+        )}
+        tab={tab}
+        setTab={setTab}
+        testid="city-tab"
+      />
       {/* (Keyed by tab, as the war room's: each opens at its top, not where the last was scrolled to.) */}
       <div key={tab} class="advisors-list">
         {tab === 'progress' && (

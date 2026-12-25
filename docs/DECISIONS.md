@@ -4163,3 +4163,99 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
   stand half way round.
 - *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.
+
+### The bug swarm, second round (from 25 December 2026)
+
+- *Short of power, water or sewage with that budget cut, the advisor names the budget where paying in full would do, or
+  where it is under half*: at nothing another plant gives nothing either; otherwise it still says to build.
+- *Garbage trucks and ambulances: with under half of them crewed, the advisor names the budget before it offers more of
+  them*: what is bought would stand at home too.
+- *The advisors' titles and severities stay as they are, only their words change*: the balance mayor acts on them.
+- *A press the browser takes over, or one taken back with the other button, is no first click*: as after a pinch, the
+  next press on that spot is meant.
+- *Only the depot about to have a stop is asked for a way back from it*: asking every depot nearly doubled the time to
+  work out the lines of a big city with one-way streets, and gave the same lines.
+- *A goal's train and tram riders are the last round's, by the depot they rode from*, not by the lines as they are now:
+  the lines are as old as the last page that drew them, so two players' cities could count differently. Challenges
+  before week 56 keep the old count.
+
+**Online play and saves**
+
+- In a shared city a preview answers for the player asking: the host's rules (whose work it is, the spending limit)
+  are part of it, so the tools say no before a click and the page never shows what the room would turn down.
+- The slot where a room in this browser keeps its own copy (`room<CODE>`) counts as the game's own, like the
+  challenge's: the Save screen doesn't offer it, and a save by hand sent there gets a new slot. It still opens from
+  Load.
+- An address that goes back to an autosave names the city, not the slot (`back=auto-<city>`), and `openSave` finds
+  where that city's autosave stands now. An old `back=auto` still works.
+- City Life's part of a save's head is left out, and reported, if it can't be made: it never stops a save.
+- A room waiting for the next part of its first city is kept awake for up to two minutes a part.
+
+**War and regions**
+
+- *A computer neighbour pays, or gives up land, only to end a war it is losing* (or to win back a quarter, or for its
+  freedom): a ceasefire can follow another for as long as a war stands and each made it fonder of the city, so a war
+  nobody fought paid millions. Asked for money it offers the ceasefire or the peace alone, or says why not.
+- *The winter forecast and the advisors leave out a neighbour whose deals are stopped*: nobody knows when the fighting
+  will end, and a warning too many is better than a dark winter.
+- *A deal a friend signed to sell the city something is for no more than the city last said it needs*
+  (`regionUpdateFor`): only the friend can end it, and one who was away for weeks went on being paid for power the
+  city made itself. It comes back if the city runs short again.
+- *Cities in a region still pay and earn by their own months*: a pause, a faster pace or a stay away changes how many
+  months pass, never the monthly rate, which both sides count alike (M32's decision, looked at again).
+
+**A seaside town, played by hand**
+
+- *A pier goes on past the end of its street with the pointer on the end itself*: this side of the road is tried
+  first, then its end, then the other side; in water too shallow for boats it stays at the end to say so, for "run a
+  road down to the shore" was said of a road that did.
+- *The end of a street is only offered where no city building stands*: with a pier there already, a pump pointed at
+  beside the street jumped on to the pier.
+- *A beach's huts and people are put down again when a building by the sand comes, moves or goes, and not when only
+  its lights or people change*: nothing did so for buildings that came after the beach.
+- *A ferry goes round works on a bank only where they reach water deep enough for boats, and passes 8 m off them, not
+  12*: works beside a shore road change nothing, so towns that had a ferry before works could stand past a street's
+  end keep their ways, and a few pumps on either bank don't close a river. Not kept out of challenges: no ferry runs
+  in one before week 56.
+- *A bridge is the end of a container ship's way, a pier or marina is not*: a ship fades out short of a bridge as it
+  does of land; among swings with the same reach it takes the one clearer of piers and jetties, because refusing them
+  outright made ships beside a marina appear at the quay and vanish.
+- *Works on a bank never part ferry piers*: a boat goes round a river pump or an outflow, but where counting them
+  would leave fewer piers joined than there would be without them, the ways are found without them, as before. A town
+  with no other way over is worth more than a boat drawn clear of a pump.
+- *A boat turns off before a pump on the other bank, and keeps 4 m off works even by its own pier*: other things in
+  the water still give way to a pier's own boats close by.
+- *A road a little too steep is refused with its slope to one decimal, rounded up*, only where both figures would read
+  the same as whole per cents.
+
+**The phone**
+
+- *By touch the map goes by its own first finger, not by the browser's primary one*: with a thumb resting on the tools
+  the browser calls that the primary pointer, and all the other hand did was lost.
+- *A finger's press reaches the tram track tool, the terrain brush, and a tool with a question up only once it is
+  known to be no pinch*: two fingers to look closer paid for track, or lost the question. One finger on the map still
+  answers no.
+- *A clean-up crew asks first by touch, and not by mouse*: a mouse has the ring and the price under it before it
+  clicks.
+- *The second tap of a double tap never answers Delete, however late the page gets to it*: the press's own time is
+  asked, not the page's.
+- *A title read with a finger held on its button swallows only that press's click*: until a moment after the finger
+  lifts, and the next press starts afresh. It went by the time since the title came up, so a long read pressed the
+  button.
+- *A question makes way for a menu or a panel opened after it, once that has come to rest*: it already kept off one
+  that was open first.
+- *The builder frames the whole building again when the phone is turned, and at no other change of size*: Safari's
+  bars and the tray's grip change the size too, and the view the player chose is theirs.
+- *The builder's grip acts as the finger lifts, not at the click*: Chrome makes no click of a tap that comes while a
+  throw would still be running. Its click is left to keys and screen readers.
+- *Moving a building by touch says what to do in a notice*: a finger has no outline under it, and the sheet closing
+  was all that happened.
+- *The budget's, the City panel's and the war room's tabs are one component (`src/ui/TabRow.tsx`), a row that scrolls
+  on a phone*: with the interface made bigger the last ones lay off the screen. Such a row needs `flex: none`: it can
+  shrink once it scrolls, and lost half its height under a long list.
+- *The tools' names under the phone's bar grow with the interface only as far as eight fit the width* (12 px at
+  least): cut to 'Sel…' and 'Ro…' they said less than small ones.
+- *The second tap of a double tap never answers a card's 'Replace it?' or 'Delete it for good?'*: on a phone held
+  upright Overwrite's yes lies where Overwrite was, and a saved city written over can't be brought back.
+- *By touch the clean-up tool doesn't look at a spot again after sending a crew there*: a finger has no hover to move
+  on, and the refusal of a second crew read as the first one failing.

@@ -101,5 +101,6 @@ export function formatMoneyShort(v: number, from = 10_000_000): string {
 }
 
 export function formatNumber(v: number): string {
-  return Math.round(v).toLocaleString('en-US');
+  // (Adding nothing makes a minus nothing plain: "-0" is no number to show.)
+  return (Math.round(v) + 0).toLocaleString('en-US');
 }

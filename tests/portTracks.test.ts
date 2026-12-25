@@ -56,6 +56,8 @@ describe('ships', () => {
         stats: { region: { shipLoads: 400, flows: { visitors: { air: 0 } } } },
         terrainVersion: 1,
         heightAt: () => -20,
+        onCivics: () => () => undefined,
+        net: { nearestSegment: () => null },
       } as unknown as ClientWorld;
       const r = new PortRenderer(world);
       const mesh = r.group.children.find((o) => o.name === 'ships') as InstancedMesh;

@@ -47,6 +47,8 @@ const NOTHING = { removed: [], upserts: [] };
 
 export class Ahead {
   private entries = new Map<number, Entry>();
+  /** What was in each cell the zoning on show was painted over (block, cell, zone), a stroke each, in their order. */
+  private strokes: Map<number, Map<number, number>>[] = [];
   private nextId = STAND_IN;
 
   constructor(
@@ -96,7 +98,8 @@ export class Ahead {
           def: cmd.def,
           x: cmd.x,
           z: cmd.z,
-          y: this.world.heightAt(cmd.x, cmd.z),
+          // (Not the ground at its middle: under a pier that is the bed of the river.)
+          y: (r.info?.y as number | undefined) ?? this.world.heightAt(cmd.x, cmd.z),
           angle: cmd.angle,
           side: cmd.side,
           access: true,
@@ -236,9 +239,22 @@ export class Ahead {
         });
     };
     set(() => code);
+    this.strokes.push(cells);
     add({
       end: (took) => {
-        if (!took) set((_i, was, now) => (now === code ? was : now));
+        const at = this.strokes.indexOf(cells);
+        const later = this.strokes.slice(at + 1);
+        this.strokes.splice(at, 1);
+        if (took) return;
+        // Painted over by another stroke since: that one stays on show, and is over what was here before this one.
+        for (const [id, m] of cells)
+          for (const [i, was] of m) {
+            const next = later.find((c) => c.get(id)?.has(i));
+            if (!next) continue;
+            next.get(id)!.set(i, was);
+            m.delete(i);
+          }
+        set((_i, was, now) => (now === code ? was : now));
       },
       over: (diff) => {
         const fresh = new Set<number>();

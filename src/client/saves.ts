@@ -3,7 +3,17 @@ import { SAVE_FORMAT, SAVE_VERSION, type PackedSave, type SaveFile, type SaveMet
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';
-import { asideNames, asideSlot, AUTO, CHALLENGE, planAutosave, tooMany, type PageCity } from './autosave';
+import { goTo } from './goTo';
+import {
+  asideNames,
+  asideSlot,
+  AUTO,
+  autosaveNow,
+  CHALLENGE,
+  planAutosave,
+  tooMany,
+  type PageCity,
+} from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -220,6 +230,12 @@ export async function readSlot(slot: string): Promise<SaveFile | null> {
 export async function listSlots(): Promise<SlotInfo[]> {
   const all = await tx<SlotRecord[]>('readonly', (s) => s.getAll() as IDBRequest<SlotRecord[]>);
   return all.map(infoOf).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+/** Open a save by the slot an address goes back to (`autosaveNow`); `more` is added to the new page's address. */
+export async function openSave(slot: string, more = ''): Promise<void> {
+  const all = await listSlots().catch(() => []);
+  goTo(`${location.pathname}?load=${encodeURIComponent(autosaveNow(slot, all))}${more}`);
 }
 
 export async function deleteSlot(slot: string): Promise<void> {

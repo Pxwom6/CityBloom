@@ -65,7 +65,10 @@ export function MatesInRoom({ mates: m, stage }: P) {
                       type="button"
                       class="btn"
                       data-testid={`inside-go-${p.id}`}
-                      onClick={() => void m.goTo(p.id)}
+                      onClick={() => {
+                        setOpen(false);
+                        void m.goTo(p.id);
+                      }}
                     >
                       {p.room ? 'Go in' : 'Go to'}
                     </button>

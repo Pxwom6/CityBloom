@@ -584,6 +584,8 @@ export class Mates {
     // (With them already.)
     if (this.withMe(id)) return g.notify();
     g.street?.indoors.drop();
+    // (A room gone into by its building's card: nobody stands at its door out there.)
+    if (g.screen === 'inside') await g.insideLeave?.();
     if (!g.street && !(await g.goDown({ x: p.x, z: p.z }))) return;
     const s = g.street as Street | null;
     const now = this.friends.get(id)?.track.last ?? p;

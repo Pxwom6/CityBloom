@@ -110,7 +110,12 @@ export function SubmitScreen() {
   const [tab, setTab] = useState<Tab>(game.submitDraft.tab);
   const [draft, setDraft] = useState<Draft>(() => {
     const { building } = game.submitDraft;
-    const d = unsent ?? newDraft(first);
+    // (The building it was about may be gone since.)
+    const kept = unsent && {
+      ...unsent,
+      model: mine.some((x) => x.hash === unsent!.model) ? unsent.model : first,
+    };
+    const d = kept ?? newDraft(first);
     return building ? { ...d, kind: 'building', model: building } : d;
   });
   const now = useRef(draft);

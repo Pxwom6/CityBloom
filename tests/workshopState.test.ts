@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CustomResult } from '../src/models/customCheck';
+import type { CustomCheck } from '../src/models/customCheck';
 
 /** The check's worker, answering when the test says so. */
 const asked: { bytes: Uint8Array; say: (r: { ok: boolean }) => void }[] = [];
@@ -9,7 +9,7 @@ vi.mock('../src/client/modelCheck', () => ({
       asked.push({
         bytes,
         say: ({ ok }) =>
-          done({ result: { ok, problems: [], baked: null } as unknown as CustomResult, picture: null }),
+          done({ result: { ok, problems: [], baked: null } as unknown as CustomCheck, picture: null }),
       }),
     ),
   modelHash: async (bytes: Uint8Array) => `hash-${bytes[0]}`,

@@ -228,11 +228,16 @@ export class CityPlace implements Place {
       if (far < STIR + 3) put();
       else this.waiting.push(put);
     }
-    for (const pos of park.edge) this.lay(pos);
+    // (In a hedge, too.)
+    for (const pos of park.edge) this.rides.push(this.lay(pos));
+    // (Built just now, and not drawn yet: soon again.)
+    if (park.things.length < this.city.world.park!.things.size) this.age = AGAIN - 5;
   }
 
-  private lay(pos: Float32Array): void {
-    this.parts.push(new Standing(solidOf(pos), { x: 0, y: 0, z: 0, yaw: 0 }));
+  private lay(pos: Float32Array): Standing {
+    const s = new Standing(solidOf(pos), { x: 0, y: 0, z: 0, yaw: 0 });
+    this.parts.push(s);
+    return s;
   }
 
   private gatherPosts(x: number, z: number): void {

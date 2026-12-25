@@ -566,7 +566,8 @@ export class PlaceTool implements Tool {
     const early = now && touch && this.game.tools.active === this;
     if (early) this.game.tools.putDown();
     else if (now && !touch) this.standsAt(cmd, at, def);
-    void this.game.dispatch(cmd).then((r) => {
+    // (A move is done as soon as it is on show; a new building's own part of this waits for the city.)
+    void this.game[moving !== null ? 'act' : 'dispatch'](cmd).then((r) => {
       if (r.ok && cmd.type === 'buildRailLink') {
         // One link a city: done, and the button leaves the toolbar.
         this.game.audio?.play('place');

@@ -35,6 +35,7 @@ import {
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { MATCH } from '../src/data/match';
 import { checkCommand } from '../src/sim/commandCheck';
+import { LATE, Lateness } from './late';
 import { DAY_MS, DailyRows, TokenBucket, dailyLimitText, type RowBudget } from './limits';
 import { StreetDesk } from './street';
 
@@ -200,7 +201,7 @@ export const JOIN_HOLD = 30_000;
 /** How long to wait for the pacer's snapshot before falling back to the stored one (ms). */
 const SETTLE_WAIT = 8_000;
 /** Checksums kept for comparing (game hours). */
-const KEEP_SUMS = 48;
+const KEEP_SUMS = 96;
 /** Save the room's clock at most this often while it runs (ms); always on pause and when all leave. */
 const META_EVERY = 60_000;
 /** Events wait at most this long for their batch while the city runs (ms)… */
@@ -243,7 +244,9 @@ export class Room {
   /** The one snapshot arriving in parts (F8: a script can't fill memory with half-sent ones). */
   private incoming: Incoming | null = null;
   /** Players waiting for the next snapshot, and why. */
-  private waiting = new Map<number, 'join' | 'resync'>();
+  private waiting = new Map<number, 'join' | 'resync' | 'late'>();
+  /** Whose games are behind the city (net-smooth). */
+  private late = new Lateness();
   /** A settle asked of the pacer and not yet answered. */
   private settleAsked: { seq: number; taker: number; at: number } | null = null;
   /** Hourly checksums by tick: player → sum. */
@@ -464,6 +467,7 @@ export class Room {
    */
   private timeMoved(now: number): void {
     this.movedAt = now;
+    this.late.moved(this.allowed, now);
     if (!this.env.later) {
       // (No timers: where time stands still, each move is written as it comes.)
       if (this.info.speed === 0) this.saveMeta('seq');
@@ -548,6 +552,7 @@ export class Room {
     if (!p || p.conn !== conn) return;
     p.conn = null;
     this.waiting.delete(p.id);
+    this.late.forget(p.id);
     if (this.incoming?.from === p.id) this.incoming = null;
     this.forgetModels(p.id);
     this.street?.left(p.id);
@@ -769,6 +774,7 @@ export class Room {
           );
         // (Said before the fresh copy reached them, or while it was loading.)
         const old = p.copy !== undefined && m.copy !== undefined && m.copy !== p.copy;
+        const turned = !old && this.late.heard(p.id, m.tick, this.allowed, now);
         if (p.joining && !old && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {
           p.joining = false;
           p.holdUntil = 0;
@@ -780,6 +786,8 @@ export class Room {
           this.choosePacer();
           this.broadcastPlayers();
         }
+        if (turned) this.choosePacer();
+        if (!old) this.catchUpLate(p, now);
         if (m.sums && !old) for (const [tick, sum] of m.sums) this.checkSum(p, tick, sum);
         return;
       }
@@ -1071,11 +1079,16 @@ export class Room {
 
   /**
    * The pacer: the host while their game is in front, else the first player whose game is, else
-   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time.
+   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time. Nor does a
+   * game that is behind the city, while there is one in front that isn't: it saves the city too, for a friend
+   * coming in.
    */
   private choosePacer(): void {
     const ready = [...this.players.values()].filter((p) => p.conn && !p.joining).sort((a, b) => a.id - b.id);
+    const level = ready.filter((p) => p.visible && !this.late.isLate(p.id));
     const pick =
+      level.find((p) => p.host) ??
+      level[0] ??
       ready.find((p) => p.host && p.visible) ??
       ready.find((p) => p.visible) ??
       ready.find((p) => p.host) ??
@@ -1123,8 +1136,19 @@ export class Room {
     if (!stored) return;
     for (const [id, reason] of [...this.waiting]) {
       const w = this.players.get(id);
-      if (w) this.sendSnapshot(w, stored, reason);
+      // (An older copy would only put a late game further back.)
+      if (reason === 'late') this.waiting.delete(id);
+      else if (w) this.sendSnapshot(w, stored, reason);
     }
+  }
+
+  /** A game that only falls further behind is sent the city as it stands, saved by one that is level. */
+  private catchUpLate(p: Player, now: number): void {
+    // (One that came in and never got level is in the same boat once its hold is over.)
+    if (p.holdUntil || !p.visible || p.id === this.info.pacer || this.waiting.has(p.id)) return;
+    if (!this.late.isStuck(p.id, now) || now - this.lastSnapshot < LATE.apart) return;
+    if (!this.info.pacer || this.late.isLate(this.info.pacer)) return;
+    if (this.askSettle('snapshot')) this.waiting.set(p.id, 'late');
   }
 
   /** Get a player the city: a fresh snapshot from the pacer if anyone's playing, else the stored one. */
@@ -1136,7 +1160,8 @@ export class Room {
     this.sendSnapshot(p, stored, reason);
   }
 
-  private sendSnapshot(p: Player, s: StoredSnapshot, reason: 'join' | 'resync'): void {
+  private sendSnapshot(p: Player, s: StoredSnapshot, why: 'join' | 'resync' | 'late'): void {
+    const reason = why === 'late' ? 'resync' : why;
     this.waiting.delete(p.id);
     if (!p.conn) return;
     s.parts.forEach((data, part) => p.conn!.send({ t: 'snap', meta: s.meta, part, data, reason }));
@@ -1145,6 +1170,15 @@ export class Room {
     // The hours of the copy it had go with that copy (a slower player's sum for one of them would find
     // it out of step again).
     for (const at of this.sums.values()) at.delete(p.id);
+    this.late.fresh(p.id);
+    // (Nobody waits for a game that was late, or the city would stand still for it after all.)
+    if (why === 'late') {
+      if (p.joining) {
+        p.joining = false;
+        this.broadcastPlayers();
+      }
+      return;
+    }
     p.joining = true;
     // The city waits a while for them to catch up (M49); everyone hears so (the pacer counts them).
     p.holdUntil = this.env.now() + JOIN_HOLD;

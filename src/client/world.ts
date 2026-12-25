@@ -1,3 +1,4 @@
+import { STAND_IN } from '../sim/ahead';
 import { TerrainGen, sampleHeights } from '../sim/terrain/generate';
 import type {
   BuildingData,
@@ -49,11 +50,8 @@ export interface NetChanges {
 /** A railway segment type (M20). */
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
 
-/**
- * Stand-ins for a player's own buildings on their way to the room (`ahead.ts`) are numbered from here, far
- * above any the sim gives out: there is nothing yet to pick or to ask about.
- */
-export const STAND_IN = 9_800_000;
+/** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
+export { STAND_IN };
 
 export class ClientWorld {
   readonly options: GameOptions;

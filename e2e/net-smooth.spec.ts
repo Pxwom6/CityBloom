@@ -54,8 +54,11 @@ async function same(ada: Page, sam: Page): Promise<void> {
       { timeout: 60_000 },
     )
     .toBe(true);
-  const [a, s] = await Promise.all([ada, sam].map((p) => p.evaluate(() => window.__game!.hash())));
-  expect(s).toBe(a);
+  // (In a city standing still a command may be on its way back to one of them yet: then in a moment.)
+  const hashes = () => Promise.all([ada, sam].map((p) => p.evaluate(() => window.__game!.hash())));
+  await expect
+    .poll(async () => new Set(await hashes()).size, { message: 'the two are the same city', timeout: 15_000 })
+    .toBe(1);
 }
 
 test('what I do is on show at once, before the room has heard of it, and taken back if it says no', async ({
@@ -118,7 +121,8 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   await click(290, cz - 110);
   await expect.poll(async () => (await show(sam, 230, cz - 110)).road).toBe(true);
   expect(await segments(ada)).toBe(roads);
-  expect(await segments(sam)).toBe(roads);
+  // His own game's city is still hers, to the bit: what he sees of it is drawn, and no more.
+  await same(ada, sam);
   // (What is drawn next joins a road that is on its way: nothing warns that it joins none.)
   const beyond = await screen(sam, 360, cz - 60);
   await sam.mouse.move(beyond.x, beyond.y, { steps: 4 });
@@ -211,6 +215,225 @@ test('what I do is on show at once, before the room has heard of it, and taken b
   expect((await net(ada))!.speed).toBe(1);
   await letGo(sam);
   await expect.poll(async () => (await net(ada))!.speed).toBe(0);
+  await same(ada, sam);
+});
+
+/** Ada's town, open to Sam: an avenue, two streets off it, and the money for more. */
+async function twoInTown(
+  browser: Browser,
+  ready: (sam: Page) => Promise<void> = async () => {},
+): Promise<{ ada: Page; sam: Page; cz: number }> {
+  const ada = await player(browser, 'Ada', 0);
+  await openGame(ada, '&seed=together&preset=river&name=Twinbrook');
+  const cz = await ada.evaluate(async () => {
+    const g = window.__game!;
+    const z = (await g.getState()).highwayZ;
+    await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 400_000 });
+    const road = (road: 'avenue' | 'street', x0: number, z0: number, x1: number, z1: number) =>
+      g.dispatch({
+        type: 'buildRoad',
+        road,
+        points: [
+          { x: x0, z: z0 },
+          { x: x1, z: z1 },
+        ],
+      });
+    await road('avenue', 24, z, 504, z);
+    await road('street', 168, z, 168, z - 130);
+    await road('street', 312, z, 312, z - 130);
+    return z;
+  });
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('pause-invite').click();
+  await expect.poll(async () => (await net(ada))?.state, { timeout: 30_000 }).toBe('playing');
+  const sam = await player(browser, 'Sam', 1);
+  await ready(sam);
+  await sam.goto(`./?join=${(await net(ada))!.code}`);
+  await expect.poll(async () => (await net(sam))?.state, { timeout: 120_000 }).toBe('playing');
+  await ada.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+  for (const p of [ada, sam])
+    await p.evaluate(
+      (cz) => window.__game!.setCamera({ x: 270, z: cz - 20, distance: 520, yaw: 0, tilt: 0.45 }),
+      cz,
+    );
+  return { ada, sam, cz };
+}
+
+test('what I change, take away, move, dig and undo is on show at once too, and put back if the room says no', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  const { ada, sam, cz } = await twoInTown(browser);
+  const over = async (x: number, z: number) => {
+    const p = await screen(sam, x, z);
+    await sam.mouse.move(p.x, p.y, { steps: 4 });
+    // (What the tool says of it is there before it is pressed, as a player sees it.)
+    await settledHint(sam);
+    return p;
+  };
+  const press = async (x: number, z: number) => {
+    const p = await over(x, z);
+    await sam.mouse.click(p.x, p.y);
+  };
+  /** With Sam's line held: his screen has it, and Ada's hasn't until it is let go; then both cities are one. */
+  const ahead = async (
+    go: () => Promise<void>,
+    x: number,
+    z: number,
+    want: Record<string, unknown>,
+    was: Record<string, unknown>,
+  ) => {
+    await same(ada, sam);
+    await hold(sam);
+    await go();
+    await expect.poll(() => show(sam, x, z)).toMatchObject(want);
+    expect(await show(ada, x, z)).toMatchObject(was);
+    await same(ada, sam);
+    await letGo(sam);
+    await expect.poll(() => show(ada, x, z), { timeout: 20_000 }).toMatchObject(want);
+    await same(ada, sam);
+    expect(await show(sam, x, z)).toMatchObject(want);
+  };
+  const undo = () => sam.keyboard.press('Control+z');
+
+  // ---------------------------------------------------------------- a street made an avenue, and back
+  await sam.getByTestId('tool-road').click();
+  await choose(sam, 'road-avenue');
+  await sam.getByTestId('mode-upgrade').click();
+  const [street, avenue] = [{ kind: 'street' }, { kind: 'avenue' }];
+  await ahead(() => press(168, cz - 70), 168, cz - 70, avenue, street);
+  await expect(sam.getByTestId('toast').filter({ hasText: 'avenue' }).first()).toBeVisible();
+  await ahead(undo, 168, cz - 70, street, avenue);
+  await expect(sam.getByTestId('toast').filter({ hasText: 'Undone: road change' })).toBeVisible();
+  await ahead(() => sam.keyboard.press('Control+Shift+z'), 168, cz - 70, avenue, street);
+
+  // ---------------------------------------------------------------- a new road through the trees, with its junction
+  const wood = await sam.evaluate((cz) => {
+    for (let x = 200; x < 290; x += 8)
+      for (let z = cz - 110; z < cz - 60; z += 8)
+        if (window.__game!.onShow(x, z).trees > 60) return [x, z] as const;
+    return null;
+  }, cz);
+  expect(wood, 'some trees between the streets').not.toBeNull();
+  const [wx, wz] = wood!;
+  await choose(sam, 'road-street');
+  await sam.getByTestId('mode-straight').click();
+  const arms = (p: Page, x: number, z: number) =>
+    p.evaluate(([x, z]) => window.__game!.junctionAt(x!, z!)?.arms ?? 0, [x, z]);
+  await hold(sam);
+  await press(wx, cz);
+  await press(wx, wz - 40);
+  await expect.poll(async () => (await show(sam, wx, wz)).trees).toBeLessThan(20);
+  expect((await show(ada, wx, wz)).trees).toBeGreaterThan(60);
+  // The avenue is cut in two for it, on his screen alone.
+  await expect.poll(() => arms(sam, wx, cz)).toBe(3);
+  expect(await arms(ada, wx, cz)).not.toBe(3);
+  await sam.keyboard.press('Escape');
+  await sam.keyboard.press('Escape');
+  await sam.getByTestId('tool-select').click();
+  await shot(sam, 'net-smooth-junction');
+  await letGo(sam);
+  await expect.poll(() => arms(ada, wx, cz), { timeout: 20_000 }).toBe(3);
+  await same(ada, sam);
+  await hold(sam);
+  await undo();
+  await expect.poll(() => arms(sam, wx, cz)).not.toBe(3);
+  await expect.poll(async () => (await show(sam, wx, wz)).trees).toBeGreaterThan(60);
+  expect(await arms(ada, wx, cz)).toBe(3);
+  await letGo(sam);
+  await expect.poll(() => arms(ada, wx, cz), { timeout: 20_000 }).not.toBe(3);
+  await same(ada, sam);
+
+  // ---------------------------------------------------------------- a bus stop, and away with it
+  await sam.getByTestId('tool-transit').click();
+  await choose(sam, 'place-busstop');
+  await ahead(() => press(400, cz + 6), 400, cz, { stop: true }, { stop: false });
+  await ahead(undo, 400, cz, { stop: false }, { stop: true });
+
+  // ---------------------------------------------------------------- the ground raised
+  const flat = (await show(sam, 420, cz + 90)).height;
+  await sam.getByTestId('tool-terrain').click();
+  await choose(sam, 'terrain-raise');
+  await hold(sam);
+  await press(420, cz + 90);
+  await expect.poll(async () => (await show(sam, 420, cz + 90)).height).toBeGreaterThan(flat + 0.3);
+  expect((await show(ada, 420, cz + 90)).height).toBe(flat);
+  await letGo(sam);
+  await expect
+    .poll(async () => (await show(ada, 420, cz + 90)).height, { timeout: 20_000 })
+    .toBeGreaterThan(flat);
+  await same(ada, sam);
+  expect((await show(sam, 420, cz + 90)).height).toBe((await show(ada, 420, cz + 90)).height);
+
+  // ---------------------------------------------------------------- a fire station picked up and put down
+  await sam.getByTestId('tool-select').click();
+  await sam.getByTestId('tool-fire').click();
+  await sam.getByTestId('place-firestation').click();
+  const at = await findSpot(
+    sam,
+    [
+      [440, cz + 30],
+      [390, cz + 30],
+      [390, cz - 30],
+    ],
+    'the fire station',
+  );
+  const p = await screen(sam, at[0], at[1]);
+  await sam.mouse.click(p.x, p.y);
+  await expect.poll(async () => (await civics(ada, 'firestation')).length, { timeout: 20_000 }).toBe(1);
+  await same(ada, sam);
+  const [old] = await civics(sam, 'firestation');
+  await sam.getByTestId('tool-select').click();
+  const on = await screen(sam, old!.x, old!.z);
+  await sam.mouse.click(on.x, on.y);
+  await sam.getByTestId('move-civic').click();
+  const to = await findSpot(
+    sam,
+    [
+      [90, cz + 30],
+      [120, cz + 30],
+      [90, cz - 30],
+    ],
+    'its new place',
+  );
+  const q = await screen(sam, to[0], to[1]);
+  await hold(sam);
+  await sam.mouse.click(q.x, q.y);
+  await expect.poll(async () => (await civics(sam, 'firestation'))[0]!.x).toBeLessThan(200);
+  expect((await civics(sam, 'firestation'))[0]!.id).toBe(old!.id);
+  expect((await civics(ada, 'firestation'))[0]!.x).toBe(old!.x);
+  await letGo(sam);
+  await expect
+    .poll(async () => (await civics(ada, 'firestation'))[0]!.x, { timeout: 20_000 })
+    .toBeLessThan(200);
+  await same(ada, sam);
+
+  // ---------------------------------------------------------------- a road gone; but Ada has built on it meanwhile
+  await sam.getByTestId('tool-bulldoze').click();
+  await ahead(() => press(312, cz - 70), 312, cz - 70, { road: false }, { road: true });
+  // Undone at the press, and Ada's road has crossed it first: it is put back as she has it, and he is told.
+  await hold(sam);
+  await undo();
+  await expect.poll(async () => (await show(sam, 312, cz - 70)).road).toBe(true);
+  const hers = await ada.evaluate(
+    (cz) =>
+      window.__game!.dispatch({
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: 312, z: cz },
+          { x: 380, z: cz - 90 },
+        ],
+      }),
+    cz,
+  );
+  expect(hers.ok, JSON.stringify(hers)).toBe(true);
+  await letGo(sam);
+  await expect(sam.getByTestId('toast').filter({ hasText: 'Not undone after all' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect.poll(async () => (await show(sam, 312, cz - 70)).road).toBe(false);
   await same(ada, sam);
 });
 
@@ -328,4 +551,70 @@ test('a third joins on a phone; its line goes and it sleeps; back again it stand
   await expect.poll(async () => (await net(kit))!.speed).toBe(0);
   await same(ada, sam);
   await same(ada, kit);
+});
+
+/** The city's worker of this page as on a machine that manages a couple of ticks a second, until `quick()`. */
+async function slowMachine(page: Page): Promise<() => Promise<void>> {
+  await page.context().route(/\/assets\/worker-[^/]*\.js$/, async (route) => {
+    const res = await route.fetch();
+    const slow = `
+      let slow = true, turns = 0, spent = 0;
+      new BroadcastChannel('quick').onmessage = () => { slow = false; };
+      const every = self.setInterval.bind(self), now = performance.now.bind(performance);
+      self.setInterval = (f, ms) => every(() => { if (!slow || ++turns % 10 === 0) f(); }, ms);
+      performance.now = () => now() + (slow ? (spent += 30) : spent);
+    `;
+    await route.fulfill({ response: res, body: `${slow}\n${await res.text()}` });
+  });
+  return () => page.evaluate(() => new BroadcastChannel('quick').postMessage(''));
+}
+
+test('a machine that can’t keep up is late on its own: the city goes on, and what a mate builds shows there at once', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  let quick = async () => {};
+  const { ada, sam, cz } = await twoInTown(browser, async (p) => void (quick = await slowMachine(p)));
+  await ada.getByTestId('speed-3').click();
+  // Sam's is ten seconds late, and Ada's city hasn't waited a moment for it.
+  const from = (await net(ada))!.tick;
+  await expect
+    .poll(async () => (await net(sam))!.allowed - (await net(sam))!.tick, { timeout: 120_000 })
+    .toBeGreaterThan(240);
+  expect((await net(ada))!.tick - from).toBeGreaterThan(240);
+  expect((await net(ada))!.waitingFor).toBeNull();
+  // Everybody can see how it is.
+  for (const p of [ada, sam]) {
+    if (!(await p.getByTestId('room-panel').isVisible())) await p.getByTestId('room-chip').click();
+    await expect(p.locator('[data-testid="line-sign"][data-line="behind"]')).toHaveCount(1);
+  }
+  await expect(sam.getByTestId('room-panel')).toContainText(/Catching up \(\d+ s behind\)/);
+  await shot(sam, 'net-smooth-behind');
+  for (const p of [ada, sam])
+    await p.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+
+  // What Ada builds stands on Sam's screen long before his city has come to it.
+  await ada.getByTestId('tool-road').click();
+  await choose(ada, 'road-street');
+  for (const [x, z] of [
+    [400, cz],
+    [400, cz - 90],
+  ] as const) {
+    const p = await screen(ada, x, z);
+    await ada.mouse.move(p.x, p.y, { steps: 4 });
+    await settledHint(ada);
+    await ada.mouse.click(p.x, p.y);
+  }
+  await expect.poll(async () => (await show(ada, 400, cz - 50)).road).toBe(true);
+  const built = (await net(ada))!.tick;
+  await expect.poll(async () => (await show(sam, 400, cz - 50)).road, { timeout: 30_000 }).toBe(true);
+  expect((await net(sam))!.tick).toBeLessThan(built);
+
+  // Able again, and the city paused: level, and the same city to the bit.
+  await quick();
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('tool-select').click();
+  await ada.getByTestId('speed-0').click();
+  await same(ada, sam);
+  expect((await show(sam, 400, cz - 50)).road).toBe(true);
 });

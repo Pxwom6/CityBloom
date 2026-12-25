@@ -13,12 +13,14 @@ import { Lockstep, type Applied } from './lockstep';
 import type { MainToWorker, SharedSnapshot, WatchedRun, WorkerPerf, WorkerToMain } from './protocol';
 import { DesyncLog, type FoundingOptions } from './desyncLog';
 import { SharedPace } from './sharedPace';
-import type { Command, CommandLogEntry } from './commands';
+import type { Command, CommandLogEntry, CommandResult } from './commands';
 import { NOT_A_MOVE, type RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
 import type { RunFinal } from './save';
 import { packSave } from './saveBytes';
 import { checksum } from './sync';
+import { AheadFrames } from './aheadFrames';
+import { NOT_YET, speaksOfAhead } from './ahead';
 
 interface WorkerScope {
   postMessage(msg: unknown, transfer: Transferable[]): void;
@@ -44,6 +46,11 @@ const BULK_FRAME_MS = 400;
 const BULK_BEHIND = 240;
 const BULK_SECONDS = 8;
 let bulk = false;
+/** A shared city: seconds of play this machine is behind; over so many, the page hears of it this often (ms). */
+let late = 0;
+let wasLate = false;
+const LATE_SECONDS = 1.5;
+const LATE_FRAME_MS = 150;
 let lastFrameAt = 0;
 /** A paused city on its own tells the page this often (ms) unless asked something (M49). */
 const IDLE_FRAME_MS = 1000;
@@ -117,6 +124,11 @@ let pace = new SharedPace();
 let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
+/** What this player has just done, laid over the frames until the room has answered (net-smooth). */
+const ahead = new AheadFrames(
+  (err) => post({ type: 'error', message: errorText(err) }),
+  () => performance.now(),
+);
 /** The tick of the last frame the page was sent: it has heard the city's news up to there. */
 let toldTick = 0;
 
@@ -173,7 +185,10 @@ function runShared(elapsed: number): void {
   if (ls.behind === 0 && ls.pending) ls.run(0);
   const tps = SPEED_TICKS_PER_SECOND[speed];
   bulk = ls.behind > Math.max(BULK_BEHIND, tps * BULK_SECONDS);
-  const budget = bulk ? BULK_BUDGET_MS : SHARED_BUDGET_MS;
+  // A slow machine gives the city nearly all of its time as soon as it is late, and tells the page less often:
+  // nobody waits for it any more, so it had better keep up.
+  late = tps > 0 ? ls.behind / tps : 0;
+  const budget = bulk || late > LATE_SECONDS ? BULK_BUDGET_MS : SHARED_BUDGET_MS;
   const n = pace.turn(elapsed, tps, ls.behind, ls.ordered);
   let ran = 0;
   while (ran < n && ls.behind > 0 && performance.now() - t0 < budget) {
@@ -227,7 +242,12 @@ function flush(): void {
   // A quick match's city runs at the match speed between its start and its end (M43), whatever was chosen.
   const shown: Speed = match ? (now >= match.start && sim.tick < match.end ? 3 : 0) : speed;
   toldTick = Math.max(toldTick, sim.tick);
-  post({ type: 'frame', diff: sim.collectFrame(), perf: { ...perf }, speed: shown });
+  // (Late, what the others have done is on its way here as well.)
+  const upcoming = lockstep && (late > LATE_SECONDS || wasLate) ? lockstep.upcoming : [];
+  // (Until the last of it is here: what was on show doesn't go again for its last second.)
+  wasLate = upcoming.length > 0;
+  ahead.theirs(upcoming, player);
+  post({ type: 'frame', diff: ahead.lay(sim, sim.collectFrame()), perf: { ...perf }, speed: shown });
   badFrames = 0;
 }
 
@@ -319,10 +339,9 @@ function step(): void {
   // Far behind, the page hears every BULK_FRAME_MS; the frame then carries everything since. A
   // paused city on its own (M49) tells the page only after a message or every IDLE_FRAME_MS: its
   // frames were empty, but each one woke the page's interface (a phone's battery).
+  const every = bulk ? BULK_FRAME_MS : lockstep && late > LATE_SECONDS ? LATE_FRAME_MS : 0;
   const tell =
-    lockstep || match
-      ? !bulk || now - lastFrameAt >= BULK_FRAME_MS
-      : speed > 0 || wake || now - lastFrameAt >= IDLE_FRAME_MS;
+    lockstep || match ? now - lastFrameAt >= every : speed > 0 || wake || now - lastFrameAt >= IDLE_FRAME_MS;
   if (sim && tell) {
     lastFrameAt = now;
     wake = false;
@@ -351,8 +370,10 @@ function share(s: Sim, lastSeq: number, eventHash?: number): void {
       message: `A ${what.type} command from player ${what.by} failed at tick ${what.tick}: ${errorText(err)}`,
     });
   lockstep.onApplied = (a) => {
-    if (a.ev.kind === 'cmd') applied.push(a);
-    else if (a.ev.kind === 'settle' && a.ev.taker === player && a.save) {
+    if (a.ev.kind === 'cmd') {
+      applied.push(a);
+      if (a.ev.by === player && a.ev.ref !== undefined) ahead.done(a.ev.ref);
+    } else if (a.ev.kind === 'settle' && a.ev.taker === player && a.save) {
       const snapshot: SharedSnapshot = {
         save: a.save,
         rules: lockstep!.sim.rules,
@@ -375,6 +396,7 @@ function handle(msg: MainToWorker): void {
       lockstep = null;
       match = null;
       player = 0;
+      ahead.reset();
       desyncLog.clear();
       sim = Sim.create(msg.options, msg.map ?? null);
       run = msg.options.challenge ? { entries: [] } : null;
@@ -393,6 +415,7 @@ function handle(msg: MainToWorker): void {
       lockstep = null;
       match = null;
       player = 0;
+      ahead.reset();
       origin = null;
       desyncLog.clear();
       // A save that can't be read leaves the worker empty; the page falls back to a fresh map.
@@ -433,6 +456,9 @@ function handle(msg: MainToWorker): void {
       const again = !!msg.resync && !!old;
       const snapshot = sim.snapshot();
       if (again) sim.takeOverFrom(old);
+      // (Any of this player's own may be in the copy already.)
+      if (again) ahead.drop();
+      else ahead.reset();
       player = msg.player;
       origin = null;
       share(sim, msg.snapshot.seq, msg.snapshot.eventHash);
@@ -521,6 +547,7 @@ function handle(msg: MainToWorker): void {
       desyncLog.clear();
       lockstep = null;
       player = 0;
+      ahead.drop();
       applied = [];
       delete perf.behind;
       break;
@@ -558,9 +585,23 @@ function handle(msg: MainToWorker): void {
       post({ type: 'reply', id: msg.id, result });
       break;
     }
-    case 'preview':
+    case 'preview': {
       if (!sim) return;
-      post({ type: 'reply', id: msg.id, result: sim.preview(msg.cmd, player) });
+      const result: CommandResult =
+        lockstep && speaksOfAhead(msg.cmd)
+          ? { ok: false, reason: NOT_YET }
+          : ahead.size
+            ? ahead.preview(sim, msg.cmd, player)
+            : sim.preview(msg.cmd, player);
+      post({ type: 'reply', id: msg.id, result });
+      break;
+    }
+    case 'ahead':
+      if (!sim || !lockstep) return;
+      if (msg.cmd) ahead.add(msg.ref, msg.cmd, player);
+      else ahead.done(msg.ref);
+      // On show now, not at the loop's next turn.
+      flush();
       break;
     case 'query':
       if (!sim) return;

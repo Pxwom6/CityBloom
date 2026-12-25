@@ -3681,6 +3681,7 @@ body {
   background: var(--color-positive);
 }
 .line-sign.slow,
+.line-sign.behind,
 .line-sign.lost {
   color: var(--color-text);
   font-weight: 600;

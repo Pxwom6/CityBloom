@@ -190,7 +190,13 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
     await sleep(2);
   }
   // Paused, both run out what they were allowed: the same city, to the bit?
-  for (const p of players) for (let i = 0; p.d.tick < room.allowed && i < 6000; i++) await sleep(5);
+  // (A slow one takes as long as it takes, while it gets anywhere at all.)
+  for (const p of players)
+    for (let i = 0, was = -1; p.d.tick < room.allowed && i < 2000; i++) {
+      if (p.d.tick !== was) i = 0;
+      was = p.d.tick;
+      await sleep(5);
+    }
   const same = host.d.tick === guest.d.tick && host.d.sim.hash() === guest.d.sim.hash();
   for (const p of players) {
     p.s.leave();
@@ -200,7 +206,7 @@ async function play(kind: string, speed: Speed, rtt: number): Promise<string> {
   return (
     `${kind.padEnd(7)} ${speed}x ${String(rtt).padStart(3)} ms | own ${ms(own)} | mate's ${ms(mates)} | pause ${mine.toFixed(0).padStart(4)} ${theirs.toFixed(0).padStart(4)}` +
     ` | behind ${s(host)} ${s(guest)} s | stood still ${((host.frozen / secs) * 100).toFixed(0)} ${((guest.frozen / secs) * 100).toFixed(0)} %` +
-    ` | leaps ${host.leaps} ${guest.leaps} | city at ${(rate * 100).toFixed(0)} % | ${(sent / secs / 2).toFixed(2)} msgs/s each | ${same ? 'the same city' : 'NOT THE SAME CITY'}`
+    ` | leaps ${host.leaps} ${guest.leaps} | city at ${(rate * 100).toFixed(0)} % | ${(sent / secs / 2).toFixed(2)} msgs/s each | ${same ? 'the same city' : `NOT THE SAME CITY (ticks ${host.d.tick} and ${guest.d.tick})`}`
   );
 }
 

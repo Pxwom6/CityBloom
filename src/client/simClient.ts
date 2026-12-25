@@ -225,6 +225,11 @@ export class SimClient implements SimDriver {
     });
   }
 
+  /** A shared city: `cmd` is on its way to the room under `ref`, to be shown at once; null: it has its answer. */
+  ahead(ref: number, cmd: Command | null): void {
+    this.post({ type: 'ahead', ref, cmd });
+  }
+
   /** What the sim last said of what the tools were looking at. */
   private looked: { cmd: string; r: CommandResult; at: number }[] = [];
 

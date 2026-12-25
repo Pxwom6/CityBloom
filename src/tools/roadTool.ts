@@ -400,7 +400,8 @@ export class RoadTool implements Tool {
 
   /** Send a command; `live` is false if Escape, a mode change or leaving the tool came before the reply. */
   private async send(cmd: Command, epoch = this.epoch): Promise<{ res: CommandResult; live: boolean }> {
-    const res = await this.game.dispatch(cmd);
+    // (A new road's answer says which segments it is made of; a change to one is done once it is on show.)
+    const res = await (cmd.type === 'buildRoad' ? this.game.dispatch(cmd) : this.game.act(cmd));
     return { res, live: epoch === this.epoch };
   }
 

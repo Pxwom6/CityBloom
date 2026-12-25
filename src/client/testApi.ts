@@ -2014,10 +2014,14 @@ export function installTestApi(game: Game): TestApi {
           geometries++;
           const arrays = [...Object.values(g.attributes), ...(g.index ? [g.index] : [])];
           for (const a of arrays) {
-            const arr = (a as { array?: { byteLength?: number } }).array;
-            const n = arr?.byteLength ?? 0;
-            cpu += n;
-            gpu += n;
+            // (What is interleaved is one buffer. And a block's arrays are let go once they are on the graphics
+            // chip (`releaseAfterUpload`): what is there is reckoned from how many there were.)
+            const { data } = a as { data?: { array: Float32Array; count: number; stride: number } };
+            if (data && seen.has(data)) continue;
+            if (data) seen.add(data);
+            const { array, count } = data ?? (a as BufferAttribute);
+            cpu += array.byteLength;
+            gpu += count * (data?.stride ?? (a as BufferAttribute).itemSize) * array.BYTES_PER_ELEMENT;
           }
           const im = mesh.instanceMatrix?.array;
           if (im && !seen.has(im)) {

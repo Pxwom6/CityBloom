@@ -473,7 +473,8 @@ export class PlaceTool implements Tool {
   }
 
   pointerDown(p: ToolPointer): void {
-    if (!this.armed || p.button !== 0 || !p.ground) return;
+    // (The second click of a double click is on what the first one built: it beeped, and said so in red.)
+    if (!this.armed || p.button !== 0 || p.again || !p.ground) return;
     this.pointer = { x: p.clientX, y: p.clientY };
     this.ground = p.ground;
     this.computePose(p.ground);

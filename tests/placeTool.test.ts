@@ -181,6 +181,23 @@ describe('placing a building with the mouse', () => {
     expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Overlaps another building' });
   });
 
+  it('builds once for a double click, and says nothing of the second', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('wind');
+    const at = mouse(c.x + 200, c.z - 30);
+    const n = sim.state.civics.size;
+    tool.pointerDown(at);
+    await settle();
+    tool.pointerDown({ ...at, again: true });
+    await settle();
+    await settle();
+    expect(sim.state.civics.size).toBe(n + 1);
+    // It beeped, and a red "Overlaps another building" stayed on the new one.
+    expect(seen.sounds).toEqual(['place']);
+    expect(seen.hint).toBeNull();
+    expect(seen.foot).toBeNull();
+  });
+
   it('a building that could not be built still says why', async () => {
     const { sim, c, tool, seen, mouse, settle } = rig();
     tool.setDef('wind');

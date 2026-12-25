@@ -1,5 +1,5 @@
 import { PerspectiveCamera } from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ambientMix } from '../src/audio/mix';
 import { Foot, Gearbox } from '../src/audio/streetLoops';
 import { MOST, type Bus } from '../src/audio/streetSounds';
@@ -276,6 +276,12 @@ describe('the ear, in Ashton', () => {
   });
 
   it('the animals of a zoo near by call out by day, not at night nor while the city stands still', () => {
+    // (The same dice every run: with any, one minute in a hundred has only lions in it.)
+    let r = 7;
+    const dice = vi
+      .spyOn(Math, 'random')
+      .mockImplementation(() => (r = (r * 16807) % 2147483647) / 2147483647);
+    onTestFinished(() => dice.mockRestore());
     const { ctx, sounds, self, game, part } = listen();
     const pens = [
       { def: 'zoo_lion', x: 1010, z: 1000 },

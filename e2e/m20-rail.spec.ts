@@ -106,6 +106,9 @@ test('M20: a railway with a level crossing and stations, trams on the avenue, ra
   for (const x of [150, 560]) {
     const n = await civicCount(page, 'station');
     await camera(page, { x: X(x), z: RZ, distance: 260, yaw: 0, tilt: 0.7 });
+    // (The view is centred on each: both clicks are on the same spot of the screen, and a second one within
+    // a double click's time is taken for an accident.)
+    await page.waitForTimeout(450);
     await clickAt(page, X(x), RZ + 16);
     await expect.poll(() => civicCount(page, 'station'), { timeout: 20_000 }).toBe(n + 1);
   }

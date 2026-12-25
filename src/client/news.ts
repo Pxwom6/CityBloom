@@ -78,7 +78,7 @@ export const NEWS_CARDS: readonly NewsCard[] = [
   {
     id: 'park',
     title: 'Open a theme park',
-    words: 'Draw a rollercoaster with your thumb, then ride in the front seat.',
+    words: 'Draw your own rollercoaster, then ride in the front seat.',
     go: 'Build it',
     not: (g) => fromSo(g, PARK.unlockPopulation),
     run: (g) => {

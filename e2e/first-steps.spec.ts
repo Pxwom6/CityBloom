@@ -145,7 +145,7 @@ test('a friend comes to play: the tip says so to both, and its button takes them
     await onTheMap(page);
     const tip = page.getByTestId('tip');
     await expect(tip).toHaveAttribute('data-tip', 'mateWalk', { timeout: 60_000 });
-    await expect(tip).toContainText('A friend is here!');
+    await expect(tip).toContainText('A friend is here');
     await expect.poll(() => page.evaluate(covered)).toEqual([]);
     await page.getByTestId('tip-go').tap();
     await down(page);

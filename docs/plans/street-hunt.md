@@ -32,7 +32,7 @@ touch with the tool; their browser test (`e2e/street-hunt.spec.ts`) is still to 
 
 ## Played, and found sound
 
-- Every job to its end: taxi, deliveries, fire, robber, in Ashton, Town20k, the demo town and v34-coast; hopping out in the middle
+- Every job to its end: taxi, deliveries, fire, robber, in Ashton, Town20k and v34-coast (one to three rounds each, not ten yet); hopping out in the middle
   and calling another car; the road cleared from under the wheels.
 - Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass).
 - A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.

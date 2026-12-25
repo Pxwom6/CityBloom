@@ -1,0 +1,2136 @@
+From 4dd5c2a8747aeee13b8e95c08ca8e62700f19d7e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:01:31 +0000
+Subject: [PATCH 01/16] The paper tells nothing the player took back with Undo
+
+A clinic bulldozed by mistake and put back at once was 'gone' in the month's paper, homes cleared and put back
+had 'gone' too, and one moved and moved back was said to be at an address it wasn't at. An undo sends no news of its
+own, so each is looked for as the month closes. Homes cleared, put back and cleared again are counted once, and so
+is a building placed, undone and placed again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/monthLog.ts   |  12 ++-
+ src/client/paperNews.ts  |  25 +++---
+ tests/paperMonth.test.ts | 164 +++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 189 insertions(+), 12 deletions(-)
+ create mode 100644 tests/paperMonth.test.ts
+
+diff --git a/src/client/monthLog.ts b/src/client/monthLog.ts
+index 07830e73..606ed0d4 100644
+--- a/src/client/monthLog.ts
++++ b/src/client/monthLog.ts
+@@ -85,6 +85,8 @@ const COUNTED = new Set([
+ ]);
+ /** Other events kept in full, at most (a war's month is a busy one). */
+ const KEPT = 300;
++/** Buildings cleared that are remembered one by one, at most. */
++const RAZED = 2_000;
+ 
+ export type Utility = 'power' | 'water' | 'sewage';
+ const UTILITIES: readonly Utility[] = ['power', 'water', 'sewage'];
+@@ -97,6 +99,8 @@ export class MonthLog {
+   readonly happened: Happening[] = [];
+   readonly counts = new Map<string, number>();
+   readonly last = new Map<string, Place>();
++  /** Buildings the mayor had cleared, by id: an undo puts them back where they stood. */
++  readonly razed = new Set<number>();
+   /** Game minutes of each kind of weather, and the temperatures reached. */
+   readonly sky = new Map<WeatherKind, number>();
+   high = -Infinity;
+@@ -130,7 +134,7 @@ export class MonthLog {
+   constructor(
+     stats: CityStats,
+     /** What outlasts a month: the streets known, the city's buildings by id, and its ruins. */
+-    private readonly known: Known,
++    readonly known: Known,
+   ) {
+     this.lastTick = stats.tick;
+     this.start = {
+@@ -204,7 +208,11 @@ export class MonthLog {
+             : undefined;
+     // A ruin cleared away is not the mayor's doing.
+     if (e.kind === 'destroyed' || e.kind === 'decayed' || e.kind === 'collapsed') this.known.ruins.add(e.id);
+-    if (e.kind === 'demolished' && this.known.ruins.delete(e.id)) return;
++    if (e.kind === 'demolished') {
++      // (Nor is one cleared, put back by an undo and cleared again two of them.)
++      if (this.known.ruins.delete(e.id) || this.razed.has(e.id)) return;
++      if (this.razed.size < RAZED) this.razed.add(e.id);
++    }
+     if (COUNTED.has(e.kind)) {
+       this.counts.set(e.kind, this.count(e.kind) + 1);
+       // (Where homes were built, not a shop or a works: it is told as people moving in.)
+diff --git a/src/client/paperNews.ts b/src/client/paperNews.ts
+index a9ddf02d..04051571 100644
+--- a/src/client/paperNews.ts
++++ b/src/client/paperNews.ts
+@@ -378,9 +378,10 @@ export type Add = (kind: StoryKind, weight: number, facts?: Facts, more?: Partia
+ function built(m: MonthNews, add: Add): void {
+   const { log, world, known } = m;
+   const opened = new Map<string, { n: number; at: Place }>();
+-  for (const e of log.of('civicBuilt')) {
++  // (One placed, undone and placed again may have the number the first one had.)
++  for (const id of new Set(log.of('civicBuilt').map((e) => e.id))) {
+     // (Undone or bulldozed since: it never opened. A big project opens when its last stage is done.)
+-    const c = world.civics.get(e.id);
++    const c = world.civics.get(id);
+     const d = c && CIVIC.get(c.def);
+     if (!c || !d || 'project' in d) continue;
+     // (The ferry's first day is the news, not the piers it goes from.)
+@@ -435,23 +436,27 @@ function built(m: MonthNews, add: Add): void {
+   const rocket = log.of('launch').at(-1);
+   if (rocket) add('launch', 28, {}, { at: rocket.at, span: 220, tone: 'good' });
+ 
+-  const moved = log
+-    .of('civicMoved')
+-    .filter((e) => world.civics.has(e.id))
+-    .at(-1);
+-  const to = moved && world.civics.get(moved.id);
++  // (Its first move of the month has where it stood till then: back there, it was undone, and is no news.)
++  const was = new Map<number, Place | undefined>();
++  for (const e of log.of('civicMoved')) if (!was.has(e.id)) was.set(e.id, e.at);
++  const moved = [...was].filter(([id, from]) => {
++    const c = world.civics.get(id);
++    return c && !(from && Math.hypot(c.x - from.x, c.z - from.z) < 1);
++  });
++  const to = world.civics.get(moved.at(-1)?.[0] ?? -1);
+   const md = to && CIVIC.get(to.def);
+   if (to && md) add('moved', 28, buildingFacts(md), { at: { x: to.x, z: to.z }, span: spanOf(md) });
+-  // Taken down by the mayor: one that stood there when the month began.
++  // Taken down by the mayor: one that stood there when the month began, and wasn't put back by an undo.
+   const razed = new Set(log.of('civicDestroyed').map((e) => e.id));
+   const fresh = new Set(log.of('civicBuilt').map((e) => e.id));
+   const gone = log
+     .of('civicRemoved')
+-    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id))
++    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id) && !world.civics.has(e.id))
+     .at(-1);
+   const gd = gone && CIVIC.get(gone.def!);
+   if (gone && gd) add('closing', 30, buildingFacts(gd), { at: gone.at, span: 130 });
+-  const cleared = log.count('demolished');
++  const back = [...log.razed].filter((id) => world.buildings.has(id)).length;
++  const cleared = log.count('demolished') - back;
+   if (cleared >= 3) {
+     const buildings = some(cleared, 'building');
+     add(
+diff --git a/tests/paperMonth.test.ts b/tests/paperMonth.test.ts
+new file mode 100644
+index 00000000..98d64377
+--- /dev/null
++++ b/tests/paperMonth.test.ts
+@@ -0,0 +1,164 @@
++import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
++import { StreetNames } from '../src/client/names';
++import { Paper } from '../src/client/paper';
++import { gatherNews, type MonthLog, type NewsItem } from '../src/client/paperNews';
++import { ClientWorld } from '../src/client/world';
++import { CIVIC } from '../src/data/civic';
++import type { Game } from '../src/game';
++import type { Command } from '../src/sim/commands';
++import type { Sim } from '../src/sim/sim';
++import { TICKS_PER_HOUR, dateOf } from '../src/sim/time';
++import { roadsidePose, type Civic } from '../src/sim/world/civic';
++import { openSave } from './lifeTown';
++
++/** The newspaper of a page without the page: the month as it saw it, and what it would print of it. */
++class Newsroom {
++  readonly world: ClientWorld;
++  readonly paper: Paper;
++  readonly names: StreetNames;
++
++  constructor(readonly sim: Sim) {
++    this.world = new ClientWorld(structuredClone(sim.snapshot()));
++    this.names = new StreetNames(this.world);
++    const game = {
++      world: this.world,
++      names: this.names,
++      city: { id: 'town' },
++      panel: null,
++      notify: () => {},
++    };
++    this.paper = new Paper(game as unknown as Game);
++    this.paper.begin();
++  }
++
++  get log(): MonthLog {
++    return this.paper.logs[0]!;
++  }
++
++  news(): NewsItem[] {
++    const month = dateOf(this.sim.tick).totalMonths;
++    const { world, names, log } = this;
++    const about = { budget: null, people: [], festivals: null, water: null, stickers: [] };
++    return gatherNews({
++      log,
++      known: log.known,
++      world,
++      names,
++      month,
++      tick: this.sim.tick,
++      no: 7,
++      before: null,
++      ...about,
++    });
++  }
++
++  kinds(): string[] {
++    return this.news().map((n) => n.kind);
++  }
++}
++
++/** An hour of the city to each page that has it open. */
++function hour(sim: Sim, ...pages: Newsroom[]): void {
++  sim.advance(TICKS_PER_HOUR);
++  look(sim, ...pages);
++}
++
++function look(sim: Sim, ...pages: Newsroom[]): void {
++  const diff = sim.collectFrame();
++  for (const p of pages) {
++    const own = structuredClone(diff);
++    p.world.applyFrame(own);
++    p.paper.frame(own);
++  }
++}
++
++/** Play to the month's first hour. */
++function toMonth(sim: Sim, ...pages: Newsroom[]): void {
++  const k = dateOf(sim.tick).totalMonths;
++  while (dateOf(sim.tick).totalMonths === k) hour(sim, ...pages);
++}
++
++describe('what the player took back with Undo is no news', () => {
++  let sim: Sim;
++  let page: Newsroom;
++  let clinic: Civic;
++  beforeAll(() => {
++    sim = openSave('public/demo.citybloom');
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
++    toMonth(sim);
++    clinic = { ...[...sim.state.civics.values()].find((c) => c.def === 'clinic' || c.def === 'primary')! };
++  });
++  beforeEach(() => {
++    page = new Newsroom(sim);
++  });
++  const act = (cmd: Command) => {
++    const r = sim.dispatch(cmd);
++    if (!r.ok) throw new Error(r.reason);
++    look(sim, page);
++    return r;
++  };
++  const undo = () => act({ type: 'undo' });
++  /** The spots along the streets for one, further off than the next corner. */
++  function* spots(def: string) {
++    const { w, d } = CIVIC.get(def)!;
++    for (const { id } of [...sim.state.net.segments.values()].filter((s) => sim.isSegmentConnected(s.id)))
++      for (const side of [1, -1] as const) {
++        const len = sim.net.curve(id).length;
++        if (len < w + 12) continue;
++        const pose = roadsidePose(sim.net, id, len / 2, side, d);
++        if (Math.hypot(pose.x - clinic.x, pose.z - clinic.z) > 150) yield pose;
++      }
++  }
++  const first = (def: string, cmd: (pose: ReturnType<typeof roadsidePose>) => Command) => {
++    for (const pose of spots(def)) {
++      const c = cmd(pose);
++      if (sim.preview(c).ok) return act(c);
++    }
++    throw new Error(`no room for a ${def}`);
++  };
++
++  it('a building of the city’s bulldozed and put back has not closed', () => {
++    const cmd: Command = { type: 'bulldoze', target: { kind: 'civic', id: clinic.id } };
++    act(cmd);
++    expect(page.kinds()).toContain('closing');
++    undo();
++    expect(page.world.civics.has(clinic.id)).toBe(true);
++    expect(page.kinds()).not.toContain('closing');
++  });
++
++  it('homes cleared and put back are not gone, and one cleared twice over is one', () => {
++    const homes = [...sim.state.buildings.values()].filter((b) => b.zone === 1).slice(0, 3);
++    const clear = () =>
++      homes.forEach(({ id }) => act({ type: 'bulldoze', target: { kind: 'building', id } }));
++    clear();
++    expect(page.kinds()).toContain('cleared');
++    homes.forEach(undo);
++    expect(homes.every((b) => page.world.buildings.has(b.id))).toBe(true);
++    expect(page.kinds()).not.toContain('cleared');
++    clear();
++    expect(page.log.count('demolished')).toBe(3);
++    expect(page.kinds()).toContain('cleared');
++    homes.forEach(undo);
++  });
++
++  it('one moved and moved back is where it was, and those in its way are standing', () => {
++    first(clinic.def, (pose) => ({ type: 'moveBuilding', id: clinic.id, ...pose }));
++    expect(page.kinds()).toContain('moved');
++    undo();
++    expect(page.world.civics.get(clinic.id)).toMatchObject({ x: clinic.x, z: clinic.z });
++    expect(page.kinds()).not.toContain('moved');
++    expect(page.kinds()).not.toContain('cleared');
++  });
++
++  it('one placed, undone and placed again is one', () => {
++    const place = (def: string) =>
++      first(def, (pose) => ({ type: 'placeBuilding', def, ...pose })).created![0]!;
++    const id = place('park_small');
++    undo();
++    expect(place('park_small')).toBe(id);
++    place('plaza');
++    place('clinic');
++    const said = page.news().find((n) => n.kind === 'openings');
++    expect(said?.facts.count).toBe('three');
++  });
++});
+-- 
+2.43.0
+
+
+From d7aa45cf751bba11b7275c098440d200408ce650 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:01:34 +0000
+Subject: [PATCH 02/16] A city opened again part way through a month has the
+ whole of it in its next paper
+
+Its paper used to begin at the load: an earthquake that morning was not in it, and a town that had lost 1,400
+people was told that 400 had come. The month in hand now goes in the save beside the diaries
+(SaveMeta.life.paper, keptLog.ts), and is read back like a stranger's. A save from before has none, and its first
+paper is as it was.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/keptLog.ts    | 102 +++++++++++++++++++++++++++++++
+ src/client/monthLog.ts   |  10 +--
+ src/client/paper.ts      |  18 ++++--
+ src/sim/save.ts          |   9 +--
+ tests/paperMonth.test.ts | 127 +++++++++++++++++++++++++++++++++++++--
+ 5 files changed, 249 insertions(+), 17 deletions(-)
+ create mode 100644 src/client/keptLog.ts
+
+diff --git a/src/client/keptLog.ts b/src/client/keptLog.ts
+new file mode 100644
+index 00000000..9ffb9f36
+--- /dev/null
++++ b/src/client/keptLog.ts
+@@ -0,0 +1,102 @@
++/**
++ * The month in hand as it goes in a save (`SaveMeta.life.paper`), so a city opened again part way through a
++ * month has the whole of it in its next paper: what happened before the load, and how many lived there as it
++ * began. Read back like a stranger's: a save may be edited, or cut short.
++ */
++import { WEATHER_KINDS, type WeatherKind } from '../data/climate';
++import { TICKS_PER_MONTH, dateOf } from '../sim/time';
++import { COUNTED, KEPT, RAZED, type Happening, type MonthLog, type Place } from './monthLog';
++
++/** The month in hand, for the save's head. (JSON has no infinities: a log that has seen no weather leaves it out.) */
++export function keepLog(log: MonthLog, month: number): Record<string, unknown> {
++  const { start, known } = log;
++  return {
++    month,
++    start: { ...start, policies: [...start.policies], deals: [...start.deals] },
++    happened: log.happened,
++    counts: [...log.counts],
++    last: [...log.last],
++    sky: [...log.sky],
++    ...(log.high >= log.low ? { high: log.high, low: log.low } : {}),
++    short: log.short,
++    streets: [...log.streets],
++    razed: [...log.razed],
++    had: [...known.had],
++    ...(log.goals ? { goals: log.goals } : {}),
++    ...(log.newBeach ? { newBeach: true } : {}),
++    ...(log.taxes ? { taxes: log.taxes } : {}),
++  };
++}
++
++const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
++const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
++const some = (v: unknown): v is number => Number.isFinite(v);
++const word = (v: unknown, most = 60): v is string => typeof v === 'string' && v.length <= most;
++const isPlace = (v: unknown): v is Place =>
++  isObj(v) && [v.x, v.z].every((n) => some(n) && n > -2048 && n < 4096);
++const list = (v: unknown, most: number): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
++const pairs = <K, V>(
++  v: unknown,
++  most: number,
++  key: (k: unknown) => k is K,
++  value: (v: unknown) => v is V,
++): [K, V][] => list(v, most).filter((p): p is [K, V] => Array.isArray(p) && key(p[0]) && value(p[1]));
++const isKind = (v: unknown): v is WeatherKind => WEATHER_KINDS.includes(v as WeatherKind);
++
++function happeningOf(v: unknown, now: number): Happening | null {
++  if (!isObj(v) || !word(v.kind) || !Number.isSafeInteger(v.id) || !whole(v.tick) || v.tick > now)
++    return null;
++  if (!whole(v.hour) || v.hour > 23 || !isKind(v.sky)) return null;
++  const info: Happening['info'] = {};
++  for (const [k, x] of Object.entries(isObj(v.info) ? v.info : {}).slice(0, 16))
++    if (some(x) || word(x, 300)) info[k.slice(0, 30)] = x;
++  return {
++    kind: v.kind,
++    id: v.id as number,
++    info,
++    hour: v.hour,
++    tick: v.tick,
++    sky: v.sky,
++    ...(isPlace(v.at) ? { at: { x: v.at.x, z: v.at.z } } : {}),
++    ...(word(v.def) ? { def: v.def } : {}),
++  };
++}
++
++/**
++ * Go on with the month a save has, in a log that begins now. Another month's is of no use, nor what hasn't
++ * happened yet (a room can hand a page a copy of the city older than the page's own save).
++ */
++export function takeUpLog(log: MonthLog, raw: unknown): void {
++  const now = log.start.tick;
++  if (!isObj(raw) || !isObj(raw.start) || raw.month !== dateOf(now).totalMonths) return;
++  const { start } = raw;
++  if (!whole(start.tick) || start.tick > now || !whole(start.population) || !some(start.approval)) return;
++  const happened = list(raw.happened, KEPT).map((h) => happeningOf(h, now));
++  const counted = (k: unknown): k is string => word(k) && COUNTED.has(k);
++  Object.assign(log.start, {
++    tick: start.tick,
++    population: start.population,
++    approval: start.approval,
++    policies: new Set(list(start.policies, 100).filter((p) => word(p))),
++    deals: new Set(list(start.deals, 100).filter(whole)),
++  });
++  log.happened.push(...happened.filter((h) => h !== null));
++  for (const [k, n] of pairs(raw.counts, 100, counted, whole)) log.counts.set(k, n);
++  for (const [k, at] of pairs(raw.last, 100, counted, isPlace)) log.last.set(k, { x: at.x, z: at.z });
++  for (const [k, t] of pairs(raw.sky, 100, isKind, whole)) log.sky.set(k, Math.min(t, TICKS_PER_MONTH));
++  if (some(raw.high) && some(raw.low)) [log.high, log.low] = [raw.high, raw.low];
++  for (const u of ['power', 'water', 'sewage'] as const) {
++    const s = isObj(raw.short) ? raw.short[u] : null;
++    if (isObj(s) && whole(s.most) && whole(s.ticks)) log.short[u] = { most: s.most, ticks: s.ticks };
++  }
++  for (const [name, at] of pairs(raw.streets, 500, (k) => word(k), isPlace))
++    log.streets.set(name, { x: at.x, z: at.z });
++  for (const id of list(raw.razed, RAZED)) if (whole(id)) log.razed.add(id);
++  log.known.had = new Map(pairs(raw.had, 500, (k) => word(k), whole));
++  const g = raw.goals;
++  if (isObj(g) && whole(g.civic))
++    log.goals = { civic: g.civic, home: list(g.home, 50).filter(some), away: list(g.away, 50).filter(some) };
++  log.newBeach = raw.newBeach === true;
++  const taxes = list(raw.taxes, 50);
++  if (taxes.length && taxes.every(some)) log.taxes = taxes;
++}
+diff --git a/src/client/monthLog.ts b/src/client/monthLog.ts
+index 606ed0d4..b7f2ff62 100644
+--- a/src/client/monthLog.ts
++++ b/src/client/monthLog.ts
+@@ -69,7 +69,7 @@ export interface Happening {
+ }
+ 
+ /** Events that come by the hundred: counted, with where the last one was. */
+-const COUNTED = new Set([
++export const COUNTED: ReadonlySet<string> = new Set([
+   'built',
+   'upgrading',
+   'patientSaved',
+@@ -84,9 +84,9 @@ const COUNTED = new Set([
+   'roadRepaired',
+ ]);
+ /** Other events kept in full, at most (a war's month is a busy one). */
+-const KEPT = 300;
++export const KEPT = 300;
+ /** Buildings cleared that are remembered one by one, at most. */
+-const RAZED = 2_000;
++export const RAZED = 2_000;
+ 
+ export type Utility = 'power' | 'water' | 'sewage';
+ const UTILITIES: readonly Utility[] = ['power', 'water', 'sewage'];
+@@ -122,7 +122,7 @@ export class MonthLog {
+     deals: Set<number>;
+   };
+   /** The month's match, with the minutes of its goals. */
+-  goals: MatchSummary | null = null;
++  goals: Pick<MatchSummary, 'civic' | 'home' | 'away'> | null = null;
+   /** The city's first sand was laid this month. */
+   newBeach = false;
+   /** When this page's clock said the month began (ms since 1970): what the player did since is this month's. */
+@@ -178,7 +178,7 @@ export class MonthLog {
+       if (a && b) this.streets.set(s.name, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
+     }
+     const match = diff.stats.festivals?.match;
+-    if (match) this.goals = match;
++    if (match) this.goals = { civic: match.civic, home: match.home, away: match.away };
+     if (diff.beach !== undefined) {
+       if (diff.beach && !this.known.sand) this.newBeach = true;
+       this.known.sand = !!diff.beach;
+diff --git a/src/client/paper.ts b/src/client/paper.ts
+index d66bbd67..02cb0332 100644
+--- a/src/client/paper.ts
++++ b/src/client/paper.ts
+@@ -2,8 +2,8 @@
+  * The town newspaper (City Life, feature 2; docs/plans/city-life-parts.md): at each month's close the page
+  * ranks what happened (`paperNews.ts`) and writes an issue from the templates in `src/data/paperStories.ts`,
+  * with a picture of the place, the weather, letters from residents and small ads. The last `PAPER.issues`
+- * of each city stay on this device (`paperStore.ts`), under the city's own name for itself (`PageCity.id`),
+- * so nothing of the paper is in the save, and nothing of it is sent to anyone.
++ * of each city stay on this device (`paperStore.ts`), under the city's own name for itself (`PageCity.id`):
++ * only the month in hand is in the save (`keptLog.ts`), and nothing of the paper is sent to anyone.
+  *
+  * The writing itself (`paperDesk.ts`) and all its words come after the city is open (`WORDS`). A month that
+  * closes before they are here waits for them with its log, and its issue is written when they come.
+@@ -16,7 +16,8 @@ import { MASTHEADS, PAPER, type StoryKind } from '../data/paper';
+ import type { SaveMeta } from '../sim/save';
+ import type { CityStats, FrameDiff } from '../sim/protocol';
+ import { dateOf } from '../sim/time';
+-import type { LifePart } from './cityLife';
++import type { LifeMeta, LifePart } from './cityLife';
++import { keepLog, takeUpLog } from './keptLog';
+ import { MonthLog, knownOf, type Known, type Place } from './monthLog';
+ import type { MonthNews } from './paperNews';
+ import { WORDS } from './paperType';
+@@ -233,7 +234,7 @@ export class Paper implements LifePart {
+   }
+ 
+   /** The player's city has opened: its papers so far, but for any from a later time than it is now. */
+-  begin(_meta: SaveMeta | null = null, practice = false): void {
++  begin(meta: SaveMeta | null = null, practice = false): void {
+     const { world, city } = this.game;
+     this.turn++;
+     this.keeps = !practice;
+@@ -247,6 +248,8 @@ export class Paper implements LifePart {
+     this.city = city.id;
+     this.known = knownOf(world);
+     this.log = new MonthLog(world.stats, this.known);
++    // (Opened again part way through a month: what happened before is news of it still.)
++    takeUpLog(this.log, meta?.life?.paper);
+     this.lastLog = null;
+     const turn = this.turn;
+     if (practice) return;
+@@ -268,6 +271,13 @@ export class Paper implements LifePart {
+       });
+   }
+ 
++  /** What goes in the save beside the city: the month in hand. (The issues are kept on the device.) */
++  save(meta: LifeMeta): void {
++    if (!this.log || !this.keeps) return;
++    const month = dateOf(this.game.world.stats.tick).totalMonths;
++    meta.life = { ...meta.life, paper: keepLog(this.log, month) };
++  }
++
+   frame(diff: FrameDiff): void {
+     this.log?.frame(diff, this.game.world);
+     const party = partyNow(diff.stats, diff.tick);
+diff --git a/src/sim/save.ts b/src/sim/save.ts
+index 189551c6..e1b6c413 100644
+--- a/src/sim/save.ts
++++ b/src/sim/save.ts
+@@ -61,11 +61,12 @@ export interface SaveMeta {
+   climate?: string;
+   /**
+    * City Life's page part, written by the page beside the city and never by the sim: the residents the
+-   * player follows, with their diaries. (The newspaper's issues stay on the device, under `city` above, and
+-   * the sticker book is the player's, not a city's.) Cleaned on opening (`cleanFollowed`); older saves have
+-   * none. The copy a region keeps for visitors has the looks its town wears, by their ids (`cleanLooks`).
++   * player follows, with their diaries, and the month in hand for its newspaper (`keptLog.ts`). (The paper's
++   * issues stay on the device, under `city` above, and the sticker book is the player's, not a city's.)
++   * Cleaned on opening (`cleanFollowed`, `takeUpLog`); older saves have none. The copy a region keeps for
++   * visitors has the looks its town wears, by their ids (`cleanLooks`).
+    */
+-  life?: { people?: unknown; looks?: unknown };
++  life?: { people?: unknown; paper?: unknown; looks?: unknown };
+ }
+ 
+ /**
+diff --git a/tests/paperMonth.test.ts b/tests/paperMonth.test.ts
+index 98d64377..b5cc7111 100644
+--- a/tests/paperMonth.test.ts
++++ b/tests/paperMonth.test.ts
+@@ -1,11 +1,15 @@
+ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
++import type { CityLife } from '../src/client/cityLife';
++import { takeUpLog } from '../src/client/keptLog';
+ import { StreetNames } from '../src/client/names';
+-import { Paper } from '../src/client/paper';
+-import { gatherNews, type MonthLog, type NewsItem } from '../src/client/paperNews';
++import { Paper, type Issue } from '../src/client/paper';
++import { composeIssue } from '../src/client/paperDesk';
++import { gatherNews, type Known, type MonthLog, type NewsItem } from '../src/client/paperNews';
+ import { ClientWorld } from '../src/client/world';
+ import { CIVIC } from '../src/data/civic';
+ import type { Game } from '../src/game';
+ import type { Command } from '../src/sim/commands';
++import type { SaveMeta } from '../src/sim/save';
+ import type { Sim } from '../src/sim/sim';
+ import { TICKS_PER_HOUR, dateOf } from '../src/sim/time';
+ import { roadsidePose, type Civic } from '../src/sim/world/civic';
+@@ -17,7 +21,10 @@ class Newsroom {
+   readonly paper: Paper;
+   readonly names: StreetNames;
+ 
+-  constructor(readonly sim: Sim) {
++  constructor(
++    readonly sim: Sim,
++    meta: SaveMeta | null = null,
++  ) {
+     this.world = new ClientWorld(structuredClone(sim.snapshot()));
+     this.names = new StreetNames(this.world);
+     const game = {
+@@ -28,13 +35,35 @@ class Newsroom {
+       notify: () => {},
+     };
+     this.paper = new Paper(game as unknown as Game);
+-    this.paper.begin();
++    this.paper.begin(meta);
+   }
+ 
+   get log(): MonthLog {
+     return this.paper.logs[0]!;
+   }
+ 
++  /** The city's save, as a file: what the page puts in its head has been text. */
++  saved(): SaveMeta {
++    const meta: Parameters<CityLife['save']>[0] = {};
++    this.paper.save(meta);
++    return JSON.parse(JSON.stringify(meta)) as SaveMeta;
++  }
++
++  issue(month: number): Promise<Issue | undefined> {
++    const known: Known = this.log.known;
++    return composeIssue(
++      {
++        world: this.world,
++        names: this.names,
++        ask: (q) => Promise.resolve(this.sim.query(q) as never),
++        seed: 5,
++      },
++      this.log,
++      known,
++      { month, tick: this.sim.tick, no: 7, before: [], people: [] },
++    ).then((made) => made?.issue);
++  }
++
+   news(): NewsItem[] {
+     const month = dateOf(this.sim.tick).totalMonths;
+     const { world, names, log } = this;
+@@ -78,6 +107,96 @@ function toMonth(sim: Sim, ...pages: Newsroom[]): void {
+   while (dateOf(sim.tick).totalMonths === k) hour(sim, ...pages);
+ }
+ 
++describe('a city saved and opened again part way through a month', () => {
++  it('has the paper it would have had', async () => {
++    const sim = openSave('public/demo.citybloom');
++    toMonth(sim);
++    const page = new Newsroom(sim);
++    const month = dateOf(sim.tick).totalMonths;
++    for (let h = 0; h < 3; h++) hour(sim, page);
++    const clinic = [...sim.state.civics.values()].find((c) => c.def === 'clinic' || c.def === 'primary')!;
++    const at = { x: clinic.x, z: clinic.z };
++    expect(sim.dispatch({ type: 'disaster', kind: 'earthquake', at }).ok).toBe(true);
++    for (let h = 0; h < 14; h++) hour(sim, page);
++    expect(page.kinds()).toContain('disaster');
++
++    const again = new Newsroom(sim, page.saved());
++    // (Whose stickers count from when is the page's own clock.)
++    expect({ ...again.log, since: 0 }).toEqual({ ...page.log, since: 0 });
++    while (dateOf(sim.tick).totalMonths === month) hour(sim, page, again);
++    const issue = await page.issue(month);
++    expect([issue!.lead, ...issue!.stories].map((s) => s.kind)).toContain('disaster');
++    expect(await again.issue(month)).toEqual(issue);
++  });
++
++  it('begins afresh from a save of another month, of none, or of nonsense', () => {
++    const sim = openSave('public/demo.citybloom');
++    toMonth(sim);
++    const page = new Newsroom(sim);
++    hour(sim, page);
++    const meta = page.saved();
++    const fresh = () => ({ ...new Newsroom(sim).log, since: 0 });
++    toMonth(sim);
++    for (const m of [meta, null, {} as SaveMeta])
++      expect({ ...new Newsroom(sim, m).log, since: 0 }).toEqual(fresh());
++
++    // A save somebody has been at: what makes no sense goes, and the rest stays.
++    const log = new Newsroom(sim).log;
++    const now = sim.tick;
++    const good = { kind: 'fire', id: 3, info: { x: 5 }, hour: 4, tick: now, sky: 'rain', at: { x: 1, z: 2 } };
++    takeUpLog(log, {
++      month: dateOf(now).totalMonths,
++      start: { tick: now, population: 50, approval: 0.5, policies: ['busLanes', 7], deals: ['x', 2] },
++      happened: [
++        good,
++        { ...good, tick: now + 1 },
++        { ...good, sky: 'frogs' },
++        { ...good, hour: 90 },
++        null,
++        'x',
++      ],
++      counts: [['demolished', 2], ['nonsense', 4], ['crime', -1], 'x'],
++      last: [
++        ['crime', { x: 1e300, z: 0 }],
++        ['built', { x: 9, z: 9, extra: 1 }],
++      ],
++      sky: [
++        ['rain', 1e12],
++        ['frogs', 5],
++      ],
++      high: 'hot',
++      low: 2,
++      short: { power: { most: 3, ticks: 'x' }, water: null, sewage: { most: 4, ticks: 9 } },
++      streets: [
++        ['Mill Lane', { x: 1, z: 1 }],
++        ['Far Lane', {}],
++      ],
++      razed: [4, 'x', 1.5],
++      had: 'x',
++      goals: { civic: 1, home: 'x', away: [3] },
++      taxes: [1, 'x'],
++    });
++    expect(log.start).toEqual({
++      tick: now,
++      population: 50,
++      approval: 0.5,
++      policies: new Set(['busLanes']),
++      deals: new Set([2]),
++    });
++    expect(log.happened).toEqual([good]);
++    expect([...log.counts]).toEqual([['demolished', 2]]);
++    expect([...log.last]).toEqual([['built', { x: 9, z: 9 }]]);
++    expect([...log.sky]).toEqual([['rain', 1440]]);
++    expect([log.high, log.low]).toEqual([-Infinity, Infinity]);
++    expect(log.short.power).toEqual({ most: 0, ticks: 0 });
++    expect(log.short.sewage).toEqual({ most: 4, ticks: 9 });
++    expect([...log.streets.keys()]).toEqual(['Mill Lane']);
++    expect([...log.razed]).toEqual([4]);
++    expect(log.goals).toEqual({ civic: 1, home: [], away: [3] });
++    expect(log.taxes).toBeNull();
++  });
++});
++
+ describe('what the player took back with Undo is no news', () => {
+   let sim: Sim;
+   let page: Newsroom;
+-- 
+2.43.0
+
+
+From 6b346e269c36f866230624b4a00a244270eefea4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:11 +0000
+Subject: [PATCH 03/16] A child has one first day at each school
+
+A home at the edge of a full school loses its places and gets them back all the time, and the child's diary told
+of a first day each time: up to six in two years. The diary keeps which school they have started at.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/peopleDiary.ts | 10 ++++++-
+ tests/people.test.ts      | 57 ++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 65 insertions(+), 2 deletions(-)
+
+diff --git a/src/client/peopleDiary.ts b/src/client/peopleDiary.ts
+index 37590859..6e5857a6 100644
+--- a/src/client/peopleDiary.ts
++++ b/src/client/peopleDiary.ts
+@@ -67,6 +67,8 @@ export interface Followed {
+   work?: number;
+   /** The level of school they have a place at (0 to 2). */
+   school?: 0 | 1 | 2;
++  /** The highest school they have started at (0 or 1): a place lost and got back is no first day. */
++  started?: 0 | 1;
+   /** The tick the power went, the taps ran dry, and the rubbish began to pile up, while it lasts. */
+   dark?: number;
+   dry?: number;
+@@ -109,6 +111,7 @@ export function cleanFollowed(raw: unknown): Followed[] {
+       f.at = { x: r.at.x as number, z: r.at.z as number, street: r.at.street.slice(0, WORDS_MOST) };
+     if (r.work === NO_WORK || whole(r.work)) f.work = r.work;
+     if (r.school === 0 || r.school === 1 || r.school === 2) f.school = r.school;
++    if (r.started === 0 || r.started === 1) f.started = r.started;
+     for (const k of ['dark', 'dry', 'bins'] as const) if (whole(r[k])) f[k] = r[k];
+     if (isObj(r.gone) && whole(r.gone.tick) && words(r.gone.from))
+       f.gone = {
+@@ -639,9 +642,14 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
+   };
+   if (stage === 'child' || stage === 'teen') {
+     const level = stage === 'child' ? 0 : 1;
++    const kind = level ? 'highSchool' : 'school';
++    if (f.school === level) f.started = level;
+     if (f.school !== level && hasSeat(town, p, facts, level)) {
+       f.school = level;
+-      write(town, f, level ? 'highSchool' : 'school', tick, street(level), others);
++      // (At the edge of a full school a home loses its places and gets them back all the time.)
++      if ((f.started ?? -1) < level && !f.diary.some((e) => e.kind === kind))
++        write(town, f, kind, tick, street(level), others);
++      f.started = level;
+     } else if (f.school === level && !hasSeat(town, p, facts, level, 0.2)) delete f.school;
+     return;
+   }
+diff --git a/tests/people.test.ts b/tests/people.test.ts
+index 1ffab769..c1fe8c09 100644
+--- a/tests/people.test.ts
++++ b/tests/people.test.ts
+@@ -20,7 +20,7 @@ import {
+ import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
+ import { begin, hear, monthOf, newMonth, review } from '../src/client/peopleDiary';
+ import { isResidents, linesFor, stageOf } from '../src/client/peopleLife';
+-import { fullName, personKey, samePerson, type PersonId } from '../src/client/peopleWho';
++import { fullName, personKey, samePerson, type Person, type PersonId } from '../src/client/peopleWho';
+ import { FESTIVAL_IDS } from '../src/data/festivals';
+ import type { TripSample } from '../src/sim/systems/traffic';
+ import { Sim } from '../src/sim/sim';
+@@ -774,6 +774,61 @@ describe('a whole life', () => {
+     expect(kinds.job?.length).toBeGreaterThan(0);
+     expect(kinds.university?.length ?? 0).toBeLessThanOrEqual(seen);
+   });
++
++  /** Somebody of a town who will do, followed, and a month at a time of whatever their home says. */
++  async function one(fit: (age: number) => boolean) {
++    const sim = town();
++    const page = new PeoplePage(sim);
++    const t = { world: page.world, street: () => 'Mill Lane' };
++    for (const home of page.homes(3)) {
++      const facts: HomeFacts = {
++        ...(await page.facts(home)),
++        workers: 10,
++        employed: 10,
++        toRegion: 0,
++        seats: [0, 0, 0],
++        factors: [],
++      };
++      const p = residentsOf(sim.state.options.seed, facts, sim.tick, facts.pop).find((x) => fit(x.age));
++      if (!p) continue;
++      const f = begin(t, p, facts, sim.tick, {}, []);
++      let m = 0;
++      const month = (now: Partial<HomeFacts>, k = 1) => {
++        for (; k > 0; k--) review(t, f, { ...facts, ...now }, sim.tick + ++m * TICKS_PER_MONTH, []);
++      };
++      return { f, month, page, count: (kind: DiaryKind) => f.diary.filter((e) => e.kind === kind).length };
++    }
++    throw new Error('nobody of that age');
++  }
++
++  it('has one first day at each school, however often the home’s places come and go', async () => {
++    const { f, month, count } = await one((age) => age === AGES.child);
++    for (let k = 0; k < 4; k++) {
++      month({ seats: [1, 0, 0] }, 2);
++      expect(f.school).toBe(0);
++      month({ seats: [0, 0, 0] }, 2);
++      expect(f.school).toBeUndefined();
++    }
++    expect(count('school')).toBe(1);
++    // (Kept in the save, for a diary that has lost its oldest pages.)
++    expect(cleanFollowed(JSON.parse(JSON.stringify([f])))).toEqual([f]);
++    f.diary = f.diary.filter((e) => e.kind !== 'school');
++    month({ seats: [1, 0, 0] });
++    expect(count('school')).toBe(0);
++    // And there is still high school to come.
++    month({ seats: [1, 1, 0] }, (AGES.teen - AGES.child) * MONTHS_PER_YEAR);
++    expect(count('highSchool')).toBe(1);
++  });
++
++  it('one met at school had their first day long ago', async () => {
++    const { f, month, count } = await one((age) => age === AGES.child);
++    f.school = 0;
++    month({ seats: [1, 0, 0] });
++    month({ seats: [0, 0, 0] });
++    month({ seats: [1, 0, 0] });
++    expect(f.school).toBe(0);
++    expect(count('school')).toBe(0);
++  });
+ });
+ 
+ describe('a saved diary', () => {
+-- 
+2.43.0
+
+
+From dafa34a6e3d8ed100fea5ac94109b22208d88cc7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:12 +0000
+Subject: [PATCH 04/16] A diary takes back what an undo did: the factory never
+ closed, and the park never opened
+
+Somebody whose workplace was bulldozed by mistake and put back at once was out of work for a month, and their diary
+said for good that it had closed. Now they go back to work and the line goes, as has been so for a home; so does
+the visit to a new park that was taken away again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/people.ts      |  2 +-
+ src/client/peopleDiary.ts | 45 ++++++++++++++++++++++++++++++++++-----
+ tests/people.test.ts      | 43 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 84 insertions(+), 6 deletions(-)
+
+diff --git a/src/client/people.ts b/src/client/people.ts
+index f574ff45..ddb780de 100644
+--- a/src/client/people.ts
++++ b/src/client/people.ts
+@@ -209,7 +209,7 @@ export class People implements LifePart {
+       watch(this.town, f, tick, this.memory(f), this.followed);
+       if (here && f.gone) this.sayGone(f);
+     }
+-    if (diff.events) hear(this.town, this.followed, diff.events, tick);
++    if (diff.events) hear(this.town, this.followed, diff.events, tick, (f) => this.memory(f));
+     const month = monthOf(tick);
+     if (month > this.monthNow) {
+       this.monthNow = month;
+diff --git a/src/client/peopleDiary.ts b/src/client/peopleDiary.ts
+index 6e5857a6..9f51b067 100644
+--- a/src/client/peopleDiary.ts
++++ b/src/client/peopleDiary.ts
+@@ -331,9 +331,39 @@ const NO_WATER = 4;
+ const RUBBISH = 16;
+ const FLOODED = 1024;
+ 
+-/** What only the page remembers of each: the name and street of their work, for when it shuts. */
++/** What only the page remembers of each. */
+ export interface Remembered {
+   work?: { id: number; place: string; street: string };
++  /** Where they worked until it shut, and when; and the new places of the city's they wrote of: an undo takes either back. */
++  shut?: { id: number; tick: number };
++  seen?: { id: number; tick: number; kind: DiaryKind }[];
++}
++
++/** Has this workplace gone, or been left empty or in ruins? */
++function isShut(town: Town, id: number): boolean {
++  const w = town.world.buildings.get(id);
++  return w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(id);
++}
++
++/** What was written of a building pulled down or put up a moment ago goes again when that is undone. */
++function takeBack(town: Town, f: Followed, tick: number, mem: Remembered): void {
++  const strike = (at: number, ...kinds: DiaryKind[]) =>
++    void (f.diary = f.diary.filter((e) => e.tick !== at || !kinds.includes(e.kind)));
++  if (mem.shut) {
++    const { id, tick: at } = mem.shut;
++    if (tick - at >= UNDONE || f.work !== NO_WORK) delete mem.shut;
++    else if (!isShut(town, id)) {
++      f.work = id;
++      strike(at, 'workShut', 'laidOff');
++      delete mem.shut;
++    }
++  }
++  mem.seen = mem.seen?.filter(({ id, tick: at, kind }) => {
++    if (tick - at >= UNDONE) return false;
++    if (town.world.civics.has(id)) return true;
++    strike(at, kind);
++    return false;
++  });
+ }
+ 
+ /** Every frame: their home and their work, as the page has them. Two looks in a map each. */
+@@ -370,15 +400,15 @@ export function watch(
+     write(town, f, 'rubbish', tick, {}, others);
+   }
+   if (b.flags & FLOODED) write(town, f, 'flood', tick, {}, others);
++  takeBack(town, f, tick, mem);
+   if (f.work === undefined || f.work <= 0) return;
+-  const w = town.world.buildings.get(f.work);
+-  const shut = w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(f.work);
+-  if (!shut) {
++  if (!isShut(town, f.work)) {
+     if (mem.work?.id !== f.work)
+       mem.work = { id: f.work, place: placeName(town, f.work) ?? 'place', street: streetOf(town, f.work) };
+     return;
+   }
+   const was = mem.work?.id === f.work ? mem.work : null;
++  mem.shut = { id: f.work, tick };
+   f.work = NO_WORK;
+   if (was) write(town, f, 'workShut', tick, { place: was.place, street: was.street }, others);
+   else write(town, f, 'laidOff', tick, {}, others);
+@@ -390,13 +420,18 @@ export function hear(
+   list: readonly Followed[],
+   events: NonNullable<FrameDiff['events']>,
+   tick: number,
++  memory?: (f: Followed) => Remembered,
+ ): void {
+   for (const e of events)
+     for (const f of list) {
+       if (f.gone || !f.at) continue;
+       // (The first of the ways to tell it that they haven't written of lately.)
+       for (const told of newsOf(town, f, e, tick))
+-        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) break;
++        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) {
++          if (e.kind === 'civicBuilt' && memory)
++            (memory(f).seen ??= []).push({ id: e.id, tick, kind: told.kind });
++          break;
++        }
+     }
+ }
+ 
+diff --git a/tests/people.test.ts b/tests/people.test.ts
+index c1fe8c09..fc67e268 100644
+--- a/tests/people.test.ts
++++ b/tests/people.test.ts
+@@ -414,6 +414,49 @@ describe('the people of a town', () => {
+     expect(page.lines()).toEqual(before);
+   });
+ 
++  it('nor has their work shut, or a new park opened, if that was undone', async () => {
++    const sim = town();
++    const page = new PeoplePage(sim);
++    const undo = async () => {
++      expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++      await page.frame();
++    };
++    let at = 0;
++    for (const h of page.homes(2)) {
++      const facts = await page.facts(h);
++      const doing = (x: Person) => page.people.doing(x, facts);
++      const p = page.people
++        .residents(facts)
++        .find((x) => doing(x).kind === 'work' && page.world.buildings.has(doing(x).at ?? -1));
++      if (!p) continue;
++      page.people.follow(p.id);
++      at = doing(p).at!;
++      break;
++    }
++    const f = page.people.followed[0]!;
++    expect(f.work).toBe(at);
++    await page.frame();
++    const before = page.lines();
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: at } }).ok).toBe(true);
++    await page.frame();
++    expect([f.work, f.diary.at(-1)!.kind]).toEqual([-1, 'workShut']);
++    sim.advance(20);
++    await undo();
++    expect(f.work).toBe(at);
++    expect(page.lines()).toEqual(before);
++
++    const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
++    const near = (s: { id: number }) => {
++      const c = sim.net.curve(s.id).pointAt(sim.net.curve(s.id).length / 2);
++      return Math.hypot(c.x - f.at!.x, c.z - f.at!.z);
++    };
++    placeAlong(sim, 'park_small', streets.sort((a, b) => near(a) - near(b))[0]!.id);
++    await page.frame();
++    expect(f.diary.at(-1)!.kind).toBe('newPark');
++    await undo();
++    expect(page.lines()).toEqual(before);
++  });
++
+   it('write of a power cut once it is over and how long it was, a fire, a school, and new neighbours', async () => {
+     const sim = town();
+     const page = new PeoplePage(sim);
+-- 
+2.43.0
+
+
+From 9ddb40a810f08b4b3d294d74bcd4e02d7d30ddee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:12 +0000
+Subject: [PATCH 05/16] A student doesn't finish at a university that has gone
+
+One followed went on studying for years after it was bulldozed, and then wrote that university was done. They look
+for work instead.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/peopleDiary.ts |  3 +++
+ tests/people.test.ts      | 18 ++++++++++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/src/client/peopleDiary.ts b/src/client/peopleDiary.ts
+index 9f51b067..599d5280 100644
+--- a/src/client/peopleDiary.ts
++++ b/src/client/peopleDiary.ts
+@@ -333,6 +333,7 @@ const FLOODED = 1024;
+ 
+ /** What only the page remembers of each. */
+ export interface Remembered {
++  /** The name and street of their work, for when it shuts. */
+   work?: { id: number; place: string; street: string };
+   /** Where they worked until it shut, and when; and the new places of the city's they wrote of: an undo takes either back. */
+   shut?: { id: number; tick: number };
+@@ -698,6 +699,8 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
+       }
+       return;
+     }
++    // (The university pulled down, or lost: there is nothing to finish, and work to look for.)
++    if (f.school === 2 && schoolNear(town, 2, facts) === null) delete f.school;
+     if (f.school === 2) {
+       if (p.age < AGES.graduate) return;
+       delete f.school;
+diff --git a/tests/people.test.ts b/tests/people.test.ts
+index fc67e268..97f15e6d 100644
+--- a/tests/people.test.ts
++++ b/tests/people.test.ts
+@@ -863,6 +863,24 @@ describe('a whole life', () => {
+     expect(count('highSchool')).toBe(1);
+   });
+ 
++  it('nobody finishes at a university that isn’t there', async () => {
++    const years = (AGES.graduate - AGES.adult + 1) * MONTHS_PER_YEAR;
++    for (const stands of [true, false]) {
++      const { f, month, page, count } = await one((age) => age >= AGES.adult && age < AGES.graduate);
++      f.school = 2;
++      delete f.work;
++      page.world.civics.set(9_000, { id: 9_000, def: 'university', ...f.at! } as never);
++      month({ seats: [0, 0, 1] });
++      expect(f.school).toBe(2);
++      if (!stands) page.world.civics.delete(9_000);
++      month({ seats: [0, 0, stands ? 1 : 0] }, 2);
++      expect(f.school).toBe(stands ? 2 : undefined);
++      month({ seats: [0, 0, stands ? 1 : 0] }, years);
++      expect(count('graduated')).toBe(stands ? 1 : 0);
++      expect(f.work).toBeGreaterThanOrEqual(0);
++    }
++  });
++
+   it('one met at school had their first day long ago', async () => {
+     const { f, month, count } = await one((age) => age === AGES.child);
+     f.school = 0;
+-- 
+2.43.0
+
+
+From f30c1e317cebfcd651f9b44c0bd5c8d632c6447e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:12 +0000
+Subject: [PATCH 06/16] A diary tells of every job lost, so nobody gets it back
+ twice running
+
+Somebody can be laid off again five months after the last time, but that was told once in six: the diary had them
+back at the old job in December and asked back to it in May, with nothing in between.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/data/people.ts   |  3 ++-
+ tests/people.test.ts | 13 +++++++++++++
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/src/data/people.ts b/src/data/people.ts
+index ee322e32..3e47ee2a 100644
+--- a/src/data/people.ts
++++ b/src/data/people.ts
+@@ -1032,7 +1032,8 @@ export const DIARY_REST: Partial<Record<DiaryKind, number>> = {
+   festivalOff: 6,
+   flashFlood: 14,
+   battle: 3,
+-  laidOff: 6,
++  // (Nobody is laid off within five months of the last time, and each has to be told: they get the job back after.)
++  laidOff: 4,
+   workFire: 5,
+ };
+ 
+diff --git a/tests/people.test.ts b/tests/people.test.ts
+index 97f15e6d..b03018b4 100644
+--- a/tests/people.test.ts
++++ b/tests/people.test.ts
+@@ -881,6 +881,19 @@ describe('a whole life', () => {
+     }
+   });
+ 
++  it('nobody gets their job back without a word of having lost it', async () => {
++    const { f, month } = await one((age) => age > 25 && age < 50);
++    month({}, 5);
++    const from = f.diary.length;
++    for (let k = 0; k < 4; k++) {
++      month({ employed: 0 });
++      month({}, 4);
++    }
++    const told = f.diary.slice(from).map((e) => e.kind);
++    const work = told.filter((k) => ['laidOff', 'job', 'jobAway', 'jobBack'].includes(k));
++    expect(work.map((k) => k === 'laidOff')).toEqual([true, false, true, false, true, false, true, false]);
++  });
++
+   it('one met at school had their first day long ago', async () => {
+     const { f, month, count } = await one((age) => age === AGES.child);
+     f.school = 0;
+-- 
+2.43.0
+
+
+From 0bfd2f9a3b3cf8080a21812783cc6909d2593d43 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:22 +0000
+Subject: [PATCH 07/16] The Courier says that it has a new name once
+
+A town that dropped under 5,000 and grew back was told again that its paper had grown up, and that this was the
+first Courier, with earlier Couriers on the same stand.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/paperDesk.ts  |  8 +++++++-
+ src/client/paperNews.ts  |  9 +++++++--
+ tests/paperMonth.test.ts | 22 ++++++++++++++++++++--
+ 3 files changed, 34 insertions(+), 5 deletions(-)
+
+diff --git a/src/client/paperDesk.ts b/src/client/paperDesk.ts
+index 13c2ad51..22e69d17 100644
+--- a/src/client/paperDesk.ts
++++ b/src/client/paperDesk.ts
+@@ -448,7 +448,13 @@ export async function composeIssue(
+     month: about.month,
+     tick: about.tick,
+     no: about.no,
+-    before: last ? { style: last.style, population: last.population } : null,
++    before: last
++      ? {
++          style: last.style,
++          population: last.population,
++          broadsheet: about.before.some((i) => i.style === 'broadsheet'),
++        }
++      : null,
+     budget,
+     people: about.people,
+     festivals,
+diff --git a/src/client/paperNews.ts b/src/client/paperNews.ts
+index 04051571..0ae4cefa 100644
+--- a/src/client/paperNews.ts
++++ b/src/client/paperNews.ts
+@@ -155,7 +155,12 @@ export interface MonthNews {
+   tick: number;
+   /** The issue this is for, 1 for the city's first, and what the last one was called. */
+   no: number;
+-  before: { style: string; population: number } | null;
++  before: {
++    style: string;
++    population: number;
++    /** An issue on the stand is a broadsheet already: the town has shrunk and grown again since. */
++    broadsheet?: boolean;
++  } | null;
+   budget: BudgetReport | null;
+   /** What happened to the residents the player follows: a sentence each. */
+   people: readonly { name: string; line: string; gone: boolean; at?: Place }[];
+@@ -232,7 +237,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
+     else add('first', 90, {}, { tone: 'good', ...townView(world) });
+   }
+   const mast = [...MASTHEADS].reverse().find((x) => s.population >= x.population) ?? MASTHEADS[0]!;
+-  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet')
++  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet' && !m.before.broadsheet)
+     add('paper', 52, {}, { tone: 'good', ...townView(world) });
+ 
+   // How the town grew.
+diff --git a/tests/paperMonth.test.ts b/tests/paperMonth.test.ts
+index b5cc7111..cc4262eb 100644
+--- a/tests/paperMonth.test.ts
++++ b/tests/paperMonth.test.ts
+@@ -49,7 +49,7 @@ class Newsroom {
+     return JSON.parse(JSON.stringify(meta)) as SaveMeta;
+   }
+ 
+-  issue(month: number): Promise<Issue | undefined> {
++  issue(month: number, before: Issue[] = []): Promise<Issue | undefined> {
+     const known: Known = this.log.known;
+     return composeIssue(
+       {
+@@ -60,7 +60,7 @@ class Newsroom {
+       },
+       this.log,
+       known,
+-      { month, tick: this.sim.tick, no: 7, before: [], people: [] },
++      { month, tick: this.sim.tick, no: 7, before, people: [] },
+     ).then((made) => made?.issue);
+   }
+ 
+@@ -281,3 +281,21 @@ describe('what the player took back with Undo is no news', () => {
+     expect(said?.facts.count).toBe('three');
+   });
+ });
++
++describe('what a paper says of itself and of the sky', () => {
++  it('it has a new name once, however often the town shrinks and grows past it', async () => {
++    const sim = openSave('public/demo.citybloom');
++    const page = new Newsroom(sim);
++    const month = dateOf(sim.tick).totalMonths;
++    page.world.stats.population = 900;
++    const small = (await page.issue(month))!;
++    page.world.stats.population = 6_000;
++    const kinds = (i?: Issue) => [i!.lead, ...i!.stories].map((s) => s.kind);
++    const first = (await page.issue(month, [small]))!;
++    expect(first.style).toBe('broadsheet');
++    expect(kinds(first)).toContain('paper');
++    const again = await page.issue(month, [small, first, small]);
++    expect(again!.style).toBe('broadsheet');
++    expect(kinds(again)).not.toContain('paper');
++  });
++});
+-- 
+2.43.0
+
+
+From 8694074a40c182086bc1b54d08babc5616549750 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:22 +0000
+Subject: [PATCH 08/16] A wet month in the paper is one of mostly rain
+
+Four days of rain in ten were enough for "It rained for most of the month", beside a weather box that said
+"Mostly clear". It takes more than half of the month now, and the box has to say rain too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/paperNews.ts  |  6 ++++--
+ tests/paperMonth.test.ts | 15 +++++++++++++++
+ 2 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/src/client/paperNews.ts b/src/client/paperNews.ts
+index 0ae4cefa..264a77a4 100644
+--- a/src/client/paperNews.ts
++++ b/src/client/paperNews.ts
+@@ -153,7 +153,7 @@ export interface MonthNews {
+   /** The month that closed (months since the city was founded), and the tick now. */
+   month: number;
+   tick: number;
+-  /** The issue this is for, 1 for the city's first, and what the last one was called. */
++  /** The issue this is for, 1 for the city's first, and how the last one was set. */
+   no: number;
+   before: {
+     style: string;
+@@ -666,7 +666,9 @@ function fromEvents(m: MonthNews, add: Add): void {
+     add('weather', 29, degrees, { tags: ['heat'] });
+   if (share('fog') >= 0.3) add('weather', 20, degrees, { tags: ['fog'], span: 90 });
+   if (climate === 'arid' && share('rain') >= 0.12) add('weather', 27, degrees, { tags: ['downpour'] });
+-  else if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });
++  // (Most of the month, and what the weather box says of it: a wet month stood beside "Mostly clear".)
++  else if (share('rain') > 0.5 && mainWeather(log) === 'rain')
++    add('weather', 17, degrees, { tags: ['rain'] });
+ 
+   // War. Nobody is hurt in the {paper}: things are broken, and mended.
+   for (const e of log.of('battleEnded')) {
+diff --git a/tests/paperMonth.test.ts b/tests/paperMonth.test.ts
+index cc4262eb..bdbbb0fd 100644
+--- a/tests/paperMonth.test.ts
++++ b/tests/paperMonth.test.ts
+@@ -7,6 +7,7 @@ import { composeIssue } from '../src/client/paperDesk';
+ import { gatherNews, type Known, type MonthLog, type NewsItem } from '../src/client/paperNews';
+ import { ClientWorld } from '../src/client/world';
+ import { CIVIC } from '../src/data/civic';
++import type { WeatherKind } from '../src/data/climate';
+ import type { Game } from '../src/game';
+ import type { Command } from '../src/sim/commands';
+ import type { SaveMeta } from '../src/sim/save';
+@@ -298,4 +299,18 @@ describe('what a paper says of itself and of the sky', () => {
+     expect(again!.style).toBe('broadsheet');
+     expect(kinds(again)).not.toContain('paper');
+   });
++
++  it('a wet month is one of mostly rain, as its weather box has it', () => {
++    const page = new Newsroom(openSave('public/demo.citybloom'));
++    const { sky } = page.log;
++    const wet = (rain: number, other: WeatherKind) => {
++      sky.clear();
++      sky.set('rain', rain).set(other, 100 - rain);
++      return page.news().some((n) => n.kind === 'weather' && n.tags?.includes('rain'));
++    };
++    expect(wet(42, 'clear')).toBe(false);
++    expect(wet(48, 'cloudy')).toBe(false);
++    expect(wet(52, 'storm')).toBe(false);
++    expect(wet(60, 'clear')).toBe(true);
++  });
+ });
+-- 
+2.43.0
+
+
+From ae3789aa1efaab44b26f86dd85f278a343b49500 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:13:23 +0000
+Subject: [PATCH 09/16] A paint only being tried stays out of the timelapse and
+ the paper's picture
+
+A frame that fell due while a player tried Neon Night kept a pink and purple town that never was. The timelapse's
+frame waits until the town is in its own colours again, and so does the paper's photographer (who gives up after
+twenty seconds, as for a player who is moving the map: that issue has no picture).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/paperPicture.ts |  6 +++--
+ src/client/timelapse.ts    |  2 ++
+ src/render/paintwork.ts    |  5 ++++
+ tests/paints.test.ts       | 52 +++++++++++++++++++++++++++++++++++++-
+ 4 files changed, 62 insertions(+), 3 deletions(-)
+
+diff --git a/src/client/paperPicture.ts b/src/client/paperPicture.ts
+index 474745ff..e1ce3c26 100644
+--- a/src/client/paperPicture.ts
++++ b/src/client/paperPicture.ts
+@@ -1,8 +1,8 @@
+ /**
+  * The town newspaper's photographer (City Life, feature 2): one picture an issue, of the place its front
+  * page is about, by day unless it happened at night. It is drawn through the game's own renderer
+- * (`captureView`), never while the player is moving the map, a photo or a video is being made, or the page
+- * is out of sight: it waits a while for its moment, and an issue can do without one.
++ * (`captureView`), never while the player is moving the map or trying a paint on the town, a photo or a video
++ * is being made, or the page is out of sight: it waits a while for its moment, and an issue can do without one.
+  */
+ import type { Game } from '../game';
+ import type { CameraPose } from '../render/camera';
+@@ -50,6 +50,8 @@ const steady = (game: Game): boolean => {
+     !game.photo &&
+     !game.makingVideo &&
+     !game.timelapse.busy &&
++    // (Nor in a paint only being tried.)
++    !game.renderer.buildings.paintwork.trying &&
+     document.visibilityState === 'visible'
+   );
+ };
+diff --git a/src/client/timelapse.ts b/src/client/timelapse.ts
+index 926d9753..db541347 100644
+--- a/src/client/timelapse.ts
++++ b/src/client/timelapse.ts
+@@ -154,6 +154,8 @@ export class TimelapseRecorder {
+     const tick = this.game.world.stats.tick;
+     if (this.nextTick < 0) this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
+     if (tick < this.nextTick) return;
++    // (A paint only being tried is no part of the city's story: the frame waits for the town's own colours.)
++    if (this.game.renderer.buildings.paintwork.trying) return;
+     // However many steps were jumped (a fast-forward, a tab in the background), one frame.
+     this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
+     this.capture();
+diff --git a/src/render/paintwork.ts b/src/render/paintwork.ts
+index 3ac60670..a44d0741 100644
+--- a/src/render/paintwork.ts
++++ b/src/render/paintwork.ts
+@@ -95,6 +95,11 @@ export class Paintwork {
+     return this.queue.length > 0;
+   }
+ 
++  /** Is the town on show in a paint only being tried, or that is still coming off it? Nobody else sees it so. */
++  get trying(): boolean {
++    return !!this.trial || this.trial !== this.seenTrial || this.busy;
++  }
++
+   /** Does the city wear a trial's paint by now? */
+   private agreed({ paint, district }: Trial): boolean {
+     const own = district === undefined ? undefined : this.world.districts.get(district)?.paint;
+diff --git a/tests/paints.test.ts b/tests/paints.test.ts
+index 4568a428..d14d75bf 100644
+--- a/tests/paints.test.ts
++++ b/tests/paints.test.ts
+@@ -1,11 +1,14 @@
+ import { Color, Vector3 } from 'three';
+-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
++import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+ import { loadRecipes } from '../scripts/kit/recipes';
+ import { makeDesign } from '../src/models/kit/design';
+ import { reachable } from '../scripts/lib/zonedLots';
++import { TimelapseRecorder } from '../src/client/timelapse';
++import type { TimelapseStore } from '../src/client/timelapseStore';
+ import type { ClientWorld } from '../src/client/world';
+ import { ZONED_DEFS } from '../src/data/buildings';
+ import { PAINTS, type PaintId } from '../src/data/paints';
++import type { Game } from '../src/game';
+ import { ROLES, type Role } from '../src/models/roles';
+ import { targetOf } from '../src/models/spec';
+ import { OWN_GLOW } from '../src/render/assets/builder';
+@@ -288,6 +291,53 @@ describe('painting a town', () => {
+     expect(log.worn).toEqual([[null]]);
+   });
+ 
++  it('is only being tried until the town is in its own colours again: no picture that is kept is taken of it', () => {
++    const { w, p } = town();
++    const paintwork = p;
++    let taken = 0;
++    const game = {
++      settings: { timelapse: true },
++      mode: 'play',
++      world: { stats: { tick: 0 } },
++      renderer: { buildings: { paintwork } },
++    };
++    vi.stubGlobal('document', { visibilityState: 'visible' });
++    const lapse = new TimelapseRecorder(game as unknown as Game, {} as TimelapseStore);
++    lapse.key = 'city';
++    lapse.capture = () => void taken++;
++    /** A step of the timelapse goes by: was a frame of it kept? */
++    const step = () => {
++      const had = taken;
++      game.world.stats.tick += lapse.step;
++      lapse.frame();
++      return taken > had;
++    };
++    p.update(eye);
++    lapse.frame();
++    expect(step()).toBe(true);
++    p.trial = { paint: 'neon' };
++    expect(step()).toBe(false);
++    p.update(eye, true);
++    expect([p.busy, step()]).toEqual([false, false]);
++    // Taken off: not before the last block has its own colours back.
++    p.trial = null;
++    expect(step()).toBe(false);
++    p.update(eye);
++    expect([p.busy, step()]).toEqual([true, false]);
++    p.update(eye, true);
++    // (The frame that waited is due at once.)
++    lapse.frame();
++    expect(taken).toBe(2);
++    // Kept, it is the city's.
++    p.trial = { paint: 'autumn' };
++    p.keeping = true;
++    w.paint = 'autumn';
++    w.districtsVersion++;
++    p.update(eye, true);
++    expect(step()).toBe(true);
++    vi.unstubAllGlobals();
++  });
++
+   it('gives a district its own, “as built” too, and a trial shows on this page until it is kept or dropped', () => {
+     const { w, p, wears, log } = town();
+     w.districts.set(1, { id: 1, name: 'Harbour', color: 0, policies: [], paint: 'built' });
+-- 
+2.43.0
+
+
+From ac824f881188ea4575a66c20d3333fb60c6899f4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:50 +0000
+Subject: [PATCH 10/16] Green grid counts the solar tower as sun
+
+A city of wind turbines, solar farms and the Solar tower array, the game's own clean big project, could never win
+the achievement or its sticker: having the tower took it away, even as a building site. A plant that is still being
+built counts for nothing either way. Challenges from before City Life keep the rule their runs were played to.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/progress.ts | 10 ++++++++--
+ tests/achievements.test.ts  | 32 +++++++++++++++++++++++++++++++-
+ 2 files changed, 39 insertions(+), 3 deletions(-)
+
+diff --git a/src/sim/systems/progress.ts b/src/sim/systems/progress.ts
+index ed117b8e..67b40bc5 100644
+--- a/src/sim/systems/progress.ts
++++ b/src/sim/systems/progress.ts
+@@ -36,8 +36,14 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
+   },
+   greenGrid: (sim) => {
+     if (sim.state.totals.population < 2_000 || sim.state.utilityStats.power.unserved > 0) return false;
+-    const plants = [...sim.state.civics.values()].filter((c) => civicDef(c).output?.power);
+-    return plants.length > 0 && plants.every((c) => c.def === 'wind' || c.def === 'solar');
++    // (The big project's tower stands in the sun too, and one still being built gives nothing yet; a challenge
++    // from before City Life goes by the rule its runs were played to.)
++    const old = !!lifeForbids(sim);
++    const clean = (def: string) => def === 'wind' || def === 'solar' || (def === 'helioarray' && !old);
++    const plants = [...sim.state.civics.values()].filter(
++      (c) => civicDef(c).output?.power && (old || !c.build),
++    );
++    return plants.length > 0 && plants.every((c) => clean(c.def));
+   },
+   scholars: (sim) => {
+     if (sim.state.totals.population < 5_000) return false;
+diff --git a/tests/achievements.test.ts b/tests/achievements.test.ts
+index 3a29319c..d322b288 100644
+--- a/tests/achievements.test.ts
++++ b/tests/achievements.test.ts
+@@ -1,9 +1,13 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { ACHIEVEMENTS } from '../src/data/achievements';
+-import type { Sim } from '../src/sim/sim';
++import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
++import { CHALLENGE_TOWN } from '../src/sim/runReplay';
++import { Sim } from '../src/sim/sim';
++import { progressHour } from '../src/sim/systems/progress';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+ import { BState } from '../src/sim/world/buildings';
++import type { Civic } from '../src/sim/world/civic';
+ import { buildTown, newSim } from './helpers';
+ 
+ describe('achievements', () => {
+@@ -61,3 +65,29 @@ describe('what happened between two hours', () => {
+     expect(seen.hash()).toBe(alone.hash());
+   });
+ });
++
++describe('what counts towards one', () => {
++  const inWeek = (week: number) => Sim.create(challengeOptions(challengeFor(week), CHALLENGE_TOWN));
++  /** Does a city of 2,500 with these buildings win it (a star: one still being built)? */
++  function wins(id: string, defs: string[], sim = newSim({ disasters: false })): boolean {
++    defs.forEach((name, k) => {
++      const building = name.endsWith('*') ? { build: { stage: 0, months: 0, waiting: false } } : {};
++      const c = { id: 9_000 + k, def: name.replace('*', ''), ...building };
++      sim.state.civics.set(c.id, c as Civic);
++    });
++    sim.state.totals.population = 2_500;
++    progressHour(sim);
++    return sim.state.progress.achievements[id] !== undefined;
++  }
++
++  it('the solar tower is sun, and a plant that is still being built powers nobody yet', () => {
++    expect(wins('greenGrid', ['wind', 'solar'])).toBe(true);
++    expect(wins('greenGrid', ['wind', 'helioarray'])).toBe(true);
++    expect(wins('greenGrid', ['wind', 'helioarray*'])).toBe(true);
++    expect(wins('greenGrid', ['helioarray*'])).toBe(false);
++    expect(wins('greenGrid', ['wind', 'coal'])).toBe(false);
++    // (The runs of a challenge from before City Life are played again by the rule they were played to.)
++    expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK - 1))).toBe(false);
++    expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK))).toBe(true);
++  });
++});
+-- 
+2.43.0
+
+
+From 2004db56f2964ac66d4f3c76527e4f58c381edec Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:50 +0000
+Subject: [PATCH 11/16] Skyline is won with landmarks that stand, not with
+ groundworks
+
+Paying for the first stage of two big projects beside a clock tower won "Build three landmarks" within the hour,
+months before either opened. Challenges from before City Life keep the rule their runs were played to.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/progress.ts | 6 +++++-
+ tests/achievements.test.ts  | 8 ++++++++
+ 2 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/src/sim/systems/progress.ts b/src/sim/systems/progress.ts
+index 67b40bc5..2b82f929 100644
+--- a/src/sim/systems/progress.ts
++++ b/src/sim/systems/progress.ts
+@@ -59,7 +59,11 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
+   comeback: (sim) =>
+     sim.state.progress.recoverTo > 0 && sim.state.totals.population > sim.state.progress.recoverTo,
+   touristTrap: (sim) => sim.state.tourism.visitors >= 1_000,
+-  skyline: (sim) => [...sim.state.civics.values()].filter((c) => !!civicDef(c).tourism?.draw).length >= 3,
++  // (A big project is a landmark once it is finished; a challenge from before City Life counted its groundworks.)
++  skyline: (sim) =>
++    [...sim.state.civics.values()].filter(
++      (c) => !!civicDef(c).tourism?.draw && (!c.build || !!lifeForbids(sim)),
++    ).length >= 3,
+   nestEgg: (sim) => sim.state.treasury >= 500_000,
+   metropolis: (sim) => sim.state.progress.peak >= 100_000,
+   // The dome stopped an atom bomb (M40).
+diff --git a/tests/achievements.test.ts b/tests/achievements.test.ts
+index d322b288..899f55e2 100644
+--- a/tests/achievements.test.ts
++++ b/tests/achievements.test.ts
+@@ -90,4 +90,12 @@ describe('what counts towards one', () => {
+     expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK - 1))).toBe(false);
+     expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK))).toBe(true);
+   });
++
++  it('a big project is a landmark once it is finished', () => {
++    const marks = ['clocktower', 'convention', 'gardenexpo'];
++    expect(wins('skyline', marks)).toBe(true);
++    const begun = ['clocktower', 'convention*', 'gardenexpo*'];
++    expect(wins('skyline', begun)).toBe(false);
++    expect(wins('skyline', begun, inWeek(LANDS_WEEK - 1))).toBe(true);
++  });
+ });
+-- 
+2.43.0
+
+
+From 2923792c45d983ce6f1682b0379e954ca89d41f7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:51 +0000
+Subject: [PATCH 12/16] A big project says "Needs a hotel", not "Needs the city
+ runs a hotel"
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/projects.ts | 12 ++++++++----
+ tests/projects.test.ts      | 11 +++++++++++
+ 2 files changed, 19 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/systems/projects.ts b/src/sim/systems/projects.ts
+index b9bed8b5..59d2670c 100644
+--- a/src/sim/systems/projects.ts
++++ b/src/sim/systems/projects.ts
+@@ -80,10 +80,14 @@ export function projectRequirements(sim: Sim, def: CivicDef): RequirementStatus[
+ /** Why a project can't be started yet, or null. Sandbox cities skip the requirements. */
+ export function projectBlocked(sim: Sim, def: CivicDef): string | null {
+   if (sim.state.options.sandbox) return null;
+-  const missing = projectRequirements(sim, def).find((r) => !r.met);
+-  return missing
+-    ? `Needs ${missing.label.charAt(0).toLowerCase()}${missing.label.slice(1)} (${missing.now})`
+-    : null;
++  const all = projectRequirements(sim, def);
++  const at = all.findIndex((r) => !r.met);
++  const missing = all[at];
++  if (!missing) return null;
++  // ("The city runs a hotel" is for the checklist: what is needed is a hotel.)
++  const r = def.project!.requires[at]!;
++  const { label } = r.kind === 'civic' ? r : missing;
++  return `Needs ${label.charAt(0).toLowerCase()}${label.slice(1)} (${missing.now})`;
+ }
+ 
+ /** What a project costs in all, and what its first stage costs (paid when it's placed). */
+diff --git a/tests/projects.test.ts b/tests/projects.test.ts
+index 0b7a92a3..52af9959 100644
+--- a/tests/projects.test.ts
++++ b/tests/projects.test.ts
+@@ -95,6 +95,17 @@ describe('big projects (M17)', () => {
+     expect(projectBlocked(sb, CIVIC.get('launchsite')!)).toBeNull();
+   });
+ 
++  it('say in a sentence what is missing, a building the city hasn’t got too', () => {
++    const sim = newSim({ seed: 'proj' });
++    const why = (def: string) => projectBlocked(sim, CIVIC.get(def)!);
++    expect(why('convention')).toBe('Needs 20,000 residents (0 so far)');
++    sim.state.unlockAll = true;
++    sim.state.totals.eduWorkforce = [1, 1];
++    expect(why('convention')).toBe('Needs a hotel (not yet)');
++    expect(why('launchsite')).toBe('Needs a research park (not yet)');
++    expect(projectRequirements(sim, CIVIC.get('convention')!)[1]!.label).toBe('The city runs a hotel');
++  });
++
+   it('are built stage by stage, paying for each as it starts, and open when the last is done', () => {
+     const { sim, seg } = projectTown();
+     grown(sim, 41_000);
+-- 
+2.43.0
+
+
+From fbec64302db8867246f6abded9020afb1c873c98 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:51 +0000
+Subject: [PATCH 13/16] A thirteenth district starts the colours again
+
+Every one from the twelfth on was the same blue-violet, on the map, in the list and on the brushes. Each new one
+takes the colour that the fewest wear. Challenges from before City Life keep the old rule.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/districts.ts | 10 ++++++----
+ tests/districts.test.ts      | 24 ++++++++++++++++++++++++
+ 2 files changed, 30 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/systems/districts.ts b/src/sim/systems/districts.ts
+index fe269600..e60a228f 100644
+--- a/src/sim/systems/districts.ts
++++ b/src/sim/systems/districts.ts
+@@ -75,10 +75,12 @@ export function createDistrict(sim: Sim, name: string, dryRun: boolean): Command
+   let id = 1;
+   while (s.districts.has(id)) id++;
+   if (dryRun) return ok(0, { info: { id } });
+-  // Colours go round the palette in the order districts were made (the lowest slot not in use).
+-  const used = new Set([...s.districts.values()].map((d) => d.color));
+-  let color = 0;
+-  while (used.has(color) && color < DISTRICT.colors - 1) color++;
++  // Colours go round the palette in the order districts were made: the slot the fewest wear, the lowest of them.
++  const all = [...s.districts.values()];
++  const worn = Array.from({ length: DISTRICT.colors }, (_, k) => all.filter((d) => d.color === k).length);
++  let color = worn.indexOf(Math.min(...worn));
++  // (A challenge from before City Life gives the last of them to every one past the palette's end.)
++  if (worn[color]! > 0 && lifeForbids(sim)) color = DISTRICT.colors - 1;
+   s.districts.set(id, { id, name: n, color, policies: [] });
+   sim.districtsChanged();
+   return ok(0, { created: [id] });
+diff --git a/tests/districts.test.ts b/tests/districts.test.ts
+index 0cc0636d..8432aa20 100644
+--- a/tests/districts.test.ts
++++ b/tests/districts.test.ts
+@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+ import { DISTRICT } from '../src/data/balance';
++import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
++import { CHALLENGE_TOWN } from '../src/sim/runReplay';
+ import { Sim } from '../src/sim/sim';
+ import { districtAt, districtFigures } from '../src/sim/systems/districts';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+@@ -115,6 +117,28 @@ describe('who built what in a shared city', () => {
+ });
+ 
+ describe('districts (M21)', () => {
++  it('go round the palette, and round again once each of its colours is worn', () => {
++    const colours = (sim: Sim, more = DISTRICT.limit) => {
++      for (let k = 0; k < more; k++)
++        expect(sim.dispatch({ type: 'createDistrict', name: `Quarter ${k}` }).ok).toBe(true);
++      return [...sim.state.districts.values()].map((d) => d.color);
++    };
++    const round = Array.from({ length: DISTRICT.colors }, (_, k) => k);
++    const sim = newSim({ seed: 'dist' });
++    expect(colours(sim)).toEqual([...round, ...round].slice(0, DISTRICT.limit));
++    // The one that is worn least is next.
++    for (const district of [5, 5 + DISTRICT.colors])
++      expect(sim.dispatch({ type: 'removeDistrict', district }).ok).toBe(true);
++    expect(colours(sim, 1).at(-1)).toBe(4);
++    // (A challenge from before City Life is played again as it was played.)
++    const old = Sim.create(challengeOptions(challengeFor(LANDS_WEEK - 1), CHALLENGE_TOWN));
++    const last = DISTRICT.colors - 1;
++    expect(colours(old)).toEqual([
++      ...round,
++      ...Array.from({ length: DISTRICT.limit - DISTRICT.colors }, () => last),
++    ]);
++  });
++
+   it('are named, painted with a brush, erased, renamed and removed, and a drag is one undo step', () => {
+     const sim = newSim({ seed: 'dist' });
+     const c = connectPoint(sim);
+-- 
+2.43.0
+
+
+From dc051defd7474ea53712e2406af20362ee4911b2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:51 +0000
+Subject: [PATCH 14/16] The promise of a new hospital is kept by opening one
+
+It was judged by how many hospitals were running: one shut for repairs on the day of the promise and put right
+kept it, replacing the old one with a new one broke it, and one on a road to nowhere counted. The promise now
+remembers which hospitals stood there, and wants another that is running and that the city can reach. A promise in
+an older save goes by its count as before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/elections.ts | 21 ++++++++++-------
+ tests/elections.test.ts      | 44 ++++++++++++++++++++++++++++++++++--
+ 2 files changed, 55 insertions(+), 10 deletions(-)
+
+diff --git a/src/sim/systems/elections.ts b/src/sim/systems/elections.ts
+index 157ee655..fe8597be 100644
+--- a/src/sim/systems/elections.ts
++++ b/src/sim/systems/elections.ts
+@@ -3,10 +3,11 @@ import type { CommandResult } from '../commands';
+ import type { Sim } from '../sim';
+ import { dateOf, formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../time';
+ import { BState } from '../world/buildings';
+-import { civicOnline } from '../world/civic';
++import { civicOnline, type Civic } from '../world/civic';
+ import { ZONE_R } from '../../data/zones';
+ import { chronicleEvent } from './chronicle';
+ import { fieldAt } from './pollution';
++import { lifeForbids } from './scenario';
+ 
+ /**
+  * Elections (M17): every four game years the city votes, mostly on approval. In the six months
+@@ -112,11 +113,9 @@ function measures(sim: Sim): { crime: number; air: number; commute: number } {
+   return { crime: n ? crime / n : 0, air: n ? air / n : 0, commute: sim.avgCommute() };
+ }
+ 
+-function hospitals(sim: Sim): number {
+-  let n = 0;
+-  for (const c of sim.state.civics.values()) if (c.def === 'hospital' && civicOnline(c)) n++;
+-  return n;
+-}
++const hospitals = (sim: Sim): Civic[] =>
++  [...sim.state.civics.values()].filter((c) => c.def === 'hospital').sort((a, b) => a.id - b.id);
++const running = (sim: Sim): Civic[] => hospitals(sim).filter(civicOnline);
+ 
+ function taxRates(sim: Sim): number[] {
+   const t = sim.state.economy.taxes;
+@@ -134,7 +133,9 @@ function baseline(sim: Sim, id: PromiseId): number[] {
+     case 'commute':
+       return [m.commute];
+     case 'hospital':
+-      return [hospitals(sim)];
++      // How many were running, and which stood there, running or not: those aren't new, whatever becomes of them.
++      // (A challenge from before City Life keeps the count alone, as its replays do.)
++      return [running(sim).length, ...(lifeForbids(sim) ? [] : hospitals(sim).map((c) => c.id))];
+     case 'taxes':
+       return taxRates(sim);
+     case 'jobs':
+@@ -154,7 +155,11 @@ export function promiseKept(sim: Sim, p: ElectionPromise): boolean {
+     case 'commute':
+       return m.commute > 0 && m.commute <= b[0]! * ELECTIONS.commuteCut;
+     case 'hospital':
+-      return hospitals(sim) > b[0]!;
++      // (A promise in an older save has only the count.)
++      if (b.length === 1 && (b[0]! > 0 || lifeForbids(sim))) return running(sim).length > b[0]!;
++      return running(sim).some(
++        (c) => !b.includes(c.id, 1) && !!c.access && sim.isSegmentConnected(c.access.seg),
++      );
+     case 'taxes':
+       return taxRates(sim).every((r, i) => r <= (b[i] ?? r));
+     case 'jobs': {
+diff --git a/tests/elections.test.ts b/tests/elections.test.ts
+index 18439e0b..51b12dc1 100644
+--- a/tests/elections.test.ts
++++ b/tests/elections.test.ts
+@@ -4,9 +4,9 @@ import { decodeSave } from '../src/client/saves';
+ import { ELECTIONS } from '../src/data/elections';
+ import { Sim } from '../src/sim/sim';
+ import { advise } from '../src/sim/systems/advisors';
+-import { campaignOpen, monthsToVote, projectedShare } from '../src/sim/systems/elections';
++import { campaignOpen, monthsToVote, projectedShare, promiseKept } from '../src/sim/systems/elections';
+ import { dateOf, TICKS_PER_MONTH } from '../src/sim/time';
+-import { buildTown, newSim, serveTown } from './helpers';
++import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
+ 
+ /** A served town whose next vote is `months` months away (instead of four years). */
+ function townBeforeVote(months: number, seed = 'vote') {
+@@ -62,6 +62,46 @@ describe('elections (M17)', () => {
+     expect(projectedShare(sim)).toBeCloseTo(kept - ELECTIONS.kept + ELECTIONS.broken, 3);
+   });
+ 
++  it('a hospital is new if it wasn’t there when it was promised, and runs on a road that reaches the city', () => {
++    const sim = townBeforeVote(4);
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
++    const c = connectPoint(sim);
++    const from = { x: c.x + 40, z: c.z - 330 };
++    road(sim, [from, { x: from.x + 500, z: from.z }]);
++    road(sim, [from, { x: from.x, z: c.z - 160 }]);
++    const lane = [...sim.state.net.segments.values()]
++      .filter((s) => s.type === 'street' && sim.isSegmentConnected(s.id))
++      .sort((a, b) => sim.net.curve(b.id).length - sim.net.curve(a.id).length)[0]!;
++    const open = () => sim.state.civics.get(placeAlong(sim, 'hospital', lane.id))!;
++    const promise = () => {
++      sim.dispatch({ type: 'promise', promise: 'hospital', on: false });
++      expect(sim.dispatch({ type: 'promise', promise: 'hospital', on: true }).ok).toBe(true);
++      return sim.state.election.promises.find((p) => p.id === 'hospital')!;
++    };
++    // The old one pulled down and a new one opened: that is a new hospital.
++    const old = open();
++    let p = promise();
++    expect(promiseKept(sim, p)).toBe(false);
++    const older = { ...p, baseline: [1] };
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: old.id } }).ok).toBe(true);
++    expect(promiseKept(sim, p)).toBe(false);
++    const fresh = open();
++    expect(promiseKept(sim, p)).toBe(true);
++    // (An older save’s promise knows only how many there were.)
++    expect(promiseKept(sim, older)).toBe(false);
++    // Shut for repairs when it was promised, and mended: it isn’t.
++    fresh.damage = 10;
++    p = promise();
++    fresh.damage = 0;
++    expect(promiseKept(sim, p)).toBe(false);
++    // And one that nobody can drive to isn’t open.
++    const next = open();
++    expect(promiseKept(sim, p)).toBe(true);
++    next.access = null;
++    expect(promiseKept(sim, p)).toBe(false);
++  });
++
+   it('a win brings the region’s grant and a year’s goodwill, and the next vote four years on', () => {
+     const sim = townBeforeVote(3, 'vote2');
+     const month = sim.state.election.nextMonth;
+-- 
+2.43.0
+
+
+From 3c3024bd233160e55d3a40e4ac4e01f85d7843cd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:51 +0000
+Subject: [PATCH 15/16] A scenario isn't won for clean air with nobody there to
+ breathe it
+
+Bulldoze every home in Smokestack Valley or Long Winter on the first day, wait three months, and both said won:
+with no homes the air at them and the way to work are 0, and the goals are to stay under. A month with nobody living
+there, or nobody going to work, no longer counts towards either. Challenges from before City Life keep the rule
+their runs were played to.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/scenario.ts    | 14 ++++++++++++--
+ tests/scenarios/system.test.ts | 19 +++++++++++++++++++
+ 2 files changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/src/sim/systems/scenario.ts b/src/sim/systems/scenario.ts
+index 620935fc..4f7a71d5 100644
+--- a/src/sim/systems/scenario.ts
++++ b/src/sim/systems/scenario.ts
+@@ -356,6 +356,16 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
+   }
+ }
+ 
++/** Whether a goal is met at this value: the air at homes isn't clean, nor the way to work short, for want of any. */
++function holds(sim: Sim, g: ScenarioGoal, value: number): boolean {
++  const nobody =
++    g.max !== undefined &&
++    ((g.measure === 'traffic' && value === 0) ||
++      (g.measure === 'pollution' && sim.state.totals.population === 0));
++  // (A challenge from before City Life goes by the rule its runs were played to.)
++  return goalMet(g, value) && (!nobody || !!lifeForbids(sim));
++}
++
+ /** End the scenario (won or lost) and tell the player. */
+ function finish(
+   sim: Sim,
+@@ -406,7 +416,7 @@ export function scenarioMonth(sim: Sim): void {
+   const figures = monthFigures(sim);
+   let all = true;
+   def.goals.forEach((g, i) => {
+-    sc.held[i] = goalMet(g, goalValue(sim, g, figures)) ? sc.held[i]! + 1 : 0;
++    sc.held[i] = holds(sim, g, goalValue(sim, g, figures)) ? sc.held[i]! + 1 : 0;
+     if (sc.held[i]! < (g.hold ?? 1)) all = false;
+   });
+   if (all) finish(sim, sc, def, true, '');
+@@ -496,7 +506,7 @@ export function scenarioSummary(sim: Sim): ScenarioSummary | null {
+         value,
+         min: g.min,
+         max: g.max,
+-        met: goalMet(g, value),
++        met: holds(sim, g, value),
+         held: sc.held[i] ?? 0,
+         hold: g.hold ?? 1,
+       };
+diff --git a/tests/scenarios/system.test.ts b/tests/scenarios/system.test.ts
+index 26665270..d1dfb0ce 100644
+--- a/tests/scenarios/system.test.ts
++++ b/tests/scenarios/system.test.ts
+@@ -5,7 +5,9 @@ import { SCENARIO, SCENARIOS, type ScenarioDef } from '../../src/data/scenarios'
+ import { Sim } from '../../src/sim/sim';
+ import { scenarioSummary } from '../../src/sim/systems/scenario';
+ import { TICKS_PER_MONTH } from '../../src/sim/time';
++import { ZONE_R } from '../../src/data/zones';
+ import { buildTown, newSim, serveTown } from '../helpers';
++import { openScenario } from './harness';
+ 
+ /** A scenario for these tests only (registered like the real ones). */
+ function register(def: Partial<ScenarioDef> & { id: string }): ScenarioDef {
+@@ -99,6 +101,23 @@ describe('scenarios (M18)', () => {
+     expect(sim.state.scenario!.status).toBe('won');
+   });
+ 
++  it('are not won for want of anybody to breathe the smoke or drive to work', () => {
++    for (const id of ['smokestack', 'winter']) {
++      const sim = openScenario(id);
++      for (const b of [...sim.state.buildings.values()])
++        if (b.zone === ZONE_R)
++          expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } }).ok).toBe(true);
++      for (const [seg] of sim.state.net.segments)
++        if ([...sim.state.net.blocks.values()].some((k) => k.seg === seg && k.zone.includes(ZONE_R)))
++          sim.dispatch({ type: 'zone', zone: 'none', area: { kind: 'segment', id: seg } });
++      sim.advance(4 * TICKS_PER_MONTH);
++      expect(sim.state.totals.population, id).toBe(0);
++      expect(sim.state.scenario, id).toMatchObject({ status: 'playing' });
++      const goal = scenarioSummary(sim)!.goals.find((g) => g.max !== undefined)!;
++      expect(goal, id).toMatchObject({ value: 0, met: false, held: 0 });
++    }
++  });
++
+   it('are lost when time runs out, or when the city goes bankrupt', () => {
+     register({ id: 'test-lose', months: 2, goals: [{ measure: 'population', min: 1e9, label: 'never' }] });
+     const sim = town('sc3');
+-- 
+2.43.0
+
+
+From 960c4dfb9badb92f30cda73beb26a2d3282c2097 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:22:52 +0000
+Subject: [PATCH 16/16] Market Town is about the old market's streets, wherever
+ its district is drawn
+
+Dissolving Old Market and dabbing a new district in a field, or rubbing the avenue out of it, won the scenario in
+under two months with no road built and no ban. Its goal is now measured on the ground the district covered when
+the scenario began. A game already in play goes by the district as before, but one with no road in it can't meet
+the goal.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/scenario.ts    | 24 +++++++++++++++++-------
+ tests/scenarios/market.test.ts | 32 ++++++++++++++++++++++++++++++++
+ 2 files changed, 49 insertions(+), 7 deletions(-)
+
+diff --git a/src/sim/systems/scenario.ts b/src/sim/systems/scenario.ts
+index 4f7a71d5..404c6479 100644
+--- a/src/sim/systems/scenario.ts
++++ b/src/sim/systems/scenario.ts
+@@ -7,7 +7,7 @@ import { objectiveSpots } from '../battle/layout';
+ import type { CommandResult } from '../commands';
+ import { Rng } from '../rng';
+ import type { Sim } from '../sim';
+-import { districtAt } from './districts';
++import { districtAt, emptyDistrictCells } from './districts';
+ import { dateOf, START_TICK_OFFSET, TICKS_PER_MONTH } from '../time';
+ import { BState } from '../world/buildings';
+ import { CHRONICLE_SERIES, monthFigures, type SeriesKey } from './chronicle';
+@@ -36,6 +36,8 @@ export interface ScenarioState {
+   held: number[];
+   /** The buildings standing when it began (their ids, by zone), for a `standing` goal (M39). */
+   base?: Record<'R' | 'C' | 'I', number[]>;
++  /** The district cells its goal's district covered when it began, for a `districtTraffic` goal. */
++  area?: number[];
+   /** The raids its script has sent, in order (M39: their ids). */
+   waves?: number[];
+   /** Things that happened since it began (M39): wars won, districts lost, towns freed. */
+@@ -196,6 +198,10 @@ export function startScenario(sim: Sim, id: string, dryRun: boolean): CommandRes
+     )
+   )
+     s.scenario.base = standingBase(sim);
++  // One over a district's roads is about that ground, whatever the player does with the district.
++  const over = def.goals.find((g) => g.measure === 'districtTraffic')?.district;
++  if (over !== undefined)
++    s.scenario.area = [...s.districtCells.keys()].filter((k) => s.districtCells[k] === over);
+   return { ok: true, cost: 0 };
+ }
+ 
+@@ -320,16 +326,20 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
+     case 'trucks':
+       return Math.round(s.traffic.get(s.highway.segment) ?? 0);
+     case 'districtTraffic': {
+-      // A district that's gone (dissolved) can't meet the goal.
+-      if (g.district === undefined || !s.districts.has(g.district)) return Infinity;
+-      let most = 0;
++      // The roads on the ground it covered as the scenario began: dissolved, rubbed out or drawn again
++      // somewhere quiet, the old market is where it was. (A game begun before that was kept goes by the
++      // district as it is now, and one that is gone, or has no road in it, can't meet the goal.)
++      const area = s.scenario?.area;
++      const cells = area ? emptyDistrictCells() : s.districtCells;
++      area?.forEach((k) => (cells[k] = 1));
++      const id = area ? 1 : g.district;
++      let most = -1;
+       for (const seg of s.net.segments.values()) {
+         const c = sim.net.curve(seg.id);
+         const p = c.pointAt(c.length / 2);
+-        if (districtAt(s.districtCells, p.x, p.z) === g.district)
+-          most = Math.max(most, s.traffic.get(seg.id) ?? 0);
++        if (districtAt(cells, p.x, p.z) === id) most = Math.max(most, s.traffic.get(seg.id) ?? 0);
+       }
+-      return Math.round(most);
++      return most < 0 ? (area ? 0 : Infinity) : Math.round(most);
+     }
+     case 'shipped':
+       return seaports(sim).length ? (s.scenario?.shipped ?? shippedNow(sim)) : 0;
+diff --git a/tests/scenarios/market.test.ts b/tests/scenarios/market.test.ts
+index 375e467a..2d6836dd 100644
+--- a/tests/scenarios/market.test.ts
++++ b/tests/scenarios/market.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, it } from 'vitest';
+ import { goalValue } from '../../src/sim/systems/scenario';
+ import { SCENARIO } from '../../src/data/scenarios';
++import type { Sim } from '../../src/sim/sim';
+ import { openScenario, playOut } from './harness';
+ 
+ describe('scenario: Market Town (M21)', () => {
+@@ -51,6 +52,37 @@ describe('scenario: Market Town (M21)', () => {
+     expect(playOut(sim)).toMatchObject({ status: 'lost', reason: 'time' });
+   });
+ 
++  it('is about the ground Old Market stood on, whatever becomes of the district', () => {
++    const goal = SCENARIO.get('market')!.goals[0]!;
++    const hw = (sim: Sim) => sim.state.net.nodes.get(sim.state.highway.connect)!;
++    const brush = (sim: Sim, district: number, points: { x: number; z: number }[], radius: number) =>
++      sim.dispatch({ type: 'paintDistrict', district, area: { kind: 'brush', points, radius } });
++    /** Dissolved, and its number given to a dab in a field. */
++    const dissolve = (sim: Sim) => {
++      const { x, z } = hw(sim);
++      expect(sim.dispatch({ type: 'removeDistrict', district: 1 }).ok).toBe(true);
++      expect(sim.dispatch({ type: 'createDistrict', name: 'Nowhere' })).toMatchObject({ created: [1] });
++      expect(brush(sim, 1, [{ x: x + 300, z: z - 700 }], 16).ok).toBe(true);
++    };
++    const erase = (sim: Sim) => {
++      const { x, z } = hw(sim);
++      expect(brush(sim, 0, [hw(sim), { x: x + 1_200, z }], 200).ok).toBe(true);
++    };
++    for (const trick of [dissolve, erase]) {
++      const sim = openScenario('market');
++      const before = goalValue(sim, goal);
++      expect(before).toBeGreaterThan(goal.max!);
++      trick(sim);
++      expect(goalValue(sim, goal), trick.name).toBe(before);
++    }
++    // (A game begun before its ground was kept goes by the district, and one with no road in it meets nothing.)
++    const older = openScenario('market');
++    delete older.state.scenario!.area;
++    expect(goalValue(older, goal)).toBeGreaterThan(goal.max!);
++    dissolve(older);
++    expect(goalValue(older, goal)).toBe(Infinity);
++  });
++
+   it('is lost by a neglectful one: the lorries keep coming', () => {
+     const end = playOut(openScenario('market'));
+     expect(end).toMatchObject({ status: 'lost', reason: 'time' });
+-- 
+2.43.0
+

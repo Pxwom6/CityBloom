@@ -1,0 +1,2454 @@
+From aaa81257db086a11bb676281edf7c4b2d1d910d6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:22 +0000
+Subject: [PATCH 01/18] With the weather off, the land never dries out
+
+Weather set to Off is always clear, and only rain or melting snow ever ended a dry spell, so
+groundwater pumps lost up to 45% for good: a town on the Islands ran short within a year. Nothing
+dries out now while it is off, and land that had comes back in two days.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/weather.ts |  5 +++--
+ tests/weather.test.ts      | 16 ++++++++++++++--
+ 2 files changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/systems/weather.ts b/src/sim/systems/weather.ts
+index 94ff2ea0..13980557 100644
+--- a/src/sim/systems/weather.ts
++++ b/src/sim/systems/weather.ts
+@@ -350,8 +350,9 @@ export function weatherHour(sim: Sim): void {
+     (k === 'snow' ? 0 : melted * WEATHER.riverMelt);
+   const fallRiver = WEATHER.riverFall + w.river * WEATHER.riverFallShare;
+   w.river = Math.round(Math.max(0, Math.min(WEATHER.riverMax, w.river + rise - fallRiver)) * 1000) / 1000;
+-  // Dryness.
+-  if (raining) w.dryness = clamp01(w.dryness - WEATHER.dryRain * st);
++  // Dryness. (With the weather off it never rains, so nothing dries out: what had comes back.)
++  if (w.intensity === 0) w.dryness = clamp01(w.dryness - 0.02);
++  else if (raining) w.dryness = clamp01(w.dryness - WEATHER.dryRain * st);
+   else if (k === 'heat') w.dryness = clamp01(w.dryness + WEATHER.dryHeat);
+   else if (k === 'clear' && w.mean > WEATHER.dryWarmAbove) w.dryness = clamp01(w.dryness + WEATHER.dryRise);
+   else if (k === 'snow' || melted > 0) w.dryness = clamp01(w.dryness - 0.02);
+diff --git a/tests/weather.test.ts b/tests/weather.test.ts
+index a7f3987e..56521c24 100644
+--- a/tests/weather.test.ts
++++ b/tests/weather.test.ts
+@@ -1,10 +1,10 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+-import type { WeatherKind } from '../src/data/climate';
++import { type WeatherKind } from '../src/data/climate';
+ import type { MapPreset } from '../src/data/world';
+ import { Sim } from '../src/sim/sim';
+-import { seasonAt } from '../src/sim/systems/weather';
++import { pumpShare, seasonAt } from '../src/sim/systems/weather';
+ import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+ 
+ /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
+@@ -87,6 +87,18 @@ describe('seasons and weather (M22)', () => {
+     expect(o.min).toBeLessThan(-5);
+   });
+ 
++  it('with weather off the land never dries out, and land that had comes back', () => {
++    // (Nothing could end a dry spell there: no rain falls, and no snow melts.)
++    const off = empty('islands');
++    off.dispatch({ type: 'setWeather', intensity: 0 });
++    sample(off, 12);
++    expect(off.state.weather.dryness).toBe(0);
++    expect(pumpShare(off.state.weather)).toBe(1);
++    off.state.weather.dryness = 1;
++    off.advance(3 * TICKS_PER_MONTH);
++    expect(off.state.weather.dryness).toBe(0);
++  });
++
+   it('older saves get weather and play on; the weather survives a save and load exactly', () => {
+     const old = Sim.fromSave(decodeSave(readFileSync('Saves/Ashton.citybloom')));
+     expect(old.state.weather).toMatchObject({ climate: expect.any(String), kind: 'clear', seasons: true });
+-- 
+2.43.0
+
+
+From 95e15c91651860bd2d1173cd5ca87a64aed0ecb1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:44 +0000
+Subject: [PATCH 02/18] An airport stands on dry land all over
+
+The water was looked for at nine points, 150 m apart under an airport, and a river ran in on one side
+of it and out on the other. A big building's whole footprint is looked over now, 16 m at a time (but
+for the quay half of a seaport and its like). A weekly challenge from before City Life keeps its rule.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/world/civic.ts     | 18 +++++++++++
+ tests/civicPlacing.test.ts | 61 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 79 insertions(+)
+ create mode 100644 tests/civicPlacing.test.ts
+
+diff --git a/src/sim/world/civic.ts b/src/sim/world/civic.ts
+index 254aa4fb..062e3059 100644
+--- a/src/sim/world/civic.ts
++++ b/src/sim/world/civic.ts
+@@ -355,6 +355,21 @@ export function civicSeat(sim: Sim, c: Civic): number {
+   return dry >= SHORE_HEIGHT ? dry : (pierRoad(sim, c) ?? c.y);
+ }
+ 
++/** Is there water anywhere under a building (or, for one with a quay at its back, under its front half)? */
++function wetWithin(sim: Sim, r: ORect, quay: number): boolean {
++  const [c, s] = [DMath.cos(r.angle), DMath.sin(r.angle)];
++  const steps = (half: number) => Math.max(1, Math.ceil(half / GRID_CELL));
++  const [nu, nv] = [steps(r.hw), steps(r.hd)];
++  for (let j = -nv; j <= nv; j++) {
++    if (quay && j * quay >= 0) continue;
++    for (let i = -nu; i <= nu; i++) {
++      const [u, v] = [(i / nu) * r.hw, (j / nv) * r.hd];
++      if (sim.terrain.heightAt(r.x + u * c - v * s, r.z + u * s + v * c) < SHORE_HEIGHT) return true;
++    }
++  }
++  return false;
++}
++
+ export interface PlacementCheck {
+   ok: boolean;
+   reason?: string;
+@@ -436,6 +451,9 @@ export function checkPlacement(
+     lo = Math.min(lo, h);
+     hi = Math.max(hi, h);
+   }
++  // (Nine points of an airport are 150 m apart, and a river ran through between them. A quay's half may be wet.)
++  if (!pier && !bank && !lifeForbids(sim) && wetWithin(sim, rect, quay))
++    return { ...res, reason: "Can't build on water" };
+   // (All of it over the water: it stands as high as the road it starts from.)
+   if (from !== null && lo > hi) lo = hi = from;
+   if (hi - lo > GRADING.padMax * (def.seaport || def.waterfront ? 2 : 1))
+diff --git a/tests/civicPlacing.test.ts b/tests/civicPlacing.test.ts
+new file mode 100644
+index 00000000..afddbe48
+--- /dev/null
++++ b/tests/civicPlacing.test.ts
+@@ -0,0 +1,61 @@
++import { describe, expect, it } from 'vitest';
++import { CIVIC } from '../src/data/civic';
++import { SHORE_HEIGHT } from '../src/data/world';
++import type { Sim } from '../src/sim/sim';
++import { connectPoint, newSim, road, roadsidePose } from './helpers';
++
++/** Where a civic building may stand, and which road it faces (`checkPlacement`, `findAccess`). */
++
++const open = (seed: string): Sim => {
++  const sim = newSim({ seed, preset: 'river', sandbox: true, disasters: false });
++  sim.testMode = true;
++  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++  return sim;
++};
++
++describe('an airport by a river', () => {
++  it('stands on dry land all over, not only at its corners', () => {
++    const sim = open('a');
++    const [seg] = road(sim, [
++      { x: 1323, z: 434 },
++      { x: 1172, z: 438 },
++    ]).created!;
++    const { w, d } = CIVIC.get('airport')!;
++    const wet = (p: { x: number; z: number; angle: number }, u: number, v: number) => {
++      const [c, s] = [Math.cos(p.angle), Math.sin(p.angle)];
++      const [x, z] = [u * w * 0.5, v * d * 0.5];
++      return sim.terrain.heightAt(p.x + x * c - z * s, p.z + x * s + z * c) < SHORE_HEIGHT;
++    };
++    const share = (n: number) => Array.from({ length: 2 * n + 1 }, (_, k) => k / n - 1);
++    const all = (p: { x: number; z: number; angle: number }, across: number[], back: number[]) =>
++      across.some((u) => back.some((v) => wet(p, u, v)));
++    const seen = { astride: 0, dry: 0 };
++    for (let s = 0; s <= 150; s += 5)
++      for (const side of [1, -1] as const) {
++        const pose = roadsidePose(sim, seg!, s, side, d);
++        const r = sim.preview({ type: 'placeBuilding', def: 'airport', ...pose });
++        if (r.ok) {
++          expect(all(pose, share(15), share(6)), `${s} ${side}`).toBe(false);
++          seen.dry++;
++        } else if (!all(pose, [-1, 0, 1], [-1, 0, 1]) && all(pose, share(15), share(6))) {
++          // The river runs in on one side of it and out on the other, between its corners and its middle.
++          expect(r.reason).toBe("Can't build on water");
++          seen.astride++;
++        }
++      }
++    expect(seen.astride).toBeGreaterThan(0);
++  });
++
++  it('is still built on the meadow', () => {
++    const sim = open('a');
++    const c = connectPoint(sim);
++    const [seg] = road(sim, [c, { x: c.x + 700, z: c.z }], 'avenue').created!;
++    const { d } = CIVIC.get('airport')!;
++    const poses = [...Array(20).keys()].flatMap((k) =>
++      ([1, -1] as const).map((side) => roadsidePose(sim, seg!, 160 + k * 20, side, d)),
++    );
++    expect(poses.some((pose) => sim.preview({ type: 'placeBuilding', def: 'airport', ...pose }).ok)).toBe(
++      true,
++    );
++  });
++});
+-- 
+2.43.0
+
+
+From 15bc07260dceb1e02118f3def0a1904b75cec02b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:44 +0000
+Subject: [PATCH 03/18] The giant duck keeps clear of bridges and piers
+
+It came up through the road, and floated for four months with an avenue running through it, wherever the
+nearest water had a bridge over it. It goes to the nearest water with room for it, up to 400 m farther
+on, and only where there is none to the old spot.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/sillyWays.ts | 31 ++++++++++++++++++++----
+ tests/silly.test.ts          | 47 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 73 insertions(+), 5 deletions(-)
+
+diff --git a/src/sim/systems/sillyWays.ts b/src/sim/systems/sillyWays.ts
+index 2c6604f5..bf05cbd6 100644
+--- a/src/sim/systems/sillyWays.ts
++++ b/src/sim/systems/sillyWays.ts
+@@ -1,7 +1,7 @@
+ import { ROAD_TYPES } from '../../data/roads';
+ import { GRID_CELL, GRID_RES, MAP_SIZE } from '../../data/world';
+ import { DMath } from '../dmath';
+-import type { Vec2 } from '../geom';
++import { pointRectDistance, type Vec2 } from '../geom';
+ import type { Sim } from '../sim';
+ import { BState, footprint } from '../world/buildings';
+ import { civicDef, civicRect } from '../world/civic';
+@@ -186,25 +186,46 @@ function paired(out: number[], end: Vec2): number[] {
+   return [out[0]!, out[1]!, out[0]! + (d ? dx / d : 1), out[1]! + (d ? dz / d : 0)];
+ }
+ 
+-/** The nearest water wide enough for it to swim in, no farther than `most`; else null. */
++/**
++ * How far a floating duck's middle keeps from the edge of a bridge or a pier (m): it is 45 m long, and swims in a
++ * small ring. And how much farther than the nearest water it goes for that much room.
++ */
++const SWIM = { room: 30, farther: 400 };
++
++/** Is there nothing over the water here that would stick out of a duck? */
++function roomy(sim: Sim, p: Vec2): boolean {
++  for (const id of sim.net.segHash.queryPoint(p.x, p.z, SWIM.room))
++    if (sim.net.curve(id).project(p).d < SWIM.room + sim.net.halfWidth(id)) return false;
++  for (const id of sim.civHash.queryPoint(p.x, p.z, SWIM.room))
++    if (pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < SWIM.room) return false;
++  return true;
++}
++
++/**
++ * The nearest water wide enough for it to swim in, no farther than `most`; else null. Clear of bridges and piers
++ * where there is any such water about: it came up through the road, and floated there for months.
++ */
+ export function nearestWater(sim: Sim, at: Vec2, most: number): Vec2 | null {
+   const wd = sim.waterDist();
+   let found = -1;
+   let away = most;
++  let clear = -1;
++  let clearAway = most;
+   for (let j = 2; j < GRID_RES - 2; j++)
+     for (let i = 2; i < GRID_RES - 2; i++) {
+       const k = j * GRID_RES + i;
+       if (wd[k] !== 0) continue;
+       const p = middle(k);
+       const d = DMath.hypot(p.x - at.x, p.z - at.z);
+-      if (d >= away) continue;
++      if (d >= clearAway) continue;
+       let wet = true;
+       for (let dj = -1; dj <= 1 && wet; dj++)
+         for (let di = -1; di <= 1 && wet; di++) wet = wd[k + dj * GRID_RES + di] === 0;
+       if (!wet) continue;
+-      found = k;
+-      away = d;
++      if (d < away) [found, away] = [k, d];
++      if (roomy(sim, p)) [clear, clearAway] = [k, d];
+     }
++  if (clear >= 0 && clearAway <= away + SWIM.farther) return middle(clear);
+   return found < 0 ? null : middle(found);
+ }
+ 
+diff --git a/tests/silly.test.ts b/tests/silly.test.ts
+index 76069173..5dffff0d 100644
+--- a/tests/silly.test.ts
++++ b/tests/silly.test.ts
+@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
+ import { sillyNotice, sillyNow, sillyReport, untilWords } from '../src/client/sillyWords';
+ import { CIVIC } from '../src/data/civic';
+ import { SILLY, SILLY_KINDS, type SillyKind } from '../src/data/silly';
++import { GRID_CELL, GRID_RES } from '../src/data/world';
+ import { checkInvariants } from '../src/sim/invariants';
+ import { Rng } from '../src/sim/rng';
+ import { decodeSave } from '../src/sim/saveBytes';
+@@ -11,11 +12,14 @@ import type { SaveFile } from '../src/sim/save';
+ import { Sim } from '../src/sim/sim';
+ import { cityCentre } from '../src/sim/systems/disasters';
+ import { sillyAt, sillyVisitors, type SillyAct } from '../src/sim/systems/silly';
++import { nearestWater } from '../src/sim/systems/sillyWays';
+ import { checksum } from '../src/sim/sync';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
+ import { accessOf, BState } from '../src/sim/world/buildings';
++import type { Civic } from '../src/sim/world/civic';
+ import { lakeTown } from './disasterTown';
+ import { buildTown, newSim, placeAlong, serveTown } from './helpers';
++import { openSave } from './lifeTown';
+ 
+ /** A town, copied for each test: what is done to one is not done to the next. */
+ let inland: SaveFile;
+@@ -331,6 +335,49 @@ describe('the giant duck', () => {
+   });
+ });
+ 
++describe('where the duck swims', () => {
++  it('is clear of bridges, wherever there is water that is', () => {
++    const sim = openSave('public/scenarios/stadium.citybloom');
++    const over = (p: { x: number; z: number }) =>
++      [...sim.state.net.segments.keys()].some(
++        (id) => sim.net.curve(id).project(p).d < 24 + sim.net.halfWidth(id),
++      );
++    // From every street corner in town: its bridges cross the lake right beside it.
++    const seen = { swims: 0, first: 0 };
++    const wd = sim.waterDist();
++    for (const n of sim.state.net.nodes.values()) {
++      const at = nearestWater(sim, n, SILLY.duck.water);
++      if (!at) continue;
++      seen.swims++;
++      expect(wd[Math.floor(at.z / GRID_CELL) * GRID_RES + Math.floor(at.x / GRID_CELL)]).toBe(0);
++      expect(over(at), `${at.x}, ${at.z}`).toBe(false);
++      if (over(n)) seen.first++;
++    }
++    expect(seen.swims).toBeGreaterThan(20);
++  });
++
++  it('is beside a pier rather than under it, and under it where that is all the water there is', () => {
++    const sim = copy(ashore);
++    loose(sim, 'duck');
++    const { x, z } = sim.state.silly!.coming!;
++    const at = { x, z };
++    expect(nearestWater(sim, at, 20)).toEqual(at);
++    const pier = { id: 9_999, def: 'fishingpier', x, z, y: 1, angle: 0, side: 1, access: null };
++    sim.addCivic({ ...pier, damage: 0, flooded: false, modules: [] } as unknown as Civic);
++    const beside = nearestWater(sim, at, SILLY.duck.water)!;
++    expect(Math.hypot(beside.x - x, beside.z - z)).toBeGreaterThan(30);
++    const pond = sim.waterDist().map((_, k) => {
++      const [i, j] = [k % GRID_RES, Math.floor(k / GRID_RES)];
++      return Math.abs(i - Math.floor(x / GRID_CELL)) <= 1 && Math.abs(j - Math.floor(z / GRID_CELL)) <= 1
++        ? 0
++        : 99;
++    });
++    sim.waterDist = () => pond;
++    expect(nearestWater(sim, at, SILLY.duck.water)).toEqual(at);
++  });
++
++});
++
+ describe('saved, undone, forbidden', () => {
+   it.each(SILLY_KINDS)(
+     'a %s saved in the middle of anything it does goes on to the very same end',
+-- 
+2.43.0
+
+
+From 26fe68061a7a2acdada0eaa5806c1cc97db73144 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:50 +0000
+Subject: [PATCH 04/18] Two giant ducks never float in the same spot
+
+A duck always swims home to the water nearest the park, so one set loose while the last was still afloat
+was drawn through it for months, one duck with two heads, and both drew visitors. The last one is this
+one now, awake again: one duck to a spot, and one egg.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/data/silly.ts        |  2 ++
+ src/sim/systems/silly.ts | 18 +++++++++++++++++-
+ tests/silly.test.ts      | 22 ++++++++++++++++++++++
+ 3 files changed, 41 insertions(+), 1 deletion(-)
+
+diff --git a/src/data/silly.ts b/src/data/silly.ts
+index f801c445..8f4abae5 100644
+--- a/src/data/silly.ts
++++ b/src/data/silly.ts
+@@ -90,6 +90,8 @@ export const SILLY = {
+     /** Months its footprints last, and it floats on the water (or its egg stands in the park). */
+     printMonths: 5,
+     floatMonths: 4,
++    /** Two of them never float (nor two eggs stand) nearer to each other than this. */
++    apart: 60,
+   },
+ 
+   /** Bread: a plaza of stalls put up for a duck. */
+diff --git a/src/sim/systems/silly.ts b/src/sim/systems/silly.ts
+index 7759b6dd..98418960 100644
+--- a/src/sim/systems/silly.ts
++++ b/src/sim/systems/silly.ts
+@@ -750,6 +750,7 @@ function duckArrives(sim: Sim, c: Vec2): Visit {
+   const t = sim.state.tick;
+   const wet = nearestWater(sim, c, 30);
+   const at = wet ?? landing(sim, c);
++  if (wet) onlyOne(sim, 'duck', at);
+   return {
+     act: wet ? 'rise' : 'fall',
+     from: t,
+@@ -785,6 +786,7 @@ function walkOn(sim: Sim, d: Disaster, at: Vec2): void {
+     if (!water || v.chute) {
+       // Nowhere to swim: a gust takes its parachute. It leaves something to remember it by.
+       const [x, z] = v.way.length > 2 ? [v.way[2]!, v.way[3]!] : [at.x, at.z];
++      onlyOne(sim, 'egg', { x, z });
+       mark(sim, { k: 'egg', x, z, a: 0, r: 4 }, SILLY.duck.floatMonths);
+       return act(sim, v, 'up', SILLY.duck.up, [at.x, at.z]);
+     }
+@@ -827,13 +829,15 @@ function duckNext(sim: Sim, d: Disaster, v: Visit): void {
+   if (v.act === 'rise') return walkOn(sim, d, at);
+   if (v.act === 'walk') {
+     const home = !v.bread && (v.meals ?? 0) > 0;
+-    if (home)
++    if (home) {
++      onlyOne(sim, 'duck', at);
+       return act(sim, v, 'settle', settle, [
+         at.x,
+         at.z,
+         at.x + DMath.cos(at.a) * 9,
+         at.z + DMath.sin(at.a) * 9,
+       ]);
++    }
+     const bread = v.bread ? nearestOf(s.silly?.bread ?? [], at) : null;
+     const to = bread ??
+       nearestOf(parksNear(sim, at, 200), at) ?? { x: at.x + DMath.cos(at.a), z: at.z + DMath.sin(at.a) };
+@@ -908,6 +912,18 @@ function mark(sim: Sim, m: Omit<SillyMark, 'from' | 'until'>, months: number): v
+   sim.disastersChanged();
+ }
+ 
++/**
++ * One duck to a spot, and one egg: the last one still afloat where this one comes up or settles is this one (a duck
++ * always swims at the water nearest the park, and two there were drawn as one with two heads).
++ */
++function onlyOne(sim: Sim, k: 'duck' | 'egg', at: Vec2): void {
++  const silly = sim.state.silly!;
++  const kept = silly.marks.filter((m) => m.k !== k || DMath.hypot(m.x - at.x, m.z - at.z) > SILLY.duck.apart);
++  if (kept.length === silly.marks.length) return;
++  silly.marks = kept;
++  sim.disastersChanged();
++}
++
+ /** Hourly: what has faded goes, and so does what has been built over. */
+ function tidy(sim: Sim): void {
+   const s = sim.state;
+diff --git a/tests/silly.test.ts b/tests/silly.test.ts
+index 5dffff0d..04f51d44 100644
+--- a/tests/silly.test.ts
++++ b/tests/silly.test.ts
+@@ -376,6 +376,28 @@ describe('where the duck swims', () => {
+     expect(nearestWater(sim, at, SILLY.duck.water)).toEqual(at);
+   });
+ 
++  it('one set loose while the last is still afloat is that one again: never two in one spot', () => {
++    const sim = copy(ashore);
++    for (let visit = 0; visit < 3; visit++) {
++      loose(sim, 'duck');
++      play(sim, (act) => {
++        const v = sim.state.disasters.find((d) => d.visit)!.visit!;
++        // (Coming up, and settling down again, it is the only one there.)
++        if (act !== 'rise' && act !== 'settle') return;
++        for (const m of marks(sim, 'duck'))
++          expect(Math.hypot(m.x - v.way[0]!, m.z - v.way[1]!)).toBeGreaterThan(SILLY.duck.apart);
++      });
++      expect(marks(sim, 'duck')).toHaveLength(1);
++    }
++    const dry = copy(inland);
++    const wd = dry.waterDist().fill(9_999);
++    dry.waterDist = () => wd;
++    for (let visit = 0; visit < 2; visit++) {
++      loose(dry, 'duck');
++      play(dry);
++      expect(marks(dry, 'egg')).toHaveLength(1);
++    }
++  });
+ });
+ 
+ describe('saved, undone, forbidden', () => {
+-- 
+2.43.0
+
+
+From b3cb1ad764edeeaba67c39e933a9c08d17bed9d2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:50 +0000
+Subject: [PATCH 05/18] Disasters turned off call off a flash flood on its way
+
+It had been warned of, so it came hours later all the same, though a player who turns disasters off never
+loses a home to the weather. Turning them off, or the weather, takes the warning away with the flood.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts      | 11 +++++++++--
+ tests/lands.test.ts | 17 +++++++++++++++++
+ 2 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 84db3200..6eaa9f81 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -2045,7 +2045,11 @@ export class Sim {
+       case 'moveBuilding':
+         return moveCivic(this, cmd.id, cmd.x, cmd.z, cmd.angle, cmd.side, dryRun);
+       case 'setDisasters':
+-        if (!dryRun) this.state.options = { ...this.state.options, disasters: cmd.on };
++        if (!dryRun) {
++          this.state.options = { ...this.state.options, disasters: cmd.on };
++          // (A flood already on its way is called off too: nobody loses a home with disasters off.)
++          if (!cmd.on) delete this.state.weather.flash;
++        }
+         return ok(0);
+       case 'regionUpdate': {
+         const parted = dryRun ? [] : applyRegionUpdate(this, cmd.update);
+@@ -2072,7 +2076,10 @@ export class Sim {
+           if (cmd.intensity !== undefined) {
+             w.intensity = cmd.intensity;
+             // A change of heart takes effect with the next spell, or now if the weather is off.
+-            if (cmd.intensity === 0) w.until = this.state.tick;
++            if (cmd.intensity === 0) {
++              w.until = this.state.tick;
++              delete w.flash;
++            }
+           }
+         }
+         return ok(0);
+diff --git a/tests/lands.test.ts b/tests/lands.test.ts
+index 79754f55..5c6653df 100644
+--- a/tests/lands.test.ts
++++ b/tests/lands.test.ts
+@@ -583,6 +583,23 @@ describe('a flash flood', () => {
+     expect(b.state.rng).toEqual(a.state.rng);
+   });
+ 
++  it('is called off when the player turns disasters, or the weather, off', () => {
++    for (const off of [
++      { type: 'setDisasters', on: false },
++      { type: 'setWeather', intensity: 0 },
++    ] as const) {
++      const sim = copy();
++      const f = warned(sim);
++      expect(sim.stats().weather.flash).toBeTruthy();
++      expect(sim.preview(off).ok).toBe(true);
++      expect(sim.state.weather.flash).toBe(f);
++      expect(sim.dispatch(off).ok).toBe(true);
++      expect(sim.stats().weather.flash).toBeUndefined();
++      sim.advance(f.at - sim.state.tick + TICKS_PER_HOUR);
++      expect(sim.state.disasters.filter((d) => d.kind === 'flood')).toEqual([]);
++    }
++  });
++
+   it('never comes with disasters off, to a hamlet, or in another climate', () => {
+     const off = copy();
+     off.dispatch({ type: 'setDisasters', on: false });
+-- 
+2.43.0
+
+
+From 553e19bb447c45023ee395345612a42c77f415dc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:19:55 +0000
+Subject: [PATCH 06/18] A visit from the duck or the saucer no longer calls off
+ the day's festival
+
+It was counted as an emergency, and a festival called off is gone for the year. An earthquake, a flood and
+the rest still call one off, and so do raiders.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/festivals.ts |  3 ++-
+ tests/festivals.test.ts      | 24 ++++++++++++++++++++++++
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/src/sim/systems/festivals.ts b/src/sim/systems/festivals.ts
+index 363bebd3..56c21452 100644
+--- a/src/sim/systems/festivals.ts
++++ b/src/sim/systems/festivals.ts
+@@ -255,7 +255,8 @@ function cityTrouble(sim: Sim): string | null {
+   const s = sim.state;
+   const war = raiders(sim);
+   if (war) return war;
+-  if (s.disasters.length) return 'the city has an emergency on its hands';
++  // (A giant duck come for its breakfast is no emergency: everybody is out of doors already, looking.)
++  if (s.disasters.some((d) => !d.visit)) return 'the city has an emergency on its hands';
+   return null;
+ }
+ 
+diff --git a/tests/festivals.test.ts b/tests/festivals.test.ts
+index 9a97da0f..3f27c80d 100644
+--- a/tests/festivals.test.ts
++++ b/tests/festivals.test.ts
+@@ -15,8 +15,10 @@ import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/
+ import { lifeNotice } from '../src/client/lifeNotices';
+ import { FESTIVAL_DAY } from '../src/data/festivals';
+ import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
++import { startDisaster } from '../src/sim/systems/disasters';
+ import { happinessFactors } from '../src/sim/systems/happiness';
+ import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
++import { GRID_CELL, GRID_RES } from '../src/data/world';
+ import { buildTown, newSim, placeAlong, serveTown } from './helpers';
+ 
+ /** Festivals and match days (City Life, feature 3): the foundation, that the feature's own tests join. */
+@@ -30,6 +32,12 @@ function town(): { sim: Sim; park: number; small: number } {
+   return { sim, park, small };
+ }
+ 
++/** A spot on open water, for a flood. */
++function wettest(sim: Sim): { x: number; z: number } {
++  const k = sim.waterDist().indexOf(0);
++  return { x: ((k % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL };
++}
++
+ describe('the calendar', () => {
+   it('finds when each celebration opens next, this month or next year', () => {
+     for (const def of FESTIVALS) {
+@@ -245,6 +253,22 @@ describe('a year of festivals', () => {
+     expect(late.state.festivals!.last.blossom).toBeUndefined();
+   });
+ 
++  it('goes on with a giant duck in town, and not in a flood', () => {
++    for (const kind of ['duck', 'flood'] as const) {
++      const { sim, park } = town();
++      while (dateOf(sim.tick).month !== 3 || dateOf(sim.tick).hour !== 8) sim.advance(TICKS_PER_HOUR);
++      sim.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
++      const at = sim.state.civics.get(park)!;
++      if (kind === 'duck') sim.dispatch({ type: 'disaster', kind, at: { x: at.x, z: at.z } });
++      // (Far off: the park itself is dry, and it is still an emergency.)
++      else expect(startDisaster(sim, kind, wettest(sim), { size: 1 }).ok).toBe(true);
++      const events = play(sim, 0.11);
++      expect(sim.state.disasters.some((d) => d.kind === kind)).toBe(true);
++      expect(festivalNow(sim)?.id, kind).toBe(kind === 'duck' ? 'blossom' : undefined);
++      expect(events.some((e) => e.kind === 'festivalOff')).toBe(kind === 'flood');
++    }
++  });
++
+   it('is called off, said once, for want of money, a park, or a quiet day', () => {
+     const off = (events: SimEvent[]) =>
+       events.filter((e) => e.kind === 'festivalOff').map((e) => lifeNotice(e)!.text);
+-- 
+2.43.0
+
+
+From f70ee80f32ccce0e2997ebf19b4cde0ea9ca0de3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:05 +0000
+Subject: [PATCH 07/18] The weather card and the seasons' notices warn only of
+ what can happen
+
+A city spared its first winter was told its homes used 40% more power for heating; with random disasters
+off the card still said homes may flood, and with the weather off December promised snow to plough and
+June heatwaves, on a year of clear skies.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/game.ts           |  7 ++-----
+ src/ui/TopBar.tsx     |  7 ++++---
+ src/ui/weather.ts     | 28 +++++++++++++++++++++++-----
+ tests/weather.test.ts | 40 ++++++++++++++++++++++++++++++++++++++--
+ 4 files changed, 67 insertions(+), 15 deletions(-)
+
+diff --git a/src/game.ts b/src/game.ts
+index e01e416b..8798f292 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -2507,11 +2507,8 @@ export class Game {
+         );
+       } else if (e.kind === 'season') {
+         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
+-        const text = seasonNotice(
+-          e.id,
+-          this.world.stats.weather.winter > 0,
+-          this.world.stats.weather.climate,
+-        );
++        const { winter, climate, intensity } = this.world.stats.weather;
++        const text = seasonNotice(e.id, winter > 0, climate, intensity === 0);
+         if (text) this.notice('season', text, 'info', undefined, true);
+       } else if (e.kind === 'weather') {
+         // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
+diff --git a/src/ui/TopBar.tsx b/src/ui/TopBar.tsx
+index ed33cabf..70c0c53a 100644
+--- a/src/ui/TopBar.tsx
++++ b/src/ui/TopBar.tsx
+@@ -48,6 +48,7 @@ export function TopBar() {
+   const date = dateOf(Math.floor(game.world.displayTick));
+   const WeatherIcon = WEATHER_ICON[st.weather.kind];
+   const winter = winterBadgeText(st.weather);
++  const weatherSays = weatherLines(st.weather, game.world.displayTick, game.randomDisasters);
+   // Which pop-up is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
+   const weatherOpen = game.popup === 'weather';
+   // On a narrow window the bar folds its lesser buttons into this menu (`#ui[data-bars='compact']`).
+@@ -220,7 +221,7 @@ export function TopBar() {
+           class="btn winter-badge"
+           data-testid="winter-badge"
+           aria-label={winter.long}
+-          title={weatherLines(st.weather).join('\n')}
++          title={weatherSays.join('\n')}
+           onClick={() => game.togglePopup('weather')}
+         >
+           <span class="winter-long">{winter.long}</span>
+@@ -232,7 +233,7 @@ export function TopBar() {
+         class="stat stat-btn stat-date"
+         data-testid="weather"
+         aria-expanded={weatherOpen}
+-        title={weatherLines(st.weather).join('\n')}
++        title={weatherSays.join('\n')}
+         onClick={() => game.togglePopup('weather')}
+       >
+         <span class="label weather-label">
+@@ -254,7 +255,7 @@ export function TopBar() {
+               ×
+             </button>
+           </header>
+-          {weatherLines(st.weather).map((l) => (
++          {weatherSays.map((l) => (
+             <p key={l}>{l}</p>
+           ))}
+         </div>
+diff --git a/src/ui/weather.ts b/src/ui/weather.ts
+index 142a96ea..6d0f7823 100644
+--- a/src/ui/weather.ts
++++ b/src/ui/weather.ts
+@@ -60,13 +60,16 @@ export function winterBadgeText(w: WeatherSummary): { long: string; short: strin
+   return w.winter > 0 ? { long: winterBadge(w), short: winterBadgeShort(w) } : null;
+ }
+ 
+-/** Why the weather matters right now, for the top bar's tooltip. */
+-export function weatherLines(w: WeatherSummary): string[] {
++/**
++ * Why the weather matters right now, for the top bar's tooltip: at `tick` (a city new to seasons is spared their
++ * heating for a while), and with random disasters on or off (off, no home floods).
++ */
++export function weatherLines(w: WeatherSummary, tick?: number, disasters = true): string[] {
+   const out = [
+     `${w.seasons ? cap(w.season) : 'Seasons off'} · ${weatherName(w.kind, w.strength)} · ${Math.round(w.temp)}\u00a0°C (the day’s mean ${Math.round(w.mean)}\u00a0°C)`,
+     `${CLIMATES[w.climate].name} climate: ${CLIMATES[w.climate].blurb}`,
+   ];
+-  const use = weatherUse(w);
++  const use = weatherUse(w, tick);
+   if (use.power.R > 1.02)
+     out.push(
+       w.mean < 14
+@@ -85,7 +88,7 @@ export function weatherLines(w: WeatherSummary): string[] {
+   if (w.river > 0.3)
+     out.push(
+       // (Only some lands have a river.)
+-      `The water is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
++      `The water is ${w.river.toFixed(1)} m above normal${disasters && w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
+     );
+   if (w.flash)
+     out.push('Flash flood warning: water is on its way down the dry riverbed. The high ground is safe.');
+@@ -114,12 +117,14 @@ function winterLine(w: WeatherSummary): string {
+ /**
+  * The notice a new season gives (M22), by its index (spring, summer, autumn, winter). Under a nuclear
+  * winter the warm seasons don't come as they would (phase 5 end: "Autumn: winter is three months away"
+- * popped up under heavy snow and an ash sky), so they say so.
++ * popped up under heavy snow and an ash sky), so they say so. With the weather `off` in Settings the sky is always
++ * clear: no notice then speaks of snow, storms or heatwaves.
+  */
+ export function seasonNotice(
+   season: number,
+   nuclearWinter: boolean,
+   climate: ClimateId = 'temperate',
++  off = false,
+ ): string | null {
+   if (nuclearWinter && season >= 0 && season <= 2)
+     return [
+@@ -127,6 +132,19 @@ export function seasonNotice(
+       'Summer under the ash: the sun is dimmed, solar plants give less, and it stays cold.',
+       'Autumn under the ash: the cold of the nuclear winter stays, and heating keeps power demand up.',
+     ][season]!;
++  if (off && (climate !== 'arid' || nuclearWinter))
++    return (
++      [
++        'Spring has come.',
++        'Summer is here.',
++        climate === 'tropical'
++          ? 'Autumn has come, and it is as warm as ever.'
++          : 'Autumn: winter is three months away, and heating will push up power demand.',
++        climate === 'tropical' && !nuclearWinter
++          ? 'Winter has come, and nobody has noticed: it stays warm.'
++          : 'Winter has come: heating raises power demand.',
++      ][season] ?? null
++    );
+   // (City Life's lands: no snow falls on either, and the islands need no heating.)
+   if (climate === 'tropical' && !nuclearWinter)
+     return (
+diff --git a/tests/weather.test.ts b/tests/weather.test.ts
+index 56521c24..f6730d54 100644
+--- a/tests/weather.test.ts
++++ b/tests/weather.test.ts
+@@ -1,11 +1,12 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+-import { type WeatherKind } from '../src/data/climate';
++import type { WeatherKind } from '../src/data/climate';
+ import type { MapPreset } from '../src/data/world';
+ import { Sim } from '../src/sim/sim';
+-import { pumpShare, seasonAt } from '../src/sim/systems/weather';
++import { pumpShare, seasonAt, weatherSummary, weatherUse } from '../src/sim/systems/weather';
+ import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
++import { seasonNotice, weatherLines } from '../src/ui/weather';
+ 
+ /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
+ function sample(sim: Sim, months: number) {
+@@ -113,3 +114,38 @@ describe('seasons and weather (M22)', () => {
+     expect(again.state.weather).toEqual(old.state.weather);
+   });
+ });
++
++describe('what the page says of the weather', () => {
++  const summary = (sim: Sim, over: Partial<ReturnType<typeof weatherSummary>> = {}) => ({
++    ...weatherSummary(sim),
++    ...over,
++  });
++
++  it('a city spared its first winter is not told that its homes are heating', () => {
++    const sim = Sim.fromSave(decodeSave(readFileSync('Saves/legacy/v19-lakes.citybloom')));
++    const { grace } = sim.state.weather;
++    const { tick } = sim.state;
++    expect(grace).toBeTruthy();
++    const cold = summary(sim, { mean: -5 });
++    expect(weatherUse(cold, tick).power.R).toBe(1);
++    expect(weatherLines(cold, tick).join()).not.toMatch(/Heating/);
++    // The next winter counts in full.
++    expect(weatherLines(cold, grace!.until).join()).toMatch(/Heating: homes use 48% more power/);
++  });
++
++  it('warns of no flood with disasters off, and of no snow or heatwave with the weather off', () => {
++    const sim = empty('river');
++    const high = summary(sim, { river: 2 });
++    expect(weatherLines(high, 0, true).join()).toMatch(/2\.0 m above normal: homes beside it may flood/);
++    expect(weatherLines(high, 0, false).join()).toMatch(/2\.0 m above normal\./);
++    for (const climate of ['temperate', 'continental', 'tropical', 'arid'] as const)
++      for (const season of [0, 1, 2, 3]) {
++        const says = seasonNotice(season, false, climate, true)!;
++        expect(says, `${climate} ${season}`).toBeTruthy();
++        expect(says).not.toMatch(/heatwave|snow slows|ploughed|storms|showers/);
++      }
++    expect(seasonNotice(3, false, 'temperate', true)).toMatch(/heating/);
++    // (Under a nuclear winter too: a clear sky, however cold, has no snow in it.)
++    expect(seasonNotice(3, true, 'arid', true)).not.toMatch(/snow/);
++  });
++});
+-- 
+2.43.0
+
+
+From 335fa52eea082d272f7549652018ff9edab74bd2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:11 +0000
+Subject: [PATCH 08/18] A heatwave is never called while homes are heating
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Lakelands had one at 11 °C in March, on the same card as heating at 11% more power. The next spell is a
+heatwave only from 14 °C up, and its notice speaks of cooling and water only when it is hot enough to
+want them. (A spell too cool for one now draws the same under a nuclear winter, in the desert too.) A weekly
+challenge from before City Life keeps its own weather.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/tutorial.ts       |  7 ++++++-
+ src/game.ts                  |  9 ++-------
+ src/sim/systems/weather.ts   | 10 +++++++---
+ src/ui/weather.ts            | 21 ++++++++++++++++++++-
+ tests/war/atomWinter.test.ts | 19 +++++++++++++++++++
+ tests/weather.test.ts        | 36 +++++++++++++++++++++++++++++++++---
+ 6 files changed, 87 insertions(+), 15 deletions(-)
+
+diff --git a/src/client/tutorial.ts b/src/client/tutorial.ts
+index f4e609be..463ffd4d 100644
+--- a/src/client/tutorial.ts
++++ b/src/client/tutorial.ts
+@@ -7,6 +7,7 @@ import { LAND_TERMS } from '../data/lands';
+ import { isMac } from './platform';
+ import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
+ import { LONG_COMMUTE, TRAM } from '../data/balance';
++import { WEATHER } from '../data/climate';
+ import { RAIDS } from '../data/battle';
+ import { BEACH } from '../data/waterLife';
+ import { FESTIVALS } from '../data/festivals';
+@@ -1018,7 +1019,11 @@ export const TIPS: Tip[] = [
+     text:
+       'A heatwave: homes and shops use more power for cooling and more water, and a long dry spell ' +
+       'lowers what groundwater pumps can give.',
+-    when: (g) => g.world.stats.weather.kind === 'heat' && g.world.stats.population > 300,
++    // (In the mountains it is seldom hot enough for that.)
++    when: (g) =>
++      g.world.stats.weather.kind === 'heat' &&
++      g.world.stats.weather.mean > WEATHER.coolAbove &&
++      g.world.stats.population > 300,
+   },
+   {
+     id: 'districts',
+diff --git a/src/game.ts b/src/game.ts
+index 8798f292..4769da4b 100644
+--- a/src/game.ts
++++ b/src/game.ts
+@@ -143,7 +143,7 @@ import type { RoadTypeId } from './data/roads';
+ import { atomBeats, blastSounds } from './render/atomFx';
+ import { forceReportNotice, raidOverNotice } from './ui/raidWords';
+ import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
+-import { seasonNotice } from './ui/weather';
++import { seasonNotice, weatherNotice } from './ui/weather';
+ import type { OverlayResult } from './sim/systems/overlays';
+ import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
+ import {
+@@ -2511,12 +2511,7 @@ export class Game {
+         const text = seasonNotice(e.id, winter > 0, climate, intensity === 0);
+         if (text) this.notice('season', text, 'info', undefined, true);
+       } else if (e.kind === 'weather') {
+-        // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
+-        const text = {
+-          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
+-          4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
+-          6: 'A heatwave: homes and shops use more power and water.',
+-        }[e.id as 3 | 4 | 6];
++        const text = weatherNotice(e.id, this.world.stats.weather.mean);
+         if (text) this.notice('weather', text, 'info', undefined, true);
+       } else if (e.kind === 'roadRepaired')
+         this.notice('roadRepaired', 'A damaged road reopened.', 'ok', undefined, false);
+diff --git a/src/sim/systems/weather.ts b/src/sim/systems/weather.ts
+index 13980557..819b480d 100644
+--- a/src/sim/systems/weather.ts
++++ b/src/sim/systems/weather.ts
+@@ -18,6 +18,7 @@ import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
+ import { hourShare, segVC } from './traffic';
+ import { DMath } from '../dmath';
+ import { flashHour, flashWarning, type FlashFlood } from './flashFlood';
++import { lifeForbids } from './scenario';
+ 
+ /**
+  * Seasons and weather (M22), DESIGN.md §3.23. One spell of weather at a time, drawn from the city's
+@@ -282,14 +283,17 @@ function nextSpell(sim: Sim): void {
+   const lasts = falls && mean <= WEATHER.snowBelow ? 'snow' : kind;
+   // (A nuclear winter lifts the snow line: its summer rain falls as snow.)
+   if (falls && mean - WINTER.chill * depth <= snowLine(depth)) kind = 'snow';
+-  // No heatwave under a nuclear winter's sky: the spell was drawn like any other (and so are its
++  // No heatwave in a month too cool for one, where the climate says so (the desert's spring) or where homes would
++  // be heating through it (Lakelands' March, at 11 °C): fine weather, and so it is under a nuclear winter, whose
++  // spells draw no more than these. (A challenge from before keeps its own.)
++  const least = CLIMATES[w.climate].heat?.least ?? (lifeForbids(sim) ? -Infinity : WEATHER.heatBelow);
++  if (kind === 'heat' && mean < least) kind = 'clear';
++  // Nor any under a nuclear winter's sky: the spell was drawn like any other (and so are its
+   // strength and length below), but it comes as a mild cloudy one.
+   if (kind === 'heat' && depth >= WINTER.noHeat) {
+     kind = 'cloudy';
+     w.offset = Math.min(w.offset, WEATHER.offset[1]);
+   }
+-  // Nor in a month too cool for one, where the climate says so (the desert's spring): fine weather.
+-  if (kind === 'heat' && mean < (CLIMATES[w.climate].heat?.least ?? -Infinity)) kind = 'clear';
+   const strength =
+     kind === 'clear' ? 0 : Math.min(1, rng.range(0.35, 1) * WEATHER.intensityStrength[w.intensity]!);
+   w.strength = Math.round(strength * 100) / 100;
+diff --git a/src/ui/weather.ts b/src/ui/weather.ts
+index 6d0f7823..dd29e606 100644
+--- a/src/ui/weather.ts
++++ b/src/ui/weather.ts
+@@ -1,6 +1,6 @@
+ import type { JSX } from 'preact';
+ import { WINTER, WINTER_YEARS } from '../data/atom';
+-import { CLIMATES, WEATHER, type ClimateId, type WeatherKind } from '../data/climate';
++import { CLIMATES, WEATHER, WEATHER_KINDS, type ClimateId, type WeatherKind } from '../data/climate';
+ import { weatherUse, type WeatherSummary } from '../sim/systems/weather';
+ import { IconCloud, IconFog, IconHeat, IconRain, IconSnow, IconStorm, IconSun } from './icons';
+ import { percent } from '../data/percent';
+@@ -173,3 +173,22 @@ export function seasonNotice(
+     ][season] ?? null
+   );
+ }
++
++/**
++ * The notice for weather worth one, by its place in `WEATHER_KINDS` (a storm, snow or heat), on a day of this mean
++ * temperature: in the mountains a heatwave is seldom hot enough for anybody to want cooling.
++ */
++export function weatherNotice(kind: number, mean: number): string | null {
++  switch (WEATHER_KINDS[kind]) {
++    case 'storm':
++      return 'A thunderstorm is rolling in: heavy rain, and the water will rise.';
++    case 'snow':
++      return 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.';
++    case 'heat':
++      return mean > WEATHER.coolAbove
++        ? 'A heatwave: homes and shops use more power and water.'
++        : 'A heatwave: the land is drying out, and groundwater pumps will give a little less.';
++    default:
++      return null;
++  }
++}
+diff --git a/tests/war/atomWinter.test.ts b/tests/war/atomWinter.test.ts
+index 920cd560..761789c2 100644
+--- a/tests/war/atomWinter.test.ts
++++ b/tests/war/atomWinter.test.ts
+@@ -499,6 +499,25 @@ describe('M40: a winter draws nothing', () => {
+     expect(differ).toBeGreaterThan(100);
+   });
+ 
++  it('nor does a heatwave drawn for a month too cool for one, in the desert as in Lakelands', () => {
++    for (const land of ['desert', 'lakes'] as const) {
++      const sims = [0, 0.1, 1].map((d) => ({ d, sim: bare(land) }));
++      const start = sims[0]!.sim.state.tick;
++      for (let i = 0; i < 1200; i++) {
++        const tick = start + i * 37 * H;
++        for (const { d, sim } of sims) {
++          sim.state.tick = tick;
++          sim.state.weather.until = tick;
++          if (d) sim.state.weather.winters = [{ id: 'x', from: tick - DEEP * H, depth: d }];
++          weatherHour(sim);
++          sim.events.length = 0;
++        }
++        const [a, ...rest] = sims.map((s) => [s.sim.rng.weather.getState(), s.sim.state.weather.until]);
++        for (const r of rest) expect(r, `${land}, spell ${i}`).toEqual(a);
++      }
++    }
++  });
++
+   it('a city that never has a winter has no `winters` key through a year of weather, hashed or saved', () => {
+     const sim = newSim({ disasters: false });
+     sim.advance(12 * M);
+diff --git a/tests/weather.test.ts b/tests/weather.test.ts
+index f6730d54..d4a3645e 100644
+--- a/tests/weather.test.ts
++++ b/tests/weather.test.ts
+@@ -1,12 +1,12 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+-import type { WeatherKind } from '../src/data/climate';
++import { WEATHER, WEATHER_KINDS, type WeatherKind } from '../src/data/climate';
+ import type { MapPreset } from '../src/data/world';
+ import { Sim } from '../src/sim/sim';
+-import { pumpShare, seasonAt, weatherSummary, weatherUse } from '../src/sim/systems/weather';
++import { pumpShare, seasonAt, weatherHour, weatherSummary, weatherUse } from '../src/sim/systems/weather';
+ import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+-import { seasonNotice, weatherLines } from '../src/ui/weather';
++import { seasonNotice, weatherLines, weatherNotice } from '../src/ui/weather';
+ 
+ /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
+ function sample(sim: Sim, months: number) {
+@@ -100,6 +100,27 @@ describe('seasons and weather (M22)', () => {
+     expect(off.state.weather.dryness).toBe(0);
+   });
+ 
++  it('calls no spell a heatwave while homes are heating', () => {
++    const [heat, seen] = [WEATHER_KINDS.indexOf('heat'), { waves: 0, spring: 0 }];
++    for (let k = 0; k < 10; k++) {
++      const sim = empty('lakes', `heat${k}`);
++      const w = sim.state.weather;
++      for (let h = 0; h < 24 * 12 * 4; h++) {
++        sim.state.tick += TICKS_PER_HOUR;
++        sim.events.length = 0;
++        weatherHour(sim);
++        if (w.kind !== 'heat') continue;
++        expect(w.mean).toBeGreaterThanOrEqual(WEATHER.heatBelow);
++        if (!sim.events.some((e) => e.kind === 'weather' && e.id === heat)) continue;
++        seen.waves++;
++        if (seasonAt(w, sim.state.tick) === 'spring') seen.spring++;
++      }
++    }
++    // (A warm May still has one now and then.)
++    expect(seen.waves).toBeGreaterThan(20);
++    expect(seen.spring).toBeGreaterThan(0);
++  });
++
+   it('older saves get weather and play on; the weather survives a save and load exactly', () => {
+     const old = Sim.fromSave(decodeSave(readFileSync('Saves/Ashton.citybloom')));
+     expect(old.state.weather).toMatchObject({ climate: expect.any(String), kind: 'clear', seasons: true });
+@@ -121,6 +142,15 @@ describe('what the page says of the weather', () => {
+     ...over,
+   });
+ 
++  it('a heatwave uses more power and water only where it is hot enough to', () => {
++    const heat = WEATHER_KINDS.indexOf('heat');
++    expect(weatherNotice(heat, 30)).toMatch(/more power and water/);
++    const mild = weatherNotice(heat, WEATHER.coolAbove)!;
++    expect(mild).toMatch(/groundwater pumps/);
++    expect(mild).not.toMatch(/power/);
++    expect(weatherNotice(WEATHER_KINDS.indexOf('fog'), 10)).toBeNull();
++  });
++
+   it('a city spared its first winter is not told that its homes are heating', () => {
+     const sim = Sim.fromSave(decodeSave(readFileSync('Saves/legacy/v19-lakes.citybloom')));
+     const { grace } = sim.state.weather;
+-- 
+2.43.0
+
+
+From 077988e287d8405231b318d31299d09bfe8cc20e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:38 +0000
+Subject: [PATCH 09/18] The saucer takes only homes for houses, and the duck
+ knows what it trod on
+
+A corner shop or a small workshop counted as a house, so the card told of a family waving from the window
+of a shop. The notice for the duck said house for anything at all: a building that isn't one is a building.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/sillyWords.ts     |  2 +-
+ src/sim/systems/incidents.ts |  4 +++-
+ src/sim/systems/silly.ts     |  3 ++-
+ tests/silly.test.ts          | 23 +++++++++++++++++++++++
+ 4 files changed, 29 insertions(+), 3 deletions(-)
+
+diff --git a/src/client/sillyWords.ts b/src/client/sillyWords.ts
+index adae85cd..a87cbb6b 100644
+--- a/src/client/sillyWords.ts
++++ b/src/client/sillyWords.ts
+@@ -202,7 +202,7 @@ export function sillyNotice(
+   if (e.kind === 'squashed')
+     return {
+       key: 'squashed',
+-      text: 'The duck trod on a house. Everybody had stepped outside to look.',
++      text: `The duck trod on a ${i.house ? 'house' : 'building'}. Everybody had stepped outside to look.`,
+       tone: 'bad',
+       toast: false,
+     };
+diff --git a/src/sim/systems/incidents.ts b/src/sim/systems/incidents.ts
+index 37c431d0..6f53cd62 100644
+--- a/src/sim/systems/incidents.ts
++++ b/src/sim/systems/incidents.ts
+@@ -296,7 +296,9 @@ export function toRubble(
+   b.progress = 0;
+   sim.state.burning = sim.state.burning.filter((x) => x !== b.id);
+   sim.markBuildingDirty(b.id);
+-  sim.events.push({ kind: why, id: b.id });
++  // (Whether it was a house, for the notice to say so.)
++  const info = why === 'squashed' ? { info: { house: b.zone === ZONE_R && !b.density ? 1 : 0 } } : {};
++  sim.events.push({ kind: why, id: b.id, ...info });
+ }
+ 
+ registerVehicleKind('fire', {
+diff --git a/src/sim/systems/silly.ts b/src/sim/systems/silly.ts
+index 98418960..61273004 100644
+--- a/src/sim/systems/silly.ts
++++ b/src/sim/systems/silly.ts
+@@ -1,5 +1,6 @@
+ import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
+ import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
++import { ZONE_R } from '../../data/zones';
+ import { fail, ok, type CommandResult } from '../commands';
+ import { DMath } from '../dmath';
+ import { pointInRect, type Vec2 } from '../geom';
+@@ -419,7 +420,7 @@ function wishList(sim: Sim, at: Vec2): Loot[] {
+     if (p) out.push({ what, x: round1(p.x), z: round1(p.z), id });
+   };
+   const near = buildingsNear(sim, at.x, at.z, reach).filter((b) => b.state === BState.Active && !b.fire);
+-  const houses = near.filter((b) => b.density === 0 && !b.flooded);
++  const houses = near.filter((b) => b.zone === ZONE_R && b.density === 0 && !b.flooded);
+   const pick = <T>(list: T[]): T | undefined =>
+     list.length ? list.splice(rng.int(list.length), 1)[0] : undefined;
+   add('trees', pick(woods(sim, at, reach)));
+diff --git a/tests/silly.test.ts b/tests/silly.test.ts
+index 04f51d44..bdbb84b9 100644
+--- a/tests/silly.test.ts
++++ b/tests/silly.test.ts
+@@ -400,6 +400,25 @@ describe('where the duck swims', () => {
+   });
+ });
+ 
++describe('what the saucer takes for houses, and where it leaves a shed', () => {
++  it('only homes are houses, with a family to wave', () => {
++    let homes = 0;
++    for (let k = 0; k < 12; k++) {
++      const sim = copy(inland);
++      sim.advance(k);
++      loose(sim, 'ufo');
++      while (!sim.state.disasters.length) sim.step();
++      for (const l of sim.state.disasters[0]!.visit!.wants!) {
++        if (!['house', 'shed', 'gone'].includes(l.what)) continue;
++        expect(sim.state.buildings.get(l.id)!.zone, l.what).toBe(1);
++        homes++;
++      }
++    }
++    expect(homes).toBeGreaterThan(12);
++  });
++
++});
++
+ describe('saved, undone, forbidden', () => {
+   it.each(SILLY_KINDS)(
+     'a %s saved in the middle of anything it does goes on to the very same end',
+@@ -548,6 +567,10 @@ describe('what is said of them', () => {
+       expect(report.text).toMatch(kind === 'ufo' ? /crop circle/ : /swim/);
+       expect(sillyNow(sim.disasterData(), sim.state.tick, place, 120)).toBeNull();
+     }
++    const trod = (house: number) =>
++      sillyNotice({ kind: 'squashed', id: 1, info: { house } }, [], address)!.text;
++    expect(trod(1)).toMatch(/trod on a house/);
++    expect(trod(0)).toMatch(/trod on a building/);
+     expect(sillyReport({ kind: 'flood' })).toBeNull();
+     expect(sillyReport({ kind: 'ufo', taken: 0, dark: 1, x: 1, z: 1 })!.text).toMatch(
+       /found nothing to look at/,
+-- 
+2.43.0
+
+
+From b07edf15c0aef4ec9c3d7104c8df4424567ae793 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:39 +0000
+Subject: [PATCH 10/18] No bread is sold for a duck that has had its fill
+
+Once it had eaten and been about for its time it walked home past any bread, but the card went on offering
+it, and the money went on crumbs nothing would eat. The card and the sim ask the same question now.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/sillyWords.ts |  8 +++++--
+ src/data/silly.ts        | 14 +++++++++++
+ src/sim/systems/silly.ts |  8 +++----
+ tests/silly.test.ts      | 51 ++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 75 insertions(+), 6 deletions(-)
+
+diff --git a/src/client/sillyWords.ts b/src/client/sillyWords.ts
+index a87cbb6b..24ed22ef 100644
+--- a/src/client/sillyWords.ts
++++ b/src/client/sillyWords.ts
+@@ -2,7 +2,7 @@
+  * The flying saucer and the giant duck in words (docs/plans/silly-disasters.md): the card while one is about, the
+  * notices, and the report when it has gone. Pure, so that `tests/silly*.test.ts` can read every line of it.
+  */
+-import { SILLY, isSilly, type SillyKind } from '../data/silly';
++import { SILLY, duckFull, isSilly, type SillyKind } from '../data/silly';
+ import { CIVIC } from '../data/civic';
+ import type { DisasterData } from '../sim/protocol';
+ import type { Visit } from '../sim/systems/silly';
+@@ -68,7 +68,11 @@ export function sillyNow(
+       title: 'Giant duck',
+       text: duckDoes(v),
+       at,
+-      bread: v.act !== 'settle' && v.act !== 'up' && (silly?.bread?.length ?? 0) < SILLY.bread.most,
++      bread:
++        v.act !== 'settle' &&
++        v.act !== 'up' &&
++        !duckFull(here, tick) &&
++        (silly?.bread?.length ?? 0) < SILLY.bread.most,
+       lights: null,
+     };
+   }
+diff --git a/src/data/silly.ts b/src/data/silly.ts
+index 8f4abae5..a86616c5 100644
+--- a/src/data/silly.ts
++++ b/src/data/silly.ts
+@@ -6,6 +6,20 @@
+  */
+ export type SillyKind = 'ufo' | 'duck';
+ export const SILLY_KINDS: readonly SillyKind[] = ['ufo', 'duck'];
++/**
++ * Has the duck had its fill? It has eaten, and been here for `SILLY.duck.most` ticks: then no bread will turn it from
++ * the water. In the middle of a meal, asked as things will be when that is eaten.
++ */
++export function duckFull(
++  d: { start: number; visit?: { act: string; until: number; meals?: number } },
++  tick: number,
++): boolean {
++  const v = d.visit;
++  if (!v) return false;
++  const eating = v.act === 'eat';
++  return (eating || !!v.meals) && (eating ? v.until : tick) - d.start > SILLY.duck.most;
++}
++
+ export const isSilly = (kind: unknown): kind is SillyKind => kind === 'ufo' || kind === 'duck';
+ 
+ export const SILLY = {
+diff --git a/src/sim/systems/silly.ts b/src/sim/systems/silly.ts
+index 61273004..b102abac 100644
+--- a/src/sim/systems/silly.ts
++++ b/src/sim/systems/silly.ts
+@@ -1,4 +1,4 @@
+-import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
++import { SILLY, SILLY_KINDS, duckFull, isSilly, type SillyKind } from '../../data/silly';
+ import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+ import { ZONE_R } from '../../data/zones';
+ import { fail, ok, type CommandResult } from '../commands';
+@@ -284,7 +284,8 @@ export function layBread(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
+   const duck = s.disasters.find((d) => d.kind === 'duck');
+   const { cost, most } = SILLY.bread;
+   if (!silly || (!duck && silly.coming?.kind !== 'duck')) return fail('There is no duck about to eat it');
+-  if (duck && ['settle', 'up'].includes(duck.visit!.act)) return fail('It has eaten its fill');
++  if (duck && (['settle', 'up'].includes(duck.visit!.act) || duckFull(duck, s.tick)))
++    return fail('It has eaten its fill');
+   if ((silly.bread?.length ?? 0) >= most) return fail('That is all the bread the bakers have today', { at });
+   if (at.x < 20 || at.z < 20 || at.x > MAP_SIZE - 20 || at.z > MAP_SIZE - 20)
+     return fail('Outside city limits', { at });
+@@ -779,8 +780,7 @@ const nearestOf = <T extends Vec2>(list: readonly T[], at: Vec2): T | null => {
+  */
+ function walkOn(sim: Sim, d: Disaster, at: Vec2): void {
+   const v = d.visit!;
+-  const full = !!v.meals && sim.state.tick - d.start > SILLY.duck.most;
+-  const bread = full ? null : nearestOf(sim.state.silly?.bread ?? [], at);
++  const bread = duckFull(d, sim.state.tick) ? null : nearestOf(sim.state.silly?.bread ?? [], at);
+   delete v.bread;
+   if (!bread && v.meals) {
+     const water = nearestWater(sim, at, Infinity);
+diff --git a/tests/silly.test.ts b/tests/silly.test.ts
+index bdbb84b9..494f979d 100644
+--- a/tests/silly.test.ts
++++ b/tests/silly.test.ts
+@@ -400,6 +400,57 @@ describe('where the duck swims', () => {
+   });
+ });
+ 
++describe('a duck that has had its fill', () => {
++  it('is sold no more bread, from the meal that fills it', () => {
++    const sim = copy(ashore);
++    const card = () => sillyNow(sim.disasterData(), sim.state.tick, () => null, 0)!;
++    /** The first spot round the duck that takes bread, or why the last one didn't. */
++    const lay = () => {
++      const here = sillyAt(sim.state.disasters[0]!.visit!, sim.state.tick);
++      let why = '';
++      for (let r = 60; r <= 180; r += 40)
++        for (let k = 0; k < 8; k++) {
++          const at = {
++            x: here.x + Math.cos((k * Math.PI) / 4) * r,
++            z: here.z + Math.sin((k * Math.PI) / 4) * r,
++          };
++          const said = sim.dispatch({ type: 'layBread', at });
++          if (said.ok) return null;
++          why = said.reason;
++          if (why === 'It has eaten its fill') return why;
++        }
++      return why;
++    };
++    loose(sim, 'duck');
++    const { start } = (() => {
++      while (!sim.state.disasters.length) sim.step();
++      return sim.state.disasters[0]!;
++    })();
++    let bought = 0;
++    let refused = 0;
++    let was = '';
++    for (let i = 0; i < 12_000 && sim.state.disasters.length; i++) {
++      sim.step();
++      const v = sim.state.disasters[0]?.visit;
++      if (!v || `${v.act}:${v.from}` === was) continue;
++      was = `${v.act}:${v.from}`;
++      if (v.act === 'rise' || v.act === 'settle') continue;
++      const offered = card().bread;
++      const why = sim.state.silly!.bread ? null : lay();
++      if (why === 'It has eaten its fill') {
++        expect(offered).toBe(false);
++        refused++;
++      } else if (why === null && offered) bought++;
++      // It never walks home past bread that was paid for.
++      if (v.act === 'walk' && !v.bread && v.meals) expect(sim.state.silly!.bread).toBeUndefined();
++    }
++    expect(sim.state.disasters).toEqual([]);
++    expect(sim.state.tick - start).toBeGreaterThan(SILLY.duck.most);
++    expect(bought).toBeGreaterThan(3);
++    expect(refused).toBeGreaterThan(0);
++  });
++});
++
+ describe('what the saucer takes for houses, and where it leaves a shed', () => {
+   it('only homes are houses, with a family to wave', () => {
+     let homes = 0;
+-- 
+2.43.0
+
+
+From 7c68086667c9ad50b18aff907ef2a04488ca1f11 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:39 +0000
+Subject: [PATCH 11/18] The saucer never sets a shed down outside the map
+
+The road in from the highway begins off the map, and a shed left at its middle was seen by nobody and
+dropped by the next save, so a city played on and the same one loaded were not the same any more.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/silly.ts |  9 ++++++---
+ tests/silly.test.ts      | 26 +++++++++++++++++++++++++-
+ 2 files changed, 31 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/systems/silly.ts b/src/sim/systems/silly.ts
+index b102abac..4d9d4a9f 100644
+--- a/src/sim/systems/silly.ts
++++ b/src/sim/systems/silly.ts
+@@ -610,10 +610,13 @@ function setDownAt(sim: Sim, l: Loot, d: Disaster): (Vec2 & { id: number }) | nu
+     const c = parks[rng.int(parks.length)]!;
+     return { x: c.x, z: c.z, id: 0 };
+   }
+-  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach);
++  // (The highway's own road begins off the map: a shed out there was never seen, and no save would keep it.)
++  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach)
++    .map(({ seg }) => sim.net.curve(seg))
++    .map((curve) => curve.pointAt(curve.length / 2))
++    .filter(spot);
+   if (!roads.length) return { x: d.x, z: d.z, id: 0 };
+-  const curve = sim.net.curve(roads[rng.int(roads.length)]!.seg);
+-  return { ...curve.pointAt(curve.length / 2), id: 0 };
++  return { ...roads[rng.int(roads.length)]!, id: 0 };
+ }
+ 
+ function setDown(sim: Sim, d: Disaster, l: Loot): void {
+diff --git a/tests/silly.test.ts b/tests/silly.test.ts
+index 494f979d..49c11752 100644
+--- a/tests/silly.test.ts
++++ b/tests/silly.test.ts
+@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
+ import { sillyNotice, sillyNow, sillyReport, untilWords } from '../src/client/sillyWords';
+ import { CIVIC } from '../src/data/civic';
+ import { SILLY, SILLY_KINDS, type SillyKind } from '../src/data/silly';
+-import { GRID_CELL, GRID_RES } from '../src/data/world';
++import { GRID_CELL, GRID_RES, MAP_SIZE } from '../src/data/world';
+ import { checkInvariants } from '../src/sim/invariants';
+ import { Rng } from '../src/sim/rng';
+ import { decodeSave } from '../src/sim/saveBytes';
+@@ -468,6 +468,30 @@ describe('what the saucer takes for houses, and where it leaves a shed', () => {
+     expect(homes).toBeGreaterThan(12);
+   });
+ 
++  it('puts the shed down on the map, never on the highway outside it', () => {
++    let off = 0;
++    for (let k = 0; k < 24; k++) {
++      const sim = copy(inland);
++      // (Its dice go by its id: this many throws, for two of them to be the highway's road.)
++      sim.state.nextId += k;
++      for (const c of [...sim.state.civics.values()]) if (c.def === 'park_small') sim.removeCivic(c.id);
++      // (Over the houses by the way in from the highway, which begins outside the map.)
++      const hw = sim.state.net.nodes.get(sim.state.highway.connect)!;
++      loose(sim, 'ufo', { x: hw.x, z: hw.z });
++      off += [...sim.state.net.segments.keys()].filter((id) => {
++        const c = sim.net.curve(id);
++        return c.pointAt(c.length / 2).x < 0 && c.project(hw).d < SILLY.ufo.reach;
++      }).length;
++      play(sim);
++      for (const m of sim.state.silly!.marks) {
++        expect(Math.min(m.x, m.z), m.k).toBeGreaterThanOrEqual(0);
++        expect(Math.max(m.x, m.z), m.k).toBeLessThanOrEqual(MAP_SIZE);
++      }
++      const { marks: kept } = Sim.fromSave(JSON.parse(JSON.stringify(sim.save()))).state.silly!;
++      expect(kept).toEqual(sim.state.silly!.marks);
++    }
++    expect(off).toBeGreaterThan(0);
++  });
+ });
+ 
+ describe('saved, undone, forbidden', () => {
+-- 
+2.43.0
+
+
+From 7c743868a16ebd221ba89c10f067901003af32df Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:50 +0000
+Subject: [PATCH 12/18] A beach built over is no longer 'Beach nearby'
+
+Sand under an avenue, a city building or raised ground was out of use everywhere but in the mood and the
+land value of the homes beside it, as long as any other beach in the city was open.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts                  |  3 +++
+ src/sim/systems/waterLeisure.ts | 14 ++++++++---
+ tests/waterLife.test.ts         | 43 +++++++++++++++++++++++++++++++++
+ 3 files changed, 56 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 6eaa9f81..0561b2f8 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -977,6 +977,7 @@ export class Sim {
+   private servicesChanged(): void {
+     this.coverageCache = null;
+     this.loudEdits++;
++    this.civicEdits++;
+   }
+ 
+   /** Per-node service coverage; cached, and dropped whenever roads, services or funding change. */
+@@ -1048,6 +1049,8 @@ export class Sim {
+   beachEdits = 0;
+   /** The same for the roads. */
+   roadEdits = 0;
++  /** And for the civic buildings (with the roads and the funding they work by). */
++  civicEdits = 0;
+ 
+   /** The beach was painted or taken up (City Life): tell the client. */
+   beachChanged(painted = true): void {
+diff --git a/src/sim/systems/waterLeisure.ts b/src/sim/systems/waterLeisure.ts
+index 378d397c..cd46a5c8 100644
+--- a/src/sim/systems/waterLeisure.ts
++++ b/src/sim/systems/waterLeisure.ts
+@@ -387,18 +387,24 @@ export function moorings(sim: Sim): number {
+ const WALK = GRID_RES / 2;
+ const near = new WeakMap<Sim, { edits: number; field: Float32Array }>();
+ 
+-/** How much beach is within a walk of a point, 0 to 1. It changes only when sand is painted or taken up. */
++/**
++ * How much beach is within a walk of a point, 0 to 1: not what lies under a road, a city building or raised ground.
++ * It changes only when one of those does. (Sand under a house still counts: it is somebody's garden.)
++ */
+ function beachNear(sim: Sim, x: number, z: number): number {
+   let had = near.get(sim);
+-  if (!had || had.edits !== sim.beachEdits) {
++  // (Each only ever goes up, so no two states of a city add up to the same.)
++  const edits = sim.beachEdits + sim.roadEdits + sim.terrainEdits + sim.civicEdits;
++  if (!had || had.edits !== edits) {
++    const covered = [underRoads(sim), reshaped(sim), underCivics(sim)];
+     // Coarse cells, each with the painted cells in it.
+     const cells = new Map<number, number>();
+     sim.state.beach!.forEach((v, k) => {
+-      if (!v) return;
++      if (!v || covered.some((under) => under.has(k))) return;
+       const c = (Math.floor(k / GRID_RES) >> 1) * WALK + ((k % GRID_RES) >> 1);
+       cells.set(c, (cells.get(c) ?? 0) + 1);
+     });
+-    had = { edits: sim.beachEdits, field: spreadOver(WALK, cells, BEACH.walk / (2 * GRID_CELL), BEACH.full) };
++    had = { edits, field: spreadOver(WALK, cells, BEACH.walk / (2 * GRID_CELL), BEACH.full) };
+     near.set(sim, had);
+   }
+   const i = Math.max(0, Math.min(WALK - 1, Math.floor(x / (2 * GRID_CELL))));
+diff --git a/tests/waterLife.test.ts b/tests/waterLife.test.ts
+index 7ef35ae0..8ed3aead 100644
+--- a/tests/waterLife.test.ts
++++ b/tests/waterLife.test.ts
+@@ -306,6 +306,49 @@ describe('what a beach does', () => {
+     expect([...sim.collectFrame().beach!].filter((v) => v === 3)).toHaveLength(use.built.length);
+   });
+ 
++  it('sand that is built over is no beach to walk to, with another open far away', () => {
++    const { sim, shore } = shoreTown();
++    const mid = { x: shore[0]!.x - 60, z: (shore[0]!.z + shore[1]!.z) / 2 };
++    const mood = () => {
++      waterHour(sim);
++      return beachMood(sim, mid as Building);
++    };
++    at(sim, 6, 13);
++    sky(sim, 'clear');
++    sim.dispatch(paint(shore));
++    const cells = beachUse(sim).open;
++    const by = mood();
++    expect(by).toBeGreaterThan(0);
++    // One stretch on the far side of the map, and the near sand under a road, a city building, or a hill.
++    const middleOf = (k: number) => ({
++      x: ((k % GRID_RES) + 0.5) * GRID_CELL,
++      z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL,
++    });
++    const away = (k: number) => Math.hypot(middleOf(k).x - mid.x, middleOf(k).z - mid.z);
++    let far = -1;
++    for (let k = 0; k < GRID_RES * GRID_RES; k++)
++      if (away(k) > Math.max(BEACH.walk + 60, far < 0 ? 0 : away(far)) && sandyCell(sim, k)) far = k;
++    sim.dispatch({
++      type: 'paintBeach',
++      on: true,
++      area: { kind: 'brush', points: [middleOf(far)], radius: 8 },
++    });
++    expect(mood()).toBeCloseTo(by, 9);
++    const over = middleOf(cells[Math.floor(cells.length / 2)]!);
++    const park = { id: 9_999, def: 'park_large', ...over, y: 1, angle: 0, side: 1, access: null };
++    sim.addCivic({ ...park, damage: 0, flooded: false, modules: [] } as unknown as Civic);
++    const less = mood();
++    expect(less).toBeLessThan(by);
++    sim.removeCivic(9_999);
++    expect(mood()).toBeCloseTo(by, 9);
++    for (let n = 0; n < 14; n++)
++      for (const k of cells)
++        sim.dispatch({ type: 'terraform', mode: 'raise', points: [middleOf(k)], radius: 30, stroke: 5 });
++    expect(beachUse(sim).open).toEqual([far]);
++    expect(sim.state.shore!.foul).toBeUndefined();
++    expect(mood()).toBe(0);
++  });
++
+   it('ground raised far under the sand is no beach; put back, it is again', () => {
+     const { sim, shore } = shoreTown();
+     sim.dispatch(paint(shore));
+-- 
+2.43.0
+
+
+From 98f198013b0845e979683ff447e0844bda0c7904 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:50 +0000
+Subject: [PATCH 13/18] A festival that can still open today is not said to be
+ a year away
+
+Chosen after its hour on the day itself, it was to come in 12 months, and an hour later it was on and paid
+for. The Festivals panel gives the next one by the same rule as the city holds it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/festivals.ts | 26 ++++++++++++++++++--------
+ tests/festivals.test.ts      | 25 +++++++++++++++++++++++++
+ 2 files changed, 43 insertions(+), 8 deletions(-)
+
+diff --git a/src/sim/systems/festivals.ts b/src/sim/systems/festivals.ts
+index 56c21452..35ba95d4 100644
+--- a/src/sim/systems/festivals.ts
++++ b/src/sim/systems/festivals.ts
+@@ -200,6 +200,18 @@ export function nextOpening(def: FestivalDef, tick: number): number {
+   return at >= tick ? at : at + MONTHS_PER_YEAR * TICKS_PER_MONTH;
+ }
+ 
++/**
++ * When it is held next, as the page tells it: today's opening too while one chosen now would still begin late (it
++ * said "in 12 months", and an hour later the festival was on and paid for).
++ */
++function heldNext(def: FestivalDef, f: Festivals | undefined, tick: number): number {
++  return due(def, f ?? { last: {} }, tick) ? opensToday(def, tick) : nextOpening(def, tick);
++}
++
++/** The tick it opens at on the day it is, if this is its month (a month is a day). */
++const opensToday = (def: FestivalDef, tick: number): number =>
++  dateOf(tick).totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
++
+ // ---------------------------------------------------------------- the slots
+ 
+ /** As each month closes, after the stadium's match day is called (`projectEvents`): the season. */
+@@ -227,11 +239,10 @@ export function festivalsHour(sim: Sim): void {
+ }
+ 
+ /** The hour that begins next (this runs at 48 minutes past), or the one under way for a choice made late. */
+-function due(def: FestivalDef, f: Festivals, tick: number): boolean {
++function due(def: FestivalDef, f: Pick<Festivals, 'last' | 'off'>, tick: number): boolean {
+   const next = tick + TICKS_PER_HOUR - (tick % TICKS_PER_HOUR);
+-  const d = dateOf(tick);
+-  if (d.month !== festivalMonth(def)) return false;
+-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
++  if (dateOf(tick).month !== festivalMonth(def)) return false;
++  const start = opensToday(def, tick);
+   if (next < start || tick >= start + def.hours * TICKS_PER_HOUR * FESTIVAL_DAY.late) return false;
+   return f.last[def.id]?.tick !== start && f.off?.[def.id] !== start;
+ }
+@@ -264,8 +275,7 @@ function openFestival(sim: Sim, f: Festivals, def: FestivalDef, choice: Festival
+   const s = sim.state;
+   const show = def.shows[choice.size];
+   const cost = festivalCost(sim, show);
+-  const d = dateOf(s.tick);
+-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
++  const start = opensToday(def, s.tick);
+   const places = festivalPlaces(sim);
+   const place = places.find((c) => c.id === choice.at) ?? places[0];
+   const why =
+@@ -413,7 +423,7 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
+   for (const def of FESTIVALS) {
+     const c = f.choice[def.id];
+     if (!c) continue;
+-    const at = nextOpening(def, sim.state.tick);
++    const at = heldNext(def, f, sim.state.tick);
+     if (!next || at < next.at) next = { id: def.id, size: c.size, at };
+   }
+   const now = festivalNow(sim);
+@@ -476,7 +486,7 @@ export function festivalsReport(sim: Sim): FestivalsReport {
+       size: f?.choice[def.id]?.size ?? 'none',
+       at: f?.choice[def.id]?.at ?? null,
+       month: festivalMonth(def),
+-      next: nextOpening(def, sim.state.tick),
++      next: heldNext(def, f, sim.state.tick),
+       last: f?.last[def.id] ? { ...f.last[def.id]! } : null,
+       locked: { small: lock(def.shows.small), big: lock(def.shows.big) },
+       cost: { small: festivalCost(sim, def.shows.small), big: festivalCost(sim, def.shows.big) },
+diff --git a/tests/festivals.test.ts b/tests/festivals.test.ts
+index 3f27c80d..014b76ce 100644
+--- a/tests/festivals.test.ts
++++ b/tests/festivals.test.ts
+@@ -18,6 +18,7 @@ import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
+ import { startDisaster } from '../src/sim/systems/disasters';
+ import { happinessFactors } from '../src/sim/systems/happiness';
+ import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
++import { waitWords } from '../src/ui/Festivals';
+ import { GRID_CELL, GRID_RES } from '../src/data/world';
+ import { buildTown, newSim, placeAlong, serveTown } from './helpers';
+ 
+@@ -253,6 +254,30 @@ describe('a year of festivals', () => {
+     expect(late.state.festivals!.last.blossom).toBeUndefined();
+   });
+ 
++  it('says it is minutes away while one chosen now would still open today', () => {
++    const { sim } = town();
++    const next = (id = 'blossom') =>
++      (sim.query({ type: 'festivals' }) as FestivalsReport).calendar.find((c) => c.id === id)!.next;
++    while (dateOf(sim.tick).month !== 3 || dateOf(sim.tick).hour !== 9) sim.advance(TICKS_PER_HOUR);
++    const opens = nextOpening(FESTIVAL.get('blossom')!, sim.tick);
++    expect(next()).toBe(opens);
++    sim.advance(3 * TICKS_PER_HOUR);
++    // (Noon: it would have opened at ten, and most of it is to come.)
++    expect(next()).toBe(opens);
++    sim.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
++    expect(next()).toBe(opens);
++    expect(sim.stats().festivals!.next).toEqual({ id: 'blossom', size: 'small', at: opens });
++    expect(waitWords(sim.tick, next())).toBe('any minute now');
++    // Held, it is next year's that comes next; and so it is on an evening too late to begin.
++    sim.advance(TICKS_PER_HOUR);
++    expect(festivalNow(sim)).toMatchObject({ id: 'blossom' });
++    expect(next()).toBe(opens + TICKS_PER_YEAR);
++    const { sim: late } = town();
++    late.state.tick = opens + 6 * TICKS_PER_HOUR;
++    const report = late.query({ type: 'festivals' }) as FestivalsReport;
++    expect(report.calendar.find((c) => c.id === 'blossom')!.next).toBe(opens + TICKS_PER_YEAR);
++  });
++
+   it('goes on with a giant duck in town, and not in a flood', () => {
+     for (const kind of ['duck', 'flood'] as const) {
+       const { sim, park } = town();
+-- 
+2.43.0
+
+
+From 684d9cdbc61e31af77a56d0be9f6ad903cb69a9f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:51 +0000
+Subject: [PATCH 14/18] Homes by a festival don't sulk in the hour after it
+
+Its hours were over up to an hour before the city closed it and the glow of the day after began, and in
+between the homes nearby read neither: their mood dipped and came back.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/festivals.ts | 10 ++++++----
+ tests/festivals.test.ts      | 19 +++++++++++++++++++
+ 2 files changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/systems/festivals.ts b/src/sim/systems/festivals.ts
+index 35ba95d4..ed760c92 100644
+--- a/src/sim/systems/festivals.ts
++++ b/src/sim/systems/festivals.ts
+@@ -395,13 +395,15 @@ export function festivalCrowd(sim: Sim): { civic: Civic; trips: number } | null
+ 
+ /** The lift to a home's mood near where it is held, or was yesterday (`happinessFactors`), or 0. */
+ export function festivalMood(sim: Sim, b: Building): number {
+-  const now = festivalNow(sim);
+-  if (now) {
++  const now = sim.state.festivals?.now;
++  const t = sim.state.tick;
++  if (now && t >= now.from) {
+     const show = showOf(now);
+-    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
++    // (Its hours over and the hour's turn not come yet, there is no glow to read: homes sulked in between.)
++    const share = t < now.until ? 1 : FESTIVAL_DAY.glow.share;
++    return show.mood * share * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
+   }
+   const g = sim.state.festivals?.glow;
+-  const t = sim.state.tick;
+   if (!g || t >= g.until) return 0;
+   const left = Math.min(1, (g.until - t) / (g.until - g.from));
+   return g.mood * left * Math.max(0, 1 - DMath.hypot(b.x - g.x, b.z - g.z) / g.reach);
+diff --git a/tests/festivals.test.ts b/tests/festivals.test.ts
+index 014b76ce..f17507ba 100644
+--- a/tests/festivals.test.ts
++++ b/tests/festivals.test.ts
+@@ -171,6 +171,25 @@ describe('what the city reads of a festival', () => {
+     expect(sim.state.festivals!.glow).toBeUndefined();
+   });
+ 
++  it('its good mood fades to the day after’s, with no hour between without either', () => {
++    const { sim, show } = staged();
++    const near = [...sim.state.buildings.values()].find((b) => b.zone === 1 && b.pop > 0)!;
++    const on = festivalMood(sim, near);
++    const { until } = sim.state.festivals!.now!;
++    const seen = new Set<string>();
++    while (sim.tick < until + 3 * TICKS_PER_HOUR) {
++      sim.step();
++      const mood = festivalMood(sim, near);
++      if (sim.tick < until) expect(mood).toBe(on);
++      else
++        expect(mood, `${sim.tick - until} minutes after`).toBeGreaterThan(on * FESTIVAL_DAY.glow.share * 0.8);
++      if (sim.tick >= until) expect(mood).toBeLessThanOrEqual(show.mood * FESTIVAL_DAY.glow.share);
++      if (sim.tick >= until)
++        for (const f of happinessFactors(sim, near)) if (/estival/.test(f.label)) seen.add(f.label);
++    }
++    expect([...seen]).toEqual(['Still talking about the festival']);
++  });
++
+   it('a record that can’t be is caught', () => {
+     const { sim } = staged();
+     sim.state.festivals!.now!.until = sim.state.festivals!.now!.from;
+-- 
+2.43.0
+
+
+From 77c51a21e729e19268525b6a8aed54971bc767ab Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:51 +0000
+Subject: [PATCH 15/18] On a player's own map a flash flood is one, or doesn't
+ come
+
+An arid climate over any other land warned of water down a dry riverbed there wasn't, and it came at the
+desert's height: under the ground by a lake, so nobody's feet got wet. There it rises over the low ground
+by the water as high as any flood would, says so, and no warning is given where it couldn't reach a home.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/lifeNotices.ts     |  4 ++-
+ src/client/paperLife.ts       | 11 +++++---
+ src/client/paperNews.ts       |  4 +--
+ src/client/peopleDiary.ts     |  2 +-
+ src/sim/systems/advisors.ts   |  8 ++++--
+ src/sim/systems/disasters.ts  |  2 +-
+ src/sim/systems/flashFlood.ts | 18 +++++++++----
+ src/ui/weather.ts             |  4 ++-
+ tests/cityLife.test.ts        |  4 +++
+ tests/lands.test.ts           | 50 +++++++++++++++++++++++++++++++++++
+ 10 files changed, 90 insertions(+), 17 deletions(-)
+
+diff --git a/src/client/lifeNotices.ts b/src/client/lifeNotices.ts
+index 4c425307..8006310b 100644
+--- a/src/client/lifeNotices.ts
++++ b/src/client/lifeNotices.ts
+@@ -106,7 +106,9 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
+   }),
+   /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
+   flashFlood: (i) => ({
+-    text: `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
++    text: i.shore
++      ? `A big storm: a flash flood will cover the low ground by the water in about ${count(i.hours)} hours.`
++      : `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
+     tone: 'bad',
+     toast: true,
+     at: spot(i),
+diff --git a/src/client/paperLife.ts b/src/client/paperLife.ts
+index 3c4d7bd0..b829f951 100644
+--- a/src/client/paperLife.ts
++++ b/src/client/paperLife.ts
+@@ -15,6 +15,9 @@ import { capital, inWords, num, nth, some } from './paperWords';
+ /** Lands with no cold season and no autumn leaves: the seasons are told in words of their own. */
+ export const isWarm = (climate: string): boolean => climate === 'arid' || climate === 'tropical';
+ 
++/** Did a flash flood come down the desert's dry riverbed, as its stories say? (On a player's own map there is none.) */
++export const downTheBed = (e: Happening): boolean => !e.info.shore;
++
+ /** The hour a festival's picture is of, when it is one for after dark. */
+ const BY_NIGHT: Partial<Record<FestivalId, number>> = { newyear: 21, lights: 20 };
+ /** Minutes of a half, and of the break the goals' times have in them (`Match.home`). */
+@@ -210,9 +213,9 @@ function water(m: MonthNews, add: Add): void {
+   else if (w && !w.foul && w.open >= 6 && log.high >= BEACH.warm + 2 && outdoors(m))
+     add('beach', 17, { high: `${Math.round(log.high)}°C` }, { ...at(), tags: ['sunny'], tone: 'good' });
+ 
+-  if (log.of('flashFlood').length) {
+-    // (Told of a flood that came to nothing much; one that broke something is a disaster's story.)
+-    const e = log.of('flashFlood').at(-1)!;
++  // (Told of a flood that came to nothing much; one that broke something is a disaster's story.)
++  const e = log.of('flashFlood').filter(downTheBed).at(-1);
++  if (e) {
+     const came = log.of('disaster').some((d) => d.tick > e.tick) || log.of('disasterOver').length > 0;
+     const hurt = log.of('disasterOver').some((d) => Number(d.info.destroyed) || Number(d.info.damaged));
+     if (!hurt) add('weather', 48, {}, { tags: [came ? 'flash' : 'flashsoon'], at: e.at, span: 220 });
+@@ -264,7 +267,7 @@ export function lifeTags(m: Pick<MonthNews, 'log' | 'world'>): Set<string> {
+   if (log.of('titleWon').some((t) => t.info.title === 'cup')) out.add('trophy');
+   if (log.of('festival').length) out.add('festival');
+   if (log.of('ferryStarted').length) out.add('ferry');
+-  if (log.of('flashFlood').length) out.add('flash');
++  if (log.of('flashFlood').some(downTheBed)) out.add('flash');
+   if (world.beach && log.high >= BEACH.warm) out.add('beach');
+   const { climate } = world.stats.weather;
+   if (isWarm(climate)) out.add(climate);
+diff --git a/src/client/paperNews.ts b/src/client/paperNews.ts
+index a9ddf02d..6ab69397 100644
+--- a/src/client/paperNews.ts
++++ b/src/client/paperNews.ts
+@@ -29,7 +29,7 @@ import {
+   type NewsItem,
+   type Place,
+ } from './monthLog';
+-import { isWarm, lifeNews } from './paperLife';
++import { downTheBed, isWarm, lifeNews } from './paperLife';
+ import { capital, inWords, listed, num, some } from './paperWords';
+ import type { RoadSegment } from '../sim/world/network';
+ import type { StreetNames } from './names';
+@@ -504,7 +504,7 @@ function trouble(m: MonthNews, add: Add): void {
+     if (!what) continue;
+     const hurt = (Number(e.info.damaged) || 0) + (Number(e.info.roads) || 0);
+     // (The desert's river come and gone, and nothing broken: `paperLife.ts` tells it.)
+-    if (what === 'flood' && !down && !hurt && log.of('flashFlood').length) continue;
++    if (what === 'flood' && !down && !hurt && log.of('flashFlood').some(downTheBed)) continue;
+     add(
+       'disaster',
+       down ? Math.min(100, 72 + down * 1.5) : hurt ? 64 : 46,
+diff --git a/src/client/peopleDiary.ts b/src/client/peopleDiary.ts
+index 37590859..415a7765 100644
+--- a/src/client/peopleDiary.ts
++++ b/src/client/peopleDiary.ts
+@@ -519,7 +519,7 @@ function tell(
+     case 'beachClean':
+       return half(13) ? { kind: 'beachOpen' } : null;
+     case 'flashFlood':
+-      return half(14) ? { kind: 'flashFlood' } : null;
++      return half(14) && !e.info?.shore ? { kind: 'flashFlood' } : null;
+     case 'battleEnded':
+       return half(11) ? { kind: 'battle' } : null;
+     default:
+diff --git a/src/sim/systems/advisors.ts b/src/sim/systems/advisors.ts
+index 5f6c199a..14746fa4 100644
+--- a/src/sim/systems/advisors.ts
++++ b/src/sim/systems/advisors.ts
+@@ -1081,13 +1081,17 @@ function weatherAdvice(sim: Sim): Advice[] {
+       text: `The land is drying out: groundwater pumps give ${percent(WEATHER.droughtPump * w.dryness)} less. A river pump doesn't mind the drought.`,
+       map: 'water',
+     });
+-  if (w.flash)
++  if (w.flash) {
++    const hours = Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR));
+     out.push({
+       advisor: 'safety',
+       severity: 2,
+       title: 'Flash flood coming',
+-      text: `Water will run down the dry riverbed in about ${Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR))} hours, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
++      text: w.flash.shore
++        ? `The water will rise over the low ground beside it in about ${hours} hours. High ground stays dry. It is gone in a few hours.`
++        : `Water will run down the dry riverbed in about ${hours} hours, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
+     });
++  }
+   const high = risingWater(sim);
+   if (s.options.disasters && w.river > WEATHER.floodRise * 0.75)
+     out.push({
+diff --git a/src/sim/systems/disasters.ts b/src/sim/systems/disasters.ts
+index c4fdd131..baa1785a 100644
+--- a/src/sim/systems/disasters.ts
++++ b/src/sim/systems/disasters.ts
+@@ -122,7 +122,7 @@ export function waterDistanceAt(sim: Sim, x: number, z: number): number {
+ }
+ 
+ /** Peak flood level near a source: well above most of the low shoreline land around it. */
+-function floodPeak(sim: Sim, x: number, z: number): number {
++export function floodPeak(sim: Sim, x: number, z: number): number {
+   const wd = sim.waterDist();
+   const hs: number[] = [];
+   const r = 260;
+diff --git a/src/sim/systems/flashFlood.ts b/src/sim/systems/flashFlood.ts
+index d2ac9f4d..53d8c674 100644
+--- a/src/sim/systems/flashFlood.ts
++++ b/src/sim/systems/flashFlood.ts
+@@ -5,7 +5,7 @@ import { Rng } from '../rng';
+ import type { Sim } from '../sim';
+ import { TICKS_PER_HOUR } from '../time';
+ import { BState } from '../world/buildings';
+-import { startDisaster, waterDistanceAt } from './disasters';
++import { floodPeak, startDisaster, waterDistanceAt } from './disasters';
+ 
+ /**
+  * Flash floods (City Life, feature 6): in the desert a storm over the mesas sends water down a dry riverbed
+@@ -22,13 +22,15 @@ export interface FlashFlood {
+   x: number;
+   z: number;
+   level: number;
++  /** Over the low ground by the water, on a map without a dry riverbed (a player's own). */
++  shore?: true;
+ }
+ 
+ /**
+  * Where a flood would run: down one of the generated desert's dry riverbeds, or, on a map without any (a
+  * player's own), by one of the homes nearest the water. Null where there is neither.
+  */
+-function course(sim: Sim, rng: Rng): { x: number; z: number } | null {
++function course(sim: Sim, rng: Rng): { x: number; z: number; shore?: true } | null {
+   const reach = DISASTERS.flood.maxWaterDistance - 30;
+   const spots: { x: number; z: number }[] = [];
+   const land = sim.terrain.gen.params.land;
+@@ -50,7 +52,8 @@ function course(sim: Sim, rng: Rng): { x: number; z: number } | null {
+     .sort((a, b) => a.id - b.id);
+   if (!near.length) return null;
+   const home = rng.pick(near);
+-  return { x: Math.round(home.x), z: Math.round(home.z) };
++  const at = { x: Math.round(home.x), z: Math.round(home.z) };
++  return land?.kind === 'desert' ? at : { ...at, shore: true };
+ }
+ 
+ /** A storm has broken over an arid land (`strength` 0 to 1): water may be on its way. */
+@@ -63,13 +66,18 @@ export function flashWarning(sim: Sim, strength: number): void {
+   const at = course(sim, rng);
+   if (!at) return;
+   const [lo, hi] = FLASH_FLOOD.level;
++  // (Those are the generated desert's heights. By other water it stands as high as any flood there would, and
++  // where that is under the ground it was to wet, there is none: a warning came, and nobody got their feet wet.)
++  const peak = at.shore ? floodPeak(sim, at.x, at.z) : 0;
++  if (at.shore && sim.terrain.heightAt(at.x, at.z) >= peak) return;
+   const hours = FLASH_FLOOD.hours[0] + rng.int(FLASH_FLOOD.hours[1] - FLASH_FLOOD.hours[0] + 1);
+   s.weather.flash = {
+     at: s.tick + hours * TICKS_PER_HOUR,
+     ...at,
+-    level: Math.round((lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10,
++    level: Math.round((peak || lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10,
+   };
+-  sim.events.push({ kind: 'flashFlood', id: 0, info: { hours, x: at.x, z: at.z } });
++  const info = { hours, x: at.x, z: at.z, ...(at.shore ? { shore: 1 } : {}) };
++  sim.events.push({ kind: 'flashFlood', id: 0, info });
+ }
+ 
+ /** Hourly: the water a warning told of arrives. */
+diff --git a/src/ui/weather.ts b/src/ui/weather.ts
+index dd29e606..456a6ccb 100644
+--- a/src/ui/weather.ts
++++ b/src/ui/weather.ts
+@@ -91,7 +91,9 @@ export function weatherLines(w: WeatherSummary, tick?: number, disasters = true)
+       `The water is ${w.river.toFixed(1)} m above normal${disasters && w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
+     );
+   if (w.flash)
+-    out.push('Flash flood warning: water is on its way down the dry riverbed. The high ground is safe.');
++    out.push(
++      `Flash flood warning: water is on its way ${w.flash.shore ? 'to the low ground by the shore' : 'down the dry riverbed'}. The high ground is safe.`,
++    );
+   if (w.intensity === 0) out.push('Weather is off in Settings.');
+   return out;
+ }
+diff --git a/tests/cityLife.test.ts b/tests/cityLife.test.ts
+index e89f9a1e..5d04b657 100644
+--- a/tests/cityLife.test.ts
++++ b/tests/cityLife.test.ts
+@@ -779,6 +779,10 @@ describe('a town’s papers', () => {
+     expect(came.of('disaster')).toEqual([]);
+     const broke = month([flash, over(3)], { preset: 'desert' });
+     expect([broke.of('weather').length, broke.of('disaster').length]).toEqual([0, 1]);
++    // On a map without a dry riverbed it is a flood like any other.
++    const shore = month([{ ...flash, info: { ...flash.info, shore: 1 } }, over(0)], { preset: 'river' });
++    expect(shore.of('weather').flatMap((s) => s.tags ?? [])).not.toContain('flash');
++    expect(shore.of('disaster')).toHaveLength(1);
+ 
+     const one = month([], { stickers: [{ name: 'Payday' }] });
+     expect(one.said('sticker').every((t) => t.includes('“Payday”'))).toBe(true);
+diff --git a/tests/lands.test.ts b/tests/lands.test.ts
+index 5c6653df..7f03c76e 100644
+--- a/tests/lands.test.ts
++++ b/tests/lands.test.ts
+@@ -22,12 +22,15 @@ import { Player } from '../src/sim/ai/mayor';
+ import { floodLevel } from '../src/sim/systems/disasters';
+ import { sandyCell } from '../src/sim/systems/waterLeisure';
+ import { pumpWouldGive } from '../src/sim/systems/utilities';
++import { exportMap } from '../src/sim/actions/mapEdit';
+ import { checkMap, mapFromGenerator } from '../src/sim/terrain/customMap';
+ import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
+ import { fillPits } from '../src/sim/terrain/lands';
+ import { Terrain } from '../src/sim/terrain/terrain';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
+ import { BERTH_DEPTH, WATERFRONT, deadEnds } from '../src/sim/world/civic';
++import { weatherLines } from '../src/ui/weather';
++import { buildTown } from './helpers';
+ 
+ /**
+  * City Life's two new lands (feature 6): the islands and the desert, on twenty seeds of each. Room for a
+@@ -600,6 +603,53 @@ describe('a flash flood', () => {
+     }
+   });
+ 
++  it('on a map without a riverbed stands high enough to wet the homes it comes to, and is told so', () => {
++    const map = mapFromGenerator('dry', 'lakes', 'Dry lake', true);
++    const z = map.highwayZ - 330;
++    const ed = Sim.create({ editor: true }, map);
++    for (let i = 0; i < 6; i++)
++      ed.dispatch({
++        type: 'editMap',
++        brush: 'water',
++        points: [
++          { x: 60, z },
++          { x: 700, z },
++        ],
++        radius: 80,
++        strength: 3,
++        stroke: 1,
++      });
++    ed.dispatch({ type: 'setMapInfo', climate: 'arid' });
++    const sim = Sim.create({ sandbox: true, disasters: true, region: false }, exportMap(ed)!.map);
++    sim.testMode = true;
++    buildTown(sim, { length: 640, streets: 5 });
++    sim.advance(TICKS_PER_MONTH);
++    sim.dispatch({ type: 'setWeather', intensity: 2 });
++    sim.state.totals.population = 2_000;
++    storm(sim);
++    for (let k = 0; k < 12 && !sim.state.weather.flash; k++) {
++      sim.advance(1);
++      sim.state.totals.population = 2_000;
++      storm(sim);
++    }
++    const f = sim.state.weather.flash!;
++    expect(f).toMatchObject({ shore: true });
++    const wet = [...sim.state.buildings.values()].filter(
++      (b) => Math.hypot(b.x - f.x, b.z - f.z) < 300 && sim.terrain.heightAt(b.x, b.z) < f.level,
++    );
++    expect(wet.length).toBeGreaterThan(0);
++    const said = sim.events.find((e) => e.kind === 'flashFlood')!;
++    const words = [
++      lifeNotice(said)!.text,
++      ...weatherLines(sim.stats().weather, sim.state.tick),
++      ...(sim.query({ type: 'advisors' }) as { title: string; text: string }[])
++        .filter((a) => a.title === 'Flash flood coming')
++        .map((a) => a.text),
++    ].filter((t) => /flood|Water will/i.test(t));
++    expect(words).toHaveLength(3);
++    expect(words.join()).not.toMatch(/riverbed|mesas|desert floor/);
++  });
++
+   it('never comes with disasters off, to a hamlet, or in another climate', () => {
+     const off = copy();
+     off.dispatch({ type: 'setDisasters', on: false });
+-- 
+2.43.0
+
+
+From c0164cf7b56e10c0b4f96ae1498e7ff03d1c2ad6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:20:51 +0000
+Subject: [PATCH 16/18] A building at a corner faces the road whose kerb it
+ stands on
+
+Near a corner the closest middle line can be a narrow side street's, out of its reach, while the front is
+on a boulevard's kerb: it was refused a road there, or turned to the side street when one was laid. A
+weekly challenge from before City Life keeps its rule.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/world/civic.ts     | 17 +++++++-----
+ tests/civicPlacing.test.ts | 55 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 66 insertions(+), 6 deletions(-)
+
+diff --git a/src/sim/world/civic.ts b/src/sim/world/civic.ts
+index 062e3059..edbcb55b 100644
+--- a/src/sim/world/civic.ts
++++ b/src/sim/world/civic.ts
+@@ -319,13 +319,18 @@ export function findAccess(
+   const f = frontPoint(c);
+   // Stations face their railway (M20); everything else faces a road.
+   const rail = CIVIC.get(c.def)?.track === 'rail';
+-  const hit = sim.net.nearestSegment(f, 24, (id) =>
+-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access,
+-  );
++  const faces = (id: number) =>
++    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
++  const reach = (id: number) => sim.net.halfWidth(id) + 4;
++  const hit = sim.net.nearestSegment(f, 24, faces);
+   if (!hit) return null;
+-  const reach = sim.net.halfWidth(hit.seg) + 4;
+-  if (hit.d > (standing && !rail ? Math.max(reach, WIDEST_KERB) : reach)) return null;
+-  return { seg: hit.seg, s: hit.s };
++  if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
++  // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)
++  const kerb = lifeForbids(sim)
++    ? null
++    : sim.net.nearestSegment(f, 24, (id) => faces(id) && sim.net.curve(id).project(f).d <= reach(id));
++  if (kerb) return { seg: kerb.seg, s: kerb.s };
++  return standing && !rail && hit.d <= WIDEST_KERB ? { seg: hit.seg, s: hit.s } : null;
+ }
+ 
+ /** How high the ground is where a pier meets its road (City Life), or null if no road there is on dry land. */
+diff --git a/tests/civicPlacing.test.ts b/tests/civicPlacing.test.ts
+index afddbe48..e6253ace 100644
+--- a/tests/civicPlacing.test.ts
++++ b/tests/civicPlacing.test.ts
+@@ -59,3 +59,58 @@ describe('an airport by a river', () => {
+     );
+   });
+ });
++
++describe('a building at the corner of a wide road and a narrow one', () => {
++  /** A boulevard, and how far from its middle line a building's middle stands on its north side. */
++  const boulevard = () => {
++    const sim = open('citybloom');
++    const c = connectPoint(sim);
++    const wide = road(sim, [c, { x: c.x + 480, z: c.z }], 'boulevard').created!;
++    const at = (def: string, dx: number) => ({
++      x: c.x + 240 + dx,
++      z: c.z - sim.net.halfWidth(wide[0]!) - CIVIC.get(def)!.d / 2 - 0.5,
++      angle: 0,
++      side: 1 as const,
++    });
++    const lane = () =>
++      road(
++        sim,
++        [
++          { x: c.x + 240, z: c.z },
++          { x: c.x + 240, z: c.z - 200 },
++        ],
++        'dirt',
++      );
++    const faces = (id: number) => sim.state.net.segments.get(sim.state.civics.get(id)!.access!.seg)!.type;
++    return { sim, at, lane, faces };
++  };
++
++  it('faces the wide one, whose kerb it stands on', () => {
++    const { sim, at, lane, faces } = boulevard();
++    lane();
++    for (const dx of [10.5, 11.5, 12.5, 14, 16]) {
++      const r = sim.dispatch({ type: 'placeBuilding', def: 'septic', ...at('septic', dx) });
++      expect(r, `${dx} m from the corner`).toMatchObject({ ok: true });
++      const id = (r as { created: number[] }).created[0]!;
++      expect(faces(id)).toBe('boulevard');
++      sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
++    }
++  });
++
++  it('keeps it when a narrow road is laid along its side', () => {
++    const { sim, at, lane, faces } = boulevard();
++    const ids = [
++      ['wind', 13],
++      ['septic', -12.5],
++    ].map(([def, dx]) => {
++      const r = sim.dispatch({
++        type: 'placeBuilding',
++        def: def as string,
++        ...at(def as string, dx as number),
++      });
++      return (r as { created: number[] }).created[0]!;
++    });
++    lane();
++    expect(ids.map(faces)).toEqual(['boulevard', 'boulevard']);
++  });
++});
+-- 
+2.43.0
+
+
+From 760574bb3ae7dc01650d67920db18692e6b50607 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 05:39:53 +0000
+Subject: [PATCH 17/18] A festival too late to begin today is next year's, up
+ to the last minute
+
+Chosen in the last minutes in which one may still begin late, the card said "any minute now", and the
+city's next look at its calendar was past them: nothing came. The card now asks as the city will.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/festivals.ts |  7 +++++--
+ tests/festivals.test.ts      | 32 +++++++++++++++++++++++++++++++-
+ 2 files changed, 36 insertions(+), 3 deletions(-)
+
+diff --git a/src/sim/systems/festivals.ts b/src/sim/systems/festivals.ts
+index ed760c92..8fbf45a6 100644
+--- a/src/sim/systems/festivals.ts
++++ b/src/sim/systems/festivals.ts
+@@ -15,6 +15,7 @@ import { DMath, formatInt } from '../dmath';
+ import { Rng, type RngState } from '../rng';
+ import type { Sim } from '../sim';
+ import {
++  HOURLY_AT,
+   MONTHS_PER_YEAR,
+   START_MONTH,
+   START_TICK_OFFSET,
+@@ -202,10 +203,12 @@ export function nextOpening(def: FestivalDef, tick: number): number {
+ 
+ /**
+  * When it is held next, as the page tells it: today's opening too while one chosen now would still begin late (it
+- * said "in 12 months", and an hour later the festival was on and paid for).
++ * said "in 12 months", and an hour later the festival was on and paid for). Asked of the next turn of
++ * `festivalsHour`, by which time it may be too late to begin.
+  */
+ function heldNext(def: FestivalDef, f: Festivals | undefined, tick: number): number {
+-  return due(def, f ?? { last: {} }, tick) ? opensToday(def, tick) : nextOpening(def, tick);
++  const wait = (HOURLY_AT.economy + TICKS_PER_HOUR - 1 - (tick % TICKS_PER_HOUR)) % TICKS_PER_HOUR;
++  return due(def, f ?? { last: {} }, tick + 1 + wait) ? opensToday(def, tick) : nextOpening(def, tick);
+ }
+ 
+ /** The tick it opens at on the day it is, if this is its month (a month is a day). */
+diff --git a/tests/festivals.test.ts b/tests/festivals.test.ts
+index f17507ba..616446a0 100644
+--- a/tests/festivals.test.ts
++++ b/tests/festivals.test.ts
+@@ -8,10 +8,11 @@ import {
+   festivalMood,
+   festivalNow,
+   festivalVisitors,
++  festivalsHour,
+   nextOpening,
+   type FestivalsReport,
+ } from '../src/sim/systems/festivals';
+-import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
++import { HOURLY_AT, TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
+ import { lifeNotice } from '../src/client/lifeNotices';
+ import { FESTIVAL_DAY } from '../src/data/festivals';
+ import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
+@@ -297,6 +298,35 @@ describe('a year of festivals', () => {
+     expect(report.calendar.find((c) => c.id === 'blossom')!.next).toBe(opens + TICKS_PER_YEAR);
+   });
+ 
++  it('says it is minutes away only while it would be, for every festival', () => {
++    const { sim } = town();
++    sim.testMode = true;
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.state.options.sandbox = true;
++    const year = sim.tick + TICKS_PER_YEAR;
++    for (const def of FESTIVALS) {
++      const opens = nextOpening(def, year);
++      const seen = new Set<string>();
++      // (Chosen on the day itself, from its hour to its last: it is on by the hour's next turn, or never.)
++      for (let past = 7; past < def.hours * TICKS_PER_HOUR; past += 13) {
++        delete sim.state.festivals;
++        sim.state.tick = opens + past;
++        const { next } = (sim.query({ type: 'festivals' }) as FestivalsReport).calendar.find(
++          (c) => c.id === def.id,
++        )!;
++        sim.dispatch({ type: 'setFestival', festival: def.id, size: 'small' });
++        for (let k = 0; k < TICKS_PER_HOUR; k++) {
++          sim.state.tick++;
++          if (sim.state.tick % TICKS_PER_HOUR === HOURLY_AT.economy) festivalsHour(sim);
++        }
++        const held = festivalNow(sim)?.id === def.id;
++        expect(next, `${def.id}, ${past} minutes on`).toBe(held ? opens : opens + TICKS_PER_YEAR);
++        seen.add(waitWords(opens + past, next));
++      }
++      expect([...seen]).toEqual(['any minute now', 'in 12 months']);
++    }
++  });
++
+   it('goes on with a giant duck in town, and not in a flood', () => {
+     for (const kind of ['duck', 'flood'] as const) {
+       const { sim, park } = town();
+-- 
+2.43.0
+
+
+From 06b39c6eea7af06b6767400cb95f6341cbd09330 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 06:05:46 +0000
+Subject: [PATCH 18/18] A flash flood on a player's own map keeps to the low
+ banks
+
+It was to stand as high as a river's worst flood there: on a flat map with a lake that put the whole town
+under water with every other storm, about twice in three years, where the desert's own wets a street or
+two. It stands at the desert's height again, and is warned of only where a home by the water is that low.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/disasters.ts  |  2 +-
+ src/sim/systems/flashFlood.ts | 16 +++++--------
+ tests/lands.test.ts           | 43 +++++++++++++++++++----------------
+ 3 files changed, 30 insertions(+), 31 deletions(-)
+
+diff --git a/src/sim/systems/disasters.ts b/src/sim/systems/disasters.ts
+index baa1785a..c4fdd131 100644
+--- a/src/sim/systems/disasters.ts
++++ b/src/sim/systems/disasters.ts
+@@ -122,7 +122,7 @@ export function waterDistanceAt(sim: Sim, x: number, z: number): number {
+ }
+ 
+ /** Peak flood level near a source: well above most of the low shoreline land around it. */
+-export function floodPeak(sim: Sim, x: number, z: number): number {
++function floodPeak(sim: Sim, x: number, z: number): number {
+   const wd = sim.waterDist();
+   const hs: number[] = [];
+   const r = 260;
+diff --git a/src/sim/systems/flashFlood.ts b/src/sim/systems/flashFlood.ts
+index 53d8c674..0c86c741 100644
+--- a/src/sim/systems/flashFlood.ts
++++ b/src/sim/systems/flashFlood.ts
+@@ -5,7 +5,7 @@ import { Rng } from '../rng';
+ import type { Sim } from '../sim';
+ import { TICKS_PER_HOUR } from '../time';
+ import { BState } from '../world/buildings';
+-import { floodPeak, startDisaster, waterDistanceAt } from './disasters';
++import { startDisaster, waterDistanceAt } from './disasters';
+ 
+ /**
+  * Flash floods (City Life, feature 6): in the desert a storm over the mesas sends water down a dry riverbed
+@@ -66,16 +66,12 @@ export function flashWarning(sim: Sim, strength: number): void {
+   const at = course(sim, rng);
+   if (!at) return;
+   const [lo, hi] = FLASH_FLOOD.level;
+-  // (Those are the generated desert's heights. By other water it stands as high as any flood there would, and
+-  // where that is under the ground it was to wet, there is none: a warning came, and nobody got their feet wet.)
+-  const peak = at.shore ? floodPeak(sim, at.x, at.z) : 0;
+-  if (at.shore && sim.terrain.heightAt(at.x, at.z) >= peak) return;
+   const hours = FLASH_FLOOD.hours[0] + rng.int(FLASH_FLOOD.hours[1] - FLASH_FLOOD.hours[0] + 1);
+-  s.weather.flash = {
+-    at: s.tick + hours * TICKS_PER_HOUR,
+-    ...at,
+-    level: Math.round((peak || lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10,
+-  };
++  const level = Math.round((lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10;
++  // (Those are the heights of the generated desert's beds and banks. On another land, with homes no lower than that
++  // by the water, there is no flood: a warning came, and nobody got their feet wet.)
++  if (at.shore && sim.terrain.heightAt(at.x, at.z) >= level) return;
++  s.weather.flash = { at: s.tick + hours * TICKS_PER_HOUR, ...at, level };
+   const info = { hours, x: at.x, z: at.z, ...(at.shore ? { shore: 1 } : {}) };
+   sim.events.push({ kind: 'flashFlood', id: 0, info });
+ }
+diff --git a/tests/lands.test.ts b/tests/lands.test.ts
+index 7f03c76e..3bc08861 100644
+--- a/tests/lands.test.ts
++++ b/tests/lands.test.ts
+@@ -603,41 +603,37 @@ describe('a flash flood', () => {
+     }
+   });
+ 
+-  it('on a map without a riverbed stands high enough to wet the homes it comes to, and is told so', () => {
++  /** A town on a player's own map: flat meadow by a lake, in the desert's climate, its banks lowered or not. */
++  const dryLake = (banks: boolean) => {
+     const map = mapFromGenerator('dry', 'lakes', 'Dry lake', true);
+-    const z = map.highwayZ - 330;
++    const line = (dz: number) => [60, 700].map((x) => ({ x, z: map.highwayZ - dz }));
+     const ed = Sim.create({ editor: true }, map);
++    const brush = { type: 'editMap', stroke: 1 } as const;
+     for (let i = 0; i < 6; i++)
+-      ed.dispatch({
+-        type: 'editMap',
+-        brush: 'water',
+-        points: [
+-          { x: 60, z },
+-          { x: 700, z },
+-        ],
+-        radius: 80,
+-        strength: 3,
+-        stroke: 1,
+-      });
++      ed.dispatch({ ...brush, brush: 'water', points: line(330), radius: 80, strength: 3 });
++    if (banks) ed.dispatch({ ...brush, brush: 'lower', points: line(200), radius: 100, strength: 1 });
+     ed.dispatch({ type: 'setMapInfo', climate: 'arid' });
+     const sim = Sim.create({ sandbox: true, disasters: true, region: false }, exportMap(ed)!.map);
+     sim.testMode = true;
+     buildTown(sim, { length: 640, streets: 5 });
+     sim.advance(TICKS_PER_MONTH);
+     sim.dispatch({ type: 'setWeather', intensity: 2 });
+-    sim.state.totals.population = 2_000;
+-    storm(sim);
+-    for (let k = 0; k < 12 && !sim.state.weather.flash; k++) {
++    // (A storm a minute, until one brings a flood.)
++    for (let k = 0; k < 40 && !sim.state.weather.flash; k++) {
+       sim.advance(1);
+       sim.state.totals.population = 2_000;
+       storm(sim);
+     }
++    return sim;
++  };
++
++  it('on a map without a riverbed wets only homes on low banks, and is told so', () => {
++    const sim = dryLake(true);
+     const f = sim.state.weather.flash!;
+     expect(f).toMatchObject({ shore: true });
+-    const wet = [...sim.state.buildings.values()].filter(
+-      (b) => Math.hypot(b.x - f.x, b.z - f.z) < 300 && sim.terrain.heightAt(b.x, b.z) < f.level,
+-    );
+-    expect(wet.length).toBeGreaterThan(0);
++    const under = [...sim.state.buildings.values()].map((b) => sim.terrain.heightAt(b.x, b.z) < f.level);
++    expect(under).toContain(true);
++    expect(under).toContain(false);
+     const said = sim.events.find((e) => e.kind === 'flashFlood')!;
+     const words = [
+       lifeNotice(said)!.text,
+@@ -650,6 +646,13 @@ describe('a flash flood', () => {
+     expect(words.join()).not.toMatch(/riverbed|mesas|desert floor/);
+   });
+ 
++  it('is not warned of where no home by the water is low enough for one: a whole town would be under', () => {
++    const sim = dryLake(false);
++    expect(sim.state.weather).toMatchObject({ kind: 'storm', climate: 'arid' });
++    expect(sim.state.weather.flash).toBeUndefined();
++    expect(sim.events.filter((e) => e.kind === 'flashFlood')).toEqual([]);
++  });
++
+   it('never comes with disasters off, to a hamlet, or in another climate', () => {
+     const off = copy();
+     off.dispatch({ type: 'setDisasters', on: false });
+-- 
+2.43.0
+

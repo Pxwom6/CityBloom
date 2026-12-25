@@ -1,0 +1,448 @@
+From d6bc90ac3125df172f2d3af9954b03246e80dff0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 05:04:45 +0000
+Subject: [PATCH 1/2] Sailing boats keep to the river
+
+The room for a boat's round was measured on points 32 m apart, and a river's bank comes in between them: boats
+sailed over grass on six river maps of ten. A round is now drawn in until there is water all the way round it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/render/waterLife.ts  | 67 +++++++++++++++++++++++++++-------------
+ tests/drawnWater.ts      | 64 ++++++++++++++++++++++++++++++++++++++
+ tests/waterDrawn.test.ts | 24 ++++++++++++++
+ 3 files changed, 134 insertions(+), 21 deletions(-)
+ create mode 100644 tests/drawnWater.ts
+ create mode 100644 tests/waterDrawn.test.ts
+
+diff --git a/src/render/waterLife.ts b/src/render/waterLife.ts
+index 1d6489e9..ea5a7450 100644
+--- a/src/render/waterLife.ts
++++ b/src/render/waterLife.ts
+@@ -132,6 +132,13 @@ const hash = (a: number, b = 0): number => {
+ };
+ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+ 
++/** How far round its course a boat is (rad) to where: the round bulges and narrows a little. */
++function onCourse(c: Pick<Course, 'x' | 'z' | 'r' | 'own'>, a: number, out: { x: number; z: number }): void {
++  const r = c.r * (0.84 + 0.16 * Math.sin(a * 2 + c.own * 9));
++  out.x = c.x + Math.cos(a) * r;
++  out.z = c.z + Math.sin(a) * r;
++}
++
+ /**
+  * The jetty from a street's end out to a building that carries on from it where the water has already begun: a
+  * site begins the road's half width past its end. Null where the ground between them is dry.
+@@ -523,23 +530,33 @@ export class WaterLifeRenderer {
+       if (best < 0) break;
+       const x = from + (best % n) * cell;
+       const z = from + Math.floor(best / n) * cell;
+-      const r = Math.min(150, room[best]!) - 14;
+       const own = hash(best, 5);
+-      const kind = r < 46 ? 'row' : marinas.length && k % 3 === 2 ? 'motor' : 'sail';
+-      this.courses.push({
+-        kind,
+-        x,
+-        z,
+-        r: kind === 'row' ? r * 0.8 : r * 0.92,
+-        boats:
+-          kind === 'row'
+-            ? 1
+-            : kind === 'motor'
+-              ? 2
+-              : Math.max(1, Math.min(4, Math.round((r * Math.PI * 2) / 170))),
+-        dir: own < 0.5 ? 1 : -1,
+-        own,
+-      });
++      let r = Math.min(150, room[best]!) - 14;
++      const round = (): Course => {
++        const kind = r < 46 ? 'row' : marinas.length && k % 3 === 2 ? 'motor' : 'sail';
++        return {
++          kind,
++          x,
++          z,
++          r: kind === 'row' ? r * 0.8 : r * 0.92,
++          boats:
++            kind === 'row'
++              ? 1
++              : kind === 'motor'
++                ? 2
++                : Math.max(1, Math.min(4, Math.round((r * Math.PI * 2) / 170))),
++          dir: own < 0.5 ? 1 : -1,
++          own,
++        };
++      };
++      // (The room is measured from point to point, and a bank may come in between them: drawn in until it is
++      // afloat all the way round.)
++      let course = round();
++      while (r > 18 && !this.afloat(course)) {
++        r *= 0.9;
++        course = round();
++      }
++      if (r > 18) this.courses.push(course);
+       // Nobody else in this one, nor right up against it.
+       for (let c = 0; c < room.length; c++) {
+         const d = Math.hypot(from + (c % n) * cell - x, from + Math.floor(c / n) * cell - z) - r - 10;
+@@ -548,6 +565,17 @@ export class WaterLifeRenderer {
+     }
+   }
+ 
++  /** Is there water under a boat's keel all the way round a course? */
++  private afloat(c: Course): boolean {
++    const p = { x: 0, z: 0 };
++    const steps = Math.ceil((c.r * Math.PI * 2) / 4);
++    for (let i = 0; i < steps; i++) {
++      onCourse(c, (i / steps) * Math.PI * 2, p);
++      if (this.world.ground.h(p.x, p.z) > -1) return false;
++    }
++    return true;
++  }
++
+   /** Ducks on quiet water near the view: a pair or a family wherever the shore is close. */
+   private refreshPonds(x: number, z: number): void {
+     const w = this.world;
+@@ -713,11 +741,8 @@ export class WaterLifeRenderer {
+         if (grow <= 0) continue;
+         const pace = (c.kind === 'motor' ? 1.7 : c.kind === 'sail' ? 0.62 : 0.2) * (0.92 + 0.16 * c.own);
+         const at = (m: number, p: { x: number; z: number }) => {
+-          // (`m` metres back along its round, which bulges and narrows a little.)
+-          const a = c.dir * ((f.tick * pace - m) / c.r) + (b / c.boats) * Math.PI * 2 + c.own * 6;
+-          const r = c.r * (0.84 + 0.16 * Math.sin(a * 2 + c.own * 9));
+-          p.x = c.x + Math.cos(a) * r;
+-          p.z = c.z + Math.sin(a) * r;
++          // (`m` metres back along its round.)
++          onCourse(c, c.dir * ((f.tick * pace - m) / c.r) + (b / c.boats) * Math.PI * 2 + c.own * 6, p);
+         };
+         const p = { x: 0, z: 0 };
+         const q = { x: 0, z: 0 };
+diff --git a/tests/drawnWater.ts b/tests/drawnWater.ts
+new file mode 100644
+index 00000000..c65833fc
+--- /dev/null
++++ b/tests/drawnWater.ts
+@@ -0,0 +1,64 @@
++import { PerspectiveCamera, type InstancedMesh } from 'three';
++import { ClientWorld } from '../src/client/world';
++import { PortRenderer } from '../src/render/ports';
++import { WATER_QUALITY, WaterLifeRenderer } from '../src/render/waterLife';
++import type { WeatherLook, WeatherUniforms } from '../src/render/weather';
++import type { Sim } from '../src/sim/sim';
++
++/** What is drawn on a city's water (ferries, sails, the beach), stepped by hand without a screen. */
++export function drawnWater(sim: Sim, at = { x: 1000, z: 1000 }, distance = 600) {
++  const world = new ClientWorld(sim.snapshot());
++  world.applyFrame(sim.collectFrame());
++  const uniforms = new Proxy({}, { get: () => ({ value: 0 }) }) as WeatherUniforms;
++  const life = new WaterLifeRenderer(world, uniforms);
++  life.quality = WATER_QUALITY.high;
++  const ports = new PortRenderer(world);
++  const camera = new PerspectiveCamera();
++  camera.position.set(at.x, distance * 0.7, at.z + distance * 0.7);
++  camera.lookAt(at.x, 0, at.z);
++  camera.updateMatrixWorld();
++  let tick = sim.tick;
++  let time = 0;
++  /** A frame at the clock's `tick`, in the city's own weather or another. */
++  const draw = (tick: number, weather: Pick<WeatherLook, 'kind' | 'strength'> = world.stats.weather) => {
++    ports.update(tick);
++    life.ships = ports.sailing;
++    life.update({
++      time,
++      tick,
++      camera,
++      distance,
++      night: 0,
++      pxPerMetre: 1,
++      look: {
++        kind: weather.kind,
++        strength: weather.strength,
++        season: [0, 1, 0, 0],
++        snow: 0,
++        wet: 0,
++        winter: 0,
++      },
++      mapOn: false,
++    });
++  };
++  /** The clock on by `dt` ticks and the city with it, then a frame. */
++  const step = (dt: number) => {
++    tick += dt;
++    time += dt / 8;
++    while (sim.tick < Math.floor(tick + 1e-9)) {
++      sim.advance(1);
++      world.applyFrame(sim.collectFrame());
++    }
++    world.displayTick = tick;
++    draw(tick);
++  };
++  /** Where the things of a kind are drawn (`sail`, `row`, `parasol` …). */
++  const where = (...kinds: string[]): { x: number; z: number }[] =>
++    life.group.children.flatMap((o) => {
++      const m = o as InstancedMesh;
++      if (!kinds.includes(m.name.replace('water-', ''))) return [];
++      const a = m.instanceMatrix.array;
++      return Array.from({ length: m.count }, (_, i) => ({ x: a[i * 16 + 12]!, z: a[i * 16 + 14]! }));
++    });
++  return { sim, world, life, step, draw, where };
++}
+diff --git a/tests/waterDrawn.test.ts b/tests/waterDrawn.test.ts
+new file mode 100644
+index 00000000..cef5b2a1
+--- /dev/null
++++ b/tests/waterDrawn.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from 'vitest';
++import { drawnWater } from './drawnWater';
++import { newSim } from './helpers';
++
++/** The boats and the beach as a frame draws them. */
++
++describe('sails and rowing boats', () => {
++  it('keep to the river, off its banks, all the way round', () => {
++    let boats = 0;
++    for (const seed of ['d', 'f', 'g', 'a']) {
++      const s = drawnWater(newSim({ seed, preset: 'river' }));
++      const noon = Math.floor(s.sim.tick / 1440) * 1440 + 300;
++      // (Every boat's own way round, at the same hour of a day: they are drawn by the clock alone.)
++      for (let k = 0; k < 90; k++) {
++        s.draw(noon + 1440 * k, { kind: 'clear', strength: 0 });
++        for (const b of s.where('sail', 'sail2', 'motor', 'row')) {
++          boats++;
++          expect(s.world.ground.h(b.x, b.z), `river:${seed} at ${b.x},${b.z}`).toBeLessThan(-0.5);
++        }
++      }
++    }
++    expect(boats).toBeGreaterThan(300);
++  });
++});
+-- 
+2.43.0
+
+
+From 19cc3c9dba8f4e9084fd31015a8cfb6ca9c43226 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 05:08:48 +0000
+Subject: [PATCH 2/2] Garden trees come with the building's look
+
+A player's own building or a military one lost its trees when its city was opened again: they were planted before its
+model had come, and never after. Whoever draws a building again now says so and its trees are planted again, a house
+whose look changes because its neighbour went included.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/render/buildings.ts    | 17 ++++++----
+ src/render/civics.ts       | 31 ++++++++-----------
+ src/render/renderer.ts     |  8 +++--
+ tests/redrawnTrees.test.ts | 63 ++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 92 insertions(+), 27 deletions(-)
+ create mode 100644 tests/redrawnTrees.test.ts
+
+diff --git a/src/render/buildings.ts b/src/render/buildings.ts
+index c26e8417..a20cecb1 100644
+--- a/src/render/buildings.ts
++++ b/src/render/buildings.ts
+@@ -392,6 +392,9 @@ export class BuildingRenderer {
+   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
+   lodScale = 1;
+ 
++  /** As `CivicRenderer.onRedrawn`: told of a building drawn again though the city changed nothing about it. */
++  onRedrawn: ((b: BuildingData) => void) | null = null;
++
+   constructor(
+     private world: ClientWorld,
+     terrain: TerrainUniforms,
+@@ -458,6 +461,10 @@ export class BuildingRenderer {
+         if (b) this.paintwork.came(b);
+       }
+       for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
++      for (const id of others) {
++        const b = world.buildings.get(id);
++        if (b) this.onRedrawn?.(b);
++      }
+     });
+     // Ground cut away beside a lot: its base goes further down.
+     world.onTerrain((box) => {
+@@ -589,20 +596,18 @@ export class BuildingRenderer {
+   }
+ 
+   /**
+-   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again,
+-   * and returned. With `all`, the set of models changed: every building chooses its look again.
++   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again.
++   * With `all`, the set of models changed: every building chooses its look again.
+    */
+-  modelsCame(all = false): BuildingData[] {
++  modelsCame(all = false): void {
+     if (all) this.looks.clear();
+-    const again: BuildingData[] = [];
+     for (const b of inOrder(this.world)) {
+       if (!all && !this.drawn.get(b.id)?.model.waiting) continue;
+       this.place(b.id);
+       const c = this.siteCells.get(this.sites.get(b.id) ?? NaN);
+       if (c) c.key = '';
+-      again.push(b);
++      this.onRedrawn?.(b);
+     }
+-    return again;
+   }
+ 
+   /** Append a building's model, transformed into world space, to the arrays. */
+diff --git a/src/render/civics.ts b/src/render/civics.ts
+index 17c7a855..69a12674 100644
+--- a/src/render/civics.ts
++++ b/src/render/civics.ts
+@@ -39,6 +39,8 @@ export class CivicRenderer {
+    * friends' buildings hidden. Set by the game.
+    */
+   customLook: ((hash: string, def: string) => BakedModel | null) | null = null;
++  /** Told of a building drawn again though nothing about it changed: its garden trees go by its model. */
++  onRedrawn: ((c: CivicData) => void) | null = null;
+ 
+   constructor(
+     private world: ClientWorld,
+@@ -87,11 +89,13 @@ export class CivicRenderer {
+ 
+   /** Draw again the buildings wearing players' own models (one arrived, or friends' were shown or hidden). */
+   redrawLooks(): void {
+-    for (const c of this.world.civics.values()) {
+-      if (!c.look) continue;
+-      this.looks.delete(c.id);
+-      this.place(c.id);
+-    }
++    for (const c of this.world.civics.values()) if (c.look) this.again(c);
++  }
++
++  private again(c: CivicData): void {
++    this.looks.delete(c.id);
++    this.place(c.id);
++    this.onRedrawn?.(c);
+   }
+ 
+   private item(id: number): ChunkItem | null {
+@@ -181,23 +185,12 @@ export class CivicRenderer {
+    * (the war models arriving in a city with war on, M34): those whose def passes `which`.
+    */
+   redraw(which: (def: string) => boolean): void {
+-    for (const c of this.world.civics.values()) {
+-      if (!which(c.def)) continue;
+-      this.looks.delete(c.id);
+-      this.place(c.id);
+-    }
++    for (const c of this.world.civics.values()) if (which(c.def)) this.again(c);
+   }
+ 
+   /** As `BuildingRenderer.modelsCame`: the sites that stood waiting for a kit building are drawn again. */
+-  modelsCame(all = false): CivicData[] {
+-    const again: CivicData[] = [];
+-    for (const c of this.world.civics.values()) {
+-      if (!all && !this.waiting.has(c.id)) continue;
+-      this.looks.delete(c.id);
+-      this.place(c.id);
+-      again.push(c);
+-    }
+-    return again;
++  modelsCame(all = false): void {
++    for (const c of this.world.civics.values()) if (all || this.waiting.has(c.id)) this.again(c);
+   }
+ 
+   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */
+diff --git a/src/render/renderer.ts b/src/render/renderer.ts
+index 6ad079ef..9ba9dab7 100644
+--- a/src/render/renderer.ts
++++ b/src/render/renderer.ts
+@@ -524,6 +524,10 @@ export class GameRenderer {
+         lots.delete(id);
+       }
+     });
++    // Another model on a building the city changed nothing about (a player's own or a war one that has come, a
++    // neighbour's look): its garden trees go with it.
++    this.buildings.onRedrawn = (b) => touch(lotOf(b));
++    this.civics.onRedrawn = (c) => touch(siteOf(c));
+     world.onNet((c) => {
+       if (c.segments.size) this.terrain.roadsChanged(c.segments);
+     });
+@@ -736,8 +740,8 @@ export class GameRenderer {
+    * `all`: some can't be made at all, so every building chooses its look again.
+    */
+   modelsCame(all = false): void {
+-    for (const b of this.buildings.modelsCame(all)) this.touchTrees(lotOf(b));
+-    for (const c of this.civics.modelsCame(all)) this.touchTrees(siteOf(c));
++    this.buildings.modelsCame(all);
++    this.civics.modelsCame(all);
+   }
+ 
+   /** Build every building mesh the view needs now, rather than a chunk a frame (tests, screenshots). */
+diff --git a/tests/redrawnTrees.test.ts b/tests/redrawnTrees.test.ts
+new file mode 100644
+index 00000000..0e1a29cb
+--- /dev/null
++++ b/tests/redrawnTrees.test.ts
+@@ -0,0 +1,63 @@
++import { readFileSync } from 'node:fs';
++import { expect, it } from 'vitest';
++import { decodeSave } from '../src/client/saves';
++import { ClientWorld } from '../src/client/world';
++import type { BakedModel } from '../src/models/baked';
++import { BuildingRenderer } from '../src/render/buildings';
++import { Looks } from '../src/render/buildingLooks';
++import { CivicRenderer } from '../src/render/civics';
++import { Sim } from '../src/sim/sim';
++import { buildTown, newSim, placeAlong } from './helpers';
++
++/**
++ * Garden trees are planted by the model a building wears (`GameRenderer.touchTrees`), so whoever draws one again
++ * says so, though nothing about the building itself has changed.
++ */
++
++it('a player’s own building and a military one say so when their models come after the city', () => {
++  const sim = newSim({ seed: 'looks', rivals: true });
++  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 });
++  const street = buildTown(sim, { zone: false }).streets[0]!;
++  const own = placeAlong(sim, 'landmark2', street);
++  const park = placeAlong(sim, 'plaza', street);
++  const base = placeAlong(sim, 'militaryhq', street);
++  sim.dispatch({ type: 'setLook', civic: own, look: '0123456789abcdef' });
++  const world = new ClientWorld(sim.snapshot());
++  const civics = new CivicRenderer(world, new BuildingRenderer(world, {} as never).lodMaterials);
++  const again: number[] = [];
++  civics.onRedrawn = (c) => again.push(c.id);
++  civics.raise();
++  expect(again).toEqual([]);
++  civics.customLook = () => null as BakedModel | null;
++  civics.redrawLooks();
++  expect(again).toEqual([own]);
++  civics.redraw((def) => def === 'militaryhq');
++  expect(again).toEqual([own, base]);
++  civics.modelsCame(true);
++  expect(again.slice(2).sort((a, b) => a - b)).toEqual([own, park, base].sort((a, b) => a - b));
++});
++
++it('a building whose look changes because its neighbour went says so', () => {
++  const sim = Sim.fromSave(
++    decodeSave(new Uint8Array(readFileSync('Saves/Town20k.citybloom'))) as Parameters<typeof Sim.fromSave>[0],
++  );
++  const world = new ClientWorld(sim.snapshot());
++  const looks = new Looks(world);
++  const buildings = new BuildingRenderer(world, {} as never, null, looks);
++  buildings.raise();
++  const again: number[] = [];
++  buildings.onRedrawn = (b) => again.push(b.id);
++  const look = () => new Map([...world.buildings.values()].map((b) => [b.id, looks.look(b)]));
++  let changed = 0;
++  for (const id of [...world.buildings.keys()].slice(0, 60)) {
++    const was = look();
++    sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id } });
++    again.length = 0;
++    world.applyFrame(sim.collectFrame());
++    const others = [...look()].filter(([k, l]) => l !== was.get(k)).map(([k]) => k);
++    expect([...again].sort((a, b) => a - b)).toEqual(others.sort((a, b) => a - b));
++    changed += others.length;
++  }
++  expect(changed).toBeGreaterThan(2);
++});
+-- 
+2.43.0
+

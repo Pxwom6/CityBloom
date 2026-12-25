@@ -414,6 +414,49 @@ describe('the people of a town', () => {
     expect(page.lines()).toEqual(before);
   });
 
+  it('nor has their work shut, or a new park opened, if that was undone', async () => {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const undo = async () => {
+      expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+      await page.frame();
+    };
+    let at = 0;
+    for (const h of page.homes(2)) {
+      const facts = await page.facts(h);
+      const doing = (x: Person) => page.people.doing(x, facts);
+      const p = page.people
+        .residents(facts)
+        .find((x) => doing(x).kind === 'work' && page.world.buildings.has(doing(x).at ?? -1));
+      if (!p) continue;
+      page.people.follow(p.id);
+      at = doing(p).at!;
+      break;
+    }
+    const f = page.people.followed[0]!;
+    expect(f.work).toBe(at);
+    await page.frame();
+    const before = page.lines();
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: at } }).ok).toBe(true);
+    await page.frame();
+    expect([f.work, f.diary.at(-1)!.kind]).toEqual([-1, 'workShut']);
+    sim.advance(20);
+    await undo();
+    expect(f.work).toBe(at);
+    expect(page.lines()).toEqual(before);
+
+    const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+    const near = (s: { id: number }) => {
+      const c = sim.net.curve(s.id).pointAt(sim.net.curve(s.id).length / 2);
+      return Math.hypot(c.x - f.at!.x, c.z - f.at!.z);
+    };
+    placeAlong(sim, 'park_small', streets.sort((a, b) => near(a) - near(b))[0]!.id);
+    await page.frame();
+    expect(f.diary.at(-1)!.kind).toBe('newPark');
+    await undo();
+    expect(page.lines()).toEqual(before);
+  });
+
   it('write of a power cut once it is over and how long it was, a fire, a school, and new neighbours', async () => {
     const sim = town();
     const page = new PeoplePage(sim);

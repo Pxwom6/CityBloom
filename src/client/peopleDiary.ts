@@ -331,9 +331,39 @@ const NO_WATER = 4;
 const RUBBISH = 16;
 const FLOODED = 1024;
 
-/** What only the page remembers of each: the name and street of their work, for when it shuts. */
+/** What only the page remembers of each. */
 export interface Remembered {
   work?: { id: number; place: string; street: string };
+  /** Where they worked until it shut, and when; and the new places of the city's they wrote of: an undo takes either back. */
+  shut?: { id: number; tick: number };
+  seen?: { id: number; tick: number; kind: DiaryKind }[];
+}
+
+/** Has this workplace gone, or been left empty or in ruins? */
+function isShut(town: Town, id: number): boolean {
+  const w = town.world.buildings.get(id);
+  return w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(id);
+}
+
+/** What was written of a building pulled down or put up a moment ago goes again when that is undone. */
+function takeBack(town: Town, f: Followed, tick: number, mem: Remembered): void {
+  const strike = (at: number, ...kinds: DiaryKind[]) =>
+    void (f.diary = f.diary.filter((e) => e.tick !== at || !kinds.includes(e.kind)));
+  if (mem.shut) {
+    const { id, tick: at } = mem.shut;
+    if (tick - at >= UNDONE || f.work !== NO_WORK) delete mem.shut;
+    else if (!isShut(town, id)) {
+      f.work = id;
+      strike(at, 'workShut', 'laidOff');
+      delete mem.shut;
+    }
+  }
+  mem.seen = mem.seen?.filter(({ id, tick: at, kind }) => {
+    if (tick - at >= UNDONE) return false;
+    if (town.world.civics.has(id)) return true;
+    strike(at, kind);
+    return false;
+  });
 }
 
 /** Every frame: their home and their work, as the page has them. Two looks in a map each. */
@@ -370,15 +400,15 @@ export function watch(
     write(town, f, 'rubbish', tick, {}, others);
   }
   if (b.flags & FLOODED) write(town, f, 'flood', tick, {}, others);
+  takeBack(town, f, tick, mem);
   if (f.work === undefined || f.work <= 0) return;
-  const w = town.world.buildings.get(f.work);
-  const shut = w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(f.work);
-  if (!shut) {
+  if (!isShut(town, f.work)) {
     if (mem.work?.id !== f.work)
       mem.work = { id: f.work, place: placeName(town, f.work) ?? 'place', street: streetOf(town, f.work) };
     return;
   }
   const was = mem.work?.id === f.work ? mem.work : null;
+  mem.shut = { id: f.work, tick };
   f.work = NO_WORK;
   if (was) write(town, f, 'workShut', tick, { place: was.place, street: was.street }, others);
   else write(town, f, 'laidOff', tick, {}, others);
@@ -390,13 +420,18 @@ export function hear(
   list: readonly Followed[],
   events: NonNullable<FrameDiff['events']>,
   tick: number,
+  memory?: (f: Followed) => Remembered,
 ): void {
   for (const e of events)
     for (const f of list) {
       if (f.gone || !f.at) continue;
       // (The first of the ways to tell it that they haven't written of lately.)
       for (const told of newsOf(town, f, e, tick))
-        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) break;
+        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) {
+          if (e.kind === 'civicBuilt' && memory)
+            (memory(f).seen ??= []).push({ id: e.id, tick, kind: told.kind });
+          break;
+        }
     }
 }
 

@@ -1108,6 +1108,8 @@ export class Sim {
   }
 
   private beachDirty = false;
+  /** The beach as it was last told to the page (`waterHour` asks whether it looks any different). */
+  beachTold: Uint8Array | null = null;
   /** Times the sand has changed in this sim, so what is worked out from it can be kept until it does. */
   beachEdits = 0;
   /** The same for the roads. */
@@ -3082,6 +3084,7 @@ export class Sim {
     this.transitDirty = false;
     this.districtsDirty = false;
     this.beachDirty = this.parkDirty = false;
+    this.beachTold = beachView(this);
     this.events = [];
     return {
       options: { ...this.state.options },
@@ -3362,7 +3365,7 @@ export class Sim {
       this.districtsDirty = false;
     }
     if (this.beachDirty) {
-      frame.beach = beachView(this);
+      frame.beach = this.beachTold = beachView(this);
       this.beachDirty = false;
     }
     if (this.parkDirty) {

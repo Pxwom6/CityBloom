@@ -329,10 +329,9 @@ export function beachUse(sim: Sim): BeachUse {
  * The beach as the page draws it: 1 open, 2 closed by dirty water, 3 built over, 4 clean but closed with the rest
  * of a dirty beach, 5 under a flood; null without one.
  */
-export function beachView(sim: Sim): Uint8Array | null {
+export function beachView(sim: Sim, use = beachUse(sim)): Uint8Array | null {
   if (!sim.state.beach) return null;
   const view = sim.state.beach.slice();
-  const use = beachUse(sim);
   if (sim.state.shore?.foul) for (const k of use.open) view[k] = 4;
   for (const k of use.dirty) view[k] = 2;
   for (const k of use.built) view[k] = 3;
@@ -361,9 +360,16 @@ export function waterHour(sim: Sim): void {
   }
   const use = beachUse(sim);
   const shore = (s.shore ??= { open: 0, dirty: 0 });
-  if (use.open.length !== shore.open || use.dirty.length !== shore.dirty) sim.beachChanged(false);
   shore.open = use.open.length;
   shore.dirty = use.dirty.length;
+  closeOrOpen(sim, use, shore);
+  // (Not by how much is dirty: the smoke or the flood that leaves one stretch for another as long was not drawn.)
+  const { beachTold: told } = sim;
+  const now = beachView(sim, use)!;
+  if (told?.length !== now.length || now.some((v, k) => v !== told[k])) sim.beachChanged(false);
+}
+
+function closeOrOpen(sim: Sim, use: BeachUse, shore: NonNullable<Sim['state']['shore']>): void {
   // (How dirty the water is, is for when the flood over it has gone: there may be no sand left to go by.)
   if (use.flooded.length) return;
   const sand = shore.open + shore.dirty;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { FLASH_FLOOD, type WeatherKind } from '../src/data/climate';
 import { checkInvariants } from '../src/sim/invariants';
 import { decodeSave, encodeSave } from '../src/sim/saveBytes';
@@ -7,10 +8,12 @@ import { startDisaster } from '../src/sim/systems/disasters';
 import { monthlyRates } from '../src/sim/systems/economy';
 import { shoreValue, waterHour, waterVisitors, type WaterReport } from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
+import { BState } from '../src/sim/world/buildings';
 import { ClientWorld } from '../src/client/world';
 import { PortRenderer } from '../src/render/ports';
 import { drawnWater } from './drawnWater';
-import { newSim } from './helpers';
+import { lakeTown } from './disasterTown';
+import { connectPoint, newSim } from './helpers';
 import { sandyRun } from './lockstep/waterSection';
 import { placeOnShore, riverTown } from './waterTown';
 
@@ -148,6 +151,35 @@ describe('a marina', () => {
     expect(waterVisitors(sim)).toBe(0);
     expect(leisure()).toMatchObject({ visitors: 0, moorings: 0 });
     expect(monthlyRates(sim).moorings).toBeUndefined();
+  });
+});
+
+describe('smoke that leaves one end of a beach for the other', () => {
+  it('moves the people on the page too, though as much sand is open as before', () => {
+    const { sim, page } = beachTown();
+    const sand = [...sim.state.beach!.keys()].filter((k) => sim.state.beach![k]);
+    const foul = (cells: number[]) => {
+      sim.state.groundPollution.fill(0);
+      for (const k of cells) sim.state.groundPollution[k] = 1;
+      waterHour(sim);
+    };
+    foul([sand[0]!]);
+    const before = page().beach!;
+    const dirty = (view: Uint8Array) => sand.filter((k) => view[k] === 2);
+    const n = dirty(before).length;
+    expect(n).toBeGreaterThan(0);
+    foul([sand[0]!]);
+    expect(page().beach, 'nothing new, nothing said').toBeUndefined();
+    const other = [...sand].reverse().find((k) => {
+      foul([k]);
+      return sim.state.shore!.dirty === n;
+    })!;
+    foul([sand[0]!]);
+    page();
+    foul([other]);
+    const after = page().beach;
+    expect(after && dirty(after)).toHaveLength(n);
+    expect(dirty(after!)).not.toEqual(dirty(before));
   });
 });
 

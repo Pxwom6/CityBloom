@@ -41,12 +41,16 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | Nothing in the theme park stood in anybody's way: rides, stalls, a coaster's platform, the fence and its hedges were all walked through | `src/street/parkSolid.ts` (new), `cityPlace.ts`, `parkPicture.ts`, `parkGround.ts` | high |
 | Shut in for good (but for City): a ride, a stall, a hedge or a zoo pen that a friend builds, or takes back out of the bin, over whoever stands there. They are set down beside it, and told | `parkSolid.ts`, `cityPlace.ts`, `street.ts` | high |
 | Put off a coaster because somebody took it away: the reason was a notice of the map's, which the street doesn't show | `src/seat/seat.ts` | medium |
+| The same of everything else that goes up round somebody, and most of all in one's own growing town: whoever stood on a building site as the house was finished was shut in (317 of the 351 buildings of v21-highlands do it), on foot and on hopping out of a car. One rule for all of it now: can they walk out of it by the stick alone? If not, they are set down beside it and told | `src/street/shutIn.ts` (new), `cityPlace.ts` | high |
+| In the theme park feet stood 15 cm deep in the paths, on grass by the sound of it, and grass grew through them | `parkGround.ts`, `cityPlace.ts`, `lawn.ts`, `underfoot.ts` | small |
+| The guests of the park and the zoo's visitors were plain blocks without a face close up, and walked through the player: near by the street draws them as it does the passers-by, so they step aside and wave back | `crowd.ts`, `parkFolk.ts`, `zoo.ts`, `people.ts` | small |
 
 Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
 `tests/streetHunt.test.ts` (the planter, blue lights in traffic), `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
 house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
-`tests/park/walk.test.ts` (every ride, stall, coaster platform and pen, and the gate, on foot; out of each of them), `e2e/park-seat.spec.ts` (stopped beside the gate),
-`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
+`tests/streetShutIn.test.ts` (out of every building of three towns, and nobody who only walks about is taken for shut in),
+`tests/park/onfoot.test.ts` (the park's paths underfoot, the grass, the guests handed over), `tests/park/walk.test.ts` (every ride, stall, coaster platform and pen, and the gate, on foot; out of each of them), `e2e/park-seat.spec.ts` (stopped beside the gate, told why they are off a coaster),
+`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window, a clinic that goes up round them). `e2e/street-mates.spec.ts` now also asks
 that Jobs isn't covered by the friends' button and that a race ends a job.
 
 ## Seen, not mended
@@ -55,10 +59,9 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - Decided here, and easily changed: a job is kept for one visit of
   this page only (not in the save), and "Knock" stays on a burning house's door so that somebody says why.
 
-- The theme park from the street: grass grows through its paths; its guests are plain and walk through you close by; "Call a car"
-  works in there, and the car stands among the rides.
-- A house or another building that a friend builds over you still holds you until you go up to the city: only the park's things
-  and the zoo's pens let go of you.
+- "Call a car" deep in the theme park, with no road within 40 m, drops it among the rides. It drives out at the gate: left as it is,
+  for the fun of it.
+- A car round which a building or a pen goes up stays in there. Whoever hops out is set down outside, and calls another.
 
 ## Played, and found sound
 
@@ -97,6 +100,14 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - The zoo, built by thumb: the gate, four pens, the keeper, the snack stall; each from the street by day, in rain and at night, and "Walk" over
   each pen sets you down on a street, never inside.
 
+- Two friends in the park and the zoo: one builds, clears and undoes a clinic, a fire station, a police station, a shop and the lions over
+  the other, on foot and in a car; "Ride with Ada"; the coaster taken away under her, and why on her screen.
+- A road through the park or a pen is refused in words; one laid under the player's feet lifts them on to it, and its undoing sets them down;
+  the street before the gate cleared: the park stays, and its rides run.
+- No money: "Not enough money" where it is to be built, and riding goes on. Snow over the park and the zoo, on foot and on a ride.
+- The page closed in the middle of a ride: Continue has the park, the zoo and the money as they were.
+- WebKit: a park built by touch, in at its gate, a ride, thrown off it, the carousel built over the player.
+
 ## Still to play
 
-A real iPhone. Of the park and the zoo: snow, a friend in them, no money, a road through them, save and load, and WebKit by hand.
+A real iPhone.

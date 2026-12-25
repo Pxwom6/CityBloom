@@ -17,12 +17,13 @@ import type { Speed } from '../sim/time';
 import { beside, stationsOf } from '../street/coasters';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
-import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
-import { eyesOf, FOV, outwards, square, viewOf, type Eyes } from './eyes';
+import { Crew, type Sitter } from './crew';
+import { eyesFor, eyesOf, FOV, outwards, square, viewOf } from './eyes';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';
 import { stand } from './riders';
+import { acrossOf, rowOf, seated, sitIn } from './sit';
 import { Together, WAITS } from './together';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
@@ -104,9 +105,7 @@ export class ParkSeat {
   private across = 0;
   private glance = 0;
   /** What they see out of. */
-  private readonly eyes: Eyes = {
-    ...{ at: new Vector3(), look: new Vector3(), up: new Vector3(), side: new Vector3() },
-  };
+  private readonly eyes = eyesFor();
   /** When this page last drew a moment of the ride (page clock, ms). */
   private last = 0;
   private readonly sounds: SeatSounds;

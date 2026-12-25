@@ -2,7 +2,8 @@ import { Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { READY_COASTERS } from '../../src/data/park';
 import { PLAIN } from '../../src/look/look';
-import { ASIDE, Crew, seated, sitIn, type Sitter } from '../../src/seat/crew';
+import { Crew, type Sitter } from '../../src/seat/crew';
+import { ASIDE, seated, sitIn } from '../../src/seat/sit';
 import { LEAD } from '../../src/seat/moments';
 import { along, placeAt, spotAt, TRAIN } from '../../src/sim/park/track';
 import { coasterOf } from '../../src/sim/park/plan';
@@ -35,10 +36,12 @@ describe.each(READY_COASTERS.map((r) => [r.name, r.ring] as const))('friends on 
       const off = last!.clone().sub(new Vector3(...p.at));
       const side = new Vector3(...p.way).cross(new Vector3(...p.up)).normalize();
       expect(Math.abs(off.dot(side))).toBeLessThan(0.05);
-      // Seen from the player's own eyes the one beside them leans in, and nobody else does.
+      // Seen from the player's own eyes the one beside them leans in (or back, in a bend: beside.test.ts), and nobody else does.
       crew.show(all, track, s, 0, 1, 0, true);
       const near = crew.group.children.map(at);
-      expect(near[0]!.distanceTo(beside!)).toBeGreaterThan(0.3);
+      const leans = near[0]!.distanceTo(beside!);
+      if (!t) expect(leans).toBeGreaterThan(0.3);
+      expect(leans).toBeLessThan(1);
       expect(near[1]!.distanceTo(left!)).toBeLessThan(1e-6);
     }
     // One gets off: their seat is empty, and whoever sat beside them has the row to themselves.

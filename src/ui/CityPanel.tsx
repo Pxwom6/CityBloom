@@ -84,7 +84,8 @@ export function CityPanel() {
           </button>
         ))}
       </nav>
-      <div class="advisors-list">
+      {/* (Each tab opens at its top: one kept how far down the last had been read.) */}
+      <div class="advisors-list" key={tab}>
         {tab === 'progress' && (
           <>
             {mayRename(game) && (

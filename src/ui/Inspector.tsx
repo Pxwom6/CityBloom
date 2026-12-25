@@ -194,6 +194,9 @@ export function Inspector() {
   // from under it.
   useEffect(() => {
     if (!shown) return;
+    // (The next one opens at its top: the card is the same, and kept how far down the last had been read.)
+    const card = document.querySelector('#ui aside.inspector');
+    if (card) card.scrollTop = 0;
     const frame = requestAnimationFrame(() => game.clearOfSheet());
     return () => cancelAnimationFrame(frame);
   }, [shown]);

@@ -679,6 +679,12 @@ export function GoalsPanel() {
             <strong>{sc.challenge.score.toLocaleString('en-US')}</strong>
           </p>
         )}
+        {/* The end card came once, and the score is posted from it. */}
+        {game.scoreToPost && (
+          <button class="btn active" data-testid="goals-post" onClick={() => game.openChallengeEnd()}>
+            Post score
+          </button>
+        )}
         <GoalRows sc={sc} testid="goal" />
         <Limits def={def} />
         {!sc.challenge && (

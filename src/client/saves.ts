@@ -1,9 +1,9 @@
 import { CLIMATES, type ClimateId } from '../data/climate';
-import type { PackedSave, SaveFile } from '../sim/save';
+import { SAVE_FORMAT, SAVE_VERSION, type PackedSave, type SaveFile, type SaveMeta } from '../sim/save';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';
-import { asideNames, asideSlot, AUTO, planAutosave, tooMany, type PageCity } from './autosave';
+import { asideNames, asideSlot, AUTO, CHALLENGE, planAutosave, tooMany, type PageCity } from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -85,24 +85,44 @@ export function newSlotId(): string {
 /** A save's record: a city's own comes from the worker finished (`SimClient.savePacked`), others whole. */
 export function slotRecord(slot: string, save: SaveFile | PackedSave, label?: string): SlotRecord {
   const data = 'data' in save ? save.data : encodeSave(save);
-  // (A file may say anything: only a climate there is.)
-  const climate = (Object.keys(CLIMATES) as ClimateId[]).find((c) => c === save.meta.climate);
+  const { cityName, population, tick, savedAt, challenge, city, climate } = save.meta;
+  const says = { cityName, population, tick, savedAt, challenge, city, climate: climate as ClimateId };
+  return { ...tidy({ slot, label: label?.trim() ?? '', bytes: data.byteLength, ...says }), data };
+}
+
+/** The name of the city in a save, whatever the save says. */
+export const cityNameOf = (meta: Pick<SaveMeta, 'cityName'>): string =>
+  (typeof meta.cityName === 'string' && meta.cityName.trim()) || 'City';
+
+/**
+ * What a save says of itself, as the lists and the main menu can show it. A file brought in may say anything,
+ * or leave something out: one with no number of residents left the game without a main menu on every visit
+ * after. Asked of a save as it is kept and again as it is listed, so one kept before this does no harm.
+ */
+function tidy(r: SlotInfo): SlotInfo {
+  const figure = (v: unknown): number => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+  const words = (v: unknown): string => (typeof v === 'string' ? v : '');
+  const cityName = cityNameOf(r);
+  const climate = (Object.keys(CLIMATES) as ClimateId[]).find((c) => c === r.climate);
+  const { challenge } = r;
   return {
-    slot,
-    label: label?.trim() || defaultLabel(slot, save.meta.cityName),
-    cityName: save.meta.cityName,
-    population: save.meta.population,
-    tick: save.meta.tick,
-    savedAt: save.meta.savedAt,
-    bytes: data.byteLength,
-    ...(save.meta.challenge ? { challenge: { ...save.meta.challenge } } : {}),
-    ...(save.meta.city ? { city: save.meta.city } : {}),
+    slot: r.slot,
+    label: words(r.label) || defaultLabel(r.slot, cityName),
+    cityName,
+    population: figure(r.population),
+    tick: figure(r.tick),
+    savedAt: words(r.savedAt),
+    bytes: r.bytes,
+    ...(Number.isSafeInteger(challenge?.week)
+      ? { challenge: { week: challenge!.week, done: !!challenge!.done } }
+      : {}),
+    ...(words(r.city) ? { city: r.city } : {}),
     ...(climate ? { climate } : {}),
-    data,
+    ...(words(r.scenario) ? { scenario: r.scenario } : {}),
   };
 }
 
-const infoOf = ({ data: _data, ...info }: SlotRecord): SlotInfo => info;
+const infoOf = (r: SlotRecord): SlotInfo => tidy(r);
 
 export async function writeSlot(
   slot: string,
@@ -168,6 +188,27 @@ export async function writeAutosave(
   return infoOf(rec);
 }
 
+/**
+ * Autosave a weekly challenge's city over the last one. A city of the player's own saved there by hand
+ * (the Save screen offered it once) is moved to a slot of its own first, in the same transaction.
+ */
+export async function writeChallenge(save: SaveFile | PackedSave, label?: string): Promise<SlotInfo> {
+  const rec = slotRecord(CHALLENGE, save, label);
+  await withDb(openDb, async (db) => {
+    const t = db.transaction(STORE, 'readwrite');
+    const done = committed(t);
+    const s = t.objectStore(STORE);
+    const req = s.get(CHALLENGE) as IDBRequest<SlotRecord | undefined>;
+    req.onsuccess = () => {
+      const old = req.result;
+      if (old && !old.challenge) s.put({ ...old, slot: newSlotId(), label: old.cityName });
+      s.put(rec);
+    };
+    await done;
+  });
+  return infoOf(rec);
+}
+
 export async function readSlot(slot: string): Promise<SaveFile | null> {
   const rec = await tx<SlotRecord | undefined>(
     'readonly',
@@ -178,12 +219,7 @@ export async function readSlot(slot: string): Promise<SaveFile | null> {
 
 export async function listSlots(): Promise<SlotInfo[]> {
   const all = await tx<SlotRecord[]>('readonly', (s) => s.getAll() as IDBRequest<SlotRecord[]>);
-  return all
-    .map(({ data: _d, ...info }) => ({
-      ...info,
-      label: info.label || defaultLabel(info.slot, info.cityName),
-    }))
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  return all.map(infoOf).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
 
 export async function deleteSlot(slot: string): Promise<void> {
@@ -224,7 +260,13 @@ export function saveAccept(ios: boolean): string | undefined {
   return ios ? undefined : '.citybloom,application/octet-stream,application/json';
 }
 
+/** A city file, read; it throws if it isn't one. */
 export async function importSaveFile(file: File): Promise<SaveFile> {
   const buf = new Uint8Array(await file.arrayBuffer());
-  return decodeSave(buf);
+  const s = decodeSave(buf);
+  if (s?.format !== SAVE_FORMAT || !s.meta || !s.state) throw new Error('no city in it');
+  return s;
 }
+
+/** Made by a newer version of the game than this one, which can't open it. */
+export const fromNewer = (save: SaveFile): boolean => save.version > SAVE_VERSION;

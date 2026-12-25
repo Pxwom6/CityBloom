@@ -20,7 +20,7 @@ import { WEARINESS } from '../data/warEconomy';
 import type { Command } from '../sim/commands';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import { TICKS_PER_HOUR, calendarSpan, dateOf, formatDate } from '../sim/time';
-import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { FriendsDiplomacy } from './DiplomacyFriends';
 import { TERM_HINTS, firstTerm, openTerms } from './termsView';
 import { pactLeft } from './warView';
@@ -60,7 +60,6 @@ function Weariness({ now }: { now: number }) {
   /** Approval points, to a tenth below one. */
   const points = (v: number) => (Math.abs(v) < 0.01 ? (Math.abs(v) * 100).toFixed(1) : String(pts(v)));
   const tone = w.value >= WEARINESS.growthFrom ? 'bad' : 'warn';
-  const days = w.recovery ? Math.max(1, Math.ceil((w.recovery.until - now) / (TICKS_PER_HOUR * 24))) : 0;
   return (
     <>
       <p class="war-row" data-testid="dip-weariness">
@@ -82,8 +81,8 @@ function Weariness({ now }: { now: number }) {
         {w.recovery && (
           <span class="dip-good" data-testid="dip-recovery">
             {' '}
-            Peace: approval +{points(w.recovery.cheer)} points, easing away over {days} day
-            {days === 1 ? '' : 's'}.
+            Peace: approval +{points(w.recovery.cheer)} points, easing away over {span(w.recovery.until, now)}
+            .
           </span>
         )}
       </p>
@@ -521,6 +520,7 @@ function NeighbourRow({
   const [reason, setReason] = useState('');
   const order = useOneOrder();
   const atWar = d.wars.some((w) => w.with === n.id);
+  const trades = useGame().world.stats.region.deals.some((x) => x.neighbour === n.id);
   const canDeclare = !n.declare || n.breaks;
   return (
     <div class="dip-neighbour" data-testid={`dip-neighbour-${n.id}`}>
@@ -588,6 +588,7 @@ function NeighbourRow({
           <p class="muted">
             The war opens {DIPLOMACY.warningHours} hours after it’s declared. {n.name}’s allies may come to
             its side.
+            {trades && ' The city’s deals with it stop while the war is fought.'}
           </p>
           <button
             class="btn danger"
@@ -677,8 +678,14 @@ function TermsBuilder({
   const districts = [...game.world.districts.values()];
   /** The towns this neighbour holds as its subjects (a scenario's): the ones a Liberation term can free. */
   const subjects = d.neighbours.filter((x) => x.subjectOf === to);
-  /** The districts a term may name: free ones to occupy, occupied ones to hand back. */
-  const choices = (k: 'occupy' | 'release', side: 'us' | 'them'): { id: number; label: string }[] => {
+  /** The districts a term may name (`row`, in the draft): free ones to occupy, occupied ones to hand back. */
+  const choices = (
+    k: 'occupy' | 'release',
+    side: 'us' | 'them',
+    row = -1,
+  ): { id: number; label: string }[] => {
+    // None that another term of the draft names already.
+    const listed = terms.flatMap((t, i) => (i !== row && t.k === k && t.side === side ? [t.district] : []));
     const held = d.pacts
       .filter((p) => p.with === to && p.term.k === 'occupy' && p.term.side === side)
       .map((p) => (p.term as { district: number }).district);
@@ -686,7 +693,7 @@ function TermsBuilder({
       side === 'us'
         ? districts.map((x) => ({ id: x.id, label: x.name }))
         : [1, 2, 3].map((q) => ({ id: q, label: `its ${QUARTERS[q]} quarter` }));
-    return all.filter((o) => (k === 'release' ? held.includes(o.id) : !held.includes(o.id)));
+    return all.filter((o) => held.includes(o.id) === (k === 'release') && !listed.includes(o.id));
   };
   const set = (k: number, t: Term) => setTerms(terms.map((x, i) => (i === k ? t : x)));
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0));
@@ -702,7 +709,7 @@ function TermsBuilder({
         const v = (e.target as HTMLSelectElement).value as 'us' | 'them';
         // A district picked on one side means nothing on the other: the first that fits.
         if ((t.k === 'occupy' || t.k === 'release') && field === 'side')
-          return set(k, { ...t, side: v, district: choices(t.k, v)[0]?.id ?? 1 });
+          return set(k, { ...t, side: v, district: choices(t.k, v, k)[0]?.id ?? 1 });
         set(k, { ...t, [field]: v } as Term);
       }}
     >
@@ -732,7 +739,7 @@ function TermsBuilder({
     );
   };
   const district = (k: number, t: Extract<Term, { k: 'occupy' | 'release' }>) => {
-    const opts = choices(t.k, t.side);
+    const opts = choices(t.k, t.side, k);
     return opts.length ? (
       <select
         data-testid={`dip-term-${k}-district`}
@@ -842,8 +849,11 @@ function TermsBuilder({
               : undefined
           }
           onClick={() => {
-            // (A city offering peace in a war it is losing pays, by its own taxes.)
-            const payer = termPayer(mode, d.wars.find((w) => w.with === to)?.score);
+            // (A city offering peace in a war it is losing pays, by its own taxes, and one at peace.)
+            const back = terms.some(
+              (t) => (t.k === 'release' && t.side === 'them') || (t.k === 'independence' && theirs?.vassal),
+            );
+            const payer = termPayer(mode, d.wars.find((w) => w.with === to)?.score, back);
             // The side a term can still be about: a district held, a border not yet cleared.
             const side =
               (kind === 'release' && !choices(kind, 'them').length) ||

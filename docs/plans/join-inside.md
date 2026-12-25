@@ -33,7 +33,7 @@ The street (`docs/plans/step-inside.md`) and the rooms (`docs/plans/inside.md`) 
 
 Whoever goes in vanishes at the door, and their name over it says "indoors". This is one more word in a number the
 street already sent and the relay already checks and caps: `inside`, last of `DOINGS` in `relay/street.ts` (protocol
-12, which hasn't been out before this). They don't meet each other inside the same room yet.
+13, which hasn't been out before this). They don't meet each other inside the same room yet.
 
 ## The phone
 
@@ -77,6 +77,24 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   the others; only what is built round it comes a little later.
 - **The friends' chip stands after the Jobs button** (`JobView` measures where that ends), or in a row below where the
   screen is upright and there is no room. It lay over half of it.
+
+## The bug swarm, joined in (and how to do it again)
+
+The swarm's branch goes into `main` first with protocol **12** (rules of the sim changed, no new message), so Step Inside
+is **13**. More of it will come: `git merge` it again, and settle what clashes like this.
+
+- **The protocol**: the swarm's note on 12 stays as `main` has it; Step Inside's comes after it as 13, and
+  `STREET_PROTOCOL` with it. If the swarm raises its own number, ours goes one up again (`relay/protocol.ts`,
+  `roomWords.test.ts`, `regionAtom.test.ts`, the notes that say "protocol 13").
+- **Who keeps the time in a room**: neither a page that has gone silent (the swarm's `silent`) nor one that is late
+  (`relay/late.ts`). A guest whose lid is shut holds nobody up at all now, where the swarm waited ten seconds for them.
+- **Undo**: a new road or building undone at the press is told to the road tool by the city's own news (`RoadTool.gone`), so
+  the special word it got for that (`undone`) is gone. What is worked out ahead of the room copies the edits, since a
+  redo now writes in them.
+- **A friend's rights**: `zooPen` with another animal counts as taking away what somebody chose (`takes` in
+  `src/sim/rules.ts`), `setDress` needs the same say-so as `setPaint`, and a district that is dressed up keeps its ground as one
+  with paint does (`movesDistrictRules`).
+- **The zoo's gate** can't be undone from under what a friend has built behind it since (`groundTaken`), as it can't be moved.
 
 ## What it costs a phone
 

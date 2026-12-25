@@ -1,0 +1,131 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "On a one-way road, cars and lorries keep driving against the arrows for good: some trips lead up the wrong way, and many are drawn driving home (or back out) up it",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/traffic.ts:253",
+     "/home/user/CityBloom/src/sim/systems/commute.ts:887",
+     "/home/user/CityBloom/src/sim/systems/commute.ts:655",
+     "/home/user/CityBloom/src/sim/systems/regionFlows.ts:480",
+     "/home/user/CityBloom/src/sim/systems/graph.ts:204"
+    ],
+    "player": "The player makes a busy street one-way, sees the arrows painted, and a day later cars and lorries still drive up it against them, running through the cars that come the right way. In Ashton a third of the cars on the road were wrong-way ones, and one or more were on it in every frame. Directly after the change up to 23 cars already on it carry on against it for up to a minute.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/oneway2.ts Saves/Ashton.citybloom (also with tests/fixtures/streets/rail.citybloom; control without the one-way change: add `7 none`). The reason per trip: /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/onewaywhy.ts Saves/Ashton.citybloom",
+    "evidence": "Ashton, a game day after the change, road 13 (street, 98 m): \"in a minute at 1x: 8 drove against the arrows ({\"work\":4,\"shop\":4}) and 16 with them; one or more were on it in 100 % of frames; pairs run into each other: 48 with a wrong-way car in 900 samples (about 10 meetings), 0 without\". Rail town, avenue 16: \"5 drove against the arrows ({\"incommute\":5}) and 14 with them; one or more were on it in 10 % of frames\" (no collisions there). Control: 0 against, 0 pairs. onewaywhy.ts in every later round: \"'the way there AGAINST it; own way back ok': 4 … work 37->309 legs 13,21,25\" and \"'there ok; no way back given, reversed: AGAINST it': 5 … import 451->0 legs 3,16 back undefined\".",
+    "cause": "Two causes. (1) The page draws the way home as `trip.back ?? reversed(trip.legs)` (traffic.ts:253). Local work and shop samples carry a `back` when a one-way road is on the way, but freight imports and exports (commute.ts) and all of the regional samples, inbound, outbound and visits (regionFlows.ts), never set one, so they are simply reversed up the one-way road. (2) legsThroughTree (graph.ts ~204-300) joins a building's access point to its road node without asking the road's direction, so a trip that starts or ends on a one-way street may leave or arrive against the arrows.",
+    "fix": "Smallest and safest is on the page: when choosing a direction, refuse a set of legs that runs against a one-way segment (use the other direction, or skip that sample). It touches no determinism and no challenge runs; it could thin the cars on a very one-way town a little. The full fix (a `back` for freight and regional samples, and starting or ending a trip only at the node the arrows allow) changes the sim's samples, so it needs the usual care for rooms and challenge weeks."
+   },
+   {
+    "title": "Taking a roundabout off, or undoing one, heaps the cars that were on it into one another, and they stand like that for seconds",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/roadFlow.ts:406",
+     "/home/user/CityBloom/src/render/roadFlow.ts:327"
+    ],
+    "player": "Trying a roundabout and pressing undo (or taking it off again) leaves a dozen or more cars jumped 12 to 24 m and standing inside each other at the arms of the junction. It untangles in about 5 s in one run, and took over 20 s in another. It is right under the player's eye, since they have just clicked that junction.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/ringhits.ts tests/fixtures/streets/rail.citybloom ; and with undo: /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/chaos.ts tests/fixtures/streets/rail.citybloom ring 5",
+    "evidence": "ringhits.ts, pairs of vehicles inside each other, per second at 1x: \"before: mean 0.00\"; \"on it now 12 / taken off true / after it is taken off: mean 1.03 pairs inside each other; by 8 ticks: 22.9 16.1 8.3 3.7 0.5 0.0 …\" and \"gave up 7\". chaos.ts after undo: \"18 17 17 17 … 17\" pairs for all 150 ticks watched and on into the next step; \"undo hop car: f2 19.4 m ring->- at 328,990\"; putting one on: \"ring hop car: f4 23.6 m turn->-\".",
+    "cause": "RoadFlow.resettle(): when the kind of join a mover is on has changed (ring to plain crossing or the other way round), it sets `m.join = null; m.t = m.end`, so every car from the same approach is put on exactly the same spot at the stop line, on top of the others and of the cars already waiting there. Nothing spreads them out; they part only as each one gives up or moves off.",
+    "fix": "In resettle(), after moving them, go through the movers of each approach lane from the front and set each one's t at least a car's length plus the gap behind the one ahead; when there is no room left on the leg, let the extra ones fade out as at a trip's end. Risk: a car set back past its leg's start must be clamped or faded."
+   },
+   {
+    "title": "Units of the armed forces vanish in mid-air, at sea or on the road and are back in their parking place the next frame, and others appear out of nowhere in the sky",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/unitPoses.ts:704",
+     "/home/user/CityBloom/src/render/unitPoses.ts:817",
+     "/home/user/CityBloom/src/render/unitPoses.ts:648"
+    ],
+    "player": "With war on, a helicopter 69 m up over the town blinks back to its pad 560 m away, a bomber shows for a single frame 225 m up and is gone, a patrol boat at sea is suddenly back at its berth. With 19 units it happens about a dozen times a game day at Medium and 7 or 8 times at Low and Phone; with full bases (12 aircraft, 7 boats) about a dozen times a day at High too. Following such a unit with the camera throws the view across the map.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/unitjump.ts (a modest force) and the same command with `1 full` at the end (bases filled to the 12 and 8 they hold). It walks unitPoses at 60 frames a second over two days with each quality's own limits.",
+    "evidence": "\"high (limits drill 8, patrol 3, fly 4): 0 leaps of over 6 m in two days\"; \"medium (limits drill 4, patrol 2, fly 2): 24 leaps of over 6 m in two days / tick 80: drone 9 flying -> parked: leapt 64 m in one frame, from 43 m up to 12 m up / tick 179: gunboat 19 sailing -> parked: leapt 181 m in one frame / tick 381: bomber 6 parked -> flying: leapt 1088 m in one frame, from 12 m up to 225 m up / tick 381: bomber 6 flying -> parked: leapt 1091 m in one frame\"; \"low: 15 leaps … helicopter 8 flying -> parked: leapt 563 m in one frame, from 69 m up to 12 m up\"; full bases: \"high …: 24 leaps … tick 165: patrolboat 29 sailing -> parked: leapt 271 m in one frame … tick 319: drone 10 parked -> flying: leapt 160 m in one frame, from 12 m up to 41 m up\".",
+    "cause": "The limit on how many may be out is applied afresh every frame in order of unit id: `if (plane ? planes >= cap : rotors >= cap) return out.push(home)` (and the same for boats and patrols). When a unit with a lower id sets off while the limit is already used by higher ids, the one with the highest id is over the limit from that frame on and is drawn parked, wherever it was; when a lower one lands, the higher one, whose own clock says it is mid-flight, is drawn in mid-air at once.",
+    "fix": "Give the places out by the clock, not by the frame: a unit flies its round only if it had a place when that round began, i.e. count the units whose own outing covers this one's start and that started before it (pure in the tick, so every player still sees the same). Or simply fix which units may go out per base: the first `cap` by id, the rest always parked. The second is a one-line change, with the drawback that the same units always fly."
+   },
+   {
+    "title": "Every road built or changed anywhere on the map makes buses on a corner or a roundabout hop and spin",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/loopLines.ts:70",
+     "/home/user/CityBloom/src/render/loopLines.ts:151",
+     "/home/user/CityBloom/src/client/world.ts:617"
+    ],
+    "player": "While laying streets at the edge of the city, buses in the middle of town jump 7 to 16 m and turn by 23 to 51 degrees in one frame whenever they happen to be on a bend or a roundabout. A bus waiting at a stop also starts its wait again.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/farroad.ts tests/fixtures/streets/rail.citybloom (builds 25 little streets, each at least 150 m from any other road, and logs what the buses do in the frames after)",
+    "evidence": "\"road 1 at 550,640 (154 m from any road): f4 ring dwell 0.0 v 1.36: moved 16.4 m, turned 23 deg\"; at the end \"roads built 25 worst jump 16.4 m; worst turn 51 deg; normal most a frame 0.25\". 10 of the 25 roads made at least one bus hop.",
+    "cause": "LoopLines.rebuild(roads = true) runs whenever ClientWorld.roadsVersion rises, which it does for any change to any road. It makes every loop again and calls move() for every bus and tram, which puts each on the nearest straight leg within 14 m and forgets the join (corner or ring) it was on, how far round it was, and its dwell. The present test only asks for less than 100 m.",
+    "fix": "When a loop's own legs are the same segments as before, keep its movers as they are (join, t, dwell) and only call move() where the line truly changed. What it could break: a node on the way whose join changed (a roundabout added there) must still be settled, so compare the join's node and kind as RoadFlow.resettle does."
+   },
+   {
+    "title": "After a street is built off a busy road, or a road is bulldozed, cars elsewhere that were going to use that road drive past the stop line into the middle of the junction before it without giving way, and vanish there at full size",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/roadFlow.ts:327",
+     "/home/user/CityBloom/src/render/roadFlow.ts:406"
+    ],
+    "player": "For up to a minute after adding a side street, cars several blocks away run out over the line into junctions, through crossing traffic, and disappear in the middle of the crossing. In a busy town about 30 cars do it after a single side street.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/splitlater.ts tests/fixtures/streets/rail.citybloom (also Saves/Town20k.citybloom; control with no road built: add `7 none`)",
+    "evidence": "\"168 cars out; the road 31 is on the way of 76: 29 on it or next to turn into it, 47 farther off / gone at once at full size: 29; later, at full size, at a junction: 31; frames one was out past the line of a junction without asking: 1469; pairs inside each other (sampled) 8, of them with such a car 8 (6 different meetings)\". Town20k: \"5.6 s later, car 603 at full size gone 2.2 m from the middle of a junction of 4 roads at 244,1000\", later at a junction 30. Control: 0, 0, 0.",
+    "cause": "Splitting a road gives it new segment ids. Cars on the road itself are dropped at once (a recorded decision, not reported here), but a car farther off keeps legs that name the old id. When it gets to the last junction before it, joinAfter() finds no next segment and returns null, so the car neither asks for its turn nor stops at the line: only a trip's true last leg is shortened and shrunk in settle(), so it runs to the leg's very end, the middle of the junction, and is marked gone there at full size.",
+    "fix": "When a mover is settled on a leg whose next leg's segment is gone, treat this leg as its last one: the same shortening before the line and the same shrinking away as at a trip's end. (Better still, put the two halves in place of the split road's leg.) It could only make some cars fade out one block earlier than today."
+   },
+   {
+    "title": "On River Valley, the default kind of map, sailing boats sail over the river's banks",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/waterLife.ts:405"
+    ],
+    "player": "Little sailing boats glide across the grass beside the river, up to 3.8 m above the water's level in height of ground, on every lap. 6 of 10 river seeds tried have at least one such course, and so do the Liberation scenario and the 20k town save.",
+    "repro": "cd /home/user/CityBloom && MAP=1 /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/sails.ts ./public/scenarios/liberation.citybloom ; and without MAP: sails.ts river:a river:b river:c river:d river:e river:f river:g river:p2a. The boats as drawn, from the instances: /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/afloat.ts ./public/scenarios/liberation.citybloom ./Saves/Town20k.citybloom",
+    "evidence": "\"liberation: sail round 1440,896 r 46 with 2 boat(s): 12 % of its way over dry land, up to 3.8 m above the water at 1395,896\"; \"river:g: sail round 1280,1536 r 46 with 2 boat(s): 23 % of its way over dry land, up to 2.6 m above the water at 1235,1544\"; \"river:d 3 of 4 courses go over land\". From the drawn boats: \"liberation … sail2: 99 of 731 on land, highest ground 3.8\", \"Town20k … sail2: 56 of 976 … 1.9\". Lakes, islands, coast and desert had none.",
+    "cause": "refreshCourses() measures the room round a course on a grid of 32 m: the distance to the nearest grid point that is not deep. The bank itself can lie up to 32 m nearer than that point. The course's radius is then (room - 14) * 0.92, a margin of 14 m, so on a river a circle of 46 m reaches the bank. The course itself is never checked against the ground.",
+    "fix": "Before a course is kept, walk its circle in small steps with heightAt and shrink the radius, or drop the course, until it is all wet (say below -1). A few hundred height lookups per course, only when courses are chosen; narrow rivers may keep fewer sails."
+   },
+   {
+    "title": "Planes fly through hills on their way into and out of the airport",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/portTracks.ts:98",
+     "/home/user/CityBloom/src/render/portTracks.ts:163",
+     "/home/user/CityBloom/src/render/portTracks.ts:215",
+     "/home/user/CityBloom/src/render/ports.ts:139"
+    ],
+    "player": "At about one airport in nine (13 of 119 really built on eight maps), each plane goes into a hillside and comes out of the other side on every round: in the worst case 35 m deep in a desert rock on the final approach, 240 m from the airport.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/planes.ts river:citybloom desert:d1 coast:port lakes:b highlands:citybloom highlands:h1 (lays a street and really places the airport on up to 15 sites a map, then follows a round of its plane against the ground)",
+    "evidence": "\"desert:d1: 542 rough sites, 15 airports really built, 2 whose planes go through the ground; worst: airport at 328,1550 (9 m up): t 181, 283,1818, plane at 17 m, ground 52 m; 15 ticks of a round under the ground (clearance -34.7 m)\"; \"river:citybloom … 14 airports really built, 2 …; plane at 12 m, ground 24 m; 20 ticks of a round under the ground\"; \"highlands:citybloom … 3 …; highlands:h1 … 2 …; lakes:b … 2 …; coast:port … 2 …; islands:cove41 … 0; highlands:hill … 0\".",
+    "cause": "The heights of the approach and the climb are fixed curves above the airport's own height (0.2 + 150*(left/1400)^1.25 and 0.2 + 270*(gone/1700)^1.15) along the runway's line; nothing on the page or in the placement rules looks at the ground under them.",
+    "fix": "Work out once per airport (keyed by terrainVersion, as the seaport's berth is) the highest ground under the approach and the climb, and add a lift that keeps the plane some 15 m clear outside the runway, or land from the other end when that is clear. It moves pictures only."
+   },
+   {
+    "title": "An airport that is out of action or cut off from the road still has planes landing, and the planes and ships that were on their way when a port closes blink out where they are",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/ports.ts:136",
+     "/home/user/CityBloom/src/render/ports.ts:149",
+     "/home/user/CityBloom/src/render/ports.ts:158"
+    ],
+    "player": "The inspector says 'Damaged: out of action while it's repaired' and visitors by air are 0, yet a plane goes on landing, standing at its gate and taking off. At the traffic round after the road to a port is cut, a ship 350 m out on the water, or a plane just touching down, vanishes at full size.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/portshut.ts /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/port.citybloom ; and shipgone.ts /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/port.citybloom seaport 900 (or `airport 300`) in the same folder. The save was made with `npx tsx scripts/dev/regiontown.ts <out>`.",
+    "evidence": "portshut.ts: \"earthquakes 2, airport out of action for 18 h\", \"tick 7680: visitors by air 0 … planes shown 1\" at every round until \"open again at tick 8580\", \"while it was out of action (999 ticks): 1 planes came down on it, 2 took off, one or more stood on it 588 ticks\". shipgone.ts: \"cut 2 roads leading to it / after, tick 8913.0: a ship vanished at 1798,679, 343 m from the seaport, 0 m up (… ship loads 0)\"; \"cut 1 roads leading to it / after, tick 8313.0: a plane vanished at 710,429, 65 m from the airport, 14 m up (visitors by air 0 …)\".",
+    "cause": "PortRenderer.update takes `flights = Math.max(1, …)`, so an airport always has at least one plane, and never looks at c.damage, c.flooded or c.access, which the sim's portNodes() does. The number of planes and ships drawn is worked out afresh each frame from the visitors and loads of the last round, so when it falls the last one is simply not drawn any more, wherever it is.",
+    "fix": "Skip an airport or seaport that is damaged, flooded or without access for new arrivals only: remember per port and slot whether that slot's round began while it was wanted, and let a round that has begun run out. That needs a little state in ports.ts; after a load or a jump of the clock, fall back to today's rule."
+   },
+   {
+    "title": "Ferries tied up for a storm jump out to sea and sail in it when the player builds anything that moves the ground, anywhere on the map",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/waterLife.ts:215"
+    ],
+    "player": "In a storm, when all boats lie in port, laying one street on a slope on the far side of the map makes the ferry leap 84 m from its pier in one frame and sail on through the storm to the other pier. In fair weather a boat that is running late jumps too (20.7 m).",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/streets-life/ferrybuild.ts seaside (and `ferrybuild.ts ferry`)",
+    "evidence": "\"still in port: storm, farthest a boat moved in one frame 0.00 m; now 376,1657 (speed 0.00, bed -1.5)\"; \"built a street of 48 m at 300,600 ($488, 223 m from any road) - a boat was at 376,1657 and moved 84.2 m in one frame\"; \"the next 2.5 s: storm … now 437,1563 (speed 1.00, bed -1.4)\"; \"and then: storm … now 471,1511 (speed 0.00 …)\". An ordinary frame moves a boat at most 0.21 m.",
+    "cause": "refreshLines() keys each ferry line by, among others, the world's terrainVersion, which rises with any earthworks anywhere, and a line with a new key gets a new GiveWay(). That object holds how far behind its timetable each boat is and that it is lying in port, so all of it is forgotten and the boat is drawn where a timetable without storms would have it.",
+    "fix": "Keep the line's GiveWay when its stops and path are the same as before and only the terrain version differs (compare the path's points), or key by the ground under the line only. A path that truly changed still needs a new one."
+   }
+  ],
+  "covered": "Run without a screen on real saves (rail fixture, Ashton, Town20k, the scenarios), always with the real sim behind the page: cars, buses, trams, trains and service vehicles before and after roads were split, bulldozed, upgraded, made one-way, given a roundabout and undone. Before any change there are no collisions (0 to 0.02 pairs a sample), no NaN places and no vehicle off the road. Bulldozing keeps collisions near 0. A day of trains and trams shows only the change of ends at a terminus, and new bus stops make none of them leap. Level-crossing arms were read, with nothing wrong found. Boats, ducks and swimmers were checked against the ground on river, lakes, coast, islands, highlands and desert maps, and sails against bridge decks. Ferries in ordinary running and in storms are sound (at most 0.21 m a frame). Seaport and airport rounds were followed over five days. Units' parking, drills, patrols, flights and sea loops were followed over two days at each graphics level. Walkers on roads without a pavement: no walking trip used one in the 14 saves tried; in a town built round a city highway 2 of 96 sampled trips did, but nobody was seen walking along it. Small things seen and not reported as faults: a few ducks on ponds near a river stand up to 0.9 m into the bank (172 of 1601 sampled, afloat2.ts); bin lorries stuck in queues are put back on the sim's place, 96 to 221 m in one frame, 6 to 10 times a day (service.ts; the fallback is deliberate in the code); a boulevard made an avenue has a few cars in each other for about 40 ticks; one patrol vehicle in ten tries changed its route by 80 m when a street was built off its way (unitroad.ts).",
+  "notCovered": "No useful pictures: the browser queue was too long, so the only screenshots taken show the scenario's opening card, and every find rests on positions read from the game's own renderers without a screen. The unit leaps were measured on unitPoses with a made-up roster on the test town, not on units trained in play. Festival crowds, match-day crowds and beach scenes were not probed after the city changes under them. Walkers after a road is split under them were only read in the code (they vanish when their road's id is gone), not measured. Battles as drawn, visiting disasters and vehicles in a shared room were not tried."
+ }
+}

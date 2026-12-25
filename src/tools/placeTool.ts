@@ -1,15 +1,19 @@
+import { LANDS_WEEK } from '../data/challenges';
 import { CIVIC, type CivicCategory, type CivicDef } from '../data/civic';
 import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { roadEndPose, roadsidePose } from '../sim/world/civic';
+import { backsOnWater, deadEnds, roadEndPose, roadsidePose } from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 import { zooOffers, zooSnap } from './zooPlace';
 import { openMap } from '../ui/onMap';
+
+/** How near a road's end the pointer is for a river pump to go on past it, into the water there (m along the road). */
+const END_REACH = 40;
 
 /**
  * What a groundwater pump would give where it stands, or where a pier's boats would go, for the hint: "" for a
@@ -22,6 +26,7 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
     const opens = res.info?.opens as 'here' | 'there' | undefined;
     if (opens === 'here') return ' · boats will join this road to the highway: homes can grow here';
     if (opens === 'there') return ' · boats will join the roads across the water to the highway';
+    if (res.info?.far) return ' · too far for a ferry from the other piers: build one on the way first';
     if (joins && cutOff) return ' · no pier on this water has a road to the highway yet';
     return joins
       ? ' · on the same water as another pier'
@@ -354,7 +359,39 @@ export class PlaceTool implements Tool {
     const left = { x: t.z, z: -t.x };
     const side: 1 | -1 = (p.x - hit.x) * left.x + (p.z - hit.z) * left.z >= 0 ? 1 : -1;
     const s = Math.max(def.w / 2, Math.min(curve.length - def.w / 2, hit.s));
-    this.pose = roadsidePose(net, hit.seg, curve.length > def.w ? s : hit.s, side, def.d);
+    const beside = (at: 1 | -1) => roadsidePose(net, hit.seg, curve.length > def.w ? s : hit.s, at, def.d);
+    this.pose =
+      (def.bank && !this.oldBanks && this.bankPose(hit, def.d, [beside(side), beside(-side as 1 | -1)])) ||
+      beside(side);
+  }
+
+  /**
+   * A weekly challenge from before week 56 still wants all of a river pump on dry land (`checkPlacement`), as its
+   * runs were played: turned to the water there, it could not be built beside a street along the shore at all.
+   */
+  private get oldBanks(): boolean {
+    const sc = this.game.world.stats.scenario;
+    return sc?.status === 'playing' && (sc.challenge?.week ?? LANDS_WEEK) < LANDS_WEEK;
+  }
+
+  /**
+   * The river pump and the sewage outflow go in with their backs in the water, the only way round they work: of the
+   * two sides of the road, or straight on where it ends at the shore, whichever has the water (the side the pointer is
+   * on first). Null if none has.
+   */
+  private bankPose(
+    hit: { seg: number; s: number },
+    deep: number,
+    sides: NonNullable<PlaceTool['pose']>[],
+  ): PlaceTool['pose'] {
+    const { net } = this.game.world;
+    const past = (end: 0 | 1) => (end ? net.curve(hit.seg).length - hit.s : hit.s);
+    const ends = deadEnds(net, hit.seg, deep)
+      .filter((e) => past(e.end) < END_REACH)
+      .map((e) => e.pose);
+    const wet = (at: NonNullable<PlaceTool['pose']>) =>
+      backsOnWater((x, z) => this.game.world.heightAt(x, z), { ...at, def: this.def });
+    return [...sides, ...ends].find(wet) ?? null;
   }
 
   /**

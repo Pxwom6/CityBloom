@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KEEP_BATTLES, KEEP_REPLAYS, battlesToDrop, type BattleRecord } from '../../src/client/battles';
+import { TOWN } from '../../src/data/battle';
+import { townKey, townTarget } from '../../src/sim/ai/town';
 
 /**
  * M39 step 7's review: what a browser keeps of battles. The city's own battles and the region's replays
@@ -69,6 +71,39 @@ describe('which battles a browser lets go', () => {
     const out = battlesToDrop([...many, shown], 'Faytown');
     expect(out.records.map((r) => r.id)).toEqual(['def-0']);
     expect(out.towns).toEqual([]);
+  });
+
+  /** The town of a computer neighbour of this many residents, in a city whose seed holds a bar. */
+  const town = (population: number, neighbour = 3) =>
+    townKey({
+      citySeed: 'a|b',
+      neighbour,
+      name: 'Calhaven',
+      kind: 'resort',
+      personality: 'honourable',
+      population,
+    });
+
+  it('a neighbour’s town is the same one while its residents come and go', () => {
+    expect(town(7_490)).toBe(town(7_473));
+    expect(town(7_490)).toBe(town(6_510));
+    expect(town(7_490)).not.toBe(town(3_000));
+    expect(town(20_000)).toBe(town(9_000));
+    const spec = { citySeed: 's', neighbour: 1, name: '', kind: 'suburb', personality: 'cautious' } as const;
+    expect(townTarget({ ...spec, population: 7_600 })).toBe(TOWN.cap);
+    expect(townTarget({ ...spec, population: 7_600, cap: TOWN.testCap })).toBe(TOWN.testCap);
+    expect(townTarget({ ...spec, population: 300 })).toBe(800);
+  });
+
+  it('a town its neighbour has outgrown goes with the last battle that shows it; its town of now stays', () => {
+    const raid = (n: number, key: string) => rec(`exp-${n}`, n, { townKey: key });
+    const kept = Array.from({ length: KEEP_BATTLES }, (_, k) => own(10 + k));
+    const before = [raid(0, town(2_000)), raid(1, town(3_000, 4)), raid(2, town(3_000))];
+    // Neighbour 3 has grown since its first battle; neighbour 4's only one was in the town it still has.
+    expect(battlesToDrop([...before, ...kept], 'Faytown').towns).toEqual([town(2_000)]);
+    // Still shown in a battle that stays: kept.
+    const again = raid(100, town(2_000));
+    expect(battlesToDrop([...before, ...kept, again], 'Faytown').towns).not.toContain(town(2_000));
   });
 
   it('leaves alone battles still being sent to the region', () => {

@@ -72,7 +72,10 @@ describe('one-way roads (M19)', () => {
   it('keep their direction when split by a crossing road, and through save and load', () => {
     const { sim, link, c } = town('ow3');
     sim.dispatch({ type: 'setOneWay', seg: link, dir: -1 });
-    // A street across the middle of the link splits it.
+    // A street across the middle of the link splits it, once the city buildings along there are out of its way.
+    for (const b of [...sim.state.civics.values()])
+      if (Math.abs(b.x - c.x - 290) < 30 && Math.abs(b.z - c.z) < 60)
+        sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: b.id } });
     road(
       sim,
       [

@@ -218,4 +218,47 @@ describe('the game’s own page', () => {
     vi.stubGlobal('sessionStorage', store());
     expect(await roomPlace('7KQ2MX')).toBeNull();
   });
+
+  it('a duplicated tab is another player, and a reload is the same one, however late the old page lets go', async () => {
+    const store = (from?: Map<string, string>) => {
+      const m = new Map(from);
+      return {
+        m,
+        get length() {
+          return m.size;
+        },
+        key: (i: number) => [...m.keys()][i] ?? null,
+        getItem: (k: string) => m.get(k) ?? null,
+        setItem: (k: string, v: string) => void m.set(k, v),
+        removeItem: (k: string) => void m.delete(k),
+      };
+    };
+    /** The browser's locks: whoever has a name has it until its page is gone. */
+    const held = new Map<string, () => void>();
+    const locks = {
+      request: async (name: string, _o: object, cb: (l: object | null) => Promise<void> | undefined) => {
+        if (held.has(name)) return cb(null);
+        held.set(name, () => held.delete(name));
+        return cb({ name });
+      },
+    };
+    vi.stubGlobal('localStorage', store());
+    vi.stubGlobal('navigator', { locks });
+    const first = store();
+    vi.stubGlobal('sessionStorage', first);
+    const one = await import('../src/client/profile');
+    one.keepRoomPlace('7KQ2MX', 3, 'secret', false);
+    await settle();
+    // Duplicate tab: a page of its own, which starts with a copy of the first one's session storage.
+    vi.resetModules();
+    vi.stubGlobal('sessionStorage', store(first.m));
+    const two = await import('../src/client/profile');
+    expect(await two.roomPlace('7KQ2MX')).toBeNull();
+    // The first tab reloads: its new page asks before the old one is quite gone.
+    vi.resetModules();
+    vi.stubGlobal('sessionStorage', first);
+    const reload = await import('../src/client/profile');
+    setTimeout(() => held.get('citybloom.place.room.7KQ2MX.3')!(), 400);
+    expect(await reload.roomPlace('7KQ2MX')).toEqual({ id: 3, secret: 'secret' });
+  }, 15_000);
 });

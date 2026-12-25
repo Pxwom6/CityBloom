@@ -48,7 +48,7 @@ export function speaksOfAhead(cmd: Command): boolean {
   if (cmd.type === 'zone' && cmd.area.kind === 'segment') ids.push(cmd.area.id);
   if (cmd.type === 'roundabout' || cmd.type === 'removeRoundabout') ids.push(cmd.node);
   if (cmd.type === 'moveBuilding') ids.push(cmd.id);
-  if (cmd.type === 'setLook' || cmd.type === 'addModule') ids.push(cmd.civic);
+  if (cmd.type === 'setLook' || cmd.type === 'addModule' || cmd.type === 'zooPen') ids.push(cmd.civic);
   if ('district' in cmd && typeof cmd.district === 'number') ids.push(cmd.district);
   return ids.some((id) => id !== undefined && id >= STAND_IN);
 }

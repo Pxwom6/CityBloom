@@ -227,9 +227,9 @@ export interface MilitaryDetails {
   staffed: number;
   power: number;
   powered: number;
-  /** Units it keeps at most, and those based here now. */
+  /** Units it keeps at most, and those based here now (`away`: out with a force). */
   holds: number;
-  units: { id: number; kind: UnitKind; hp: number }[];
+  units: { id: number; kind: UnitKind; hp: number; away?: true }[];
   /** Training here, oldest (in progress) first: hours done of `hours`, gained an hour now. */
   training: { id: number; kind: UnitKind; done: number; hours: number; rate: number }[];
   /** What it can train, each with its price now (money, and materials bought in) or why not. */
@@ -327,7 +327,10 @@ export interface BuildingDetails {
   base: number;
   factors: Factor[];
   distress: number;
-  abandonAt: number;
+  /** Hours until its people are gone, or null for a building that is well (or getting over it). */
+  leaving: number | null;
+  /** An abandoned building: the hours until people move back (null: nobody will), or that it's too late for it. */
+  empty: { back: number | null; tooLate: boolean } | null;
   isResidential: boolean;
   connected: boolean;
   /** On roads only a ferry joins to the highway (City Life). */
@@ -342,6 +345,8 @@ export interface BuildingDetails {
   coverage: { fire: number; police: number; health: number; education: number; park: number };
   crime: number;
   fire: number;
+  /** Is a fire engine there, or on its way? */
+  engine: boolean;
   /** Residents: sick now, share of them in care, average education (0..3); air pollution here. */
   sick: number;
   treated: number;

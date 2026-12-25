@@ -63,6 +63,12 @@ export interface Origin {
   shoppers: number;
 }
 
+/** What a round works out for a home and for a business: all of it is cleared as one begins. */
+export type RoundFigures = Pick<
+  Building,
+  'pop' | 'seekers' | 'employed' | 'commute' | 'shop' | 'toRegion' | 'fromRegion'
+>;
+
 /**
  * Nearest-first matching of workers to jobs and shoppers to shops over the road graph, and the
  * resulting traffic: from each origin (a junction homes attach to, in turn), a Dijkstra over
@@ -83,8 +89,8 @@ export class MatchRound {
   private readonly jobsAt = new Map<number, Slot[]>();
   private readonly shopsAt = new Map<number, Slot[]>();
   private readonly origins = new Map<number, Origin>();
-  /** What each business had when the round began, before its places were cleared (for the page: `Sim.staffed`). */
-  readonly before = new Map<number, Pick<Building, 'pop' | 'shop'>>();
+  /** What each home and business had when the round began, before it was cleared (`Sim.figures`). */
+  readonly before = new Map<number, RoundFigures>();
   private readonly order: number[];
   private readonly startAt: number;
   private readonly customers = new Map<number, number>();
@@ -118,6 +124,10 @@ export class MatchRound {
     for (const b of s.buildings.values()) {
       if (b.state !== BState.Active) continue;
       const att = attachmentOf(sim, g, b);
+      if (b.pop > 0) {
+        const { pop, seekers, employed, commute, shop, toRegion, fromRegion } = b;
+        this.before.set(b.id, { pop, seekers, employed, commute, shop, toRegion, fromRegion });
+      }
       if (b.zone === ZONE_R) {
         b.employed = 0;
         b.commute = 0;
@@ -133,7 +143,6 @@ export class MatchRound {
         o.workers += workers;
         o.shoppers += shoppers;
       } else if (b.zone === ZONE_C || b.zone === ZONE_I) {
-        if (b.pop > 0) this.before.set(b.id, { pop: b.pop, shop: b.shop });
         b.pop = 0;
         b.fromRegion = 0;
         if (b.zone === ZONE_C) b.shop = 0;

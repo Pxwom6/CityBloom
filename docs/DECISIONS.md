@@ -709,7 +709,7 @@ The owner's review of PRs #17–#21 before merging phase 4 (F1–F14).
   2 s when it stands still, at once at 100 events or 256 KB. A pending timer keeps the Durable Object
   awake until then, and the room's record holds sequence numbers reserved 256 at a time, so events
   lost with an evicted object never have their numbers reused and anyone who saw them catches up
-  from a snapshot. Commands have their own limit (8 a second, burst 40; over it they're refused with
+  from a snapshot. Commands have their own limit (8 a second, burst 40, now 10 and 50; over it they're refused with
   "Slow down a little", never dropped), as do speed, rules and admin (2 a second), and those write
   only when something changed. Regions take bursts of reports but write at a measured pace: offers,
   deals, contributions and new cities promptly through a per-city allowance (put together, never
@@ -3784,3 +3784,251 @@ All of it, with the measurements, is in `docs/plans/net-smooth.md`. The ones tha
 - *A late machine doesn't keep the time*, host or not, while there is a level one in front.
 - *A game that fell behind runs quicker until it is level*, and goes straight to the tick of anything a player did.
 - *A page back from a pocket gives a dead line four seconds*, not twenty: its player is looking at it.
+
+## The bug swarm (December 2026)
+
+Each fault is in `docs/plans/swarm-finds/`.
+
+**Shores, ships and undo**
+
+- *A river pump and an outflow stand with their backs to the water*, and the tool turns them that way by itself: one could
+  be put with its wheel over a paddock and the road between it and the river. A pier or a marina needs water where its boats
+  tie up, and a street that stops at the shore may carry on as one. Challenges before week 56 keep the old rule.
+- *A pier keeps the height it was built at*, whatever is built beside it, and a flood closes it when the water reaches its
+  deck, not before.
+- *Ships keep to deep water*: a seaport needs a way out to the edge of the map, and its ships are drawn along it.
+- *Undo is refused where taking the change back would leave something hanging*: a road without its corner, a stop without
+  its road, homes standing in a wider road. Snow that has fallen or been ploughed since is no reason to refuse.
+- *A building stays on its road when the road is made narrower*: its path is a little longer, that's all.
+
+**Building roads**
+
+- *Roads and railways are refused through civic buildings, judged by the road's own strip, and a deck may pass over
+  one it clears by 2 m*: the road tool was the one builder that didn't look. Heights are those of the game's own
+  models, 40 m where none is on record. Roads that already run through one stay.
+- *Earth beside the water is cut only as far as every road there stays dry*: a dry height sample lowered beside a wet
+  one drew the shore in under the road and made it a bridge. Pads for civic buildings follow the same rule, and roads
+  already built as decks this way stay as they are.
+- *A new road's preview lays its earthworks for a moment*, as an upgrade's does: it is the only way to name exactly
+  the lots the slopes will take.
+- *An upgrade follows the road tool's rules and costs the bridge price over water*: no dirt over water or on a
+  viaduct, no wide road on a level crossing, none too wide for the roundabout it meets. "The difference between the
+  two road types" is now true on bridges too, and roads that are so already stay.
+- *A road under a flyover may be widened where 6 m of headroom is left at the edges of both roads*: that is the build
+  clearance of 7.5 m less what the deck comes down by across a wider road. A road made no wider isn't asked for room.
+- *No roundabout on a bridge or out over the water, and no civic building on a ring*: a ring lies on the ground and
+  belongs to its junction, not to a road, so neither check had seen it.
+- *A bridge pier moves up to 10 m to keep off the road below, or is left out*: 10 m is short of the next pier's own
+  range. Piers over water keep their 24 m, which the ferries rely on.
+- *All of these but the preview and the piers keep out of weekly challenges before week 56*: recorded runs may hold
+  such roads, and pages replay them.
+
+**War with neighbours**
+
+- *A non-aggression pact, a defensive pact and an alliance stop raids and forces already on the road*: a ceasefire and
+  a peace already did, and a raid landing an hour after the signing read as the neighbour breaking its word.
+- *A computer neighbour gives money or land only to stop a war, to win back a quarter it lost or for its freedom*: at
+  peace it paid for nothing, and each signed treaty made it fonder, so its money was there for the asking; the answer
+  says why it refused.
+- *A money term in the treaty builder starts as the city's to pay when the city is at peace*: that is the only way
+  round a neighbour will sign it.
+- *Units in a home battle can't be sent away till it ends*: the battle's picture of the city is fixed when it starts,
+  so one that left fought in two places and could never be lost; selling a unit was already refused then.
+- *A unit away with a force can't be stood down, and a force with nobody left in it goes on the next tick*: an empty
+  force still marched and raided. It goes on the tick and not at the bulldozing, so an undo made at once finds it
+  still marching.
+- *A treaty names each district once*: one listed twice was paid for twice and occupied once.
+- *Offers still waiting are dropped when the enemy capitulates*: they were made for a war going on, and the winner's
+  own terms stand in their place.
+- *The blackout tower asks again as it fires whether it may, and keeps its charge if not*: a treaty signed in its
+  charging hour should hold, and the player should not lose the charge for keeping it.
+- *An enemy's trade deals stop while the city is fighting it, and are not ended*: a stake there thaws in the same way,
+  and a ceasefire or peace starts them again without signing them anew. A war declared but not yet begun still trades.
+- *None of these war rules is kept out of the weekly challenge*: a challenge city never has war on, so none of them
+  can change a run.
+- *A loan's months left are counted from what is still owed*: a frozen loan isn't paid, so counting from the day it
+  was made reached nought too soon.
+- *A battle report says what was damaged, not what is under repair*: the report is a record of the day, and the
+  buildings are mended or gone long before it is read again.
+- *The recovery after a war is told in calendar months*: the date on screen moves on a month for every game day.
+- *A computer neighbour's town is grown to the nearest thousand residents*: its population changes a little every
+  month, so to the head each raid grew a new town and kept every copy; a town it has outgrown goes with the last
+  battle that shows it.
+
+**Rooms**
+
+- *What stood in the city when the room opened is the host's*: nobody is on record as having built it, and it was the
+  host's city; homes, shops and works that grew stay nobody's.
+- *A district isn't "built" by anyone*: its number is also some road's or building's, so `builtBy` no longer lists
+  districts, and dissolving one goes with Policies (undo still takes back one just made).
+- *"Bulldoze others' work" covers moving, cutting back to a cheaper road, turning one-way, taking up tram track or a
+  roundabout, and setting off disasters*: each takes away what somebody else made; widening a road is building.
+- *Deals with neighbours go with the city's money*: they are signed for nothing and paid month by month, so the
+  spending limit never sees them.
+- *The city's name, elections, random disasters and weather go with Policies*: they are settings of the whole city,
+  and a guest without Policies could change them.
+- *A brush stroke that moves where a district's own policies or colours hold needs Policies; a plain district is
+  anybody's to paint*: otherwise a guest could move a policy they may not set.
+- *Nothing is ordered in a room until its first city is in*: the city says which event comes first; what the host
+  allows meanwhile is ordered straight after it, and a host gone for 20 seconds with the city half up ends the wait.
+- *A page queues its commands at the room's pace (now 10 a second, burst 50; was 8 and 40, the line in M33's F8
+  calls)*: a brush asks for thirty a second, and holding strokes back for a moment beats refusing them and leaving
+  gaps.
+- *A tab takes up the place it remembers only if no other tab holds it*: a duplicated tab starts with a copy of the
+  first one's memory; a reload waits up to 3 seconds for the page before it to let go, and where a browser has no
+  locks the newest tab has the place and the older one stops.
+- *A player the city waits for who says nothing for ten seconds while it runs is waited for no longer*: a sleeping
+  computer's connection can stay open for minutes; it is looked at only as others speak, so an empty online room still
+  sleeps, and pages held up say so every 2 seconds.
+- *A room asks for a fresh copy again once an ask is 8 seconds old and unanswered*: clearing it as its player left
+  would have left those waiting for it with nothing.
+- *The spending limit stops at a billion dollars*: more than that means "no limit" in practice, and the box shows what
+  the room took.
+
+**The weekly board, reports and submissions**
+
+- *A run that doesn't open, or that the game can't play through, counts as one that didn't replay*: the board's
+  honesty rests on pages answering for every run they're given. Only a failed request, a worker that won't start, a
+  browser with no DecompressionStream or a machine out of memory says nothing.
+- *A page opens at most 16 MB of a run and gives its replay five minutes*: a balance mayor's run packs to under a
+  kilobyte. One that takes too long gets no verdict (an honest run on a slow phone would look the same) and that
+  browser leaves it alone; it counts towards the one or two runs checked a visit, so a visit's cost is bounded.
+- *A replay settles the city where the player saved instead of making the save*: `Sim.settle()` is all that a save
+  does to the city, so the hashes are the same and no cap on saves is needed.
+- *A full week makes room in this order: dropped, removed by the owner, then the lowest on the board*: a removed entry
+  is also what keeps its player from posting the same again, so it goes after the dropped ones.
+- *A score the owner removes stays off for the week, whatever the player posts next*, until Put back; a dropped one
+  may be posted again, to be checked afresh. (A new browser id still gets round it, as noted under M44.).
+- *An entry's number is the time it came in, or one past the highest there*, and a player's better score takes a new
+  one: pages remember what they checked by number. The live table can't be given AUTOINCREMENT, and a counter would
+  cost a row a post.
+- *Who has judged a run is kept with the board as four hex digits of a salted hash each* (kv rows `judges:<id>` and
+  `salt:<week>`, deleted with their week; this replaces M44's 'in memory'): the object is put away within a minute or
+  two. In kv because a new table wouldn't appear in the live store (`LazyTables` makes tables only when the first is
+  missing), and four digits because they can't be turned back into an address.
+- *Pages check the top runs they haven't checked themselves, ticked or not*, as M44 meant; the board writes nothing
+  for a verdict that changes nothing once two homes have agreed, so visitors don't use up the 5,000 rows a day.
+- *Watching a run is as strict as checking it*: a run holding a command no player could give isn't played, and the
+  board hears that it didn't replay.
+- *A week's challenge can't be pinned or unpinned once it has a score on the board*: the runs in were played on the
+  challenge as it was. Pinning the same one again is no change and is taken; next week's can be pinned at any time.
+- *A written report always opens its entry again*: they share one entry, but each is something new to read. Errors and
+  desyncs keep the rule of the newer build.
+- *The desks' per-address limits count an IPv6 address by its first 56 bits* (`homeOf` in `relay/limits.ts`): /56 is
+  what a provider commonly gives a home, and stopping at /64 would count such a home up to 256 times. Neighbours given
+  less (phones on some networks) share the count, as homes behind one IPv4 address already do.
+- *A report's build date is left out if it is more than a day after the desk's own clock*: a build's date is its
+  commit's, and the report still counts.
+
+**Regions of friends and the quick match**
+
+- *A city's deals with a town end when a friend's city takes its place, and the player is told*: the friend agreed to
+  none of them, and used to be billed for them.
+- *The page says so with the region's news (`RegionUpdate.endDeals`, always set by `regionUpdateFor`), and an update
+  without it passes the deals on as before*: the cross-browser script's town has such a deal in its seventh month, and
+  its kept hashes (`m36-war.json`) must not move. If that golden is ever rewritten for another reason, the field can
+  go.
+- *A city given a new place in a region gives last region's friends' places back to the towns from its seed
+  (`RegionUpdate.fresh`)*: places are numbers within one region, so last night's friend 2 is not tonight's; the link
+  knows from the welcome whether the place is a new one, so nothing new is saved.
+- *A place held by a friend who isn't in the region's list is free when somebody needs one*: it mends cities saved
+  with an earlier region's friends still in their places.
+- *A city offers its friends what its own plants and pumps leave over, with towns' deals taken out*: counting a deal
+  against the offer it was signed for cut every deal down to a sixth, and what a city only buys in isn't its to sell
+  on.
+- *A report says what went through each friend's deal last hour (`went`), beside `deals` and not in it*: both cities
+  then count the same amount, and a figure that changes hourly mustn't make the room write its record at once (free
+  plan, F8).
+- *What each friend is offered is worked out by the page that reads the report (`offersTo`)*: no friend is offered
+  what another has already, and the room needs no new message or protocol version.
+- *A deal signed by the side that sends is for what it sent last hour*: the buyer pays for what comes, an hour behind,
+  and the deal stands at nothing while the seller has none to send.
+- *A deal a friend signed can be ended by the other city only once it has left the region*: in the region it is the
+  friend's to end, and out of it nobody else could.
+- *Whatever a city had with a neighbour that goes ends with it, raids and strikes too, war declared or not*: they used
+  to run on against the friend who took its place.
+- *Only a player who left is dropped from a rematch (`MatchPlayer.left`), not one who is `out` of the round*: a player
+  who sat out was promised the next round, and a blink at the bell isn't leaving.
+- *With nobody there to take it, the host's part goes to the first to come, and when the host went is written down*: a
+  match could wait for ever for a host who had gone, also after the room had slept.
+- *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again
+  and again.
+
+**Roads joining what they cross**
+
+- *A long or free-hand road is never cut within 12 m of a crossing*: a cut there hid the crossing from both pieces, or
+  left a stub too short to build and the whole road was refused. A free-hand joint moves onto the crossing instead.
+- *A joint between two pieces of one road is no junction*: a road passes over a long highway there as anywhere else,
+  and rails may cross a road at one. Rails and roads still never meet at a real junction.
+- *Bridges and upgrades have the same 2 % slack on their steepest climb*: a boulevard, a highway or a railway bridge
+  climbs at just its limit, and rounding refused it on flat banks.
+- *Nothing joins a bridge or a viaduct up on its deck, only where it is back on the ground*: the piece on land
+  dropped, and the junction had a step of up to 5 m.
+- *Two roads between the same two junctions must stand clear of each other in the middle*, rails and ramps aside: a
+  short road is all ends, and near its ends nothing was asked.
+- *A railway crosses another at 25 degrees or less*, as it branches off one; any steeper and the player is told so.
+- *All of these keep out of weekly challenges before week 56*.
+
+**Buses, trams, trains and ferries**
+
+- *A stop with no way back to the depot is left out, and the rest of the line runs*: one side street made one-way
+  ended the whole town's buses. The cards say why.
+- *A depot left with a single stop gives it to the next soonest depot that has any*: with one stop it runs nothing,
+  and only took the stop off a line that ran. Depots with two stops or more keep what is theirs.
+- *Buses and trams go round the block rather than back up a one-way street*; service vehicles still back up to a door
+  behind them, as crews do.
+- *Nothing calls at a stop, a station or a siding on a closed road or track until it is mended*, and the line runs
+  without it.
+- *People walk to a stop or a pier only along roads its own street is joined to*: within a straight line they walked
+  over the sea.
+- *A line of three piers or more never runs less often than a boat between its two nearest would*: a third pier is
+  meant to help.
+- *A stop slides along its road to stand clear of side streets, level crossings and roundabouts*, when it is placed
+  and when the roads change.
+- *A station stands level with its rails*: at the foot of a viaduct it is refused, with the reason.
+- *What changes where lines go keeps out of weekly challenges before week 56*.
+
+**Undo and redo**
+
+- *A redo writes down afresh what it takes away and what it paid*: the first time's copy brought a finished stadium
+  back at its groundworks, and could be turned into money.
+- *Redo needs the money, undo doesn't*: doing a thing again is doing it; a mistake can be put right in a city in debt.
+- *In a shared city, undo and redo look at the ground first and say so when a friend has built there since*, and leave
+  a district alone that a friend has made or painted since.
+- *A district isn't in the list of who built what*: its numbers are its own, and it took a road's place there.
+- *A stroke that changes a thing and then takes it away is undone as if it had only taken it away*.
+- *Zoning may be done again over a home that has grown on it since*: the lot has the zone it would get.
+
+**Homes and shops**
+
+- *The inspector's hours come from the rules the town empties and fills by, in one place that the advisors read too*:
+  a promise that people are coming back is made only where they will be in time.
+- *"The town will shrink without services" counts only homes that those services would save*: joined to the highway,
+  and well enough otherwise.
+- *While people are matched to work again (three game minutes in every 120), the page is shown the figures from
+  before*: nobody lost a job. The town itself reckons as it did.
+- *The advisor counts the fires engines are on their way to, and the rest as waiting*.
+
+**Saves, the map editor and the menus**
+
+- *Watching a battle or a run saves to the autosave, never over a save made by hand*, and "Back to my city" opens
+  that.
+- *The weekly challenge's own slot is never offered for a save by hand*; a city already there is moved to a slot of
+  its own.
+- *A finished challenge's score can be posted until its week is over*: from the goals, and from the challenge screen.
+- *What an imported save says of itself is put right as it is kept, and again as it is listed*; one from a newer
+  version isn't kept, and the words say to reload the page.
+- *A timelapse shows the life the city has had*: frames from later than the city is now are left out, and replaced as
+  it passes those months again.
+- *The map editor keeps a draft within five seconds of the first change it lacks*, not five seconds after the last;
+  undo, redo, the entries and the climate count as changes and as steps.
+
+**The road tool**
+
+- *The pen goes on as a road is sent, alone or with friends*, and the answer touches only what is its own; a road
+  refused after it stood there says so in a toast and the pen goes back, unless the player has gone on.
+- *A free-hand road let go past a street joins it, and what was drawn past it makes way*, at its start too.
+- *The tool in hand hears where the mouse is whenever the map moves under it*: the click builds what the ghost shows.
+- *A curve's bend snaps to the angles and the grid the line showed, never to roads near it*.
+- *The pen is lifted when the road it stands on goes, whoever took it*.
+- *Roads snap only to roads, and railways to railways*.

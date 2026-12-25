@@ -129,12 +129,16 @@ describe('a war’s score on its card', () => {
 });
 
 describe('who pays a money term when it is added', () => {
-  it('the other side, unless the city offers peace in a war it is losing', () => {
+  it('the other side, unless the city offers peace in a war it is losing, or is at peace', () => {
     expect(termPayer('offer', -24)).toBe('us');
     expect(termPayer('offer', 12)).toBe('them');
     expect(termPayer('offer', undefined)).toBe('them');
     expect(termPayer('propose', -40)).toBe('them');
     expect(termPayer('impose', -5)).toBe('them');
+    // At peace a neighbour pays only for what it gets back: the sum is the city's to offer.
+    expect(termPayer('propose', undefined)).toBe('us');
+    expect(termPayer('counter', undefined)).toBe('us');
+    expect(termPayer('propose', undefined, true)).toBe('them');
   });
 });
 

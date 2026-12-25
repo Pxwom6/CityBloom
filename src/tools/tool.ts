@@ -48,7 +48,8 @@ export interface Tool {
   pointerUp(p: ToolPointer): void;
   /**
    * A second finger came down (PR #14 review): the press is a pinch, so a click it was waiting to
-   * make is dropped, and anything it began. The first finger's release still arrives.
+   * make is dropped, and anything it began. The first finger's release still arrives. Or the browser took
+   * the touch away, and nothing more of it comes.
    */
   pointerCancel?(): void;
   /**

@@ -5,6 +5,7 @@
  */
 import type { Command } from './commands';
 import { CIVIC } from '../data/civic';
+import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { formatInt } from './dmath';
 
 export type Permission =
@@ -20,13 +21,17 @@ export const PERMISSIONS: readonly { id: Permission; label: string; blurb: strin
   {
     id: 'bulldoze',
     label: 'Bulldoze others’ work',
-    blurb: 'roads, buildings, stops and beaches someone else laid',
+    blurb: 'take down, move or cut back what someone else laid, and set off disasters',
   },
-  { id: 'money', label: 'Taxes, budget and loans', blurb: 'tax rates, department funding, loans' },
+  {
+    id: 'money',
+    label: 'Taxes, budget and loans',
+    blurb: 'tax rates, department funding, loans, deals with the neighbours',
+  },
   {
     id: 'policies',
     label: 'Policies',
-    blurb: 'city and district policies, paints, election promises, festivals',
+    blurb: 'policies, paints, decorations, festivals, elections, the city’s name and weather',
   },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
   { id: 'spend', label: 'Spend above the limit', blurb: 'anything costing more than the limit at once' },
@@ -83,6 +88,8 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   setFunding: 'money',
   takeLoan: 'money',
   repayLoan: 'money',
+  // (Signed for nothing and paid month by month, so the spending limit never sees a deal.)
+  setDeal: 'money',
   issueBond: 'money',
   sendForce: 'war',
   helpSend: 'war',
@@ -135,6 +142,15 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   // The colours of the city or of a district (free) go with a district's other rules.
   setPaint: 'policies',
   setDress: 'policies',
+  // A district takes its policies and its colours with it (undo takes back one a guest has just made).
+  removeDistrict: 'policies',
+  // What the whole city goes by.
+  renameCity: 'policies',
+  setElections: 'policies',
+  setDisasters: 'policies',
+  setWeather: 'policies',
+  // A meteor does what a bulldozer does.
+  disaster: 'bulldoze',
 };
 
 const WORDS: Record<Permission, string> = {
@@ -156,6 +172,20 @@ const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   lightsOut: 'put the town’s lights out',
   setPaint: 'paint the city',
   setDress: 'dress up the city',
+  setDeal: 'make deals with the neighbours',
+  removeDistrict: 'dissolve a district',
+  renameCity: 'rename the city',
+  setElections: 'turn elections on or off',
+  setDisasters: 'turn disasters on or off',
+  setWeather: 'change the seasons or the weather',
+  disaster: 'set off disasters',
+  // What others built (`takes`).
+  moveBuilding: 'move what others built',
+  removeRoundabout: 'take up what others built',
+  setTram: 'take up what others built',
+  setOneWay: 'change which way others’ roads run',
+  upgradeRoad: 'cut back a road others built',
+  zooPen: 'change the animals others chose',
 };
 
 /**
@@ -220,27 +250,67 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   return null;
 }
 
+/** What the sim knows of a command and the room doesn't. */
+export interface Stakes {
+  /** Who is on record as having built this road, roundabout, building or stop. */
+  builder: (id: number) => number | undefined;
+  /** The road as it stands. */
+  road: (seg: number) => RoadTypeId | undefined;
+  /** Would this brush stroke change where a district's own policies or colours hold? */
+  movesRules: () => boolean;
+  cost: number;
+}
+
 /**
- * Why the sim turns this command away: the room's checks, plus whose work a bulldozer would take
- * and what the action costs.
+ * What somebody built that a command takes away, moves or cuts back: its id, or null. (Homes, shops and works are
+ * nobody's: they grew by themselves. Widening a road, or laying track on it, is building.)
+ */
+function takes(cmd: Command, road: Stakes['road']): number | null {
+  switch (cmd.type) {
+    case 'bulldoze':
+      return cmd.target.kind === 'building' ? null : cmd.target.id;
+    case 'moveBuilding':
+      return cmd.id;
+    case 'removeRoundabout':
+      return cmd.node;
+    case 'setOneWay':
+      return cmd.seg;
+    case 'setTram':
+      return cmd.on ? null : cmd.seg;
+    // Another animal in an enclosure takes away the one that was there.
+    case 'zooPen':
+      return cmd.animal ? cmd.civic : null;
+    case 'upgradeRoad': {
+      const was = road(cmd.seg);
+      return was && ROAD_TYPES[cmd.road].costPerMetre < ROAD_TYPES[was].costPerMetre ? cmd.seg : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Why the sim turns this command away: the room's checks, plus whose work it would take, whether it
+ * moves a district's own rules, and what it costs.
  */
 export function simRefusal(
   rules: SharedRules | null,
   player: number,
   cmd: Command,
-  builder: (id: number) => number | undefined,
-  cost: number,
+  stakes: Stakes,
 ): string | null {
   if (!rules || !player) return null;
   const r = roomRefusal(rules, player, cmd);
   if (r) return r;
-  // (Another animal in an enclosure takes away the one that was there.)
-  const undone =
-    cmd.type === 'bulldoze' ? cmd.target.id : cmd.type === 'zooPen' && cmd.animal ? cmd.civic : null;
-  if (undone !== null && !may(rules, player, 'bulldoze')) {
-    const by = builder(undone);
-    if (by !== undefined && by !== player) return `The host hasn't let you ${WORDS.bulldoze}`;
+  if (!may(rules, player, 'bulldoze')) {
+    // What nobody is on record as having built was there when the room opened: the host's.
+    const taken = takes(cmd, stakes.road);
+    if (taken !== null && stakes.builder(taken) !== player)
+      return `The host hasn't let you ${OWN_WORDS[cmd.type] ?? WORDS.bulldoze}`;
   }
+  if (cmd.type === 'paintDistrict' && !may(rules, player, 'policies') && stakes.movesRules())
+    return `The host hasn't let you change where a district’s own rules hold`;
+  const { cost } = stakes;
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))
     return `Spending over $${formatInt(rules.spendLimit)} at once needs the host's say-so`;
   return null;

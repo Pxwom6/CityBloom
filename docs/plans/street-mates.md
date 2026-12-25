@@ -1,7 +1,7 @@
 # Step Inside, step 3: with mates
 
 Friends who share a city see each other down in the street, wave, honk, race and play hide and seek. The brief is
-`step-inside.md`. **The protocol goes to 12** (11 is the new buildings' branch, which ships first).
+`step-inside.md`. **The protocol goes to 13** (11 is the new buildings, 12 the bug swarm's rules; both ship first).
 
 ## Rules it keeps
 
@@ -25,9 +25,9 @@ Friends who share a city see each other down in the street, wave, honk, race and
 
 A kind of car the page doesn't know is passed on and drawn as the plain hatchback, never refused: more kinds are coming.
 
-**Older pages, told plainly.** A shared city has always taken only its own version: a page on 11 hears "This city is on a
+**Older pages, told plainly.** A shared city has always taken only its own version: a page on 12 hears "This city is on a
 newer version of Citybloom: reload to update, then come back with the same code. New in it: meet your friends down in the
-street, race them and play hide and seek". A region still takes 5 to 12 and all of it goes on working for a page on 11. The
+street, race them and play hide and seek". A region still takes 5 to 13 and all of it goes on working for a page on 12. The
 first time a friend walks in its city that page hears, once, "Sam is walking about in your city. Reload Citybloom to see them
 there and go down to say hello: this page is from before that", and Sam hears "Ada is here too, but has to reload to see you".
 

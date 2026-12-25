@@ -244,6 +244,9 @@ export class ReportDesk extends LazyTables {
     const c = cleanReport(raw);
     if (!c.ok) return { ok: false, status: 400, why: c.why };
     const r = c.report;
+    // A build made after today tells nothing of when: left out, so an entry marked fixed is never waiting for
+    // a later one still.
+    if (r.env.built !== undefined && r.env.built > now + DAY_MS) delete r.env.built;
     const size = JSON.stringify(r).length;
     if (size > REPORT_CAPS.body) return { ok: false, status: 413, why: 'That report is too big' };
     const key = reportKey(r);
@@ -260,7 +263,10 @@ export class ReportDesk extends LazyTables {
     // An entry marked fixed reopens when it comes back from a build the fix didn't cover.
     let reopened = false;
     let status: GroupStatus = (old?.status as GroupStatus) ?? 'open';
-    if (old && status === 'fixed') {
+    if (r.kind === 'user') {
+      // Written reports share the one entry: each is something new to read, whatever was fixed before it.
+      status = 'open';
+    } else if (old && status === 'fixed') {
       // Newer: built after every build it had come from when it was fixed (from the build's commit
       // time); a page too old to say when it was built counts as newer only if it's a build not seen.
       const newer =

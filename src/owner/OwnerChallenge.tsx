@@ -158,7 +158,7 @@ export function OwnerChallenge(props: { api: OwnerApi; note: (t: string) => void
           <p class="muted">
             Edit the challenge below (its name, brief, map seed and preset, months, money, twist, goals and
             the extra), then pin it. It replaces the generator’s for everyone that week; checked as any
-            challenge is.
+            challenge is. Best done before the week begins: once it has scores its challenge can’t change.
           </p>
           <textarea
             class="owner-json"

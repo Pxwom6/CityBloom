@@ -199,7 +199,7 @@ export class MatchClient implements MatchSink {
     const players = this.info?.players ?? [];
     return (this.region?.cities ?? []).map((c) => {
       const p = players.find((x) => x.slot === c.slot);
-      return { slot: c.slot, name: c.name, online: c.online, ready: !!p?.ready, out: !!p?.out };
+      return { slot: c.slot, name: c.name, online: c.online, ready: !!p?.ready, out: !!p?.left };
     });
   }
 

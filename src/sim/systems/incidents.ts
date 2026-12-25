@@ -8,6 +8,7 @@ import { civicDef, civicOnline, civicVehicles } from '../world/civic';
 import { attachmentOf } from './commute';
 import { Dijkstra } from './graph';
 import { usualSicknessRate } from './health';
+import { lifeForbids } from './scenario';
 import { HEALTH } from '../../data/balance';
 import { POLICY_EFFECTS } from '../../data/policies';
 import {
@@ -173,12 +174,21 @@ export function crimeRisk(sim: Sim, b: Building): number {
   );
 }
 
+/** The burning buildings an engine is at, or on its way to. */
+export function engineAt(sim: Sim): Set<number> {
+  const at = new Set<number>();
+  for (const v of sim.state.vehicles.values()) if (v.kind === 'fire' && v.phase !== 'back') at.add(v.target);
+  return at;
+}
+
 /** Hourly: roll fires, crimes and emergencies; retry dispatch for fires and patients still waiting. */
 export function incidentsHour(sim: Sim): void {
   const s = sim.state;
   const rng = sim.rng.events;
+  // (An engine driving home answers no fire; to the challenges from before City Life it did.)
   const engines = new Set<number>();
-  for (const v of s.vehicles.values()) if (v.kind === 'fire') engines.add(v.target);
+  for (const v of s.vehicles.values())
+    if (v.kind === 'fire' && (v.phase !== 'back' || lifeForbids(sim))) engines.add(v.target);
   for (const id of s.burning) if (!engines.has(id)) dispatch(sim, 'fire', 'fire', id);
   if (!firstRules(sim)) for (const inc of waitingEmergencies(sim)) callAmbulance(sim, inc);
   for (const b of [...s.buildings.values()]) {

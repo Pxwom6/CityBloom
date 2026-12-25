@@ -10,6 +10,7 @@ export interface MatchCityLine {
   name: string;
   online: boolean;
   ready?: boolean;
+  /** Its player left for good. (One who only sat a round out is in the rematch.) */
   out?: boolean;
 }
 

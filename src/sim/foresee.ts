@@ -459,8 +459,9 @@ function partOf(city: Sim, piece: Sim, from: Near, cuts: Part['cuts'], stats: Ci
     for (const x of upserts) into.set(x.id, x);
   };
   const n = frame.net;
-  // (A new street's name comes of its number, which only the city gives out: until then it has none.)
-  const names = new Set([...now.net.segments.values()].map((s) => s.name));
+  // (A new street's name comes of its number, which only the city gives out: until then it has none. One that
+  // goes on from a street in the piece has that street's; the piece knows of no others.)
+  const names = new Set([...from.segments].map((id) => now.net.segments.get(id)?.name));
   const roads = n?.segments.map((s) => (now.net.segments.has(s.id) || names.has(s.name) ? s : unnamed(s)));
   lay(part.nodes, now.net.nodes, n?.nodes, n?.removedNodes);
   lay(part.segments, now.net.segments, roads, n?.removedSegments);

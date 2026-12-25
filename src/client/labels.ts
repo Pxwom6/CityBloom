@@ -122,7 +122,8 @@ export class StreetLabels {
     this.view.height = this.rect.height;
     const near: { s: Spot; d: number }[] = [];
     for (const seg of w.netState.segments.values()) {
-      if (seg.type === 'highway' || seg.type === 'ramp') continue;
+      // (One still on its way to the others has no name yet.)
+      if (seg.type === 'highway' || seg.type === 'ramp' || !seg.name) continue;
       const c = w.net.curve(seg.id);
       if (c.length <= 30) continue;
       const name = this.game.names.street(seg.id);

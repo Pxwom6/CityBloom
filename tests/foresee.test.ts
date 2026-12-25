@@ -89,6 +89,13 @@ function map(w: ClientWorld, ids = false) {
   };
 }
 
+/** What each road says it is called, by where it runs. */
+function names(w: ClientWorld): Map<string, string | undefined> {
+  const { nodes, segments } = w.netState;
+  const at = (id: number) => `${round(nodes.get(id)!.x)},${round(nodes.get(id)!.z)}`;
+  return new Map([...segments.values()].map((s) => [`${at(s.a)}>${at(s.b)}`, s.name]));
+}
+
 /** The city down to the last bit, and all it keeps beside its save. */
 function whole(sim: Sim): string {
   const { net } = sim;
@@ -110,6 +117,7 @@ function press(t: Town, cmd: Command, ref = 7): CommandResult {
   // (The frame itself was taken from the city; nothing else has changed in it.)
   expect(whole(t.sim)).toBe(before);
   const ahead = map(t.shown);
+  const called = names(t.shown);
   const spent = news?.cost ?? 0;
   const label = t.shown.stats.undoLabel;
   const purse = t.sim.state.treasury;
@@ -122,6 +130,9 @@ function press(t: Town, cmd: Command, ref = 7): CommandResult {
     // What stood there at the press is what the city has now.
     expect(ahead).toEqual(map(t.shown));
     expect(label).toBe(t.plain.stats.undoLabel);
+    // (A road that is new has no name yet, never a wrong one.)
+    const real = names(t.plain);
+    for (const [road, name] of called) if (name) expect(real.get(road)).toBe(name);
   }
   // And the page that was told nothing shows the same, number by number.
   expect(map(t.shown, true)).toEqual(map(t.plain, true));

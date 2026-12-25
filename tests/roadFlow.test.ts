@@ -160,4 +160,32 @@ describe('visible traffic', () => {
         for (const l of way)
           expect((l.s1 - l.s0) * (segments.get(l.seg)!.oneway ?? 0)).toBeGreaterThanOrEqual(0);
   });
+
+  it('keeps off the roads an earthquake has closed', () => {
+    const s = streets(ASHTON);
+    s.sim.testMode = true;
+    for (let i = 0; i < 1000; i++) s.step(0.4);
+    const bs = [...s.sim.state.buildings.values()];
+    const at = {
+      x: bs.reduce((n, b) => n + b.x, 0) / bs.length,
+      z: bs.reduce((n, b) => n + b.z, 0) / bs.length,
+    };
+    expect(s.sim.dispatch({ type: 'disaster', kind: 'earthquake', at, size: 7 }).ok).toBe(true);
+    while (!s.world.disasters.damaged.length) s.step(0.4);
+    expect(s.world.disasters.damaged.length).toBeGreaterThan(3);
+    // Those on their way when it struck turn off in a few seconds.
+    let end = s.tick + 80;
+    while (s.tick < end) s.step(0.4);
+    let [cars, on, frames] = [0, 0, 0];
+    end = s.tick + 8 * 60;
+    while (s.tick < end) {
+      s.step(0.4);
+      const shut = new Set(s.world.disasters.damaged);
+      cars += s.traffic.cars.length;
+      on += s.traffic.cars.filter((c) => shut.has(c.legs[c.leg]!.seg) && !c.join && !c.leaving).length;
+      frames++;
+    }
+    expect(on, 'cars on a closed road').toBe(0);
+    expect(cars / frames, 'cars out on the others').toBeGreaterThan(5);
+  });
 });

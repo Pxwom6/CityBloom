@@ -182,6 +182,19 @@ export class Delivery implements Job {
     );
   }
 
+  back(me: Me): void {
+    this.at = me;
+    if (this.result) return;
+    const { left, of } = this;
+    if (this.loaded) {
+      this.order(me);
+      this.time(me);
+      if (this.left! < left!) Object.assign(this, { left, of });
+    }
+    const words = this.loaded ? GOODS[this.goods].back : `They kept the ${GOODS[this.goods].many} for you!`;
+    this.events.push({ what: 'say', words });
+  }
+
   private giveIn(): void {
     const won = this.given > 0;
     this.result = result(

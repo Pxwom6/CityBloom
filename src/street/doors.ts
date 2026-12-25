@@ -1,4 +1,4 @@
-import { noDoor, noEntry, type Door } from '../client/entry';
+import { noDoor, type Door } from '../client/entry';
 import type { Door as Way } from '../models/kit/doors';
 import { INSIDE } from '../ui/parts';
 import type { NearBuilding } from './cityPlace';
@@ -135,7 +135,7 @@ export const doorPart: MakePart = (street) => ({
     // (A friend behind it is worth more than its name.)
     const note = street.game.mates.here?.hereWords(b.kind, b.id) ?? street.nameOf(b);
     return {
-      ...{ label: noEntry(street.game, doorOf(b)) ? 'Knock' : 'Go in', note, away },
+      ...{ label: street.shut(b) ? 'Knock' : 'Go in', note, away },
       go: () => street.enter(b, door),
     };
   },

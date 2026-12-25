@@ -25,8 +25,11 @@ function downIn(town: StreetTown, at: { x: number; y: number; z: number }) {
     calm: { soft: false },
     renderer: { info },
   };
+  const pressed: string[] = [];
+  const down = { act: null as string | null, controls: { press: (p: string) => pressed.push(p) } };
   const host = {
-    game: { renderer },
+    game: { renderer, street: down },
+    sounds: { play: () => undefined },
     self: { ...at, heading: 0, speed: 0, colours: { cap: '#d8433b', shirt: '#2f7fd0' } },
     scene: new Group(),
     place,
@@ -52,7 +55,7 @@ function downIn(town: StreetTown, at: { x: number; y: number; z: number }) {
       info.render.frame++;
     }
   };
-  return { host, part, run, boarded, gone };
+  return { host, part, run, boarded, gone, pressed, down };
 }
 
 const drawn = (g: Group, name: string) =>
@@ -207,6 +210,47 @@ describe('the garage down in the street', () => {
       return Math.hypot(b.x - from.x, b.z - from.z);
     });
     expect(Math.max(...far)).toBeGreaterThan(5);
+    part.dispose();
+  }, 120_000);
+
+  it('out in the middle of the water there is a way to the nearest bank, and ashore', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom');
+    const { part, host, boarded, pressed, down } = downIn(town, { x: 1030, y: 0.5, z: 1390 });
+    const { place } = host;
+    place.look(1030, 1390);
+    part.offer()!.go();
+    const car = boarded[0]!;
+    const boat = car.body as ToyBoat;
+    // By the bank there is only Hop out.
+    expect(car.lands(place)).toBe(true);
+    expect(part.offer()).toBeNull();
+    // (The river is some ninety metres wide here.)
+    for (const [x, z] of [
+      [1080, 1390],
+      [1052, 1510],
+      [1125, 1250],
+    ] as const) {
+      place.look(x, z);
+      boat.put(place, x, z, 0, 0.4);
+      expect(car.lands(place)).toBe(false);
+      const from = { x: boat.x, z: boat.z };
+      expect(part.offer()?.label).toBe('To the bank');
+      part.offer()!.go();
+      expect(car.lands(place)).toBe(true);
+      expect(boat.floats(place, boat.x, boat.z, boat.heading)).toBe(true);
+      expect(Math.hypot(boat.x - from.x, boat.z - from.z)).toBeLessThan(55);
+      // (The street looks round for what can be done six times a second: before that there is no hopping out.)
+      down.act = null;
+      part.frame(1 / 60);
+      expect(pressed).toEqual([]);
+      down.act = 'out';
+      part.frame(1 / 60);
+      part.frame(1 / 60);
+      expect(pressed.splice(0)).toEqual(['act']);
+      // (They stand on it, not in the water.)
+      const at = car.beside(1);
+      expect(place.deep(at.x, at.z)).toBe(false);
+    }
     part.dispose();
   }, 120_000);
 

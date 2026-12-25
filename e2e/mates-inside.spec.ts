@@ -252,6 +252,47 @@ test('two friends meet in a room, play with its toys, dance, and one leaves', as
   await inside(sam);
   await expect.poll(async () => (await mate(sam))?.state ?? null, { timeout: 30_000 }).toBe('in');
 
+  // The house catches fire while they are at one of its toys: both are out on the pavement, laughing, and neither gets in
+  // again before it is out; then the room is as anybody finds it, on both phones.
+  const its = (await room(ada))!.toys;
+  const j = its.findIndex((t) => t.kind !== 'once' && !t.tread && clear(t));
+  const first = j < 0 ? false : await isOn(sam, j);
+  if (j >= 0) {
+    await expect(async () => {
+      const t = (await room(ada))!.toys[j]!;
+      await ada.touchscreen.tap(t.x, t.y);
+      await expect.poll(() => isOn(ada, j), { timeout: 2_000 }).toBe(!first);
+    }).toPass({ timeout: 30_000 });
+    await expect.poll(() => isOn(sam, j)).toBe(!first);
+  }
+  const burn = (fire: number) =>
+    Promise.all(
+      [ada, sam].map((p) => p.evaluate(([id, f]) => window.__game!.showFire(id!, f!), [next.id, fire])),
+    );
+  await burn(0.3);
+  await Promise.all(
+    [ada, sam].map(async (p) => {
+      await expect(p.getByTestId('street-said')).toContainText('Phew, warm in there!', { timeout: 30_000 });
+      await expect(p.getByTestId('inside')).toHaveCount(0);
+      await expect.poll(async () => (await now(p))?.phase).toBe('on');
+    }),
+  );
+  await expect
+    .poll(async () => (await ada.evaluate(() => window.__game!.street.mates()))?.friends[0]?.room ?? null)
+    .toBeNull();
+  await sam.evaluate((id) => window.__game!.goInside({ building: id }, 0), next.id);
+  await expect(sam.getByTestId('inside')).toContainText('Far too warm in there!');
+  await sam.evaluate(() => window.__game!.comeOut());
+  await expect(sam.getByTestId('inside')).toHaveCount(0);
+  await burn(0);
+  for (const p of [ada, sam]) {
+    await p.evaluate((id) => window.__game!.goInside({ building: id }, 0), next.id);
+    await inside(p);
+  }
+  for (const p of [ada, sam])
+    await expect.poll(async () => (await mate(p))?.state ?? null, { timeout: 30_000 }).toBe('in');
+  if (j >= 0) for (const p of [ada, sam]) expect(await isOn(p, j)).toBe(first);
+
   // Out by the button: on Ada's page he walks out of the door and is gone; his name is over no door any more.
   await sam.getByTestId('inside-out').tap();
   await expect(sam.getByTestId('inside')).toHaveCount(0, { timeout: 30_000 });

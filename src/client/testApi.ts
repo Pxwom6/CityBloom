@@ -760,6 +760,8 @@ export interface TestApi {
   updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
   showProjects(at: { x: number; z: number }): void;
+  /** A building burns (0 to 1), or no longer (0), on this page only: for a shared city, where no cheat can light it. */
+  showFire(building: number, fire: number): void;
   /**
    * Levels of detail (phase 3): draw one level everywhere (null: by distance, as in play), what is
    * on show now, and the model each zoned building wears.
@@ -2796,6 +2798,10 @@ export function installTestApi(game: Game): TestApi {
       game.updates.waiting = true;
       game.updates.apply = () => location.reload();
       game.notify();
+    },
+    showFire: (building, fire) => {
+      const b = game.world.buildings.get(building);
+      if (b) b.fire = fire;
     },
     showProjects: (at) => {
       const w = game.world;

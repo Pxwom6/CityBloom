@@ -187,6 +187,14 @@ export class ToyCar {
     return [this];
   }
 
+  /** Its blue lights are on: others pull aside for it, and it goes between them. */
+  blue = false;
+
+  /** Has it tried to get round what is in its way, and is still about there? */
+  get tried(): boolean {
+    return (this.x - this.gaveUp.x) ** 2 + (this.z - this.gaveUp.z) ** 2 < 36;
+  }
+
   /** So far beside its lane it drives now, to go by something (m to the right). */
   get beside(): number {
     return this.past > 0 ? this.feel.by[this.manner]! : 0;

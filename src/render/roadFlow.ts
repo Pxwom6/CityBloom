@@ -261,6 +261,8 @@ export interface Stranger {
   wide: number;
   /** It gets nowhere, though it tries to: a car nose to nose with it turns off, so that neither waits for ever. */
   stuck?: boolean;
+  /** At the wheel of something with its blue lights on: they pull aside for it as for the city's own. */
+  blue?: boolean;
 }
 
 export class RoadFlow {
@@ -605,7 +607,7 @@ export class RoadFlow {
       }
       for (let i = 0; i < lane.n; i++) if (e[i]!.main) e[i]!.m.at = i;
     }
-    if (this.blues || this.parkedCount) this.makeWay();
+    if (this.blues || this.parkedCount || this.strangers.some((s) => s.blue)) this.makeWay();
   }
 
   private clearOf(j: Join): number | undefined {
@@ -666,10 +668,19 @@ export class RoadFlow {
 
   /** Cars pull aside for blue lights, and round what stands at the kerb. */
   private makeWay(): void {
+    const { net } = this.world;
+    for (const s of this.strangers) {
+      const hit = s.blue ? net.nearestSegment(s, 8) : null;
+      if (!hit) continue;
+      const curve = net.curve(hit.seg);
+      const t = curve.tangentAt(hit.s);
+      const fwd = Math.cos(s.heading) * t.x + Math.sin(s.heading) * t.z >= 0;
+      this.pullOver(hit.seg, fwd, fwd ? hit.s : curve.length - hit.s, s.half, null);
+    }
     for (const m of this.movers) {
       const stands = m.parked || m.kerb;
       if (m.gone || m.join || (!m.blue && !stands && !this.between(m))) continue;
-      const lanes = this.shape.lanes(m.legs[m.leg]!.seg).length;
+      const { seg } = m.legs[m.leg]!;
       const u = m.base + m.t;
       if (!m.blue || stands) {
         // In to the kerb, or back into its lane, once there is nobody beside it there; until then they
@@ -685,29 +696,40 @@ export class RoadFlow {
         }
         continue;
       }
-      let near = false;
-      let tight = false;
-      const fwd = (m.key & 2) !== 0;
-      const len = m.curve!.length;
-      for (const key of this.shape.lanes(m.legs[m.leg]!.seg)) {
-        const same = ((key & 2) !== 0) === fwd;
-        const at = same ? u : len - u;
-        const lane = this.lane(key);
-        for (let i = 0; i < lane.n; i++) {
-          const e = lane.list[i]!;
-          if (e.m === m) continue;
-          if (same ? e.front < at - m.half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
-          if (e.m.kind !== 'car') {
-            // No room to pass between a tram or a bus and the rest: it keeps behind.
-            if (same && lanes > 2) tight = true;
-            continue;
-          }
-          if (same) near = true;
-          e.m.want = lanes > 2 && !(key & 1) ? -0.35 : 1.25;
-        }
-      }
-      if (near && !tight) m.want = (lanes > 2 ? 4.1 : 0.1) - m.off;
+      if (this.pullOver(seg, (m.key & 2) !== 0, u, m.half, m)) m.want = this.shape.between(seg) - m.off;
     }
+  }
+
+  /**
+   * Whoever is near blue lights `u` metres along their way of a road, going the same way or coming, goes over to the
+   * side. Is there somebody to pass, and room to pass between them?
+   */
+  private pullOver(seg: number, fwd: boolean, u: number, half: number, but: Mover | null): boolean {
+    let near = false;
+    let tight = false;
+    const len = this.world.net.curve(seg).length;
+    const keys = this.shape.lanes(seg);
+    const lanes = keys.length;
+    const arrows = lanes > 1 && !!this.world.netState.segments.get(seg)?.oneway;
+    for (const key of keys) {
+      const same = ((key & 2) !== 0) === fwd;
+      const at = same ? u : len - u;
+      const lane = this.lane(key);
+      for (let i = 0; i < lane.n; i++) {
+        const e = lane.list[i]!;
+        if (e.m === but) continue;
+        if (same ? e.front < at - half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
+        if (e.m.kind !== 'car') {
+          // No room to pass between a tram or a bus and the rest: it keeps behind.
+          if (same && lanes > 2) tight = true;
+          continue;
+        }
+        if (same) near = true;
+        // (On a one-way street those in the left-hand lane go over to the left: the middle lies between the two.)
+        e.m.want = key & 1 ? 1.25 : lanes > 2 ? -0.35 : arrows ? -1.25 : 1.25;
+      }
+    }
+    return near && !tight;
   }
 
   /** Is there room to put a vehicle down `t` metres along a leg, with nothing there or about to be? */

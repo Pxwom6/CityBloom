@@ -184,13 +184,15 @@ try {
               }
               return { on: g.toys.map((t) => t.on), said: g.said, heard, most };
             });
-            const turned = after.on.findIndex((on, k) => on !== before.on[k]);
-            if (mine.includes(turned)) {
+            // (Another may just have come to its own end.)
+            const turned = after.on.map((on, k) => (on !== before.on[k] ? k : -1)).filter((k) => k >= 0);
+            if (turned.some((k) => mine.includes(k))) {
               answer = { seen: after.most, still: before.still, heard: after.heard - before.heard };
               break;
             }
+            const other = turned.find((k) => after.on[k]);
             others.add(
-              turned >= 0 ? r.toys[turned].name : after.said !== before.said ? 'somebody' : 'nothing',
+              other !== undefined ? r.toys[other].name : after.said !== before.said ? 'somebody' : 'nothing',
             );
           }
           line.toys[toy.name] = answer ?? [...others];

@@ -8,10 +8,16 @@ weekly board and desks, regions and the match, saves and the map editor, homes a
 advisors, what is drawn; and a second agent's review of everything merged.
 **For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed). The save format
 stays 35, the builder's lists of pieces and every challenge week are as they were on `main`.
-**Whole unit suite** at `d52671ab`: seven tests failed. Six are mended since (both recorded cities play as they did
-again). The seventh, Market Town won by its bypass alone, now happens on one roll of the dice in eight, against none in
-eight before: to be measured again once all is merged. **Still to run on the final code:** the unit suite again, the
-browser tests, the cross-browser test, bench and balance.
+**Whole unit suite:** seven tests failed at `d52671ab`, all mended since; on `281a7ced`, on a quiet Mac, 7,922 passed and
+two failed, both settled at `e369c9da`: a version number in `roomSession.test.ts`, and Market Town. No fix here changed
+Market Town's traffic: over 20 rolls of the dice its back road alone won 3 times before the swarm, 3 on the merged code
+and 3 on the newest street fixes. Its goal was too close to call and is 1,900 vehicles a day now, not 2,000.
+**The road pen in a shared city** (branch `swarm-pen`) is merged; its `e2e/road-pen.spec.ts` hasn't been run here yet.
+**Browser tests** drawn in software on `281a7ced`: 13 of 18 passed. Five failed, three in `fast-hands` and P1 and P2 of
+`fix-roads`: being run on `main` and on the merged code side by side. (The double click on a tool fails on `main` too.)
+**Reviews aren't through:** the streets, the brushes, weather, goals and diaries, the advisors and what is drawn are still
+to be merged, and most change the sim. The commit to test last will be named here.
+**Still to run on that one:** the unit suite, the browser tests, the cross-browser test, bench and balance.
 Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
 
 ## Owner key (`OWNER_KEY`): set

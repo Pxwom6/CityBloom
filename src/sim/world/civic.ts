@@ -742,7 +742,8 @@ export function placeCivic(
   if (dryRun) {
     const site = { x, z, angle, side, def: defId };
     info.demolish = clears(sim, site, chk);
-    return ok(total, { info: withOutput(sim, site, def, info, chk.access) });
+    // (How high it will stand: a shared city's page puts it up before the answer comes.)
+    return ok(total, { info: { ...withOutput(sim, site, def, info, chk.access), y: chk.y } });
   }
   const s = sim.state;
   const civ: Civic = {

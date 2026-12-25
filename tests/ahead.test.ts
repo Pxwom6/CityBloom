@@ -7,8 +7,9 @@ import type { Command, CommandResult } from '../src/sim/commands';
 import type { FrameDiff } from '../src/sim/protocol';
 import { Rng } from '../src/sim/rng';
 import { Sim } from '../src/sim/sim';
-import { roadsidePose } from '../src/sim/world/civic';
-import { buildTown, connectPoint, serveTown } from './helpers';
+import { roadEndPose, roadsidePose } from '../src/sim/world/civic';
+import { SHORE_HEIGHT } from '../src/data/world';
+import { buildTown, connectPoint, road, serveTown } from './helpers';
 
 /**
  * What a player does in a shared city is on show before the room has answered (net-smooth). The picture is
@@ -86,6 +87,37 @@ describe('what I do in a shared city is on show at once (net-smooth)', () => {
     expect(shown.civicAt(cmd.x, cmd.z)?.def).toBe('park_small');
     expect(ahead.spent).toBe(0);
     expect(picture(shown)).toEqual(picture(plain));
+  });
+
+  it('a pier at a street’s end stands at its own height from the first, not down on the river bed', () => {
+    const sim = Sim.create({ seed: 's1', preset: 'river', sandbox: true });
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const z = 530;
+    const dry = (x: number) => sim.terrain.heightAt(x, z) >= SHORE_HEIGHT;
+    let x = 200;
+    while (!(dry(x) && !dry(x + 4) && sim.terrain.heightAt(x - 60, z) >= 0.8)) x += 4;
+    const street = [
+      { x: x - 64, z },
+      { x: x - 4, z },
+    ];
+    const seg = road(sim, street).created![0]!;
+    for (const def of ['ferrypier', 'fishingpier', 'outflow']) {
+      const cmd = {
+        type: 'placeBuilding' as const,
+        def,
+        ...roadEndPose(sim.net, seg, 1, CIVIC.get(def)!.d),
+      };
+      const shown = new ClientWorld(sim.snapshot());
+      const ahead = new Ahead(shown, { show: () => undefined, drop: () => undefined });
+      expect(ahead.show(1, cmd, sim.preview(cmd)), def).toBe('place');
+      const early = [...shown.civics.values()].find((c) => c.def === def)!;
+      const r = sim.dispatch(cmd);
+      if (!r.ok) throw new Error(r.reason);
+      const real = new ClientWorld(sim.snapshot()).civics.get(r.created![0]!)!;
+      expect(early.y, def).toBeCloseTo(real.y, 1);
+      sim.dispatch({ type: 'undo' });
+    }
   });
 
   it('refused, it is taken back; what the sim wouldn’t take isn’t shown', () => {

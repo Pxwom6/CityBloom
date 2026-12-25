@@ -96,7 +96,8 @@ export class Ahead {
           def: cmd.def,
           x: cmd.x,
           z: cmd.z,
-          y: this.world.heightAt(cmd.x, cmd.z),
+          // (Not the ground at its middle: under a pier that is the bed of the river.)
+          y: (r.info?.y as number | undefined) ?? this.world.heightAt(cmd.x, cmd.z),
           angle: cmd.angle,
           side: cmd.side,
           access: true,

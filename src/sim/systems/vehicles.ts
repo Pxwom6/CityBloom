@@ -1,6 +1,7 @@
 import { snowFactor } from '../../data/climate';
-import { ROAD_TYPES } from '../../data/roads';
+import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
+import type { Curve } from '../geom';
 import type { Sim } from '../sim';
 import { routeBetween, type Leg } from './graph';
 
@@ -160,6 +161,60 @@ function currentPoint(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
   if (!l || !sim.state.net.segments.has(l.seg)) return null;
   const dir = l.s1 >= l.s0 ? 1 : -1;
   return { seg: l.seg, s: l.s0 + dir * Math.min(v.t, Math.abs(l.s1 - l.s0)) };
+}
+
+/** Where each service vehicle is, on a road that may be gone when it is asked. */
+export type Underway = Map<number, { curve: Curve; s: number }>;
+
+/** Where every service vehicle is, before a command (or its undo) that may change the roads under it. */
+export function underway(sim: Sim): Underway {
+  const out: Underway = new Map();
+  for (const v of sim.state.vehicles.values()) {
+    const at = currentPoint(sim, v);
+    if (at) out.set(v.id, { curve: sim.net.curve(at.seg), s: at.s });
+  }
+  return out;
+}
+
+/** A vehicle whose road was taken up is put on another no farther off than this (m), or is gone. */
+const NEW_ROAD = 12;
+
+/**
+ * The roads have changed. Whoever had one on its way that is no more (split where a street joins it, put back
+ * whole by an undo, bulldozed) looks for the way again from where it is to where it was going: engines had
+ * turned back from fires with the road before them open, and lorries lost their loads.
+ */
+export function driveOnAsBuilt(sim: Sim, was: Underway): void {
+  const { segments } = sim.state.net;
+  for (const [id, { curve, s }] of was) {
+    const v = sim.state.vehicles.get(id);
+    if (!v || v.legs.every((l) => segments.has(l.seg))) continue;
+    const p = curve.pointAt(s);
+    const at = sim.net.nearestSegment(p, NEW_ROAD, (seg) => !isRail(segments.get(seg)!.type));
+    if (!at) continue; // (`stepVehicles` takes it off the road.)
+    const l = v.legs[Math.min(v.leg, v.legs.length - 1)]!;
+    // (A metre of road behind it, so that it faces the way it did.)
+    const dir = l.s1 >= l.s0 ? 1 : -1;
+    const s0 = at.s - dir;
+    const on = s0 >= 0 && s0 <= sim.net.curve(at.seg).length;
+    v.legs = [{ seg: at.seg, s0: on ? s0 : at.s + dir, s1: at.s }];
+    v.leg = 0;
+    v.t = 1;
+    sim.markVehiclesDirty();
+    if (v.phase === 'work') continue;
+    const to = v.phase === 'out' ? goalOf(sim, v) : null;
+    if (!to || !driveOn(sim, v, v.target, to)) sendHome(sim, v);
+  }
+}
+
+/** Where a vehicle on its way out is going: a building's front, or half way along the road it is to plough. */
+function goalOf(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
+  if (v.kind === 'plough')
+    return sim.state.net.segments.has(v.target)
+      ? { seg: v.target, s: sim.net.curve(v.target).length / 2 }
+      : null;
+  const b = sim.state.buildings.get(v.target);
+  return b ? sim.buildingAccess(b) : null;
 }
 
 /** Move every vehicle one tick along its legs. */

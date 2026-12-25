@@ -192,6 +192,32 @@ test('a step held goes on until it is let go, and no further', async ({ page }) 
   errs.check();
 });
 
+test('floors put on one after another, quicker than the view draws back: the top is still in sight', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-back').click();
+  await page.getByTestId('builder-start-tower').click();
+  await expect.poll(async () => (await builder(page)).recipe.name).toBe('Tower');
+  await frames(page, 4);
+  // (All before the next frame is drawn: a slow page's view comes to rest between one tap and the next.)
+  await page.evaluate(() => {
+    const add = document.querySelector<HTMLElement>('[data-testid="builder-floor"]')!;
+    for (let i = 0; i < 8; i++) add.click();
+  });
+  const floors = (await builder(page)).recipe.pieces.find((u) => u.p === 'tow_floors')!.o!.floors;
+  expect(floors).toBe(15);
+  // How far under the top of the free part of the screen the building ends, once the view has drawn back.
+  await expect
+    .poll(async () => {
+      const b = await builder(page);
+      return Math.min(...b.pieces.filter((q) => q.h > 0).map((q) => q.y)) - b.free.y;
+    })
+    .toBeGreaterThan(0);
+  errs.check();
+});
+
 test('Escape in the box for a building’s name steps out of its card, as it does anywhere else', async ({
   page,
 }) => {

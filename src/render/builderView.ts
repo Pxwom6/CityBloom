@@ -792,13 +792,18 @@ export class BuilderView {
   }
   /** Further off only if the top of the building has grown out of view. */
   keepInView(uses: readonly Use[]): void {
-    if (this.goal) return;
     const b = this.standing(uses);
+    // (On its way somewhere, it is judged from there: floors put on one after another grew out of view meanwhile.)
+    const { goal, pose } = this;
+    if (goal) this.pose = goal;
+    this.aim();
     const y = Math.min(
       ...[0, 1, 2, 3].map((i) => this.toScreen(i & 1 ? b.x1 : b.x0, b.y1, i & 2 ? b.z1 : b.z0)[1]),
     );
+    this.pose = pose;
+    this.aim();
     if (y > this.free.y - 4) return;
-    this.go(this.fitting(b));
+    this.go(this.fitting(b, goal ? { yaw: goal.yaw, tilt: goal.tilt } : {}));
   }
   /** Round to a wall that looks `turn`, if it can't be seen from here. */
   seeWall(turn: number): void {

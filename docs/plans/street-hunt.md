@@ -25,19 +25,25 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | After dark the headlamps of a car standing between the camera and you hung in the air as two white balls: the car fades there, its lamps did not | `vehicleLights.ts`, `street.ts` | small |
 | "Lift me out" was there for half a second before a wedged bus leapt by itself: nobody could tap it (now a second and a half) | `garagePart.ts` | small |
 | A friend clears the house you are hosing: its flames stayed in the air and had to be put out one by one | `fire.ts` | small |
+| Up to the city in the middle of a job lost it without a word. It waits now: whoever is in the taxi, the pizzas and the fire are there at the next visit, with time enough from wherever that is | `jobs.ts`, `taxi.ts`, `delivery.ts`, `fire.ts`, `chase.ts` | medium |
+| A house on fire (the city's own fire, or the one you are hosing) said "Go in"; its door says why not now, and whoever is inside when it catches is out on the pavement, laughing | `entry.ts`, `stage.ts`, `jobs.ts` | medium |
+| Out in the middle of a river there was no way out of a boat: "To the bank" takes both to the nearest | `bank.ts`, `garagePart.ts` | medium |
+| A fire engine crawled behind a queue for minutes. Cars pull aside for blue lights as they do for the city's own, the engine goes between them, and leaps after two tries (Ashton at its busiest: 61 seconds standing in six minutes, now 1) | `roadFlow.ts`, `guide.ts` | medium |
+| A friend's name lay under a button or a card at the edge | `tags.ts` | small |
+| Walking into a low planter, the feet stood in it | `body.ts`, `walker.ts` | small |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
-Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
+Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
+`tests/streetHunt.test.ts` (the planter, blue lights in traffic), `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
 house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
 that Jobs isn't covered by the friends' button and that a race ends a job.
 
 ## Seen, not mended
 
-- A friend's name tag can lie under Hop out at the right edge (it keeps clear of the upper half only). Small.
-- In Ashton's jams a fire engine crawls behind the queue for minutes (its clock waits). Cars giving way to the siren
-  would be a feature of its own.
-- Walking straight into a low planter stops with the feet in it. Looks only.
+- On a wide road with a bus or a tram in the kerb lane there is no room between: a fire engine leaps over it, as it did.
+- Decided here, and easily changed: a job is kept for one visit of
+  this page only (not in the save), and "Knock" stays on a burning house's door so that somebody says why.
 
 ## Played, and found sound
 
@@ -46,7 +52,7 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
   house cleared in the middle of it.
 - Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass), or
   set alight; a night and a snowfall while inside.
-- Through a door in the middle of a job: it waits. Up to the city: the job is dropped without a word, by design.
+- Through a door in the middle of a job: it waits, as it does up in the city.
 - Two friends: driving and walking, a race called with a job on, one who closes the page in the middle of it.
 - A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.
 - Turning the phone, putting it away with Go held; notices stay out of the street.

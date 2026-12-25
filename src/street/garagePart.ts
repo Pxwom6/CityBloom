@@ -184,6 +184,13 @@ export class GaragePart implements StreetPart {
       if (l.car === car) this.watch(t, l);
     }
     this.wakes.begin(this.time, game.renderer.vehicleLights.night);
+    if (this.ashore) {
+      if (car !== this.ashore || Math.abs(car.body.v) > 1) this.ashore = null;
+      else if (game.street?.act === 'out') {
+        this.ashore = null;
+        game.street.controls.press('act');
+      }
+    }
     const boat = car?.body;
     if (boat instanceof ToyBoat) this.wash(boat, car!.model === 'rowboat');
     else this.crumbs.length = 0;
@@ -366,8 +373,10 @@ export class GaragePart implements StreetPart {
     this.asked.x = Infinity;
     street.sounds.play('call');
     street.say('Back on dry land');
-    if (car.lands(place)) street.game.street!.controls.press('act');
+    this.ashore = car;
   }
+  /** Brought to the bank, and hopping out as soon as the street has seen that they can. */
+  private ashore: OwnCar | null = null;
 
   /** Foam behind it, and the splash of the oars. */
   private wash(b: ToyBoat, rows: boolean): void {

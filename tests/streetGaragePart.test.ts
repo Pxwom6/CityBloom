@@ -26,8 +26,9 @@ function downIn(town: StreetTown, at: { x: number; y: number; z: number }) {
     renderer: { info },
   };
   const pressed: string[] = [];
+  const down = { act: null as string | null, controls: { press: (p: string) => pressed.push(p) } };
   const host = {
-    game: { renderer, street: { controls: { press: (p: string) => pressed.push(p) } } },
+    game: { renderer, street: down },
     sounds: { play: () => undefined },
     self: { ...at, heading: 0, speed: 0, colours: { cap: '#d8433b', shirt: '#2f7fd0' } },
     scene: new Group(),
@@ -54,7 +55,7 @@ function downIn(town: StreetTown, at: { x: number; y: number; z: number }) {
       info.render.frame++;
     }
   };
-  return { host, part, run, boarded, gone, pressed };
+  return { host, part, run, boarded, gone, pressed, down };
 }
 
 const drawn = (g: Group, name: string) =>
@@ -214,7 +215,7 @@ describe('the garage down in the street', () => {
 
   it('out in the middle of the water there is a way to the nearest bank, and ashore', async () => {
     const town = await streetTown('Saves/Town20k.citybloom');
-    const { part, host, boarded, pressed } = downIn(town, { x: 1030, y: 0.5, z: 1390 });
+    const { part, host, boarded, pressed, down } = downIn(town, { x: 1030, y: 0.5, z: 1390 });
     const { place } = host;
     place.look(1030, 1390);
     part.offer()!.go();
@@ -238,7 +239,14 @@ describe('the garage down in the street', () => {
       expect(car.lands(place)).toBe(true);
       expect(boat.floats(place, boat.x, boat.z, boat.heading)).toBe(true);
       expect(Math.hypot(boat.x - from.x, boat.z - from.z)).toBeLessThan(55);
-      expect(pressed.pop()).toBe('act');
+      // (The street looks round for what can be done six times a second: before that there is no hopping out.)
+      down.act = null;
+      part.frame(1 / 60);
+      expect(pressed).toEqual([]);
+      down.act = 'out';
+      part.frame(1 / 60);
+      part.frame(1 / 60);
+      expect(pressed.splice(0)).toEqual(['act']);
       // (They stand on it, not in the water.)
       const at = car.beside(1);
       expect(place.deep(at.x, at.z)).toBe(false);

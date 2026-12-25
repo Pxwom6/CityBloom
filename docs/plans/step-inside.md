@@ -212,6 +212,7 @@ car), motor boat, rowing boat. Each has one joke, in the shape itself.
 | --- | --- |
 | `chunky.ts`, `garageBits.ts` | The builder (blocks, slices, turned pieces with few triangles) and the bits they share |
 | `garageCars.ts`, `garageVans.ts`, `garageTransport.ts` | The shapes |
+| `mirrors.ts` | The big mirrors with the player's face, on whatever has a roof over its driver |
 | `garageLook.ts` | The materials: lamps by what they are, wheels turned in the vertex shader |
 | `garageRide.ts`, `long.ts`, `boat.ts`, `tram.ts`, `rails.ts` | How each goes: a long one's tail, a boat's slide and strokes, a tram on its line's rails |
 | `garagePart.ts` | What joins the street: the city's own ones near by, a bus or tram to drive off, a boat by the water |
@@ -233,10 +234,23 @@ Decided:
 - **Go alone works in each of them** (`guide.ts` reckons with the car's own grip and brakes), so a bus turns tighter than
   a real one (5.5 m): with 9.6 m it ended against the lamp post opposite every corner. Trams and boats have no use for it
   (`ToyCar.steers`).
+- **You see yourself in every one.** From the side through the windows (light ones, seats high enough, low seat backs);
+  from behind, where a lorry is only its box, in two big mirrors with your own cap and face in them. The tram has a roof
+  and a wire above it, so it is seen from inside, over the driver's shoulder. `tests/streetGarage.test.ts` ("who is at the
+  wheel") holds every one to it, by ray.
+- **A long one is turned round by a big hand where the road ends** (`Lane.ends`, `turnedRound`, `Street.twirl`): a hop, once
+  round, and off it goes on the lane back. It is too long to turn there, and backing and filling was where it got stuck.
+- **A queue is waited in for 9 s, then leapt over** (`WAIT.long`, `leapTo`: up to 56 m on, where there is room for all of
+  it). Nose to nose with a long one, the city's own car turns off (`RoadFlow.noseToNose`). Long ones keep to the outer
+  lane and begin a corner in time.
 - **Stuck for 4 s, "Lift me out"** (`rescue.ts`, `ToyCar.held`): up it goes and down again on the nearest lane with room
-  for all of it, as a hand puts a toy car back; turned round where the road ends, which a bus is too long to turn in.
-  Nobody presses it? A long one is put back by itself after 6.5 s, a car after 10 (`ToyCar.lost`). Left to drive alone
-  for four minutes in two towns' traffic a bus needs that once or twice a minute, a taxi hardly ever.
+  for all of it, as a hand puts a toy car back. Nobody presses it? A long one is put back by itself after 6.5 s, a car after
+  10 (`ToyCar.lost`). Five towns, five long ones, ten minutes each with Go held and nobody steering (`npx tsx
+  scripts/dev/longdrive.ts`): 608 to 1,239 m a minute, no stop over 5 s that traffic doesn't explain, 38 leaps and 11
+  lifts in 250 minutes. `tests/streetFeel.test.ts` drives nine of those.
+- **The city's lorries, vans and cars are dressed near the camera too** (`toys.ts`: posts under the roofs, a cab to sit in
+  for the van and a ladder on it, oranges on the lorry), and fade when they are in the way, each by its own length
+  (`seeThrough`).
 - **Every shape is closed** (tested edge by edge): a slice too thin for its bevel takes a smaller one (`drawnIn`,
   `pinched`), and a cap uses every point of its outline (`tiles`), so that no light comes through a seam.
 
@@ -244,9 +258,11 @@ What it costs (a 20k city by day on the owner's phone's picture, sideways, the C
 helpers kept the Mac busy; none, near, far, none … turn and turn about): thirty more of them standing in the street add
 0.2 ms to a frame's work (5.7 to 5.9 ms), 7 draw calls and 51,000 triangles; as from afar, 5 calls and 18,000.
 On 25 December, with everything else of the street joined, no more could be told from the noise (7.6 ms without, 7.3 near, 7.7
-far; 13 calls and 169,000 triangles more near by, of 1.7 million). The late part
+far; 13 calls and 169,000 triangles more near by, of 1.7 million). After the second round, before and after turn about (four times slower): work 5.9 to 6.6 ms a frame after, 6.5 to 6.6
+before; with thirty near 5.1 to 6.9 against 6.7 to 7.0, and no more calls or triangles. The late part
 grows by 25 kB gzipped, the first download by nothing.
 
 `node scripts/dev/garagesheet.mjs <out.png> [--kinds …] [--views front,side,back,chase,seat] [--night] [--as near|far]`
 draws the sheets, `npx tsx scripts/dev/garagecount.ts` counts triangles, `e2e/garage.spec.ts` plays it by touch, and `scripts/dev/garagecost.mjs` measures a street with
-thirty of them. Test API: `street.drive(kind)`, `street.crowd(n)`.
+thirty of them. Test API: `street.drive(kind, at?)`, `street.crowd(n)`,
+`street.follow({ back, up, side })` (try a camera), `street.leap()`.

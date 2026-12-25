@@ -27,16 +27,16 @@ function picture() {
   const host = element();
   const tags = new Tags({ parentElement: host, nextSibling: null } as unknown as HTMLCanvasElement);
   const layer = host.children[0] as { children: unknown[] };
-  const show = (people: [x: number, z: number][], from = 0, under: Cover | null = null) => {
+  const show = (people: [x: number, z: number, y?: number][], from = 0, under: Cover | null = null) => {
     tags.update(
-      people.map(([x, z], k): TagWants => {
+      people.map(([x, z, y = 2], k): TagWants => {
         const off = Math.hypot(x, z);
         return {
           id: from + k + 1,
           name: `P${k}`,
           colour: '#fff',
           x,
-          y: 2,
+          y,
           z,
           note: '20 m',
           edge: true,
@@ -80,6 +80,16 @@ describe('names in the street', () => {
     expect(a!.x).toBeCloseTo(at.x);
     expect(a!.y).toBeGreaterThan(wide.bottom + 28);
     expect(b!.y).toBeGreaterThanOrEqual(a!.y + 28);
+    // And never on top of one that stands there by itself.
+    const near = card(60, 790, at.y - 120, at.y - 40);
+    const two: [number, number, number][] = [
+      [20, 0, 2],
+      [20, 0, 5],
+    ];
+    expect(show(two)[2]!.y).toBeLessThan(near.bottom);
+    const [own, sent] = Object.values(show(two, 0, near));
+    expect(own!.y).toBeCloseTo(at.y);
+    expect(sent!.y).toBeGreaterThanOrEqual(own!.y + 28);
     // One that isn't over it leaves it alone.
     expect(x(card(400, 800, 0, at.y - 60))).toBeCloseTo(at.x);
     expect(x(card(600, 800))).toBeCloseTo(at.x);

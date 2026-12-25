@@ -195,6 +195,7 @@ export class Street implements StreetHost {
       props: (id) => r.streetProps.shapeOf(id),
       lamps: () => ({ at: r.streetLights.places, count: r.streetLights.count }),
       trees: () => r.trees.group.children as InstancedMesh[],
+      park: () => (world.park ? (r.life.park.picture?.stood() ?? null) : null),
       movers: r.traffic.flow.movers,
     });
     this.figure = new Figure({ shirt, look });

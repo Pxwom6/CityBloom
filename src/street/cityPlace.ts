@@ -3,10 +3,12 @@ import type { ClientWorld } from '../client/world';
 import { MAP_SIZE } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
 import { buildingYaw } from '../render/buildings';
+import type { ParkPicture } from '../render/parkPicture';
 import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { Door } from '../models/kit/doors';
 import { doorsAt, type Stood, type StreetDoor } from './doors';
+import { rideSolid } from './parkSolid';
 import { Standing, type Place } from './place';
 import { Solid, type Post, type Wall } from './solid';
 
@@ -26,6 +28,8 @@ export interface CityShapes {
   lamps(): { at: Float32Array; count: number };
   /** The woods and gardens, a mesh for each region (`TreeRenderer`). */
   trees(): readonly InstancedMesh[];
+  /** The theme park's rides, stalls, fence and hedges, if there is one. */
+  park?(): ReturnType<ParkPicture['stood']> | null;
   /** Everything on the roads. */
   readonly movers: readonly Mover[];
 }
@@ -101,7 +105,7 @@ export class CityPlace implements Place {
   /** Once a frame, before anybody moves: what is near (x, z). */
   look(x: number, z: number): void {
     const w = this.city.world;
-    const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}`;
+    const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}/${w.parkVersion}`;
     const far = Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.z));
     if (far < STIR && seen === this.seen && ++this.age < AGAIN) {
       this.waiting.pop()?.();
@@ -115,6 +119,7 @@ export class CityPlace implements Place {
     this.buildings = [];
     this.gatherBuildings(x, z);
     this.gatherRoads(x, z);
+    this.gatherPark(x, z);
     this.gatherPosts(x, z);
   }
 
@@ -189,6 +194,19 @@ export class CityPlace implements Place {
       const pos = this.city.road(key);
       if (pos) this.lay(pos);
     }
+  }
+
+  private gatherPark(x: number, z: number): void {
+    const park = this.city.park?.();
+    if (!park) return;
+    for (const t of park.things) {
+      const far = Math.hypot(t.x - x, t.z - z) - t.reach;
+      if (far > NEAR) continue;
+      const put = () => void this.parts.push(new Standing(rideSolid(t.model, t.gate), t));
+      if (far < STIR + 3) put();
+      else this.waiting.push(put);
+    }
+    for (const pos of park.edge) this.lay(pos);
   }
 
   private lay(pos: Float32Array): void {

@@ -50,6 +50,17 @@ export interface ParkStats {
   ms: number;
 }
 
+/** A thing of the park's where it stands, and how far it reaches from its middle (m). */
+export interface ParkStood {
+  gate: boolean;
+  model: ModelData;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  reach: number;
+}
+
 /** Something about to be put down, or on its way elsewhere: drawn where it would stand. */
 export type InHand = Wanted & Pick<ParkThing, 'u' | 'v' | 'turn'>;
 
@@ -139,6 +150,16 @@ export class ParkPicture {
       reach: Math.hypot(w, d) / 2 + 3,
       row0: this.rows.get(id),
     };
+  }
+
+  /** All of the park that somebody on foot meets: its things, and its fence and hedges in the city's own metres. */
+  stood(): { things: ParkStood[]; edge: Iterable<Float32Array> } {
+    const things: ParkStood[] = [];
+    for (const id of this.drawn.keys()) {
+      const t = this.item(id);
+      if (t) things.push({ ...t, gate: this.world.park?.things.get(id)?.kind === 'gate' });
+    }
+    return { things, edge: this.ground.standing.values() };
   }
 
   /** Whatever changed in the park, drawn again. */

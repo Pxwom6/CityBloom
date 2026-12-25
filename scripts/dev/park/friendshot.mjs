@@ -1,7 +1,7 @@
-// Dev (theme park): friends in one coaster train, in a grown town: what each of them sees, and what somebody on the map sees.
+// Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--coaster dipper] [--at 0.12,0.36,…]
-//   [--hats] (Ada in the widest hat there is) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel] [--coaster dipper] [--at 0.12,0.36,…]
+//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -11,6 +11,7 @@ const args = process.argv.slice(2);
 const out = args[0];
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const N = Number(opt('n', '4'));
+const ride = opt('ride', 'coaster');
 const held = opt('held', 'side');
 const PORT = Number(process.env.PORT ?? 4276);
 const RELAY = Number(process.env.RELAY ?? 8875);
@@ -104,8 +105,8 @@ try {
     await ada.mouse.down().then(() => ada.mouse.up());
   }
   await until(ada, (p) => p.things.length === 1, 'the gate');
-  await press(ada, 'park-tab-coasters');
-  await press(ada, `park-${opt('coaster', 'dipper')}`);
+  await press(ada, ride === 'coaster' ? 'park-tab-coasters' : 'park-tab-rides');
+  await press(ada, `park-${ride === 'coaster' ? opt('coaster', 'dipper') : ride}`);
   const more = ada.getByTestId('tool-question-yes');
   await until(ada, async (p) => p.tool?.said || (await more.isVisible()), 'room for it');
   if (await more.isVisible()) await press(ada, 'tool-question-yes');
@@ -114,7 +115,7 @@ try {
   await press(ada, 'park-build');
   await until(ada, (p) => p.things.length === 2, 'the coaster');
   await press(ada, 'tool-select');
-  const { id } = (await park(ada)).things.find((t) => t.kind === 'coaster');
+  const { id } = (await park(ada)).things.find((t) => t.kind === ride);
   await until(ada, (p) => !p.drawn.waiting, 'the park to be drawn');
   await ada.evaluate(
     async (h) => {
@@ -171,7 +172,10 @@ try {
   await Promise.all(riders.map((p, k) => shot(p, `station-${PEOPLE[k][0]}`)));
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'on', 'the train to go');
   const { seconds } = await seat(ada);
-  await Promise.all(riders.map((p) => press(p, 'seat-hands')));
+  if (args.includes('--rock'))
+    for (const p of riders)
+      await p.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
+  else await Promise.all(riders.map((p) => press(p, 'seat-hands')));
   for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
     await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
     await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore

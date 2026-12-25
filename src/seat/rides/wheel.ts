@@ -13,7 +13,7 @@ import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW, rowOf } from '../sit';
 import { Machine, Toy, ToyPaint } from './machine';
 import { Pendulum } from './pendulum';
-import { WHEEL, WHEEL_TOP } from './way';
+import { outwardOf, WHEEL, WHEEL_PHOTO } from './way';
 
 /**
  * The sunflower wheel, sat in (docs/plans/theme-park.md): two to a flower pot, opposite each other, slowly round and a
@@ -30,12 +30,13 @@ const EYE = { y: -0.27, before: 0.17 } as const;
 /** The photographer: beside the wheel, a little under the bar, looking in at both of them. */
 const PHOTO = { y: -0.62, look: -0.6, out: 4.7, fov: 33 } as const;
 
-/** Whichever way somebody sits: those with even seats look along +x, with odd ones back at them. */
-const faces = (seat: number): 1 | -1 => (seat % 2 ? -1 : 1);
+/** Seconds in which somebody makes room for whoever gets on, or has the pot to themselves again. */
+const MOVES = 1.2;
 
 const M = new Matrix4();
 const PLACE = new Matrix4();
 const V = new Vector3();
+const TIP = new Matrix4();
 
 interface Pot {
   toy: Toy;
@@ -43,19 +44,27 @@ interface Pot {
   /** Where its bar is, and what it carries (the wheel's own metres). */
   bar: Vector3;
   at: Matrix4;
+  /** How much whoever sits in it has it to themselves (0 to 1; less than 0: nobody has sat down in it yet). */
+  alone: number;
 }
+/** Where somebody sits in their pot: the way they look (radians from +x to +z), and how far to their left (m). */
+interface Place {
+  faces: number;
+  side: number;
+}
+const wrap = (a: number) => a - TAU * Math.round(a / TAU);
 
 /** Somebody sits in a pot that is where `pot` says; `look`: how far they turn their head (radians to the left). */
 function sitInPot(
   p: Person,
   pot: Matrix4,
-  seat: number,
+  { faces, side }: Place,
   to: { up: number; time: number; wave?: number; look?: number },
 ): void {
   const { up, time } = to;
   p.joint('legL', 1.5);
   p.joint('legR', 1.5);
-  const sway = time ? Math.sin(time * 9 + seat * 2.1) * 0.12 * up : 0;
+  const sway = time ? Math.sin(time * 9 + faces) * 0.12 * up : 0;
   const arm = 0.95 + 2.05 * up;
   p.joint('armL', arm + sway, 0.34 * up);
   p.joint('armR', to.wave ? 2.7 : arm - sway, to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -0.34 * up);
@@ -63,10 +72,9 @@ function sitInPot(
   p.lean(0.2 * up);
   p.glow(byLamps.value * GLOW);
   p.moved({ speed: 1, air: false, sit: true, time: time || 1 });
-  const way = faces(seat);
-  M.copy(pot).multiply(
-    PLACE.makeRotationY(way > 0 ? 0 : Math.PI).setPosition(-way * POT.out, POT.feet, -way * POT.side),
-  );
+  const [c, z] = [Math.cos(faces), Math.sin(faces)];
+  PLACE.makeRotationY(-faces).setPosition(-c * POT.out + z * side, POT.feet, -z * POT.out - c * side);
+  M.copy(pot).multiply(PLACE);
   p.group.matrix.copy(M);
   p.group.matrixWorldNeedsUpdate = true;
 }
@@ -166,9 +174,14 @@ export class WheelCarrier implements Carrier {
       const pot = this.pot(row);
       const at = this.round + this.cabins[this.cabinOf(row)]!.at;
       const [c, s] = [Math.cos(at), Math.sin(at)];
-      const lean = all.filter((o) => rowOf(o.seat) === row && o.hands).reduce((n, o) => n + faces(o.seat), 0);
-      const own = rowOf(mine) === row && mine >= 0 ? faces(mine) * this.leans : 0;
-      pot.hangs.step(dt, lean + own, -s * a - c * w, c * a - s * w, held);
+      const here = all.filter((o) => rowOf(o.seat) === row);
+      const own = mine >= 0 && rowOf(mine) === row;
+      const alone = here.length + (own ? 1 : 0) < 2 && !this.steady ? 1 : 0;
+      pot.alone =
+        pot.alone < 0 ? alone : pot.alone + Math.max(-dt / MOVES, Math.min(dt / MOVES, alone - pot.alone));
+      const way = (seat: number) => Math.cos(this.sits(seat, t).faces);
+      const lean = here.reduce((n, o) => n + (o.hands ? way(o.seat) : 0), own ? way(mine) * this.leans : 0);
+      pot.hangs.step(dt, lean, -s * a - c * w, c * a - s * w, held);
       pot.bar.set(this.hub.at[0] + c * this.far, this.hub.at[1] + s * this.far, this.hub.at[2]);
       pot.at.makeRotationZ(pot.hangs.out).setPosition(pot.bar);
       pot.toy.at(pot.at);
@@ -178,23 +191,36 @@ export class WheelCarrier implements Carrier {
       // (Somebody who sits there looks about them; opposite the player, mostly at the player.)
       const about = Math.sin(time * 0.31 + o.id * 2.3) + 0.6 * Math.sin(time * 0.83 + o.id);
       const with_ = mine >= 0 && rowOf(mine) === rowOf(o.seat);
-      const look = this.posing ? this.cheeks(o.seat) : with_ && eyes ? 0.42 + about * 0.22 : about * 0.5;
-      sitInPot(m.p, at, o.seat, { up: m.up, time, wave: m.wave, look });
+      const place = this.sits(o.seat, t);
+      const look = this.posing ? this.cheeks(place) : with_ && eyes ? -0.45 + about * 0.2 : about * 0.5;
+      sitInPot(m.p, at, place, { up: m.up, time, wave: m.wave, look });
     });
   }
   /** How far the player leans (0 to 1). */
   leans = 0;
-  /** For the photo they all look at the camera, on this side of the wheel. */
-  posing: 0 | 1 | -1 = 0;
-  cheeks(seat: number): number {
-    return this.posing * faces(seat) * -1.15;
+  /** Nobody slides round: the player asked for less movement. */
+  steady = false;
+  /** The photographer's side of the wheel (+z or -z), and do they all look there just now? */
+  side: 1 | -1 = 1;
+  posing = false;
+  /** As far round to the camera as a neck goes (radians to the left). */
+  cheeks({ faces }: Place): number {
+    return Math.max(-1.15, Math.min(1.15, -wrap((this.side * Math.PI) / 2 - faces)));
+  }
+
+  /** Two sit opposite each other, a little to the side; one alone goes round the bench, and looks out of the wheel. */
+  sits(seat: number, t: number): Place {
+    const alone = Math.max(0, this.of(seat)?.alone ?? 0);
+    const k = alone * alone * (3 - 2 * alone);
+    const across = seat % 2 ? Math.PI : 0;
+    return { faces: across + wrap(this.side * outwardOf(t) - across) * k, side: POT.side * (1 - k) };
   }
 
   private pot(row: number): Pot {
     let pot = this.pots.get(row);
     if (!pot) {
       const toy = new Toy(potShape(row), this.paint);
-      pot = { toy, hangs: new Pendulum(), bar: new Vector3(), at: new Matrix4() };
+      pot = { toy, hangs: new Pendulum(), bar: new Vector3(), at: new Matrix4(), alone: -1 };
       this.pots.set(row, pot);
       this.group.add(toy.group);
     }
@@ -225,21 +251,23 @@ export class WheelCarrier implements Carrier {
 export class WheelRide implements Ridden {
   readonly name: string;
   readonly seconds = WHEEL.seconds;
-  readonly photoAt = WHEEL.starts(WHEEL_TOP) + 2.2;
+  readonly photoAt = WHEEL_PHOTO;
   readonly shouts = 0;
   readonly does = ['Rock it!', 'Sit back'] as const;
+  readonly hint = { text: 'Lean when the button jumps, and the pot swings', till: 15 };
   readonly carrier: WheelCarrier;
+  /** Where the player sits just now. */
+  private at: Place = { faces: 0, side: 0 };
   /** The furthest it has swung on this round (radians). */
   private most = 0;
   private was = 0;
   private whoop = 0;
-  private readonly side: 1 | -1;
 
   constructor(t: ParkThing, picture: ParkPicture, town: { x: number; z: number } | null) {
     this.name = rideName(t);
     this.carrier = new WheelCarrier(t, picture);
-    // (Towards the town: that is what there is to have behind one on a photo.)
-    this.side = town && town.z > 0 ? -1 : 1;
+    // (Away from the town: that is what there is to have behind one on a photo.)
+    this.carrier.side = town && town.z > 0 ? -1 : 1;
   }
 
   speedAt(t: number): number {
@@ -249,28 +277,40 @@ export class WheelRide implements Ridden {
   private high(s: Sat): number {
     return Math.max(0, (this.carrier.of(s.seat)?.bar.y ?? 0) + EYE.y);
   }
+  swing(s: Sat): number {
+    return this.carrier.of(s.seat)?.hangs.out ?? 0;
+  }
+  /** Leaning the way it goes makes it swing further; so does sitting back as it comes the other way. */
+  now(s: Sat): boolean {
+    const { out, goes } = this.carrier.of(s.seat)!.hangs;
+    if (Math.abs(out) + Math.abs(goes) < 0.05) return !s.handsUp && s.clock % 2.4 < 1.2;
+    return goes * Math.cos(this.at.faces) < 0 !== s.handsUp;
+  }
   gauge(_: number, s: Sat) {
     return [Math.round(this.high(s)), 'm up'] as const;
   }
 
   place(a: Aboard): void {
-    this.carrier.posing = 0;
+    this.carrier.posing = false;
     this.carrier.show(a);
+    this.at = this.carrier.sits(a.mine ?? 0, a.t);
     if (a.out && a.t < 1) this.most = this.whoop = 0;
     this.most = Math.max(this.most, Math.abs(this.carrier.of(a.mine ?? 0)?.hangs.out ?? 0));
   }
 
   eyes(s: Sat, e: Eyes): void {
     this.carrier.leans = s.up;
+    this.carrier.steady = s.calm;
     const pot = this.carrier.of(s.seat)!;
-    const way = faces(s.seat);
+    const { faces, side } = this.at;
+    const [c, z] = [Math.cos(faces), Math.sin(faces)];
     // They lean out of it a little as they rock it.
-    const before = EYE.before + s.up * 0.1;
-    e.at.set(way * (before - POT.out), EYE.y, -way * POT.side).applyMatrix4(pot.at);
+    const back = POT.out - EYE.before - s.up * 0.1;
+    e.at.set(-c * back + z * side, EYE.y, -z * back - c * side).applyMatrix4(pot.at);
     // (Their neck takes half of what the pot swings; all of it, if they asked for less movement.)
-    const tip = s.calm ? 0 : pot.hangs.out * 0.5;
-    e.look.set(way * Math.cos(tip), way * Math.sin(tip) - 0.05, 0).normalize();
-    e.up.set(-Math.sin(tip), Math.cos(tip), 0);
+    TIP.makeRotationZ(s.calm ? 0 : pot.hangs.out * 0.5);
+    e.look.set(c, -0.05, z).normalize().transformDirection(TIP);
+    e.up.set(0, 1, 0).transformDirection(TIP);
     square(e);
   }
   /** Opposite somebody they look past them, at the view; held upright there is only room for one of the two at a time. */
@@ -307,16 +347,18 @@ export class WheelRide implements Ridden {
   }
 
   pose(me: Person, s: Sat, brave: boolean): void {
-    this.carrier.posing = this.side;
+    this.carrier.posing = true;
     const { at } = this.carrier.of(s.seat)!;
-    sitInPot(me, at, s.seat, { up: brave ? 1 : 0, time: s.clock || 1, look: this.carrier.cheeks(s.seat) });
+    sitInPot(me, at, this.at, { up: brave ? 1 : 0, time: s.clock || 1, look: this.carrier.cheeks(this.at) });
   }
   photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     const { bar } = this.carrier.of(s.seat)!;
-    const x = this.with(s) ? 0 : -faces(s.seat) * POT.out * 0.6;
-    cam.position.set(bar.x + x, bar.y + PHOTO.y, bar.z + this.side * PHOTO.out);
-    look.set(0, PHOTO.look - PHOTO.y, -this.side * PHOTO.out).normalize();
+    const { side } = this.carrier;
+    cam.position.set(bar.x, bar.y + PHOTO.y, bar.z + side * PHOTO.out);
+    look.set(0, PHOTO.look - PHOTO.y, -side * PHOTO.out).normalize();
     up.set(0, 1, 0);
+    // (Nothing nearer than the pot is in the picture: the rim and the petals before it would be all there is of it.)
+    cam.near = PHOTO.out - 1.1;
     return PHOTO.fov;
   }
 

@@ -1,6 +1,6 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (leaning in time first) (env PORT 4273, DIST dist-test)
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -124,10 +124,7 @@ try {
   await shot('station');
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));
   if (args.includes('--rock'))
-    for (let k = 0; k < 9; k++) {
-      await press('seat-hands');
-      await page.waitForTimeout(1150);
-    }
+    await page.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
   else if (!args.includes('--still')) await press('seat-hands');
   const all = (await park()).seat.seconds;
   if (args.includes('--film')) {

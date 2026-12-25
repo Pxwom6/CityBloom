@@ -72,6 +72,11 @@ export function SeatView() {
       {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
         <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
       )}
+      {s.on.hint && phase === 'on' && s.rounds < 2 && s.t >= 6 && s.t < s.on.hint.till && (
+        <p class="seat-hint" data-testid="seat-hint">
+          {s.on.hint.text}
+        </p>
+      )}
       {phase === 'home' && <Home seat={s} touch={touch} />}
     </div>
   );
@@ -206,9 +211,16 @@ function useHands(s: ParkSeat) {
 function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
   const hands = useHands(s);
   const last = useRef(-Infinity);
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!s.on.now) return;
+    const id = setInterval(() => ref.current?.toggleAttribute('data-now', s.phase === 'on' && s.on.now!(s)), 50); // prettier-ignore
+    return () => clearInterval(id);
+  }, [s]);
   return (
     <button
       type="button"
+      ref={ref}
       class={`seat-btn seat-hands ${s.handsUp ? 'up' : ''}`}
       data-testid="seat-hands"
       aria-pressed={s.handsUp}

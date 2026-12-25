@@ -39,6 +39,8 @@ export interface ParkView {
     seconds: number;
     /** The number in the corner, with what it counts. */
     gauge: string;
+    /** How far out what they sit in swings (radians); null: it doesn't. */
+    swing: number | null;
     hands: boolean;
     photo: boolean;
     /** How many ways down it has that are worth a shout, and seconds into the round that the photo is taken. */
@@ -113,6 +115,7 @@ function seatView({ seat }: Game): ParkView['seat'] {
   const { phase, t, on, handsUp, photo, together } = seat;
   return {
     ...{ phase, t, gauge: on.gauge(t, seat).join(' '), seconds: on.seconds, hands: handsUp },
+    swing: on.swing?.(seat) ?? null,
     ...{ photo: !!photo, shouts: on.shouts, photoAt: on.photoAt, head: seat.head.yaw },
     ...{ seat: together.seat, left: together.at, now: together.now(), leavesIn: seat.leavesIn },
     mates: seat.mates.map((o) => ({ id: o.id, seat: o.seat, hands: o.hands })),

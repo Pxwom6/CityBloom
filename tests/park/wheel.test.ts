@@ -11,7 +11,7 @@ import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
 import { Riders, type Seen } from '../../src/seat/riders';
 import { FAR_OUT, Pendulum } from '../../src/seat/rides/pendulum';
-import { Way, WHEEL, WHEEL_TOP } from '../../src/seat/rides/way';
+import { outwardOf, Way, WHEEL, WHEEL_PHOTO, WHEEL_TOP } from '../../src/seat/rides/way';
 import { WheelCarrier } from '../../src/seat/rides/wheel';
 import { BACK, GONE, WAITS } from '../../src/seat/together';
 import type { ParkThing } from '../../src/sim/park/plan';
@@ -61,6 +61,24 @@ describe('once round', () => {
     expect(top).toBeGreaterThan(6.5);
     expect(WHEEL.at(WHEEL.starts(WHEEL_TOP) + 2)).toBeCloseTo(1.5, 9);
     expect(WHEEL.seconds).toBeLessThan(75);
+  });
+
+  it('has whoever is alone look out of the wheel, up the one side and down the other, and at the camera for the photo', () => {
+    const dt = 1 / 60;
+    let was = 0;
+    for (let t = 0; t <= WHEEL.seconds; t += dt) {
+      const a = outwardOf(t);
+      // No quicker than a head turns by itself.
+      expect((a - was) / dt).toBeLessThan(0.95);
+      expect(a).toBeGreaterThanOrEqual(was - 1e-9);
+      was = a;
+      // Well up either side of it, they look the way that pot is from the middle.
+      const out = Math.sin((WHEEL.at(t) % 1) * Math.PI * 2);
+      if (Math.abs(out) > 0.55 && t < WHEEL.seconds - 7)
+        expect(Math.cos(a) * out, `${t}`).toBeGreaterThan(0.5);
+    }
+    expect(Math.cos(was)).toBeCloseTo(1, 6);
+    expect(Math.sin(outwardOf(WHEEL_PHOTO))).toBeCloseTo(1, 6);
   });
 
   it('and a way too short to come to its pace is gone more slowly', () => {
@@ -210,7 +228,7 @@ const machine = (w: WheelCarrier) =>
 describe('the wheel with friends on it, for whoever watches', () => {
   const world = {
     park: {
-      things: new Map([
+      things: new Map<number, unknown>([
         [1, { id: 1, kind: 'gate', u: 0, v: 0, turn: 0, y: 0, at: { x: 0, z: 0, angle: 0 } }],
         [7, thing],
       ]),

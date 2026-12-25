@@ -42,6 +42,17 @@ export class Way {
     return this.parts[part]!.t;
   }
 
+  /** When it has gone so far for the first time (s). */
+  when(far: number): number {
+    let [a, b] = [0, this.seconds];
+    for (let i = 0; i < 40; i++) {
+      const m = (a + b) / 2;
+      if (this.at(m) < far) a = m;
+      else b = m;
+    }
+    return b;
+  }
+
   /** How far it is `t` seconds after it set out. */
   at(t: number): number {
     const p = this.parts.findLast((q) => t >= q.t) ?? this.parts[0]!;
@@ -66,5 +77,23 @@ export const WHEEL = new Way([
   { wait: 7 },
   { to: 2, pace: ROUND, ease: 3 },
 ]);
-/** Which part of it is the wait at the top. */
+/** Which part of it is the wait at the top, and when the photo is taken there (s into the round). */
 export const WHEEL_TOP = 1;
+export const WHEEL_PHOTO = WHEEL.starts(WHEEL_TOP) + 2.4;
+
+/** Seconds in which somebody who has a pot to themselves slides half way round its bench, */
+const SLIDES = 5.5;
+/** … and when they are half way: over the top, at the foot, at the top once more (for the photo), and as they come in. */
+const SLID = [WHEEL.when(0.5), WHEEL.when(1), WHEEL_PHOTO, WHEEL.seconds - SLIDES / 2 - 0.5];
+/**
+ * Which way they look then (radians, 0: the way the pot rises; a quarter turn on: to the side the photo is taken from):
+ * outwards, up the one side of the wheel and down the other. The bench goes all the way round for that.
+ */
+export function outwardOf(t: number): number {
+  let a = 0;
+  for (const at of SLID) {
+    const u = Math.min(1, Math.max(0, (t - at) / SLIDES + 0.5));
+    a += Math.PI * u * u * (3 - 2 * u);
+  }
+  return a;
+}

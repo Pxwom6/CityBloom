@@ -60,6 +60,12 @@ export interface Ridden {
   readonly shouts: number;
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
+  /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
+  now?(s: Sat): boolean;
+  /** How far out what they sit in swings (radians), if it does. */
+  swing?(s: Sat): number;
+  /** What somebody on it for the first time is told, and until when (s into the round). */
+  readonly hint?: { text: string; till: number };
   readonly carrier: Carrier;
   /** Metres a second, so many seconds into the round. */
   speedAt(t: number): number;

@@ -145,7 +145,7 @@ export class Mates {
         hidden: this.hides(p.id),
         inside: !!f?.inside && !this.hides(p.id),
         // In the same room as this player; and in which one they are, in a few words.
-        with: !!this.company && this.company.here.get(p.id)?.state === 'in',
+        with: this.withMe(p.id),
         room: this.roomWords(p.id),
         asleep: !!f?.away,
         where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
@@ -179,6 +179,11 @@ export class Mates {
     return this.words.get(id)!.words;
   }
   private readonly words = new Map<number, { key: string; words: string }>();
+
+  /** Is this one in the room that this player is in? */
+  withMe(id: number): boolean {
+    return this.company?.here.get(id)?.state === 'in';
+  }
 
   /** Who of them is in this building (`door`: behind this one of its doors). */
   within(kind: 'building' | 'civic', id: number, door?: number): number[] {
@@ -268,7 +273,7 @@ export class Mates {
 
   /** "Come here!" from one of them: it stands on the screen for a while, with the way there. */
   private calledBy(f: Friend): void {
-    if (this.hides(f.id) || this.company?.here.get(f.id)?.state === 'in') return;
+    if (this.hides(f.id) || this.withMe(f.id)) return;
     this.called = { id: f.id, at: performance.now() };
     const { street, audio } = this.g;
     if (street) street.sounds.play('hail');
@@ -304,7 +309,7 @@ export class Mates {
     const what = MATCH.emotes[e];
     if (!what) return false;
     const in_ = this.company;
-    if (in_ && (id === this.line.you || in_.here.get(id)?.state === 'in')) {
+    if (in_ && (id === this.line.you || this.withMe(id))) {
       in_.emotes.set(id === this.line.you ? 'you' : `mate:${id}`, { what, at: performance.now() });
       return true;
     }
@@ -576,7 +581,7 @@ export class Mates {
     if (this.called?.id === id) this.called = null;
     const { g } = this;
     // (With them already.)
-    if (this.company?.here.get(id)?.state === 'in') return g.notify();
+    if (this.withMe(id)) return g.notify();
     g.street?.indoors.drop();
     if (!g.street && !(await g.goDown({ x: p.x, z: p.z }))) return;
     const s = g.street as Street | null;

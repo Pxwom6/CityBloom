@@ -4163,3 +4163,30 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
   stand half way round.
 - *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.
+
+### The bug swarm, second round (from 25 December 2026)
+
+- *Short of power, water or sewage with that budget cut, the advisor names the budget where paying in full would do, or
+  where it is under half*: at nothing another plant gives nothing either; otherwise it still says to build.
+- *Garbage trucks and ambulances: with under half of them crewed, the advisor names the budget before it offers more of
+  them*: what is bought would stand at home too.
+- *The advisors' titles and severities stay as they are, only their words change*: the balance mayor acts on them.
+- *A press the browser takes over, or one taken back with the other button, is no first click*: as after a pinch, the
+  next press on that spot is meant.
+- *Only the depot about to have a stop is asked for a way back from it*: asking every depot nearly doubled the time to
+  work out the lines of a big city with one-way streets, and gave the same lines.
+- *A goal's train and tram riders are the last round's, by the depot they rode from*, not by the lines as they are now:
+  the lines are as old as the last page that drew them, so two players' cities could count differently. Challenges
+  before week 56 keep the old count.
+
+**Online play and saves**
+
+- In a shared city a preview answers for the player asking: the host's rules (whose work it is, the spending limit)
+  are part of it, so the tools say no before a click and the page never shows what the room would turn down.
+- The slot where a room in this browser keeps its own copy (`room<CODE>`) counts as the game's own, like the
+  challenge's: the Save screen doesn't offer it, and a save by hand sent there gets a new slot. It still opens from
+  Load.
+- An address that goes back to an autosave names the city, not the slot (`back=auto-<city>`), and `openSave` finds
+  where that city's autosave stands now. An old `back=auto` still works.
+- City Life's part of a save's head is left out, and reported, if it can't be made: it never stops a save.
+- A room waiting for the next part of its first city is kept awake for up to two minutes a part.

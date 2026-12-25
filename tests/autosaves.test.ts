@@ -320,7 +320,15 @@ describe('a save made by hand', () => {
     await a.g.watchBattle('raid-1');
     expect((await list()).sort()).toEqual(['Autosave | Warton | 1522', 'Before the war | Warton | 1519']);
     // And Back to my city opens the city as it was left.
-    expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
+    const back = `auto-${a.g.city.id}`;
+    expect(goTo).toHaveBeenCalledWith(`/?battle=raid-1&back=${back}`);
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith('/?load=auto');
+    // Also when another tab's city has been saved meanwhile, and this one's autosave stands aside for it.
+    await (await page('Ashford', { pop: 3000 })).away();
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith(`/?load=${back}`);
+    expect((await saves.readSlot(back))?.meta.cityName).toBe('Warton');
   });
 
   it('never goes where the weekly challenge saves itself, for the next one to write over', async () => {
@@ -454,6 +462,26 @@ describe('a city shared from this browser', () => {
     expect((await saves.listSlots()).filter((s) => s.slot.startsWith('auto')).map((s) => s.city)).toEqual([
       a.g.city.id,
     ]);
+  });
+});
+
+describe('a save by hand while the city is shared from this browser', () => {
+  it('never goes where the room keeps its own copy, for the next one to write over', async () => {
+    const { keepRoomCopy } = await import('../src/net/multiplayer');
+    const { encodeSnapshot } = await import('../src/net/snapshot');
+    const a = await page('Ashford', { pop: 300 });
+    const copy = async (population: number) => {
+      const save = { ...base, meta: { ...base.meta, cityName: 'Ashford', population, savedAt: '' } };
+      const { parts } = encodeSnapshot({ save, history: [], seq: 0, eventHash: 0 }, 's');
+      await keepRoomCopy('AMDEWS', parts, { city: a.g.city.id });
+    };
+    await copy(300);
+    // (The Save screen doesn't offer it; nor does anything else that names it get there.)
+    expect(auto.gamesOwn('roomAMDEWS')).toBe(true);
+    a.at.pop = 310;
+    expect(await a.g.saveTo('roomAMDEWS', 'Shared: Ashford', true)).toBe(true);
+    await copy(320);
+    expect((await list()).sort()).toEqual(['Ashford | Ashford | 310', 'Shared: Ashford | Ashford | 320']);
   });
 });
 

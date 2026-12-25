@@ -159,6 +159,44 @@ describe('what I do in a shared city is on show at once (net-smooth)', () => {
     expect(picture(shown)).toEqual(picture(plain));
   });
 
+  it('zones painted over each other go back to what was there, whichever of them the room turns down', () => {
+    const { sim, shown, plain, ahead } = town();
+    const b = [...sim.state.net.blocks.values()].find(
+      (b) => b.cols >= 6 && b.valid.every((v, i) => v && !b.bld[i]),
+    )!;
+    const brush = (zone: 'R' | 'C' | 'I', radius: number): Command => ({
+      type: 'zone',
+      zone,
+      area: { kind: 'brush', points: [sim.net.cellCenter(b.id, 0)], radius },
+    });
+    const now = () => shown.netState.blocks.get(b.id)!.zone[0];
+    const was = now();
+    // A line that drops answers them all at once, in the order they were asked; a room, one by one.
+    for (const order of [
+      [1, 2, 3],
+      [3, 2, 1],
+      [2, 1, 3],
+      [1, 3, 2],
+    ]) {
+      for (const [k, zone, radius] of [
+        [1, 'C', 12],
+        [2, 'I', 20],
+        [3, 'C', 5],
+      ] as const) {
+        const cmd = brush(zone, radius);
+        ahead.show(k, cmd, sim.preview(cmd));
+      }
+      expect(now()).toBe(ZONE_LETTERS.C);
+      ahead.answer(order[0]!, false);
+      ahead.answer(order[1]!, false);
+      // The one still on its way is on show, and nothing of the others.
+      expect([order, now()]).toEqual([order, ZONE_LETTERS[order[2] === 2 ? 'I' : 'C']]);
+      ahead.answer(order[2]!, false);
+      expect([order, now()]).toEqual([order, was]);
+      expect(picture(shown)).toEqual(picture(plain));
+    }
+  });
+
   it('whatever is shown and however the room decides, it comes to the same city', () => {
     const { sim, shown, plain, ahead, roads, frame } = town();
     const rng = Rng.fromSeed('ahead-soak');

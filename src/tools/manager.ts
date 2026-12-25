@@ -135,6 +135,9 @@ export class ToolManager {
     window.addEventListener('pointercancel', (e) => {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
+      // (Nor is what is pressed next, where it began, the second of a double click.)
+      if (e.isPrimary) this.game.presses.forget();
+      if (this.held === e.pointerId) this.held = null;
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
       if (this.leftDown === e.pointerId) {
         this.leftDown = null;
@@ -415,6 +418,7 @@ export class ToolManager {
   private onButtons(e: PointerEvent): void {
     if (this.leftDown !== e.pointerId || e.pointerType === 'touch') return;
     if (e.buttons & 2) {
+      this.game.presses.forget();
       this.leftDown = null;
       this.clickDown = null;
       this.endLong();

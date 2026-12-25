@@ -56,8 +56,12 @@ const named = (id: unknown): string | null =>
 /** Is this slot one the game keeps by itself (the player's own saves are the others)? */
 export const isAutosave = (slot: string): boolean => slot === AUTO || slot.startsWith(ASIDE);
 
+/** Where a room that runs in this browser keeps its city, over the last copy, for as long as it is open. */
+export const roomSlot = (code: string): string => `${ROOM}${code}`;
+
 /** Does the game write there without asking? Then it's never the place for a save by hand, which would go. */
-export const gamesOwn = (slot: string): boolean => slot === CHALLENGE || isAutosave(slot);
+export const gamesOwn = (slot: string): boolean =>
+  slot === CHALLENGE || slot.startsWith(ROOM) || isAutosave(slot);
 
 /** A city founded on this page. */
 export const newCity = (tick = 0): PageCity => ({ id: newId(), start: tick, opened: null, wrote: null });
@@ -144,6 +148,17 @@ export function planAutosave(
   plan.aside = { slot, label: `Autosave: ${current.cityName}`, city };
   plan.drop = plan.drop.filter((s) => s !== slot);
   return plan;
+}
+
+/**
+ * Where a city's autosave is now, among all the saves: another tab's city may have taken `auto` over since, and
+ * this one's stands aside. Named by the slot it would stand aside in; any other slot is where it says.
+ */
+export function autosaveNow(slot: string, all: readonly SlotInfo[]): string {
+  if (!slot.startsWith(ASIDE)) return slot;
+  const city = slot.slice(ASIDE.length);
+  const own = all.filter((s) => isAutosave(s.slot) && s.city === city);
+  return own.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0]?.slot ?? AUTO;
 }
 
 /** Of all the saves, the autosaves set aside that are past the few of their kind to keep (see the top). */

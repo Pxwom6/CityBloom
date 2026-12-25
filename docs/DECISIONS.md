@@ -4323,3 +4323,28 @@ Each fault is in `docs/plans/swarm-finds/`.
   it.
 - *+ on Width or Depth stops when the awning has no more room, not when the wall has none*: the press says 'That is as
   big as this plot takes' and nothing changes, plainer than an awning that sinks into its wall.
+
+**Panels and keys**
+
+- *A key pressed with Cmd or Ctrl is the browser's, except undo and redo*: a Mac sends no keyup for a letter let go
+  while Cmd is down, so the camera would go on moving; pressing Cmd lets go of every held camera key.
+- *A held key is one press for shortcuts, tools, Escape and photo mode*: a key repeats many times a second and panels
+  flapped; undo and redo still repeat, as they do everywhere else.
+- *Undo and redo go by the letter (`e.key`), the other shortcuts by the place on the keyboard (`e.code`)*: a German
+  keyboard has Z and Y the other way round.
+- *The inspector's card closes at once when Bulldoze is confirmed, and a refusal comes as a message*: the card would
+  otherwise wait on the sim, or on the room in a friend's city.
+- *The Budget's header shows the top bar's own figure, not the sum of its rounded lines*: two totals a dollar apart
+  look like a mistake, so its lines may add up to a dollar or two more or less than the header.
+- *Escape in a name field puts the old name back and leaves the field; the next Escape closes the panel*: leaving a
+  field keeps what is in it, so what is in it has to be right first.
+- *The demand card goes away at Escape or a second press even with the mouse on the bars*: it comes back when the
+  mouse comes back to them.
+- *The outcome of a blackout has a notice key of its own*: a notice with the same key is quiet for twenty seconds, and
+  an hour of charging is six.
+- *In photo mode only its own keys (Esc, K, H, Space, Enter) count once when held*: a held Tab must go on from button
+  to button.
+- *The builder's undo, redo and copy go by the letter on the key, as the city's do* (`letterKey`): two rules for one
+  shortcut had Ctrl+Z redoing on a German keyboard.
+- *What a panel's button is refused is said by `Game.order`, the inspector's Bulldoze included (`clearAway`)*: in a
+  shared city the picture may have said it already, and one message is enough.

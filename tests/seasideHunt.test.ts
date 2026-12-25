@@ -380,6 +380,15 @@ describe('planes and ships of a port that closes', () => {
     expect(same / flat.at.size).toBeGreaterThan(0.5);
   });
 
+  it('are counted on its card, one ship as one, and no flights where nobody flies in', async () => {
+    const { portCalls } = await import('../src/ui/Inspector');
+    expect(portCalls({ kind: 'seaport', visitors: 211, loads: 98 })).toBe(' · 1 ship a day');
+    expect(portCalls({ kind: 'seaport', visitors: 211, loads: 260 })).toBe(' · 2 ships a day');
+    expect(portCalls({ kind: 'seaport', visitors: 0, loads: 0 })).toBe('');
+    expect(portCalls({ kind: 'airport', visitors: 801, loads: 0 })).toMatch(/^9 a day/);
+    expect(portCalls({ kind: 'airport', visitors: 0, loads: 0 })).toBe('None');
+  });
+
   it('are none at a port that is closed as the city is opened', () => {
     const p = port('airport');
     p.c.damage = 30;

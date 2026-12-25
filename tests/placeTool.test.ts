@@ -261,6 +261,67 @@ describe('what a building would clear', () => {
     expect(placed).toBeGreaterThan(40);
     expect(cleared).toBeGreaterThan(20);
   });
+
+  it('is said of one being moved, and of a big project, whose bill has the levelling in it', async () => {
+    const { sim, tool, seen, game, mouse, settle } = rig(grown, () => undefined);
+    /** Somewhere a building may go that clears a few homes (and, for a project, needs ground levelled). */
+    const spot = (def: string, cmd: (pose: ReturnType<typeof roadsidePose>) => Command) => {
+      const d = CIVIC.get(def)!;
+      for (const seg of sim.state.net.segments.values()) {
+        const length = sim.net.curve(seg.id).length;
+        if (!ROAD_TYPES[seg.type].access) continue;
+        for (let s = Math.min(d.w, length) / 2; s <= length - Math.min(d.w, length) / 2; s += 7)
+          for (const side of [1, -1] as const) {
+            const pose = roadsidePose(sim, seg.id, s, side, d.d);
+            const r = sim.preview(cmd(pose));
+            if (!r.ok || !(r.info!.demolish as number)) continue;
+            if (d.project && !(r.info!.earth as { cost: number } | null)?.cost) continue;
+            return { pose, r };
+          }
+      }
+      throw new Error(`nowhere for ${def}`);
+    };
+    const d = CIVIC.get('clinic')!;
+    const seg = [...sim.state.net.segments.values()].find((s) => ROAD_TYPES[s.type].access)!;
+    let id = 0;
+    for (let s = 0; !id && s < sim.net.curve(seg.id).length; s += 5) {
+      const r = sim.dispatch({
+        type: 'placeBuilding',
+        def: 'clinic',
+        ...roadsidePose(sim, seg.id, s, 1, d.d),
+      });
+      if (r.ok) id = r.created![0]!;
+    }
+    expect(id).toBeGreaterThan(0);
+    const to = spot('clinic', (pose) => ({ type: 'moveBuilding', id, ...pose }));
+    tool.startMove(id, 'clinic');
+    tool.pointerMove(mouse(to.pose.x, to.pose.z));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Move the .*clinic here · \$[\d,]+ · replaces \d+ building/);
+    tool.tap(mouse(to.pose.x, to.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/^Moving the .*clinic here costs \$[\d,]+ and replaces \d+ building/);
+    expect(game.question!.danger).toBe(true);
+
+    const big = spot('stadium', (pose) => ({ type: 'placeBuilding', def: 'stadium', ...pose }));
+    const stages = CIVIC.get('stadium')!.project!.stages;
+    const earth = (big.r.info!.earth as { cost: number }).cost;
+    const money = (n: number) => '$' + n.toLocaleString('en-US');
+    const all = money(stages.reduce((n, s) => n + s.cost, earth));
+    expect(big.r.cost).toBe(stages[0]!.cost + earth);
+    tool.setDef('stadium');
+    tool.pointerMove(mouse(big.pose.x, big.pose.z));
+    await settle();
+    expect(seen.hint!.text).toContain(`${money(big.r.cost)} now for the`);
+    expect(seen.hint!.text).toContain(`${all} in all`);
+    tool.tap(mouse(big.pose.x, big.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/ now, \$[\d,]+ in all, and replaces \d+ building/);
+    expect(game.question!.text).toContain(`${money(big.r.cost)} now, ${all} in all`);
+    expect(game.question!.danger).toBe(true);
+  });
 });
 
 describe('a groundwater pump in hand', () => {

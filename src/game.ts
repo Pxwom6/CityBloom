@@ -3244,8 +3244,8 @@ export class Game {
       slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
     } else if (!auto && gamesOwn(slot)) {
-      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
-      // place for a save by hand.
+      // An autosave set aside is another city's, and the challenge's goes with the next one, as a room's own
+      // copy does: none is the place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }

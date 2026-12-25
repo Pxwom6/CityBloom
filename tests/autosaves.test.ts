@@ -457,6 +457,26 @@ describe('a city shared from this browser', () => {
   });
 });
 
+describe('a save by hand while the city is shared from this browser', () => {
+  it('never goes where the room keeps its own copy, for the next one to write over', async () => {
+    const { keepRoomCopy } = await import('../src/net/multiplayer');
+    const { encodeSnapshot } = await import('../src/net/snapshot');
+    const a = await page('Ashford', { pop: 300 });
+    const copy = async (population: number) => {
+      const save = { ...base, meta: { ...base.meta, cityName: 'Ashford', population, savedAt: '' } };
+      const { parts } = encodeSnapshot({ save, history: [], seq: 0, eventHash: 0 }, 's');
+      await keepRoomCopy('AMDEWS', parts, { city: a.g.city.id });
+    };
+    await copy(300);
+    // (The Save screen doesn't offer it; nor does anything else that names it get there.)
+    expect(auto.gamesOwn('roomAMDEWS')).toBe(true);
+    a.at.pop = 310;
+    expect(await a.g.saveTo('roomAMDEWS', 'Shared: Ashford', true)).toBe(true);
+    await copy(320);
+    expect((await list()).sort()).toEqual(['Ashford | Ashford | 310', 'Shared: Ashford | Ashford | 320']);
+  });
+});
+
 describe('a save that can’t be kept, and one asked for in the middle of another', () => {
   it('a full disk: nothing is said to be saved that isn’t, and what was there stays', async () => {
     const a = await page('Ashford', { pop: 21_134 });

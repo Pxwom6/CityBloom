@@ -17,7 +17,13 @@ import {
 } from '../models/customCheck';
 import { assets } from '../render/assets/registry';
 import { ModelPreview, type PreviewLook } from '../render/modelPreview';
-import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from '../client/myBuildings';
+import {
+  buildingFile,
+  cleanModelName,
+  modelFileName,
+  readBuildingFile,
+  type StoredModel,
+} from '../client/myBuildings';
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
@@ -192,7 +198,7 @@ export function MyBuildingsPanel() {
   };
 
   const share = async (m: StoredModel, as: 'glb' | 'building') => {
-    const base = m.name.replace(/[^a-z0-9-_]+/gi, '_') || 'building';
+    const base = modelFileName(m.name);
     const blob =
       as === 'glb' ? new Blob([m.bytes.slice().buffer], { type: 'model/gltf-binary' }) : buildingFile(m);
     const how = await shareOrDownload(blob, `${base}.${as === 'glb' ? 'glb' : 'citybloom-building'}`, m.name);

@@ -5,7 +5,7 @@ import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
 import { KeptDb } from '../../src/client/idb';
-import { cleanModelName, MyBuildings, textOf } from '../../src/client/myBuildings';
+import { cleanModelName, modelFileName, MyBuildings, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
 import { targetOfDef } from '../../src/models/customCheck';
@@ -219,6 +219,12 @@ describe('the shelf', () => {
       // As it reads when it is opened again.
       expect(cleanModelName(called)).toBe(called);
     }
+  });
+
+  it('gives its file a name every computer takes', () => {
+    expect(modelFileName('Fish & chips')).toBe('Fish_chips');
+    expect(modelFileName('🦆🦆')).toBe('building');
+    expect(modelFileName('🦆 house')).toBe('house');
   });
 
   it('nothing on the device that isn’t a building is read as one', () => {

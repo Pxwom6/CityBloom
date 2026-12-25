@@ -69,6 +69,10 @@ export type AddResult =
   | { ok: true; model: StoredModel; existed: boolean }
   | { ok: false; problems: CustomProblem[]; picture: Blob | null };
 
+/** What a model's file is called: its name in plain letters, or “building” when there are none in it. */
+export const modelFileName = (name: string): string =>
+  name.replace(/[^a-z0-9-_]+/gi, '_').replace(/^_+|_+$/g, '') || 'building';
+
 /** A model's name, cleaned (nothing unseen, no runs of spaces), at most `CUSTOM.nameChars`. */
 export function cleanModelName(raw: unknown): string {
   // As a city's name is cleaned (the same 40 characters at most), never empty: a duck is a name too.

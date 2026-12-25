@@ -2,22 +2,21 @@
 
 ## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
-Merged: shores and ships, undo, road building and the road planner, the road tool, buses and trains, war, rooms, the
-weekly board and desks, regions and the match, saves and the map editor, homes and shops, part of the streets.
-**Being worked on** (25 December): the rest of the streets, the brushes, goals and diaries, weather and visitors, the
-advisors, what is drawn; and a second agent's review of everything merged.
-**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed). The save format
-stays 35, the builder's lists of pieces and every challenge week are as they were on `main`.
-**Whole unit suite:** seven tests failed at `d52671ab`, all mended since; on `281a7ced`, on a quiet Mac, 7,922 passed and
-two failed, both settled at `e369c9da`: a version number in `roomSession.test.ts`, and Market Town. No fix here changed
-Market Town's traffic: over 20 rolls of the dice its back road alone won 3 times before the swarm, 3 on the merged code
-and 3 on the newest street fixes. Its goal was too close to call and is 1,900 vehicles a day now, not 2,000.
-**The road pen in a shared city** (branch `swarm-pen`) is merged; its `e2e/road-pen.spec.ts` hasn't been run here yet.
-**Browser tests** drawn in software on `281a7ced`: 13 of 18 passed. Five failed, three in `fast-hands` and P1 and P2 of
-`fix-roads`: being run on `main` and on the merged code side by side. (The double click on a tool fails on `main` too.)
-**Reviews aren't through:** the streets, the brushes, weather, goals and diaries, the advisors and what is drawn are still
-to be merged, and most change the sim. The commit to test last will be named here.
-**Still to run on that one:** the unit suite, the browser tests, the cross-browser test, bench and balance.
+**Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The
+account's weekly limit (back on 30 December) then cut the helpers off, so no more can be sent out before that.
+**The commit to test is 795008dd** (3c81e147, just before it, doesn't build: a merge clash was committed by mistake).
+**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed), so everybody in a
+shared city must have reloaded. The save format stays 35, the builder's lists and every challenge week are as on `main`.
+**Reviewed by a second helper:** roads, undo and shores, streets, weather. **Not, or only in part:** online play, buses and
+trains, war (their reviewers were cut off, with what they had mended merged), the brushes, goals and diaries (their rule
+changes read in the main session), the advisors and what is drawn (cut off half way and finished in the main session).
+**Still to run on 795008dd:** the whole unit suite (going), the browser tests, the cross-browser test, bench and balance
+(three 12-year runs of the streets part swung from 42,000 to 20,000 residents, 63,000 to 52,000 and 33,000 to 47,000).
+**Browser tests that fail here on `main` as well**, drawn in software: two double clicks in `fast-hands`. Three others
+failed for the tests' own reasons and are mended: two drew a road through a landfill, which the live game allows.
+**Known and left:** undoing a bulldozed road doesn't bring back garbage trucks that had turned round; garbage trucks back
+up their own one-way street; a big project is mended free after a disaster; a friend's change to Random disasters
+doesn't reach this page's Settings; a duck or saucer already announced comes though disasters are turned off.
 Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
 
 ## Owner key (`OWNER_KEY`): set

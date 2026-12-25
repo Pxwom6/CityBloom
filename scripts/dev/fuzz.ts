@@ -255,6 +255,17 @@ const canon = (sim: Sim): string => {
   return stateToCanonicalJson(sim.state);
 };
 
+/**
+ * The city but for who is out driving: when the road under an engine or a lorry goes it looks for another way at once,
+ * or turns for home (`driveOnAsBuilt`), and an undo that brings the road back leaves it to that.
+ */
+const parked = (json: string): string => {
+  const s = JSON.parse(json) as { vehicles?: unknown; civics: { $m: [number, { out?: number }][] } };
+  delete s.vehicles;
+  for (const [, c] of s.civics.$m) delete c.out;
+  return JSON.stringify(s);
+};
+
 /** Where two canonical states first differ. */
 function firstDiff(x: string, y: string): string {
   let i = 0;
@@ -505,12 +516,13 @@ function step(p: Player, op: Op): CommandResult | null {
       settled(p);
       const x1 = canon(sim);
       if (x0 === x1) return r;
+      const roads = op.cmd.type !== 'moveBuilding' && op.cmd.type !== 'placeBuilding';
       const say = (dir: 'undo' | 'redo', want: string) => {
         const u = dispatch(p, { type: dir }, by);
         if (!u.ok) throw new Fault('undo', `${dir} of ${op.cmd.type} at once was refused: ${u.reason}`);
         settled(p);
         const now = canon(sim);
-        if (now !== want)
+        if (now !== want && !(roads && parked(now) === parked(want)))
           throw new Fault('undo', `${dir} of ${op.cmd.type} left another city: ${firstDiff(want, now)}`);
       };
       say('undo', x0);

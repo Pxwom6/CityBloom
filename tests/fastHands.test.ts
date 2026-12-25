@@ -356,6 +356,20 @@ function stand() {
       held = 0;
       fire(event('pointercancel', x1, y1, 0, canvas, 'touch'), true);
     },
+    /** Two fingers down on the map, the first at the spot given, and up again. */
+    pinch(x: number, y: number) {
+      const second = (type: string) => ({
+        ...event(type, x + 60, y, 0, canvas, 'touch'),
+        isPrimary: false,
+        pointerId: 2,
+      });
+      fire(event('pointerdown', x, y, 0, canvas, 'touch'), true);
+      fire(second('pointerdown'), true);
+      now += 80;
+      fire(second('pointerup'), true);
+      fire(event('pointerup', x, y, 0, canvas, 'touch'), true);
+      now += 1;
+    },
     /** A click on a button or a card of the interface: `act` is its handler. */
     press(x: number, y: number, act: () => void = () => {}, pointerType = 'mouse') {
       held = 1;
@@ -440,6 +454,29 @@ describe('a double click on something that closes', () => {
     hand.wait(220);
     hand.click(312, 908, 'touch');
     expect(tools.road.drawing).toBe(false);
+  });
+});
+
+describe('a pinch', () => {
+  it('is no first click: what is pressed where it began, right after it, is meant', () => {
+    const { tools, hand, sent } = stand();
+    tools.use('bulldoze');
+    hand.pinch(500, 500);
+    expect(sent, 'nor does it clear anything').toHaveLength(0);
+    hand.wait(60);
+    hand.click(500, 500);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('nor is it the second of a double click', () => {
+    const { tools, hand, sent } = stand();
+    tools.use('bulldoze');
+    hand.click(500, 500);
+    hand.wait(60);
+    hand.pinch(500, 500);
+    hand.wait(60);
+    hand.click(500, 500);
+    expect(sent).toHaveLength(2);
   });
 });
 

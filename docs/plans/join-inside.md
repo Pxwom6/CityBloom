@@ -70,6 +70,14 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
 - **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
   of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
 
+## Friends, and a slow phone among them
+
+- **The street doesn't wait for the city.** What friends send each other down there goes by the page's own clock, not by the
+  city's ticks, so a phone that falls behind with its city (`net-smooth-2`) still walks, races and waves in step with
+  the others; only what is built round it comes a little later.
+- **The friends' chip stands after the Jobs button** (`JobView` measures where that ends), or in a row below where the
+  screen is upright and there is no room. It lay over half of it.
+
 ## What it costs a phone
 
 An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own memory and what is on the graphics chip):

@@ -57,3 +57,11 @@ Step Inside lets a player go down into their own city. This is what makes sure t
 **A lesson and a page of stickers**
 - "Down in the street", on City life's town: down, walk, a door, a car, a job, up. *No new town to download.*
 - "On foot": six stickers. A friend's game down there has none: the Friends page is full.
+- The lesson's card stands under a job's line, makes way for the list of jobs, and points at the green button once they sit
+  in the car. *Upright it lay on the taxi, and the arrow said Hop out.* On a phone a lesson's card no longer says "Waiting
+  for you…": *there was no room, and "Leave lesson" stuck out of its side in every lesson.*
+
+**Smaller things**
+- Reading What's new counts as having had the tip about going down. *It says the same, a minute earlier.*
+- In a test build the news only comes with `citybloom.news=on` in local storage. *Every other spec opens an old city.*
+- The pictures are 480 x 320 at twice that, 32 to 57 kB each, 220 kB in all, and wait for the screen.

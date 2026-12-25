@@ -41,15 +41,50 @@ const down = (page: Page) =>
 const up = (page: Page) =>
   page.waitForFunction(() => !window.__game!.street.now(), null, { timeout: 60_000 });
 
+type Spot = { x: number; y: number };
+/**
+ * A thumb held down: Chromium's own touch; elsewhere (WebKit gives a test no way to hold a finger down) the pointer
+ * events a finger makes, sent to whatever is under it.
+ */
+async function thumb(page: Page, id: number) {
+  const chromium = page.context().browser()?.browserType().name() === 'chromium';
+  const cdp = chromium ? await page.context().newCDPSession(page) : null;
+  const send = (kind: 'Start' | 'Move' | 'End', at: Spot) =>
+    cdp
+      ? cdp.send('Input.dispatchTouchEvent', {
+          type: `touch${kind}`,
+          touchPoints: kind === 'End' ? [] : [{ ...at, id }],
+        })
+      : page.evaluate(
+          ({ kind, at, id }) => {
+            const w = window as unknown as { under?: Element | null };
+            if (kind === 'Start') w.under = document.elementFromPoint(at.x, at.y);
+            w.under?.dispatchEvent(
+              new PointerEvent({ Start: 'pointerdown', Move: 'pointermove', End: 'pointerup' }[kind], {
+                ...{ pointerId: 100 + id, pointerType: 'touch', isPrimary: true, bubbles: true },
+                ...{ cancelable: true, clientX: at.x, clientY: at.y },
+              }),
+            );
+          },
+          { kind, at, id },
+        );
+  let last: Spot = { x: 0, y: 0 };
+  return {
+    down: (at: Spot) => send('Start', (last = at)),
+    move: (at: Spot) => send('Move', (last = at)),
+    up: () => send('End', last),
+  };
+}
+
 /** One thumb pushed forward until `done`. */
 async function push(page: Page, done: () => Promise<boolean>): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
   const { width, height } = page.viewportSize()!;
-  const at = { x: width * 0.22, y: height * 0.72, id: 1 };
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...at, y: at.y - 48 }] });
+  const at = { x: width * 0.22, y: height * 0.72 };
+  const t = await thumb(page, 1);
+  await t.down(at);
+  await t.move({ x: at.x, y: at.y - 48 });
   await expect.poll(done, { timeout: 90_000 }).toBe(true);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await t.up();
 }
 
 for (const orient of ['landscape', 'portrait'] as const) {
@@ -116,11 +151,10 @@ for (const orient of ['landscape', 'portrait'] as const) {
       const first = page.getByTestId('street-first');
       await expect(first).toContainText('Hold to go');
       const go = (await page.getByTestId('street-go').boundingBox())!;
-      const cdp = await page.context().newCDPSession(page);
-      const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      const right = await thumb(page, 3);
+      await right.down({ x: go.x + go.width / 2, y: go.y + go.height / 2 });
       await expect(first).toHaveCount(0, { timeout: 60_000 });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await right.up();
       await expect(page.getByTestId('street-brake')).toBeVisible();
 
       await page.getByTestId('street-up').tap();
@@ -278,11 +312,10 @@ for (const orient of ['landscape', 'portrait'] as const) {
         expect((await street(page))!.doing).toBe('drive');
       }).toPass({ timeout: 60_000 });
       const go = (await page.getByTestId('street-go').boundingBox())!;
-      const cdp = await page.context().newCDPSession(page);
-      const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      const right = await thumb(page, 3);
+      await right.down({ x: go.x + go.width / 2, y: go.y + go.height / 2 });
       await step('streetJob');
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await right.up();
       await page.getByTestId('jobs-open').tap();
       // (The list has the screen: upright the card lay on the taxi.)
       await expect(card).toBeHidden();

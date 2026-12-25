@@ -221,7 +221,9 @@ export class ToyCar {
 
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
   turnRate(v = Math.abs(this.v)): number {
-    return v < 0.01 ? 0 : Math.min(v / this.feel.tight, this.feel.grip / v);
+    // (Nobody steering, a long one gets round a corner that a good driver would swing wide for.)
+    const tight = this.feel.tight * (this.long && this.led ? 0.8 : 1);
+    return v < 0.01 ? 0 : Math.min(v / tight, this.feel.grip / v);
   }
 
   /** How far to the side of its nose its middle goes in a turn (radians): a long one's tail follows round. */

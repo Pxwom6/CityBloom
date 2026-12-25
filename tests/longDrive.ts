@@ -1,6 +1,6 @@
 import { CityPlace } from '../src/street/cityPlace';
 import type { ToyCar } from '../src/street/car';
-import { lead, turnedRound } from '../src/street/guide';
+import { AFTER_YOU, lead, turnedRound } from '../src/street/guide';
 import { laneFor } from '../src/street/rescue';
 import { along, tour } from '../src/street/tour';
 import type { StreetTown } from './streetTown';
@@ -27,10 +27,16 @@ export interface Halt {
 }
 
 /** `minutes` with Go held and nobody steering, in the town's traffic, and every stop on the way. */
-export function drives(town: StreetTown, b: ToyCar, seed: number, minutes: number) {
+export function drives(
+  town: StreetTown,
+  b: ToyCar,
+  seed: number,
+  minutes: number,
+  watch?: (t: number, b: ToyCar, by: () => { kind: string; x: number; z: number; v: number }[]) => void,
+) {
   const { flow, world } = town;
   const place = new CityPlace(town.city);
-  const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide };
+  const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide, stuck: false };
   flow.strangers.length = 0;
   flow.strangers.push(me);
   const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
@@ -63,17 +69,13 @@ export function drives(town: StreetTown, b: ToyCar, seed: number, minutes: numbe
     why: `h ${b.heading.toFixed(2)} guide ${b.guide?.heading.toFixed(2) ?? '-'} beside ${b.beside} by it ${by().length} rough ${b.rough}`,
   });
   for (let k = 0; k < rate * 60 * minutes; k++) {
-    Object.assign(me, { x: b.x, z: b.z, heading: b.heading });
+    Object.assign(me, { x: b.x, z: b.z, heading: b.heading, stuck: b.held > AFTER_YOU });
     town.step(8 / rate);
     place.look(b.x, b.z);
     lead(world, flow.shape, b, flow.movers, 8, 1 / rate);
     const was = { x: b.x, z: b.z };
     b.step(place, { go: 1, brake: 0, steer: 0 }, 1 / rate, onRoad);
-    if (process.env.TRACE) {
-      const [tx, tz, r, from = 0, till = 1e9] = process.env.TRACE.split(',').map(Number) as number[];
-      if (k % 10 === 0 && k / rate >= from! && k / rate < till! && Math.hypot(b.x - tx!, b.z - tz!) < r!)
-        console.log((k / rate).toFixed(1), b.x.toFixed(1), b.z.toFixed(1), 'h', b.heading.toFixed(2), 'v', b.v.toFixed(1), 'w', b.wheel.toFixed(2), 'g', b.guide ? `${b.guide.heading.toFixed(2)} ${b.guide.top.toFixed(1)} end ${b.guide.ends.toFixed(0)}` : '-', 'by', b.beside, 'q', b.queued.toFixed(1), 'held', b.held.toFixed(1), b.strayed ? 'strayed' : '', 'near', by().map((m) => `${m.kind}${m.x.toFixed(0)},${m.z.toFixed(0)}h${m.heading.toFixed(1)}v${(m.v * 8).toFixed(1)}`).join(' '));
-    }
+    watch?.(k / rate, b, by);
     metres += Math.hypot(b.x - was.x, b.z - was.z);
     if (b.queued > 0 || by().length) spot.waits++;
     if (Math.hypot(b.x - spot.x, b.z - spot.z) > STOP.near) {

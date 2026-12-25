@@ -28,7 +28,7 @@ import { Controls } from './controls';
 import { doorPart, doorstep, type Stood } from './doors';
 import { nextCalled } from './garage';
 import { Glide } from './glide';
-import { backOnRoad, lead } from './guide';
+import { AFTER_YOU, backOnRoad, lead, turnedRound } from './guide';
 import { landing, streetAt } from './landing';
 import { Lawn } from './lawn';
 import { laneFor } from './rescue';
@@ -75,6 +75,15 @@ interface Bystander {
   id: number;
 }
 
+/** How long it is up, how high it goes (m), and how much of its bounce is left as it lands (`OwnCar.drop`). */
+const TWIRL = { for: 0.7, high: 1.9, lands: 0.42 };
+interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
 /**
  * Down in the street: the player on foot or at the wheel in the city they built, from the moment the camera glides down
  * until it is back where it was. It reads the page's copy of the city and changes nothing in it: no command, no save.
@@ -112,6 +121,8 @@ export class Street implements StreetHost {
   private clock = 0;
   /** Hopping into a car: from where, and how far through it (s). */
   private hop: { x: number; y: number; z: number; t: number } | null = null;
+  /** Picked up and turned round where the road ends (a long one): from where, to where, and how far through it (s). */
+  private twirl: { from: Pose; to: Pose; t: number } | null = null;
   private bystanders: Bystander[] = [];
   /** What the camera follows eases from one thing to the next: how far it still is from it. */
   private readonly off = { x: 0, y: 0, z: 0 };
@@ -246,6 +257,7 @@ export class Street implements StreetHost {
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
 
     if (this.hop) this.hopping(dt);
+    else if (this.car && this.twirl) this.twirling(this.car, dt);
     else if (this.car) {
       const b = this.car.body;
       place.look(b.x, b.z);
@@ -264,6 +276,8 @@ export class Street implements StreetHost {
         this.puffs.throw(b.x - c, b.y, b.z - s, b.heading, 1 + quick * 0.12, this.litter(), 3);
       }
       if (b.bumped) this.on('bump', b.bumped);
+      this.car.stranger.stuck = ask.go > 0.3 && b.held > AFTER_YOU;
+      if (b.ends) this.turnBack(b);
       if (b.lost) this.hopBack(this.car);
     } else {
       place.look(walker.x, walker.z);
@@ -332,6 +346,39 @@ export class Street implements StreetHost {
     car.drop = 0;
     Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
     this.on('call');
+  }
+
+  /** The road just ends, and it is too long to turn round in it: a big hand picks it up. */
+  private turnBack(b: ToyCar): void {
+    const { world, renderer } = this.game;
+    const to = turnedRound(world, renderer.traffic.flow.shape, this.place, b);
+    if (!to) return;
+    const { x, y, z, heading } = b;
+    this.twirl = { from: { x, y, z, heading }, to, t: 0 };
+    b.v = b.wheel = b.pitch = b.roll = 0;
+    this.on('hop');
+  }
+
+  /** Up, once round, and down on the other side of the road. */
+  private twirling(car: OwnCar, dt: number): void {
+    const { from, to } = this.twirl!;
+    const k = Math.min(1, (this.twirl!.t += dt) / (this.game.lessMotion ? 0.01 : TWIRL.for));
+    const b = car.body;
+    const ease = k * k * (3 - 2 * k);
+    b.x = from.x + (to.x - from.x) * ease;
+    b.z = from.z + (to.z - from.z) * ease;
+    b.y = from.y + (to.y - from.y) * ease + Math.sin(k * Math.PI) * TWIRL.high;
+    // (Its nose goes round the way it would have turned: over the middle of the road.)
+    const round = wrap(to.heading - from.heading);
+    b.heading = wrap(from.heading + (round > 0 ? round - 2 * Math.PI : round) * ease);
+    this.sounds.motor(car.voice.engine ? 0 : null, false);
+    if (k < 1) return;
+    this.twirl = null;
+    const { x, y, z } = b;
+    b.put(this.place, to.x, to.z, to.y + 1, to.heading);
+    Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
+    car.drop = TWIRL.lands;
+    this.on('land', 4);
   }
 
   /** Off the railway, on foot or car and all, as a train comes by (`trains.ts`). */
@@ -478,7 +525,7 @@ export class Street implements StreetHost {
   }
 
   board(car: OwnCar, hop = true): void {
-    if (this.hop) return;
+    if (this.hop || this.twirl) return;
     // (Out of one and into the next.)
     if (this.car) this.getOut();
     if (!car.group.parent) this.scene.add(car.group);
@@ -489,7 +536,7 @@ export class Street implements StreetHost {
     const { strangers } = game.renderer.traffic.flow;
     drop(strangers, this.foot);
     if (!strangers.includes(car.stranger)) strangers.push(car.stranger);
-    drop(this.place.parked, car.stranger);
+    drop<Stranger>(this.place.parked, car.stranger);
     this.view.driving = true;
     this.view.car = car.view ?? FOLLOW.car;
     this.wave = -1;
@@ -523,11 +570,12 @@ export class Street implements StreetHost {
   /** Out of the car, which stays where it is; its people-sized door is on the left, or the right by a wall. */
   private getOut(): void {
     const car = this.car;
-    if (!car || this.hop) return;
+    if (!car || this.hop || this.twirl) return;
     const { walker, place, game } = this;
     const b = car.body;
     b.v = 0;
     const stranger = car.stranger;
+    stranger.stuck = false;
     this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
     // Out on the kerb's side if there is room, away from the traffic.
     for (const side of [-1, 1] as const) {
@@ -559,7 +607,7 @@ export class Street implements StreetHost {
   private giveUp(car: OwnCar): void {
     const i = this.left.indexOf(car);
     if (i >= 0) this.left.splice(i, 1);
-    drop(this.place.parked, car.stranger);
+    drop<Stranger>(this.place.parked, car.stranger);
     drop(this.game.renderer.traffic.flow.strangers, car.stranger);
     car.dispose();
   }

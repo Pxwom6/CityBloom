@@ -32,8 +32,8 @@ export interface Ahead {
 const NEAR = { off: 2.2, askew: 0.95 };
 /** One that has come off it with nobody steering looks for it from further away. */
 const STRAYED = 34;
-/** It steers for a place on its lane so far ahead: metres, and seconds of the way it goes. */
-const AIM = { least: 5, by: 0.24 };
+/** It steers for a place on its lane so far ahead: metres (a long one starts sooner), and seconds of the way it goes. */
+const AIM = { least: 5, long: 8, by: 0.24 };
 /** Bends are looked for every so many metres (m), and slowed down for this gently (m/s a second). */
 const LOOK = { every: 5, slow: 13 };
 /** As slow as it takes the sharpest corner. */
@@ -41,6 +41,9 @@ const CORNER = 6.5;
 /** On over a junction as good as straight; if there is no such way, the nearest turn, right rather than left. */
 const STRAIGHT = 0.6;
 const MOST = 2.4;
+
+/** Getting nowhere for so long (s), whoever stands nose to nose with it turns off (`Stranger.stuck`). */
+export const AFTER_YOU = 1.5;
 
 /** A long one is turned where its road ends: looked for so far on, stopped at so far before it, so slow (m, m/s). */
 const END = { look: 45, room: 2.5, slow: 3 };
@@ -72,7 +75,7 @@ class Lane {
     private readonly world: ClientWorld,
     private readonly shape: RoadShape,
     from: Leg,
-    private readonly car: { x: number; z: number },
+    private readonly car: { x: number; z: number; long?: boolean },
     /** So far to the right of it (m). */
     private readonly beside: number,
   ) {
@@ -125,11 +128,11 @@ class Lane {
     const p = curve.pointAt(s);
     const t = curve.tangentAt(s);
     const sd = netState.segments.get(leg.seg)!;
-    // Which of its lanes: the one the car is nearer to.
+    // Which of its lanes: the one the car is nearer to; a long one keeps to the outer, as the city's own do.
     const right = (this.car.x - p.x) * -t.z + (this.car.z - p.z) * t.x;
     let lane = 0;
     let least = Infinity;
-    for (const line of [INNER, OUTER]) {
+    for (const line of this.car.long ? [OUTER] : [INNER, OUTER]) {
       const o = this.shape.offset(leg.seg, line) * (sd.oneway ? 1 : leg.dir);
       if (Math.abs(right - o) < least - 0.01) [lane, least] = [o, Math.abs(right - o)];
     }
@@ -201,7 +204,7 @@ function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number
 export function guideFor(
   world: ClientWorld,
   shape: RoadShape,
-  car: { x: number; z: number; heading: number; v: number; feel?: Drive },
+  car: { x: number; z: number; heading: number; v: number; feel?: Drive; long?: boolean },
   strayed = false,
   beside = 0,
 ): Guide | null {
@@ -211,7 +214,9 @@ export function guideFor(
   const ahead = new Lane(world, shape, best, car, beside);
   const v = Math.abs(car.v);
   // (Far off its road it makes for the nearest of it, not for somewhere further along.)
-  const aim = ahead.at(AIM.least + v * AIM.by);
+  // (Nor for the way back, where the road ends: a long one is turned there.)
+  const ends = car.long ? ahead.end(END.look) : Infinity;
+  const aim = ahead.at(Math.min(Math.max(1, ends - 0.5), (car.long ? AIM.long : AIM.least) + v * AIM.by));
   const far = Math.hypot(aim.x - car.x, aim.z - car.z);
   const heading = far > 1 ? Math.atan2(aim.z - car.z, aim.x - car.x) : aim.way;
 
@@ -233,7 +238,7 @@ export function guideFor(
   // Askew of where it should point: round first, then on.
   const off = Math.abs(wrap(heading - car.heading));
   if (off > 0.7) top = Math.min(top, CORNER + 1);
-  return { heading, top, ends: ahead.end(END.look) };
+  return { heading, top, ends };
 }
 
 /** So much room is left behind whoever is in front (m). */
@@ -312,10 +317,10 @@ export function turnedRound(
   const road = roadBy(world, car, 0);
   if (!road) return null;
   const back = { ...road, dir: -road.dir as 1 | -1 };
-  // The lane across the road from its own, or the one nearer to it.
+  // The lane across the road from its own, or the ones beside that.
   const mid = world.net.curve(road.seg).pointAt(road.s);
-  const over = { x: 2 * mid.x - car.x, z: 2 * mid.z - car.z };
-  const lanes = [over, car].map((by) => new Lane(world, shape, back, by, 0));
+  const over = (k: number) => ({ x: mid.x + (mid.x - car.x) * k, z: mid.z + (mid.z - car.z) * k });
+  const lanes = [over(1), over(4), over(0.2)].map((by) => new Lane(world, shape, back, by, 0));
   for (let far = 0; far < 40; far += 4)
     for (const lane of lanes) {
       const p = lane.at(far);

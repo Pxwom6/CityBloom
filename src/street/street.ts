@@ -118,6 +118,8 @@ export class Street implements StreetHost {
   private readonly pace: Pace | null;
   private dressed: BufferGeometry[] = [];
   private readonly paint = manyPainted();
+  /** (A lorry is in the way long before its middle is.) */
+  private readonly lorry = manyPainted({ half: 4, wide: 1.2 });
   private actAt = 0;
   private signFor = '';
   private wasOn: string | null = null;
@@ -171,7 +173,7 @@ export class Street implements StreetHost {
     r.pedestrians.group.visible = false;
     const dress = {} as Record<CarModel, BufferGeometry>;
     for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    r.traffic.dress({ shapes: dress, paint: this.paint });
+    r.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
       lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
@@ -240,7 +242,7 @@ export class Street implements StreetHost {
       const look = controls.takeLook(dt, !!this.car);
       // (The view's right is a heading that grows.)
       this.view.turn(look.x, look.y);
-    } else controls.release();
+    } else controls.wait();
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
 
     if (this.hop) this.hopping(dt);
@@ -409,18 +411,17 @@ export class Street implements StreetHost {
       const fast = this.car && !this.game.lessMotion ? Math.max(0, Math.abs(self.speed) - 9) * 0.55 : 0;
       cam.fov = (aspect > 1 ? 54 : 70) + fast;
       cam.position.set(view.x, view.y, view.z);
-      const p = Math.cos(view.pitch);
+      const p = Math.cos(view.tip);
       cam.lookAt(
         view.x + Math.cos(view.look) * p,
-        view.y + Math.sin(view.pitch),
+        view.y + Math.sin(view.tip),
         view.z + Math.sin(view.look) * p,
       );
     }
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    if (this.phase === 'on')
-      lookPast(cam, who.x, who.y + 0.9, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
+    if (this.phase === 'on') lookPast(who.x, who.y, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
     else lookPastNobody();
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
@@ -889,6 +890,7 @@ export class Street implements StreetHost {
     r.traffic.dress(null);
     for (const g of this.dressed) g.dispose();
     this.paint.dispose();
+    this.lorry.dispose();
     r.traffic.flow.strangers.length = 0;
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();

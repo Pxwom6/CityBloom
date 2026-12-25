@@ -6,8 +6,11 @@ export const FOLLOW = {
   /** On foot: how far behind, how high the point it looks past is, and how far to the side it stands. */
   foot: { back: 3.5, up: 1.5, side: 0.42, pitch: -0.13 },
   car: { back: 6.4, up: 1.75, side: 0, pitch: -0.17 },
-  /** On a phone held upright the picture is narrow: from further back, and they nearer its middle. */
-  tall: { back: 1.22, up: 0.25, side: 0.4 },
+  /**
+   * On a phone held upright the picture is narrow and high: from further back, they nearer its middle, and looking a
+   * little lower than it stands, for more street and less sky.
+   */
+  tall: { back: 1.22, up: 0.25, side: 0.4, tip: 0.1 },
   /** No nearer a wall than this, and no nearer the ground. */
   ball: 0.32,
   low: 0.42,
@@ -68,6 +71,11 @@ export class Shoulder {
   /** Which way it looks in the end: `yaw` is what the player holds, and what "on" means to the stick. */
   get look(): number {
     return wrap(this.yaw + this.dodge);
+  }
+
+  /** How far up it looks in the end (radians). */
+  get tip(): number {
+    return this.pitch - (this.tall ? FOLLOW.tall.tip : 0);
   }
 
   /** Behind somebody, at once. */

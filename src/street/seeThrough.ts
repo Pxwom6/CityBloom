@@ -1,42 +1,84 @@
-import { Vector3, type Camera, type MeshLambertMaterial } from 'three';
+import { Vector2, Vector3, type Matrix4, type MeshLambertMaterial } from 'three';
 
 /**
- * A vehicle that draws up between the camera and the player is seen through, in dots, just where they stand: the
- * camera needn't jump about for it, and nobody loses sight of themselves.
+ * A vehicle that draws up between the camera and the player fades away, in dots, as long as it stands there: the
+ * camera needn't jump about for it, nobody loses sight of themselves, and a car behind one's back is not missed.
  */
 const cut = {
-  /** The player as the camera sees them (m), and how near to them a thing must be to be left whole. */
-  uWho: { value: new Vector3(0, 0, -1e3) },
-  uWhole: { value: 1 },
-  /** 1: as said. 0: everything is whole. */
-  uCut: { value: 0 },
+  /** Where the player is, and how near to them a thing must be to be left whole (m): their own car is. */
+  uWho: { value: new Vector3(0, -1e4, 0) },
+  uClear: { value: 1 },
 };
 
-/** Once a frame: who is looked at (their middle), and so far round them nothing is cut (their own car). */
-export function lookPast(camera: Camera, x: number, y: number, z: number, whole: number): void {
-  cut.uWho.value.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-  cut.uWhole.value = whole;
-  cut.uCut.value = 1;
+/** Once a frame: who is looked at, and so far round them nothing fades. */
+export function lookPast(x: number, y: number, z: number, clear: number): void {
+  cut.uWho.value.set(x, y, z);
+  cut.uClear.value = clear;
 }
 
 /** Everything is whole again. */
 export function lookPastNobody(): void {
-  cut.uCut.value = 0;
+  cut.uWho.value.y = -1e4;
 }
 
-/** For whatever may get between the camera and the player: vehicles. (`key` tells its program from others.) */
-export function seeThrough<M extends MeshLambertMaterial>(m: M, key = ''): M {
+/** What counts as a car's (m). */
+const CAR = { half: 2.25, wide: 0.75 };
+
+/**
+ * For whatever may get between the camera and the player: vehicles. `body` is where the whole vehicle stands (a wheel
+ * knows only of itself), or nothing for a mesh that draws many of them. `key` tells its program from others; `size` is
+ * half how long and how wide it is (m), if it is more than a car: a bus is in the way long before its middle is.
+ */
+export function seeThrough<M extends MeshLambertMaterial>(
+  m: M,
+  body: Matrix4 | null,
+  key = '',
+  size: { half: number; wide: number } = CAR,
+): M {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
     Object.assign(s.uniforms, cut);
-    s.fragmentShader = s.fragmentShader
+    if (body) s.uniforms.uBody = { value: body };
+    s.uniforms.uSize = { value: new Vector2(size.half - size.wide, size.wide) };
+    s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform vec3 uWho;
-        uniform float uWhole;
-        uniform float uCut;
+        uniform float uClear;
+        uniform vec2 uSize;
+        ${body ? 'uniform mat4 uBody;' : ''}
+        varying float vWhole;
+        float wholeOf(mat4 body) {
+          vec3 at = body[3].xyz;
+          if (abs(at.y - uWho.y) > 3.0) return 1.0;
+          vec2 way = uWho.xz - cameraPosition.xz;
+          float far = max(length(way), 0.01);
+          way /= far;
+          vec2 axis = normalize(body[0].xz) * uSize.x * 0.5;
+          float whole = 1.0;
+          for (int k = -2; k <= 2; k++) {
+            vec2 q = at.xz + axis * float(k) - cameraPosition.xz;
+            float along = dot(q, way);
+            float off = abs(q.x * way.y - q.y * way.x) - 0.35 * clamp(along / far, 0.0, 1.0);
+            float between = smoothstep(-2.0, -1.2, along) * (1.0 - smoothstep(far - uClear - 0.8, far - uClear, along));
+            whole = min(whole, max(smoothstep(uSize.y, uSize.y + 0.3, off), 1.0 - between));
+          }
+          return whole;
+        }`,
+      )
+      .replace(
+        // (Not `begin_vertex`: the garage's wheels turn there, and nothing would be left to put this after.)
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vWhole = wholeOf(${body ? 'uBody' : 'modelMatrix * instanceMatrix'});`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vWhole;
         float dots(vec2 p) {
           vec2 a = mod(floor(p), 2.0);
           vec2 b = mod(floor(p * 0.5), 2.0);
@@ -48,18 +90,9 @@ export function seeThrough<M extends MeshLambertMaterial>(m: M, key = ''): M {
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        if (uCut > 0.0) {
-          vec3 at = -vViewPosition;
-          float far = length(uWho);
-          float along = dot(at, uWho) / far;
-          if (along < far - uWhole) {
-            float off = length(at - uWho * (along / far)) * far / max(along, 0.05);
-            float whole = smoothstep(1.0, 1.9, off) * smoothstep(0.4, 1.2, length(at));
-            if (whole <= dots(gl_FragCoord.xy)) discard;
-          }
-        }`,
+        if (vWhole <= dots(gl_FragCoord.xy)) discard;`,
       );
   };
-  m.customProgramCacheKey = () => `street-through${key}`;
+  m.customProgramCacheKey = () => `street-through${body ? '' : '-many'}${key}`;
   return m;
 }

@@ -119,7 +119,7 @@ export function painted(g: BufferGeometry, colour: Color): BufferGeometry {
 }
 
 /** For many of one shape, each in its own colour: that too goes on the white alone, not on tyres, glass and lamps. */
-export function manyPainted(): MeshLambertMaterial {
+export function manyPainted(size?: { half: number; wide: number }): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace(
@@ -130,7 +130,7 @@ export function manyPainted(): MeshLambertMaterial {
       #endif`,
     );
   };
-  return seeThrough(m, '-painted');
+  return seeThrough(m, null, '-painted', size);
 }
 
 // People --------------------------------------------------------------------------------------------

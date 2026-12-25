@@ -72,6 +72,12 @@ export class Controls {
     this.looked = { x: 0, y: 0 };
   }
 
+  /** On the way down: what is held stays held and counts from the first moment there; what was tapped is forgotten. */
+  wait(): void {
+    this.pressed.clear();
+    this.looked = { x: 0, y: 0 };
+  }
+
   private axis(plus: string[], minus: string[]): number {
     const any = (codes: string[]) => (codes.some((c) => this.keys.has(c)) ? 1 : 0);
     return any(plus) - any(minus);

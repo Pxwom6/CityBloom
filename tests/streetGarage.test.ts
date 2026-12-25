@@ -1,4 +1,14 @@
-import { Color, Mesh, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry } from 'three';
+import {
+  Color,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  Raycaster,
+  ShaderLib,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
 import { afterAll, describe, expect, it } from 'vitest';
 import { VEHICLE_MODELS } from '../src/render/vehicles';
 import { LAMP } from '../src/street/chunky';
@@ -17,7 +27,9 @@ import {
   voiceOf,
   wholeOf,
 } from '../src/street/garage';
+import { fleetMaterial, lampLit, noGlow, windowMaterial } from '../src/street/garageLook';
 import { Figure } from '../src/street/people';
+import { manyPainted } from '../src/street/toys';
 
 const shapeOf = (g: BufferGeometry) => ({
   at: g.getAttribute('position').array as Float32Array,
@@ -254,6 +266,26 @@ describe('the garage', () => {
       );
       expect(Math.max(...highs), kind).toBeLessThan(y + 0.03);
       expect(Math.min(...highs), kind).toBeGreaterThan(y - 0.25);
+    }
+  });
+});
+
+describe('in the way', () => {
+  it('each of them fades, by how long it is, whichever way it is drawn', () => {
+    const lampy = new MeshLambertMaterial();
+    lampLit(lampy, noGlow(), new Matrix4());
+    const all = { lampy, fleet: fleetMaterial(noGlow(), partsFor('bus')), pane: windowMaterial(noGlow()) };
+    for (const [name, m] of Object.entries({ ...all, traffic: manyPainted({ half: 4, wide: 1.2 }) })) {
+      const s = {
+        uniforms: {} as Record<string, { value: { x: number; y: number } }>,
+        vertexShader: ShaderLib.lambert.vertexShader,
+        fragmentShader: ShaderLib.lambert.fragmentShader,
+      };
+      m.onBeforeCompile(s as never, null as never);
+      expect(s.vertexShader, name).toContain('vWhole = wholeOf(');
+      expect(s.fragmentShader, name).toContain('if (vWhole <= dots(gl_FragCoord.xy)) discard;');
+      const { x, y } = s.uniforms.uSize!.value;
+      expect(x + y, name).toBeCloseTo({ fleet: partsFor('bus').half, traffic: 4 }[name] ?? 2.25, 5);
     }
   });
 });

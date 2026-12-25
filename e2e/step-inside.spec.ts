@@ -176,6 +176,34 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await cameraBack(page, was);
       errs.check();
     });
+
+    test('a thumb set down while the street is still coming, and held still, walks them off once they are there', async ({
+      page,
+    }) => {
+      test.setTimeout(420_000);
+      const errs = watchErrors(page);
+      await insets(page, phone.insets);
+      await settings(page, {
+        ...{ quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true, streetCard: true },
+      });
+      await openTown(page, true);
+      const send = await touches(page);
+      const { width, height } = page.viewportSize()!;
+      const left = { x: width * 0.22, y: height * 0.7, id: 1 };
+      await page.evaluate((s) => void window.__game!.street.goDown(s), STREET);
+      await page.waitForFunction(() => window.__game!.street.now()?.phase === 'down', null, {
+        timeout: 60_000,
+      });
+      await send('touchStart', [left]);
+      await send('touchMove', [{ ...left, y: left.y - 50 }]);
+      expect((await now(page))!.phase, 'the thumb was there first').toBe('down');
+      await down(page);
+      const from = (await now(page))!;
+      await expect.poll(async () => apart((await now(page))!, from), { timeout: 30_000 }).toBeGreaterThan(3);
+      await send('touchEnd', []);
+      await expect.poll(async () => (await now(page))!.speed, { timeout: 15_000 }).toBeLessThan(0.1);
+      errs.check();
+    });
   });
 }
 

@@ -34,6 +34,7 @@ import type { StickerFacts } from '../sim/systems/stickerFacts';
 import { dateOf, hourOfDay } from '../sim/time';
 import type { LifePart } from './cityLife';
 import { STICKERS_KEY } from './looksWorn';
+import { StreetWatch, streetSeen } from './streetStickers';
 
 export interface StickerRecord {
   /** Won: the sticker's id → when (ms since 1970). */
@@ -360,6 +361,7 @@ export class StickerBook implements LifePart {
     this.most('lessons', g.settings.lessonsDone.length);
     if (!this.opened) return;
     this.ride();
+    this.street();
     const here = g.net?.session.players.filter((p) => p.online && !p.joining).length ?? 0;
     this.together = here >= 2 ? this.together + 1 : 0;
     if (this.together >= TOGETHER_S) {
@@ -378,6 +380,15 @@ export class StickerBook implements LifePart {
           this.most('ownBuildings', 1);
           break;
         }
+  }
+
+  /** Down in the street, and behind its doors. */
+  private readonly feet = new StreetWatch();
+  private street(): void {
+    const e = this.feet.see(streetSeen(this.game), 1);
+    if (!e) return;
+    for (const [what, n] of Object.entries(e.counts)) this.count(what as PageCount, n);
+    if (e.job) this.collect('jobsDone', e.job);
   }
 
   /** Riding along with a car in photo mode, while the city moves. */

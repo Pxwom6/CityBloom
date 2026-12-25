@@ -32,6 +32,7 @@ import {
   IconTick,
   IconTornado,
   IconTrain,
+  IconWalk,
 } from './icons';
 import { LifePanel } from './Life';
 import { LookArt, StickerArt } from './stickerArt';
@@ -42,6 +43,7 @@ const PAGE_ICON: Record<StickerPageId, (p: JSX.SVGAttributes<SVGSVGElement>) => 
   money: IconMoney,
   green: IconLeaf,
   travel: IconTrain,
+  street: IconWalk,
   weather: IconSun,
   disasters: IconTornado,
   trade: IconShip,

@@ -1,0 +1,203 @@
+import {
+  Bone,
+  BufferAttribute,
+  BufferGeometry,
+  DetachedBindMode,
+  Group,
+  MeshDepthMaterial,
+  MeshLambertMaterial,
+  RGBADepthPacking,
+  Skeleton,
+  SkinnedMesh,
+  Sphere,
+  Vector3,
+} from 'three';
+import { rgbOf, USUAL_PAINT } from '../inside/colours';
+import { JOINTS, STREET_BODY, type Joint } from './body';
+import { dressed, type Dressed, type Only } from './dressed';
+import type { Look } from './look';
+
+/**
+ * Somebody in what they wear, for the street and the wardrobe: one mesh and one draw call whatever they have on, its
+ * limbs moved by a small table on the graphics chip (three's own skinning, each corner on one joint). It faces +x, as
+ * everything in the street does.
+ */
+
+/** The parts as one shape: places, normals, colours and the joint of each corner. */
+export function shapeOf(d: Dressed): BufferGeometry {
+  const n = d.parts.reduce((s, p) => s + p.part.t.length / 3, 0);
+  const pos = new Float32Array(n * 3);
+  const nrm = new Int8Array(n * 3);
+  const col = new Uint8Array(n * 3);
+  const bone = new Uint8Array(n * 4);
+  const hold = new Uint8Array(n * 4);
+  let at = 0;
+  for (const { joint, part } of d.parts) {
+    const j = JOINTS.indexOf(joint);
+    const [r, g, b] = rgbOf(part.c, USUAL_PAINT).map(linear) as [number, number, number];
+    for (let i = 0; i < part.t.length; i += 3, at++) {
+      const k = at * 3;
+      // (Facing −z, turned to face +x.)
+      pos[k] = -part.t[i + 2]!;
+      pos[k + 1] = part.t[i + 1]!;
+      pos[k + 2] = part.t[i]!;
+      nrm[k] = Math.round(-part.n[i + 2]! * 127);
+      nrm[k + 1] = Math.round(part.n[i + 1]! * 127);
+      nrm[k + 2] = Math.round(part.n[i]! * 127);
+      col[k] = r;
+      col[k + 1] = g;
+      col[k + 2] = b;
+      bone[at * 4] = j;
+      hold[at * 4] = 255;
+    }
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(pos, 3));
+  out.setAttribute('normal', new BufferAttribute(nrm, 3, true));
+  out.setAttribute('color', new BufferAttribute(col, 3, true));
+  out.setAttribute('skinIndex', new BufferAttribute(bone, 4));
+  out.setAttribute('skinWeight', new BufferAttribute(hold, 4, true));
+  return out;
+}
+
+/** A colour's share of light, 0 to 255, from what a screen calls it (three does the same with `new Color('#…')`). */
+const linear = (v: number): number => {
+  const c = v / 255;
+  return Math.round((c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4) * 255);
+};
+
+/** All of them share these: the colours are in the corners. */
+let cloth: { colour: MeshLambertMaterial; depth: MeshDepthMaterial } | null = null;
+const materials = () =>
+  (cloth ??= {
+    colour: new MeshLambertMaterial({ vertexColors: true }),
+    // (Their own: the city's shared one would be changed over and back again for each of them.)
+    depth: new MeshDepthMaterial({ depthPacking: RGBADepthPacking }),
+  });
+
+/** What the person does this frame, as far as their things care. */
+export interface Going {
+  speed: number;
+  air: boolean;
+  /** Seconds of their own clock; 0: nothing moves by itself. */
+  time: number;
+}
+
+export class Person {
+  readonly group = new Group();
+  /** How high they reach (m). */
+  readonly top: number;
+  readonly triangles: number;
+  readonly mesh: SkinnedMesh;
+  private readonly bones: Record<Joint, Bone>;
+  private readonly root = new Bone();
+  private readonly wears: Pick<Dressed, 'wings' | 'tail' | 'spins'>;
+  /** Kept between frames, so that a cape follows and doesn't jump. */
+  private flown = 0;
+  private spun = 0;
+  private last = 0;
+
+  constructor(
+    readonly look: Look,
+    readonly mine: string,
+    only: Only = 'all',
+  ) {
+    const d = dressed(look, STREET_BODY, mine, only);
+    this.top = d.top;
+    this.wears = d;
+    const shape = shapeOf(d);
+    this.triangles = shape.attributes.position!.count / 3;
+    shape.boundingSphere = new Sphere(new Vector3(0, d.top / 2, 0), Math.max(1.3, d.top / 2 + 0.5));
+    this.bones = {} as Record<Joint, Bone>;
+    for (const j of JOINTS) {
+      const [x, y, z] = d.pivots[j];
+      const b = new Bone();
+      b.position.set(-z, y, x);
+      this.bones[j] = b;
+    }
+    // The body carries all but the legs; the limbs' places are told from its own.
+    const { body } = this.bones;
+    const [bx, by, bz] = body.position.toArray();
+    for (const j of JOINTS) {
+      const b = this.bones[j];
+      if (j === 'body' || j === 'legL' || j === 'legR') this.root.add(b);
+      else if (j === 'spin') this.bones.head.add(b);
+      else body.add(b);
+    }
+    for (const j of ['head', 'armL', 'armR', 'wingL', 'wingR', 'tail'] as const)
+      this.bones[j].position.sub(new Vector3(bx, by, bz));
+    this.bones.spin.position.set(0, d.pivots.spin[1] - d.pivots.head[1], 0);
+    this.root.updateMatrixWorld(true);
+    const { colour, depth } = materials();
+    this.mesh = new SkinnedMesh(shape, colour);
+    // (The joints move about the person's own feet, never the city's: numbers a city wide would make them tremble.)
+    this.mesh.bindMode = DetachedBindMode;
+    this.mesh.bind(new Skeleton(JOINTS.map((j) => this.bones[j])), this.mesh.matrix.identity());
+    this.mesh.castShadow = true;
+    this.mesh.customDepthMaterial = depth;
+    this.mesh.boundingSphere = shape.boundingSphere.clone();
+    this.group.add(this.mesh);
+  }
+
+  /** Turn a joint: `swing` forward, `out` to the side, `turn` about the upright. */
+  joint(j: Joint, swing: number, out = 0, turn = 0): void {
+    this.bones[j].rotation.set(out, turn, swing);
+  }
+
+  /** Joints that were turned are where they were turned to: call once a frame. */
+  moved(go: Going): void {
+    const { bones, wears } = this;
+    const { time, speed, air } = go;
+    const dt = Math.max(0, Math.min(0.1, time - this.last));
+    this.last = time;
+    const run = Math.min(1, speed / 5.6);
+    const still = time ? 1 : 0;
+    const to = air ? 1.25 : run;
+    this.flown += (to - this.flown) * (1 - Math.exp(-dt / 0.16));
+    if (wears.wings) {
+      const quick = wears.wings === 'flutter' ? 3 : 1;
+      const beat = air ? 17 : (2.1 + run * 6) * quick;
+      const by = air ? 0.62 : wears.wings === 'flutter' ? 0.2 + run * 0.12 : 0.13 + run * 0.17;
+      this.spun += dt * beat;
+      const a = 0.42 - Math.sin(this.spun) * by * still;
+      bones.wingL.rotation.y = -a;
+      bones.wingR.rotation.y = a;
+    }
+    const { rotation, scale } = bones.tail;
+    if (wears.tail === 'cape')
+      rotation.set(
+        0,
+        0,
+        -(this.flown * 0.95 + Math.sin(time * (3 + run * 9)) * (0.025 + this.flown * 0.07) * still),
+      );
+    else if (wears.tail === 'sway')
+      rotation.set(0, Math.sin(time * (1.9 + run * 6)) * (0.16 + run * 0.2) * still, 0);
+    else if (wears.tail === 'float')
+      rotation.set(
+        Math.sin(time * 0.9) * 0.09 * still,
+        0,
+        -this.flown * 0.42 + Math.sin(time * 1.3) * 0.05 * still,
+      );
+    else if (wears.tail === 'jet') {
+      const flame = air ? 1.25 : 0.3 + run * 0.35;
+      scale.set(1, flame * (1 + Math.sin(time * 31) * 0.16 * still), 1);
+    }
+    if (wears.spins) bones.spin.rotation.y = time * 2.2 + this.gone(dt * (run * 16 + (air ? 22 : 0)));
+    this.root.updateMatrixWorld(true);
+  }
+  private turned = 0;
+  private gone(by: number): number {
+    return (this.turned += by);
+  }
+
+  /** Lean the whole of them but their legs forward. */
+  lean(by: number): void {
+    this.bones.body.rotation.z = -by;
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.skeleton.dispose();
+  }
+}

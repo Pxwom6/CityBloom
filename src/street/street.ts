@@ -28,7 +28,7 @@ import { Controls } from './controls';
 import { doorPart, doorstep, type Stood } from './doors';
 import { nextCalled } from './garage';
 import { Glide } from './glide';
-import { AFTER_YOU, backOnRoad, lead, turnedRound } from './guide';
+import { AFTER_YOU, backOnRoad, lead, leapTo, turnedRound } from './guide';
 import { landing, streetAt } from './landing';
 import { Lawn } from './lawn';
 import { laneFor } from './rescue';
@@ -76,7 +76,7 @@ interface Bystander {
 }
 
 /** How long it is up, how high it goes (m), and how much of its bounce is left as it lands (`OwnCar.drop`). */
-const TWIRL = { for: 0.7, high: 1.9, lands: 0.42 };
+const TWIRL = { round: { for: 0.7, high: 1.9 }, over: { for: 0.95, high: 4 }, lands: 0.42 };
 interface Pose {
   x: number;
   y: number;
@@ -122,7 +122,7 @@ export class Street implements StreetHost {
   /** Hopping into a car: from where, and how far through it (s). */
   private hop: { x: number; y: number; z: number; t: number } | null = null;
   /** Picked up and turned round where the road ends (a long one): from where, to where, and how far through it (s). */
-  private twirl: { from: Pose; to: Pose; t: number } | null = null;
+  private twirl: { from: Pose; to: Pose; t: number; over: boolean } | null = null;
   private bystanders: Bystander[] = [];
   /** What the camera follows eases from one thing to the next: how far it still is from it. */
   private readonly off = { x: 0, y: 0, z: 0 };
@@ -332,15 +332,20 @@ export class Street implements StreetHost {
   private hopBack(car: OwnCar): void {
     const { flow } = this.game.renderer.traffic;
     const b = car.body;
-    // (A long one needs room for its tail as well.)
     const { world } = this.game;
-    const long = b.size.half > 3;
-    const to = long
+    // Over what holds it, if it is a long one; it needs room for its tail as well.
+    const { x, y, z, heading } = b;
+    const over = b.long && leapTo(world, flow.shape, this.place, b);
+    if (over) {
+      this.twirl = { from: { x, y, z, heading }, to: over, t: 0, over: true };
+      b.v = b.wheel = 0;
+      return this.on('hop');
+    }
+    const to = b.long
       ? laneFor(world, flow.shape, this.place, b)
       : backOnRoad(world, flow.shape, b, flow.movers);
     // (Traffic all along it: once there is room.)
     if (!to) return;
-    const { x, y, z } = b;
     this.place.look(to.x, to.z);
     b.put(this.place, to.x, to.z, to.y + 1.5, to.heading);
     car.drop = 0;
@@ -354,27 +359,30 @@ export class Street implements StreetHost {
     const to = turnedRound(world, renderer.traffic.flow.shape, this.place, b);
     if (!to) return;
     const { x, y, z, heading } = b;
-    this.twirl = { from: { x, y, z, heading }, to, t: 0 };
+    this.twirl = { from: { x, y, z, heading }, to, t: 0, over: false };
     b.v = b.wheel = b.pitch = b.roll = 0;
     this.on('hop');
   }
 
-  /** Up, once round, and down on the other side of the road. */
+  /** Up, once round, and down on the other side of the road; or over what held it. */
   private twirling(car: OwnCar, dt: number): void {
-    const { from, to } = this.twirl!;
-    const k = Math.min(1, (this.twirl!.t += dt) / (this.game.lessMotion ? 0.01 : TWIRL.for));
+    const { from, to, over } = this.twirl!;
+    const how = over ? TWIRL.over : TWIRL.round;
+    const k = Math.min(1, (this.twirl!.t += dt) / (this.game.lessMotion ? 0.01 : how.for));
     const b = car.body;
     const ease = k * k * (3 - 2 * k);
     b.x = from.x + (to.x - from.x) * ease;
     b.z = from.z + (to.z - from.z) * ease;
-    b.y = from.y + (to.y - from.y) * ease + Math.sin(k * Math.PI) * TWIRL.high;
+    b.y = from.y + (to.y - from.y) * ease + Math.sin(k * Math.PI) * how.high;
     // (Its nose goes round the way it would have turned: over the middle of the road.)
     const round = wrap(to.heading - from.heading);
-    b.heading = wrap(from.heading + (round > 0 ? round - 2 * Math.PI : round) * ease);
+    b.heading = wrap(from.heading + (round > 0 && !over ? round - 2 * Math.PI : round) * ease);
+    b.pitch = over ? Math.cos(k * Math.PI) * 0.22 : 0;
     this.sounds.motor(car.voice.engine ? 0 : null, false);
     if (k < 1) return;
     this.twirl = null;
     const { x, y, z } = b;
+    this.place.look(to.x, to.z);
     b.put(this.place, to.x, to.z, to.y + 1, to.heading);
     Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
     car.drop = TWIRL.lands;

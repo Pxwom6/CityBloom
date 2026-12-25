@@ -10,12 +10,13 @@ import { GARAGE_KINDS, VEHICLES } from '../src/street/garage';
 import { bodyFor } from '../src/street/garageRide';
 import { partsFor } from '../src/street/garage';
 import { LongCar, swing } from '../src/street/long';
-import { lead } from '../src/street/guide';
+import { lead, leapTo, turnedRound } from '../src/street/guide';
 import type { Place } from '../src/street/place';
 import { railsAt, railsOf } from '../src/street/rails';
 import { laneFor } from '../src/street/rescue';
 import { along, tour } from '../src/street/tour';
 import { bendAt, paceAt, ToyTram, Track, TRAM_CARS, TRAMWAY, tramSpeed } from '../src/street/tram';
+import { drives, TOWNS } from './longDrive';
 import { streetTown } from './streetTown';
 
 /** Open ground, as high as `h` says (null: water). */
@@ -225,48 +226,98 @@ describe('with Go held and nobody steering', () => {
 
   it('and in the traffic they queue, get round what stands in the way, and need lifting out hardly ever', async () => {
     const said: string[] = [];
-    for (const [file, seed] of [
-      ['Saves/Ashton.citybloom', 9],
-      ['Saves/Town20k.citybloom', 10],
-    ] as const) {
+    for (const file of TOWNS) {
       const town = await streetTown(file);
-      const { flow, world } = town;
-      for (const kind of ['bus', 'fire', 'taxi'] as const) {
-        const b = bodyFor(kind, partsFor(kind));
-        const place = new CityPlace(town.city);
-        const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide };
-        flow.strangers.push(me);
-        let [gone, hops, still] = [0, 0, 0];
-        const minutes = 4;
-        const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
-        place.look(p.x, p.z);
-        b.put(place, p.x, p.z, p.y + 3, p.heading);
-        for (let k = 0; k < 30 * 60 * minutes; k++) {
-          Object.assign(me, { x: b.x, z: b.z, heading: b.heading });
-          town.step(8 / 30);
-          place.look(b.x, b.z);
-          lead(world, flow.shape, b, flow.movers, 8, 1 / 30);
-          const was = { x: b.x, z: b.z };
-          b.step(place, GO, 1 / 30, (x, z) => town.roads.onRoad(x, z, 0.4));
-          gone += Math.hypot(b.x - was.x, b.z - was.z);
-          if (b.held > 4) still++;
-          if (!b.lost) continue;
-          const to = laneFor(world, flow.shape, place, b);
-          if (!to) continue;
-          hops++;
-          b.put(place, to.x, to.z, to.y + 1, to.heading);
-        }
-        flow.strangers.length = 0;
+      // (All of them as good as the bus: `scripts/dev/longdrive.ts`.)
+      const kinds = TOWNS.indexOf(file) < 2 ? (['bus', 'fire', 'taxi'] as const) : (['bus'] as const);
+      for (const kind of kinds) {
+        const r = drives(town, bodyFor(kind, partsFor(kind)), 9, 10);
+        const alone = r.stops.filter((s) => !s.traffic);
+        const name = `${kind} in ${file.split('/').at(-1)!.split('.')[0]}`;
         said.push(
-          `${file.slice(6, 12)} ${kind} ${Math.round(gone / minutes)} m a minute, ${hops} hops, stuck for ${Math.round(still / 30)} s`,
+          `${name} ${Math.round(r.metres / 10)} m a minute, ${r.stops.length} stops, ${r.leaps.length} leaps, ` +
+            `${r.lifts.length} lifts, ${r.turns} turns`,
         );
-        expect(gone / minutes, `${kind} in ${file}`).toBeGreaterThan(300);
-        // (The long ones can't turn where a road ends: there, and in tight corners, twice a minute at the most.)
-        expect(hops, `${kind} in ${file}`).toBeLessThanOrEqual(kind === 'taxi' ? 3 : 2 * minutes);
+        expect(r.metres / 10, name).toBeGreaterThan(400);
+        // (More than five seconds in one spot that nobody else has anything to do with.)
+        expect(alone, name).toEqual([]);
+        expect(r.leaps.length, name).toBeLessThanOrEqual(8);
+        expect(r.lifts.length, name).toBeLessThanOrEqual(3);
       }
     }
-    console.log('Go alone, in the traffic:', said.join('; '));
+    console.log('Ten minutes of Go alone in the traffic:\n ', said.join('\n  '));
   }, 240_000);
+});
+
+describe('too long to turn round in a road', () => {
+  it('is turned where the road just ends, on to the lane back, all of it clear of everything', async () => {
+    const { world, roads, city, flow } = await streetTown('Saves/Town20k.citybloom');
+    const place = new CityPlace({ ...city, movers: [] });
+    const b = bodyFor('bus', partsFor('bus')) as LongCar;
+    // (Its street ends to the west, at the edge of the town.)
+    place.look(314, 1515);
+    const road = world.net.nearestSegment({ x: 330, z: 1515 }, 20)!;
+    const curve = world.net.curve(road.seg);
+    const [p, t] = [curve.pointAt(road.s), curve.tangentAt(road.s)];
+    const west = Math.atan2(t.z, t.x * 1) + (t.x > 0 ? Math.PI : 0);
+    b.put(place, p.x, p.z, world.ground.h(p.x, p.z) + 2, west);
+    b.v = 8;
+    let quickest = 0;
+    let k = 0;
+    for (; k < 60 * 20 && !b.ends; k++) {
+      place.look(b.x, b.z);
+      lead(world, flow.shape, b, [], 8, dt);
+      quickest = Math.max(quickest, Math.abs(b.v));
+      b.step(place, GO, dt, (x, z) => roads.onRoad(x, z, 0.4));
+    }
+    expect(b.ends).toBe(true);
+    expect(b.v, 'slowly by then').toBeLessThan(3.01);
+    const to = turnedRound(world, flow.shape, place, b)!;
+    expect(Math.cos(to.heading - b.heading), 'the other way').toBeLessThan(-0.95);
+    expect(Math.hypot(to.x - b.x, to.z - b.z)).toBeLessThan(14);
+    const around = new Around().gather(place, to.x, to.z, 6, to.y + 0.5, to.y + 1.4);
+    for (const u of [-1, -0.5, 0, 0.5, 1]) {
+      const [x, z] = [
+        to.x + Math.cos(to.heading) * b.size.half * u,
+        to.z + Math.sin(to.heading) * b.size.half * u,
+      ];
+      expect(around.clearance(x, z, 3)).toBeGreaterThan(b.size.wide);
+    }
+  });
+
+  it('leaps over a queue to where its lane is free, never on to a junction', async () => {
+    const { world, city, flow } = await streetTown('Saves/Town20k.citybloom');
+    const b = bodyFor('bus', partsFor('bus')) as LongCar;
+    // (Where its lane runs straight on for long enough.)
+    const way = tour(world, { seed: 4, length: 900, by: 'lane' });
+    const p = [...Array(40).keys()]
+      .map((k) => along(way, k * 20))
+      // (A walk's heading is the camera's.)
+      .map((q) => ({ ...q, heading: Math.PI / 2 - q.heading }))
+      .find((q) => {
+        const on = world.net.nearestSegment(q, 10)!;
+        const curve = world.net.curve(on.seg);
+        const t = curve.tangentAt(on.s);
+        const ahead = Math.cos(q.heading) * t.x + Math.sin(q.heading) * t.z > 0;
+        return (ahead ? curve.length - on.s : on.s) > 70;
+      })!;
+    const [c, s] = [Math.cos(p.heading), Math.sin(p.heading)];
+    // Three of them, nose to tail, before it.
+    const queue = [9, 15, 21].map((d) => ({
+      ...{ x: p.x + c * d, y: p.y, z: p.z + s * d, heading: p.heading, v: 0, half: 2.2, size: 1 },
+      ...{ gone: false, kind: 'car' as const },
+    }));
+    const place = new CityPlace({ ...city, movers: queue as never });
+    place.look(p.x, p.z);
+    b.put(place, p.x, p.z, p.y + 2, p.heading);
+    const to = leapTo(world, flow.shape, place, b)!;
+    const far = (to.x - p.x) * c + (to.z - p.z) * s;
+    expect(far).toBeGreaterThan(23 + b.size.half);
+    expect(far).toBeLessThan(60);
+    for (const m of queue) expect(Math.hypot(m.x - to.x, m.z - to.z)).toBeGreaterThan(m.half + b.size.half);
+    const on = world.net.nearestSegment(to, 10)!;
+    expect(Math.min(on.s, world.net.curve(on.seg).length - on.s)).toBeGreaterThan(b.size.half);
+  });
 });
 
 describe('wedged', () => {

@@ -202,6 +202,12 @@ export class ToyCar {
     return from.t;
   }
 
+  /** It has waited long enough: whatever stands before it, it is lost. */
+  giveUp(): void {
+    this.queued = 0;
+    this.far.t = Infinity;
+  }
+
   /** No way on here: back a little, and round it, another way than the last time unless that got it somewhere. */
   goBy(): void {
     const { by, roll, past } = this.feel;

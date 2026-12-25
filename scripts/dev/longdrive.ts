@@ -33,11 +33,12 @@ for (const file of flag('towns', TOWNS.join()).split(',')) {
     const alone = r.stops.filter((s) => !s.traffic);
     console.log(
       `${file.split('/').at(-1)!.slice(0, 12).padEnd(12)} ${kind.padEnd(9)} ${Math.round(r.metres / minutes)} m a minute, ` +
-        `stops ${r.stops.length} (${alone.length} not for traffic), lifted ${r.lifts.length}, turned ${r.turns}`,
+        `stops ${r.stops.length} (${alone.length} not for traffic), leapt ${r.leaps.length}, lifted ${r.lifts.length}, turned ${r.turns}`,
     );
     if (quiet) continue;
     for (const s of alone)
       console.log('   stop', s.at, `${s.long.toFixed(0)} s at ${s.x.toFixed(0)},${s.z.toFixed(0)}`, s.why);
+    for (const l of r.leaps) console.log('   leap', l.at, `${l.x.toFixed(0)},${l.z.toFixed(0)}`, l.why);
     for (const l of r.lifts) console.log('   lift', l.at, `${l.x.toFixed(0)},${l.z.toFixed(0)}`, l.why);
   }
 }

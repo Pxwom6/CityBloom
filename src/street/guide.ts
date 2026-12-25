@@ -48,6 +48,9 @@ export const AFTER_YOU = 1.5;
 /** A long one is turned where its road ends: looked for so far on, stopped at so far before it, so slow (m, m/s). */
 const END = { look: 45, room: 2.5, slow: 3 };
 
+/** So far a long one leaps, over a queue or whatever it has caught on (m). */
+const LEAP = 56;
+
 /** A road that runs off the map is turned round on so far before its end (m). */
 const EDGE = 20;
 
@@ -244,7 +247,7 @@ export function guideFor(
 /** So much room is left behind whoever is in front (m). */
 const ROOM = 1.8;
 /** One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. */
-const WAIT = { one: 3, queue: 14 };
+const WAIT = { one: 3, queue: 14, long: 9 };
 
 /** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
 function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
@@ -304,7 +307,9 @@ export function lead(
   const top = behind(car, traffic, ticks);
   car.guide.top = Math.min(car.guide.top, Math.max(top, 0.01));
   car.queued = top < 1 && Math.abs(car.v) < 0.5 ? car.queued + dt : top > 3 ? 0 : car.queued;
-  if (car.queued > WAIT.queue || (car.queued > WAIT.one && !inQueue(car, traffic))) car.goBy();
+  // (Nor is there room beside a queue for a long one: over it, then.)
+  if (car.queued > WAIT.long && car.long) car.giveUp();
+  else if (car.queued > WAIT.queue || (car.queued > WAIT.one && !inQueue(car, traffic))) car.goBy();
 }
 
 /** Where one that has come to the end of its road stands when it is turned round: the lane back, where there is room. */
@@ -327,6 +332,28 @@ export function turnedRound(
       const y = roomFor(world, place, car, p.x, p.z, p.way);
       if (y !== null) return { x: p.x, y, z: p.z, heading: p.way };
     }
+  return null;
+}
+
+/** Over what holds a long one, to where its lane has room for all of it again: no more than a leap away, or null. */
+export function leapTo(
+  world: ClientWorld,
+  shape: RoadShape,
+  place: CityPlace,
+  car: ToyCar,
+): { x: number; y: number; z: number; heading: number } | null {
+  const road = roadBy(world, car, 0) ?? roadBy(world, car, STRAYED);
+  if (!road) return null;
+  const lane = new Lane(world, shape, road, car, 0);
+  const { half } = car.size;
+  const free = half + 3;
+  for (let far = half * 2; far < LEAP; far += 3) {
+    const p = lane.at(far);
+    // (Not on to a junction, where others come across.)
+    if (Math.min(p.s, world.net.curve(p.seg).length - p.s) < free) continue;
+    const y = roomFor(world, place, car, p.x, p.z, p.way);
+    if (y !== null) return { x: p.x, y, z: p.z, heading: p.way };
+  }
   return null;
 }
 

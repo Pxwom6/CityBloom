@@ -1,6 +1,6 @@
 import { CityPlace } from '../src/street/cityPlace';
 import type { ToyCar } from '../src/street/car';
-import { AFTER_YOU, lead, turnedRound } from '../src/street/guide';
+import { AFTER_YOU, lead, leapTo, turnedRound } from '../src/street/guide';
 import { laneFor } from '../src/street/rescue';
 import { along, tour } from '../src/street/tour';
 import type { StreetTown } from './streetTown';
@@ -41,11 +41,13 @@ export function drives(
   flow.strangers.push(me);
   const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
   place.look(p.x, p.z);
-  b.put(place, p.x, p.z, p.y + 3, p.heading);
+  b.put(place, p.x, p.z, p.y + 3, Math.PI / 2 - p.heading);
   const start = laneFor(world, flow.shape, place, b);
   if (start) b.put(place, start.x, start.z, start.y + 1, start.heading);
   const stops: Halt[] = [];
   const lifts: Halt[] = [];
+  /** Over a queue, or whatever else held it. */
+  const leaps: Halt[] = [];
   let [metres, turns] = [0, 0];
   const spot = { x: b.x, z: b.z, since: 0, waits: 0 };
   const onRoad = (x: number, z: number) => town.roads.onRoad(x, z, 0.4);
@@ -91,11 +93,12 @@ export function drives(
       continue;
     }
     if (!b.lost) continue;
-    const to = laneFor(world, flow.shape, place, b);
+    const over = leapTo(world, flow.shape, place, b);
+    const to = over ?? laneFor(world, flow.shape, place, b);
     if (!to) continue;
-    lifts.push(halt(k));
+    (over ? leaps : lifts).push(halt(k));
     b.put(place, to.x, to.z, to.y + 1, to.heading);
   }
   flow.strangers.length = 0;
-  return { metres, stops, lifts, turns };
+  return { metres, stops, leaps, lifts, turns };
 }

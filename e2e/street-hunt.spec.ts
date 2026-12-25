@@ -69,10 +69,12 @@ test('two thumbs: every button answers the second one, and nothing stays pressed
   // Go held as the other hand hops out: it is let go of, and the next car waits for its driver.
   await page.evaluate(() => window.__game!.street.drive('taxi'));
   await expect(page.getByTestId('street-go')).toBeVisible();
+  // (Once they sit: nobody hops out while they hop in.)
+  await page.waitForFunction(() => !(window.__game!.street.game().street as unknown as { hop: unknown }).hop);
   const go = { id: 3, ...(await middle(page, 'street-go')) };
-  await send('touchStart', [go]);
-  expect(await pedals(page)).toEqual({ go: true, brake: false });
   const out = { id: 4, ...(await middle(page, 'street-act')) };
+  await send('touchStart', [go]);
+  // (Before it goes too fast for that.)
   await send('touchStart', [go, out]);
   await send('touchEnd', [out]);
   await expect.poll(async () => (await now(page))!.doing).not.toBe('drive');

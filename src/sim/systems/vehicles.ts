@@ -3,7 +3,7 @@ import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
-import { routeBetween, type Leg } from './graph';
+import { routeBetween, type Leg, type RoadGraph } from './graph';
 
 export type VehicleKind = 'garbage' | 'fire' | 'police' | 'ambulance' | 'bus' | 'plough';
 
@@ -62,6 +62,29 @@ export function route(
     (id) => segSpeed(sim, id),
     (k) => costs[k]!,
   );
+}
+
+/**
+ * The ends of the road a place is on, as graph nodes, each with the seconds between it and the place: those to
+ * leave by (`out`) or to come in by (`in`), which on a one-way road (M19) is one of the two.
+ */
+export function roadEnds(
+  sim: Sim,
+  g: RoadGraph,
+  at: { seg: number; s: number },
+  way: 'out' | 'in' | 'either',
+  speed = segSpeed(sim, at.seg),
+): { node: number; cost: number }[] {
+  const seg = sim.state.net.segments.get(at.seg);
+  if (!seg) return [];
+  const runs = way === 'either' ? 0 : (seg.oneway ?? 0) * (way === 'out' ? 1 : -1);
+  const a = g.index.get(seg.a);
+  const b = g.index.get(seg.b);
+  const ends: { node: number; cost: number }[] = [];
+  if (a !== undefined && runs !== 1) ends.push({ node: a, cost: at.s / speed });
+  if (b !== undefined && runs !== -1)
+    ends.push({ node: b, cost: (sim.net.curve(seg.id).length - at.s) / speed });
+  return ends;
 }
 
 /** Total length of a route in metres. */

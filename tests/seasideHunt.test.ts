@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, type Mesh } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { FLASH_FLOOD, type WeatherKind } from '../src/data/climate';
 import { MAP_SIZE } from '../src/data/world';
@@ -11,7 +12,10 @@ import { shoreValue, waterHour, waterVisitors, type WaterReport } from '../src/s
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
 import { ClientWorld } from '../src/client/world';
+import { Calm } from '../src/render/calm';
 import { PortRenderer } from '../src/render/ports';
+import { SillyEffects } from '../src/render/silly';
+import { worldLook } from '../src/render/weather';
 import { drawnWater } from './drawnWater';
 import { lakeTown } from './disasterTown';
 import { connectPoint, newSim } from './helpers';
@@ -380,5 +384,37 @@ describe('planes and ships of a port that closes', () => {
     const p = port('airport');
     p.c.damage = 30;
     expect(p.play(5_000, 200).most).toBe(0);
+  });
+});
+
+describe('a crop circle', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('lies on the ground as it is after a mayor has levelled the field', () => {
+    // (A page with a pen that draws nothing.)
+    const pen: unknown = new Proxy(() => pen, { get: () => pen, set: () => true });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => pen }) });
+    const sim = newSim({ disasters: false });
+    const at = { x: 1_500, z: 1_500 };
+    const mark = { k: 'circle' as const, ...at, a: 0, r: 20, from: sim.tick - 600, until: sim.tick + 90_000 };
+    sim.state.silly = { marks: [mark] };
+    const world = new ClientWorld(sim.snapshot());
+    const show = new SillyEffects(world, new Calm());
+    const frame = { time: 1, tick: sim.tick, distance: 300, night: 0, pxPerMetre: 900, mapOn: false };
+    const draw = () => {
+      frame.time += 0.02;
+      show.update({ ...frame, camera: new PerspectiveCamera(), look: worldLook(world) });
+      const mesh = show.group.getObjectByName('silly-circle') as Mesh;
+      const p = mesh.geometry.getAttribute('position');
+      let off = 0;
+      for (let k = 0; k < p.count; k++)
+        off = Math.max(off, Math.abs(p.getY(k) - 0.45 - Math.max(0, world.ground.h(p.getX(k), p.getZ(k)))));
+      return off;
+    };
+    expect(draw()).toBeLessThan(0.01);
+    for (let k = 0; k < 3; k++)
+      expect(sim.dispatch({ type: 'terraform', mode: 'raise', points: [at], radius: 60 }).ok).toBe(true);
+    world.applyFrame(sim.collectFrame());
+    expect(draw()).toBeLessThan(0.01);
   });
 });

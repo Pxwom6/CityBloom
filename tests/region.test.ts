@@ -15,6 +15,7 @@ import { civicOutput, powerOutlook, supplyBalance, winterOutlook } from '../src/
 import { weatherUse } from '../src/sim/systems/weather';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
+import { leftOver } from '../src/ui/Region';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
 /** A grown town on coal and pumps (two months), for the deals to work on. */
@@ -328,6 +329,25 @@ describe('the Region panel shows supply and demand (P20)', () => {
     expect(g1.sent).toBe(sim.state.region.deals[0]!.delivered);
     expect(g1.sent).toBeGreaterThan(0);
     expect(g1.taken).toBe(0);
+  });
+
+  it('garbage: a town that has no landfill is not told that its landfill is full', () => {
+    const sim = newSim({ seed: 'region' });
+    buildTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const left = () => {
+      const g = supplyBalance(sim).garbage;
+      return leftOver(g, g.made - g.process).text;
+    };
+    expect(left()).toMatch(/^The other [\d,]+ a day has nowhere to go: there is no working landfill\.$/);
+    const { civics } = serveTown(sim);
+    const fill = civics.map((id) => sim.state.civics.get(id)!).find((c) => c.def === 'landfill')!;
+    expect(left()).toMatch(/a day goes to landfill, which has room for about /);
+    fill.stored = sim.civicDetails(fill.id)!.garbage!.storage;
+    expect(left()).toMatch(/a day goes to landfill, which is full\.$/);
+    // Closed for repairs, it takes nothing either.
+    fill.damage = 20;
+    expect(left()).toMatch(/no working landfill/);
   });
 
   it('the ledger line is last month’s imports and exports, and absent before a month has closed', () => {

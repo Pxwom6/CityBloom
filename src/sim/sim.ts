@@ -174,7 +174,6 @@ import {
   civicRect,
   civicRefund,
   civicUpkeep,
-  civicVehicles,
   findAccess,
   moveCivic,
   placeCivic,
@@ -236,7 +235,7 @@ import {
   stationCoverage,
   type Coverage,
 } from './systems/services';
-import { engineAt, ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { crewed, engineAt, ignite, incidentsHour, incidentsTick, unpaid } from './systems/incidents';
 import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
@@ -362,6 +361,7 @@ import {
   economyHour,
   fundingPct,
   monthlyRates,
+  shownRates,
   taxPayers,
   repayLoan,
   setFunding,
@@ -2817,13 +2817,13 @@ export class Sim {
 
   /** Projected net income per month at current rates (whole dollars). */
   projectedNet(shown = false): number {
-    const r = monthlyRates(this, shown ? this.figures : undefined);
+    const r = shown ? shownRates(this) : monthlyRates(this);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this, this.figures);
+    const rates = shownRates(this);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -3530,7 +3530,7 @@ export class Sim {
     }
     return {
       kind: svc.kind,
-      vehicles: Math.max(0, Math.round(civicVehicles(c) * eff)),
+      vehicles: crewed(this, c),
       out: [...this.state.vehicles.values()].filter((v) => v.home === c.id).length,
       reach,
       seats: Math.round(civicCapacity(c) * eff),
@@ -3594,6 +3594,7 @@ export class Sim {
       air: Math.round(fieldAt(this.state.airPollution, b.x, b.z) * 100) / 100,
       fire: b.fire,
       engine: b.fire > 0 && engineAt(this).has(b.id),
+      noCrews: b.fire > 0 && unpaid(this, 'fire'),
     };
   }
 }

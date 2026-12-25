@@ -3,6 +3,7 @@ import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
 import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
+import { MODULE } from '../../data/modules';
 import { ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import type { Vec2 } from '../geom';
@@ -12,16 +13,16 @@ import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
 import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
-import { civicDef, civicOnline, civicVehicles } from '../world/civic';
+import { civicDef, civicOnline, type Civic } from '../world/civic';
 import { garbageCovered, garbageFull, trucksFor } from './garbage';
-import { engineAt, waitingEmergencies } from './incidents';
+import { crewed, engineAt, unpaid, waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
 import { emptyGround, hoursToEmpty } from './growth';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
-import { monthlyRates } from './economy';
+import { fundingPct, shownRates } from './economy';
 import { ferryAdvice } from './ferryAdvice';
 import { ferryTrouble } from './ferries';
 import { noLineWhy } from './transit';
@@ -79,9 +80,12 @@ function inHours(h: number): string {
   return h <= 1 ? 'within the hour' : `in about ${calendarSpan(h)}`;
 }
 
+/** A building with less cover than this is counted as beyond a service. */
+const COVERED = 0.3;
+
 /** The share of these buildings a service reaches (as the coverage advice counts it). */
 function reached(list: readonly Building[], cover: 'covFire' | 'covPolice'): number {
-  return list.length ? list.filter((b) => b[cover] >= 0.3).length / list.length : 0;
+  return list.length ? list.filter((b) => b[cover] >= COVERED).length / list.length : 0;
 }
 
 /** A calm day's words on fire and police: only what is so (it said both covered a city with neither). */
@@ -141,6 +145,16 @@ function worstSpot(
   return { x: best.x, z: best.z };
 }
 
+/** Would `addModule` still put one of these on this building (the money apart)? */
+function takesModule(sim: Sim, c: Civic, id: string): boolean {
+  const m = MODULE.get(id)!;
+  return (
+    m.for.includes(c.def) &&
+    c.modules.filter((x) => x === id).length < (m.max ?? 1) &&
+    sim.isUnlocked(m.unlockPopulation)
+  );
+}
+
 /**
  * What to do about piles of garbage, from what the city has: no sites, none with room, streets no
  * truck can reach, or trucks that can't keep up (nine in ten out counts as all of them: a site or
@@ -161,8 +175,17 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean)
     return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.`;
   const trucks = open.reduce((n, c) => n + trucksFor(sim, c), 0);
   const out = open.reduce((n, c) => n + c.out, 0);
-  if (out >= trucks * 0.9)
-    return `${out >= trucks ? 'Every' : 'Nearly every'} truck is out and still can’t keep up. Buy extra trucks at the landfill (click it), or add a site nearer these streets.`;
+  if (out >= trucks * 0.9) {
+    const roomy = open.filter((c) => takesModule(sim, c, 'garbageTruck'));
+    const buy = !roomy.length
+      ? 'Every site has all the extra trucks it can take: add a site nearer these streets.'
+      : `Buy extra trucks at ${
+          roomy.length < open.length
+            ? `a site with fewer than ${MODULE.get('garbageTruck')!.max} of them`
+            : `the ${civicDef(roomy[0]!).name.toLowerCase()}`
+        } (click it), or add a site nearer these streets.`;
+    return `${out >= trucks ? 'Every' : 'Nearly every'} truck is out and still can’t keep up. ${buy}`;
+  }
   return 'Our trucks are working through it. If the piles stay, add a landfill or recycling centre nearer these streets.';
 }
 
@@ -220,6 +243,14 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
   return `Nothing grows along ${them}, and services there reach nobody. Draw a road from one of ${their} ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? `, or join ${them} by ferry: a pier here, and one on such a street` : ''}.${empty}`;
 }
 
+/** The departments whose money crews stations (each is a category of buildings too). */
+type Manned = 'fire' | 'police' | 'health' | 'education';
+
+/** Where a department's stations stand but are paid too little, another would stand as idle: what does help. */
+function budgetTooLow(sim: Sim, dept: Manned, so: string): string {
+  return `The ${dept} budget is at ${fundingPct(sim.state.economy, dept)}%, ${so}. Raise it in the Budget panel (Services).`;
+}
+
 /** What to do about patients no ambulance is on its way to. */
 function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string {
   const all = [...sim.state.civics.values()].filter(
@@ -233,15 +264,16 @@ function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string 
   let fleet = 0;
   let out = 0;
   for (const c of stations) {
-    const all = Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(civicDef(c).dept)));
+    const all = crewed(sim, c);
     fleet += all;
     out += Math.min(all, c.out);
   }
+  if (!fleet) return budgetTooLow(sim, 'health', 'too little to crew an ambulance');
   // Most of them at home and still people wait: the calls are too far from where they stand. (One or
   // two at home in a busy hour have only just come back.)
   if (out * 2 < fleet)
     return `The ambulances at home are too far away to be there in time. Build a clinic near ${waiting === 1 ? 'the patient' : 'them'}.`;
-  const bay = stations.some((c) => !c.modules.includes('ambulanceBay'));
+  const bay = stations.some((c) => takesModule(sim, c, 'ambulanceBay'));
   return `${out >= fleet ? 'Every ambulance is' : 'Most ambulances are'} out. ${
     bay
       ? 'Add an ambulance bay to a clinic or hospital (click it): two more each. Or build a clinic nearby.'
@@ -258,10 +290,12 @@ export function advise(sim: Sim): Advice[] {
   const pop = s.totals.population;
   /** Does the city have one of these at all (working or not)? */
   const stands = (cat: CivicCategory) => [...s.civics.values()].some((c) => civicDef(c).category === cat);
+  /** Or has it one, with its budget cut under this share, so that no more of them would help? */
+  const cut = (dept: Manned, under: number) => stands(dept) && sim.fundingEff(dept) < under;
 
   // Finance.
   const e = s.economy;
-  const rates = monthlyRates(sim, sim.figures);
+  const rates = shownRates(sim);
   const net = Object.values(rates).reduce((a, b) => a + b, 0);
   if (e.bankrupt)
     out.push({ advisor: 'finance', severity: 3, title: 'Bankrupt', text: 'The city ran out of money.' });
@@ -480,7 +514,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'safety',
       severity: rubble.length > 20 ? 2 : 1,
       title: `${plural(rubble.length, 'lot')} of rubble`,
-      text: `Crews clear rubble within about ${calendarSpan(SERVICES.rubbleClearHours)}, faster near a fire station. Bulldoze it to clear a lot now.`,
+      text: `Crews clear rubble within about ${calendarSpan(SERVICES.rubbleClearHours)}. Bulldoze it to clear a lot now.`,
       at: worstSpot(rubble),
     });
   const offline = [...s.civics.values()].filter((c) => c.damage > 0 || c.flooded).sort((a, b) => a.id - b.id);
@@ -510,6 +544,13 @@ export function advise(sim: Sim): Advice[] {
   if (burning.length) {
     const engines = engineAt(sim);
     const sent = burning.filter((b) => engines.has(b.id)).length;
+    const wait = unpaid(sim, 'fire')
+      ? budgetTooLow(sim, 'fire', 'too little to crew an engine')
+      : sent
+        ? 'The rest wait until one is free: another fire station would help.'
+        : burning.some((b) => b.covFire > 0)
+          ? 'Every engine nearby is out, and none is on its way yet. Another fire station would help.'
+          : 'No fire station can reach them quickly. Build one nearby.';
     out.push({
       advisor: 'safety',
       severity: 3,
@@ -517,22 +558,20 @@ export function advise(sim: Sim): Advice[] {
       text:
         sent === burning.length
           ? 'Engines are on their way.'
-          : sent
-            ? `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`
-            : burning.some((b) => b.covFire > 0)
-              ? 'Every engine nearby is out, and none is on its way yet. Another fire station would help.'
-              : 'No fire station can reach them quickly. Build one nearby.',
+          : `${sent ? `Engines are on their way to ${sent} of them. ` : ''}${wait}`,
       at: { x: burning[0]!.x, z: burning[0]!.z },
       map: 'fire',
     });
   }
-  const noFire = list.filter((b) => b.covFire < 0.3);
+  const noFire = list.filter((b) => b.covFire < COVERED);
   if (noFire.length > list.length * 0.1 && list.length > 10)
     out.push({
       advisor: 'safety',
       severity: noFire.length > list.length * 0.4 ? 2 : 1,
       title: `${plural(noFire.length, 'building')} beyond fire cover`,
-      text: 'A fire there would spread before engines arrived. Place a fire station where the map shows red roads.',
+      text: cut('fire', COVERED)
+        ? budgetTooLow(sim, 'fire', 'too little to cover the city')
+        : 'A fire there would spread before engines arrived. Place a fire station where the map shows red roads.',
       at: worstSpot(noFire),
       map: 'fire',
     });
@@ -548,7 +587,11 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'safety',
       severity: worstCrime > 0.5 ? 2 : 1,
       title: 'Crime is rising',
-      text: 'Unanswered crimes are piling up here. A police station nearby, and jobs for the unemployed, will bring it down.',
+      text: `Unanswered crimes are piling up here. ${
+        cut('police', COVERED)
+          ? budgetTooLow(sim, 'police', 'too little to patrol the city')
+          : 'A police station nearby, and jobs for the unemployed, will bring it down.'
+      }`,
       at: { x: ((worst % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(worst / GRID_RES) + 0.5) * GRID_CELL },
       map: 'crime',
     });
@@ -589,6 +632,12 @@ export function advise(sim: Sim): Advice[] {
     );
 
   // Health.
+  const bedsClosed = () =>
+    budgetTooLow(
+      sim,
+      'health',
+      `and ${fundingPct(e, 'health') > 0 ? 'most of the beds are' : 'every bed is'} closed`,
+    );
   const sick = homes.reduce((a, b) => a + b.sick, 0);
   const untreated = homes.reduce((a, b) => a + b.sick * (1 - b.treated), 0);
   // Calls no ambulance is on its way to: each is a resident lost if none comes in time.
@@ -611,27 +660,52 @@ export function advise(sim: Sim): Advice[] {
       severity: untreated / pop > 0.03 ? 3 : 2,
       title: `${plural(Math.round(untreated), 'sick resident')} without care`,
       text:
-        (overWater(homes.filter((b) => b.sick * (1 - b.treated) > 0.5))
-          ? 'Nobody goes to hospital by boat: build a clinic on their side of the water, or add beds there. '
-          : 'Build a clinic or hospital near them, or add beds. ') +
+        (cut('health', 0.5)
+          ? `${bedsClosed()} `
+          : overWater(homes.filter((b) => b.sick * (1 - b.treated) > 0.5))
+            ? 'Nobody goes to hospital by boat: build a clinic on their side of the water, or add beds there. '
+            : 'Build a clinic or hospital near them, or add beds. ') +
         'Look for what makes them sick: smog, polluted water or garbage.',
       at: worstSpot(homes, (b) => b.sick * (1 - b.treated)),
       map: 'health',
     });
-  } else if (Math.round(sick) > 0 && pop > 0 && !calls.length && stands('health'))
-    out.push({
-      advisor: 'health',
-      severity: 0,
-      title: 'The sick are cared for',
-      text: `${plural(Math.round(sick), 'resident')} unwell and in care.`,
-    });
-  const noHealth = homes.filter((b) => b.covHealth < 0.3);
+  } else if (Math.round(sick) > 0 && pop > 0 && !calls.length && stands('health')) {
+    // (Too few to be an alarm, but "in care" is only for those who have a bed.)
+    const unwell = plural(Math.round(sick), 'resident');
+    const cared = sick - untreated;
+    const inCare = Math.round(cared);
+    out.push(
+      cared * 2 >= sick
+        ? {
+            advisor: 'health',
+            severity: 0,
+            title: 'The sick are cared for',
+            text:
+              Math.max(1, inCare) >= Math.round(sick)
+                ? `${unwell} unwell and in care.`
+                : `${unwell} unwell, ${formatInt(Math.max(1, inCare))} of them in care.`,
+          }
+        : {
+            advisor: 'health',
+            severity: 1,
+            title: 'Most of the sick go without care',
+            text: `${unwell} unwell, ${inCare ? `only ${formatInt(inCare)} of them` : 'and nobody'} in care. ${
+              cut('health', 0.5) ? bedsClosed() : 'Build a clinic or hospital near them, or add beds.'
+            }`,
+            at: worstSpot(homes, (b) => b.sick * (1 - b.treated)),
+            map: 'health',
+          },
+    );
+  }
+  const noHealth = homes.filter((b) => b.covHealth < COVERED);
   if (noHealth.length > homes.length * 0.25 && homes.length > 8)
     out.push({
       advisor: 'health',
       severity: 1,
       title: `${plural(noHealth.length, 'home')} far from health care`,
-      text: 'A clinic is cheap and covers a neighbourhood; hospitals come later.',
+      text: cut('health', COVERED)
+        ? budgetTooLow(sim, 'health', 'too little to cover the city')
+        : 'A clinic is cheap and covers a neighbourhood; hospitals come later.',
       at: worstSpot(noHealth),
       map: 'health',
     });
@@ -656,7 +730,11 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'education',
       severity: seated / pupils < 0.3 ? 2 : 1,
       title: `${plural(Math.round(pupils - seated), 'child', 'children')} without a school place`,
-      text: 'Build a primary school near them. Educated residents earn more and bring cleaner industry.',
+      text: `${
+        cut('education', 0.5)
+          ? budgetTooLow(sim, 'education', 'too little to open half of the seats')
+          : 'Build a primary school near them.'
+      } Educated residents earn more and bring cleaner industry.`,
       at: worstSpot(unschooled, (b) => b.pop * (1 - b.seat1)),
       map: 'education',
     });
@@ -1086,7 +1164,7 @@ function weatherAdvice(sim: Sim): Advice[] {
       advisor: 'safety',
       severity: 2,
       title: 'Flash flood coming',
-      text: `Water will run down the dry riverbed in about ${Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR))} hours, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
+      text: `Water will run down the dry riverbed in about ${plural(Math.max(1, Math.ceil((w.flash.at - s.tick) / TICKS_PER_HOUR)), 'hour')}, and over the river’s low banks. The desert floor stays dry. It is gone in a few hours.`,
     });
   const high = risingWater(sim);
   if (s.options.disasters && w.river > WEATHER.floodRise * 0.75)

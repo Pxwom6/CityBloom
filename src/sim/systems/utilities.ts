@@ -445,9 +445,10 @@ export interface SupplyBalance {
   power: UtilityBalance;
   water: UtilityBalance;
   garbage: {
-    /** Made a day by the whole city; processed a day by plants; room left in landfills. */
+    /** Made a day by the whole city; processed a day by plants; working landfills, and the room left in them. */
     made: number;
     process: number;
+    landfills: number;
     room: number;
     /** A day sent to neighbours (deals the city buys), and taken from them (deals it sells). */
     sent: number;
@@ -475,12 +476,15 @@ export function supplyBalance(sim: Sim): SupplyBalance {
     return { make: s.utilityStats[u].supply - bought, use: s.utilityStats[u].demand - sold, bought, sold };
   };
   let process = 0;
+  let landfills = 0;
   let room = 0;
   for (const c of s.civics.values()) {
     const g = civicDef(c).garbage;
     if (!g || !civicOnline(c)) continue;
     process += g.process ?? 0;
-    if (g.storage) room += Math.max(0, g.storage - c.stored);
+    if (!g.storage) continue;
+    landfills++;
+    room += Math.max(0, g.storage - c.stored);
   }
   const last = s.economy.history.at(-1)?.lines;
   return {
@@ -489,6 +493,7 @@ export function supplyBalance(sim: Sim): SupplyBalance {
     garbage: {
       made: Math.round(garbageMadePerDay(sim)),
       process: Math.round(process),
+      landfills,
       room: Math.round(room),
       sent: dealt('garbage', 'buy'),
       taken: dealt('garbage', 'sell'),

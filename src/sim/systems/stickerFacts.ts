@@ -7,7 +7,7 @@ import type { Sim } from '../sim';
 import { BState } from '../world/buildings';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
 import { FRIENDSHIP } from './diplomacy';
-import { monthlyRates } from './economy';
+import { shownRates } from './economy';
 import { ploughedMetres } from './ploughs';
 import { fieldAt } from './pollution';
 import { beachCells } from './waterLeisure';
@@ -122,7 +122,7 @@ export function stickerFacts(sim: Sim): StickerFacts {
   const trips = { bus: 0, tram: 0, train: 0, ferry: 0 };
   for (const l of sim.lines()) trips[l.mode] += s.transit.riders.get(l.depot) ?? 0;
 
-  const rates = monthlyRates(sim, sim.figures);
+  const rates = shownRates(sim);
   let income = 0;
   for (const v of Object.values(rates)) income += v;
   const taxes = s.economy.taxes;

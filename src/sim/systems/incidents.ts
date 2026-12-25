@@ -4,7 +4,7 @@ import { ZONE_I, ZONE_R } from '../../data/zones';
 import { rectsOverlap } from '../geom';
 import type { Sim } from '../sim';
 import { BState, footprint, type Building } from '../world/buildings';
-import { civicDef, civicOnline, civicVehicles } from '../world/civic';
+import { civicDef, civicOnline, civicVehicles, type Civic } from '../world/civic';
 import { attachmentOf } from './commute';
 import { Dijkstra } from './graph';
 import { usualSicknessRate } from './health';
@@ -33,6 +33,19 @@ export interface Incident {
 
 const dijkstra = new Dijkstra();
 
+/** How many engines, patrol cars or ambulances a station can crew on what its department is paid. */
+export function crewed(sim: Sim, c: Civic): number {
+  return Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(civicDef(c).dept))));
+}
+
+/** Are there stations of this kind, and too little money to crew a single vehicle at any of them? */
+export function unpaid(sim: Sim, vehicle: VehicleKind): boolean {
+  const stations = [...sim.state.civics.values()].filter(
+    (c) => civicDef(c).service?.vehicle === vehicle && civicOnline(c),
+  );
+  return stations.length > 0 && stations.every((c) => crewed(sim, c) === 0);
+}
+
 /**
  * Send the nearest free vehicle of a service to a building: a Dijkstra outward from the building
  * finds the closest station (by travel time) that still has a vehicle at home. With `by`, only if it
@@ -58,8 +71,7 @@ export function dispatch(
     const def = civicDef(c);
     if (def.service?.kind !== service || def.service.vehicle !== vehicle || !c.access || !civicOnline(c))
       continue;
-    const total = Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(def.dept))));
-    if (c.out >= total) continue;
+    if (c.out >= crewed(sim, c)) continue;
     const seg = s.net.segments.get(c.access.seg);
     if (!seg) continue;
     for (const n of [seg.a, seg.b]) {

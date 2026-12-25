@@ -1331,9 +1331,11 @@ function BuildingInspector({ id }: { id: number }) {
           On fire ({Math.round(d.fire * 100)}%).{' '}
           {d.engine
             ? 'Fire engines are on their way.'
-            : d.coverage.fire > 0
-              ? 'No fire engine is free to come yet.'
-              : 'No fire station can reach it quickly.'}
+            : d.noCrews
+              ? 'The fire budget is too low to crew an engine.'
+              : d.coverage.fire > 0
+                ? 'No fire engine is free to come yet.'
+                : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (

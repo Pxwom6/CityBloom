@@ -266,6 +266,62 @@ describe('two fingers with a brush in hand', () => {
   });
 });
 
+describe('two fingers with the road tool in hand', () => {
+  it('lay no tram track on the street the first came down on; one finger lays it', async () => {
+    const { sim, x, z } = street();
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const p = page(sim);
+    p.use('road');
+    p.tools.road.setMode('tram');
+    await p.pinch(x + 100, z);
+    await p.pinch(x + 100, z, 900);
+    expect(p.seen.sent).toEqual([]);
+    p.fire('pointerdown', x + 100, z);
+    await p.wait(30);
+    p.fire('pointerup', x + 101, z);
+    await p.wait(30);
+    expect(p.seen.sent).toMatchObject([{ type: 'setTram', on: true }]);
+    // Along the street and round the corner.
+    await p.drag([x + 100, z + 80], [x - 20, z + 80], 'touch');
+    expect(p.seen.sent.length).toBeGreaterThan(1);
+  });
+
+  it('leave its question up, to look closer before the answer; a tap elsewhere is a no', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('road');
+    await p.drag([x + 200, z + 240], [x + 200, z + 320], 'touch');
+    expect(p.g.question?.text).toMatch(/^This road costs \$/);
+    const q = p.g.question!;
+    await p.pinch(x + 100, z + 300);
+    await p.pinch(x + 100, z + 300, 900);
+    expect(p.g.question).toBe(q);
+    p.g.answer(true);
+    await p.wait(30);
+    expect(p.seen.sent).toMatchObject([{ type: 'buildRoad' }]);
+    p.use('road');
+    await p.drag([x + 300, z + 240], [x + 300, z + 320], 'touch');
+    expect(p.g.question).not.toBeNull();
+    p.fire('pointerdown', x + 100, z + 300);
+    await p.wait(30);
+    p.fire('pointerup', x + 100, z + 300);
+    expect(p.g.question).toBeNull();
+    expect(p.seen.sent).toHaveLength(1);
+  });
+
+  it('nor lose the price of a stroke of the terrain tool', async () => {
+    const { sim, x, z } = street();
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 50_000_000 });
+    const p = page(sim);
+    p.use('terrain');
+    await p.drag([x + 300, z + 500], [x + 400, z + 500], 'touch');
+    const q = p.g.question;
+    expect(q?.text).toMatch(/^Raise: this stroke costs \$/);
+    await p.pinch(x + 300, z + 600);
+    expect(p.g.question).toBe(q);
+  });
+});
+
 describe('a thumb resting on the tools', () => {
   const thumb = { id: 1, ui: true };
   const other = { id: 2 };

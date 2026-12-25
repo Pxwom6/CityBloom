@@ -174,6 +174,15 @@ export class RoadTool implements Tool {
     return !(touchScreen() && (this.mode === 'upgrade' || this.mode === 'oneway'));
   }
 
+  /**
+   * Tram track is laid from the press on, and with a question up a press answers no: a finger's waits until it
+   * is known to be no pinch. (Two fingers to look closer laid track under the first one, or lost the road the
+   * card was asking about.)
+   */
+  get brush(): 'drag' | undefined {
+    return this.mode === 'tram' || this.game.question ? 'drag' : undefined;
+  }
+
   activate(): void {
     this.abandon();
   }

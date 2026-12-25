@@ -12,7 +12,7 @@ import type { ClientWorld } from '../client/world';
 import type { PersonId } from '../client/peopleWho';
 import { TRAFFIC } from '../data/balance';
 import { hourOfDay } from '../sim/time';
-import type { TripSample } from '../sim/systems/traffic';
+import { againstArrows, type TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
@@ -223,6 +223,12 @@ export class TrafficRenderer {
     return Math.max(0, m);
   }
 
+  /** Can this way still be driven? The trips are as the sim last worked them out: a road may be one-way since. */
+  private open(legs: Leg[]): boolean {
+    const { segments } = this.world.netState;
+    return legs.every((l) => segments.has(l.seg)) && !againstArrows(segments, legs);
+  }
+
   private spawn(hour: number): void {
     const trips = this.world.trips;
     if (!trips.length) return;
@@ -251,7 +257,7 @@ export class TrafficRenderer {
           : 'van';
     const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
     let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
-    if (!this.world.netState.segments.has(legs[0]!.seg)) return;
+    if (!this.open(legs)) return;
     const closed = this.flow.closedStreets;
     // (Driving to a festival or a match, they get out where its street is closed.)
     if (closed.size && trip.purpose === 'event') {
@@ -317,8 +323,10 @@ export class TrafficRenderer {
     for (let k = 0; k < alive.length; k++) {
       const c = alive[k]!;
       if (c.gone) continue;
-      // A tank is coming: whoever is in its way leaves the road.
-      if (this.clearance(c.x, c.z) < 1) c.leaving = true;
+      // A tank is coming: whoever is in its way leaves the road. So does one whose road has been turned round.
+      const l = c.legs[c.leg]!;
+      const { segments } = this.world.netState;
+      if (this.clearance(c.x, c.z) < 1 || againstArrows(segments, [l])) c.leaving = true;
       alive[kept++] = c;
       const i = this.counts.get(c.model) ?? 0;
       if (i >= 512) continue;

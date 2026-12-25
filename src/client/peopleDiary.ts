@@ -67,6 +67,8 @@ export interface Followed {
   work?: number;
   /** The level of school they have a place at (0 to 2). */
   school?: 0 | 1 | 2;
+  /** The highest school they have started at (0 or 1): a place lost and got back is no first day. */
+  started?: 0 | 1;
   /** The tick the power went, the taps ran dry, and the rubbish began to pile up, while it lasts. */
   dark?: number;
   dry?: number;
@@ -109,6 +111,7 @@ export function cleanFollowed(raw: unknown): Followed[] {
       f.at = { x: r.at.x as number, z: r.at.z as number, street: r.at.street.slice(0, WORDS_MOST) };
     if (r.work === NO_WORK || whole(r.work)) f.work = r.work;
     if (r.school === 0 || r.school === 1 || r.school === 2) f.school = r.school;
+    if (r.started === 0 || r.started === 1) f.started = r.started;
     for (const k of ['dark', 'dry', 'bins'] as const) if (whole(r[k])) f[k] = r[k];
     if (isObj(r.gone) && whole(r.gone.tick) && words(r.gone.from))
       f.gone = {
@@ -328,9 +331,40 @@ const NO_WATER = 4;
 const RUBBISH = 16;
 const FLOODED = 1024;
 
-/** What only the page remembers of each: the name and street of their work, for when it shuts. */
+/** What only the page remembers of each. */
 export interface Remembered {
+  /** The name and street of their work, for when it shuts. */
   work?: { id: number; place: string; street: string };
+  /** Where they worked until it shut, and when; and the new places of the city's they wrote of: an undo takes either back. */
+  shut?: { id: number; tick: number };
+  seen?: { id: number; tick: number; kind: DiaryKind }[];
+}
+
+/** Has this workplace gone, or been left empty or in ruins? */
+function isShut(town: Town, id: number): boolean {
+  const w = town.world.buildings.get(id);
+  return w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(id);
+}
+
+/** What was written of a building pulled down or put up a moment ago goes again when that is undone. */
+function takeBack(town: Town, f: Followed, tick: number, mem: Remembered): void {
+  const strike = (at: number, ...kinds: DiaryKind[]) =>
+    void (f.diary = f.diary.filter((e) => e.tick !== at || !kinds.includes(e.kind)));
+  if (mem.shut) {
+    const { id, tick: at } = mem.shut;
+    if (tick - at >= UNDONE || f.work !== NO_WORK) delete mem.shut;
+    else if (!isShut(town, id)) {
+      f.work = id;
+      strike(at, 'workShut', 'laidOff');
+      delete mem.shut;
+    }
+  }
+  mem.seen = mem.seen?.filter(({ id, tick: at, kind }) => {
+    if (tick - at >= UNDONE) return false;
+    if (town.world.civics.has(id)) return true;
+    strike(at, kind);
+    return false;
+  });
 }
 
 /** Every frame: their home and their work, as the page has them. Two looks in a map each. */
@@ -367,15 +401,15 @@ export function watch(
     write(town, f, 'rubbish', tick, {}, others);
   }
   if (b.flags & FLOODED) write(town, f, 'flood', tick, {}, others);
+  takeBack(town, f, tick, mem);
   if (f.work === undefined || f.work <= 0) return;
-  const w = town.world.buildings.get(f.work);
-  const shut = w ? w.state === BState.Abandoned || w.state === BState.Rubble : !town.world.civics.has(f.work);
-  if (!shut) {
+  if (!isShut(town, f.work)) {
     if (mem.work?.id !== f.work)
       mem.work = { id: f.work, place: placeName(town, f.work) ?? 'place', street: streetOf(town, f.work) };
     return;
   }
   const was = mem.work?.id === f.work ? mem.work : null;
+  mem.shut = { id: f.work, tick };
   f.work = NO_WORK;
   if (was) write(town, f, 'workShut', tick, { place: was.place, street: was.street }, others);
   else write(town, f, 'laidOff', tick, {}, others);
@@ -387,13 +421,18 @@ export function hear(
   list: readonly Followed[],
   events: NonNullable<FrameDiff['events']>,
   tick: number,
+  memory?: (f: Followed) => Remembered,
 ): void {
   for (const e of events)
     for (const f of list) {
       if (f.gone || !f.at) continue;
       // (The first of the ways to tell it that they haven't written of lately.)
       for (const told of newsOf(town, f, e, tick))
-        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) break;
+        if (write(town, f, told.kind, told.tick ?? tick, told.facts, list)) {
+          if (e.kind === 'civicBuilt' && memory)
+            (memory(f).seen ??= []).push({ id: e.id, tick, kind: told.kind });
+          break;
+        }
     }
 }
 
@@ -639,9 +678,14 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
   };
   if (stage === 'child' || stage === 'teen') {
     const level = stage === 'child' ? 0 : 1;
+    const kind = level ? 'highSchool' : 'school';
+    if (f.school === level) f.started = level;
     if (f.school !== level && hasSeat(town, p, facts, level)) {
       f.school = level;
-      write(town, f, level ? 'highSchool' : 'school', tick, street(level), others);
+      // (At the edge of a full school a home loses its places and gets them back all the time.)
+      if ((f.started ?? -1) < level && !f.diary.some((e) => e.kind === kind))
+        write(town, f, kind, tick, street(level), others);
+      f.started = level;
     } else if (f.school === level && !hasSeat(town, p, facts, level, 0.2)) delete f.school;
     return;
   }
@@ -655,6 +699,8 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
       }
       return;
     }
+    // (The university pulled down, or lost: there is nothing to finish, and work to look for.)
+    if (f.school === 2 && schoolNear(town, 2, facts) === null) delete f.school;
     if (f.school === 2) {
       if (p.age < AGES.graduate) return;
       delete f.school;

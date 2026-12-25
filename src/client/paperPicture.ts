@@ -1,8 +1,8 @@
 /**
  * The town newspaper's photographer (City Life, feature 2): one picture an issue, of the place its front
  * page is about, by day unless it happened at night. It is drawn through the game's own renderer
- * (`captureView`), never while the player is moving the map, a photo or a video is being made, or the page
- * is out of sight: it waits a while for its moment, and an issue can do without one.
+ * (`captureView`), never while the player is moving the map or trying a paint on the town, a photo or a video
+ * is being made, or the page is out of sight: it waits a while for its moment, and an issue can do without one.
  */
 import type { Game } from '../game';
 import type { CameraPose } from '../render/camera';
@@ -50,6 +50,8 @@ const steady = (game: Game): boolean => {
     !game.photo &&
     !game.makingVideo &&
     !game.timelapse.busy &&
+    // (Nor in a paint only being tried.)
+    !game.renderer.buildings.paintwork.trying &&
     document.visibilityState === 'visible'
   );
 };

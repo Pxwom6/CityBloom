@@ -75,10 +75,12 @@ export function createDistrict(sim: Sim, name: string, dryRun: boolean): Command
   let id = 1;
   while (s.districts.has(id)) id++;
   if (dryRun) return ok(0, { info: { id } });
-  // Colours go round the palette in the order districts were made (the lowest slot not in use).
-  const used = new Set([...s.districts.values()].map((d) => d.color));
-  let color = 0;
-  while (used.has(color) && color < DISTRICT.colors - 1) color++;
+  // Colours go round the palette in the order districts were made: the slot the fewest wear, the lowest of them.
+  const all = [...s.districts.values()];
+  const worn = Array.from({ length: DISTRICT.colors }, (_, k) => all.filter((d) => d.color === k).length);
+  let color = worn.indexOf(Math.min(...worn));
+  // (A challenge from before City Life gives the last of them to every one past the palette's end.)
+  if (worn[color]! > 0 && lifeForbids(sim)) color = DISTRICT.colors - 1;
   s.districts.set(id, { id, name: n, color, policies: [] });
   sim.districtsChanged();
   return ok(0, { created: [id] });

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
 import { DISTRICT } from '../src/data/balance';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
+import { CHALLENGE_TOWN } from '../src/sim/runReplay';
 import { Sim } from '../src/sim/sim';
 import { districtAt, districtFigures } from '../src/sim/systems/districts';
 import { TICKS_PER_MONTH } from '../src/sim/time';
@@ -115,6 +117,28 @@ describe('who built what in a shared city', () => {
 });
 
 describe('districts (M21)', () => {
+  it('go round the palette, and round again once each of its colours is worn', () => {
+    const colours = (sim: Sim, more = DISTRICT.limit) => {
+      for (let k = 0; k < more; k++)
+        expect(sim.dispatch({ type: 'createDistrict', name: `Quarter ${k}` }).ok).toBe(true);
+      return [...sim.state.districts.values()].map((d) => d.color);
+    };
+    const round = Array.from({ length: DISTRICT.colors }, (_, k) => k);
+    const sim = newSim({ seed: 'dist' });
+    expect(colours(sim)).toEqual([...round, ...round].slice(0, DISTRICT.limit));
+    // The one that is worn least is next.
+    for (const district of [5, 5 + DISTRICT.colors])
+      expect(sim.dispatch({ type: 'removeDistrict', district }).ok).toBe(true);
+    expect(colours(sim, 1).at(-1)).toBe(4);
+    // (A challenge from before City Life is played again as it was played.)
+    const old = Sim.create(challengeOptions(challengeFor(LANDS_WEEK - 1), CHALLENGE_TOWN));
+    const last = DISTRICT.colors - 1;
+    expect(colours(old)).toEqual([
+      ...round,
+      ...Array.from({ length: DISTRICT.limit - DISTRICT.colors }, () => last),
+    ]);
+  });
+
   it('are named, painted with a brush, erased, renamed and removed, and a drag is one undo step', () => {
     const sim = newSim({ seed: 'dist' });
     const c = connectPoint(sim);

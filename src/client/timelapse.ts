@@ -154,6 +154,8 @@ export class TimelapseRecorder {
     const tick = this.game.world.stats.tick;
     if (this.nextTick < 0) this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
     if (tick < this.nextTick) return;
+    // (A paint only being tried is no part of the city's story: the frame waits for the town's own colours.)
+    if (this.game.renderer.buildings.paintwork.trying) return;
     // However many steps were jumped (a fast-forward, a tab in the background), one frame.
     this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
     this.capture();

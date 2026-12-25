@@ -101,9 +101,9 @@ const finish = (what: string): TutorialStep => ({
 });
 
 /** A step taken down in the street: come back up, its card says how to go down again. */
-const downThere = (step: TutorialStep, target: string): TutorialStep => ({
+const downThere = (step: TutorialStep, target: string | ((g: Game) => string)): TutorialStep => ({
   ...step,
-  aim: (g) => (g.street ? target : walkTarget()),
+  aim: (g) => (!g.street ? walkTarget() : typeof target === 'string' ? target : target(g)),
   instead: [
     {
       when: (g) => !g.street,
@@ -535,7 +535,8 @@ export const LESSONS: Lesson[] = [
           short: 'Tap Call a car. Hold the green button to go.',
           done: (g) => !!g.street?.car && g.street.self.speed > 7,
         },
-        'street-act',
+        // (Once they sit in it, the button that goes.)
+        (g) => (g.street?.car ? 'street-go' : 'street-act'),
       ),
       downThere(
         {

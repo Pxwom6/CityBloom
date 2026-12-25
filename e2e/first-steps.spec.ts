@@ -213,64 +213,96 @@ for (const orient of ['landscape', 'portrait'] as const) {
   });
 }
 
-test.describe('the lesson', () => {
-  const phone = ownersPhone('landscape');
-  test.use({ ...phone.use, serviceWorkers: 'block' });
-
-  test('Down in the street, from the first card to the last, by touch', async ({ page }) => {
-    test.setTimeout(900_000);
-    const errs = watchErrors(page);
-    await insets(page, phone.insets);
-    await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
-    await page.goto('./?lesson=street');
-    await playing(page);
-    const card = page.getByTestId('tutorial');
-    const step = (id: string) => expect(card).toHaveAttribute('data-step', id, { timeout: 60_000 });
-    await step('streetDown');
-    await page.getByTestId('walk-down').tap();
-    await down(page);
-    await step('streetWalk');
-    const start = (await street(page))!;
-    await push(page, async () => {
-      const s = (await street(page))!;
-      return Math.hypot(s.x - start.x, s.z - start.z) > 8;
-    });
-    // (Pushed on, wherever there is room to go.)
-    await page.evaluate(() => {
-      const s = window.__game!.street.now()!;
-      window.__game!.street.put(s.x, s.z, s.heading + Math.PI);
-    });
-    await push(page, async () => (await card.getAttribute('data-step')) !== 'streetWalk');
-
-    // To the nearest door, and in.
-    await step('streetDoor');
-    await page.evaluate(() => {
-      const d = window.__game!.street.doors(90, 1.6)[0]!;
-      window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI);
-    });
-    await page.getByTestId('street-offer').tap({ timeout: 60_000 });
-    await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId('inside-out').tap();
-    await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 60_000 });
-
-    await step('streetDrive');
-    await page.evaluate((s) => window.__game!.street.put(s.x, s.z, s.heading), start);
-    await expect(async () => {
-      if ((await street(page))!.doing !== 'drive') await page.getByTestId('street-act').tap();
-      expect((await street(page))!.doing).toBe('drive');
-    }).toPass({ timeout: 60_000 });
-    const go = (await page.getByTestId('street-go').boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
-    await step('streetJob');
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await page.getByTestId('jobs-open').tap();
-    await page.getByTestId('jobs-taxi').tap();
-    await step('streetUp');
-    await page.getByTestId('street-up').tap();
-    await up(page);
-    await step('lessonDone');
-    errs.check();
+/** The buttons of the lesson's card that stick out of it ("Leave lesson" did, on a small card). */
+const outside = (page: Page) =>
+  page.evaluate(() => {
+    const card = document.querySelector('[data-testid="tutorial"]');
+    if (!card) return ['no card'];
+    const c = card.getBoundingClientRect();
+    return [...card.querySelectorAll('button')]
+      .filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 0 && (r.left < c.left || r.right > c.right || r.bottom > c.bottom);
+      })
+      .map((b) => b.textContent);
   });
-});
+
+for (const orient of ['landscape', 'portrait'] as const) {
+  const phone = ownersPhone(orient);
+  test.describe(`the lesson, ${orient}`, () => {
+    test.use({ ...phone.use, serviceWorkers: 'block' });
+
+    test('Down in the street, from the first card to the last, by touch', async ({ page }) => {
+      test.setTimeout(900_000);
+      const errs = watchErrors(page);
+      await insets(page, phone.insets);
+      await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
+      await page.goto('./?lesson=street');
+      await playing(page);
+      const card = page.getByTestId('tutorial');
+      const step = async (id: string) => {
+        await expect(card).toHaveAttribute('data-step', id, { timeout: 60_000 });
+        expect(await outside(page), id).toEqual([]);
+      };
+      await step('streetDown');
+      await page.getByTestId('walk-down').tap();
+      await down(page);
+      await step('streetWalk');
+      const start = (await street(page))!;
+      await push(page, async () => {
+        const s = (await street(page))!;
+        return Math.hypot(s.x - start.x, s.z - start.z) > 8;
+      });
+      // (Pushed on, wherever there is room to go.)
+      await page.evaluate(() => {
+        const s = window.__game!.street.now()!;
+        window.__game!.street.put(s.x, s.z, s.heading + Math.PI);
+      });
+      await push(page, async () => (await card.getAttribute('data-step')) !== 'streetWalk');
+
+      // To the nearest door, and in.
+      await step('streetDoor');
+      await page.evaluate(() => {
+        const d = window.__game!.street.doors(90, 1.6)[0]!;
+        window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI);
+      });
+      await page.getByTestId('street-offer').tap({ timeout: 60_000 });
+      await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
+      await page.getByTestId('inside-out').tap();
+      await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 60_000 });
+
+      await step('streetDrive');
+      await page.evaluate((s) => window.__game!.street.put(s.x, s.z, s.heading), start);
+      await expect(async () => {
+        if ((await street(page))!.doing !== 'drive') await page.getByTestId('street-act').tap();
+        expect((await street(page))!.doing).toBe('drive');
+      }).toPass({ timeout: 60_000 });
+      const go = (await page.getByTestId('street-go').boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      await step('streetJob');
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.getByTestId('jobs-open').tap();
+      // (The list has the screen: upright the card lay on the taxi.)
+      await expect(card).toBeHidden();
+      await page.getByTestId('jobs-taxi').tap();
+      await expect(card).toBeVisible();
+      // (And under the job's own line, which says where to go.)
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const line = document.querySelector('[data-testid="jobs-line"]')?.getBoundingClientRect();
+            const c = document.querySelector('[data-testid="tutorial"]')?.getBoundingClientRect();
+            return !!line && !!c && c.top >= line.bottom;
+          }),
+        )
+        .toBe(true);
+      await step('streetUp');
+      await page.getByTestId('street-up').tap();
+      await up(page);
+      await step('lessonDone');
+      errs.check();
+    });
+  });
+}

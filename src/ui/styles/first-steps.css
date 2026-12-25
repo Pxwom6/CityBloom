@@ -150,7 +150,18 @@
 #ui:has(.street-view[data-job]) .street-lesson {
   top: calc(max(var(--space-3), env(safe-area-inset-top)) + 3.6rem);
 }
+#ui[data-orient='portrait']:has(.street-view[data-job]) .street-lesson {
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + 7.2rem);
+}
 #ui:has(.street-lesson .guide) :is(.street-sign, .street-word.way) {
+  display: none;
+}
+/* (The jobs, or how one went, are what the player is reading: upright the card lay on the first of them.) */
+#ui:has(.jobs-list, .jobs-end) .street-lesson {
+  display: none;
+}
+/* (With a door's button over the car's, the arrow at one lies on the other's words: the ring says it.) */
+#ui:has([data-testid='street-offer']) .street-lesson .guide-pointer {
   display: none;
 }
 

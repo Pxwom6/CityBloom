@@ -360,7 +360,8 @@ export function TutorialCard() {
                 </span>
                 {step.done ? (
                   <>
-                    <span class="guide-waiting">Waiting for you…</span>
+                    {/* (A small card has no room for it: "Leave lesson" stuck out of its side.) */}
+                    {!small && <span class="guide-waiting">Waiting for you…</span>}
                     <button class="btn" data-testid="tutorial-skip-step" onClick={() => game.tutorialNext()}>
                       Skip this step
                     </button>

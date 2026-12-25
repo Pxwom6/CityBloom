@@ -35,6 +35,8 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
     again((n) => n + 1);
   };
   const remove = async (w: Work) => {
+    // (The second press of a double click on the bin, where this button stands now, is no yes.)
+    if (game.presses.again()) return;
     setDeleting(null);
     await game.works.remove(w.id);
     const made = w.made ?? w.hash;

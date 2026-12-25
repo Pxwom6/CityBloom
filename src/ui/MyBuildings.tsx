@@ -398,6 +398,8 @@ export function MyBuildingsPanel() {
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
                         onClick={() => {
+                          // (The second press of a double click on Delete, which stood here, is no yes.)
+                          if (game.presses.again()) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}

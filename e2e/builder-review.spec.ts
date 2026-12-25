@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { insets, phone, touches } from './phone';
 import { frames } from './ui';
@@ -108,6 +108,59 @@ test.describe('by touch', () => {
     await expect.poll(async () => (await builder(page)).view!.frames).toBeGreaterThan(drawn);
     await expect.poll(async () => (await kept(page))[0]!.picture).not.toBe(before!.picture);
     expect((await kept(page))[0]!.picture.length).toBeGreaterThan(5_000);
+    errs.check();
+  });
+});
+
+test.describe('upright, by a quick finger', () => {
+  test.use({ ...phone('iPhone 13', 'portrait') });
+
+  test('a double tap does what one tap does: no piece nobody chose, no other building, and none deleted', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'citybloom.settings',
+        JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+      ),
+    );
+    await page.goto('./?screen=builder');
+    const send = await touches(page);
+    /** (Sent as they come: a page that is waited for after each tap sees them far apart.) */
+    const twice = async (at: Locator) => {
+      const b = (await at.boundingBox())!;
+      const finger = { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const sent: Promise<unknown>[] = [];
+      for (let k = 0; k < 2; k++) {
+        sent.push(send('touchStart', [finger]), send('touchEnd', []));
+        await new Promise((next) => setTimeout(next, 150));
+      }
+      await Promise.all(sent);
+      await frames(page, 4);
+    };
+    // The card of a start, where the tray comes up.
+    const card = page.getByTestId('builder-start-castle');
+    await card.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await twice(card);
+    await expect(page.getByTestId('builder-undo')).toBeDisabled();
+    const { recipe } = await builder(page);
+    expect(recipe.name).toBe('Castle');
+    // Delete, where Surprise comes up: one piece less, and the castle still a castle.
+    await page.getByTestId('builder-shelf-fun').tap();
+    await page.getByTestId('builder-tile-duck').tap();
+    await expect.poll(() => count(page)).toBe(recipe.pieces.length + 1);
+    await twice(page.getByTestId('builder-delete'));
+    expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(recipe.pieces.map((u) => u.p));
+    // Back goes to the front page and no further; and there the bin asks, and is answered by a tap of its own.
+    await twice(page.getByTestId('builder-back'));
+    const bin = page.locator('.bld-work [aria-label^="Delete"]');
+    await twice(bin);
+    await expect(page.getByTestId('builder-delete-yes')).toBeVisible();
+    await expect(page.locator('.bld-work')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await page.getByTestId('builder-delete-yes').tap();
+    await expect(page.locator('.bld-work')).toHaveCount(0);
     errs.check();
   });
 });

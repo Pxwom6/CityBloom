@@ -33,6 +33,23 @@ import { Tray } from './Tray';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
+/**
+ * What a first click brings out isn't for the second of a double click: a card of the front page opened its building
+ * and put on it the piece that came up under the finger, and Delete, on an upright phone, had Surprise come up there.
+ * For the clicks on what shows `now`.
+ */
+function useOwnPress(now: unknown): (e: Event) => void {
+  const game = useGame();
+  const seen = useRef({ now, fresh: false });
+  if (seen.current.now !== now) seen.current = { now, fresh: false };
+  return (e) => {
+    if (!game.presses.again()) seen.current.fresh = true;
+    if (seen.current.fresh) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+}
+
 /** The builder, over the whole screen: its front page, or a building on its plot with the tray of pieces. */
 export function BuilderScreen() {
   const game = useGame();
@@ -80,8 +97,14 @@ export function BuilderScreen() {
     };
   }, [studio]);
   const leave = () => game.closeScreen();
+  const ownPress = useOwnPress(!!studio.session);
   return (
-    <div class="bld" data-testid="builder" data-night={!!studio.session && studio.night}>
+    <div
+      class="bld"
+      data-testid="builder"
+      data-night={!!studio.session && studio.night}
+      onClickCapture={ownPress}
+    >
       {studio.session ? <Desk studio={studio} leave={leave} /> : <Front studio={studio} leave={leave} />}
     </div>
   );
@@ -370,9 +393,16 @@ function BarButton(p: {
 function Bar({ studio }: { studio: Studio }) {
   const s = studio.session!;
   const panel = (id: PanelId) => ({ on: studio.panel === id, go: () => studio.open(id) });
+  const ownPress = useOwnPress(s.i < 0);
   if (s.i < 0)
     return (
-      <div class="bld-bar" role="toolbar" aria-label="The whole building" data-testid="builder-bar">
+      <div
+        class="bld-bar"
+        role="toolbar"
+        aria-label="The whole building"
+        data-testid="builder-bar"
+        onClickCapture={ownPress}
+      >
         <BarButton icon={IconFloor} label="Add floor" id="floor" disabled={s.empty} go={() => s.floor(1)} />
         <BarButton
           icon={IconMinus}
@@ -397,7 +427,13 @@ function Bar({ studio }: { studio: Studio }) {
       </div>
     );
   return (
-    <div class="bld-bar" role="toolbar" aria-label={s.nameOf()} data-testid="builder-bar">
+    <div
+      class="bld-bar"
+      role="toolbar"
+      aria-label={s.nameOf()}
+      data-testid="builder-bar"
+      onClickCapture={ownPress}
+    >
       <BarButton icon={IconSize} label="Size" id="size" {...panel('size')} />
       <BarButton icon={IconPaint} label="Colour" id="colour" {...panel('colour')} />
       <BarButton icon={IconTurn} label="Turn" id="turn" go={s.turn} />

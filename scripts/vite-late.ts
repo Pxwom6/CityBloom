@@ -97,13 +97,17 @@ const closures = new WeakMap<Modules, { game: Set<string>; owner: Set<string> }>
  * - `game`: what the page needs before it is a page, but for what the owner's page has too (three.js among it: files of
  *   their own that stay as they are from one version of the game to the next, so a returning player has them).
  * - `furniture`: what every room is furnished from, beside the rooms' own part, so that a room needs nothing of that.
+ * - `parkPrices`, `dressNames`: what a park's things are and cost, and what a town can be dressed up as: said by parts
+ *   that have nothing else to do with either, so not to be taken for the parts of those names (`EXTRAS` in vite-pwa.ts).
  * - `parkSums`: how a theme park's rides and tracks are reckoned, for the parts that show, build and ride them. The
  *   city's rules reach it and the page reaches those, so it would be in `game`, where nothing calls it (`NOT_FIRST`).
  */
 export function fileOf(id: string, modules: Modules): string | null {
   if (/[\\/]sim[\\/](park[\\/](plan|ring|track|crowd|repair)|systems[\\/]themePark)\.ts$/.test(id))
     return 'parkSums';
-  if (/[\\/](sim[\\/](commandCheck|save)|data[\\/]park)\.ts$/.test(id)) return null;
+  if (/[\\/]data[\\/]park\.ts$/.test(id)) return 'parkPrices';
+  if (/[\\/]data[\\/]dress\.ts$/.test(id)) return 'dressNames';
+  if (/[\\/]sim[\\/](commandCheck|save)\.ts$/.test(id)) return null;
   if (/[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/.test(id))
     return 'furniture';
   if (!/\.[mc]?[jt]sx?$/.test(id) || /[\\/]src[\\/](owner[\\/])?main\.tsx?$/.test(id)) return null;

@@ -82,7 +82,8 @@ describe('the built files', () => {
     for (const f of ['src/inside/view.ts', 'src/models/kit/shelves/houses.ts']) expect(of(f)).toBeNull();
     // (Whatever reaches them, the page calls neither.)
     expect(of('src/sim/park/track.ts')).toBe('parkSums');
-    for (const f of ['src/sim/commandCheck.ts', 'src/data/park.ts']) expect(of(f)).toBeNull();
+    expect(of('src/data/park.ts')).toBe('parkPrices');
+    expect(of('src/sim/commandCheck.ts')).toBeNull();
   });
 
   it('have nothing in the first download that only a later part runs; a file nothing is left of is nothing', () => {

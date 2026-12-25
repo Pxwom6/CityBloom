@@ -522,6 +522,7 @@ const SCENES = {
     await wait(page, 1500);
     const s = await busiest(page);
     await down(page, s);
+    await stay(page, s);
   },
   rain: async (page) => {
     await toHour(page, 21.5);
@@ -530,6 +531,7 @@ const SCENES = {
     await wait(page, 1500);
     const s = await busiest(page);
     await down(page, s.cross);
+    await stay(page, s.cross);
   },
   friends: async (page) => {
     await toHour(page, 17);
@@ -537,9 +539,16 @@ const SCENES = {
     await wait(page, 1500);
     const s = await busiest(page);
     await down(page, s);
+    await stay(page, s);
     // (Made up on this page; they stay for as long as they are timed.)
     await page.evaluate(() => void window.__game.street.crowd(10, 40));
   },
+};
+/** On the very spot and looking the same way, whichever build it is (a way down ends facing where it likes). */
+const stay = async (page, at) => {
+  const y = await page.evaluate(() => window.__game.street.now()?.y);
+  await page.evaluate(([x, z, y]) => window.__game.street.put(x, z, 0.6, y), [at.x, at.z, y]);
+  await wait(page, 1200);
 };
 const zooGate = (page) =>
   page.evaluate(() => window.__game.getCivics().find((c) => c.def === 'zoogate') ?? null);
@@ -703,8 +712,11 @@ async function work(i, city, into) {
     const short = (path) => path.split('/').pop();
     if (shots) await page.screenshot({ path: `${shots}/${short(dists[i])}-${short(city)}-${name}.png` });
     const key = `${dists[i]}|${city}|${name}`;
-    const row = (into[key] ??= { work: [], interval: [], stats: [] });
+    const row = (into[key] ??= { work: [], interval: [], stats: [], best: Infinity });
     row.work.push(...r.work);
+    // (The Mac is never quiet: of several goes, the one that was disturbed least says the most.)
+    for (let a = 0; a + 60 <= r.work.length; a += 30)
+      row.best = Math.min(row.best, pct(r.work.slice(a, a + 60), 0.5));
     row.interval.push(...r.interval);
     row.stats.push(st);
     await leave(page);
@@ -729,13 +741,21 @@ if (what === 'work') {
     const [dist, city, scene] = key.split('|');
     const most = (k) => Math.max(...r.stats.map((s) => s[k]));
     const row = {
-      ...{ dist, city, scene, frames: r.work.length, p50: pct(r.work, 0.5), p95: pct(r.work, 0.95) },
+      ...{
+        dist,
+        city,
+        scene,
+        frames: r.work.length,
+        p50: pct(r.work, 0.5),
+        p95: pct(r.work, 0.95),
+        best: r.best,
+      },
       ...{ worst: Math.max(...r.work), interval: pct(r.interval, 0.5), intervalP95: pct(r.interval, 0.95) },
       ...{ calls: most('calls'), triangles: most('triangles'), cars: most('cars'), walkers: most('walkers') },
     };
     out.push(row);
     console.log(
-      `${city.padEnd(7)} ${scene.padEnd(8)} ${dist.padEnd(10)} work ${f(row.p50)} / ${f(row.p95)} / ${f(row.worst)} ms, ` +
+      `${city.padEnd(7)} ${scene.padEnd(8)} ${dist.padEnd(10)} work ${f(row.p50)} / ${f(row.p95)} / ${f(row.worst)} ms (best ${f(row.best)}), ` +
         `a frame every ${f(row.interval)} / ${f(row.intervalP95)} ms, ${row.calls} calls, ${f(row.triangles / 1e6, 2)} M triangles, ${row.cars} cars, ${row.walkers} walkers`,
     );
   }

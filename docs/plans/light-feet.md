@@ -15,11 +15,11 @@ Gzipped, as Pages sends it (`scripts/dev/download.mjs`, a production build, no s
 
 | | The bug fixes alone (5d313163) | Before | After |
 | --- | --- | --- | --- |
-| Before the menu | 1,583 KB | 1,677 KB, 45 files | **1,606 KB**, 42 files |
-| Behind the menu, for its town | 0 | 0 | 19 KB |
+| Before the menu | 1,583 KB | 1,677 KB, 45 files | **1,606 KB**, 41 files |
+| Behind the menu, or the city: the kit's airports and depots | 0 | 0 | 19 KB |
 | Before a city is on show | 147 KB | 160 KB | 162 KB |
 | Behind the city | 182 KB | 195 KB | 195 KB |
-| Kept for offline play | | | 2,313 KB |
+| Kept for offline play | | | 2,312 KB |
 | The second visit | 0 | 0 | 0 |
 
 What is left of the 94 KB the update added is 23: the rules of the park, the zoo and what a town is about to do, in the
@@ -36,6 +36,13 @@ What of it comes with the first use of each thing (`scripts/dev/partsizes.mjs`; 
 | A zoo | 16 KB | 16 KB, and 8 KB of the kit |
 | Dressing up | 18 KB | 18 KB |
 
+That was before the theme park and friends in rooms were joined. On the finished branch (a811f6cf) the street is 185 KB, and
+on top of it come: the first door 148 and one room, friends 52, the park 63, the coaster's seat 41, the zoo 21, dressing up
+17, the wardrobe 7.
+
+- **The coaster's train** wanted one small sum from beside the builder's pieces, and brought all 236 KB of them with it: for
+  the park (297 KB, now 63), for the seat (275, now 41), and for *every friend in the street*, park or no park (286, now 52).
+  The sum has a file of its own (`src/models/kit/finish.ts`), and a build stops where any part but the builder has the kit.
 - **The rooms** were five files, one a zone, and brought the whole outdoor kit with them (237 KB): partly for three small
   sums about settings, which are a file of their own now (`src/models/kit/settings.ts`), and partly for a helper of the
   bundler's that had ended up in there. Every room is a file of its own (`src/inside/rooms.ts`), fetched as somebody

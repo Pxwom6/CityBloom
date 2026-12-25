@@ -1,11 +1,10 @@
 import { Group, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
-import { COASTER_LOOKS } from '../models/park/looks';
-import { ParkTrain } from '../render/parkTrain';
-import { along, placeAt, spotAt } from '../sim/park/track';
-import { coasterOf, frameOf, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
-import { Crew, type Sitter } from './crew';
-import { LEAD } from './moments';
+import { frameOf, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
+import type { Sitter } from './crew';
+import { carrierOf } from './kinds';
+import { roundOf } from './ridable';
+import type { Carrier } from './ridden';
 import { GONE, TIMES, type Rider } from './together';
 
 /** Puts what is made in a coaster's own metres where that stands in the city. */
@@ -24,10 +23,10 @@ const MOST = 3;
 
 interface Train {
   root: Group;
-  train: ParkTrain;
-  crew: Crew;
+  ride: Carrier;
   coaster: number;
-  ring: unknown;
+  /** What it was made of: another ring is another train. */
+  of: unknown;
 }
 
 /** Somebody else on a coaster, and what they wear. */
@@ -74,41 +73,40 @@ export class Riders {
       for (const [key, list] of this.sorted(all, mine)) {
         const o = list[0]!;
         const t = park.things.get(o.coaster);
-        if (t?.kind !== 'coaster' || !t.ring || seen.size >= MOST) continue;
+        const seconds = roundOf(t);
+        if (!t || seconds === null || seen.size >= MOST) continue;
         const at = toWorld(f, t.u, t.v);
         if (Math.hypot(at.x - eye.x, at.z - eye.z) > FAR) continue;
-        const { track, ride } = coasterOf(t.ring);
-        if (ride.stops) continue;
         const gone = o.state === GONE ? (now - Math.min(...list.map((q) => q.at))) / 1000 : 0;
-        const home =
-          o.state !== GONE || gone < 0 || gone > ride.seconds - (mine?.coaster === o.coaster ? IN : 0);
+        const home = o.state !== GONE || gone < 0 || gone > seconds - (mine?.coaster === o.coaster ? IN : 0);
         // (Their own station is where the player's train stands.)
         if (home && mine?.coaster === o.coaster) continue;
         let shown = this.trains.get(key);
-        if (shown?.ring !== t.ring) {
+        if (!shown || shown.of !== t.ring) {
           if (shown) this.away(key, shown);
+          const ride = carrierOf(t);
+          if (!ride) continue;
           const root = new Group();
-          const train = new ParkTrain(track, ride, COASTER_LOOKS[t.look ?? 'noodle']!.train, false, 1);
-          const crew = new Crew();
-          root.add(train.group, crew.group);
+          root.add(ride.group);
           this.group.add(root);
-          shown = { root, train, crew, coaster: o.coaster, ring: t.ring };
+          shown = { root, ride, coaster: o.coaster, of: t.ring };
           this.trains.set(key, shown);
         }
         seen.add(key);
         this.busy.add(o.coaster);
         stand(shown.root, f, t);
-        const s = placeAt(track, ride, home ? 0 : gone);
-        shown.train.keep(Crew.rows(list));
-        shown.train.update(s, dt, now / 1000);
         // (A clock in milliseconds since 1970 is too large a number to turn an arm by.)
-        shown.crew.show(list, track, s, dt, (now / 1000) % 1000);
-        // (One place for the names of all of them, over the first car: in it they sit too close for a name each.)
+        shown.ride.show({ all: list, t: home ? 0 : gone, dt, time: (now / 1000) % 1000 });
         shown.root.updateMatrixWorld();
-        const over = new Vector3(...spotAt(track, along(track, s + LEAD)).at);
-        over.y += 3.3;
-        shown.root.localToWorld(over);
-        list.forEach((o, nth) => this.where.set(o.id, { at: over, nth }));
+        const over = new Map<string, number>();
+        for (const q of list) {
+          const at = shown.root.localToWorld(shown.ride.over(q.seat, new Vector3()));
+          // (Those in one place have their names one over the other.)
+          const place = `${at.x}/${at.y}/${at.z}`;
+          const nth = over.get(place) ?? 0;
+          over.set(place, nth + 1);
+          this.where.set(q.id, { at, nth });
+        }
       }
     for (const [key, t] of this.trains) if (!seen.has(key)) this.away(key, t);
   }
@@ -137,8 +135,7 @@ export class Riders {
   }
 
   private away(key: string, t: Train): void {
-    t.train.dispose();
-    t.crew.dispose();
+    t.ride.dispose();
     this.group.remove(t.root);
     this.trains.delete(key);
   }

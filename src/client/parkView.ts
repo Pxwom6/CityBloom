@@ -37,11 +37,12 @@ export interface ParkView {
     phase: string;
     t: number;
     seconds: number;
-    kmh: number;
+    /** The number in the corner, with what it counts. */
+    gauge: string;
     hands: boolean;
     photo: boolean;
     /** How many ways down it has that are worth a shout, and seconds into the round that the photo is taken. */
-    drops: number;
+    shouts: number;
     photoAt: number;
     /** Where their head is turned, beside straight ahead (radians). */
     head: number;
@@ -109,10 +110,10 @@ function rideView({ mates }: Game): ParkView['ride'] {
 
 function seatView({ seat }: Game): ParkView['seat'] {
   if (!seat) return null;
-  const { phase, t, ride, kmh, handsUp, photo, moments, together } = seat;
+  const { phase, t, on, handsUp, photo, together } = seat;
   return {
-    ...{ phase, t, kmh, seconds: ride.seconds, hands: handsUp },
-    ...{ photo: !!photo, drops: moments.drops.length, photoAt: seat.photoAt, head: seat.head.yaw },
+    ...{ phase, t, gauge: on.gauge(t, seat).join(' '), seconds: on.seconds, hands: handsUp },
+    ...{ photo: !!photo, shouts: on.shouts, photoAt: on.photoAt, head: seat.head.yaw },
     ...{ seat: together.seat, left: together.at, now: together.now(), leavesIn: seat.leavesIn },
     mates: seat.mates.map((o) => ({ id: o.id, seat: o.seat, hands: o.hands })),
   };

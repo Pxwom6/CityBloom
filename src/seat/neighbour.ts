@@ -19,7 +19,7 @@ export function asSeen(p: Person, track: Track, s: number, to: Parameters<typeof
   const off = Math.min(2.2, Math.max(0.6, NEXT.edge + round * side));
   const lean = NEXT.gap / Math.tan(off) - NEXT.back - NEXT.down * Math.max(0, down);
   // (In a bend the other way they lean into it, not to be lost altogether.)
-  const most = NEXT.ahead + Math.min(0.17, Math.max(0, -round * side) * 0.6);
+  const most = NEXT.ahead + Math.min(0.1, Math.max(0, -round * side) * 0.5);
   const ahead = Math.min(most, lean) - NEXT.less * Math.max(0, brimOf(p) - NEXT.brim);
   sitIn(p, track, s, { ...to, ahead, near: -side });
 }

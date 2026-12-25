@@ -37,7 +37,7 @@ const IconOut = () => (
   </svg>
 );
 
-/** In the front seat of a coaster (src/seat): the view, a way out, and a button for both hands. */
+/** In the seat of a ride (src/seat): the view, a way out, and a button for both hands. */
 export function SeatView() {
   const game = useGameUpdates(100);
   const s = game.seat;
@@ -64,7 +64,7 @@ export function SeatView() {
           {!touch && <kbd>Esc</kbd>}
         </button>
       )}
-      {phase === 'on' && <Speed seat={s} />}
+      {phase === 'on' && <Gauge seat={s} />}
       {phase === 'sit' && <p class="seat-name">{s.name}</p>}
       <Waits seat={s} />
       <Said seat={s} />
@@ -118,18 +118,19 @@ function Said({ seat: { said, phase } }: { seat: ParkSeat }) {
   );
 }
 
-/** How fast it goes, a few times a second: it is the train's, not the interface's, to redraw. */
-function Speed({ seat: s }: { seat: ParkSeat }) {
+/** How fast it goes, or how high it is, a few times a second: it is the ride's, not the interface's, to redraw. */
+function Gauge({ seat: s }: { seat: ParkSeat }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const id = setInterval(() => {
-      if (ref.current) ref.current.textContent = `${s.kmh}`;
+      if (ref.current) ref.current.textContent = `${s.on.gauge(s.t, s)[0]}`;
     }, 120);
     return () => clearInterval(id);
   }, [s]);
+  const [n, unit] = s.on.gauge(s.t, s);
   return (
     <p class="seat-speed" data-testid="seat-speed">
-      <b ref={ref}>{s.kmh}</b> km/h
+      <b ref={ref}>{n}</b> {unit}
     </p>
   );
 }
@@ -226,7 +227,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
     >
       <IconHands up={s.handsUp} />
-      <span>{s.handsUp ? 'Hold on' : 'Hands up!'}</span>
+      <span>{s.on.does[s.handsUp ? 1 : 0]}</span>
       {!touch && <kbd>Space</kbd>}
     </button>
   );
@@ -297,14 +298,7 @@ function Keys({ seat: s }: { seat: ParkSeat }) {
 /** Back in the station: the photo from the way down, once more, or out. */
 function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
   const { photo, calls } = s;
-  const top = Math.round(s.ride.top * 3.6);
-  const long = Math.round(s.brave);
-  const words =
-    long >= s.ride.seconds * 0.8
-      ? 'Hands up all the way round. A legend!'
-      : long >= 2
-        ? `Hands up for ${long} seconds. Brave!`
-        : 'Next time with your hands up?';
+  const { fact, said } = s.on.words(s.brave);
   return (
     <div class="seat-home" data-testid="seat-home" role="dialog" aria-label={s.name}>
       {photo && (
@@ -325,7 +319,7 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
           </p>
         ) : (
           <p>
-            <b>{top} km/h</b> at its fastest. {words}
+            <b>{fact}.</b> {said}
           </p>
         )}
         <button class="seat-btn seat-again" data-testid="seat-again" onClick={() => s.again()}>

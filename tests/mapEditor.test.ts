@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MapEditor } from '../src/client/editor';
+import { Game } from '../src/game';
+import { FakeIdb } from './fakeIdb';
 import type { MapBrush } from '../src/data/mapEditor';
-import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../src/data/world';
-import { decodeMapFile, encodeMapFile } from '../src/client/maps';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../src/data/world';
+import { decodeMapFile, encodeMapFile, readMap } from '../src/client/maps';
 import type { Command } from '../src/sim/commands';
 import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
-import { mapFromGenerator, type MapCheck, type MapData } from '../src/sim/terrain/customMap';
+import { mapFromGenerator, unpackHeights, type MapCheck, type MapData } from '../src/sim/terrain/customMap';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { resourceRichness } from '../src/sim/world/civic';
 import { buildTown, serveTown } from './helpers';
@@ -238,5 +241,71 @@ describe('map editor (M24)', () => {
     const out = sim.query({ type: 'exportMap' }) as { check: MapCheck };
     expect(out.check.ok).toBe(false);
     expect(out.check.problems.map((p) => p.text).join(' ')).toMatch(/under water|buildable land/);
+  });
+});
+
+/** The editor as the page runs it, the real sim behind it and the maps kept in a stand-in for the browser's store. */
+describe('the map editor’s page', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('indexedDB', new FakeIdb());
+    vi.stubGlobal('document', { createElement: () => ({ setAttribute: () => undefined }) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function page() {
+    const sim = editor();
+    const g = Object.assign(Object.create(Game.prototype) as Game, {
+      mode: 'editor',
+      settings: { autosaveMinutes: 5 },
+      hideSaves: 0,
+      lastSavedAt: 0,
+      client: { query: (q: Parameters<Sim['query']>[0]) => Promise.resolve(sim.query(q)) },
+      dispatch: (cmd: Command) => Promise.resolve(sim.dispatch(cmd)),
+      renderer: { canvas: { parentElement: { appendChild: () => undefined } } },
+      tools: { road: { undone: () => undefined } },
+      notify: () => undefined,
+      toast: () => undefined,
+    });
+    const ed = (g.editor = new MapEditor(g, 'm1'));
+    return {
+      sim,
+      g,
+      ed,
+      /** A stroke of the brush, as the tool says it to the editor. */
+      paint: (brush: MapBrush, x: number, z: number, radius = 120, passes = 3) => {
+        drag(sim, brush, [[x, z]], radius, passes);
+        ed.changed();
+      },
+      /** How high the ground is there on the map as it would open again. */
+      kept: async (x: number, z: number) => {
+        const map = await readMap('m1');
+        const [i, j] = [Math.round(x / HEIGHT_STEP), Math.round(z / HEIGHT_STEP)];
+        return map && unpackHeights(map.heights)[j * HEIGHT_RES + i]!;
+      },
+    };
+  }
+
+  it('checks and keeps what an undo gives back, as it does any change', async () => {
+    const { sim, g, ed, paint, kept } = page();
+    const hz = sim.state.map!.highwayZ;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ed.check!.ok).toBe(true);
+    // The sea over the way in.
+    paint('sea', 60, hz, 256, 6);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(ed.check!.ok).toBe(false);
+    expect(await kept(60, hz)).toBeLessThan(0);
+    await g.undo();
+    expect(ed.dirty).toBe(true);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(ed.check!.ok).toBe(true);
+    expect(await kept(60, hz)).toBeGreaterThan(0);
+    await g.redo();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(ed.check!.ok).toBe(false);
   });
 });

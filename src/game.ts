@@ -3738,6 +3738,8 @@ export class Game {
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
       if (dir === 'undo') this.tools.road.undone();
+      // (In the map editor it is a change to the map like any other: checked, and kept.)
+      this.editor?.changed();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');

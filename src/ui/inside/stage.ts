@@ -86,8 +86,15 @@ export interface RoomState {
   } & Pose)[];
   /** What the player is at, where they aren't simply on their feet. */
   doing: 'sit' | 'lie' | 'dance' | 'wave' | null;
-  /** Everywhere one can sit or lie, and whether somebody does. */
-  seats: { pose: string; at: number[]; taken: boolean; x: number; y: number }[];
+  /** Everywhere one can sit or lie, whether somebody does, and which toy a finger there is on besides. */
+  seats: {
+    pose: string;
+    at: number[];
+    taken: boolean;
+    x: number;
+    y: number;
+    before: { toy: number; far: number } | null;
+  }[];
   free: Rect;
   view: {
     frames: number;
@@ -923,6 +930,11 @@ export class RoomStage {
       const p = this.over(h) ?? [0, 0];
       return { x: Math.round(p[0]), y: Math.round(p[1]) };
     };
+    const before = (seat: number) => {
+      const p = at({ seat });
+      const hit = view?.pick(p.x, p.y, 24);
+      return hit && 'toy' in hit ? { toy: hit.toy, far: hit.far } : null;
+    };
     const start = opened?.ground.start;
     const mat = (start && view?.toScreen(start.x, 0, start.z)) ?? [0, 0];
     return {
@@ -979,7 +991,7 @@ export class RoomStage {
             : null,
       seats: (opened?.ground.places ?? []).flatMap((p, i) =>
         p.pose === 'sit' || p.pose === 'lie'
-          ? [{ pose: p.pose, at: [...p.at], taken: !this.seatable(i), ...at({ seat: i }) }]
+          ? [{ pose: p.pose, at: [...p.at], taken: !this.seatable(i), ...at({ seat: i }), before: before(i) }]
           : [],
       ),
       free: this.free,

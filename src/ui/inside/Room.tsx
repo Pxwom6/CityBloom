@@ -410,6 +410,10 @@ function Bells({
   );
 }
 
+/** More names than this, and each is moved every other frame. */
+const CROWD = 4;
+let turn = 0;
+
 /** Names over heads and the line somebody says, moved each frame; of two names in one place, the nearer shows. */
 function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement | null): void {
   // What is said, over whoever says it, and kept on the screen…
@@ -437,7 +441,9 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
     const at = tags.map((el) => stage.over({ who: el.dataset.who! }));
     const talking = stage.said && 'who' in stage.said.over ? stage.said.over.who : null;
     // (Friends first, then whoever is nearer: the names of the townspeople give way.)
-    const mate = (i: number) => (/^(mate|you)/.test(tags[i]!.dataset.who!) ? 1 : 0);
+    const mates = tags.map((el) => (/^(mate|you)/.test(el.dataset.who!) ? 1 : 0));
+    const mate = (i: number) => mates[i]!;
+    turn++;
     const order = tags
       .map((_, i) => i)
       .sort((a, b) => mate(b) - mate(a) || (at[b]?.[1] ?? 0) - (at[a]?.[1] ?? 0));
@@ -454,10 +460,14 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
         el.dataset.who === talking ||
         (said && p[0] > said.x0 - 18 && p[0] < said.x1 + 18 && p[1] > said.y0 && p[1] - 18 < said.y1) ||
         put.some(([x, y]) => Math.abs(x - p[0]) < 46 && Math.abs(y - p[1]) < 19);
-      el.style.opacity = hidden ? '0' : '1';
-      if (!p) continue;
+      const show = hidden ? '0' : '1';
+      const news = el.style.opacity !== show;
+      if (news) el.style.opacity = show;
+      if (!p || hidden) continue;
+      if (!you) put.push(p);
+      // (In a crowd the names take turns to follow their heads: moving them costs more than moving everybody.)
+      if (!news && tags.length > CROWD && (i + turn) % 2) continue;
       el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
-      if (!hidden && !you) put.push(p);
     }
   }
 }

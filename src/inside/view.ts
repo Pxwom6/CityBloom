@@ -30,7 +30,8 @@ import {
 } from 'three';
 import { rgbOf, type Paint } from './colours';
 import { BEAT, Disco } from './disco';
-import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
+import { figureParts, JOINTS, poseAt, sizeOf, waving, type Build } from './figure';
+import { stance } from './stance';
 import {
   BACK_FRAG,
   BACK_VERT,
@@ -133,7 +134,7 @@ class Body {
   }
 
   /** `gone`: how much of it is not there (0: all of it is). */
-  set(i: number, m: Mat, glow: number, gone = 0): void {
+  set(i: number, m: Readonly<Mat>, glow: number, gone = 0): void {
     const k = i * 16;
     const a = this.moves;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) a[k + r * 4 + c] = m[c * 3 + r]!;
@@ -211,6 +212,18 @@ const grow = (p: readonly number[], k: number, ky = k): Mat => [
   p[2]! * (1 - k),
 ];
 
+/** A number of their own for everybody, so that nobody moves in step. */
+const owns = new Map<string, number>();
+function ownOf(key: string): number {
+  let n = owns.get(key);
+  if (n === undefined) {
+    n = [...key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+    if (owns.size > 500) owns.clear();
+    owns.set(key, n);
+  }
+  return n;
+}
+
 /** What is left of a folded wall: its foot. */
 const STUB = 0.12;
 
@@ -271,8 +284,8 @@ export class RoomView {
   private beat = 0;
   private halos: Points | null = null;
   private cast: Shown[] = [];
-  private castKey = '';
-  private castOutfits: Build['outfit'][] = [];
+  /** Whose bodies are made, and in what. */
+  private drawn: ({ key: string } & Pick<Build, 'wear' | 'age' | 'outfit'>)[] = [];
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
@@ -483,7 +496,7 @@ export class RoomView {
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.crowdMesh = this.halos = null;
     this.cast = [];
-    this.castKey = '';
+    this.drawn = [];
     this.room = null;
   }
 
@@ -679,12 +692,14 @@ export class RoomView {
 
   setPeople(list: Shown[]): void {
     this.cast = list;
-    const key = list.map((p) => `${p.key}:${p.build.wear ?? ''}:${p.build.age}`).join('|');
+    const { drawn } = this;
     // (The player's own things, and each friend's, are the same ones until they change.)
-    const worn = list.map((p) => p.build.outfit);
-    if ((key === this.castKey && worn.every((o, i) => o === this.castOutfits[i])) || !this.room) return;
-    this.castKey = key;
-    this.castOutfits = worn;
+    const same = (p: Shown, i: number) => {
+      const [was, b] = [drawn[i]!, p.build];
+      return p.key === was.key && b.wear === was.wear && b.age === was.age && b.outfit === was.outfit;
+    };
+    if ((list.length === drawn.length && list.every(same)) || !this.room) return;
+    this.drawn = list.map(({ key, build: b }) => ({ key, wear: b.wear, age: b.age, outfit: b.outfit }));
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.crowd?.dispose();
     this.crowd = this.crowdMesh = null;
@@ -711,31 +726,15 @@ export class RoomView {
   private stand(): void {
     const crowd = this.crowd;
     if (!crowd) return;
-    this.cast.forEach((p, i) => {
-      const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+    for (let i = 0; i < this.cast.length; i++) {
+      const p = this.cast[i]!;
       const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
-      const held = poseAt(p.pose, time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
+      const held = poseAt(p.pose, time, ownOf(p.key), p.walk ?? 0, p.phase ?? 0, this.calm);
       if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
       const gone = 1 - (p.seen ?? 1);
-      const k = sizeOf(p.build.age);
-      let root = mul(
-        shift([p.at[0], p.at[1], p.at[2]]),
-        about([0, 1, 0], [0, 0, 0], (p.face * Math.PI) / 180),
-      );
-      const lift = held.up * k;
-      root = mul(root, shift([0, lift, 0]));
-      root = mul(root, grow([0, 0, 0], k));
-      if (held.laid) root = mul(mul(root, shift([0, 0.2, 0.75])), about([1, 0, 0], [0, 0, 0], -Math.PI / 2));
-      const [bx, bz] = held.turns[0]!;
-      const body = mul(root, mul(about([1, 0, 0], PIVOT.body, bx), about([0, 0, 1], PIVOT.body, bz)));
-      JOINTS.forEach((name, j) => {
-        const [x, z] = held.turns[j]!;
-        const on = name === 'legL' || name === 'legR' ? root : body;
-        const own =
-          j === 0 ? body : mul(on, mul(about([1, 0, 0], PIVOT[name], x), about([0, 0, 1], PIVOT[name], z)));
-        crowd.set(i * JOINTS.length + j, own, 1, gone);
-      });
-    });
+      const first = i * JOINTS.length;
+      stance(p.at, p.face, sizeOf(p.build.age), held, (j, m) => crowd.set(first + j, m, 1, gone));
+    }
     crowd.texture.needsUpdate = true;
   }
 

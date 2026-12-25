@@ -235,8 +235,14 @@ describe('riding together', () => {
     p.of(2).late = 1500;
     p.of(3).late = 700;
     const all = [1, 2, 3].map((id) => p.sit(id));
+    // (And the first of them hangs just as it sets out: the others' word that it has comes before its own turn.)
+    while (all[2]!.leavesIn(p.clock.now()) > 100) p.step();
+    p.of(1).hung = true;
+    p.run(700);
+    p.of(1).hung = false;
     p.run(ROUND + 14_000);
     expect(all.map((t) => t.state)).toEqual([BACK, BACK, BACK]);
+    expect(Math.max(...all.map((t) => t.at)) - Math.min(...all.map((t) => t.at))).toBeLessThan(1);
     for (const m of p.all) expect(m.joined.sort(), `${m.id}`).toEqual([1, 2, 3].filter((i) => i !== m.id).map((i) => `+${i}`)); // prettier-ignore
   });
 

@@ -12,6 +12,7 @@ import type { Tool, ToolPointer } from './tool';
 export class DistrictTool implements Tool {
   readonly id = 'district';
   readonly usesLeftDrag = true;
+  readonly brush = 'drag';
   district: number | 'new' = 'new';
   radius = 48;
   private painting = false;
@@ -124,6 +125,11 @@ export class DistrictTool implements Tool {
   }
 
   pointerUp(): void {
+    this.painting = false;
+  }
+
+  /** The press was taken over (a pinch, a system gesture): no further. */
+  pointerCancel(): void {
     this.painting = false;
   }
 

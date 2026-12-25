@@ -35,6 +35,7 @@ export function kerbPoint(p: Vec2, radius: number, at: Vec2, d: number, halfWidt
 export class ZoneTool implements Tool {
   readonly id = 'zone';
   readonly usesLeftDrag = true;
+  readonly brush = 'drag';
   zone: ZoneLetter | 'none' = 'R';
   radius = 24;
   private painting = false;
@@ -163,6 +164,11 @@ export class ZoneTool implements Tool {
     if (p?.type !== 'touch') return;
     this.game.renderer.ghost.showBrush(null, 1);
     this.game.setHint(null);
+  }
+
+  /** The press was taken over (a pinch, a system gesture): no further. */
+  pointerCancel(): void {
+    this.painting = false;
   }
 
   key(e: KeyboardEvent): boolean {

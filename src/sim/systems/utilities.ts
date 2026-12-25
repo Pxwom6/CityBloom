@@ -13,7 +13,7 @@ import { attachmentOf } from './commute';
 import { militaryCivics, militaryPowerNeed } from './war';
 import { garbageMadePerDay } from './garbage';
 import { Dijkstra } from './graph';
-import { capacity, neighbour, regionExport, regionImport } from './region';
+import { capacity, neighbour, projectPower, regionExport, regionImport } from './region';
 import {
   maxWinterDepth,
   monthsToWinter,
@@ -270,7 +270,7 @@ export function supplyForEmptied(sim: Sim): Map<number, Record<Utility, number>>
     // (What the neighbours sent this hour comes in at the highway's end.)
     const hw = g.index.get(s.highway.connect);
     if (hw !== undefined && u !== 'sewage') {
-      let bought = u === 'power' && s.region.project?.built ? s.region.project.power : 0;
+      let bought = u === 'power' ? projectPower(sim) : 0;
       for (const d of s.region.deals) if (d.resource === u && d.direction === 'buy') bought += d.delivered;
       add(g.component[hw], bought);
     }
@@ -381,7 +381,8 @@ export function coldestDay(w: WeatherState, depth = 0): number {
  * zone heats by its own factor (`WEATHER.heating`), power sold is not counted as need, its own
  * plants count at a snowy winter's sun and with no storm to drive the wind (`WINTER_SKY`), and
  * power bought counts only as much as the neighbours can still send in that cold (an industrial
- * town's spare power shrinks in winter); `cut` is how much less comes in.
+ * town's spare power shrinks in winter); `cut` is how much less comes in. The city's share of the
+ * region's great work comes in whatever the weather.
  */
 export function powerOutlook(
   sim: Sim,
@@ -400,7 +401,7 @@ export function powerOutlook(
     const n = neighbour(sim, d.neighbour);
     then += n ? Math.min(d.amount, capacity(sim, n, 'power', 'buy', w)) : 0;
   }
-  return { need, have: own + then, cut: Math.max(0, bought - then) };
+  return { need, have: own + then + projectPower(sim), cut: Math.max(0, bought - then) };
 }
 
 /**

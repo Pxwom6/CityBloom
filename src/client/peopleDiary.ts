@@ -67,6 +67,8 @@ export interface Followed {
   work?: number;
   /** The level of school they have a place at (0 to 2). */
   school?: 0 | 1 | 2;
+  /** The highest school they have started at (0 or 1): a place lost and got back is no first day. */
+  started?: 0 | 1;
   /** The tick the power went, the taps ran dry, and the rubbish began to pile up, while it lasts. */
   dark?: number;
   dry?: number;
@@ -109,6 +111,7 @@ export function cleanFollowed(raw: unknown): Followed[] {
       f.at = { x: r.at.x as number, z: r.at.z as number, street: r.at.street.slice(0, WORDS_MOST) };
     if (r.work === NO_WORK || whole(r.work)) f.work = r.work;
     if (r.school === 0 || r.school === 1 || r.school === 2) f.school = r.school;
+    if (r.started === 0 || r.started === 1) f.started = r.started;
     for (const k of ['dark', 'dry', 'bins'] as const) if (whole(r[k])) f[k] = r[k];
     if (isObj(r.gone) && whole(r.gone.tick) && words(r.gone.from))
       f.gone = {
@@ -639,9 +642,14 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
   };
   if (stage === 'child' || stage === 'teen') {
     const level = stage === 'child' ? 0 : 1;
+    const kind = level ? 'highSchool' : 'school';
+    if (f.school === level) f.started = level;
     if (f.school !== level && hasSeat(town, p, facts, level)) {
       f.school = level;
-      write(town, f, level ? 'highSchool' : 'school', tick, street(level), others);
+      // (At the edge of a full school a home loses its places and gets them back all the time.)
+      if ((f.started ?? -1) < level && !f.diary.some((e) => e.kind === kind))
+        write(town, f, kind, tick, street(level), others);
+      f.started = level;
     } else if (f.school === level && !hasSeat(town, p, facts, level, 0.2)) delete f.school;
     return;
   }

@@ -20,7 +20,7 @@ import {
 import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
 import { begin, hear, monthOf, newMonth, review } from '../src/client/peopleDiary';
 import { isResidents, linesFor, stageOf } from '../src/client/peopleLife';
-import { fullName, personKey, samePerson, type PersonId } from '../src/client/peopleWho';
+import { fullName, personKey, samePerson, type Person, type PersonId } from '../src/client/peopleWho';
 import { FESTIVAL_IDS } from '../src/data/festivals';
 import type { TripSample } from '../src/sim/systems/traffic';
 import { Sim } from '../src/sim/sim';
@@ -773,6 +773,61 @@ describe('a whole life', () => {
     expect(new Set(kinds.movedAway)).toEqual(new Set([AGES.coast]));
     expect(kinds.job?.length).toBeGreaterThan(0);
     expect(kinds.university?.length ?? 0).toBeLessThanOrEqual(seen);
+  });
+
+  /** Somebody of a town who will do, followed, and a month at a time of whatever their home says. */
+  async function one(fit: (age: number) => boolean) {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const t = { world: page.world, street: () => 'Mill Lane' };
+    for (const home of page.homes(3)) {
+      const facts: HomeFacts = {
+        ...(await page.facts(home)),
+        workers: 10,
+        employed: 10,
+        toRegion: 0,
+        seats: [0, 0, 0],
+        factors: [],
+      };
+      const p = residentsOf(sim.state.options.seed, facts, sim.tick, facts.pop).find((x) => fit(x.age));
+      if (!p) continue;
+      const f = begin(t, p, facts, sim.tick, {}, []);
+      let m = 0;
+      const month = (now: Partial<HomeFacts>, k = 1) => {
+        for (; k > 0; k--) review(t, f, { ...facts, ...now }, sim.tick + ++m * TICKS_PER_MONTH, []);
+      };
+      return { f, month, page, count: (kind: DiaryKind) => f.diary.filter((e) => e.kind === kind).length };
+    }
+    throw new Error('nobody of that age');
+  }
+
+  it('has one first day at each school, however often the home’s places come and go', async () => {
+    const { f, month, count } = await one((age) => age === AGES.child);
+    for (let k = 0; k < 4; k++) {
+      month({ seats: [1, 0, 0] }, 2);
+      expect(f.school).toBe(0);
+      month({ seats: [0, 0, 0] }, 2);
+      expect(f.school).toBeUndefined();
+    }
+    expect(count('school')).toBe(1);
+    // (Kept in the save, for a diary that has lost its oldest pages.)
+    expect(cleanFollowed(JSON.parse(JSON.stringify([f])))).toEqual([f]);
+    f.diary = f.diary.filter((e) => e.kind !== 'school');
+    month({ seats: [1, 0, 0] });
+    expect(count('school')).toBe(0);
+    // And there is still high school to come.
+    month({ seats: [1, 1, 0] }, (AGES.teen - AGES.child) * MONTHS_PER_YEAR);
+    expect(count('highSchool')).toBe(1);
+  });
+
+  it('one met at school had their first day long ago', async () => {
+    const { f, month, count } = await one((age) => age === AGES.child);
+    f.school = 0;
+    month({ seats: [1, 0, 0] });
+    month({ seats: [0, 0, 0] });
+    month({ seats: [1, 0, 0] });
+    expect(f.school).toBe(0);
+    expect(count('school')).toBe(0);
   });
 });
 

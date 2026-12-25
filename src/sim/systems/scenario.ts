@@ -348,11 +348,22 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
       const n = u.served + u.unserved;
       return n ? Math.round((u.served / n) * 1000) / 10 : 100;
     }
-    case 'riders':
-      return sim
-        .lines()
-        .filter((l) => l.mode !== 'bus')
-        .reduce((n, l) => n + (s.transit.riders.get(l.depot) ?? 0), 0);
+    case 'riders': {
+      // (A challenge from before City Life counts them by the lines, as its runs did.)
+      if (lifeForbids(sim))
+        return sim
+          .lines()
+          .filter((l) => l.mode !== 'bus')
+          .reduce((n, l) => n + (s.transit.riders.get(l.depot) ?? 0), 0);
+      // (As the last round counted them. The lines are as old as the last page that drew them: once snow had sent
+      // the trams out of another depot, its riders were nobody's, in one player's city and not in another's.)
+      let n = 0;
+      for (const [id, riders] of s.transit.riders) {
+        const c = s.civics.get(id);
+        if (c && !CIVIC.get(c.def)?.transit) n += riders;
+      }
+      return n;
+    }
     case 'standing':
       return standingShare(sim, g);
     case 'waves':

@@ -495,8 +495,15 @@ export class Street implements StreetHost {
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    if (this.phase === 'on') lookPast(who.x, who.y, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
-    else lookPastNobody();
+    const clear = this.car ? this.car.body.size.half + 0.3 : 0.5;
+    const lamps = this.game.renderer.vehicleLights.past.value;
+    if (this.phase === 'on') {
+      lookPast(who.x, who.y, who.z, clear);
+      lamps.set(who.x, who.y, who.z, clear);
+    } else {
+      lookPastNobody();
+      lamps.y = -1e4;
+    }
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
       Object.assign(pose, { x: self.x, z: self.z, distance: 14, yaw: -view.yaw - Math.PI / 2, tilt: 0 });
@@ -1014,6 +1021,7 @@ export class Street implements StreetHost {
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
     lookPastNobody();
+    r.vehicleLights.past.value.y = -1e4;
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();

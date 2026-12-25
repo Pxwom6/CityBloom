@@ -537,6 +537,7 @@ export class Game {
       if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
       if (diff.civics?.removed.length) this.tools.place.gone();
+      if (diff.net?.removedSegments.length) this.tools.road.gone();
       this.panelGone();
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
@@ -3699,7 +3700,6 @@ export class Game {
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
-      if (dir === 'undo') this.tools.road.undone();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');
@@ -4209,6 +4209,7 @@ export class Game {
     // A timelapse frame, when one is due, drawn before the player's own (M45).
     this.timelapse.frame();
     this.renderer.frame(dt);
+    this.tools.follow();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
       setTimeout(() => this.followBattle(), 1500);

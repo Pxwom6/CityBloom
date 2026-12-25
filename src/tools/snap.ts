@@ -1,7 +1,7 @@
-import { ROAD_RULES, ROAD_TYPES } from '../data/roads';
+import { ROAD_RULES, ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { SNAP } from '../data/roads';
 import { angleDiff, type Vec2 } from '../sim/geom';
-import type { Network } from '../sim/world/network';
+import type { Network, RoadNode } from '../sim/world/network';
 
 export interface SnapResult extends Vec2 {
   kind: 'node' | 'segment' | 'angle' | 'grid' | 'free';
@@ -26,6 +26,8 @@ export function snapPoint(
     grid?: boolean;
     scale?: number;
     angles?: boolean;
+    /** What is being drawn: a road never ends on a railway, nor a railway on a road (M20). */
+    type?: RoadTypeId;
     /** Join near misses (P1): roads the player can zone along. */
     near?: boolean;
     /** Where the road comes from to this end (its start, or its bend); none for a first point. */
@@ -33,10 +35,16 @@ export function snapPoint(
   },
 ): SnapResult {
   const k = Math.max(1, opts.scale ?? 1);
-  const node = net.nearestNode(p, SNAP.node * k);
+  const { type } = opts;
+  const joins = (id: number) => !type || isRail(type) === isRail(net.segment(id).type);
+  const node = nearestNode(net, p, SNAP.node * k, joins);
   if (node && (!opts.from || node.id !== opts.from.node))
     return { x: node.x, z: node.z, kind: 'node', node: node.id };
-  const hit = net.nearestSegment(p, SNAP.segment * k, (id) => ROAD_TYPES[net.segment(id).type].buildable);
+  const hit = net.nearestSegment(
+    p,
+    SNAP.segment * k,
+    (id) => ROAD_TYPES[net.segment(id).type].buildable && joins(id),
+  );
   if (
     hit &&
     (!opts.from || hit.seg !== opts.from.seg || Math.hypot(hit.x - opts.from.x, hit.z - opts.from.z) > 12)
@@ -93,6 +101,15 @@ export function snapPoint(
   return { x: p.x, z: p.z, kind: 'free' };
 }
 
+/** The nearest junction or road end within `r` where every road there `joins` (a level crossing's don't). */
+function nearestNode(net: Network, p: Vec2, r: number, joins: (seg: number) => boolean) {
+  const d = (n: Vec2) => Math.hypot(n.x - p.x, n.z - p.z);
+  return net
+    .nodesIn({ minX: p.x - r, minZ: p.z - r, maxX: p.x + r, maxZ: p.z + r })
+    .filter((n) => d(n) <= r && net.segmentsAt(n.id).every(joins))
+    .reduce<RoadNode | null>((best, n) => (best && d(best) < d(n) ? best : n), null);
+}
+
 /**
  * A near miss (P1): an end within `SNAP.near` (more zoomed out, up to `SNAP.nearMax`) of a road it
  * could join is put exactly on it (on its
@@ -145,6 +162,30 @@ function nearJoin(
   return node !== null
     ? { x: target.x, z: target.z, kind: 'node', node }
     : { x: target.x, z: target.z, kind: 'segment', seg: best.id };
+}
+
+/**
+ * A drawn path to the spot its end snapped to. A hand often goes a little past the road it draws up to
+ * before letting go: with those points kept, the path came back on itself in a hairpin no road can take.
+ * What was drawn past the spot, and twice as far before it, makes way for a line straight in.
+ */
+function pathTo(path: Vec2[], end: Vec2): Vec2[] {
+  const far = (k: number) => Math.hypot(path[k]!.x - end.x, path[k]!.z - end.z);
+  let n = path.length;
+  if (n > 1 && far(n - 2) < far(n - 1)) {
+    const past = far(n - 1);
+    while (n > 1 && far(n - 1) <= 2 * past) n--;
+  }
+  return [...path.slice(0, n), end];
+}
+
+/**
+ * A free-form path from the spot its start snapped to (`path[0]`) to the one its end did. A start can lie
+ * behind the first points drawn too: the button went down past the road the path then crosses.
+ */
+export function joinEnds(path: Vec2[], end: Vec2): Vec2[] {
+  const back = pathTo(path, end).reverse();
+  return pathTo(back.slice(0, -1), back[back.length - 1]!).reverse();
 }
 
 /** Fit a drawn polyline with a chain of quadratic pieces: returns [a, c, b, c, b, ...]. */

@@ -63,6 +63,8 @@ export function planEarthworks(
   keep?: (x: number, z: number) => boolean,
   /** Roads whose corridors may be regraded too (a road being upgraded). */
   ignore?: ReadonlySet<number>,
+  /** A weekly challenge from before week 56 keeps the ground its runs were recorded on. */
+  asItWas = false,
 ): EarthPlan {
   const out: EarthPlan = { idx: [], to: [], volume: 0, cut: 0, fill: 0, cost: 0, box: null };
   if (!pieces.length) return out;
@@ -100,10 +102,7 @@ export function planEarthworks(
     return raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 2), Math.min(n, i + 3))));
   });
   const keys = [...best.keys()].sort((a, b) => a - b);
-  let minX = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxZ = -Infinity;
+  const plan = new Map<number, number>();
   for (const idx of keys) {
     const { k, s, d } = best.get(idx)!;
     const pc = pieces[k]!;
@@ -127,27 +126,99 @@ export function planEarthworks(
     if (t < SHORE_HEIGHT + 0.1) t = Math.max(t, Math.min(cur, SHORE_HEIGHT + 0.1));
     const dh = t - cur;
     if (Math.abs(dh) < GRADING.minEdit) continue;
+    plan.set(idx, t);
+  }
+  if (!asItWas) keepRoadsDry(terrain, net, plan, pieces);
+  return priced(terrain, plan);
+}
+
+/** The earthworks that set each height sample of `plan` (ascending) to its new height, with what they move and cost. */
+function priced(terrain: Terrain, plan: ReadonlyMap<number, number>): EarthPlan {
+  const out: EarthPlan = { idx: [], to: [], volume: 0, cut: 0, fill: 0, cost: 0, box: null };
+  for (const [idx, t] of plan) {
+    const dh = t - terrain.heights[idx]!;
     out.idx.push(idx);
     out.to.push(t);
     if (dh > 0) out.fill += dh * AREA;
     else out.cut -= dh * AREA;
-    minX = Math.min(minX, x);
-    minZ = Math.min(minZ, z);
-    maxX = Math.max(maxX, x);
-    maxZ = Math.max(maxZ, z);
   }
   out.cut = Math.round(out.cut);
   out.fill = Math.round(out.fill);
   out.volume = out.cut + out.fill;
   out.cost = Math.round(out.volume * GRADING.costPerCubicMetre);
-  if (out.idx.length)
-    out.box = {
-      minX: minX - HEIGHT_STEP,
-      minZ: minZ - HEIGHT_STEP,
-      maxX: maxX + HEIGHT_STEP,
-      maxZ: maxZ + HEIGHT_STEP,
-    };
+  if (out.idx.length) out.box = samplesBox(out.idx);
   return out;
+}
+
+/** Ground under a road is kept this far above the shore, where it was as high as that, metres. */
+const DRY = 0.1;
+
+/**
+ * Give back some of a cutting beside the water, wherever it would put a road under it. The ground between a dry
+ * height sample and a wet one slopes down to the water, so a dry one cut lower (to well above the shore, even)
+ * drew the shore in under the road, which came out as a bridge 6 m in the air. `plan` holds the new height of each
+ * sample changed; the line of every road there is held, the new ones and those already standing.
+ */
+function keepRoadsDry(
+  terrain: Terrain,
+  net: Network,
+  plan: Map<number, number>,
+  pieces: readonly { curve: Curve }[],
+): void {
+  // Only where dry ground beside water is cut: nowhere else can the shore move.
+  const cut = new Set<number>();
+  const wet = (i: number) => terrain.heights[i]! < SHORE_HEIGHT;
+  for (const [idx, to] of plan)
+    if (to < terrain.heights[idx]!)
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const i = (idx % HEIGHT_RES) + di;
+          const j = Math.floor(idx / HEIGHT_RES) + dj;
+          if (i >= 0 && j >= 0 && i < HEIGHT_RES && j < HEIGHT_RES && wet(j * HEIGHT_RES + i)) cut.add(idx);
+        }
+  if (!cut.size) return;
+  const lines = pieces.map((p) => p.curve);
+  for (const id of net.segHash.query(samplesBox([...cut]))) lines.push(net.curve(id));
+  for (const line of lines)
+    for (let s = 0; ; s += 1) {
+      const p = line.pointAt(Math.min(s, line.length));
+      const near = samplesAround(p.x, p.z);
+      if (near.some(([i]) => cut.has(i))) {
+        const was = near.reduce((h, [i, w]) => h + w * terrain.heights[i]!, 0);
+        const is = near.reduce((h, [i, w]) => h + w * (plan.get(i) ?? terrain.heights[i]!), 0);
+        const need = Math.min(was, SHORE_HEIGHT + DRY) - is;
+        // (What was under water already is a bridge's. A centimetre over: heights settle at whole ones.)
+        if (was >= SHORE_HEIGHT && need > 0) {
+          const given = near.reduce(
+            (h, [i, w]) => h + w * Math.max(0, terrain.heights[i]! - (plan.get(i) ?? Infinity)),
+            0,
+          );
+          const share = Math.min(1, (need + 0.01) / given);
+          for (const [i] of near) {
+            const to = plan.get(i);
+            const back = to === undefined ? 0 : (terrain.heights[i]! - to) * share;
+            if (back > 0) plan.set(i, share === 1 ? terrain.heights[i]! : to! + back);
+          }
+        }
+      }
+      if (s >= line.length) break;
+    }
+  for (const [idx, to] of plan) if (to === terrain.heights[idx]) plan.delete(idx);
+}
+
+/** The four height samples round a point, and how much each counts there (as `sampleHeights` reads them). */
+function samplesAround(x: number, z: number): [number, number][] {
+  const fx = Math.max(0, Math.min(HEIGHT_RES - 1.0001, x / HEIGHT_STEP));
+  const fz = Math.max(0, Math.min(HEIGHT_RES - 1.0001, z / HEIGHT_STEP));
+  const [i, j] = [Math.floor(fx), Math.floor(fz)];
+  const [tx, tz] = [fx - i, fz - j];
+  const at = j * HEIGHT_RES + i;
+  return [
+    [at, (1 - tx) * (1 - tz)],
+    [at + 1, tx * (1 - tz)],
+    [at + HEIGHT_RES, (1 - tx) * tz],
+    [at + HEIGHT_RES + 1, tx * tz],
+  ];
 }
 
 /** Inside the corridor (road plus shoulders) of a road that already exists? */
@@ -312,8 +383,9 @@ export function planPad(
   rect: ORect,
   y: number,
   keep?: (x: number, z: number) => boolean,
+  /** As in `planEarthworks`. */
+  asItWas = false,
 ): EarthPlan {
-  const out: EarthPlan = { idx: [], to: [], volume: 0, cut: 0, fill: 0, cost: 0, box: null };
   const margin = GRADING.padMargin;
   const rad = DMath.hypot(rect.hw, rect.hd);
   let span = 0;
@@ -331,10 +403,7 @@ export function planPad(
       }
   };
   scan(margin, (idx) => (span = Math.max(span, Math.abs(terrain.heights[idx]! - y))));
-  let minX = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxZ = -Infinity;
+  const plan = new Map<number, number>();
   scan(margin + Math.max(GRADING.fillSlope, GRADING.cutSlope) * (span + 1), (idx, x, z, d) => {
     const cur = terrain.heights[idx]!;
     if (cur < SHORE_HEIGHT || terrain.base[idx]! < SHORE_HEIGHT) return;
@@ -345,25 +414,8 @@ export function planPad(
     else t = Math.min(cur, y + (d - margin) / GRADING.cutSlope);
     const dh = t - cur;
     if (Math.abs(dh) < 0.02) return;
-    out.idx.push(idx);
-    out.to.push(t);
-    if (dh > 0) out.fill += dh * AREA;
-    else out.cut -= dh * AREA;
-    minX = Math.min(minX, x);
-    minZ = Math.min(minZ, z);
-    maxX = Math.max(maxX, x);
-    maxZ = Math.max(maxZ, z);
+    plan.set(idx, t);
   });
-  out.cut = Math.round(out.cut);
-  out.fill = Math.round(out.fill);
-  out.volume = out.cut + out.fill;
-  out.cost = Math.round(out.volume * GRADING.costPerCubicMetre);
-  if (out.idx.length)
-    out.box = {
-      minX: minX - HEIGHT_STEP,
-      minZ: minZ - HEIGHT_STEP,
-      maxX: maxX + HEIGHT_STEP,
-      maxZ: maxZ + HEIGHT_STEP,
-    };
-  return out;
+  if (!asItWas) keepRoadsDry(terrain, net, plan, []);
+  return priced(terrain, plan);
 }

@@ -6,18 +6,13 @@ import {
   type InstancedMesh,
   type BufferGeometry,
 } from 'three';
-import DOORS, { NAMES } from 'virtual:citybloom-doors';
+import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
 import type { Car } from '../render/traffic';
 import { noEntry } from '../client/entry';
-import type { ClientWorld } from '../client/world';
-import { assets } from '../render/assets/registry';
-import type { BuildingRenderer } from '../render/buildings';
 import { ROAD_TYPES } from '../data/roads';
-import { ZONED_DEFS } from '../data/buildings';
-import { CIVIC } from '../data/civic';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { accentOf, myLook } from '../look/look';
 import type { Speed } from '../sim/time';
@@ -27,7 +22,7 @@ import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
-import { doorOf, doorPart, type Stood } from './doors';
+import { doorOf, doorPart } from './doors';
 import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
@@ -38,6 +33,7 @@ import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
 import { Pace, THIRTY } from './pace';
+import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
@@ -250,8 +246,9 @@ export class Street implements StreetHost {
   /** A frame of the player's own doings, before the city is drawn. */
   frame(dt: number): void {
     if (this.phase === 'up') return;
-    // (They are in a room: all of it waits as they left it, and the others are told.)
-    if (this.indoors.phase === 'in') {
+    // (They are in a room, or on a coaster: all of it waits as they left it, and the others are told.)
+    if (this.indoors.phase === 'in' || this.game.seat) {
+      if (this.game.seat) this.figure.group.visible = false;
       for (const p of this.parts) p.indoors?.(dt);
       return this.record();
     }
@@ -821,11 +818,7 @@ export class Street implements StreetHost {
   }
 
   nameOf(b: NearBuilding): string {
-    const { world, renderer } = this.game;
-    const civic = b.kind === 'civic' ? world.civics.get(b.id) : undefined;
-    if (civic) return CIVIC.get(civic.def)?.name ?? 'Somewhere';
-    const design = stoodAs(world, renderer.buildings, b.kind, b.id)?.design;
-    return NAMES[design ?? ''] ?? ZONED_DEFS.get(world.buildings.get(b.id)?.def ?? '')?.name ?? 'Somewhere';
+    return placeName(this.game, b.kind, b.id);
   }
 
   /** They are back from indoors: the picture that rested meanwhile is made anew, which is not the phone's fault. */
@@ -1056,19 +1049,6 @@ export type StreetEvent =
   | 'wave'
   | 'call'
   | 'photo';
-
-/** The design a building wears and how it stands on its lot. */
-function stoodAs(
-  world: ClientWorld,
-  r: BuildingRenderer,
-  kind: 'building' | 'civic',
-  id: number,
-): Stood | null {
-  const b = kind === 'building' ? world.buildings.get(id) : undefined;
-  if (b) return assets.zonedStood(b.def, b.w, b.d, r.look(b));
-  const c = kind === 'civic' ? world.civics.get(id) : undefined;
-  return c && !c.look ? assets.civicStood(c.def, c.variant) : null;
-}
 
 const AT = new Vector3();
 const REST = { go: 0, brake: 0, steer: 0 };

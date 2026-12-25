@@ -1,12 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import {
-  DEAL_RESOURCES,
-  NEIGHBOUR_KIND,
-  REGION,
-  type DealDirection,
-  type DealResource,
-} from '../data/region';
+import { NEIGHBOUR_KIND, REGION, type DealDirection, type DealResource } from '../data/region';
 import type { RegionSummary, RivalNeighbour } from '../sim/systems/region';
 import type { RegionLink } from '../net/regionLink';
 import { calendarSpan, HOURS_PER_DAY } from '../sim/time';
@@ -27,7 +21,7 @@ import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import { regionRejoin } from '../client/profile';
-import { giftWords } from '../client/regionWords';
+import { dealRows, giftWords } from '../client/regionWords';
 import { copyText } from '../client/copyText';
 
 /**
@@ -105,6 +99,18 @@ function SupplyRow(props: { id: string; label: string; children: ComponentChildr
   );
 }
 
+/** Where the garbage goes that no plant takes, `net` a day. */
+export function leftOver(g: SupplyBalance['garbage'], net: number): { text: string; bad: boolean } {
+  const rest = `The other ${formatNumber(net)} a day`;
+  if (!g.landfills) return { text: `${rest} has nowhere to go: there is no working landfill.`, bad: true };
+  if (g.room <= 0) return { text: `${rest} goes to landfill, which is full.`, bad: true };
+  const days = g.room / net;
+  return {
+    text: `${rest} goes to landfill, which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`,
+    bad: days < 30,
+  };
+}
+
 /**
  * What the city makes and uses (P20): power, water and garbage, the winter forecast for power, and
  * last month's money for imports and exports. Asked of the sim on demand (it walks every building).
@@ -118,7 +124,7 @@ function Supply() {
   let piles = 0;
   for (const b of game.world.buildings.values()) if (b.flags & 16) piles++;
   const net = g.made + g.taken - g.sent - g.process;
-  const days = net > 0 ? g.room / net : Infinity;
+  const left = leftOver(g, net);
   const w = s.winter;
   const enough = w ? w.have >= w.need : true;
   return (
@@ -142,12 +148,7 @@ function Supply() {
             <span class="pos">Handled.</span>
           )
         ) : (
-          <span class={days < 30 ? 'neg' : undefined}>
-            The other {formatNumber(net)} a day goes to landfill,{' '}
-            {g.room <= 0
-              ? 'which is full.'
-              : `which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`}
-          </span>
+          <span class={left.bad ? 'neg' : undefined}>{left.text}</span>
         )}
       </SupplyRow>
       {w && (
@@ -180,7 +181,9 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
   const game = useGameUpdates(500);
   const { n, res, dir } = props;
   const deals = game.world.stats.region.deals;
-  const deal = deals.find((d) => d.neighbour === n.id && d.resource === res && d.direction === dir);
+  const deal = deals.find(
+    (d) => d.neighbour === n.id && d.resource === res && d.direction === dir && !d.remote,
+  );
   const cap = n.offers[dir][res];
   const [want, setWant] = useState<number | null>(null);
   const value = Math.min(cap, want ?? deal?.amount ?? Math.round(cap / 2));
@@ -220,6 +223,7 @@ function DealRow(props: { n: N; res: DealResource; dir: DealDirection }) {
           {deal.delivered < deal.amount ? 'only ' : ''}
           {amount(res, deal.delivered)} went through in the last hour · {formatMoney(deal.delivered * price)}
           /month {dir === 'buy' ? 'paid' : 'earned'} at that rate
+          {deal.stopped && `. Stopped while the city is fighting ${n.name}`}
         </div>
       )}
       <div class="region-deal-set">
@@ -300,9 +304,6 @@ function NeighbourCard({ n }: { n: N }) {
   const f = flows?.byNeighbour.find((x) => x.id === n.id);
   const def = NEIGHBOUR_KIND[n.kind];
   const growth = n.trend * 100;
-  const offers = (['buy', 'sell'] as const).flatMap((dir) =>
-    DEAL_RESOURCES.filter((res) => n.offers[dir][res] > 0).map((res) => ({ dir, res })),
-  );
   const pl = n.player;
   const view = pl ? game.region?.view?.cities.find((c) => c.slot === pl.slot) : undefined;
   return (
@@ -370,18 +371,33 @@ function NeighbourCard({ n }: { n: N }) {
             {amount(d.resource, d.delivered)} went through in the last hour,{' '}
             {formatMoney(d.delivered * REGION.playerPrice[d.resource])}/month{' '}
             {d.direction === 'sell' ? 'earned' : 'paid'}.
+            {d.stopped && ` Stopped while the city is fighting ${n.name}.`}
+            {/* Out of the region there's nobody else to end it. */}
+            {!game.region && (
+              <>
+                {' '}
+                <button
+                  class="btn small"
+                  data-testid={`remote-deal-${n.id}-${d.direction}-${d.resource}-end`}
+                  onClick={() =>
+                    void game.dispatch({
+                      type: 'setDeal',
+                      neighbour: n.id,
+                      resource: d.resource,
+                      direction: d.direction,
+                      amount: 0,
+                    })
+                  }
+                >
+                  End
+                </button>
+              </>
+            )}
           </p>
         ))}
-      {offers
-        .filter(
-          (o) =>
-            !game.world.stats.region.deals.some(
-              (d) => d.remote && d.neighbour === n.id && d.resource === o.res && d.direction === o.dir,
-            ),
-        )
-        .map((o) => (
-          <DealRow key={`${o.dir}-${o.res}`} n={n} res={o.res} dir={o.dir} />
-        ))}
+      {dealRows(n, game.world.stats.region.deals).map((o) => (
+        <DealRow key={`${o.dir}-${o.res}`} n={n} res={o.res} dir={o.dir} />
+      ))}
     </section>
   );
 }

@@ -279,7 +279,12 @@ export function smoothed(t: Tris, crease = 0.62): Float32Array {
   const area = new Float32Array(n);
   const out = new Float32Array(t.length);
   // The corners that are one point, as a chain of them for each: a room has fifty thousand, and a phone is waiting.
-  const point = new Map<number, number>();
+  // (Which point it is, looked up in a plain table of our own: a `Map` took half the time a room took to be made.)
+  let room = 16;
+  while (room < n * 6) room *= 2;
+  const known = crease >= 1 ? new Int32Array(0) : new Int32Array(room);
+  const keys = new Float64Array(n * 3);
+  let points = 0;
   const which = new Int32Array(n * 3);
   const first = new Int32Array(n * 3);
   const last = new Int32Array(n * 3);
@@ -307,21 +312,27 @@ export function smoothed(t: Tris, crease = 0.62): Float32Array {
     for (let c = 0; c < 3; c++) {
       const q = k + c * 3;
       // (Half a millimetre, up to 16 m from the middle: three numbers of 16 bits in one.)
-      const key =
-        (Math.round(t[q]! * 2000) + 32768) * 4294967296 +
-        (Math.round(t[q + 1]! * 2000) + 32768) * 65536 +
-        (Math.round(t[q + 2]! * 2000) + 32768);
+      const px = Math.round(t[q]! * 2000) + 32768;
+      const py = Math.round(t[q + 1]! * 2000) + 32768;
+      const pz = Math.round(t[q + 2]! * 2000) + 32768;
+      const key = px * 4294967296 + py * 65536 + pz;
       const at = i * 3 + c;
-      const known = point.get(key);
-      if (known === undefined) {
-        const id = point.size;
-        point.set(key, id);
+      let mix = Math.imul(px, 73856093) ^ Math.imul(py, 19349663) ^ Math.imul(pz, 83492791);
+      mix ^= mix >>> 15;
+      let slot = mix & (room - 1);
+      // (A slot holds its point's number and one more: nought is an empty one.)
+      while (known[slot]! > 0 && keys[known[slot]! - 1] !== key) slot = (slot + 1) & (room - 1);
+      if (!known[slot]) {
+        const id = points++;
+        known[slot] = points;
+        keys[id] = key;
         which[at] = id;
         first[id] = last[id] = at;
       } else {
-        which[at] = known;
-        next[last[known]!] = at;
-        last[known] = at;
+        const id = known[slot]! - 1;
+        which[at] = id;
+        next[last[id]!] = at;
+        last[id] = at;
       }
     }
   }

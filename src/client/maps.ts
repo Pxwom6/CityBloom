@@ -33,15 +33,20 @@ export function encodeMapFile(map: MapData): Uint8Array {
 
 /** Read a map file; throws with a reason a player can act on if it isn't one. */
 export function decodeMapFile(bytes: Uint8Array): MapData {
-  let file: Partial<MapFile>;
+  let file: Partial<MapFile> | null;
   try {
     const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? strFromU8(gunzipSync(bytes)) : strFromU8(bytes);
-    file = JSON.parse(text) as Partial<MapFile>;
+    file = JSON.parse(text) as Partial<MapFile> | null;
   } catch {
-    throw new Error('That file is not a Citybloom map');
+    file = null;
   }
-  if (file.format !== MAP_FILE_FORMAT) throw new Error('That file is not a Citybloom map');
-  const map = decodeValue(file.map);
+  if (file?.format !== MAP_FILE_FORMAT) throw new Error('That file is not a Citybloom map');
+  let map: unknown = null;
+  try {
+    map = decodeValue(file.map);
+  } catch {
+    // (Its arrays won't be read: damaged.)
+  }
   if (!validMap(map)) throw new Error('That map file is damaged or from a newer version of Citybloom');
   return map;
 }

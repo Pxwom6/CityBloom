@@ -20,7 +20,7 @@ import {
   type Tris,
   type V3,
 } from '../../../../inside/shapes';
-import { bowTie, disc, flat, folk, glasses, matt, satin, shiny, TAU } from './_towers';
+import { bowTie, disc, flat, folk, glasses, matt, mouse, satin, shiny, TAU } from './_towers';
 
 /** The bar chart: it comes up through the floor, and accounts has to climb to its desks. */
 
@@ -577,9 +577,18 @@ export const pie = piece({
       {
         name: 'the pie chart',
         kind: 'once',
-        secs: 2.6,
+        secs: 9.5,
         sound: 'slide',
+        then: [
+          ['swish', 1.1],
+          ['swish', 2.4, 3],
+          ['swish', 3.7, 6],
+          ['boing', 5],
+          ['parp', 6.1, 5],
+          ['giggle', 7],
+        ],
         says: [
+          'Watch it. It’s shrinking. WATCH it.',
           'Red’s jam. Orange is apricot. Green’s a mistake.',
           'A quarter of it’s missing. It was like that when I found it.',
           'We’re behind on pie. We’re ahead on crumbs.',
@@ -589,10 +598,45 @@ export const pie = piece({
       () => {
         slices.forEach(([a, b, c], i) => {
           const q = ((a + b) / 2) * TAU;
-          m.move({ k: 'open', way: [cos(q) * 0.16, i === 1 ? 0.18 : 0.02, sin(q) * 0.16] }, () =>
-            wedge(a, b, c),
+          // Out it comes, a little; and then it isn't there.
+          const mid = v(cos(q) * r * 0.5, 0.72, sin(q) * r * 0.5);
+          m.vanish(
+            mid,
+            () =>
+              m.move({ k: 'open', way: [cos(q) * 0.16, i === 1 ? 0.18 : 0.02, sin(q) * 0.16] }, () =>
+                wedge(a, b, c),
+              ),
+            { after: 1.1 + i * 1.3 },
           );
+          for (let k = 0; k < 6; k++)
+            m.passes(
+              [cos(q + k) * 0.5, -0.6, sin(q + k) * 0.5],
+              () =>
+                m.part(k % 2 ? 'crust' : c, (t) => ball(t, mid[0], 0.8, mid[2], 0.045, 0.8, 5, 3), {
+                  casts: false,
+                }),
+              { after: 1.1 + i * 1.3, lasts: 0.7, up: 0.5 },
+            );
         });
+        // It was him. He has a figure of his own now.
+        m.appear(
+          [0, 0.6, 0],
+          () =>
+            m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.62, 0], by: 0.08, every: 1.1 }, () =>
+              m.at({ at: [0, 0.62, 0], scale: 3.5, deg: 14 }, () => {
+                mouse(m, 'mist');
+                m.part('snow', (t) => ball(t, 0, 0.095, -0.05, 0.088, 0.95, 10, 6), { gloss: 0.15 });
+                m.part('jam', (t) => {
+                  ball(t, 0.03, 0.168, -0.092, 0.013, 0.7, 6, 3);
+                  ball(t, -0.028, 0.158, -0.09, 0.01, 0.7, 6, 3);
+                });
+                m.part('tomato', (t) =>
+                  pipe(t, [v(-0.05, 0.15, -0.075), v(0, 0.135, -0.1), v(0.05, 0.15, -0.075)], 0.012, 5),
+                );
+              }),
+            ),
+          { after: 5 },
+        );
       },
     );
     m.part(

@@ -1,11 +1,13 @@
 import { ROAD_TYPES, isPlayerRoad } from '../data/roads';
 import { touchScreen, touchWords } from './touchWords';
+import { isOpen } from './opensAt';
 import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
 import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
 import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
+import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
@@ -913,9 +915,7 @@ export const TIPS: Tip[] = [
       'City highways unlocked: four fast lanes with no junctions or zoning. They pass over the roads they ' +
       'cross and join them by one-way ramps; start one from the regional highway to take through traffic ' +
       'round the town.',
-    when: (g) =>
-      (g.world.stats.unlockAll ? Infinity : g.world.stats.peak) >= ROAD_TYPES.motorway.unlockPopulation &&
-      g.world.stats.population > 0,
+    when: (g) => isOpen(g.world, ROAD_TYPES.motorway.unlockPopulation) && g.world.stats.population > 0,
   },
   {
     id: 'rail',
@@ -923,9 +923,7 @@ export const TIPS: Tip[] = [
       'Trams and trains unlocked. Lay tram track along busy streets (Roads → Tram track) and add a tram ' +
       'depot and tram stops; or build a railway (Roads → Railway) with two stations. The regional railway ' +
       'comes in at the west edge: link a rail freight terminal to it and industry ships by train.',
-    when: (g) =>
-      (g.world.stats.unlockAll ? Infinity : g.world.stats.peak) >= TRAM.unlockPopulation &&
-      g.world.stats.population > 0,
+    when: (g) => isOpen(g.world, TRAM.unlockPopulation) && g.world.stats.population > 0,
   },
   // (City Life's lands: what each is known for comes before the general advice.)
   {
@@ -1021,7 +1019,11 @@ export const TIPS: Tip[] = [
     text:
       'A heatwave: homes and shops use more power for cooling and more water, and a long dry spell ' +
       'lowers what groundwater pumps can give.',
-    when: (g) => g.world.stats.weather.kind === 'heat' && g.world.stats.population > 300,
+    // (In the mountains it is seldom hot enough for that.)
+    when: (g) =>
+      g.world.stats.weather.kind === 'heat' &&
+      g.world.stats.weather.mean > WEATHER.coolAbove &&
+      g.world.stats.population > 300,
   },
   {
     id: 'districts',
@@ -1039,9 +1041,7 @@ export const TIPS: Tip[] = [
       'Place a Regional rail link (Transit) on the west edge, at least 160 m from the highway, and lay ' +
       'railway from its end: freight trains and the neighbours’ commuters come in along it.',
     when: (g) =>
-      g.world.stats.railLinkOffered &&
-      (g.world.stats.unlockAll ? Infinity : g.world.stats.peak) >= TRAM.unlockPopulation &&
-      g.world.stats.population > 0,
+      g.world.stats.railLinkOffered && isOpen(g.world, TRAM.unlockPopulation) && g.world.stats.population > 0,
   },
   {
     id: 'railway',

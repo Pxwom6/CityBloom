@@ -1,6 +1,7 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -799,9 +800,10 @@ export const snail = piece({
             'coral',
             (t) => {
               const q: Tris = [];
-              for (let i = 0; i < 1; i++)
-                lathe(q, [p(0, -0.07), p(0.1, -0.06), p(0.14, 0), p(0.1, 0.06), p(0, 0.07)], 14);
-              for (let i = 0; i < q.length; i += 3) t.push(q[i + 1]!, q[i]! + 0.17, q[i + 2]! + 0.05);
+              lathe(q, [p(0, -0.07), p(0.1, -0.06), p(0.14, 0), p(0.1, 0.06), p(0, 0.07)], 14);
+              outward(t, (r) => {
+                for (let i = 0; i < q.length; i += 3) r.push(q[i + 1]!, q[i]! + 0.17, q[i + 2]! + 0.05);
+              });
             },
             shiny,
           );

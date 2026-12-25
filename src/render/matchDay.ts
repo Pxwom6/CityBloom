@@ -259,7 +259,7 @@ export class MatchEffects {
     const civic = m ? this.world.civics.get(m.civic) : undefined;
     const soon = !!m && !!civic && f.tick > m.kickOff - OPENS - 40 && f.tick < m.until + EMPTY;
     const key = soon
-      ? `${m.civic}:${m.name}:${m.kickOff}:${this.world.roadsVersion}:${quality.stands}:${this.world.stats.cityName}`
+      ? `${m.civic}:${civic.x},${civic.z},${buildingYaw(civic)}:${m.name}:${m.kickOff}:${this.world.roadsVersion}:${quality.stands}:${this.world.stats.cityName}`
       : '';
     if (key !== (this.ground?.key ?? '')) this.lay(soon ? m : null, key, quality);
     const g = this.ground;

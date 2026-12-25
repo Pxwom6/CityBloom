@@ -106,7 +106,8 @@ export class Indoors {
     return this.phase === 'at' || this.phase === 'in';
   }
 
-  enter(b: NearBuilding, door: number): void {
+  /** `n`: which of its homes, for somebody who knows; or the bells are looked at first, where there are several. */
+  enter(b: NearBuilding, door: number, n?: number): void {
     const { s } = this;
     const { game, walker } = s;
     const way = s.place.doors(b)[door];
@@ -131,7 +132,12 @@ export class Indoors {
     if (this.steps.climbs) s.on('jump');
     this.ask = () =>
       game.goInside({
-        ...{ door: on, bells: true, controls: s.controls, name: s.nameOf(b) },
+        ...{
+          door: on,
+          controls: s.controls,
+          name: s.nameOf(b),
+          ...(n === undefined ? { bells: true } : { n }),
+        },
         entered: (room) => this.entered(room),
         left: () => this.back(),
         heard: (what, how) => s.on(what, how, 'wood'),

@@ -435,8 +435,9 @@ test.describe('with a mouse', () => {
     const name = (await inspector(page).getByRole('heading', { level: 2 }).innerText()).trim();
     const s2 = await segments(page);
     await page.keyboard.press('t');
+    // (West of it: the landfill stands to the east, and a road can't be drawn through that any more.)
     const j = await screen(page, 312, Z + 80);
-    const k = await screen(page, 360, Z + 80);
+    const k = await screen(page, 264, Z + 80);
     await page.mouse.move(j.x, j.y, { steps: 2 });
     await page.mouse.down();
     await page.mouse.move(k.x, k.y, { steps: 6 });

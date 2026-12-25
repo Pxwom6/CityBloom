@@ -24,7 +24,16 @@ const FORESEEN: ReadonlySet<Command['type']> = new Set<Command['type']>([
   'renameDistrict',
   'removeDistrict',
   'setPaint',
+  'setDress',
+  'zooPen',
   'paintBeach',
+  'buildPark',
+  'paintPark',
+  'paintPath',
+  'placeRide',
+  'moveRide',
+  'setCoaster',
+  'removeRide',
   'undo',
   'redo',
 ]);
@@ -47,8 +56,9 @@ export function speaksOfAhead(cmd: Command): boolean {
   if (cmd.type === 'bulldoze') ids.push(cmd.target.id);
   if (cmd.type === 'zone' && cmd.area.kind === 'segment') ids.push(cmd.area.id);
   if (cmd.type === 'roundabout' || cmd.type === 'removeRoundabout') ids.push(cmd.node);
-  if (cmd.type === 'moveBuilding') ids.push(cmd.id);
-  if (cmd.type === 'setLook' || cmd.type === 'addModule') ids.push(cmd.civic);
+  if (cmd.type === 'moveBuilding' || cmd.type === 'moveRide') ids.push(cmd.id);
+  if (cmd.type === 'setCoaster' || cmd.type === 'removeRide') ids.push(cmd.id);
+  if (cmd.type === 'setLook' || cmd.type === 'addModule' || cmd.type === 'zooPen') ids.push(cmd.civic);
   if ('district' in cmd && typeof cmd.district === 'number') ids.push(cmd.district);
   return ids.some((id) => id !== undefined && id >= STAND_IN);
 }

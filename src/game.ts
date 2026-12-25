@@ -33,12 +33,21 @@ import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
-import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import {
+  exportSave,
+  newSlotId,
+  writeAutosave,
+  writeChallenge,
+  writeSlot,
+  type SlotInfo,
+} from './client/saves';
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
+import { SEAT } from './client/seatPart';
 import { STREET } from './client/streetPart';
 import { StreetMates } from './client/streetMates';
 import { RoomLine } from './net/streetLine';
+import type { ParkSeat } from './seat/seat';
 import type { Street } from './street/street';
 import { formatNumber } from './ui/hooks';
 import {
@@ -130,7 +139,7 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
+import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -146,10 +155,18 @@ import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
 import { forceReportNotice, raidOverNotice } from './ui/raidWords';
 import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
-import { seasonNotice } from './ui/weather';
+import { seasonNotice, weatherNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
-import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
+import {
+  boardOpen,
+  ChallengeClient,
+  keepBest,
+  keepPosted,
+  loadGroups,
+  type ChallengeNow,
+  type PostReply,
+} from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
 import { keepOwnName, keptOwnName, ownName, sideName } from './client/sideNames';
@@ -340,7 +357,7 @@ export type BuilderOpening =
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
   /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach';
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -377,6 +394,11 @@ const AFTER_ALL: Partial<Record<Command['type'], string>> = {
   moveBuilding: 'Not moved after all',
   undo: 'Not undone after all',
   redo: 'Not redone after all',
+  buildPark: 'Not built after all',
+  placeRide: 'Not built after all',
+  moveRide: 'Not moved after all',
+  setCoaster: 'Not changed after all',
+  removeRide: 'Still there',
 };
 
 /** Main-thread game glue: owns the client, mirror and renderer; the UI and tools talk to this. */
@@ -535,6 +557,7 @@ export class Game {
         this.stood.add(key);
         this.sighted(key, r);
       }
+      for (const go of this.onNextFrame.splice(0)) go();
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
       const war = !!diff.stats.war && !this.inMenu();
       setExtraTools(war ? 1 : 0);
@@ -567,6 +590,7 @@ export class Game {
       if (sel?.kind === 'road' && diff.net?.removedSegments.includes(sel.id)) this.select(this.sameRoad(sel));
       if (sel?.kind === 'civic' && diff.civics?.removed.includes(sel.id)) this.select(null);
       if (diff.civics?.removed.length) this.tools.place.gone();
+      if (diff.net?.removedSegments.length) this.tools.road.gone();
       this.panelGone();
       this.perf = perf;
       // Not `this.speed = speed`: frames queued before a speed change still carry the old one, and
@@ -717,6 +741,8 @@ export class Game {
   private sightedEarly = new Set<number>();
   /** Which commands on their way have been on show. */
   private stood = new Set<number>();
+  /** Who waits for the city's next frame to be on the page. */
+  private onNextFrame: (() => void)[] = [];
 
   /** Send a command to the room, showing here what it does while the answer is on its way. */
   private toRoom(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
@@ -737,7 +763,10 @@ export class Game {
       })
       .then((r) => {
         shown(r);
-        return r;
+        // What it made is named by its numbers: said once the page has it, in the frame right behind the answer.
+        // (The road tool looked for its street, found none, and took it for one undone again.)
+        if (!r.ok || !r.created?.length) return r;
+        return new Promise<CommandResult>((done) => this.onNextFrame.push(() => done(r)));
       })
       .finally(() => this.pending.delete(key));
     return { ref: key, answer: told };
@@ -785,8 +814,6 @@ export class Game {
       this.sights.delete(key);
       // Whoever was told it was done isn't waiting for this any more. (The road and zone tools say so themselves.)
       const told = this.sightedEarly.delete(key);
-      // (Undone at the press: the road tool's pen is put where the city now has it.)
-      if (r.ok && told && cmd.type === 'undo') this.tools.road.undone();
       // (Its answer is in the fresh copy of the city this game was sent: what stands there now is what came of it.)
       if (!r.ok && r.info?.inCopy) return;
       if (!r.ok && (told || (wasShown && (cmd.type === 'placeBuilding' || cmd.type === 'bulldoze')))) {
@@ -1266,7 +1293,7 @@ export class Game {
 
   /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
   insideOn: RoomOpening | null = null;
-  insideProbe: (() => RoomState) | null = null;
+  insideProbe: ((finger?: readonly [number, number][]) => RoomState) | null = null;
   /** The open room's own way of ending: into the street it was come in from. */
   insideLeave: (() => Promise<void>) | null = null;
 
@@ -1917,6 +1944,8 @@ export class Game {
       this.toast(r.reason, 'bad');
       return null;
     }
+    // The fast start is over, here as in the sim: what opens when goes by the ordinary figures again.
+    delete this.world.options.match;
     const label = `${this.world.stats.cityName} (match)`;
     this.match.keptAs(label);
     const slot = `s${Date.now().toString(36)}`;
@@ -1983,6 +2012,7 @@ export class Game {
         this.client,
         loadProfile(),
         this.world.stats.cityName,
+        () => this.saveHead(),
         this.speedBeforeMenu ?? this.speed,
       );
       this.attachNet(mp);
@@ -2053,7 +2083,8 @@ export class Game {
       if (!p) return;
       this.showCheer(p, e);
       this.audio?.play('pop');
-      this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
+      // (In the same room it is over their head, and nowhere else.)
+      if (!this.mates.here?.withMe(from)) this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
     };
     // A player fell out of step (M41): that page and the pacer's each file a desync report.
     mp.session.onResync = (m) => void this.reportCityDesync(m, mp.session.you);
@@ -2653,19 +2684,11 @@ export class Game {
         );
       } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
-        const text = seasonNotice(
-          e.id,
-          this.world.stats.weather.winter > 0,
-          this.world.stats.weather.climate,
-        );
+        const { winter, climate, intensity } = this.world.stats.weather;
+        const text = seasonNotice(e.id, winter > 0, climate, intensity === 0);
         if (text) this.notice('season', text, 'info', undefined, true);
       } else if (e.kind === 'weather') {
-        // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
-        const text = {
-          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
-          4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
-          6: 'A heatwave: homes and shops use more power and water.',
-        }[e.id as 3 | 4 | 6];
+        const text = weatherNotice(e.id, this.world.stats.weather.mean);
         if (text) this.notice('weather', text, 'info', undefined, true);
       } else if (e.kind === 'roadRepaired')
         this.notice('roadRepaired', 'A damaged road reopened.', 'ok', undefined, false);
@@ -2963,6 +2986,8 @@ export class Game {
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // Kept as it ended, so the score can still be posted another day.
+          if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
@@ -3032,7 +3057,12 @@ export class Game {
 
   setRandomDisasters(on: boolean): void {
     this.randomDisasters = on;
-    void this.dispatch({ type: 'setDisasters', on });
+    void this.dispatch({ type: 'setDisasters', on }).then((r) => {
+      if (r.ok) return;
+      // (In a friend's city it may not be this player's to choose.)
+      this.randomDisasters = !on;
+      this.toast(r.reason, 'bad');
+    });
     this.notify();
   }
 
@@ -3175,12 +3205,34 @@ export class Game {
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
+      if (reply.ok && run) keepPosted(def.week, run.score);
     } catch (e) {
       reply = fail(e instanceof Error ? e.message : String(e));
     }
     this.challengePost = { busy: false, reply };
     this.notify();
     return reply;
+  }
+
+  /** This city's weekly challenge is over, and the board would still take its score. */
+  get scoreToPost(): boolean {
+    const ch = this.world.stats.scenario?.challenge;
+    return (
+      !!ch?.final && !!this.challengeDef && !this.watchingRun && this.challenges.online && boardOpen(ch.week)
+    );
+  }
+
+  /**
+   * A weekly challenge's end card again, which is where its score is posted from. It comes by itself once, as
+   * the challenge ends, and there was no way back to it.
+   */
+  openChallengeEnd(): void {
+    const sc = this.world.stats.scenario;
+    if (!sc || !this.scoreToPost) return;
+    const { stars, reason } = sc;
+    this.scenarioEnd = { won: sc.status === 'won', stars, reason, months: sc.monthsTaken };
+    if (!this.net) this.setSpeed(0);
+    this.drawNow();
   }
 
   /** Watching a run (M44): straight to its end, or back to watching it play. */
@@ -3299,10 +3351,11 @@ export class Game {
     const auto = slot === AUTO;
     const challenge = this.challengeDef;
     if (challenge && auto && !inFriendsRoom(this.city)) {
-      slot = 'challenge';
+      slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
-    } else if (!auto && isAutosave(slot)) {
-      // An autosave set aside is another city's, never the place for a save by hand.
+    } else if (!auto && gamesOwn(slot)) {
+      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
+      // place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }
@@ -3329,7 +3382,7 @@ export class Game {
       if (slot === AUTO) {
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
         this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await writeSlot(slot, s, label);
+      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {
@@ -3383,6 +3436,8 @@ export class Game {
    * straight after a save (or the city's opening).
    */
   saveOnHide(now = performance.now()): Promise<boolean> {
+    // (A map being edited is no city: its draft, if anything on it has changed.)
+    if (this.editor?.dirty) return this.editor.save(true);
     if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
     if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
     this.hideSaves++;
@@ -3405,6 +3460,7 @@ export class Game {
    */
   back(): void {
     if (this.screen || this.cover) this.stepOut();
+    else if (this.seat) this.seat.leave();
     else if (this.street) this.street.leave();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
@@ -3547,13 +3603,8 @@ export class Game {
     const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
     try {
       const part = await STREET.load();
-      if (this.street || !this.canGoDown) return false;
-      this.tools.use('select');
-      this.select(null);
-      this.overlay.set(null);
-      this.panel = null;
-      this.popup = null;
-      this.shortcutsOpen = false;
+      if (this.street || this.seat || !this.canGoDown) return false;
+      this.onlyTheView();
       this.street = part.goDown(this, at);
       this.mates.down();
     } finally {
@@ -3571,6 +3622,45 @@ export class Game {
     this.drawNow();
   }
 
+  // ------------------------------------------------------------------ on a coaster (src/seat)
+
+  /** The player in the front seat of a coaster of the theme park; null anywhere else. */
+  seat: ParkSeat | null = null;
+  private sittingDown = false;
+
+  /** Into the front seat of this coaster, from the map or from the street. */
+  async rideCoaster(id: number): Promise<boolean> {
+    if (this.seat || this.sittingDown || !this.canGoDown) return false;
+    this.sittingDown = true;
+    try {
+      const part = await SEAT.load();
+      if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
+      if (!this.street) this.onlyTheView();
+      this.seat = new part.ParkSeat(this, id);
+    } finally {
+      this.sittingDown = false;
+    }
+    this.notify();
+    return true;
+  }
+
+  /** They are off it, and the camera is where it was. */
+  seatOver(): void {
+    this.seat?.dispose();
+    this.seat = null;
+    this.drawNow();
+  }
+
+  /** Nothing in hand, nothing picked and nothing open: the view is about to be somebody's own. */
+  private onlyTheView(): void {
+    this.tools.use('select');
+    this.select(null);
+    this.overlay.set(null);
+    this.panel = null;
+    this.popup = null;
+    this.shortcutsOpen = false;
+  }
+
   /** The player (or their system) asks for less movement on screen. */
   get lessMotion(): boolean {
     return prefersReducedMotion();
@@ -3580,7 +3670,7 @@ export class Game {
 
   /** Photo mode: the interface hides and the camera is free to come down to street level. */
   enterPhoto(): void {
-    if (this.photo || this.street || this.mode !== 'play' || this.screen) return;
+    if (this.photo || this.street || this.seat || this.mode !== 'play' || this.screen) return;
     this.tools.use('select');
     this.select(null);
     this.overlay.set(null);
@@ -3911,7 +4001,8 @@ export class Game {
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
-      if (dir === 'undo') this.tools.road.undone();
+      // (In the map editor it is a change to the map like any other: checked, and kept.)
+      this.editor?.changed();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');
@@ -3986,7 +4077,8 @@ export class Game {
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */
   /**
    * Watch a battle fought in a neighbour's town (M35): the city is saved, and the town opens in this
-   * page, read-only, where the battle plays out again. "Back to my city" reopens the save.
+   * page, read-only, where the battle plays out again. "Back to my city" reopens the save, which is the
+   * autosave: the one made by hand is a moment its player kept, and was written over without a word.
    */
   async watchBattle(id: string): Promise<void> {
     // Only when this browser keeps the battle and its town: otherwise there's nothing to show.
@@ -3995,14 +4087,13 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? AUTO;
-    if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
+    if (!this.readOnly && !(await this.saveTo(AUTO, 'Autosave', true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
     goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`,
+      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
     );
   }
 
@@ -4352,7 +4443,8 @@ export class Game {
    * turning view, photo mode and a battle on show always move.
    */
   isStill(now: number): boolean {
-    if (this.mode !== 'play' || this.photo || this.street || this.net || this.viewing) return false;
+    if (this.mode !== 'play' || this.photo || this.street || this.seat || this.net || this.viewing)
+      return false;
     if (this.mates.here?.anyDown) return false;
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
@@ -4368,6 +4460,7 @@ export class Game {
     // (Nor in a room, once it is all there: its windows have a view of their own.)
     if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
     if (this.street) return this.street.fps;
+    if (this.seat?.fps) return this.seat.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4400,7 +4493,9 @@ export class Game {
     }
     if (this.photo) this.photoFrame(dt);
     // (Something that must be answered came up over the city: back up to it.)
+    if (this.seat && (this.modal || this.viewing)) this.seatOver();
     if (this.street && (this.modal || this.viewing)) this.streetOver();
+    this.seat?.frame(dt);
     this.street?.frame(dt);
     if (this.battleFollow.on) {
       const c = this.renderer.controller;
@@ -4454,9 +4549,10 @@ export class Game {
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).
-    if (!this.street && !this.renderer.resting) this.timelapse.frame();
+    if (!this.street && !this.seat && !this.renderer.resting) this.timelapse.frame();
     this.renderer.frame(dt);
     this.mates.here?.names();
+    this.tools.follow();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
       setTimeout(() => this.followBattle(), 1500);
@@ -4470,6 +4566,7 @@ export class Game {
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.frameSamples && interval > 0) this.frameSamples.push(interval, work);
     this.street?.timed(interval, work);
+    this.seat?.timed(interval, work);
   }
 }
 

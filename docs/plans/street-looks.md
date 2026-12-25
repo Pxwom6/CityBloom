@@ -47,7 +47,7 @@ A new thing: add it at the END of its list in `wardrobe.ts`, make it in the file
 `l` in the street's message about how somebody looks (`relay/street.ts`): at most 24 whole numbers from 0 to 99, or it
 is left out. The room checks that much; the page that gets it reads each number against its own wardrobe (`readLook`),
 and what it doesn't know is the plain person's. Nobody's words, links or pictures are in it. The plain person sends
-nothing at all. It is a new, optional field of protocol 12, which isn't out yet.
+nothing at all. It is a new, optional field of protocol 13, which isn't out yet.
 
 ## What it costs
 

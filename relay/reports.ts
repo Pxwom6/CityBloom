@@ -473,11 +473,13 @@ export function normaliseMessage(message: string): string {
  * the same across versions so an error that comes back on a newer build finds its old entry.
  */
 export function firstFrame(stack: string): string {
-  for (const line of stack.split('\n')) {
+  for (const raw of stack.split('\n')) {
+    // One space for any run of them, and no more than a frame's length: a line is read as quickly whatever it holds.
+    const line = raw.replace(/\s+/g, ' ').trim().slice(0, 300);
     // V8: "at fn (file:1:2)" or "at file:1:2"; Gecko and WebKit: "fn@file:1:2".
-    const chrome = /^\s*at\s+(?:async\s+)?(?:(.+?)\s+\()?([^()\s]+)\)?\s*$/.exec(line);
-    const gecko = /^\s*([^@\s]*)@(\S*)/.exec(line);
-    const m = line.trim().startsWith('at ') ? chrome : gecko;
+    const chrome = /^at (?:async )?(?:(.+?) \()?([^() ]+)\)?$/.exec(line);
+    const gecko = /^([^@ ]*)@(\S*)/.exec(line);
+    const m = line.startsWith('at ') ? chrome : gecko;
     if (!m) continue;
     // A method keeps its name in a minified build; its class's name doesn't ("Xy.step" → "step").
     const fn =

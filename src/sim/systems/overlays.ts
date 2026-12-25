@@ -3,6 +3,7 @@ import { GRID_CELL, GRID_RES } from '../../data/world';
 import type { Sim } from '../sim';
 import { BState, footprint } from '../world/buildings';
 import { civicOutput } from './utilities';
+import { projectPower } from './region';
 import { coverageOnSegment } from './services';
 import { DMath } from '../dmath';
 import { FALLOUT } from '../../data/atom';
@@ -102,8 +103,12 @@ export function computeOverlay(sim: Sim, map: OverlayMap): OverlayResult {
         const seg = s.net.segments.get(c.access.seg);
         if (seg) supplied.add(g.componentOfNode(seg.a));
       }
-      // Power or water bought from a neighbour comes in along the highway (M23).
-      if (s.region.deals.some((d) => d.resource === map && d.direction === 'buy' && d.delivered > 0))
+      // Power or water bought from a neighbour comes in along the highway (M23), as does the city's share of
+      // the region's great work.
+      if (
+        (map === 'power' && projectPower(sim) > 0) ||
+        s.region.deals.some((d) => d.resource === map && d.direction === 'buy' && d.delivered > 0)
+      )
         supplied.add(g.componentOfNode(s.highway.connect));
       stampRoads(sim, values, (id) => {
         const seg = s.net.segments.get(id)!;

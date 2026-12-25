@@ -69,4 +69,28 @@ describe('warnings before homes empty', () => {
     expect(found!.text).toMatch(/Build a fire station first\./);
     expect(found!.text).toMatch(/start to empty (in about|within)/);
   });
+
+  it('blames no missing school for homes a cut road is emptying', () => {
+    const { sim, civics } = grownTown(true);
+    const school = civics.find((id) => sim.state.civics.get(id)?.def === 'primary')!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: school } }).ok).toBe(true);
+    sim.advance(TICKS_PER_HOUR * 12);
+    const blamed = () => advise(sim).find((a) => a.emptying?.why === 'services');
+    expect(blamed()).toBeUndefined();
+    const c = sim.state.highway.connect;
+    const link = [...sim.state.net.segments.values()].find(
+      (s) => s.type === 'avenue' && (s.a === c || s.b === c),
+    )!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: link.id } }).ok).toBe(true);
+    for (let h = 0; h < 20; h++) {
+      sim.advance(TICKS_PER_HOUR);
+      expect(blamed()?.text, `hour ${h}`).toBeUndefined();
+    }
+    const unhappy = [...sim.state.buildings.values()].filter(
+      (b) => b.zone === 1 && b.pop > 0 && b.happiness < 0.3 && b.power >= 0.5 && b.water >= 0.5,
+    );
+    expect(unhappy.length).toBeGreaterThan(20);
+    // The cut road is what the advisors talk about, with the hours those homes have.
+    expect(advise(sim).some((a) => /Homes there empty after about a month/.test(a.text))).toBe(true);
+  });
 });

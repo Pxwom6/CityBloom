@@ -11,7 +11,7 @@ import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
 import { BEACH, MOORINGS } from '../data/waterLife';
-import { MAP_SIZE } from '../data/world';
+import { MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { pierBerth, type Site } from '../sim/systems/ferries';
 import { windAngle } from '../sim/systems/pollution';
 import { beachCrowd, shoreCrowd } from '../sim/systems/waterLeisure';
@@ -103,10 +103,21 @@ interface Mooring {
   own: number;
 }
 
+interface Gangway {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  long: number;
+  /** Times as wide as one to a pontoon. */
+  wide?: number;
+}
+
 /** The parts of the shore's buildings that float, and who stands on them. */
 interface ShoreSite {
   stages: { x: number; z: number; yaw: number }[];
-  gangways: { x: number; y: number; z: number; yaw: number; pitch: number; long: number }[];
+  gangways: Gangway[];
   fingers: { x: number; z: number; yaw: number; long: number }[];
   moorings: Mooring[];
   anglers: { x: number; y: number; z: number; yaw: number; own: number }[];
@@ -120,6 +131,34 @@ const hash = (a: number, b = 0): number => {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/** How far round its course a boat is (rad) to where: the round bulges and narrows a little. */
+function onCourse(c: Pick<Course, 'x' | 'z' | 'r' | 'own'>, a: number, out: { x: number; z: number }): void {
+  const r = c.r * (0.84 + 0.16 * Math.sin(a * 2 + c.own * 9));
+  out.x = c.x + Math.cos(a) * r;
+  out.z = c.z + Math.sin(a) * r;
+}
+
+/**
+ * The jetty from a street's end out to a building that carries on from it where the water has already begun: a
+ * site begins the road's half width past its end. Null where the ground between them is dry.
+ */
+export function jettyTo(
+  w: Pick<ClientWorld, 'net' | 'heightAt'>,
+  c: Pick<CivicData, 'def' | 'x' | 'y' | 'z' | 'angle' | 'side'>,
+): Gangway | null {
+  const out = buildingYaw(c) - Math.PI / 2;
+  const away = { x: Math.cos(out), z: -Math.sin(out) };
+  const back = CIVIC.get(c.def)!.d / 2 - 0.3;
+  const front = { x: c.x - away.x * back, z: c.z - away.z * back };
+  const near = w.net.nearestSegment(front, 16);
+  if (!near || (near.s > 0.5 && near.s < w.net.curve(near.seg).length - 0.5)) return null;
+  const long = Math.hypot(front.x - near.x, front.z - near.z);
+  const halfway = w.heightAt((front.x + near.x) / 2, (front.z + near.z) / 2);
+  if (long < 1.5 || halfway >= SHORE_HEIGHT) return null;
+  const yaw = Math.atan2(-(front.z - near.z), front.x - near.x);
+  return { x: near.x, y: c.y + 0.05, z: near.z, yaw, pitch: 0, long, wide: 2 };
+}
 
 export class WaterLifeRenderer {
   readonly group = new Group();
@@ -233,7 +272,8 @@ export class WaterLifeRenderer {
   /** What floats off the shore's buildings, when one of them or the ground has changed. */
   private refreshSites(): void {
     const w = this.world;
-    const key = `${w.terrainVersion}`;
+    // (The roads too: a jetty runs from a street's end.)
+    const key = `${w.terrainVersion}/${w.roadsVersion}`;
     if (!this.civicsDirty && key === this.sitesKey) return;
     this.civicsDirty = false;
     this.sitesKey = key;
@@ -244,6 +284,12 @@ export class WaterLifeRenderer {
       if (def?.ferry) this.sites.set(c.id, this.pierSite(c));
       else if (def?.leisure?.kind === 'marina') this.sites.set(c.id, this.marinaSite(c));
       else if (def?.leisure?.kind === 'fishingpier') this.sites.set(c.id, this.fishingSite(c));
+      if (!def?.waterfront && !def?.bank) continue;
+      const jetty = jettyTo(w, c);
+      if (!jetty) continue;
+      const site = this.sites.get(c.id) ?? WaterLifeRenderer.empty();
+      site.gangways.push(jetty);
+      this.sites.set(c.id, site);
     }
     if ([...this.sites.keys()].join() !== before) this.changes++;
   }
@@ -484,29 +530,50 @@ export class WaterLifeRenderer {
       if (best < 0) break;
       const x = from + (best % n) * cell;
       const z = from + Math.floor(best / n) * cell;
-      const r = Math.min(150, room[best]!) - 14;
       const own = hash(best, 5);
-      const kind = r < 46 ? 'row' : marinas.length && k % 3 === 2 ? 'motor' : 'sail';
-      this.courses.push({
-        kind,
-        x,
-        z,
-        r: kind === 'row' ? r * 0.8 : r * 0.92,
-        boats:
-          kind === 'row'
-            ? 1
-            : kind === 'motor'
-              ? 2
-              : Math.max(1, Math.min(4, Math.round((r * Math.PI * 2) / 170))),
-        dir: own < 0.5 ? 1 : -1,
-        own,
-      });
+      let r = Math.min(150, room[best]!) - 14;
+      const round = (): Course => {
+        const kind = r < 46 ? 'row' : marinas.length && k % 3 === 2 ? 'motor' : 'sail';
+        return {
+          kind,
+          x,
+          z,
+          r: kind === 'row' ? r * 0.8 : r * 0.92,
+          boats:
+            kind === 'row'
+              ? 1
+              : kind === 'motor'
+                ? 2
+                : Math.max(1, Math.min(4, Math.round((r * Math.PI * 2) / 170))),
+          dir: own < 0.5 ? 1 : -1,
+          own,
+        };
+      };
+      // (The room is measured from point to point, and a bank may come in between them: drawn in until it is
+      // afloat all the way round.)
+      let course = round();
+      while (r > 18 && !this.afloat(course)) {
+        r *= 0.9;
+        course = round();
+      }
+      if (r > 18) this.courses.push(course);
       // Nobody else in this one, nor right up against it.
       for (let c = 0; c < room.length; c++) {
         const d = Math.hypot(from + (c % n) * cell - x, from + Math.floor(c / n) * cell - z) - r - 10;
         if (d < room[c]!) room[c] = Math.max(0, d);
       }
     }
+  }
+
+  /** Is there water under a boat's keel all the way round a course? */
+  private afloat(c: Course): boolean {
+    const p = { x: 0, z: 0 };
+    const steps = Math.ceil((c.r * Math.PI * 2) / 4);
+    for (let i = 0; i < steps; i++) {
+      onCourse(c, (i / steps) * Math.PI * 2, p);
+      if (this.world.ground.h(p.x, p.z) > -1) return false;
+    }
+    return true;
   }
 
   /** Ducks on quiet water near the view: a pair or a family wherever the shore is close. */
@@ -629,7 +696,8 @@ export class WaterLifeRenderer {
     const fish = shoreCrowd('fishingpier', sky, hour);
     for (const s of this.sites.values()) {
       for (const p of s.stages) k.stage.add(p.x, 0.03 * Math.sin(f.time * 0.8 + p.x), p.z, p.yaw);
-      for (const g of s.gangways) k.gangway.add(g.x, g.y, g.z, g.yaw, [g.long, 1, 1], WHITE, 0, g.pitch);
+      for (const g of s.gangways)
+        k.gangway.add(g.x, g.y, g.z, g.yaw, [g.long, 1, g.wide ?? 1], WHITE, 0, g.pitch);
       for (const g of s.fingers)
         k.finger.add(g.x, 0.02 * Math.sin(f.time * 0.7 + g.z), g.z, g.yaw, [g.long, 1, 1]);
       if (!near) continue;
@@ -673,11 +741,8 @@ export class WaterLifeRenderer {
         if (grow <= 0) continue;
         const pace = (c.kind === 'motor' ? 1.7 : c.kind === 'sail' ? 0.62 : 0.2) * (0.92 + 0.16 * c.own);
         const at = (m: number, p: { x: number; z: number }) => {
-          // (`m` metres back along its round, which bulges and narrows a little.)
-          const a = c.dir * ((f.tick * pace - m) / c.r) + (b / c.boats) * Math.PI * 2 + c.own * 6;
-          const r = c.r * (0.84 + 0.16 * Math.sin(a * 2 + c.own * 9));
-          p.x = c.x + Math.cos(a) * r;
-          p.z = c.z + Math.sin(a) * r;
+          // (`m` metres back along its round.)
+          onCourse(c, c.dir * ((f.tick * pace - m) / c.r) + (b / c.boats) * Math.PI * 2 + c.own * 6, p);
         };
         const p = { x: 0, z: 0 };
         const q = { x: 0, z: 0 };

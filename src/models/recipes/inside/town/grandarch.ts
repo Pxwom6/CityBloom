@@ -572,25 +572,114 @@ export const mugring = piece({
       },
       shiny,
     );
-    m.part(
-      'cocoa',
-      (t) => {
-        // A ring, and a bit where it dribbled.
-        for (let i = 0; i < 22; i++) {
-          const q = (k: number, r: number) =>
-            v(-0.08 + cos((k / 24) * TAU) * r, 0.704, -0.05 + sin((k / 24) * TAU) * r);
-          const w = 0.02 + ((i * 7) % 5) * 0.004;
-          facing(t, [q(i, 0.17 - w), q(i + 1, 0.17 - w), q(i + 1, 0.17 + w), q(i, 0.17 + w)], [0, 1, 0]);
-        }
-        facing(
-          t,
-          Array.from({ length: 8 }, (_, i) =>
-            v(0.14 + cos((i / 8) * TAU) * 0.022, 0.704, -0.16 + sin((i / 8) * TAU) * 0.022),
-          ),
-          [0, 1, 0],
-        );
+    const stain = () =>
+      m.part(
+        'cocoa',
+        (t) => {
+          // A ring, and a bit where it dribbled.
+          for (let i = 0; i < 22; i++) {
+            const q = (k: number, r: number) =>
+              v(-0.08 + cos((k / 24) * TAU) * r, 0.704, -0.05 + sin((k / 24) * TAU) * r);
+            const w = 0.02 + ((i * 7) % 5) * 0.004;
+            facing(t, [q(i, 0.17 - w), q(i + 1, 0.17 - w), q(i + 1, 0.17 + w), q(i, 0.17 + w)], [0, 1, 0]);
+          }
+          facing(
+            t,
+            Array.from({ length: 8 }, (_, i) =>
+              v(0.14 + cos((i / 8) * TAU) * 0.022, 0.704, -0.16 + sin((i / 8) * TAU) * 0.022),
+            ),
+            [0, 1, 0],
+          );
+        },
+        flat,
+      );
+    // Somebody has left a cloth out. In here. Of all places.
+    m.toy(
+      {
+        name: 'cloth',
+        kind: 'once',
+        secs: 9.6,
+        sound: 'squeak',
+        hush: 0.5,
+        then: [
+          ['squeak', 0.55, 3],
+          ['squeak', 0.95, 5],
+          ['alarm', 1.7],
+          ['siren', 2.6],
+          ['slide', 5.0],
+          ['thump', 5.75],
+          ['splash', 5.9, 5],
+          ['chime', 7.4],
+          ['cheer', 7.8],
+        ],
+        says: [
+          'NOOOO! Nineteen eighty-seven! …Quick. Make another one.',
+          'Good as old.',
+          'Nobody saw that. The new one’s better. It’s fresher.',
+          'It’s the ninth one, if you’re asking. Don’t ask.',
+        ],
       },
-      flat,
+      () => {
+        m.vanish([-0.08, 0.7, -0.05], stain, { after: 0.85, lasts: 6.4, flat: true });
+        const cloth = () =>
+          m.part(
+            'pool',
+            (t) => {
+              soft(t, -0.15, 0.13, 0, 0.035, -0.12, 0.12, 0.014);
+              soft(t, -0.08, 0.15, 0.03, 0.06, -0.09, 0.1, 0.014);
+            },
+            matt,
+          );
+        const home: V3 = [-0.38, 0.705, 0.2];
+        m.vanish(home, () => m.at({ at: home, deg: 24 }, cloth), { after: 0.2, lasts: 1.3, flat: true });
+        m.cue({ after: 0.2, lasts: 1.3 }, () =>
+          m.move({ k: 'show', at: home, flat: true }, () =>
+            m.move({ k: 'bob', way: [0.52, 0, -0.42], every: 0.43 }, () =>
+              m.at({ at: home, deg: 24 }, cloth),
+            ),
+          ),
+        );
+        m.cue({ after: 1.7, lasts: 3.6 }, () => m.lamp([0, 2.2, -0.4], 'tomato', 3.4, 7));
+        m.far(() => {
+          // The mug, from the top shelf, with great ceremony.
+          m.cue({ after: 4.9, lasts: 2.2 }, () =>
+            m.move({ k: 'show', at: [-0.08, 3.1, -0.05], flat: true }, () =>
+              m.move({ k: 'open', way: [0, -2.0, 0], time: 0.8 }, () =>
+                m.at({ at: [-0.08, 2.71, -0.05] }, () => {
+                  m.part(
+                    'verdigris',
+                    (t) => {
+                      lathe(
+                        t,
+                        [
+                          p(0, 0),
+                          p(0.17, 0),
+                          p(0.2, 0.03),
+                          p(0.22, 0.42),
+                          p(0.19, 0.42),
+                          p(0.17, 0.06),
+                          p(0, 0.06),
+                        ],
+                        18,
+                      );
+                      pipe(t, bend([0.2, 0.34, 0], [0.42, 0.22, 0], [0.19, 0.08, 0], 7), 0.032, 7);
+                    },
+                    shiny,
+                  );
+                  m.part('cocoa', (t) => drum(t, 0, 0, 0.3, 0.36, 0.185, 16, 0.01), shiny);
+                  m.part('ink', (t) => rod(t, v(0, 0.4, 0), v(0, 3.0, 0), 0.01, 4), { casts: false });
+                }),
+              ),
+            ),
+          );
+          for (let i = 0; i < 6; i++)
+            m.passes(
+              [cos(i * 1.047) * 0.45, -0.1, sin(i * 1.047) * 0.45],
+              () => m.part('cocoa', (t) => ball(t, -0.08, 0.8, -0.05, 0.04, 1, 6, 4), shiny),
+              { after: 5.75, lasts: 0.45, up: 0.3 },
+            );
+        });
+      },
     );
     m.part(
       'gold',

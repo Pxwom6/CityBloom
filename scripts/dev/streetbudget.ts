@@ -1,9 +1,11 @@
 /**
  * What friends down in the street cost the room's line (docs/plans/street-mates.md, "Network"): players who walk, drive
  * and stand about for an hour of a clock that is only numbers, through the page's own `Teller` and the room's own
- * `StreetDesk`. Usage: npx tsx scripts/dev/streetbudget.ts [minutes]
+ * `StreetDesk`; and the same of players who are in rooms (docs/plans/mates-inside.md).
+ * Usage: npx tsx scripts/dev/streetbudget.ts [minutes]
  */
-import { StreetDesk, type StreetNews, type StreetSample } from '../../relay/street';
+import { StreetDesk, type RoomToys, type StreetNews, type StreetSample } from '../../relay/street';
+import { RoomTeller } from '../../src/inside/roomTeller';
 import { Teller, type Watcher } from '../../src/street/mates/teller';
 import type { Pose } from '../../src/street/mates/track';
 
@@ -105,12 +107,82 @@ function run(down: number, above: number, apart: number) {
   };
 }
 
+/** Somebody in a room: across it, a sit-down, a dance, a look about, a jump now and then, and a toy every ten seconds. */
+class AtHome {
+  readonly p: Pose = { x: rnd() * 2, y: 0, z: rnd() * 2, heading: 0, speed: 0, doing: 'stand' };
+  readonly toys: RoomToys = [rnd() * 60_000, 0, 1].map(Math.round);
+  touched = false;
+  private left = 0;
+  private want = 0;
+  step(dt: number): void {
+    const { p } = this;
+    this.touched = rnd() < dt / 10;
+    if (this.touched) this.toys[1]!++;
+    if ((this.left -= dt) < 0) {
+      const r = rnd();
+      this.left = r < 0.6 ? 1 + rnd() * 1.5 : 3 + rnd() * 9;
+      this.want = r < 0.6 ? 2 + rnd() * 2 : 0;
+      p.doing = r < 0.6 ? 'walk' : r < 0.72 ? 'sit' : r < 0.8 ? 'dance' : r < 0.84 ? 'jump' : 'stand';
+      if (p.doing === 'jump') this.left = 0.6;
+      if (this.want) p.heading = Math.atan2(-p.z, -p.x) + (rnd() - 0.5) * 2;
+    }
+    p.speed += (this.want - p.speed) * (1 - Math.exp(-dt / 0.1));
+    if (!this.want && p.speed < 0.05) p.speed = 0;
+    p.x += Math.cos(p.heading) * p.speed * dt;
+    p.z += Math.sin(p.heading) * p.speed * dt;
+  }
+}
+
+/** `rooms`: how many are in each. */
+function indoors(rooms: number[]) {
+  let now = 1_000_000;
+  const said = { messages: 0, bytes: 0 };
+  const heard = { messages: 0, bytes: 0 };
+  const all = rooms.flatMap((n, room) => Array.from({ length: n }, () => ({ room, n, who: new AtHome() })));
+  const n = all.length;
+  const tellers = all.map((a) => new RoomTeller([0, a.room + 1, 0]));
+  const tell = (m: StreetNews) => {
+    heard.messages++;
+    heard.bytes += JSON.stringify(m).length;
+  };
+  const desk = new StreetDesk({ now: () => now }, () => all.map((_, k) => ({ id: k + 1, send: tell })));
+  const look = { cap: '#d8433b', car: null };
+  const dt = 1 / 30;
+  for (let t = 0; t < minutes * 60; t += dt) {
+    now += dt * 1000;
+    for (const [k, a] of all.entries()) {
+      a.who.step(dt);
+      const who = a.n > 1 ? 'here' : n > 1 ? 'elsewhere' : 'nobody';
+      if (a.who.touched && who === 'here') tellers[k]!.nudge();
+      const door = { x: a.room * 50, y: 0, z: 0, heading: 0 };
+      const m = tellers[k]!.next(a.who.p, door, look, who, a.who.touched ? a.who.toys : null, now);
+      if (!m) continue;
+      said.messages++;
+      said.bytes += JSON.stringify(m).length;
+      desk.message(k + 1, m);
+    }
+  }
+  const hours = minutes / 60;
+  const inside = said.messages / hours;
+  const anyway = (CLOCK + n * ANYWAY.below) * 3600;
+  return {
+    'in each room': rooms.join(', '),
+    'each, a second': (inside / 3600 / n).toFixed(2),
+    'in/h rooms': Math.round(inside),
+    'in/h with the rest': Math.round(inside + anyway),
+    'kB/h in': Math.round(said.bytes / 1000 / hours),
+    'kB/h to each': Math.round(heard.bytes / 1000 / hours / n),
+    'hours a day free': (DAY.messages / (inside + anyway)).toFixed(0),
+  };
+}
+
 console.table([
   ...[2, 4, 8].map((n) => run(n, 0, 20)),
   ...[2, 4, 8].map((n) => run(n, 0, 900)),
   run(1, 1, 20),
   run(2, 6, 20),
 ]);
+console.table([[1], [1, 1], [1, 1, 1, 1], [2], [4], [8], [2, 1, 1]].map(indoors));
 console.log(
   `All the same city’s time awake: ${(DAY.seconds / 3600).toFixed(1)} h a day free, whatever is said in it.`,
 );

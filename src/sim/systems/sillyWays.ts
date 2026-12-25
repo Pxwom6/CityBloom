@@ -1,7 +1,7 @@
 import { ROAD_TYPES } from '../../data/roads';
 import { GRID_CELL, GRID_RES, MAP_SIZE } from '../../data/world';
 import { DMath } from '../dmath';
-import type { Vec2 } from '../geom';
+import { pointRectDistance, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { BState, footprint } from '../world/buildings';
 import { civicDef, civicRect } from '../world/civic';
@@ -186,25 +186,46 @@ function paired(out: number[], end: Vec2): number[] {
   return [out[0]!, out[1]!, out[0]! + (d ? dx / d : 1), out[1]! + (d ? dz / d : 0)];
 }
 
-/** The nearest water wide enough for it to swim in, no farther than `most`; else null. */
+/**
+ * How far a floating duck's middle keeps from the edge of a bridge or a pier (m): it is 45 m long, and swims in a
+ * small ring. And how much farther than the nearest water it goes for that much room.
+ */
+const SWIM = { room: 30, farther: 400 };
+
+/** Is there nothing over the water here that would stick out of a duck? */
+function roomy(sim: Sim, p: Vec2): boolean {
+  for (const id of sim.net.segHash.queryPoint(p.x, p.z, SWIM.room))
+    if (sim.net.curve(id).project(p).d < SWIM.room + sim.net.halfWidth(id)) return false;
+  for (const id of sim.civHash.queryPoint(p.x, p.z, SWIM.room))
+    if (pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < SWIM.room) return false;
+  return true;
+}
+
+/**
+ * The nearest water wide enough for it to swim in, no farther than `most`; else null. Clear of bridges and piers
+ * where there is any such water about: it came up through the road, and floated there for months.
+ */
 export function nearestWater(sim: Sim, at: Vec2, most: number): Vec2 | null {
   const wd = sim.waterDist();
   let found = -1;
   let away = most;
+  let clear = -1;
+  let clearAway = most;
   for (let j = 2; j < GRID_RES - 2; j++)
     for (let i = 2; i < GRID_RES - 2; i++) {
       const k = j * GRID_RES + i;
       if (wd[k] !== 0) continue;
       const p = middle(k);
       const d = DMath.hypot(p.x - at.x, p.z - at.z);
-      if (d >= away) continue;
+      if (d >= clearAway) continue;
       let wet = true;
       for (let dj = -1; dj <= 1 && wet; dj++)
         for (let di = -1; di <= 1 && wet; di++) wet = wd[k + dj * GRID_RES + di] === 0;
       if (!wet) continue;
-      found = k;
-      away = d;
+      if (d < away) [found, away] = [k, d];
+      if (roomy(sim, p)) [clear, clearAway] = [k, d];
     }
+  if (clear >= 0 && clearAway <= away + SWIM.farther) return middle(clear);
   return found < 0 ? null : middle(found);
 }
 

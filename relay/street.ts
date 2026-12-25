@@ -23,8 +23,14 @@ import {
   type StreetGame,
 } from './streetGame';
 
-/** (`inside`: behind the door of a building there. New ones go at the end: they are sent as places in this.) */
-export const DOINGS = ['stand', 'walk', 'run', 'jump', 'wave', 'drive', 'inside'] as const;
+/**
+ * (`inside`: behind the door of a building there. What follows is only done in a room; `away`: their page isn't in front
+ * of them. New ones go at the end: they are sent as places in this.)
+ */
+export const DOINGS = [
+  ...(['stand', 'walk', 'run', 'jump', 'wave', 'drive', 'inside'] as const),
+  ...(['sit', 'lie', 'dance', 'away'] as const),
+] as const;
 export type Doing = (typeof DOINGS)[number];
 
 /**
@@ -32,6 +38,27 @@ export type Doing = (typeof DOINGS)[number];
  * a radian), how fast they go along it (cm/s), and what they are doing (a place in `DOINGS`).
  */
 export type StreetSample = [number, number, number, number, number, number, number];
+
+/**
+ * Where in a room (docs/plans/mates-inside.md), beside `inside`: a building that grew (0) or one of the city's own (1), its
+ * number, which of its doors; then as a sample has it, but in the room's own centimetres: x, y and z, the way they face,
+ * how fast they go, and what they are doing. Its time is the sample's.
+ */
+export type RoomSpot = [
+  kind: number,
+  id: number,
+  door: number,
+  x: number,
+  y: number,
+  z: number,
+  heading: number,
+  speed: number,
+  doing: number,
+];
+/** What has been set going in there: a thing's own number, how often it has been touched, and whether it is on. */
+export type RoomToys = number[];
+/** At most this many things in a word, and touches of one that are believed. */
+export const ROOM_TOYS = { most: 16, touches: 60_000 } as const;
 
 /**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
@@ -46,9 +73,24 @@ export interface StreetLook {
 /** The most numbers in a look, and how big one may be. */
 export const LOOK = { slots: 24, most: 99 } as const;
 
+/**
+ * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
+ * often they have waved; and from anywhere `c`, how often they have called the others over.
+ */
+export interface StreetPlace {
+  t: 'st';
+  s: StreetSample;
+  w?: StreetLook;
+  b?: number;
+  r?: RoomSpot;
+  y?: RoomToys;
+  h?: number;
+  c?: number;
+}
+
 export type StreetMsg =
   /** Down in the street, there. `w`: how they look, when it is news; `b`: how often they have sounded their horn. */
-  | { t: 'st'; s: StreetSample; w?: StreetLook; b?: number }
+  | StreetPlace
   /** Back up. */
   | { t: 'st'; up: true }
   /** A game: asked for, joined, left, won. */
@@ -56,7 +98,7 @@ export type StreetMsg =
 
 /** To the others' pages. */
 export type StreetNews =
-  | { t: 'st'; from: number; s: StreetSample; w?: StreetLook; b?: number }
+  | (StreetPlace & { from: number })
   | { t: 'st'; from: number; up: true }
   /** The game as it stands (null: there is none), and the room's clock, which its times are on. */
   | { t: 'sg'; game: StreetGame | null; now: number }
@@ -114,6 +156,34 @@ export function cleanSample(v: unknown): StreetSample | null {
   return out.every((n) => n !== null) ? (out as StreetSample) : null;
 }
 
+/** No room is wider or higher than this (m), and a home has no more doors. */
+const ROOM = { wide: 40, high: 20, doors: 999 };
+/** A place in a room, or null for anything that isn't one. */
+export function cleanRoom(v: unknown): RoomSpot | null {
+  if (!Array.isArray(v) || v.length !== 9) return null;
+  const out = [
+    ...[whole(v[0], 0, 1), whole(v[1], 0, 1e9), whole(v[2], 0, ROOM.doors)],
+    whole(v[3], -ROOM.wide * 100, ROOM.wide * 100),
+    whole(v[4], -ROOM.high * 100, ROOM.high * 100),
+    whole(v[5], -ROOM.wide * 100, ROOM.wide * 100),
+    ...[whole(v[6], -7000, 7000), whole(v[7], -1000, 1000), whole(v[8], 0, DOINGS.length - 1)],
+  ];
+  return out.every((n) => n !== null) ? (out as RoomSpot) : null;
+}
+
+/** What is going in a room: threes of small whole numbers, or null. */
+export function cleanToys(v: unknown): RoomToys | null {
+  if (!Array.isArray(v) || !v.length || v.length % 3 || v.length > ROOM_TOYS.most * 3) return null;
+  const most = [65_535, ROOM_TOYS.touches, 1];
+  return v.every((n, k) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= most[k % 3]!)
+    ? (v as RoomToys)
+    : null;
+}
+
+/** Which room it is, to hold against another's; null: none. */
+export const roomKey = (r: Readonly<RoomSpot> | undefined | null): string | null =>
+  r ? `${r[0]}/${r[1]}/${r[2]}` : null;
+
 /** How somebody looks: what can't be read is left at the plain one, never refused. */
 export function cleanLook(v: unknown): StreetLook {
   const o = (v && typeof v === 'object' ? v : {}) as { cap?: unknown; car?: unknown; l?: unknown };
@@ -136,12 +206,20 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     if (m.up === true) return { t: 'st', up: true };
     const s = cleanSample(m.s);
     if (!s) return none;
-    const b = m.b === undefined ? null : whole(m.b, 0, 1e6);
+    const times = (v: unknown) => (v === undefined ? null : whole(v, 0, 1e6));
+    const [b, c] = [times(m.b), times(m.c)];
+    // (What is said of a room counts only from somebody who is in one.)
+    const r = DOINGS[s[6]] === 'inside' ? cleanRoom(m.r) : null;
+    const [y, h] = [r && cleanToys(m.y), r && times(m.h)];
     return {
       t: 'st',
       s,
       ...(m.w !== undefined ? { w: cleanLook(m.w) } : {}),
       ...(b !== null ? { b } : {}),
+      ...(r ? { r } : {}),
+      ...(y ? { y } : {}),
+      ...(h !== null ? { h } : {}),
+      ...(c !== null ? { c } : {}),
     };
   }
   if (m.t !== 'sg') return none;
@@ -173,6 +251,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
   }
   return none;
 }
+const away = (r: RoomSpot) => DOINGS[r[8]] === 'away';
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
 /** Somebody the desk can tell things. */
@@ -189,6 +268,9 @@ export interface StreetEnv {
 interface Down {
   s: StreetSample;
   w?: StreetLook;
+  r?: RoomSpot;
+  /** How often they have called. */
+  c: number;
   x: number;
   y: number;
   z: number;
@@ -274,13 +356,23 @@ export class StreetDesk {
     }
     if (!me.all.take(now) || !this.room.take(now)) return;
     const w = m.w ?? me.down?.w;
-    me.down = { s: m.s, x: m.s[1] / 100, y: m.s[2] / 100, z: m.s[3] / 100, ...(w ? { w } : {}) };
+    const was = me.down;
+    const { r } = m;
+    const c = m.c ?? was?.c ?? 0;
+    me.down = {
+      ...{ s: m.s, x: m.s[1] / 100, y: m.s[2] / 100, z: m.s[3] / 100, c },
+      ...(w ? { w } : {}),
+      ...(r ? { r } : {}),
+    };
+    // In at a door, out of it, gone from their page and back, or a call: that is news to everybody.
+    const news =
+      roomKey(r) !== roomKey(was?.r) || (r && was?.r && away(r) !== away(was.r)) || (!!was && c !== was.c);
     for (const p of this.peers()) {
       if (p.id === from) continue;
       const to = this.of(p.id);
-      const wait = this.wait(me.down, to);
-      // (What they look like is never left out, nor that they have stopped.)
-      if (!m.w && m.s[5] !== 0 && now - (to.told.get(from) ?? -Infinity) < wait) continue;
+      const wait = news ? 0 : r ? this.within(r, to) : this.wait(me.down, to);
+      // (What they look like is never left out, nor that they have stopped in the street.)
+      if (!m.w && (r || m.s[5] !== 0) && now - (to.told.get(from) ?? -Infinity) < wait) continue;
       to.told.set(from, now);
       p.send({ ...m, from });
     }
@@ -297,6 +389,11 @@ export class StreetDesk {
     const reach = to.down ? 0 : to.eye!.far * 0.6;
     const d = Math.hypot(at.x - from.x, at.z - from.z) - reach;
     return d < l.near ? 0 : d < l.middle ? l.mid : l.far;
+  }
+
+  /** What they do in a room is for whoever is in it too, and for nobody else (who has heard which room it is). */
+  private within(r: RoomSpot, to: Known): number {
+    return roomKey(r) === roomKey(to.down?.r) ? 0 : Infinity;
   }
 
   /** A room that has passed on more than its share of the free plan's day asks for less. */
@@ -368,7 +465,12 @@ export class StreetDesk {
       if (p.id !== id) continue;
       for (const [from, k] of this.known)
         if (k.down && from !== id)
-          p.send({ t: 'st', from, s: k.down.s, ...(k.down.w ? { w: k.down.w } : {}) });
+          p.send({
+            ...{ t: 'st', from, s: k.down.s },
+            ...(k.down.w ? { w: k.down.w } : {}),
+            ...(k.down.r ? { r: k.down.r } : {}),
+            ...(k.down.c ? { c: k.down.c } : {}),
+          });
       if (this.game) p.send({ t: 'sg', game: this.game, now });
     }
   }

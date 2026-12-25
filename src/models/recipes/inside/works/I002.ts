@@ -80,10 +80,57 @@ export const ship = piece({
     hull: skin('tomato', 'Below the line'),
     side: skin('snow', 'Above it'),
     s: size('How big', 1, 0.6, 1.6, 0.05),
+    px: size('The sluice, along', -3.25, -6, 6, 0.05),
+    pz: size('The sluice, out', -4.05, -6, 6, 0.05),
+    w: size('The room’s width', 10.6, 4, 14, 0.1),
+    d: size('Its depth', 6.6, 3, 10, 0.1),
+    x: size('Where she stands in it, along', 0.15, -5, 5, 0.05),
+    z: size('And back', 1.45, -5, 5, 0.05),
   },
   build(o, m) {
     const k = o.s;
-    m.at({ scale: k }, () => hullOf(m, o.hull, o.side));
+    m.at({ at: [o.px, 0, o.pz] }, () => {
+      m.part(
+        'teal',
+        (t) => {
+          drum(t, 0, 0, 0, 0.08, 0.26, 14, 0.02);
+          pipe(t, [v(0, 0.05, 0), v(0, 0.72, 0), v(0, 0.86, -0.08), v(0, 0.88, -0.3)], 0.12, 10);
+          pipe(t, [v(0, 0.88, -0.28), v(0, 0.88, -0.36)], 0.17, 12);
+        },
+        shiny,
+      );
+      m.solidRound(0, 0, 0.28, 1);
+    });
+    m.toy(
+      {
+        name: 'launch',
+        kind: 'once',
+        secs: 11,
+        sound: 'bell',
+        then: [
+          ['water', 0.7],
+          ['bubbles', 1.6],
+          ['quack', 3.4],
+          ['toot', 4.6],
+          ['quack', 6.2, 4],
+          ['glug', 9.2],
+        ],
+        says: [
+          'She floats! …Has anybody got a towel?',
+          'If she can’t get out to the sea, the sea can come in.',
+          'Mind your sandwiches. Too late.',
+          'Rub her side and she rings. Ding.',
+          'She’s called after whoever asks.',
+          'Four coats. One of them was somebody’s.',
+        ],
+      },
+      () => {
+        m.at({ scale: k }, () => hullOf(m, o.hull, o.side));
+        m.at({ at: [o.px, 0, o.pz] }, () =>
+          sluice(m, { w: o.w, d: o.d, x: -o.x - o.px, z: -o.z - o.pz, y: 0.52 }),
+        );
+      },
+    );
     m.solid(-3.05 * k, 2.0 * k, -1.12 * k, 1.12 * k, 2.2);
     m.solid(2.0 * k, 3.0 * k, -0.6 * k, 0.6 * k, 2.2);
     m.place([-1.9 * k, 0, -1.2 * k - 0.45], 'work', 'work', 180);
@@ -91,21 +138,132 @@ export const ship = piece({
   },
 });
 
+/** The sluice, and what comes in when it is opened: `o` the room as it lies from here, `y` deep. */
+function sluice(m: RoomMaker, o: { w: number; d: number; x: number; z: number; y: number }): void {
+  m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0.98, 0], rate: 0.8 }, () =>
+    m.part(
+      'tomato',
+      (t) => {
+        loop(t, 0, 1.0, 0, 0.19, 0.03, 18, 6);
+      },
+      shiny,
+    ),
+  );
+  m.part('gold', (t) => rod(t, v(0, 0.84, 0), v(0, 1.0, 0), 0.03, 6), shiny);
+  m.far(() => {
+    const [W, D] = [o.w / 2, o.d / 2];
+    m.cue({ after: 0.5, lasts: TIDE }, () => {
+      m.move({ k: 'show', at: [0, 0, 0], flat: true }, () => {
+        m.move({ k: 'bob', way: [0, o.y, 0], every: TIDE }, () => {
+          m.part(
+            'pool',
+            (t) =>
+              facing(
+                t,
+                [
+                  v(o.x - W, 0.02, o.z - D),
+                  v(o.x + W, 0.02, o.z - D),
+                  v(o.x + W, 0.02, o.z + D),
+                  v(o.x - W, 0.02, o.z + D),
+                ],
+                [0, 1, 0],
+              ),
+            { clear: true, gloss: 1, glow: 0.5, casts: false },
+          );
+          // Ripples, and who comes in on them.
+          for (let i = 0; i < 7; i++)
+            m.move({ k: 'bob', way: [0.5, 0, 0.2], every: 2.4 + 0.3 * i, phase: i / 7 }, () =>
+              m.part(
+                'ice',
+                (t) => {
+                  const [x, z] = [
+                    o.x - W + 0.9 + (i * (2 * W - 2.4)) / 6,
+                    o.z - D * 0.72 + ((i * 3) % 5) * D * 0.24,
+                  ];
+                  const q = Array.from({ length: 12 }, (_, k) =>
+                    v(x + cos(k * 0.5236) * 0.42, 0.035, z + sin(k * 0.5236) * 0.09),
+                  );
+                  facing(t, q, [0, 1, 0]);
+                },
+                { ...flat, glow: 0.3 },
+              ),
+            );
+          for (const [x, z, s, deg] of [
+            [-1.9, -2.3, 1.7, 40],
+            [-1.1, -2.0, 1.1, 48],
+            [-0.55, -1.8, 0.9, 35],
+            [2.2, -2.4, 1.3, -60],
+          ] as const)
+            m.move({ k: 'bob', way: [-0.9, 0.05, 0.25], every: 6.4 }, () =>
+              m.move({ k: 'swing', axis: [0, 0, 1], at: [o.x + x, 0.1, o.z + z], by: 0.12, every: 1.1 }, () =>
+                m.at({ at: [o.x + x, 0.0, o.z + z], deg, scale: s }, () => {
+                  m.part(
+                    'sunflower',
+                    (t) => {
+                      ball(t, 0, 0.09, 0.02, 0.125, 0.75, 11, 6);
+                      ball(t, 0, 0.235, -0.05, 0.082, 0.95, 10, 6);
+                      lathe(t, [p(0, 0.08), p(0.04, 0.11), p(0, 0.22)], 6, 0, 0.13);
+                    },
+                    shiny,
+                  );
+                  m.part('marigold', (t) => ball(t, 0, 0.222, -0.135, 0.036, 0.45, 8, 4), shiny);
+                  m.part(
+                    'ink',
+                    (t) => {
+                      for (const q of [-1, 1]) ball(t, q * 0.04, 0.262, -0.115, 0.013, 1.2, 5, 3);
+                    },
+                    shiny,
+                  );
+                }),
+              ),
+            );
+          // Somebody's lunch box, gone to sea with a mouse and a sock for a sail.
+          m.move({ k: 'bob', way: [1.5, 0.04, -0.3], every: 7.5 }, () =>
+            m.at({ at: [o.x + 0.4, 0, o.z - 1.3], deg: 70, scale: 1.3 }, () => {
+              m.part(
+                'lagoon',
+                (t) => {
+                  bx(t, 0, -0.03, 0, 0.34, 0.16, 0.5, 0.03);
+                },
+                shiny,
+              );
+              m.part('oak', (t) => rod(t, v(0, 0.1, 0.02), v(0, 0.72, 0.02), 0.015, 5));
+              m.part('snow', (t) => facing2(t, [v(0, 0.7, 0.02), v(0, 0.3, 0.02), v(0.02, 0.32, 0.34)]));
+              m.part('tomato', (t) =>
+                facing2(
+                  t,
+                  [v(0, 0.46, 0.02), v(0, 0.38, 0.02), v(0.02, 0.36, 0.26), v(0.015, 0.42, 0.2)].slice(0, 3),
+                ),
+              );
+              m.part('mist', (t) => {
+                egg(t, 0, 0.2, -0.12, 0.08, 0.1, 0.08, 9, 5);
+                ball(t, 0, 0.33, -0.14, 0.065, 0.95, 9, 5);
+                for (const q of [-1, 1]) ball(t, q * 0.055, 0.39, -0.13, 0.042, 1, 7, 4);
+              });
+              m.part(
+                'ink',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, q * 0.026, 0.345, -0.2, 0.01, 1.2, 5, 3);
+                },
+                shiny,
+              );
+            }),
+          );
+        });
+      });
+    });
+  });
+}
+
+/** How long the tide takes, in and out; everything that floats goes with it. */
+const TIDE = 9.5;
+const afloat = (m: RoomMaker, y: number, make: () => void): void =>
+  m.cue({ after: 0.5, lasts: TIDE }, () => m.move({ k: 'bob', way: [0, y, 0], every: TIDE }, make));
+
 function hullOf(m: RoomMaker, hull: string, side: string): void {
   const up = 0.34;
-  m.toy(
-    {
-      name: 'boat',
-      kind: 'once',
-      secs: 2.6,
-      sound: 'bell',
-      says: [
-        'Rub her side and she rings. Ding.',
-        'She’s called after whoever asks.',
-        'Four coats. One of them was somebody’s.',
-      ],
-    },
-    () => {
+  {
+    const hers = () =>
       m.at({ at: [0, up, 0] }, () => {
         // Plank by plank; a few by the stern aren't on yet.
         const colours = ['navy', side, side, hull, hull] as const;
@@ -229,11 +387,16 @@ function hullOf(m: RoomMaker, hull: string, side: string): void {
           },
           shiny,
         );
+        fittings();
+        // (He goes where she goes.)
+        m.at({ at: [1.82, 1.49, -0.08], deg: 16, scale: 0.7576 }, () => captain.build({}, m));
       });
-    },
-  );
+    afloat(m, 0.36, () =>
+      m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.6, 0], by: 0.035, every: TIDE / 4 }, hers),
+    );
+  }
   // Two portholes; the anchor; and a face, because she had a place for one.
-  m.at({ at: [0, up, 0] }, () => {
+  function fittings(): void {
     for (const x of [0.55, 1.35]) {
       const z = x < 1 ? -1.13 : -1.02;
       m.part('gold', (t) => loop(t, x, 1.18, z, 0.17, 0.035, 16, 5), shiny);
@@ -244,8 +407,8 @@ function hullOf(m: RoomMaker, hull: string, side: string): void {
       m.part('ink', (t) => ball(t, 0.04, -0.01, -0.035, 0.05, 1.2, 8, 4), shiny);
       smile(m, 0.2, -0.24, 0.02, 0.26, 0.018);
     });
-    m.lamp([-0.75, 2.0, -0.95], 'bulb', 0.7, 3.2);
-  });
+  }
+  m.lamp([-0.75, 2.0 + up, -0.95], 'bulb', 0.7, 3.2);
   // The blocks she sits on.
   m.part(
     'oak',
@@ -663,8 +826,7 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 'right', along: 0, w: 1.6, h: 1.4, up: 1.1 },
   ],
   pieces: [
-    { p: 'in_i002_ship', at: [0.15, 0, 1.45], deg: 4, o: { s: 1.32 } },
-    { p: 'in_i002_captain', at: [2.55, 2.42, 1.35], deg: 20 },
+    { p: 'in_i002_ship', at: [0.15, 0, 1.45], o: { s: 1.32 } },
     { p: 'in_i002_bottle', at: [4.75, 0, 0.3], o: { drop: 1.7 } },
     { p: 'in_i002_plan', at: [-4.1, 0, -1.25], deg: -28 },
     { p: 'in_i002_glue', at: [3.35, 0, -1.75] },

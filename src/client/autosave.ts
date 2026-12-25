@@ -24,6 +24,8 @@ import type { SaveMeta } from '../sim/save';
 import type { SlotInfo } from './saves';
 
 export const AUTO = 'auto';
+/** The weekly challenge's own autosave, written over by the next week's. */
+export const CHALLENGE = 'challenge';
 const ASIDE = 'auto-';
 const ROOM = 'room';
 /** After a city's name: where the one not as far on goes, when the same city is set aside already. */
@@ -53,6 +55,9 @@ const named = (id: unknown): string | null =>
 
 /** Is this slot one the game keeps by itself (the player's own saves are the others)? */
 export const isAutosave = (slot: string): boolean => slot === AUTO || slot.startsWith(ASIDE);
+
+/** Does the game write there without asking? Then it's never the place for a save by hand, which would go. */
+export const gamesOwn = (slot: string): boolean => slot === CHALLENGE || isAutosave(slot);
 
 /** A city founded on this page. */
 export const newCity = (tick = 0): PageCity => ({ id: newId(), start: tick, opened: null, wrote: null });

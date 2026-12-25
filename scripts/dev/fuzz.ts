@@ -59,6 +59,8 @@ import { stateParts } from '../../src/sim/sync';
 import { landingsOf } from './fuzzHelp';
 import { roadsidePose } from '../../src/sim/world/civic';
 import { TOWNS } from './fuzzTowns';
+import { COASTER_LOOK_IDS, PARK_KINDS } from '../../src/data/park';
+import { landKey, lineOf, snapTo, type ParkThing, type Turn } from '../../src/sim/park/plan';
 
 /** One step of a trial. */
 export type Op =
@@ -194,7 +196,7 @@ export function checkLinks(sim: Sim): void {
   if (w) {
     for (const u of w.units.values()) {
       if (!s.civics.has(u.base)) bad(`unit ${u.id} has no base ${u.base}`);
-      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away))
+      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id)))
         bad(`unit ${u.id} away with a force gone: ${u.away}`);
       if (!(u.hp > 0 && u.hp <= 1)) bad(`unit ${u.id} hp ${u.hp}`);
     }
@@ -215,7 +217,9 @@ export function checkLinks(sim: Sim): void {
     if (r && !(r.forces >= 0 && r.defences >= 0 && Number.isFinite(r.relation)))
       bad(`${n.name}: forces ${r.forces}, defences ${r.defences}, relation ${r.relation}`);
   }
-  for (const d of s.region.deals) if (!(d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
+  // (A friend's deal may bring nothing for a while: `RegionContract`.)
+  for (const d of s.region.deals)
+    if (!(d.remote ? d.amount >= 0 : d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
 }
 
 /** No number in the state is NaN or infinite (a save would write null, and the city would open broken). */
@@ -255,6 +259,17 @@ function differing(a: Sim, b: Sim): string {
 const canon = (sim: Sim): string => {
   sim.syncRngState();
   return stateToCanonicalJson(sim.state);
+};
+
+/**
+ * The city but for who is out driving: when the road under an engine or a lorry goes it looks for another way at once,
+ * or turns for home (`driveOnAsBuilt`), and an undo that brings the road back leaves it to that.
+ */
+const parked = (json: string): string => {
+  const s = JSON.parse(json) as { vehicles?: unknown; civics: { $m: [number, { out?: number }][] } };
+  delete s.vehicles;
+  for (const [, c] of s.civics.$m) delete c.out;
+  return JSON.stringify(s);
 };
 
 /** Where two canonical states first differ. */
@@ -371,6 +386,13 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'setPaint',
   'setDress',
   'paintBeach',
+  'buildPark',
+  'placeRide',
+  'moveRide',
+  'removeRide',
+  'paintPark',
+  'paintPath',
+  'setCoaster',
   'buildRoad',
   'setOneWay',
   'setTram',
@@ -509,12 +531,13 @@ function step(p: Player, op: Op): CommandResult | null {
       settled(p);
       const x1 = canon(sim);
       if (x0 === x1) return r;
+      const roads = op.cmd.type !== 'moveBuilding' && op.cmd.type !== 'placeBuilding';
       const say = (dir: 'undo' | 'redo', want: string) => {
         const u = dispatch(p, { type: dir }, by);
         if (!u.ok) throw new Fault('undo', `${dir} of ${op.cmd.type} at once was refused: ${u.reason}`);
         settled(p);
         const now = canon(sim);
-        if (now !== want)
+        if (now !== want && !(roads && parked(now) === parked(want)))
           throw new Fault('undo', `${dir} of ${op.cmd.type} left another city: ${firstDiff(want, now)}`);
       };
       say('undo', x0);
@@ -675,6 +698,20 @@ function brush(r: Rng, sim: Sim, lo: number, hi: number) {
   }
   return { points, radius: at(r, lo, hi) };
 }
+
+/** Something in the theme park, and a place on its grid (now and then off it). */
+const someRide = (r: Rng, sim: Sim): ParkThing | null => {
+  const list = [...(sim.state.park?.things.values() ?? [])];
+  return list.length && !r.chance(0.04) ? r.pick(list) : null;
+};
+const snapped = (
+  kind: ParkThing['kind'],
+  at: { u: number; v: number; turn: Turn },
+  t?: ParkThing,
+): { u: number; v: number } => {
+  const p = snapTo({ kind, turn: at.turn, w: t?.w, d: t?.d }, at.u, at.v);
+  return { u: p.x, v: p.z };
+};
 
 function pose(r: Rng, sim: Sim, def: string) {
   const d = CIVIC.get(def)!;
@@ -999,6 +1036,8 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         update: {
+          endDeals: true as const,
+          ...(r.chance(0.1) ? { fresh: true as const } : {}),
           cities: cities as never,
           contracts:
             friends.length && bool()
@@ -1401,6 +1440,51 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     }
     case 'setClub':
       return { type, size: r.pick(FESTIVAL_SIZES) };
+    // The theme park: a gate by a road, and things about its field, some of them on top of one another.
+    case 'buildPark': {
+      const p = somewhere(r, sim);
+      return { type, x: at(r, p.x - 20, p.x + 20), z: at(r, p.z - 20, p.z + 20) };
+    }
+    case 'placeRide': {
+      const spotIn = { u: 2 * r.int(60) - 60, v: 2 * r.int(60), turn: r.int(4) as Turn };
+      if (r.chance(0.2))
+        return {
+          type,
+          kind: 'coaster',
+          ...spotIn,
+          coaster: { ready: r.pick(COASTER_LOOK_IDS), called: [r.int(12), r.int(12)] },
+        };
+      const kind = r.pick(PARK_KINDS);
+      return { type, kind, ...spotIn, ...snapped(kind, spotIn) };
+    }
+    case 'moveRide': {
+      const t = someRide(r, sim);
+      const spotIn = { u: 2 * r.int(60) - 60, v: 2 * r.int(60), turn: r.int(4) as Turn };
+      return { type, id: t?.id ?? r.int(50), ...spotIn, ...(t ? snapped(t.kind, spotIn, t) : {}) };
+    }
+    case 'removeRide':
+      return { type, id: someRide(r, sim)?.id ?? r.int(50) };
+    case 'paintPark': {
+      const [i, j] = [r.int(14) - 7, r.int(10)];
+      const squares = [0, 1, 2, 3].map((n) => landKey(i + (n % 2), j + (n >> 1)));
+      return { type, on: r.chance(0.7), squares, ...stroke() };
+    }
+    case 'paintPath': {
+      const from = { x: 4 * r.int(24) - 48, z: 4 * r.int(20) };
+      const to = { x: at(r, from.x - 40, from.x + 40), z: Math.max(0, at(r, from.z - 40, from.z + 40)) };
+      return { type, on: r.chance(0.75), squares: lineOf([from, to]), ...stroke() };
+    }
+    case 'setPark':
+      return { type, price: r.int(41), ...(r.chance(0.3) ? { open: r.chance(0.6) } : {}) };
+    case 'setCoaster': {
+      const t = [...(s.park?.things.values() ?? [])].find((x) => x.kind === 'coaster');
+      return {
+        type,
+        id: t?.id ?? r.int(50),
+        rev: r.chance(0.8) ? (t?.rev ?? 0) : r.int(4),
+        ...(r.chance(0.5) ? { ready: r.pick(COASTER_LOOK_IDS) } : { look: r.pick(COASTER_LOOK_IDS) }),
+      };
+    }
     case 'paintBeach': {
       const wd = sim.waterDist();
       const shore: number[] = [];

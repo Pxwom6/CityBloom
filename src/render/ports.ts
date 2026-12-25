@@ -12,12 +12,15 @@ import {
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
+import { MAP_SIZE } from '../data/world';
+import type { CivicData } from '../sim/protocol';
+import { berthOn } from '../sim/world/civic';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
 import type { Ship } from './ferryRun';
-import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, type Placed } from './portTracks';
+import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, shipCourse, type Placed } from './portTracks';
 
 /**
  * Planes and ships (M23). Each airport has planes landing, standing at a gate and taking off again,
@@ -78,6 +81,13 @@ function mesh(d: ModelData, name: string): InstancedMesh {
   return m;
 }
 
+interface Course {
+  key: string;
+  berth: { x: number; z: number } | null;
+  bend: number;
+  reach: number;
+}
+
 export class PortRenderer {
   readonly group = new Group();
   private planes = mesh(planeModel(), 'planes');
@@ -90,8 +100,8 @@ export class PortRenderer {
   private tilt = new Quaternion();
   private across = new Vector3(0, 0, 1);
   private at: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
-  /** How wide each seaport's ships swing in and out, and the water it was worked out for. */
-  private bends = new Map<number, { key: string; berth: { x: number; z: number } | null; bend: number }>();
+  /** How each seaport's ships come and go, and the water it was worked out for. */
+  private courses = new Map<number, Course>();
   /** Drawn last frame (tests and stats), with their positions. */
   counts = { planes: 0, ships: 0 };
   readonly shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[] = [];
@@ -121,44 +131,26 @@ export class PortRenderer {
     mesh.setMatrixAt(i, this.m.compose(this.p, this.q, this.s));
   }
 
-  /**
-   * A seaport's berth, the first deep water out from the back of the quay (as the sim finds it), and how
-   * wide a ship can swing round to it and stay in the water. Worked out when the ground changes.
-   */
-  private berth(
-    id: number,
-    yaw: number,
-    depth: number,
-    at: (lx: number, lz: number) => { x: number; z: number },
-  ): { berth: { x: number; z: number } | null; bend: number } {
+  /** A seaport's berth, where the sim says it is, and a ship's way to it. Worked out when the ground changes. */
+  private course(c: CivicData, yaw: number): Course {
     const w = this.world;
-    const key = `${w.terrainVersion}/${yaw}/${at(0, 0).x}/${at(0, 0).z}`;
-    const was = this.bends.get(id);
+    const key = `${w.terrainVersion}/${yaw}/${c.x}/${c.z}`;
+    const was = this.courses.get(c.id);
     if (was?.key === key) return was;
-    let berth: { x: number; z: number } | null = null;
-    let from = 0;
-    for (let d = 20; d <= 70 && !berth; d += 10) {
-      const p = at(0, depth / 2 + d);
-      if (w.heightAt(p.x, p.z) <= -6) berth = p;
-      from = depth / 2 + d;
-    }
-    // The widest swing that keeps to the water both ways; in a narrow inlet, the tightest.
-    let bend = 40;
-    const o: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
-    for (const r of berth ? [130, 100, 70, 50] : []) {
-      let wet = true;
-      for (let t = 0; t < SHIP_ROUND && wet; t += 20)
-        if (shipAt(t, r, o) && o.z < 450) {
-          const p = at(o.x, from + o.z);
-          wet = w.heightAt(p.x, p.z) <= -3;
-        }
-      if (wet) {
-        bend = r;
-        break;
-      }
-    }
-    const now = { key, berth, bend };
-    this.bends.set(id, now);
+    const berth = berthOn((x, z) => w.heightAt(x, z), c);
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const within = (v: number) => v >= 0 && v <= MAP_SIZE;
+    const now: Course = {
+      key,
+      berth,
+      ...shipCourse((lx, lz) => {
+        if (!berth) return 0;
+        const x = berth.x + lx * cos + lz * sin;
+        const z = berth.z - lx * sin + lz * cos;
+        return within(x) && within(z) ? w.heightAt(x, z) : null;
+      }),
+    };
+    this.courses.set(c.id, now);
     return now;
   }
 
@@ -194,12 +186,12 @@ export class PortRenderer {
         }
       }
       if (def.seaport && loads > 0) {
-        const { berth, bend } = this.berth(c.id, yaw, def.d, at);
+        const { berth, bend, reach } = this.course(c, yaw);
         if (!berth) continue;
         const ships = Math.min(2, Math.ceil(loads / 240));
         for (let k = 0; k < ships && ns < MAX; k++) {
           const t = (((tick + (k * SHIP_ROUND) / 2) % SHIP_ROUND) + SHIP_ROUND) % SHIP_ROUND;
-          if (!shipAt(t, bend, o)) continue;
+          if (!shipAt(t, bend, o, reach)) continue;
           // (The water is behind the quay: its z runs on out from the berth.)
           const x = berth.x + o.x * cos + o.z * sin;
           const z = berth.z - o.x * sin + o.z * cos;

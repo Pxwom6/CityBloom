@@ -41,6 +41,9 @@ export const REGIONAL_RAIL_CURVE = 60;
 
 const CHUNK = 512;
 
+/** How far a bridge's piers keep from a road that passes under it, metres (from their middle: they are 2.2 m thick). */
+const PIER_CLEAR = 1.5;
+
 interface Element {
   chunk: number;
   geo: GeoChunk;
@@ -173,7 +176,24 @@ ${GRADE_GLSL}`,
       // A node's degree changes the trims of all its segments.
       for (const sid of this.world.net.segmentsAt(id)) this.dirtySegs.add(sid);
     }
+    // A bridge over a road that has just been built, or widened, keeps its piers off it.
+    for (const id of c.segments)
+      if (st.segments.has(id))
+        for (const over of this.world.net.segHash.query(this.world.net.segmentInfluenceBox(id)))
+          if (over !== id && this.world.deck(over)) this.dirtySegs.add(over);
     this.flush();
+  }
+
+  /** Does a road run at (x, z) under the bridge `id`, whose underside is at `top` there? */
+  private passesUnder(id: number, x: number, z: number, top: number): boolean {
+    const net = this.world.net;
+    const { a, b } = net.segment(id);
+    return net.segHash.queryPoint(x, z, PIER_CLEAR).some((sid) => {
+      const s = net.segment(sid);
+      if (sid === id || s.a === a || s.a === b || s.b === a || s.b === b) return false;
+      const hit = net.curve(sid).project({ x, z });
+      return hit.d < net.halfWidth(sid) + PIER_CLEAR && this.world.roadHeight(sid, hit.s, x, z) < top - 3;
+    });
   }
 
   /** Each road's lengths under the junctions at its two ends (m), as last drawn. */
@@ -362,7 +382,10 @@ ${GRADE_GLSL}`,
         lean,
         through: [ends[0] !== undefined, ends[1] !== undefined],
       });
-      if (deckFn) buildBridgeStructure(buf, curve, style, this.ground, deckFn, lean);
+      if (deckFn)
+        buildBridgeStructure(buf, curve, style, this.ground, deckFn, lean, (x, z, top) =>
+          this.passesUnder(id, x, z, top),
+        );
       if (seg.tram && ROAD_TYPES[seg.type].tram)
         buildTramTrack(buf, curve, style, ta, curve.length - tb, this.ground, tramOffset(seg.type), {
           deck: deckFn,

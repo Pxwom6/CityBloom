@@ -36,8 +36,14 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
   },
   greenGrid: (sim) => {
     if (sim.state.totals.population < 2_000 || sim.state.utilityStats.power.unserved > 0) return false;
-    const plants = [...sim.state.civics.values()].filter((c) => civicDef(c).output?.power);
-    return plants.length > 0 && plants.every((c) => c.def === 'wind' || c.def === 'solar');
+    // (The big project's tower stands in the sun too, and one still being built gives nothing yet; a challenge
+    // from before City Life goes by the rule its runs were played to.)
+    const old = !!lifeForbids(sim);
+    const clean = (def: string) => def === 'wind' || def === 'solar' || (def === 'helioarray' && !old);
+    const plants = [...sim.state.civics.values()].filter(
+      (c) => civicDef(c).output?.power && (old || !c.build),
+    );
+    return plants.length > 0 && plants.every((c) => clean(c.def));
   },
   scholars: (sim) => {
     if (sim.state.totals.population < 5_000) return false;
@@ -53,7 +59,11 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
   comeback: (sim) =>
     sim.state.progress.recoverTo > 0 && sim.state.totals.population > sim.state.progress.recoverTo,
   touristTrap: (sim) => sim.state.tourism.visitors >= 1_000,
-  skyline: (sim) => [...sim.state.civics.values()].filter((c) => !!civicDef(c).tourism?.draw).length >= 3,
+  // (A big project is a landmark once it is finished; a challenge from before City Life counted its groundworks.)
+  skyline: (sim) =>
+    [...sim.state.civics.values()].filter(
+      (c) => !!civicDef(c).tourism?.draw && (!c.build || !!lifeForbids(sim)),
+    ).length >= 3,
   nestEgg: (sim) => sim.state.treasury >= 500_000,
   metropolis: (sim) => sim.state.progress.peak >= 100_000,
   // The dome stopped an atom bomb (M40).

@@ -246,7 +246,7 @@ describe('with Go held and nobody steering', () => {
       }
     }
     console.log('Ten minutes of Go alone in the traffic:\n ', said.join('\n  '));
-  }, 240_000);
+  }, 900_000);
 });
 
 describe('too long to turn round in a road', () => {

@@ -6,9 +6,11 @@ import {
   MAX_LOANS,
   TAX_MAX,
   annuity,
+  departmentCost,
   ledgerLabel,
   type Dept,
 } from '../data/economy';
+import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
@@ -204,12 +206,7 @@ export function BudgetPanel() {
           <BigCityNote factor={b.bigCity} />
           {DEPTS.filter((d) => !d.war || !!game.world.stats.war).map((d) => {
             const v = b.funding[d.id] ?? 100;
-            // Defence (M34) covers the military buildings and the units' upkeep.
-            const cost =
-              d.id === 'roads'
-                ? (b.projection.roadUpkeep ?? 0)
-                : (b.projection[`upkeep:${d.id}`] ?? 0) +
-                  (d.id === 'defence' ? (b.projection.forces ?? 0) : 0);
+            const cost = departmentCost(b.projection, d.id);
             return (
               <div key={d.id} class="slider-row" title={d.effect}>
                 <span class="name">{d.name}</span>
@@ -264,7 +261,7 @@ export function BudgetPanel() {
           <h3>Borrow</h3>
           <div class="loan-options">
             {LOAN_OPTIONS.map((o) => {
-              const locked = !game.world.stats.unlockAll && game.world.stats.peak < o.unlockPopulation;
+              const locked = !isOpen(game.world, o.unlockPopulation);
               // The terms before borrowing (P24): what it costs a month, and in all.
               const payment = Math.round(annuity(o.amount, o.annualRate, o.months));
               return (
@@ -275,7 +272,7 @@ export function BudgetPanel() {
                   disabled={locked || b.loans.length >= MAX_LOANS || order.busy}
                   title={
                     locked
-                      ? `Needs ${o.unlockPopulation.toLocaleString('en-US')} residents`
+                      ? `Needs ${opensAt(game.world, o.unlockPopulation).toLocaleString('en-US')} residents`
                       : `${(o.annualRate * 100).toFixed(1)}% a year over ${o.months} months: ${formatMoney(payment)} a month, ${formatMoney(payment * o.months)} in all`
                   }
                   onClick={() =>

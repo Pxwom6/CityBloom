@@ -88,6 +88,101 @@ export const scale = piece({
       },
       satin,
     );
+    // The frog. She does it in the right order, which is more than anybody else here can.
+    const HOP = 0.42;
+    const frog = () => {
+      m.part(
+        'meadow',
+        (t) => {
+          ball(t, 0, 0.13, 0.04, 0.17, 0.72, 12, 7);
+          ball(t, 0, 0.23, -0.09, 0.13, 0.75, 11, 6);
+          for (const s of SIDES) {
+            ball(t, s * 0.075, 0.33, -0.1, 0.055, 1, 8, 5);
+            ball(t, s * 0.15, 0.08, 0.1, 0.09, 0.8, 8, 5);
+            ball(t, s * 0.15, 0.03, -0.1, 0.05, 0.5, 7, 3);
+          }
+        },
+        { gloss: 0.7 },
+      );
+      m.part(
+        'snow',
+        (t) => {
+          for (const s of SIDES) ball(t, s * 0.078, 0.34, -0.138, 0.032, 1, 7, 4);
+        },
+        shiny,
+      );
+      m.part(
+        'ink',
+        (t) => {
+          for (const s of SIDES) ball(t, s * 0.078, 0.342, -0.162, 0.016, 1.1, 6, 3);
+          pipe(t, bend([-0.08, 0.225, -0.2], [0, 0.19, -0.232], [0.08, 0.225, -0.2], 4), 0.009, 4);
+        },
+        shiny,
+      );
+      m.part('tomato', (t) => ball(t, 0, 0.12, -0.13, 0.03, 1, 6, 4), shiny);
+    };
+    const home = v(x(0) + 0.72, 0, -0.35);
+    m.toy(
+      {
+        name: 'frog',
+        kind: 'once',
+        secs: 0.3 + (n + 2) * HOP + 0.8,
+        sound: 'boing',
+        then: [
+          ...SCALE.slice(0, n - 1).map((q, i): ['musicbox', number, number] => [
+            'musicbox',
+            0.3 + (i + 1) * HOP,
+            q,
+          ]),
+          ['quack', 0.3 + n * HOP],
+          ['splash', 0.3 + (n + 2) * HOP, 3],
+        ],
+        says: [
+          'Do, re, mi, fa, so, la, ti, quack.',
+          'Grade eight. Eight bars, eight hops.',
+          'She takes requests. They’re all this one.',
+        ],
+      },
+      () => {
+        m.vanish(home, () => m.at({ at: home, deg: -90, scale: 1.35 }, frog), {
+          after: 0.28,
+          lasts: (n + 2) * HOP + 0.02,
+          flat: true,
+        });
+        m.far(() => {
+          const stops = [home, ...Array.from({ length: n }, (_, i) => v(x(i), top(i), -0.35))];
+          for (let i = 0; i < n; i++) {
+            const [a, b] = [stops[i]!, stops[i + 1]!];
+            m.passes([b[0] - a[0], b[1] - a[1], 0], () => m.at({ at: a, deg: -90, scale: 1.35 }, frog), {
+              after: 0.3 + i * HOP,
+              lasts: HOP,
+              up: 0.5,
+            });
+            // The bar she lands on lights up.
+            m.appear(
+              [x(i), top(i) + 0.4, 0.5],
+              () =>
+                m.part(
+                  BARS[i]!,
+                  (t) => {
+                    for (const e of [0, 1, 2])
+                      ball(t, x(i) + (e - 1) * 0.2, top(i) + 0.3 + (e % 2) * 0.22, 0.45, 0.07, 1, 8, 5);
+                  },
+                  lit,
+                ),
+              { after: 0.3 + (i + 1) * HOP, lasts: 0.5 },
+            );
+          }
+          // And back, all in one go.
+          const [a, b] = [stops[n]!, home];
+          m.passes([b[0] - a[0], b[1] - a[1], 0], () => m.at({ at: a, deg: 90, scale: 1.35 }, frog), {
+            after: 0.3 + n * HOP,
+            lasts: 2 * HOP,
+            up: 1.7,
+          });
+        });
+      },
+    );
     BARS.forEach((c, i) => {
       const quack = i === n - 1;
       const [half, l, y] = [o.apart * 0.43, len(i) / 2, top(i)];

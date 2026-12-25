@@ -318,7 +318,8 @@ export const fridge = piece({
     ].forEach(([y, k]) => {
       for (let i = 0; i < 3; i++) {
         const x = 0.28 - i * 0.28;
-        if (k === 1 && i === 1) continue;
+        // (The pear's place; and one has been eaten.)
+        if ((k === 1 && i === 1) || (k === 2 && i === 2)) continue;
         m.at({ at: [x, y!, -D + 0.26], deg: i * 40 }, () => pineapple(m, 0.31));
       }
     });

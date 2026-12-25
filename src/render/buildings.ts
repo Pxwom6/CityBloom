@@ -399,6 +399,9 @@ export class BuildingRenderer {
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
   lodScale = 1;
 
+  /** As `CivicRenderer.onRedrawn`: told of a building drawn again though the city changed nothing about it. */
+  onRedrawn: ((b: BuildingData) => void) | null = null;
+
   constructor(
     private world: ClientWorld,
     terrain: TerrainUniforms,
@@ -473,6 +476,10 @@ export class BuildingRenderer {
         if (b) this.paintwork.came(b);
       }
       for (const ids of [removed, changed, others]) for (const id of ids) this.place(id);
+      for (const id of others) {
+        const b = world.buildings.get(id);
+        if (b) this.onRedrawn?.(b);
+      }
     });
     // Ground cut away beside a lot: its base goes further down.
     world.onTerrain((box) => {
@@ -641,20 +648,18 @@ export class BuildingRenderer {
   }
 
   /**
-   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again,
-   * and returned. With `all`, the set of models changed: every building chooses its look again.
+   * Kit buildings were made that some buildings stood waiting for (`ModelData.waiting`): those are drawn again.
+   * With `all`, the set of models changed: every building chooses its look again.
    */
-  modelsCame(all = false): BuildingData[] {
+  modelsCame(all = false): void {
     if (all) this.looks.clear();
-    const again: BuildingData[] = [];
     for (const b of inOrder(this.world)) {
       if (!all && !this.drawn.get(b.id)?.model.waiting) continue;
       this.place(b.id);
       const c = this.siteCells.get(this.sites.get(b.id) ?? NaN);
       if (c) c.key = '';
-      again.push(b);
+      this.onRedrawn?.(b);
     }
-    return again;
   }
 
   /** Append a building's model, transformed into world space, to the arrays. */

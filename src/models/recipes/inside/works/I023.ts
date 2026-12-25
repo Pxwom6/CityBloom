@@ -179,8 +179,8 @@ export const hatch = piece({
     m.part(
       'steel',
       (t) => {
-        loop(t, 0, r * 1.15, -0.06, r * 1.14, 0.13, 28, 8);
-        around(12, (c, s) => ball(t, c * r * 1.15, r * 1.15 + s * r * 1.15, -0.19, 0.045, 0.8, 7, 4));
+        loop(t, 0, r * 1.15, -0.06, r * 1.14, 0.13, 26, 6);
+        around(12, (c, s) => ball(t, c * r * 1.15, r * 1.15 + s * r * 1.15, -0.19, 0.045, 0.8, 5, 3));
       },
       shiny,
     );
@@ -205,7 +205,7 @@ export const hatch = piece({
             m.part(
               'coral',
               (t) => {
-                egg(t, 0, r * 0.12, 0, r * 0.55, r * 0.72, 0.16, 16, 9);
+                egg(t, 0, r * 0.12, 0, r * 0.55, r * 0.72, 0.16, 14, 7);
               },
               { gloss: 0.8 },
             );
@@ -280,7 +280,7 @@ export const hatch = piece({
         // The door.
         m.move({ k: 'open', axis: [0, 1, 0], at: [r * 1.1, 0, -0.16], by: -1.9, time: 0.4 }, () => {
           m.part('lagoon', (t) => board(t, round(26, r * 1.02, 0, r * 1.15), -0.27, 0.1, 0.03), satin);
-          m.part('sunflower', (t) => loop(t, r * 0.12, r * 1.25, -0.3, r * 0.45, 0.055, 22, 6), shiny);
+          m.part('sunflower', (t) => loop(t, r * 0.12, r * 1.25, -0.3, r * 0.45, 0.055, 20, 5), shiny);
           m.part('blue', (t) => plate(t, r * 0.12, r * 1.25, -0.28, r * 0.43, 0.02, 20), {
             gloss: 1,
             glow: 0.25,
@@ -295,7 +295,7 @@ export const hatch = piece({
             'tomato',
             (t) => {
               rod(t, v(-r * 0.62, r * 1.15, -0.26), v(-r * 0.62, r * 1.15, -0.42), 0.05, 7);
-              loop(t, -r * 0.62, r * 1.15, -0.42, r * 0.24, 0.04, 18, 6);
+              loop(t, -r * 0.62, r * 1.15, -0.42, r * 0.24, 0.04, 16, 5);
               rod(t, v(-r * 0.62, r * 0.92, -0.42), v(-r * 0.62, r * 1.38, -0.42), 0.028, 5);
               rod(t, v(-r * 0.86, r * 1.15, -0.42), v(-r * 0.38, r * 1.15, -0.42), 0.028, 5);
             },
@@ -459,7 +459,7 @@ export const helm = piece({
     m.part(
       'gold',
       (t) => {
-        for (const x of [-0.5, 0.5]) loop(t, x, 0.55, -0.51, 0.16, 0.025, 16, 5);
+        for (const x of [-0.5, 0.5]) loop(t, x, 0.55, -0.51, 0.16, 0.025, 14, 4);
       },
       shiny,
     );
@@ -494,7 +494,7 @@ export const helm = piece({
           m.part(
             'larch',
             (t) => {
-              loop(t, 0, 1.15, -0.56, 0.42, 0.045, 24, 7);
+              loop(t, 0, 1.15, -0.56, 0.42, 0.045, 22, 5);
               for (let i = 0; i < 4; i++) {
                 const a = (i / 4) * (TAU / 2);
                 rod(
@@ -505,7 +505,7 @@ export const helm = piece({
                   5,
                 );
                 for (const s of SIDES)
-                  ball(t, s * cos(a) * 0.62, 1.15 + s * sin(a) * 0.62, -0.56, 0.05, 1, 7, 4);
+                  ball(t, s * cos(a) * 0.62, 1.15 + s * sin(a) * 0.62, -0.56, 0.05, 1, 6, 3);
               }
             },
             satin,
@@ -516,7 +516,7 @@ export const helm = piece({
             'poppy',
             (t) => {
               for (let i = 0; i < 5; i++)
-                egg(t, 0, 0.45 + i * 0.22, 0.45 - i * 0.02, 0.3 - Math.abs(i - 2) * 0.03, 0.17, 0.24, 13, 6);
+                egg(t, 0, 0.45 + i * 0.22, 0.45 - i * 0.02, 0.3 - Math.abs(i - 2) * 0.03, 0.17, 0.24, 11, 5);
               egg(t, 0, 1.62, 0.32, 0.27, 0.27, 0.25, 14, 8);
               for (const s of SIDES) {
                 pipe(
@@ -609,8 +609,8 @@ export const diver = piece({
       'gold',
       (t) => {
         for (const s of SIDES) {
-          egg(t, s * 0.21, 0.1, -0.09, 0.17, 0.1, 0.27, 12, 6);
-          ball(t, s * 0.45, 0.6, -0.17, 0.12, 1, 9, 6);
+          egg(t, s * 0.21, 0.1, -0.09, 0.17, 0.1, 0.27, 10, 5);
+          ball(t, s * 0.45, 0.6, -0.17, 0.12, 1, 8, 5);
         }
         lathe(t, [p(0.36, 1.2), p(0.38, 1.26), p(0.26, 1.36), p(0.24, 1.42), p(0.2, 1.4)], 18);
         loop(t, 0, 1.68, -0.27, 0.23, 0.045, 22, 6);
@@ -624,7 +624,7 @@ export const diver = piece({
       (t) =>
         warp(
           t,
-          (q) => ball(q, 0, 1.68, 0, 0.36, 0.98, 18, 11),
+          (q) => ball(q, 0, 1.68, 0, 0.36, 0.98, 16, 9),
           (x, y, z) => v(x, y, z < -0.2 && x * x + (y - 1.68) * (y - 1.68) < 0.06 ? -0.2 : z),
         ),
       shiny,
@@ -814,7 +814,7 @@ export const jam = piece({
           for (let j = 0; j < o.rows; j++)
             for (let i = 0; i < o.n; i++)
               if ((i * 2 + j) % 5 === k)
-                drum(t, -w / 2 + 0.23 + i * 0.34, -0.24, 0.09 + j * 0.52, 0.36 + j * 0.52, 0.13, 11, 0.03);
+                drum(t, -w / 2 + 0.23 + i * 0.34, -0.24, 0.09 + j * 0.52, 0.36 + j * 0.52, 0.13, 9, 0.02);
         },
         { gloss: 1, glow: 0.1 },
       ),
@@ -826,7 +826,7 @@ export const jam = piece({
           for (let j = 0; j < o.rows; j++)
             for (let i = 0; i < o.n; i++)
               if ((i + j) % 3 === k)
-                drum(t, -w / 2 + 0.23 + i * 0.34, -0.24, 0.355 + j * 0.52, 0.42 + j * 0.52, 0.12, 11, 0.02);
+                drum(t, -w / 2 + 0.23 + i * 0.34, -0.24, 0.355 + j * 0.52, 0.42 + j * 0.52, 0.12, 9);
         },
         satin,
       ),
@@ -854,6 +854,156 @@ export const jam = piece({
           });
         }),
     );
+  },
+});
+
+/** The button. It has a cover, so that nobody presses it by mistake. They press it on purpose. */
+export const dive = piece({
+  id: 'in_i023_dive',
+  name: 'The big red button',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    x: size('The room’s middle from here', 0, -7, 7, 0.05),
+    z: size('And its depth from here', 0, -6, 6, 0.05),
+    w: size('The room’s width', 10, 4, 14, 0.1),
+    d: size('Its depth', 6.1, 3, 10, 0.1),
+  },
+  build(o, m) {
+    m.part(
+      'sunflower',
+      (t) => {
+        drum(t, 0, 0, 0, 0.07, 0.3, 16, 0.02);
+        drum(t, 0, 0, 0.07, 0.72, 0.1, 10);
+        drum(t, 0, 0, 0.72, 0.86, 0.27, 18, 0.03);
+      },
+      satin,
+    );
+    m.part('ink', (t) => {
+      for (let i = 0; i < 6; i++)
+        bx(t, cos(i * 1.0472) * 0.2, 0.865, sin(i * 1.0472) * 0.2, 0.05, 0.008, 0.05, 0.002);
+    });
+    m.toy(
+      {
+        name: 'dive',
+        kind: 'once',
+        secs: 11,
+        sound: 'clunk',
+        hush: 0.95,
+        then: [
+          ['alarm', 0.4],
+          ['bubbles', 1.8],
+          ['alarm', 2.6],
+          ['bubbles', 4.0],
+          ['beep', 5.0],
+          ['beep', 6.0],
+          ['beep', 7.0, 5],
+          ['thump', 8.2],
+          ['parp', 9.4, -3],
+        ],
+        says: [
+          'DIVE! DIVE! …Who’s got the kettle on?',
+          'Down, down, down… and that’s the bottom of the yard.',
+          'It only goes down as far as the car park.',
+          'Ping. Ping. PING. It’s all right, it’s the fridge.',
+        ],
+      },
+      () => {
+        m.cue({ after: 0, lasts: 0.5 }, () =>
+          m.move({ k: 'open', way: [0, -0.05, 0] }, () =>
+            m.part('tomato', (t) => drum(t, 0, 0, 0.84, 0.95, 0.16, 18, 0.03), shiny),
+          ),
+        );
+        // The lamp on its pole goes round.
+        m.part('ink', (t) => rod(t, v(0, 0.8, 0.24), v(0, 1.45, 0.24), 0.02, 5));
+        m.part('tomato', (t) => ball(t, 0, 1.52, 0.24, 0.1, 1, 12, 7), { ...shiny, glow: 1 });
+        m.appear([0, 1.52, 0.24], () =>
+          m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0.24], rate: 0.75 }, () =>
+            m.part(
+              'tomato',
+              (t) => {
+                for (const s of SIDES)
+                  facing2(t, [v(0, 1.52, 0.24), v(s * 1.5, 1.72, 0.0), v(s * 1.5, 1.32, 0.48)]);
+              },
+              { clear: true, glow: 0.8, casts: false },
+            ),
+          ),
+        );
+        m.lamp([0, 1.6, -0.5], 'tomato', 3, 8);
+        m.far(() => {
+          const [W, D] = [o.w / 2, o.d / 2];
+          m.lamp([o.x - W * 0.6, 2.2, o.z + D * 0.4], 'tomato', 2.2, 6);
+          m.lamp([o.x + W * 0.6, 2.2, o.z + D * 0.4], 'tomato', 2.2, 6);
+          // Bubbles, everywhere, going up. So we must be going down.
+          for (let i = 0; i < 24; i++) {
+            const x = o.x - W + 0.4 + ((i * 0.618) % 1) * (2 * W - 0.8);
+            const z = o.z - D + 0.5 + ((i * 0.381) % 1) * (2 * D - 0.9);
+            m.passes(
+              [0.25 * sin(i), 3.1, 0],
+              () =>
+                m.part('aqua', (t) => ball(t, x, 0.12, z, 0.06 + 0.04 * (i % 4), 1, 7, 4), {
+                  gloss: 1,
+                  glow: 0.55,
+                  casts: false,
+                }),
+              { after: 1.2 + i * 0.22, lasts: 1.9 + 0.2 * (i % 4) },
+            );
+          }
+          // Whoever pinged: it swims in at one side, has a look at everybody, and swims out at the other.
+          m.passes(
+            [-(2 * W - 2.4), 0, 0],
+            () =>
+              m.move({ k: 'bob', way: [0, 0.3, 0], every: 1.6 }, () =>
+                m.move(
+                  { k: 'swing', axis: [0, 1, 0], at: [o.x + W - 1.2, 1.9, o.z - 0.7], by: 0.22, every: 0.7 },
+                  () =>
+                    m.at({ at: [o.x + W - 1.2, 1.9, o.z - 0.7] }, () => {
+                      m.part(
+                        'marigold',
+                        (t) => {
+                          ball(t, 0, 0, 0, 0.42, 0.85, 14, 9);
+                          facing2(t, [v(0.35, 0, 0), v(0.78, 0.32, 0.03), v(0.66, 0, 0.02)]);
+                          facing2(t, [v(0.35, 0, 0), v(0.66, 0, 0.02), v(0.78, -0.32, 0.03)]);
+                          facing2(t, [v(-0.12, 0.33, 0), v(0.28, 0.27, 0), v(0.2, 0.56, 0)]);
+                        },
+                        { gloss: 0.8, glow: 0.35 },
+                      );
+                      m.part(
+                        'snow',
+                        (t) => {
+                          for (const s of SIDES) ball(t, -0.27, 0.1, s * 0.22, 0.12, 1, 9, 6);
+                        },
+                        { gloss: 1, glow: 0.3 },
+                      );
+                      m.part(
+                        'ink',
+                        (t) => {
+                          for (const s of SIDES) ball(t, -0.35, 0.1, s * 0.25, 0.06, 1.1, 7, 5);
+                          rod(t, v(-0.1, 0.34, 0), v(-0.34, 0.66, 0), 0.014, 4);
+                          rod(t, v(-0.34, 0.66, 0), v(-0.62, 0.52, 0), 0.014, 4);
+                          pipe(
+                            t,
+                            bend([-0.36, -0.12, -0.14], [-0.44, -0.2, 0], [-0.36, -0.12, 0.14], 5),
+                            0.018,
+                            5,
+                          );
+                        },
+                        shiny,
+                      );
+                      m.part('bulb', (t) => ball(t, -0.66, 0.48, 0, 0.09, 1, 10, 6), {
+                        glow: 1,
+                        casts: false,
+                      });
+                    }),
+                ),
+              ),
+            { after: 4.4, lasts: 5 },
+          );
+        });
+      },
+    );
+    m.solidRound(0, 0, 0.3, 1.5);
   },
 });
 
@@ -949,8 +1099,8 @@ export const ribs = piece({
               -0.12,
               0.035,
               0.8,
-              6,
-              3,
+              5,
+              2,
             );
       },
       shiny,
@@ -1002,6 +1152,7 @@ const room: RoomRecipe = {
     { p: 'in_i023_jam', at: [-4.05, 0, -1.35], deg: -48, o: { n: 5, rows: 2 } },
     { p: 'in_i023_diver', at: [4.15, 0, -0.45], deg: 46, o: { c: 'tomato' } },
     { p: 'in_i023_escape', at: [-2.05, 0, -0.95], deg: -16, o: { c: 'sunflower' } },
+    { p: 'in_i023_dive', at: [0.75, 0, -2.1], o: { x: -0.75, z: 2.1 } },
     { p: 'in_i023_drip', at: [2.75, 0, -1.0], o: { h: 3.3 } },
     { p: 'in_pendant', at: [3.3, 0, -0.9], o: { skin: 'tomato', drop: 0.8, kind: 'ball' } },
     { p: 'in_pendant', at: [-2.9, 0, -1.2], o: { skin: 'sunflower', drop: 0.9, kind: 'ball' } },

@@ -132,8 +132,10 @@ export const doorPart: MakePart = (street) => ({
     const { b, door, away } = best;
     // (The rooms' part of the game is fetched while they stand there: the door opens the sooner.)
     if (!INSIDE.here) void INSIDE.load();
+    // (A friend behind it is worth more than its name.)
+    const note = street.game.mates.here?.hereWords(b.kind, b.id) ?? street.nameOf(b);
     return {
-      ...{ label: street.shut(b) ? 'Knock' : 'Go in', note: street.nameOf(b), away },
+      ...{ label: street.shut(b) ? 'Knock' : 'Go in', note, away },
       go: () => street.enter(b, door),
     };
   },

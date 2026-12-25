@@ -1,3 +1,4 @@
+import { coins } from '../../../kit/shelves/insideGoods';
 import type { Motion, PartOptions, RoomMaker } from '../../../../inside/maker';
 import {
   ball,
@@ -767,6 +768,7 @@ export function tillOn(
         shiny,
       );
       m.part('ink', (t) => soft(t, -0.1, 0.1, 0.2, 0.29, -0.136, -0.12, 0.004), shiny);
+      coins(m);
       m.move({ k: 'open', way: [0, 0.1, 0] }, () =>
         m.part('tomato', (t) => board(t, round(10, 0.055, 0, 0.3), -0.1, 0.03, 0.006), satin),
       );

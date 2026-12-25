@@ -1,0 +1,67 @@
+{
+ "hunt": {
+  "finds": [
+   {
+    "title": "The garden trees of a player's own building, and of most war buildings, are missing after a saved city is opened",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/civics.ts:89",
+     "/home/user/CityBloom/src/render/civics.ts:183",
+     "/home/user/CityBloom/src/game.ts:586",
+     "/home/user/CityBloom/src/game.ts:595",
+     "/home/user/CityBloom/src/game.ts:3979",
+     "/home/user/CityBloom/src/main.ts:497",
+     "/home/user/CityBloom/src/render/renderer.ts:723"
+    ],
+    "player": "You make a landmark with trees (tree_spot is the builder's own 'Tree' piece), place it, and see the trees. Save and open the city again: the building is there but its trees are gone, leaving bare lawns. The same happens to the military HQ, and by the same path to the other 13 war designs that have garden trees. In the test they stayed away after 30 s of play and came back only when a road was built nearby. The save itself is unharmed.",
+    "repro": "cd /home/user/CityBloom && npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/models/mkglb.ts (writes a small landmark with four tree_spots), then /tmp/claude-0/s/387275475300/scratchpad/bin/browser timeout 420 node /tmp/claude-0/s/387275475300/scratchpad/probes/models/p14.mjs (own landmark, ports itself on 47613; pictures trees-1-placed.png and trees-2-opened.png in the same folder). For the military HQ: the same with p18.mjs (port 47615; war-1-placed.png, war-2-opened.png). Each reads the tree meshes' own positions from the scene. By hand: place a landmark with trees, save, load, look at it while paused.",
+    "evidence": "p14 (own landmark): 'after placing it, garden trees on its lot: [[-5,5],[5,-5],[5,5],[-5,-5]] 1' / 'saved true' / 'after opening the save again: [] drawn with own model: 1' / '5 s later, paused: []' / 'after 30 s more at 1x: []' / 'after a road is built nearby true [[-5,5],[5,-5],[5,5],[-5,-5]]'. p18 (military HQ): 'after placing it, garden trees on its lot: [[-15,-13],[15,-13],[-11,-17],[11,-17]]' / 'after opening the save again: []' / 'after 30 s more at 1x: []' / 'after a road is built nearby true [[-15,-13],[15,-13],[-11,-17],[11,-17]]'. The two landmark pictures show the same building with trees, then without.",
+    "cause": "main.ts calls renderer.raise(), which plants every tree, before new Game() sets civics.customLook, and before the player's models (IndexedDB) or the war models file have arrived. So trees are planted for the stand-in look, which has no tree markers. When the real models come, Game calls civics.redrawLooks() or civics.redraw(military). Those place the meshes again but never ask for the trees to be replanted. GameRenderer.modelsCame does call touchTrees for each redrawn building; these two paths do not. By reading, not run: the same function runs when friends' buildings are hidden or the host switches custom buildings off, so there the trees should stay behind instead.",
+    "fix": "Have CivicRenderer.redrawLooks and redraw return the buildings they placed again, as modelsCame does, and have the renderer call touchTrees(siteOf(c)) for each. For example, add GameRenderer.redrawLooks() and redrawCivics(which), called from game.ts, roomModels.ts and testApi.ts. Regions are rebuilt at most two a frame, so the cost is small. It should break nothing."
+   },
+   {
+    "title": "A 1x1 or 2x2 landmark in 'The game's own' look has its trees, planters and benches floating up to 6 m outside its lot",
+    "severity": "medium",
+    "files": [
+     "/home/user/CityBloom/src/render/assets/civicModels.ts:748",
+     "/home/user/CityBloom/src/data/civic.ts:565",
+     "/home/user/CityBloom/src/ui/MyBuildings.tsx:673"
+    ],
+    "player": "A small landmark that wears no model shows a fountain as wide as its whole lot, with four trees in planters and four benches hanging in the air around it, over the road, pavement and neighbouring lots. You get this by picking 'The game's own' in the inspector's Look list. By reading, a landmark also falls back to this look when a friend's building is hidden or hasn't arrived, or when the host switches custom buildings off.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/models/p21.ts. It places landmarks through the sim, sends the setLook null command, and measures and draws the model the game uses into landmarks.png beside it. In the game: place a 1x1 landmark by a road, select it, set Look to 'The game's own'. I did not get an in-page picture of this one, because the browser queue was full.",
+    "evidence": "'landmark1 setLook null -> true look now none | site 8 x 8 m, drawn from -10.2 to 10.2 across and -10.2 to 10.2 deep: past the site by 6.2 m' / 'landmark2 setLook null -> true look now none | site 16 x 16 m, drawn from -10.2 to 10.2 across and -10.2 to 10.2 deep: past the site by 2.2 m' / 'landmark3 ... past the site by 0.0 m'. landmarks.png shows the four planters and the benches off the block.",
+    "cause": "All four landmark sizes use model 'plaza'. The generated plaza takes its paving from W and D but puts everything else at fixed distances meant for a 24 m square: planters and trees at +-8 m, benches at z +-6.5, and a fountain of radius 4.",
+    "fix": "In case 'plaza', keep everything within the site: scale the planter, bench and fountain positions by min(1, min(W, D) / 24), and leave the benches out (perhaps the trees too) on an 8 m site. At 24 m and over nothing changes, so the ordinary plaza stays as it is. DECISIONS (M46) says only that a hidden friend's landmark shows the plaza's generated look, not that it hangs over the lot."
+   },
+   {
+    "title": "The blackout tower's building site has its gravel and steel heaps up to 12 m outside its lot, and its cabins and crane inside the tower",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/assets/projectModels.ts:131",
+     "/home/user/CityBloom/src/render/assets/projectModels.ts:516",
+     "/home/user/CityBloom/src/render/assets/handmade.ts:1159"
+    ],
+    "player": "While the tower is being built (all three stages), a heap of gravel sits half through the hoarding and a stack of steel lies on the neighbouring lot, on top of whatever stands there. The site cabins and the crane's mast poke through the tower.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/models/p4.ts | grep blackout. Pictures of every project at every stage: p3.ts in the same folder writes projects.png.",
+    "evidence": "'blackouttower 24x24 stage 0 outside below 6 m: 12.0 0.0 9x3.2:(3,-2)->(3,-2) ON 36 6x4:(13,-2)->(13,-2) ON 16000 6x3:(21,-3)->(21,-3) ON 18000 4x4:(2,0)->(2,0) ON 16'. The lot ends at x = 12, so the 6 m wide gravel at x = 13 and steel at x = 21 pass it. 'ON n' is square metres on the building, and thousands mean outside the lot. Stages 1 and 2 print the same 12.0. For comparison, 'expressgate 48x32 ... 0.0 0.0' with nothing on the building.",
+    "cause": "siteKit asks for spots 14.5, 25 and 33 m from the lot's left edge, which suits big sites but not one 24 m wide. nearestClear then returns the spot it was asked for, even outside the lot, when it finds nowhere clear within 40 m.",
+    "fix": "Let nearestClear return null when nothing is clear, and have siteKit leave out that heap or cabin. For the crane, which must stand somewhere, clamp the spot to inside the hoarding. Other sites whose fallback spots are on the building (dome shield, atom silo, stadium, helio array) would lose their cabins too, unless a spot inside the lot is kept as the fallback for cabins."
+   },
+   {
+    "title": "When a building's look changes because a neighbour went, its garden trees sometimes stay where the old look had them",
+    "severity": "low",
+    "files": [
+     "/home/user/CityBloom/src/render/buildings.ts:454",
+     "/home/user/CityBloom/src/render/renderer.ts:510"
+    ],
+    "player": "Now and then a house or tower that changed its look (a showpiece in sight or a touching neighbour was cleared) keeps its old garden trees, half a metre to 5 m from where they belong, until something nearby changes or the city is opened again. It is rare and easy to miss.",
+    "repro": "cd /home/user/CityBloom && /tmp/claude-0/s/387275475300/scratchpad/bin/slot npx tsx /tmp/claude-0/s/387275475300/scratchpad/probes/models/p13.ts /home/user/CityBloom/Saves/Town20k.citybloom, and the same with public/demo.citybloom. It takes each building away in turn, runs the game's own Looks.settle, and compares the changed buildings' tree regions with those renderer.ts asks to replant. This is headless: the replant rule is copied from renderer.ts, and I did not see it in the page.",
+    "evidence": "Town20k: 'taken away one at a time: 76 of 764 change another building's look (92 looks); 1 of those keep the wrong garden trees'. Demo: '81 of 1001 change another building's look (96 looks); 2 of those keep the wrong garden trees' / 'take away #1059 R003 (no show) at 290,532: #1097 R003 at 290,508 goes from look 8 (R003-4) to 5 (R003-4); old trees left 278.8,505.5; new trees not planted 278.8,510.5'.",
+    "cause": "BuildingRenderer redraws the 'others' that Looks.settle returns, but the renderer's own onBuildings handler touches trees only for the changed and removed ids. When an 'other' lies in another 512 m tree region, that region is not rebuilt.",
+    "fix": "Hand the 'others' to the renderer (a callback on BuildingRenderer, or a returned list as in modelsCame) and call touchTrees(lotOf(b)) for each. The same small change could serve the first find. It costs a few more region rebuilds."
+   }
+  ],
+  "covered": "Everything here was measured on the real models, built from their recipes (322 designs plus 21 war buildings), and drawn with a small software renderer.\n\n- Geometry: no design passes its footprint sideways or at the back by more than 0.3 m, or at the front by more than 1.2 m. Only the seaport, coastal gun, naval yard and spy agency go below ground, and those are deliberate pits and quays.\n- Lots: every zoned type on every lot it can stand on, all 12 looks, near, far and skyline (2,088 looks): none past its lot, none from the old generator.\n- Pictures: sheets of all zoned designs from the front, and of all civic and war buildings front and back. Doors face the road, the coastal gun faces the water, and the water side of the river pump, seaport, naval yard, ferry pier, marina and fishing pier is at the back.\n- Near against far: silhouettes within 7 %, colours close, lit windows match. The skyline versions differ modestly. The largest differences are R202, whose right side loses its lower lit rows, and the enrichment plant, whose domes look red and green there but white close up. Both are small and seen only from far off, so I did not report them.\n- Add-ons: every real combination (hospital, clinic, schools, university, fire, police, garbage garages) stands clear of the building, and no garden tree stands in one.\n- Project building sites at every stage: only the blackout tower's is wrong.\n- Burnt lots stay on their lot (at most 0.4 m over). Chimney smoke starts at the chimney tops, mirrored and doubled lots included.\n- Touching neighbours alike in painted cities: I read docs/plans/paints.md, which says tests/paints.test.ts covers this. I did not probe it.",
+  "notCovered": "- The landmark overhang and hiding a friend's building were not seen in the page: the browser queue was full, so p15.mjs is written but never finished a run.\n- The blackout tower's site was measured and drawn outside the page, not seen in a running city.\n- No in-page look at a grown town of the new buildings: no street-level pictures, night windows in a real city, or the near-to-far hand-over in motion.\n- Not run: scripts/dev/designs.mjs, modelcensus.mjs, modelshot.mjs and kitstreet.mjs. My own headless probes stood in for them.\n- Not tried: abandoned and burning looks in the page, construction scaffolding round the tall designs, ships against the new seaport cranes, turning parts, WebKit, and how the models look on a real GPU."
+ }
+}

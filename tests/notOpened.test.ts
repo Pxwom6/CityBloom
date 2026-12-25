@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { notOpened } from '../src/client/notOpened';
 
-const got = { opened: false, arrived: false, map: false, editMap: false };
+const got = { opened: false, arrived: false, newer: false, map: false, editMap: false };
 const ask = (address: string, more: Partial<typeof got> = {}) =>
   notOpened(new URLSearchParams(address), { ...got, ...more });
 
@@ -21,6 +21,9 @@ describe('what an address asked for and didn’t get (never an empty city in its
       screen: 'load',
     });
     expect(ask('load=s1', { arrived: true })?.text).toBe('That save wouldn’t open.');
+    expect(ask('load=s1', { arrived: true, newer: true })?.text).toBe(
+      'That save is from a newer version of the game. Reload the page to update, then open it again.',
+    );
     expect(ask('scenario=brink', { arrived: true })?.text).toBe('That scenario wouldn’t open.');
     // A new city on one of the player's maps, and a map to edit.
     expect(ask('new=1&map=m1')).toMatchObject({ sub: 'create', screen: 'maps' });

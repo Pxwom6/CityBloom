@@ -1,10 +1,14 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { annuity } from '../src/sim/systems/economy';
 import { SAVE_VERSION } from '../src/sim/save';
-import { buildTown, connectPoint, newSim, road, serveTown } from './helpers';
-import { DEPTS, LEDGER_LABELS, ledgerLabel } from '../src/data/economy';
+import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
+import { sandyRun } from './lockstep/waterSection';
+import { addUnit } from './war/economyHelpers';
+import { DEPTS, LEDGER_LABELS, departmentCost, ledgerLabel } from '../src/data/economy';
 
 const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
 
@@ -78,6 +82,26 @@ describe('budget line names (P19)', () => {
     const labels = [...keys].map(ledgerLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
+});
+
+it('every line the sim books has a name in the budget, not its key', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+    );
+  const keys = new Map<string, string>();
+  for (const f of files('src/sim')) {
+    const text = readFileSync(f, 'utf8');
+    for (const re of [
+      /\b(?:spend|earn)\((?:[^()]|\([^()]*\))*,\s*'([\w:]+)'\s*\)/g,
+      /\b(?:book|accrue)\(\s*sim,\s*'([\w:]+)'/g,
+    ])
+      for (const m of text.matchAll(re)) keys.set(m[1]!, f);
+  }
+  expect(keys.size).toBeGreaterThan(20);
+  // (A stop's cost stood among the expenses as "transit".)
+  expect(keys.has('transit')).toBe(true);
+  for (const [k, f] of keys) expect(ledgerLabel(k), `${k}, booked in ${f}`).not.toBe(k);
 });
 
 describe('tax bands nobody pays (P17)', () => {
@@ -156,6 +180,39 @@ describe('funding', () => {
     expect(half).toBeCloseTo(full / 2, -1);
     expect(sim.dispatch({ type: 'setFunding', dept: 'roads', pct: 400 }).ok).toBe(true);
     expect(sim.state.economy.funding.roads).toBe(150);
+  });
+
+  it('each department’s row says all that its slider costs: the depots, the beaches and the forces too', () => {
+    const sim = newSim({ seed: 'port', preset: 'coast', disasters: false, rivals: true });
+    buildTown(sim);
+    serveTown(sim);
+    const place = (def: string) =>
+      [...sim.state.net.segments.values()].some((s) => {
+        try {
+          return s.type !== 'highway' && placeAlong(sim, def, s.id) > 0;
+        } catch {
+          return false;
+        }
+      });
+    expect(place('works')).toBe(true);
+    expect(place('park_small')).toBe(true);
+    const sand = sandyRun(sim);
+    const area = { kind: 'brush' as const, points: sand, radius: 40 };
+    expect(sim.dispatch({ type: 'paintBeach', on: true, area }).ok).toBe(true);
+    addUnit(sim, 'infantry');
+    const lines = () => sim.budget().projection;
+    const costs = () => Object.values(lines()).reduce((a, v) => a + Math.min(0, v), 0);
+    expect(lines()['upkeep:roads']).toBeLessThan(0);
+    expect(lines().beaches).toBeLessThan(0);
+    expect(lines().forces).toBeLessThan(0);
+    for (const { id: dept, name } of DEPTS) {
+      const row = departmentCost(lines(), dept);
+      const all = costs();
+      expect(sim.dispatch({ type: 'setFunding', dept, pct: 0 }).ok).toBe(true);
+      // (Each line is rounded by itself.)
+      expect(Math.abs(costs() - (all - row)), name).toBeLessThanOrEqual(2);
+      sim.dispatch({ type: 'setFunding', dept, pct: 100 });
+    }
   });
 });
 

@@ -294,14 +294,19 @@ export function ReportCard({ r }: { r: BattleReport }) {
           {damageLine(r.collapsed.length, r.homeless, r.burning.length, r.craters)}
         </li>
         {r.civics.length > 0 && (
-          <li>
-            Under repair:{' '}
+          <li data-testid={`report-${r.id}-civics`}>
+            {/* (What the battle did: the report is kept long after they are mended, or cleared away.) */}
+            Damaged:{' '}
             {r.civics.map((c, k) => (
               <span key={c.id}>
                 {k > 0 && ', '}
-                <button class="link" onClick={() => game.flyToId(c.id)}>
-                  {CIVIC.get(c.def)?.name ?? c.def}
-                </button>
+                {game.world.civics.has(c.id) ? (
+                  <button class="link" onClick={() => game.flyToId(c.id)}>
+                    {CIVIC.get(c.def)?.name ?? c.def}
+                  </button>
+                ) : (
+                  (CIVIC.get(c.def)?.name ?? c.def)
+                )}
                 {c.wrecked ? ' (wrecked)' : ''}
               </span>
             ))}

@@ -39,8 +39,10 @@ export interface HomeFacts {
 
 /** A home's facts, or null when there is no such home. */
 export function homeFacts(sim: Sim, id: number): HomeFacts | null {
-  const b = sim.state.buildings.get(id);
-  if (!b || b.zone !== ZONE_R) return null;
+  const at = sim.state.buildings.get(id);
+  if (!at || at.zone !== ZONE_R) return null;
+  // (Asked in the middle of a matching round, its people had all lost their jobs, and a diary said so for good.)
+  const b = sim.shown(at);
   const lived = b.pop > 0 && b.state !== BState.Abandoned && b.state !== BState.Rubble;
   return {
     id: b.id,

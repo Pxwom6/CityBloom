@@ -39,6 +39,12 @@ export interface Tool {
    * camera. Needs `usesLeftDrag = false`.
    */
   readonly clickOnly?: boolean;
+  /**
+   * A brush that paints from the press on. By touch it has its press once the finger has moved, or come up: a second
+   * finger before that makes it a pinch, and nothing is painted. A 'hold' brush, which works on the ground it is held
+   * over, has it after a moment held still too (`BRUSH_HOLD_MS`).
+   */
+  readonly brush?: 'drag' | 'hold';
   activate(): void;
   deactivate(): void;
   /** Esc / right-click: abandon the current action. Returns true if something was cancelled. */
@@ -48,7 +54,8 @@ export interface Tool {
   pointerUp(p: ToolPointer): void;
   /**
    * A second finger came down (PR #14 review): the press is a pinch, so a click it was waiting to
-   * make is dropped, and anything it began. The first finger's release still arrives.
+   * make is dropped, and anything it began. The first finger's release still arrives. Or the browser took
+   * the touch away, and nothing more of it comes.
    */
   pointerCancel?(): void;
   /**

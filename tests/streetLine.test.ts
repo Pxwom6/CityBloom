@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRegionStore, RegionRoom, type RegionConn } from '../relay/region';
 import { PROTOCOL_VERSION } from '../relay/protocol';
-import type { StreetSample } from '../relay/street';
+import { DOINGS, ROOM_TOYS, type RoomSpot, type StreetSample } from '../relay/street';
 import type { Link } from '../src/net/link';
 import { StreetBox, VisitLine, type StreetWord } from '../src/net/streetLine';
 import { FakeClock } from '../relay/tests/harness';
@@ -80,6 +80,27 @@ describe('looking round a friend’s city', () => {
     expect(line.cheer(4)).toBe(true);
     expect(line.cheer(4)).toBe(false);
     expect(ada.got.at(-1)).toEqual({ t: 'cheer', from: 101, e: 4 });
+  });
+
+  it('they meet in a room of it too, and a line that isn’t a room’s is dropped', async () => {
+    const { connect } = region();
+    const ada = await owner(connect);
+    const line = new VisitLine(connect, 1, { name: 'Sam', color: 2 });
+    line.open();
+    await vi.advanceTimersByTimeAsync(0);
+    const heard: StreetWord[] = [];
+    line.box.listen((w) => heard.push(w));
+    const inside: StreetSample = [1, 5, 0, 5, 0, 0, DOINGS.indexOf('inside')];
+    const r: RoomSpot = [0, 7, 0, 100, 0, -50, 0, 0, DOINGS.indexOf('sit')];
+    line.send({ t: 'st', s: inside, r });
+    expect(ada.got.at(-1)).toEqual({ t: 'st', from: 101, s: inside, r });
+    // As much as a word can hold: every toy, a wave and a call.
+    const y = Array.from({ length: ROOM_TOYS.most }, () => [65_535, ROOM_TOYS.touches, 1]).flat();
+    await vi.advanceTimersByTimeAsync(500);
+    ada.say({ t: 'st', s: inside, r, y, h: 999, c: 999 });
+    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside, r, y, h: 999, c: 999 });
+    ada.say({ t: 'st', s: inside, r: ['Sam smells'], y: 'x' });
+    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside });
   });
 
   it('a line that drops comes back by itself, and one put away does not', async () => {

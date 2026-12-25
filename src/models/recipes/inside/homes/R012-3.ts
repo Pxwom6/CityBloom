@@ -367,14 +367,41 @@ export const poster = piece({
       {
         name: 'tortoise',
         kind: 'once',
-        secs: 2.6,
+        secs: 4.4,
         sound: 'creak',
-        says: ['Don’t get up.', 'He’s very good. He’s been there since the wedding.'],
+        then: [
+          ['slide', 0.5],
+          ['crash', 2.3],
+          ['giggle', 3],
+        ],
+        says: [
+          'He moved. He MOVED!',
+          'So that’s where the marbles went.',
+          'Don’t get up. Hold on to something.',
+        ],
       },
       () => {
+        // He takes one step, and everything they ever lost under the bed goes where the house leans.
+        m.far(() => {
+          const cs = ['lagoon', 'tomato', 'leaf', 'sunflower', 'plum', 'flamingo', 'snow'];
+          for (let i = 0; i < 16; i++) {
+            const r = 0.09 + ((i * 5) % 7) * 0.014;
+            const z = -l + 0.25 + ((i * 7) % 16) * 0.1;
+            const far = 5.4 + (i % 3) * 0.2;
+            m.passes(
+              [far, 0, -0.1 - ((i * 3) % 8) * 0.21],
+              () =>
+                m.move({ k: 'spin', axis: [0, 0, 1], at: [w - 0.3, r, z], rate: -1.6 }, () => {
+                  m.part(cs[i % 7]!, (t) => ball(t, w - 0.3, r, z, r, 1, 9, 6), shiny);
+                  m.part('snow', (t) => ball(t, w - 0.3, r + r * 0.62, z, r * 0.5, 0.9, 6, 3), shiny);
+                }),
+              { after: 0.45 + i * 0.11, lasts: 1.5 + (i % 4) * 0.25 },
+            );
+          }
+        });
         m.at({ at: [w, 0, -l + 0.03] }, () => {
           m.part('moss', (t) => dome(t, 0, 0.045, 0, 0.19, 0.175, 10, 4), { gloss: 0.5, crease: 20 });
-          m.move({ k: 'open', way: [0, 0.015, -0.07] }, () => {
+          m.move({ k: 'open', way: [0, 0.03, -0.13] }, () => {
             m.part('sage', (t) => {
               ball(t, 0, 0.1, -0.2, 0.062, 0.9, 8, 5);
               pipe(t, [v(0, 0.07, -0.1), v(0, 0.09, -0.2)], 0.04, 6);

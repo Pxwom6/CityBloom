@@ -61,6 +61,18 @@ describe('phones (M49): the layout, memory, data and the closed-page marker', ()
       'assets/battleWorker-Ab_c1234.js',
       'assets/runCheckWorker-Ab-c1234.js',
     ]);
+    // The theme park, its style sheet and the worker that makes its rides: first used is first kept.
+    for (const f of ['late-park-Ab-c1234.js', 'park-Ab_c1234.css', 'parkWorker-Ab-c1234.js'])
+      expect(
+        EXTRAS.some((re) => re.test(`assets/${f}`)),
+        f,
+      ).toBe(true);
+    // Its coasters' front seat, the same.
+    for (const f of ['late-seat-Ab_c1234.js', 'seat-Ab-c1234.css'])
+      expect(
+        EXTRAS.some((re) => re.test(`assets/${f}`)),
+        f,
+      ).toBe(true);
     // (The city's own worker is everybody's.)
     expect(EXTRAS.some((re) => re.test('assets/worker-abc12345.js'))).toBe(false);
     const dir = mkdtempSync(join(tmpdir(), 'pwa-'));

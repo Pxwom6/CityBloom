@@ -7,6 +7,7 @@ import { CityPanel } from '../src/ui/CityPanel';
 import { TimeChart, compactMoney } from '../src/ui/charts';
 import { GameContext, formatMoney } from '../src/ui/hooks';
 import { Inspector, clearAway } from '../src/ui/Inspector';
+import { Rci } from '../src/ui/Rci';
 import { UtilityLine } from '../src/ui/Region';
 import { miniPage, type MiniNode } from './miniPage';
 
@@ -206,6 +207,25 @@ describe('the City panel', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(g.sent).toHaveLength(1);
     expect(g.said).toEqual([reason]);
+  });
+});
+
+describe('the demand bars', () => {
+  it('put their card away at Escape or a second press, with the mouse still on them', async () => {
+    const none = { R: 0, C: 0, I: 0 };
+    const stats = { demand: none, demandFactors: { R: [], C: [], I: [] } };
+    const { g, draw } = city({ world: { stats }, popup: null });
+    const card = async (popup: string | null) => {
+      Object.assign(g, { popup });
+      await draw(Rci);
+      await draw(Rci);
+      return page.find('rci-card') !== null;
+    };
+    expect(await card(null)).toBe(false);
+    page.find('rci')!.fire('PointerEnter', { pointerType: 'mouse' });
+    expect(await card(null)).toBe(true);
+    expect(await card('demand')).toBe(true);
+    expect(await card(null)).toBe(false);
   });
 });
 

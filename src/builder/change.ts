@@ -1,4 +1,4 @@
-import type { Recipe, Setting, Use } from '../models/kit/recipe';
+import { SNAP, type Recipe, type Setting, type Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit } from './catalogue';
 import {
   baysOf,
@@ -332,7 +332,7 @@ export function turnPiece(r: Recipe, i: number): Changed {
   const turn = wrap8((u.turn ?? 0) + step);
   const { turn: _t, ...rest } = u;
   const next = keepIn(r, { ...rest, ...(turn ? { turn } : {}) });
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  return { pieces: moveIn(r, uses, i, next), i };
 }
 
 /** Narrower where the wall is (and a shop window wider), as it is set down on another one. */
@@ -354,6 +354,47 @@ export function fitted(u: Use, w: Pick<OnWall, 'u0' | 'u1' | 'y0' | 'y1'>): Use 
   }
   if (fit && AS_TALL.has(fit) && has(q, 'h')) q = withSetting(q, { h: Math.max(0.5, w.y1 - w.y0) });
   return q;
+}
+
+/**
+ * A piece put somewhere, and all that is on it with it. At the plot's edge they stop together: a roof reaches further
+ * than its walls, and pushed back on to the plot by itself it stood askew on them, and was no longer theirs.
+ */
+export function moveIn(
+  r: Pick<Recipe, 'w' | 'd'>,
+  uses: readonly Use[],
+  i: number,
+  next: Use,
+  /** Another plot: what is over its edge comes in with the rest. */
+  fresh = false,
+): Use[] {
+  const to = change(uses, i, next);
+  const all = withDependants(uses, [i]);
+  const tidy = (list: Use[]) => list.map((u, k) => (all.has(k) && !onPlot(u, r) ? keepIn(r, u) : u));
+  // (What hangs on a wall stays on it.)
+  if (pieceOf(next).sits === 'wall') return tidy(to);
+  // How far they may go each way, all of them.
+  const room = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
+  for (const k of all) {
+    // Over the edge before, it is no reason to stop, nor is an awning that can reach less far.
+    if (k !== i && ((!fresh && !onPlot(uses[k]!, r)) || keepIn(r, to[k]!).at === to[k]!.at)) continue;
+    const b = boxOf(to[k]!);
+    const [hw, hd] = [r.w / 2 + pastOf(to[k]!), r.d / 2 + pastOf(to[k]!)];
+    room.x0 = Math.max(room.x0, -hw - b.x0);
+    room.x1 = Math.min(room.x1, hw - b.x1);
+    room.z0 = Math.max(room.z0, -hd - b.z0);
+    room.z1 = Math.min(room.z1, hd - b.z1);
+  }
+  const by = (lo: number, hi: number) =>
+    lo > hi + 1e-6
+      ? 0
+      : lo > 1e-6
+        ? Math.ceil(lo / SNAP - 1e-6) * SNAP
+        : hi < -1e-6
+          ? Math.floor(hi / SNAP + 1e-6) * SNAP
+          : 0;
+  const [dx, dz] = [by(room.x0, room.x1), by(room.z0, room.z1)];
+  return tidy(dx || dz ? change(uses, i, moved(next, dx, 0, dz)) : to);
 }
 
 /** Everything in the plot again, where turning or growing took something past its edge. */
@@ -534,7 +575,7 @@ export function repeat(r: Recipe, i: number, way: 'row' | 'up', by: number): Cha
     q = { ...q, at: [snap(u.at[0] + ax * (to - s)), u.at[1], snap(u.at[2] + az * (to - s))] };
   }
   q = pieceOf(u).sits === 'wall' ? q : keepIn(r, q);
-  return { pieces: change(uses, i, q), i };
+  return { pieces: moveIn(r, uses, i, q), i };
 }
 
 /** A row or a stack made into pieces of their own. */
@@ -595,7 +636,7 @@ export function nudge(
         next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
     }
   }
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  return { pieces: moveIn(r, uses, i, next), i };
 }
 
 /** To the middle of what it is on. */
@@ -616,7 +657,7 @@ export function toMiddle(r: Recipe, i: number): Changed {
       next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
     }
   }
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  return { pieces: moveIn(r, uses, i, next), i };
 }
 
 // ---- floors
@@ -789,7 +830,7 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
     const u = pieces[k]!;
     if (k === base || onPlot(u, to) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
     const inside = keepIn(to, u);
-    pieces = change(pieces, k, inside);
+    pieces = moveIn(to, pieces, k, inside, true);
     if (!backInside(boxOf(inside), to, pastOf(u))) huge.push(k);
   }
   const gone = withDependants(pieces, huge);

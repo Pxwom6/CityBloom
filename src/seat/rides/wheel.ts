@@ -70,7 +70,8 @@ function sitInPot(
   p.joint('armR', to.wave ? 2.7 : arm - sway, to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -0.34 * up);
   // (An arm in the air between a face and the camera is all there would be of the face.)
   if (to.posing && to.look) p.joint(to.look < 0 ? 'armL' : 'armR', 0.95 + 0.7 * up);
-  p.joint('head', 0, 0, to.look ?? 0);
+  // (They look up as they lean, or a wide hat would have their eyes.)
+  p.joint('head', 0.3 * up, 0, to.look ?? 0);
   p.lean(0.2 * up);
   p.glow(byLamps.value * GLOW);
   p.moved({ speed: 1, air: false, sit: true, time: time || 1 });

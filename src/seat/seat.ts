@@ -548,5 +548,7 @@ export function sitDown(game: Game, id: number): ParkSeat | null {
   // (One that is only on its way to the room gets its own number in a moment: then.)
   if (!t || t.id >= STAND_IN || roundOf(t) === null) return null;
   const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game, t));
+  // (Only just built: its picture is still being made.)
+  if (!on) game.toast('The paint is still wet. Try again in a moment!', 'info', 3000);
   return on && new ParkSeat(game, id, on);
 }

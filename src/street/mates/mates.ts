@@ -1158,7 +1158,9 @@ export class Mates {
 function coversOn(canvas: HTMLElement, w: number): Cover[] {
   const { left, top } = canvas.getBoundingClientRect();
   const out: Cover[] = [];
-  for (const el of document.querySelectorAll('.topbar, .mates-card, .seat-home, .toasts > *, .street-big')) {
+  for (const el of document.querySelectorAll(
+    '.topbar, .mates-card, .seat-home, .toasts > *, .street-sign, .street-big',
+  )) {
     const c = el.getBoundingClientRect();
     if (!c.width || !c.height) continue;
     // (Beside the bar is the edge of the screen, with a phone's notch: always below it.)

@@ -3,80 +3,71 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
-  Mesh,
   MeshLambertMaterial,
   Quaternion,
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { OUTFIT } from '../client/profile';
+import { PLAIN, sameLook, type Look } from '../look/look';
+import { Person } from '../look/person';
 import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
 import type { Blobs } from './blobs';
 import { limbs, WAVE, type Limbs, type Stance } from './limbs';
-import { BODY, capShape, packShape, personParts, type PersonParts } from './toys';
+import { BODY, personParts, type PersonParts } from './toys';
 
 export { limbs, WAVE, type Limbs, type Stance } from './limbs';
 
 const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
 
-/** The player, as they are seen from behind: cap, rucksack and all. */
+/** Somebody who plays: the one whose page it is, or a friend, in whatever they have on (`look/person.ts`). */
 export class Figure {
   readonly group = new Group();
-  private readonly body = new Group();
-  private readonly parts: Record<'armL' | 'armR' | 'legL' | 'legR', Mesh>;
-  private readonly made: { geo: BufferGeometry[]; mat: MeshLambertMaterial[] } = { geo: [], mat: [] };
+  private person: Person;
   private readonly pose = fresh();
 
-  constructor(colours: { cap: string; shirt: string }) {
-    const p = personParts(OUTFIT.trousers, OUTFIT.skin, OUTFIT.shoes);
-    const paint = (c: string) => {
-      const m = new MeshLambertMaterial({ vertexColors: true, color: new Color(c) });
-      this.made.mat.push(m);
-      return m;
-    };
-    const plain = paint('#ffffff');
-    const shirt = paint(colours.shirt);
-    const cap = paint(colours.cap);
-    const mesh = (g: BufferGeometry, m: MeshLambertMaterial, to: Group = this.body) => {
-      const o = new Mesh(g, m);
-      o.castShadow = true;
-      this.made.geo.push(g);
-      to.add(o);
-      return o;
-    };
-    mesh(p.rest, plain);
-    mesh(p.shirt, shirt);
-    mesh(p.hair, paint(OUTFIT.hair));
-    mesh(capShape(), cap);
-    mesh(packShape(), paint(OUTFIT.pack));
-    this.parts = {
-      armL: mesh(p.arm, plain),
-      armR: mesh(p.arm, plain),
-      legL: mesh(p.leg, plain, this.group),
-      legR: mesh(p.leg, plain, this.group),
-    };
-    this.parts.armL.position.set(0, BODY.shoulder, -BODY.arms);
-    this.parts.armR.position.set(0, BODY.shoulder, BODY.arms);
-    this.parts.legL.position.set(0, BODY.hip, -BODY.apart);
-    this.parts.legR.position.set(0, BODY.hip, BODY.apart);
-    this.group.add(this.body);
+  constructor(who: { shirt: string; look?: Look }) {
+    this.person = new Person(who.look ?? PLAIN, who.shirt);
+    this.group.add(this.person.group);
     this.group.name = 'street-self';
+  }
+
+  /** Into something else, in the same place. */
+  wear(look: Look, shirt: string): boolean {
+    const was = this.person;
+    if (shirt === was.mine && sameLook(look, was.look)) return false;
+    this.person = new Person(look, shirt);
+    this.group.add(this.person.group);
+    was.dispose();
+    return true;
+  }
+
+  get look(): Look {
+    return this.person.look;
+  }
+  /** How high over their feet their hat ends (m). */
+  get crown(): number {
+    return this.person.crown;
+  }
+  get triangles(): number {
+    return this.person.triangles;
   }
 
   set(x: number, y: number, z: number, heading: number, s: Stance): void {
     const l = limbs(s, this.pose);
+    const { person: p } = this;
     this.group.position.set(x, y + l.bob, z);
     this.group.rotation.y = -heading;
-    this.body.rotation.z = -l.lean;
-    this.parts.legL.rotation.z = l.legL;
-    this.parts.legR.rotation.z = l.legR;
-    this.parts.armL.rotation.z = l.armL;
-    this.parts.armR.rotation.set(l.out, 0, l.armR);
+    p.lean(l.lean);
+    p.joint('legL', l.legR);
+    p.joint('legR', l.legL);
+    // (Theirs is on the right of a body that faces north: the look's `armL` is at +x.)
+    p.joint('armL', l.armR, l.out);
+    p.joint('armR', l.armL);
+    p.moved({ speed: s.speed, air: !!s.air, sit: !!s.sit, time: s.still ? 0 : s.time });
   }
 
   dispose(): void {
-    for (const g of new Set(this.made.geo)) g.dispose();
-    for (const m of this.made.mat) m.dispose();
+    this.person.dispose();
   }
 }
 

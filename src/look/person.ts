@@ -79,14 +79,17 @@ const materials = () =>
 export interface Going {
   speed: number;
   air: boolean;
+  /** At the wheel: wings folded. */
+  sit?: boolean;
   /** Seconds of their own clock; 0: nothing moves by itself. */
   time: number;
 }
 
 export class Person {
   readonly group = new Group();
-  /** How high they reach (m). */
+  /** How high they reach (m), and how high the top of their hat is. */
   readonly top: number;
+  readonly crown: number;
   readonly triangles: number;
   readonly mesh: SkinnedMesh;
   private readonly bones: Record<Joint, Bone>;
@@ -104,6 +107,7 @@ export class Person {
   ) {
     const d = dressed(look, STREET_BODY, mine, only);
     this.top = d.top;
+    this.crown = d.crown;
     this.wears = d;
     const shape = shapeOf(d);
     this.triangles = shape.attributes.position!.count / 3;
@@ -159,7 +163,7 @@ export class Person {
       const beat = air ? 17 : (2.1 + run * 6) * quick;
       const by = air ? 0.62 : wears.wings === 'flutter' ? 0.2 + run * 0.12 : 0.13 + run * 0.17;
       this.spun += dt * beat;
-      const a = 0.42 - Math.sin(this.spun) * by * still;
+      const a = go.sit ? 1.32 : 0.42 - Math.sin(this.spun) * by * still;
       bones.wingL.rotation.y = -a;
       bones.wingR.rotation.y = a;
     }

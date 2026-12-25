@@ -10,6 +10,8 @@ export interface Stance {
   wave: number;
   /** Seconds of the page's clock, for standing about (0: stand like a post). */
   time: number;
+  /** Less motion was asked for: nothing they wear moves by itself. */
+  still?: boolean;
 }
 
 export interface Limbs {

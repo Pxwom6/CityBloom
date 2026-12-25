@@ -33,11 +33,18 @@ export type Doing = (typeof DOINGS)[number];
  */
 export type StreetSample = [number, number, number, number, number, number, number];
 
-/** What they wear and drive. A kind of car this page doesn't know is drawn as the plain one. */
+/**
+ * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
+ * plain one), and what they have on, as places in the wardrobe's lists (`src/look/look.ts`). A room only sees to it that
+ * those are a few small numbers; what a page can't make sense of there it draws as the plain person's. None: the plain one.
+ */
 export interface StreetLook {
   cap: string;
   car: [string, string] | null;
+  l?: number[];
 }
+/** The most numbers in a look, and how big one may be. */
+export const LOOK = { slots: 24, most: 99 } as const;
 
 export type StreetMsg =
   /** Down in the street, there. `w`: how they look, when it is news; `b`: how often they have sounded their horn. */
@@ -109,12 +116,16 @@ export function cleanSample(v: unknown): StreetSample | null {
 
 /** How somebody looks: what can't be read is left at the plain one, never refused. */
 export function cleanLook(v: unknown): StreetLook {
-  const o = (v && typeof v === 'object' ? v : {}) as { cap?: unknown; car?: unknown };
+  const o = (v && typeof v === 'object' ? v : {}) as { cap?: unknown; car?: unknown; l?: unknown };
   const hex = (c: unknown, or: string) => (typeof c === 'string' && HEX.test(c) ? c.toLowerCase() : or);
   const car = Array.isArray(o.car) ? (o.car as unknown[]) : null;
+  const l: unknown[] | null = Array.isArray(o.l) && o.l.length <= LOOK.slots ? o.l : null;
+  const fine =
+    !!l?.length && l.every((n) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= LOOK.most);
   return {
     cap: hex(o.cap, '#d8433b'),
     car: car && [typeof car[0] === 'string' && KIND.test(car[0]) ? car[0] : 'hatch', hex(car[1], '#d8433b')],
+    ...(fine ? { l: l as number[] } : {}),
   };
 }
 

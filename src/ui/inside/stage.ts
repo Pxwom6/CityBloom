@@ -12,7 +12,8 @@ import { openAt, openSite, type Opened, type Site } from '../../inside/site';
 import type { InRoom } from '../../inside/who';
 import { RoomView, type Rect, type Shown } from '../../inside/view';
 import { BODY, faceOf, RoomPlace, Stroll, walkerIn } from '../../inside/roomPlace';
-import { myOutfit } from '../../client/profile';
+import { myColour } from '../../client/profile';
+import { myLook } from '../../look/look';
 import { Carry, Controls } from '../../street/controls';
 import type { Walker } from '../../street/walker';
 
@@ -102,7 +103,7 @@ export class RoomStage {
   walker: Walker | null = null;
   private floor: RoomPlace | null = null;
   private carry: Carry | null = null;
-  private readonly you: Pick<Shown, 'key' | 'build' | 'pose'>;
+  private you: Pick<Shown, 'key' | 'build' | 'pose'>;
   private crowd: Crowd | null = null;
   /** On their way to a spot that was tapped. */
   private stroll: Stroll | null = null;
@@ -142,12 +143,17 @@ export class RoomStage {
   ) {
     this.controls = to.controls ?? new Controls();
     this.controls.wait();
-    this.you = {
+    this.you = this.self();
+  }
+
+  /** Who walks about in here: the player, in what they have on. */
+  private self(): Pick<Shown, 'key' | 'build' | 'pose'> {
+    return {
       key: 'you',
       build: {
         face: { skin: 1, hair: 1, cut: 0, hat: 0, shirt: 0, glasses: false },
         age: AGE,
-        outfit: myOutfit(game.mates.line?.color),
+        outfit: { look: myLook(), mine: myColour(this.game.mates.line?.color) },
       },
       pose: 'stand',
     };
@@ -317,6 +323,7 @@ export class RoomStage {
     this.crowd!.step(dt);
     this.look();
     const w = this.walker;
+    if (this.you.build.outfit!.look !== myLook()) this.you = this.self();
     const you: Shown = {
       ...this.you,
       ...{ at: [w.x, w.y, w.z], face: faceOf(w.heading), pose: w.grounded ? 'stand' : 'jump' },

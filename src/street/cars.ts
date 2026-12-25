@@ -23,6 +23,21 @@ const partsOf = (m: CarModel): CarParts => {
   if (!p) parts.set(m, (p = carParts(m)));
   return p;
 };
+/** Over the driver's feet (m): the roof from inside, and its top. */
+export const ROOF: Readonly<Record<CarModel, readonly [under: number, over: number]>> = {
+  sedan: [1.84, 1.98],
+  hatch: [1.84, 1.98],
+  van: [2.05, 2.15],
+  truck: [1.94, 2.2],
+};
+/**
+ * How much higher than usual somebody sits whose hat ends at `crown`: under the roof if it fits, a little slumped if
+ * it nearly does; and a hat that never would sticks out through the roof, plainly, for everybody to see.
+ */
+export function sits(crown: number, [under, over]: readonly [number, number]): number {
+  const more = crown - under;
+  return more <= 0 ? 0 : more <= 0.08 ? -more - 0.005 : Math.max(0, over + 0.1 - crown);
+}
 /** Let go of every shape made for them. */
 export function forgetCars(): void {
   for (const p of parts.values()) for (const g of [p.body, p.glass, p.wheel]) g.dispose();
@@ -96,7 +111,13 @@ export class OwnCar {
     if (!who) return;
     const [x, y, z] = partsOf(this.model).seat;
     this.tilt.add(who.group);
-    who.set(x, y, z, 0, { gone: 0, speed: 0, sit: true, wave: -1, time: 0 });
+    who.set(x, y + sits(who.crown, ROOF[this.model]), z, 0, {
+      gone: 0,
+      speed: 0,
+      sit: true,
+      wave: -1,
+      time: 0,
+    });
   }
 
   /** Something on its roof, or somebody beside the driver: it leans as the car does. */

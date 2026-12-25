@@ -264,6 +264,7 @@ export class RoomView {
   private halos: Points | null = null;
   private cast: Shown[] = [];
   private castKey = '';
+  private castOutfit: Build['outfit'] | null = null;
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
@@ -668,8 +669,11 @@ export class RoomView {
   setPeople(list: Shown[]): void {
     this.cast = list;
     const key = list.map((p) => `${p.key}:${p.build.wear ?? ''}:${p.build.age}`).join('|');
-    if (key === this.castKey || !this.room) return;
+    // (The player's own things are the same ones until they change.)
+    const outfit = list.find((p) => p.build.outfit)?.build.outfit ?? null;
+    if ((key === this.castKey && outfit === this.castOutfit) || !this.room) return;
     this.castKey = key;
+    this.castOutfit = outfit;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.crowd?.dispose();
     this.crowd = this.crowdMesh = null;

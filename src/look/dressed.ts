@@ -29,8 +29,9 @@ export interface Dressed {
   wings: Moves | null;
   tail: Moves | null;
   spins: boolean;
-  /** How high they reach (m). */
+  /** How high they reach (m), and how high their head and what is on it do. */
   top: number;
+  crown: number;
 }
 
 /** Everything but the head left out: for a hat's card. */
@@ -104,7 +105,12 @@ export function dressed(look: Look, body: Body, mine: string, only: Only = 'all'
   const z = chest.size(y)[1] + (costume?.deep ?? (back !== 'none' && look.top === HOODIE ? 0.01 : 0));
   const moves = BACK[back](fit(dyeOf(look.backDye, back, mine)), { y, z, tall: chest.high - chest.low });
   let top = 0;
-  for (const { part } of parts) for (let i = 1; i < part.t.length; i += 3) top = Math.max(top, part.t[i]!);
+  let crown = 0;
+  for (const { joint, part } of parts)
+    for (let i = 1; i < part.t.length; i += 3) {
+      top = Math.max(top, part.t[i]!);
+      if (joint === 'head' || joint === 'spin') crown = Math.max(crown, part.t[i]!);
+    }
 
   const { arm, leg } = body;
   const wings = moves.wings ?? costume?.wings ?? null;
@@ -124,7 +130,7 @@ export function dressed(look: Look, body: Body, mine: string, only: Only = 'all'
             : [0, y, z],
       spin: [0, body.head.y, 0],
     },
-    ...{ wings, tail, spins, top },
+    ...{ wings, tail, spins, top, crown },
   };
 }
 

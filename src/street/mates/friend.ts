@@ -1,5 +1,6 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
-import type { StreetNews } from '../../../relay/street';
+import type { StreetLook, StreetNews } from '../../../relay/street';
+import { PLAIN, readLook } from '../../look/look';
 import type { Stranger } from '../../render/roadFlow';
 import type { VehicleLights } from '../../render/vehicleLights';
 import type { Blobs } from '../blobs';
@@ -8,9 +9,6 @@ import { OwnCar } from '../cars';
 import { Figure, WAVE } from '../people';
 import { isCar, Toy } from '../toys';
 import { Track, type Pose } from './track';
-
-/** Unhurt by a page that says nothing: a cap like anybody's. */
-const CAP = '#d8433b';
 
 /**
  * A friend down in the street, as this page shows them: their toy person or their car, going the way they went a moment
@@ -29,7 +27,6 @@ export class Friend {
   scale = 1;
   car: OwnCar | null = null;
   private figure: Figure;
-  private cap = CAP;
   private kind = '';
   private gone = 0;
   private wave = -1;
@@ -45,7 +42,7 @@ export class Friend {
     /** Their colour in the room: their shirt, their name. */
     readonly shirt: string,
   ) {
-    this.figure = new Figure({ cap: CAP, shirt });
+    this.figure = new Figure({ shirt });
     this.group.add(this.figure.group);
     this.group.name = 'street-mate';
     this.group.visible = false;
@@ -55,7 +52,7 @@ export class Friend {
   hear(m: Extract<StreetNews, { s: unknown }>, now: number): 'horn' | 'wave' | null {
     this.track.hear(m.s, now);
     this.heard = now;
-    if (m.w) this.wear(m.w.cap, m.w.car);
+    if (m.w) this.wear(m.w);
     const beeps = m.b ?? 0;
     // (The first word's count is of horns sounded before we came.)
     const horn = this.beeps !== null && beeps > this.beeps;
@@ -67,16 +64,9 @@ export class Friend {
     return horn ? 'horn' : wave ? 'wave' : null;
   }
 
-  private wear(cap: string, car: [string, string] | null): void {
-    if (cap !== this.cap) {
-      this.cap = cap;
-      const was = this.figure;
-      this.figure = new Figure({ cap, shirt: this.shirt });
-      if (this.car) this.car.seat(this.figure);
-      else this.group.add(this.figure.group);
-      was.group.removeFromParent();
-      was.dispose();
-    }
+  private wear({ car, l }: StreetLook): void {
+    // (Whatever they say of themselves is a place in this page's own wardrobe, or the plain person.)
+    if (this.figure.wear(l ? readLook(l) : PLAIN, this.shirt)) this.car?.seat(this.figure);
     // (A kind this page doesn't know, from a newer one, is a car like any other.)
     const kind = car ? `${isCar(car[0]) ? car[0] : 'hatch'}/${car[1]}` : '';
     if (kind === this.kind) return;
@@ -116,6 +106,7 @@ export class Friend {
       this.figure.set(0, 0, 0, p.heading, {
         ...{ gone: this.gone, speed: Math.abs(p.speed), air: p.doing === 'jump', wave: this.wave },
         time: this.time,
+        still,
       });
     }
     this.lastY = p.y;
@@ -161,7 +152,9 @@ export class Friend {
 
   /** How high over their feet a name goes (m). */
   get tall(): number {
-    return (this.car ? 2.15 : 2.1) * this.scale;
+    // (Over a tall hat, if they have one; at the wheel, over the roof and what sticks out of it.)
+    const hat = Math.min(3, this.figure.crown + 0.28);
+    return (this.car ? Math.max(2.15, hat - 0.3) : Math.max(2.1, hat)) * this.scale;
   }
 
   dispose(): void {

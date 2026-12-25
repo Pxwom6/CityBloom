@@ -415,26 +415,40 @@ export function roundBend(
 export const KERB_TURN = 4;
 
 /**
- * Points round the corner between two roads whose edges meet on the way from the end of the one, `p`, to the
- * start of the other, `q`: along the one as far as that, and on along the other. `dp` and `dq` head out of the
- * junction, and `radius` is how tightly it turns. None where the edges don't meet, or run on into each other.
+ * How far the edges of two roads run on into a junction before they meet: from the end of the one, `p`, and
+ * from that of the other, `q`. `dp` and `dq` head out of it. Null where they don't, or run on into each other.
  */
-export function alongKerbs(p: Vec2, dp: Vec2, q: Vec2, dq: Vec2, radius: number): Vec2[] {
+function edgesMeet(p: Vec2, dp: Vec2, q: Vec2, dq: Vec2): [number, number] | null {
   const cross = dp.x * dq.z - dp.z * dq.x;
-  if (Math.abs(cross) < 0.15) return [];
+  if (Math.abs(cross) < 0.15) return null;
   const dx = q.x - p.x;
   const dz = q.z - p.z;
   const u = (dz * dq.x - dx * dq.z) / cross;
   const v = (dz * dp.x - dx * dp.z) / cross;
-  if (u < 0.3 || v < 0.3) return [];
+  return Math.min(u, v) > -0.01 ? [u, v] : null;
+}
+
+/** Does the pavement keep to the edges of its two roads round this corner, by where the backs of theirs end? */
+export function keepsToKerbs(p: Vec2, dp: Vec2, q: Vec2, dq: Vec2): boolean {
+  const far = edgesMeet(p, dp, q, dq);
+  // (One that is by the corner already is still a long way off from the other at a slanting junction.)
+  return !!far && (Math.min(...far) > 0.3 || Math.max(...far) > 10);
+}
+
+/** Points round the corner between two roads (`edgesMeet`): to where their edges meet, turning as `radius` says. */
+export function alongKerbs(p: Vec2, dp: Vec2, q: Vec2, dq: Vec2, radius: number): Vec2[] {
+  const cross = dp.x * dq.z - dp.z * dq.x;
   const turn = Math.PI - Math.atan2(Math.abs(cross), dp.x * dq.x + dp.z * dq.z);
-  const t = Math.min(u, v, Math.max(0, radius) * Math.tan(turn / 2));
-  const [mx, mz] = [p.x - dp.x * u, p.z - dp.z * u];
+  const n = Math.ceil(turn / CORNER_STEP);
+  const far = edgesMeet(p, dp, q, dq);
+  // (Beside a much narrower pavement one line of a corner may not meet the other: it has as many points.)
+  if (!far) return Array.from({ length: n + 1 }, () => v2((p.x + q.x) / 2, (p.z + q.z) / 2));
+  const t = Math.max(0, Math.min(...far, radius * Math.tan(turn / 2)));
+  const [mx, mz] = [p.x - dp.x * far[0], p.z - dp.z * far[0]];
   const [a, b] = [v2(mx + dp.x * t, mz + dp.z * t), v2(mx + dq.x * t, mz + dq.z * t)];
   const r = t / Math.tan(turn / 2);
   const side = cross > 0 ? 1 : -1;
   const from = Math.atan2(-dp.x * side, dp.z * side);
-  const n = Math.ceil(turn / CORNER_STEP);
   const [cx, cz] = [a.x - dp.z * r * side, a.z + dp.x * r * side];
   return Array.from({ length: n + 1 }, (_, k) => {
     if (!k || k === n) return k ? b : a;
@@ -465,17 +479,14 @@ function roundCorner(centre: Vec2, a: Approach, b: Approach): (off: (s: RoadStyl
     v2(b.p.x + b.dir.z * w[1], b.p.z - b.dir.x * w[1]),
   ];
   const [backA, backB] = ends([a.style.totalHalf, b.style.totalHalf]);
-  const steps = round ? 0 : alongKerbs(backA, a.dir, backB, b.dir, 0).length;
+  const along = !round && keepsToKerbs(backA, a.dir, backB, b.dir);
   return (off) => {
     const w: [number, number] = [off(a.style), off(b.style)];
     const [p, q] = ends(w);
     if (round) return [p, ...roundBend(centre, from, turn, w, far), q];
-    if (!steps) return [p, q];
+    if (!along) return [p, q];
     const past = (w[0] - a.style.asphaltHalf + w[1] - b.style.asphaltHalf) / 2;
-    const way = alongKerbs(p, a.dir, q, b.dir, KERB_TURN - past);
-    // (Beside a much narrower pavement one of these may not meet the other: every line has as many points.)
-    const mid = v2((p.x + q.x) / 2, (p.z + q.z) / 2);
-    return [p, ...(way.length ? way : Array.from({ length: steps }, () => mid)), q];
+    return [p, ...alongKerbs(p, a.dir, q, b.dir, KERB_TURN - past), q];
   };
 }
 
@@ -515,28 +526,35 @@ export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach
       );
   list.forEach((a, i) => {
     if (list.length < 2) return;
-    /** A band round the corner between two such lines. */
-    const band = (from: Pt[], to: Pt[], col: Color) => {
-      for (let k = 0; k + 1 < from.length; k++) {
-        const quad = [from[k]!, to[k]!, to[k + 1]!, from[k + 1]!];
-        // (Where one line of it has no length there, three corners are left.)
-        const face = quad.filter((p, i) => apart(p, quad[(i + 1) % 4]!) > 0.01);
-        if (face.length > 2) d.face(face, walkLift, col);
-      }
-    };
     const kerb = kerbs[i]!;
     const back = line(i, (s) => s.totalHalf);
-    if (a.style.town) {
-      // Kerb stones round the corner and edging along its back, as along the roads (M27).
-      const stones = line(i, (s) => s.asphaltHalf + 0.3);
-      const edging = line(i, (s) => s.totalHalf - 0.15);
-      band(kerb, stones, a.style.kerbTop);
-      band(stones, edging, a.style.sidewalk);
-      band(edging, back, EDGING);
-    } else band(kerb, back, a.style.sidewalk);
-    // Kerb face along the corner.
-    for (let k = 0; k + 1 < kerb.length; k++)
-      d.wall(kerb[k]!, kerb[k + 1]!, lift - 0.03, walkLift, a.style.kerb);
+    const stones = line(i, (s) => s.asphaltHalf + 0.3);
+    const edging = line(i, (s) => s.totalHalf - 0.15);
+    /** The corner from one of its points to another, paved like one of its two roads. */
+    const pave = (style: RoadStyle, first: number, last: number) => {
+      /** A band round the corner between two such lines. */
+      const band = (from: Pt[], to: Pt[], col: Color) => {
+        for (let k = first; k < last; k++) {
+          const quad = [from[k]!, to[k]!, to[k + 1]!, from[k + 1]!];
+          // (Where one line of it has no length there, three corners are left.)
+          const face = quad.filter((p, j) => apart(p, quad[(j + 1) % 4]!) > 0.01);
+          if (face.length > 2) d.face(face, walkLift, col);
+        }
+      };
+      if (style.town) {
+        // Kerb stones round the corner and edging along its back, as along the roads (M27).
+        band(kerb, stones, style.kerbTop);
+        band(stones, edging, style.sidewalk);
+        band(edging, back, EDGING);
+      } else band(kerb, back, style.sidewalk);
+      // Kerb face along the corner.
+      for (let k = first; k < last; k++) d.wall(kerb[k]!, kerb[k + 1]!, lift - 0.03, walkLift, style.kerb);
+    };
+    // Each road's own as far as the middle of the corner, where the way round it has one.
+    const last = kerb.length - 1;
+    const half = last > 1 ? last >> 1 : last;
+    pave(a.style, 0, half);
+    if (half < last) pave(list[(i + 1) % list.length]!.style, half, last);
   });
 }
 

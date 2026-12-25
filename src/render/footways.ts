@@ -2,7 +2,7 @@ import type { ClientWorld } from '../client/world';
 import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Leg } from '../sim/systems/graph';
-import { alongKerbs, KERB_TURN, roundBend } from './roadMesh';
+import { alongKerbs, keepsToKerbs, KERB_TURN, roundBend } from './roadMesh';
 import { armKey, type RoadShape } from './roadShape';
 import { ROAD_STYLES } from './roadStyle';
 
@@ -211,17 +211,16 @@ export class Footways {
       const bend = roundBend({ x: cx, z: cz }, a.angle + Math.PI / 2, turn, [a.off, b.off], [u, w]);
       return { pts: [p, ...bend.map((r): [number, number] => [r.x, r.z]), q], first: u, last: w };
     }
-    /** The corner's points `out` metres off the middle of each of the two roads. */
-    const round = (outA: number, outB: number, r: number) =>
-      alongKerbs(
+    /** The ends of the two roads `outA` and `outB` metres off their middles, and which way they leave. */
+    const ends = (outA: number, outB: number) =>
+      [
         { x: cx + a.dx * u - a.dz * outA, z: cz + a.dz * u + a.dx * outA },
         { x: a.dx, z: a.dz },
         { x: cx + b.dx * w + b.dz * outB, z: cz + b.dz * w - b.dx * outB },
         { x: b.dx, z: b.dz },
-        r,
-      );
-    if (round(a.back, b.back, 0).length) {
-      const by = round(a.off, b.off, KERB_TURN - PAST_KERB);
+      ] as const;
+    if (keepsToKerbs(...ends(a.back, b.back))) {
+      const by = alongKerbs(...ends(a.off, b.off), KERB_TURN - PAST_KERB);
       return { pts: [p, ...by.map((r): [number, number] => [r.x, r.z]), q], first: u, last: w };
     }
     const same = Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3;

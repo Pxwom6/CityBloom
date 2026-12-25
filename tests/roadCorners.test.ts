@@ -59,7 +59,6 @@ function nearest(world: ClientWorld, x: number, z: number) {
  * (but for where they cross a road, if there is one to cross).
  */
 function strays(
-  world: ClientWorld,
   drawn: Drawn,
   shape: RoadShape,
   feet: Footways,
@@ -132,9 +131,7 @@ describe('a bend in the road', () => {
           ['one way', legs[0]!, legs[1]!],
           ['the other', back[1]!, back[0]!],
         ] as const) {
-          strays(world, drawn, shape, feet, from, to, (what) =>
-            wrong.push(`${type} ${deg} ${name}: ${what}`),
-          );
+          strays(drawn, shape, feet, from, to, (what) => wrong.push(`${type} ${deg} ${name}: ${what}`));
         }
       }
     expect([...new Set(wrong)]).toEqual([]);
@@ -245,10 +242,39 @@ describe('the corners of a slanting junction', () => {
             for (const to of arms) {
               if (from === to) continue;
               const into = { seg: from.seg, s0: from.s1, s1: from.s0 };
-              strays(world, drawn, shape, feet, into, to, (what) => wrong.push(`${name}: ${what}`), true);
+              strays(drawn, shape, feet, into, to, (what) => wrong.push(`${name}: ${what}`), true);
             }
         }
     expect([...new Set(wrong)]).toEqual([]);
+  });
+});
+
+describe('the pavement of an avenue', () => {
+  const { sim, at } = city();
+  road(sim, [at(0, 0), at(300, 0)], 'avenue');
+  /** How much of its pavement is there on one side of a junction, from 8 to 30 metres `way` of it. */
+  const share = (x: number, side: 1 | -1, way: 1 | -1): number => {
+    const drawn = new Drawn(new RoadRenderer(worldOf(sim)).group, (n) => n.startsWith('regional'));
+    const off = ROAD_STYLES.avenue.asphaltHalf + 1.2;
+    let there = 0;
+    for (let d = 8; d < 30; d += 0.5) {
+      const p = at(x + d * way, off * side);
+      if (drawn.over(p.x, p.z, pavement).length) there += 0.5 / 22;
+    }
+    return there;
+  };
+
+  it('runs up to a square corner, though another road slants off across from it', () => {
+    road(sim, [at(130, 0), at(200, 70)]);
+    road(sim, [at(130, 0), at(130, -80)]);
+    expect(share(130, -1, 1)).toBeCloseTo(1);
+  });
+
+  it('runs up to a railway that slants across it, and to a dirt road that slants off it', () => {
+    road(sim, [at(10, -70), at(150, 70)], 'rail');
+    road(sim, [at(220, 0), at(280, 60)], 'dirt');
+    expect(share(80, 1, -1)).toBeCloseTo(1);
+    expect(share(220, 1, -1)).toBeCloseTo(1);
   });
 });
 

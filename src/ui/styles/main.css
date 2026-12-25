@@ -3247,9 +3247,9 @@ body {
 .advisors.districts {
   max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 9rem);
 }
-/* A tool's options bar sits above the toolbar: the legend goes above it too (M21). */
+/* A tool's options bar sits above the toolbar: the legend goes above it too (M21), however many lines it has. */
 .legend.above-subbar {
-  bottom: calc(var(--toolbar-height) + 5rem);
+  bottom: calc(max(var(--toolbar-height) + 4rem, var(--tools-room)) + var(--space-4));
 }
 .district-detail dl {
   display: grid;

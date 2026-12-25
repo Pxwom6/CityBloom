@@ -348,6 +348,7 @@ export class ToolManager {
       // A second finger: the first one's press is a pinch, not a click.
       if (!this.pinch) {
         this.pinch = true;
+        this.game.presses.forget();
         this.clickDown = null;
         this.leftDown = null;
         this.photoDown = null;

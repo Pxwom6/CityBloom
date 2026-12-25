@@ -2,22 +2,31 @@
 
 ## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
-Merged: shores and ships, undo, road building and the road planner, the road tool, buses and trains, war, rooms, the
-weekly board and desks, regions and the match, saves and the map editor, homes and shops, part of the streets.
-**Being worked on** (25 December): the rest of the streets, the brushes, goals and diaries, weather and visitors, the
-advisors, what is drawn; and a second agent's review of everything merged.
-**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed). The save format
-stays 35, the builder's lists of pieces and every challenge week are as they were on `main`.
-**Whole unit suite:** seven tests failed at `d52671ab`, all mended since; on `281a7ced`, on a quiet Mac, 7,922 passed and
-two failed, both settled at `e369c9da`: a version number in `roomSession.test.ts`, and Market Town. No fix here changed
-Market Town's traffic: over 20 rolls of the dice its back road alone won 3 times before the swarm, 3 on the merged code
-and 3 on the newest street fixes. Its goal was too close to call and is 1,900 vehicles a day now, not 2,000.
-**The road pen in a shared city** (branch `swarm-pen`) is merged; its `e2e/road-pen.spec.ts` hasn't been run here yet.
-**Browser tests** drawn in software on `281a7ced`: 13 of 18 passed. Five failed, three in `fast-hands` and P1 and P2 of
-`fix-roads`: being run on `main` and on the merged code side by side. (The double click on a tool fails on `main` too.)
-**Reviews aren't through:** the streets, the brushes, weather, goals and diaries, the advisors and what is drawn are still
-to be merged, and most change the sim. The commit to test last will be named here.
-**Still to run on that one:** the unit suite, the browser tests, the cross-browser test, bench and balance.
+**Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The
+helpers were cut off by the account's limit before every review was done (see below).
+**The commit to test is 795008dd** (3c81e147, just before it, doesn't build: a merge clash was committed by mistake).
+**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed), so everybody in a
+shared city must have reloaded. The save format stays 35, the builder's lists and every challenge week are as on `main`.
+**Reviewed by a second helper:** roads, undo and shores, streets, weather. **Not, or only in part:** online play, buses and
+trains, war (their reviewers were cut off, with what they had mended merged), the brushes, goals and diaries (their rule
+changes read in the main session), the advisors and what is drawn (cut off half way and finished in the main session).
+**The whole unit suite passes on 795008dd:** 8,033 passed, 1 skipped, none failed.
+**Scores already on a challenge's board stay good:** 54 different runs recorded with `main`'s code (24 of week 50, this
+week's, and 30 of ten weeks from 40 to 55; the balance mayor with random building, undoing, upgrading and moving in
+between) all replay here to the same city and score. The other way, 14 of 16 runs recorded here replay on `main`: the
+two others hold an undo and a redo that `main` refuses wrongly. Only a page left open on the old version would see that.
+**City growth is as it was:** ten careful 12-year cities (seeds g1 to g10) end with 53,800 residents on average here and
+52,300 on `main`; single cities swing from 11,000 fewer to 9,000 more. At year six: 53,100 and 50,100.
+**The relay's live tests pass** (26), and the cross-browser test in Chromium, the one engine here (WebKit and Firefox:
+`xbrowser.yml`, or the Mac).
+**Still to run on 795008dd:** the whole browser round, and the cross-browser test in WebKit. (Tests have changed since;
+the game's code hasn't.)
+**A browser test that fails here on `main` as well**, drawn in software: the double click on a tool in `fast-hands`. The
+others that failed did so for their own reasons and are mended: two drew a road through a landfill, which the live game
+allows, one read a hint too early, and one counted houses for a road whose end snaps on to a street nearby.
+**Known and left:** undoing a bulldozed road doesn't bring back garbage trucks that had turned round; garbage trucks back
+up their own one-way street; a big project is mended free after a disaster; a friend's change to Random disasters
+doesn't reach this page's Settings; a duck or saucer already announced comes though disasters are turned off.
 Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
 
 ## Owner key (`OWNER_KEY`): set

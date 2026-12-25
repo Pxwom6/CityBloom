@@ -153,7 +153,7 @@ export class Mates {
         with: this.withMe(p.id),
         room: this.roomWords(p.id),
         asleep: !!f?.away,
-        where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
+        where: at && !this.hides(p.id) ? streetAt(this.g.world, at) : null,
         away: at && me && !this.hides(p.id) ? Math.hypot(at.x - me.x, at.z - me.z) : null,
       };
     });

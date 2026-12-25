@@ -28,6 +28,8 @@ export interface Stop {
 /** The player as the rules see them, a frame at a time. */
 export interface Me {
   x: number;
+  /** How high: a flyover is another road than the street under it. */
+  y?: number;
   z: number;
   heading: number;
   /** Metres a second. */

@@ -1,3 +1,4 @@
+import { FLOOR, roadAt } from '../client/roadAt';
 import type { ClientWorld } from '../client/world';
 import { TRAFFIC } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
@@ -255,6 +256,8 @@ const NOT_BY = 14;
  */
 export interface Stranger {
   x: number;
+  /** How high: nobody on the street minds who is on the flyover over it. */
+  y?: number;
   z: number;
   heading: number;
   half: number;
@@ -264,6 +267,9 @@ export interface Stranger {
   /** At the wheel of something with its blue lights on: they pull aside for it as for the city's own. */
   blue?: boolean;
 }
+
+/** Is somebody on another road than one so high, over it or under it? */
+const floors = (y: number, s: Stranger): boolean => s.y !== undefined && Math.abs(s.y - y) > FLOOR;
 
 export class RoadFlow {
   readonly shape: RoadShape;
@@ -670,7 +676,7 @@ export class RoadFlow {
   private makeWay(): void {
     const { net } = this.world;
     for (const s of this.strangers) {
-      const hit = s.blue ? net.nearestSegment(s, 8) : null;
+      const hit = s.blue ? roadAt(this.world, s, 8) : null;
       if (!hit) continue;
       const curve = net.curve(hit.seg);
       const t = curve.tangentAt(hit.s);
@@ -755,7 +761,12 @@ export class RoadFlow {
     if (this.strangers.length) {
       const p = this.world.net.curve(l.seg).pointAt(at);
       for (const s of this.strangers)
-        if (Math.abs(s.x - p.x) < NOT_BY + half && Math.abs(s.z - p.z) < NOT_BY + half) return false;
+        if (
+          Math.abs(s.x - p.x) < NOT_BY + half &&
+          Math.abs(s.z - p.z) < NOT_BY + half &&
+          !floors(this.shape.heightOn(l.seg, at, p.x, p.z), s)
+        )
+          return false;
     }
     // Nor in front of someone crossing the road.
     return !this.crossed(l.seg, at - half, at + half);
@@ -1035,7 +1046,7 @@ export class RoadFlow {
   /** Does it stand before a stranger who can't get by for it? */
   private noseToNose(m: Mover): boolean {
     for (const s of this.strangers) {
-      if (!s.stuck) continue;
+      if (!s.stuck || floors(m.y, s)) continue;
       const [c, q] = [Math.cos(s.heading), Math.sin(s.heading)];
       const [dx, dz] = [m.x - s.x, m.z - s.z];
       const along = dx * c + dz * q;
@@ -1050,7 +1061,7 @@ export class RoadFlow {
     let room = Infinity;
     for (const s of this.strangers) {
       const far = look + m.half + s.half + 4;
-      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far) continue;
+      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far || floors(m.y, s)) continue;
       const c = Math.cos(s.heading);
       const q = Math.sin(s.heading);
       const p = this.a;

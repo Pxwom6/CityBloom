@@ -293,3 +293,13 @@ describe('a button that changes nothing', () => {
     expect(s.canRedo).toBe(true);
   });
 });
+
+describe('a cornice tapped twice', () => {
+  it('is one, in hand', () => {
+    const s = new BuilderSession(blankPlot(16, 16));
+    for (const t of ['block', 'cornice', 'cornice']) s.tap(t, FRONT);
+    expect(s.kept.pieces.filter((u) => isRing(u))).toHaveLength(1);
+    expect(isRing(s.kept.pieces[s.i]!)).toBe(true);
+    expect(s.said?.text).toBe('There is one there already');
+  });
+});

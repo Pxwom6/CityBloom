@@ -1,7 +1,7 @@
 import { RECIPE_LIMITS, type Recipe, type Use } from '../models/kit/recipe';
 import { plotRoom } from '../models/plotRoom';
 import { REACH } from '../models/kit/theirs';
-import { boxOf, shapeOf } from './shapes';
+import { boxOf, settingsOf, shapeOf } from './shapes';
 import { recipeText } from './text';
 
 /** The building being made: every step of it, for undo and redo, and how much room is left. */
@@ -62,6 +62,15 @@ export class History {
     return (this.now = to);
   }
 }
+
+/** The same piece in the same place, whatever its colours. */
+export const alike = (a: Use, b: Use): boolean =>
+  a.p === b.p &&
+  (a.turn ?? 0) === (b.turn ?? 0) &&
+  a.at.every((v, k) => Math.abs(v - b.at[k]!) < 0.01) &&
+  !a.row === !b.row &&
+  !a.up === !b.up &&
+  JSON.stringify(settingsOf(a)) === JSON.stringify(settingsOf(b));
 
 /** Pieces made, copies counted. */
 export const madeOf = (uses: readonly Use[]): number =>

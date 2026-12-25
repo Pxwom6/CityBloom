@@ -1,0 +1,474 @@
+// What Step Inside costs a phone (docs/plans/light-feet.md): opens saved cities as the owner's phone would, held
+// sideways, on this Mac's graphics without a window, and measures over the city, in the street and behind doors.
+//   memory  the page's heap after a collection, its process (footprint) and what is on the graphics chip, over the
+//           city, down in the street, in a room, out, up, and after so many times round (--rounds 30)
+//   times   from the tap to the street and from the door to the room, the first time and the next, with the page's
+//           CPU so many times slower (--throttle 4,6), and the longest the page stood still on the way
+//   work    the game's own work a frame, draw calls and triangles: over the city by day and by night, in the busiest
+//           street, at a crossing at night in the rain, with ten friends, in a zoo (--zoo file), dressed up at night
+// Usage: npm run build:test && node scripts/dev/lightfeet.mjs memory|times|work [--dist dist-test,dist-live]
+//          [--cities 20k] [--throttle 4] [--rounds 30] [--seconds 4] [--turns 2] [--scenes city,street,…]
+//          [--zoo zoo.citybloom] [--port 4500] [--shots dir] [--json out.json] [--shadows]
+// Builds are measured turn about. One without the street (the live game before it) is measured over the city only.
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium, devices } from 'playwright';
+import { clickMain } from './menu.mjs';
+import { gpuTracker, processRss } from './pageMemory.mjs';
+
+const what = process.argv[2] ?? 'memory';
+const flag = (name, d) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const on = (name) => process.argv.includes(`--${name}`);
+const dists = flag('dist', 'dist-test').split(',');
+const cities = flag('cities', '20k').split(',');
+const FILES = {
+  demo: 'public/demo.citybloom',
+  ashton: 'Saves/Ashton.citybloom',
+  '20k': 'Saves/Town20k.citybloom',
+  bench: 'bench-results/city.gz',
+};
+const throttles = flag('throttle', '4').split(',').map(Number);
+const seconds = Number(flag('seconds', '4'));
+const turns = Number(flag('turns', '1'));
+const rounds = Number(flag('rounds', '30'));
+const shots = flag('shots', '');
+const PORT = Number(flag('port', '4500'));
+if (shots) mkdirSync(shots, { recursive: true });
+
+const servers = dists.map((d, i) =>
+  spawn(
+    'npx',
+    ['vite', 'preview', '--outDir', d, '--host', '127.0.0.1', '--port', String(PORT + i), '--strictPort'],
+    { stdio: 'ignore', detached: true },
+  ),
+);
+process.on('exit', () => {
+  for (const s of servers)
+    try {
+      process.kill(-s.pid);
+    } catch {
+      /* gone */
+    }
+});
+for (let i = 0; i < dists.length; i++)
+  for (let k = 0; k < 80; k++) {
+    if (await fetch(`http://127.0.0.1:${PORT + i}/`).catch(() => null)) break;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+
+const pct = (a, p) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0;
+};
+const mb = (b) => b / 1048576;
+const f = (v, n = 1) => v.toFixed(n);
+const out = [];
+
+async function open(i, city, uncapped) {
+  const browser = await chromium.launch({
+    args: [
+      '--use-angle=metal',
+      ...(uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+      '--js-flags=--expose-gc',
+    ],
+  });
+  const { defaultBrowserType: _b, viewport: _v, ...iphone } = devices['iPhone 13'];
+  const size = { width: 874, height: 402 };
+  const ctx = await browser.newContext({ ...iphone, viewport: size, screen: size, serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('page error:', e.message));
+  await page.addInitScript((s) => localStorage.setItem('citybloom.settings', JSON.stringify(s)), {
+    ...{ tips: false, graphicsChecked: true, crashReports: false, reportsNotice: true, streetCard: true },
+    ...{ quality: 'phone', shadows: on('shadows'), drawDistance: 'near', fpsCap: uncapped ? 0 : 60 },
+  });
+  await page.addInitScript(gpuTracker);
+  await page.goto(`http://127.0.0.1:${PORT + i}/`);
+  await clickMain(page, 'main-load', { timeout: 180_000 });
+  await Promise.all([
+    page.waitForURL(/\?load=/, { timeout: 180_000 }),
+    page.getByTestId('import-file').setInputFiles(FILES[city] ?? city),
+  ]);
+  await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
+    timeout: 300_000,
+  });
+  await page.evaluate(() => window.__game.waitFrames(20));
+  const cdp = await ctx.newCDPSession(page);
+  // (The first card a new city shows would lie over it.)
+  const has = await page.evaluate(() => !!window.__game.street?.goDown);
+  return { browser, page, cdp, has };
+}
+
+const slow = (cdp, rate) => cdp.send('Emulation.setCPUThrottlingRate', { rate });
+const wait = (page, ms) => page.waitForTimeout(ms);
+const toHour = (page, h) =>
+  page.evaluate(async (h) => {
+    const g = window.__game;
+    g.setSpeed(0);
+    const now = ((await g.getState()).tick + 7 * 60) % 1440;
+    await g.advance((h * 60 - now + 1440) % 1440 || 1);
+    await g.waitFrames(8);
+    g.setSpeed(1);
+  }, h);
+
+/** The spot with the most cars about it, and the nearest crossing of four streets to it. */
+const busiest = (page) =>
+  page.evaluate(() => {
+    const g = window.__game;
+    const cars = g.getCars();
+    let best = { n: -1, x: 0, z: 0 };
+    for (const c of cars) {
+      const n = cars.filter((o) => Math.hypot(o.x - c.x, o.z - c.z) < 70).length;
+      if (n > best.n) best = { n, x: c.x, z: c.z };
+    }
+    let cross = null;
+    let far = Infinity;
+    for (let dx = -160; dx <= 160; dx += 8)
+      for (let dz = -160; dz <= 160; dz += 8) {
+        const away = Math.hypot(dx, dz);
+        if (away >= far) continue;
+        const j = g.junctionAt(best.x + dx, best.z + dz);
+        if (j && j.arms >= 4) [cross, far] = [{ x: best.x + dx, z: best.z + dz }, away];
+      }
+    return { ...best, cross: cross ?? { x: best.x, z: best.z } };
+  });
+
+const down = async (page, at) => {
+  await page.evaluate((at) => window.__game.street.goDown(at), at);
+  await page.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 90_000 });
+};
+const up = async (page) => {
+  await page.keyboard.press('Escape');
+  await page
+    .waitForFunction(() => window.__game.street.now() === null, null, { timeout: 8_000 })
+    .catch(async () => {
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => window.__game.street.now() === null, null, { timeout: 60_000 });
+    });
+};
+/** Doors near by that somebody can stand before, facing them. */
+const doorsNear = (page, reach = 120) =>
+  page.evaluate((reach) => window.__game.street.doors(reach, 3.2).slice(0, 60), reach);
+/** Before a door until the button offers to go in (null: it doesn't). */
+const stand = async (page, d) => {
+  await page.evaluate((d) => window.__game.street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1), d);
+  return page
+    .waitForFunction(() => window.__game.street.now()?.offer?.label === 'Go in', null, { timeout: 2_500 })
+    .then(
+      () => true,
+      () => false,
+    );
+};
+/** In by the button; the first of several bells. */
+const goIn = async (page) => {
+  await page.keyboard.press('KeyG');
+  const here = page.getByTestId('inside');
+  await here.waitFor({ timeout: 60_000 });
+  await page.waitForFunction(
+    () => /bells|open|shut/.test(document.querySelector('[data-testid=inside]')?.dataset.phase ?? ''),
+    null,
+    { timeout: 60_000 },
+  );
+  if ((await here.getAttribute('data-phase')) === 'bells')
+    await page.getByTestId('inside-bells').getByRole('button').first().click();
+  await page.waitForFunction(() => (window.__game.getInside()?.view.frames ?? 0) > 2, null, {
+    timeout: 60_000,
+  });
+};
+const comeOut = async (page) => {
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(
+    () => !window.__game.getInside() && window.__game.street.now()?.indoors === 'out',
+    null,
+    { timeout: 60_000 },
+  );
+};
+
+// ---- memory
+
+async function held(page, cdp) {
+  await cdp.send('HeapProfiler.enable');
+  for (let k = 0; k < 2; k++) await cdp.send('HeapProfiler.collectGarbage');
+  await wait(page, 400);
+  await cdp.send('HeapProfiler.collectGarbage');
+  const heap = await cdp.send('Runtime.getHeapUsage');
+  const dom = await cdp.send('Memory.getDOMCounters');
+  const [gpu, objects] = await page.evaluate(() => [window.__gpuBytes(), window.__gpuObjects()]);
+  return {
+    heap: mb(heap.usedSize),
+    ...{ buffers: mb(heap.backingStorageSize ?? 0), page: processRss().private },
+    ...{ gpu: mb(gpu), objects, nodes: dom.nodes, listeners: dom.jsEventListeners },
+  };
+}
+
+async function memory(i, city) {
+  const { browser, page, cdp, has } = await open(i, city, false);
+  const rows = [];
+  const note = async (name) => {
+    const r = { stage: name, ...(await held(page, cdp)) };
+    rows.push(r);
+    console.log(
+      `  ${name.padEnd(26)} page ${f(r.page, 0).padStart(4)} MB, chip ${f(r.gpu, 0).padStart(4)} MB, together ${f(r.page + r.gpu, 0).padStart(4)}; ` +
+        `heap ${f(r.heap)} + ${f(r.buffers)} MB, ${r.objects} things on the chip, ${r.nodes} nodes, ${r.listeners} listeners`,
+    );
+  };
+  console.log(`\n${dists[i]}, ${city}`);
+  await toHour(page, 13);
+  await page.evaluate(() => window.__game.setCamera('city'));
+  await wait(page, 5000);
+  await note('over the city');
+  if (has) {
+    const spot = await busiest(page);
+    await down(page, spot.cross);
+    await wait(page, 4000);
+    await note('in the street');
+    const doors = [];
+    for (const d of await doorsNear(page)) {
+      if (doors.length >= 6) break;
+      if (await stand(page, d)) doors.push(d);
+    }
+    await stand(page, doors[0]);
+    await goIn(page);
+    await wait(page, 2500);
+    await note('in a room');
+    await comeOut(page);
+    await wait(page, 2000);
+    await note('out again');
+    await up(page);
+    await page.evaluate(() => window.__game.setCamera('city'));
+    await wait(page, 4000);
+    await note('up again');
+    for (let k = 1; k <= rounds; k++) {
+      await down(page, spot.cross);
+      const d = doors[k % doors.length];
+      if (await stand(page, d)) {
+        await goIn(page);
+        await wait(page, 300);
+        await comeOut(page);
+      }
+      await up(page);
+      if (k % 10 === 0 || k === rounds) {
+        await page.evaluate(() => window.__game.setCamera('city'));
+        await wait(page, 4000);
+        await note(`up, after ${k} times`);
+      }
+    }
+  }
+  out.push({ dist: dists[i], city, rows });
+  await browser.close();
+}
+
+// ---- times
+
+/** Runs `go` and waits for `done`, both in the page: how long it took, and the longest the page stood still. */
+const timed = (page, go, done, arg) =>
+  page.evaluate(
+    async ([go, done, arg]) => {
+      const act = new Function('arg', go);
+      const over = new Function('arg', `return (${done})`);
+      const t0 = performance.now();
+      let last = t0;
+      let still = 0;
+      act(arg);
+      return new Promise((resolve) => {
+        const look = (now) => {
+          const t = performance.now();
+          still = Math.max(still, t - last);
+          last = t;
+          if (over(arg)) resolve({ ms: t - t0, still });
+          else if (t - t0 > 60_000) resolve({ ms: Infinity, still });
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+    },
+    [go, done, arg],
+  );
+
+async function times(i, city) {
+  for (const rate of throttles) {
+    const { browser, page, cdp, has } = await open(i, city, false);
+    if (!has) return void (await browser.close());
+    await toHour(page, 13);
+    const spot = await busiest(page);
+    await page.evaluate((s) => window.__game.setCamera({ ...s, distance: 260, yaw: 0.4, tilt: 0 }), spot.cross);
+    await page.evaluate(() => window.__game.waitFrames(20));
+    await slow(cdp, rate);
+    const row = { dist: dists[i], city, rate };
+    const show = (r) => `${f(r.ms / 1000, 2)} s (still for ${f(r.still, 0)} ms)`;
+    for (const which of ['first', 'next']) {
+      row[`${which}Down`] = await timed(
+        page,
+        'void window.__game.street.goDown(arg)',
+        "window.__game.street.now()?.phase === 'on'",
+        spot.cross,
+      );
+      await wait(page, 1500);
+      if (which === 'first') {
+        await slow(cdp, 1);
+        row.doors = [];
+        // (One of each kind of building: homes, shops, works, the town's own.)
+        const kinds = new Map();
+        for (const d of await doorsNear(page, 200)) {
+          const kind = d.kind === 'civic' ? 'town' : d.kind;
+          if ((kinds.get(kind) ?? 0) >= 3 || !(await stand(page, d))) continue;
+          kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+          row.doors.push(d);
+          if (row.doors.length >= 5) break;
+        }
+        // Their part of the game must not be here already because somebody stood by a door.
+        await slow(cdp, rate);
+      }
+      await up(page);
+      await wait(page, 1000);
+    }
+    await down(page, spot.cross);
+    row.rooms = [];
+    for (const d of row.doors) {
+      if (!(await stand(page, d))) continue;
+      await wait(page, 600);
+      const before = await page.evaluate(() => performance.getEntriesByType('resource').length);
+      const r = await timed(
+        page,
+        "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', key: 'g', bubbles: true }));" +
+          "window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG', key: 'g', bubbles: true }))",
+        "(() => { const b = document.querySelector('[data-testid=inside-bells] button'); if (b) b.click();" +
+          ' return (window.__game.getInside()?.view.frames ?? 0) > 0; })()',
+      );
+      const got = await page.evaluate(
+        (n) =>
+          performance
+            .getEntriesByType('resource')
+            .slice(n)
+            .map((e) => e.name.split('/').pop()),
+        before,
+      );
+      row.rooms.push({ name: d.name, ...r, got });
+      await comeOut(page);
+      await wait(page, 500);
+    }
+    out.push(row);
+    console.log(`\n${dists[i]}, ${city}, ${rate} times slower`);
+    console.log(`  to the street: first ${show(row.firstDown)}, next ${show(row.nextDown)}`);
+    for (const r of row.rooms)
+      console.log(`  to ${r.name}: ${show(r)}${r.got.length ? `, fetched ${r.got.join(', ')}` : ''}`);
+    await browser.close();
+  }
+}
+
+// ---- work
+
+const SCENES = {
+  city: async (page) => {
+    await toHour(page, 13);
+    await page.evaluate(() => window.__game.setCamera('city'));
+  },
+  close: async (page) => {
+    await toHour(page, 13);
+    await page.evaluate(() => window.__game.setCamera('street'));
+  },
+  night: async (page) => {
+    await toHour(page, 22);
+    await page.evaluate(() => window.__game.setCamera('city'));
+  },
+  dressed: async (page) => {
+    await toHour(page, 22);
+    await page.evaluate(async () => {
+      window.__game.setCamera('city');
+      window.__game.tryDress?.('winter');
+      for (let k = 0; k < 400 && window.__game.getDress?.().busy; k++) await window.__game.waitFrames(2);
+    });
+  },
+  street: async (page) => {
+    await toHour(page, 17);
+    await page.evaluate(() => window.__game.setCamera('city'));
+    await wait(page, 1500);
+    const s = await busiest(page);
+    await down(page, s);
+  },
+  rain: async (page) => {
+    await toHour(page, 21.5);
+    await page.evaluate(() => window.__game.setWeatherLook({ kind: 'rain', strength: 1 }));
+    await page.evaluate(() => window.__game.setCamera('city'));
+    await wait(page, 1500);
+    const s = await busiest(page);
+    await down(page, s.cross);
+  },
+  friends: async (page) => {
+    await toHour(page, 17);
+    await page.evaluate(() => window.__game.setCamera('city'));
+    await wait(page, 1500);
+    const s = await busiest(page);
+    await down(page, s);
+    // (Made up on this page; they stay for as long as they are timed.)
+    await page.evaluate(() => void window.__game.street.crowd(10, 40));
+  },
+};
+/** Scenes only a build with the street has. */
+const LATER = new Set(['street', 'rain', 'friends', 'dressed']);
+
+async function work(i, city, into) {
+  const rate = throttles[0];
+  const scenes = flag('scenes', Object.keys(SCENES).join(',')).split(',');
+  const { browser, page, cdp, has } = await open(i, city, true);
+  const spot = {};
+  for (const name of scenes) {
+    if (LATER.has(name) && !has) continue;
+    await SCENES[name](page, spot);
+    await page.evaluate(() => window.__game.waitFrames(30));
+    await wait(page, 1500);
+    await slow(cdp, rate);
+    await wait(page, 700);
+    const r = await page.evaluate((ms) => window.__game.recordFrames(ms), seconds * 1000);
+    const st = await page.evaluate(async () => {
+      const s = (await window.__game.getState()).renderStats;
+      return { calls: s.calls, triangles: s.triangles, cars: s.cars, walkers: s.walkers };
+    });
+    await slow(cdp, 1);
+    if (shots) await page.screenshot({ path: `${shots}/${dists[i]}-${city}-${name}.png` });
+    const key = `${dists[i]}|${city}|${name}`;
+    const row = (into[key] ??= { work: [], interval: [], stats: [] });
+    row.work.push(...r.work);
+    row.interval.push(...r.interval);
+    row.stats.push(st);
+    if (await page.evaluate(() => !!window.__game.street?.now?.())) await up(page);
+    await page.evaluate(() => {
+      window.__game.setWeatherLook(null);
+      window.__game.tryDress?.();
+    });
+  }
+  await browser.close();
+}
+
+if (what === 'work') {
+  const rows = {};
+  for (let t = 0; t < turns; t++)
+    for (const city of cities)
+      for (let k = 0; k < dists.length; k++) await work(t % 2 ? dists.length - 1 - k : k, city, rows);
+  for (const [key, r] of Object.entries(rows).sort(([a], [b]) => {
+    const [da, ca, sa] = a.split('|');
+    const [db, cb, sb] = b.split('|');
+    return ca.localeCompare(cb) || sa.localeCompare(sb) || dists.indexOf(da) - dists.indexOf(db);
+  })) {
+    const [dist, city, scene] = key.split('|');
+    const most = (k) => Math.max(...r.stats.map((s) => s[k]));
+    const row = {
+      ...{ dist, city, scene, frames: r.work.length, p50: pct(r.work, 0.5), p95: pct(r.work, 0.95) },
+      ...{ worst: Math.max(...r.work), interval: pct(r.interval, 0.5), intervalP95: pct(r.interval, 0.95) },
+      ...{ calls: most('calls'), triangles: most('triangles'), cars: most('cars'), walkers: most('walkers') },
+    };
+    out.push(row);
+    console.log(
+      `${city.padEnd(7)} ${scene.padEnd(8)} ${dist.padEnd(10)} work ${f(row.p50)} / ${f(row.p95)} / ${f(row.worst)} ms, ` +
+        `a frame every ${f(row.interval)} / ${f(row.intervalP95)} ms, ${row.calls} calls, ${f(row.triangles / 1e6, 2)} M triangles, ${row.cars} cars, ${row.walkers} walkers`,
+    );
+  }
+} else
+  for (let t = 0; t < turns; t++)
+    for (const city of cities)
+      for (let k = 0; k < dists.length; k++)
+        await (what === 'times' ? times : memory)(t % 2 ? dists.length - 1 - k : k, city);
+if (flag('json', '')) writeFileSync(flag('json', ''), JSON.stringify(out, null, 1));
+process.exit(0);

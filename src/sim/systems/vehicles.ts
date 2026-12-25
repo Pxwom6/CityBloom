@@ -1,7 +1,7 @@
 import { snowFactor } from '../../data/climate';
 import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
-import type { Curve } from '../geom';
+import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { routeBetween, type Leg } from './graph';
 
@@ -163,34 +163,54 @@ function currentPoint(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
   return { seg: l.seg, s: l.s0 + dir * Math.min(v.t, Math.abs(l.s1 - l.s0)) };
 }
 
-/** Where each service vehicle is, on a road that may be gone when it is asked. */
-export type Underway = Map<number, { curve: Curve; s: number }>;
+/** Where each service vehicle is, and how the roads on their ways lay: some may be gone when it is asked. */
+export interface Underway {
+  at: Map<number, { seg: number; s: number }>;
+  roads: Map<number, Curve>;
+}
 
 /** Where every service vehicle is, before a command (or its undo) that may change the roads under it. */
 export function underway(sim: Sim): Underway {
-  const out: Underway = new Map();
+  const { segments } = sim.state.net;
+  const out: Underway = { at: new Map(), roads: new Map() };
   for (const v of sim.state.vehicles.values()) {
     const at = currentPoint(sim, v);
-    if (at) out.set(v.id, { curve: sim.net.curve(at.seg), s: at.s });
+    if (!at) continue;
+    out.at.set(v.id, at);
+    for (const { seg } of v.legs)
+      if (!out.roads.has(seg) && segments.has(seg)) out.roads.set(seg, sim.net.curve(seg));
   }
   return out;
 }
 
-/** A vehicle whose road was taken up is put on another no farther off than this (m), or is gone. */
+/** A vehicle whose road was split is put on the piece no farther off than this (m), or is gone. */
 const NEW_ROAD = 12;
 
 /**
- * The roads have changed. Whoever had one on its way that is no more (split where a street joins it, put back
- * whole by an undo, bulldozed) looks for the way again from where it is to where it was going: engines had
- * turned back from fires with the road before them open, and lorries lost their loads.
+ * The roads have changed. Whoever had one on its way that has other pieces now (split where a street joins it,
+ * or put back whole by an undo) looks for the way again from where it is to where it was going: engines had
+ * turned back from fires with the road before them open, and lorries lost their loads. (One taken up for good
+ * turns them back as it always has: `stepVehicles`.)
  */
 export function driveOnAsBuilt(sim: Sim, was: Underway): void {
   const { segments } = sim.state.net;
-  for (const [id, { curve, s }] of was) {
+  const road = (p: Vec2, r: number) =>
+    sim.net.nearestSegment(p, r, (seg) => !isRail(segments.get(seg)!.type));
+  const pieces = new Map<number, boolean>();
+  /** Does a road lie yet where one lay? */
+  const inPieces = (seg: number): boolean => {
+    let there = pieces.get(seg);
+    if (there === undefined) {
+      const curve = was.roads.get(seg);
+      pieces.set(seg, (there = !!curve && !!road(curve.pointAt(curve.length / 2), 1)));
+    }
+    return there;
+  };
+  for (const [id, { seg, s }] of was.at) {
     const v = sim.state.vehicles.get(id);
     if (!v || v.legs.every((l) => segments.has(l.seg))) continue;
-    const p = curve.pointAt(s);
-    const at = sim.net.nearestSegment(p, NEW_ROAD, (seg) => !isRail(segments.get(seg)!.type));
+    if (!v.legs.every((l) => segments.has(l.seg) || inPieces(l.seg))) continue;
+    const at = road(was.roads.get(seg)!.pointAt(s), NEW_ROAD);
     if (!at) continue; // (`stepVehicles` takes it off the road.)
     const l = v.legs[Math.min(v.leg, v.legs.length - 1)]!;
     // (A metre of road behind it, so that it faces the way it did.)

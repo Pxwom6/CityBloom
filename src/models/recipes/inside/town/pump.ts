@@ -335,15 +335,37 @@ export const home = piece({
       {
         name: 'goldfish',
         kind: 'once',
-        secs: 2,
+        secs: 4,
         sound: 'splash',
+        then: [['bubbles', 0.6]],
         says: [
+          'Rush hour. No pushing. NO PUSHING.',
           'He gets the 5:15 every night.',
           'Two rooms and a castle. He walks the last bit.',
           'He’s forgotten his umbrella. He’ll be fine.',
         ],
       },
       () => {
+        // Everybody goes home at once: seven in a pipe made for one.
+        for (let i = 0; i < 7; i++)
+          m.passes(
+            [-(w - 0.6), 0, 0],
+            () =>
+              m.move({ k: 'bob', way: [0, 0.09, 0], every: 0.3, phase: i * 0.27 }, () =>
+                m.at({ at: [w / 2 - 0.3, y - 0.05, z], deg: 90, scale: 1.75 }, () => {
+                  m.part(
+                    ['tomato', 'sunflower', 'flamingo', 'marigold', 'teal', 'plum', 'snow'][i]!,
+                    (t) => {
+                      egg(t, 0, 0, 0, 0.07, 0.09, 0.14, 8, 5);
+                      soft(t, -0.012, 0.012, -0.08, 0.09, 0.12, 0.24, 0.012);
+                    },
+                    { gloss: 0.6, glow: 0.2 },
+                  );
+                  eyes(m, 0.03, -0.09, 0.05, 0.022);
+                }),
+              ),
+            { after: 0.1 + i * 0.27, lasts: 1.9 },
+          );
         for (const [ph, who] of [
           [0, 0],
           [0.42, 1],
@@ -355,7 +377,7 @@ export const home = piece({
               m.move(
                 { k: 'bob', way: [0, 0.05, 0], every: 0.9, phase: ph },
                 () =>
-                  m.at({ at: [w / 2 - 0.25, y - 0.03, z], deg: 90 }, () => {
+                  m.at({ at: [w / 2 - 0.3, y - 0.04, z], deg: 90, scale: 1.35 }, () => {
                     const c = ['marigold', 'tomato', 'marigold'][who]!;
                     const k = who === 2 ? 0.6 : 1;
                     m.part(
@@ -428,12 +450,21 @@ export const level = piece({
         secs: 3.4,
         sound: 'glug',
         says: [
-          'Three ducks. Four’s a flood. Five’s a party.',
+          'Three ducks. Four’s a flood. Five’s a party. It’s a party.',
           'We used to do it in metres. The ducks are happier.',
         ],
       },
       () => {
-        m.move({ k: 'open', way: [0, 0.5, 0] }, () => {
+        // Five: out of the top, one after another.
+        m.far(() => {
+          for (let i = 0; i < 5; i++)
+            m.passes(
+              [[-0.9, 0.7, -0.5, 1, 0.1][i]!, -h + 0.1, [-0.7, -0.8, -1.2, -0.3, -1.4][i]!],
+              () => m.at({ at: [0, h + 0.15, 0], deg: i * 70, scale: 2.4 }, () => good(m, 'ducks', i)),
+              { after: 0.7 + i * 0.3, lasts: 1.1, up: 1.1 },
+            );
+        });
+        m.move({ k: 'open', way: [0, h * 0.42, 0], time: 0.6 }, () => {
           m.part('pool', (t) => drum(t, 0, 0, -0.35, h * 0.38, 0.255, 18, 0), { gloss: 1, glow: 0.1 });
           for (let i = 0; i < 3; i++)
             m.move(

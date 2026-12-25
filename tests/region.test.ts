@@ -325,6 +325,11 @@ describe('the Region panel shows supply and demand (P20)', () => {
     expect(g1.sent).toBe(sim.state.region.deals[0]!.delivered);
     expect(g1.sent).toBeGreaterThan(0);
     expect(g1.taken).toBe(0);
+    // Full, it stays full: the bit the deal has cleared since the last truck is no room to speak of.
+    landfill.stored = detail.storage - 5;
+    expect(supplyBalance(sim).garbage.room).toBe(0);
+    landfill.stored = detail.storage - 500;
+    expect(supplyBalance(sim).garbage.room).toBe(500);
   });
 
   it('the ledger line is last month’s imports and exports, and absent before a month has closed', () => {

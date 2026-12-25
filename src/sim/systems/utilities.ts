@@ -11,7 +11,7 @@ import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
 import { attachmentOf } from './commute';
 import { militaryCivics, militaryPowerNeed } from './war';
-import { garbageMadePerDay } from './garbage';
+import { garbageFull, garbageMadePerDay } from './garbage';
 import { Dijkstra } from './graph';
 import { capacity, neighbour, regionExport, regionImport } from './region';
 import {
@@ -468,7 +468,8 @@ export function supplyBalance(sim: Sim): SupplyBalance {
     const g = civicDef(c).garbage;
     if (!g || !civicOnline(c)) continue;
     process += g.process ?? 0;
-    if (g.storage) room += Math.max(0, g.storage - c.stored);
+    // (Not the scrap a neighbour's deal clears in an hour or two: a full landfill had "room for about 1 hour".)
+    if (g.storage && !garbageFull(c)) room += g.storage - c.stored;
   }
   const last = s.economy.history.at(-1)?.lines;
   return {

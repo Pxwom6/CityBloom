@@ -143,6 +143,7 @@ import {
 } from './systems/region';
 import { railTerminals } from './systems/rail';
 import { SpatialHash } from './world/spatial';
+import { groundTaken } from './world/groundTaken';
 import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
@@ -2246,7 +2247,7 @@ export class Sim {
       cmd.type === 'editMap'
         ? cmd.stroke
         : undefined;
-    if (stroke !== undefined && top?.stroke === stroke) merge(top, d);
+    if (stroke !== undefined && top?.stroke === stroke) merge(top, d, !!lifeForbids(this));
     else {
       h.undo.push({
         label: this.undoLabel(cmd),
@@ -2256,7 +2257,27 @@ export class Sim {
       });
       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
     }
+    this.builtFrom(h.undo[h.undo.length - 1]!);
     h.redo = [];
+  }
+
+  /** The civic buildings other players have moved since an edit was made (a move gives no new id). */
+  private movedSince(edit: Edit): Set<number> {
+    const out = new Set<number>();
+    for (const [player, h] of this.histories)
+      if (player !== this.actor)
+        for (const e of h.undo)
+          if (e.tick >= edit.tick)
+            for (const ch of e.changes) if (ch.c === 'civics' && ch.f === 'x') out.add(ch.id!);
+    return out;
+  }
+
+  /** This edit is of now: what is built from here on is new to it, as it is to every edit whose ids are given back. */
+  private builtFrom(edit: Edit): void {
+    const { nextId } = this.state;
+    edit.since = nextId;
+    for (const h of this.histories.values())
+      for (const e of [...h.undo, ...h.redo]) if ((e.since ?? 0) > nextId) e.since = nextId;
   }
 
   private undoRedo(dir: 'undo' | 'redo', dryRun: boolean): CommandResult {
@@ -2266,9 +2287,17 @@ export class Sim {
     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
     const back = this.paidSince(edit, dir);
     const cost = (dir === 'undo' ? edit.treasury : -edit.treasury) - back;
+    // Doing it again costs what it costs, and needs the money as the first time did. (An undo only takes back what
+    // the action gave, however little is left: a mistake can be put right in a city in debt.)
+    const { treasury, options } = this.state;
+    if (dir === 'redo' && cost > 0 && cost > treasury && !options.sandbox && !lifeForbids(this))
+      return fail(`Can't redo the ${edit.label}: not enough money`, { info: { label: edit.label } });
     if (dryRun) return ok(cost, { info: { label: edit.label } });
-    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
-    const held = atomUndoRefusal(this, edit, dir);
+    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule), and
+    // nothing comes back on top of what a friend has built since.
+    const held =
+      atomUndoRefusal(this, edit, dir) ??
+      (lifeForbids(this) ? null : groundTaken(this, edit, dir, this.movedSince(edit)));
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
     const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
@@ -2276,6 +2305,11 @@ export class Sim {
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
     if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
+    // The undo of a bulldozing done again takes back what it paid this time.
+    if (back && dir === 'redo') {
+      edit.treasury += back;
+      edit.ledger.refunds = (edit.ledger.refunds ?? 0) + back;
+    }
     // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
     // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
     if (!lifeForbids(this))
@@ -2285,13 +2319,16 @@ export class Sim {
           this.vehiclesDirty = true;
         }
     this.afterEdit(r.touched);
+    this.builtFrom(edit);
     return ok(cost, { info: { label: edit.label } });
   }
 
   /**
    * What the city has put into the buildings this undo or redo takes away since the edit was made (a big project's
    * later stages, M17: the edit knows only of the first), and what of it comes back: all of it when a placement is
-   * undone, as its price does, and the bulldozer's share when a bulldozing is done again.
+   * undone, as its price does, and the bulldozer's share when a bulldozing is done again. (Less than nothing for one
+   * bulldozed finished, taken back to before it was placed and redone as a site: it was paid for as finished, and
+   * going round again and again made money.)
    */
   private paidSince(edit: Edit, dir: 'undo' | 'redo'): number {
     let back = 0;
@@ -2303,8 +2340,8 @@ export class Sim {
       // (The atom bomb's two buildings pay nothing back, M40.)
       if (!c || civicDef(c).refundShare === 0) continue;
       const then = (JSON.parse(was) as Civic).cost;
-      if (!(c.cost > then)) continue;
-      back += dir === 'undo' ? c.cost - then : civicRefund(c) - civicRefund({ ...c, cost: then });
+      if (dir === 'redo') back += civicRefund(c) - civicRefund({ ...c, cost: then });
+      else if (c.cost > then) back += c.cost - then;
     }
     return back;
   }
@@ -2370,6 +2407,13 @@ export class Sim {
       this.transitChanged();
     }
     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
+    // How many each building has out is how many there are: an engine that came home between a move's undo and its
+    // redo was counted out for good, and the station had one fewer to send.
+    if ((t.ids.vehicles || t.ids.civics) && !lifeForbids(this)) {
+      const out = new Map<number, number>();
+      for (const v of this.state.vehicles.values()) out.set(v.home, (out.get(v.home) ?? 0) + 1);
+      for (const c of this.state.civics.values()) c.out = out.get(c.id) ?? 0;
+    }
     const ground = t.arrays.terrainDelta;
     if (ground?.length) {
       // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit

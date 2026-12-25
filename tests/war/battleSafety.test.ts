@@ -8,6 +8,7 @@ import { BATTLE_TAKEN, travelHours } from '../../src/sim/systems/raids';
 import { FIGHT_TIMEOUT_HOURS, SKIRMISH } from '../../src/data/battle';
 import { BState } from '../../src/sim/world/buildings';
 import { ZONE_R } from '../../src/data/zones';
+import type { SaveFile } from '../../src/sim/save';
 import { buildTown, newSim, placeAlong, serveTown } from '../helpers';
 
 /**
@@ -16,6 +17,17 @@ import { buildTown, newSim, placeAlong, serveTown } from '../helpers';
  * away; undo can't bring back what a battle took.
  */
 
+/** A building along the first of these streets with room for it. */
+function placeAnywhere(sim: Sim, def: string, streets = [...sim.state.net.segments.keys()]): number {
+  for (const seg of streets)
+    try {
+      return placeAlong(sim, def, seg);
+    } catch {
+      /* next street */
+    }
+  throw new Error(`no room for ${def}`);
+}
+
 /** A war town with an HQ, barracks, a bunker and three squads at home. */
 function warTown(): { sim: Sim; barracks: number } {
   const sim = newSim({ rivals: true, disasters: false });
@@ -23,16 +35,7 @@ function warTown(): { sim: Sim; barracks: number } {
   serveTown(sim);
   sim.advance(2 * TICKS_PER_MONTH);
   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
-  const segs = [...streets].reverse();
-  const place = (def: string) => {
-    for (const seg of segs)
-      try {
-        return placeAlong(sim, def, seg);
-      } catch {
-        /* next street */
-      }
-    throw new Error(`no room for ${def}`);
-  };
+  const place = (def: string) => placeAnywhere(sim, def, [...streets].reverse());
   place('militaryhq');
   const barracks = place('barracks');
   place('bunker');
@@ -232,6 +235,42 @@ describe('forces away (M35 review)', () => {
     sim.dispatch({ type: 'redo' });
     sim.dispatch({ type: 'undo' });
     expect(sim.state.war!.units.has(unit)).toBe(false);
+  });
+
+  it('a unit brought back after its force has fought without it is at its base, not away for good', () => {
+    const { sim, barracks } = warTown();
+    const w = sim.state.war!;
+    // One of the three is based elsewhere, so the force goes on without the others.
+    const other = placeAnywhere(sim, 'barracks');
+    w.units.get([...w.units.keys()][0]!)!.base = other;
+    const { id, units } = send(sim);
+    for (let t = 0; t < 24 * TICKS_PER_HOUR && w.expeditions![0]!.state !== 'fighting'; t++) sim.step();
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: barracks } }).ok).toBe(true);
+    expect(w.units.size).toBe(1);
+    const report = sim.dispatch({
+      type: 'battleReport',
+      expedition: id,
+      result: {
+        outcome: 'raided',
+        units: [{ id: units[0]!, hp: 0.9, out: false }],
+        theirLost: 0,
+        theirStrength: 1,
+        defencesLost: 0,
+        destroyed: 1,
+        damaged: 1,
+        objectives: { aimed: 1, down: 1 },
+        hash: 'x',
+      },
+    });
+    expect(report.ok, report.ok ? '' : report.reason).toBe(true);
+    expect(w.expeditions![0]!.units).toEqual([units[0]!]);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    // The one that fought is on its way; the two that came back with their base are at it.
+    expect(units.map((u) => w.units.get(u)!.away)).toEqual([id, undefined, undefined]);
+    // A city saved with one stuck away is put right as it is opened.
+    w.units.get(units[1]!)!.away = id;
+    const opened = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('w', true))) as SaveFile);
+    expect(units.map((u) => opened.state.war!.units.get(u)!.away)).toEqual([id, undefined, undefined]);
   });
 
   it('travel times go to the half hour', () => {

@@ -190,7 +190,7 @@ export function checkLinks(sim: Sim): void {
   if (w) {
     for (const u of w.units.values()) {
       if (!s.civics.has(u.base)) bad(`unit ${u.id} has no base ${u.base}`);
-      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away))
+      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id)))
         bad(`unit ${u.id} away with a force gone: ${u.away}`);
       if (!(u.hp > 0 && u.hp <= 1)) bad(`unit ${u.id} hp ${u.hp}`);
     }

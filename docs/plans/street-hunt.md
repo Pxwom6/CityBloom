@@ -1,0 +1,45 @@
+# Step Inside, played by hand: what turned up
+
+Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's bars stood in for) with
+`scripts/dev/streetplay.mjs`, which keeps a page open and takes orders over HTTP. Branch `street-hunt`, from `d83a1c6a`.
+
+## Mended
+
+| What | Where | How bad |
+| --- | --- | --- |
+| In a shared city the friends' button lay right over Jobs, which could hardly be tapped | `mates.css` | high |
+| City, Jobs, its list, Done, Again, Stop, the friends' buttons and a room's Out, Next door and bells did nothing while the other thumb was down (a phone makes no click for a second finger) | `src/ui/taps.ts`, `StreetView.tsx`, `Room.tsx` | high |
+| Go or the brake held while hopping out (the fire job hops out by itself) stayed down: the next car drove off alone or would not go | `StreetView.tsx` | high |
+| Braking for a passenger's ring and holding the brake went straight into reverse: the stop never counted. The car now stands half a second first | `car.ts` | high |
+| With a wall behind the car the camera sat in its boot and nothing could be seen; it goes up over the roof and looks down | `shoulder.ts` | high |
+| A car shut in between porches was never set back on its road if its driver tried backing out as well | `car.ts` | medium |
+| Set down on a short street half a metre from a lamp post that filled the picture | `landing.ts` | medium |
+| A lamp post between the camera and a standing car hid it | `shoulder.ts` | medium |
+| In Safari's short window a job card's Done and Again were cut off, and the fourth job in the list | `street-jobs.css` | medium |
+| A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
+| What is said slid over the pedals as it faded | `street.css` | small |
+
+Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in: each fails on the old code). The buttons were checked by
+touch with the tool; their browser test (`e2e/street-hunt.spec.ts`) is still to be written.
+
+## Seen, not mended
+
+- A friend's name tag can lie under Hop out at the right edge (it keeps clear of the upper half only). Small.
+- Your own car left in the lane holds up the next job's vehicle while you are near it, and the job's clock waits. Small.
+- In Ashton's jams a fire engine crawls behind the queue for minutes (its clock waits). Cars giving way to the siren
+  would be a feature of its own.
+- Walking straight into a low planter stops with the feet in it. Looks only.
+
+## Played, and found sound
+
+- Every job to its end: taxi, deliveries, fire, robber, in Ashton, Town20k, the demo town and v34-coast; hopping out in the middle
+  and calling another car; the road cleared from under the wheels.
+- Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass).
+- A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.
+- Turning the phone, putting it away with Go held; notices stay out of the street.
+- A brand-new map with nothing on it (jobs say what they need), the river on foot, the edges of the map.
+
+## Still to play
+
+Rain, snow and night by eye; a car into water and a boat; bridges and tunnels; a building burning with you in it; going up in
+the middle of a job; a village of one street; WebKit; a friend leaving in the middle; twenty minutes on end.

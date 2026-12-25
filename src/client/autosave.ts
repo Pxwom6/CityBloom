@@ -174,6 +174,14 @@ export function autosaveNow(slot: string, all: readonly SlotInfo[]): string {
   return own.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0]?.slot ?? AUTO;
 }
 
+/**
+ * The player's latest city, newest first in `all`, to bring to their friends from the main menu. Never the
+ * week's challenge they are in the middle of: it was the one picked for them, and shared, its score was gone
+ * without a word. (Its pause menu shares it, and asks first.)
+ */
+export const latestToShare = (all: readonly SlotInfo[]): SlotInfo | undefined =>
+  all.find((s) => !(s.slot === CHALLENGE && s.challenge && !s.challenge.done));
+
 /** Of all the saves, the autosaves set aside that are past the few of their kind to keep (see the top). */
 export function tooMany(all: readonly SlotInfo[]): string[] {
   const newest = (a: SlotInfo, b: SlotInfo) => b.savedAt.localeCompare(a.savedAt);

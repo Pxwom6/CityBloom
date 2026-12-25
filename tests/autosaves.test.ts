@@ -481,6 +481,19 @@ describe('a friend’s room and the player’s own autosave', () => {
   });
 });
 
+describe('the city to bring to friends from the main menu', () => {
+  it('is the latest, but never the week’s challenge the player is in the middle of', async () => {
+    const info = (slot: string, challenge?: { week: number; done: boolean }) =>
+      ({ slot, cityName: slot, challenge }) as import('../src/client/saves').SlotInfo;
+    const latest = (...all: ReturnType<typeof info>[]) => auto.latestToShare(all)?.slot;
+    expect(latest(info('challenge', { week: 3, done: false }), info('auto'), info('s1'))).toBe('auto');
+    expect(latest(info('challenge', { week: 3, done: false }))).toBeUndefined();
+    // One that is over keeps its score, and a friend's played on alone has none to lose.
+    expect(latest(info('challenge', { week: 3, done: true }), info('auto'))).toBe('challenge');
+    expect(latest(info('auto', { week: 3, done: false }), info('s1'))).toBe('auto');
+  });
+});
+
 describe('a city shared from this browser', () => {
   it('has its copies of each evening told apart by when they were kept, and known as the player’s city', async () => {
     const { keepRoomCopy } = await import('../src/net/multiplayer');

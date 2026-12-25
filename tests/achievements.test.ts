@@ -90,4 +90,12 @@ describe('what counts towards one', () => {
     expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK - 1))).toBe(false);
     expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK))).toBe(true);
   });
+
+  it('a big project is a landmark once it is finished', () => {
+    const marks = ['clocktower', 'convention', 'gardenexpo'];
+    expect(wins('skyline', marks)).toBe(true);
+    const begun = ['clocktower', 'convention*', 'gardenexpo*'];
+    expect(wins('skyline', begun)).toBe(false);
+    expect(wins('skyline', begun, inWeek(LANDS_WEEK - 1))).toBe(true);
+  });
 });

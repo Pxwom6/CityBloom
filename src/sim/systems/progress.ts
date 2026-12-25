@@ -59,7 +59,11 @@ const CHECKS: Record<string, (sim: Sim) => boolean> = {
   comeback: (sim) =>
     sim.state.progress.recoverTo > 0 && sim.state.totals.population > sim.state.progress.recoverTo,
   touristTrap: (sim) => sim.state.tourism.visitors >= 1_000,
-  skyline: (sim) => [...sim.state.civics.values()].filter((c) => !!civicDef(c).tourism?.draw).length >= 3,
+  // (A big project is a landmark once it is finished; a challenge from before City Life counted its groundworks.)
+  skyline: (sim) =>
+    [...sim.state.civics.values()].filter(
+      (c) => !!civicDef(c).tourism?.draw && (!c.build || !!lifeForbids(sim)),
+    ).length >= 3,
   nestEgg: (sim) => sim.state.treasury >= 500_000,
   metropolis: (sim) => sim.state.progress.peak >= 100_000,
   // The dome stopped an atom bomb (M40).

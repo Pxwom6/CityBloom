@@ -4,6 +4,8 @@ import { MAP_SIZE } from '../data/world';
 import { INNER, OUTER, type RoadShape } from '../render/roadShape';
 import { wrap } from './body';
 import { DRIVE, type Drive, type ToyCar } from './car';
+import type { CityPlace } from './cityPlace';
+import { roomFor } from './rescue';
 
 /** Where the road goes on ahead of a car whose wheel is left alone. */
 export interface Guide {
@@ -11,6 +13,8 @@ export interface Guide {
   heading: number;
   /** As fast as what is coming can be taken (m/s). */
   top: number;
+  /** The road just ends so far on (m), if that is near. */
+  ends: number;
 }
 
 /** What else is on the road (`Mover`): where, how long (half), and how fast in metres a tick. */
@@ -37,6 +41,9 @@ const CORNER = 6.5;
 /** On over a junction as good as straight; if there is no such way, the nearest turn, right rather than left. */
 const STRAIGHT = 0.6;
 const MOST = 2.4;
+
+/** A long one is turned where its road ends: looked for so far on, stopped at so far before it, so slow (m, m/s). */
+const END = { look: 45, room: 2.5, slow: 3 };
 
 /** A road that runs off the map is turned round on so far before its end (m). */
 const EDGE = 20;
@@ -86,6 +93,20 @@ class Lane {
     }
     const last = this.legs[k]!;
     return this.on(last, last.s);
+  }
+
+  /** How far it is to where the road just ends, looked for up to `far` metres on. */
+  end(far: number): number {
+    const { net } = this.world;
+    let gone = 0;
+    for (let k = 0; k < 8 && gone < far; k++) {
+      const leg = this.legs[k]!;
+      const { length } = net.curve(leg.seg);
+      gone += Math.max(0, (leg.dir > 0 ? length - leg.s : leg.s) - this.short(leg));
+      this.legs[k + 1] ??= this.next(leg);
+      if (this.legs[k + 1]!.seg === leg.seg) return gone;
+    }
+    return Infinity;
   }
 
   /** How much of a road's end is as good as gone: where it runs off the map. */
@@ -212,7 +233,7 @@ export function guideFor(
   // Askew of where it should point: round first, then on.
   const off = Math.abs(wrap(heading - car.heading));
   if (off > 0.7) top = Math.min(top, CORNER + 1);
-  return { heading, top };
+  return { heading, top, ends: ahead.end(END.look) };
 }
 
 /** So much room is left behind whoever is in front (m). */
@@ -267,11 +288,41 @@ export function lead(
   // (Steered off it by hand it is where somebody wants it, and goes straight on.)
   car.strayed = !on && (car.strayed || (car.led && car.guide !== null));
   car.guide = on ?? (car.strayed ? guideFor(world, shape, car, true) : null);
+  car.ends = false;
+  if (car.long && on && car.led) {
+    const room = on.ends - car.size.half - END.room;
+    const gently = 0.7 * car.feel.brake;
+    on.top = Math.min(on.top, Math.max(END.slow * 0.8, Math.sqrt(2 * gently * Math.max(0, room))));
+    car.ends = room < 1 && Math.abs(car.v) < END.slow;
+  }
   if (!car.guide || car.beside) return;
   const top = behind(car, traffic, ticks);
   car.guide.top = Math.min(car.guide.top, Math.max(top, 0.01));
   car.queued = top < 1 && Math.abs(car.v) < 0.5 ? car.queued + dt : top > 3 ? 0 : car.queued;
   if (car.queued > WAIT.queue || (car.queued > WAIT.one && !inQueue(car, traffic))) car.goBy();
+}
+
+/** Where one that has come to the end of its road stands when it is turned round: the lane back, where there is room. */
+export function turnedRound(
+  world: ClientWorld,
+  shape: RoadShape,
+  place: CityPlace,
+  car: ToyCar,
+): { x: number; y: number; z: number; heading: number } | null {
+  const road = roadBy(world, car, 0);
+  if (!road) return null;
+  const back = { ...road, dir: -road.dir as 1 | -1 };
+  // The lane across the road from its own, or the one nearer to it.
+  const mid = world.net.curve(road.seg).pointAt(road.s);
+  const over = { x: 2 * mid.x - car.x, z: 2 * mid.z - car.z };
+  const lanes = [over, car].map((by) => new Lane(world, shape, back, by, 0));
+  for (let far = 0; far < 40; far += 4)
+    for (const lane of lanes) {
+      const p = lane.at(far);
+      const y = roomFor(world, place, car, p.x, p.z, p.way);
+      if (y !== null) return { x: p.x, y, z: p.z, heading: p.way };
+    }
+  return null;
 }
 
 /** A free place on the lane of the road nearest to a car that is lost, for it to hop to; null: there is none. */

@@ -15,6 +15,7 @@ const SQUEEZE = 0.45;
 
 /** A bus, a fire engine, a dustcart: a car too long to be two rounds, so that no lamp post gets in at its side. */
 export class LongCar extends ToyCar {
+  override readonly long = true;
   /** Where along it its rounds are (m from its middle). */
   private readonly rounds: number[];
   private readonly was = { x: 0, z: 0, heading: 0 };

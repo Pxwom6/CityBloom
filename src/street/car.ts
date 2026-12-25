@@ -117,6 +117,9 @@ export class ToyCar {
   rough = false;
   /** Goes where its wheels point: a tram keeps to its rails instead, and a boat to the water. */
   readonly steers: boolean = true;
+  /** Too long to turn round in a road by itself: where one just ends it is turned (`ends`, by `lead`). */
+  readonly long: boolean = false;
+  ends = false;
   /** Where it has been getting nowhere, and for how long (s): in the small, and altogether. */
   private readonly near = { x: 0, z: 0, t: 0 };
   private readonly far = { x: 0, z: 0, t: 0 };
@@ -153,7 +156,7 @@ export class ToyCar {
     this.v = v;
     this.wheel = this.dip = this.lean = 0;
     this.pinned = this.side = this.swung = this.rolling = 0;
-    this.strayed = false;
+    this.strayed = this.ends = false;
     this.queued = this.past = 0;
     this.gaveUp.x = Infinity;
     this.again = 0;

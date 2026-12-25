@@ -2400,9 +2400,10 @@ body {
 }
 /* (Only in the list: "notice" is also the advisors' word for "worth a look".) */
 .notifications .notice {
+  /* (The date under the words: beside them it left the news a column three words wide on a phone.) */
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
   text-align: left;
   border: none;
@@ -3347,7 +3348,7 @@ body {
 }
 .region-supply-row {
   display: grid;
-  grid-template-columns: 4.5em 1fr;
+  grid-template-columns: 5.4em 1fr;
   column-gap: var(--space-2);
 }
 .region-supply-row strong {
@@ -3825,7 +3826,9 @@ body {
   align-items: flex-end;
 }
 .region-share-row input {
-  width: 7.5rem;
+  /* (As wide as "Region code" in a phone's 16 px letters: it read "Region co".) */
+  flex: 1 1 9.5rem;
+  min-width: 0;
   font-family: var(--font-mono);
   letter-spacing: 0.1em;
   padding: 0.3rem 0.45rem;
@@ -5806,6 +5809,7 @@ body {
   gap: 0;
 }
 #ui[data-phone] .city .tab {
+  min-width: 44px;
   padding-left: 0.22rem;
   padding-right: 0.22rem;
 }
@@ -6305,6 +6309,16 @@ body {
 #ui[data-phone] .budget > header {
   gap: var(--space-2);
   white-space: nowrap;
+}
+/* (The × keeps its place whatever is said beside the name: a small phone's history had it off the screen.) */
+#ui[data-phone] aside.panel > header > button {
+  flex: none;
+}
+#ui[data-phone] .budget > header > .budget-summary {
+  min-width: 0;
+}
+#ui[data-phone] .history .budget-summary span {
+  white-space: normal;
 }
 /* (Sideways there is little height: the sliders come first, three of them in sight at once.) */
 #ui[data-phone][data-orient='landscape'] .budget .tab-body:has(.slider-row) > .note:first-child {
@@ -7483,6 +7497,11 @@ body {
 }
 .workshop-guide {
   font-size: var(--font-size-sm);
+}
+#ui[data-phone] .workshop-guide {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .workshop-use {
   display: flex;

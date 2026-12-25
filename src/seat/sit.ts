@@ -14,7 +14,7 @@ export const rowOf = (seat: number): number => seat >> 1;
 export const acrossOf = (seat: number, shared: boolean): number => (shared ? (seat % 2 ? ASIDE : -ASIDE) : 0);
 
 /** The track's lamps on them after dark (a dashboard's light is 1). */
-const GLOW = 2.2;
+export const GLOW = 2.2;
 
 const AT = new Matrix4();
 const PLACE = new Matrix4();

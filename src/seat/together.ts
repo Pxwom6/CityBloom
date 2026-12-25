@@ -30,6 +30,8 @@ export const TIMES = {
   gap: 12_000,
   /** Two trains that left this near each other are one, of which two pages heard at different moments. */
   same: 3000,
+  /** A ride there is one of takes nobody on for the last of its way round: they wait till it stands. */
+  last: 14_000,
   /** What is said is said once more after this long, in case it was one word too many for the room; and what they wear. */
   twice: 2600,
   /** So long the room's own time is waited for, before the player's clock has to do. */
@@ -115,6 +117,8 @@ export class Together {
     private readonly news: (id: number, came: boolean) => void = () => {},
     /** How long till it may go with nobody else about: the way into the seat, and a moment in it (ms). */
     private readonly sit: number = TIMES.alone,
+    /** There is one of it (a wheel): it goes with everybody on it, and whoever comes meanwhile gets on as it goes. */
+    private readonly one = false,
   ) {}
 
   private get aboard(): Aboard | null {
@@ -146,12 +150,19 @@ export class Together {
   }
 
   private shares(o: Rider): boolean {
+    if (this.one) return true;
     const one = Math.abs(o.at - this.at) <= TIMES.same;
     // (In the station. Whose page is a moment behind this one is still on the last few metres.)
     if (this.state !== GONE) return o.state !== GONE || (this.state === BACK && one && this.crew.has(o.id));
     if (o.state === GONE) return one;
     // (Set out with them, and their word of it isn't here yet; or home a moment before this page.)
     return this.crew.has(o.id) && (o.state === BACK || o.at <= this.at + TIMES.same);
+  }
+
+  /** How long it has been on its way with somebody else (ms), where there is one for all of them; null: it stands. */
+  gone(now: number): number | null {
+    const at = this.one ? this.all.filter((o) => o.state === GONE && now < o.at + this.round) : [];
+    return at.length ? now - Math.min(...at.map((o) => o.at)) : null;
   }
 
   /** Milliseconds till it goes, and with whom; or since it went (less than nothing). */
@@ -214,8 +225,9 @@ export class Together {
       this.settle(now, l);
       const t = this.train(now);
       // (Their word came too late for a train that had just been let go: it rolls so slowly still that they hop on.)
-      const missed = this.all.find((o) => o.state === GONE && now >= o.at && now - o.at < TIMES.same);
-      if (ready && (missed || now >= t.leaves)) {
+      const late = this.one ? this.round - TIMES.last : TIMES.same;
+      const missed = this.all.find((o) => o.state === GONE && now >= o.at && now - o.at < late);
+      if (missed ? ready || this.one : ready && now >= t.leaves) {
         this.state = GONE;
         this.at = missed?.at ?? t.leaves;
         this.crew = new Set(missed ? [missed.id] : t.ids);

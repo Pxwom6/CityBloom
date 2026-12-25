@@ -15,12 +15,55 @@ export interface Sitter {
   shirt: string;
 }
 
-export class Crew {
+interface Known {
+  p: Person;
+  wears: string;
+  /** How far up their hands are (0 to 1), and how long they still wave (s: whoever sits down does). */
+  up: number;
+  wave: number;
+  across: number;
+}
+
+/** Everybody on a ride but the player, each in what they wear; `put` says where they sit. */
+export class People {
   readonly group = new Group();
-  private readonly people = new Map<
-    number,
-    { p: Person; wears: string; up: number; across: number; wave: number }
-  >();
+  private readonly known = new Map<number, Known>();
+
+  show(all: readonly Sitter[], dt: number, put: (o: Sitter, m: Known, k: number) => void): void {
+    const seen = new Set<number>();
+    for (const o of all) {
+      seen.add(o.id);
+      const wears = JSON.stringify([o.look, o.shirt]);
+      let m = this.known.get(o.id);
+      if (m?.wears !== wears) {
+        m?.p.dispose();
+        const p = seated(o.look, o.shirt);
+        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6 };
+        this.known.set(o.id, m);
+        this.group.add(p.group);
+      }
+      const k = dt ? 1 - Math.exp(-dt * 7) : 1;
+      m.up += ((o.hands ? 1 : 0) - m.up) * k;
+      m.wave = Math.max(0, m.wave - dt);
+      put(o, m, k);
+    }
+    for (const [id, m] of this.known)
+      if (!seen.has(id)) {
+        m.p.dispose();
+        this.known.delete(id);
+      }
+  }
+
+  dispose(): void {
+    for (const { p } of this.known.values()) p.dispose();
+    this.known.clear();
+    this.group.removeFromParent();
+  }
+}
+
+export class Crew {
+  private readonly people = new People();
+  readonly group = this.people.group;
 
   /** How many cars from the front they take up. */
   static rows(all: Iterable<Pick<Sitter, 'seat'>>): number {
@@ -43,40 +86,17 @@ export class Crew {
     eyes = false,
   ): void {
     const seats = [mine, ...all.map((o) => o.seat)];
-    const seen = new Set<number>();
-    for (const o of all) {
-      seen.add(o.id);
-      const wears = JSON.stringify([o.look, o.shirt]);
-      let m = this.people.get(o.id);
-      if (m?.wears !== wears) {
-        m?.p.dispose();
-        const p = seated(o.look, o.shirt);
-        // (Whoever sits down waves.)
-        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6 };
-        this.people.set(o.id, m);
-        this.group.add(p.group);
-      }
+    this.people.show(all, dt, (o, m, k) => {
       const row = rowOf(o.seat);
       const to = acrossOf(o.seat, seats.filter((q) => q >= 0 && rowOf(q) === row).length > 1);
-      const k = dt ? 1 - Math.exp(-dt * 7) : 1;
       m.across = Number.isNaN(m.across) ? to : m.across + (to - m.across) * k;
-      m.up += ((o.hands ? 1 : 0) - m.up) * k;
-      m.wave = Math.max(0, m.wave - dt);
-      const beside = eyes && rowOf(mine) === row;
       const as = { row, across: m.across, up: m.up, time, wave: m.wave };
-      if (beside) asSeen(m.p, track, s, as);
+      if (eyes && rowOf(mine) === row) asSeen(m.p, track, s, as);
       else sitIn(m.p, track, s, as);
-    }
-    for (const [id, m] of this.people)
-      if (!seen.has(id)) {
-        m.p.dispose();
-        this.people.delete(id);
-      }
+    });
   }
 
   dispose(): void {
-    for (const { p } of this.people.values()) p.dispose();
-    this.people.clear();
-    this.group.removeFromParent();
+    this.people.dispose();
   }
 }

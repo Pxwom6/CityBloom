@@ -18,7 +18,7 @@ import { eyesFor } from './eyes';
 import { Hands } from './hands';
 import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
-import { roundOf } from './ridable';
+import { oneForAll, roundOf } from './ridable';
 import type { Ridden, Sat } from './ridden';
 import { stand } from './riders';
 import { seated } from './sit';
@@ -99,6 +99,8 @@ export class ParkSeat implements Sat {
   private readonly before: CameraController['eye'];
   private readonly speedWas: Speed;
   private readonly stood: string;
+  /** There is only one of it (`oneForAll`). */
+  private readonly one: boolean;
   private seen = -1;
   up = 0;
   private posing = false;
@@ -132,6 +134,7 @@ export class ParkSeat implements Sat {
       () => game.mates.here?.aboard ?? null,
       (who, came) => this.company(who, came),
       ((game.lessMotion ? 0 : TIMES.in) + TIMES.sit) * 1000,
+      (this.one = oneForAll(t)),
     );
     this.board();
 
@@ -226,6 +229,8 @@ export class ParkSeat implements Sat {
     this.handsUp = false;
     // (The others see an empty seat from here on.)
     this.game.mates.here?.sit(null);
+    // (A wheel goes on with those who are still on it: from here on it is drawn as anybody else sees it.)
+    if (this.one && this.sitters.length) this.on.carrier.group.visible = false;
     const { camera } = this.game.renderer.controller;
     this.glide = new Glide(camera, this.game.lessMotion ? 0 : TIMES.out, false);
     this.game.drawNow();
@@ -296,7 +301,11 @@ export class ParkSeat implements Sat {
       on.hear(sounds, was, this.t, this);
       if (this.handsUp) this.brave += dt;
       if (!this.photo && !this.shot && was < on.photoAt && this.t >= on.photoAt) this.snap();
-    } else if (this.phase !== 'out') this.place(dt);
+    } else if (this.phase !== 'out') {
+      // (Friends have it going, and there is only the one: whoever sits in it still goes along.)
+      this.t = (together.gone(together.now()) ?? 0) / 1000;
+      this.place(dt);
+    }
     // They look ahead again by themselves, a moment after the finger is gone.
     const h = this.head;
     // Over to whoever has just sat down beside them, and back.
@@ -522,11 +531,22 @@ export class ParkSeat implements Sat {
 /** Where a ride stands and which way it goes: while that is the same, so is the round. */
 const where = (t: ParkThing): string => JSON.stringify([t.u, t.v, t.turn, t.y, t.ring]);
 
+/** Where most of the city is, as somebody on this ride has it (m, its own way round); null: there is no city yet. */
+function townFrom({ world }: Game, t: ParkThing): { x: number; z: number } | null {
+  let [n, x, z] = [0, 0, 0];
+  for (const b of world.buildings.values()) [n, x, z] = [n + 1, x + b.x, z + b.z];
+  if (!n) return null;
+  const root = new Group();
+  stand(root, frameOf(world.park)!, t);
+  root.updateMatrixWorld();
+  return root.worldToLocal(new Vector3(x / n, t.y, z / n));
+}
+
 /** The player sits down in it; null: it isn't there, or it is nothing to sit in. */
 export function sitDown(game: Game, id: number): ParkSeat | null {
   const t = game.world.park?.things.get(id);
   // (One that is only on its way to the room gets its own number in a moment: then.)
   if (!t || t.id >= STAND_IN || roundOf(t) === null) return null;
-  const on = riddenOf(t);
+  const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game, t));
   return on && new ParkSeat(game, id, on);
 }

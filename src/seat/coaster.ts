@@ -66,7 +66,6 @@ export class TrainCarrier implements Carrier {
 /** The front seat of a coaster, or one behind it with friends. */
 export class CoasterRide implements Ridden {
   readonly name: string;
-  readonly one = false;
   readonly does = ['Hands up!', 'Hold on'] as const;
   readonly carrier: TrainCarrier;
   readonly moments: Moments;

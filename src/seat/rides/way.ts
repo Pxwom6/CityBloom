@@ -58,3 +58,13 @@ export class Way {
     return p.from + (p.by * over) / (long - ease);
   }
 }
+
+/** The sunflower wheel: once round, up again, a while at the very top, and down (turns; a turn is about 28 seconds). */
+const ROUND = 0.0358;
+export const WHEEL = new Way([
+  { to: 1.5, pace: ROUND, ease: 3 },
+  { wait: 7 },
+  { to: 2, pace: ROUND, ease: 3 },
+]);
+/** Which part of it is the wait at the top. */
+export const WHEEL_TOP = 1;

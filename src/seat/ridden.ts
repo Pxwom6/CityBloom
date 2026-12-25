@@ -54,8 +54,6 @@ export interface Ridden {
   /** Its name, and seconds once round. */
   readonly name: string;
   readonly seconds: number;
-  /** There is one of it for everybody: whoever comes while it goes gets on then and there. (A coaster has more trains.) */
-  readonly one: boolean;
   /** When the photo is taken (seconds into the round). */
   readonly photoAt: number;
   /** How many moments it has that are worth a shout. */

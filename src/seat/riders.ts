@@ -1,9 +1,10 @@
 import { Group, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
+import type { ParkPicture } from '../render/parkPicture';
 import { frameOf, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
 import type { Sitter } from './crew';
 import { carrierOf } from './kinds';
-import { roundOf } from './ridable';
+import { oneForAll, roundOf } from './ridable';
 import type { Carrier } from './ridden';
 import { GONE, TIMES, type Rider } from './together';
 
@@ -40,7 +41,11 @@ export class Riders {
   readonly group = new Group();
   private readonly trains = new Map<string, Train>();
 
-  constructor(private readonly world: ClientWorld) {
+  constructor(
+    private readonly world: ClientWorld,
+    /** The park as it is drawn, once it is: a wheel is turned by hand there. */
+    private readonly picture: () => ParkPicture | null,
+  ) {
     this.group.name = 'riders';
   }
 
@@ -77,14 +82,15 @@ export class Riders {
         if (!t || seconds === null || seen.size >= MOST) continue;
         const at = toWorld(f, t.u, t.v);
         if (Math.hypot(at.x - eye.x, at.z - eye.z) > FAR) continue;
-        const gone = o.state === GONE ? (now - Math.min(...list.map((q) => q.at))) / 1000 : 0;
-        const home = o.state !== GONE || gone < 0 || gone > seconds - (mine?.coaster === o.coaster ? IN : 0);
-        // (Their own station is where the player's train stands.)
-        if (home && mine?.coaster === o.coaster) continue;
+        const left = list.filter((q) => q.state === GONE).map((q) => q.at);
+        const gone = left.length ? (now - Math.min(...left)) / 1000 : 0;
+        const home = !left.length || gone < 0 || gone > seconds - (mine?.coaster === o.coaster ? IN : 0);
+        // (Their own station is where the player's train stands; and of a wheel there is only the one.)
+        if (mine?.coaster === o.coaster && (home || oneForAll(t))) continue;
         let shown = this.trains.get(key);
         if (!shown || shown.of !== t.ring) {
           if (shown) this.away(key, shown);
-          const ride = carrierOf(t);
+          const ride = carrierOf(t, this.picture());
           if (!ride) continue;
           const root = new Group();
           root.add(ride.group);
@@ -117,7 +123,7 @@ export class Riders {
     for (const o of [...all].sort((a, b) => a.at - b.at || a.id - b.id)) {
       if (mine?.coaster === o.coaster && mine.with.has(o.id)) continue;
       let key = `${o.coaster}/in`;
-      if (o.state === GONE) {
+      if (o.state === GONE && !oneForAll(this.world.park?.things.get(o.coaster))) {
         const same = [...out].find(
           ([, l]) => l[0]!.coaster === o.coaster && l[0]!.state === GONE && o.at - l[0]!.at <= TIMES.same,
         );

@@ -1,4 +1,4 @@
-import { Group, Mesh } from 'three';
+import { Group, Mesh, type Material } from 'three';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { ParkModels, type Wanted } from '../client/parkModels';
@@ -139,6 +139,40 @@ export class ParkPicture {
       reach: Math.hypot(w, d) / 2 + 3,
       row0: this.rows.get(id),
     };
+  }
+
+  // ---------------------------------------------------------------- a ride somebody sits on
+
+  /** Rides whose moving parts are drawn elsewhere: by whom, and how far round each of them is (radians). */
+  private carried = new Map<number, { by: Set<object>; angles: readonly number[] }>();
+
+  /**
+   * What turns on this ride is drawn by `who` (`src/seat/rides`), and is so far round; null: no longer. When nobody draws
+   * it, it is the city's again, from where they left it. (The player gets on while a friend's ride is still drawn as they
+   * saw it from outside: for a moment there are two.)
+   */
+  carry(id: number, who: object, angles: readonly number[] | null): void {
+    const table = this.materials.turning?.table;
+    const row = this.rows.get(id);
+    const c = this.carried.get(id);
+    if (angles) {
+      if (c) {
+        c.by.add(who);
+        c.angles = angles;
+      } else this.carried.set(id, { by: new Set([who]), angles });
+      if (row) table?.away(row);
+    } else if (c?.by.delete(who) && !c.by.size) {
+      this.carried.delete(id);
+      if (row) table?.back(row, c.angles);
+    }
+  }
+  /** How far round what turns on a ride is now (radians). */
+  angles(id: number): readonly number[] {
+    return this.carried.get(id)?.angles ?? this.materials.turning?.table.angles(this.rows.get(id) ?? 0) ?? [];
+  }
+  /** What a ride is painted with, for whoever draws a part of it. */
+  get plain(): Material {
+    return this.materials.colour[0]!;
   }
 
   /** Whatever changed in the park, drawn again. */

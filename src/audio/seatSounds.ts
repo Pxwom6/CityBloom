@@ -1,3 +1,4 @@
+import { notesIn } from './fairTune';
 import { Kit, line } from './streetKit';
 import { noise } from './synth';
 
@@ -12,7 +13,7 @@ export interface SeatBus {
   out: AudioNode;
 }
 
-export type SeatSound = 'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' | 'snap' | 'home';
+export type SeatSound = 'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' | 'snap' | 'home' | 'creak';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -76,6 +77,20 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     k.puff(0.07, { colour: 'white', filter: 'bandpass', f: 1800, q: 1.2, gain: 0.36, d: 0.05 });
     k.tone(0.02, { f: line(0, 2400, 0.35, 5200), gain: 0.03, a: 0.05, d: 0.3 });
   },
+  /** A pot on its bar, where it turns back. */
+  creak(k) {
+    const f = k.about(k.nth % 2 ? 310 : 365, 0.06);
+    k.tone(0, { f: line(0, f, 0.09, f * 1.35, 0.2, f * 1.12), type: 'triangle', gain: 0.035 + 0.05 * k.how, a: 0.03, hold: 0.06, d: 0.13 }); // prettier-ignore
+    k.puff(0, {
+      colour: 'pink',
+      filter: 'bandpass',
+      f: f * 3.4,
+      q: 9,
+      gain: 0.05 + 0.08 * k.how,
+      a: 0.03,
+      d: 0.2,
+    });
+  },
   home(k) {
     for (const [i, f] of [784, 988, 1175, 1568].entries()) k.bell(i * 0.1, f, 0.085, 0.7);
   },
@@ -105,13 +120,42 @@ export class SeatSounds {
     to(w.air.frequency, 420 + 1500 * k);
   }
 
+  /** On a slow ride: the wind, from none on the ground to a breeze as high as it goes (0 to 1). */
+  air(high: number): void {
+    this.speed(0);
+    const b = this.bus();
+    const w = this.wheels;
+    if (!b || !w) return;
+    const now = b.ctx.currentTime;
+    w.wind.gain.setTargetAtTime(0.02 + 0.09 * high, now, 0.4);
+    w.air.frequency.setTargetAtTime(420 + 260 * high, now, 0.4);
+  }
+
+  /** The organ on the ground, from one moment of the ride to the next; `loud` 0 to 1. */
+  tune(from: number, to: number, loud: number): void {
+    const notes = notesIn(from, to);
+    const b = notes.length ? this.bus() : null;
+    if (!b) return;
+    this.with(b, 0, (k) => {
+      for (const n of notes) {
+        const gain = (n.of === 'tune' ? 0.075 : n.of === 'bass' ? 0.07 : 0.026) * loud;
+        k.tone(0, { f: n.f, type: n.of === 'bass' ? 'sine' : 'triangle', gain, a: 0.015, hold: n.long * 0.55, d: 0.16 }); // prettier-ignore
+        // (A second pipe, a hair sharp, as an old organ has.)
+        if (n.of === 'tune')
+          k.tone(0, { f: n.f * 2.006, gain: gain * 0.35, a: 0.02, hold: n.long * 0.5, d: 0.14 });
+      }
+    });
+  }
+
   play(name: SeatSound, how = 0): void {
     const b = this.bus();
-    if (!b) return;
+    if (b) this.with(b, how, SEAT_SOUNDS[name]);
+  }
+  private with(b: SeatBus, how: number, make: (k: Kit) => void): void {
     const out = b.ctx.createGain();
     out.connect(b.out);
     const k = new Kit(b.ctx, out, b.ctx.currentTime + 0.01, Math.random, 1, how, this.nth++);
-    SEAT_SOUNDS[name](k);
+    make(k);
     const last = k.sources[k.sources.length - 1];
     setTimeout(() => out.disconnect(), Math.max(0.05, k.end - b.ctx.currentTime) * 1000 + 250);
     if (!last) out.disconnect();

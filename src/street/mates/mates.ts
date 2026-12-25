@@ -15,10 +15,9 @@ import { MATCH } from '../../data/match';
 import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
 import type { Company, Party } from '../../inside/company';
-import { coasterName } from '../../data/park';
+import { rideName, roundOf } from '../../seat/ridable';
 import { Riders, type Seen } from '../../seat/riders';
 import { BACK, riderOf, type Aboard, type Rider, type Together } from '../../seat/together';
-import { coasterOf } from '../../sim/park/plan';
 import { accentOf, isPlain, listOf, myLook, PLAIN } from '../../look/look';
 import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
 import { Blobs } from '../blobs';
@@ -128,7 +127,7 @@ export class Mates {
     r.scene.add(this.group);
     r.lampsToo.add(this.lit);
     this.tags = new Tags(r.canvas);
-    this.riders = new Riders(g.world);
+    this.riders = new Riders(g.world, () => r.life.park.picture);
     this.group.add(this.riders.group);
     r.life.park.busy = this.riders.busy;
     line.box.listen((w, at) => this.hear(w, at));
@@ -196,16 +195,17 @@ export class Mates {
   }
   private readonly words = new Map<number, { key: string; words: string }>();
 
-  // ------------------------------------------------------------------ on a coaster
+  // ------------------------------------------------------------------ on a ride of the park's
 
-  /** The coaster a friend sits on, and in which seat; null: they aren't on one (or nobody may tell). */
+  /** The coaster a friend sits on, or another ride, and in which seat; null: they aren't on one (or nobody may tell). */
   private rideOf(id: number): RideSpot | null {
     const f = this.friends.get(id);
     const k = f?.said?.m.k;
-    return (k && !f.away && !this.hides(id) && this.g.world.park?.things.get(k[0])?.ring && k) || null;
+    const t = k && this.g.world.park?.things.get(k[0]);
+    return (t && roundOf(t) !== null && !f.away && !this.hides(id) && k) || null;
   }
   private coaster(id: number): string {
-    return coasterName(this.g.world.park?.things.get(id)?.called ?? [0, 0]);
+    return rideName(this.g.world.park?.things.get(id), true);
   }
   /** What a friend has on, for whoever draws them somewhere else than in the street. */
   wearing(id: number): Pick<Seen, 'look' | 'shirt'> {
@@ -277,9 +277,8 @@ export class Mates {
   }
   /** Is there still time to sit down for the next one with them? (Long back, they are only looking at their photo.) */
   private catches(k: RideSpot, now: number): boolean {
-    const t = this.g.world.park!.things.get(k[0])!;
-    const { ride } = coasterOf(t.ring!);
-    return !ride.stops && (k[3] !== BACK || now < k[2] + ride.seconds * 1000 + 15_000);
+    const seconds = roundOf(this.g.world.park!.things.get(k[0]));
+    return seconds !== null && (k[3] !== BACK || now < k[2] + seconds * 1000 + 15_000);
   }
   /** Not now: neither with this one nor with anybody else who is on it. */
   passOn(id: number): void {

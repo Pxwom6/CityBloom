@@ -36,6 +36,19 @@ export function stationsOf({ park }: Pick<ClientWorld, 'park'>): Station[] {
   return out;
 }
 
+/** Beside the middle of a station, a few steps from its rails, looking at them. */
+export function beside(
+  { a, b }: Pick<Station, 'a' | 'b'>,
+  off = 5,
+): { x: number; z: number; heading: number } {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const l = Math.hypot(dx, dz) || 1;
+  return {
+    ...{ x: (a.x + b.x) / 2 - (dz / l) * off, z: (a.z + b.z) / 2 + (dx / l) * off },
+    heading: Math.atan2(-dx, dz),
+  };
+}
+
 /**
  * Down in the street, on foot, by a coaster's station in the theme park: a button to sit down in its front seat
  * (`src/seat`). The street waits meanwhile, and they get out where they got in.
@@ -58,7 +71,13 @@ export const coasters: MakePart = (street) => {
         const k = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
         const away = Math.hypot(x - a.x - dx * k, z - a.z - dz * k);
         if (away > NEAR || (best && best.away <= away)) continue;
-        best = { label: 'Ride it!', note: name, away, go: () => void street.game.rideCoaster(id) };
+        const who = street.game.mates.here?.rider(id);
+        best = {
+          label: who ? `Ride with ${who}` : 'Ride it!',
+          note: name,
+          away,
+          go: () => void street.game.rideCoaster(id),
+        };
       }
       return best;
     },

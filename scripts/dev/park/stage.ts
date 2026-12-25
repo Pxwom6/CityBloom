@@ -203,7 +203,7 @@ export async function look(
   const back = own;
   const sits = how && 'seat' in how ? how.seat : -1;
   trains.forEach((t, i) => {
-    t.it.seated = i === sits;
+    t.it.kept = i === sits ? 1 : 0;
     t.it.update(t.s);
   });
   if (!how) {

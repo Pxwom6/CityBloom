@@ -11,6 +11,7 @@ import type { WeatherUniforms } from './weather';
 /** The theme park: its picture, its tool and its cards. Fetched by a city that has one, or is about to. */
 export const PARK_PART = new Later('park', () => import('../late/park'));
 
+const NONE: ReadonlySet<number> = new Set();
 const NOTHING: ParkStats = { things: 0, waiting: false, trains: 0, folk: 0, riding: 0, ms: 0 };
 
 /** The park's picture as the renderer knows it: nothing until there is a park and its part of the game is here. */
@@ -18,6 +19,10 @@ export class ParkShow {
   readonly group = new Group();
   /** The coaster the player rides (`src/seat`): their own train goes round it in place of the one there. */
   ridden: number | null = null;
+  /** Those that friends ride, whose trains are drawn with them (`src/seat/riders.ts`). */
+  busy: ReadonlySet<number> = NONE;
+  /** The clock its trains go by (s), one for everybody in a shared city; null: this page's own. */
+  clock: (() => number) | null = null;
   private quality: Quality = 'high';
   private made: ParkPicture | null = null;
 
@@ -87,6 +92,8 @@ export class ParkShow {
     const { picture } = this;
     if (!picture) return;
     picture.ridden = this.ridden;
+    picture.busy = this.busy;
+    picture.clock = this.clock;
     picture.update(f);
   }
 

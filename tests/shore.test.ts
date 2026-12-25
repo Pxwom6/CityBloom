@@ -334,6 +334,32 @@ describe('harbours', () => {
     }
   }, 60_000);
 
+  it('beside a road too near the shore say how far back it goes, and stand there', () => {
+    const sim = found('coast');
+    const { d } = CIVIC.get('seaport')!;
+    /** What the sim says to a seaport on the water's side of a street so far from the shore. */
+    const said = (back: number) => {
+      const all: string[] = [];
+      for (const s of shores(sim, 12))
+        withStreet(sim, off(s, back, -70), off(s, back, 70), (seg) => {
+          const middle = sim.net.curve(seg).length / 2;
+          for (const side of [1, -1] as const) {
+            const pose = roadsidePose(sim.net, seg, middle, side, d);
+            const p = { x: pose.x - s.at.x, z: pose.z - s.at.z };
+            if (p.x * s.inland.x + p.z * s.inland.z > back) continue;
+            const r = sim.preview({ type: 'placeBuilding', def: 'seaport', ...pose });
+            all.push(r.ok ? 'ok' : r.reason);
+          }
+        });
+      return all;
+    };
+    const near = said(20);
+    expect(near.length).toBeGreaterThan(5);
+    for (const why of near) expect(why).toMatch(/: lay its road about 90 m back from the shore$/);
+    const there = said(90);
+    expect(there.filter((x) => x === 'ok').length).toBeGreaterThan(there.length * 0.7);
+  }, 60_000);
+
   it('have their ships drawn at every one, on the water all the way, and none is let up a closed pool', () => {
     const tally = { ports: 0, seen: 0, away: 0 };
     for (const preset of ['islands', 'coast', 'desert'] as MapPreset[]) {

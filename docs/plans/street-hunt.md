@@ -38,10 +38,14 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | With Go held in a queue before a full road the car stood for up to 14 seconds (Town20k, three drives of three): after nine it goes by, as the long ones did | `guide.ts` | medium |
 | At night the lamp of a car that had faded from the picture hung in the air as a white ball | `vehicleLights.ts` | small |
 | What is said slid over the pedals as it faded | `street.css` | small |
+| Nothing in the theme park stood in anybody's way: rides, stalls, a coaster's platform, the fence and its hedges were all walked through | `src/street/parkSolid.ts` (new), `cityPlace.ts`, `parkPicture.ts`, `parkGround.ts` | high |
+| Shut in for good (but for City): a ride, a stall, a hedge or a zoo pen that a friend builds, or takes back out of the bin, over whoever stands there. They are set down beside it, and told | `parkSolid.ts`, `cityPlace.ts`, `street.ts` | high |
+| Put off a coaster because somebody took it away: the reason was a notice of the map's, which the street doesn't show | `src/seat/seat.ts` | medium |
 
 Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
 `tests/streetHunt.test.ts` (the planter, blue lights in traffic), `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
 house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
+`tests/park/walk.test.ts` (every ride, stall, coaster platform and pen, and the gate, on foot; out of each of them), `e2e/park-seat.spec.ts` (stopped beside the gate),
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
 that Jobs isn't covered by the friends' button and that a race ends a job.
 
@@ -50,6 +54,11 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - On a wide road with a bus or a tram in the kerb lane there is no room between: a fire engine leaps over it, as it did.
 - Decided here, and easily changed: a job is kept for one visit of
   this page only (not in the save), and "Knock" stays on a burning house's door so that somebody says why.
+
+- The theme park from the street: grass grows through its paths; its guests are plain and walk through you close by; "Call a car"
+  works in there, and the car stands among the rides.
+- A house or another building that a friend builds over you still holds you until you go up to the city: only the park's things
+  and the zoo's pens let go of you.
 
 ## Played, and found sound
 
@@ -82,6 +91,12 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
   within two seconds.
 - Two friends in WebKit: walking, driving, the friends' card, a race.
 
+- The theme park, built by thumb in Ashton (the gate offered first, four rides and stalls, a coaster): in at the gate, up to each,
+  "Ride it!" to the end with the photo, off in the middle, the browser's Back, at night, with a job on (it waits); the ride, the
+  coaster and the whole park cleared and taken back while standing in it and while riding.
+- The zoo, built by thumb: the gate, four pens, the keeper, the snack stall; each from the street by day, in rain and at night, and "Walk" over
+  each pen sets you down on a street, never inside.
+
 ## Still to play
 
-A real iPhone.
+A real iPhone. Of the park and the zoo: snow, a friend in them, no money, a road through them, save and load, and WebKit by hand.

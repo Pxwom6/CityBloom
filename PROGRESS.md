@@ -113,6 +113,8 @@ request #32); saves stay at 35.
 - **Tested in parts:** the named unit tests near each part, the war, peace and life goldens, the challenge's replays, the
   relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only. The
   coordinator ran everything on fd6743a4: 141 of 143 browser sets and 12,838 unit tests; the eleven that failed went back to the parts they came from.
+- **The first download is 1,606 KB** (f264c639), 23 KB more than with the swarm alone (1,583); it was 1,677 before `light-feet`
+  made the rooms, the park's sums and most of the kit come when they are wanted. The first door is 135 KB, each after it some 9.
 - **Still to come, on the last commit:** the whole unit suite, all browser sets, WebKit, bench, balance and the phone's memory.
 - Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
   steps, one hops up it; two friends' pages dance and ride to the room's clock, 40 ms apart at the most

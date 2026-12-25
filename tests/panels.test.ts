@@ -5,6 +5,7 @@ import { CityPanel } from '../src/ui/CityPanel';
 import { TimeChart } from '../src/ui/charts';
 import { GameContext } from '../src/ui/hooks';
 import { Inspector, clearAway } from '../src/ui/Inspector';
+import { UtilityLine } from '../src/ui/Region';
 import { miniPage, type MiniNode } from './miniPage';
 
 /** What the panels say and do, drawn without a browser. */
@@ -50,6 +51,21 @@ describe('City history’s charts', () => {
     // A year of months gone from the range, or an old city's points folded two into one.
     render(chart(13), page as never);
     expect(page.text).toContain('month 12 12.0 min');
+  });
+});
+
+describe('the Region panel’s supply and demand', () => {
+  const says = (res: 'power' | 'water', make: number, use: number, bought = 0) => {
+    render(h(UtilityLine, { res, b: { make, use, bought, sold: 0 } }), page as never);
+    return page.text;
+  };
+  it('counts from nothing and from one', () => {
+    expect(says('power', 0, 0)).toContain('You make 0 MW and use 0 MW: 0 MW to spare.');
+    expect(says('water', 306, 305)).toContain('use 305 units: 1 unit to spare.');
+    expect(says('water', 305, 306)).toContain(': 1 unit short.');
+    // Fractions are not said, nor counted.
+    expect(says('power', 120.1, 120.4)).toContain('use 120 MW: 0 MW to spare.');
+    expect(says('water', 100, 110, 9)).toContain('10 units short, 1 unit of it still uncovered.');
   });
 });
 

@@ -1060,7 +1060,9 @@ function CivicInspector({ id }: { id: number }) {
                 <dt>Onto ships</dt>
                 <dd data-testid="port-loads">
                   {formatNumber(d.port.loads)} truckloads/day off the highway
-                  {d.port.loads > 0 ? ` · ${Math.max(1, Math.round(d.port.loads / 120))} ships a day` : ''}
+                  {d.port.loads > 0
+                    ? ` · ${plural(Math.max(1, Math.round(d.port.loads / 120)), 'ship')} a day`
+                    : ''}
                 </dd>
               </>
             )}

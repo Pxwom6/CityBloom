@@ -240,6 +240,27 @@ export const NOISES: Record<RoomSound, Noise> = {
       ),
     ),
   ),
+  // (Two seconds, to be played end to end for as long as somebody dances.)
+  dancing: make((p) =>
+    all(
+      ...[0, 1, 2, 3].map((i) => note(p, i * 0.5, 125, { f1: 46, dur: 0.16, gain: 0.32 })),
+      ...[0, 1, 2, 3].map((i) =>
+        hiss(p, i * 0.5 + 0.25, { filter: 'highpass', f0: 7000, gain: 0.045, dur: 0.06 }),
+      ),
+      ...[1, 3].map((i) => hiss(p, i * 0.5, { f0: 1900, q: 0.7, gain: 0.1, dur: 0.1 })),
+      ...[0, 0, 12, 0, 7, 7, 10, 5].map((n, i) =>
+        note(p, i * 0.25, st(n - 24), { dur: 0.19, gain: 0.13, type: 'triangle', lp: 900 }),
+      ),
+      ...[
+        [0.25, 12],
+        [0.5, 15],
+        [0.75, 19],
+        [1.25, 17],
+        [1.5, 15],
+        [1.75, 10],
+      ].map(([at, n]) => note(p, at!, st(n!), { dur: 0.13, gain: 0.05, type: 'square', lp: 2600 })),
+    ),
+  ),
   piano: make((p) =>
     all(
       note(p, 0, C, { dur: 0.95, gain: 0.18, type: 'triangle', lp: 3200 }),

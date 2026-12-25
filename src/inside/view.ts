@@ -29,7 +29,8 @@ import {
   type IUniform,
 } from 'three';
 import { rgbOf, type Paint } from './colours';
-import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, type Build } from './figure';
+import { Disco } from './disco';
+import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
 import {
   BACK_FRAG,
   BACK_VERT,
@@ -78,6 +79,9 @@ export interface Shown {
   /** How fast they walk (0 to 1), and how far they have come. */
   walk?: number;
   phase?: number;
+  /** Seconds into a wave (less than nothing: none), and how much of them there is to see (0 to 1; none: all). */
+  wave?: number;
+  seen?: number;
 }
 
 const FOV = 27;
@@ -128,11 +132,13 @@ class Body {
     this.texture.needsUpdate = true;
   }
 
-  set(i: number, m: Mat, glow: number): void {
+  /** `gone`: how much of it is not there (0: all of it is). */
+  set(i: number, m: Mat, glow: number, gone = 0): void {
     const k = i * 16;
     const a = this.moves;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) a[k + r * 4 + c] = m[c * 3 + r]!;
     a[k + 12] = glow;
+    a[k + 13] = gone;
   }
 
   dispose(): void {
@@ -261,10 +267,11 @@ export class RoomView {
   private crowd: Body | null = null;
   private meshes: (Mesh | Points)[] = [];
   private crowdMesh: Mesh | null = null;
+  private disco: Disco | null = null;
   private halos: Points | null = null;
   private cast: Shown[] = [];
   private castKey = '';
-  private castOutfit: Build['outfit'] | null = null;
+  private castOutfits: Build['outfit'][] = [];
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
@@ -335,6 +342,8 @@ export class RoomView {
       uLampCol: { value: Array.from({ length: LAMPS }, () => new Color()) },
       uShade: { value: this.shade },
       uShadeBox: { value: new Vector4(0, 0, 1, 1) },
+      uBall: { value: new Vector4(0, 0, 0, 0) },
+      uSpin: { value: 0 },
     };
     const lit = (clear: boolean) =>
       new ShaderMaterial({
@@ -465,6 +474,7 @@ export class RoomView {
       m.geometry.dispose();
     }
     this.meshes = [];
+    this.endDisco();
     this.body?.dispose();
     this.glass?.dispose();
     this.crowd?.dispose();
@@ -669,11 +679,11 @@ export class RoomView {
   setPeople(list: Shown[]): void {
     this.cast = list;
     const key = list.map((p) => `${p.key}:${p.build.wear ?? ''}:${p.build.age}`).join('|');
-    // (The player's own things are the same ones until they change.)
-    const outfit = list.find((p) => p.build.outfit)?.build.outfit ?? null;
-    if ((key === this.castKey && outfit === this.castOutfit) || !this.room) return;
+    // (The player's own things, and each friend's, are the same ones until they change.)
+    const worn = list.map((p) => p.build.outfit);
+    if ((key === this.castKey && worn.every((o, i) => o === this.castOutfits[i])) || !this.room) return;
     this.castKey = key;
-    this.castOutfit = outfit;
+    this.castOutfits = worn;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.crowd?.dispose();
     this.crowd = this.crowdMesh = null;
@@ -703,6 +713,8 @@ export class RoomView {
     this.cast.forEach((p, i) => {
       const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
       const held = poseAt(p.pose, this.time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
+      if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
+      const gone = 1 - (p.seen ?? 1);
       const k = sizeOf(p.build.age);
       let root = mul(
         shift([p.at[0], p.at[1], p.at[2]]),
@@ -719,10 +731,30 @@ export class RoomView {
         const on = name === 'legL' || name === 'legR' ? root : body;
         const own =
           j === 0 ? body : mul(on, mul(about([1, 0, 0], PIVOT[name], x), about([0, 0, 1], PIVOT[name], z)));
-        crowd.set(i * JOINTS.length + j, own, 1);
+        crowd.set(i * JOINTS.length + j, own, 1, gone);
       });
     });
     crowd.texture.needsUpdate = true;
+  }
+
+  /** Who is dancing now, and where: the floor lights up round them. `soft`: with flashes softened. */
+  dancing(who: readonly { key: string; x: number; z: number }[], dt: number, soft: boolean): void {
+    if (!who.length && !this.disco) return;
+    if (!this.disco) {
+      this.disco = new Disco(this.room!, this.uniforms);
+      this.scene.add(this.disco.group);
+    }
+    if (!this.disco.frame(dt, this.time, who, soft, this.calm)) this.endDisco();
+  }
+  private endDisco(): void {
+    if (!this.disco) return;
+    this.scene.remove(this.disco.group);
+    this.disco.dispose();
+    this.disco = null;
+  }
+  /** How much of a party it is, 0 to 1. */
+  get party(): number {
+    return this.disco?.party ?? 0;
   }
 
   // ---- the camera
@@ -838,7 +870,7 @@ export class RoomView {
     };
     room.toys.forEach((t, i) => offer({ toy: i }, t.box.min, t.box.max));
     this.cast.forEach((p, i) => {
-      if (p.key === 'you') return;
+      if (p.key === 'you' || (p.seen ?? 1) < 0.5) return;
       const h = 1.5 * sizeOf(p.build.age);
       const [x, y, z] = p.at;
       offer({ who: i }, [x - 0.25, y, z - 0.25], [x + 0.25, y + h, z + 0.25]);
@@ -868,6 +900,17 @@ export class RoomView {
       s.until = this.time + t.secs;
     } else s.on = !s.on;
     return s.on;
+  }
+
+  /** Somebody else has set it on or off, or going: as `press`, but to how they have it. */
+  set(i: number, on: boolean): void {
+    const t = this.room?.toys[i];
+    const s = this.toys[i];
+    if (!t || !s) return;
+    s.touched = true;
+    if (t.kind === 'once') {
+      if (on) Object.assign(s, { on, ran: 0, until: this.time + t.secs });
+    } else s.on = on;
   }
 
   // ---- a frame

@@ -38,6 +38,7 @@ export class StreetBox {
     if (w.t === 'sg') this.clock.hear(w.now, at);
     else if (w.t === 'st' && 's' in w && w.at !== undefined) this.clock.hear(w.at, at);
     if (w.t === 'gone') {
+      this.clock.dropped();
       this.last.clear();
       this.game = null;
     } else if (w.t === 'sg') this.game = w.game ? { m: w, at } : null;

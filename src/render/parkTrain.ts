@@ -10,6 +10,7 @@ import {
   Skeleton,
   SkinnedMesh,
   Vector3,
+  type MeshLambertMaterialParameters,
 } from 'three';
 import {
   ARMS,
@@ -36,6 +37,24 @@ export const FRONT = { up: { caterpillar: 2.75, dipper: 1.72, noodle: 1.8 }, bac
 const KINDS: readonly CarKind[] = Array.from({ length: TRAIN.cars }, (_, i) =>
   i === 0 ? 'front' : i === TRAIN.cars - 1 ? 'back' : 'middle',
 );
+
+/** How much the park's lamps light up what moves in it (0 by day … 1 at night). */
+export const byLamps = { value: 0 };
+
+/** Plain colours, that shine a little of themselves after dark as the rides do. */
+export function lampLit(o: MeshLambertMaterialParameters): MeshLambertMaterial {
+  const mat = new MeshLambertMaterial(o);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uLamps = byLamps;
+    sh.fragmentShader = `uniform float uLamps;\n${sh.fragmentShader}`.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * 0.26 * uLamps;`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'park-lamp-lit';
+  return mat;
+}
 
 /** Shapes in one mesh, each moved by a bone of its own: their corners that are lamps, or those that aren't. */
 function geometry(
@@ -127,7 +146,7 @@ export class ParkTrain {
   );
   private raised = KINDS.map(() => 0);
   private kept = false;
-  private lit = new MeshLambertMaterial({ vertexColors: true });
+  private lit = lampLit({ vertexColors: true });
   private lamp = new MeshBasicMaterial({ vertexColors: true });
 
   constructor(
@@ -153,7 +172,9 @@ export class ParkTrain {
       mesh.bind(this.skeleton, new Matrix4());
       // (It goes all over the park: never looked for in one place.)
       mesh.frustumCulled = false;
-      mesh.castShadow = mesh.receiveShadow = !lamps;
+      mesh.castShadow = !lamps;
+      // (Seen from its own front seat, the shadow of its rim on itself is a row of squares.)
+      mesh.receiveShadow = !lamps && !seated;
       this.group.add(mesh);
     }
   }

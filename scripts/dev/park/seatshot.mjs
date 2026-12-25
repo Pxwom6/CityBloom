@@ -19,7 +19,17 @@ const HELD = {
 };
 mkdirSync(out, { recursive: true });
 const server = spawn('npx', ['vite', 'preview', '--outDir', process.env.DIST ?? 'dist-test', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); // prettier-ignore
-await new Promise((r) => setTimeout(r, 2500));
+// (A busy machine takes its time.)
+for (
+  let i = 0;
+  i < 240 &&
+  !(await fetch(`http://127.0.0.1:${port}/`).then(
+    (r) => r.ok,
+    () => false,
+  ));
+  i++
+)
+  await new Promise((r) => setTimeout(r, 250));
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 const { use, insets } = HELD[kind];
 const touch = !!use.hasTouch;

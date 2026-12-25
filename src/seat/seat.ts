@@ -9,7 +9,7 @@ import { SKINS } from '../look/wardrobe';
 import { coasterName } from '../data/park';
 import { COASTER_LOOKS } from '../models/park/looks';
 import type { CameraController } from '../render/camera';
-import { carMatrix, FRONT, ParkTrain } from '../render/parkTrain';
+import { byLamps, carMatrix, FRONT, ParkTrain } from '../render/parkTrain';
 import { along, placeAt, spotAt, type Ride, type Track } from '../sim/park/track';
 import { coasterOf, frameOf, toWorld, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
@@ -27,7 +27,7 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
 /** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
-const PHOTO = { ahead: 6.4, up: 2.7, side: 2.3, fov: 46 };
+const PHOTO = { ahead: 3, up: 2.5, side: 2.7, fov: 47 };
 
 export type SeatPhase = 'in' | 'sit' | 'on' | 'home' | 'out';
 
@@ -331,6 +331,7 @@ export class ParkSeat {
     const arm = brave ? 2.7 : 1.0;
     me.joint('armL', arm, brave ? -0.22 : 0);
     me.joint('armR', arm, brave ? 0.22 : 0);
+    me.glow(byLamps.value * 0.8);
     me.moved({ speed: 3, air: false, sit: true, time: this.clock || 1 });
     carMatrix(this.track, along(this.track, this.s + LEAD), AT);
     // (A person faces +x, a car −z; their hips on its seat.)

@@ -4,11 +4,12 @@ import {
   Group,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
   SphereGeometry,
   Vector3,
   type BufferGeometry,
+  type MeshLambertMaterial,
 } from 'three';
+import { lampLit } from '../render/parkTrain';
 
 /**
  * The player's own two arms, as they see them from the front seat: toy sleeves in what they wear and round toy hands,
@@ -34,8 +35,8 @@ export class Hands {
   private readonly arms: { sleeve: Mesh; hand: Group }[] = [];
 
   constructor(shirt: string, skin: string) {
-    this.cloth = new MeshLambertMaterial({ color: shirt });
-    this.skin = new MeshLambertMaterial({ color: skin });
+    this.cloth = lampLit({ color: shirt });
+    this.skin = lampLit({ color: skin });
     // (A metre long, from its foot up: scaled to fit.)
     const tube = new CylinderGeometry(0.046, 0.066, 1, 12).translate(0, 0.5, 0);
     const cuff = new CylinderGeometry(0.056, 0.056, 0.04, 12);

@@ -228,6 +228,10 @@
   font-size: var(--font-size-lg);
 }
 @media (orientation: portrait) and (max-width: 640px) {
+  /* (Over the big button, not on it.) */
+  .seat-hint {
+    bottom: calc(var(--in-foot) + 6.4rem);
+  }
   .seat-home {
     flex-direction: column;
     gap: var(--space-4);

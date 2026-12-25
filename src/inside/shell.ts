@@ -186,6 +186,38 @@ function floorOf(s: Shell, m: RoomMaker, outside: string): void {
 
 // ---- a wall
 
+/** A rectangle of wall: from, to, from the floor, up to. */
+type Put = (a: number, b: number, y0: number, y1: number) => void;
+/** An opening in a wall's own space: x0, x1, y0, y1. */
+type Hole = readonly [number, number, number, number];
+
+/** What of a stretch of wall the openings in it leave, as rectangles, none of them upside down. */
+export function cutRound(
+  holes: readonly Hole[],
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  to: Put,
+): void {
+  const xs = [x0, x1];
+  for (const q of holes) for (const v of [q[0], q[1]]) if (v > x0 && v < x1) xs.push(v);
+  xs.sort((a, b) => a - b);
+  for (let k = 0; k + 1 < xs.length; k++) {
+    const [a, b] = [xs[k]!, xs[k + 1]!];
+    if (b - a < 1e-4) continue;
+    const here = holes.filter((q) => q[0] < b - 1e-6 && q[1] > a + 1e-6).sort((p, q) => p[2] - q[2]);
+    let y = y0;
+    for (const q of here) {
+      // (One window over another: what is between them may be higher than all of this stretch.)
+      const top = Math.min(y1, q[2]);
+      if (top > y) to(a, b, y, top);
+      y = Math.max(y, q[3]);
+    }
+    if (y < y1) to(a, b, y, y1);
+  }
+}
+
 function wallOf(s: Shell, i: number, m: RoomMaker, outside: string): void {
   const w = s.walls[i]!;
   const [L, h] = [w.l / 2, s.h];
@@ -201,29 +233,8 @@ function wallOf(s: Shell, i: number, m: RoomMaker, outside: string): void {
   const xa = -L - beyond(s.walls[(i + n - 1) % n]!);
   const holes = s.openings.filter((o) => o.wall === i).map((o) => holeOf(o));
 
-  /** What of a stretch of wall the openings leave, as rectangles. */
-  const rest = (
-    x0: number,
-    x1: number,
-    y0: number,
-    y1: number,
-    to: (a: number, b: number, c: number, d: number) => void,
-  ) => {
-    const xs = [x0, x1];
-    for (const q of holes) for (const v of [q[0], q[1]]) if (v > x0 && v < x1) xs.push(v);
-    xs.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < xs.length; k++) {
-      const [a, b] = [xs[k]!, xs[k + 1]!];
-      if (b - a < 1e-4) continue;
-      const here = holes.filter((q) => q[0] < b - 1e-6 && q[1] > a + 1e-6).sort((p, q) => p[2] - q[2]);
-      let y = y0;
-      for (const q of here) {
-        if (q[2] > y) to(a, b, y, Math.min(y1, q[2]));
-        y = Math.max(y, q[3]);
-      }
-      if (y < y1) to(a, b, y, y1);
-    }
-  };
+  const rest = (x0: number, x1: number, y0: number, y1: number, to: Put) =>
+    cutRound(holes, x0, x1, y0, y1, to);
   const faces = new Map<string, Tris>();
   const paint =
     (c: string, z = 0) =>
@@ -356,12 +367,7 @@ function wallOf(s: Shell, i: number, m: RoomMaker, outside: string): void {
 }
 
 /** An opening's rectangle in its wall's own space: x0, x1, y0, y1. */
-const holeOf = (o: Opening): [number, number, number, number] => [
-  -o.along - o.w / 2,
-  -o.along + o.w / 2,
-  o.up,
-  o.up + o.h,
-];
+const holeOf = (o: Opening): Hole => [-o.along - o.w / 2, -o.along + o.w / 2, o.up, o.up + o.h];
 
 /** What is in an opening: its reveal, frame, bars, sill, or a door. */
 function fill(o: Opening, m: RoomMaker): void {

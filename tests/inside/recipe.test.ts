@@ -6,6 +6,7 @@ import { gather } from '../../src/inside/gather';
 import { FURNITURE } from '../../src/inside/pieces';
 import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
+import { cutRound } from '../../src/inside/shell';
 import { openSite } from '../../src/inside/site';
 
 /** A room is told in plain data, and one day by somebody else: whatever it says, it opens on a room or on none. */
@@ -52,6 +53,45 @@ function dice(seed: number): () => number {
   let s = seed;
   return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) >>> 8) / (0x7fffffff >>> 8);
 }
+
+describe('a wall with openings in it', () => {
+  const put = (holes: Parameters<typeof cutRound>[0], y0: number, y1: number) => {
+    const all: number[][] = [];
+    cutRound(holes, -2, 2, y0, y1, (...r) => all.push(r));
+    return all;
+  };
+  it('two windows, one over the other, leave the skirting board whole and the wall between them', () => {
+    const two = [
+      [-1, 1, 1, 1.8],
+      [-1, 1, 2.2, 2.8],
+    ] as const;
+    // The board under them: three lengths side by side, none of them upside down.
+    expect(put(two, 0, 0.13)).toEqual([
+      [-2, -1, 0, 0.13],
+      [-1, 1, 0, 0.13],
+      [1, 2, 0, 0.13],
+    ]);
+    expect(put(two, 0, 3).filter(([a]) => a === -1)).toEqual([
+      [-1, 1, 0, 1],
+      [-1, 1, 1.8, 2.2],
+      [-1, 1, 2.8, 3],
+    ]);
+  });
+  it('never puts one upside down, however they stand', () => {
+    const roll = dice(4);
+    for (let n = 0; n < 300; n++) {
+      const holes = Array.from({ length: 4 }, () => {
+        const [x, y] = [roll() * 4 - 2, roll() * 3];
+        return [x, x + 0.2 + roll(), y, y + 0.2 + roll()] as const;
+      });
+      const y = roll() * 2;
+      for (const [a, b, c, d] of put(holes, y, y + 0.1 + roll())) {
+        expect(b! - a!).toBeGreaterThan(0);
+        expect(d! - c!).toBeGreaterThan(0);
+      }
+    }
+  });
+});
 
 describe('a room told by somebody else', () => {
   it('is a room, or it is none and says why', () => {
@@ -105,7 +145,8 @@ describe('a room told by somebody else', () => {
             const next = at[key];
             if (next && typeof next === 'object' && roll() < 0.8) at = next as Record<string, unknown>;
             else {
-              at[key] = any(NASTY);
+              // (A copy of its own: put twice into one room it could come to be inside itself.)
+              at[key] = structuredClone(any(NASTY));
               break;
             }
           }

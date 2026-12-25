@@ -18,7 +18,7 @@ interface Spot {
 
 /** How fast they go through a door (m/s), and how long it takes at the least and the most (s). */
 const THROUGH = 3.2;
-const LONG = { least: 0.18, most: 0.75 };
+const LONG = { least: 0.18, most: 0.75, climb: 0.9 };
 /** Seconds before they knock again, and before they give up, while the rooms' part of the game is on its way. */
 const KNOCK = 0.7;
 const GIVE_UP = 10;
@@ -33,6 +33,8 @@ export class Led {
   private t = 0;
   private readonly from: Spot;
   private readonly long: number;
+  /** How far up it is, where that is more than a step: a lot's wall, which they hop on to first of all (`doorUp`). */
+  private readonly climb: number;
 
   constructor(
     from: Readonly<Spot>,
@@ -40,7 +42,8 @@ export class Led {
   ) {
     const { x, y, z, heading } = from;
     this.from = { x, y, z, heading };
-    this.long = Math.max(LONG.least, Math.min(LONG.most, this.far / THROUGH));
+    this.climb = to.y - y > WALK.step ? to.y - y : 0;
+    this.long = this.climb ? LONG.climb : Math.max(LONG.least, Math.min(LONG.most, this.far / THROUGH));
   }
 
   private get far(): number {
@@ -49,17 +52,24 @@ export class Led {
   get done(): boolean {
     return this.t >= this.long;
   }
+  get climbs(): boolean {
+    return this.climb > 0;
+  }
 
   /** `dt` seconds on: where they are, which way they face, how fast they go. */
   on(dt: number): Spot & { speed: number } {
     this.t = Math.min(this.long, this.t + dt);
-    const k = this.t / this.long;
-    const { from, to } = this;
+    const t = this.t / this.long;
+    const { from, to, climb } = this;
+    // (Up and over the edge before they are off towards the door.)
+    const k = climb ? t * t : t;
+    const up = climb ? Math.sin(Math.min(1, t / 0.45) * (Math.PI / 2)) : t;
+    const hop = climb ? Math.sin(Math.min(1, t / 0.6) * Math.PI) * 0.35 : 0;
     const turn = Math.atan2(Math.sin(to.heading - from.heading), Math.cos(to.heading - from.heading));
     return {
       ...{
         x: from.x + (to.x - from.x) * k,
-        y: from.y + (to.y - from.y) * k,
+        y: from.y + (to.y - from.y) * up + hop,
         z: from.z + (to.z - from.z) * k,
       },
       heading: from.heading + turn * Math.min(1, k * 2.2),
@@ -119,6 +129,7 @@ export class Indoors {
       heading: way.out + Math.PI,
     };
     this.steps = new Led(walker, to);
+    if (this.steps.climbs) s.on('jump');
     this.ask = () =>
       game.goInside({
         ...{ door: on, bells: true, controls: s.controls, name: s.nameOf(b) },

@@ -172,15 +172,24 @@ export class TrafficRenderer {
   private dailyVersion = -1;
   private plain: Map<string, { geometry: BufferGeometry; material: InstancedMesh['material'] }> | null = null;
 
-  /** Other shapes for the cars, seen from close by in the street (src/street/toys.ts); null: their own again. */
-  dress(as: { shapes: Record<ModelName, BufferGeometry>; paint: MeshLambertMaterial } | null): void {
+  /**
+   * Other shapes for the cars, seen from close by in the street (src/street/toys.ts), and a paint for all of them but
+   * those with one of their own; null: as they were again.
+   */
+  dress(
+    as: {
+      shapes: Record<ModelName, BufferGeometry>;
+      paint: MeshLambertMaterial;
+      own?: Partial<Record<ModelName, MeshLambertMaterial>>;
+    } | null,
+  ): void {
     this.plain ??= new Map(
       [...this.meshes].map(([name, m]) => [name, { geometry: m.geometry, material: m.material }]),
     );
     for (const [name, mesh] of this.meshes) {
       const was = this.plain.get(name)!;
       mesh.geometry = as?.shapes[name as ModelName] ?? was.geometry;
-      mesh.material = as?.paint ?? was.material;
+      mesh.material = as?.own?.[name] ?? as?.paint ?? was.material;
     }
   }
 

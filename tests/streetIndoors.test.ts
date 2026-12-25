@@ -139,6 +139,25 @@ describe('through a door', () => {
     expect(t.heard).toEqual(['knock', 'doorShut']);
   });
 
+  it('from the foot of a lot’s wall: up on to it first, then to the door', () => {
+    const t = street();
+    const { b, door, way } = aDoor(t);
+    const [c, s] = [Math.cos(way.out), Math.sin(way.out)];
+    Object.assign(t.walker, { x: way.x + c * 6, y: way.y - 2, z: way.z + s * 6, grounded: true });
+    t.indoors.enter(b, door);
+    expect(t.heard).toEqual(['knock', 'jump']);
+    let edge = -1;
+    for (let k = 0; k < 90; k++) {
+      t.run(1 / 60);
+      const gone = 6 - ((t.walker.x - way.x) * c + (t.walker.z - way.z) * s);
+      // (The wall is under a metre and a half from where they stand: they are over its top by then.)
+      if (edge < 0 && gone > 1.2) edge = t.walker.y - way.y;
+    }
+    expect(edge).toBeGreaterThan(-0.05);
+    expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeLessThan(0.4);
+    expect(t.walker.y).toBeCloseTo(way.y, 2);
+  });
+
   it('nobody opens: they stand where they stood, and nothing had to rest', () => {
     const t = street();
     const { b, door } = aDoor(t);

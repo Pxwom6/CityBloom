@@ -14,10 +14,12 @@ import { openAt, openSite, type Opened, type Site } from '../../inside/site';
 import type { InRoom } from '../../inside/who';
 import { RoomView, type Rect, type Shown } from '../../inside/view';
 import { BODY, faceOf, RoomPlace, Stroll, walkerIn } from '../../inside/roomPlace';
-import { myOutfit } from '../../client/profile';
+import { myColour } from '../../client/profile';
+import { myLook } from '../../look/look';
 import { Carry, Controls } from '../../street/controls';
 import type { Behind } from '../../street/roomHum';
 import type { Walker } from '../../street/walker';
+import { openWardrobe } from '../look/open';
 
 /**
  * Being in a room: the site behind the door, its view, whoever is walking about in it, and what a finger or a key
@@ -120,7 +122,7 @@ export class RoomStage {
   walker: Walker | null = null;
   private floor: RoomPlace | null = null;
   private carry: Carry | null = null;
-  private readonly you: Pick<Shown, 'key' | 'build' | 'pose'>;
+  private you: Pick<Shown, 'key' | 'build' | 'pose'>;
   private crowd: Crowd | null = null;
   /** On their way to a spot that was tapped. */
   private stroll: Stroll | null = null;
@@ -162,12 +164,17 @@ export class RoomStage {
   ) {
     this.controls = to.controls ?? new Controls();
     this.controls.wait();
-    this.you = {
+    this.you = this.self();
+  }
+
+  /** Who walks about in here: the player, in what they have on. */
+  private self(): Pick<Shown, 'key' | 'build' | 'pose'> {
+    return {
       key: 'you',
       build: {
         face: { skin: 1, hair: 1, cut: 0, hat: 0, shirt: 0, glasses: false },
         age: AGE,
-        outfit: myOutfit(game.mates.line?.color),
+        outfit: { look: myLook(), mine: myColour(this.game.mates.line?.color) },
       },
       pose: 'stand',
     };
@@ -344,7 +351,8 @@ export class RoomStage {
 
   private frame(now: number): void {
     this.raf = requestAnimationFrame((t) => this.frame(t));
-    if (document.hidden || this.isOut || !this.view || !this.opened || !this.walker) return;
+    if (document.hidden || this.game.cover || this.isOut || !this.view || !this.opened || !this.walker)
+      return;
     const { fpsCap, batterySaver } = this.game.settings;
     const cap = batterySaver ? 30 : fpsCap;
     if (cap && now - this.drawn < 1000 / cap - 3) return;
@@ -354,6 +362,7 @@ export class RoomStage {
     this.crowd!.step(dt);
     this.look();
     const w = this.walker;
+    if (this.you.build.outfit!.look !== myLook()) this.you = this.self();
     const you: Shown = {
       ...this.you,
       ...{ at: [w.x, w.y, w.z], face: faceOf(w.heading), pose: w.grounded ? 'stand' : 'jump' },
@@ -491,7 +500,14 @@ export class RoomStage {
   act(): void {
     const { hand } = this;
     if (!hand) return;
-    if ('toy' in hand) return void this.use(hand.toy);
+    if ('toy' in hand) {
+      this.use(hand.toy, !this.dresses(hand.toy));
+      if (this.dresses(hand.toy)) {
+        this.controls.release();
+        void openWardrobe(this.game);
+      }
+      return;
+    }
     const p = this.crowd?.shown.find((q) => q.key === hand.who);
     if (p) this.greet(p);
   }
@@ -548,10 +564,16 @@ export class RoomStage {
   // ---- for the screen
 
   /** The words on the button for what is in reach. */
+  /** A wardrobe, or a mirror to look in: the player changes there. */
+  private dresses(i: number): boolean {
+    return /^(wardrobe|mirror)$/.test(this.opened!.built.toys[i]!.name);
+  }
+
   get handWords(): string | null {
     const { hand } = this;
     if (!hand || !this.opened) return null;
     if ('toy' in hand) {
+      if (this.dresses(hand.toy)) return 'Change clothes';
       const { name } = this.opened.built.toys[hand.toy]!;
       return name[0]!.toUpperCase() + name.slice(1);
     }

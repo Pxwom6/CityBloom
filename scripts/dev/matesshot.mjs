@@ -181,6 +181,15 @@ try {
     await shot(ada, 'balloon');
     await goUp(ada);
   }
+  // `--looks`: each of them out of the wardrobe (src/look), a list of numbers for either.
+  if (process.argv.includes('--looks')) {
+    const [a, b] = flag('looks', '').split('/');
+    for (const [p, l] of [
+      [ada, a],
+      [sam, b],
+    ])
+      await p.evaluate((l) => window.__game.street.look(l), l.split(',').map(Number));
+  }
   await down(ada, spot);
   await down(sam, spot);
   const me = await ada.evaluate(() => window.__game.street.now());
@@ -214,6 +223,31 @@ try {
   if (only.includes('crowd'))
     for (const n of [1, 3, 7])
       console.log(JSON.stringify(await ada.evaluate((n) => window.__game.street.crowd(n), n)));
+  // Ten friends on foot before the player, all as everybody was and then each in their own things (`--shot` for a picture).
+  if (only.includes('walkers')) {
+    const plain = [3, 1, 2, 0, 1, 1, 0, 0, 17, 0, 9, 0, 0, 1, 0, 0, 0];
+    const looks = [
+      [4, 5, 7, 2, 7, 0, 0, 0, 17, 0, 9, 0, 0, 1, 0, 4, 0],
+      [8, 8, 0, 1, 0, 0, 12, 0, 17, 5, 17, 5, 0, 3, 0, 0, 0],
+      [0, 12, 4, 0, 22, 0, 3, 1, 17, 1, 9, 2, 0, 5, 1, 0, 0],
+      [10, 7, 0, 4, 0, 0, 2, 5, 17, 4, 19, 0, 0, 6, 0, 0, 0],
+      [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0],
+      [6, 6, 1, 7, 10, 0, 0, 0, 17, 0, 9, 0, 0, 0, 0, 2, 0],
+      [5, 9, 1, 0, 1, 7, 13, 14, 17, 0, 17, 7, 0, 10, 0, 0, 0],
+      [3, 16, 11, 3, 0, 0, 16, 0, 17, 0, 10, 2, 0, 4, 0, 0, 0],
+      [1, 13, 6, 0, 23, 0, 5, 1, 17, 3, 8, 6, 0, 8, 0, 0, 0],
+      [9, 17, 14, 7, 0, 0, 14, 5, 17, 0, 19, 0, 0, 9, 0, 0, 0],
+    ];
+    for (const [name, l] of [
+      ['plain', [plain]],
+      ['own', looks],
+    ]) {
+      const going = ada.evaluate((l) => window.__game.street.crowd(10, 4, l), l);
+      await ada.waitForTimeout(2600);
+      await shot(ada, `walkers-${name}`);
+      console.log(name, JSON.stringify(await going));
+    }
+  }
   if (only.includes('heights')) {
     // A friend stands as high as this page's own floor is there: on a pavement, a bridge and a slope.
     if ((await sam.evaluate(() => window.__game.street.now().doing)) === 'drive') {

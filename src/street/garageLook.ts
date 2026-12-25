@@ -1,4 +1,4 @@
-import { MeshLambertMaterial, type IUniform } from 'three';
+import { MeshLambertMaterial, type IUniform, type Matrix4 } from 'three';
 import { LAMP } from './chunky';
 import { seeThrough } from './seeThrough';
 
@@ -10,6 +10,8 @@ import { seeThrough } from './seeThrough';
 
 /** How bright each lamp is now, by its number in `LAMP`. */
 export type Glow = IUniform<number[]>;
+/** Half how long and how wide it is (m): what fades when it is in the way (`seeThrough`). */
+type Size = { half: number; wide: number };
 export const noGlow = (): Glow => ({ value: Object.keys(LAMP).map(() => 0) });
 
 /** How the lamps stand at `night` (0 to 1), braking or not, the blue ones going round for `call` seconds now. */
@@ -27,6 +29,8 @@ export function glowAt(
   out[LAMP.sign] = 0.25 + 0.75 * dark;
   out[LAMP.inside] = 0.1 + 0.9 * dark;
   out[LAMP.window] = 0.55 * dark;
+  // (Seen from below, by whoever rides in it: with only the ground to light it, it was mud.)
+  out[LAMP.ceiling] = 0.42 - 0.27 * dark;
   // One and then the other; softened, both of them glowing up and down.
   const beat = call === null ? 0 : soft ? 0.55 + 0.35 * Math.sin(call * 3) : (call * 3.1) % 1 < 0.5 ? 1 : 0;
   out[LAMP.blueA] = call === null ? 0 : beat * 2.2;
@@ -44,12 +48,9 @@ const LIT_VERTEX = /* glsl */ `
   }`;
 const LIT_FRAGMENT = /* glsl */ `totalEmissiveRadiance += vColor.rgb * vGlow;`;
 
-/** Lamps on a vehicle in parts (one the player drives), whose colours are its own already: with whatever else the
- * material does (`seeThrough`). */
-export function lampLit(m: MeshLambertMaterial, glow: Glow): void {
-  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
-  m.onBeforeCompile = (s, r) => {
-    before.call(m, s, r);
+/** Lamps on a vehicle in parts (one the player drives), whose colours are its own already. */
+export function lampLit(m: MeshLambertMaterial, glow: Glow, body: Matrix4 | null, size?: Size): void {
+  m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${LIT_VERTEX}`)
@@ -59,12 +60,12 @@ export function lampLit(m: MeshLambertMaterial, glow: Glow): void {
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT_FRAGMENT}`);
   };
-  m.customProgramCacheKey = () => `${key}-garage-lamps`;
+  seeThrough(m, body, '-garage-lamps', size);
 }
 
 /** Many in one piece each: `aRun` is how far each has rolled (m), how it steers (over 50: nobody aboard), its
  * blue lights (0 or 1), braking. */
-export function fleetMaterial(glow: Glow): MeshLambertMaterial {
+export function fleetMaterial(glow: Glow, size?: Size): MeshLambertMaterial {
   const m = new MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow;
@@ -117,17 +118,17 @@ export function fleetMaterial(glow: Glow): MeshLambertMaterial {
       .replace('#include <common>', '#include <common>\nvarying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${LIT_FRAGMENT}`);
   };
-  return seeThrough(m, null, '-garage-fleet');
+  return seeThrough(m, null, '-garage-fleet', size);
 }
 
 /** Their windows: seen through, a little. */
-export function windowMaterial(glow: Glow): MeshLambertMaterial {
+export function windowMaterial(glow: Glow, size?: Size): MeshLambertMaterial {
   const m = new MeshLambertMaterial({
     vertexColors: true,
     transparent: true,
     opacity: 0.45,
     depthWrite: false,
   });
-  lampLit(m, glow);
-  return seeThrough(m, null, '-garage-windows');
+  lampLit(m, glow, null, size);
+  return m;
 }

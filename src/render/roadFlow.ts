@@ -40,6 +40,8 @@ const PATIENCE = 24;
  * always comes loose, and nothing ever drives through anything else.
  */
 export const GIVE_UP_TICKS = 200;
+/** One that waits for the player, who waits for it, has turned off after so many. */
+const AFTER_YOU = 10;
 /** Ticks a car takes to shrink away, and to appear. */
 const FADE_TICKS = 5;
 /** Metres before the end of its trip a car starts to shrink. */
@@ -257,6 +259,8 @@ export interface Stranger {
   heading: number;
   half: number;
   wide: number;
+  /** It gets nowhere, though it tries to: a car nose to nose with it turns off, so that neither waits for ever. */
+  stuck?: boolean;
 }
 
 export class RoadFlow {
@@ -996,6 +1000,19 @@ export class RoadFlow {
     return room;
   }
 
+  /** Does it stand before a stranger who can't get by for it? */
+  private noseToNose(m: Mover): boolean {
+    for (const s of this.strangers) {
+      if (!s.stuck) continue;
+      const [c, q] = [Math.cos(s.heading), Math.sin(s.heading)];
+      const [dx, dz] = [m.x - s.x, m.z - s.z];
+      const along = dx * c + dz * q;
+      if (along > 0 && along < s.half + m.half + 4 && Math.abs(dz * c - dx * q) < s.wide + m.half + 1.5)
+        return true;
+    }
+    return false;
+  }
+
   /** Metres its nose may go along its way before it would come to a stranger. */
   private strangerAhead(m: Mover, look: number): number {
     let room = Infinity;
@@ -1177,7 +1194,14 @@ export class RoadFlow {
     const look = brakes + cap * dt + 6;
     let room = this.roomAhead(m, look + 6);
     if (this.afoot.length && this.feet.size) room = Math.min(room, this.someoneAhead(m, look));
-    if (this.strangers.length) room = Math.min(room, this.strangerAhead(m, look));
+    if (this.strangers.length) {
+      const to = this.strangerAhead(m, look);
+      if (to < 1 && to <= room && m.waited > AFTER_YOU && this.noseToNose(m)) {
+        m.leaving = true;
+        return;
+      }
+      room = Math.min(room, to);
+    }
     // What it is held by: itself a cause of the queue, or only standing in it.
     let held = room;
     let leads = false;

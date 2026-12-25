@@ -54,10 +54,11 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * 10 can play none of these and would come to another town.
  * 12: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
  * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
- * `stwho`). And two more commands a shared city may have, which a page on 11 can't play: `setDress` (what buildings are
- * dressed up with, for the city or a district) and `zooPen` (who lives in a zoo's enclosure, and the star's name), with
- * the zoo's buildings. A room keeps to 12; a region takes 5 to 12, and tells the street's news to pages that know it,
- * but whoever visits a city there needs 12: it may have a zoo in it.
+ * `stwho`); `l` there is what somebody has on, a few small numbers. And two more commands a shared city may have, which
+ * a page on 11 can't play: `setDress` (what buildings are dressed up with, for the city or a district) and `zooPen`
+ * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. A room keeps to 12; a region takes 5
+ * to 12, and tells the street's news to pages that know it, but whoever visits a city there needs 12: it may have a zoo
+ * in it.
  */
 export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */
@@ -374,7 +375,7 @@ export type ClientMsg =
    * snapshot its city came from (`SnapshotMeta.seq`; -2: none), so that what it said of the city it had
    * isn't taken for the fresh one the room has just sent it.
    */
-  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number }
+  | { t: 'status'; tick: number; visible: boolean; sums?: [number, string][]; copy?: number; back?: number }
   /** A snapshot part (the city at a settle event, or the first upload). */
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string }
   | { t: 'speed'; speed: Speed }
@@ -449,7 +450,7 @@ export type RoomMsg =
   | { t: 'ev'; list: Stamped[]; allow: number }
   | { t: 'players'; list: PlayerInfo[] }
   /** How far each player's game has got (sent as they report it, for the pacer and "Waiting for…"). */
-  | { t: 'ticks'; ticks: [number, number][] }
+  | { t: 'ticks'; ticks: [id: number, tick: number, back?: number][] }
   | { t: 'room'; room: RoomInfo }
   | { t: 'snap'; meta: SnapshotMeta; part: number; data: string; reason: 'join' | 'resync' }
   /** A player fell out of step and is being caught up (shown to everyone). */
@@ -770,6 +771,8 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         if (!isInt(m.copy, -2, 1e12)) return null;
         out.copy = m.copy as number;
       }
+      // (How many ticks it has been allowed and not run yet: nothing to refuse a page over.)
+      if (isInt(m.back, 0, 1e12)) out.back = m.back as number;
       return out;
     }
     case 'snap': {

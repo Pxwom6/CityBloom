@@ -112,7 +112,7 @@ export class TerrainTool implements Tool {
   private apply(points: Vec2[]): void {
     if (this.busy) return;
     this.busy = true;
-    void this.game.dispatch(this.command(points)).then((r: CommandResult) => {
+    void this.game.act(this.command(points)).then((r: CommandResult) => {
       this.busy = false;
       if (r.ok) {
         this.spent += r.cost;
@@ -216,7 +216,7 @@ export class TerrainTool implements Tool {
       about: path,
       onYes: () => {
         this.asked = null;
-        void this.game.dispatch(cmd).then((r) => {
+        void this.game.act(cmd).then((r) => {
           if (r.ok) {
             this.game.audio?.play('earth');
             this.game.toast(`Landscaping: ${money(r.cost)}`, 'info', 2000);

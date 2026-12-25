@@ -3769,3 +3769,18 @@ All of it, with the reasons, is in `docs/plans/silly-disasters.md`. The ones tha
 - *Only a map that can be played can be shared*, so nobody is sent one they can't use.
 - *A map the owner takes down can't be shared again.*
 - *Play founds a city at once from a link or Create*; from the new-city screen it goes back there with the rest as it was.
+
+## A shared city that feels like one's own
+
+All of it, with the measurements, is in `docs/plans/net-smooth.md`. The ones that bind later work:
+
+- *What a player does in a shared city is on show at once, but only in the page's picture* (`src/client/ahead.ts`): the sim
+  hears of it when the room has ordered it, as ever. A new thing to build is shown by a case of its own there, or waits as before.
+- *No second sim runs ahead*: twice the memory on a phone, for growth nobody waits for.
+- *What a player changes, takes away, moves, digs or undoes shows at the press as well* (part two): tried on a piece of the city by the
+  game's own rules in the worker (`src/sim/foresee.ts`), never in the city.
+- *The city goes at the pace of the best machine in it* (part two; it was the slowest): one that can't keep up is late on its own, sees
+  what the others build at once all the same, and is sent the city afresh when it is a minute late and gaining nothing (`relay/late.ts`).
+- *A late machine doesn't keep the time*, host or not, while there is a level one in front.
+- *A game that fell behind runs quicker until it is level*, and goes straight to the tick of anything a player did.
+- *A page back from a pocket gives a dead line four seconds*, not twenty: its player is looking at it.

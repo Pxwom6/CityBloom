@@ -118,6 +118,21 @@ export class Lockstep {
     return Math.max(0, this.allowed - this.sim.tick);
   }
 
+  /** Ticks to run to reach the last event waiting within what the room allows (0: none is). */
+  get ordered(): number {
+    const last = this.queue[this.queue.length - 1];
+    return last ? Math.max(0, Math.min(last.tick, this.allowed) - this.sim.tick) : 0;
+  }
+
+  /** The players' commands this sim hasn't come to yet, in order. */
+  get upcoming(): { seq: number; by: number; ref?: number; cmd: Command }[] {
+    return this.queue.flatMap(({ seq, ev }) =>
+      ev.kind === 'cmd'
+        ? [{ seq, by: ev.by, ...(ev.ref !== undefined ? { ref: ev.ref } : {}), cmd: ev.cmd }]
+        : [],
+    );
+  }
+
   /** Events waiting, for tests and the debug panel. */
   get pending(): number {
     return this.queue.length;

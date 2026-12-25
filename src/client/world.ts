@@ -1,3 +1,4 @@
+import { STAND_IN } from '../sim/ahead';
 import { TerrainGen, sampleHeights } from '../sim/terrain/generate';
 import type {
   BuildingData,
@@ -48,6 +49,9 @@ export interface NetChanges {
  */
 /** A railway segment type (M20). */
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
+
+/** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
+export { STAND_IN };
 
 export class ClientWorld {
   readonly options: GameOptions;
@@ -460,6 +464,7 @@ export class ClientWorld {
   /** The city building at a spot, or (`share` under 1) only where its middle is: a clock tower's square isn't tall. */
   civicAt(x: number, z: number, share = 1): CivicData | null {
     for (const id of this.civHash.queryPoint(x, z, 0)) {
+      if (id >= STAND_IN) continue;
       const c = this.civics.get(id)!;
       const d = CIVIC.get(c.def);
       if (!d) continue;

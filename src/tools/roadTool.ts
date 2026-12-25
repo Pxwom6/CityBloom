@@ -149,6 +149,8 @@ export class RoadTool implements Tool {
    * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
    */
   private links: { from: SnapResult; segs: readonly number[]; on: Vec2 | null }[] = [];
+  /** The pen at the end of a road the room hasn't answered for: what is drawn from it joins that road. */
+  private onItsWay: SnapResult | null = null;
   /** A preview has needed real earthworks or run into steep ground (drives a one-time tip). */
   sawEarthworks = false;
 
@@ -398,7 +400,8 @@ export class RoadTool implements Tool {
 
   /** Send a command; `live` is false if Escape, a mode change or leaving the tool came before the reply. */
   private async send(cmd: Command, epoch = this.epoch): Promise<{ res: CommandResult; live: boolean }> {
-    const res = await this.game.dispatch(cmd);
+    // (A new road's answer says which segments it is made of; a change to one is done once it is on show.)
+    const res = await (cmd.type === 'buildRoad' ? this.game.dispatch(cmd) : this.game.act(cmd));
     return { res, live: epoch === this.epoch };
   }
 
@@ -617,7 +620,7 @@ export class RoadTool implements Tool {
     const fresh = this.lastResult && this.lastResult.seq === this.previewSeq;
     // P1: a road that joins nothing, or only cut-off roads, says so (from the last answer, so the
     // hint doesn't flicker while a fresh one comes back).
-    const links = res?.ok ? linkNotes(res.info) : [];
+    const links = this.start && this.start === this.onItsWay ? [] : res?.ok ? linkNotes(res.info) : [];
     const state = !res ? 'pending' : res.ok ? (links.length ? 'unlinked' : 'ok') : 'bad';
     // A fresh preview carries the planned pieces (split at junctions) and their graded profiles.
     const info = fresh ? (res?.info as PreviewInfo | undefined) : undefined;
@@ -715,7 +718,9 @@ export class RoadTool implements Tool {
     // By touch (M49), anything that costs money waits for a yes: a finger can't hover to see the
     // price first, and a slip shouldn't spend.
     const touch = this.game.pointerType === 'touch';
-    const pre = await this.game.client.preview(cmd);
+    // (In a shared city the road stands at the press: what the sim said within the last second will do.)
+    const { client, net } = this.game;
+    const pre = (net && client.justLooked(cmd, 1000)) || (await client.preview(cmd));
     const ids = pre.ok ? doomedOf(pre.info) : [];
     const cost = pre.ok ? pre.cost : 0;
     // Nothing to demolish (and nothing to pay by touch): built as clicked, even if Escape came
@@ -839,12 +844,15 @@ export class RoadTool implements Tool {
     const touch = this.game.pointerType === 'touch';
     const from = this.start;
     if (!confirmed && (await this.askFirst(cmd, () => void this.commit(chain, cmd), !chain))) return false;
+    // In a shared city the answer takes its time, and the pen doesn't wait for it.
+    const early = !!this.game.net && this.lastResult?.res.ok !== false;
+    const pen = early ? this.penOn(cmd, chain, touch) : null;
     const { res, live } = await this.send(cmd, epoch);
     if (res.ok) this.game.audio?.play('build');
     else {
       this.game.audio?.play('error');
       // The ghost showed a chained road red; a dragged one, or one given up on, needs saying.
-      if (!chain || !live) {
+      if (!chain || !live || early) {
         const why = res.reason.charAt(0).toLowerCase() + res.reason.slice(1);
         this.game.toast(`Can't build that road: ${why}.`, 'bad', 3000);
       }
@@ -856,21 +864,64 @@ export class RoadTool implements Tool {
       this.putDown();
       return true;
     }
+    if (early) {
+      // (A dragged road leaves nothing in hand; the next one may be on its way already.)
+      if (!pen) return res.ok;
+      const waiting = this.start === pen;
+      if (this.onItsWay === pen) this.onItsWay = null;
+      if (res.ok) {
+        if (waiting) this.start = this.snap(pen, null);
+        if (from) this.links = [...this.links, this.linkOf(from, res)];
+      } else if (waiting) {
+        // Back to where the road was drawn from, unless the player has gone on already.
+        this.start = from;
+        this.lastResult = { seq: this.previewSeq, res };
+      }
+      this.refresh();
+      return res.ok;
+    }
     if (res.ok) {
       const end = cmd.points[cmd.points.length - 1]!;
       const links = this.links;
       this.reset();
       if (this.mode !== 'free' && chain) {
         this.start = this.snap(end, null);
-        const segs = res.created ?? [];
-        const seg = segs.find((id) => this.game.world.netState.segments.has(id));
-        const curve = seg === undefined ? null : this.game.world.net.curve(seg);
-        if (from) this.links = [...links, { from, segs, on: curve && curve.pointAt(curve.length / 2) }];
+        if (from) this.links = [...links, this.linkOf(from, res)];
       }
     } else if (chain) this.lastResult = { seq: this.previewSeq, res };
     else this.reset();
     this.refresh();
     return res.ok;
+  }
+
+  /** A road of the chain: where it was drawn from, and what it became. */
+  private linkOf(from: SnapResult, res: CommandResult): RoadTool['links'][number] {
+    const segs = (res.ok && res.created) || [];
+    const seg = segs.find((id) => this.game.world.netState.segments.has(id));
+    const curve = seg === undefined ? null : this.game.world.net.curve(seg);
+    return { from, segs, on: curve && curve.pointAt(curve.length / 2) };
+  }
+
+  /**
+   * A shared city: the road is on its way to the room and on show already (`ahead.ts`), and the tool goes on at
+   * once as it does when a road is built. The pen where it now stands, for a chain.
+   */
+  private penOn(
+    cmd: Extract<Command, { type: 'buildRoad' }>,
+    chain: boolean,
+    touch: boolean,
+  ): SnapResult | null {
+    if (touch) {
+      this.putDown();
+      return null;
+    }
+    const links = this.links;
+    this.reset();
+    if (this.mode === 'free' || !chain) return null;
+    const end = cmd.points[cmd.points.length - 1]!;
+    this.links = links;
+    this.onItsWay = this.start = { x: end.x, z: end.z, kind: 'free' };
+    return this.start;
   }
 
   /**

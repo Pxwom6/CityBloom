@@ -9,7 +9,7 @@ import {
   type MeshLambertMaterial,
 } from 'three';
 import { pose } from '../render/vehiclePose';
-import { VEHICLES, wholeOf, type GarageKind, type Level } from './garage';
+import { partsFor, VEHICLES, wholeOf, type GarageKind, type Level } from './garage';
 import { fleetMaterial, glowAt, noGlow, windowMaterial } from './garageLook';
 
 /** What one looks like this frame, besides where it is. */
@@ -45,8 +45,8 @@ interface Line {
 export class Fleet {
   readonly group = new Group();
   private readonly glow = noGlow();
-  private readonly paint: MeshLambertMaterial = fleetMaterial(this.glow);
-  private readonly pane = windowMaterial(this.glow);
+  /** One program for all of them; each kind's own only for how big it is. */
+  private readonly looks = new Map<GarageKind, { paint: MeshLambertMaterial; pane: MeshLambertMaterial }>();
   private readonly lines = new Map<string, Line>();
   private readonly m = new Matrix4();
   private readonly own = new Map<GarageKind, Color>();
@@ -129,9 +129,15 @@ export class Fleet {
       this.group.add(o);
       return o;
     };
-    const solid = mesh(g, this.paint, `${kind}-${level}`);
+    let look = this.looks.get(kind);
+    if (!look) {
+      const size = partsFor(kind);
+      look = { paint: fleetMaterial(this.glow, size), pane: windowMaterial(this.glow, size) };
+      this.looks.set(kind, look);
+    }
+    const solid = mesh(g, look.paint, `${kind}-${level}`);
     solid.castShadow = level === 'near';
-    const glass = whole.glass ? mesh(whole.glass, this.pane, `${kind}-glass`) : null;
+    const glass = whole.glass ? mesh(whole.glass, look.pane, `${kind}-glass`) : null;
     if (glass) glass.renderOrder = 4;
     const l: Line = { of: whole.solid, solid, glass, run, n: 0 };
     if (was) {
@@ -160,8 +166,8 @@ export class Fleet {
   dispose(): void {
     for (const l of this.lines.values()) this.drop(l);
     this.lines.clear();
-    this.paint.dispose();
-    this.pane.dispose();
+    for (const l of this.looks.values()) for (const m of [l.paint, l.pane]) m.dispose();
+    this.looks.clear();
     this.group.removeFromParent();
   }
 }

@@ -243,6 +243,8 @@ function stand() {
           : sim.dispatch(cmd),
       );
     },
+    /** (Not in a room, one is the other.) */
+    act: (cmd: Command) => g.dispatch(cmd),
     audio: null,
     notify() {},
     drawNow() {},

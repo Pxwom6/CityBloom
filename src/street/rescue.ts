@@ -10,6 +10,26 @@ const REACH = { road: [60, 250, 3000], along: 60, step: 6 };
 /** So near the end of a road that goes no further it is turned round: it may be too long to turn there itself (m). */
 const END = 45;
 
+const around = new Around();
+/** Is there room for all of one, stood so? How high the ground is there, or null. */
+export function roomFor(
+  world: ClientWorld,
+  place: CityPlace,
+  car: { y: number; size: CarSize },
+  x: number,
+  z: number,
+  heading: number,
+): number | null {
+  const { half, wide } = car.size;
+  place.look(x, z);
+  const y = place.floor(x, z, Math.max(world.ground.h(x, z), car.y) + 2.5);
+  if (y === null) return null;
+  around.gather(place, x, z, half + 1.5, y + 0.5, y + 1.4);
+  const [c, s] = [Math.cos(heading), Math.sin(heading)];
+  const free = (k: number) => around.clearance(x + c * half * k, z + s * half * k, wide + 1) > wide + 0.15;
+  return [-1, -0.5, 0, 0.5, 1].every(free) ? y : null;
+}
+
 /**
  * Where a car that is wedged somewhere goes when a big hand lifts it out: the nearest lane with room for all of it,
  * pointing the way that lane drives and, where it is a choice, the way it was going, unless the road ends there. Null:
@@ -22,7 +42,7 @@ export function laneFor(
   car: { x: number; y: number; z: number; heading: number; size: CarSize },
 ): { x: number; y: number; z: number; heading: number } | null {
   const { net, netState } = world;
-  const { half, wide } = car.size;
+  const { half } = car.size;
   const drivable = (id: number) => {
     const t = netState.segments.get(id)?.type;
     return !!t && !isRail(t) && ROAD_TYPES[t].lanes > 0 && net.curve(id).length > half * 2 + 6;
@@ -38,7 +58,6 @@ export function laneFor(
     .find((ids, k) => ids.length > 2 || k === REACH.road.length - 1)!
     .map((id) => ({ id, ...net.curve(id).project(car) }))
     .sort((a, b) => a.d - b.d);
-  const around = new Around();
   // (Dozens of them full from end to end: then there is no room.)
   for (const road of roads.slice(0, 24)) {
     const curve = net.curve(road.id);
@@ -56,15 +75,8 @@ export function laneFor(
           const off = shape.offset(road.id, OUTER) * (oneway ? 1 : dir);
           const [x, z] = [p.x - t.z * off, p.z + t.x * off];
           const heading = Math.atan2(t.z * dir, t.x * dir);
-          place.look(x, z);
-          const y = place.floor(x, z, Math.max(world.ground.h(x, z), car.y) + 2.5);
-          if (y === null) continue;
-          around.gather(place, x, z, half + 1.5, y + 0.5, y + 1.4);
-          const [c, w] = [Math.cos(heading), Math.sin(heading)];
-          const room = [-1, -0.5, 0, 0.5, 1].every(
-            (k) => around.clearance(x + c * half * k, z + w * half * k, wide + 1) > wide + 0.15,
-          );
-          if (room) return { x, y, z, heading };
+          const y = roomFor(world, place, car, x, z, heading);
+          if (y !== null) return { x, y, z, heading };
         }
       }
   }

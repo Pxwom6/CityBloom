@@ -80,6 +80,9 @@ export interface CarSize {
   axle: number;
 }
 
+/** So far under the middle of it may the ground stand up between its wheels (m). */
+const CREST = 0.16;
+
 export class ToyCar {
   x = 0;
   y = 0;
@@ -117,6 +120,9 @@ export class ToyCar {
   rough = false;
   /** Goes where its wheels point: a tram keeps to its rails instead, and a boat to the water. */
   readonly steers: boolean = true;
+  /** Too long to turn round in a road by itself: where one just ends it is turned (`ends`, by `lead`). */
+  readonly long: boolean = false;
+  ends = false;
   /** Where it has been getting nowhere, and for how long (s): in the small, and altogether. */
   private readonly near = { x: 0, z: 0, t: 0 };
   private readonly far = { x: 0, z: 0, t: 0 };
@@ -153,7 +159,7 @@ export class ToyCar {
     this.v = v;
     this.wheel = this.dip = this.lean = 0;
     this.pinned = this.side = this.swung = this.rolling = 0;
-    this.strayed = false;
+    this.strayed = this.ends = false;
     this.queued = this.past = 0;
     this.gaveUp.x = Infinity;
     this.again = 0;
@@ -196,6 +202,12 @@ export class ToyCar {
     return from.t;
   }
 
+  /** It has waited long enough: whatever stands before it, it is lost. */
+  giveUp(): void {
+    this.queued = 0;
+    this.far.t = Infinity;
+  }
+
   /** No way on here: back a little, and round it, another way than the last time unless that got it somewhere. */
   goBy(): void {
     const { by, roll, past } = this.feel;
@@ -215,7 +227,9 @@ export class ToyCar {
 
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
   turnRate(v = Math.abs(this.v)): number {
-    return v < 0.01 ? 0 : Math.min(v / this.feel.tight, this.feel.grip / v);
+    // (Nobody steering, a long one gets round a corner that a good driver would swing wide for.)
+    const tight = this.feel.tight * (this.long && this.led ? 0.8 : 1);
+    return v < 0.01 ? 0 : Math.min(v / tight, this.feel.grip / v);
   }
 
   /** How far to the side of its nose its middle goes in a turn (radians): a long one's tail follows round. */
@@ -444,7 +458,10 @@ export class ToyCar {
       place.floor(this.x + c * u - s * v, this.z + s * u + c * v, this.y + DRIVE.step + 0.2) ?? this.y;
     const w = wide * 0.8;
     const [fl, fr, bl, br] = [under(axle, -w), under(axle, w), under(-axle, -w), under(-axle, w)];
-    const y = (fl + fr + bl + br) / 4;
+    // (Over a crest, or with two wheels past the edge of a road on a hillside, its floor still lies on the top of it: no
+    // lower than a wheel hangs, or it would sink in and stick there.)
+    const crest = place.floor(this.x, this.z, this.y + DRIVE.step + 0.2) ?? -Infinity;
+    const y = Math.max((fl + fr + bl + br) / 4, crest - CREST);
     // Down hill it follows the ground; off a kerb or an edge it drops, no faster than it would fall.
     this.y = y < this.y - 0.6 ? this.y - 0.22 : this.y + (y - this.y) * Math.max(ease, 0.35);
     this.pitch += (Math.atan2((fl + fr - bl - br) / 2, 2 * axle) - this.pitch) * ease;

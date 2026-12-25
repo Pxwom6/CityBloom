@@ -15,6 +15,7 @@ import { StadiumSeason, guestWords } from './Festivals';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { noDoor } from '../client/entry';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
@@ -257,7 +258,7 @@ function StopInspector({ id }: { id: number }) {
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
         onConfirm={() =>
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
+          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
             if (r.ok) {
               game.audio?.play('bulldoze');
               game.select(null);
@@ -386,7 +387,7 @@ function RoadInspector({ id }: { id: number }) {
   const b = w.net.node(seg.b);
   const heading = (d: number) => compass((b.x - a.x) * d, (b.z - a.z) * d);
   const act = (cmd: Command, done: string) =>
-    game.dispatch(cmd).then((r) => {
+    game.act(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         game.toast(done, 'ok', 2000);
@@ -812,9 +813,10 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
   );
 }
 
-/** Inside: every building has a door, and somebody behind it. */
+/** Inside: every building has a door, and somebody behind it. (A zoo's enclosures have none.) */
 function GoInside({ what }: { what: { building: number } | { civic: number } }) {
   const game = useGame();
+  if (noDoor(game, what)) return null;
   return (
     <div class="inspector-mine inspector-inside">
       <button

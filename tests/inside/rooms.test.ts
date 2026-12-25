@@ -5,7 +5,10 @@ import { gather } from '../../src/inside/gather';
 import { FURNITURE, isPiece } from '../../src/inside/pieces';
 import { zoneOf } from '../../src/inside/rooms';
 import type { RoomRecipe } from '../../src/inside/recipe';
+import { noDoor, noEntry } from '../../src/client/entry';
 import { CIVIC } from '../../src/data/civic';
+import { ANIMALS, zooId } from '../../src/data/zoo';
+import type { Game } from '../../src/game';
 import { TRADES } from '../../src/inside/trades';
 import { checkRoom } from '../../scripts/lib/roomCheck';
 
@@ -49,8 +52,18 @@ describe('rooms made by hand', () => {
 });
 
 describe('rooms dressed for their trade', () => {
-  it('there is a trade for every design that is not a home', () => {
-    expect(all.filter((id) => !/^R\d/.test(id) && !TRADES[id] && !rooms.has(id))).toEqual([]);
+  it('there is a trade for every design that is not a home; a zoo’s enclosures alone have no way in', () => {
+    const game = (def: string) =>
+      ({ world: { civics: new Map([[1, { def, damage: 0 }]]) } }) as unknown as Game;
+    const pens = ANIMALS.map(zooId).sort();
+    const bare = all.filter((id) => !/^R\d/.test(id) && !TRADES[id] && !rooms.has(id));
+    expect(bare.sort()).toEqual(pens);
+    for (const id of pens) {
+      expect(noDoor(game(id), { civic: 1 }), id).toBe(true);
+      expect(noEntry(game(id), { civic: 1 }), id).toMatch(/over the fence/);
+    }
+    for (const id of [...CIVIC.keys()].filter((id) => !pens.includes(id)))
+      expect(noDoor(game(id), { civic: 1 }), id).toBe(false);
   });
 
   it('and one for everything the city builds without a design; a player’s own landmark opens on the lodge', () => {

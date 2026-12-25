@@ -190,12 +190,21 @@ export function streetTests(game: Game) {
       const say = (now: number) => {
         for (let k = 0; k < n; k++) {
           const a = now / 2600 + (k * 6.283) / n;
+          const { yaw } = s.view;
+          // (Walkers go along in front of the player, all of them in the picture; cars go round and round.)
+          const [ahead, side] = [7 + k * 1.4, ((k % 5) - 2) * 1.5];
+          const to = looks
+            ? {
+                x: Math.cos(yaw) * ahead - Math.sin(yaw) * side,
+                z: Math.sin(yaw) * ahead + Math.cos(yaw) * side,
+              }
+            : { x: Math.cos(a) * (12 + k * 3), z: Math.sin(a) * (12 + k * 3) };
           const by: [number, number, number, number, number, number, number] = [
             Math.round(now),
-            Math.round((x + Math.cos(a) * (12 + k * 3)) * 100),
+            Math.round((x + to.x) * 100),
             Math.round(y * 100),
-            Math.round((z + Math.sin(a) * (12 + k * 3)) * 100),
-            Math.round(Math.atan2(Math.cos(a), -Math.sin(a)) * 1000),
+            Math.round((z + to.z) * 100),
+            Math.round((looks ? yaw : Math.atan2(Math.cos(a), -Math.sin(a))) * 1000),
             looks ? 160 : 800,
             looks ? 1 : 5,
           ];

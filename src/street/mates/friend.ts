@@ -1,5 +1,5 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
-import type { StreetLook, StreetNews } from '../../../relay/street';
+import { DOINGS, type StreetLook, type StreetNews, type StreetPlace } from '../../../relay/street';
 import { PLAIN, readLook, type Look } from '../../look/look';
 import type { Stranger } from '../../render/roadFlow';
 import type { VehicleLights } from '../../render/vehicleLights';
@@ -11,6 +11,9 @@ import { Figure, WAVE } from '../people';
 import { isCar, Toy } from '../toys';
 import { ToyTram, type Spot } from '../tram';
 import { Track, type Pose } from './track';
+
+/** Seconds they take to be gone from sight, or back. */
+const FADES = 0.6;
 
 /**
  * A friend down in the street, as this page shows them: their toy person or their car, going the way they went a moment
@@ -25,6 +28,12 @@ export class Friend {
   readonly stranger: Stranger = { x: 0, z: 0, heading: 0, half: 0.4, wide: 0.4 };
   /** The last word heard of them (page clock, ms). */
   heard = -Infinity;
+  /** That word itself: a room asks it who is in there with the player (`src/inside/company.ts`). */
+  said: { m: StreetPlace; at: number } | null = null;
+  /** How often they have called the others over; null before their first word. */
+  private calls: number | null = null;
+  /** Their page isn't in front of them: how much of them is still to be seen (1: all). */
+  private there = 1;
   /** How big they are shown (1: as they are). */
   scale = 1;
   car: OwnCar | null = null;
@@ -53,9 +62,14 @@ export class Friend {
   }
 
   /** A word of theirs: what is worth a sound comes back. */
-  hear(m: Extract<StreetNews, { s: unknown }>, now: number): 'horn' | 'wave' | null {
+  hear(m: Extract<StreetNews, { s: unknown }>, now: number): 'horn' | 'wave' | 'call' | null {
     this.track.hear(m.s, now);
     this.heard = now;
+    this.said = { m, at: now };
+    const calls = m.c ?? 0;
+    // (As with the horn: those from before we came are over.)
+    const called = this.calls !== null && calls > this.calls;
+    this.calls = Math.max(calls, this.calls ?? 0);
     if (m.w) this.wear(m.w);
     const beeps = m.b ?? 0;
     // (The first word's count is of horns sounded before we came.)
@@ -66,7 +80,7 @@ export class Friend {
     this.waved = waves;
     if (wave) this.wave = 0;
     if (horn) this.car?.honk();
-    return horn ? 'horn' : wave ? 'wave' : null;
+    return called ? 'call' : horn ? 'horn' : wave ? 'wave' : null;
   }
 
   private wear({ car, l }: StreetLook): void {
@@ -97,15 +111,17 @@ export class Friend {
     this.at = p;
     this.time += dt;
     // (Behind a door: nothing of them is in the street but their name over it.)
-    this.group.visible = !this.inside;
-    if (this.inside) return;
+    // (And whoever's page is away goes from sight as a toy does, smaller and smaller.)
+    this.there = still ? +!this.away : Math.max(0, Math.min(1, this.there + (this.away ? -dt : dt) / FADES));
+    this.group.visible = !this.inside && this.there > 0;
+    if (!this.group.visible) return;
     const { car } = this;
     // About as tall as a name on the screen, from any height.
     this.scale = far === null ? 1 : Math.max(1, Math.min(car ? 16 : 26, far / (car ? 62 : 40)));
     Object.assign(this.stranger, { x: p.x, z: p.z, heading: p.heading });
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
     this.group.position.set(p.x, p.y, p.z);
-    this.group.scale.setScalar(this.scale);
+    this.group.scale.setScalar(this.scale * this.there * this.there);
     if (car) this.drive(car, p, dt, still);
     else {
       this.gone += Math.abs(p.speed) * dt;
@@ -116,7 +132,7 @@ export class Friend {
       });
     }
     this.lastY = p.y;
-    if (blobs && this.scale === 1) {
+    if (blobs && this.scale === 1 && this.there === 1) {
       const { half, wide } = this.stranger;
       if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
       else
@@ -133,6 +149,12 @@ export class Friend {
   /** Have they gone in somewhere? */
   get inside(): boolean {
     return this.at?.doing === 'inside';
+  }
+
+  /** Is their page out of their sight (their phone in a pocket)? */
+  get away(): boolean {
+    const m = this.said?.m;
+    return !!m && DOINGS[m.r ? m.r[8] : m.s[6]] === 'away';
   }
 
   private drive(car: OwnCar, p: Pose, dt: number, still: boolean): void {
@@ -180,7 +202,7 @@ export class Friend {
 
   /** Their lamps after dark. */
   light(lights: VehicleLights, soft: boolean): void {
-    if (!this.car || !this.at || this.inside || this.scale > 1.5) return;
+    if (!this.car || !this.at || this.inside || this.away || this.scale > 1.5) return;
     const b = this.car.body;
     // (Its own group stands where the car is: for the lamps it is told so.)
     Object.assign(b, { x: this.at.x, y: this.at.y, z: this.at.z });

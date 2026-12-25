@@ -2083,7 +2083,8 @@ export class Game {
       if (!p) return;
       this.showCheer(p, e);
       this.audio?.play('pop');
-      this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
+      // (In the same room it is over their head, and nowhere else.)
+      if (!this.mates.here?.withMe(from)) this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
     };
     // A player fell out of step (M41): that page and the pacer's each file a desync report.
     mp.session.onResync = (m) => void this.reportCityDesync(m, mp.session.you);

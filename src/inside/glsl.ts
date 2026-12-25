@@ -1,5 +1,7 @@
 /** The room's shaders: one for everything in it, one for what lies outside its windows, one for the air behind it. */
 
+import { SPOTS } from './disco';
+
 /** Where a corner is once its mover has moved it: `uMoves` holds a row for each (three rows of its matrix, then what glows). */
 const MOVED = /* glsl */ `
 uniform highp sampler2D uMoves;
@@ -24,8 +26,10 @@ varying vec3 vAt;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vGlow;
+varying float vGone;
 void main() {
   fetchMove();
+  vGone = mvE.y;
   vec3 w = movedTo(position);
   vec3 n = vec3(dot(mvA.xyz, normal), dot(mvB.xyz, normal), dot(mvC.xyz, normal));
   n /= max(length(n), 1e-5);
@@ -67,7 +71,9 @@ varying vec3 vAt;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vGlow;
+varying float vGone;
 
+${SPOTS}
 /** How much of the sun reaches a spot: it has to come in at a window. */
 float throughPanes(vec3 p) {
   float all = 0.0;
@@ -103,6 +109,12 @@ float throughPanes(vec3 p) {
 }
 
 void main() {
+  // (Somebody coming or going: in dots, more and more of them.)
+  if (vGone > 0.0) {
+    vec2 q = floor(mod(gl_FragCoord.xy, 4.0));
+    float dots = fract((q.x * 5.0 + q.y * 11.0 + 0.5) / 16.0);
+    if (dots < vGone) discard;
+  }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   vec3 eye = normalize(cameraPosition - vAt);
@@ -146,12 +158,15 @@ void main() {
     light += c * nl * mix(ao, 1.0, 0.35);
     spec += c * pow(max(dot(n, normalize(l + eye)), 0.0), 32.0) * 0.8;
   }
+  // (At a party the lamps are low.)
+  if (uBall.w > 0.0) light *= 1.0 - 0.5 * uBall.w;
   vec3 colour = vCol.rgb * light;
   float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
   colour += (spec * 0.55 + uUp * edge * 0.35) * shine;
   // (A pale floor in full sun keeps its colour.)
   colour /= 1.0 + max(0.0, max(colour.r, max(colour.g, colour.b)) - 0.45) * 0.55;
   colour += vCol.rgb * vGlow * 1.35;
+  if (uBall.w > 0.0) colour += spots(vAt, n) * (0.3 + 0.8 * vCol.rgb) * uBall.w;
   float alpha = 1.0;
   if (uClear > 0.5) {
     alpha = clamp(0.2 + edge * 0.6 + dot(spec, vec3(0.33)) * shine + vGlow * 0.5, 0.0, 0.92);
@@ -166,7 +181,7 @@ export const DEPTH_VERT = /* glsl */ `
 ${MOVED}
 void main() {
   fetchMove();
-  gl_Position = aInfo.w > 0.5 ? projectionMatrix * viewMatrix * vec4(movedTo(position), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+  gl_Position = aInfo.w > 0.5 && mvE.y < 0.5 ? projectionMatrix * viewMatrix * vec4(movedTo(position), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const DEPTH_FRAG = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
 

@@ -7,7 +7,7 @@ import { useGameUpdates } from '../hooks';
 type P = { mates: Mates };
 
 /** `MATCH.emotes`, for a reader. */
-const SAYS = ['Thumbs up', 'Clapping', 'Wow', 'Laughing', 'Hooray', 'Yikes'];
+export const SAYS = ['Thumbs up', 'Clapping', 'Wow', 'Laughing', 'Hooray', 'Yikes'];
 
 /** m:ss.t, as a stopwatch has it. */
 const watch = (ms: number, tenths = true): string => {
@@ -18,7 +18,7 @@ const watch = (ms: number, tenths = true): string => {
 };
 const nth = (n: number): string => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
-const Friends2 = () => (
+export const Friends2 = () => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
@@ -32,7 +32,7 @@ const Friends2 = () => (
   </svg>
 );
 
-function Dot({ mates, id }: P & { id: number }) {
+export function Dot({ mates, id }: P & { id: number }) {
   return <span class="mates-dot" style={{ background: mates.colour(id) }} aria-hidden="true" />;
 }
 
@@ -100,7 +100,13 @@ export function MatesDown({ mates: m }: P) {
         <span>{others.length}</span>
       </button>
       {g && inGame && g.phase === 'ready' && <Counting mates={m} g={g} />}
-      {m.open ? <Panel mates={m} /> : g && !m.dismissed && <GameCard mates={m} g={g} />}
+      {m.open ? (
+        <Panel mates={m} />
+      ) : g && !m.dismissed && g.phase !== 'ready' && g.phase !== 'go' ? (
+        <GameCard mates={m} g={g} />
+      ) : (
+        !inGame && <CallCard mates={m} />
+      )}
     </div>
   );
 }
@@ -152,7 +158,46 @@ function GameCard({ mates: m, g }: P & { g: StreetGame }) {
   return null;
 }
 
-function Invitation({ mates: m, g }: P & { g: StreetGame }) {
+/** "Come here!" from a friend, and the way there. */
+export function CallCard({ mates: m }: P) {
+  const { call } = m;
+  if (!call) return null;
+  return (
+    <div class="mates-card panel" data-testid="mates-called" role="status">
+      <h3>
+        <Dot mates={m} id={call.id} /> {m.name(call.id)}: Come here!
+      </h3>
+      <p>
+        {m.name(call.id)} is {call.words}.
+      </p>
+      <div class="mates-acts">
+        <button type="button" class="btn" data-testid="mates-call-no" onClick={() => m.answered()}>
+          Not now
+        </button>
+        <button
+          type="button"
+          class="btn active"
+          data-testid="mates-call-go"
+          onClick={() => void m.goTo(call.id)}
+        >
+          On my way!
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Where a friend is, in a few words. */
+export function whereWords(m: Mates, p: ReturnType<Mates['people']>[number]): string {
+  if (!p.down) return m.line.kind === 'region' || p.owner ? 'not in the street' : 'up above';
+  if (p.hidden) return 'hiding!';
+  if (p.asleep) return 'away for a moment';
+  if (p.with) return 'in here with you';
+  const far = p.away !== null && metres(p.away);
+  return [p.room, p.where, far].filter(Boolean).join(', ') || 'in the street';
+}
+
+export function Invitation({ mates: m, g }: P & { g: StreetGame }) {
   const all = playing(g);
   const mine = g.by === m.line.you;
   const joined = !!player(g, m.line.you);
@@ -300,17 +345,7 @@ function Panel({ mates: m }: P) {
               <Dot mates={m} id={p.id} />
               <span class="mates-who">
                 {p.name}
-                <small>
-                  {!p.down
-                    ? m.line.kind === 'region' || p.owner
-                      ? 'not in the street'
-                      : 'up above'
-                    : p.hidden
-                      ? 'hiding!'
-                      : [p.inside && 'indoors', p.where, p.away !== null && metres(p.away)]
-                          .filter(Boolean)
-                          .join(', ') || 'in the street'}
-                </small>
+                <small>{whereWords(m, p)}</small>
               </span>
               {p.down && !p.hidden && (
                 <button
@@ -319,16 +354,24 @@ function Panel({ mates: m }: P) {
                   data-testid={`mates-go-${p.id}`}
                   onClick={() => void m.goTo(p.id)}
                 >
-                  Go to
+                  {p.room ? 'Go in' : 'Go to'}
                 </button>
               )}
             </li>
           ))}
           {!people.length && <li>Nobody else is here.</li>}
-          {m.line.kind === 'room' && people.some((p) => !p.down) && (
+          {people.length > 0 && (
             <li>
-              <button type="button" class="btn mates-call" data-testid="mates-call" onClick={() => m.call()}>
-                Call them over here
+              <button
+                type="button"
+                class="btn mates-call"
+                data-testid="mates-call"
+                onClick={() => {
+                  m.callAll();
+                  shut();
+                }}
+              >
+                Come here!
               </button>
             </li>
           )}
@@ -391,6 +434,7 @@ export function MatesUp({ mates: m }: P) {
   if (game.street || game.screen || !game.canGoDown) return null;
   const g = m.game;
   if (g?.phase === 'gather' && !m.dismissed && !player(g, m.line.you)) return <Invitation mates={m} g={g} />;
+  if (m.call) return <CallCard mates={m} />;
   const guest = m.line.kind === 'region' && m.people().find((p) => p.down);
   if (!guest || put === guest.id) return null;
   return (

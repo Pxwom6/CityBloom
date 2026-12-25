@@ -350,7 +350,7 @@ export function neighbour(sim: Sim, id: number): Neighbour | undefined {
  * ones are one thing, and this is the other, so a deal that somehow survives them delivers nothing and
  * earns nothing.
  */
-function dealStopped(sim: Sim, neighbourId: number): boolean {
+export function dealStopped(sim: Sim, neighbourId: number): boolean {
   return (
     fightingWith(sim, neighbourId) !== undefined ||
     embargoed(sim, neighbourId) ||

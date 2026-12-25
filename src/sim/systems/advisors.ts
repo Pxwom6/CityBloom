@@ -29,7 +29,7 @@ import { noLineWhy } from './transit';
 import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
 import { ELECTIONS } from '../../data/elections';
 import { CIVIC } from '../../data/civic';
-import { capacity } from './region';
+import { capacity, dealStopped } from './region';
 import { noiseMood } from './noise';
 import type { DealResource } from '../../data/region';
 import { ledgerLabel } from '../../data/economy';
@@ -1205,6 +1205,8 @@ function regionAdvice(sim: Sim): Advice[] {
     for (const n of s.region.neighbours) {
       if (s.region.deals.some((d) => d.neighbour === n.id && d.resource === res && d.direction === 'buy'))
         continue;
+      // (One the city is fighting, or that stands under an embargo or sanctions, signs nothing.)
+      if (dealStopped(sim, n.id)) continue;
       const cap = capacity(sim, n, res, 'buy');
       if (cap > 0 && (!best || cap > best.cap)) best = { name: n.name, cap };
     }

@@ -1029,6 +1029,9 @@ export class BuilderView {
     if (this.lost) return '';
     const was = { pose: this.pose, goal: this.goal, free: this.free, showing: this.showing };
     const full: Rect = { x: 0, y: 0, w: this.width, h: this.height };
+    // (By day, as every card on the shelf is and as the sky behind it: it was a dark building under a noon sky.)
+    const night = this.uniforms.uNight.value > 0;
+    if (night) this.setNight(false);
     this.stillMesh.visible = true;
     this.still.write(r.pieces, r.paint, true);
     this.handMesh.visible = false;
@@ -1072,6 +1075,7 @@ export class BuilderView {
     this.goal = was.goal;
     this.free = was.free;
     this.aim();
+    if (night) this.setNight(true);
     const url = out.toDataURL('image/webp', 0.85);
     // (Safari makes no WebP: it gives a PNG for one, which is five times the size.)
     return url.startsWith('data:image/webp') ? url : out.toDataURL('image/jpeg', 0.85);

@@ -835,6 +835,7 @@ export function WarRoomButton() {
       class={`btn icon ${game.panel === 'war' ? 'active' : ''}`}
       data-testid="open-war"
       aria-label="War room"
+      data-name="War room"
       title="War room: forces, upkeep, readiness and research (Shift+M)"
       onClick={() => game.openPanel('war')}
     >

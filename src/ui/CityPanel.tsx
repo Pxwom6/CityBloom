@@ -360,6 +360,7 @@ export function CityButton() {
       data-testid="open-city"
       title={`City: progress, policies, elections and achievements (P) · ${got} of ${ACHIEVEMENTS.length} achievements${vote}`}
       aria-label="City"
+      data-name="City"
       onClick={() => game.openPanel('city')}
     >
       <IconCity />

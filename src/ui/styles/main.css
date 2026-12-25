@@ -6677,6 +6677,43 @@ body {
   flex-wrap: wrap;
   justify-content: center;
 }
+/* Each with its name: a phone has no pointer to rest on a picture, and nobody knew which was the newspaper. */
+#ui[data-phone] .topbar-panels .btn[data-name] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 5.2rem;
+  min-height: 3.3rem;
+  padding: var(--space-1) 2px;
+}
+#ui[data-phone] .topbar-panels .btn[data-name]::after {
+  content: attr(data-name);
+  font-size: var(--font-size-xs);
+  line-height: 1.1;
+}
+#ui[data-phone] .topbar-panels.open {
+  width: min(24rem, calc(100vw - 2 * var(--space-2)));
+}
+#ui[data-phone] .topbar.rows .topbar-panels.open {
+  width: auto;
+}
+#ui[data-phone] .topbar-panels .advisors-word {
+  display: none;
+}
+#ui[data-phone] .topbar-panels .advisors-icon {
+  display: block;
+}
+#ui[data-phone] .topbar-panels .advisors-btn {
+  position: relative;
+}
+#ui[data-phone] .topbar-panels .advisors-btn .badge {
+  position: absolute;
+  top: 2px;
+  right: 0.7rem;
+  margin: 0;
+}
 /* Notices on a phone: under the top bar, out of the way of the sheets (M49); in a city their place is in
    `.under-bar`, on the menus sideways they are on the left. */
 #ui[data-phone] .toasts {

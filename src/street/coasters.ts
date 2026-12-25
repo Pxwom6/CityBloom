@@ -1,3 +1,4 @@
+import type { ClientWorld } from '../client/world';
 import { coasterName } from '../data/park';
 import { coasterOf, frameOf, spin, toWorld } from '../sim/park/plan';
 import type { MakePart, Offer } from './parts';
@@ -13,6 +14,28 @@ interface Station {
   b: { x: number; z: number };
 }
 
+/** Where everybody gets on each of the park's coasters that runs. */
+export function stationsOf({ park }: Pick<ClientWorld, 'park'>): Station[] {
+  const f = frameOf(park);
+  const out: Station[] = [];
+  if (!park || !f) return out;
+  for (const t of park.things.values()) {
+    if (t.kind !== 'coaster' || !t.ring) continue;
+    const { track, ride } = coasterOf(t.ring);
+    const k = track.plan.pieces.findIndex((p) => p.p === 'station');
+    if (k < 0 || ride.stops) continue;
+    const end = (i: number) => {
+      const p = spin(t, track.at[i * 3]!, track.at[i * 3 + 2]!);
+      return toWorld(f, p.x, p.z);
+    };
+    out.push({
+      ...{ id: t.id, name: coasterName(t.called ?? [0, 0]) },
+      ...{ a: end(track.first[k]!), b: end(track.first[k + 1]! - 1) },
+    });
+  }
+  return out;
+}
+
 /**
  * Down in the street, on foot, by a coaster's station in the theme park: a button to sit down in its front seat
  * (`src/seat`). The street waits meanwhile, and they get out where they got in.
@@ -20,35 +43,14 @@ interface Station {
 export const coasters: MakePart = (street) => {
   let seen = -1;
   let stations: Station[] = [];
-
-  /** Where everybody gets on, by the park as it is now. */
-  const look = (): void => {
-    const { park, parkVersion } = street.game.world;
-    if (seen === parkVersion) return;
-    seen = parkVersion;
-    stations = [];
-    const f = frameOf(park);
-    if (!park || !f) return;
-    for (const t of park.things.values()) {
-      if (t.kind !== 'coaster' || !t.ring) continue;
-      const { track, ride } = coasterOf(t.ring);
-      const k = track.plan.pieces.findIndex((p) => p.p === 'station');
-      if (k < 0 || ride.stops) continue;
-      const end = (i: number) => {
-        const p = spin(t, track.at[i * 3]!, track.at[i * 3 + 2]!);
-        return toWorld(f, p.x, p.z);
-      };
-      stations.push({
-        ...{ id: t.id, name: coasterName(t.called ?? [0, 0]) },
-        ...{ a: end(track.first[k]!), b: end(track.first[k + 1]! - 1) },
-      });
-    }
-  };
-
   return {
     offer(): Offer | null {
-      if (street.car || !street.game.world.park) return null;
-      look();
+      const { world } = street.game;
+      if (street.car || !world.park) return null;
+      if (seen !== world.parkVersion) {
+        seen = world.parkVersion;
+        stations = stationsOf(world);
+      }
       const { x, z } = street.self;
       let best: Offer | null = null;
       for (const { id, name, a, b } of stations) {

@@ -91,7 +91,7 @@ export class ParkSeat {
   private posing = false;
   private clock = 0;
   /** Where they look, beside straight ahead; and is a finger on it? */
-  private readonly head = { yaw: 0, pitch: 0, held: false, let: 0 };
+  readonly head = { yaw: 0, pitch: 0, held: false, let: 0 };
   private shook = 0;
 
   constructor(
@@ -144,6 +144,15 @@ export class ParkSeat {
   /** The train's top speed as they know it (km/h). */
   get kmh(): number {
     return Math.round(this.speed * 3.6);
+  }
+
+  /** Seconds into the round that the photo is taken. */
+  get photoAt(): number {
+    const { track, ride, moments } = this;
+    for (let t = 0.1; t < ride.seconds; t += 0.1)
+      if (passed(track, placeAt(track, ride, t - 0.1) + LEAD, placeAt(track, ride, t) + LEAD, moments.photo))
+        return t;
+    return 0;
   }
 
   /** Is it the ride, or the way there and back? */
@@ -263,10 +272,6 @@ export class ParkSeat {
     train.update(this.s, dt, this.clock);
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
-    const { aspect } = this.game.renderer.camera;
-    carMatrix(track, along(track, this.s + LEAD + FRONT.back), AT);
-    AT.multiply(PLACE.makeTranslation(0, this.high, 0));
-    this.hands.pose(this.up, this.game.lessMotion ? 0 : this.clock, aspect * 0.95, AT);
   }
 
   /** What there is to hear on the way from `a` to `b` (the front car's metres). */
@@ -390,6 +395,10 @@ export class ParkSeat {
     }
     SIDE.crossVectors(LOOK, UP).normalize();
     UP.crossVectors(SIDE, LOOK);
+    // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
+    AT.makeBasis(SIDE, UP, LOOK.negate()).setPosition(EYE);
+    LOOK.negate();
+    this.hands.pose(this.up, calm ? 0 : this.clock, cam.aspect * 0.8, AT);
     // Their head: round about the way up, then up or down.
     LOOK.applyQuaternion(TURN.setFromAxisAngle(UP, -head.yaw));
     SIDE.applyQuaternion(TURN);

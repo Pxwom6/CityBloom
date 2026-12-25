@@ -1,0 +1,185 @@
+import { expect, test, type Page } from '@playwright/test';
+import { buildTownViaApi, openGame, watchErrors } from './helpers';
+import { fingers, insets, nothingCovered, ownersPhone } from './phone';
+import { frames } from './ui';
+
+/**
+ * The front seat of a coaster (docs/plans/theme-park.md, step 4): from its card by one thumb on an iPhone held
+ * sideways, both hands up and down again, a look round, the photo from the way down, once more and off; and on a laptop
+ * from the street, with keys, through the park's own gate.
+ */
+const park = (page: Page) => page.evaluate(() => window.__game!.getPark());
+const seat = async (page: Page) => (await park(page)).seat;
+const phase = async (page: Page) => (await seat(page))?.phase ?? null;
+
+/** A park with Grandad's Dipper in it, in a small town of its own; the coaster's number. */
+async function dipper(page: Page, touch: boolean): Promise<number> {
+  await openGame(page, '&seed=park&preset=river');
+  await page.evaluate(async () => {
+    const g = window.__game!;
+    await g.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
+  });
+  await buildTownViaApi(page);
+  const press = (id: string) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
+  await press(touch ? 'tool-build' : 'tool-parks');
+  await press('tool-park');
+  if (touch) await press('park-gate');
+  else {
+    // Along the avenue until the gate has room.
+    await expect
+      .poll(async () => {
+        for (let x = 420; x < 900; x += 60) {
+          await page.mouse.move(x, 330);
+          await frames(page, 4);
+          const g = (await park(page)).tool?.gate;
+          if (g?.ok) return true;
+        }
+        return false;
+      })
+      .toBe(true);
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await expect.poll(async () => (await park(page)).things.length).toBe(1);
+  await press('park-tab-coasters');
+  await press('park-dipper');
+  const more = page.getByTestId('tool-question-yes');
+  await expect.poll(async () => (await more.isVisible()) || !!(await park(page)).tool?.said?.ok).toBe(true);
+  if (await more.isVisible()) await press('tool-question-yes');
+  await expect.poll(async () => (await park(page)).tool?.said?.ok).toBe(true);
+  await press('park-build');
+  await expect.poll(async () => (await park(page)).things.length).toBe(2);
+  await expect.poll(async () => (await park(page)).drawn.waiting).toBe(false);
+  await press('tool-select');
+  return (await park(page)).things.find((t) => t.kind === 'coaster')!.id;
+}
+
+/** On to so many seconds into the round, and on from there. */
+async function skip(page: Page, t: number): Promise<void> {
+  await page.evaluate((t) => window.__game!.seatAt(t), t);
+  await expect.poll(async () => (await seat(page))?.t).toBeCloseTo(t, 3);
+  await page.evaluate(() => window.__game!.seatAt(null));
+}
+
+test.describe('on an iPhone held sideways', () => {
+  const held = ownersPhone('landscape');
+  test.use(held.use);
+
+  test('ride it from its card: hands up, a look round, the photo, again, and off', async ({ page }) => {
+    test.setTimeout(400_000);
+    const errs = watchErrors(page);
+    await insets(page, held.insets);
+    const id = await dipper(page, true);
+    const f = await fingers(page);
+    await page.evaluate((id) => window.__game!.pickPark(id), id);
+    // On show without a scroll: it is the best thing on the card.
+    await expect(page.getByTestId('park-ride')).toBeInViewport({ ratio: 1 });
+    const before = await page.evaluate(() => window.__game!.getCamera());
+    await page.getByTestId('park-ride').tap();
+    await expect(page.getByTestId('seat-out')).toBeVisible();
+    await expect.poll(() => phase(page)).toBe('on');
+    await expect(page.getByTestId('tool-select')).toHaveCount(0);
+    await nothingCovered(page, 'the front seat');
+
+    // A tap keeps both hands up until the next one; held, they are up as long as the thumb is.
+    const hands = page.getByTestId('seat-hands');
+    await hands.tap();
+    await expect(hands).toHaveAttribute('aria-pressed', 'true');
+    await hands.tap();
+    await expect(hands).toHaveAttribute('aria-pressed', 'false');
+    const b = (await hands.boundingBox())!;
+    expect(b.height).toBeGreaterThanOrEqual(44);
+    const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const holding = f.hold(at, 900);
+    await expect(hands).toHaveAttribute('aria-pressed', 'true');
+    await holding;
+    await expect(hands).toHaveAttribute('aria-pressed', 'false');
+
+    // A finger on the view turns their head, and it comes back by itself.
+    await f.drag([{ x: 300, y: 180 }, { x: 420, y: 180 }], 6); // prettier-ignore
+    expect((await seat(page))!.head).toBeGreaterThan(0.1);
+    await expect.poll(async () => Math.abs((await seat(page))!.head)).toBeLessThan(0.02);
+
+    // Over the edge with both hands up: the camera by the track goes off.
+    await hands.tap();
+    const { photoAt, seconds } = (await seat(page))!;
+    expect(photoAt).toBeGreaterThan(5);
+    await skip(page, photoAt - 0.6);
+    await expect.poll(async () => (await seat(page))!.photo).toBe(true);
+    await skip(page, seconds - 1);
+    await expect.poll(() => phase(page)).toBe('home');
+    const photo = page.getByTestId('seat-photo');
+    await expect(photo).toBeVisible();
+    await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(900);
+    await nothingCovered(page, 'back in the station');
+
+    // Once more, and off in the middle of it: the map as it was.
+    await page.getByTestId('seat-again').tap();
+    await expect.poll(() => phase(page)).toBe('on');
+    expect((await seat(page))!.photo).toBe(false);
+    await page.getByTestId('seat-out').tap();
+    await expect.poll(() => phase(page)).toBe(null);
+    await expect(page.getByTestId('seat')).toHaveCount(0);
+    await expect(page.getByTestId('tool-select')).toBeVisible();
+    const after = await page.evaluate(() => window.__game!.getCamera());
+    for (const k of ['x', 'z', 'distance', 'yaw', 'tilt'] as const)
+      expect(after[k], k).toBeCloseTo(before[k], 1);
+    // Their own train is gone, and the park's goes round again.
+    await expect.poll(async () => (await park(page)).drawn.trains).toBe(1);
+    errs.check();
+  });
+});
+
+test('from the street, by keys: through the gate, along to the station, on, off and on foot again', async ({
+  page,
+}) => {
+  test.setTimeout(400_000);
+  const errs = watchErrors(page);
+  const id = await dipper(page, false);
+  const street = () => page.evaluate(() => window.__game!.street.now());
+  const gate = await page.evaluate(() => window.__game!.getPark().then((p) => p.gateway));
+  await page.evaluate((g) => void window.__game!.street.goDown(g), gate!.out);
+  await expect.poll(async () => (await street())?.phase).toBe('on');
+  const card = page.getByTestId('street-card-go');
+  if (await card.isVisible()) await card.click();
+  // Outside the gate, facing it: nothing in the way of walking in.
+  await page.evaluate((g) => window.__game!.street.put(g.out.x, g.out.z, g.heading), gate!);
+  const from = (await street())!;
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(async () => {
+      const s = (await street())!;
+      return Math.hypot(s.x - from.x, s.z - from.z);
+    })
+    .toBeGreaterThan(gate!.through);
+  await page.keyboard.up('KeyW');
+  // By the station there is a button for it.
+  const at = await page.evaluate(
+    (id) => window.__game!.getPark().then((p) => p.stations.find((s) => s.id === id)!),
+    id,
+  );
+  await page.evaluate((s) => window.__game!.street.put(s.x, s.z, 0), at);
+  await expect(page.getByTestId('street-enter')).toContainText('Ride it!');
+  await expect(page.getByTestId('street-enter')).toContainText('Grandad’s Dipper');
+  const stood = (await street())!;
+  await page.getByTestId('street-enter').click();
+  await expect.poll(() => phase(page)).toBe('on');
+  await expect(page.getByTestId('street')).toHaveCount(0);
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await seat(page))!.hands).toBe(true);
+  await page.keyboard.up('Space');
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await seat(page))!.head).toBeGreaterThan(0.3);
+  await page.keyboard.up('ArrowRight');
+  // Escape is off the ride, not up out of the street.
+  await page.keyboard.press('Escape');
+  await expect.poll(() => phase(page)).toBe(null);
+  await expect(page.getByTestId('street')).toBeVisible();
+  const back = (await street())!;
+  expect(back.phase).toBe('on');
+  expect(Math.hypot(back.x - stood.x, back.z - stood.z)).toBeLessThan(0.5);
+  await page.keyboard.press('Escape');
+  await expect.poll(street).toBe(null);
+  errs.check();
+});

@@ -17,8 +17,8 @@ export type SeatSound = 'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' |
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   bell(k) {
-    k.bell(0, 1175, 0.2, 0.9);
-    k.bell(0.22, 1568, 0.22, 1.3);
+    k.bell(0, 1175, 0.085, 0.9);
+    k.bell(0.22, 1568, 0.09, 1.3);
   },
   bar(k) {
     k.puff(0, { colour: 'pink', filter: 'bandpass', f: 900, q: 1.5, gain: 0.35, d: 0.06 });
@@ -27,11 +27,11 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   },
   clack(k) {
     const f = k.about(k.nth % 2 ? 640 : 760, 0.05);
-    k.tone(0, { f: line(0, f, 0.03, f * 0.6), type: 'triangle', gain: 0.17, d: 0.045 });
-    k.puff(0, { colour: 'white', filter: 'bandpass', f: 2600, q: 2, gain: 0.12, d: 0.025 });
+    k.tone(0, { f: line(0, f, 0.03, f * 0.6), type: 'triangle', gain: 0.25, d: 0.045 });
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: 2600, q: 2, gain: 0.17, d: 0.025 });
   },
   brakes(k) {
-    k.puff(0, { colour: 'white', filter: 'bandpass', f: line(0, 5200, 0.7, 2300), q: 0.8, gain: 0.2, a: 0.03, hold: 0.25, d: 0.6 }); // prettier-ignore
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: line(0, 5200, 0.7, 2300), q: 0.8, gain: 0.15, a: 0.03, hold: 0.25, d: 0.6 }); // prettier-ignore
   },
   /** The rest of the train: up as it tips over, and all the way down with it. More of them, the further it falls. */
   cheer(k) {
@@ -45,7 +45,7 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
           [0, 'u'],
           [0.14, 'i'],
         ],
-        gain: 0.34 / Math.sqrt(many),
+        gain: (0.42 + 0.22 * k.how) / Math.sqrt(many),
         a: 0.08,
         hold: long * 0.55,
         d: long * 0.6,
@@ -63,7 +63,7 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
         [0, 'u'],
         [0.13, 'i'],
       ],
-      gain: 0.3,
+      gain: 0.72,
       a: 0.06,
       hold: 0.75,
       d: 0.6,
@@ -72,12 +72,12 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     });
   },
   snap(k) {
-    k.puff(0, { colour: 'white', filter: 'highpass', f: 3000, q: 0.7, gain: 0.32, d: 0.03 });
-    k.puff(0.07, { colour: 'white', filter: 'bandpass', f: 1800, q: 1.2, gain: 0.26, d: 0.05 });
+    k.puff(0, { colour: 'white', filter: 'highpass', f: 3000, q: 0.7, gain: 0.44, d: 0.03 });
+    k.puff(0.07, { colour: 'white', filter: 'bandpass', f: 1800, q: 1.2, gain: 0.36, d: 0.05 });
     k.tone(0.02, { f: line(0, 2400, 0.35, 5200), gain: 0.03, a: 0.05, d: 0.3 });
   },
   home(k) {
-    for (const [i, f] of [784, 988, 1175, 1568].entries()) k.bell(i * 0.1, f, 0.14, 0.7);
+    for (const [i, f] of [784, 988, 1175, 1568].entries()) k.bell(i * 0.1, f, 0.085, 0.7);
   },
 };
 
@@ -99,9 +99,9 @@ export class SeatSounds {
     const now = b.ctx.currentTime;
     const k = Math.min(1, v / 24);
     const to = (p: AudioParam, x: number) => p.setTargetAtTime(x, now, 0.07);
-    to(w.loud.gain, 0.34 * Math.sqrt(k));
+    to(w.loud.gain, 0.3 * Math.sqrt(k));
     to(w.rumble.frequency, 110 + 520 * k);
-    to(w.wind.gain, 0.3 * k * k);
+    to(w.wind.gain, 0.26 * k * k);
     to(w.air.frequency, 420 + 1500 * k);
   }
 

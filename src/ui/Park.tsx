@@ -615,6 +615,16 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
         </div>
       )}
       {t.kind === 'coaster' && <CoasterFacts t={t} />}
+      {t.kind === 'coaster' && (
+        <button
+          class="btn active park-ride"
+          data-testid="park-ride"
+          onPointerEnter={() => void SEAT.load()}
+          onClick={() => void game.rideCoaster(t.id)}
+        >
+          Ride it!
+        </button>
+      )}
       <dl>
         {ride && (
           <>
@@ -627,16 +637,6 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
       </dl>
       {t.kind === 'coaster' && <CoasterDress game={game} t={t} />}
       <footer class="park-feet">
-        {t.kind === 'coaster' && (
-          <button
-            class="btn active park-ride"
-            data-testid="park-ride"
-            onPointerEnter={() => void SEAT.load()}
-            onClick={() => void game.rideCoaster(t.id)}
-          >
-            Ride it!
-          </button>
-        )}
         {t.kind === 'coaster' && (
           <button class="btn" data-testid="park-bend" onClick={() => game.tools.park.hands?.bend(t.id)}>
             Bend it

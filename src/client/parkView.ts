@@ -1,7 +1,8 @@
 import type { Game } from '../game';
 import type { ParkHands } from '../tools/parkHands';
 import type { ParkStats } from '../render/parkPicture';
-import { frameOf, spin, toWorld, type ParkThing } from '../sim/park/plan';
+import { frameOf, spin, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
+import { stationsOf } from '../street/coasters';
 import type { ParkReport } from '../sim/systems/themePark';
 
 /** The theme park for tests and pictures (`getPark` in the test API). */
@@ -27,6 +28,10 @@ export interface ParkView {
     } | null;
   } | null;
   drawn: ParkStats;
+  /** Outside its gate: where to stand (the city's metres), the way in, and how far it is through. */
+  gateway: { out: { x: number; z: number }; heading: number; through: number } | null;
+  /** By each coaster's station. */
+  stations: { id: number; x: number; z: number }[];
   /** The front seat, while the player is in one. */
   seat: {
     phase: string;
@@ -35,8 +40,11 @@ export interface ParkView {
     kmh: number;
     hands: boolean;
     photo: boolean;
-    /** How many ways down it has that are worth a shout. */
+    /** How many ways down it has that are worth a shout, and seconds into the round that the photo is taken. */
     drops: number;
+    photoAt: number;
+    /** Where their head is turned, beside straight ahead (radians). */
+    head: number;
   } | null;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
   mid: { x: number; z: number; yaw: number; open: number } | null;
@@ -62,9 +70,20 @@ export async function parkView(game: Game): Promise<ParkView> {
       own: ownView(h),
     },
     drawn: { ...game.renderer.life.park.stats },
+    gateway: f && gatewayOf(f),
+    stations: stationsOf(game.world).map(({ id, a, b }) => {
+      const [dx, dz] = [b.x - a.x, b.z - a.z];
+      const l = Math.hypot(dx, dz) || 1;
+      return { id, x: (a.x + b.x) / 2 - (dz / l) * 5, z: (a.z + b.z) / 2 + (dx / l) * 5 };
+    }),
     seat: seatView(game),
     mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
   };
+}
+
+function gatewayOf(f: ParkFrame): NonNullable<ParkView['gateway']> {
+  const [out, within] = [toWorld(f, 0, -4), toWorld(f, 0, 10)];
+  return { out, heading: Math.atan2(within.z - out.z, within.x - out.x), through: 14 };
 }
 
 function seatView({ seat }: Game): ParkView['seat'] {
@@ -72,7 +91,7 @@ function seatView({ seat }: Game): ParkView['seat'] {
   const { phase, t, ride, kmh, handsUp, photo, moments } = seat;
   return {
     ...{ phase, t, kmh, seconds: ride.seconds, hands: handsUp },
-    ...{ photo: !!photo, drops: moments.drops.length },
+    ...{ photo: !!photo, drops: moments.drops.length, photoAt: seat.photoAt, head: seat.head.yaw },
   };
 }
 

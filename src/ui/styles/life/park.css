@@ -273,8 +273,8 @@
   white-space: nowrap;
 }
 /* The best of all of them: into the front seat. */
-.park-feet .btn.park-ride {
-  flex-basis: 100%;
+.btn.park-ride {
+  width: 100%;
   min-height: 48px;
   font-family: var(--font-display);
   font-size: var(--font-size-lg);

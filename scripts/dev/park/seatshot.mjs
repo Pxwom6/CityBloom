@@ -1,6 +1,6 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a coaster's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--film] (no stops: a picture every second) (env PORT 4273, DIST dist-test)
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -39,7 +39,14 @@ try {
   await page.evaluate(() => window.__game.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 }));
   const press = (id) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
   const park = () => page.evaluate(() => window.__game.getPark());
-  const until = (fn, arg = null, timeout = 60_000) => page.waitForFunction(fn, arg, { timeout });
+  // (Asked from here: a page's own wait takes a promise for a yes.)
+  const until = async (fn, arg = null, timeout = 60_000) => {
+    const end = Date.now() + timeout;
+    while (!(await page.evaluate(fn, arg))) {
+      if (Date.now() > end) throw new Error(`waited ${timeout} ms for ${String(fn).slice(0, 120)}`);
+      await page.waitForTimeout(60);
+    }
+  };
   if (touch) await press('tool-build');
   else await press('tool-parks');
   await press('tool-park');
@@ -74,6 +81,10 @@ try {
   for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch((e) => console.log(r, String(e).slice(0, 120))); // prettier-ignore
   await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
   await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
+  if (args.includes('--winter'))
+    await page.evaluate(() =>
+      window.__game.setWeatherLook({ season: [0, 0, 0, 1], kind: 'snow', strength: 0.5, snow: 1, wet: 0 }),
+    );
   await page.evaluate(() => window.__game.setSpeed(1));
   if (touch) await press('tool-select');
   else await page.keyboard.press('Escape').then(() => page.keyboard.press('Escape'));

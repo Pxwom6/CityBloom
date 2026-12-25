@@ -1,6 +1,6 @@
 // Dev (theme park): a park built in a saved city by touch, as a player does it, with a picture at each step.
 // Usage: npm run build:test && node scripts/dev/park/gameshot.mjs <out> [--save Saves/Town20k.citybloom] [--held side|up|laptop]
-//        [--hour 13,21.5] [--cost] (env PORT 4271, DIST dist-test); --cost: what the park adds to a frame, shown and hidden
+//        [--hour 13,21.5] [--winter] [--cost] (env PORT 4271, DIST dist-test); --cost: what the park adds to a frame, shown and hidden
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -109,6 +109,10 @@ try {
   await press('park-me');
   await shot('card');
   await page.evaluate(() => window.__game.select?.(null));
+  if (args.includes('--winter'))
+    await page.evaluate(() =>
+      window.__game.setWeatherLook({ season: [0, 0, 0, 1], kind: 'snow', strength: 0.5, snow: 1, wet: 0 }),
+    );
   // Close to, by day and after dark.
   const hours = hour ? hour.split(',').map(Number) : [];
   await page.evaluate(() => document.querySelector('aside.panel [aria-label=Close]')?.click());

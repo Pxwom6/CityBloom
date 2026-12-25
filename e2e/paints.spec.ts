@@ -60,11 +60,22 @@ const look = async (page: Page, at: { x: number; z: number }, distance: number) 
 
 const paint = (page: Page) => page.evaluate(() => window.__game!.getPaint());
 /**
- * Every building in its new colours, and drawn in them. (A town takes some thirty to ninety frames, however fast they
- * come: two seconds on a graphics chip, and a minute or more without one.)
+ * Every building in its new colours, and drawn in them. A town takes some thirty to a hundred and thirty frames, however
+ * fast they come: two seconds on a graphics chip, minutes on a busy machine without one. So it may take its time as long
+ * as it gets on: standing still for a minute and a half is a fault. (What there is to paint is known from the next frame.)
  */
 async function painted(page: Page): Promise<void> {
-  await expect.poll(async () => (await paint(page)).busy, { timeout: 180_000 }).toBe(false);
+  await frames(page, 2);
+  let was = '';
+  let since = Date.now();
+  for (;;) {
+    const { busy, worn } = await paint(page);
+    if (!busy) break;
+    const now = JSON.stringify(worn);
+    if (now !== was) [was, since] = [now, Date.now()];
+    expect(Date.now() - since, `the painting stands still at ${now}`).toBeLessThan(90_000);
+    await page.waitForTimeout(250);
+  }
   await frames(page, 8);
 }
 
@@ -120,7 +131,7 @@ test('a paused city is painted at full pace, though it rests again once it is do
 });
 
 test('a paint for the city and another for a district, by mouse and keys', async ({ page }) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_800_000);
   const errs = watchErrors(page);
   const at = await town(page);
   const clip = { x: 460, y: 120, width: 640, height: 520 };
@@ -242,7 +253,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
   test.describe(`iPhone 13 ${orient}`, () => {
     test.use({ ...phone('iPhone 13', orient) });
     test('a paint for the city and another for a district, by touch', async ({ page }) => {
-      test.setTimeout(900_000);
+      test.setTimeout(1_800_000);
       const errs = watchErrors(page);
       const at = await town(page, { quality: 'phone', shadows: false, drawDistance: 'near' });
       await page.getByTestId('open-more').tap();
@@ -313,7 +324,7 @@ for (const orient of ['landscape', 'portrait'] as Orient[])
 test('in a shared city everybody sees the paint that was kept, and nobody the one being tried', async ({
   browser,
 }) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_800_000);
   const [ada, sam] = await Promise.all(
     ['Ada', 'Sam'].map(async (name, color) => {
       const context = await newContext(browser, { viewport: { width: 1100, height: 720 } });

@@ -94,6 +94,16 @@ export class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
+  private hushed: SoundName | null = null;
+  /**
+   * This sound was heard as the player acted (a shared city, `ahead.ts`): whoever is about to play it now that
+   * the answer has come needn't.
+   */
+  heard(name: SoundName): void {
+    this.hushed = name;
+    setTimeout(() => (this.hushed = null));
+  }
+
   /** Apply volume settings (squared, so the sliders feel even). */
   apply(s: Settings): void {
     this.settings = s;
@@ -105,6 +115,10 @@ export class AudioEngine {
   }
 
   play(name: SoundName): void {
+    if (this.hushed === name) {
+      this.hushed = null;
+      return;
+    }
     const ctx = this.ctx;
     if (!ctx || !this.sfx || ctx.state !== 'running' || this.settings.muted) return;
     const now = ctx.currentTime;

@@ -6,6 +6,7 @@ import { attach, type Hub } from '../src/net/p2p';
 import type { Game as GameClass } from '../src/game';
 import type { Command, CommandResult } from '../src/sim/commands';
 import { giftWords } from '../src/client/regionWords';
+import { Glide } from '../src/render/glide';
 
 /**
  * The game's part in regions and rooms (December 2026), on a page with no picture: leaving a region
@@ -181,6 +182,7 @@ describe('what was open for a friend or a room', () => {
     Object.assign(g, {
       net: { session, invite: 'A7KQ2M', leave: () => undefined, host: null },
       following: 2,
+      theirView: new Glide(650),
       followMoves: 0,
       roomKept: performance.now(),
       here: { at: null, sentAt: Infinity, camAt: 0, last: '' },

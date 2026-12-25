@@ -13,12 +13,14 @@ import { Lockstep, type Applied } from './lockstep';
 import type { MainToWorker, SharedSnapshot, WatchedRun, WorkerPerf, WorkerToMain } from './protocol';
 import { DesyncLog, type FoundingOptions } from './desyncLog';
 import { SharedPace } from './sharedPace';
-import type { Command, CommandLogEntry } from './commands';
+import type { Command, CommandLogEntry, CommandResult } from './commands';
 import { NOT_A_MOVE, type RunEntry } from './runReplay';
 import { challengeDef, challengeScoreNow } from './systems/scenario';
 import type { RunFinal } from './save';
 import { packSave } from './saveBytes';
 import { checksum } from './sync';
+import { AheadFrames } from './aheadFrames';
+import { NOT_YET, speaksOfAhead } from './ahead';
 
 interface WorkerScope {
   postMessage(msg: unknown, transfer: Transferable[]): void;
@@ -117,6 +119,8 @@ let pace = new SharedPace();
 let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
+/** What this player has just done, laid over the frames until the room has answered (net-smooth). */
+const ahead = new AheadFrames((err) => post({ type: 'error', message: errorText(err) }));
 /** The tick of the last frame the page was sent: it has heard the city's news up to there. */
 let toldTick = 0;
 
@@ -227,7 +231,7 @@ function flush(): void {
   // A quick match's city runs at the match speed between its start and its end (M43), whatever was chosen.
   const shown: Speed = match ? (now >= match.start && sim.tick < match.end ? 3 : 0) : speed;
   toldTick = Math.max(toldTick, sim.tick);
-  post({ type: 'frame', diff: sim.collectFrame(), perf: { ...perf }, speed: shown });
+  post({ type: 'frame', diff: ahead.lay(sim, sim.collectFrame()), perf: { ...perf }, speed: shown });
   badFrames = 0;
 }
 
@@ -351,7 +355,10 @@ function share(s: Sim, lastSeq: number, eventHash?: number): void {
       message: `A ${what.type} command from player ${what.by} failed at tick ${what.tick}: ${errorText(err)}`,
     });
   lockstep.onApplied = (a) => {
-    if (a.ev.kind === 'cmd') applied.push(a);
+    if (a.ev.kind === 'cmd') {
+      applied.push(a);
+      if (a.ev.by === player && a.ev.ref !== undefined) ahead.done(a.ev.ref);
+    }
     else if (a.ev.kind === 'settle' && a.ev.taker === player && a.save) {
       const snapshot: SharedSnapshot = {
         save: a.save,
@@ -375,6 +382,7 @@ function handle(msg: MainToWorker): void {
       lockstep = null;
       match = null;
       player = 0;
+      ahead.reset();
       desyncLog.clear();
       sim = Sim.create(msg.options, msg.map ?? null);
       run = msg.options.challenge ? { entries: [] } : null;
@@ -393,6 +401,7 @@ function handle(msg: MainToWorker): void {
       lockstep = null;
       match = null;
       player = 0;
+      ahead.reset();
       origin = null;
       desyncLog.clear();
       // A save that can't be read leaves the worker empty; the page falls back to a fresh map.
@@ -433,6 +442,9 @@ function handle(msg: MainToWorker): void {
       const again = !!msg.resync && !!old;
       const snapshot = sim.snapshot();
       if (again) sim.takeOverFrom(old);
+      // (Any of this player's own may be in the copy already.)
+      if (again) ahead.drop();
+      else ahead.reset();
       player = msg.player;
       origin = null;
       share(sim, msg.snapshot.seq, msg.snapshot.eventHash);
@@ -521,6 +533,7 @@ function handle(msg: MainToWorker): void {
       desyncLog.clear();
       lockstep = null;
       player = 0;
+      ahead.drop();
       applied = [];
       delete perf.behind;
       break;
@@ -558,9 +571,23 @@ function handle(msg: MainToWorker): void {
       post({ type: 'reply', id: msg.id, result });
       break;
     }
-    case 'preview':
+    case 'preview': {
       if (!sim) return;
-      post({ type: 'reply', id: msg.id, result: sim.preview(msg.cmd, player) });
+      const result: CommandResult =
+        lockstep && speaksOfAhead(msg.cmd)
+          ? { ok: false, reason: NOT_YET }
+          : ahead.size
+            ? ahead.preview(sim, msg.cmd, player)
+            : sim.preview(msg.cmd, player);
+      post({ type: 'reply', id: msg.id, result });
+      break;
+    }
+    case 'ahead':
+      if (!sim || !lockstep) return;
+      if (msg.cmd) ahead.add(msg.ref, msg.cmd, player);
+      else ahead.done(msg.ref);
+      // On show now, not at the loop's next turn.
+      if (!bulk) flush();
       break;
     case 'query':
       if (!sim) return;

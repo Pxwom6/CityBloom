@@ -51,7 +51,7 @@ import type {
   ElectionSummary,
 } from './protocol';
 import { checkInvariants } from './invariants';
-import { Network, type ZoneBlock } from './world/network';
+import { Network, type RoadSegment, type ZoneBlock } from './world/network';
 import {
   BEACH_SCOPE,
   DISTRICT_SCOPE,
@@ -552,6 +552,7 @@ export class Sim {
       // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
       // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
       segmentSplit: (was, ...halves) => {
+        this.onSplit?.(was, ...halves);
         const by = state.builtBy.get(was.id);
         const hours = state.roadDamage.get(was.id);
         for (const half of halves) {
@@ -564,6 +565,24 @@ export class Sim {
     });
     for (const b of state.buildings.values()) this.indexBuilding(b);
     for (const c of state.civics.values()) this.indexCivic(c);
+  }
+
+  /**
+   * A sim of a piece of a city (net-smooth, `foresee.ts`): `state` and `terrain` are copies, never the city's
+   * own. What a player has just done is tried on it, to be shown before the room has ordered it.
+   */
+  static ofPiece(state: SimState, terrain: Terrain): Sim {
+    return new Sim(state, terrain);
+  }
+
+  /** Told of every road cut in two. Not part of the city. */
+  onSplit: ((was: RoadSegment, first: RoadSegment, second: RoadSegment) => void) | null = null;
+
+  /** What has come of a piece of a city, without what only a whole one has: its lines, traffic and forces. */
+  pieceFrame(stats: CityStats): FrameDiff {
+    this.vehiclesDirty = this.trafficDirty = this.transitDirty = false;
+    this.disastersDirty = this.warDirty = false;
+    return this.collectFrame(stats);
   }
 
   /**
@@ -2963,8 +2982,8 @@ export class Sim {
     this.warDirty = this.beachDirty = true;
   }
 
-  collectFrame(): FrameDiff {
-    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats(true) };
+  collectFrame(stats = this.stats(true)): FrameDiff {
+    const frame: FrameDiff = { tick: this.state.tick, stats };
     if (this.dirtyTrees.size) {
       const idx = [...this.dirtyTrees].sort((a, b) => a - b);
       frame.trees = { idx, val: idx.map((i) => this.state.trees[i]!) };
@@ -3510,7 +3529,7 @@ export class Sim {
   }
 }
 
-function blockData(b: ZoneBlock): BlockData {
+export function blockData(b: ZoneBlock): BlockData {
   return {
     id: b.id,
     seg: b.seg,

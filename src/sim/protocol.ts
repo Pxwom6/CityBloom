@@ -485,6 +485,16 @@ export interface FrameDiff {
   beach?: Uint8Array | null;
   /** Snow on roads (M22): segments whose snow changed, with their new depth (0 = clear). */
   roadSnow?: [number, number][];
+  /** A shared city: what this player has done that the room hasn't answered, already in this frame. */
+  ahead?: AheadNews;
+}
+
+/** What a frame shows ahead of the room's word (net-smooth): which commands, with what each comes to. */
+export interface AheadNews {
+  /** By the reference each was sent under, with what the city would say of it. */
+  seen: [ref: number, result: CommandResult][];
+  /** What they cost together, still to leave the treasury (less than nothing: money on its way back). */
+  cost: number;
 }
 
 /** Disasters under way and what they've left: damaged or flooded roads, craters. */
@@ -663,6 +673,8 @@ export type MainToWorker =
   | { type: 'init'; options: Partial<GameOptions>; testMode?: boolean; map?: MapData | null }
   | { type: 'load'; save: SaveFile; testMode?: boolean }
   | { type: 'command'; id: number; cmd: Command }
+  /** A shared city: a command sent to the room under `ref`, to be shown at once; or its answer, and it won't be. */
+  | { type: 'ahead'; ref: number; cmd: Command | null }
   | { type: 'preview'; id: number; cmd: Command }
   | { type: 'query'; id: number; q: Query }
   | { type: 'setSpeed'; speed: Speed }

@@ -44,6 +44,11 @@ export class Terrain {
     this.initialTrees = data.trees;
   }
 
+  /** The same ground, with heights of its own to dig in (what a player has done is tried on it: `foresee.ts`). */
+  copy(): Terrain {
+    return Object.assign(Object.create(Terrain.prototype) as Terrain, this, { heights: this.heights.slice() });
+  }
+
   /** Lay saved earthworks over the generated ground. */
   applyDelta(delta: Float32Array): void {
     for (let i = 0; i < this.heights.length; i++) this.heights[i] = this.base[i]! + delta[i]!;

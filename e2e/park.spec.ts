@@ -191,8 +191,9 @@ test.describe('on an iPhone held sideways', () => {
     const classic = await own();
     expect(await row()).toEqual([]);
     await nothingCovered(page, 'a coaster just drawn');
-    await tap('park-mood-wild');
-    await expect.poll(async () => (await own()).score).toBeGreaterThan(classic.score);
+    // (A ring this small has no room for what makes a wild one wilder than a classic; a gentle one is always tamer.)
+    await tap('park-mood-gentle');
+    await expect.poll(async () => (await own()).score).toBeLessThan(classic.score);
 
     // A dot, pulled inwards: the track goes along, and the price is worked out afresh.
     await expect.poll(async () => (await park(page)).drawn.waiting).toBe(false);

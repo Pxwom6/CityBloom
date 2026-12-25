@@ -8,7 +8,7 @@ import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
-import type { Game } from '../src/game';
+import { Game } from '../src/game';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
 
 interface Fake {
@@ -81,7 +81,11 @@ function setup() {
       return f.manualSaves;
     },
     updateSettings: (p: Partial<Fake['settings']>) => Object.assign(f.settings, p),
-    setSpeed: (s: number) => (f.speed = s),
+    // (No menu here: time has the speed it goes at.)
+    get pace() {
+      return f.speed;
+    },
+    setPace: (s: number) => (f.speed = s),
     setCamera: (p: unknown) => f.camera.push(p),
     notify: () => undefined,
     audio: null,
@@ -263,6 +267,50 @@ describe('the first-city tutorial', () => {
     runner.next();
     expect(at()).toBe('grow150');
     expect(f.speed).toBe(2);
+  });
+
+  it('a card passed in the menu leaves the city stopped until the menu closes, then gives its time back', () => {
+    // The Save card as it says to do it: open the menu, save there, resume.
+    const { f, game: stand } = setup();
+    const g = Object.create(Game.prototype) as Game;
+    const own = Object.getOwnPropertyDescriptors(stand) as PropertyDescriptorMap;
+    for (const k of ['speed', 'pace', 'setPace', 'notify']) delete own[k];
+    Object.defineProperties(g, own);
+    Object.assign(g, {
+      mode: 'play',
+      screens: [],
+      speed: 2,
+      speedBeforeMenu: null,
+      listeners: new Set(),
+      match: { active: false },
+      health: { again: () => undefined },
+      pageAway: { waits: false },
+      client: { setSpeed: () => undefined },
+      tools: { use: () => undefined },
+      select: () => undefined,
+      renderer: { controller: {} },
+    });
+    const runner = (g.tutorial = new TutorialRunner(g));
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'save');
+    runner.check();
+    expect(g.speed).toBe(0);
+    g.openScreen('pause');
+    f.manualSaves = 1;
+    runner.check();
+    expect(runner.card()?.step.id).toBe('grow1000');
+    expect(g.speed, 'under the menu').toBe(0);
+    g.resume();
+    expect(g.speed, 'after Resume').toBe(2);
+    // And a card that holds the game still while it is read does so when it comes up under the menu
+    // ("Continue the tutorial"): the menu's closing doesn't start time over it.
+    runner.leave();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'demand');
+    g.openScreen('pause');
+    runner.resume();
+    g.resume();
+    expect(g.speed, 'the demand card is up').toBe(0);
+    runner.next();
+    expect(g.speed).toBe(2);
   });
 
   it('flies the camera once per card', () => {

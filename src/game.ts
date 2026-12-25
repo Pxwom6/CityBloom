@@ -1908,7 +1908,7 @@ export class Game {
         loadProfile(),
         this.world.stats.cityName,
         () => this.saveHead(),
-        this.speedBeforeMenu ?? this.speed,
+        this.pace,
       );
       this.attachNet(mp);
       await mp.session.start();
@@ -3185,6 +3185,20 @@ export class Game {
     this.screens = [];
     this.resumeFromMenu();
     this.drawNow();
+  }
+
+  /** The speed the city's time has: with a menu up, the one it goes back to as the menus close. */
+  get pace(): Speed {
+    return this.speedBeforeMenu ?? this.speed;
+  }
+
+  /**
+   * Set time's speed without starting it behind an open menu: there it is what closing the menus gives back.
+   * (Saved from the menu, as the tutorial's card says to, the city ran on under "Paused", and Resume stopped it.)
+   */
+  setPace(speed: Speed): void {
+    if (this.speedBeforeMenu === null) this.setSpeed(speed);
+    else this.speedBeforeMenu = speed;
   }
 
   private resumeFromMenu(): void {

@@ -57,9 +57,9 @@ export class TutorialRunner {
    * or skipped, or that card skipped, starts it for them.
    */
   openStill(): void {
-    if (this.g.net || this.g.speed === 0) return;
-    this.opening = this.g.speed;
-    this.g.setSpeed(0);
+    if (this.g.net || this.g.pace === 0) return;
+    this.opening = this.g.pace;
+    this.g.setPace(0);
   }
 
   /** Time stands since the city opened: is it the player's, or due to start by itself? (`openStill`) */
@@ -68,9 +68,9 @@ export class TutorialRunner {
     const step = this.g.settings.tutorialStep;
     const over =
       step < 0 || this.g.settings.tutorialAway || step > TUTORIAL.findIndex((t) => t.id === 'time');
-    if (this.g.speed === 0 && !this.g.net) {
+    if (this.g.pace === 0 && !this.g.net) {
       if (!over) return;
-      this.g.setSpeed(this.opening);
+      this.g.setPace(this.opening);
     }
     this.opening = null;
   }
@@ -188,7 +188,7 @@ export class TutorialRunner {
 
   /** A card held the game still: time runs again as it was (unless the player has set it going). */
   private giveBack(): void {
-    if (this.held !== null && this.g.speed === 0 && !this.g.net) this.g.setSpeed(this.held);
+    if (this.held !== null && this.g.pace === 0 && !this.g.net) this.g.setPace(this.held);
     this.held = null;
   }
 
@@ -248,9 +248,9 @@ export class TutorialRunner {
     this.shownId = id;
     this.giveBack();
     if (!card) return;
-    if (card.step.pause && !g.net && g.speed > 0) {
-      this.held = g.speed;
-      g.setSpeed(0);
+    if (card.step.pause && !g.net && g.pace > 0) {
+      this.held = g.pace;
+      g.setPace(0);
     }
     const pose = card.step.camera?.(g);
     if (pose) g.setCamera(pose, false);

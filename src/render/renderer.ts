@@ -832,7 +832,7 @@ export class GameRenderer {
 
   /**
    * Photo mode on or off (M16): hides what isn't part of the city (problem icons, the tool ghost and
-   * selection, route and coverage ribbons), and lets the camera come lower and closer.
+   * selection, route and coverage ribbons, the other players' cursors), and lets the camera come lower and closer.
    */
   setPhoto(view: PhotoView | null): void {
     if (view && !this.photo) {
@@ -852,6 +852,8 @@ export class GameRenderer {
       this.camera.fov = DEFAULT_FOV;
       this.lens.dispose();
     }
+    // (The mates' cursors, names and what is in their hands.)
+    this.presence.shown = !view;
     this.photo = view;
     this.controller.photo = !!view;
   }

@@ -192,8 +192,8 @@ describe('what a friend has built since', () => {
 
     // One moved there is as much in the way as a new one.
     const pose = roadsidePose(one.sim, wide, 120, 1, CIVIC.get('primary')!.d);
-    expect(one.sim.dispatch({ type: 'moveBuilding', id: school, ...pose }, 2).ok).toBe(true);
     one.sim.historyOf(1).undo.at(-1)!.since = one.sim.state.nextId;
+    expect(one.sim.dispatch({ type: 'moveBuilding', id: school, ...pose }, 2).ok).toBe(true);
     expect(one.undo(1)).toMatchObject(taken);
 
     // On the ground the street's lots had, though not on the street itself.
@@ -218,6 +218,37 @@ describe('what a friend has built since', () => {
     expect(undo(2)).toMatchObject({ ok: true });
     expect(undo(1)).toMatchObject({ ok: true });
     goesOn(sim);
+  });
+
+  it('may have been there before, and be back by an undo of their own, or be a road made wider', () => {
+    // Both clear a street, where the second crossed the first one's: the two came back with no junction.
+    const one = town();
+    expect(one.sim.dispatch(clear(one.seg()), 1).ok).toBe(true);
+    one.street(2, [80, 90], [230, 90]);
+    expect(one.sim.dispatch(clear(segAt(one.sim, one.at(200, 90))), 2).ok).toBe(true);
+    expect(one.undo(1)).toMatchObject({ ok: true });
+    expect(one.undo(2)).toMatchObject(taken);
+    expect(overlappingValidCells(one.sim)).toBe(0);
+    goesOn(one.sim);
+
+    // A school beside an avenue made narrower and wide again.
+    const two = town();
+    const wide = segAt(two.sim, two.at(300, 0));
+    expect(two.sim.dispatch({ type: 'upgradeRoad', seg: wide, road: 'dirt' }, 1).ok).toBe(true);
+    beside(two.sim, 'primary', wide, 2);
+    expect(two.undo(2)).toMatchObject({ ok: true });
+    expect(two.undo(1)).toMatchObject({ ok: true });
+    expect(two.sim.dispatch({ type: 'redo' }, 2)).toMatchObject(taken);
+    goesOn(two.sim);
+
+    // And one cleared beside a street that is a boulevard by now.
+    const three = town();
+    const school = beside(three.sim, 'primary', three.seg(), 1, 60);
+    expect(three.sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: school } }, 1).ok).toBe(true);
+    const wider = three.sim.dispatch({ type: 'upgradeRoad', seg: three.seg(), road: 'boulevard' }, 2);
+    expect(wider.ok, wider.ok ? '' : wider.reason).toBe(true);
+    expect(three.undo(1)).toMatchObject(taken);
+    goesOn(three.sim);
   });
 
   it('may be the one there can be of its kind', () => {

@@ -783,6 +783,10 @@ export class GameRenderer {
     this.lighting.sun.castShadow = on;
   }
 
+  get shadowsOn(): boolean {
+    return this.renderer.shadowMap.enabled;
+  }
+
   /** Graphics settings: resolution, shadows and their detail, draw distance, crowd sizes. */
   applyGraphics(g: {
     pixelRatio: number;

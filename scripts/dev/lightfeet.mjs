@@ -285,8 +285,12 @@ async function memory(i, city) {
       await note('after going all about');
       await wait(page, 30_000);
       await note('half a minute later');
-      await page.evaluate((s) => window.__game.street.put(s.x, s.z, 0), spot.cross);
-      await wait(page, 2000);
+      await up(page);
+      await page.evaluate(() => window.__game.setCamera('city'));
+      await wait(page, 4000);
+      await note('up again');
+      out.push({ dist: dists[i], city, rows });
+      return browser.close();
     }
     const doors = [];
     for (const d of await doorsNear(page)) {
@@ -580,11 +584,12 @@ async function work(i, city, into) {
     await slow(cdp, 1);
     if (on('groups')) {
       const all = await page.evaluate(() => window.__game.memoryBreakdown());
-      const sum = (k) => all.reduce((n, g) => n + g.objects[k], 0);
+      const none = [0, 0];
+      const sum = (k) => all.reduce((n, g) => n + (g.objects ?? none)[k], 0);
       console.log(
         `${dists[i]} ${city} ${name}: ${sum(0)} objects in the scene, ${sum(1)} placed anew each frame: ` +
           all
-            .filter((g) => g.objects[0] > 2)
+            .filter((g) => g.objects?.[0] > 2)
             .sort((a, b) => b.objects[1] - a.objects[1])
             .map((g) => `${g.name} ${g.objects[1]}/${g.objects[0]}`)
             .join(', '),

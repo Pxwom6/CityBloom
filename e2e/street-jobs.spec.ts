@@ -12,6 +12,8 @@ import { frames, settings } from './ui';
  */
 const town = readFileSync('Saves/Ashton.citybloom');
 const STREET = { x: 257, z: 1401 };
+/** “Hector to the bakery” (a plain ' to ' is looked for without its spaces, and is in Hector himself). */
+const ABOARD = /\S to \S/;
 
 type Report = NonNullable<ReturnType<NonNullable<typeof window.__game>['street']['jobs']>>;
 const jobs = async (page: Page): Promise<Report> =>
@@ -83,12 +85,23 @@ test.describe('on the owner’s phone, sideways', () => {
     await page.evaluate(() => window.__game!.street.pilot(true));
 
     // Somebody gets in and says where to, and the way there is on the road.
-    await expect(line).toContainText(' to ', { timeout: 240_000 });
+    await expect(line).toContainText(ABOARD, { timeout: 240_000 });
     const riding = await jobs(page);
     expect(riding.goals).toHaveLength(1);
     expect(riding.way!.left).toBeGreaterThan(30);
     expect(riding.left).toBeGreaterThan(5);
     await tidy('with somebody aboard');
+
+    // Up to the city in the middle of it, and down again: they have waited, and still want to go there.
+    await page.getByTestId('street-up').tap();
+    await expect(page.getByTestId('toast').filter({ hasText: 'waits for you in the street' })).toBeVisible();
+    await page.waitForFunction(() => !window.__game!.street.now(), null, { timeout: 60_000 });
+    await page.evaluate((s) => window.__game!.street.goDown(s), STREET);
+    await expect(line).toContainText(ABOARD, { timeout: 60_000 });
+    expect((await jobs(page)).goals[0]!.id).toBe(riding.goals[0]!.id);
+    await expect.poll(async () => (await now(page)).doing, { timeout: 30_000 }).toBe('drive');
+    expect((await jobs(page)).left).toBeGreaterThan(5);
+    await page.evaluate(() => window.__game!.street.pilot(true));
 
     // And out again, there, with a card that adds up.
     const card = page.getByTestId('jobs-end');

@@ -256,10 +256,12 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
       reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
     }
     if (!reach.length) continue;
-    reach.sort((a, b) => a.t - b.t || a.id - b.id);
-    const list = byDepot.get(reach[0]!.id) ?? [];
-    list.push({ stop: st, depots: reach });
-    byDepot.set(reach[0]!.id, list);
+    // (Compared one by one, not taken from a sorted list: in an old challenge a time can be NaN, which has no place
+    // in one, and each browser would put it somewhere else.)
+    const first = reach.reduce((a, b) => (b.t < a.t ? b : a));
+    const list = byDepot.get(first.id) ?? [];
+    list.push({ stop: st, depots: reach.sort((a, b) => a.t - b.t || a.id - b.id) });
+    byDepot.set(first.id, list);
   }
   // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
   // built beside a stop took it off the line that called there. (The newest first: the old line stays as it was.)

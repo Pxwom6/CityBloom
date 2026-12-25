@@ -271,6 +271,17 @@ describe('two bus depots', () => {
     }
   });
 
+  it('(in a challenge from before week 56 a depot with no timetable doesn’t confuse which is soonest)', () => {
+    const { sim, at, stop } = blocks();
+    const [, , last] = [80, 240, 400].map((x) => placeAlong(sim, 'busdepot', at(x, -75)));
+    stop(400, -30);
+    stop(340, -150);
+    // (Every time from the one in the middle was NaN then: its street runs against the way it was drawn.)
+    expect(sim.dispatch({ type: 'setOneWay', seg: at(240, -75), dir: -1 }).ok).toBe(true);
+    inOldChallenge(sim);
+    expect(buses(sim).map((l) => l.depot)).toEqual([last]);
+  });
+
   it('(and runs its own line once it has two stops of its own)', () => {
     const { sim, first, second, stops } = town([
       [30, 0],

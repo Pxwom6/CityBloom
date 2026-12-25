@@ -1,6 +1,6 @@
 import { nextStroke } from './strokes';
 import { JUNCTION, TRAM } from '../data/balance';
-import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
+import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { compass, Curve, mid, type Vec2 } from '../sim/geom';
 import type { Game } from '../game';
@@ -323,7 +323,7 @@ export class RoadTool implements Tool {
             : {}),
       };
     }
-    const way = this.oneWay && !ROAD_TYPES[this.type].oneWay ? { oneway: true } : {};
+    const way = this.asksOneWay ? { oneway: true } : {};
     if (this.mode === 'free') {
       const path = this.freeEnd ? joinEnds(this.freePath, this.freeEnd) : this.freePath;
       if (path.length < 2) return null;
@@ -334,6 +334,11 @@ export class RoadTool implements Tool {
     if (this.mode === 'curve' && this.control)
       return { type: 'buildRoad', road: this.type, points: [this.start, this.control, c], ...way };
     return { type: 'buildRoad', road: this.type, points: [this.start, c], ...way };
+  }
+
+  /** The one-way switch is on for a road that it changes: ramps always are, railways never (M20). */
+  private get asksOneWay(): boolean {
+    return this.oneWay && !ROAD_TYPES[this.type].oneWay && !isRail(this.type);
   }
 
   /** One-way mode cycles two-way → one way → the other way → two-way (ramps skip two-way). */
@@ -665,7 +670,7 @@ export class RoadTool implements Tool {
 
   /** One-way roads and ramps say which way they'll run (M19). */
   private wayNotes(pieces: { a: Vec2; b: Vec2 }[]): string[] {
-    if (!this.oneWay && !ROAD_TYPES[this.type].oneWay) return [];
+    if (!this.asksOneWay && !ROAD_TYPES[this.type].oneWay) return [];
     const a = pieces[0]!.a;
     const b = pieces[pieces.length - 1]!.b;
     return [`one-way ${compass(b.x - a.x, b.z - a.z)}`];
@@ -687,7 +692,7 @@ export class RoadTool implements Tool {
               ? 'Tap where it ends'
               : 'Click or release to place'
             : 'Click or drag to draw';
-    const way = this.oneWay && !rt.oneWay ? ' · one-way (O)' : rt.oneWay ? ' · one-way, as drawn' : '';
+    const way = this.asksOneWay ? ' · one-way (O)' : rt.oneWay ? ' · one-way, as drawn' : '';
     // A left-drag draws with this tool out, so say how to move the map instead (P3).
     const pan = !this.start && this.freePath.length === 0 ? ' · pan with middle-drag, WASD or a swipe' : '';
     this.game.setHint({

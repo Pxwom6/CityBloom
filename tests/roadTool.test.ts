@@ -466,6 +466,24 @@ describe('a double click while a curve is drawn', () => {
 });
 
 describe('what the hint says', () => {
+  it('promises no one-way railway: trains run both ways, whatever the switch says', async () => {
+    for (const type of ['street', 'rail'] as const) {
+      const r = rig();
+      r.tool.setType(type);
+      r.tool.oneWay = true;
+      await r.hand.move([100, 160]);
+      const said = [r.seen.hint?.text];
+      await r.hand.click([100, 160]);
+      await r.hand.move([400, 160]);
+      said.push(r.seen.hint?.text);
+      await r.hand.click([400, 160]);
+      const res = r.seen.answers[0]!;
+      const built = r.sim.net.segment((res.ok && res.created?.[0]) as number);
+      expect(built.type).toBe(type);
+      for (const s of said) expect(!!s?.includes('one-way'), `${type}: ${s}`).toBe(!!built.oneway);
+    }
+  });
+
   it('gives a curve’s metres along the curve, the ones its price is for', async () => {
     const r = rig({ mode: 'curve' });
     await r.hand.click([100, 60]);

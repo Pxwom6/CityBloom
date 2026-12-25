@@ -80,6 +80,10 @@ photo*. On foot, the same button comes up by a coaster's station, in through the
 - **With less movement asked for** the horizon stays level through bends and loops, the view turns softly, nothing trembles or
   widens, and one is there and back at once, without the flight. With flashes softened the photo only glows.
 - **If a friend changes the coaster under them,** they are off it, with a word of why.
+- **From the street nobody queues yet:** the button takes them from where they stand straight into the seat, and they get out
+  on the same spot. Walking the rails behind the others, and waiting for the train, needs people who move up one by one: that
+  is step 6, with a friend in the next seat. A minute's wait before a minute's ride would be no better until then.
+- **Its picture comes first:** a phone starts at sixty frames a second and shifts down as in the street (`Pace`).
 
 ## 2. What it earns and costs
 

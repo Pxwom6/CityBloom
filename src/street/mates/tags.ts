@@ -29,6 +29,9 @@ interface Tag {
   wide: number;
   said: string;
   shown: { x: number; y: number } | null;
+  /** Where it is on its way to, and how far it stands from where it would without a card in the way (eased). */
+  at: { x: number; y: number };
+  aside: { x: number; y: number };
   /** The edge they are pointed at from: left (-1) or right (1). */
   side: -1 | 1;
 }
@@ -42,6 +45,8 @@ const APART = 31;
 const EMOTE_MS = 3200;
 /** A name is so high, and keeps so far from a card (px). */
 const NAME = { high: 28, off: 8 };
+/** It steps aside in about so long (s). */
+const STEP = 0.09;
 
 /** Something on the screen that a name would be hidden by (px of the picture). */
 export interface Cover {
@@ -57,7 +62,7 @@ export interface Cover {
  */
 function clear(c: Cover, x: number, y: number, half: number, w: number) {
   const { high, off } = NAME;
-  if (y < c.top - off || y - high > c.bottom + off || x + half < c.left - off || x - half > c.right + off)
+  if (y <= c.top - off || y - high >= c.bottom + off || x + half <= c.left - off || x - half >= c.right + off)
     return null;
   const left = c.left - off - half;
   const right = c.right + off + half;
@@ -93,6 +98,7 @@ export class Tags {
     t = {
       ...{ el, arrow: make('arrow'), name: make('name'), note: make('note') },
       ...{ emote: null, wide: 0, said: '', shown: null, side: 1 },
+      ...{ at: { x: 0, y: 0 }, aside: { x: 0, y: 0 } },
     };
     el.style.display = 'none';
     this.layer.appendChild(el);
@@ -100,15 +106,17 @@ export class Tags {
     return t;
   }
 
-  /** `under`: a card, which names in the picture step out from beside. */
+  /** `covers`: cards, notices and the bar at the top, which names in the picture step out from under. */
   update(
     wants: readonly TagWants[],
     camera: PerspectiveCamera,
     w: number,
     h: number,
     now: number,
-    under: Cover | null = null,
+    covers: readonly Cover[] = [],
   ): void {
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
     const keep = new Set<number>();
     const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
     for (const want of [...wants].sort((a, b) => a.off - b.off)) {
@@ -123,7 +131,7 @@ export class Tags {
         t.el.style.setProperty('--player', want.colour);
         t.wide = 0;
       }
-      this.place(t, want, camera, w, h, taken, under);
+      this.place(t, want, camera, w, h, taken, covers, dt);
       if (t.emote && now > t.emote.until) {
         t.emote.el.remove();
         t.emote = null;
@@ -136,17 +144,37 @@ export class Tags {
       }
   }
 
+  private last = 0;
+
   /** From here down, the first place where a name isn't on another's. */
   private free(t: Tag, x: number, y: number, half: number): number {
     const others = [...this.tags.values()].filter(
-      (o) => o !== t && o.shown && Math.abs(o.shown.x - x) < half + o.wide / 2,
+      (o) => o !== t && o.shown && Math.abs(o.at.x - x) < half + o.wide / 2,
     );
     for (let k = 0; k <= others.length; k++) {
-      const on = others.find((o) => Math.abs(o.shown!.y - y) < NAME.high);
+      const on = others.find((o) => Math.abs(o.at.y - y) < NAME.high);
       if (!on) break;
-      y = on.shown!.y + APART;
+      y = on.at.y + APART;
     }
     return y;
+  }
+
+  /** Out from under whatever is over it: beside that or below, and there not on another's name. */
+  private step(t: Tag, x: number, y: number, half: number, w: number, covers: readonly Cover[]) {
+    let below = false;
+    for (let k = 0; k < 6; k++) {
+      let off: ReturnType<typeof clear> = null;
+      for (const c of covers) if ((off = clear(c, x, y, half, w))) break;
+      if (off) {
+        ({ x, y } = off);
+        below ||= off.below;
+        continue;
+      }
+      const free = below ? this.free(t, x, y, half) : y;
+      if (free === y) break;
+      y = free;
+    }
+    return { x, y };
   }
 
   private place(
@@ -156,7 +184,8 @@ export class Tags {
     w: number,
     h: number,
     taken: Record<-1 | 1, number[]>,
-    under: Cover | null,
+    covers: readonly Cover[],
+    dt: number,
   ): void {
     v.set(want.x, want.y, want.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > -0.3;
@@ -207,11 +236,14 @@ export class Tags {
     el.dataset.edge = out ? '1' : '';
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
-    const off = under && !out ? clear(under, x, y, half, w) : null;
-    if (off) {
-      ({ x, y } = off);
-      if (off.below) y = this.free(t, x, y, half);
-    }
+    const to = out ? { x, y } : this.step(t, x, y, half, w, covers);
+    // (It slides out of the way; but whoever has only just come into the picture is there at once.)
+    const k = t.shown && dt > 0 ? 1 - Math.exp(-dt / STEP) : 1;
+    t.aside.x += (to.x - x - t.aside.x) * k;
+    t.aside.y += (to.y - y - t.aside.y) * k;
+    t.at = to;
+    x += t.aside.x;
+    y += t.aside.y;
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }

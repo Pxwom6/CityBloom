@@ -564,12 +564,12 @@ export class Mates {
     const now = performance.now();
     if (now - this.looked > 200) {
       this.looked = now;
-      this.card = this.named.length ? cardOn(canvas) : null;
+      this.covers = this.named.length ? coversOn(canvas, w) : [];
     }
-    this.tags.update(this.named, camera, w, h, now, this.card);
+    this.tags.update(this.named, camera, w, h, now, this.covers);
   }
-  /** A card that asks or tells the player something, for their names to keep out from under; looked for now and then. */
-  private card: Cover | null = null;
+  /** What there is on the screen for their names to keep out from under: looked for now and then. */
+  private covers: Cover[] = [];
   private looked = 0;
 
   /** Those who are up over the city, each a balloon where they look. */
@@ -1155,13 +1155,19 @@ export class Mates {
   }
 }
 
-/** Where in the picture such a card is, if there is one. */
-function cardOn(canvas: HTMLElement): Cover | null {
-  const card = document.querySelector('.mates-card, .seat-home');
-  if (!card) return null;
-  const [c, of] = [card.getBoundingClientRect(), canvas.getBoundingClientRect()];
-  const [x, y] = [of.left, of.top];
-  return { left: c.left - x, top: c.top - y, right: c.right - x, bottom: c.bottom - y };
+/** Where in the picture the bar at the top is, a card that asks the player something, and what the city has to say. */
+function coversOn(canvas: HTMLElement, w: number): Cover[] {
+  const { left, top } = canvas.getBoundingClientRect();
+  const out: Cover[] = [];
+  for (const el of document.querySelectorAll('.topbar, .mates-card, .seat-home, .toasts > *')) {
+    const c = el.getBoundingClientRect();
+    if (!c.width || !c.height) continue;
+    // (Beside the bar is the edge of the screen, with a phone's notch: always below it.)
+    const bar = el.classList.contains('topbar');
+    const [a, b] = bar ? [0, w] : [c.left - left, c.right - left];
+    out.push({ left: a, right: b, top: (bar ? 0 : c.top) - top, bottom: c.bottom - top });
+  }
+  return out;
 }
 
 const NO_DOOR = { x: 0, y: 0, z: 0, heading: 0 };

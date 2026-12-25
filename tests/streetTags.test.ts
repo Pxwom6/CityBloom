@@ -27,7 +27,7 @@ function picture() {
   const host = element();
   const tags = new Tags({ parentElement: host, nextSibling: null } as unknown as HTMLCanvasElement);
   const layer = host.children[0] as { children: unknown[] };
-  const show = (people: [x: number, z: number, y?: number][], from = 0, under: Cover | null = null) => {
+  const show = (people: [x: number, z: number, y?: number][], from = 0, ...under: Cover[]) => {
     tags.update(
       people.map(([x, z, y = 2], k): TagWants => {
         const off = Math.hypot(x, z);
@@ -80,6 +80,11 @@ describe('names in the street', () => {
     expect(a!.x).toBeCloseTo(at.x);
     expect(a!.y).toBeGreaterThan(wide.bottom + 28);
     expect(b!.y).toBeGreaterThanOrEqual(a!.y + 28);
+    // Nor under the bar at the top, or a notice that has just come up below the card.
+    const bar: Cover = { left: 0, right: W, top: 0, bottom: at.y - 20 };
+    expect(show([[20, 0]], 0, bar)[1]!.y).toBeGreaterThanOrEqual(bar.bottom + 28);
+    const notice = card(20, 820, wide.bottom + 6, wide.bottom + 50);
+    expect(show([[20, 0]], 0, wide, notice)[1]!.y).toBeGreaterThanOrEqual(notice.bottom + 28);
     // And never on top of one that stands there by itself.
     const near = card(60, 790, at.y - 120, at.y - 40);
     const two: [number, number, number][] = [

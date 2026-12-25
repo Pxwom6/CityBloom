@@ -1,5 +1,5 @@
-import { RoomMaker, type Part } from '../inside/maker';
-import type { V3 } from '../inside/shapes';
+import { Sewing, type Part } from './sewing';
+import type { V3 } from '../models/kit/rounded';
 import { ROOM_BODY, STREET_BODY, Trunk, type Body, type Joint } from './body';
 import { BACK, both, LEG, SHOE, TOP, type Fit, type Moves } from './clothes';
 import { FACE, HAIR, HAT, head, PUFF, whirl } from './heads';
@@ -40,9 +40,9 @@ export type Only = 'all' | 'head';
 /** Somebody in `look` on `body`, their own colour `mine` (#rrggbb). They stand at 0 and face −z. */
 export function dressed(look: Look, body: Body, mine: string, only: Only = 'all'): Dressed {
   const parts: Dressed['parts'] = [];
-  const on = (joint: Joint, make: (m: RoomMaker) => void) => {
+  const on = (joint: Joint, make: (m: Sewing) => void) => {
     if (only === 'head' && joint !== 'head' && joint !== 'spin') return;
-    const m = new RoomMaker();
+    const m = new Sewing();
     if (joint === 'head' || joint === 'spin')
       m.at({ at: [0, body.head.y, 0], scale: body.head.r }, () => make(m));
     else make(m);

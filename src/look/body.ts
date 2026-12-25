@@ -1,5 +1,5 @@
-import { RoomMaker, type PartOptions } from '../inside/maker';
-import { facing, p, type P2, type Tris, type V3 } from '../inside/shapes';
+import { type PartOptions, type Sewing } from './sewing';
+import { facing, p, type P2, type Tris, type V3 } from '../models/kit/rounded';
 
 /**
  * The two bodies a look is put on: the street's person, with long legs, and the rooms' round one. Both face −z with y
@@ -261,7 +261,7 @@ export const boltLine = (r: number): P2[] =>
 
 /** What a thing of the wardrobe is made with. */
 export interface Kit {
-  m: RoomMaker;
+  m: Sewing;
   /** Its colour, and the second one of whoever has one. `+` and `-` make it lighter and darker. */
   c: string;
   trim: string;

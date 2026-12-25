@@ -11,7 +11,7 @@ import {
   type P2,
   type Tris,
   type V3,
-} from '../inside/shapes';
+} from '../models/kit/rounded';
 import { CLOTH, SHINY, starLine, Trunk, type Body, type Ring } from './body';
 import { arms, both, coatOf, legs, SHOE, type Fit } from './clothes';
 import { crop, hood, HAT } from './heads';

@@ -12,10 +12,10 @@ import {
   Sphere,
   Vector3,
 } from 'three';
-import { rgbOf, USUAL_PAINT } from '../inside/colours';
 import { JOINTS, STREET_BODY, type Joint } from './body';
 import { dressed, type Dressed, type Only } from './dressed';
 import type { Look } from './look';
+import { shaded } from './sewing';
 
 /**
  * Somebody in what they wear, for the street and the wardrobe: one mesh and one draw call whatever they have on, its
@@ -34,7 +34,7 @@ export function shapeOf(d: Dressed): BufferGeometry {
   let at = 0;
   for (const { joint, part } of d.parts) {
     const j = JOINTS.indexOf(joint);
-    const [r, g, b] = rgbOf(part.c, USUAL_PAINT).map(linear) as [number, number, number];
+    const [r, g, b] = shaded(part.c).map(linear) as [number, number, number];
     for (let i = 0; i < part.t.length; i += 3, at++) {
       const k = at * 3;
       // (Facing −z, turned to face +x.)

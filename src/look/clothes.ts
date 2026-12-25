@@ -1,4 +1,4 @@
-import type { RoomMaker } from '../inside/maker';
+import type { Sewing } from './sewing';
 import {
   ball,
   bend,
@@ -13,7 +13,7 @@ import {
   type P2,
   type Tris,
   type V3,
-} from '../inside/shapes';
+} from '../models/kit/rounded';
 import {
   boltLine,
   CLOTH,
@@ -40,7 +40,7 @@ export interface Fit extends Omit<Kit, 'm'> {
   chest: Trunk;
   hips: Trunk;
   skin: string;
-  on: (joint: Joint, make: (m: RoomMaker) => void) => void;
+  on: (joint: Joint, make: (m: Sewing) => void) => void;
 }
 
 const armOf = (s: Side): Joint => (s > 0 ? 'armL' : 'armR');
@@ -764,7 +764,7 @@ function strapBack(t: Tris, chest: Trunk, s: Side): void {
 const lighter = (c: string) => (c === '#f4f4f0' ? '#cfd6db' : '#fbfaf4');
 
 /** One shoe at a time: `x` is the middle of the foot, and its sole stands on 0. */
-export const SHOE: Record<ShoesId, (m: RoomMaker, f: Fit, x: number, s: Side) => void> = {
+export const SHOE: Record<ShoesId, (m: Sewing, f: Fit, x: number, s: Side) => void> = {
   trainers: (m, { b, c }, x) => {
     const { w, h, toe, heel } = b.foot;
     m.part(

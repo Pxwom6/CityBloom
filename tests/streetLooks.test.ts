@@ -1,5 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanLook, LOOK } from '../relay/street';
+import { rgbOf, USUAL_PAINT } from '../src/inside/colours';
+import { RoomMaker } from '../src/inside/maker';
 import { ROOM_BODY, STREET_BODY, type Body } from '../src/look/body';
 import { dressed, type Dressed } from '../src/look/dressed';
 import {
@@ -19,6 +23,7 @@ import {
   type Slot,
 } from '../src/look/look';
 import { Person } from '../src/look/person';
+import { Sewing, shaded } from '../src/look/sewing';
 import {
   BACKS,
   DYE_NAMES,
@@ -399,5 +404,73 @@ describe('a friend', () => {
     f.hear({ t: 'st', from: 3, s: s(0), w: { cap: '#112233', car: null } }, 4000);
     expect(looks(f)).toEqual(PLAIN);
     f.dispose();
+  });
+});
+
+describe('what it is made with', () => {
+  it('puts a thing where a room’s own maker would, to the last corner', () => {
+    const make = (m: RoomMaker | Sewing) => {
+      const bit = () => m.part('#e4572e', (t) => t.push(0, 0, 0, 0.3, 0.1, 0, 0.1, 0.4, 0.2), { gloss: 0.7 });
+      m.at({ at: [0.1, 1.2, -0.3], scale: 0.34 }, () => {
+        bit();
+        m.at({ at: [0.5, 0, 0.2], deg: 35, lean: 12, tip: -20, flip: true }, () => {
+          bit();
+          m.at({ deg: -70, flip: true, scale: 1.4 }, bit);
+          m.part('#ffffff', (t) => t.push(0, 0, 0, 1, 0, 0, 0, 1, 0), { glow: 1, clear: true, crease: 0 });
+        });
+      });
+      bit();
+      return m.parts;
+    };
+    expect(make(new Sewing())).toEqual(make(new RoomMaker()));
+  });
+
+  it('is of colours a room reads the same way', () => {
+    const colours = new Set<string>();
+    for (const body of [STREET_BODY, ROOM_BODY])
+      for (const [slot, list] of Object.entries(LISTS))
+        list.forEach((_, n) => {
+          for (const { part } of dressed({ ...PLAIN, [slot]: n }, body, MINE).parts) colours.add(part.c);
+        });
+    expect(colours.size).toBeGreaterThan(40);
+    for (const c of colours) {
+      expect(c).toMatch(/^#[0-9a-f]{6}(\++|-*)$/i);
+      expect(shaded(c), c).toEqual(rgbOf(c, USUAL_PAINT));
+    }
+  });
+});
+
+describe('what the first page brings', () => {
+  const src = join(import.meta.dirname, '../src');
+  /** Every file reached from one by imports that aren't only types (a late part is asked for with `import()`). */
+  const reach = (from: string): string[] => {
+    const seen = new Set<string>();
+    const follow = (file: string): void => {
+      const name = relative(src, file);
+      if (seen.has(name)) return;
+      seen.add(name);
+      const text = readFileSync(file, 'utf8');
+      for (const [, to] of text.matchAll(/^(?:import|export) (?!type)(?:[^;]*?from )?'(\.[^']+)'/gms)) {
+        const path = join(file, '..', to!);
+        const found = [path, `${path}.ts`, `${path}.tsx`].find((f) => /\.tsx?$/.test(f) && existsSync(f));
+        if (found) follow(found);
+      }
+    };
+    follow(join(src, from));
+    return [...seen];
+  };
+  const CLOTHES = /^(look|inside|ui\/inside|ui\/look|street)\//;
+
+  it('has nobody’s clothes in it: they come with the street, a room or the wardrobe', () => {
+    const first = reach('main.ts');
+    expect(first).toContain('client/profile.ts');
+    expect(first.filter((f) => CLOTHES.test(f))).toEqual([]);
+    // (The same walk does find them where they are.)
+    for (const late of ['late/wardrobe.ts', 'late/street.ts'])
+      expect(reach(late), late).toContain('look/person.ts');
+  });
+
+  it('nor does the street bring the rooms, for all that both are dressed alike', () => {
+    expect(reach('late/street.ts').filter((f) => /^(ui\/)?inside\//.test(f))).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import type { RoomMaker } from '../inside/maker';
+import type { Sewing } from './sewing';
 import {
   ball,
   bend,
@@ -14,7 +14,7 @@ import {
   type P2,
   type Tris,
   type V3,
-} from '../inside/shapes';
+} from '../models/kit/rounded';
 import { CLOTH, SHINY, starLine, type Kit } from './body';
 import type { FaceId, HairId, HatId } from './wardrobe';
 
@@ -72,7 +72,7 @@ const band = (t: Tris, line: readonly P2[], n = 18, z = 0) => lathe(t, line, n, 
 
 // ---------------------------------------------------------------- the head
 
-export function head(m: RoomMaker, skin: string): void {
+export function head(m: Sewing, skin: string): void {
   m.part(
     skin,
     (t) => {
@@ -472,7 +472,7 @@ export const PUFF: Partial<Record<HairId, number>> = {
 
 // ---------------------------------------------------------------- faces
 
-const glasses = (m: RoomMaker, frame: string, lens: string | null, line: (s: number) => P2[], out = 1.13) => {
+const glasses = (m: Sewing, frame: string, lens: string | null, line: (s: number) => P2[], out = 1.13) => {
   const at = (q: P2, s: number, by = 0): V3 => [
     s * 0.36 + q[0],
     0.13 + q[1],
@@ -511,7 +511,7 @@ const glasses = (m: RoomMaker, frame: string, lens: string | null, line: (s: num
     );
 };
 
-export const FACE: Record<FaceId, (m: RoomMaker, hair: string, skin: string) => void> = {
+export const FACE: Record<FaceId, (m: Sewing, hair: string, skin: string) => void> = {
   plain: () => undefined,
   freckles: (m, _, skin) =>
     m.part(
@@ -1434,7 +1434,7 @@ export const HAT: Record<HatId, (k: Kit) => void> = {
 };
 
 /** The blades on top of a propeller cap: they turn by themselves. */
-export function whirl(m: RoomMaker): void {
+export function whirl(m: Sewing): void {
   m.part(
     '#d8433b',
     (t) => {

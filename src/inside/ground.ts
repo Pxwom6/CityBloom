@@ -23,6 +23,8 @@ export interface RoomGround {
 
 /** How wide a walker is, what they step up without thinking, and how tall they are. */
 export const WALKER = { r: 0.24, step: 0.3, tall: 1.35, reach: 1.7, speed: 2.6 };
+/** What begins higher than this over somebody's feet is out of reach of their hands. */
+export const HIGH = 1.9;
 
 /** The floor under a spot, no higher than a walker at `y` could step: the room's own is 0. */
 export function floorUnder(g: Pick<RoomGround, 'steps'>, x: number, z: number, y: number): number {
@@ -138,17 +140,22 @@ export function groundOf(room: Built): RoomGround {
   }
   const { spots } = reach(g);
   g.toys = room.toys.map((t, i) => {
-    const [a, b] = [t.box.min, t.box.max];
-    const mid = [0, 1, 2].map((k) => (a[k]! + b[k]!) / 2) as [number, number, number];
     let from: [number, number] | null = null;
-    let least = Infinity;
-    for (const [sx, sz] of spots) {
-      const dx = Math.max(a[0]! - sx, 0, sx - b[0]!);
-      const dz = Math.max(a[2]! - sz, 0, sz - b[2]!);
-      const d = Math.sqrt(dx * dx + dz * dz);
-      if (d < least) [least, from] = [d, [sx, sz]];
+    let [least, off, its] = [Infinity, Infinity, t.box];
+    // (Of a toy in several places, the one that is nearest to the floor somebody can stand on.)
+    for (const box of t.boxes) {
+      const [a, b] = [box.min, box.max];
+      for (const [sx, sz, sy] of spots) {
+        const dx = Math.max(a[0] - sx, 0, sx - b[0]);
+        const dz = Math.max(a[2] - sz, 0, sz - b[2]);
+        // (What hangs overhead is of the second choice.)
+        const d = Math.sqrt(dx * dx + dz * dz);
+        const cost = d + (t.boxes.length > 1 && a[1] > sy + HIGH ? WALKER.reach : 0);
+        if (cost < least - (box === its ? 0 : 0.05)) [least, off, from, its] = [cost, d, [sx, sz], box];
+      }
     }
-    return { i, x: mid[0], y: mid[1], z: mid[2], from: least <= WALKER.reach ? from : null };
+    const mid = [0, 1, 2].map((k) => (its.min[k]! + its.max[k]!) / 2) as [number, number, number];
+    return { i, x: mid[0], y: mid[1], z: mid[2], from: off <= WALKER.reach ? from : null };
   });
   return g;
 }

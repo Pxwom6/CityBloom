@@ -3,6 +3,8 @@ import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { noEntry, type Door } from '../../client/entry';
+import { HIGH } from '../../inside/ground';
+import type { Box } from '../../inside/maker';
 import { NOISES } from '../../inside/noises';
 import type { Pretend } from '../../inside/pretend';
 import { pretend } from '../../inside/pretend';
@@ -405,20 +407,22 @@ export class RoomStage {
     let hand: Hand | null = null;
     let least = REACH;
     built.toys.forEach((t, i) => {
-      const { min, max } = t.box;
-      const dx = Math.max(min[0] - w.x, 0, w.x - max[0]);
-      const dz = Math.max(min[2] - w.z, 0, w.z - max[2]);
-      const d = Math.hypot(dx, dz);
+      const off = ({ min, max }: Box) =>
+        Math.hypot(Math.max(min[0] - w.x, 0, w.x - max[0]), Math.max(min[2] - w.z, 0, w.z - max[2]));
       if (t.tread) {
-        const here = d < 0.02 && Math.abs(w.y - max[1]) < 0.4;
+        const here = t.boxes.some((b) => off(b) < 0.02 && Math.abs(w.y - b.max[1]) < 0.4);
         if (here && !this.on.has(i)) this.use(i, false);
         if (here) this.on.add(i);
         else this.on.delete(i);
         return;
       }
-      // (Upstairs is out of reach from under it.)
-      if (min[1] > w.y + 1.9 || max[1] < w.y - 0.4 || !ground.toys[i]?.from) return;
-      if (d < least) [hand, least] = [{ toy: i }, d];
+      if (!ground.toys[i]?.from) return;
+      for (const b of t.boxes) {
+        // (Upstairs is out of reach from under it.)
+        if (b.min[1] > w.y + HIGH || b.max[1] < w.y - 0.4) continue;
+        const d = off(b);
+        if (d < least) [hand, least] = [{ toy: i }, d];
+      }
     });
     for (const p of this.crowd!.shown) {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.2;
@@ -549,7 +553,12 @@ export class RoomStage {
     const { view, opened, crowd } = this;
     if (!view || !opened || !crowd) return null;
     if ('toy' in h) {
-      const { min, max } = opened.built.toys[h.toy]!.box;
+      // (Over the part of it that is nearest.)
+      const w = this.walker;
+      const off = ({ min, max }: Box) =>
+        w ? Math.hypot((min[0] + max[0]) / 2 - w.x, (min[2] + max[2]) / 2 - w.z) : 0;
+      const boxes = opened.built.toys[h.toy]!.boxes;
+      const { min, max } = boxes.reduce((a, b) => (off(b) < off(a) ? b : a));
       return view.toScreen((min[0] + max[0]) / 2, Math.min(max[1], 2.6), (min[2] + max[2]) / 2);
     }
     const p = crowd.shown.find((q) => q.key === h.who);
@@ -601,10 +610,8 @@ export class RoomStage {
         : { x: 0, z: 0, y: 0, face: 0 },
       mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
       toys: (opened?.built.toys ?? []).map((t, i) => {
-        const { min, max } = t.box;
-        const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [
-          0, 0,
-        ];
+        const m = opened!.ground.toys[i]!;
+        const p = view?.toScreen(m.x, m.y, m.z) ?? [0, 0];
         return {
           name: t.name,
           on: !!view?.toys[i]?.on,

@@ -2,6 +2,7 @@ import type { RoomRecipe } from '../../../../inside/recipe';
 import type { RoomMaker } from '../../../../inside/maker';
 import { piece, size, skin } from '../../../../inside/furniture';
 import {
+  outward,
   ball,
   bend,
   box,
@@ -252,7 +253,10 @@ export const rodAndLine = piece({
             (t) => {
               const q: Tris = [];
               drum(q, 0, 0, -0.05, 0.05, 0.08, 10, 0.01);
-              for (let i = 0; i < q.length; i += 3) t.push(q[i + 1]! + 0.42, q[i]! + 0.52, q[i + 2]! - 0.04);
+              outward(t, (r) => {
+                for (let i = 0; i < q.length; i += 3)
+                  r.push(q[i + 1]! + 0.42, q[i]! + 0.52, q[i + 2]! - 0.04);
+              });
             },
             shiny,
           );

@@ -67,10 +67,37 @@ export function insideOut(parts: readonly Part[]): Map<Part, number> {
         }
       }
       const open = [...edges.values()].filter((v) => v % 2).length / edges.size;
-      if (open < 0.02 && volume < -1e-7 && volume < -area * 0.002) out.set(p, (out.get(p) ?? 0) + l.length);
+      if (open < 0.02 && volume < -1e-7 && volume < -area * 0.002 && !sheet(t, corner, l, -volume / area))
+        out.set(p, (out.get(p) ?? 0) + l.length);
     }
   }
   return out;
+}
+
+/** A leaf, a page, a cape: one sheet made twice, to be seen from both sides, so that it holds nothing. */
+function sheet(t: readonly number[], corner: Int32Array, l: readonly number[], thick: number): boolean {
+  const normal = (i: number) => {
+    const at = (k: number, a: number) => t[i * 9 + k * 3 + a]!;
+    const [u, w] = [0, 1, 2].reduce<[number[], number[]]>(
+      (s, a) => [
+        [...s[0], at(1, a) - at(0, a)],
+        [...s[1], at(2, a) - at(0, a)],
+      ],
+      [[], []],
+    );
+    return [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!];
+  };
+  const first = normal(l[0]!);
+  const sides = [new Set<number>(), new Set<number>()];
+  for (const i of l) {
+    const n = normal(i);
+    const side = sides[n[0]! * first[0]! + n[1]! * first[1]! + n[2]! * first[2]! > 0 ? 0 : 1]!;
+    for (const k of [0, 1, 2]) side.add(corner[i * 3 + k]!);
+  }
+  // (One that is much bent may have a corner or two on one side only.)
+  const both =
+    [...sides[0]!].filter((c) => sides[1]!.has(c)).length / Math.max(sides[0]!.size, sides[1]!.size);
+  return both === 1 || (both > 0.6 && thick < 0.004);
 }
 
 /** The most a tap on a toy changes: how far anything of it goes or how much of it comes and goes (m), and what lights. */
@@ -98,8 +125,9 @@ export function change(b: Built, toy: number): { moved: number; lit: number } {
   const turn = (m: Mat, p: readonly number[]) =>
     [0, 1, 2].map((r) => m[r]! * p[0]! + m[3 + r]! * p[1]! + m[6 + r]! * p[2]! + m[9 + r]!);
   const secs = Math.min(8, b.toys[toy]!.kind === 'once' ? b.toys[toy]!.secs : 4);
-  for (let k = 0; k < secs * 10; k++) {
-    for (let i = 0; i < 3; i++) for (const go of [still, tapped]) go.step(1 / 30);
+  // (Steps that no shiver of a tenth or a fifth of a second falls in with.)
+  for (let time = 0; time < secs; time += 0.053) {
+    for (const go of [still, tapped]) go.step(0.053);
     const at = [still, tapped].map((go) => {
       const out: { m: Mat; k: number }[] = [];
       moves(b.movers, go, now, (i, m, q) => (out[i] = { m, k: q * (1 - go.hush(b.movers[i]!.toy)) }));
@@ -120,31 +148,4 @@ export function change(b: Built, toy: number): { moved: number; lit: number } {
     });
   }
   return { moved, lit };
-}
-
-/** How wide a toy's box is for a finger, and how wide the largest of the lumps in it is, things a step apart being two. */
-export function spread(b: Built, toy: number): { all: number; lump: number } {
-  type Box = [number[], number[]];
-  const wide = ([lo, hi]: Box) => Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
-  const boxes: Box[] = [];
-  for (const p of b.parts) {
-    if (p.toy !== toy || p.far) continue;
-    for (let i = 0; i < p.t.length; i += 9) {
-      const [lo, hi] = [0, 1].map((s) =>
-        [0, 1, 2].map((a) => Math[s ? 'max' : 'min'](p.t[i + a]!, p.t[i + 3 + a]!, p.t[i + 6 + a]!)),
-      ) as Box;
-      const near = boxes.filter(([l, h]) =>
-        [0, 1, 2].every((a) => lo[a]! < h[a]! + 0.6 && hi[a]! > l[a]! - 0.6),
-      );
-      const one: Box = [
-        [0, 1, 2].map((a) => Math.min(lo[a]!, ...near.map((q) => q[0][a]!))),
-        [0, 1, 2].map((a) => Math.max(hi[a]!, ...near.map((q) => q[1][a]!))),
-      ];
-      for (const q of near) boxes.splice(boxes.indexOf(q), 1);
-      boxes.push(one);
-    }
-  }
-  if (!boxes.length) return { all: 0, lump: 0 };
-  const { min, max } = b.toys[toy]!.box;
-  return { all: wide([min, max]), lump: Math.max(...boxes.map(wide)) };
 }

@@ -776,7 +776,7 @@ export class RoomView {
         off * 4 + Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py) * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
       if (score < least) [least, best] = [score, what];
     };
-    room.toys.forEach((t, i) => offer({ toy: i }, t.box.min, t.box.max));
+    room.toys.forEach((t, i) => t.boxes.forEach((b) => offer({ toy: i }, b.min, b.max)));
     this.cast.forEach((p, i) => {
       if (p.key === 'you') return;
       const h = 1.5 * sizeOf(p.build.age);

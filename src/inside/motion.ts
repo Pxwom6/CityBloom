@@ -78,8 +78,9 @@ export interface Going {
   k: number;
   /** Seconds it has been on, all in all: a wheel goes on from where it stopped. */
   ran: number;
-  /** Seconds since it was last tapped on. */
+  /** Seconds since it was last tapped on; and since it was last tapped at all. */
   since: number;
+  tapped: number;
   until: number;
   touched: boolean;
 }
@@ -99,6 +100,7 @@ export class Goings {
       k: t.on ? 1 : 0,
       ran: 0,
       since: 0,
+      tapped: Infinity,
       until: Infinity,
       touched: false,
     }));
@@ -116,7 +118,7 @@ export class Goings {
       s.ran = 0;
       s.until = this.time + t.secs;
     } else s.on = !s.on;
-    s.since = 0;
+    s.since = s.tapped = 0;
     return s.on;
   }
 
@@ -129,6 +131,7 @@ export class Goings {
         s.until = Infinity;
       }
       s.k += ((s.on ? 1 : 0) - s.k) * (now ? 1 : 1 - Math.exp(-dt * 7));
+      s.tapped += dt;
       if (s.on) {
         s.ran += dt;
         s.since += dt;
@@ -230,6 +233,23 @@ export function moves(
         // (A little past its size and back, as anything that pops up.)
         own = grow(m.at, m.flat ? (k > 0.5 ? 1 : 0) : k * (1 + 0.5 * k * (1 - k)));
         break;
+      case 'hop': {
+        // (Up and down again, a lower one after it, flatter as it lands.)
+        const s = calm ? 9 : (go.toys[v.toy]?.tapped ?? 9);
+        const [up, flat] =
+          s < 0.3
+            ? [Math.sin((s / 0.3) * Math.PI), 0]
+            : s < 0.4
+              ? [0, Math.sin(((s - 0.3) / 0.1) * Math.PI)]
+              : s < 0.6
+                ? [Math.sin(((s - 0.4) / 0.2) * Math.PI) * 0.4, 0]
+                : [0, 0];
+        own = mul(
+          shift([0, m.up * up, 0]),
+          grow(m.at, 1 + flat * 0.05 - up * 0.02, 1 - flat * 0.09 + up * 0.05),
+        );
+        break;
+      }
       case 'wall': {
         const f = folds[m.wall] ?? 0;
         // (What hangs on it, or stands tall before it, sinks and is gone: flattened, it would be a mess.)

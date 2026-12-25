@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { RoomMaker, type Toy } from '../../src/inside/maker';
 import { Goings, moves, type Mat } from '../../src/inside/motion';
-import { ball, soft, type Tris } from '../../src/inside/shapes';
+import { lumps } from '../../src/inside/lumps';
+import { ball, lathe, outward, p, soft, type Tris } from '../../src/inside/shapes';
+import { insideOut } from '../../scripts/lib/roomLooks';
 
 /** What a tap sets going, and when: at once, a while later, only for a while, or the other way about. */
 
 const box = (t: Tris) => soft(t, -0.2, 0.2, 0, 0.4, -0.2, 0.2);
-type Told = Partial<Omit<Toy, 'box' | 'id'>>;
+type Told = Partial<Omit<Toy, 'box' | 'boxes' | 'id'>>;
 /** A room with one toy in it, and how what moves in it stands after so many seconds. */
 function room(o: Told, make: (m: RoomMaker) => void) {
   const m = new RoomMaker();
@@ -133,5 +135,83 @@ describe('where a finger finds a toy', () => {
       m.part('two', (t) => ball(t, -6, 0.2, 0, 0.1), { far: true });
     });
     expect(r.m.toys[0]!.box).toEqual({ min: [-0.2, 0, -0.2], max: [0.2, 0.4, 0.2] });
+  });
+
+  it('is each of the things it is made of, when they are far apart', () => {
+    const r = room({}, (m) => {
+      m.part('one', box);
+      m.part('two', (t) => ball(t, 4, 1.2, 0, 0.1));
+      m.part('two', (t) => ball(t, 4.4, 1.2, 0, 0.1));
+    });
+    const boxes = lumps(r.m.parts, 0, r.m.toys[0]!.box);
+    expect(boxes.map((b) => [b.min[0], b.max[0]].map((v) => Math.round(v * 10) / 10))).toEqual([
+      [-0.2, 0.2],
+      [3.9, 4.5],
+    ]);
+  });
+});
+
+describe('a toy that only makes a noise', () => {
+  const high = (r: ReturnType<typeof room>) => r.stand()[r.m.parts[0]!.mover]!.m[10]!;
+
+  it('jumps when it is tapped, whichever way, and is still again', () => {
+    const r = room({}, (m) => m.part('one', box));
+    r.run(1);
+    expect(high(r)).toBe(0);
+    for (const _ of ['on', 'off']) {
+      r.go.press(0);
+      r.run(0.14);
+      expect(high(r)).toBeGreaterThan(0.03);
+      r.run(1);
+      expect(high(r)).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('jumps too when all it does is shiver', () => {
+    const r = room({}, (m) =>
+      m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, 0], by: 0.02, every: 0.1 }, () => m.part('one', box)),
+    );
+    expect(r.m.movers.map((v) => v.m.k)).toEqual(['still', 'hop', 'swing']);
+    expect(r.m.movers[2]!.on).toBe(1);
+  });
+
+  it('and one with something to show is as it was made', () => {
+    const r = room({}, (m) =>
+      m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 1 }, () => m.part('one', box)),
+    );
+    expect(r.m.movers.map((v) => [v.m.k, v.on])).toEqual([
+      ['still', -1],
+      ['spin', -1],
+    ]);
+    expect(r.m.parts[0]!.mover).toBe(1);
+    expect(room({}, (m) => m.part('one', box, { glow: 1 })).m.movers.map((v) => v.m.k)).toEqual([
+      'still',
+      'still',
+    ]);
+  });
+});
+
+describe('shapes', () => {
+  const wrong = (make: (t: Tris) => void) => {
+    const m = new RoomMaker();
+    m.piece = 0;
+    m.part('one', make);
+    return [...insideOut(m.parts).values()].reduce((a, b) => a + b, 0);
+  };
+  const mirrored = (t: Tris) => {
+    const q: Tris = [];
+    ball(q, 0, 0, 0, 0.2);
+    for (let i = 0; i < q.length; i += 3) t.push(-q[i]!, q[i + 1]!, q[i + 2]!);
+  };
+
+  it('wound inside out are found', () => {
+    expect(wrong((t) => ball(t, 0, 0, 0, 0.2))).toBe(0);
+    expect(wrong(mirrored)).toBeGreaterThan(20);
+    expect(wrong((t) => outward(t, mirrored))).toBe(0);
+  });
+
+  it('turned on a lathe have their outside out, whichever way they were told', () => {
+    const cup = [p(0, 0), p(0.2, 0), p(0.2, 0.3), p(0, 0.3)];
+    for (const line of [cup, [...cup].reverse()]) expect(wrong((t) => lathe(t, line, 8))).toBe(0);
   });
 });

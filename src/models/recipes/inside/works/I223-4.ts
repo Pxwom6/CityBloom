@@ -2,6 +2,7 @@ import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { speck } from '../../../../inside/shell';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -385,8 +386,10 @@ export const floating = piece({
                 (t) => {
                   const q: Tris = [];
                   hoop(q, 0, 0, 0, 0.21, 0.04, 16, 5);
-                  for (let i = 0; i < q.length; i += 3)
-                    t.push(q[i]!, 0.09 + q[i + 2]! * 0.95, -0.12 + q[i + 1]!);
+                  outward(t, (r) => {
+                    for (let i = 0; i < q.length; i += 3)
+                      r.push(q[i]!, 0.09 + q[i + 2]! * 0.95, -0.12 + q[i + 1]!);
+                  });
                   soft(t, -0.17, 0.17, 0.12, 0.34, 0.0, 0.32, 0.05);
                 },
                 satin,

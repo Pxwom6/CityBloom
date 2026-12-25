@@ -1,6 +1,7 @@
 import { count, piece, size, yes } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -547,15 +548,17 @@ export const beaver = piece({
           const along =
             (list: readonly (readonly [number, number])[]) =>
             (t: Tris): void =>
-              warp(
-                t,
-                (q) =>
-                  lathe(
-                    q,
-                    list.map(([r, x]) => p(r, x)),
-                    14,
-                  ),
-                (x, y, z) => v(y, 0.62 + x, -0.35 + z),
+              outward(t, (r) =>
+                warp(
+                  r,
+                  (q) =>
+                    lathe(
+                      q,
+                      list.map(([a, x]) => p(a, x)),
+                      14,
+                    ),
+                  (x, y, z) => v(y, 0.62 + x, -0.35 + z),
+                ),
               );
           m.part(
             'chestnut',

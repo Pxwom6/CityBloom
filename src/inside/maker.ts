@@ -27,6 +27,8 @@ export type Motion =
   | { k: 'show'; at: V3; flat?: boolean }
   /** A wall, which folds down to its foot; or what hangs on it (`hung`: over which spot), which goes with it. */
   | { k: 'wall'; wall: number; hung?: [number, number] }
+  /** Tapped, it jumps, and lands on its foot at `at`: what every toy does that has nothing else to show. */
+  | { k: 'hop'; at: V3; up: number }
   /** Stands as it is: only what glows in it changes. */
   | { k: 'still' };
 
@@ -88,6 +90,11 @@ export interface Lamp {
 }
 
 /** What a tap on something does. */
+export interface Box {
+  min: V3;
+  max: V3;
+}
+
 export interface Toy {
   id: string;
   /** What it is, in the words a finger's tap is answered with ("the kettle"). */
@@ -99,8 +106,9 @@ export interface Toy {
   sound: RoomSound;
   /** What is said when it is tapped, one of these in turn. */
   says: string[];
-  /** Its box, for a finger to find. */
-  box: { min: V3; max: V3 };
+  /** Its box, for a finger to find; and, once the room is made, the box of each thing of it that stands by itself. */
+  box: Box;
+  boxes: Box[];
   /** On only when it is dark, unless somebody has touched it. */
   dusk?: boolean;
   /** Goes when somebody steps on it, as well as when it is tapped: a piano's key in the floor. */
@@ -193,6 +201,21 @@ export interface Where {
   tip?: number;
   flip?: boolean;
   scale?: number;
+}
+
+/** The least (m) that something must move for it to be noticed. */
+const SEEN = 0.045;
+/** How large what is made of these triangles is, along its longest side. */
+function sizeOf(t: Tris): number {
+  const [lo, hi] = [
+    [Infinity, Infinity, Infinity],
+    [-Infinity, -Infinity, -Infinity],
+  ];
+  for (let i = 0; i < t.length; i++) {
+    lo[i % 3] = Math.min(lo[i % 3]!, t[i]!);
+    hi[i % 3] = Math.max(hi[i % 3]!, t[i]!);
+  }
+  return Math.max(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
 }
 
 export class RoomMaker {
@@ -292,7 +315,7 @@ export class RoomMaker {
     let mover = this.mover;
     // What glows while a toy is on needs a mover of its toy's, to be told by.
     const of = this.movers[mover]!;
-    if (o.glow && this.toyNow >= 0 && (of.toy !== this.toyNow || of.cue !== this.cueNow))
+    if (o.glow && this.toyNow >= 0 && (of.toy !== this.toyNow || of.cue !== this.cueNow || of.m.k === 'hop'))
       mover = this.addMover({ k: 'still' }, false);
     this.parts.push({
       c,
@@ -335,7 +358,10 @@ export class RoomMaker {
   }
 
   /** What is made inside answers a tap. */
-  toy(o: Partial<Omit<Toy, 'box' | 'id'>> & { name: string; says?: string[] }, make: () => void): void {
+  toy(
+    o: Partial<Omit<Toy, 'box' | 'boxes' | 'id'>> & { name: string; says?: string[] },
+    make: () => void,
+  ): void {
     const before = [this.toyNow, this.cueNow] as const;
     this.toys.push({
       id: `${this.piece}.${this.toys.length}`,
@@ -346,16 +372,50 @@ export class RoomMaker {
       sound: o.sound ?? 'tap',
       says: o.says ?? [],
       box: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] },
+      boxes: [],
       ...(o.dusk ? { dusk: true } : {}),
       ...(o.tread ? { tread: true } : {}),
       ...(o.note ? { note: o.note } : {}),
       ...(o.then ? { then: o.then } : {}),
       ...(o.hush ? { hush: o.hush } : {}),
     });
-    this.toyNow = this.toys.length - 1;
+    const mine = (this.toyNow = this.toys.length - 1);
     this.cueNow = undefined;
+    const [mover, lamp, part] = [this.mover, this.lamps.length, this.parts.length];
+    const hop = (this.mover = this.addMover({ k: 'hop', at: [0, 0, 0], up: 0.05 }, true));
     make();
+    this.mover = mover;
     [this.toyNow, this.cueNow] = before;
+    const { min, max } = this.toys[mine]!.box;
+    // (A shiver of a centimetre is no answer to a finger on a phone.)
+    const reach = this.parts
+      .slice(part)
+      .reduce((s, p) => (p.toy === mine && p.mover > hop ? Math.max(s, sizeOf(p.t)) : s), 0);
+    const seen = (m: Motion) => {
+      const way = 'way' in m && m.way ? Math.abs(m.way[0]) + Math.abs(m.way[1]) + Math.abs(m.way[2]) : 0;
+      if (m.k === 'swing' || (m.k === 'open' && m.axis)) return Math.abs(m.by ?? 1.5) * reach * 0.6 >= SEEN;
+      if (m.k === 'bob' || m.k === 'open') return way >= SEEN;
+      if (m.k === 'flicker') return m.rise ? reach >= SEEN * 2 : m.by * reach >= SEEN || m.by >= 0.3;
+      return m.k !== 'still';
+    };
+    const shows = (m: Mover) =>
+      m.toy === mine && (m.waits || m.m.k === 'open' || m.cue !== undefined) && seen(m.m);
+    if (
+      min[0] < Infinity &&
+      !this.movers.slice(hop + 1).some(shows) &&
+      !this.lamps.slice(lamp).some((l) => l.toy === mine) &&
+      !this.parts.slice(part).some((p) => p.toy === mine && p.glow >= 0.3)
+    ) {
+      const at: V3 = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
+      this.movers[hop]!.m = { k: 'hop', at, up: Math.min(0.09, 0.04 + (max[1] - min[1]) * 0.05) };
+      return;
+    }
+    // (It has something of its own to show: as if there had never been a hop.)
+    this.movers.splice(hop, 1);
+    const less = (i: number) => (i === hop ? mover : i > hop ? i - 1 : i);
+    for (const m of this.movers.slice(hop))
+      if (m.on >= hop) m.on = m.on === hop && mover === 0 ? -1 : less(m.on);
+    for (const p of this.parts.slice(part)) p.mover = less(p.mover);
   }
 
   /**

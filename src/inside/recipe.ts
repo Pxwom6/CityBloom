@@ -1,6 +1,7 @@
 import { readSettings, type Setting } from '../models/kit/recipe';
 import type { Piece } from '../models/kit/piece';
 import { isHue, isPot, POTS, USUAL_PAINT, type Dye, type Paint } from './colours';
+import { lumps } from './lumps';
 import { FURNITURE } from './pieces';
 import type { InPiece } from './furniture';
 import {
@@ -393,6 +394,7 @@ export function buildRoom(r: RoomRecipe, o: BuildOptions = {}): Built {
   // (The walls' outside is no pot of the room's: it is the building's.)
   for (const p of m.parts)
     if (p.c.startsWith('outside')) p.c = p.c.replace('outside', o.outside ?? paint.wall);
+  m.toys.forEach((t, i) => (t.boxes = lumps(m.parts, i, t.box)));
   return {
     id: r.id,
     name: r.name,

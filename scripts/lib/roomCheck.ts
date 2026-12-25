@@ -9,7 +9,7 @@ import { dress } from '../../src/inside/dress';
 import { openSite } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
 import { onWall, wallAt } from '../../src/inside/plan';
-import { change, insideOut, spread } from './roomLooks';
+import { change, insideOut } from './roomLooks';
 
 /**
  * Is a room fit to be opened? What a test asks of every one of them, and `roomcheck.ts` tells whoever is making one:
@@ -85,13 +85,8 @@ export function checkRoom(id: string, own: unknown): RoomReport {
         say(`${name(p.of)}: ${n} triangles in ${p.c} are inside out, and you see through them`);
       b.toys.forEach((t, i) => {
         const { moved, lit } = change(b, i);
-        if (moved < 0.03 && lit < 0.15) say(`${t.name}: nothing to be seen happens when it is tapped`);
+        if (moved < 0.025 && lit < 0.2) say(`${t.name}: nothing to be seen happens when it is tapped`);
         if (!Number.isFinite(t.box.min[0])) return void say(`${t.name} has nowhere for a finger`);
-        const { all, lump } = spread(b, i);
-        if (all > 2.6 && all > lump * 1.7)
-          say(
-            `${t.name} takes every tap in ${all.toFixed(1)} m, though it is ${lump.toFixed(1)} m wide: what is far off goes in m.far()`,
-          );
       });
       for (const c of s.cast)
         if (Math.hypot(c.at[0] - g.start.x, c.at[2] - g.start.z) < 0.55)

@@ -1,6 +1,7 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -377,10 +378,12 @@ export const unicycle = piece({
               m.part(
                 'ink',
                 (t) =>
-                  warp(
-                    t,
-                    (q) => hoop(q, 0, 0, 0, W, 0.045, 22, 6),
-                    (x, y, z) => v(y, W + 0.03 + x, z),
+                  outward(t, (r) =>
+                    warp(
+                      r,
+                      (q) => hoop(q, 0, 0, 0, W, 0.045, 22, 6),
+                      (x, y, z) => v(y, W + 0.03 + x, z),
+                    ),
                   ),
                 satin,
               );

@@ -90,6 +90,10 @@ export function streetTests(game: Game) {
     follow(car: { back: number; up: number; side?: number }): void {
       if (game.street) game.street.view.car = car;
     },
+    /** A long one leaps over what is before it, as it does by itself once it has waited behind it long enough. */
+    leap(): void {
+      game.street?.car?.body.giveUp();
+    },
     /** `n` of the garage's stand along the lanes round the player, `level` near or far (0: none), for a measurement. */
     crowd(
       n: number,

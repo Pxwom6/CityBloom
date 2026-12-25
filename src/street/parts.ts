@@ -48,6 +48,8 @@ export interface StreetHost {
   readonly place: CityPlace;
   /** The car they are in; null on foot. */
   readonly car: OwnCar | null;
+  /** That car is in the air just now, on its way over something or round: nothing to offer until it is down. */
+  readonly aloft: boolean;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */

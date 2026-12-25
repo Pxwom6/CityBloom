@@ -364,6 +364,11 @@ export class Street implements StreetHost {
     this.on('hop');
   }
 
+  /** A long one is in the air just now, over or round. */
+  get aloft(): boolean {
+    return this.twirl !== null;
+  }
+
   /** Up, once round, and down on the other side of the road; or over what held it. */
   private twirling(car: OwnCar, dt: number): void {
     const { from, to, over } = this.twirl!;

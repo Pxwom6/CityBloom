@@ -166,7 +166,7 @@ void main() {
   // (A pale floor in full sun keeps its colour.)
   colour /= 1.0 + max(0.0, max(colour.r, max(colour.g, colour.b)) - 0.45) * 0.55;
   colour += vCol.rgb * vGlow * 1.35;
-  if (uBall.w > 0.0) colour += spots(vAt, n) * (0.25 + 0.6 * vCol.rgb) * uBall.w;
+  if (uBall.w > 0.0) colour += spots(vAt, n) * (0.3 + 0.8 * vCol.rgb) * uBall.w;
   float alpha = 1.0;
   if (uClear > 0.5) {
     alpha = clamp(0.2 + edge * 0.6 + dot(spec, vec3(0.33)) * shine + vGlow * 0.5, 0.0, 0.92);

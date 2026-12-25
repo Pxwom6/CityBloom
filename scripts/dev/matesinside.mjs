@@ -1,6 +1,6 @@
 // Friends in one room of a shared city (docs/plans/mates-inside.md): pictures of every page, and what each knows.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8990 npx vite build --mode test --outDir dist-mates-inside
-//   node scripts/dev/matesinside.mjs <out> [--n 2] [--hours 13,21] [--only room,sit,dance,street,panel] [--def C121,R0]
+//   node scripts/dev/matesinside.mjs <out> [--n 2] [--hour 13] [--only room,sit,dance,street,panel] [--def C121,R0]
 //   [--device phone|laptop|upright] [--dist dist-mates-inside] [--port 4490] [--relay 8990] [--city Saves/Ashton.citybloom]
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -13,7 +13,8 @@ const flag = (name, d) => {
   return i > 0 ? process.argv[i + 1] : d;
 };
 const N = Number(flag('n', '2'));
-const hours = flag('hours', '13').split(',').map(Number);
+// (Before anybody else is in it: a shared city's clock is the room's.)
+const hour = Number(flag('hour', '13'));
 const only = flag('only', 'room').split(',');
 const defs = flag('def', 'C').split(',');
 const device = flag('device', 'phone');
@@ -92,7 +93,7 @@ const shot = async (p, name) => {
   await p.screenshot({ path: `${out}/${name}.png` });
   console.log(`${name}.png`);
 };
-const hour = (p, h) =>
+const untilHour = (p, h) =>
   p.evaluate(async (h) => {
     const g = window.__game;
     const now = ((await g.getState()).tick + 7 * 60) % 1440;
@@ -148,7 +149,7 @@ try {
   await ada.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 180_000,
   });
-  await hour(ada, hours[0]);
+  await untilHour(ada, hour);
   await ada.keyboard.press('Escape');
   await ada.getByTestId('pause-invite').click();
   await playing(ada);
@@ -164,64 +165,93 @@ try {
       await p.keyboard.press('Escape');
     if (PEOPLE[k][2]) await p.evaluate((l) => window.__game.street.look(l), PEOPLE[k][2]);
   }
-  for (const [h, hourNow] of hours.entries()) {
-    if (h) await hour(ada, hourNow);
-    for (const def of defs) {
-      const on = await ada.evaluate((def) => {
-        const g = window.__game;
-        const b = g.getBuildings().find((b) => b.def.startsWith(def) && b.state === 1);
-        return b ? { building: b.id } : null;
-      }, def);
-      if (!on) {
-        console.log(`no ${def} in this city`);
-        continue;
-      }
-      const tag = `${def}-${hourNow}`;
-      await inside(ada, on);
-      console.log(tag, (await room(ada)).design, (await room(ada)).name);
-      for (const p of pages.slice(1)) await inside(p, on);
-      await pages.at(-1).waitForTimeout(1500);
-      await spread(pages);
-      for (const [k, p] of pages.entries()) await told(p, PEOPLE[k][0]);
-      if (only.includes('room')) {
-        await pages[1].getByTestId('inside-wave').click();
-        await ada.waitForTimeout(350);
-        await Promise.all(pages.map((p, k) => shot(p, `${tag}-room-${PEOPLE[k][0]}`)));
-      }
-      if (only.includes('sit')) {
-        for (const p of pages) {
-          const seat = (await room(p)).seats.find((s) => !s.taken && s.x > 60 && s.x < width - 60);
-          if (seat) await p.mouse.click(seat.x, seat.y);
-          await p.waitForTimeout(500);
-        }
-        await ada.waitForTimeout(3000);
-        await Promise.all(pages.map((p, k) => shot(p, `${tag}-sit-${PEOPLE[k][0]}`)));
-      }
-      if (only.includes('dance')) {
-        await spread(pages);
-        for (const p of pages) await p.getByTestId('inside-dance').click();
-        await ada.waitForTimeout(2500);
-        await Promise.all(pages.map((p, k) => shot(p, `${tag}-dance-${PEOPLE[k][0]}`)));
-      }
-      if (only.includes('panel')) {
-        await ada.getByTestId('inside-mates').click();
-        await ada.waitForTimeout(400);
-        await shot(ada, `${tag}-panel`);
-        await ada.getByTestId('inside-emote-4').click();
-        await pages[1].waitForTimeout(500);
-        await shot(pages[1], `${tag}-emote`);
-        await shot(ada, `${tag}-emote-own`);
-      }
-      if (only.includes('leave')) {
-        await pages[1].evaluate(() => window.__game.comeOut());
-        for (let k = 0; k < 4; k++) {
-          await ada.waitForTimeout(180);
-          await shot(ada, `${tag}-leave-${k}`);
-        }
-      }
-      for (const p of pages) await p.evaluate(() => window.__game.comeOut());
-      await ada.waitForTimeout(900);
+  for (const def of defs) {
+    const on = await ada.evaluate((def) => {
+      const g = window.__game;
+      const b = g.getBuildings().find((b) => b.def.startsWith(def) && b.state === 1);
+      return b ? { building: b.id } : null;
+    }, def);
+    if (!on) {
+      console.log(`no ${def} in this city`);
+      continue;
     }
+    const tag = `${def}-${hour}`;
+    if (only.includes('street')) {
+      // Out before the door, with friends behind it: their names over it, the list, a call, and in after them.
+      for (const p of pages.slice(1)) await inside(p, on);
+      await ada.evaluate((id) => {
+        const g = window.__game;
+        const b = g.getBuildings().find((b) => b.id === id);
+        g.street.goDown({ x: b.x, z: b.z });
+      }, on.building);
+      await ada.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 90_000 });
+      await ada.evaluate((id) => {
+        const { street } = window.__game;
+        const d = street.doors(60, 5).find((d) => d.id === id);
+        if (d) street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1);
+      }, on.building);
+      await ada.waitForTimeout(1500);
+      await shot(ada, `${tag}-street-door`);
+      await ada.getByTestId('mates-chip').click();
+      await ada.waitForTimeout(500);
+      await shot(ada, `${tag}-street-list`);
+      await ada.getByTestId('mates-chip').click();
+      await pages[1].getByTestId('inside-mates').click();
+      await shot(pages[1], `${tag}-street-call`);
+      await pages[1].getByTestId('inside-call').click();
+      await ada.getByTestId('mates-called').waitFor();
+      await ada.waitForTimeout(400);
+      await shot(ada, `${tag}-street-called`);
+      await ada.getByTestId('mates-call-go').click();
+      await ada.waitForFunction(() => (window.__game.getInside()?.view.frames ?? 0) > 20, null, {
+        timeout: 60_000,
+      });
+      await shot(ada, `${tag}-street-in`);
+    }
+    if (!only.includes('street')) await inside(ada, on);
+    console.log(tag, (await room(ada)).design, (await room(ada)).name);
+    if (!only.includes('street')) for (const p of pages.slice(1)) await inside(p, on);
+    await pages.at(-1).waitForTimeout(1500);
+    await spread(pages);
+    for (const [k, p] of pages.entries()) await told(p, PEOPLE[k][0]);
+    if (only.includes('room')) {
+      await pages[1].getByTestId('inside-wave').click();
+      await ada.waitForTimeout(350);
+      await Promise.all(pages.map((p, k) => shot(p, `${tag}-room-${PEOPLE[k][0]}`)));
+    }
+    if (only.includes('sit')) {
+      for (const p of pages) {
+        const seat = (await room(p)).seats.find((s) => !s.taken && s.x > 60 && s.x < width - 60);
+        if (seat) await p.mouse.click(seat.x, seat.y);
+        await p.waitForTimeout(500);
+      }
+      await ada.waitForTimeout(3000);
+      await Promise.all(pages.map((p, k) => shot(p, `${tag}-sit-${PEOPLE[k][0]}`)));
+    }
+    if (only.includes('dance')) {
+      await spread(pages);
+      for (const p of pages) await p.getByTestId('inside-dance').click();
+      await ada.waitForTimeout(2500);
+      await Promise.all(pages.map((p, k) => shot(p, `${tag}-dance-${PEOPLE[k][0]}`)));
+    }
+    if (only.includes('panel')) {
+      await ada.getByTestId('inside-mates').click();
+      await ada.waitForTimeout(400);
+      await shot(ada, `${tag}-panel`);
+      await ada.getByTestId('inside-emote-4').click();
+      await pages[1].waitForTimeout(500);
+      await shot(pages[1], `${tag}-emote`);
+      await shot(ada, `${tag}-emote-own`);
+    }
+    if (only.includes('leave')) {
+      await pages[1].evaluate(() => window.__game.comeOut());
+      for (let k = 0; k < 4; k++) {
+        await ada.waitForTimeout(180);
+        await shot(ada, `${tag}-leave-${k}`);
+      }
+    }
+    for (const p of pages) await p.evaluate(() => window.__game.comeOut());
+    await ada.waitForTimeout(900);
   }
 } finally {
   await browser.close();

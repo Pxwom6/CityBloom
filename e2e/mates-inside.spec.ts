@@ -225,7 +225,7 @@ test('two friends meet in a room, play with its toys, dance, and one leaves', as
   await pocket(true);
   await expect.poll(async () => (await mate(ada))!.state).toBe('away');
   await expect.poll(async () => (await mate(ada))!.seen).toBe(0);
-  await expect(ada.locator('.ins-mate')).toBeHidden();
+  await expect(ada.locator('.ins-mate')).toHaveCSS('opacity', '0');
   await pocket(false);
   await expect.poll(async () => (await mate(ada))!.state).toBe('in');
   await expect.poll(async () => (await mate(ada))!.seen).toBe(1);

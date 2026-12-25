@@ -29,14 +29,17 @@ export function thinned(path: Vec2[]): Vec2[] {
  * drag went on being painted half a minute after the hand had stopped, and all else the player did waited behind it.
  */
 export const ROOM_GAP_MS = 200;
+/** What a drag may send ahead of that (ms), so that a short one shows as it is drawn, as it does alone. */
+export const ROOM_AHEAD_MS = 1000;
 
 /**
- * A drag's points on their way to the city. Alone each step goes as it is drawn; in a shared city the steps are gathered
- * and go a few times a second, many to a command.
+ * A drag's points on their way to the city. Alone each step goes as it is drawn; in a shared city so do the first, and
+ * then they are gathered and go a few times a second, many to a command.
  */
 export class DragPath {
   /** Not sent yet, from the last point that was (so that the next line starts there). */
   private points: Vec2[] = [];
+  /** When all that was sent has had its time. */
   private due = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -56,7 +59,7 @@ export class DragPath {
   /** On to here, in a line from the last point. */
   to(at: Vec2): void {
     this.points.push(at);
-    const wait = this.shared() ? this.due - performance.now() : 0;
+    const wait = this.shared() ? this.due - performance.now() - ROOM_AHEAD_MS : 0;
     if (wait <= 0 || this.points.length >= STROKE_MOST) this.go();
     else this.timer ??= setTimeout(() => this.go(), wait);
   }
@@ -83,6 +86,6 @@ export class DragPath {
     this.timer = null;
     const line = this.points;
     this.points = line.slice(-1);
-    this.due = performance.now() + this.send(line) * ROOM_GAP_MS;
+    this.due = Math.max(this.due, performance.now()) + this.send(line) * ROOM_GAP_MS;
   }
 }

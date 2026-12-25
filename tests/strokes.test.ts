@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkCommand } from '../src/sim/commandCheck';
 import type { Vec2 } from '../src/sim/geom';
-import { DragPath, ROOM_GAP_MS, STROKE_MOST } from '../src/tools/strokes';
+import { DragPath, ROOM_AHEAD_MS, ROOM_GAP_MS, STROKE_MOST } from '../src/tools/strokes';
 
 /** A page just opened. */
 const page = async () => {
@@ -61,22 +61,26 @@ describe('a drag on its way to the city', () => {
   it('is gathered in a shared city, and joined up: nothing is left out and nothing sent after its end', () => {
     const { path, sent } = rig(true, 2);
     path.start(at(0));
-    path.to(at(1));
-    path.to(at(2));
-    expect(sent).toEqual([[0]]);
-    // (Two commands went: twice the wait.)
-    vi.advanceTimersByTime(ROOM_GAP_MS + 1);
-    expect(sent).toHaveLength(1);
-    vi.advanceTimersByTime(ROOM_GAP_MS);
-    expect(sent).toEqual([[0], [0, 1, 2]]);
-    path.to(at(3));
+    // As it is drawn at first.
+    const first = ROOM_AHEAD_MS / ROOM_GAP_MS / 2;
+    let x = 0;
+    while (sent.length <= first) path.to(at(++x));
+    const n = sent.length;
+    expect(sent.at(-1)).toEqual([x - 1, x]);
+    path.to(at(x + 1));
+    path.to(at(x + 2));
+    expect(sent).toHaveLength(n);
+    // (Two commands went each time: twice the wait.)
+    vi.advanceTimersByTime(2 * ROOM_GAP_MS + 1);
+    expect(sent.slice(n)).toEqual([[x, x + 1, x + 2]]);
+    path.to(at(x + 3));
     path.end();
-    expect(sent.at(-1)).toEqual([2, 3]);
-    vi.advanceTimersByTime(10 * ROOM_GAP_MS);
-    expect(sent).toHaveLength(3);
+    expect(sent.at(-1)).toEqual([x + 2, x + 3]);
+    vi.advanceTimersByTime(20 * ROOM_GAP_MS);
+    expect(sent).toHaveLength(n + 2);
     // The next stroke has nothing to do with the last.
-    path.start(at(50));
-    expect(sent.at(-1)).toEqual([50]);
+    path.start(at(500));
+    expect(sent.at(-1)).toEqual([500]);
   });
 
   it('never has more points than a room takes', () => {

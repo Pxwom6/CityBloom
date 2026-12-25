@@ -17,6 +17,7 @@ import { windAngle } from '../sim/systems/pollution';
 import { beachCrowd, shoreCrowd } from '../sim/systems/waterLeisure';
 import type { CivicData } from '../sim/protocol';
 import { hourOfDay } from '../sim/time';
+import { pointRectDistance, type ORect } from '../sim/geom';
 import {
   FERRY_HALF,
   angler,
@@ -383,6 +384,34 @@ export class WaterLifeRenderer {
     return site;
   }
 
+  /**
+   * What else stands in the water near a marina, as far out as it goes (a fishing pier's deck, a ferry pier's stage
+   * and the boat at it), and whether it is a marina facing this one. On a river the jetties of one ran on through the
+   * pier on the other bank, with a boat moored in its shelter, or joined the jetties of another there.
+   */
+  private offShore(c: CivicData): { lot: ORect; facing: boolean }[] {
+    const own = this.place(c).out;
+    const found: { lot: ORect; facing: boolean }[] = [];
+    for (const o of this.world.civics.values()) {
+      const def = CIVIC.get(o.def);
+      if (o.id === c.id || !def || !(def.waterfront || def.bank || def.seaport)) continue;
+      if (Math.hypot(o.x - c.x, o.z - c.z) > 100 + def.w / 2 + def.d / 2) continue;
+      const { out } = this.place(o);
+      const more = def.leisure?.kind === 'fishingpier' ? 12 : def.ferry ? 16 : 0;
+      found.push({
+        lot: {
+          x: o.x + (Math.cos(out) * more) / 2,
+          z: o.z - (Math.sin(out) * more) / 2,
+          hw: def.w / 2,
+          hd: (def.d + more) / 2,
+          angle: o.angle,
+        },
+        facing: def.leisure?.kind === 'marina' && Math.cos(out - own) < 0,
+      });
+    }
+    return found;
+  }
+
   private marinaSite(c: CivicData): ShoreSite {
     const site = WaterLifeRenderer.empty();
     const w = this.world;
@@ -393,12 +422,17 @@ export class WaterLifeRenderer {
       const p = at(x, z);
       return w.ground.h(p.x, p.z);
     };
+    const others = this.offShore(c);
+    // Room for a jetty there: clear of what else stands in the water, and no nearer a marina opposite than its own.
+    const free = (x: number, z: number) =>
+      others.every((o) => pointRectDistance(at(x, z), o.lot) > (o.facing ? z - D / 2 + 4 : 6));
     let n = 0;
     for (const x of [-13.4, 13.4]) {
       // The finger begins where there is water under it, at the end of a gangway.
       let from = edge + 5;
       while (from < edge + 34 && h(x, from) > -0.7) from += 1;
-      const long = D / 2 + 34 - from;
+      let long = 0;
+      while (long < D / 2 + 34 - from && free(x, from + long + 1)) long += 1;
       if (long < 6) continue;
       const root = at(x, edge - 0.2);
       site.gangways.push(...this.slope(root, c.y + 0.06, out, from - edge + 0.4, 0.52));
@@ -409,6 +443,7 @@ export class WaterLifeRenderer {
           const off = s * (1.1 + 4.6);
           if (h(x + off, z) > -0.7 || h(x + off * 1.7, z) > -0.5) continue;
           const p = at(x + off, z);
+          if (others.some((o) => pointRectDistance(p, o.lot) < 4.6)) continue;
           // Bow to the finger.
           const sail = hash(c.id, n + 300) < 0.62;
           site.moorings.push({

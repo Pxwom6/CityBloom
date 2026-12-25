@@ -197,6 +197,28 @@ describe('a power deal between two friends’ cities', () => {
     expect(offersTo(said, 9).buy.power).toBeLessThan(need * 0.3);
   });
 
+  it('signed by a friend who went away brings, and costs, no more than the city needs', async () => {
+    const [ada, sam] = (await region(['Ada'], ['Sam', (s) => bulldoze(s, 'coal')])) as [City, City];
+    const need = sign(ada, sam, 'power', 'sell');
+    await reports(ada);
+    await hour(ada);
+    await hour(sam);
+    await ada.link.leave();
+    await flush();
+    // Nobody but Ada can end it, and while Sam is short it is still welcome.
+    await hour(sam);
+    expect(deal(sam, ada, 'power', 'buy')!.delivered).toBe(need);
+    put(sam.sim, 'coal');
+    for (let h = 0; h < 2; h++) await hour(sam);
+    expect(deal(sam, ada, 'power', 'buy')).toMatchObject({ delivered: 0, remote: true });
+    expect(regionRates(sam.sim).imports).toBe(0);
+    expect(dark(sam)).toBeLessThan(5);
+    // Short again, he has it again.
+    bulldoze(sam.sim, 'coal');
+    for (let h = 0; h < 2; h++) await hour(sam);
+    expect(deal(sam, ada, 'power', 'buy')!.delivered).toBe(need);
+  });
+
   it('shares out what there is between two friends who both signed for all of it', async () => {
     const [ada, sam, kit] = (await region(['Ada'], ['Sam'], ['Kit'])) as [City, City, City];
     const all = sign(sam, ada, 'power', 'buy');

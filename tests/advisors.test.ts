@@ -1,4 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodeSave } from '../src/sim/saveBytes';
+import { Sim } from '../src/sim/sim';
+import { emptyGround } from '../src/sim/systems/growth';
+import { happinessFactors } from '../src/sim/systems/happiness';
+import { zonedDef } from '../src/data/buildings';
+import { ZONE_C, ZONE_I, ZONE_R, type ZoneCode } from '../src/data/zones';
 import { advise, type Advice } from '../src/sim/systems/advisors';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { thoughts } from '../src/sim/systems/thoughts';
@@ -412,7 +419,7 @@ describe('an abandoned building says why it stands empty', () => {
     expect(worst.value).toBeLessThan(-0.1);
     // What the inspector makes of it: the reason, what would help, and how long the shell stands.
     const now = whyEmpty(d, sim.stats().utilities);
-    expect(now.returning).toBe(false);
+    expect(now.better).toBeNull();
     expect(now.why[0]!.label).toBe('No power');
     expect(now.open[0]!.label).toBe('No power');
     expect(now.ruin).toMatch(/^Left empty it falls into ruin in about 4 months, /);
@@ -425,5 +432,98 @@ describe('an abandoned building says why it stands empty', () => {
     const hash = sim.hash();
     sim.buildingDetails(home!.id);
     expect(sim.hash()).toBe(hash);
+  });
+});
+
+describe('the city wants more homes', () => {
+  const wants = (sim: Sim) => advise(sim).find((a) => a.title === 'The city wants more homes')!;
+
+  it('says why the ground already zoned stays empty, where nothing fits on it', () => {
+    // (The playtest city stood at 1,331 residents for years, short of homes, with homes zoned all over town.)
+    const sim = Sim.fromSave(decodeSave(readFileSync('Saves/Ashton.citybloom')));
+    expect(sim.state.demand.R).toBeGreaterThan(0.5);
+    const ground = emptyGround(sim, ZONE_R);
+    expect(ground.lots).toBe(0);
+    expect(ground.useless).toBeGreaterThan(20);
+    const a = wants(sim);
+    expect(a.text).toBe(
+      `Zone more residential land along roads with access to the highway. Nothing can be built on ${ground.useless} of the empty roadside squares already zoned: the smallest home needs one square by the road and one behind it, both zoned for homes and not too steep.`,
+    );
+    expect(a.at).toEqual(ground.at);
+    // (What it says of the smallest home and works is what they are; a shop takes any square.)
+    const lot = (zone: ZoneCode) => [zonedDef(zone, 0, 0, 1).w, zonedDef(zone, 0, 0, 1).d];
+    expect([lot(ZONE_R), lot(ZONE_C), lot(ZONE_I)]).toEqual([
+      [1, 2],
+      [1, 1],
+      [2, 2],
+    ]);
+  });
+
+  it('and only asks for more where all of it can be built on', () => {
+    const sim = newSim();
+    buildTown(sim);
+    sim.state.demand.R = 1;
+    const ground = emptyGround(sim, ZONE_R);
+    expect(ground.lots).toBeGreaterThan(50);
+    expect(wants(sim).text).toBe('Zone more residential land along roads with access to the highway.');
+  });
+});
+
+describe('fires and engines', () => {
+  it('says which fires an engine is coming to, and which have to wait', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2 + 200);
+    const homes = [...sim.state.buildings.values()].filter(
+      (b) => b.zone === ZONE_R && b.state === BState.Active && b.covFire > 0,
+    );
+    const light = (b: Building) =>
+      expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: b.id }).ok).toBe(true);
+    const fires = () => advise(sim).find((a) => /burning$/.test(a.title))!;
+    light(homes[0]!);
+    expect(fires().text).toBe('Engines are on their way.');
+    expect(sim.buildingDetails(homes[0]!.id)!.engine).toBe(true);
+    // More fires than the one station has engines.
+    for (let k = 1; k < 10; k++) light(homes[k * 5]!);
+    const sent = new Set(
+      [...sim.state.vehicles.values()].filter((v) => v.kind === 'fire').map((v) => v.target),
+    ).size;
+    expect(sent).toBeGreaterThan(1);
+    expect(sent).toBeLessThan(sim.state.burning.length);
+    expect(fires().text).toBe(
+      `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`,
+    );
+    const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
+    expect(told.length).toBe(sent);
+  });
+});
+
+describe('a business shut for want of one thing', () => {
+  it('names the water it lacks, and says nothing of power it has', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    const { civics } = serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    for (const id of civics)
+      if (sim.state.civics.get(id)?.def === 'pump')
+        expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } }).ok).toBe(true);
+    sim.advance(TICKS_PER_HOUR * 14);
+    const shut = [...sim.state.buildings.values()].filter(
+      (b) => b.state === BState.Active && b.closed && b.power >= 0.5 && b.water < 0.5,
+    );
+    expect(shut.length).toBeGreaterThan(3);
+    for (const b of shut) {
+      const labels = sim.buildingDetails(b.id)!.factors.map((f) => f.label);
+      expect(labels).toContain('Closed: no water');
+      expect(labels.join()).not.toMatch(/no power/i);
+    }
+    // (Shut in the dark, or for both, it says that.)
+    const b = shut[0]!;
+    const label = () => happinessFactors(sim, b).find((f) => f.label.startsWith('Closed'))!.label;
+    b.power = 0;
+    expect(label()).toBe('Closed: no power or water');
+    b.water = 1;
+    expect(label()).toBe('Closed: no power');
   });
 });

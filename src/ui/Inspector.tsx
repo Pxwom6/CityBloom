@@ -4,7 +4,7 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
-import { GROWTH, TRAM, TRANSIT } from '../data/balance';
+import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
@@ -1270,11 +1270,8 @@ function EmptyBuilding({ d }: { d: BuildingDetails }) {
   return (
     <section data-testid="inspector-why-empty">
       <h3>Why it stands empty</h3>
-      {e.returning ? (
-        <p>
-          Things are better here now: people should move back within about{' '}
-          {calendarSpan(GROWTH.reoccupyHours)}.
-        </p>
+      {e.better ? (
+        <p>{e.better}</p>
       ) : (
         <>
           <Factors list={e.why} />
@@ -1297,7 +1294,6 @@ function BuildingInspector({ id }: { id: number }) {
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
       : `${DENSITY_NAMES[d.density]} ${ZONE_NAMES[d.zone]!.toLowerCase()} · ${WEALTH_NAMES[d.wealth]}`;
   const people = d.isResidential ? 'Residents' : 'Workers';
-  const left = d.abandonAt - d.distress;
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -1331,7 +1327,11 @@ function BuildingInspector({ id }: { id: number }) {
       {d.fire > 0 && (
         <div class="warn fire" data-testid="inspector-fire">
           On fire ({Math.round(d.fire * 100)}%).{' '}
-          {d.coverage.fire > 0 ? 'Fire engines are on their way.' : 'No fire station can reach it quickly.'}
+          {d.engine
+            ? 'Fire engines are on their way.'
+            : d.coverage.fire > 0
+              ? 'No fire engine is free to come yet.'
+              : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (
@@ -1421,10 +1421,10 @@ function BuildingInspector({ id }: { id: number }) {
           <Mood value={d.happiness} />
           <Factors list={d.factors} />
           <Needs list={d.factors} />
-          {d.distress > 0 && d.state === 1 && (
+          {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(Math.max(1, Math.round(left)), 'hour')} if nothing changes.
+              {plural(d.leaving, 'hour')} if nothing changes.
             </div>
           )}
         </section>

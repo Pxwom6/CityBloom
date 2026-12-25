@@ -148,9 +148,9 @@ import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
 import { updateLandValue, waterDistance } from './systems/landValue';
-import { growthPass, ifLivedIn, lifecycle } from './systems/growth';
+import { emptyOutlook, growthPass, hoursToEmpty, lifecycle } from './systems/growth';
 import { computeHappiness, happinessFactors, updateHappiness } from './systems/happiness';
-import { MatchRound } from './systems/commute';
+import { MatchRound, type RoundFigures } from './systems/commute';
 import { advise } from './systems/advisors';
 import { thoughts } from './systems/thoughts';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from './world/bridge';
@@ -186,7 +186,6 @@ import {
   civicOutput,
   emptyUtilityStats,
   supplyBalance,
-  supplyForEmptied,
   updateUtilities,
   utilityConsequences,
 } from './systems/utilities';
@@ -236,7 +235,7 @@ import {
   stationCoverage,
   type Coverage,
 } from './systems/services';
-import { ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { engineAt, ignite, incidentsHour, incidentsTick } from './systems/incidents';
 import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
@@ -2441,11 +2440,18 @@ export class Sim {
   private matchRound: MatchRound | null = null;
 
   /**
-   * Who works at a business, for what the page shows: while a round is under way everybody is being placed again
-   * from none, and for its four ticks the month's money stood a few hundred dollars short, in red.
+   * Who works, shops and travels at a building, for what the page shows and a promise is measured by: while a
+   * round is under way everybody is being placed again from none, and in the middle of it every home stood jobless
+   * and every shop empty. (Not for the town's own systems, which run between rounds.)
    */
-  private readonly staffed = (b: Building): Pick<Building, 'pop' | 'shop'> =>
-    this.matchRound?.before.get(b.id) ?? b;
+  readonly figures = (b: Building): RoundFigures =>
+    (b.state === BState.Active ? this.matchRound?.before.get(b.id) : undefined) ?? b;
+
+  /** A building as the page is told of it, with those figures. */
+  shown(b: Building): Building {
+    const at = this.figures(b);
+    return at === b ? b : { ...b, ...at };
+  }
 
   /** Commute matching, a quarter of the origins per tick over `MATCH_SLICES` ticks. */
   private matchSlice(i: number): void {
@@ -2685,7 +2691,7 @@ export class Sim {
 
   // ---------------------------------------------------------------- views for the main thread
 
-  /** `shown`: for the page, which wants no figure from the middle of a matching round (`staffed`). */
+  /** `shown`: for the page, which wants no figure from the middle of a matching round (`figures`). */
   stats(shown = false): CityStats {
     const t = this.state.totals;
     const d = this.state.demand;
@@ -2786,22 +2792,24 @@ export class Sim {
     let n = 0;
     let t = 0;
     for (const b of this.state.buildings.values()) {
-      if (b.state !== BState.Active || b.employed <= 0) continue;
-      n += b.employed;
-      t += b.commute * b.employed;
+      if (b.state !== BState.Active) continue;
+      const { employed, commute } = this.figures(b);
+      if (employed <= 0) continue;
+      n += employed;
+      t += commute * employed;
     }
     return n ? Math.round(t / n) : 0;
   }
 
   /** Projected net income per month at current rates (whole dollars). */
   projectedNet(shown = false): number {
-    const r = monthlyRates(this, shown ? this.staffed : undefined);
+    const r = monthlyRates(this, shown ? this.figures : undefined);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this, this.staffed);
+    const rates = monthlyRates(this, this.figures);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -3514,13 +3522,14 @@ export class Sim {
   }
 
   buildingDetails(id: number): BuildingDetails | null {
-    const b = this.state.buildings.get(id);
-    if (!b) return null;
+    const at = this.state.buildings.get(id);
+    if (!at) return null;
+    const b = this.shown(at);
     const def = defOf(b);
     // An abandoned building has no mood of its own: what it would be like to move back in says why nobody
     // does (it said nothing at all, and three texts send the player here to see why).
-    const empty = b.state === BState.Abandoned;
-    const as = empty ? ifLivedIn(b, supplyForEmptied(this).get(b.id)) : b;
+    const empty = b.state === BState.Abandoned ? emptyOutlook(this, b) : null;
+    const as = empty?.as ?? b;
     const factors = b.state === BState.Active || b.pop > 0 || empty ? happinessFactors(this, as) : [];
     return {
       id: b.id,
@@ -3542,7 +3551,8 @@ export class Sim {
       base: HAPPINESS.base,
       factors,
       distress: b.distress,
-      abandonAt: GROWTH.abandonAt,
+      leaving: b.state === BState.Active && b.distress > 0 ? hoursToEmpty(this, b) : null,
+      empty: empty && { back: empty.back, tooLate: empty.tooLate },
       isResidential: b.zone === ZONE_R,
       connected: this.isBuildingConnected(b),
       byBoat: !!this.ferryOnly(this.state.net.blocks.get(b.block)?.seg ?? 0),
@@ -3566,6 +3576,7 @@ export class Sim {
       edu: Math.round(b.edu * 100) / 100,
       air: Math.round(fieldAt(this.state.airPollution, b.x, b.z) * 100) / 100,
       fire: b.fire,
+      engine: b.fire > 0 && engineAt(this).has(b.id),
     };
   }
 }

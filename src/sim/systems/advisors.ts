@@ -3,10 +3,10 @@ import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
 import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
-import { ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
+import { ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import type { Vec2 } from '../geom';
-import { DISASTERS, EDUCATION, GROWTH, LONG_COMMUTE, TRAM } from '../../data/balance';
+import { DISASTERS, EDUCATION, GROWTH, HAPPINESS, LONG_COMMUTE, TRAM } from '../../data/balance';
 import { calendarSpan, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
@@ -14,10 +14,11 @@ import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicVehicles } from '../world/civic';
 import { garbageCovered, garbageFull, trucksFor } from './garbage';
-import { waitingEmergencies } from './incidents';
+import { engineAt, waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
 import { coldestDay, powerOutlook, winterOutlook } from './utilities';
+import { emptyGround, hoursToEmpty } from './growth';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
 import { monthlyRates } from './economy';
@@ -60,11 +61,17 @@ export interface Advice {
 /** A town this big wants its services: smaller, a missing one is only mentioned. */
 const SERVICES_WANTED = 150;
 
+/** What a zone's smallest building stands on. (The smallest shop stands on a single square.) */
+const SMALLEST_LOT: Partial<Record<'R' | 'C' | 'I', string>> = {
+  R: 'the smallest home needs one square by the road and one behind it, both zoned for homes and not too steep',
+  I: 'the smallest works needs two squares side by side on a straight road and two behind them, all zoned for industry and not too steep',
+};
+
 const money = (n: number) => `$${formatInt(Math.abs(n))}`;
 
-/** Game hours until a building in decline empties (distress climbs by 2 an hour when cut off, else 1). */
-function hoursToEmpty(sim: Sim, b: Building): number {
-  return Math.max(0, Math.ceil((GROWTH.abandonAt - b.distress) / (sim.isBuildingConnected(b) ? 1 : 2)));
+/** Game hours until the first of these, all in decline, empties. */
+function firstToEmpty(sim: Sim, list: readonly Building[]): number {
+  return Math.min(...list.map((b) => hoursToEmpty(sim, b) ?? GROWTH.abandonAt));
 }
 
 /** Hours as a player reads them, by the date on screen: "in about 20 hours", "in about 2 months". */
@@ -254,7 +261,7 @@ export function advise(sim: Sim): Advice[] {
 
   // Finance.
   const e = s.economy;
-  const rates = monthlyRates(sim);
+  const rates = monthlyRates(sim, sim.figures);
   const net = Object.values(rates).reduce((a, b) => a + b, 0);
   if (e.bankrupt)
     out.push({ advisor: 'finance', severity: 3, title: 'Bankrupt', text: 'The city ran out of money.' });
@@ -380,7 +387,7 @@ export function advise(sim: Sim): Advice[] {
     const buy = u !== 'sewage' && s.region.neighbours.length > 0;
     // Homes without power or water empty after 48 hours (M42: say how long is left, plainly).
     const dark = u !== 'sewage' ? without.filter((b) => b.zone === ZONE_R && b.pop > 0) : [];
-    const soonest = dark.length ? Math.min(...dark.map((b) => hoursToEmpty(sim, b))) : null;
+    const soonest = dark.length ? firstToEmpty(sim, dark) : null;
     const when =
       soonest === null
         ? `They’ll close or empty within about ${calendarSpan(GROWTH.abandonAt)}.`
@@ -500,17 +507,25 @@ export function advise(sim: Sim): Advice[] {
     });
   }
   const burning = s.burning.map((id) => s.buildings.get(id)).filter((b): b is Building => !!b);
-  if (burning.length)
+  if (burning.length) {
+    const engines = engineAt(sim);
+    const sent = burning.filter((b) => engines.has(b.id)).length;
     out.push({
       advisor: 'safety',
       severity: 3,
       title: `${plural(burning.length, 'fire')} burning`,
-      text: burning.some((b) => b.covFire > 0)
-        ? 'Engines are on their way.'
-        : 'No fire station can reach them quickly. Build one nearby.',
+      text:
+        sent === burning.length
+          ? 'Engines are on their way.'
+          : sent
+            ? `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`
+            : burning.some((b) => b.covFire > 0)
+              ? 'Every engine nearby is out, and none is on its way yet. Another fire station would help.'
+              : 'No fire station can reach them quickly. Build one nearby.',
       at: { x: burning[0]!.x, z: burning[0]!.z },
       map: 'fire',
     });
+  }
   const noFire = list.filter((b) => b.covFire < 0.3);
   if (noFire.length > list.length * 0.1 && list.length > 10)
     out.push({
@@ -900,11 +915,22 @@ export function advise(sim: Sim): Advice[] {
       ['education', 'a school'],
     ] as const
   ).filter(([cat]) => ![...s.civics.values()].some((c) => civicDef(c).category === cat && civicOnline(c)));
+  // (Not those a school or a clinic wouldn't save: cut off from the highway, in the dark, or worse off for
+  // something else.)
+  const served = (b: Building) =>
+    b.happiness +
+    missing.length * (HAPPINESS.serviceGain + HAPPINESS.serviceLoss * HAPPINESS.serviceExpect[b.wealth]!);
   const declining = homes.filter(
-    (b) => b.distress > 0 && b.happiness < GROWTH.distressHappiness && b.power >= 0.5 && b.water >= 0.5,
+    (b) =>
+      b.distress > 0 &&
+      b.happiness < GROWTH.distressHappiness &&
+      served(b) >= GROWTH.distressHappiness &&
+      b.power >= 0.5 &&
+      b.water >= 0.5 &&
+      sim.isBuildingConnected(b),
   );
   if (pop >= SERVICES_WANTED && missing.length && declining.length) {
-    const soonest = Math.min(...declining.map((b) => hoursToEmpty(sim, b)));
+    const soonest = firstToEmpty(sim, declining);
     const names = missing.map(([, n]) => n);
     const lacks = names.map((n) => n.replace(/^an? /, ''));
     out.push({
@@ -930,13 +956,22 @@ export function advise(sim: Sim): Advice[] {
   const d = s.demand;
   const names = { R: 'homes', C: 'shops and offices', I: 'industry' } as const;
   for (const z of ['R', 'C', 'I'] as const)
-    if (d[z] > 0.5)
+    if (d[z] > 0.5) {
+      const ground = emptyGround(sim, z === 'R' ? ZONE_R : z === 'C' ? ZONE_C : ZONE_I);
+      // (Paint that nothing can stand on looks like land enough: say why it stays empty.)
+      const useless = ground.useless >= 4 && ground.useless > ground.lots ? SMALLEST_LOT[z] : undefined;
       out.push({
         advisor: 'planning',
         severity: 1,
         title: `The city wants more ${names[z]}`,
-        text: `Zone more ${z === 'R' ? 'residential' : z === 'C' ? 'commercial' : 'industrial'} land along roads with access to the highway.`,
+        text:
+          `Zone more ${z === 'R' ? 'residential' : z === 'C' ? 'commercial' : 'industrial'} land along roads with access to the highway.` +
+          (useless
+            ? ` Nothing can be built on ${formatInt(ground.useless)} of the empty roadside squares already zoned: ${useless}.`
+            : ''),
+        ...(useless ? { at: ground.at } : {}),
       });
+    }
   out.push(...ferryAdvice(sim));
   out.push(...weatherAdvice(sim));
   out.push(...regionAdvice(sim));

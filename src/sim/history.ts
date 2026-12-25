@@ -1,4 +1,5 @@
 import { canonicalStringify, decodeValue, encodeValue } from './serialize';
+import type { Command } from './commands';
 import type { SimState } from './state';
 import { roadHalfWidth, type RoadTypeId } from '../data/roads';
 import { GRID_RES } from '../data/world';
@@ -317,8 +318,25 @@ export interface Edit {
    * moved, or brought back by an undo or a redo of their own.
    */
   back?: number[];
+  /** Undone in a shared city: the ids before this one are still its own, for when it is done again (`keepIds`). */
+  ids?: number;
   /** What was done in a theme park: which one, by where its gate stands (`parkTaken`). */
   park?: string;
+  /** In a shared city, the commands themselves (`bare`): doing it again is held to the host's rules as they are then. */
+  did?: Command[];
+}
+
+/** A command as an edit remembers it: what was asked for and of what, without the squares and points it covered. */
+export function bare(cmd: Command): Command {
+  const {
+    area: _a,
+    squares: _s,
+    points: _p,
+    coaster: _c,
+    ring: _r,
+    ...rest
+  } = cmd as Record<string, unknown>;
+  return rest as unknown as Command;
 }
 
 /** One player's undo and redo stacks (newest last). */

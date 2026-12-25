@@ -193,8 +193,10 @@
     opacity: 1;
     transform: translate(-50%, 0);
   }
+  /* (Said as well: what has no place of its own to go back to slid off to the right as it went, over the pedals.) */
   100% {
     opacity: 0;
+    transform: translate(-50%, 0);
   }
 }
 .street-card-back {

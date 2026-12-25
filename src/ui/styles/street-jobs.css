@@ -450,6 +450,37 @@
   font-weight: var(--font-weight-bold);
   font-size: var(--font-size-md);
 }
+/* A phone held sideways with Safari's own bars on: all four jobs on show, and the card's buttons never below its edge. */
+@media (max-height: 23.5rem) {
+  .jobs-list button {
+    min-height: 52px;
+    padding-block: 0.15rem;
+  }
+  .jobs-end {
+    padding: var(--space-2) var(--space-3) var(--space-2);
+  }
+  .jobs-end p {
+    margin: 0.2rem 0 0.1rem;
+  }
+  .jobs-end dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    margin-bottom: 0.4rem;
+    font-size: var(--font-size-sm);
+  }
+  .jobs-end dl div {
+    gap: 0.35rem;
+  }
+  .jobs-end .jobs-sum {
+    flex-basis: 100%;
+    font-size: var(--font-size-md);
+  }
+  .jobs-end-foot {
+    position: sticky;
+    bottom: 0;
+  }
+}
 @media (hover: hover) {
   .jobs-open:hover {
     filter: brightness(1.05);

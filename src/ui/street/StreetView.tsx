@@ -4,6 +4,7 @@ import { typingIn } from '../../client/keys';
 import type { Press } from '../../street/controls';
 import type { Street } from '../../street/street';
 import { useGameUpdates } from '../hooks';
+import { tapsOfAnyFinger } from '../taps';
 import { IconTop } from '../look/icons';
 import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
@@ -25,6 +26,12 @@ export function StreetView() {
   const game = useGameUpdates(120);
   const s = game.street;
   const [touch, setTouch] = useState(coarse);
+  const root = useRef<HTMLDivElement>(null);
+  // (The friends' buttons and cards are beside it, in the same place.)
+  useLayoutEffect(() => {
+    const over = root.current?.parentElement;
+    return over ? tapsOfAnyFinger(over) : undefined;
+  }, [!!s]);
   if (!s) return null;
   // (There from the first moment of the way down, or it comes up over hands that are already walking.)
   const card = !game.settings.streetCard && s.phase !== 'up';
@@ -34,6 +41,7 @@ export function StreetView() {
   return (
     <div
       class="street-view"
+      ref={root}
       data-testid="street"
       data-phase={s.phase}
       data-touch={touch ? '' : undefined}
@@ -264,6 +272,11 @@ function Big(p: {
   children: ComponentChildren;
 }) {
   const last = useRef(-Infinity);
+  // (Gone from under the thumb that holds it, as Go is once they are out of the car, it is let go of: nothing else
+  // would ever say so, and the next car drove off by itself, or stood there with its brake on.)
+  const holds = useRef(p.hold);
+  holds.current = p.hold;
+  useEffect(() => () => holds.current?.(false), []);
   const on = (e: PointerEvent) => {
     last.current = performance.now();
     e.preventDefault();
@@ -274,12 +287,15 @@ function Big(p: {
     p.hold?.(true);
   };
   const off = (e: PointerEvent) => {
+    // (A click comes with the finger's going up: however long it was held, it was one press.)
+    last.current = performance.now();
     delete (e.currentTarget as HTMLElement).dataset.on;
     p.hold?.(false);
   };
   return (
     <button
       type="button"
+      data-now
       class={`street-big ${p.class ?? ''}`}
       data-testid={`street-${p.id}`}
       aria-label={p.label}

@@ -55,8 +55,11 @@ const HOP_REACH = 11;
 const HOP = 0.42;
 /** Cars left standing at once: the oldest is driven home. */
 const KEPT = 2;
-/** One left in the road goes once they are so far from it (m) for so long (s): nobody waits behind it for ever. */
-const ALONE = { far: 9, after: 7 };
+/**
+ * One left in the road goes once they are so far from it (m) for so long (s): nobody waits behind it for ever. Sooner
+ * once they sit in another: they are who would wait behind it.
+ */
+const ALONE = { far: 9, after: 7, next: 2 };
 const DOWN = { glide: 1.7, up: 1.1 };
 /** How far off things still throw shadows (m). */
 const SHADE = { phone: 45, else: 170 };
@@ -492,8 +495,15 @@ export class Street implements StreetHost {
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    if (this.phase === 'on') lookPast(who.x, who.y, who.z, this.car ? this.car.body.size.half + 0.3 : 0.5);
-    else lookPastNobody();
+    const clear = this.car ? this.car.body.size.half + 0.3 : 0.5;
+    const lamps = this.game.renderer.vehicleLights.past.value;
+    if (this.phase === 'on') {
+      lookPast(who.x, who.y, who.z, clear);
+      lamps.set(who.x, who.y, who.z, clear);
+    } else {
+      lookPastNobody();
+      lamps.y = -1e4;
+    }
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
       Object.assign(pose, { x: self.x, z: self.z, distance: 14, yaw: -view.yaw - Math.PI / 2, tilt: 0 });
@@ -563,6 +573,7 @@ export class Street implements StreetHost {
     drop<Stranger>(this.place.parked, car.stranger);
     this.view.driving = true;
     this.view.car = car.view ?? FOLLOW.car;
+    this.view.half = car.body.size.half;
     this.wave = -1;
     if (hop) {
       this.hop = { x: walker.x, y: walker.y, z: walker.z, t: 0 };
@@ -581,6 +592,7 @@ export class Street implements StreetHost {
     car.body.put(place, x, z, y + 1, heading, v);
     this.car = car;
     this.view.car = car.view ?? FOLLOW.car;
+    this.view.half = car.body.size.half;
     this.scene.add(car.group);
     const { strangers } = this.game.renderer.traffic.flow;
     drop(strangers, was.stranger);
@@ -955,8 +967,11 @@ export class Street implements StreetHost {
     // One left far behind has been driven home; sooner where it stands in everybody's way.
     for (const c of [...this.left]) {
       const away = c.away(near.x, near.z);
-      c.alone = away > ALONE.far && this.inLane(c) ? c.alone + dt : 0;
-      if (away > 140 || c.alone > ALONE.after) this.giveUp(c);
+      const next = !!car && !this.hop;
+      c.alone = (next || away > ALONE.far) && this.inLane(c) ? c.alone + dt : 0;
+      if (away <= 140 && c.alone <= (next ? ALONE.next : ALONE.after)) continue;
+      if (away < 60) this.puffs.throw(c.body.x, c.body.y, c.body.z, c.body.heading, 1.5, 'stone', 5);
+      this.giveUp(c);
     }
   }
 
@@ -1006,6 +1021,7 @@ export class Street implements StreetHost {
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
     lookPastNobody();
+    r.vehicleLights.past.value.y = -1e4;
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();

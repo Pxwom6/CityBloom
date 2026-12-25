@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Vector3, type ShaderMaterial } from 'three';
 import type { ClientWorld } from '../src/client/world';
 import type { WeatherKind } from '../src/data/climate';
 import { Calm } from '../src/render/calm';
@@ -65,6 +65,25 @@ describe('weather changing on screen', () => {
 });
 
 describe('the box rain and snow fall in', () => {
+  it('is a street wide down in the street, and as it was once the camera is up over the city', () => {
+    const w = new WeatherRenderer(world, new Calm());
+    const at = new Vector3(500, 12, 500);
+    const wide = (distance: number, camera: Vector3) => {
+      w.update(1 / 60, 0, look('rain'), at, distance, 800, camera);
+      return (w.points.material as ShaderMaterial).uniforms.uSize!.value as number;
+    };
+    const close = new Vector3(507, 15, 500);
+    const city = wide(14, close);
+    expect(city).toBe(fallBox(14));
+    w.street = true;
+    // A phone's 2,250 drops: so many of them in every ten metres' cube.
+    const box = wide(14, close);
+    expect((2250 / (box * box * box * 0.7)) * 1000).toBeGreaterThan(50);
+    expect(wide(400, new Vector3(500, 380, 700))).toBe(fallBox(400));
+    w.street = false;
+    expect(wide(14, close)).toBe(city);
+  });
+
   it('is about as wide as the camera is far, up to the whole-city view and beyond', () => {
     for (let d = 14; d <= 3400; d *= 1.1) {
       const w = fallBox(d);

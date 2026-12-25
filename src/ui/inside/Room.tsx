@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { Bell } from '../../inside/census';
 import { useGame } from '../hooks';
+import { tapsOfAnyFinger } from '../taps';
 import { IconBack } from '../icons';
 import { IconJump } from '../street/icons';
 import { Hands, keep, kept } from './hands';
@@ -43,6 +44,7 @@ export function RoomScreen() {
   useEffect(() => {
     if (!stage || !on) return;
     const el = root.current!;
+    const taps = tapsOfAnyFinger(el);
     let [over_, resting] = [false, 0];
     stage.subscribe(() => draw(0));
     stage.onOut = leave;
@@ -108,6 +110,7 @@ export function RoomScreen() {
       over_ = true;
       clearTimeout(resting);
       watch.disconnect();
+      taps();
       h.stop();
       game.insideProbe = game.insideLeave = null;
       game.renderer.rest(false);
@@ -275,6 +278,7 @@ function Press(p: {
   return (
     <button
       type="button"
+      data-now
       class={p.class}
       data-testid={p.id}
       aria-label={p.label}
@@ -283,6 +287,8 @@ function Press(p: {
         last.current = performance.now();
         p.on();
       }}
+      // (However long it was held, it was one press.)
+      onPointerUp={() => (last.current = performance.now())}
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && p.on()}
     >

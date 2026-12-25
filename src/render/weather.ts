@@ -208,6 +208,12 @@ const MAX_DROPS = 9000;
 const BOX = { min: 120, step: 1.5, share: 1, height: 0.7 };
 
 /**
+ * Down in the street the same drops fall in a box this wide (m) while the camera is so near what it looks at: spread
+ * over the city's smallest box a phone's were a few dozen metres apart, and rain was heard and never seen.
+ */
+const STREET = { box: 34, near: 45 };
+
+/**
  * How wide the box of falling rain and snow is for a view `distance` away (m): about as wide as the
  * camera is far, so it fills the picture from the street to the whole-city view. It changes in steps,
  * and stays the size it was (`was`) until the view is well past the next one, so zooming doesn't spread
@@ -253,6 +259,8 @@ export class WeatherRenderer {
   private mid = new Vector3();
   /** The falling box's width (m), which changes in steps. */
   private box = 0;
+  /** Is the player down in the street (the renderer says so)? */
+  street = false;
   /** Jump straight to the next target instead of easing (a look picked in photo mode or a test). */
   snapNext = false;
   /** Particle count for the graphics quality. */
@@ -404,7 +412,9 @@ void main() {
     const m = this.material.uniforms;
     // Rain and snow fill a box between the camera and what it looks at, so the nearest drops are
     // big enough to see from a strategic view.
-    const size = (this.box = fallBox(distance, snap ? 0 : this.box));
+    this.box = fallBox(distance, snap ? 0 : this.box);
+    const near = this.street && !!camera && camera.distanceTo(centre) < STREET.near;
+    const size = near ? STREET.box : this.box;
     const mid = this.mid.copy(centre);
     if (camera) mid.lerp(camera, 0.45);
     m.uTime!.value = time;

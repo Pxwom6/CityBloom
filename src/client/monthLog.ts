@@ -85,6 +85,8 @@ const COUNTED = new Set([
 ]);
 /** Other events kept in full, at most (a war's month is a busy one). */
 const KEPT = 300;
+/** Buildings cleared that are remembered one by one, at most. */
+const RAZED = 2_000;
 
 export type Utility = 'power' | 'water' | 'sewage';
 const UTILITIES: readonly Utility[] = ['power', 'water', 'sewage'];
@@ -97,6 +99,8 @@ export class MonthLog {
   readonly happened: Happening[] = [];
   readonly counts = new Map<string, number>();
   readonly last = new Map<string, Place>();
+  /** Buildings the mayor had cleared, by id: an undo puts them back where they stood. */
+  readonly razed = new Set<number>();
   /** Game minutes of each kind of weather, and the temperatures reached. */
   readonly sky = new Map<WeatherKind, number>();
   high = -Infinity;
@@ -130,7 +134,7 @@ export class MonthLog {
   constructor(
     stats: CityStats,
     /** What outlasts a month: the streets known, the city's buildings by id, and its ruins. */
-    private readonly known: Known,
+    readonly known: Known,
   ) {
     this.lastTick = stats.tick;
     this.start = {
@@ -204,7 +208,11 @@ export class MonthLog {
             : undefined;
     // A ruin cleared away is not the mayor's doing.
     if (e.kind === 'destroyed' || e.kind === 'decayed' || e.kind === 'collapsed') this.known.ruins.add(e.id);
-    if (e.kind === 'demolished' && this.known.ruins.delete(e.id)) return;
+    if (e.kind === 'demolished') {
+      // (Nor is one cleared, put back by an undo and cleared again two of them.)
+      if (this.known.ruins.delete(e.id) || this.razed.has(e.id)) return;
+      if (this.razed.size < RAZED) this.razed.add(e.id);
+    }
     if (COUNTED.has(e.kind)) {
       this.counts.set(e.kind, this.count(e.kind) + 1);
       // (Where homes were built, not a shop or a works: it is told as people moving in.)

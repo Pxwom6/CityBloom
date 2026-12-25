@@ -378,9 +378,10 @@ export type Add = (kind: StoryKind, weight: number, facts?: Facts, more?: Partia
 function built(m: MonthNews, add: Add): void {
   const { log, world, known } = m;
   const opened = new Map<string, { n: number; at: Place }>();
-  for (const e of log.of('civicBuilt')) {
+  // (One placed, undone and placed again may have the number the first one had.)
+  for (const id of new Set(log.of('civicBuilt').map((e) => e.id))) {
     // (Undone or bulldozed since: it never opened. A big project opens when its last stage is done.)
-    const c = world.civics.get(e.id);
+    const c = world.civics.get(id);
     const d = c && CIVIC.get(c.def);
     if (!c || !d || 'project' in d) continue;
     // (The ferry's first day is the news, not the piers it goes from.)
@@ -435,23 +436,27 @@ function built(m: MonthNews, add: Add): void {
   const rocket = log.of('launch').at(-1);
   if (rocket) add('launch', 28, {}, { at: rocket.at, span: 220, tone: 'good' });
 
-  const moved = log
-    .of('civicMoved')
-    .filter((e) => world.civics.has(e.id))
-    .at(-1);
-  const to = moved && world.civics.get(moved.id);
+  // (Its first move of the month has where it stood till then: back there, it was undone, and is no news.)
+  const was = new Map<number, Place | undefined>();
+  for (const e of log.of('civicMoved')) if (!was.has(e.id)) was.set(e.id, e.at);
+  const moved = [...was].filter(([id, from]) => {
+    const c = world.civics.get(id);
+    return c && !(from && Math.hypot(c.x - from.x, c.z - from.z) < 1);
+  });
+  const to = world.civics.get(moved.at(-1)?.[0] ?? -1);
   const md = to && CIVIC.get(to.def);
   if (to && md) add('moved', 28, buildingFacts(md), { at: { x: to.x, z: to.z }, span: spanOf(md) });
-  // Taken down by the mayor: one that stood there when the month began.
+  // Taken down by the mayor: one that stood there when the month began, and wasn't put back by an undo.
   const razed = new Set(log.of('civicDestroyed').map((e) => e.id));
   const fresh = new Set(log.of('civicBuilt').map((e) => e.id));
   const gone = log
     .of('civicRemoved')
-    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id))
+    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id) && !world.civics.has(e.id))
     .at(-1);
   const gd = gone && CIVIC.get(gone.def!);
   if (gone && gd) add('closing', 30, buildingFacts(gd), { at: gone.at, span: 130 });
-  const cleared = log.count('demolished');
+  const back = [...log.razed].filter((id) => world.buildings.has(id)).length;
+  const cleared = log.count('demolished') - back;
   if (cleared >= 3) {
     const buildings = some(cleared, 'building');
     add(

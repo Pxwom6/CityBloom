@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { toCode } from '../src/builder/code';
+import { STARTS } from '../src/builder/starts';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { insets, phone, touches } from './phone';
 import { frames } from './ui';
@@ -112,6 +114,22 @@ test.describe('by touch', () => {
   });
 });
 
+/** Two quick taps of a finger on a button. (Sent as they come: a page that is waited for after each sees them far apart.) */
+async function doubleTap(page: Page): Promise<(at: Locator) => Promise<void>> {
+  const send = await touches(page);
+  return async (at) => {
+    const b = (await at.boundingBox())!;
+    const finger = { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const sent: Promise<unknown>[] = [];
+    for (let k = 0; k < 2; k++) {
+      sent.push(send('touchStart', [finger]), send('touchEnd', []));
+      await new Promise((next) => setTimeout(next, 150));
+    }
+    await Promise.all(sent);
+    await frames(page, 4);
+  };
+}
+
 test.describe('upright, by a quick finger', () => {
   test.use({ ...phone('iPhone 13', 'portrait') });
 
@@ -126,19 +144,7 @@ test.describe('upright, by a quick finger', () => {
       ),
     );
     await page.goto('./?screen=builder');
-    const send = await touches(page);
-    /** (Sent as they come: a page that is waited for after each tap sees them far apart.) */
-    const twice = async (at: Locator) => {
-      const b = (await at.boundingBox())!;
-      const finger = { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 };
-      const sent: Promise<unknown>[] = [];
-      for (let k = 0; k < 2; k++) {
-        sent.push(send('touchStart', [finger]), send('touchEnd', []));
-        await new Promise((next) => setTimeout(next, 150));
-      }
-      await Promise.all(sent);
-      await frames(page, 4);
-    };
+    const twice = await doubleTap(page);
     // The card of a start, where the tray comes up.
     const card = page.getByTestId('builder-start-castle');
     await card.evaluate((el) => el.scrollIntoView({ block: 'end' }));
@@ -161,6 +167,36 @@ test.describe('upright, by a quick finger', () => {
     await page.waitForTimeout(500);
     await page.getByTestId('builder-delete-yes').tap();
     await expect(page.locator('.bld-work')).toHaveCount(0);
+    errs.check();
+  });
+
+  test('a double tap on Keep it keeps a friend’s building as it was sent, and one on Size leaves the sizes open', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'citybloom.settings',
+        JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+      ),
+    );
+    const { recipe } = STARTS.find((s) => s.id === 'castle')!;
+    await page.goto(`./?build=${toCode(recipe)}`);
+    const twice = await doubleTap(page);
+    await expect(page.getByTestId('builder-keep')).toBeVisible();
+    await expect.poll(async () => (await builder(page)).view?.frames ?? 0).toBeGreaterThan(0);
+    const sent = (await builder(page)).recipe.pieces.map((u) => u.p);
+    // Keep it, where the pieces come up.
+    await twice(page.getByTestId('builder-keep'));
+    await expect(page.getByTestId('builder-tray')).toBeVisible();
+    expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(sent);
+    // Size brings out its panel, which stays; and the way back from it, where the shelves are, opens none of them.
+    await page.getByTestId('builder-tile-block').tap();
+    await expect.poll(() => count(page)).toBe(sent.length + 1);
+    await twice(page.getByTestId('builder-size'));
+    await expect(page.getByTestId('builder-panel-size')).toBeVisible();
+    await twice(page.getByTestId('builder-panel-back'));
+    await expect(page.getByTestId('builder-shelf-walls')).toHaveAttribute('aria-selected', 'true');
     errs.check();
   });
 });

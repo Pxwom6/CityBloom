@@ -445,8 +445,13 @@ export class Studio {
     if (s.tap(tile, this.view?.eye() ?? [0, -1])) this.play('place');
     else this.play('error');
   }
+  /** When the panel on show was opened. */
+  private opened = 0;
   open(panel: PanelId | null): void {
+    // (The second press of a double click doesn't put away what the first brought out.)
+    if (panel && this.panel === panel && this.game.presses.notFor(this.opened)) return;
     this.panel = this.panel === panel ? null : panel;
+    this.opened = performance.now();
     this.notify();
   }
   setAllLike(on: boolean): void {

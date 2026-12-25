@@ -63,8 +63,13 @@ export class MiniNode {
   click() {
     this.fire('click');
   }
-  fire(type: 'click' | 'input' | 'change') {
-    this.heard.get(type)?.call(this, { type, target: this });
+  /** `more`: what else the event says of itself (when it was made, say). */
+  fire(type: 'click' | 'input' | 'change', more: object = {}) {
+    this.heard.get(type)?.call(this, { type, target: this, ...more });
+  }
+  focus() {}
+  closest() {
+    return null;
   }
   /** Typed into, in place of what it held. */
   enter(value: string) {

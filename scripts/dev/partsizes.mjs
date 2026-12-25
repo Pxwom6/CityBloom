@@ -35,7 +35,7 @@ await build({
   logLevel: 'error',
   build: { ...config.build, outDir: dir, sourcemap: false },
   plugins: [...config.plugins, look()],
-  worker: { ...config.worker, plugins: () => [look()] },
+  worker: { ...config.worker, plugins: () => [...config.worker.plugins(), look()] },
 });
 rmSync(dir, { recursive: true, force: true });
 writeFileSync(out, JSON.stringify(files));

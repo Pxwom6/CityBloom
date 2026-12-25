@@ -53,6 +53,11 @@ export default defineConfig({
         owner: resolve(import.meta.dirname, 'owner.html'),
       },
       output: {
+        // (The bundler's own few lines go with Preact, which every page has. Left to itself it put them into the
+        // builder's part, and the first door somebody opened fetched the builder.)
+        codeSplitting: {
+          groups: [{ name: 'preact', test: /rolldown[\\/:]runtime|[\\/]node_modules[\\/]preact[\\/]/ }],
+        },
         // The parts that come later (src/late) are known by their names, and so are the rooms; other chunks may
         // share one of them.
         chunkFileNames: (chunk) =>

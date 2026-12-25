@@ -18,7 +18,7 @@ picture. A wall between you and the room folds down to its skirting board, and w
 | | |
 | --- | --- |
 | `site.ts` `Site` | a door: which design the building wears, its colours, who is in, the hour, the season, the weather |
-| `rooms.ts` | the design's own recipe, from its zone's late file (`src/late/rooms-<zone>.ts`), fetched when a door of that kind is first opened |
+| `rooms.ts` | the design's own recipe, a file for each room, fetched as somebody comes up to its door |
 | `dress.ts`, `trades.ts` | no recipe yet: one of two dozen plain layouts, dressed for the building's trade. So every door has opened from the first day |
 | `household.ts` | a home's nooks are filled by who lives there: beds for its children, the thing each of them is fond of, the table laid for as many as they are |
 | `paint.ts` | the pots of paint the recipe leaves open are filled from the building's own colours (a flat: from whoever lives in it) |

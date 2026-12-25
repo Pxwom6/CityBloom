@@ -25,6 +25,10 @@ interface Chunk {
   viteMetadata?: { importedCss?: Set<string> };
 }
 
+/** Which part of `src/late/` this is, if it is one. */
+const partOf = ({ facadeModuleId: id }: Chunk): string | null =>
+  id && basename(dirname(id)) === 'late' ? basename(id).replace(/\.tsx?$/, '') : null;
+
 /**
  * The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. `after`: a part
  * that is there already.
@@ -75,13 +79,16 @@ export function late(): Plugin {
       for (const [name, c] of Object.entries(bundle)) if (c.type === 'chunk') chunks.set(name, c as never);
       const parts: Record<string, string[]> = {};
       for (const c of chunks.values()) {
-        const id = c.facadeModuleId;
-        if (id && basename(dirname(id)) === 'late')
-          parts[basename(id).replace(/\.tsx?$/, '')] = filesOfPart(chunks, c);
+        const part = partOf(c);
+        if (part) parts[part] = filesOfPart(chunks, c);
       }
-      const inside = [...chunks.values()].find((c) =>
-        /[\\/]late[\\/]inside\.ts$/.test(c.facadeModuleId ?? ''),
-      );
+      const own = new Map([...chunks.values()].map((c) => [c.fileName, partOf(c)]));
+      // One part never brings another: whoever wanted the small one would be fetching the big one.
+      for (const [name, files] of Object.entries(parts))
+        for (const f of files)
+          if ((own.get(f) ?? name) !== name)
+            this.error(`The part "${name}" brings in all of "${own.get(f)}": share what they share, no more`);
+      const inside = [...chunks.values()].find((c) => partOf(c) === 'inside');
       const rooms: Record<string, string[]> = {};
       for (const c of chunks.values()) {
         const name = roomName(c.facadeModuleId);

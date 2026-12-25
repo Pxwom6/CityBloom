@@ -3767,7 +3767,8 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play' || !this.tutorial) return;
+    // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
+    if (this.mode !== 'play' || !this.tutorial || this.photo) return;
     this.tutorial.check();
     // Tips wait for the tutorial, and come one at a time.
     if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;

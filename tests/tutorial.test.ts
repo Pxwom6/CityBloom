@@ -117,6 +117,31 @@ function setup() {
   return { f, runner, at, build, game: game as unknown as Game };
 }
 
+/** The game itself, as far as time and the menus go, over the stand-in's city; time runs at 2. */
+function real() {
+  const { f, game } = setup();
+  const g = Object.create(Game.prototype) as Game;
+  const own = Object.getOwnPropertyDescriptors(game) as PropertyDescriptorMap;
+  for (const k of ['speed', 'pace', 'setPace', 'notify', 'tutorialHere', 'tutorialSaw']) delete own[k];
+  Object.defineProperties(g, own);
+  Object.assign(g, {
+    mode: 'play',
+    screens: [],
+    speed: 2,
+    speedBeforeMenu: null,
+    listeners: new Set(),
+    match: { active: false },
+    health: { again: () => undefined },
+    pageAway: { waits: false },
+    client: { setSpeed: () => undefined },
+    tools: { use: () => undefined },
+    select: () => undefined,
+    renderer: { controller: {} },
+  });
+  const runner = (g.tutorial = new TutorialRunner(g));
+  return { f, g, runner };
+}
+
 describe('the first-city tutorial', () => {
   it('has short steps with unique names, ending at a thousand residents', () => {
     expect(new Set(TUTORIAL_IDS).size).toBe(TUTORIAL_IDS.length);
@@ -279,26 +304,7 @@ describe('the first-city tutorial', () => {
 
   it('a card passed in the menu leaves the city stopped until the menu closes, then gives its time back', () => {
     // The Save card as it says to do it: open the menu, save there, resume.
-    const { f, game: stand } = setup();
-    const g = Object.create(Game.prototype) as Game;
-    const own = Object.getOwnPropertyDescriptors(stand) as PropertyDescriptorMap;
-    for (const k of ['speed', 'pace', 'setPace', 'notify']) delete own[k];
-    Object.defineProperties(g, own);
-    Object.assign(g, {
-      mode: 'play',
-      screens: [],
-      speed: 2,
-      speedBeforeMenu: null,
-      listeners: new Set(),
-      match: { active: false },
-      health: { again: () => undefined },
-      pageAway: { waits: false },
-      client: { setSpeed: () => undefined },
-      tools: { use: () => undefined },
-      select: () => undefined,
-      renderer: { controller: {} },
-    });
-    const runner = (g.tutorial = new TutorialRunner(g));
+    const { f, g, runner } = real();
     f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'save');
     runner.check();
     expect(g.speed).toBe(0);
@@ -455,6 +461,23 @@ describe('the first-city tutorial', () => {
     expect(here({ lessonTown: false, readOnly: false })).toBe(true);
     expect(here({ lessonTown: true, readOnly: false })).toBe(false);
     expect(here({ lessonTown: false, readOnly: true })).toBe(false);
+  });
+
+  it('waits while the player is taking a photo: nothing stops the city or moves the camera unseen', () => {
+    const { f, g } = real();
+    const look = () => (g as unknown as { checkGuidance(): void }).checkGuidance();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'grow150');
+    look();
+    const views = f.camera.length;
+    g.photo = {} as Game['photo'];
+    f.world.buildings.set(1, { x: 50, z: 60, flags: 128 });
+    look();
+    expect([g.speed, f.camera.length]).toEqual([2, views]);
+    // Back in the city, the card comes: a building is burning.
+    g.photo = null;
+    look();
+    expect(g.tutorialCard()?.step.id).toBe('firstFire');
+    expect([g.speed, f.camera.length]).toEqual([0, views + 1]);
   });
 
   it('explains a fire that comes while the first families are still arriving (phase 6 end)', () => {

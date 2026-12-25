@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { TIPS } from '../src/client/tutorial';
-import { clickMain, watchErrors } from './helpers';
+import { clickMain, closeContextsAfterEach, newContext, watchErrors } from './helpers';
 import { covered } from '../scripts/dev/covered.mjs';
 import { insets, ownersPhone, phoneProblems } from './phone';
 import { frames, pressAgain, settings } from './ui';
@@ -86,6 +86,85 @@ async function push(page: Page, done: () => Promise<boolean>): Promise<void> {
   await expect.poll(done, { timeout: 90_000 }).toBe(true);
   await t.up();
 }
+
+closeContextsAfterEach();
+
+test('a friend comes to play: the tip says so to both, and its button takes them down to each other', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  const phone = ownersPhone('landscape');
+  const player = async (name: string, color: number) => {
+    const ctx = await newContext(browser, { ...phone.use, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    const errs = watchErrors(page);
+    await insets(page, phone.insets);
+    await page.addInitScript((me) => localStorage.setItem('citybloom.player', JSON.stringify(me)), {
+      name,
+      color,
+    });
+    // (Every other tip has been read, and who may do what in a room is known.)
+    await settings(page, {
+      ...{ quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true, roomIntro: true },
+      ...{
+        installOffered: true,
+        tips: true,
+        seenTips: TIPS.map((t) => t.id).filter((id) => id !== 'mateWalk'),
+      },
+    });
+    return { page, errs };
+  };
+  const inRoom = (page: Page) =>
+    expect
+      .poll(() => page.evaluate(() => window.__game?.getNet?.()?.state ?? '').catch(() => ''), {
+        timeout: 180_000,
+      })
+      .toBe('playing');
+  /** Whatever is open is shut, until the map is all there is. */
+  const onTheMap = (page: Page) =>
+    expect(async () => {
+      if (await page.getByTestId('walk-down').count()) return;
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('walk-down')).toBeVisible({ timeout: 1_500 });
+    }).toPass({ timeout: 60_000 });
+
+  const { page: ada, errs: adas } = await player('Ada', 0);
+  await openAshton(ada);
+  await ada.getByTestId('menu-button').tap();
+  await ada.getByTestId('pause-invite').tap();
+  await inRoom(ada);
+  const { invite } = (await ada.evaluate(() => window.__game!.getNet()))!;
+  // Alone in the room there is nobody to meet.
+  await onTheMap(ada);
+  await expect(ada.getByTestId('tip')).toHaveCount(0);
+
+  const { page: sam, errs: sams } = await player('Sam', 3);
+  await sam.goto(`./?join=${invite}`);
+  await inRoom(sam);
+  for (const page of [ada, sam]) {
+    await onTheMap(page);
+    const tip = page.getByTestId('tip');
+    await expect(tip).toHaveAttribute('data-tip', 'mateWalk', { timeout: 60_000 });
+    await expect(tip).toContainText('A friend is here!');
+    await expect.poll(() => page.evaluate(covered)).toEqual([]);
+    await page.getByTestId('tip-go').tap();
+    await down(page);
+    await expect(tip).toHaveCount(0);
+  }
+  for (const page of [ada, sam])
+    await expect
+      .poll(async () => (await page.evaluate(() => window.__game!.street.mates()))?.friends.length ?? 0, {
+        timeout: 30_000,
+      })
+      .toBe(1);
+  // Once is enough: not again when they are back up.
+  await ada.getByTestId('street-up').tap();
+  await up(ada);
+  await expect(ada.getByTestId('walk-down')).toBeVisible();
+  await expect(ada.getByTestId('tip')).toHaveCount(0);
+  adas.check();
+  sams.check();
+});
 
 for (const orient of ['landscape', 'portrait'] as const) {
   const phone = ownersPhone(orient);

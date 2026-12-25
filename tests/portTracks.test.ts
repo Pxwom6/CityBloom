@@ -12,6 +12,7 @@ import {
   SEA,
   SHIP_ROUND,
   planeAt,
+  planeLift,
   shipAt,
   shipCourse,
   type Placed,
@@ -154,5 +155,98 @@ describe('planes', () => {
           near = Math.min(near, Math.hypot(at[i]!.x - at[k]!.x, at[i]!.y - at[k]!.y, at[i]!.z - at[k]!.z));
     }
     expect(near, 'the nearest two planes came, m').toBeGreaterThan(24);
+  });
+
+  it('keep over the hills round an airport, and come down to its runway all the same', () => {
+    // (A rock 43 m high 100 m out from the fence on the way in, and a long ridge on the way out.)
+    const h = (x: number) => (x > 250 && x < 300 ? 43 : x < -400 && x > -700 ? 95 : 0);
+    const lift = planeLift(h);
+    const plain = planeLift(() => 0);
+    expect(plain).toEqual({ down: 0, up: 0 });
+    let last: Placed | null = null;
+    for (let t = 0; t < PLANE_ROUND; t += 0.5) {
+      const p = spot();
+      const on = planeAt(0, t, p, lift);
+      if (on) expect(p.y - h(p.x), `over the ground at ${p.x}`).toBeGreaterThan(0);
+      if (on && Math.abs(p.x) < 150) {
+        const q = spot();
+        planeAt(0, t, q);
+        expect(p).toEqual(q);
+      }
+      if (on && last) {
+        expect(Math.abs(p.y - last.y), `up or down at ${p.x}`).toBeLessThan(4);
+        expect(Math.abs(p.pitch), 'nose up or down').toBeLessThan(0.5);
+      }
+      last = on ? p : null;
+    }
+  });
+});
+
+describe('a port that closes', () => {
+  const port = (def: 'airport' | 'seaport') => {
+    const civic = { id: 1, def, x: 900, y: 0, z: 900, angle: 0, side: 1, modules: [], access: true };
+    const c = { ...civic, damage: 0, flooded: false };
+    const region = { shipLoads: 200, flows: { visitors: { air: 90 } } };
+    const world = {
+      civics: new Map([[1, c]]),
+      stats: { region },
+      terrainVersion: 1,
+      heightAt: () => (def === 'seaport' ? -20 : 0),
+      onCivics: () => () => undefined,
+      net: { nearestSegment: () => null },
+    } as unknown as ClientWorld;
+    return { c, region, r: new PortRenderer(world) };
+  };
+
+  for (const [def, round] of [
+    ['airport', PLANE_ROUND],
+    ['seaport', SHIP_ROUND],
+  ] as const)
+    it(
+      `sees off what is on its way, and nothing more comes to it: an ${def} out of action`.replace(
+        'an s',
+        'a s',
+      ),
+      () => {
+        const { c, r } = port(def);
+        const mesh = r.group.children.find(
+          (o) => o.name === (def === 'airport' ? 'planes' : 'ships'),
+        ) as InstancedMesh;
+        const size = () => {
+          const a = mesh.instanceMatrix.array;
+          return mesh.count ? Math.hypot(a[0]!, a[1]!, a[2]!) : 0;
+        };
+        let t = 0;
+        for (; t < 150; t += 0.5) r.update(t);
+        expect(size()).toBeGreaterThan(0.9);
+        c.damage = 18;
+        let was = size();
+        for (; t < round; t += 0.5) {
+          r.update(t);
+          // (Never gone from one frame to the next.)
+          if (!size()) expect(was).toBeLessThan(0.2);
+          was = size();
+        }
+        for (; t < 2 * round; t += 0.5) {
+          r.update(t);
+          expect(size(), `at ${t}`).toBe(0);
+        }
+        c.damage = 0;
+        let seen = 0;
+        for (; t < 3 * round + 200; t += 0.5) {
+          r.update(t);
+          if (size() > 0.9) seen++;
+        }
+        expect(seen, 'and they come again').toBeGreaterThan(100);
+      },
+    );
+
+  it('and one with fewer to come lets a ship under way go its way', () => {
+    const { region, r } = port('seaport');
+    for (let t = 0; t < 300; t += 0.5) r.update(t);
+    expect(r.counts.ships).toBe(1);
+    region.shipLoads = 0;
+    r.update(300.5);
+    expect(r.counts.ships).toBe(1);
   });
 });

@@ -176,7 +176,7 @@ export class WaterLifeRenderer {
   private readonly sand: SandMesh;
   private readonly wakes = new Wakes();
 
-  private runs: { run: FerryRun; key: string; line: number; way: GiveWay }[] = [];
+  private runs: { run: FerryRun; key: string; route: string; line: number; way: GiveWay }[] = [];
   /** Container ships under way (set by the renderer, from the ports'): the ferries keep out of theirs. */
   ships: readonly Ship[] = [];
   private ferryTick = 0;
@@ -268,16 +268,19 @@ export class WaterLifeRenderer {
     const w = this.world;
     if (this.transit === w.transitVersion) return;
     this.transit = w.transitVersion;
-    const had = new Map(this.runs.map((r) => [r.key, r]));
+    const had = new Map(this.runs.map((r) => [r.route, r]));
     const before = this.runs.map((r) => r.key).join();
     this.runs = [];
     for (const l of w.lines) {
       if (l.mode !== 'ferry' || !l.path || l.path.length < 2) continue;
       const mid = l.path[l.path.length >> 1]!;
-      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}|${w.terrainVersion}`;
-      const was = had.get(key);
-      const run = was?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
-      if (run.legs.length) this.runs.push({ run, key, line: l.depot, way: was?.way ?? new GiveWay() });
+      const route = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}`;
+      const key = `${route}|${w.terrainVersion}`;
+      const was = had.get(route);
+      const run =
+        was?.key === key ? was.run : new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
+      // (Ground moved anywhere on the map: the line runs on as late as it was, or lies in port for the storm.)
+      if (run.legs.length) this.runs.push({ run, key, route, line: l.depot, way: was?.way ?? new GiveWay() });
     }
     if (this.runs.map((r) => r.key).join() !== before) this.changes++;
   }

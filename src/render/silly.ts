@@ -320,6 +320,7 @@ export class SillyEffects {
   private readonly odd: { o: Object3D; m: SillyMark }[] = [];
   private readonly bread = new Group();
   private breadKey = '';
+  private spreads = 0;
   /** What is in the beam, and the shapes made for it. */
   private load: { key: string; o: Object3D; height: number; own: BufferGeometry | null } | null = null;
   private readonly shapes = new Map<string, BufferGeometry>();
@@ -1054,9 +1055,9 @@ export class SillyEffects {
   }
 
   private layMarks(marks: readonly SillyMark[], f: LifeFrame): void {
-    // Laid again when one comes or goes, and every few hours as they fade.
+    // Laid again when one comes or goes or ground is moved, and every few hours as they fade.
     const key = marks.length
-      ? `${marks.length}:${marks[0]!.from}:${marks.at(-1)!.from}:${marks.at(-1)!.k}:${Math.floor(f.tick / 480)}`
+      ? `${marks.length}:${marks[0]!.from}:${marks.at(-1)!.from}:${marks.at(-1)!.k}:${Math.floor(f.tick / 480)}:${this.world.terrainVersion}`
       : '';
     if (key !== this.markKey) {
       this.markKey = key;
@@ -1184,9 +1185,12 @@ export class SillyEffects {
 
   /** Bread put out for a duck: a ring of stalls round a heap of loaves. */
   private layBread(list: readonly { x: number; z: number }[], f: LifeFrame): void {
-    const key = list.map((b) => `${b.x},${b.z}`).join('|');
+    const key = list.length
+      ? `${this.world.terrainVersion}|${list.map((b) => `${b.x},${b.z}`).join('|')}`
+      : '';
     if (key !== this.breadKey) {
-      const more = key.length > this.breadKey.length;
+      const more = list.length > this.spreads;
+      this.spreads = list.length;
       this.breadKey = key;
       for (const o of [...this.bread.children]) {
         this.bread.remove(o);

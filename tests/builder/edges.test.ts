@@ -55,6 +55,20 @@ describe('the edge of the plot', () => {
     expect(friendsTake(mine)).toBe(null);
   });
 
+  it('a ring of flowers goes as far out as the plot, and no further', async () => {
+    const { default: park } = await import('../../src/models/recipes/park_small');
+    const s = new BuilderSession(onNewPlot(park, 16, 16));
+    s.select(s.kept.pieces.findIndex((u) => u.p === 'again_petal_beds'));
+    const out = () => settingsOf(s.kept.pieces[s.i]!).to as number;
+    const was = out();
+    for (let k = 0; k < 40; k++) s.set('to', out() + 0.25);
+    expect(out()).toBeGreaterThan(was);
+    expect(s.said?.text).toBe('That is as big as this plot takes');
+    s.set('to', 40);
+    expect(onPlot(s.kept.pieces[s.i]!, s.kept)).toBe(true);
+    expect(friendsTake(s.kept)).toBe(null);
+  });
+
   it('a tree turned an eighth is where it is: it can’t be dragged off the plot, and lost', () => {
     const s = new BuilderSession(plot(16, 16, { p: 'tree_spot', at: [5, 0, 5], turn: 1 }));
     const b = boxOf(s.recipe.pieces[1]!);

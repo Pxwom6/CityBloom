@@ -948,6 +948,9 @@ export function setOne(r: Recipe, i: number, key: string, v: Setting): Changed {
   if (typeof v === 'number' && v > n(was, key))
     if (n(is, key) <= n(was, key) || sizes.some((k) => n(is, k) < n(was, k)))
       return { pieces: [...r.pieces], i, say: AS_BIG };
+  // (Nor is it wider than the plot by a size nothing else brings it back from: how far out a ring of flowers goes.)
+  const fits = (u: Use) => backInside(boxOf(u), r, pastOf(u)) !== null;
+  if (!fits(next) && fits(r.pieces[i]!)) return { pieces: [...r.pieces], i, say: AS_BIG };
   return { pieces: moveIn(r, r.pieces, i, next), i };
 }
 

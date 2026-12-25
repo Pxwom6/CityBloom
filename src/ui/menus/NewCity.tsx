@@ -91,7 +91,8 @@ export function NewGame() {
     const q = new URLSearchParams({
       new: '1',
       name: name.trim() || randomName(),
-      seed: seed.trim() || randomSeed(),
+      // (The land on show, whose code stands in for an empty box.)
+      seed: code,
       preset,
       difficulty,
       sandbox: sandbox ? '1' : '0',

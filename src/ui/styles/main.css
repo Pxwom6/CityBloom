@@ -6096,6 +6096,70 @@ body {
     )
   );
 }
+/* An inspector scrolls as a whole, and its name and its × went up out of sight with the rest: they stay at the top.
+   (The header's boxes are taken apart for that: the lines under the name go up with what follows.) */
+#ui[data-phone] aside.inspector {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+}
+#ui[data-phone] aside.inspector > *,
+#ui[data-phone] aside.inspector > header > * {
+  flex: none;
+}
+#ui[data-phone] aside.inspector > header,
+#ui[data-phone] aside.inspector > header > div {
+  display: contents;
+}
+#ui[data-phone] aside.inspector > .status {
+  align-self: flex-start;
+}
+#ui[data-phone] aside.inspector > header h2 {
+  order: -1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(44px + 2 * var(--space-2));
+  padding: var(--space-3) calc(44px + var(--space-2)) var(--space-1) 0;
+  background: var(--color-surface-strong);
+  touch-action: none;
+}
+#ui[data-phone] aside.inspector > header > button {
+  order: -2;
+  position: sticky;
+  top: var(--space-2);
+  z-index: 3;
+  align-self: flex-end;
+  margin: var(--space-2) 0 calc(-44px - var(--space-2));
+}
+/* (The handle goes with the name.) */
+#ui[data-phone] aside.inspector > header::before {
+  display: none;
+}
+#ui[data-phone] aside.inspector > header h2::before {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  left: 50%;
+  width: 2.5rem;
+  height: 0.28rem;
+  margin-left: -1.25rem;
+  border-radius: 1rem;
+  background: var(--color-border-strong);
+}
+#ui[data-phone][data-orient='landscape'] aside.inspector > header h2 {
+  padding: var(--space-2) calc(44px + var(--space-2)) var(--space-2) 1rem;
+}
+#ui[data-phone][data-orient='landscape'] aside.inspector > header h2::before {
+  top: 50%;
+  left: 0.1rem;
+  width: 0.28rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 0;
+}
 /* The Districts sheet comes with its brush, which wants the map: upright it keeps low while the tool is in hand (the
    figures and policies that came with a district's first stroke left 20 px of map to go on painting on). */
 #ui[data-phone][data-orient='portrait']:has(.subbar[data-testid='district-options'])

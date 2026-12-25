@@ -1,9 +1,8 @@
 import type { Person } from '../client/peopleWho';
 import { personKey } from '../client/peopleWho';
 import type { Wear } from './figure';
-import { floorUnder, blocked, reach, type RoomGround } from './ground';
+import { floorUnder, blocked, reach, type RoomGround, type Spots } from './ground';
 import type { Place, PlaceFor, Pose } from './maker';
-import { insidePlan } from './plan';
 import { speck } from './shell';
 import type { Shown } from './view';
 
@@ -90,15 +89,18 @@ export interface Spot {
 }
 /** Bare floor to stand on, away from the door, from everybody else, and from where somebody would sit. */
 export function spotsOf(g: RoomGround, roll: number) {
-  const { spots: all } = reach(g);
   const [dx, dz] = [g.door.x, g.door.z];
-  const good = all.filter(([x, z, y]) => {
-    if ((x - dx) ** 2 + (z - dz) ** 2 < 2.2 || !insidePlan(g.walls, x, z)) return false;
-    return !blocked(g, x, z, floorUnder(g, x, z, y), 0.42);
-  });
+  // (Looked for when first wanted: most rooms have a place for everybody.)
+  const look = () =>
+    (g.spots ?? reach(g).spots).filter(([x, z, y]) => {
+      if ((x - dx) ** 2 + (z - dz) ** 2 < 2.2) return false;
+      return !blocked(g, x, z, floorUnder(g, x, z, y), 0.42);
+    });
+  let good: Spots | null = null;
   let n = 0;
   return {
     next(taken: readonly Shown[]): Spot | null {
+      good ??= look();
       for (let k = 0; k < 40 && good.length; k++) {
         const [x, z, y] = good[Math.floor(speck(roll + n++, 77) * good.length)]!;
         if (taken.some((t) => (t.at[0] - x) ** 2 + (t.at[2] - z) ** 2 < 0.7)) continue;

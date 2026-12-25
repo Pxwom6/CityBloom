@@ -296,22 +296,30 @@ export class RoomMaker {
     make(t);
     if (!t.length) return;
     const out: Tris = new Array<number>(t.length);
+    // (As `spot` does it, without a list made for each of a room's seventy thousand corners.)
+    const m = this.m;
     for (let i = 0; i < t.length; i += 9)
       for (let k = 0; k < 3; k++) {
         const from = i + (this.flipped && k ? 3 - k : k) * 3;
-        const q = this.spot([t[from]!, t[from + 1]!, t[from + 2]!]);
+        const [x, y, z] = [t[from]!, t[from + 1]!, t[from + 2]!];
         // (To a tenth of a millimetre: the same room in every browser.)
-        for (let a = 0; a < 3; a++) out[i + k * 3 + a] = Math.round(q[a]! * 1e4) / 1e4;
+        for (let a = 0; a < 3; a++)
+          out[i + k * 3 + a] =
+            Math.round((m[a]! * x + m[3 + a]! * y + m[6 + a]! * z + m[9 + a]!) * 1e4) / 1e4;
       }
     const crease = o.crease ?? 52;
     const toy = this.toys[this.toyNow];
     const far = !!o.far || this.afar;
     if (toy && !far)
-      for (let i = 0; i < out.length; i += 3)
-        for (let a = 0; a < 3; a++) {
-          toy.box.min[a] = Math.min(toy.box.min[a]!, out[i + a]!);
-          toy.box.max[a] = Math.max(toy.box.max[a]!, out[i + a]!);
+      for (let a = 0; a < 3; a++) {
+        let [lo, hi] = [toy.box.min[a]!, toy.box.max[a]!];
+        for (let i = a; i < out.length; i += 3) {
+          const v = out[i]!;
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
         }
+        [toy.box.min[a], toy.box.max[a]] = [lo, hi];
+      }
     let mover = this.mover;
     // What glows while a toy is on needs a mover of its toy's, to be told by.
     const of = this.movers[mover]!;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientWorld } from '../src/client/world';
 import { ToyCar, type Pedals } from '../src/street/car';
+import { partsFor } from '../src/street/garage';
+import { bodyFor } from '../src/street/garageRide';
 import { Arrive } from '../src/street/jobs/arrive';
 import type { Stop } from '../src/street/jobs/types';
 import { landing } from '../src/street/landing';
@@ -9,6 +11,8 @@ import { FOLLOW, Shoulder } from '../src/street/shoulder';
 import { Solid, type Post } from '../src/street/solid';
 import { Walker } from '../src/street/walker';
 import { worldOf } from './drawn';
+import { drives } from './longDrive';
+import { streetTown } from './streetTown';
 import { connectPoint, newSim, road } from './helpers';
 
 /** What playing the street by hand turned up (docs/plans/street-hunt.md). */
@@ -266,4 +270,29 @@ describe('the brake', () => {
     drive(0.3, { brake: 1 }, c);
     expect(c.v).toBeLessThan(-1.5);
   });
+});
+
+describe('blue lights in the traffic', () => {
+  it('cars ahead and coming pull aside for a fire engine, which goes between them and hardly ever stands', async () => {
+    const run = async (blue: boolean) => {
+      const town = await streetTown('Saves/Ashton.citybloom');
+      const b = bodyFor('fire', partsFor('fire'));
+      b.blue = blue;
+      let [stood, aside] = [0, 0];
+      const r = drives(town, b, 21, 4, () => {
+        if (Math.abs(b.v) < 0.5) stood++;
+        for (const m of town.flow.movers)
+          if (m.kind === 'car' && !m.parked && m.side > 0.9 && Math.hypot(m.x - b.x, m.z - b.z) < 40) aside++;
+      });
+      return { stood: stood / 30, aside: aside / 30, metres: r.metres, leaps: r.leaps.length };
+    };
+    const dark = await run(false);
+    const blue = await run(true);
+    console.log('a fire engine without and with its blue lights:', JSON.stringify([dark, blue]));
+    // (Some have gone in to the kerb of their own accord: round a van that stands there, say.)
+    expect(blue.aside).toBeGreaterThan(dark.aside * 2);
+    expect(blue.stood).toBeLessThan(dark.stood / 3);
+    expect(blue.metres).toBeGreaterThan(dark.metres * 1.15);
+    expect(blue.leaps).toBeLessThanOrEqual(dark.leaps);
+  }, 240_000);
 });

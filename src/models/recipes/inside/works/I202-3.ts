@@ -750,7 +750,7 @@ export const sly = piece({
               flat: true,
             });
             m.cue({ after, lasts }, () => {
-              m.lamp([0, 2.7, -1.5], 'bulb', 3.4, 5);
+              m.lamp([0, 2.7, -1.5], 'bulb', 2.3, 5);
             });
             m.appear(
               [0, 3.2, 0],
@@ -771,7 +771,7 @@ export const sly = piece({
                         [cos(((i + 0.5) / n) * TAU), 0.2, sin(((i + 0.5) / n) * TAU)],
                       );
                   },
-                  { clear: true, glow: 0.35, casts: false },
+                  { clear: true, glow: 0.12, casts: false },
                 ),
               { after, lasts, flat: true },
             );

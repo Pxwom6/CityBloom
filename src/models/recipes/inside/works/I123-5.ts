@@ -624,6 +624,178 @@ export const hedgehog = piece({
   },
 });
 
+/** The sausage dog. They only ever want to see how big he goes. He only ever wants to show them. */
+export const balloonDog = piece({
+  id: 'in_i123_5_dog',
+  name: 'Balloon dog, being tested',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('flamingo'), s: size('How big he goes', 2.5, 1.4, 3.2, 0.1) },
+  build(o, m) {
+    m.part('oak', (t) => soft(t, -0.42, 0.42, 0, 0.1, -0.7, 0.7, 0.03), satin);
+    m.part(
+      'steel',
+      (t) => {
+        drum(t, 0, 0.55, 0.1, 0.42, 0.1, 12, 0.03);
+        rod(t, v(0, 0.42, 0.55), v(0, 0.62, 0.55), 0.02, 5);
+        rod(t, v(-0.14, 0.62, 0.55), v(0.14, 0.62, 0.55), 0.028, 6);
+      },
+      shiny,
+    );
+    // Twisted out of one long balloon; his nose to −z, his feet at 0.
+    const dog = (k: number, c: string) =>
+      m.at({ scale: k }, () => {
+        m.part(
+          c,
+          (t) => {
+            pipe(
+              t,
+              [v(0, 0.3, 0.2), v(0, 0.3, 0.15), v(0, 0.3, -0.13), v(0, 0.3, -0.18)],
+              [0.02, 0.09, 0.09, 0.02],
+              10,
+            );
+            for (const z of [-0.2, 0.2])
+              for (const q of SIDES)
+                pipe(
+                  t,
+                  [v(q * 0.05, 0.28, z), v(q * 0.07, 0.24, z), v(q * 0.08, 0.05, z), v(q * 0.08, 0.0, z)],
+                  [0.02, 0.06, 0.06, 0.02],
+                  8,
+                );
+            pipe(
+              t,
+              [v(0, 0.32, -0.2), v(0, 0.36, -0.22), v(0, 0.5, -0.25), v(0, 0.54, -0.26)],
+              [0.02, 0.06, 0.06, 0.02],
+              8,
+            );
+            for (const q of SIDES)
+              pipe(
+                t,
+                [
+                  v(q * 0.02, 0.54, -0.25),
+                  v(q * 0.06, 0.58, -0.24),
+                  v(q * 0.11, 0.7, -0.2),
+                  v(q * 0.12, 0.74, -0.19),
+                ],
+                [0.02, 0.055, 0.05, 0.015],
+                8,
+              );
+            pipe(
+              t,
+              [v(0, 0.54, -0.27), v(0, 0.545, -0.31), v(0, 0.52, -0.46), v(0, 0.515, -0.5)],
+              [0.02, 0.07, 0.065, 0.02],
+              8,
+            );
+            pipe(
+              t,
+              [v(0, 0.33, 0.2), v(0, 0.4, 0.23), v(0, 0.56, 0.3), v(0, 0.6, 0.31)],
+              [0.02, 0.045, 0.035, 0.012],
+              7,
+            );
+          },
+          { gloss: 1 },
+        );
+        m.part(
+          'ink',
+          (t) => {
+            for (const q of SIDES) ball(t, q * 0.055, 0.585, -0.34, 0.017, 1.2, 6, 4);
+            ball(t, 0, 0.525, -0.505, 0.022, 0.8, 6, 4);
+          },
+          shiny,
+        );
+      });
+    const SIZES = [1, 0.5 + o.s * 0.2, 0.42 + o.s * 0.36, 0.3 + o.s * 0.58, 0.1 + o.s * 0.82, o.s];
+    const PUFF = 0.62;
+    const bang = 0.35 + PUFF * 5 + 0.75;
+    // Where he goes: round the works, by way of everything.
+    const way = [
+      v(0, 0.9, -0.1),
+      v(-2.4, 2.6, -0.6),
+      v(1.4, 1.5, -1.5),
+      v(-1.5, 3.3, 0.7),
+      v(0.9, 2.7, 1.2),
+      v(-0.15, 0.55, -0.5),
+    ];
+    const leg = 0.46;
+    const end = bang + leg * 5;
+    m.toy(
+      {
+        name: 'balloon dog',
+        kind: 'once',
+        secs: end + 3,
+        sound: 'steam',
+        then: [
+          ...[1, 2, 3, 4, 5].map((i): ['squeak', number, number] => [
+            'squeak',
+            0.35 + i * PUFF - 0.1,
+            i * 3 - 6,
+          ]),
+          ['pop', bang],
+          ['whee', bang + 0.1],
+          ['parp', bang + 0.9, 5],
+          ['parp', bang + 1.5, 8],
+          ['thump', end],
+          ['woof', end + 1.2, 4],
+        ],
+        says: [
+          'Bigger! …Bigger! …Big enough. BIG ENOUGH.',
+          'That was the test. He passed. He passed everybody.',
+          'Good boy. Down. DOWN. Oh, he is down.',
+          'He’s done four hundred. He loves it.',
+        ],
+      },
+      () => {
+        const spot = (make: () => void) => m.at({ at: [0, 0.1, -0.12] }, make);
+        m.vanish([0, 0.1, 0], () => spot(() => dog(1, o.skin)), { after: 0.35 + PUFF, flat: true });
+        m.far(() => {
+          for (let i = 1; i < SIZES.length; i++)
+            m.cue({ after: 0.35 + i * PUFF, lasts: i === 5 ? 0.75 : PUFF }, () =>
+              m.move({ k: 'show', at: [0, 0.1, -0.12], flat: true }, () =>
+                m.move(
+                  { k: 'swing', axis: [0, 0, 1], at: [0, 0.1, 0], by: 0.03 + i * 0.008, every: 0.21 },
+                  () => spot(() => dog(SIZES[i]!, i > 3 ? `${o.skin}+` : o.skin)),
+                ),
+              ),
+            );
+          for (let i = 0; i < 10; i++)
+            m.passes(
+              [cos(i * 0.628) * 1.2, 0.7, sin(i * 0.628) * 1.2],
+              () => m.part('snow', (t) => ball(t, 0, 1, 0, 0.11, 0.8, 6, 4), { casts: false }),
+              {
+                after: bang,
+                lasts: 0.45,
+              },
+            );
+          for (let i = 0; i + 1 < way.length; i++) {
+            const [a, b] = [way[i]!, way[i + 1]!];
+            m.passes(
+              [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+              () =>
+                m.move({ k: 'spin', axis: [0, 0, 1], at: a, rate: 2.2 }, () =>
+                  m.at({ at: [a[0], a[1] - 0.3, a[2]], deg: b[0] > a[0] ? -90 : 90, scale: 1 }, () =>
+                    dog(1.05 - i * 0.12, o.skin),
+                  ),
+                ),
+              { after: bang + i * leg, lasts: leg, up: 0.35 },
+            );
+          }
+          // Flat out.
+          m.appear(
+            [-0.15, 0.1, -0.5],
+            () =>
+              m.at({ at: [-0.15, 0.13, -0.42], tip: 90, deg: 30, scale: 0.95 }, () =>
+                m.at({ at: [0, 0, 0] }, () => dog(0.8, `${o.skin}-`)),
+              ),
+            { after: end, flat: true },
+          );
+        });
+      },
+    );
+    m.solid(-0.42, 0.42, -0.7, 0.7, 0.8);
+  },
+});
+
 /** Everybody on the pump talks like this. */
 export const pump = piece({
   id: 'in_i123_5_pump',
@@ -770,6 +942,7 @@ const room: RoomRecipe = {
     { p: 'in_i123_5_airship', at: [-1.0, 0, 1.8], o: { l: 7 } },
     { p: 'in_i123_5_desk', at: [4.6, 0, 1.3], deg: 24 },
     { p: 'in_i123_5_lunch', at: [0.7, 0, -1.5], deg: 6 },
+    { p: 'in_i123_5_dog', at: [2.5, 0, 0.25], deg: 28 },
     { p: 'in_i123_5_hedgehog', at: [-2.6, 0, -1.4], deg: -24 },
     { p: 'in_i123_5_pump', at: [4.4, 0, -1.9], deg: 24 },
     { p: 'in_workbench', wall: ['right', -1.5], o: { w: 2.0, of: 'none' } },

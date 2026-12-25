@@ -341,11 +341,17 @@ export function turnPiece(r: Recipe, i: number): Changed {
     }
     return { pieces: [...uses], i };
   }
-  const step = isBody(u) || pieceOf(u).shelf === 'roofs' ? 2 : 1;
+  const step = isBody(u) || isRing(u) || pieceOf(u).shelf === 'roofs' ? 2 : 1;
   const turn = wrap8((u.turn ?? 0) + step);
   const { turn: _t, ...rest } = u;
-  const next = keepIn(r, { ...rest, ...(turn ? { turn } : {}) });
-  return { pieces: moveIn(r, uses, i, next), i };
+  let q: Use = { ...rest, ...(turn ? { turn } : {}) };
+  // A roof goes on covering its walls: its ridge runs the other way. (And a cornice goes on round them.)
+  if ((fitOf(u) === 'cap' || isRing(u)) && has(u, 'w') && has(u, 'd') && isBody(uses[hostOf(uses, i)] ?? u)) {
+    const [w, d] = [n(settingsOf(u), 'w'), n(settingsOf(u), 'd')];
+    const over = withSetting(fitWidth(q, d), { w: d, d: w });
+    if (n(settingsOf(over), 'w') === d && n(settingsOf(over), 'd') === w) q = over;
+  }
+  return { pieces: moveIn(r, uses, i, keepIn(r, q)), i };
 }
 
 /** Narrower where the wall is (and a shop window wider), as it is set down on another one. */

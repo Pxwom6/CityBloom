@@ -303,3 +303,26 @@ describe('a cornice tapped twice', () => {
     expect(s.said?.text).toBe('There is one there already');
   });
 });
+
+describe('a roof turned a quarter', () => {
+  it('covers its walls still, its ridge the other way', () => {
+    for (const t of ['pitched', 'hipped', 'flat', 'cosy', 'cornice']) {
+      const s = new BuilderSession(blankPlot(24, 24));
+      s.tap('block', FRONT);
+      s.set('w', 10);
+      s.set('d', 6);
+      s.tap(t, FRONT);
+      const { i } = s;
+      const was = s.kept.pieces[i]!.turn ?? 0;
+      s.turn();
+      expect(s.kept.pieces[i]!.turn ?? 0, t).toBe((was + 2) % 8);
+      const [wall, roof] = [boxOf(s.kept.pieces[1]!), boxOf(s.kept.pieces[i]!)];
+      expect([roof.x0 <= wall.x0 + 0.03, roof.x1 >= wall.x1 - 0.03, roof.z0 <= wall.z0 + 0.03], t).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      expect([roof.x1 - wall.x1 < 1, roof.z1 - wall.z1 < 1], t).toEqual([true, true]);
+    }
+  });
+});

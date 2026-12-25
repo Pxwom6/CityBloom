@@ -66,7 +66,8 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   of 442 walked up to in three towns 358 could be gone in at, now 431. They hop up on to the lawn and run to the door, and a
   door that can be walked to always comes first. (Real steps in those walls would be better still; they'd be the lots' own.)
 - **Nobody goes in to a zoo's animals** (`noDoor` in `src/client/entry.ts`): no button by an enclosure, in the street or in
-  its card. The gate is the zoo's gift shop inside, the keeper has a seal in the tub, and the stall sells ices.
+  its card. The animals come in to us instead: getting ready behind the gate, helping at the snack stall, and
+  at the keeper's house, where they were told once that they could pop in (`town/zoogate.ts`, `zoosnacks.ts`, `zookeeper.ts`).
 - **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
   of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
 

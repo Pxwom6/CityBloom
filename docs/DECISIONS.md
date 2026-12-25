@@ -4259,3 +4259,31 @@ Each fault is in `docs/plans/swarm-finds/`.
   upright Overwrite's yes lies where Overwrite was, and a saved city written over can't be brought back.
 - *By touch the clean-up tool doesn't look at a spot again after sending a crew there*: a finger has no hover to move
   on, and the refusal of a second crew read as the first one failing.
+
+**The page and its worker**
+
+- *A weekly challenge still being played may be shared with friends, but the pause menu says first that its score
+  can't go on the board, and the worker drops its run as it is shared*: a run is one player's moves played back by
+  everybody, and what friends do isn't in it. Refusing to share would have taken away playing the week's challenge
+  together. A try that was over before it was shared keeps its run and can still be posted.
+- *A challenge city's save always says which week's it is, with or without a run*: a save that didn't was taken for a
+  city of the player's own, and each autosave moved the last one to a slot of its own.
+- *A score made with friends doesn't count as this device's best for the week*: that figure is what offers "Post your
+  score".
+- *Whether disasters come by themselves is in the city's stats (`CityStats.randomDisasters`), not remembered by the
+  page*: anyone in a shared city may switch it. It is only for show, and nothing in the sim's state, saves or protocol
+  changed.
+- *A panel's button or switch sends its command with `Game.order`, which says why when it is turned down*; `dispatch`
+  is for callers that handle the answer themselves.
+- *A stop or slow-down the game makes by itself (`Game.slowTo`) is asked of the room only by players who may change
+  the speed.*
+- *"Choose Quit again to leave without saving" holds for the next press only*: playing on, or any save that goes in,
+  ends it.
+- *The weekly challenge's own slot takes only a try begun on this page, or the city that is there already* (`isTheTry`
+  in `src/client/autosave.ts`): a friend's town played on after leaving their room, last week's opened from a save, or
+  an earlier save of a try that is further on, goes with the ordinary autosaves, where no city is written over by
+  another. A new try still takes the last one's place, as ever.
+- *Play with friends, on the main menu, never picks the week's challenge while it is still being played*
+  (`latestToShare`): shared from there its score was lost unasked. The pause menu still shares it, and asks first. A
+  try that is over may be picked: its run is kept.
+- *A city that starts to wait after its page has gone away is saved then*, as it is when the page goes.

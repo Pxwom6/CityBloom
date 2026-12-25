@@ -176,6 +176,26 @@ describe('a city its host had already built when the room opened', () => {
     expect(clear('segment', avenue, 3).ok).toBe(true);
   });
 
+  it('is said before anything is done: a page never shows the host’s school gone, only to put it back', () => {
+    const { sim, clinic } = opened();
+    const cmd: Command = { type: 'bulldoze', target: { kind: 'civic', id: clinic } };
+    expect(sim.preview(cmd, 2)).toMatchObject(NO);
+    expect(sim.preview(cmd, 3).ok).toBe(true);
+    expect(sim.preview(cmd, 1).ok).toBe(true);
+    // And what costs more than the host lets anyone spend at once.
+    sim.rules = { ...sim.rules!, spendLimit: 1 };
+    const n = sim.state.net.nodes.get(sim.state.highway.connect)!;
+    const points = [
+      { x: n.x, z: n.z + 200 },
+      { x: n.x + 200, z: n.z + 200 },
+    ];
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points }, 2)).toMatchObject({
+      ok: false,
+      reason: "Spending over $1 at once needs the host's say-so",
+    });
+    expect(sim.preview({ type: 'buildRoad', road: 'street', points }, 1).ok).toBe(true);
+  });
+
   it('a road a guest’s road crosses stays the host’s, and the guest’s own is theirs to take up', () => {
     const { sim, made, road, clear } = opened();
     const mine = made(road('street', 100, -160, 100, 160), 2);
@@ -216,7 +236,8 @@ describe('a city its host had already built when the room opened', () => {
   it('not moved, cut back, closed one way or blown up either; widening a road is still building', () => {
     const { sim, made, road, avenue, clinic } = opened();
     const no = (cmd: Command, words: RegExp, by = 2) => {
-      expect(sim.preview(cmd, by), cmd.type).toMatchObject({ ok: true });
+      // (The host could.)
+      expect(sim.preview(cmd, 1), cmd.type).toMatchObject({ ok: true });
       const r = sim.dispatch(cmd, by);
       expect(r.ok ? 'done' : r.reason, cmd.type).toMatch(words);
     };

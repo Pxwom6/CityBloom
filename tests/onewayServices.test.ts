@@ -187,7 +187,7 @@ describe('on one-way streets', () => {
     if (!r.ok) throw new Error(r.reason);
     const spur = r.created![0]!;
     let landfill: Civic | undefined;
-    for (let s = 60; s < 150 && !landfill; s += 6)
+    for (let s = 104; s < 150 && !landfill; s += 6)
       for (const side of [1, -1] as const) {
         const pose = roadsidePose(sim.net, spur, s, side, CIVIC.get('landfill')!.d);
         const made = sim.dispatch({ type: 'placeBuilding', def: 'landfill', ...pose });
@@ -206,6 +206,12 @@ describe('on one-way streets', () => {
     const says = () => advise(sim).find((a) => /garbage/i.test(a.title))?.text;
     expect(says()).toMatch(/can’t reach them/);
     expect(says()).toMatch(/one-way/);
+    // The other way about they can't set out at all, and it says so too.
+    expect(sim.dispatch({ type: 'setOneWay', seg: spur, dir: -1 }).ok).toBe(true);
+    sim.advance(60);
+    expect([...sim.state.vehicles.values()].filter((v) => v.kind === 'garbage')).toEqual([]);
+    expect(garbageCovered(sim).size).toBe(0);
+    expect(says()).toMatch(/can’t reach them/);
     // Both ways, they come and fetch it (a long way round).
     expect(sim.dispatch({ type: 'setOneWay', seg: spur, dir: 0 }).ok).toBe(true);
     sim.advance(36 * 60);

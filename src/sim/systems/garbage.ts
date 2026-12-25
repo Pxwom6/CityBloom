@@ -87,24 +87,19 @@ function roomForMore(sim: Sim, c: Civic): number {
 }
 
 /**
- * Can a truck drive home from a place, once there? Where there are one-way roads (M19) it may not, and was gone
- * from the road with its load as it set off back.
+ * Can a truck drive to a place and home again? Where there are one-way roads (M19) it may not: with no way home it
+ * was gone from the road with its load as it set off back, and with no way there none set out and nobody said why.
  */
-function wayHome(sim: Sim, g: RoadGraph, c: Civic): (from: { seg: number; s: number }) => boolean {
+function thereAndBack(sim: Sim, g: RoadGraph, c: Civic): (at: { seg: number; s: number }) => boolean {
   if (!g.hasOneWay || lifeForbids(sim)) return () => true;
+  const there = new Set<number>();
   const back = new Set<number>();
-  dijkstra.runReverse(
-    g,
-    roadEnds(sim, g, c.access!, 'in'),
-    Infinity,
-    (u) => {
-      back.add(u);
-      return true;
-    },
-    g.cost,
-  );
-  return (from) =>
-    from.seg === c.access!.seg || roadEnds(sim, g, from, 'out').some(({ node }) => back.has(node));
+  dijkstra.run(g, roadEnds(sim, g, c.access!, 'out'), Infinity, (u) => !!there.add(u));
+  dijkstra.runReverse(g, roadEnds(sim, g, c.access!, 'in'), Infinity, (u) => !!back.add(u), g.cost);
+  return (at) =>
+    at.seg === c.access!.seg ||
+    (roadEnds(sim, g, at, 'in').some(({ node }) => there.has(node)) &&
+      roadEnds(sim, g, at, 'out').some(({ node }) => back.has(node)));
 }
 
 /** Hourly: each facility sends free trucks to the fullest reachable buildings. */
@@ -149,12 +144,12 @@ export function dispatchGarbage(sim: Sim): void {
     }
     if (!cands.length) continue;
     cands.sort((a, b) => b.b.garbage - a.b.garbage || a.cost - b.cost || a.b.id - b.b.id);
-    const returns = wayHome(sim, g, c);
+    const serves = thereAndBack(sim, g, c);
     for (const cand of cands) {
       if (free <= 0 || room < GARBAGE.pickupMin) break;
       if (targeted.has(cand.b.id)) continue;
       const acc = sim.buildingAccess(cand.b);
-      if (!acc || !returns(acc)) continue;
+      if (!acc || !serves(acc)) continue;
       const legs = route(sim, c.access!, acc, 'garbage');
       if (!legs) continue;
       spawnVehicle(sim, 'garbage', c.id, cand.b.id, legs);
@@ -216,10 +211,10 @@ export function garbageCovered(sim: Sim): Set<number> {
       reach.add(u);
       return true;
     });
-    const returns = wayHome(sim, g, c);
+    const serves = thereAndBack(sim, g, c);
     for (const b of s.buildings.values()) {
       const att = attachmentOf(sim, g, b);
-      if (att && reach.has(att.node) && returns(sim.buildingAccess(b)!)) covered.add(b.id);
+      if (att && reach.has(att.node) && serves(sim.buildingAccess(b)!)) covered.add(b.id);
     }
   }
   return covered;

@@ -358,3 +358,20 @@ stays as it is.
 player a round: none alone, 5 with somebody in the city who doesn't ride, 15 when two or eight ride together. A player on a
 coaster says nothing of their map meanwhile, so four who ride send the room 26,200 messages an hour with everything else,
 against 45,600 when the same four only look at the map.
+
+### Next: the other rides, sat in
+
+The seat works for them with little more than a camera. Every ride but the slide moves by rows of the table of what turns
+(`src/render/turning.ts`), whose sum the page can do as the graphics card does (`angleOf`, `turned`), carriers and
+things that hang level included. So a place on a ride is a point in its model's own metres and the row that carries it:
+the camera, the hands and friends' `Person`s go there each frame. What has to be made:
+
+- **Places:** for each ride where its riders sit and which way they look, handed out by the piece that puts them there.
+- **A clock for it:** the city's machines stand still while the city is paused, and no two pages have them at the same
+  angle. A ride somebody sits on goes by `RoomClock` (alone: by the page's), from standing still to its pace and back, so
+  its rows need a way to be driven from outside. `Together` is good as it is: a round is so many seconds.
+- **In this order:** the Sunflower wheel (a view over the whole city, slowly), the drop tower, the swing ship, the carousel
+  and the teacups. The dodgems are a game of their own: cars one steers, not a place one sits in.
+
+On foot: the gate can be walked through, a coaster's station offers "Ride it!" (or "Ride with Sam"), and getting off puts
+the player back beside it. What is missing is the way there: a short sign from the gate, and steps up onto the platform.

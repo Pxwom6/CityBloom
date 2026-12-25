@@ -6,8 +6,9 @@
 //   times   from the tap to the street and from the door to the room, the first time and the next, with the page's
 //           CPU so many times slower (--throttle 4,6), and the longest the page stood still on the way
 //   work    the game's own work a frame, draw calls and triangles: over the city by day and by night, in the busiest
-//           street, at a crossing at night in the rain, with ten friends, dressed up at night, and before the gate of
-//           a zoo if the city has one (scripts/dev/zootown.ts makes one); --profile adds what the time went on
+//           street, at a crossing at night in the rain, with ten friends, dressed up at night, in
+//           a room, and in a zoo, a theme park and a coaster's front seat if the city has them (zootown.ts and
+//           parktown.ts beside this make one); --profile adds what the time went on
 // Usage: npm run build:test && node scripts/dev/lightfeet.mjs memory|times|work [--dist dist-test,dist-live]
 //          [--cities 20k] [--throttle 4] [--rounds 30] [--seconds 4] [--turns 2] [--scenes city,street,…]
 //          [--port 4500] [--shots dir] [--json out.json] [--shadows]
@@ -557,8 +558,64 @@ const zoo = async (page, go) => {
 };
 SCENES.zooabove = (page) => zoo(page, false);
 SCENES.zoo = (page) => zoo(page, true);
+/** In a room near the busiest street: the same door for every build. */
+const room = { door: null };
+SCENES.room = async (page) => {
+  await SCENES.street(page);
+  room.door ??= (await openDoors(page, await busiest(page), 1))[0] ?? null;
+  if (!room.door || !(await stand(page, room.door))) return false;
+  await goIn(page);
+};
+/** Over a theme park, at its gate on foot, and in the front seat of its first coaster. Null: the city has none. */
+const parkOf = (page) => page.evaluate(() => window.__game.getPark?.().then((p) => (p.gateway ? p : null)));
+const park = async (page, go) => {
+  await toHour(page, 14);
+  const p = await parkOf(page);
+  if (!p) return false;
+  await page.evaluate(
+    (m) => window.__game.setCamera({ x: m.x, z: m.z, distance: 210, yaw: m.yaw, tilt: 0.45 }),
+    p.mid,
+  );
+  await page.waitForFunction(
+    () => window.__game.getPark().then((p) => p.drawn.things > 0 && !p.drawn.waiting),
+    null,
+    { timeout: 60_000 },
+  );
+  await wait(page, 3000);
+  if (go) await down(page, p.gateway.out);
+  return p;
+};
+SCENES.parkabove = async (page) => !!(await park(page, false));
+SCENES.park = async (page) => {
+  const p = await park(page, true);
+  if (!p) return false;
+  // (Just inside, with all of it ahead.)
+  await page.evaluate((p) => window.__game.street.put(p.mid.x, p.mid.z, p.gateway.heading), p);
+};
+SCENES.ride = async (page) => {
+  const p = await park(page, true);
+  const [s] = p ? p.stations : [];
+  if (!s) return false;
+  await page.evaluate((s) => window.__game.street.put(s.x, s.z, 0), s);
+  await page.getByTestId('street-offer').click({ timeout: 60_000 });
+  await page.waitForFunction(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'), null, {
+    timeout: 60_000,
+  });
+};
+/** Back up over the city, from wherever a scene was. */
+const leave = async (page) => {
+  if (await page.evaluate(() => window.__game.getPark?.().then((p) => !!p.seat))) {
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__game.getPark().then((p) => !p.seat), null, { timeout: 60_000 });
+    await wait(page, 1000);
+  }
+  if (await page.evaluate(() => !!window.__game.getInside?.())) await comeOut(page);
+  if (await page.evaluate(() => !!window.__game.street?.now?.())) await up(page);
+};
 /** Scenes only a build with the street has. */
-const LATER = new Set(['street', 'rain', 'friends', 'dressed', 'zoo', 'zooabove']);
+const LATER = new Set(
+  ['street', 'rain', 'friends', 'dressed', 'room', 'zoo', 'zooabove', 'park', 'parkabove', 'ride'],
+); // prettier-ignore
 
 /** What a profile's time went on, a frame: by function (as the source has it) and by file. */
 const maps = new Map();
@@ -650,7 +707,7 @@ async function work(i, city, into) {
     row.work.push(...r.work);
     row.interval.push(...r.interval);
     row.stats.push(st);
-    if (await page.evaluate(() => !!window.__game.street?.now?.())) await up(page);
+    await leave(page);
     await page.evaluate(() => {
       window.__game.setWeatherLook(null);
       window.__game.tryDress?.();

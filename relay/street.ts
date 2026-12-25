@@ -98,7 +98,8 @@ export type StreetMsg =
 
 /** To the others' pages. */
 export type StreetNews =
-  | (StreetPlace & { from: number })
+  /** (`at`: what time it is here, ms, with a word from in a room: they dance in time by it.) */
+  | (StreetPlace & { from: number; at?: number })
   | { t: 'st'; from: number; up: true }
   /** The game as it stands (null: there is none), and the room's clock, which its times are on. */
   | { t: 'sg'; game: StreetGame | null; now: number }
@@ -374,7 +375,7 @@ export class StreetDesk {
       // (What they look like is never left out, nor that they have stopped in the street.)
       if (!m.w && (r || m.s[5] !== 0) && now - (to.told.get(from) ?? -Infinity) < wait) continue;
       to.told.set(from, now);
-      p.send({ ...m, from });
+      p.send({ ...m, from, ...(r ? { at: now } : {}) });
     }
     if (this.game) this.set(gameMoved(this.game, from, now, this.rules), now);
     this.count(now);

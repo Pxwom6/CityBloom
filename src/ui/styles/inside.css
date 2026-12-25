@@ -210,10 +210,16 @@
   overflow: hidden;
   pointer-events: none;
 }
-.ins-name {
+/* (Where a name is changes every frame and how it looks hardly ever: two elements, and the browser needn't work out the
+   second again.) */
+.ins-at {
   position: absolute;
   left: 0;
   top: 0;
+  will-change: transform;
+}
+.ins-name {
+  display: block;
   padding: 1px 7px;
   border-radius: 9px;
   background: rgba(255, 253, 248, 0.86);
@@ -223,7 +229,6 @@
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.18s ease;
-  will-change: transform;
 }
 .ins-said {
   position: absolute;

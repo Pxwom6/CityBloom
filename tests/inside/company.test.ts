@@ -102,7 +102,7 @@ class Page {
       get others() {
         return others();
       },
-      ...{ look: LOOK, door: DOOR, slow: false },
+      ...{ look: LOOK, door: DOOR, slow: false, time: () => house.now },
       send: (m) => house.say(this.id, m),
     };
     c.meet(party);

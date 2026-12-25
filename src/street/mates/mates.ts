@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
-import { GAME, looks, player } from '../../../relay/streetGame';
+import { begun, GAME, looks, player } from '../../../relay/streetGame';
 import {
   roomKey,
   type RoomSpot,
@@ -744,10 +744,15 @@ export class Mates {
     this.say(s, performance.now());
   }
 
-  private told(g: StreetGame | null, room: number, at: number): void {
+  private told(said: StreetGame | null, room: number, at: number): void {
     // (The quickest word there has been is nearest the truth; a clock that jumped is a new room's.)
     const off = room - at;
     this.clock = Math.abs(off - this.clock) > 5000 ? off : Math.max(this.clock, off);
+    this.become(said && begun(said, this.now()));
+  }
+
+  /** The game as it is now, from the room or by the clock. */
+  private become(g: StreetGame | null): void {
     const was = this.game;
     this.game = g;
     const s = this.g.street;
@@ -827,6 +832,9 @@ export class Mates {
 
   /** This player's part in the game, and what it puts in the street. */
   private play(s: Street | null, now: number, dt: number): void {
+    // (On a poor line the word that it is off may be seconds late: it is off for everybody at the same moment.)
+    const due = this.game && begun(this.game, this.now());
+    if (due !== this.game) this.become(due);
     const { game: g, asked } = this;
     this.standing = NOWHERE;
     const down = s && s.phase !== 'up' ? s : null;

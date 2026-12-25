@@ -6,7 +6,7 @@ import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
-import type { Command } from '../sim/commands';
+import type { BulldozeTarget, Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
@@ -164,6 +164,15 @@ function BulldozeButton(props: {
   );
 }
 
+/** Bulldoze what the card is about. The card goes at once, and a refusal says why. */
+export function clearAway(game: Game, target: BulldozeTarget): void {
+  game.select(null);
+  void game.dispatch({ type: 'bulldoze', target }).then((r) => {
+    if (r.ok) game.audio?.play('bulldoze');
+    else game.toast(r.reason, 'bad');
+  });
+}
+
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
@@ -258,14 +267,8 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        onConfirm={() =>
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
-            if (r.ok) {
-              game.audio?.play('bulldoze');
-              game.select(null);
-            } else game.toast(r.reason, 'bad');
-          })
-        }
+        key={id}
+        onConfirm={() => clearAway(game, { kind: 'stop', id })}
       />
     </aside>
   );
@@ -1114,10 +1117,7 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          onConfirm={() => {
-            void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
-            game.select(null);
-          }}
+          onConfirm={() => clearAway(game, { kind: 'civic', id: d.id })}
         />
       )}
     </aside>
@@ -1451,10 +1451,7 @@ function BuildingInspector({ id }: { id: number }) {
         key={d.id}
         name={d.name}
         refund={0}
-        onConfirm={() => {
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
-          game.select(null);
-        }}
+        onConfirm={() => clearAway(game, { kind: 'building', id: d.id })}
       />
     </aside>
   );

@@ -1,6 +1,9 @@
-import { h, render } from 'preact';
+import { h, render, type ComponentType } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Game } from '../src/game';
 import { TimeChart } from '../src/ui/charts';
+import { GameContext } from '../src/ui/hooks';
+import { Inspector, clearAway } from '../src/ui/Inspector';
 import { miniPage, type MiniNode } from './miniPage';
 
 /** What the panels say and do, drawn without a browser. */
@@ -46,5 +49,68 @@ describe('City history’s charts', () => {
     // A year of months gone from the range, or an old city's points folded two into one.
     render(chart(13), page as never);
     expect(page.text).toContain('month 12 12.0 min');
+  });
+});
+
+/** Enough of the game for a panel, whose orders are answered by `answer`. */
+function city(over: object, answer: { ok: boolean; reason?: string } = { ok: true }) {
+  const g = {
+    panel: null as string | null,
+    selected: null as object | null,
+    viewChanges: 0,
+    said: [] as string[],
+    sent: [] as object[],
+    heard: new Set<() => void>(),
+    subscribe: (f: () => void) => (g.heard.add(f), () => g.heard.delete(f)),
+    toast: (t: string) => g.said.push(t),
+    select: (s: object | null) => (g.selected = s),
+    dispatch: (cmd: object) => (g.sent.push(cmd), Promise.resolve(answer)),
+    names: { street: (seg: number) => `Street ${seg}` },
+    audio: null,
+    inMenu: () => true,
+    ...over,
+  };
+  const draw = async (C: ComponentType) => {
+    render(h(GameContext.Provider, { value: g as unknown as Game }, h(C, null)), page as never);
+    g.viewChanges++;
+    for (const f of g.heard) f();
+    await vi.advanceTimersByTimeAsync(700);
+  };
+  return { g, draw };
+}
+
+describe('the inspector', () => {
+  it('asks about bulldozing the stop that is picked, not the one before it', async () => {
+    const stop = (id: number) => [id, { id, seg: id, x: 0, z: 0 }] as const;
+    const { g, draw } = city({
+      selected: { kind: 'stop', id: 1 },
+      world: {
+        stops: new Map([stop(1), stop(2)]),
+        stopUse: new Map(),
+        lines: [],
+        civics: new Map(),
+        disasters: { damaged: [], flooded: [] },
+      },
+    });
+    await draw(Inspector);
+    page.find('bulldoze')!.click();
+    await draw(Inspector);
+    expect(page.text).toContain('Bulldoze the bus stop?');
+    g.selected = { kind: 'stop', id: 2 };
+    await draw(Inspector);
+    expect(page.text).toContain('Street 2');
+    expect(page.find('bulldoze-confirm')).toBeNull();
+  });
+
+  it('says why a building stays that can’t be knocked down', async () => {
+    const reason = 'The airfield keeps the robot: stand it down first';
+    const no = city({ selected: { kind: 'civic', id: 7 } }, { ok: false, reason });
+    clearAway(no.g as unknown as Game, { kind: 'civic', id: 7 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(no.g).toMatchObject({ selected: null, said: [reason] });
+    const yes = city({ selected: { kind: 'civic', id: 7 } });
+    clearAway(yes.g as unknown as Game, { kind: 'civic', id: 7 });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(yes.g).toMatchObject({ selected: null, said: [] });
   });
 });

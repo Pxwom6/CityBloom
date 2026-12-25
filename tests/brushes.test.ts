@@ -61,6 +61,7 @@ function page(sim: Sim, shared = false) {
       terrain: { uniforms: { uGridOn: { value: 0 } }, limitStrong: false },
       controller: {
         screenToGround: (x: number, y: number) => ({ x, z: y }),
+        current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
         endDrag() {},
@@ -70,6 +71,7 @@ function page(sim: Sim, shared = false) {
       net: sim.net,
       netState: sim.state.net,
       terrainVersion: 0,
+      buildings: new Map(),
       heightAt: (x: number, z: number) => sim.terrain.heightAt(x, z),
       get districts() {
         return sim.state.districts;
@@ -99,20 +101,32 @@ function page(sim: Sim, shared = false) {
     closePanel() {},
     oneSheet: () => false,
     openPopup() {},
+    tutorial: { check() {} },
     ask: (q: ToolQuestion) => void (g.question = q),
+    answer(yes: boolean) {
+      const q = g.question;
+      g.question = null;
+      if (q) (yes ? q.onYes : q.onNo)();
+    },
     tools: null as unknown as ToolManager,
   };
   const tools = new ToolManager(g as unknown as Game);
   g.tools = tools;
+  /** `ui`: on the interface, not on the map. */
   const fire = (
     type: string,
     x: number,
     y: number,
-    { id = 1, pointer = 'touch', button = 0 }: { id?: number; pointer?: string; button?: number } = {},
+    {
+      id = 1,
+      pointer = 'touch',
+      button = 0,
+      ui = false,
+    }: { id?: number; pointer?: string; button?: number; ui?: boolean } = {},
   ) => {
     const e = {
       type,
-      target: canvas,
+      target: ui ? { closest: () => ({}) } : canvas,
       clientX: x,
       clientY: y,
       button: type === 'pointermove' ? -1 : button,
@@ -123,7 +137,7 @@ function page(sim: Sim, shared = false) {
       timeStamp: performance.now(),
     };
     for (const on of onWindow.get(type) ?? []) on(e);
-    for (const on of onCanvas.get(type) ?? []) on(e);
+    if (!ui) for (const on of onCanvas.get(type) ?? []) on(e);
   };
   const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
   /** One pointer along a line, an event every `every` ms at `speed` metres a second. */
@@ -249,6 +263,79 @@ describe('two fingers with a brush in hand', () => {
     await p.wait(30);
     p.fire('pointerup', 300, 700);
     expect(p.seen.sent.slice(n)).toEqual([{ type: 'setMapEntry', entry: 'highway', z: 700 }]);
+  });
+});
+
+describe('a thumb resting on the tools', () => {
+  const thumb = { id: 1, ui: true };
+  const other = { id: 2 };
+
+  it('leaves the map to the other hand: it paints, and goes on when the thumb lifts', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('zone');
+    p.fire('pointerdown', 20, 20, thumb);
+    p.fire('pointerdown', x + 100, z + 14, other);
+    for (let i = 1; i <= 10; i++) {
+      await p.wait(16);
+      p.fire('pointermove', x + 100 + i * 10, z + 14, other);
+      if (i === 5) p.fire('pointerup', 20, 20, thumb);
+    }
+    const half = zoned(sim);
+    expect(half).toBeGreaterThan(20);
+    for (let i = 11; i <= 20; i++) {
+      await p.wait(16);
+      p.fire('pointermove', x + 100 + i * 10, z + 14, other);
+    }
+    p.fire('pointerup', x + 300, z + 14, other);
+    await p.wait(30);
+    expect(zoned(sim)).toBeGreaterThan(half * 1.5);
+    // It has lifted: nothing more is painted.
+    const n = p.seen.sent.length;
+    p.fire('pointermove', x + 380, z + 14, other);
+    await p.wait(300);
+    expect(p.seen.sent).toHaveLength(n);
+  });
+
+  it('two fingers of the other hand are a pinch all the same', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('zone');
+    p.fire('pointerdown', 20, 20, thumb);
+    p.fire('pointerdown', x + 100, z + 14, other);
+    await p.wait(40);
+    p.fire('pointerdown', x + 200, z + 14, { id: 3 });
+    for (let i = 1; i <= 5; i++) {
+      await p.wait(30);
+      p.fire('pointermove', x + 100 - i * 8, z + 14, other);
+      p.fire('pointermove', x + 200 + i * 8, z + 14, { id: 3 });
+    }
+    p.fire('pointerup', x + 60, z + 14, other);
+    p.fire('pointerup', 20, 20, thumb);
+    p.fire('pointerup', x + 240, z + 14, { id: 3 });
+    await p.wait(300);
+    expect(p.seen.sent).toEqual([]);
+    // And the next finger alone paints.
+    await p.drag([x + 100, z + 14], [x + 200, z + 14], 'touch');
+    expect(zoned(sim)).toBeGreaterThan(20);
+  });
+
+  it('a tap of the other hand is a tap: a road is begun, and ended', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('road');
+    for (const [at, to] of [
+      [x + 200, z + 240],
+      [x + 200, z + 320],
+    ] as const) {
+      p.fire('pointerdown', 20, 20, thumb);
+      p.fire('pointerdown', at, to, other);
+      await p.wait(30);
+      p.fire('pointerup', at, to, other);
+      p.fire('pointerup', 20, 20, thumb);
+      await p.wait(600);
+    }
+    expect(p.g.question?.text).toMatch(/^This road costs \$/);
   });
 });
 

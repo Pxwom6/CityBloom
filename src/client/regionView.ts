@@ -52,6 +52,9 @@ export class RegionView {
       this.labels.appendChild(el);
       this.pool.push(el);
     }
+    const tools = list.length
+      ? document.querySelector('#ui[data-phone][data-orient="landscape"] .phone-bar')?.getBoundingClientRect()
+      : undefined;
     this.pool.forEach((el, n) => {
       const nb = list[n];
       if (!nb) {
@@ -66,8 +69,14 @@ export class RegionView {
       }
       el.style.display = '';
       el.textContent = neighbourLabel(a.arrow, nb);
-      const x = keptInside(((this.v.x + 1) / 2) * rect.width, el.offsetWidth, rect.width);
-      const y = keptInside(((1 - this.v.y) / 2) * rect.height, el.offsetHeight, rect.height);
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const y = keptInside(((1 - this.v.y) / 2) * rect.height, h, rect.height);
+      // (A phone held sideways has its tools at the left, where the neighbour to the west is.)
+      const beside = tools && y + h / 2 > tools.top && y - h / 2 < tools.bottom ? tools.right : 0;
+      const x = Math.max(
+        beside && beside + w / 2 + 6,
+        keptInside(((this.v.x + 1) / 2) * rect.width, w, rect.width),
+      );
       el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
     });
   }

@@ -9,6 +9,7 @@ import { matchDayNow, openProject } from './projects';
 import { festivalVisitors } from './festivals';
 import { sillyVisitors } from './silly';
 import { waterVisitors } from './waterLeisure';
+import { zooVisitors } from './zoo';
 import { linkedToRegion } from './rail';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
@@ -117,8 +118,8 @@ export function specialisationsHour(sim: Sim): void {
     if (d.airport) air += d.airport.visitors * eff * appeal + base * d.airport.boost;
     if (d.seaport) sea += d.seaport.visitors * eff * appeal;
   }
-  // A festival's crowd, and the shore's (City Life), and whoever comes to see a crop circle: nothing without them.
-  const extra = festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim);
+  // A festival's crowd, the shore's (City Life), whoever comes to see a crop circle and the zoo's: nothing without them.
+  const extra = festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim) + zooVisitors(sim);
   const visitors = base + air + sea + match * eff + extra * eff;
   const overnight = Math.min(visitors * SPECIALISATION.overnightShare, rooms * eff);
   // The rest come by road, or some by train where a station serves the regional line.

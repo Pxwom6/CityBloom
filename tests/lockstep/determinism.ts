@@ -22,8 +22,10 @@ import { runAtomSection } from './atomSection';
 import { runMatchSection } from './matchSection';
 import { runChallengeSection } from './challengeSection';
 import { runLooksSection } from './looksSection';
+import { runDressSection } from './dressSection';
 import { runPaintSection } from './paintSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
+import { runZooSection } from './zooSection';
 
 export interface DeterminismResult {
   months: string[];
@@ -65,8 +67,12 @@ export interface DeterminismResult {
   looks: string[];
   /** Paints: a city's and its districts', undo, a save, and the colours they give (`paintSection.ts`). */
   paints: string[];
+  /** Dressing up: the same for what they put up, and what each month of the year brings (`dressSection.ts`). */
+  dress: string[];
   /** City Life: festivals chosen, a beach painted, undone and kept, the new lands' ground (`lifeSection.ts`). */
   life: LifeResult;
+  /** A zoo laid out, an animal and a name changed, undone and redone, a month and a save (`zooSection.ts`). */
+  zoo: string[];
   used: CommandType[];
   refused: string[];
 }
@@ -767,6 +773,8 @@ export function runDeterminism(
   // City Life, in towns of its own, last.
   const life = runLifeSection(note);
   const paints = runPaintSection(note);
+  const dress = runDressSection(note);
+  const zoo = runZooSection(note);
   return {
     months: hashes,
     population: sim.state.totals.population,
@@ -785,6 +793,8 @@ export function runDeterminism(
     looks,
     life,
     paints,
+    dress,
+    zoo,
     used: [...used].sort(),
     refused,
   };

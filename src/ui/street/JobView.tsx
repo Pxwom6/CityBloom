@@ -12,6 +12,8 @@ import { NAMES } from '../../street/jobs/words';
 
 /** How often what is over the view is looked at (ms): the city's own clock may stand still, so it keeps its own. */
 const EVERY = 100;
+/** As wide as the friends' chip gets (px). */
+const CHIP = 72;
 
 /**
  * What the street's jobs show over the view (`src/street/jobs`): the Jobs button and its list, the line while one is
@@ -27,7 +29,17 @@ export function JobView({ jobs }: { jobs: Jobs }) {
     view.append(layer);
     const up = view.querySelector<HTMLElement>('.street-up');
     const measure = () => {
-      if (up) layer.style.setProperty('--after-city', `${up.offsetLeft + up.offsetWidth + 8}px`);
+      if (!up) return;
+      const past = (o: HTMLElement) => o.offsetLeft + o.offsetWidth + 8;
+      layer.style.setProperty('--after-city', `${past(up)}px`);
+      // The friends' chip (`Mates.tsx`) comes after both; with no room before the buttons on the right, below them.
+      const open = layer.querySelector<HTMLElement>('.jobs-open');
+      const at = open ? past(open) : past(up);
+      const small = view.querySelector<HTMLElement>('.street-small')?.getBoundingClientRect();
+      const room = !small || small.top > 60 || at + CHIP < small.left - view.getBoundingClientRect().left;
+      const { style } = view.parentElement!;
+      style.setProperty('--mates-left', `${room ? at : up.offsetLeft}px`);
+      style.setProperty('--mates-down', room ? '0px' : '56px');
     };
     const wide = new ResizeObserver(measure);
     if (up) wide.observe(up);
@@ -41,6 +53,9 @@ export function JobView({ jobs }: { jobs: Jobs }) {
       if (jobs.job) view.dataset.job = jobs.card ? 'card' : 'on';
       else delete view.dataset.job;
       render(<Layer jobs={jobs} redraw={draw} />, layer);
+      const open = layer.querySelector('.jobs-open');
+      if (open) wide.observe(open);
+      measure();
     };
     draw();
     const t = setInterval(draw, EVERY);

@@ -1,0 +1,360 @@
+/* The wardrobe (src/ui/look): shelves, the player turning round, and what is on the shelf. */
+.wr-host {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-shell) + 2);
+  pointer-events: auto;
+}
+.wr {
+  --wr-left: max(var(--space-2), env(safe-area-inset-left));
+  --wr-right: max(var(--space-3), env(safe-area-inset-right));
+  --wr-top: max(var(--space-2), env(safe-area-inset-top));
+  --wr-foot: max(var(--space-2), calc(env(safe-area-inset-bottom) * 0.6));
+  --wr-paper: #fffdf8;
+  --wr-line: rgba(90, 66, 38, 0.16);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 'rail stage side' minmax(0, 1fr) / auto minmax(0, 0.92fr) minmax(0, 1.25fr);
+  color: var(--color-text);
+  background: #f4e7cf;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: wr-in 170ms var(--ease-out);
+}
+@keyframes wr-in {
+  from {
+    opacity: 0;
+  }
+}
+.wr button {
+  appearance: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.wr button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.wr button:disabled {
+  cursor: default;
+}
+
+/* ——— The shelves ——— */
+.wr-rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: var(--wr-top) var(--space-2) var(--wr-foot) var(--wr-left);
+  background: #e9d6b4;
+}
+.wr-rail button {
+  flex: 1 0 44px;
+  max-height: 72px;
+  min-width: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 12px;
+  background: none;
+  color: #5d472a;
+  font-size: max(11px, var(--font-size-xs));
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+}
+.wr-rail svg {
+  width: 23px;
+  height: 23px;
+  flex: none;
+}
+.wr-rail button[aria-pressed='true'] {
+  background: var(--wr-paper);
+  color: #9a3d12;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ——— The player ——— */
+.wr-stage {
+  grid-area: stage;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 44%, #fff8e6 0, #f7e8c8 46%, #eed8ae 100%);
+}
+.wr-turn {
+  position: absolute;
+  /* (Their feet stand above the buttons.) */
+  inset: max(0px, env(safe-area-inset-top) - 0.5rem) 0 calc(var(--wr-foot) + 46px);
+  touch-action: none;
+  cursor: grab;
+}
+.wr-turn:active {
+  cursor: grabbing;
+}
+.wr-turn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.wr-play {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--wr-foot);
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.wr-play button {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+  background: var(--wr-paper);
+  box-shadow:
+    0 3px 0 rgba(90, 60, 24, 0.26),
+    var(--shadow-md);
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+.wr-play svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+.wr .wr-dice {
+  padding: 0 1.1rem 0 0.8rem;
+  background: #ffd257;
+}
+.wr-play button:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 rgba(90, 60, 24, 0.26);
+}
+.wr-undo:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ——— What is on the shelf ——— */
+.wr-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--wr-paper);
+}
+.wr-side header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--wr-top) var(--wr-right) var(--space-1) var(--space-3);
+}
+.wr-side h2 {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: var(--font-weight-bold);
+}
+.wr .wr-done {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 46px;
+  padding: 0 1.1rem 0 0.8rem;
+  border-radius: 23px;
+  background: #2f7a45;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  box-shadow: 0 3px 0 #1d5a30;
+}
+.wr-done:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.wr-done svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.wr-two {
+  display: flex;
+  padding: 2px;
+  border-radius: 14px;
+  background: #efe5d2;
+}
+.wr-two button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border-radius: 12px;
+  background: none;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+.wr-two button[aria-pressed='true'] {
+  background: var(--wr-paper);
+  box-shadow: var(--shadow-sm);
+}
+.wr-two i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--wr-line);
+}
+.wr-dyes {
+  position: relative;
+  flex: none;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+  padding: 0 var(--wr-right) 0 var(--space-2);
+  border-bottom: 1px solid var(--wr-line);
+}
+.wr-dyes[data-wrap] {
+  flex-wrap: wrap;
+}
+.wr-dyes[data-off] {
+  opacity: 0.25;
+}
+.wr-dyes button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 48px;
+  padding: 0;
+  background: none;
+}
+.wr-dyes i {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 1px var(--wr-line);
+}
+.wr-dyes button[aria-pressed='true'] i {
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--wr-paper),
+    0 0 0 6px #9a3d12;
+}
+/* As it comes: a dot of white in it. */
+.wr-dyes button[data-own] i::after {
+  content: '';
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.wr-cards {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--wr-right) calc(var(--wr-foot) + var(--space-2)) var(--space-3);
+}
+.wr-cards button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 3px 3px 6px;
+  border-radius: 14px;
+  background: #f6ecd8;
+  box-shadow: inset 0 0 0 1px var(--wr-line);
+  font-size: max(12px, var(--font-size-sm));
+  font-weight: var(--font-weight-medium);
+  line-height: 1.15;
+}
+.wr-cards button[aria-pressed='true'] {
+  background: #ffe3b0;
+  box-shadow: inset 0 0 0 3px #9a3d12;
+}
+.wr-cards button:active {
+  transform: scale(0.97);
+}
+.wr-cards canvas {
+  display: block;
+  width: 100%;
+  height: 86px;
+}
+.wr-cards span {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Upright: the player on top, the shelves across the middle. */
+@media (orientation: portrait) {
+  .wr {
+    grid-template: 'stage' minmax(0, 0.82fr) 'rail' auto 'side' minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .wr-rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: var(--space-1) var(--space-2);
+  }
+  .wr-rail button {
+    min-width: 0;
+    min-height: 46px;
+  }
+  .wr-side header {
+    padding-top: var(--space-2);
+  }
+}
+/* A big screen: cards to match. */
+@media (min-width: 1100px) and (min-height: 620px) {
+  .wr-cards {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  }
+  .wr-cards canvas {
+    height: 122px;
+  }
+  .wr-rail button {
+    min-width: 88px;
+    font-size: var(--font-size-sm);
+  }
+}
+@media (hover: hover) {
+  .wr-cards button:hover:not([aria-pressed='true']) {
+    background: #fbf3e2;
+  }
+  .wr-rail button:hover:not([aria-pressed='true']) {
+    background: rgba(255, 253, 248, 0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wr {
+    animation: none;
+  }
+}

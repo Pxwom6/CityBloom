@@ -1,5 +1,5 @@
 import type { AmbientMix } from '../audio/mix';
-import type { Loop, Spot } from '../audio/streetSounds';
+import type { Loop, OnceName, Spot } from '../audio/streetSounds';
 import type { Mover } from '../render/roadFlow';
 import { SPEED_TICKS_PER_SECOND } from '../sim/time';
 import type { StreetHost, StreetPart } from './parts';
@@ -13,6 +13,17 @@ const ROUND = 0.25;
 const GRIP = 0.82;
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+
+/** Who calls out in a zoo now and then, and how high. (Giraffes, turtles and the rest have nothing to say.) */
+const CALLS: Readonly<Record<string, readonly [OnceName, number]>> = {
+  zoo_lion: ['lion', 1],
+  zoo_elephant: ['elephant', 1],
+  zoo_monkey: ['monkey', 1],
+  zoo_penguin: ['penguin', 1],
+  zoo_panda: ['bear', 1.3],
+  zoo_koala: ['bear', 0.85],
+  zoo_flamingo: ['duck', 0.8],
+};
 
 /** What is heard only out there, close to. */
 const OUTSIDE = ['chatter', 'water', 'fountain', 'works'] as const;
@@ -45,6 +56,7 @@ export function ear(street: StreetHost): StreetPart {
   let slow = 0;
   let due = 0;
   let braked = 0;
+  let calls = 2;
   let mix: AmbientMix | null = null;
 
   if (game.audio)
@@ -187,13 +199,22 @@ export function ear(street: StreetHost): StreetPart {
 
     const box = { minX: self.x - 60, minZ: self.z - 60, maxX: self.x + 60, maxZ: self.z + 60 };
     let play: (Spot & { far: number }) | null = null;
+    const pens: { x: number; z: number; def: string }[] = [];
     for (const id of world.civHash.query(box)) {
       const c = world.civics.get(id);
+      if (c && CALLS[c.def]) pens.push(c);
       if (!c || !FOUNTAINS.has(c.def)) continue;
       const far = Math.hypot(c.x - self.x, c.z - self.z);
       if (!play || far < play.far) play = { x: c.x, z: c.z, far };
     }
     all.ambience('fountain', play ? 1 : 0, play ? { x: play.x, z: play.z } : undefined);
+    // One of the animals, every so often; they are asleep by nine.
+    if ((calls -= ROUND) <= 0 && pens.length && going && night < 0.6) {
+      calls = 4 + Math.random() * 7;
+      const { x, z, def } = pens[Math.floor(Math.random() * pens.length)]!;
+      const [name, pitch] = CALLS[def]!;
+      sounds.play(name, { at: { x, z }, pitch: pitch * (0.94 + Math.random() * 0.12), gain: 0.8 });
+    }
     let site: (Spot & { far: number }) | null = null;
     for (const id of world.bldHash.query(box)) {
       const b = world.buildings.get(id);

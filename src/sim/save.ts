@@ -14,6 +14,7 @@ import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
+import { repairStars, repairZoo } from './systems/zoo';
 import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import { repairSilly } from './systems/silly';
@@ -416,6 +417,13 @@ function repairState(state: SimState): void {
     if (shore) state.shore = shore;
     else delete state.shore;
   }
+  // The zoo's figures and its stars' names: what isn't any is dropped, and the next hour works it out again.
+  if (state.zoo) {
+    const zoo = repairZoo(state.zoo);
+    if (zoo) state.zoo = zoo;
+    else delete state.zoo;
+  }
+  repairStars(state);
   repairSilly(state);
   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
   repairPaints(state);

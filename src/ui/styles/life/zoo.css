@@ -1,0 +1,137 @@
+/* The zoo's row of pieces and what its cards say (docs/plans/zoo.md). */
+.zoo-row {
+  gap: 2px;
+}
+.tool-btn.zoo-card {
+  flex-direction: column;
+  gap: 0;
+  height: 3.6rem;
+  min-width: 3.4rem;
+  padding: 3px 4px;
+}
+.zoo-pic {
+  position: relative;
+  display: block;
+  height: 2.15rem;
+}
+.tool-btn.zoo-card .zoo-face {
+  width: 2.15rem;
+  height: 2.15rem;
+  overflow: visible;
+}
+.tool-btn.zoo-card:disabled {
+  opacity: 1;
+}
+.tool-btn.zoo-card:disabled .zoo-face {
+  opacity: 0.45;
+}
+.tool-btn.zoo-card .zoo-lock {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.2rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-muted);
+}
+.zoo-have {
+  position: absolute;
+  right: -0.55rem;
+  top: -0.15rem;
+  min-width: 1.05rem;
+  padding: 0 0.2rem;
+  border-radius: 1rem;
+  background: var(--color-good-strong, #2f7d46);
+  color: #fff;
+  font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
+  text-align: center;
+}
+.zoo-word {
+  font-size: var(--font-size-xs);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tool-btn.zoo-card:disabled .zoo-word {
+  color: var(--color-text-muted);
+}
+.zoo-first {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.zoo-note {
+  white-space: nowrap;
+}
+#ui[data-phone] .subbar.zoo-row .tool-btn.zoo-card {
+  height: 3.35rem;
+  min-width: 3.25rem;
+}
+
+.zoo-section {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.zoo-section dl {
+  margin: 0;
+}
+.zoo-star {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.zoo-star > div {
+  flex: 1;
+  min-width: 0;
+}
+.zoo-star strong {
+  display: block;
+  font-size: var(--font-size-lg);
+}
+.zoo-star .sub {
+  text-wrap: balance;
+}
+.zoo-sign {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: #f6e7c8;
+  color: #4a3519;
+  font-size: var(--font-size-sm);
+}
+.zoo-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.zoo-who {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  gap: var(--space-1);
+}
+.btn.zoo-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  min-width: 0;
+  height: auto;
+  padding: var(--space-1);
+}
+.zoo-pick small {
+  color: var(--color-text-muted);
+}
+.zoo-kinds {
+  display: grid;
+  gap: var(--space-1);
+}
+.zoo-kinds > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.zoo-missing .zoo-face {
+  filter: grayscale(1);
+  opacity: 0.28;
+}
+#ui[data-phone] .zoo-section .btn {
+  min-height: 44px;
+}

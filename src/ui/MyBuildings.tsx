@@ -692,7 +692,7 @@ export function LookChooser(props: { civicId: number; def: string }) {
           disabled={off && !c.look}
           onChange={(e) => {
             const v = e.currentTarget.value || null;
-            void game.dispatch({ type: 'setLook', civic: c.id, look: v }).then((r) => {
+            void game.act({ type: 'setLook', civic: c.id, look: v }).then((r) => {
               if (!r.ok) game.toast(r.reason, 'bad');
             });
           }}

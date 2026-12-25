@@ -38,6 +38,7 @@ const SAMPLES: Record<CommandType, Command> = {
   repayLoan: { type: 'repayLoan', id: 1 },
   placeBuilding: { type: 'placeBuilding', def: 'firestation', x: 300, z: 330, angle: 0, side: 1 },
   setLook: { type: 'setLook', civic: 7, look: '0123456789abcdef' },
+  zooPen: { type: 'zooPen', civic: 7, animal: 'panda', name: 'Biscuit' },
   setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
   setClub: { type: 'setClub', size: 'big' },
   paintBeach: {
@@ -66,6 +67,7 @@ const SAMPLES: Record<CommandType, Command> = {
   layBread: { type: 'layBread', at: P(500, 500) },
   lightsOut: { type: 'lightsOut', on: true },
   setPaint: { type: 'setPaint', paint: 'seaside', district: 1 },
+  setDress: { type: 'setDress', dress: 'season', district: 1 },
   buildRailLink: { type: 'buildRailLink', z: 900 },
   terraform: { type: 'terraform', mode: 'level', points: [P(500, 500)], radius: 48, level: 12, stroke: 3 },
   editMap: { type: 'editMap', brush: 'raise', points: [P(500, 500)], radius: 64, strength: 1 },

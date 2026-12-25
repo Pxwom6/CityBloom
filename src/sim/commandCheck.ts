@@ -18,6 +18,7 @@ import { BUILDABLE_ROADS } from '../data/roads';
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { DEPTS, LOAN_OPTIONS } from '../data/economy';
 import { PROMISES } from '../data/elections';
+import { isDressChoice } from '../data/dress';
 import { isPaint } from '../data/paints';
 import { POLICY } from '../data/policies';
 import { MODULE } from '../data/modules';
@@ -31,6 +32,7 @@ import { ARMS, INVEST, LENDING, WAR_AID } from '../data/warEconomy';
 import { MAP_SIZE } from '../data/world';
 import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../data/festivals';
 import { BEACH } from '../data/waterLife';
+import { ANIMALS, isZooName } from '../data/zoo';
 
 /**
  * Commands only this page's own game sends, never another player: cheats, a region's news and
@@ -233,6 +235,18 @@ const CHECKS: Record<CommandType, Check> = {
     isInt(c.civic) && (c.look === null || (typeof c.look === 'string' && LOOK_HASH.test(c.look)))
       ? { type: 'setLook', civic: c.civic, look: c.look }
       : BAD,
+  zooPen: (c) =>
+    isInt(c.civic) &&
+    (c.animal === undefined || oneOf(c.animal, ANIMALS)) &&
+    (c.name === undefined || isZooName(c.name)) &&
+    (c.animal !== undefined || c.name !== undefined)
+      ? {
+          type: 'zooPen',
+          civic: c.civic,
+          ...(c.animal === undefined ? {} : { animal: c.animal }),
+          ...(c.name === undefined ? {} : { name: c.name }),
+        }
+      : BAD,
   // `size` and `heading` are for tests and never come from a player's tools: they're left out.
   disaster: (c) => {
     const at = vec(c.at);
@@ -310,6 +324,15 @@ const CHECKS: Record<CommandType, Check> = {
       ? {
           type: 'setPaint',
           paint: c.paint,
+          ...(c.district === undefined ? {} : { district: c.district }),
+        }
+      : BAD,
+  setDress: (c) =>
+    (c.dress === null || c.dress === 'none' || isDressChoice(c.dress)) &&
+    (c.district === undefined || isInt(c.district, 1, 255))
+      ? {
+          type: 'setDress',
+          dress: c.dress,
           ...(c.district === undefined ? {} : { district: c.district }),
         }
       : BAD,

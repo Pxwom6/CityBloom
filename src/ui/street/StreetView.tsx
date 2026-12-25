@@ -5,6 +5,8 @@ import type { Press } from '../../street/controls';
 import type { Street } from '../../street/street';
 import { useGameUpdates } from '../hooks';
 import { tapsOfAnyFinger } from '../taps';
+import { IconTop } from '../look/icons';
+import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
 import { StreetCard } from './StreetCard';
 import { IconBrake, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
@@ -239,6 +241,8 @@ function Keys({ street: s, card, done }: { street: Street; card: boolean; done: 
       } else if (e.code === 'Escape') {
         e.preventDefault();
         s.leave();
+      } else if (e.code === 'KeyC' && s.live) {
+        if (!e.repeat) void openWardrobe(s.game);
       } else if (s.controls.key(e.code, true, e.repeat)) e.preventDefault();
     };
     const up = (e: KeyboardEvent) => void s.controls.key(e.code, false);
@@ -317,6 +321,16 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
   return (
     <>
       <div class="street-small">
+        <button
+          type="button"
+          class="street-big small"
+          data-testid="street-look"
+          aria-label="Change how you look"
+          onClick={() => void openWardrobe(s.game)}
+        >
+          <IconTop />
+          {!touch && <kbd>C</kbd>}
+        </button>
         <Big id="photo" class="small" label="Take a photo" hint={key('P')} press={press('photo')}>
           <IconSnap />
         </Big>

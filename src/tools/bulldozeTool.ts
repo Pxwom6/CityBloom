@@ -145,7 +145,7 @@ export class BulldozeTool implements Tool {
   }
 
   private clear(t: BulldozeTarget): void {
-    void this.game.dispatch({ type: 'bulldoze', target: t }).then((r) => {
+    void this.game.act({ type: 'bulldoze', target: t }).then((r) => {
       if (r.ok) this.game.audio?.play('bulldoze');
       this.hover = null;
       this.highlight(null);

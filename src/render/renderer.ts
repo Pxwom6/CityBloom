@@ -23,12 +23,14 @@ import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
 import { insideBulk, modelBulk } from './bulk';
 import { Calm } from './calm';
+import { seasonNow } from './dress';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
 import { LAND_LOOK, landSeason } from './landLook';
 import { TreeRenderer, lotTree, type Placement } from './trees';
 import { WaterRenderer } from './water';
+import { AheadRoadLayer } from './aheadRoads';
 import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
@@ -190,6 +192,8 @@ export class GameRenderer {
   readonly water: WaterRenderer;
   readonly trees: TreeRenderer;
   readonly roads: RoadRenderer;
+  /** This player's own roads on their way to the room (a shared city). */
+  readonly aheadRoads: AheadRoadLayer;
   readonly zones: ZoneRenderer;
   readonly ghost: GhostRenderer;
   /** The other players' cursors, ghosts and pings in a shared city (M31). */
@@ -311,6 +315,8 @@ export class GameRenderer {
     this.roads = new RoadRenderer(world);
     this.roads.useWeather(this.weather.uniforms);
     this.scene.add(this.roads.group);
+    this.aheadRoads = new AheadRoadLayer(world, this.roads.material);
+    this.scene.add(this.aheadRoads.group);
     this.zones = new ZoneRenderer(world);
     this.scene.add(this.zones.group);
     this.buildings = new BuildingRenderer(world, this.terrain.uniforms, this.weather.uniforms, looks);
@@ -1165,6 +1171,7 @@ export class GameRenderer {
     const out = this.silly.lights;
     const dark = (this.world.stats.war?.supers?.blackout ? 0.15 : 1) * out;
     const view = this.view.from(this.camera);
+    this.buildings.paintwork.season = seasonNow(this.world);
     this.buildings.update(l.night * dark, this.camera.position, view);
     this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;

@@ -57,8 +57,8 @@ export class Shoulder {
   distance = 3.5;
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
-  /** How far behind what they drive, and how high: a bus wants more than a scooter. */
-  car: { back: number; up: number } = FOLLOW.car;
+  /** How far behind what they drive, how high, and how far to its side: a bus wants more than a scooter. */
+  car: { back: number; up: number; side?: number } = FOLLOW.car;
   /** Half the length of it (m). */
   half = 2.2;
   /** The picture is higher than it is wide. */

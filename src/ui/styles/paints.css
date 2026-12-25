@@ -79,6 +79,34 @@
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
 }
+/* Colours, or dressing up: both halves the same width. */
+.wear-halves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 4px 0 var(--space-2);
+}
+#ui[data-phone] .wear-halves button {
+  min-height: 44px;
+}
+/* The seasons' card: one street, a quarter of it in each. */
+.dress-round {
+  position: absolute;
+  inset: 0;
+}
+.dress-round > span {
+  position: absolute;
+  inset: 0 calc((3 - var(--i)) * 25%) 0 calc(var(--i) * 25%);
+  background: linear-gradient(#bfe3f6, #eaf6f1);
+  overflow: hidden;
+}
+.dress-round > span.dark {
+  background: linear-gradient(#171a44, #3b2a6b);
+}
+.dress-round img {
+  position: absolute;
+  left: calc(var(--i) * -100%);
+  width: 400%;
+}
 .paint-foot {
   position: sticky;
   /* Over the list's own foot, so that no card shows under it. */

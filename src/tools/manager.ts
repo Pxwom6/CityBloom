@@ -204,7 +204,8 @@ export class ToolManager {
     return (
       (this.row === 'place' && this.place.category === category) ||
       (category === 'transit' && this.activeId === 'stop') ||
-      (category === 'parks' && this.activeId === 'beach')
+      (category === 'parks' &&
+        (this.activeId === 'beach' || (this.row === 'place' && this.place.category === 'zoo')))
     );
   }
 

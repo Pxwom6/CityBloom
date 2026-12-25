@@ -360,6 +360,9 @@ export const TRADES: Record<string, Trade> = {
   spyagency: ['shop', 'hats', 'specs', 'cage', 7],
   vehicledepot: ['garage', 'tools', 'tyres', 'levers'],
   // What the city lays rather than builds, each with a hut of its own.
+  zoogate: ['shop', 'teddies', 'balloons', 'cage', 6],
+  zookeeper: ['lodge', 'fish', 'carrots', 'seal', 6],
+  zoosnacks: ['cafe', 'ice', 'cups', 'parasol', 5],
   sunfield: ['power', 'lamps', 'plants', 'parasol', 6],
   raillink: ['platform', 'parcels', 'papers', 'train', 5],
   ferrypier: ['lodge', 'boats', 'cups', 'seal', 5],

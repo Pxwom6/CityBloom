@@ -3,151 +3,92 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
-  Mesh,
   MeshLambertMaterial,
   Quaternion,
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { OUTFIT } from '../client/profile';
+import { myColour } from '../client/profile';
+import { accentOf, myLook, PLAIN, sameLook, type Look } from '../look/look';
+import { Person } from '../look/person';
+import { HAIR_DYES, HATS, SKINS, SUITS } from '../look/wardrobe';
 import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
 import type { Blobs } from './blobs';
-import { BODY, capShape, packShape, personParts, type PersonParts } from './toys';
+import type { Face } from './mirrors';
+import { limbs, WAVE, type Limbs, type Stance } from './limbs';
+import { BODY, personParts, type PersonParts } from './toys';
 
-/** How somebody holds themselves this frame. */
-export interface Stance {
-  /** Metres walked (their legs go by it) and how fast they go (m/s). */
-  gone: number;
-  speed: number;
-  /** Up in the air, or sitting. */
-  air?: boolean;
-  sit?: boolean;
-  /** Sitting, how far forward their legs go (radians). */
-  legs?: number;
-  /** Seconds into a wave, or less than nothing. */
-  wave: number;
-  /** Seconds of the page's clock, for standing about (0: stand like a post). */
-  time: number;
-}
-
-export interface Limbs {
-  armL: number;
-  armR: number;
-  /** The right arm held out to the side as it waves. */
-  out: number;
-  legL: number;
-  legR: number;
-  bob: number;
-  lean: number;
-}
-
-const STRIDE = 1.55;
-export const WAVE = 1.5;
-
-/** Where the limbs are: swings from the hip and the shoulder (radians, forward positive), a bob and a lean. */
-export function limbs(s: Stance, out: Limbs): Limbs {
-  const run = Math.min(1, s.speed / 5.6);
-  const go = Math.min(1, s.speed / 1.2);
-  const step = (s.gone / (STRIDE * (0.8 + 0.5 * run))) * Math.PI;
-  const swing = Math.sin(step) * go;
-  out.legL = swing * (0.5 + 0.45 * run);
-  out.legR = -out.legL;
-  out.armL = -swing * (0.45 + 0.6 * run);
-  out.armR = swing * (0.45 + 0.6 * run);
-  out.out = 0;
-  out.bob = Math.abs(Math.cos(step)) * go * (0.025 + 0.05 * run);
-  out.lean = run * 0.16;
-  if (go < 0.05 && s.time) {
-    out.bob = Math.sin(s.time * 1.9) * 0.006;
-    out.armL = out.armR = Math.sin(s.time * 1.3) * 0.04;
-  }
-  if (s.air) {
-    [out.legL, out.legR, out.armL, out.armR] = [0.65, -0.45, -1.1, 1.15];
-    out.lean = 0.1;
-  }
-  if (s.sit) {
-    const legs = s.legs ?? 1.5;
-    [out.legL, out.legR, out.armL, out.armR] = [legs, legs, 1.05, 1.05];
-    out.lean = out.bob = 0;
-  }
-  if (s.wave >= 0 && s.wave < WAVE) {
-    const up = Math.min(1, s.wave / 0.18, (WAVE - s.wave) / 0.2);
-    out.armR = out.armR * (1 - up) + 2.75 * up;
-    out.out = (0.25 + 0.4 * Math.sin(s.wave * 13)) * up;
-  }
-  return out;
-}
+export { limbs, WAVE, type Limbs, type Stance } from './limbs';
 
 const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
 
-/** The player, as they are seen from behind: cap, rucksack and all. */
+/** The player's own figure: what they have on, and their colour (`color`: the one the room gave them). */
+export const myself = (color?: number | null): { look: Look; shirt: string } => ({
+  look: myLook(),
+  shirt: myColour(color),
+});
+
+/** Somebody who plays: the one whose page it is, or a friend, in whatever they have on (`look/person.ts`). */
 export class Figure {
   readonly group = new Group();
-  private readonly body = new Group();
-  private readonly parts: Record<'armL' | 'armR' | 'legL' | 'legR', Mesh>;
-  private readonly made: { geo: BufferGeometry[]; mat: MeshLambertMaterial[] } = { geo: [], mat: [] };
+  private person: Person;
   private readonly pose = fresh();
 
-  constructor(colours: { cap: string; shirt: string }) {
-    const p = personParts(OUTFIT.trousers, OUTFIT.skin, OUTFIT.shoes);
-    const paint = (c: string) => {
-      const m = new MeshLambertMaterial({ vertexColors: true, color: new Color(c) });
-      this.made.mat.push(m);
-      return m;
-    };
-    const plain = paint('#ffffff');
-    const shirt = paint(colours.shirt);
-    const cap = paint(colours.cap);
-    const mesh = (g: BufferGeometry, m: MeshLambertMaterial, to: Group = this.body) => {
-      const o = new Mesh(g, m);
-      o.castShadow = true;
-      this.made.geo.push(g);
-      to.add(o);
-      return o;
-    };
-    mesh(p.rest, plain);
-    mesh(p.shirt, shirt);
-    mesh(p.hair, paint(OUTFIT.hair));
-    mesh(capShape(), cap);
-    mesh(packShape(), paint(OUTFIT.pack));
-    this.parts = {
-      armL: mesh(p.arm, plain),
-      armR: mesh(p.arm, plain),
-      legL: mesh(p.leg, plain, this.group),
-      legR: mesh(p.leg, plain, this.group),
-    };
-    this.parts.armL.position.set(0, BODY.shoulder, -BODY.arms);
-    this.parts.armR.position.set(0, BODY.shoulder, BODY.arms);
-    this.parts.legL.position.set(0, BODY.hip, -BODY.apart);
-    this.parts.legR.position.set(0, BODY.hip, BODY.apart);
-    this.group.add(this.body);
+  constructor(who: { shirt: string; look?: Look }) {
+    this.person = new Person(who.look ?? PLAIN, who.shirt);
+    this.group.add(this.person.group);
     this.group.name = 'street-self';
+  }
+
+  /** Into something else, in the same place. */
+  wear(look: Look, shirt: string): boolean {
+    const was = this.person;
+    if (shirt === was.mine && sameLook(look, was.look)) return false;
+    this.person = new Person(look, shirt);
+    this.group.add(this.person.group);
+    was.dispose();
+    return true;
+  }
+
+  get look(): Look {
+    return this.person.look;
+  }
+  /** What a mirror shows of them: the colour of what is on their head (or their hair), of their skin and their hair. */
+  get face(): Face {
+    const { look, mine } = this.person;
+    const hair = HAIR_DYES[look.hairDye]!;
+    const bare = HATS[look.hat]![0] === 'none' && SUITS[look.suit]![0] === 'none';
+    return { cap: bare ? hair : accentOf(look, mine), skin: SKINS[look.skin]!, hair };
+  }
+  /** How high over their feet their hat ends (m). */
+  get crown(): number {
+    return this.person.crown;
+  }
+  get triangles(): number {
+    return this.person.triangles;
   }
 
   set(x: number, y: number, z: number, heading: number, s: Stance): void {
     const l = limbs(s, this.pose);
+    const { person: p } = this;
     this.group.position.set(x, y + l.bob, z);
     this.group.rotation.y = -heading;
-    this.body.rotation.z = -l.lean;
-    this.parts.legL.rotation.z = l.legL;
-    this.parts.legR.rotation.z = l.legR;
-    this.parts.armL.rotation.z = l.armL;
-    this.parts.armR.rotation.set(l.out, 0, l.armR);
+    p.lean(l.lean);
+    p.joint('legL', l.legR);
+    p.joint('legR', l.legL);
+    // (Theirs is on the right of a body that faces north: the look's `armL` is at +x.)
+    p.joint('armL', l.armR, l.out);
+    p.joint('armR', l.armL);
+    p.moved({ speed: s.speed, air: !!s.air, sit: !!s.sit, time: s.still ? 0 : s.time });
   }
 
   /** At the wheel after dark, in the light of what is on the dashboard (0 to 1): one still sees who drives. */
   glow(k: number): void {
-    for (const m of this.made.mat) {
-      const { r, g, b } = m.color;
-      // (Their face and hands are painted on what is white, and need less.)
-      const much = k * (r + g + b > 2.9 ? 0.07 : 0.3);
-      m.emissive.setRGB(r * much, g * much * 0.85, b * much * 0.7);
-    }
+    this.person.glow(k);
   }
 
   dispose(): void {
-    for (const g of new Set(this.made.geo)) g.dispose();
-    for (const m of this.made.mat) m.dispose();
+    this.person.dispose();
   }
 }
 

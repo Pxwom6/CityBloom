@@ -87,11 +87,11 @@
 .mates-over .panel {
   pointer-events: auto;
 }
-/* Beside the camera and the wave: on the other side are the way up and the Jobs button, which grows with its purse. */
 .mates-chip {
   position: absolute;
-  top: var(--in-top);
-  right: calc(var(--in-right) + 96px + 2 * var(--space-2));
+  /* (After "Jobs", which measures where that is: `JobView`.) */
+  top: calc(var(--in-top) + var(--mates-down, 0px));
+  left: var(--mates-left, calc(var(--in-left) + 6.5rem));
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -108,9 +108,9 @@
   font: var(--font-weight-bold) var(--font-size-md) var(--font-display);
   cursor: pointer;
 }
-/* (Where there are keys those two say which, and are longer.) */
+/* (Where there are keys "City" says which one it is, and is longer.) */
 .street-view:not([data-touch]) ~ .mates-over .mates-chip {
-  right: calc(var(--in-right) + 11.5rem);
+  left: var(--mates-left, calc(var(--in-left) + 9.2rem));
 }
 .mates-chip svg {
   width: 1.5rem;
@@ -385,20 +385,10 @@
   font: var(--font-weight-bold) var(--font-size-lg) var(--font-display);
 }
 @media (max-width: 40rem) {
-  /* Upright the top row is full: the friends' button is under the wave, and the street's sign beside it. */
-  .street-view:not([data-touch]) ~ .mates-over .mates-chip,
-  .mates-chip {
-    top: calc(var(--in-top) + 56px);
-    right: var(--in-right);
-  }
-  /* (Under a job's line, or a game's.) */
-  .street-view[data-job='on'] ~ .mates-over .mates-chip,
-  .street-view:has(.mates-line) ~ .mates-over .mates-chip {
-    top: calc(var(--in-top) + 112px);
-  }
+  /* Upright the friends' button is where the street's sign would be: the sign goes under it, if there is room. */
   .street-view:has(~ .mates-over) .street-sign {
     top: calc(var(--in-top) + 3.6rem);
-    max-width: calc(100vw - 10rem);
+    max-width: 80vw;
   }
   .street-view:has(.mates-line) .street-sign,
   .street-view:has(~ .mates-over :is(.mates-card, .mates-panel)) .street-sign {

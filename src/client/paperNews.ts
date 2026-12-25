@@ -52,6 +52,7 @@ const CALLED: Readonly<Record<string, string>> = {
   outflow: 'sewage outflow',
   militaryhq: 'military headquarters',
   raillink: 'rail link',
+  zoogate: 'zoo',
 };
 const buildingName = (d: CivicDef): string =>
   d.category === 'custom' ? 'landmark' : (CALLED[d.id] ?? nameInSentence(d.name));
@@ -126,6 +127,7 @@ const OPENING: Readonly<Record<string, readonly [weight: number, ...tags: string
   clocktower: [62, 'landmark', 'clocktower'],
   wheel: [62, 'landmark', 'wheel'],
   shelter: [38, 'shelter'],
+  zoogate: [64, 'zoo'],
 };
 
 function opening(d: CivicDef): readonly [number, ...string[]] {
@@ -385,6 +387,8 @@ function built(m: MonthNews, add: Add): void {
     if (!c || !d || 'project' in d) continue;
     // (The ferry's first day is the news, not the piers it goes from.)
     if (d.ferry && log.of('ferryStarted').length) continue;
+    // (The zoo is news as it opens: its enclosures aren't buildings.)
+    if (d.zoo && d.zoo.part !== 'gate') continue;
     opened.set(c.def, { n: (opened.get(c.def)?.n ?? 0) + 1, at: { x: c.x, z: c.z } });
   }
   const news = [...opened]

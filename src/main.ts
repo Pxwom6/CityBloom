@@ -41,6 +41,7 @@ import type { SimDriver } from './net/driver';
 import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { PANELS, SCREENS, WAR } from './ui/parts';
+import { DRESSING, dressedUp } from './render/dress';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
 import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
 import { WAR_PICTURE } from './render/warScene';
@@ -487,6 +488,7 @@ async function boot(): Promise<void> {
       ? [SCREENS]
       : []),
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(!atMenu && dressedUp(world) ? [DRESSING] : []),
     ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
     ...(editing ? [PANELS] : []),
   ];

@@ -12,6 +12,7 @@ import { packDesigns, type PackedDesign } from '../../src/models/kit/pack';
 import type { Recipe } from '../../src/models/kit/recipe';
 import { readDesignFile, stubOf } from '../../src/models/kit/stubs';
 import { targetOf } from '../../src/models/spec';
+import { ANIMALS, zooId } from '../../src/data/zoo';
 
 /** Triangles each earlier model has on the skyline (scripts/kit/skylines.ts writes it). */
 export const SKYLINES = 'scripts/kit/skylines.json';
@@ -25,8 +26,17 @@ export const SKYLINE_SHARE = 1.5;
  */
 export const SKYLINE_LEAST = 320;
 
+/** Buildings that never had a model before the kit's: each may have on the skyline what one its size had. */
+const FIRST_OF_THEIR_KIND: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(['zoogate', ...ANIMALS.map(zooId)].map((id) => [id, 'park_large'])),
+  zookeeper: 'plaza',
+  zoosnacks: 'plaza',
+};
+
 export function readSkylines(root = '.'): Record<string, number> {
-  return JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;
+  const was = JSON.parse(readFileSync(join(root, SKYLINES), 'utf8')) as Record<string, number>;
+  for (const [id, like] of Object.entries(FIRST_OF_THEIR_KIND)) was[id] ??= was[like]!;
+  return was;
 }
 
 /**

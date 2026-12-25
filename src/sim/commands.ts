@@ -23,7 +23,9 @@ import type { UnitKind } from '../data/war';
 import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
+import type { AnimalId } from '../data/zoo';
 
 export type ZoneArea = { kind: 'brush'; points: Vec2[]; radius: number } | { kind: 'segment'; id: number };
 export type BulldozeTarget =
@@ -67,6 +69,8 @@ export type Command =
   | { type: 'placeBuilding'; def: string; x: number; z: number; angle: number; side: 1 | -1; look?: string }
   /** A player's own model for a civic building (M46), by hash; null: the game's own look again. */
   | { type: 'setLook'; civic: number; look: string | null }
+  /** An enclosure at the zoo: another animal moves in, or its star has another name (of `ZOO_NAMES`). */
+  | { type: 'zooPen'; civic: number; animal?: AnimalId; name?: string }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -163,6 +167,8 @@ export type Command =
    * district that wears the city's again. Colours alone, and free.
    */
   | { type: 'setPaint'; paint: PaintId | 'built' | null; district?: number }
+  /** … and what they are dressed up with (src/data/dress.ts): `null` for a district that does as the city does. */
+  | { type: 'setDress'; dress: DressChoice | 'none' | null; district?: number }
   /**
    * A regional rail link for a city without one (Phase 2 review): the mainline link coming in at
    * `z` on the west edge, with its junction building.
@@ -418,6 +424,7 @@ const COMMAND_KINDS = {
   removeDistrict: true,
   setDistrictPolicy: true,
   setPaint: true,
+  setDress: true,
   buildRailLink: true,
   terraform: true,
   editMap: true,
@@ -480,6 +487,7 @@ const COMMAND_KINDS = {
   friendWinter: true,
   atomFirst: true,
   setLook: true,
+  zooPen: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

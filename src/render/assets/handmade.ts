@@ -410,7 +410,7 @@ function hexOf(c: Color): string {
 /** White as a design's trim is by default, and as good as that. */
 const PLAIN_TRIM = new Color('#fdfaf3');
 const GLASS = [ROLE.glass, ROLE.shop_glass];
-const useOf = (def: string): Use =>
+export const useOf = (def: string): Use =>
   def[0] === 'R' ? 'homes' : def[0] === 'I' ? 'works' : def[1] === '2' ? 'offices' : 'shops';
 
 /** What a paint may colour of a design: what the game repaints anyway, its doors and its plain white trim. */
@@ -505,12 +505,14 @@ function layout(model: BakedModel, o: HandOptions): Copy[] {
   return copies;
 }
 
-/** Where a design's copies stand on a lot, and which are mirrored (the street view finds their doors by it). */
+/**
+ * Where each copy of a design stands on a lot, and which are mirrored: for what is put up on it (`src/render/dress`),
+ * and for the street view, which finds their doors by it.
+ */
 export const copiesOn = (
   model: BakedModel,
-  o: Omit<HandOptions, 'lit' | 'base'>,
-): { x: number; z: number; mirror: boolean }[] =>
-  layout(model, { ...o, lit: 0, base: null }).map(({ x, z, mirror }) => ({ x, z, mirror }));
+  o: Pick<HandOptions, 'W' | 'D' | 'seed' | 'rank' | 'mirror'>,
+): Pick<Copy, 'x' | 'z' | 'mirror' | 'joinPos' | 'joinNeg'>[] => layout(model, { ...o, lit: 0, base: null });
 
 /**
  * How a design looks on a lot, as a string: each copy's design, mirroring and paint. Two lots with

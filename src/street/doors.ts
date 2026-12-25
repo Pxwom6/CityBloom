@@ -1,4 +1,4 @@
-import { noEntry, type Door } from '../client/entry';
+import { noDoor, noEntry, type Door } from '../client/entry';
 import type { Door as Way } from '../models/kit/doors';
 import { INSIDE } from '../ui/parts';
 import type { NearBuilding } from './cityPlace';
@@ -85,6 +85,38 @@ export function doorBy(doors: readonly StreetDoor[], x: number, y: number, z: nu
   return best as { door: number; away: number } | null;
 }
 
+/** How far below its sill the foot of a lot's wall may be, and how near that foot one stands to be asked in (m). */
+const UP = { least: 0.45, most: 6, foot: 1.2, beside: 1.3 };
+
+/**
+ * The door above somebody who stands on the pavement before it: a lot on a slope is held up by a wall, one to four
+ * metres high, with no steps in it. In a town in the hills every other front door is up there, and none of them would
+ * ever answer. They hop up on their way in (`Led`).
+ */
+export function doorUp(doors: readonly StreetDoor[], lot: Standing, x: number, y: number, z: number) {
+  let best: { door: number; away: number } | null = null;
+  doors.forEach((d, door) => {
+    const up = d.y - y;
+    if (up < UP.least || up > UP.most) return;
+    const [c, s] = [Math.cos(d.out), Math.sin(d.out)];
+    const beside = Math.abs((z - d.z) * c - (x - d.x) * s);
+    if (beside > d.wide / 2 + UP.beside) return;
+    // How far out of the door the lot ends: there is its wall.
+    const p = lot.into(d.x, d.z);
+    const q = lot.into(d.x + c, d.z + s);
+    const { x0, x1, z0, z1 } = lot.solid;
+    const till = (at: number, way: number, a: number, b: number) =>
+      Math.abs(way) < 1e-3 ? Infinity : ((way > 0 ? b : a) - at) / way;
+    const edge = Math.max(0, Math.min(till(p.x, q.x - p.x, x0, x1), till(p.z, q.z - p.z, z0, z1)));
+    const off = (x - d.x) * c + (z - d.z) * s - edge;
+    if (off < -0.6 || off > UP.foot) return;
+    // (A door they can walk to, or somebody to pick up, comes before it.)
+    const away = 1 + Math.max(0, off) + beside / 2;
+    if (away < (best?.away ?? Infinity)) best = { door, away };
+  });
+  return best as { door: number; away: number } | null;
+}
+
 /** The button by a door: what is behind it, or a knock where nobody can go in just now. */
 export const doorPart: MakePart = (street) => ({
   offer() {
@@ -92,8 +124,9 @@ export const doorPart: MakePart = (street) => ({
     const { x, y, z } = street.self;
     let best: { b: NearBuilding; door: number; away: number } | null = null;
     for (const b of street.place.buildings) {
-      const by = doorBy(street.place.doors(b), x, y, z);
-      if (by && by.away < (best?.away ?? Infinity)) best = { b, ...by };
+      const doors = street.place.doors(b);
+      const by = doorBy(doors, x, y, z) ?? doorUp(doors, b.standing, x, y, z);
+      if (by && by.away < (best?.away ?? Infinity) && !noDoor(street.game, doorOf(b))) best = { b, ...by };
     }
     if (!best) return null;
     const { b, door, away } = best;

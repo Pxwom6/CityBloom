@@ -1,11 +1,12 @@
 import { Group } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
 import { GAME, looks, player } from '../../../relay/streetGame';
-import type { StreetMsg } from '../../../relay/street';
+import type { StreetLook, StreetMsg } from '../../../relay/street';
 import { PLAYER_COLORS } from '../../../relay/protocol';
 import { MATCH } from '../../data/match';
 import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
+import { isPlain, listOf } from '../../look/look';
 import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
 import { Blobs } from '../blobs';
 import { Around, slide, type Moved } from '../body';
@@ -371,8 +372,11 @@ export class Mates {
         else if (line.kind !== 'room') watching.push({ x: s.self.x, z: s.self.z + 200, reach: 0 });
       }
     }
-    const { car, colours } = s.self;
-    const look = { cap: colours.cap, car: car && ([car.model, car.colour] as [string, string]) };
+    const { car, colours, look: on } = s.self;
+    const look: StreetLook = {
+      ...{ cap: colours.cap, car: car && [car.model, car.colour] },
+      ...(isPlain(on) ? {} : { l: listOf(on) }),
+    };
     const m = this.teller.next(s.self, look, others.length ? watching : null, now);
     if (!m) return;
     this.down = true;
@@ -732,6 +736,7 @@ export class Mates {
         // The floor this page has under them (null: too far off to know), to hold their height against.
         floor: f.at && this.floorUnder(f.at),
         ...{ id, at: f.at && { ...f.at }, scale: f.scale, car: f.car?.model ?? null, heard: f.heard },
+        look: listOf(f.look),
         last: f.track.last && { ...f.track.last },
       })),
       balloons: [...this.balloons.keys()],

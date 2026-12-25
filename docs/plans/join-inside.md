@@ -50,9 +50,48 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
 - **Whoever drives is seen from the side, by day and by night**: the everyday van has windows round its cab, and after dark
   the driver has a little light from the dashboard (`Figure.glow`) while the panes get clearer. A driverless toy is a
   car park, not a street.
-- **A bus or a lorry fades where it is in the way**, not all of it (`seeThrough`): it is longer than what it hides.
+- **A bus or a lorry fades by how long it is** (`seeThrough`'s `size`), all of it at once, as soon as any of it is in the way.
+- **Big mirrors show whoever drives** (`Figure.face`): their own skin, hair and hat, not everybody's red cap. How a hat sits
+  under a roof is measured on each vehicle's own shape (`roofOver`), so a seat or a roof can move without a table.
 - **Friends may come in anything out of the garage** (`isCar`), with its own horn; a kind this page doesn't know is still a
   plain car. A friend's tram is towed along the way its first car came: their page sends one place, not three.
 - **What a room sounds like is told from its furniture** (`src/street/roomHum.ts`), so that rooms made later have it too.
 - **Bends are looked for from marks on the road** (`guideFor`): measured from the bonnet they came nearer in jumps, and a car
   left alone braked in jerks. Over 6.5 km of town the brakes come on 100 times now, not 192.
+
+## Doors up a wall, and doors that aren't
+
+- **A front door above a lot's wall asks its visitors in from the pavement** (`doorUp` in `src/street/doors.ts`). Lots on a
+  slope stand on a wall one to four metres high with no steps in it, so in the hills half the front doors never answered:
+  of 442 walked up to in three towns 358 could be gone in at, now 431. They hop up on to the lawn and run to the door, and a
+  door that can be walked to always comes first. (Real steps in those walls would be better still; they'd be the lots' own.)
+- **Nobody goes in to a zoo's animals** (`noDoor` in `src/client/entry.ts`): no button by an enclosure, in the street or in
+  its card. The gate is the zoo's gift shop inside, the keeper has a seal in the tub, and the stall sells ices.
+- **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
+  of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
+
+## Friends, and a slow phone among them
+
+- **The street doesn't wait for the city.** What friends send each other down there goes by the page's own clock, not by the
+  city's ticks, so a phone that falls behind with its city (`net-smooth-2`) still walks, races and waves in step with
+  the others; only what is built round it comes a little later.
+- **The friends' chip stands after the Jobs button** (`JobView` measures where that ends), or in a row below where the
+  screen is upright and there is no room. It lay over half of it.
+
+## What it costs a phone
+
+An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own memory and what is on the graphics chip):
+
+| | Ashton | Town of 20,000 |
+| --- | --- | --- |
+| Over the city | 401 to 424 | 440 to 458 |
+| Down in the street | 296 | 424 |
+| In a room, the street resting behind it | 303 to 338 | 462 to 475 |
+| Out again | 279 to 320 | 453 to 456 |
+
+A room is some 20 to 40 more while it is open, and goes back when it closes. The budget is 700.
+
+**The first download** with everything in: 1,608 KB before the menu (1,579 before the zoo and the shared cities' second
+part), 2,252 KB with what is kept for offline play. Some 9 KB of that are the zoo's 24 kit pieces, which stay with the others: the
+worker that makes the city's designs needs all of them at its start, and a second list to fetch would make every city
+wait for it.

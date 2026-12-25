@@ -1,4 +1,4 @@
-import { Vector3, type Matrix4, type MeshLambertMaterial } from 'three';
+import { Vector2, Vector3, type Matrix4, type MeshLambertMaterial } from 'three';
 
 /**
  * A vehicle that draws up between the camera and the player fades away, in dots, as long as it stands there: the
@@ -21,48 +21,58 @@ export function lookPastNobody(): void {
   cut.uWho.value.y = -1e4;
 }
 
+/** What counts as a car's (m). */
+const CAR = { half: 2.25, wide: 0.75 };
+
 /**
  * For whatever may get between the camera and the player: vehicles. `body` is where the whole vehicle stands (a wheel
- * knows only of itself), or nothing for a mesh that draws many of them. `key` tells its program from others.
+ * knows only of itself), or nothing for a mesh that draws many of them. `key` tells its program from others; `size` is
+ * half how long and how wide it is (m), if it is more than a car: a bus is in the way long before its middle is.
  */
-export function seeThrough<M extends MeshLambertMaterial>(m: M, body: Matrix4 | null, key = ''): M {
+export function seeThrough<M extends MeshLambertMaterial>(
+  m: M,
+  body: Matrix4 | null,
+  key = '',
+  size: { half: number; wide: number } = CAR,
+): M {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
     Object.assign(s.uniforms, cut);
     if (body) s.uniforms.uBody = { value: body };
+    s.uniforms.uSize = { value: new Vector2(size.half - size.wide, size.wide) };
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform vec3 uWho;
         uniform float uClear;
+        uniform vec2 uSize;
         ${body ? 'uniform mat4 uBody;' : ''}
         varying float vWhole;
-        // (u: how far along it this bit of it is. A bus fades where it is in the way.)
-        float wholeOf(mat4 body, float u) {
+        float wholeOf(mat4 body) {
           vec3 at = body[3].xyz;
           if (abs(at.y - uWho.y) > 3.0) return 1.0;
           vec2 way = uWho.xz - cameraPosition.xz;
           float far = max(length(way), 0.01);
           way /= far;
-          vec2 axis = normalize(body[0].xz) * 1.5;
+          vec2 axis = normalize(body[0].xz) * uSize.x * 0.5;
           float whole = 1.0;
-          for (int k = -1; k <= 2; k++) {
-            if (k == 2 && abs(u) < 2.6) break;
-            vec2 q = at.xz + axis * (k == 2 ? u / 1.5 : float(k)) - cameraPosition.xz;
+          for (int k = -2; k <= 2; k++) {
+            vec2 q = at.xz + axis * float(k) - cameraPosition.xz;
             float along = dot(q, way);
             float off = abs(q.x * way.y - q.y * way.x) - 0.35 * clamp(along / far, 0.0, 1.0);
             float between = smoothstep(-2.0, -1.2, along) * (1.0 - smoothstep(far - uClear - 0.8, far - uClear, along));
-            whole = min(whole, max(smoothstep(0.75, 1.05, off), 1.0 - between));
+            whole = min(whole, max(smoothstep(uSize.y, uSize.y + 0.3, off), 1.0 - between));
           }
           return whole;
         }`,
       )
       .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        vWhole = wholeOf(${body ? 'uBody' : 'modelMatrix * instanceMatrix'}, position.x);`,
+        // (Not `begin_vertex`: the garage's wheels turn there, and nothing would be left to put this after.)
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vWhole = wholeOf(${body ? 'uBody' : 'modelMatrix * instanceMatrix'});`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(

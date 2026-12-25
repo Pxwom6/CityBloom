@@ -31,6 +31,9 @@ type SharedListener = (msg: SharedMessage) => void;
 /** What a command or a preview comes to when the worker is not there to try it. */
 const NOBODY_THERE: CommandResult = { ok: false, reason: 'The city isn’t answering' };
 
+/** How long the sim's answer to a tool looking round is good for, once the thing is pressed (ms). */
+const LOOKED_MS = 5000;
+
 /** Typed wrapper around the sim worker: request/reply by id, frames to listeners. */
 export class SimClient implements SimDriver {
   private worker: Worker;
@@ -208,9 +211,42 @@ export class SimClient implements SimDriver {
   /** Every preview the tools ask for (a shared city shows it to the others as this player's ghost). */
   onPreview: ((cmd: Command) => void) | null = null;
 
-  preview(cmd: Command): Promise<CommandResult> {
-    this.onPreview?.(cmd);
-    return this.request<CommandResult>((id) => ({ type: 'preview', id, cmd })).catch(() => NOBODY_THERE);
+  /** (`quiet`: not a tool looking round, but what has just been done.) */
+  preview(cmd: Command, quiet = false): Promise<CommandResult> {
+    if (!quiet) this.onPreview?.(cmd);
+    const answer = this.request<CommandResult>((id) => ({ type: 'preview', id, cmd })).catch(
+      () => NOBODY_THERE,
+    );
+    if (quiet) return answer;
+    return answer.then((r) => {
+      this.looked.push({ cmd: JSON.stringify(cmd), r, at: performance.now() });
+      if (this.looked.length > 4) this.looked.shift();
+      return r;
+    });
+  }
+
+  /** A shared city: `cmd` is on its way to the room under `ref`, to be shown at once; null: it has its answer. */
+  ahead(ref: number, cmd: Command | null): void {
+    this.post({ type: 'ahead', ref, cmd });
+  }
+
+  /** What the sim last said of what the tools were looking at. */
+  private looked: { cmd: string; r: CommandResult; at: number }[] = [];
+
+  /**
+   * What the sim has just said of this very command (`within` ms), if a tool asked before it was pressed: no need
+   * to ask again (a slow phone waits a quarter of a second for it).
+   */
+  justLooked(cmd: Command, within = LOOKED_MS): CommandResult | null {
+    const key = JSON.stringify(cmd);
+    return this.looked.findLast((l) => l.cmd === key && performance.now() - l.at < within)?.r ?? null;
+  }
+
+  /** The same, used up: whatever is pressed may change the rest. */
+  takeLooked(cmd: Command): CommandResult | null {
+    const known = this.justLooked(cmd);
+    this.looked = [];
+    return known;
   }
 
   /** Ask the sim. It may fail (a fault in the sim, or no worker to ask): whoever asks says what then. */

@@ -15,6 +15,7 @@ const SQUEEZE = 0.45;
 
 /** A bus, a fire engine, a dustcart: a car too long to be two rounds, so that no lamp post gets in at its side. */
 export class LongCar extends ToyCar {
+  override readonly long = true;
   /** Where along it its rounds are (m from its middle). */
   private readonly rounds: number[];
   private readonly was = { x: 0, z: 0, heading: 0 };
@@ -56,6 +57,31 @@ export class LongCar extends ToyCar {
     return this.low;
   }
 
+  /**
+   * What stands round it, `r` metres about. Up a hill its nose is higher than its middle is, and what is under that,
+   * a kerb or the bank beside the road, is no wall either.
+   */
+  private gather(place: Place, r: number): void {
+    const { half } = this.size;
+    const { walls } = this.around;
+    this.around.gather(place, this.x, this.z, r, this.lie(place), this.y + 1.4);
+    const rise = Math.tan(this.pitch);
+    if (Math.abs(rise) < 0.02) return;
+    const [c, s] = [Math.cos(this.heading), Math.sin(this.heading)];
+    const { step } = this.feel;
+    const top =
+      Math.max(this.y, place.floor(this.x, this.z, this.y + step) ?? 0) + step + Math.abs(rise) * 1.5;
+    const under = (x: number, z: number) =>
+      rise * Math.max(-half, Math.min(half, (x - this.x) * c + (z - this.z) * s));
+    let n = 0;
+    for (const w of walls) {
+      // (A bank comes in slices, each as high as the upper end of it.)
+      const [a, b] = [under(w.ax, w.az), under(w.bx, w.bz)];
+      if (w.y1 > top + (w.y1 - w.y0 < 0.51 ? Math.max(a, b) : Math.min(a, b))) walls[n++] = w;
+    }
+    walls.length = n;
+  }
+
   private remember(): void {
     this.was.x = this.x;
     this.was.z = this.z;
@@ -78,7 +104,7 @@ export class LongCar extends ToyCar {
   protected override shuffle(place: Place, aim: number, dt: number): void {
     const { was } = this;
     super.shuffle(place, aim, dt);
-    this.around.gather(place, this.x, this.z, this.size.half + 0.6, this.lie(place), this.y + 1.4);
+    this.gather(place, this.size.half + 0.6);
     if (this.tight(this.x, this.z, this.heading) < this.tight(was.x, was.z, was.heading) - 1e-4) {
       this.way += was.heading - this.heading;
       Object.assign(this, was);
@@ -89,7 +115,7 @@ export class LongCar extends ToyCar {
     const { half, wide } = this.size;
     const { rounds, spots, around } = this;
     const far = Math.sqrt(dx * dx + dz * dz);
-    around.gather(place, this.x, this.z, half + far + 0.2, this.lie(place), this.y + 1.4);
+    this.gather(place, half + far + 0.2);
     let { x, z, heading } = this;
     let [mx, mz] = [dx, dz];
     let [nx, nz] = [0, 0];

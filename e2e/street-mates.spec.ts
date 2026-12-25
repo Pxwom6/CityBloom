@@ -124,13 +124,15 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
       await p.getByTestId('mates-chip').boundingBox(),
     ];
     expect(chip!.x).toBeGreaterThanOrEqual(city!.x + city!.width);
-    // (Nor does it lie over the Jobs button beside that one.)
-    const jobs = (await p.getByTestId('jobs-open').boundingBox())!;
-    const on = await p.evaluate(
-      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-testid]')?.getAttribute('data-testid'),
-      [jobs.x + jobs.width / 2, jobs.y + jobs.height / 2],
-    );
-    expect(on).toBe('jobs-open');
+    // Nor does it lie over the Jobs button, or the ones on the right.
+    const apart = async (id: string) => {
+      const [a, b] = [
+        (await p.getByTestId('mates-chip').boundingBox())!,
+        (await p.getByTestId(id).boundingBox())!,
+      ];
+      return a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height;
+    };
+    for (const id of ['jobs-open', 'street-photo']) await expect.poll(() => apart(id), id).toBe(true);
   }
 
   // A walk is followed, a wave seen, a car driven.

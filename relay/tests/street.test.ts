@@ -435,6 +435,19 @@ describe('a friend’s city in a region', () => {
     });
   });
 
+  it('only a page that knows all there may be in a city visits one; an older one is told to reload', () => {
+    const { page, ada } = region();
+    const old = page('Old', { visitor: true, v: STREET_PROTOCOL - 1 });
+    expect(old.got.at(-1)).toMatchObject({
+      ...{ t: 'error', code: 'version' },
+      text: expect.stringMatching(/newer version of Citybloom: reload to update/) as string,
+    });
+    expect(old.closed).not.toBeNull();
+    expect(ada.closed).toBeNull();
+    // (Its own city there goes on as ever.)
+    expect(page('Bea', { v: STREET_PROTOCOL - 1 }).closed).toBeNull();
+  });
+
   it('a flood of it leaves the region’s own business its room, and a city reports as ever', () => {
     const { ada, page } = region();
     const sam = page('Sam', { visitor: true });

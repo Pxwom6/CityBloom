@@ -15,6 +15,8 @@ interface Fake {
   settings: { tutorialStep: number; tutorialAway: boolean; tutorialSeen: string[] };
   speed: number;
   net: null;
+  /** The city open is the player's own (not a lesson's town or a visit). */
+  tutorialHere: boolean;
   panel: string | null;
   overlay: { active: string | null };
   camera: unknown[];
@@ -43,6 +45,7 @@ function setup() {
     settings: { tutorialStep: -1, tutorialAway: false, tutorialSeen: [] },
     speed: 1,
     net: null,
+    tutorialHere: true,
     panel: null,
     overlay: { active: null },
     camera: [],
@@ -68,6 +71,9 @@ function setup() {
     },
     get speed() {
       return f.speed;
+    },
+    get tutorialHere() {
+      return f.tutorialHere;
     },
     get panel() {
       return f.panel;
@@ -416,6 +422,37 @@ describe('the first-city tutorial', () => {
     runner.check();
     expect(at()).toBe('grow150');
     expect(f.settings.tutorialSeen).toEqual(['firstFire', 'firstPowerCut', 'firstJam']);
+  });
+
+  it('waits at its step while a lesson’s town or a visit is open, whatever stands there', () => {
+    const { f, runner, at, build } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'homes');
+    runner.check();
+    // Another page now: Learn's town has everything, and a fire.
+    f.tutorialHere = false;
+    build.zones();
+    for (const def of ['wind', 'pump', 'septic']) build.civic(def);
+    f.world.stats.population = 60;
+    f.world.buildings.set(1, { x: 5, z: 5, flags: 128 });
+    runner.lesson = { id: 'x', title: '', steps: [{ id: 'last', title: '', text: '' }] } as never;
+    runner.check();
+    expect(at()).toBe('last');
+    // The lesson done and its town played on, and its button pressed twice.
+    Object.assign(f.settings, { lessonsDone: [] });
+    runner.next();
+    runner.next();
+    runner.check();
+    expect(at()).toBeNull();
+    expect(f.settings.tutorialSeen).toEqual([]);
+    f.tutorialHere = true;
+    expect(at()).toBe('homes');
+    // Which towns those are.
+    const here = (city: Partial<Game>) =>
+      (Object.assign(Object.create(Game.prototype), city) as Game).tutorialHere;
+    expect(here({ lessonTown: false, readOnly: false })).toBe(true);
+    expect(here({ lessonTown: true, readOnly: false })).toBe(false);
+    expect(here({ lessonTown: false, readOnly: true })).toBe(false);
   });
 
   it('explains a fire that comes while the first families are still arriving (phase 6 end)', () => {

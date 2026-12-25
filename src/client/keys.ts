@@ -61,3 +61,14 @@ export function typingIn(e: KeyboardEvent): boolean {
   if (type === 'range') return SLIDER_KEYS.has(e.key);
   return true;
 }
+
+/**
+ * The keys of a field that a name is changed in: Enter keeps what was typed, Escape puts back the name it
+ * had, and both leave the field (what is in it then is the name). The rest is typing, never a shortcut.
+ */
+export function nameKeys(e: KeyboardEvent, was: string): void {
+  e.stopPropagation();
+  const box = e.target as HTMLInputElement;
+  if (e.key === 'Escape') box.value = was;
+  if (e.key === 'Enter' || e.key === 'Escape') box.blur();
+}

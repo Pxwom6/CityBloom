@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { focusRing, typingIn } from '../src/client/keys';
+import { focusRing, nameKeys, typingIn } from '../src/client/keys';
+
+describe('a field that a name is changed in', () => {
+  const press = (key: string) => {
+    const box = { value: 'Oops', left: false, blur: () => (box.left = true) };
+    let passed = true;
+    nameKeys({ key, target: box, stopPropagation: () => (passed = false) } as never, 'Old Quarter');
+    return { name: box.value, left: box.left, passed };
+  };
+  it('Escape puts the old name back, Enter keeps the new one, and nothing typed is a shortcut', () => {
+    expect(press('Escape')).toEqual({ name: 'Old Quarter', left: true, passed: false });
+    expect(press('Enter')).toEqual({ name: 'Oops', left: true, passed: false });
+    expect(press('m')).toEqual({ name: 'Oops', left: false, passed: false });
+  });
+});
 
 /** Shortcuts and typing: a ticked box doesn't swallow the game's shortcuts (M35 e2e). */
 describe('typing or a shortcut', () => {

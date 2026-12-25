@@ -631,7 +631,7 @@ export const balloonDog = piece({
   shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: { skin: skin('flamingo'), s: size('How big he goes', 2.5, 1.4, 3.2, 0.1) },
+  params: { skin: skin('flamingo'), s: size('How big he goes', 2.8, 1.4, 3.2, 0.1) },
   build(o, m) {
     m.part('oak', (t) => soft(t, -0.42, 0.42, 0, 0.1, -0.7, 0.7, 0.03), satin);
     m.part(
@@ -705,7 +705,7 @@ export const balloonDog = piece({
           shiny,
         );
       });
-    const SIZES = [1, 0.5 + o.s * 0.2, 0.42 + o.s * 0.36, 0.3 + o.s * 0.58, 0.1 + o.s * 0.82, o.s];
+    const SIZES = [1.4, 1.62, 1.85, 2.1, 2.4, o.s];
     const PUFF = 0.62;
     const bang = 0.35 + PUFF * 5 + 0.75;
     // Where he goes: round the works, by way of everything.
@@ -747,7 +747,7 @@ export const balloonDog = piece({
       },
       () => {
         const spot = (make: () => void) => m.at({ at: [0, 0.1, -0.12] }, make);
-        m.vanish([0, 0.1, 0], () => spot(() => dog(1, o.skin)), { after: 0.35 + PUFF, flat: true });
+        m.vanish([0, 0.1, 0], () => spot(() => dog(1.4, o.skin)), { after: 0.35 + PUFF, flat: true });
         m.far(() => {
           for (let i = 1; i < SIZES.length; i++)
             m.cue({ after: 0.35 + i * PUFF, lasts: i === 5 ? 0.75 : PUFF }, () =>
@@ -774,7 +774,7 @@ export const balloonDog = piece({
               () =>
                 m.move({ k: 'spin', axis: [0, 0, 1], at: a, rate: 2.2 }, () =>
                   m.at({ at: [a[0], a[1] - 0.3, a[2]], deg: b[0] > a[0] ? -90 : 90, scale: 1 }, () =>
-                    dog(1.05 - i * 0.12, o.skin),
+                    dog(1.5 - i * 0.14, o.skin),
                   ),
                 ),
               { after: bang + i * leg, lasts: leg, up: 0.35 },
@@ -784,8 +784,8 @@ export const balloonDog = piece({
           m.appear(
             [-0.15, 0.1, -0.5],
             () =>
-              m.at({ at: [-0.15, 0.13, -0.42], tip: 90, deg: 30, scale: 0.95 }, () =>
-                m.at({ at: [0, 0, 0] }, () => dog(0.8, `${o.skin}-`)),
+              m.at({ at: [0.35, 0.22, -0.3], tip: 90, deg: 30, scale: 0.95 }, () =>
+                m.at({ at: [0, 0, 0] }, () => dog(1.2, `${o.skin}-`)),
               ),
             { after: end, flat: true },
           );

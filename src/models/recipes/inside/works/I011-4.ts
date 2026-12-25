@@ -1,4 +1,4 @@
-import { count, piece, size, yes } from '../../../../inside/furniture';
+import { skin, count, piece, size, yes } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   outward,
@@ -490,6 +490,193 @@ export const toolbox = piece({
   },
 });
 
+/** A log goes in at one end. It is a whole tree's worth of pencil, and there is only one thing to do with it. */
+export const sharpener = piece({
+  id: 'in_i011_4_sharpener',
+  name: 'Sharpener for a tree',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('tomato'), log: skin('sunflower', 'The pencil') },
+  build(o, m) {
+    const [y, x0] = [0.72, 0.42];
+    // The block, the blade, and a box for the curls.
+    m.part(
+      o.skin,
+      (t) => {
+        soft(t, -x0, x0, 0.3, 1.14, -0.4, 0.4, 0.08);
+        soft(t, -x0 - 0.06, x0 + 0.06, 0, 0.32, -0.46, 0.46, 0.05);
+      },
+      shiny,
+    );
+    m.part(
+      'chrome',
+      (t) => {
+        soft(t, -0.3, 0.3, 1.12, 1.17, -0.22, 0.26, 0.012);
+        for (const s of SIDES) ball(t, s * 0.16, 1.17, 0.02, 0.045, 0.6, 8, 4);
+      },
+      shiny,
+    );
+    m.part('ink', (t) => {
+      pipe(t, [v(x0 - 0.02, y, 0), v(x0 + 0.012, y, 0)], 0.26, 18);
+      pipe(t, [v(-x0 + 0.02, y, 0), v(-x0 - 0.012, y, 0)], 0.2, 16);
+    });
+    const pencil = (from: number, to: number, tip: boolean) => {
+      // Along x, its point to −x.
+      m.part(o.log, (t) => pipe(t, [v(from + (tip ? 0.42 : 0), y, 0), v(to, y, 0)], 0.2, 6), {
+        gloss: 0.8,
+        crease: 20,
+      });
+      if (tip) {
+        m.part(
+          'birch',
+          (t) => pipe(t, [v(from + 0.13, y, 0), v(from + 0.43, y, 0)], [0.062, 0.196], 10),
+          matt,
+        );
+        m.part('ink', (t) => pipe(t, [v(from, y, 0), v(from + 0.135, y, 0)], [0.006, 0.064], 9), satin);
+      } else m.part('birch', (t) => pipe(t, [v(from - 0.01, y, 0), v(from + 0.01, y, 0)], 0.19, 6), matt);
+      m.part('chrome', (t) => pipe(t, [v(to - 0.02, y, 0), v(to + 0.14, y, 0)], 0.215, 12), shiny);
+      m.part(
+        'blush',
+        (t) => pipe(t, [v(to + 0.12, y, 0), v(to + 0.3, y, 0), v(to + 0.34, y, 0)], [0.195, 0.195, 0.15], 12),
+        matt,
+      );
+    };
+    const WORK = 3.4;
+    m.toy(
+      {
+        name: 'sharpener',
+        kind: 'once',
+        secs: 12,
+        sound: 'creak',
+        then: [
+          ['whirr', 0.4],
+          ['scratch', 1.2],
+          ['scratch', 2.2, 3],
+          ['pop', WORK + 0.2],
+          ['boing', WORK + 0.9],
+          ['scratch', WORK + 1.9, 5],
+          ['scratch', WORK + 2.9, 7],
+          ['scratch', WORK + 3.9, 5],
+          ['giggle', WORK + 5.2],
+        ],
+        says: [
+          'HB. It stands for Humungous Bit of tree.',
+          'It’s for the giant. He does the crossword in pen, though.',
+          'Oi! Not on the floor! …Oh. That’s quite good.',
+          'Mind the point. There is one, for once.',
+        ],
+      },
+      () => {
+        // In it goes, turning.
+        m.vanish(
+          [x0, y, 0],
+          () => {
+            m.cue({ after: 0.3, lasts: WORK }, () =>
+              m.move({ k: 'spin', axis: [1, 0, 0], at: [0, y, 0], rate: 0.9 }, () =>
+                pencil(0.2, 1.35, false),
+              ),
+            );
+          },
+          { after: 0.3 + WORK, flat: true },
+        );
+        for (let i = 0; i < 16; i++)
+          m.passes(
+            [0.45 * sin(i * 2.1) - 0.1, -0.95, -0.75 - 0.3 * ((i * 3) % 4)],
+            () =>
+              m.part(
+                ['birch', 'honey', o.log][i % 3]!,
+                (t) => curl(t, 0, 1.16, -0.1, 0.12 + 0.03 * (i % 3), 0.12, 1.4),
+                { gloss: 0.2, crease: 20 },
+              ),
+            { after: 0.7 + i * 0.17, lasts: 0.75, up: 0.55 },
+          );
+        m.far(() => {
+          // Out at the other end, with a point; and up; and then it draws the first thing it thinks of.
+          m.passes([-0.7, 0, 0], () => pencil(-1.0, -0.05, true), { after: 0.3 + WORK, lasts: 0.5 });
+          const [cx, cz] = [-1.55, -1.75];
+          const LINE = 26;
+          const spot = (i: number): readonly [number, number] => {
+            // A heart, once round.
+            const a = (i / LINE) * TAU;
+            const s = sin(a);
+            const hx = 0.62 * s * s * s;
+            const hz = 0.5 * cos(a) - 0.2 * cos(2 * a) - 0.08 * cos(3 * a);
+            return [cx + hx, cz + hz];
+          };
+          const T0 = WORK + 1.5;
+          const each = 0.13;
+          const upright = (make: () => void) => m.at({ tip: 0 }, make);
+          const stand = (at: readonly [number, number]) =>
+            m.at({ at: [at[0], 0.02, at[1]], tip: 14, lean: -8 }, () => {
+              m.part(o.log, (t) => pipe(t, [v(0, 0.42, 0), v(0, 1.35, 0)], 0.2, 6), {
+                gloss: 0.8,
+                crease: 20,
+              });
+              m.part('birch', (t) => pipe(t, [v(0, 0.13, 0), v(0, 0.43, 0)], [0.062, 0.196], 10), matt);
+              m.part('ink', (t) => pipe(t, [v(0, 0, 0), v(0, 0.135, 0)], [0.006, 0.064], 9), satin);
+              m.part('chrome', (t) => pipe(t, [v(0, 1.33, 0), v(0, 1.49, 0)], 0.215, 12), shiny);
+              m.part(
+                'blush',
+                (t) => pipe(t, [v(0, 1.47, 0), v(0, 1.65, 0), v(0, 1.69, 0)], [0.195, 0.195, 0.15], 12),
+                matt,
+              );
+              m.at({ deg: 180 }, () => eyes(m, 0, 1.05, -0.185, 0.075, 0.045));
+            });
+          m.passes(
+            [cx + 1.6, 0, spot(0)[1]],
+            () => m.at({ at: [-1.6, 0, 0] }, () => upright(() => stand([0, 0]))),
+            {
+              after: WORK + 0.8,
+              lasts: 0.7,
+              up: 0.7,
+            },
+          );
+          const STEP = 2;
+          for (let i = 0; i < LINE; i += STEP) {
+            const [a, b] = [spot(i), spot(i + STEP)];
+            m.passes([b[0] - a[0], 0, b[1] - a[1]], () => stand(a), {
+              after: T0 + i * each,
+              lasts: STEP * each,
+            });
+          }
+          for (let i = 0; i < LINE; i++) {
+            const [a, b] = [spot(i), spot(i + 1)];
+            m.appear(
+              [a[0], 0.02, a[1]],
+              () =>
+                m.part(
+                  'tomato',
+                  (t) => {
+                    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+                    const l = Math.sqrt(dx * dx + dz * dz) || 1;
+                    const [nx, nz] = [(-dz / l) * 0.05, (dx / l) * 0.05];
+                    const [ex, ez] = [(dx / l) * 0.03, (dz / l) * 0.03];
+                    facing(
+                      t,
+                      [
+                        v(a[0] - ex + nx, 0.024, a[1] - ez + nz),
+                        v(b[0] + ex + nx, 0.024, b[1] + ez + nz),
+                        v(b[0] + ex - nx, 0.024, b[1] + ez - nz),
+                        v(a[0] - ex - nx, 0.024, a[1] - ez - nz),
+                      ],
+                      [0, 1, 0],
+                    );
+                  },
+                  flat,
+                ),
+              { after: T0 + (i + 1) * each, flat: true },
+            );
+          }
+          m.appear([cx, 0, cz], () => stand([cx, cz - 0.62]), { after: T0 + LINE * each, flat: true });
+        });
+      },
+    );
+    m.solid(-x0 - 0.06, x0 + 0.06, -0.46, 0.46, 1.15);
+    m.solid(x0, 1.7, -0.2, 0.2, 0.95);
+  },
+});
+
 /** Planks to be going on with. */
 export const planks = piece({
   id: 'in_i011_4_planks',
@@ -731,8 +918,8 @@ const room: RoomRecipe = {
     { p: 'in_i011_4_plane', wall: ['back', 2.75], o: { w: 2.7 } },
     { p: 'in_i011_4_shadows', wall: ['back', 3.05, 1.55], o: { s: 1 } },
     { p: 'in_i011_4_curls', at: [-3.4, 0, -0.55], o: { r: 1.2 } },
-    { p: 'in_i011_4_curls', at: [0.4, 0, -2.0], o: { r: 0.6, who: false } },
-    { p: 'in_i011_4_toolbox', at: [-1.3, 0, -1.95], deg: -10 },
+    { p: 'in_i011_4_sharpener', at: [-2.9, 0, -2.25], deg: 180 },
+    { p: 'in_i011_4_toolbox', at: [-0.15, 0, -2.35], deg: -10 },
     { p: 'in_i011_4_beaver', at: [3.75, 0, -0.75], deg: 34 },
     { p: 'in_i011_4_ladder', at: [2.75, 0, 0.35], deg: -62, o: { h: 1.75 } },
     { p: 'in_i011_4_planks', wall: ['back', -3.6], o: { n: 7, h: 3 } },

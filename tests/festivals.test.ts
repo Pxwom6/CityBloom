@@ -15,8 +15,10 @@ import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/
 import { lifeNotice } from '../src/client/lifeNotices';
 import { FESTIVAL_DAY } from '../src/data/festivals';
 import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
+import { startDisaster } from '../src/sim/systems/disasters';
 import { happinessFactors } from '../src/sim/systems/happiness';
 import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
+import { GRID_CELL, GRID_RES } from '../src/data/world';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
 /** Festivals and match days (City Life, feature 3): the foundation, that the feature's own tests join. */
@@ -28,6 +30,12 @@ function town(): { sim: Sim; park: number; small: number } {
   const small = placeAlong(sim, 'park_small', streets[0]!);
   const park = placeAlong(sim, 'park_small', streets[2]!);
   return { sim, park, small };
+}
+
+/** A spot on open water, for a flood. */
+function wettest(sim: Sim): { x: number; z: number } {
+  const k = sim.waterDist().indexOf(0);
+  return { x: ((k % GRID_RES) + 0.5) * GRID_CELL, z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL };
 }
 
 describe('the calendar', () => {
@@ -243,6 +251,22 @@ describe('a year of festivals', () => {
     late.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
     late.advance(4 * TICKS_PER_HOUR);
     expect(late.state.festivals!.last.blossom).toBeUndefined();
+  });
+
+  it('goes on with a giant duck in town, and not in a flood', () => {
+    for (const kind of ['duck', 'flood'] as const) {
+      const { sim, park } = town();
+      while (dateOf(sim.tick).month !== 3 || dateOf(sim.tick).hour !== 8) sim.advance(TICKS_PER_HOUR);
+      sim.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
+      const at = sim.state.civics.get(park)!;
+      if (kind === 'duck') sim.dispatch({ type: 'disaster', kind, at: { x: at.x, z: at.z } });
+      // (Far off: the park itself is dry, and it is still an emergency.)
+      else expect(startDisaster(sim, kind, wettest(sim), { size: 1 }).ok).toBe(true);
+      const events = play(sim, 0.11);
+      expect(sim.state.disasters.some((d) => d.kind === kind)).toBe(true);
+      expect(festivalNow(sim)?.id, kind).toBe(kind === 'duck' ? 'blossom' : undefined);
+      expect(events.some((e) => e.kind === 'festivalOff')).toBe(kind === 'flood');
+    }
   });
 
   it('is called off, said once, for want of money, a park, or a quiet day', () => {

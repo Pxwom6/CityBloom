@@ -255,7 +255,8 @@ function cityTrouble(sim: Sim): string | null {
   const s = sim.state;
   const war = raiders(sim);
   if (war) return war;
-  if (s.disasters.length) return 'the city has an emergency on its hands';
+  // (A giant duck come for its breakfast is no emergency: everybody is out of doors already, looking.)
+  if (s.disasters.some((d) => !d.visit)) return 'the city has an emergency on its hands';
   return null;
 }
 

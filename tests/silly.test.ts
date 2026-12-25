@@ -400,6 +400,57 @@ describe('where the duck swims', () => {
   });
 });
 
+describe('a duck that has had its fill', () => {
+  it('is sold no more bread, from the meal that fills it', () => {
+    const sim = copy(ashore);
+    const card = () => sillyNow(sim.disasterData(), sim.state.tick, () => null, 0)!;
+    /** The first spot round the duck that takes bread, or why the last one didn't. */
+    const lay = () => {
+      const here = sillyAt(sim.state.disasters[0]!.visit!, sim.state.tick);
+      let why = '';
+      for (let r = 60; r <= 180; r += 40)
+        for (let k = 0; k < 8; k++) {
+          const at = {
+            x: here.x + Math.cos((k * Math.PI) / 4) * r,
+            z: here.z + Math.sin((k * Math.PI) / 4) * r,
+          };
+          const said = sim.dispatch({ type: 'layBread', at });
+          if (said.ok) return null;
+          why = said.reason;
+          if (why === 'It has eaten its fill') return why;
+        }
+      return why;
+    };
+    loose(sim, 'duck');
+    const { start } = (() => {
+      while (!sim.state.disasters.length) sim.step();
+      return sim.state.disasters[0]!;
+    })();
+    let bought = 0;
+    let refused = 0;
+    let was = '';
+    for (let i = 0; i < 12_000 && sim.state.disasters.length; i++) {
+      sim.step();
+      const v = sim.state.disasters[0]?.visit;
+      if (!v || `${v.act}:${v.from}` === was) continue;
+      was = `${v.act}:${v.from}`;
+      if (v.act === 'rise' || v.act === 'settle') continue;
+      const offered = card().bread;
+      const why = sim.state.silly!.bread ? null : lay();
+      if (why === 'It has eaten its fill') {
+        expect(offered).toBe(false);
+        refused++;
+      } else if (why === null && offered) bought++;
+      // It never walks home past bread that was paid for.
+      if (v.act === 'walk' && !v.bread && v.meals) expect(sim.state.silly!.bread).toBeUndefined();
+    }
+    expect(sim.state.disasters).toEqual([]);
+    expect(sim.state.tick - start).toBeGreaterThan(SILLY.duck.most);
+    expect(bought).toBeGreaterThan(3);
+    expect(refused).toBeGreaterThan(0);
+  });
+});
+
 describe('what the saucer takes for houses, and where it leaves a shed', () => {
   it('only homes are houses, with a family to wave', () => {
     let homes = 0;

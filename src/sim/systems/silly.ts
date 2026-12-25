@@ -1,4 +1,4 @@
-import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
+import { SILLY, SILLY_KINDS, duckFull, isSilly, type SillyKind } from '../../data/silly';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { ZONE_R } from '../../data/zones';
 import { fail, ok, type CommandResult } from '../commands';
@@ -284,7 +284,8 @@ export function layBread(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
   const duck = s.disasters.find((d) => d.kind === 'duck');
   const { cost, most } = SILLY.bread;
   if (!silly || (!duck && silly.coming?.kind !== 'duck')) return fail('There is no duck about to eat it');
-  if (duck && ['settle', 'up'].includes(duck.visit!.act)) return fail('It has eaten its fill');
+  if (duck && (['settle', 'up'].includes(duck.visit!.act) || duckFull(duck, s.tick)))
+    return fail('It has eaten its fill');
   if ((silly.bread?.length ?? 0) >= most) return fail('That is all the bread the bakers have today', { at });
   if (at.x < 20 || at.z < 20 || at.x > MAP_SIZE - 20 || at.z > MAP_SIZE - 20)
     return fail('Outside city limits', { at });
@@ -779,8 +780,7 @@ const nearestOf = <T extends Vec2>(list: readonly T[], at: Vec2): T | null => {
  */
 function walkOn(sim: Sim, d: Disaster, at: Vec2): void {
   const v = d.visit!;
-  const full = !!v.meals && sim.state.tick - d.start > SILLY.duck.most;
-  const bread = full ? null : nearestOf(sim.state.silly?.bread ?? [], at);
+  const bread = duckFull(d, sim.state.tick) ? null : nearestOf(sim.state.silly?.bread ?? [], at);
   delete v.bread;
   if (!bread && v.meals) {
     const water = nearestWater(sim, at, Infinity);

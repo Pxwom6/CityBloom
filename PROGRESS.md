@@ -5,12 +5,25 @@ The first round (below) is live: pull request 32, merged as 5d313163, protocol 1
 pull request of its own. Eight hunts that were cut off, each mending what it finds (the phone, a seaside town by hand,
 roads by hand, the builder twice, panels, the page and its worker, photo mode to offline), and second looks at online
 play, war, buses and trains, the brushes with goals and advice, and drawing.
-**For Step Inside (protocol 13), which changes `src/tools`, `src/render/roadFlow.ts`, `relay/room.ts` and `src/net`:** what
-this round changes there will be listed here as it is merged. So far: `src/tools/manager.ts` (a press taken over or taken
-back forgets the double click: three lines) and `districtTool.ts` (`pointerUp` clears the ring for a finger).
-**A sim rule has changed** (a scenario's goal for train and tram riders), so this round needs a protocol of its own when it
-goes in: 13, or 14 if Step Inside is there first. It isn't raised yet.
-**Merged:** the second looks at the brushes with goals and advice, and at buses and trains. The rest is under way.
+**For Step Inside, which changes `src/tools`, `src/render/roadFlow.ts`, `relay/room.ts` and `src/net`:** this round changes
+- `src/tools`: `manager.ts` (the map goes by its own first finger, `leads`; a press taken over forgets the double click;
+  held keys count once), `placeTool.ts` (`shorePose`, piers at a street's end), `snap.ts` (square corners by hand),
+  `roadTool.ts`, `beachTool.ts`, `terrainTool.ts` (`brush`), `cleanTool.ts` (asks by touch), `districtTool.ts`,
+  `bulldozeTool.ts`;
+- `relay/room.ts`: a room stays awake between two parts of its first city (`staysUp`); nothing in the messages;
+- `src/net`: `session.ts` (`copyGone`), `regionLink.ts` (what a friend's deal brings), `multiplayer.ts` (`roomSlot`);
+- `src/render/roadFlow.ts`: nothing so far; `roadShape.ts`, `footways.ts`, `roadMesh.ts` and `roads.ts` a good deal.
+
+**Rules of the sim have changed** (a goal's train and tram riders; a computer neighbour pays only to end a war it is losing;
+ferries go round pumps), so this round needs a protocol of its own when it goes in: 13, or 14 if Step Inside is there first.
+It isn't raised yet.
+**Merged so far, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
+pieces, panels, the page and its worker; and the second looks at online play, war, buses and trains, and the brushes with
+goals and advice. **Under way:** the builder on screen, what is drawn, photo mode to offline. **Not run yet:** the whole
+browser round and the balance and bench runs.
+**Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
+a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just
+before the junction; with nobody living in the city the Election tab still says who would win.
 
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).

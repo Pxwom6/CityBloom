@@ -66,6 +66,13 @@ One person was nine drawings and nine more in the shadows, and is one and one. S
 triangles, and a little more work moving them. (The city around them streams in as the picture is taken, so the last
 column is reckoned from the plain ten beside it: the same frame but for their clothes.)
 
+The first download (`scripts/dev/download.mjs`) goes from 1,577.6 to 1,578.2 KB: the names of the new part's files, and
+one small file that is now two. The wardrobe itself is fetched the first time it is opened. `person.ts` has a small mesh
+on joints of its own because three's `SkinnedMesh` would have been in everybody's first download; a test holds it to
+three's own numbers.
+
+Pictures: `docs/screenshots/street-looks/`. By thumb and with two players: `e2e/street-looks.spec.ts`.
+
 ## Decided on the way
 
 - **One look, two bodies.** The street's person has legs, the rooms' is round: everything is made on the surface of

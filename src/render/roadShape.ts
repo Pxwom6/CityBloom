@@ -3,7 +3,7 @@ import { JUNCTION } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { ZONE_C } from '../data/zones';
-import type { Curve } from '../sim/geom';
+import type { Curve, Vec2 } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
 import { runsOn, standsBack, ZEBRA } from './roadMesh';
 import { ROAD_STYLES, tramOffset } from './roadStyle';
@@ -559,17 +559,12 @@ export class RoadShape {
     // Travel goes to smaller angles. A road so near the one it came by is the whole way round.
     let gap = (((angA - angB) % TWO_PI) + TWO_PI) % TWO_PI;
     if (gap < 0.3) gap += TWO_PI;
-    const ease = Math.min(gap * 0.4, r >= 10 ? 5.5 / r : 0.6);
+    const ease = Math.min(gap * 0.4, ringEase(r));
     const a0 = angA - ease;
     const span = gap - 2 * ease;
     const p = this.at(a, lenA - j.cut, offA);
     const q = this.at(b, j.lead, offB);
-    const on = (ang: number) => ({
-      x: cx + Math.cos(ang) * r,
-      z: cz + Math.sin(ang) * r,
-      hx: Math.sin(ang),
-      hz: -Math.cos(ang),
-    });
+    const on = (ang: number) => onRing(cx, cz, r, ang);
     const inn: number[] = [];
     curveBetween(inn, p, on(a0), 9);
     const mid: number[] = [];
@@ -691,6 +686,49 @@ function bezier(
     const w3 = t * t * t;
     out.push(w0 * ax + w1 * bx + w2 * cx + w3 * dx, w0 * az + w1 * bz + w2 * cz + w3 * dz);
   }
+}
+
+/** A place on a roundabout's ring, and the way traffic goes there. */
+const onRing = (cx: number, cz: number, r: number, ang: number) => ({
+  x: cx + Math.cos(ang) * r,
+  z: cz + Math.sin(ang) * r,
+  hx: Math.sin(ang),
+  hz: -Math.cos(ang),
+});
+
+/** How far round the ring (radians) a vehicle is on it, or leaves it, from the middle of the road it takes. */
+const ringEase = (r: number) => (r >= 10 ? 5.5 / r : 0.6);
+
+/**
+ * The lines a tram takes over a roundabout (`RoadShape.round`), to lay its track along: round the ring, and on
+ * to it and off it at each road with track. `offset` is how far that road's track is from its middle.
+ */
+export function ringTracks(
+  centre: Vec2,
+  r: number,
+  arms: { p: Vec2; dir: Vec2; offset: number }[],
+): Vec2[][] {
+  const n = Math.ceil((TWO_PI * r) / 2);
+  const ring = Array.from({ length: n + 1 }, (_, k) => onRing(centre.x, centre.z, r, (TWO_PI * k) / n));
+  const ways = arms.flatMap(({ p, dir, offset }) => {
+    const ang = Math.atan2(p.z - centre.z, p.x - centre.x);
+    const [onto, off]: number[][] = [[], []];
+    const end = (side: number) => ({
+      x: p.x - dir.z * offset * side,
+      z: p.z + dir.x * offset * side,
+      hx: dir.x * side,
+      hz: dir.z * side,
+    });
+    curveBetween(onto!, end(-1), onRing(centre.x, centre.z, r, ang - ringEase(r)), 9);
+    curveBetween(off!, onRing(centre.x, centre.z, r, ang + ringEase(r)), end(1), 9);
+    return [onto!, off!];
+  });
+  return [
+    ring,
+    ...ways.map((xs) =>
+      Array.from({ length: xs.length / 2 }, (_, k) => ({ x: xs[k * 2]!, z: xs[k * 2 + 1]! })),
+    ),
+  ];
 }
 
 /** A smooth curve from `p` on its way to `q` on its way: through where the two lines meet, if they do. */

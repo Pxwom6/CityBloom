@@ -13,6 +13,7 @@ import {
   buildRoundabout,
   buildSegmentRibbon,
   buildTramJunction,
+  buildTramLines,
   buildTramTrack,
   mitreLean,
   runsOn,
@@ -24,6 +25,7 @@ import { ZONE_C } from '../data/zones';
 import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { deckAt } from '../sim/world/bridge';
+import { ringTracks } from './roadShape';
 import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset, type RoadStyle } from './roadStyle';
 import {
   GRADE_GLSL,
@@ -264,7 +266,8 @@ ${GRADE_GLSL}`,
         const seg = net.segment(sid);
         const s = seg.a === nodeId ? t : curve.length - t;
         const tan = curve.tangentAt(s);
-        approaches.push({ p: curve.pointAt(s), dir: seg.a === nodeId ? tan : v2(-tan.x, -tan.z), style });
+        const dir = seg.a === nodeId ? tan : v2(-tan.x, -tan.z);
+        approaches.push({ p: curve.pointAt(s), dir, style, seg: sid });
       }
       return { trims, approaches, ring: node.roundabout };
     }
@@ -436,6 +439,12 @@ ${GRADE_GLSL}`,
           style,
           this.ground,
         );
+        const tracks = layout.approaches.flatMap((a) => {
+          const s = st.segments.get(a.seg!);
+          return s?.tram ? [{ p: a.p, dir: a.dir, offset: tramOffset(s.type) }] : [];
+        });
+        if (tracks.length)
+          buildTramLines(buf, ringTracks(node, layout.ring, tracks), style.lift, this.ground);
         this.setElement(`n${id}`, v2(node.x, node.z), buf);
         continue;
       }

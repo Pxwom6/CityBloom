@@ -820,6 +820,29 @@ export function buildTramJunction(
   }
 }
 
+/** Tram track along lines of its own, over a road's surface at `surface`: a roundabout's (`ringTracks`). */
+export function buildTramLines(out: GeoBuffer, lines: Vec2[][], surface: number, ground: Ground): void {
+  const d = new Drape(out, ground);
+  for (const line of lines) {
+    /** The line `w` metres to its side, square to it at each point. */
+    const beside = (w: number) =>
+      line.map((p, i) => {
+        const [a, b] = [line[Math.max(0, i - 1)]!, line[Math.min(line.length - 1, i + 1)]!];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        return d.pt(p.x - ((b.z - a.z) / len) * w, p.z + ((b.x - a.x) / len) * w);
+      });
+    for (const [r, w, col, lift] of [
+      [0, 1.25, TRAM_BAND, 0],
+      [-GAUGE, 0.07, TRAM_RAIL, TRACK_RAIL],
+      [GAUGE, 0.07, TRAM_RAIL, TRACK_RAIL],
+    ] as const) {
+      const [left, right] = [beside(r - w), beside(r + w)];
+      for (let i = 0; i + 1 < line.length; i++)
+        d.face([left[i]!, right[i]!, right[i + 1]!, left[i + 1]!], surface + TRACK_LIFT + lift, col, TRACK);
+    }
+  }
+}
+
 const XBUCK = new Color('#f4f2ea');
 const XRED = new Color('#c8342c');
 const PANEL = new Color('#5f5a55');

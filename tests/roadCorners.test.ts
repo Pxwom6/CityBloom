@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientWorld } from '../src/client/world';
 import type { RoadTypeId } from '../src/data/roads';
 import { Footways } from '../src/render/footways';
-import { INNER, LONG, OUTER, RoadShape, type Line } from '../src/render/roadShape';
+import { INNER, LONG, OUTER, RoadShape, TRACK, type Line } from '../src/render/roadShape';
 import { ROAD_STYLES } from '../src/render/roadStyle';
 import { RoadRenderer } from '../src/render/roads';
 import type { Sim } from '../src/sim/sim';
@@ -229,5 +229,43 @@ describe('a roundabout', () => {
     }
     expect(looked).toBe(3 * 720 * 3);
     expect(wrong).toEqual([]);
+  });
+
+  it('has tram track wherever a tram goes over it', () => {
+    const { sim, at } = city();
+    road(sim, [at(0, 0), at(400, 0)], 'avenue');
+    road(sim, [at(150, 0), at(210, 110)]);
+    road(sim, [at(300, 0), at(300, 120)]);
+    for (const [x, radius] of [
+      [150, 20],
+      [300, 12],
+    ] as const)
+      expect(sim.dispatch({ type: 'roundabout', at: at(x, 0), radius }).ok).toBe(true);
+    for (const s of [...sim.state.net.segments.values()])
+      if (s.type === 'street' || s.type === 'avenue') sim.dispatch({ type: 'setTram', seg: s.id, on: true });
+    const world = worldOf(sim);
+    const drawn = new Drawn(new RoadRenderer(world).group, (name) => name.startsWith('regional'));
+    const track = coloured(new Color('#6b6f74'), new Color('#b7bac0'));
+    const shape = new RoadShape(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
+    shape.refresh();
+    let [ways, bare] = [0, 0];
+    for (const n of world.netState.nodes.values()) {
+      if (!n.roundabout) continue;
+      const segs = world.net.segmentsAt(n.id);
+      const leg = (id: number, into: boolean) => {
+        const long = world.net.curve(id).length;
+        return (world.netState.segments.get(id)!.b === n.id) === into
+          ? { seg: id, s0: 0, s1: long }
+          : { seg: id, s0: long, s1: 0 };
+      };
+      for (const a of segs)
+        for (const b of segs) {
+          const { pts } = shape.join(leg(a, true), leg(b, false), TRACK);
+          for (let i = 0; i < pts.length; i += 2) if (!drawn.over(pts[i]!, pts[i + 1]!, track).length) bare++;
+          ways++;
+        }
+    }
+    expect(ways).toBe(18);
+    expect(bare).toBe(0);
   });
 });

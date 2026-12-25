@@ -229,8 +229,11 @@ export class Studio {
 
   /** Back to the front page, the building kept as it is. */
   async leave(): Promise<void> {
+    const left = this.session;
     this.letGo();
     await this.keepNow();
+    // (Pressed twice, and another building opened between: that one stays.)
+    if (this.session !== left) return;
     void this.makeModel();
     this.session = null;
     this.work = null;

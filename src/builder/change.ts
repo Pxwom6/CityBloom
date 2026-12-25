@@ -906,9 +906,30 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
 /** The same building on another plot: its front stays at the front, and what doesn't fit is brought in. */
 export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
   if (r.w === w && r.d === d) return r;
+  const to = { ...r, w, d };
+  let room = { w, d };
+  let best = to;
+  let least = Infinity;
+  for (let k = 0; k < 3; k++) {
+    const pieces = brought(r, to, room);
+    const tidy = tidyIn(to, pieces);
+    const free = tidy.flatMap((u, j) => (pieceOf(u).sits === 'wall' && hostOf(tidy, j) < 0 ? [j] : []));
+    if (free.length < least) [least, best] = [free.length, { ...to, pieces: tidy }];
+    // An awning has no room before a wall brought to the very edge, and went into it: then the walls stop short.
+    const pushed = free.filter((j) => tidy[j] !== pieces[j] && hostOf(pieces, j) >= 0);
+    if (!pushed.length) break;
+    const short = (a: 0 | 2) =>
+      Math.max(...pushed.map((j) => Math.ceil(Math.abs(tidy[j]!.at[a] - pieces[j]!.at[a]) * 4 - 0.01) / 2));
+    room = { w: Math.max(w * 0.75, room.w - short(0)), d: Math.max(d * 0.75, room.d - short(2)) };
+  }
+  return best;
+}
+
+/** The pieces on the plot `to`, the walls no nearer its edge than `room` has it. */
+function brought(r: Recipe, to: Recipe, room: Pick<Recipe, 'w' | 'd'>): Use[] {
+  const { w, d } = to;
   const base = baseOf(r);
   const dz = snap((r.d - d) / 2);
-  const to = { ...r, w, d };
   let pieces = r.pieces.map((u, k) =>
     k === base
       ? { ...withSetting(u, { w, d }), at: [0, u.at[1], 0] as [number, number, number] }
@@ -919,18 +940,21 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
   const huge: number[] = [];
   for (let k = 0; k < pieces.length; k++) {
     const u = pieces[k]!;
-    if (k === base || onPlot(u, to) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
-    const inside = keepIn(to, u);
+    const its = isBody(u) ? room : to;
+    if (k === base || onPlot(u, its) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
+    const inside = keepIn(its, u);
     pieces = moveIn(to, pieces, k, inside, true);
     if (!backInside(boxOf(inside), to, pastOf(u))) huge.push(k);
   }
-  // (Nor is what hangs on a wall and is longer than the plot now that its wall has shrunk: a cow's spots.)
+  // (Nor is what hangs on a wall and is longer than the plot now that its wall has shrunk, a cow's spots; nor what
+  // was made so far from its own place that it would be gone the next time too.)
   pieces.forEach((u, k) => {
-    if (pieceOf(u).sits === 'wall' && !backInside(boxOf(keepIn(to, u)), to, pastOf(u))) huge.push(k);
+    const q = keepIn(to, u);
+    if (pieceOf(u).sits === 'wall' && !backInside(boxOf(q), to, pastOf(u))) huge.push(k);
+    else if (Math.abs(q.at[0]) > w / 2 + 1 || Math.abs(q.at[2]) > d / 2 + 1) huge.push(k);
   });
   const gone = withDependants(pieces, huge);
-  if (huge.length) pieces = pieces.filter((_, k) => !gone.has(k));
-  return { ...to, pieces: tidyIn(to, pieces) };
+  return huge.length ? pieces.filter((_, k) => !gone.has(k)) : pieces;
 }
 
 const AS_BIG = 'That is as big as this plot takes';
@@ -942,8 +966,19 @@ export function bigger(r: Recipe, i: number, k: number): Changed {
   if (k > 1 && pieceOf(u).sits !== 'wall' && !backInside(boxOf(to), r, pastOf(u)))
     return { pieces: [...r.pieces], i, say: AS_BIG };
   const next = keepIn(r, to);
-  return { pieces: moveIn(r, r.pieces, i, next), i };
+  const pieces = moveIn(r, r.pieces, i, next);
+  if (k > 1 && crowded(r, i, next, pieces)) return { pieces: [...r.pieces], i, say: AS_BIG };
+  return { pieces, i };
 }
+/** Grown to the plot's edge, has it left something of its own no room: the awning before it, the dome over it? */
+const crowded = (r: Recipe, i: number, next: Use, is: readonly Use[]): boolean => {
+  const off = r.pieces.flatMap((u, k) =>
+    k !== i && is[k] !== u && hostOf(r.pieces, k) >= 0 && hostOf(is, k) < 0 ? [k] : [],
+  );
+  // (It would have stayed where it is with nothing but grass round the plot.)
+  const open = off.length ? change(r.pieces, i, next) : [];
+  return off.some((k) => hostOf(open, k) >= 0);
+};
 
 /** One setting of a piece changed. */
 export function setOne(r: Recipe, i: number, key: string, v: Setting): Changed {
@@ -959,7 +994,10 @@ export function setOne(r: Recipe, i: number, key: string, v: Setting): Changed {
   // (Nor is it wider than the plot by a size nothing else brings it back from: how far out a ring of flowers goes.)
   const fits = (u: Use) => backInside(boxOf(u), r, pastOf(u)) !== null;
   if (!fits(next) && fits(r.pieces[i]!)) return { pieces: [...r.pieces], i, say: AS_BIG };
-  return { pieces: moveIn(r, r.pieces, i, next), i };
+  const pieces = moveIn(r, r.pieces, i, next);
+  if (typeof v === 'number' && v > n(was, key) && crowded(r, i, next, pieces))
+    return { pieces: [...r.pieces], i, say: AS_BIG };
+  return { pieces, i };
 }
 
 export { fitOver, wallsFacing };

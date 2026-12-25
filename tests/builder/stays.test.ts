@@ -6,7 +6,9 @@ import type { Eye } from '../../src/builder/place';
 import { BuilderSession } from '../../src/builder/session';
 import { boxOf, pieceOf, settingsOf, type Ray } from '../../src/builder/shapes';
 import { hostOf, isRing, withDependants } from '../../src/builder/site';
+import { asItStands } from '../../src/builder/stands';
 import { blankPlot, STARTS } from '../../src/builder/starts';
+import { surprise } from '../../src/builder/surprise';
 import { readText, recipeText } from '../../src/builder/text';
 import { buildRecipe, type Recipe } from '../../src/models/kit/recipe';
 import { tooMuch } from '../../src/models/kit/theirs';
@@ -154,6 +156,22 @@ describe('a building brought to a smaller plot', () => {
     const { default: store } = await import('../../src/models/recipes/C103');
     expect(loose(onNewPlot(store, 16, 16))).toEqual([]);
   });
+  it('keeps the awning before its shop window, though the walls would reach the plot’s edge', () => {
+    // Every surprise with something on its walls, brought to each smaller plot: a shop from 16 m to 8 m lost both of
+    // its awnings in the wall.
+    for (let k = 0; k < 60; k++) {
+      const r = surprise(k * 104729 + 5);
+      expect(loose(r), `surprise ${k}`).toEqual([]);
+      for (const side of [8, 16, 24])
+        if (side < r.w) expect(loose(onNewPlot(r, side, side)), `surprise ${k} on ${side} m`).toEqual([]);
+    }
+  });
+  it('is the same when it is opened again', async () => {
+    // A row of windows made round a corner far from its own place was gone the next time.
+    const { default: flats } = await import('../../src/models/recipes/R122-3');
+    const small = onNewPlot(asItStands(flats, [{ mirror: false, paint: {} }]), 8, 8);
+    expect(readText(recipeText(small)).whole).toBe(true);
+  });
 });
 
 describe('a wall block as wide as its plot', () => {
@@ -173,7 +191,12 @@ describe('a wall block as wide as its plot', () => {
           widest = now[key] as number;
           expect({ ...now, [key]: 0 }, `${id} ${key}, press ${k}`).toEqual({ ...was, [key]: 0 });
         }
-        expect(widest, `${id} ${key}`).toBe(key === 'w' ? recipe.w : recipe.d);
+        // (Walls with an awning before them stop a step sooner: at the very edge it was in the wall.)
+        const awnings = recipe.pieces.flatMap((u, k) => (/^(awning|canopy|porch)$/.test(u.p) ? [k] : []));
+        const sooner = key === 'd' && awnings.length ? 1 : 0;
+        expect(widest, `${id} ${key}`).toBe((key === 'w' ? recipe.w : recipe.d) - sooner);
+        for (const k of awnings)
+          expect(hostOf(s.kept.pieces, k), `${id}’s awning, ${key}`).toBe(hostOf(recipe.pieces, k));
         expect(s.said?.text).toMatch(/as big as this plot takes/);
       }
     }

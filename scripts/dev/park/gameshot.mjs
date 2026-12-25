@@ -62,11 +62,14 @@ try {
   await press('tool-park');
   if (!touch) {
     await page.waitForTimeout(1500);
-    for (const [x, y] of [[700, 400], [800, 420], [600, 360], [500, 500], [900, 300]]) {
-      await page.mouse.move(x, y);
-      await page.waitForTimeout(500);
-      if ((await park()).tool?.gate?.ok) break;
-    }
+    // Along the roads until the gate has room.
+    search: for (let y = 240; y < 640; y += 26)
+      for (let x = 320; x < 1200; x += 60) {
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(110);
+        const g = (await park()).tool?.gate;
+        if (g?.ok && g.squares >= 30) break search;
+      }
   } else await page.waitForFunction(() => window.__game.getPark().then((p) => !!p.tool?.gate), null, { timeout: 30_000 }).catch(() => {}); // prettier-ignore
   await shot('gate');
   if (touch) await press('park-gate');
@@ -86,7 +89,7 @@ try {
     const n = (await park()).things.length;
     await page.getByTestId('park-build').click();
     await page.waitForFunction((k) => window.__game.getPark().then((p) => p.things.length > k), n, { timeout: 20_000 }); // prettier-ignore
-    if (!touch) await page.keyboard.press('Escape');
+    if ((await park()).tool?.hand) await page.keyboard.press('Escape');
   };
   await put('rides', 'carousel', 'carousel-hand');
   await shot('carousel');
@@ -108,15 +111,15 @@ try {
   await page.evaluate(() => window.__game.select?.(null));
   // Close to, by day and after dark.
   const hours = hour ? hour.split(',').map(Number) : [];
-  await page.evaluate(() => document.querySelector('[data-testid=inspector-close]')?.click());
+  await page.evaluate(() => document.querySelector('aside.panel [aria-label=Close]')?.click());
   if (touch) await press('tool-select');
   else await page.keyboard.press('Escape');
   const mid = await page.evaluate(() => window.__game.getPark().then((p) => p.mid));
   for (const h of hours) {
     await page.evaluate((x) => window.__game.setHour(x), h);
     for (const [name, pose] of [
-      ['far', { distance: 420, tilt: 0.2, yaw: mid.yaw + 0.4 }],
-      ['near', { distance: 120, tilt: 0.05, yaw: mid.yaw + 0.5 }],
+      ['far', { distance: 420, tilt: 0.2, yaw: mid.open }],
+      ['near', { distance: 120, tilt: 0.05, yaw: mid.open + 0.3 }],
     ]) {
       await page.evaluate(({ mid, pose }) => window.__game.setCamera({ x: mid.x, z: mid.z, ...pose }), {
         mid,

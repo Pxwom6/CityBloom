@@ -14,12 +14,12 @@ export interface ParkView {
     /** What is in hand, where, and what the city says to that. */
     hand: { kind: string; u: number; v: number; turn: number; moving: number | null } | null;
     said: { ok: boolean; why: string; cost: number; joined: boolean } | null;
-    gate: { ok: boolean; x: number; z: number } | null;
+    gate: { ok: boolean; x: number; z: number; squares: number } | null;
     drags: boolean;
   } | null;
   drawn: ParkStats;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
-  mid: { x: number; z: number; yaw: number } | null;
+  mid: { x: number; z: number; yaw: number; open: number } | null;
 }
 
 export async function parkView(game: Game): Promise<ParkView> {
@@ -37,11 +37,11 @@ export async function parkView(game: Game): Promise<ParkView> {
       tab: h.tab,
       hand: h.hand && { kind: h.hand.what.kind, ...h.hand.spot, moving: h.hand.moving },
       said: h.said && { ok: h.said.ok, why: h.said.why, cost: h.said.cost, joined: h.said.joined },
-      gate: h.gate && { ok: h.gate.ok, x: h.gate.x, z: h.gate.z },
+      gate: h.gate && { ok: h.gate.ok, x: h.gate.x, z: h.gate.z, squares: h.gate.squares },
       drags: h.usesLeftDrag,
     },
     drawn: { ...game.renderer.life.park.stats },
-    mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle },
+    mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
   };
 }
 

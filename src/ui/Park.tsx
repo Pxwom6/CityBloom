@@ -170,7 +170,10 @@ function GateRow({ hands }: { hands: ParkHands }) {
           </>
         ) : g.ok ? (
           <>
-            <b>Your park here?</b> The gate and a field for {money(g.cost)}. Or tap another road.
+            <b>Your park here?</b> The gate and a field for {money(g.cost)}.{' '}
+            {g.homes
+              ? `${g.homes} building${g.homes > 1 ? 's' : ''} would have to go.`
+              : 'Or tap another road.'}
           </>
         ) : (
           <>

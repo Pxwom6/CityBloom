@@ -98,7 +98,17 @@ export class ParkHands {
   said: Said | null = null;
   private busy = false;
   /** The gate before there is a park: where it would stand. */
-  gate: { x: number; z: number; ok: boolean; why: string; cost: number; at: ParkFrame | null } | null = null;
+  gate: {
+    x: number;
+    z: number;
+    ok: boolean;
+    why: string;
+    cost: number;
+    at: ParkFrame | null;
+    /** How much field it would have, and how many buildings would go. */
+    squares: number;
+    homes: number;
+  } | null = null;
   private gateSeq = 0;
   /** A finger has hold of what is in hand: how far from its middle. */
   private grab: Vec2 | null = null;
@@ -106,7 +116,9 @@ export class ParkHands {
   private pointer: ToolPointer | null = null;
   private seq = 0;
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    game.world.on('park', () => this.changed());
+  }
 
   // ---------------------------------------------------------------- what kind of tool it is just now
 
@@ -183,6 +195,13 @@ export class ParkHands {
     const wide = Math.max(b.u1 - b.u0, (b.v1 - b.v0) * 1.5);
     const distance = Math.max(190, wide * 1.55);
     c.setPose({ x: mid.x, z: mid.z, distance, yaw: this.openTo(f, b, distance), tilt: TILT });
+  }
+
+  /** The way to look at the park with the least in between (a camera's yaw). */
+  get openWay(): number {
+    const { park } = this.game.world;
+    const f = this.frame;
+    return park && f ? this.openTo(f, fieldBox(park), 260) : 0;
   }
 
   /** From the gate into a stretch of the park, or a little to the side where a tower stands in the way. */
@@ -522,7 +541,15 @@ export class ParkHands {
 
   private gateAt(at: { x: number; z: number }, r: CommandResult): void {
     const f = (r.info?.at as ParkFrame) ?? null;
-    this.gate = { ...at, ok: r.ok, why: r.ok ? '' : r.reason, cost: r.ok ? r.cost : PARK.cost, at: f };
+    this.gate = {
+      ...at,
+      ok: r.ok,
+      why: r.ok ? '' : r.reason,
+      cost: r.ok ? r.cost : PARK.cost,
+      at: f,
+      squares: (r.info?.squares as number[])?.length ?? 0,
+      homes: (r.info?.demolish as number) ?? 0,
+    };
     this.picture?.marks.show(f, f ? [{ keys: (r.info?.squares as number[]) ?? [], land: true, colour: r.ok ? GROW : BAD }] : []); // prettier-ignore
     this.game.renderer.ghost.showFootprint(
       f ? { ...toWorld(f, 0, 2), hw: 8, hd: 2, angle: f.angle } : null,
@@ -539,7 +566,7 @@ export class ParkHands {
     const r = await this.game.client.preview({ type: 'buildPark', ...at });
     if (seq !== this.gateSeq || !this.out) return;
     this.gateAt(at, r);
-    const homes = (r.info?.demolish as number) ?? 0;
+    const { homes } = this.gate!;
     if (p.type !== 'touch')
       this.game.setHint({
         x: p.clientX,

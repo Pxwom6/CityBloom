@@ -178,7 +178,40 @@ everything ordered still to come to it in order: never out of step. Lockstep, ch
 - *The one that keeps time is a level one, before the host*: a late one saves the city late too, and a friend coming in waits for that.
 - *The protocol stays 11*: nothing new is said on the wire. An older page that keeps time still slows the city for a slow machine.
 
-@@NUMBERS@@
+### Numbers
+
+From the press to the picture, as above (`netfeel.mjs`, the iMac's graphics card, the player's page on a processor four times
+slower; milliseconds, median and worst of up to six tries). Before is part one (637ded07).
+
+| On the player's own screen | 60 ms (wifi), before | after | 150 ms (mobile), before | after | 400 ms (bad mobile), before | after |
+|---|---|---|---|---|---|---|
+| a street made wider | 167 (274) | 74 (129) | 303 (323) | 53 (109) | 675 (725) | 79 (83) |
+| undo | 142 (209) | 60 (101) | 263 (294) | 55 (97) | 639 (842) | 46 (99) |
+| a bus stop | 129 (146) | 41 (59) | 260 (260) | 41 (41) | not measured | not measured |
+| the ground raised | 146 (190) | 70 (96) | 421 (540) | 70 (74) | 501 (one try) | 97 (one try) |
+| a building moved | 149 (166) | 75 (288) | 245 (291) | 80 (250) | 624 (655) | 69 (149) |
+| a road taken away | 135 (184) | 58 (292) | 213 (314) | 44 (208) | 715 (876) | 59 (66) |
+| a new road | 25 (32) | 25 (36) | 23 (191) | 23 (48) | 23 (25) | 23 (25) |
+| homes zoned | 58 (106) | 58 (128) | 68 (82) | 62 (135) | 77 (94) | 62 (88) |
+| a building | 40 (80) | 35 (76) | 34 (70) | 33 (65) | 33 (36) | 32 (34) |
+
+On a mate's screen nothing can be quicker than the line, and nothing changed: 85 to 109 ms before and 87 to 109 after on wifi, 183 to
+236 and 203 to 266 on mobile, 507 to 619 and 478 to 628 on a bad line.
+
+One machine that manages two thirds of the speed (`netdelay.ts`, no screens, a minute a run, 1x and 3x, all three lines):
+
+| | before | after |
+|---|---|---|
+| the city's speed, for everybody | 66 to 67 % | 99 to 101 % |
+| how late the slow machine's city is | 0.9 to 1.1 s | grows by a third of a second a second: 16 s after a minute |
+| in four minutes and twenty seconds at 3x | | 25 s (median); sent the city afresh once, at about three minutes |
+
+In every run the two cities were the same to the bit once both were at the same tick.
+
+Messages (`netbudget.ts`, four players): 184 a minute from the page keeping time and 64 from each other; 1,125 requests and 160 rows
+an hour, before and after. A fresh copy for a late machine is one saved city, at most every two minutes, and only while the day's
+budget lasts.
+
 ## What is left
 
 - A late machine's own city is late: its people, money and growth are some seconds behind the others', up to a minute and a half

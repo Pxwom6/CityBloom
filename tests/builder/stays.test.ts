@@ -326,3 +326,34 @@ describe('a roof turned a quarter', () => {
     }
   });
 });
+
+describe('a floor off', () => {
+  it('takes the top one of a stack of blocks, and its roof comes down', () => {
+    const s = new BuilderSession(blankPlot(16, 16));
+    for (const t of ['block', 'block', 'block', 'window', 'flat']) s.tap(t, FRONT);
+    const top = (p: string) => Math.max(0, ...s.kept.pieces.flatMap((u) => (u.p === p ? [boxOf(u).y1] : [])));
+    s.select(-1);
+    for (const left of [2, 1]) {
+      const was = top('parapet') - top('block');
+      expect(s.floor(-1)).toBe(true);
+      expect(s.kept.pieces.filter((u) => u.p === 'block')).toHaveLength(left);
+      expect(top('parapet') - top('block')).toBeCloseTo(was);
+    }
+    expect(s.floor(-1)).toBe(false);
+    expect(s.said?.text).toBe('That is the last floor');
+  });
+  it('takes off again the one that was just put on', () => {
+    for (const r of [
+      // (What the folly has is a step, not a floor.)
+      ...STARTS.flatMap((x) => (x.id === 'folly' ? [] : [x.recipe])),
+      {
+        ...blankPlot(24, 24),
+        pieces: [{ p: 'tow_floors', at: [0, 0, 0] as [number, number, number], o: { floors: 1 } }],
+      },
+    ]) {
+      const s = new BuilderSession(r);
+      if (!s.floor(1)) continue;
+      expect(s.floor(-1), r.name).toBe(true);
+    }
+  });
+});

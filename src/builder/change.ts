@@ -787,6 +787,31 @@ export function addFloor(r: Recipe, prefer = -1): Changed {
   return { pieces: [...pieces, ...added], i: prefer };
 }
 
+/** The last floor of what stands on another block: it comes off that, and its roof comes down. */
+function offTheTop(r: Recipe, i: number, prefer: number): Changed {
+  const uses = r.pieces;
+  const under = hostOf(uses, i);
+  if (under < 0 || !isBody(uses[under]!) || !roofOf(uses[under]!))
+    return { pieces: [...uses], i: prefer, say: 'That is the last floor' };
+  // What is on its walls goes with it. (Something else on the block below: the roof stays as wide as it is.)
+  const host = uses.map((_, k) => hostOf(uses, k));
+  const gone = new Set(
+    uses.flatMap((u, k) => (host[k] === i && (pieceOf(u).sits === 'wall' || isRing(u)) ? [k] : [])),
+  );
+  const left = uses.filter((_, k) => !gone.has(k));
+  const at = left.indexOf(uses[i]!);
+  const [a, b] = [boxOf(uses[i]!), boxOf(uses[under]!)];
+  const alone = !host.some(
+    (h, k) =>
+      h === under && k !== i && !gone.has(k) && pieceOf(uses[k]!).sits !== 'wall' && !isRing(uses[k]!),
+  );
+  const to = alone ? { ...uses[under]! } : moved(uses[i]!, 0, b.y1 - a.y1, 0);
+  const pieces = change(left, at, to).filter((_, k) => k !== at);
+  const held = prefer < 0 || prefer === i ? -1 : left.indexOf(uses[prefer]!);
+  const hand = held > at ? held - 1 : held;
+  return { pieces, i: hand };
+}
+
 /** A floor off: its windows go, and the roof comes down. */
 export function dropFloor(r: Recipe, prefer = -1): Changed {
   const uses = r.pieces;
@@ -794,12 +819,13 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
   if (i < 0) return { pieces: [...uses], i: prefer, say: 'There are no floors yet' };
   const body = uses[i]!;
   const o = settingsOf(body);
+  const least = pieceOf(body).params.floors;
   const few = has(body, 'floors')
-    ? n(o, 'floors') <= 2
+    ? n(o, 'floors') <= (least && 'min' in least ? least.min : 1)
     : has(body, 'rows')
       ? n(o, 'rows') <= 1
       : n(o, 'h') < STOREY + 2;
-  if (few) return { pieces: [...uses], i: prefer, say: 'That is the last floor' };
+  if (few) return offTheTop(r, i, prefer);
   const next = taller(body, -1)!;
   const top = boxOf(next).y1;
   const gone = new Set<number>();

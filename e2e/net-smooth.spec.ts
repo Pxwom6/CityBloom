@@ -219,7 +219,10 @@ test('what I do is on show at once, before the room has heard of it, and taken b
 });
 
 /** Ada's town, open to Sam: an avenue, two streets off it, and the money for more. */
-async function twoInTown(browser: Browser): Promise<{ ada: Page; sam: Page; cz: number }> {
+async function twoInTown(
+  browser: Browser,
+  ready: (sam: Page) => Promise<void> = async () => {},
+): Promise<{ ada: Page; sam: Page; cz: number }> {
   const ada = await player(browser, 'Ada', 0);
   await openGame(ada, '&seed=together&preset=river&name=Twinbrook');
   const cz = await ada.evaluate(async () => {
@@ -245,6 +248,7 @@ async function twoInTown(browser: Browser): Promise<{ ada: Page; sam: Page; cz: 
   await ada.getByTestId('pause-invite').click();
   await expect.poll(async () => (await net(ada))?.state, { timeout: 30_000 }).toBe('playing');
   const sam = await player(browser, 'Sam', 1);
+  await ready(sam);
   await sam.goto(`./?join=${(await net(ada))!.code}`);
   await expect.poll(async () => (await net(sam))?.state, { timeout: 120_000 }).toBe('playing');
   await ada.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
@@ -547,4 +551,70 @@ test('a third joins on a phone; its line goes and it sleeps; back again it stand
   await expect.poll(async () => (await net(kit))!.speed).toBe(0);
   await same(ada, sam);
   await same(ada, kit);
+});
+
+/** The city's worker of this page as on a machine that manages a couple of ticks a second, until `quick()`. */
+async function slowMachine(page: Page): Promise<() => Promise<void>> {
+  await page.context().route(/\/assets\/worker-[^/]*\.js$/, async (route) => {
+    const res = await route.fetch();
+    const slow = `
+      let slow = true, turns = 0, spent = 0;
+      new BroadcastChannel('quick').onmessage = () => { slow = false; };
+      const every = self.setInterval.bind(self), now = performance.now.bind(performance);
+      self.setInterval = (f, ms) => every(() => { if (!slow || ++turns % 10 === 0) f(); }, ms);
+      performance.now = () => now() + (slow ? (spent += 30) : spent);
+    `;
+    await route.fulfill({ response: res, body: `${slow}\n${await res.text()}` });
+  });
+  return () => page.evaluate(() => new BroadcastChannel('quick').postMessage(''));
+}
+
+test('a machine that can’t keep up is late on its own: the city goes on, and what a mate builds shows there at once', async ({
+  browser,
+}) => {
+  test.setTimeout(420_000);
+  let quick = async () => {};
+  const { ada, sam, cz } = await twoInTown(browser, async (p) => void (quick = await slowMachine(p)));
+  await ada.getByTestId('speed-3').click();
+  // Sam's is ten seconds late, and Ada's city hasn't waited a moment for it.
+  const from = (await net(ada))!.tick;
+  await expect
+    .poll(async () => (await net(sam))!.allowed - (await net(sam))!.tick, { timeout: 120_000 })
+    .toBeGreaterThan(240);
+  expect((await net(ada))!.tick - from).toBeGreaterThan(240);
+  expect((await net(ada))!.waitingFor).toBeNull();
+  // Everybody can see how it is.
+  for (const p of [ada, sam]) {
+    if (!(await p.getByTestId('room-panel').isVisible())) await p.getByTestId('room-chip').click();
+    await expect(p.locator('[data-testid="line-sign"][data-line="behind"]')).toHaveCount(1);
+  }
+  await expect(sam.getByTestId('room-panel')).toContainText(/Catching up \(\d+ s behind\)/);
+  await shot(sam, 'net-smooth-behind');
+  for (const p of [ada, sam])
+    await p.getByTestId('room-panel').getByRole('button', { name: 'Close' }).click();
+
+  // What Ada builds stands on Sam's screen long before his city has come to it.
+  await ada.getByTestId('tool-road').click();
+  await choose(ada, 'road-street');
+  for (const [x, z] of [
+    [400, cz],
+    [400, cz - 90],
+  ] as const) {
+    const p = await screen(ada, x, z);
+    await ada.mouse.move(p.x, p.y, { steps: 4 });
+    await settledHint(ada);
+    await ada.mouse.click(p.x, p.y);
+  }
+  await expect.poll(async () => (await show(ada, 400, cz - 50)).road).toBe(true);
+  const built = (await net(ada))!.tick;
+  await expect.poll(async () => (await show(sam, 400, cz - 50)).road, { timeout: 30_000 }).toBe(true);
+  expect((await net(sam))!.tick).toBeLessThan(built);
+
+  // Able again, and the city paused: level, and the same city to the bit.
+  await quick();
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('tool-select').click();
+  await ada.getByTestId('speed-0').click();
+  await same(ada, sam);
+  expect((await show(sam, 400, cz - 50)).road).toBe(true);
 });

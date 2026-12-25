@@ -276,6 +276,10 @@ A phone may use 250 calls and 2.5 million triangles in all, and with nothing els
 most, so a park has room beside a town. What it does to a phone's frame time has not been measured yet: that belongs to step
 2, in a real city, on the owner's phone.
 
+**In a real city** (the 20,000 town, an iPhone's size at High on a MacBook's graphics card, a park of eight things with a train and
+some sixty people, shown and hidden in turn): 0.3 to 0.6 ms more of the game's own work a frame, 22 to 24 calls and 41,000 to
+64,000 triangles. The park's own sums take 0.07 ms of that. On a phone in the hand it has not been measured.
+
 Making a coaster's model takes 20 to 40 ms and packing it 50 to 100 (on this Mac, busy): in a worker, once, when it is built
 or a city loads. While somebody bends one, only the rails and legs are drawn again.
 

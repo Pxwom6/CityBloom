@@ -1,6 +1,11 @@
+import { h, render } from 'preact';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Game } from '../src/game';
 import { PresenceLayer } from '../src/render/presence';
 import { GameRenderer } from '../src/render/renderer';
+import { PhotoMode } from '../src/ui/PhotoMode';
+import { GameContext } from '../src/ui/hooks';
+import { miniPage } from './miniPage';
 
 interface Tag {
   style: Record<string, string> & { setProperty: () => void };
@@ -54,5 +59,30 @@ describe('photo mode in a shared city', () => {
     r.setPhoto(null);
     expect(presence.group.visible).toBe(true);
     expect(names.style.display).toBe('');
+  });
+});
+
+describe('the photo panel in a shared city', () => {
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('offers to stop the city only where the player can: a room’s runs at the room’s speed', () => {
+    const drawn = (net: object | null) => {
+      const page = miniPage();
+      vi.stubGlobal('window', { devicePixelRatio: 1, innerWidth: 900, innerHeight: 600 });
+      vi.stubGlobal('requestAnimationFrame', () => 0);
+      const game = {
+        net,
+        photo: { panel: true, hour: null, season: null, weather: null, fov: 40, scale: 1, running: true },
+        world: { displayTick: 0, stats: {} },
+        renderer: { canvas: { clientWidth: 900, clientHeight: 600 } },
+        subscribe: () => () => undefined,
+      };
+      render(h(GameContext.Provider, { value: game as unknown as Game }, h(PhotoMode, null)), page as never);
+      const shown = ['photo-running', 'photo-zones'].map((id) => !!page.find(id));
+      render(null, page as never);
+      return shown;
+    };
+    expect(drawn(null)).toEqual([true, true]);
+    expect(drawn({})).toEqual([false, true]);
   });
 });

@@ -14,13 +14,18 @@ import { Company, type FriendHere } from '../src/inside/company';
 import { gather } from '../src/inside/gather';
 import { pretend } from '../src/inside/pretend';
 import { openSite } from '../src/inside/site';
+import type { ClientWorld } from '../src/client/world';
+import { READY_COASTERS } from '../src/data/park';
 import { StreetBox } from '../src/net/streetLine';
+import { Riders, type Seen } from '../src/seat/riders';
+import { BACK, GONE, riderOf, TIMES, Together, WAITS } from '../src/seat/together';
+import type { ParkThing } from '../src/sim/park/plan';
 import { Rng } from '../src/sim/rng';
 import { Friend } from '../src/street/mates/friend';
 import { MemoryRegionStore, RegionRoom, type RegionConn } from '../relay/region';
 import { MemoryStore, ROOM_LIMITS, type Conn, type Room } from '../relay/room';
 import { PROTOCOL_VERSION } from '../relay/protocol';
-import { DOINGS, LOOK, ROOM_TOYS, STREET_LIMITS, type StreetPlace } from '../relay/street';
+import { DOINGS, LOOK, RIDES, ROOM_TOYS, STREET_LIMITS, type StreetPlace } from '../relay/street';
 import { GAME, type StreetGame } from '../relay/streetGame';
 import { FakeClock, makeRoom } from '../relay/tests/harness';
 
@@ -68,8 +73,14 @@ function word(r: Rng, now: number): Msg {
       };
     }
     case 6: {
-      // (On a coaster, for a room that knows of riding together.)
-      const k = [1 + r.int(400), r.int(10), now + m(-60_000, 10_000), r.int(3), r.int(2)];
+      // (On one of the two coasters there are, more often than not.)
+      const k = [
+        r.chance(0.7) ? 1 + r.int(2) : 3 + r.int(400),
+        r.int(10),
+        now + m(-60_000, 10_000),
+        r.int(3),
+        r.int(2),
+      ];
       return { t: 'st', s: sample(DOINGS.indexOf('inside')), k };
     }
     default:
@@ -162,7 +173,13 @@ function fine(raw: string, m: Msg, from: number | null, now: number): void {
   }
   if (m.k !== undefined) {
     expect(m.k).toHaveLength(5);
-    for (const v of m.k as number[]) whole(v, 0, 1e14);
+    const [coaster, seat, at, state, hands] = m.k as number[];
+    whole(coaster, 1, 1e9);
+    whole(seat, 0, RIDES.seats - 1);
+    whole(state, 0, 2);
+    whole(hands, 0, 1);
+    // (One said a while ago is told to whoever comes now.)
+    if (from) whole(at, now - RIDES.ago, now + (state ? RIDES.slip : RIDES.ahead));
     expect(m.r).toBeUndefined();
   }
   // The time friends dance by is the room's own, whatever a player says it is.
@@ -195,14 +212,57 @@ const site = openSite(
   rooms.get('C001') ?? null,
 );
 
-/** A good player's page, as far as it can go without a screen: friends in the street, and in the room they are in. */
+/** A park with two coasters. */
+const things = new Map<number, ParkThing>();
+things.set(9, {
+  id: 9,
+  kind: 'gate',
+  u: 0,
+  v: 0,
+  turn: 0,
+  y: 2,
+  cost: 0,
+  born: 0,
+  at: { x: 900, z: 900, angle: 0.4 },
+});
+for (const id of [1, 2])
+  things.set(id, {
+    ...{ id, kind: 'coaster', u: id * 60, v: 0, turn: 1, y: 2, cost: 0, born: 0 },
+    ring: READY_COASTERS[id - 1]!.ring,
+  });
+/** How long once round takes, for whoever sits there (ms); and the longest a page may have them wait. */
+const ROUND = 30_000;
+const WAIT = ROUND + TIMES.back + TIMES.gap + RIDES.slip + 2000;
+
+/**
+ * A good player's page, as far as it can go without a screen: friends in the street, in the room they are in, and on
+ * their coaster, where they go round and round.
+ */
 class Page {
+  readonly riders = new Riders({ park: { things } } as unknown as ClientWorld);
+  readonly seat: Together;
+  private since: number;
+  private left = 0;
+  rounds = 0;
   readonly box = new StreetBox();
   readonly friends = new Map<number, Friend>();
   readonly company: Company;
   readonly calls: number[] = [];
 
   constructor(now: number) {
+    this.since = now;
+    const { friends } = this;
+    this.seat = new Together(1, ROUND, () => ({
+      ...{ you: 1, others: 3, sure: true, now: () => this.now, tell: () => undefined },
+      riders: (c) => this.aboard().filter((o) => o.coaster === c),
+    }));
+    this.aboard = () =>
+      [...friends].flatMap(([id, f]): Seen[] => {
+        const k = f.said?.m.k;
+        return k && things.has(k[0])
+          ? [{ ...riderOf(id, k), coaster: k[0], look: f.look ?? PLAIN, shirt: '#d8433b' }]
+          : [];
+      });
     this.company = new Company([0, 7, 0], site, { toy: () => undefined, heard: () => undefined }, false, now);
     this.company.meet({
       friends: this.friends as unknown as ReadonlyMap<number, FriendHere>,
@@ -224,8 +284,36 @@ class Page {
       this.company.hear(f as unknown as FriendHere, w as StreetPlace, at);
     });
   }
+  private aboard: () => Seen[];
+  private now = 0;
   hear(m: Msg, at: number): void {
     this.box.hear(m as never, at);
+  }
+  /** Once round after another, whatever the others say. */
+  private ride(now: number): void {
+    const { seat } = this;
+    this.now = now;
+    if (seat.frame(now)) {
+      this.left = now;
+      this.rounds++;
+    }
+    for (const o of seat.here()) whole(o.seat, 0, RIDES.seats - 1);
+    if (seat.state === WAITS) expect(now - this.since, 'they wait for ever').toBeLessThan(WAIT);
+    else if (seat.state === GONE) {
+      finite(seat.at);
+      // It has left when it did, give or take a moment.
+      expect(Math.abs(seat.at - this.left)).toBeLessThan(TIMES.same * 2 + 500);
+      if (now >= seat.at + ROUND) seat.back();
+    } else if (seat.state === BACK) {
+      seat.again(now);
+      this.since = now;
+    }
+    const mine = { coaster: 1, with: new Set(seat.here().map((o) => o.id)) };
+    this.riders.frame(this.aboard(), now, 1 / 30, { x: 900, z: 900 }, mine);
+    for (const id of this.friends.keys()) {
+      const at = this.riders.spot(id);
+      if (at) for (const v of [at.x, at.y, at.z, at.nth]) finite(v);
+    }
   }
   frame(now: number): void {
     for (const f of this.friends.values()) {
@@ -234,6 +322,7 @@ class Page {
       if (f.at) for (const v of [f.at.x, f.at.y, f.at.z, f.at.heading, f.at.speed, f.scale]) finite(v);
       for (const v of f.group.position.toArray()) finite(v);
     }
+    this.ride(now);
     this.company.frame(now, 1 / 30, { x: 0, y: 0, z: 0, heading: 0, speed: 0, doing: 'stand' });
     for (const s of this.company.shown) for (const v of [...s.at, s.face, s.seen ?? 0]) finite(v);
   }
@@ -285,6 +374,7 @@ function talk(
     expect(words).toBeLessThanOrEqual(STREET_LIMITS.roomBurst + STREET_LIMITS.roomRate * seconds);
     // A call is a card on the screen and a sound: each friend's are a good while apart, whatever their page says.
     expect(pages[i]!.calls.length).toBeLessThanOrEqual(3 * (2 + seconds / 3));
+    expect(pages[i]!.rounds).toBeGreaterThan(1);
   }
 }
 

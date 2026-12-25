@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { RoomClock } from '../src/net/roomClock';
 import { StreetBox } from '../src/net/streetLine';
 
@@ -88,6 +88,9 @@ describe('the room’s clock on every phone', () => {
   });
 
   it('a room that begins again (whose page it was has been reloaded) is gone by at its first word', () => {
+    // (This device's own clock is held still: it tells whole milliseconds, and the page's parts of one.)
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    onTestFinished(() => void vi.useRealTimers());
     const box = new StreetBox();
     const say = (now: number, at: number) => box.hear({ t: 'sg', game: null, now }, at);
     for (let t = 0; t <= 40_000; t += 1000) say(3_600_000 + t, t);

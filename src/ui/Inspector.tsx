@@ -17,6 +17,7 @@ import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { noDoor } from '../client/entry';
+import { garbageVerdict } from '../client/garbageVerdict';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
@@ -1178,20 +1179,6 @@ function CivicInspector({ id }: { id: number }) {
       )}
     </aside>
   );
-}
-
-/** What the garbage figures say, in a line: keeping up, or what would help. */
-function garbageVerdict(g: NonNullable<CivicDetails['garbage']>): string {
-  const behind = g.piles > 0 && g.collectedAllLastDay < g.producedPerDay * 0.95;
-  if (!behind) return g.piles > 0 ? 'Clearing the last piles.' : 'The trucks are keeping up.';
-  const busy = g.out >= g.trucks;
-  const far = g.roundHours >= 8;
-  if (busy && g.extraTrucks < g.maxExtraTrucks)
-    return far
-      ? 'Every truck is out and rounds are long: buy a truck, or build a site closer to town.'
-      : 'Every truck is out and garbage is piling up: buy another truck.';
-  if (busy) return 'Every truck is out: build another site closer to the piles.';
-  return 'Some piles are out of reach: connect them by road or build a site nearer.';
 }
 
 /** Extra trucks for a garbage facility, bought one at a time up to a limit. */

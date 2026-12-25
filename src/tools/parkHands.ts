@@ -396,7 +396,7 @@ export class ParkHands {
         about: [mid],
         onYes: () => {
           done();
-          void game.dispatch(cmd).then((res): void => {
+          void game.act(cmd).then((res): void => {
             if (!res.ok) return void game.toast(res.reason, 'bad', 4000);
             game.audio?.play('zone');
             this.hand = { wish: w, moving: null, what, spot: o.spot };
@@ -589,7 +589,7 @@ export class ParkHands {
     const cmd = this.command();
     if (!hand || !cmd) return;
     const name = hand.own ? coasterName(hand.own.called) : hand.wish ? nameOfWish(hand.wish) : '';
-    const r = await game.dispatch(cmd);
+    const r = await game.act(cmd);
     if (!r.ok) {
       if (hand.moving !== null && r.reason === 'It is already here') return this.letGo();
       game.audio?.play('error');
@@ -826,7 +826,7 @@ export class ParkHands {
       return void game.toast('Something is in the way over there', 'bad', 4000);
     const homes = (r.info?.demolish as number) ?? 0;
     const go = async () => {
-      const done = await game.dispatch(cmd);
+      const done = await game.act(cmd);
       game.audio?.play(done.ok ? 'zone' : 'error');
       if (!done.ok) game.toast(done.reason, 'bad', 4000);
     };
@@ -908,7 +908,7 @@ export class ParkHands {
   async buildGate(): Promise<void> {
     const { gate, game } = this;
     if (!gate) return;
-    const r = await game.dispatch({ type: 'buildPark', x: gate.x, z: gate.z });
+    const r = await game.act({ type: 'buildPark', x: gate.x, z: gate.z });
     if (!r.ok) {
       game.audio?.play('error');
       return void game.toast(r.reason, 'bad', 4000);
@@ -1127,7 +1127,7 @@ export class ParkHands {
     const pre = land && on ? await game.client.preview(cmd) : null;
     const homes = (pre?.info?.demolish as number) ?? 0;
     const go = () =>
-      void game.dispatch(cmd).then((r): void => {
+      void game.act(cmd).then((r): void => {
         game.audio?.play(r.ok ? (on ? 'zone' : 'bulldoze') : 'error');
         if (!r.ok) game.toast(r.reason, 'bad', 3500);
         else if (land && on) game.toast(`The park is bigger: $${r.cost.toLocaleString('en-US')}`, 'ok', 2000);

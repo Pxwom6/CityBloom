@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
 import { STAND_IN, canForesee, speaksOfAhead } from '../src/sim/ahead';
+import { READY_COASTERS } from '../src/data/park';
+import { readRing } from '../src/sim/park/ring';
 import { AheadFrames } from '../src/sim/aheadFrames';
 import type { Command, CommandResult } from '../src/sim/commands';
 import { foresee } from '../src/sim/foresee';
@@ -86,6 +88,11 @@ function map(w: ClientWorld, ids = false) {
     ground: Buffer.from(w.heights.buffer, w.heights.byteOffset, w.heights.byteLength).toString('base64'),
     districts: [...w.districts.values()].map((d) => ({ ...d, id: 0 })),
     beach: w.beach ? Buffer.from(w.beach).toString('base64') : null,
+    park: w.park && {
+      things: [...w.park.things.values()].map((p) => JSON.stringify({ ...p, id: ids ? p.id : 0 })).sort(),
+      land: Buffer.from(w.park.land).toString('base64'),
+      paths: Buffer.from(w.park.paths).toString('base64'),
+    },
   };
 }
 
@@ -250,6 +257,60 @@ describe('what I do is worked out on a piece of the city (net-smooth, part two)'
     ok(press(t, { type: 'paintDistrict', district: d!, area: { kind: 'brush', points: [at], radius: 60 } }));
     ok(press(t, { type: 'undo' }));
     ok(press(t, { type: 'removeDistrict', district: d! }));
+  });
+
+  it('a theme park: its gate, field, paths and rides, a coaster bent, and all of it undone', () => {
+    const t = town();
+    const gates = streets(t.sim).flatMap((s) => {
+      const line = t.sim.net.curve(s.id);
+      return [0.2, 0.5, 0.8].flatMap((k) => {
+        const p = line.pointAt(line.length * k);
+        const n = line.tangentAt(line.length * k);
+        return [14, -14].map((d) => ({ type: 'buildPark' as const, x: p.x - n.z * d, z: p.z + n.x * d }));
+      });
+    });
+    const tried = gates.map((cmd) => ({ cmd, r: t.sim.preview(cmd, ME) })).filter(({ r }) => r.ok);
+    // (One that takes houses with it, where there is one: they are gone at the press, too.)
+    const gate = tried.sort((a, b) => Number(b.r.info?.demolish ?? 0) - Number(a.r.info?.demolish ?? 0))[0]!;
+    ok(press(t, gate.cmd));
+    expect(t.shown.park?.things.size).toBe(1);
+    ok(press(t, { type: 'undo' }));
+    expect(t.shown.park).toBeNull();
+    ok(press(t, { type: 'redo' }));
+    const place = (what: Partial<Command> & { kind: 'teacups' | 'icecream' | 'coaster' }): Command => {
+      for (let v = 12; v < 120; v += 4)
+        for (let u = -60; u <= 60; u += 4) {
+          const cmd = { type: 'placeRide', turn: 0, u, v, ...what } as Command;
+          if (t.sim.preview(cmd, ME).ok) return cmd;
+        }
+      throw new Error(`no room for ${what.kind}`);
+    };
+    const more = [...Array(1024).keys()].filter(
+      (k) => t.sim.preview({ type: 'paintPark', on: true, squares: [k] }, ME).ok,
+    );
+    ok(press(t, { type: 'paintPark', on: true, squares: more.slice(0, 6) }));
+    ok(press(t, place({ kind: 'teacups' })));
+    ok(press(t, place({ kind: 'icecream' })));
+    const [, cups] = [...t.sim.state.park!.things.values()];
+    const to = place({ kind: 'teacups' }) as Extract<Command, { type: 'placeRide' }>;
+    ok(press(t, { type: 'moveRide', id: cups!.id, u: to.u, v: to.v, turn: to.turn }));
+    ok(press(t, { type: 'undo' }));
+    const path = [...Array(16384).keys()].filter(
+      (k) => t.sim.preview({ type: 'paintPath', on: true, squares: [k] }, ME).ok,
+    );
+    ok(press(t, { type: 'paintPath', on: true, squares: path.slice(0, 9) }));
+    const { ring, called } = READY_COASTERS[0]!;
+    const wish = { ring: readRing(ring)!, look: 'caterpillar' as const, called };
+    ok(press(t, place({ kind: 'coaster', coaster: wish })));
+    const own = [...t.sim.state.park!.things.values()].find((p) => p.kind === 'coaster')!;
+    ok(press(t, { type: 'setCoaster', id: own.id, rev: own.rev ?? 0, ...wish, look: 'noodle' }));
+    ok(press(t, { type: 'removeRide', id: own.id }));
+    // (Back through all eight of them, the gate last.)
+    for (let k = 0; k < 8; k++) ok(press(t, { type: 'undo' }));
+    expect(t.shown.park).toBeNull();
+    // What is only on its way can't be moved or changed yet.
+    expect(speaksOfAhead({ type: 'removeRide', id: STAND_IN + 3 })).toBe(true);
+    expect(speaksOfAhead({ type: 'moveRide', id: cups!.id, u: 0, v: 0, turn: 0 })).toBe(false);
   });
 
   it('several at once, each on top of the last, and the ones in the way of each other', () => {

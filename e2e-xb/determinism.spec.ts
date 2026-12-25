@@ -70,6 +70,7 @@ test('the scripted town gives the same state hash at every month end as in Node'
   expect(got.paints, `${browserName}, paints and the colours they give`).toEqual(want.paints);
   expect(got.park, `${browserName}, the theme park's coasters`).toEqual(want.park);
   expect(got.dress, `${browserName}, dressing up by the season`).toEqual(want.dress);
+  expect(got.zoo, `${browserName}, the zoo`).toEqual(want.zoo);
   expect(got.used).toEqual(want.used);
   expect(got.refused).toEqual(want.refused);
 });
@@ -117,5 +118,6 @@ test('the scripted town gives the same hashes in the SpiderMonkey shell', async 
   expect(got.paints).toEqual(want.paints);
   expect(got.park).toEqual(want.park);
   expect(got.dress).toEqual(want.dress);
+  expect(got.zoo).toEqual(want.zoo);
   expect(got.refused).toEqual(want.refused);
 });

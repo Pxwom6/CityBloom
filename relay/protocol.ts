@@ -56,9 +56,10 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
  * `stwho`); `l` there is what somebody has on, a few small numbers. And two more commands a shared city may have, which
  * a page on 11 can't play: `setDress` (what buildings are dressed up with, for the city or a district) and `zooPen`
- * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. A room keeps to 12; a region takes 5
- * to 12, and tells the street's news to pages that know it, but whoever visits a city there needs 12: it may have a zoo
- * in it.
+ * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. The theme park, too, which ships
+ * together with these: `buildPark`, `paintPark`, `paintPath`, `placeRide`, `moveRide`, `setCoaster`, `removeRide` and
+ * `setPark`. A room keeps to 12; a region takes 5 to 12, and tells the street's news to pages that know it, but whoever
+ * visits a city there needs 12: it may have a zoo or a park in it.
  */
 export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */

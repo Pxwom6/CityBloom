@@ -14,6 +14,17 @@ import { HEIGHT_RES, HEIGHT_STEP, GRID_CELL, GRID_RES } from '../data/world';
 import { idsFor } from './ahead';
 import type { Command, CommandResult } from './commands';
 import { Curve, type Vec2 } from './geom';
+import {
+  frameOf,
+  LAND_M,
+  landAt,
+  parkBox,
+  siteOf,
+  siteOfRing,
+  toWorld,
+  type ParkFrame,
+  type ParkThing,
+} from './park/plan';
 import type { Change, Edit } from './history';
 import type {
   BlockData,
@@ -22,6 +33,7 @@ import type {
   CivicData,
   DistrictData,
   NodeData,
+  ParkData,
   SegmentData,
 } from './protocol';
 import { Sim } from './sim';
@@ -56,6 +68,8 @@ export interface Part {
   districts: DistrictData | null;
   /** Undefined: the beach stays as it is. */
   beach?: Uint8Array | null;
+  /** Undefined: the theme park stays as it is. */
+  park?: ParkData | null;
 }
 
 export interface Foreseen {
@@ -146,10 +160,33 @@ function where(city: Sim, cmd: Command): Box[] {
       return [around(cmd, REACH)];
     case 'terraform':
       return along(cmd.points, cmd.radius + REACH);
+    case 'buildPark':
+      return [around(cmd, REACH * 1.5)];
+    case 'paintPark':
+      return field(s);
+    case 'placeRide':
+    case 'moveRide':
+    case 'setCoaster':
+    case 'removeRide': {
+      const f = frameOf(s.park);
+      const t = 'id' in cmd ? s.park?.things.get(cmd.id) : undefined;
+      const at: { u: number; v: number }[] = [...(t ? [t] : []), ...('u' in cmd ? [cmd] : [])];
+      const wish = cmd.type === 'setCoaster' ? cmd : cmd.type === 'placeRide' ? cmd.coaster : undefined;
+      const [w, d] = t ? siteOf(t) : [40, 40];
+      const site = wish?.ring ? siteOfRing(wish.ring) : { w, d };
+      const r = Math.max(w + d, site.w + site.d) / 2;
+      return f ? at.map((p) => around(toWorld(f, p.u, p.v), r + REACH)) : [];
+    }
     default:
-      // (Districts, paint and the beach are rasters, copied whole.)
+      // (Districts, paint, the beach and the park's paths are rasters, copied whole.)
       return [];
   }
+}
+
+/** The theme park's field, and round it. */
+function field(s: SimState): Box[] {
+  const b = s.park ? parkBox(s.park, REACH) : null;
+  return b ? [b] : [];
 }
 
 /** Where an undone (or redone) action was, and what of the city it goes back to. */
@@ -173,8 +210,24 @@ function whereEdit(city: Sim, edit: Edit, out: Box[], also: Gather): void {
     const was = ch.a ?? ch.b;
     return typeof was === 'string' ? (JSON.parse(was) as Record<string, unknown>) : null;
   };
+  // A park that is undone, or comes back: where its gate says it is.
+  let f: ParkFrame | null = frameOf(s.park);
+  let land = false;
+  for (const ch of edit.changes)
+    if (ch.c === 'rides') f ??= (known(ch, null) as ParkThing | null)?.at ?? null;
   for (const ch of edit.changes) {
-    if (ch.c === 'terrainDelta')
+    if (f && ch.c === 'rides') {
+      const t = known(ch, s.park?.things.get(ch.id!)) as ParkThing | null;
+      if (t && typeof t.u === 'number') {
+        const p = toWorld(f, t.u, t.v);
+        add(p.x, p.z);
+      }
+    } else if (f && ch.c === 'parkLand') {
+      land = true;
+      const [i, j] = landAt(ch.i!);
+      const p = toWorld(f, (i + 0.5) * LAND_M, (j + 0.5) * LAND_M);
+      add(p.x, p.z);
+    } else if (ch.c === 'terrainDelta')
       add((ch.i! % HEIGHT_RES) * HEIGHT_STEP, Math.floor(ch.i! / HEIGHT_RES) * HEIGHT_STEP);
     else if (ch.c === 'trees') add((ch.i! % GRID_RES) * GRID_CELL, Math.floor(ch.i! / GRID_RES) * GRID_CELL);
     else if (ch.c === 'segments') {
@@ -200,6 +253,8 @@ function whereEdit(city: Sim, edit: Edit, out: Box[], also: Gather): void {
     }
   }
   for (const b of samples) out.push(over([v(b.minX, b.minZ), v(b.maxX, b.maxZ)], REACH));
+  // (The lots all round the field are looked at again.)
+  if (land) out.push(...field(s));
 }
 
 const v = (x: number, z: number): Vec2 => ({ x, z });
@@ -448,6 +503,7 @@ function partOf(city: Sim, piece: Sim, from: Near, cuts: Part['cuts'], stats: Ci
     cuts,
     districts: frame.districts ?? null,
     ...(frame.beach !== undefined ? { beach: frame.beach } : {}),
+    ...(frame.park !== undefined ? { park: frame.park } : {}),
   };
   const lay = <T extends { id: number }>(
     into: Map<number, T | null>,

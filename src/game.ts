@@ -377,6 +377,11 @@ const AFTER_ALL: Partial<Record<Command['type'], string>> = {
   moveBuilding: 'Not moved after all',
   undo: 'Not undone after all',
   redo: 'Not redone after all',
+  buildPark: 'Not built after all',
+  placeRide: 'Not built after all',
+  moveRide: 'Not moved after all',
+  setCoaster: 'Not changed after all',
+  removeRide: 'Still there',
 };
 
 /** Main-thread game glue: owns the client, mirror and renderer; the UI and tools talk to this. */

@@ -680,7 +680,7 @@ function CoasterFacts({ t }: { t: ParkThing }) {
 /** Its name and its colours: picked, never typed. */
 function CoasterDress({ game, t }: { game: Game; t: ParkThing }) {
   const change = (wish: { look?: CoasterLookId; called?: [number, number] }) =>
-    void game.dispatch({ type: 'setCoaster', id: t.id, rev: t.rev ?? 0, ...wish }).then((r) => {
+    void game.act({ type: 'setCoaster', id: t.id, rev: t.rev ?? 0, ...wish }).then((r) => {
       if (!r.ok) game.toast(r.reason, 'bad', 3500);
       else game.audio?.play('place');
     });
@@ -730,7 +730,7 @@ function TakeAway({ game, t, report }: { game: Game; t: ParkThing; report: ParkR
       onClick={() => {
         if (!sure) return setSure(true);
         void order.send(async () => {
-          const r = await game.dispatch({ type: 'removeRide', id: t.id });
+          const r = await game.act({ type: 'removeRide', id: t.id });
           game.audio?.play(r.ok ? 'bulldoze' : 'error');
           if (!r.ok) return game.toast(r.reason, 'bad', 3500);
           game.toast(

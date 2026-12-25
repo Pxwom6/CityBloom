@@ -4383,3 +4383,20 @@ Each fault is in `docs/plans/swarm-finds/`.
   their own city to friends keeps the tutorial.
 - *Photo mode leaves out 'Keep the city running' in a shared city*: a room's city runs at the room's speed, so the
   switch did nothing.
+
+**The builder on screen**
+
+- *One of the player's own buildings that has stood in a city stays on the device when it is changed or deleted, off
+  the builder's shelf and marked "(an earlier one)", and counts among the friends' models that make room when there
+  are too many*: undo, a save or a shared city may still ask for it, and it is not a friend's to be hidden.
+- *The builder reads the shelf again when a building is opened and when its page comes back into sight; the newer copy
+  wins and the builder says so*: work done in another tab was written over without a word.
+- *A building's picture is always taken by day*: a card on a shelf of daylight pictures should show its colours,
+  whatever the view was set to.
+- *The builder's view judges whether the top is in sight from where it is going, not from where it is*: floors put on
+  quickly grew out of view while it was still moving.
+- *My buildings and the Workshop go by what is on the player's list, not by what is on the device*: one deleted may
+  still be kept for a city it stood in.
+- *In the builder the second press of a double click does nothing to what the first one brought on show (the pieces
+  that come up where Keep it was, a panel just opened); the ways back are left out*: two quick steps back lose
+  nothing, and the shelf under the way back from a panel is often what is wanted next.

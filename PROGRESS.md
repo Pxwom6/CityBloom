@@ -17,10 +17,9 @@ play, war, buses and trains, the brushes with goals and advice, and drawing.
 **Protocol 13**, because rules of the sim have changed (a goal's train and tram riders; a computer neighbour pays only to
 end a war it is losing; ferries go round pumps). Step Inside was built as 13 too: whichever of the two goes in second takes
 14, in `relay/protocol.ts` (the number and its line above) and the two tests that name it (`regionAtom`, `roomSession`).
-**Merged so far, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
-pieces, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
-trains, the brushes with goals and advice, and what is drawn. **Under way:** the builder on screen.
-**Checked:** the whole unit suite on 8e5314a7 (8,160 passed, 1 skipped; what was merged after it is drawing, the tutorial,
+**All thirteen parts are merged, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
+pieces and on screen, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
+trains, the brushes with goals and advice, and what is drawn. **Checked:** the whole unit suite on 8e5314a7 (8,160 passed, 1 skipped; what was merged after it is drawing, the tutorial,
 photos and offline, with their own tests run); the relay's live tests (26); ten careful 12-year cities (g1 to g10) end
 exactly as they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the
 first download is 1,590 KB gzipped, 1,583 on `main`. **Not run yet:** the browser round (under way in the VM), the
@@ -31,7 +30,7 @@ before the junction; with nobody living in the city the Election tab still says 
 is drawn packed and counts its visitors, and a marina cut off from the road earns on (each a rule of the sim, for a later
 week); a beach closed for dirty water is drawn full after its save is opened again; planes may clip steep rock within 60 m
 of an airport's fence in the desert. `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
-scenarios.
+scenarios. The same building of one's own open in two windows both in sight: the last change wins.
 
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).

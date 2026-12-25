@@ -246,8 +246,9 @@ export class Street implements StreetHost {
   /** A frame of the player's own doings, before the city is drawn. */
   frame(dt: number): void {
     if (this.phase === 'up') return;
-    // (They are in a room: all of it waits as they left it, and the others are told.)
-    if (this.indoors.phase === 'in') {
+    // (They are in a room, or on a coaster: all of it waits as they left it, and the others are told.)
+    if (this.indoors.phase === 'in' || this.game.seat) {
+      if (this.game.seat) this.figure.group.visible = false;
       for (const p of this.parts) p.indoors?.(dt);
       return this.record();
     }

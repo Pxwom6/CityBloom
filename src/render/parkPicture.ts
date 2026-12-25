@@ -72,6 +72,8 @@ export class ParkPicture {
   readonly models = new ParkModels();
   readonly marks: ParkMarks;
   readonly chalk: ParkChalk;
+  /** The coaster the player is on, whose own train is away meanwhile. */
+  ridden: number | null = null;
   stats: ParkStats = { things: 0, waiting: false, trains: 0, folk: 0, riding: 0, ms: 0 };
   private readonly chunks: LodChunks;
   private readonly ground: ParkGround;
@@ -252,8 +254,8 @@ export class ParkPicture {
         const reach = Math.hypot(w, d) / 2;
         const away = r.node.position.distanceTo(eye) - reach;
         const on = away < this.cost.trains && this.view.sees(r.node.position.x, t.y + 15, r.node.position.z, reach + 15); // prettier-ignore
-        r.node.visible = on;
-        if (!on) continue;
+        r.node.visible = on && id !== this.ridden;
+        if (!r.node.visible) continue;
         const near = away < CLOSE;
         const which = near ? 'near' : 'far';
         if (!r[which]) {

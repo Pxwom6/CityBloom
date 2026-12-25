@@ -36,9 +36,11 @@ import { outOfRoom } from './client/idb';
 import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
+import { SEAT } from './client/seatPart';
 import { STREET } from './client/streetPart';
 import { StreetMates } from './client/streetMates';
 import { RoomLine } from './net/streetLine';
+import type { ParkSeat } from './seat/seat';
 import type { Street } from './street/street';
 import { formatNumber } from './ui/hooks';
 import {
@@ -3410,6 +3412,7 @@ export class Game {
    */
   back(): void {
     if (this.screen || this.cover) this.stepOut();
+    else if (this.seat) this.seat.leave();
     else if (this.street) this.street.leave();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
@@ -3552,13 +3555,8 @@ export class Game {
     const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
     try {
       const part = await STREET.load();
-      if (this.street || !this.canGoDown) return false;
-      this.tools.use('select');
-      this.select(null);
-      this.overlay.set(null);
-      this.panel = null;
-      this.popup = null;
-      this.shortcutsOpen = false;
+      if (this.street || this.seat || !this.canGoDown) return false;
+      this.onlyTheView();
       this.street = part.goDown(this, at);
       this.mates.down();
     } finally {
@@ -3576,6 +3574,45 @@ export class Game {
     this.drawNow();
   }
 
+  // ------------------------------------------------------------------ on a coaster (src/seat)
+
+  /** The player in the front seat of a coaster of the theme park; null anywhere else. */
+  seat: ParkSeat | null = null;
+  private sittingDown = false;
+
+  /** Into the front seat of this coaster, from the map or from the street. */
+  async rideCoaster(id: number): Promise<boolean> {
+    if (this.seat || this.sittingDown || !this.canGoDown) return false;
+    this.sittingDown = true;
+    try {
+      const part = await SEAT.load();
+      if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
+      if (!this.street) this.onlyTheView();
+      this.seat = new part.ParkSeat(this, id);
+    } finally {
+      this.sittingDown = false;
+    }
+    this.notify();
+    return true;
+  }
+
+  /** They are off it, and the camera is where it was. */
+  seatOver(): void {
+    this.seat?.dispose();
+    this.seat = null;
+    this.drawNow();
+  }
+
+  /** Nothing in hand, nothing picked and nothing open: the view is about to be somebody's own. */
+  private onlyTheView(): void {
+    this.tools.use('select');
+    this.select(null);
+    this.overlay.set(null);
+    this.panel = null;
+    this.popup = null;
+    this.shortcutsOpen = false;
+  }
+
   /** The player (or their system) asks for less movement on screen. */
   get lessMotion(): boolean {
     return prefersReducedMotion();
@@ -3585,7 +3622,7 @@ export class Game {
 
   /** Photo mode: the interface hides and the camera is free to come down to street level. */
   enterPhoto(): void {
-    if (this.photo || this.street || this.mode !== 'play' || this.screen) return;
+    if (this.photo || this.street || this.seat || this.mode !== 'play' || this.screen) return;
     this.tools.use('select');
     this.select(null);
     this.overlay.set(null);
@@ -4357,7 +4394,8 @@ export class Game {
    * turning view, photo mode and a battle on show always move.
    */
   isStill(now: number): boolean {
-    if (this.mode !== 'play' || this.photo || this.street || this.net || this.viewing) return false;
+    if (this.mode !== 'play' || this.photo || this.street || this.seat || this.net || this.viewing)
+      return false;
     if (this.mates.here?.anyDown) return false;
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
@@ -4405,7 +4443,9 @@ export class Game {
     }
     if (this.photo) this.photoFrame(dt);
     // (Something that must be answered came up over the city: back up to it.)
+    if (this.seat && (this.modal || this.viewing)) this.seatOver();
     if (this.street && (this.modal || this.viewing)) this.streetOver();
+    this.seat?.frame(dt);
     this.street?.frame(dt);
     if (this.battleFollow.on) {
       const c = this.renderer.controller;
@@ -4459,7 +4499,7 @@ export class Game {
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).
-    if (!this.street && !this.renderer.resting) this.timelapse.frame();
+    if (!this.street && !this.seat && !this.renderer.resting) this.timelapse.frame();
     this.renderer.frame(dt);
     this.mates.here?.names();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {

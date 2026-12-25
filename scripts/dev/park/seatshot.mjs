@@ -1,0 +1,123 @@
+// Dev (theme park): the front seat, as a player gets to it: a park built by touch, a coaster's card, "Ride it!".
+// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--film] (no stops: a picture every second) (env PORT 4273, DIST dist-test)
+import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { clickMain } from '../menu.mjs';
+
+const args = process.argv.slice(2);
+const out = args[0];
+const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
+const kind = opt('held', 'side');
+const coaster = opt('coaster', 'dipper');
+const port = Number(process.env.PORT ?? 4273);
+const HELD = {
+  side: { use: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 47, right: 47, bottom: 21, top: 0 } }, // prettier-ignore
+  up: { use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 0, right: 0, bottom: 34, top: 47 } }, // prettier-ignore
+  laptop: { use: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 }, insets: null },
+};
+mkdirSync(out, { recursive: true });
+const server = spawn('npx', ['vite', 'preview', '--outDir', process.env.DIST ?? 'dist-test', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); // prettier-ignore
+await new Promise((r) => setTimeout(r, 2500));
+const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+const { use, insets } = HELD[kind];
+const touch = !!use.hasTouch;
+try {
+  const ctx = await browser.newContext({ ...use, reducedMotion: args.includes('--calm') ? 'reduce' : 'no-preference' }); // prettier-ignore
+  const page = await ctx.newPage();
+  page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
+  page.on('pageerror', (e) => console.log('page error:', String(e.stack ?? e).slice(0, 600)));
+  if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await page.addInitScript(() =>
+    localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
+  );
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await clickMain(page, 'main-load', { tap: touch });
+  await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(opt('save', 'Saves/Town20k.citybloom'))]); // prettier-ignore
+  await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, { timeout: 180_000 }); // prettier-ignore
+  await page.evaluate(() => window.__game.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 }));
+  const press = (id) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
+  const park = () => page.evaluate(() => window.__game.getPark());
+  const until = (fn, arg = null, timeout = 60_000) => page.waitForFunction(fn, arg, { timeout });
+  if (touch) await press('tool-build');
+  else await press('tool-parks');
+  await press('tool-park');
+  if (!touch) {
+    await page.waitForTimeout(1500);
+    search: for (let y = 240; y < 640; y += 26)
+      for (let x = 320; x < 1200; x += 60) {
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(110);
+        const g = (await park()).tool?.gate;
+        if (g?.ok && g.squares >= 30) break search;
+      }
+    await page.mouse.down().then(() => page.mouse.up());
+  } else {
+    await until(() => window.__game.getPark().then((p) => !!p.tool?.gate));
+    await press('park-gate');
+  }
+  await until(() => window.__game.getPark().then((p) => p.things.length === 1));
+  const put = async (tab, id) => {
+    await press(`park-tab-${tab}`);
+    await press(`park-${id}`);
+    await until(() => window.__game.getPark().then((p) => p.tool?.said || document.querySelector('[data-testid=tool-question]'))); // prettier-ignore
+    if (await page.getByTestId('tool-question').isVisible()) {
+      await press('tool-question-yes');
+      await until(() => window.__game.getPark().then((p) => p.tool?.said));
+    }
+    const n = (await park()).things.length;
+    await page.getByTestId('park-build').click();
+    await until((k) => window.__game.getPark().then((p) => p.things.length > k), n);
+  };
+  await put('coasters', coaster);
+  for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch((e) => console.log(r, String(e).slice(0, 120))); // prettier-ignore
+  await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
+  await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
+  await page.evaluate(() => window.__game.setSpeed(1));
+  if (touch) await press('tool-select');
+  else await page.keyboard.press('Escape').then(() => page.keyboard.press('Escape'));
+  await page.waitForTimeout(1500);
+  const c = (await park()).things.find((t) => t.kind === 'coaster');
+  await page.evaluate((id) => window.__game.pickPark(id), c.id);
+  let i = 0;
+  const shot = async (name) => {
+    await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
+    console.log(name, JSON.stringify((await park()).seat));
+  };
+  await page.getByTestId('park-ride').waitFor();
+  await page.waitForTimeout(800);
+  await shot('card');
+  await press('park-ride');
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'in'));
+  await page.waitForTimeout(700);
+  await shot('way-in');
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'sit'));
+  await page.waitForTimeout(500);
+  await shot('station');
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));
+  await press('seat-hands');
+  const all = (await park()).seat.seconds;
+  if (args.includes('--film')) {
+    while ((await park()).seat?.phase === 'on') {
+      await page.waitForTimeout(900);
+      await shot('film');
+    }
+  } else
+    for (const k of opt('at', '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8').split(',').map(Number)) {
+      await page.evaluate((t) => window.__game.seatAt(t), k * all);
+      await page.waitForTimeout(900);
+      await shot(`at-${Math.round(k * 100)}`);
+    }
+  await page.evaluate(() => window.__game.seatAt(null));
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'home'), null, 180_000);
+  await page.waitForTimeout(900);
+  await shot('home');
+  await press('seat-off');
+  await until(() => window.__game.getPark().then((p) => !p.seat));
+  await page.waitForTimeout(600);
+  await shot('back');
+} finally {
+  await browser.close();
+  process.kill(-server.pid);
+}

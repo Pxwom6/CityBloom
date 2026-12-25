@@ -27,6 +27,17 @@ export interface ParkView {
     } | null;
   } | null;
   drawn: ParkStats;
+  /** The front seat, while the player is in one. */
+  seat: {
+    phase: string;
+    t: number;
+    seconds: number;
+    kmh: number;
+    hands: boolean;
+    photo: boolean;
+    /** How many ways down it has that are worth a shout. */
+    drops: number;
+  } | null;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
   mid: { x: number; z: number; yaw: number; open: number } | null;
 }
@@ -51,7 +62,17 @@ export async function parkView(game: Game): Promise<ParkView> {
       own: ownView(h),
     },
     drawn: { ...game.renderer.life.park.stats },
+    seat: seatView(game),
     mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
+  };
+}
+
+function seatView({ seat }: Game): ParkView['seat'] {
+  if (!seat) return null;
+  const { phase, t, ride, kmh, handsUp, photo, moments } = seat;
+  return {
+    ...{ phase, t, kmh, seconds: ride.seconds, hands: handsUp },
+    ...{ photo: !!photo, drops: moments.drops.length },
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type CoasterLookId,
 } from '../data/park';
 import { offer, type Own } from '../client/parkSketch';
+import { SEAT } from '../client/seatPart';
 import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
 import { comers, funOf, gladToPay } from '../sim/park/crowd';
@@ -627,10 +628,16 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
       <footer class="park-feet">
         {t.kind === 'coaster' && (
           <button
-            class="btn active"
-            data-testid="park-bend"
-            onClick={() => game.tools.park.hands?.bend(t.id)}
+            class="btn active park-ride"
+            data-testid="park-ride"
+            onPointerEnter={() => void SEAT.load()}
+            onClick={() => void game.rideCoaster(t.id)}
           >
+            Ride it!
+          </button>
+        )}
+        {t.kind === 'coaster' && (
+          <button class="btn" data-testid="park-bend" onClick={() => game.tools.park.hands?.bend(t.id)}>
             Bend it
           </button>
         )}

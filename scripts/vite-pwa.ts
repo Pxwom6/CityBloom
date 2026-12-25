@@ -43,6 +43,8 @@ export const EXTRAS = [
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
   // The theme park and the worker that makes its models: a city without one never needs them.
   /^assets\/(late-park|park|parkWorker)-[\w-]+\.(js|css)$/,
+  // The front seat of its coasters.
+  /^assets\/(late-)?seat-[\w-]+\.(js|css)$/,
   // Down in the street, on foot and at the wheel, its sounds and the friends there: the same.
   /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
   // The rooms inside the buildings, and the furniture: from the first door somebody opens.

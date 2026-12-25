@@ -15,6 +15,8 @@ const NOTHING: ParkStats = { things: 0, waiting: false, trains: 0, folk: 0, ridi
 /** The park's picture as the renderer knows it: nothing until there is a park and its part of the game is here. */
 export class ParkShow {
   readonly group = new Group();
+  /** The coaster the player rides (`src/seat`): their own train goes round it in place of the one there. */
+  ridden: number | null = null;
   private quality: Quality = 'high';
   private made: ParkPicture | null = null;
 
@@ -52,7 +54,10 @@ export class ParkShow {
   update(f: LifeFrame): void {
     if (!this.world.park && !this.made) return;
     if (!PARK_PART.here) void PARK_PART.load();
-    this.picture?.update(f);
+    const { picture } = this;
+    if (!picture) return;
+    picture.ridden = this.ridden;
+    picture.update(f);
   }
 
   redraw(): void {

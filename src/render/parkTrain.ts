@@ -11,13 +11,20 @@ import {
   SkinnedMesh,
   Vector3,
 } from 'three';
-import { ARMS, trainShapes, type CarKind, type Coloured, type TrainLook } from '../models/park/train';
+import {
+  ARMS,
+  emptyFront,
+  trainShapes,
+  type CarKind,
+  type Coloured,
+  type TrainLook,
+} from '../models/park/train';
 import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/park/track';
 
 /**
  * A coaster's train on its track (docs/plans/theme-park.md): where every car is comes from the ride's own clock, so all
  * players see it at the same place without a word sent. Riders put their arms up before a drop and hold on through
- * brakes and in the station. Drawing only. Not in the game yet: the park's pictures bring it along.
+ * brakes and in the station. Drawing only.
  */
 
 /**
@@ -120,8 +127,6 @@ export class ParkTrain {
   );
   private raised = KINDS.map(() => 0);
   private kept = false;
-  /** Somebody looks out of the front seat: whoever sits there isn't drawn waving into their eyes. */
-  seated = false;
   private lit = new MeshLambertMaterial({ vertexColors: true });
   private lamp = new MeshBasicMaterial({ vertexColors: true });
 
@@ -130,9 +135,12 @@ export class ParkTrain {
     readonly ride: Ride,
     private look: TrainLook,
     far = false,
+    /** The front car is the player's: nobody else is in it (`src/seat`). */
+    public seated = false,
   ) {
     const { cars, arms } = trainShapes(look);
     const shapes = KINDS.map((k, bone) => ({ shape: cars[k][far ? 'far' : 'near'], bone }));
+    if (seated) shapes[0]!.shape = emptyFront(look);
     if (!far) KINDS.forEach((_, i) => shapes.push({ shape: arms, bone: KINDS.length + i }));
     for (const [lamps, mat] of [
       [false, this.lit],

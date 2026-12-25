@@ -20,7 +20,7 @@ import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
 import type { Ship } from './ferryRun';
-import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, shipCourse, type Placed } from './portTracks';
+import { PLANE_ROUND, SHIP_ROUND, overHills, planeAt, shipAt, shipCourse, type Placed } from './portTracks';
 
 /**
  * Planes and ships (M23). Each airport has planes landing, standing at a gate and taking off again,
@@ -102,6 +102,8 @@ export class PortRenderer {
   private at: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
   /** How each seaport's ships come and go, and the water it was worked out for. */
   private courses = new Map<number, Course>();
+  /** The same for each airport's planes: how much higher they fly for the hills in their way. */
+  private lifts = new Map<number, { key: string; over: (x: number) => number }>();
   /** Drawn last frame (tests and stats), with their positions. */
   counts = { planes: 0, ships: 0 };
   readonly shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[] = [];
@@ -169,6 +171,23 @@ export class PortRenderer {
     return now;
   }
 
+  /** How much higher the planes of an airport fly for the hills round it. Worked out when the ground changes. */
+  private lift(c: CivicData, yaw: number): (x: number) => number {
+    const w = this.world;
+    const key = `${w.terrainVersion}/${yaw}/${c.x}/${c.z}`;
+    const was = this.lifts.get(c.id);
+    if (was?.key === key) return was.over;
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const within = (v: number) => v >= 0 && v <= MAP_SIZE;
+    const over = overHills((lx, lz) => {
+      const x = c.x + lx * cos + lz * sin;
+      const z = c.z - lx * sin + lz * cos;
+      return within(x) && within(z) ? w.heightAt(x, z) - (c.y ?? 0) : null;
+    });
+    this.lifts.set(c.id, { key, over });
+    return over;
+  }
+
   update(tick: number): void {
     const w = this.world;
     const flows = w.stats.region?.flows;
@@ -200,7 +219,8 @@ export class PortRenderer {
           const t = this.round(`${c.id}:${k}`, on, PLANE_ROUND, k < concurrent, jumped);
           if (t < 0 || !planeAt(k, t, o)) continue;
           const pos = at(o.x, o.z);
-          this.put(this.planes, np++, pos.x, (c.y ?? 0) + o.y, pos.z, yaw + o.h, o.pitch, o.size);
+          const y = (c.y ?? 0) + o.y + this.lift(c, yaw)(o.x);
+          this.put(this.planes, np++, pos.x, y, pos.z, yaw + o.h, o.pitch, o.size);
           this.shown.push({ kind: 'plane', x: pos.x, y: this.p.y, z: pos.z });
         }
       }

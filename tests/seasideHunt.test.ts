@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { FLASH_FLOOD, type WeatherKind } from '../src/data/climate';
+import { MAP_SIZE } from '../src/data/world';
 import { checkInvariants } from '../src/sim/invariants';
 import { decodeSave, encodeSave } from '../src/sim/saveBytes';
 import { Sim } from '../src/sim/sim';
@@ -340,6 +341,39 @@ describe('planes and ships of a port that closes', () => {
           expect(back.most).toBeGreaterThan(1);
           expect(back.landed).toBe(0);
         }
+  });
+
+  it('fly over the hills in their way, and as low as ever by the runway and over a plain', () => {
+    const heights = (ground: (x: number, z: number) => number) => {
+      const p = port('airport');
+      p.world.heightAt = ground;
+      const at = new Map<string, number>();
+      let least = Infinity;
+      let hop = 0;
+      const was = new Map<number, number>();
+      for (let t = 0; t < 1_200; t++) {
+        p.ports.update(t);
+        p.ports.shown.forEach(({ x, y, z }, k) => {
+          at.set(`${t}:${k}`, y);
+          if (x > 0 && z > 0 && x < MAP_SIZE && z < MAP_SIZE && Math.abs(x - 1_000) > 200)
+            least = Math.min(least, y - ground(x, z));
+          if (Math.abs((was.get(k) ?? y) - y) < 60) hop = Math.max(hop, Math.abs((was.get(k) ?? y) - y));
+          was.set(k, y);
+        });
+      }
+      return { at, least, hop };
+    };
+    const flat = heights(() => 2);
+    const hills = heights(
+      (x) => 2 + 60 * Math.exp(-(((x - 1_450) / 120) ** 2)) + 90 * Math.exp(-(((x - 350) / 150) ** 2)),
+    );
+    expect(flat.least).toBeGreaterThan(3);
+    expect(hills.least).toBeGreaterThan(10);
+    // Up and over: no jumps.
+    expect(hills.hop).toBeLessThan(flat.hop + 3);
+    // On the ground (and wherever there is no hill) nothing is any different.
+    const same = [...flat.at].filter(([k, y]) => Math.abs(hills.at.get(k)! - y) < 1e-6).length;
+    expect(same / flat.at.size).toBeGreaterThan(0.5);
   });
 
   it('are none at a port that is closed as the city is opened', () => {

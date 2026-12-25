@@ -66,3 +66,5 @@ Step Inside lets a player go down into their own city. This is what makes sure t
 - Reading What's new counts as having had the tip about going down. *It says the same, a minute earlier.*
 - In a test build the news only comes with `citybloom.news=on` in local storage. *Every other spec opens an old city.*
 - The pictures are 480 x 320 at twice that, 32 to 57 kB each, 220 kB in all, and wait for the screen.
+- The settings of somebody new are the defaults, with the news counted as told; settings kept without any news in them are
+  from before the update. *To them all of it is new, and none of it news.*

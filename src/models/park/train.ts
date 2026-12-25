@@ -259,8 +259,8 @@ export function trainShapes(look: TrainLook): TrainShapes {
   };
 }
 
-/** The front car with nobody in it, close up: somebody is about to sit there. */
-export function emptyFront(look: TrainLook): Coloured {
+/** A car with nobody in it, close up: a player is about to sit there, or a friend of theirs. */
+export function emptyCar(look: TrainLook, kind: CarKind): Coloured {
   const near = (p: KitPart) => ((p.on ?? TRI_NEAR) & TRI_NEAR) !== 0 && !p.name.startsWith('rider_');
-  return coloured(build(look, 'front', 0), TRAIN_PAINT[look], near);
+  return coloured(build(look, kind, 0), TRAIN_PAINT[look], near);
 }

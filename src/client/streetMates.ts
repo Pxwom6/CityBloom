@@ -28,14 +28,16 @@ export class StreetMates {
       if (this.line.kind === 'visit') (this.line as VisitLine).close();
     }
     this.line = line;
-    if (line) line.box.onNews = () => this.fetch();
+    if (line) line.box.onNews = () => void this.fetch();
+    // (The theme park's trains go by the time the friends share, so that all of them see one at the same place.)
+    this.game.renderer.life.park.clock = line ? () => line.box.clock.now() / 1000 : null;
   }
 
-  private fetch(): void {
+  private fetch(): Promise<void> | void {
     const { line } = this;
     if (!line || this.here) return;
     line.box.onNews = null;
-    void MATES.load().then((part) => {
+    return MATES.load().then((part) => {
       if (this.line === line && !this.here) this.here = new part.Mates(this.game, line);
       this.game.notify();
     });
@@ -44,7 +46,15 @@ export class StreetMates {
   /** This player goes down. */
   down(): void {
     if (this.line?.kind === 'visit') (this.line as VisitLine).open();
-    this.fetch();
+    void this.fetch();
+  }
+
+  /** This player is about to get on a coaster: with others in the city, what tells them of it is here first. */
+  async aboard(): Promise<void> {
+    if (this.line?.kind === 'visit') (this.line as VisitLine).open();
+    else if (!this.line?.others().length) return;
+    // (On a poor line the ride begins without it; the seat says it is taken as soon as it can.)
+    await Promise.race([this.fetch(), new Promise((done) => setTimeout(done, 1500))]);
   }
 
   /** Each frame, after the player has moved. */

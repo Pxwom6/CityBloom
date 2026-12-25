@@ -399,7 +399,7 @@ describe('a train by the city’s clock', () => {
     expect(reach(flat, row).ahead).toBeGreaterThan(0.25);
     expect(reach(best, row).high).toBeGreaterThan(2.1);
     // Nobody waves into the eyes of whoever looks out of the front seat.
-    train.seated = true;
+    train.kept = 1;
     expect(reach(best, TRAIN.cars).high).toBeLessThan(ARMS.y + 0.1);
     expect(reach(best, row).high).toBeGreaterThan(2.1);
   });

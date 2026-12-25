@@ -43,10 +43,6 @@
 #ui[data-phone][data-orient='landscape']:has(.walk-down) .under-bar > .toasts {
   max-height: calc(100% - 76px - var(--space-3));
 }
-/* (And a sticker just won, which has the middle of the foot: upright that is all of it, so it stands above.) */
-#ui[data-phone][data-orient='portrait']:has(.walk-down) .sticker-note-place {
-  bottom: calc(var(--toolbar-height) + 76px + var(--space-5));
-}
 /* Until they have been down: two small hops and a long rest, three times over. (For good, it kept a still phone drawing.) */
 .walk-down[data-new] svg {
   animation: walk-down-hop 7s ease-in-out 1.2s 3;

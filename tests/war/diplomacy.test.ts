@@ -545,6 +545,42 @@ describe('a treaty names each district once', () => {
   });
 });
 
+describe('a war nobody fights', () => {
+  it('brings the city no money from its neighbour: not for a ceasefire, and not for peace', () => {
+    const sim = newSim({ rivals: true, disasters: false });
+    disarm(sim);
+    const n = rivals(sim)[0]!;
+    n.rival!.personality = 'cautious';
+    ok(sim, { type: 'declareWar', neighbour: n.id, scale: 'war', reason: '' });
+    n.rival!.relation = 80;
+    sim.advance(DIPLOMACY.warningHours * H + 60);
+    // It would stop the fighting gladly, or end it, but not pay for it: it offers that alone.
+    for (const stop of [{ k: 'ceasefire', hours: 12 }, { k: 'peace' }] satisfies Term[]) {
+      ok(sim, {
+        type: 'propose',
+        neighbour: n.id,
+        terms: [stop, { k: 'reparations', payer: 'them', amount: 500 }],
+      });
+      sim.advance(3 * H);
+      expect(dip(sim).proposals.find((p) => p.from === 'them')?.terms).toEqual([stop]);
+      expect(sim.state.economy.month.reparationsIn ?? 0).toBe(0);
+    }
+    // Nor land; and where it has nothing to offer instead, it says what it would take.
+    dip(sim).wars[0]!.score = -40;
+    n.rival!.relation = -100;
+    ok(sim, {
+      type: 'propose',
+      neighbour: n.id,
+      terms: [{ k: 'peace' }, { k: 'occupy', side: 'them', district: 1 }],
+    });
+    sim.advance(3 * H);
+    expect(dip(sim).log.at(-1)!.text).toMatch(
+      /turns down the city’s proposal: it gives up money or land only to end a war it is losing$/,
+    );
+    expect(dip(sim).pacts).toHaveLength(0);
+  });
+});
+
 describe('M36: fairness the sim keeps', () => {
   it('a young city is not declared on, however weak; a neutral one sends no forces and goes to no war', () => {
     const { sim } = warTown();

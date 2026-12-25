@@ -4190,3 +4190,16 @@ Each fault is in `docs/plans/swarm-finds/`.
   where that city's autosave stands now. An old `back=auto` still works.
 - City Life's part of a save's head is left out, and reported, if it can't be made: it never stops a save.
 - A room waiting for the next part of its first city is kept awake for up to two minutes a part.
+
+**War and regions**
+
+- *A computer neighbour pays, or gives up land, only to end a war it is losing* (or to win back a quarter, or for its
+  freedom): a ceasefire can follow another for as long as a war stands and each made it fonder of the city, so a war
+  nobody fought paid millions. Asked for money it offers the ceasefire or the peace alone, or says why not.
+- *The winter forecast and the advisors leave out a neighbour whose deals are stopped*: nobody knows when the fighting
+  will end, and a warning too many is better than a dark winter.
+- *A deal a friend signed to sell the city something is for no more than the city last said it needs*
+  (`regionUpdateFor`): only the friend can end it, and one who was away for weeks went on being paid for power the
+  city made itself. It comes back if the city runs short again.
+- *Cities in a region still pay and earn by their own months*: a pause, a faster pace or a stay away changes how many
+  months pass, never the monthly rate, which both sides count alike (M32's decision, looked at again).

@@ -550,6 +550,7 @@ export class Game {
         this.stood.add(key);
         this.sighted(key, r);
       }
+      for (const go of this.onNextFrame.splice(0)) go();
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
       const war = !!diff.stats.war && !this.inMenu();
       setExtraTools(war ? 1 : 0);
@@ -733,6 +734,8 @@ export class Game {
   private sightedEarly = new Set<number>();
   /** Which commands on their way have been on show. */
   private stood = new Set<number>();
+  /** Who waits for the city's next frame to be on the page. */
+  private onNextFrame: (() => void)[] = [];
 
   /** Send a command to the room, showing here what it does while the answer is on its way. */
   private toRoom(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
@@ -753,7 +756,10 @@ export class Game {
       })
       .then((r) => {
         shown(r);
-        return r;
+        // What it made is named by its numbers: said once the page has it, in the frame right behind the answer.
+        // (The road tool looked for its street, found none, and took it for one undone again.)
+        if (!r.ok || !r.created?.length) return r;
+        return new Promise<CommandResult>((done) => this.onNextFrame.push(() => done(r)));
       })
       .finally(() => this.pending.delete(key));
     return { ref: key, answer: told };

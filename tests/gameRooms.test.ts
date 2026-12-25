@@ -7,6 +7,7 @@ import type { Game as GameClass } from '../src/game';
 import type { Command, CommandResult } from '../src/sim/commands';
 import { giftWords } from '../src/client/regionWords';
 import { Glide } from '../src/render/glide';
+import { Sim } from '../src/sim/sim';
 
 /**
  * The game's part in regions and rooms (December 2026), on a page with no picture: leaving a region
@@ -230,6 +231,27 @@ describe('what was open for a friend or a room', () => {
     g.leaveRoom(false);
     expect(g.panel).toBeNull();
     expect(g.following).toBe(0);
+  });
+});
+
+describe('random disasters in a shared city', () => {
+  it('are shown on or off as the city has them, whoever switched them', async () => {
+    const sim = Sim.create({ seed: 'storms' });
+    const { g } = game();
+    const world = { stats: sim.stats() };
+    Object.assign(g, { world, chosenDisasters: null, notify: () => undefined });
+    expect(g.randomDisasters).toBe(true);
+    // A friend switches them off.
+    sim.dispatch({ type: 'setDisasters', on: false }, 2);
+    world.stats = sim.stats();
+    expect(g.randomDisasters).toBe(false);
+    // Chosen here it shows at once, and what the room refuses goes back to how the city is.
+    g.toast = () => undefined;
+    g.dispatch = () => Promise.resolve({ ok: false, reason: 'The host decides that' });
+    g.setRandomDisasters(true);
+    expect(g.randomDisasters).toBe(true);
+    await Promise.resolve();
+    expect(g.randomDisasters).toBe(false);
   });
 });
 

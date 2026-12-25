@@ -467,8 +467,8 @@ export class Game {
   private noticeId = 1;
   private toastId = 1;
   audio: AudioEngine | null = null;
-  /** Random disasters on (a per-city option; the disasters menu toggles it). */
-  randomDisasters: boolean;
+  /** Random disasters as just chosen here, until the city has heard. */
+  private chosenDisasters: boolean | null = null;
   /** Player settings (volumes now; graphics and controls with the game shell). */
   settings: Settings = loadSettings();
   private ambientAt = 0;
@@ -582,7 +582,6 @@ export class Game {
         this.world.displayTick = diff.tick;
       this.notify();
     });
-    this.randomDisasters = world.options.disasters;
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
@@ -2964,13 +2963,18 @@ export class Game {
     this.notify();
   }
 
+  /** Random disasters on? The disasters menu and Settings switch it, and in a shared city so may friends. */
+  get randomDisasters(): boolean {
+    return this.chosenDisasters ?? this.world.stats.randomDisasters;
+  }
+
   setRandomDisasters(on: boolean): void {
-    this.randomDisasters = on;
+    this.chosenDisasters = on;
     void this.dispatch({ type: 'setDisasters', on }).then((r) => {
-      if (r.ok) return;
+      if (this.chosenDisasters === on) this.chosenDisasters = null;
       // (In a friend's city it may not be this player's to choose.)
-      this.randomDisasters = !on;
-      this.toast(r.reason, 'bad');
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
     });
     this.notify();
   }

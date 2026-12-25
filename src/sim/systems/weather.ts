@@ -18,6 +18,7 @@ import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../time';
 import { hourShare, segVC } from './traffic';
 import { DMath } from '../dmath';
 import { flashHour, flashWarning, type FlashFlood } from './flashFlood';
+import { lifeForbids } from './scenario';
 
 /**
  * Seasons and weather (M22), DESIGN.md §3.23. One spell of weather at a time, drawn from the city's
@@ -282,14 +283,17 @@ function nextSpell(sim: Sim): void {
   const lasts = falls && mean <= WEATHER.snowBelow ? 'snow' : kind;
   // (A nuclear winter lifts the snow line: its summer rain falls as snow.)
   if (falls && mean - WINTER.chill * depth <= snowLine(depth)) kind = 'snow';
-  // No heatwave under a nuclear winter's sky: the spell was drawn like any other (and so are its
+  // No heatwave in a month too cool for one, where the climate says so (the desert's spring) or where homes would
+  // be heating through it (Lakelands' March, at 11 °C): fine weather, and so it is under a nuclear winter, whose
+  // spells draw no more than these. (A challenge from before keeps its own.)
+  const least = CLIMATES[w.climate].heat?.least ?? (lifeForbids(sim) ? -Infinity : WEATHER.heatBelow);
+  if (kind === 'heat' && mean < least) kind = 'clear';
+  // Nor any under a nuclear winter's sky: the spell was drawn like any other (and so are its
   // strength and length below), but it comes as a mild cloudy one.
   if (kind === 'heat' && depth >= WINTER.noHeat) {
     kind = 'cloudy';
     w.offset = Math.min(w.offset, WEATHER.offset[1]);
   }
-  // Nor in a month too cool for one, where the climate says so (the desert's spring): fine weather.
-  if (kind === 'heat' && mean < (CLIMATES[w.climate].heat?.least ?? -Infinity)) kind = 'clear';
   const strength =
     kind === 'clear' ? 0 : Math.min(1, rng.range(0.35, 1) * WEATHER.intensityStrength[w.intensity]!);
   w.strength = Math.round(strength * 100) / 100;

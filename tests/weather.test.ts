@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
-import type { WeatherKind } from '../src/data/climate';
+import { WEATHER, WEATHER_KINDS, type WeatherKind } from '../src/data/climate';
 import type { MapPreset } from '../src/data/world';
 import { Sim } from '../src/sim/sim';
-import { pumpShare, seasonAt, weatherSummary, weatherUse } from '../src/sim/systems/weather';
+import { pumpShare, seasonAt, weatherHour, weatherSummary, weatherUse } from '../src/sim/systems/weather';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
-import { seasonNotice, weatherLines } from '../src/ui/weather';
+import { seasonNotice, weatherLines, weatherNotice } from '../src/ui/weather';
 
 /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
 function sample(sim: Sim, months: number) {
@@ -100,6 +100,27 @@ describe('seasons and weather (M22)', () => {
     expect(off.state.weather.dryness).toBe(0);
   });
 
+  it('calls no spell a heatwave while homes are heating', () => {
+    const [heat, seen] = [WEATHER_KINDS.indexOf('heat'), { waves: 0, spring: 0 }];
+    for (let k = 0; k < 10; k++) {
+      const sim = empty('lakes', `heat${k}`);
+      const w = sim.state.weather;
+      for (let h = 0; h < 24 * 12 * 4; h++) {
+        sim.state.tick += TICKS_PER_HOUR;
+        sim.events.length = 0;
+        weatherHour(sim);
+        if (w.kind !== 'heat') continue;
+        expect(w.mean).toBeGreaterThanOrEqual(WEATHER.heatBelow);
+        if (!sim.events.some((e) => e.kind === 'weather' && e.id === heat)) continue;
+        seen.waves++;
+        if (seasonAt(w, sim.state.tick) === 'spring') seen.spring++;
+      }
+    }
+    // (A warm May still has one now and then.)
+    expect(seen.waves).toBeGreaterThan(20);
+    expect(seen.spring).toBeGreaterThan(0);
+  });
+
   it('older saves get weather and play on; the weather survives a save and load exactly', () => {
     const old = Sim.fromSave(decodeSave(readFileSync('Saves/Ashton.citybloom')));
     expect(old.state.weather).toMatchObject({ climate: expect.any(String), kind: 'clear', seasons: true });
@@ -119,6 +140,15 @@ describe('what the page says of the weather', () => {
   const summary = (sim: Sim, over: Partial<ReturnType<typeof weatherSummary>> = {}) => ({
     ...weatherSummary(sim),
     ...over,
+  });
+
+  it('a heatwave uses more power and water only where it is hot enough to', () => {
+    const heat = WEATHER_KINDS.indexOf('heat');
+    expect(weatherNotice(heat, 30)).toMatch(/more power and water/);
+    const mild = weatherNotice(heat, WEATHER.coolAbove)!;
+    expect(mild).toMatch(/groundwater pumps/);
+    expect(mild).not.toMatch(/power/);
+    expect(weatherNotice(WEATHER_KINDS.indexOf('fog'), 10)).toBeNull();
   });
 
   it('a city spared its first winter is not told that its homes are heating', () => {

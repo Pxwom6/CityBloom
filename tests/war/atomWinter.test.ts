@@ -499,6 +499,25 @@ describe('M40: a winter draws nothing', () => {
     expect(differ).toBeGreaterThan(100);
   });
 
+  it('nor does a heatwave drawn for a month too cool for one, in the desert as in Lakelands', () => {
+    for (const land of ['desert', 'lakes'] as const) {
+      const sims = [0, 0.1, 1].map((d) => ({ d, sim: bare(land) }));
+      const start = sims[0]!.sim.state.tick;
+      for (let i = 0; i < 1200; i++) {
+        const tick = start + i * 37 * H;
+        for (const { d, sim } of sims) {
+          sim.state.tick = tick;
+          sim.state.weather.until = tick;
+          if (d) sim.state.weather.winters = [{ id: 'x', from: tick - DEEP * H, depth: d }];
+          weatherHour(sim);
+          sim.events.length = 0;
+        }
+        const [a, ...rest] = sims.map((s) => [s.sim.rng.weather.getState(), s.sim.state.weather.until]);
+        for (const r of rest) expect(r, `${land}, spell ${i}`).toEqual(a);
+      }
+    }
+  });
+
   it('a city that never has a winter has no `winters` key through a year of weather, hashed or saved', () => {
     const sim = newSim({ disasters: false });
     sim.advance(12 * M);

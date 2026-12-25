@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { WINTER, WINTER_YEARS } from '../data/atom';
-import { CLIMATES, WEATHER, type ClimateId, type WeatherKind } from '../data/climate';
+import { CLIMATES, WEATHER, WEATHER_KINDS, type ClimateId, type WeatherKind } from '../data/climate';
 import { weatherUse, type WeatherSummary } from '../sim/systems/weather';
 import { IconCloud, IconFog, IconHeat, IconRain, IconSnow, IconStorm, IconSun } from './icons';
 import { percent } from '../data/percent';
@@ -172,4 +172,23 @@ export function seasonNotice(
       'Winter has come: heating raises power demand, and snow slows traffic until it is ploughed.',
     ][season] ?? null
   );
+}
+
+/**
+ * The notice for weather worth one, by its place in `WEATHER_KINDS` (a storm, snow or heat), on a day of this mean
+ * temperature: in the mountains a heatwave is seldom hot enough for anybody to want cooling.
+ */
+export function weatherNotice(kind: number, mean: number): string | null {
+  switch (WEATHER_KINDS[kind]) {
+    case 'storm':
+      return 'A thunderstorm is rolling in: heavy rain, and the water will rise.';
+    case 'snow':
+      return 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.';
+    case 'heat':
+      return mean > WEATHER.coolAbove
+        ? 'A heatwave: homes and shops use more power and water.'
+        : 'A heatwave: the land is drying out, and groundwater pumps will give a little less.';
+    default:
+      return null;
+  }
 }

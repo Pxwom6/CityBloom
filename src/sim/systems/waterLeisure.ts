@@ -344,12 +344,14 @@ export function waterHour(sim: Sim): void {
 
 // ---------------------------------------------------------------- what the other systems read
 
-/** The shore's buildings at work, in id order: whole, dry and on a road that reaches the highway. */
+/** Can people come to one of the shore's buildings: whole, dry and on a road that reaches the highway? */
+const atWork = (sim: Sim, c: Civic): boolean =>
+  !!civicDef(c).leisure && civicOnline(c) && !!c.access && sim.isSegmentConnected(c.access.seg);
+
+/** Those, in id order. */
 function leisure(sim: Sim): Civic[] {
   const out: Civic[] = [];
-  for (const c of sim.state.civics.values())
-    if (civicDef(c).leisure && civicOnline(c) && c.access && sim.isSegmentConnected(c.access.seg))
-      out.push(c);
+  for (const c of sim.state.civics.values()) if (atWork(sim, c)) out.push(c);
   return out.sort((a, b) => a.id - b.id);
 }
 
@@ -363,7 +365,7 @@ function beachVisitors(sim: Sim): number {
 /** Visitors a day one of the shore's buildings brings now. */
 export function leisureVisitors(sim: Sim, c: Civic): number {
   const l = civicDef(c).leisure;
-  if (!l || !civicOnline(c)) return 0;
+  if (!l || !atWork(sim, c)) return 0;
   return l.visitors * shoreCrowd(l.kind, sim.state.weather, hourOfDay(sim.state.tick));
 }
 
@@ -379,11 +381,11 @@ function mooringsOf(sim: Sim): number {
   return MOORINGS.berths * MOORINGS.fee * MOORINGS.taken[seasonAt(sim.state.weather, sim.state.tick)];
 }
 
-/** What the boats at the city's marinas pay a month (`monthlyRates`, the `moorings` line). */
+/** What the boats at the city's marinas pay a month (`monthlyRates`, the `moorings` line): their owners come by road. */
 export function moorings(sim: Sim): number {
   let n = 0;
   for (const c of sim.state.civics.values())
-    if (civicDef(c).leisure?.kind === 'marina' && civicOnline(c)) n += mooringsOf(sim);
+    if (civicDef(c).leisure?.kind === 'marina' && atWork(sim, c)) n += mooringsOf(sim);
   return n;
 }
 
@@ -542,6 +544,6 @@ export function leisureDetails(
     kind: l.kind,
     visitors: Math.round(leisureVisitors(sim, c)),
     most: l.visitors,
-    moorings: l.kind === 'marina' && civicOnline(c) ? Math.round(mooringsOf(sim)) : 0,
+    moorings: l.kind === 'marina' && atWork(sim, c) ? Math.round(mooringsOf(sim)) : 0,
   };
 }

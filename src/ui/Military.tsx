@@ -698,7 +698,7 @@ function Economy({ w }: { w: WarSummary }) {
         <dt>Military buildings</dt>
         <dd data-testid="war-upkeep-buildings">{formatMoney(w.upkeep.buildings)}/month</dd>
         <dt>Defence funding</dt>
-        <dd>
+        <dd class="war-funding">
           <Slider
             min={0}
             max={150}
@@ -708,8 +708,8 @@ function Economy({ w }: { w: WarSummary }) {
             testid="war-funding"
             title="Scales the defence budget: readiness and how fast units train"
             onInput={(pct) => void sendOrSay(game, { type: 'setFunding', dept: 'defence', pct })}
-          />{' '}
-          {w.funding}%
+          />
+          <span>{w.funding}%</span>
         </dd>
       </dl>
       <h4>Stores</h4>

@@ -21,6 +21,7 @@ import { helpForceLine } from './helpView';
 import { TARGETS, reportHead } from './raidWords';
 import { ON_FOOT, incomingLine, laneHours, routeShut } from './sendView';
 import { warHours } from './warView';
+import { Count } from './Slider';
 import { damageLine, objectiveName } from './warWords';
 import { formatNumber, sendOrSay, useGameUpdates, useOneOrder } from './hooks';
 
@@ -532,24 +533,18 @@ export function SendForce() {
             const v = Math.min(picked[k] ?? 0, have);
             const sup = !!UNIT.get(k)?.super;
             return (
-              <label key={k} class={`war-send-unit ${sup ? 'super' : ''}`}>
+              <div key={k} class={`war-send-unit ${sup ? 'super' : ''}`}>
                 <span>
                   {unitName(k, have)} ({sup ? 'superweapon, one a force' : `${have} at home`})
                 </span>
-                <input
-                  type="number"
-                  min={0}
+                <Count
+                  label={unitName(k, 2)}
                   max={sup ? 1 : have}
                   value={v}
-                  data-testid={`send-${k}`}
-                  onInput={(e) =>
-                    setPicked({
-                      ...picked,
-                      [k]: Math.max(0, Math.min(have, Number((e.target as HTMLInputElement).value) || 0)),
-                    })
-                  }
+                  testid={`send-${k}`}
+                  onInput={(n) => setPicked({ ...picked, [k]: n })}
                 />
-              </label>
+              </div>
             );
           })
         ) : (
@@ -757,7 +752,7 @@ export function RegionMap() {
               </text>
               {n.rival && (
                 <text x={p.x} y={p.y + 37} class="war-map-note town">
-                  {n.rival.personality} · {formatNumber(n.rival.forces)}
+                  {n.rival.personality} · forces {formatNumber(n.rival.forces)}
                 </text>
               )}
               {front && (

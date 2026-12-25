@@ -147,6 +147,55 @@ export function Brush(p: {
   );
 }
 
+/**
+ * How many of something: a box to type in, and on a touch screen − and + beside it (sending a force asked for the
+ * keyboard, which covers a phone held sideways, to say "four squads").
+ */
+export function Count(p: {
+  value: number;
+  max: number;
+  /** What is counted, for a screen reader and for the names of − and +. */
+  label: string;
+  testid: string;
+  onInput: (v: number) => void;
+}) {
+  const live = useRef(p.value);
+  live.current = p.value;
+  const set = (v: number) => {
+    live.current = Math.max(0, Math.min(p.max, Math.floor(v) || 0));
+    p.onInput(live.current);
+  };
+  const box = (
+    <input
+      type="number"
+      min={0}
+      max={p.max}
+      value={p.value}
+      aria-label={p.label}
+      data-testid={p.testid}
+      onInput={(e) => set(Number((e.target as HTMLInputElement).value))}
+    />
+  );
+  if (!touchScreen()) return box;
+  const by = (dir: 1 | -1) => () => {
+    const v = pressed({ min: 0, max: p.max, step: 1 }, live.current, dir);
+    if (v === null) return false;
+    set(v);
+    return true;
+  };
+  return (
+    <span class="count">
+      <StepButton name={`Fewer: ${p.label}`} testid={`${p.testid}-less`} off={p.value <= 0} go={by(-1)}>
+        −
+      </StepButton>
+      {box}
+      <StepButton name={`More: ${p.label}`} testid={`${p.testid}-more`} off={p.value >= p.max} go={by(1)}>
+        +
+      </StepButton>
+    </span>
+  );
+}
+
 /** − or +: a tap is one step, and a finger kept on it goes on stepping. */
 function StepButton(p: {
   name: string;

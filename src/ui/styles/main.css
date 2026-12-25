@@ -4372,7 +4372,7 @@ body {
   flex-direction: column;
   gap: var(--space-2);
 }
-.war-send label {
+.war-send :is(label, .war-send-unit) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4388,6 +4388,24 @@ body {
 }
 .war-send-unit input {
   width: 4rem;
+}
+/* How many of a unit: − and + either side of the figure. */
+.count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+#ui .count input {
+  width: 3.2rem;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.war-funding {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
 .war-expeditions {
   margin: 0;
@@ -6456,8 +6474,18 @@ body {
   padding: 0 var(--space-1);
 }
 #ui[data-touch] .war-dl .slider {
-  display: inline-flex;
-  width: min(100%, 16rem);
+  width: auto;
+  max-width: 16rem;
+}
+/* (Sideways the names wrapped to leave the slider its room: it goes under its own name instead.) */
+#ui[data-phone] .war-dl :is(dt, dd):has(+ .war-funding, .slider),
+#ui[data-phone] .war-dl .war-funding {
+  grid-column: 1 / -1;
+}
+#ui[data-phone] .war-base h4 .link {
+  min-height: 44px;
+  min-width: 44px;
+  text-align: left;
 }
 #ui[data-phone] :is(input[type='checkbox'], input[type='radio']) {
   width: 1.25rem;
@@ -7220,6 +7248,15 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+/* The boxes for a number in the city's own panels: the browser's square black one looked borrowed too. */
+:where(#ui input[type='number']) {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: inherit;
 }
 /* Every drop-down in the city's own panels, as the menus draw theirs (the browser's own looked borrowed). */
 :where(#ui select:not([multiple])) {

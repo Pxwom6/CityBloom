@@ -400,7 +400,7 @@ export class GaragePart implements StreetPart {
     if (car) {
       const l = this.lent.find((o) => o.car === car);
       if (l && car.body instanceof ToyTram) return this.changeEnds(car.body, l);
-      return car.body.steers && car.body.held > STUCK
+      return car.body.steers && car.body.held > STUCK && !this.street.aloft
         ? { label: 'Lift me out', away: 0, go: () => this.liftOut(car) }
         : null;
     }

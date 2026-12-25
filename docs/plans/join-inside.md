@@ -50,7 +50,9 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
 - **Whoever drives is seen from the side, by day and by night**: the everyday van has windows round its cab, and after dark
   the driver has a little light from the dashboard (`Figure.glow`) while the panes get clearer. A driverless toy is a
   car park, not a street.
-- **A bus or a lorry fades where it is in the way**, not all of it (`seeThrough`): it is longer than what it hides.
+- **A bus or a lorry fades by how long it is** (`seeThrough`'s `size`), all of it at once, as soon as any of it is in the way.
+- **Big mirrors show whoever drives** (`Figure.face`): their own skin, hair and hat, not everybody's red cap. How a hat sits
+  under a roof is measured on each vehicle's own shape (`roofOver`), so a seat or a roof can move without a table.
 - **Friends may come in anything out of the garage** (`isCar`), with its own horn; a kind this page doesn't know is still a
   plain car. A friend's tram is towed along the way its first car came: their page sends one place, not three.
 - **What a room sounds like is told from its furniture** (`src/street/roomHum.ts`), so that rooms made later have it too.

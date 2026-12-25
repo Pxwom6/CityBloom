@@ -57,6 +57,8 @@ export interface StreetHost {
   readonly car: OwnCar | null;
   /** Are they on its brake, still rolling forward? */
   readonly braking: boolean;
+  /** That car is in the air just now, on its way over something or round: nothing to offer until it is down. */
+  readonly aloft: boolean;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
   /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */

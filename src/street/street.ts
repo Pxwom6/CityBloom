@@ -30,7 +30,7 @@ import { doorPart, type Stood } from './doors';
 import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
-import { backOnRoad, lead } from './guide';
+import { AFTER_YOU, backOnRoad, lead, leapTo, turnedRound } from './guide';
 import { landing, streetAt } from './landing';
 import { Lawn } from './lawn';
 import { laneFor } from './rescue';
@@ -78,6 +78,15 @@ interface Bystander {
   id: number;
 }
 
+/** How long it is up, how high it goes (m), and how much of its bounce is left as it lands (`OwnCar.drop`). */
+const TWIRL = { round: { for: 0.7, high: 1.9 }, over: { for: 0.95, high: 4 }, lands: 0.42 };
+interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+}
+
 /**
  * Down in the street: the player on foot or at the wheel in the city they built, from the moment the camera glides down
  * until it is back where it was. It reads the page's copy of the city and changes nothing in it: no command, no save.
@@ -117,12 +126,16 @@ export class Street implements StreetHost {
   private clock = 0;
   /** Hopping into a car: from where, and how far through it (s). */
   private hop: { x: number; y: number; z: number; t: number } | null = null;
+  /** Picked up and turned round where the road ends (a long one): from where, to where, and how far through it (s). */
+  private twirl: { from: Pose; to: Pose; t: number; over: boolean } | null = null;
   private bystanders: Bystander[] = [];
   /** What the camera follows eases from one thing to the next: how far it still is from it. */
   private readonly off = { x: 0, y: 0, z: 0 };
   private readonly pace: Pace | null;
   private dressed: BufferGeometry[] = [];
   private readonly paint = manyPainted();
+  /** (A lorry is in the way long before its middle is.) */
+  private readonly lorry = manyPainted({ half: 4, wide: 1.2 });
   private actAt = 0;
   private signFor = '';
   private wasOn: string | null = null;
@@ -176,7 +189,7 @@ export class Street implements StreetHost {
     r.pedestrians.group.visible = false;
     const dress = {} as Record<CarModel, BufferGeometry>;
     for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    r.traffic.dress({ shapes: dress, paint: this.paint });
+    r.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
       lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
@@ -255,6 +268,7 @@ export class Street implements StreetHost {
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
 
     if (this.hop) this.hopping(dt);
+    else if (this.car && this.twirl) this.twirling(this.car, dt);
     else if (this.car) {
       const b = this.car.body;
       place.look(b.x, b.z);
@@ -272,6 +286,8 @@ export class Street implements StreetHost {
         this.puffs.throw(b.x - c, b.y, b.z - s, b.heading, 1 + quick * 0.12, this.litter(), 3);
       }
       if (b.bumped) this.on('bump', b.bumped);
+      this.car.stranger.stuck = ask.go > 0.3 && b.held > AFTER_YOU;
+      if (b.ends) this.turnBack(b);
       if (b.lost) this.hopBack(this.car);
     } else {
       place.look(walker.x, walker.z);
@@ -327,20 +343,66 @@ export class Street implements StreetHost {
   private hopBack(car: OwnCar): void {
     const { flow } = this.game.renderer.traffic;
     const b = car.body;
-    // (A long one needs room for its tail as well.)
     const { world } = this.game;
-    const long = b.size.half > 3;
-    const to = long
+    // Over what holds it, if it is a long one; it needs room for its tail as well.
+    const { x, y, z, heading } = b;
+    const over = b.long && leapTo(world, flow.shape, this.place, b);
+    if (over) {
+      this.twirl = { from: { x, y, z, heading }, to: over, t: 0, over: true };
+      b.v = b.wheel = 0;
+      return this.on('hop');
+    }
+    const to = b.long
       ? laneFor(world, flow.shape, this.place, b)
       : backOnRoad(world, flow.shape, b, flow.movers);
     // (Traffic all along it: once there is room.)
     if (!to) return;
-    const { x, y, z } = b;
     this.place.look(to.x, to.z);
     b.put(this.place, to.x, to.z, to.y + 1.5, to.heading);
     car.drop = 0;
     Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
     this.on('call');
+  }
+
+  /** The road just ends, and it is too long to turn round in it: a big hand picks it up. */
+  private turnBack(b: ToyCar): void {
+    const { world, renderer } = this.game;
+    const to = turnedRound(world, renderer.traffic.flow.shape, this.place, b);
+    if (!to) return;
+    const { x, y, z, heading } = b;
+    this.twirl = { from: { x, y, z, heading }, to, t: 0, over: false };
+    b.v = b.wheel = b.pitch = b.roll = 0;
+    this.on('hop');
+  }
+
+  /** A long one is in the air just now, over or round. */
+  get aloft(): boolean {
+    return this.twirl !== null;
+  }
+
+  /** Up, once round, and down on the other side of the road; or over what held it. */
+  private twirling(car: OwnCar, dt: number): void {
+    const { from, to, over } = this.twirl!;
+    const how = over ? TWIRL.over : TWIRL.round;
+    const k = Math.min(1, (this.twirl!.t += dt) / (this.game.lessMotion ? 0.01 : how.for));
+    const b = car.body;
+    const ease = k * k * (3 - 2 * k);
+    b.x = from.x + (to.x - from.x) * ease;
+    b.z = from.z + (to.z - from.z) * ease;
+    b.y = from.y + (to.y - from.y) * ease + Math.sin(k * Math.PI) * how.high;
+    // (Its nose goes round the way it would have turned: over the middle of the road.)
+    const round = wrap(to.heading - from.heading);
+    b.heading = wrap(from.heading + (round > 0 && !over ? round - 2 * Math.PI : round) * ease);
+    b.pitch = over ? Math.cos(k * Math.PI) * 0.22 : 0;
+    this.sounds.motor(0, 0, car.model);
+    if (k < 1) return;
+    this.twirl = null;
+    const { x, y, z } = b;
+    this.place.look(to.x, to.z);
+    b.put(this.place, to.x, to.z, to.y + 1, to.heading);
+    Object.assign(this.off, { x: x - b.x, y: y - b.y, z: z - b.z });
+    car.drop = TWIRL.lands;
+    this.on('land', 4);
   }
 
   /** Off the railway, on foot or car and all, as a train comes by (`trains.ts`). */
@@ -487,7 +549,7 @@ export class Street implements StreetHost {
   }
 
   board(car: OwnCar, hop = true): void {
-    if (this.hop) return;
+    if (this.hop || this.twirl) return;
     // (Out of one and into the next.)
     if (this.car) this.getOut();
     if (!car.group.parent) this.scene.add(car.group);
@@ -498,7 +560,7 @@ export class Street implements StreetHost {
     const { strangers } = game.renderer.traffic.flow;
     drop(strangers, this.foot);
     if (!strangers.includes(car.stranger)) strangers.push(car.stranger);
-    drop(this.place.parked, car.stranger);
+    drop<Stranger>(this.place.parked, car.stranger);
     this.view.driving = true;
     this.view.car = car.view ?? FOLLOW.car;
     this.wave = -1;
@@ -550,11 +612,12 @@ export class Street implements StreetHost {
   /** Out of the car, which stays where it is; its people-sized door is on the left, or the right by a wall. */
   private getOut(): void {
     const car = this.car;
-    if (!car || this.hop) return;
+    if (!car || this.hop || this.twirl) return;
     const { walker, place, game } = this;
     const b = car.body;
     b.v = 0;
     const stranger = car.stranger;
+    stranger.stuck = false;
     this.place.parked.push(Object.assign(stranger, { y: b.y }) as (typeof this.place.parked)[number]);
     // Out on the kerb's side if there is room, away from the traffic.
     for (const side of car.door < 0 ? ([-1, 1] as const) : ([1, -1] as const)) {
@@ -586,7 +649,7 @@ export class Street implements StreetHost {
   private giveUp(car: OwnCar): void {
     const i = this.left.indexOf(car);
     if (i >= 0) this.left.splice(i, 1);
-    drop(this.place.parked, car.stranger);
+    drop<Stranger>(this.place.parked, car.stranger);
     drop(this.game.renderer.traffic.flow.strangers, car.stranger);
     car.dispose();
   }
@@ -938,6 +1001,7 @@ export class Street implements StreetHost {
     r.traffic.dress(null);
     for (const g of this.dressed) g.dispose();
     this.paint.dispose();
+    this.lorry.dispose();
     r.traffic.flow.strangers.length = 0;
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();

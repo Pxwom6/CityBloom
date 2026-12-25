@@ -13,7 +13,7 @@ import { ToyTram } from './tram';
 /** From this half length on a car goes round corners as a bus does (m). */
 const LONG = 2.8;
 /** A long one that can't get out of somewhere is not left to try for as long as a small car is (`DRIVE.lost`). */
-const PATIENT = { near: 6, after: 6.5 };
+const PATIENT = { near: 6, after: 4.5 };
 /** Seconds the blue lights go round after the horn. */
 const CALLED = 6;
 
@@ -54,8 +54,8 @@ export class Fittings {
     plain: MeshLambertMaterial,
     glass: MeshLambertMaterial,
   ) {
-    lampLit(plain, this.glow);
-    lampLit(glass, this.glow);
+    const p = partsFor(kind);
+    for (const m of [plain, glass]) lampLit(m, this.glow, group.matrixWorld, p);
     const mesh = (g: BufferGeometry, m: MeshLambertMaterial, to: Group) => {
       const o = new Mesh(g, m);
       o.castShadow = m !== glass;
@@ -63,7 +63,7 @@ export class Fittings {
       to.add(o);
       return o;
     };
-    for (const m of partsFor(kind).moving) {
+    for (const m of p.moving) {
       const hub = new Group();
       hub.position.set(...m.at);
       this.moving.push({ turn: m.turn, hub, mesh: mesh(m.shape, plain, hub) });

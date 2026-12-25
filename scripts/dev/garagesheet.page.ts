@@ -17,7 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { OwnCar } from '../../src/street/cars';
+import { OwnCar, VIEWS } from '../../src/street/cars';
 import { Figure } from '../../src/street/people';
 import {
   GARAGE_KINDS,
@@ -28,7 +28,7 @@ import {
   type GarageKind,
 } from '../../src/street/garage';
 import { fleetMaterial, glowAt, noGlow, windowMaterial } from '../../src/street/garageLook';
-import type { CarModel } from '../../src/street/toys';
+import { carParts, type CarModel } from '../../src/street/toys';
 
 type View = 'front' | 'side' | 'left' | 'back' | 'chase' | 'seat' | 'top';
 interface Ask {
@@ -91,7 +91,7 @@ function eye(view: View, kind: CarModel, half: number, tall: number, aspect: num
   else if (view === 'back') at(-far * 1.02, tall * 0.85 + 0.6, far * 0.72);
   else if (view === 'top') at(-0.2, far * 1.7, 0.01);
   else if (view === 'chase') {
-    const v = isGarageKind(kind) ? VEHICLES[kind].view : { back: 6.4, up: 1.75 };
+    const v = isGarageKind(kind) ? VEHICLES[kind].view : (VIEWS[kind] ?? { back: 6.4, up: 1.75 });
     const pitch = -0.17;
     c.fov = 54;
     c.position.set(-Math.cos(pitch) * v.back, v.up - Math.sin(pitch) * v.back, 0);
@@ -148,6 +148,13 @@ function made(
   return g;
 }
 
+function sizeOf(kind: CarModel): { half: number; tall: number } {
+  if (isGarageKind(kind)) return partsFor(kind);
+  const { body, half } = carParts(kind);
+  body.computeBoundingBox();
+  return { half, tall: body.boundingBox!.max.y };
+}
+
 function sheet(ask: Ask): { width: number; height: number } {
   const { kinds, views, night = false, as = 'own', cell, scale = 1, call = false } = ask;
   const [w, h] = cell;
@@ -157,7 +164,7 @@ function sheet(ask: Ask): { width: number; height: number } {
   kinds.forEach((kind, row) =>
     views.forEach((view, col) => {
       const one = made(kind, as, night, call, view === 'seat');
-      const size = isGarageKind(kind) ? partsFor(kind) : { half: 2.2, tall: 1.6 };
+      const size = sizeOf(kind);
       const water = isGarageKind(kind) && VEHICLES[kind].on === 'water';
       const sea = new Mesh(
         new PlaneGeometry(300, 300).rotateX(-Math.PI / 2),

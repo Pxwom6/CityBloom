@@ -166,7 +166,7 @@ export const bubble: Recipe = {
 export const estate: Recipe = {
   size: { half: 2.35, wide: 0.92, tall: 2.35 },
   wheels: { axles: [1.42, -1.42], track: 0.83, radius: 0.4, wide: 0.26 },
-  seat: [-0.05, -0.4, -0.38],
+  seat: [-0.05, -0.27, -0.38],
   body(b, g) {
     hull(b, 2.35, 0.92, 0.98, 0.9, 0.98);
     house(
@@ -216,7 +216,7 @@ export const estate: Recipe = {
     b.inside(() => {
       b.block([0.42, 0.94, -0.76], [0.78, 1.06, 0.76], TRIM, 0.04);
       for (const s of [1, -1])
-        b.block([-0.42, 0.9, s * 0.38 - 0.24], [-0.26, 1.32, s * 0.38 + 0.24], SEAT, 0.06);
+        b.block([-0.42, 0.9, s * 0.38 - 0.21], [-0.27, 1.16, s * 0.38 + 0.21], SEAT, 0.06);
     });
   },
   wheel: (b) => wheel(b, 0.4, 0.26),
@@ -362,7 +362,7 @@ export const pickup: Recipe = {
 export const taxi: Recipe = {
   size: { half: 2.25, wide: 0.92, tall: 2.12 },
   wheels: { axles: [1.4, -1.38], track: 0.83, radius: 0.4, wide: 0.26 },
-  seat: [-0.1, -0.36, -0.38],
+  seat: [-0.1, -0.24, -0.38],
   paint: '#f2b81c',
   body(b, g) {
     const Y = '#f2b81c';
@@ -422,7 +422,7 @@ export const taxi: Recipe = {
     b.inside(() => {
       b.block([0.5, 0.96, -0.76], [0.84, 1.08, 0.76], TRIM, 0.04);
       for (const s of [1, -1])
-        b.block([-0.48, 0.92, s * 0.38 - 0.24], [-0.32, 1.36, s * 0.38 + 0.24], SEAT, 0.06);
+        b.block([-0.48, 0.92, s * 0.38 - 0.21], [-0.33, 1.18, s * 0.38 + 0.21], SEAT, 0.06);
     });
     helm(b, [0.4, 1.04, -0.38]);
   },
@@ -434,7 +434,7 @@ export const taxi: Recipe = {
 export const police: Recipe = {
   size: { half: 2.2, wide: 0.92, tall: 1.95 },
   wheels: { axles: [1.4, -1.38], track: 0.83, radius: 0.4, wide: 0.26 },
-  seat: [-0.14, -0.38, -0.38],
+  seat: [-0.14, -0.27, -0.38],
   paint: '#f2f4f7',
   beacons: { at: [-0.12, 1.86, 0], out: 0.42 },
   body(b, g) {
@@ -478,7 +478,7 @@ export const police: Recipe = {
     b.inside(() => {
       b.block([0.44, 0.94, -0.76], [0.8, 1.06, 0.76], TRIM, 0.04);
       for (const s of [1, -1])
-        b.block([-0.5, 0.9, s * 0.38 - 0.24], [-0.34, 1.34, s * 0.38 + 0.24], '#3d4a63', 0.06);
+        b.block([-0.5, 0.9, s * 0.38 - 0.21], [-0.35, 1.16, s * 0.38 + 0.21], '#3d4a63', 0.06);
     });
     // Somebody put a doughnut down for a moment.
     b.at(

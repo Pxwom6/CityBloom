@@ -367,8 +367,8 @@ describe('a person', () => {
         const top = crown + y;
         expect(top <= under + 1e-6 || top >= over + 0.099, `${model} ${listOf(look)}: ${top}`).toBe(true);
         expect(y).toBeGreaterThan(-0.1);
-        // (Over the blue lights as well, in a police car.)
-        expect(y, model).toBeLessThan(model === 'police' ? 0.42 : 0.37);
+        // (Over the blue lights as well, in a police car, and a tram's ceiling is a thick one.)
+        expect(y, model).toBeLessThan(/^(police|tram)/.test(model) ? 0.42 : 0.37);
       }
     }
   });
@@ -377,7 +377,7 @@ describe('a person', () => {
     for (const [model, under, over] of [
       ['sedan', 1.84, 1.98],
       ['hatch', 1.84, 1.98],
-      ['truck', 1.94, 2.2],
+      ['truck', 1.84, 2.1],
     ] as const) {
       expect(roofOver(model)[0], model).toBeCloseTo(under, 1);
       expect(roofOver(model)[1], model).toBeCloseTo(over, 1);

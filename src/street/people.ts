@@ -9,10 +9,12 @@ import {
   type BufferGeometry,
 } from 'three';
 import { myColour } from '../client/profile';
-import { myLook, PLAIN, sameLook, type Look } from '../look/look';
+import { accentOf, myLook, PLAIN, sameLook, type Look } from '../look/look';
 import { Person } from '../look/person';
+import { HAIR_DYES, HATS, SKINS, SUITS } from '../look/wardrobe';
 import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
 import type { Blobs } from './blobs';
+import type { Face } from './mirrors';
 import { limbs, WAVE, type Limbs, type Stance } from './limbs';
 import { BODY, personParts, type PersonParts } from './toys';
 
@@ -50,6 +52,13 @@ export class Figure {
 
   get look(): Look {
     return this.person.look;
+  }
+  /** What a mirror shows of them: the colour of what is on their head (or their hair), of their skin and their hair. */
+  get face(): Face {
+    const { look, mine } = this.person;
+    const hair = HAIR_DYES[look.hairDye]!;
+    const bare = HATS[look.hat]![0] === 'none' && SUITS[look.suit]![0] === 'none';
+    return { cap: bare ? hair : accentOf(look, mine), skin: SKINS[look.skin]!, hair };
   }
   /** How high over their feet their hat ends (m). */
   get crown(): number {

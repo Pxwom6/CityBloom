@@ -15,10 +15,17 @@ import { ToyBoat } from './boat';
 import type { ToyCar } from './car';
 import { emptyGarage, isGarageKind, VEHICLES } from './garage';
 import { bodyFor, Fittings } from './garageRide';
+import { mirrorsOf } from './mirrors';
 import type { Place } from './place';
 import { Figure } from './people';
 import { seeThrough } from './seeThrough';
 import { carParts, painted, type CarModel, type CarParts } from './toys';
+
+/** The big ones of the everyday four are followed from further off: from behind a lorry's box there was only its box. */
+export const VIEWS: Partial<Record<CarModel, { back: number; up: number }>> = {
+  van: { back: 7.8, up: 2.4 },
+  truck: { back: 11, up: 3.4 },
+};
 
 const parts = new Map<CarModel, CarParts>();
 const partsOf = (m: CarModel): CarParts => {
@@ -98,9 +105,13 @@ export class OwnCar {
     this.group.matrixWorld,
   );
   private readonly glass = seeThrough(
-    new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }),
+    new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false }),
     this.group.matrixWorld,
   );
+  /** The mirrors, with whoever drives in them (`mirrors.ts`). */
+  private glasses: Mesh | null = null;
+  /** Its windows. */
+  private readonly panes: Mesh;
   /** Metres its wheels have rolled. */
   private rolled = 0;
   /** Seconds since it dropped out of the sky (`call`): it bounces on its springs. */
@@ -129,7 +140,8 @@ export class OwnCar {
       return o;
     };
     mesh(this.shell, this.plain, this.tilt);
-    mesh(p.glass, this.glass, this.tilt).renderOrder = 4;
+    this.panes = mesh(p.glass, this.glass, this.tilt);
+    this.panes.renderOrder = 4;
     p.axles.forEach((x, k) => {
       for (const s of [1, -1]) {
         const hub = new Group();
@@ -186,6 +198,14 @@ export class OwnCar {
       time: 0,
     });
     if (this.fit) this.fit.who = who;
+    // (Whoever is followed from inside looks out through the open: lit up, the windows were a fog over it all.)
+    this.panes.visible = !this.view || this.view.back > this.body.size.half;
+    const shape = mirrorsOf(this.model, who.face);
+    this.unhang();
+    if (shape) {
+      this.glasses = new Mesh(painted(shape, new Color(this.colour)), this.plain);
+      this.tilt.add(this.glasses);
+    }
   }
 
   /** Something on its roof, or somebody beside the driver: it leans as the car does. */
@@ -262,10 +282,19 @@ export class OwnCar {
     };
   }
 
+  /** Its mirrors are for whoever looks into them. */
+  private unhang(): void {
+    this.glasses?.removeFromParent();
+    this.glasses?.geometry.dispose();
+    this.glasses = null;
+  }
+
   /** Whoever drove it has got out: its lamps go out. */
   leave(): void {
     this.seat(null);
     this.fit?.off();
+    this.panes.visible = true;
+    this.unhang();
     this.beam.visible = false;
   }
 
@@ -276,8 +305,8 @@ export class OwnCar {
   }
 
   /** How far behind it the view stands, and how high; none: as behind any car. */
-  get view(): { back: number; up: number } | null {
-    return isGarageKind(this.model) ? VEHICLES[this.model].view : null;
+  get view(): { back: number; up: number; side?: number } | null {
+    return isGarageKind(this.model) ? VEHICLES[this.model].view : (VIEWS[this.model] ?? null);
   }
 
   /** How far (x, z) is from its sides (m). */
@@ -299,6 +328,7 @@ export class OwnCar {
   dispose(): void {
     this.group.removeFromParent();
     this.shell.dispose();
+    this.unhang();
     this.beam.geometry.dispose();
     (this.beam.material as ShaderMaterial).dispose();
     for (const m of [this.plain, this.glass]) m.dispose();

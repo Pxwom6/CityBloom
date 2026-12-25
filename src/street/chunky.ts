@@ -21,6 +21,7 @@ export const LAMP = {
   sign: 5,
   inside: 6,
   window: 7,
+  ceiling: 8,
 } as const;
 export type Lamp = (typeof LAMP)[keyof typeof LAMP];
 /** What moves on a vehicle seen as one piece: its wheels, those in front, a wind-up key, a propeller, two oars. */

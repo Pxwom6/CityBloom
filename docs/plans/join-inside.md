@@ -90,3 +90,8 @@ An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own
 | Out again | 279 to 320 | 453 to 456 |
 
 A room is some 20 to 40 more while it is open, and goes back when it closes. The budget is 700.
+
+**The first download** with everything in: 1,608 KB before the menu (1,579 before the zoo and the shared cities' second
+part), 2,252 KB with what is kept for offline play. Some 9 KB of that are the zoo's 24 kit pieces, which stay with the others: the
+worker that makes the city's designs needs all of them at its start, and a second list to fetch would make every city
+wait for it.

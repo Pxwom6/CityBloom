@@ -10,8 +10,13 @@ shared city must have reloaded. The save format stays 35, the builder's lists an
 **Reviewed by a second helper:** roads, undo and shores, streets, weather. **Not, or only in part:** online play, buses and
 trains, war (their reviewers were cut off, with what they had mended merged), the brushes, goals and diaries (their rule
 changes read in the main session), the advisors and what is drawn (cut off half way and finished in the main session).
-**Still to run on 795008dd:** the whole unit suite (going), the browser tests, the cross-browser test, bench and balance
-(three 12-year runs of the streets part swung from 42,000 to 20,000 residents, 63,000 to 52,000 and 33,000 to 47,000).
+**The whole unit suite passes on 795008dd:** 8,033 passed, 1 skipped, none failed.
+**Scores already on a challenge's board stay good:** 54 different runs recorded with `main`'s code (24 of week 50, this
+week's, and 30 of ten weeks from 40 to 55; the balance mayor with random building, undoing, upgrading and moving in
+between) all replay here to the same city and score. The other way, 14 of 16 runs recorded here replay on `main`: the
+two others hold an undo and a redo that `main` refuses wrongly. Only a page left open on the old version would see that.
+**Still to run on 795008dd:** the browser tests, the cross-browser test, bench and balance (three 12-year runs of the
+streets part swung from 42,000 to 20,000 residents, 63,000 to 52,000 and 33,000 to 47,000).
 **Browser tests that fail here on `main` as well**, drawn in software: two double clicks in `fast-hands`. Three others
 failed for the tests' own reasons and are mended: two drew a road through a landfill, which the live game allows.
 **Known and left:** undoing a bulldozed road doesn't bring back garbage trucks that had turned round; garbage trucks back

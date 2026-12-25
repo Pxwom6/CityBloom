@@ -41,9 +41,11 @@ const SHADE = { phone: 45, else: 170 };
 /** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
 const PHOTO = { ahead: 2.9, up: 2.4, side: 2.6, fov: 40 };
 /** And with somebody in the car beside them: more from the front, on their own side, or one would hide the other. */
-const BOTH = { ahead: 3.9, up: 2.5, side: 1.5, fov: 42 };
+const BOTH = { ahead: 3.6, up: 2.5, side: 1.6, fov: 36 };
+/** From behind others: over the front of the train, with them in it too. */
+const BEHIND = { ahead: 5.5, up: 3.1, side: 2.2, fov: 36 };
 /** With somebody beside them they sit back a little and see a little wider, towards them (m, degrees, radians). */
-const BESIDE = { back: 0.15, wider: 8, to: 0.1 };
+const BESIDE = { back: 0.12, wider: 8, to: 0.05 };
 
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
@@ -429,7 +431,7 @@ export class ParkSeat {
     const { track, train, ride } = this;
     this.s = placeAt(track, ride, this.t);
     train.update(this.s, dt, this.clock);
-    this.crew.show(this.sitters, track, this.s, dt, this.clock, this.together.seat);
+    this.crew.show(this.sitters, track, this.s, dt, this.clock, this.together.seat, true);
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
@@ -465,7 +467,7 @@ export class ParkSeat {
     const brave = this.handsUp;
     this.pose(brave);
     this.posing = true;
-    this.crew.show(this.sitters, this.track, this.s, 0, this.clock || 1);
+    this.crew.show(this.sitters, this.track, this.s, 0, this.clock || 1, this.together.seat);
     this.hands.group.visible = false;
     me.group.visible = true;
     const pic = takePicture(game.renderer);
@@ -579,8 +581,9 @@ export class ParkSeat {
   private photographer(cam: PerspectiveCamera): void {
     const { track } = this;
     const { across } = this;
-    const from = across ? BOTH : PHOTO;
-    const at = along(track, this.s + LEAD - rowOf(this.together.seat) * TRAIN.gap);
+    const row = rowOf(this.together.seat);
+    const from = row ? BEHIND : across ? BOTH : PHOTO;
+    const at = along(track, this.s + LEAD - row * TRAIN.gap);
     const p = spotAt(track, at);
     const q = spotAt(track, at + from.ahead);
     EYE.set(...q.at).addScaledVector(UP.set(...q.up), from.up);

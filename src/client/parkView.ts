@@ -30,8 +30,8 @@ export interface ParkView {
   drawn: ParkStats;
   /** Outside its gate: where to stand (the city's metres), the way in, and how far it is through. */
   gateway: { out: { x: number; z: number }; heading: number; through: number } | null;
-  /** By each coaster's station. */
-  stations: { id: number; x: number; z: number }[];
+  /** By each coaster's station, and the way to its rails from there. */
+  stations: { id: number; x: number; z: number; heading: number }[];
   /** The front seat, while the player is in one. */
   seat: {
     phase: string;
@@ -85,8 +85,7 @@ export async function parkView(game: Game): Promise<ParkView> {
     drawn: { ...game.renderer.life.park.stats },
     gateway: f && gatewayOf(f),
     stations: stationsOf(game.world).map((s) => {
-      const { x, z } = beside(s);
-      return { id: s.id, x, z };
+      return { id: s.id, ...beside(s) };
     }),
     seat: seatView(game),
     ride: rideView(game),

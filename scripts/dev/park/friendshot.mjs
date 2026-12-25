@@ -161,6 +161,15 @@ try {
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'on', 'the train to go');
   const { seconds } = await seat(ada);
   await Promise.all(riders.map((p) => press(p, 'seat-hands')));
+  if (map) {
+    // Down in the street, beside the station: the card there, and the train as it comes by.
+    const st = (await park(map)).stations[0];
+    await map.evaluate(({ x, z }) => void window.__game.street.goDown({ x, z }), st);
+    await map.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
+    await map.evaluate(({ x, z, heading }) => window.__game.street.put(x, z, heading), st);
+    await map.waitForTimeout(900);
+    await shot(map, 'street');
+  }
   for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
     await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
     await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore

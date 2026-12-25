@@ -122,10 +122,10 @@ test('two mates in one train: beside each other, over the top together, both in 
     })
     .toBeLessThan(0.25);
 
-  // Hands up: hers on his screen, and down again.
-  await ada.keyboard.down('Space');
+  // Hands up at a press: hers on his screen; and down again at the next.
+  await ada.keyboard.press('Space');
   await expect.poll(async () => (await seat(sam))?.mates[0]?.hands).toBe(true);
-  await ada.keyboard.up('Space');
+  await ada.keyboard.press('Space');
   await expect.poll(async () => (await seat(sam))?.mates[0]?.hands).toBe(false);
 
   // Home, with a photo each.

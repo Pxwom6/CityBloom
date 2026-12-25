@@ -5,20 +5,11 @@ import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { cellsNearPath } from '../sim/systems/districts';
 import { sandyAt } from '../sim/systems/waterLeisure';
-import { nextStroke } from './strokes';
+import { nextStroke, thinned } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
-
-/** The most points a stroke may have as a command (`commandCheck.ts`): a room refuses a longer one. */
-export const STROKE_MOST = 64;
-
-/** A stroke short enough to send: every other point goes when it is full, and the brush covers what is between. */
-export function thinned(path: Vec2[]): Vec2[] {
-  if (path.length <= STROKE_MOST) return path;
-  return path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
-}
 
 /**
  * The beach brush (City Life, feature 4): sand painted along a shore, or taken up again. While it is out,

@@ -5,7 +5,7 @@ import { cleanFollowed } from '../src/client/peopleDiary';
 import { checkCommand } from '../src/sim/commandCheck';
 import { ferryLines } from '../src/sim/systems/ferries';
 import { TICKS_PER_MONTH } from '../src/sim/time';
-import { STROKE_MOST, thinned } from '../src/tools/beachTool';
+import { STROKE_MOST, thinned } from '../src/tools/strokes';
 import type { Game } from '../src/game';
 import { newSim } from './helpers';
 import { placeOnShore, riverTown } from './waterTown';

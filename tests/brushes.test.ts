@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Presses } from '../src/client/presses';
 import type { Game } from '../src/game';
+import { checkCommand } from '../src/sim/commandCheck';
 import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
 import { mapFromGenerator } from '../src/sim/terrain/customMap';
 import { BRUSH_HOLD_MS, ToolManager, type ToolId } from '../src/tools/manager';
+import { STROKE_MOST } from '../src/tools/strokes';
 import type { ToolHint, ToolQuestion } from '../src/tools/tool';
 import { connectPoint, newSim, road } from './helpers';
 
@@ -271,5 +273,29 @@ describe('a press the system takes over', () => {
     const spent = q.seen.sent.length;
     await q.wait(3000);
     expect(q.seen.sent).toHaveLength(spent);
+  });
+});
+
+describe('a finger’s stroke with the terrain tool', () => {
+  it('is short enough for the city to take, however long it was drawn', async () => {
+    const { sim, x, z } = street();
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 50_000_000 });
+    const p = page(sim);
+    p.use('terrain');
+    p.tools.terrain.radius = 32;
+    p.fire('pointerdown', x + 300, z + 500);
+    for (let i = 1; i <= 150; i++) {
+      p.fire('pointermove', x + 300 + (i % 2 ? 60 : 0), z + 500 + i * 2);
+      await p.wait(16);
+    }
+    p.fire('pointerup', x + 300, z + 800);
+    await p.wait(30);
+    // (It said "Invalid brush" and dug nothing.)
+    expect(p.seen.toasts).toEqual([]);
+    expect(p.g.question?.text).toMatch(/^Raise: this stroke costs \$/);
+    p.g.question!.onYes();
+    const cmd = p.seen.sent[0] as Extract<Command, { type: 'terraform' }>;
+    expect(cmd.points.length).toBeLessThanOrEqual(STROKE_MOST);
+    expect(checkCommand(cmd)).not.toHaveProperty('problem');
   });
 });

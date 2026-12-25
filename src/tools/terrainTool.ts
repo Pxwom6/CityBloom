@@ -3,7 +3,7 @@ import { SHORE_HEIGHT } from '../data/world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
-import { nextStroke } from './strokes';
+import { nextStroke, thinned } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 const COLOUR: Record<TerraformMode, string> = {
@@ -166,7 +166,7 @@ export class TerrainTool implements Tool {
     this.game.renderer.ghost.showBrush(p.ground, this.radius, COLOUR[this.mode]);
     if (this.path && this.painting && this.at && this.last) {
       if (Math.hypot(this.at.x - this.last.x, this.at.z - this.last.z) >= this.radius / 4) {
-        this.path.push(this.at);
+        this.path = thinned([...this.path, this.at]);
         this.last = this.at;
       }
       this.showHint(p);

@@ -855,6 +855,140 @@ export const lantern = piece({
   },
 });
 
+/** Twelve o'clock, by mouse. One for every hour, and they are all in bed by one. */
+export const noon = piece({
+  id: 'in_clocktower_noon',
+  name: 'Twelve o’clock, by mouse',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: { r: size('How big', 1.15, 0.8, 1.6, 0.05) },
+  build(o, m) {
+    const y = 0.02;
+    const at = (i: number, r: number): readonly [number, number] => [
+      -sin((i / 12) * TAU) * r,
+      cos((i / 12) * TAU) * r,
+    ];
+    m.part(
+      'ivory',
+      (t) => {
+        const n = 32;
+        for (let i = 0; i < n; i++)
+          facing(
+            t,
+            [
+              v(0, y, 0),
+              ...[i, i + 1].map((k) =>
+                v(cos((k / n) * TAU) * (o.r + 0.22), y, sin((k / n) * TAU) * (o.r + 0.22)),
+              ),
+            ],
+            [0, 1, 0],
+          );
+      },
+      { crease: 0, casts: false },
+    );
+    // A trapdoor for each of them.
+    m.part(
+      'walnut',
+      (t) => {
+        for (let i = 1; i <= 12; i++) {
+          const [x, z] = at(i, o.r);
+          const big = i % 3 ? 0.13 : 0.16;
+          const n = 10;
+          facing(
+            t,
+            Array.from({ length: n }, (_, k) =>
+              v(x + cos((k / n) * TAU) * big, y + 0.012, z + sin((k / n) * TAU) * big),
+            ),
+            [0, 1, 0],
+          );
+        }
+      },
+      { crease: 0, casts: false },
+    );
+    const BONG = 0.62;
+    const HATS = ['tomato', 'marigold', 'sunflower', 'leaf', 'teal', 'blue'];
+    const little = (i: number) => {
+      m.part(
+        i % 2 ? 'mist' : 'crust',
+        (t) => {
+          ball(t, 0, 0.11, 0.01, 0.1, 1.1, 7, 5);
+          ball(t, 0, 0.25, -0.03, 0.085, 0.95, 7, 5);
+          for (const q of [-1, 1]) ball(t, q * 0.08, 0.33, 0, 0.05, 1, 6, 3);
+        },
+        matt,
+      );
+      m.part('ink', (t) => {
+        for (const q of [-1, 1]) ball(t, q * 0.035, 0.265, -0.108, 0.013, 1.2, 4, 3);
+        ball(t, 0, 0.235, -0.118, 0.013, 1, 4, 3);
+      });
+      m.part(HATS[i % 6]!, (t) => lathe(t, [p(0.062, 0.32), p(0, 0.47)], 6), satin);
+    };
+    m.toy(
+      {
+        name: 'twelve o’clock',
+        kind: 'once',
+        secs: 1 + 12 * BONG + 3.6,
+        sound: 'creak',
+        hush: 0.6,
+        then: [
+          ...Array.from({ length: 12 }, (_, i): ['bell', number, number] => ['bell', 0.8 + i * BONG, -5]),
+          ['cheer', 1 + 12 * BONG],
+          ['snore', 1 + 12 * BONG + 2.2, 7],
+        ],
+        says: [
+          'Eleven… TWELVE! Thank you, everybody. Same again tomorrow.',
+          'Four is always late. It throws five off.',
+          'They do it at midnight as well. Nobody claps.',
+          'That’s lunch! …Which twelve is it?',
+        ],
+      },
+      () => {
+        // The hand: it goes round to each of them, once.
+        for (let i = 1; i <= 12; i++) {
+          const [x, z] = at(i, o.r);
+          const up = 0.8 + (i - 1) * BONG;
+          m.appear(
+            [x, y, z],
+            () =>
+              m.move({ k: 'bob', way: [0, 0.1, 0], every: 0.4, phase: (i % 3) / 3 }, () =>
+                m.at({ at: [x, y, z], scale: i % 3 ? 1.15 : 1.4 }, () => little(i)),
+              ),
+            {
+              after: i === 4 ? up + 0.45 : up,
+              lasts: 1 + 12 * BONG + 2.4 - up,
+            },
+          );
+          m.appear(
+            [0, y + 0.02, 0],
+            () => {
+              const l = o.r * 0.72;
+              const [dx, dz] = at(i, 1);
+              m.part(
+                'navy',
+                (t) => {
+                  facing(
+                    t,
+                    [
+                      v(dz * 0.045, y + 0.03, -dx * 0.045),
+                      v(dx * l, y + 0.03, dz * l),
+                      v(-dz * 0.045, y + 0.03, dx * 0.045),
+                    ],
+                    [0, 1, 0],
+                  );
+                },
+                { crease: 0, casts: false },
+              );
+            },
+            { after: up - 0.1, lasts: i === 12 ? 3.4 : BONG, flat: true },
+          );
+        }
+        m.part('gold', (t) => drum(t, 0, 0, y, y + 0.07, 0.09, 14, 0.015), shiny);
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'clocktower',
@@ -898,6 +1032,7 @@ const room: RoomRecipe = {
     { p: 'in_clocktower_bells', at: [3.55, 0, 2.2], deg: -20 },
     { p: 'in_clocktower_key', at: [-2.35, 0, 0.55] },
     { p: 'in_clocktower_bench', at: [-3.7, 0, -1.5], deg: 12 },
+    { p: 'in_clocktower_noon', at: [0.35, 0, -0.75] },
     { p: 'in_clocktower_cuckoo', wall: ['left', -1.75, 2.6] },
     { p: 'in_clocktower_weights', at: [4.35, 0, 0.35], deg: -62, o: { drop: 3.9 } },
     { p: 'in_clocktower_lantern', at: [-4.9, 0, -2.9], o: { drop: 2.2 } },

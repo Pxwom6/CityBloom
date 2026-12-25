@@ -674,6 +674,25 @@ export const chart = piece({
           ],
         },
         () => {
+          // It is looking at you.
+          m.appear([0, 0.62, -0.05], () => {
+            m.part(
+              'snow',
+              (t) => {
+                for (const q of [-1, 1]) ball(t, q * 0.17, 0.72, -0.08, 0.16, 1, 11, 7);
+              },
+              { gloss: 1 },
+            );
+            m.move({ k: 'bob', way: [0.13, 0, 0], every: 0.9 }, () =>
+              m.part(
+                'ink',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, q * 0.17 - 0.065, 0.71, -0.2, 0.065, 1, 8, 5);
+                },
+                { gloss: 1 },
+              ),
+            );
+          });
           const rows: [number, number, number][] = [
             [1, 0.17, 0.38],
             [2, 0.1, 0.1],

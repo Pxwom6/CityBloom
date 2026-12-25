@@ -513,72 +513,108 @@ export const skeleton = piece({
         {
           name: 'big bones',
           kind: 'once',
-          secs: 2,
-          sound: 'type',
+          secs: 6.4,
+          sound: 'steam',
+          note: 5,
+          then: [
+            ['parp', 1.1, 9],
+            ['crash', 1.35],
+            ['type', 1.7],
+            ['clunk', 3.9, -3],
+            ['clunk', 4.15],
+            ['clunk', 4.4, 2],
+            ['clunk', 4.65, 4],
+            ['clunk', 4.9, 5],
+            ['chime', 5.5],
+          ],
           says: [
-            'Rattle rattle. All there. Well…',
+            'Aah… aaah… AAAH— …Bless you.',
+            'All there? Well…',
             'We had one bone left over and one missing. It’s not the same bone.',
             'The teapot’s temporary.',
-            'Don’t sneeze.',
+            'We TOLD everybody not to bring flowers.',
           ],
         },
         () => {
           const spine = bend([1.5, 1.95, 0], [0.2, 2.05, 0], [-1.65, 0.75, 0], 13);
-          m.part(
-            'cream2',
-            (t) => {
-              spine.forEach((q, i) => {
-                ball(t, q[0], q[1], q[2], 0.105 - Math.abs(i - 4) * 0.006, 0.9, 8, 5);
-                if (i > 0 && i < 11) lathe(t, [p(0.04, q[1] + 0.06), p(0, q[1] + 0.2)], 5, q[0], 0);
-              });
-              pipe(t, spine, 0.045, 5);
-            },
-            bone,
+          // The sneeze: down it all comes on the stand, and up it goes again a bone at a time.
+          const falls = (i: number, way: V3, make: () => void) =>
+            m.cue({ after: 1.15 + 0.03 * i, lasts: 2.5 + 0.22 * (i % 6) }, () =>
+              m.move({ k: 'open', way, time: 0.18 }, make),
+            );
+          m.far(() => {
+            for (let i = 0; i < 9; i++)
+              m.passes(
+                [1.1 + 0.2 * (i % 3), 0.2 * sin(i * 2) - 0.1, 0.5 * cos(i * 1.7)],
+                () =>
+                  m.part('snow', (t) => ball(t, 2.35, 2.1, 0, 0.07 + 0.03 * (i % 3), 1, 6, 4), {
+                    casts: false,
+                  }),
+                { after: 1.1 + i * 0.02, lasts: 0.55 },
+              );
+          });
+          falls(0, [0, -0.42, 0], () =>
+            m.part(
+              'cream2',
+              (t) => {
+                spine.forEach((q, i) => {
+                  ball(t, q[0], q[1], q[2], 0.105 - Math.abs(i - 4) * 0.006, 0.9, 8, 5);
+                  if (i > 0 && i < 11) lathe(t, [p(0.04, q[1] + 0.06), p(0, q[1] + 0.2)], 5, q[0], 0);
+                });
+                pipe(t, spine, 0.045, 5);
+              },
+              bone,
+            ),
           );
           // Ribs, which chatter.
           for (let i = 0; i < 5; i++) {
             const q = spine[3 + i]!;
-            m.move(
-              { k: 'swing', axis: [0, 0, 1], at: [q[0], q[1], 0], by: 0.09, every: 0.4, phase: i / 5 },
-              () =>
+            falls(i + 1, [0.12 * (i - 2), 0.98 - q[1], (i % 2 ? 1 : -1) * 0.16], () =>
+              m.move(
+                { k: 'swing', axis: [0, 0, 1], at: [q[0], q[1], 0], by: 0.09, every: 0.4, phase: i / 5 },
+                () =>
+                  m.part(
+                    'cream2',
+                    (t) => {
+                      const r = 0.36 - Math.abs(i - 2) * 0.05;
+                      for (const s of SIDES)
+                        pipe(
+                          t,
+                          bend(
+                            [q[0], q[1] - 0.03, s * 0.06],
+                            [q[0] + 0.05, q[1] - 0.18, s * r * 1.9],
+                            [q[0] + 0.08, q[1] - 0.72 + Math.abs(i - 2) * 0.06, s * 0.09],
+                            6,
+                          ),
+                          0.032,
+                          5,
+                        );
+                    },
+                    bone,
+                  ),
+              ),
+            );
+          }
+          // Three legs. The fourth is by the door.
+          for (const [i, x, y, z] of [
+            [3, 0.95, 1.85, -0.26],
+            [4, 0.95, 1.85, 0.26],
+            [5, -0.55, 1.55, 0.28],
+          ] as const)
+            falls(i, [0, -0.02, z * 1.6], () =>
+              m.move({ k: 'swing', axis: [1, 0, 0], at: [x, 0.35, z], by: 0.05, every: 0.21 }, () =>
                 m.part(
                   'cream2',
                   (t) => {
-                    const r = 0.36 - Math.abs(i - 2) * 0.05;
-                    for (const s of SIDES)
-                      pipe(
-                        t,
-                        bend(
-                          [q[0], q[1] - 0.03, s * 0.06],
-                          [q[0] + 0.05, q[1] - 0.18, s * r * 1.9],
-                          [q[0] + 0.08, q[1] - 0.72 + Math.abs(i - 2) * 0.06, s * 0.09],
-                          6,
-                        ),
-                        0.032,
-                        5,
-                      );
+                    pipe(t, [v(x, y - 0.05, z * 0.7), v(x + 0.12, 1.08, z)], [0.09, 0.06], 7);
+                    ball(t, x + 0.12, 1.05, z, 0.09, 1, 8, 5);
+                    pipe(t, [v(x + 0.12, 1.05, z), v(x, 0.42, z)], [0.055, 0.065], 7);
+                    egg(t, x + 0.07, 0.33, z, 0.2, 0.075, 0.12, 9, 5);
                   },
                   bone,
                 ),
+              ),
             );
-          }
-          m.part(
-            'cream2',
-            (t) => {
-              // Three legs. The fourth is by the door.
-              for (const [x, y, z] of [
-                [0.95, 1.85, -0.26],
-                [0.95, 1.85, 0.26],
-                [-0.55, 1.55, 0.28],
-              ] as const) {
-                pipe(t, [v(x, y - 0.05, z * 0.7), v(x + 0.12, 1.08, z)], [0.09, 0.06], 7);
-                ball(t, x + 0.12, 1.05, z, 0.09, 1, 8, 5);
-                pipe(t, [v(x + 0.12, 1.05, z), v(x, 0.42, z)], [0.055, 0.065], 7);
-                egg(t, x + 0.07, 0.33, z, 0.2, 0.075, 0.12, 9, 5);
-              }
-            },
-            bone,
-          );
           // The fourth, for now.
           m.part(
             'walnut',
@@ -600,39 +636,45 @@ export const skeleton = piece({
             );
           });
           // The head, with a jaw that has opinions.
-          m.at({ at: [1.55, 1.98, 0], deg: 90 + 180, scale: 1.05 }, () => {
-            m.part(
-              'cream2',
-              (t) => {
-                egg(t, 0, 0.14, -0.05, 0.27, 0.25, 0.3, 13, 8);
-                egg(t, 0, 0.07, -0.42, 0.2, 0.14, 0.3, 12, 7);
-              },
-              bone,
-            );
-            m.part(
-              'ink',
-              (t) => {
-                for (const s of SIDES) {
-                  egg(t, s * 0.2, 0.19, -0.2, 0.07, 0.085, 0.07, 9, 5);
-                  egg(t, s * 0.07, 0.17, -0.66, 0.03, 0.025, 0.03, 6, 4);
-                }
-              },
-              flat,
-            );
-            m.part(
-              'paper',
-              (t) => {
-                for (let i = 0; i < 5; i++)
-                  for (const s of SIDES)
-                    lathe(t, [p(0, -0.14), p(0.032, -0.03)], 5, s * 0.14, -0.24 - i * 0.09);
-                for (const s of SIDES) ball(t, s * 0.225, 0.21, -0.25, 0.024, 1, 6, 4);
-              },
-              shiny,
-            );
-            m.move({ k: 'swing', axis: [1, 0, 0], at: [0, -0.08, 0.05], by: 0.16, every: 0.4 }, () =>
-              m.part('cream2', (t) => egg(t, 0, -0.2, -0.32, 0.17, 0.06, 0.35, 11, 5), bone),
-            );
-          });
+          falls(5, [0.05, -1.52, -0.05], () =>
+            m.cue({ after: 0.15, lasts: 0.98 }, () =>
+              m.move({ k: 'open', way: [-0.18, 0.2, 0], time: 0.8 }, () =>
+                m.at({ at: [1.55, 1.98, 0], deg: 90 + 180, scale: 1.05 }, () => {
+                  m.part(
+                    'cream2',
+                    (t) => {
+                      egg(t, 0, 0.14, -0.05, 0.27, 0.25, 0.3, 13, 8);
+                      egg(t, 0, 0.07, -0.42, 0.2, 0.14, 0.3, 12, 7);
+                    },
+                    bone,
+                  );
+                  m.part(
+                    'ink',
+                    (t) => {
+                      for (const s of SIDES) {
+                        egg(t, s * 0.2, 0.19, -0.2, 0.07, 0.085, 0.07, 9, 5);
+                        egg(t, s * 0.07, 0.17, -0.66, 0.03, 0.025, 0.03, 6, 4);
+                      }
+                    },
+                    flat,
+                  );
+                  m.part(
+                    'paper',
+                    (t) => {
+                      for (let i = 0; i < 5; i++)
+                        for (const s of SIDES)
+                          lathe(t, [p(0, -0.14), p(0.032, -0.03)], 5, s * 0.14, -0.24 - i * 0.09);
+                      for (const s of SIDES) ball(t, s * 0.225, 0.21, -0.25, 0.024, 1, 6, 4);
+                    },
+                    shiny,
+                  );
+                  m.move({ k: 'swing', axis: [1, 0, 0], at: [0, -0.08, 0.05], by: 0.16, every: 0.4 }, () =>
+                    m.part('cream2', (t) => egg(t, 0, -0.2, -0.32, 0.17, 0.06, 0.35, 11, 5), bone),
+                  );
+                }),
+              ),
+            ),
+          );
         },
       );
     });

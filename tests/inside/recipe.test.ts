@@ -2,57 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { reach } from '../../src/inside/ground';
-import { gather } from '../../src/inside/gather';
-import { FURNITURE } from '../../src/inside/pieces';
-import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
 import { cutRound } from '../../src/inside/shell';
 import { openSite } from '../../src/inside/site';
+import { dice, leastAndMost, NASTY, plain, SHARED, site, ZONES } from './strangers';
 
 /** A room is told in plain data, and one day by somebody else: whatever it says, it opens on a room or on none. */
-
-const rooms = gather(
-  import.meta.glob<Record<string, unknown>>('../../src/models/recipes/inside/*/*.ts', { eager: true }),
-);
-const site = (design = 'R001') =>
-  pretend({ design, seed: 2, when: { hour: 14, season: 'spring', weather: 'clear' } });
-const plain = (o: object) => ({
-  v: 1,
-  id: 'test-room',
-  name: 'A room',
-  w: 6,
-  d: 5,
-  h: 3,
-  openings: [{ kind: 'door', wall: 'front' }],
-  pieces: [],
-  ...o,
-});
-
-const NASTY: unknown[] = [
-  null,
-  undefined,
-  NaN,
-  Infinity,
-  -1e308,
-  1e9,
-  -7,
-  0.0001,
-  '',
-  'x'.repeat(5000),
-  '__proto__',
-  '<b>hello</b>',
-  [],
-  [NaN, 'a', {}],
-  [1e9, 1e9, 1e9],
-  {},
-  { length: 1e9 },
-  true,
-];
-/** The same dice every run. */
-function dice(seed: number): () => number {
-  let s = seed;
-  return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) >>> 8) / (0x7fffffff >>> 8);
-}
 
 describe('a wall with openings in it', () => {
   const put = (holes: Parameters<typeof cutRound>[0], y0: number, y1: number) => {
@@ -128,59 +83,25 @@ describe('a room told by somebody else', () => {
     ]);
   });
 
-  it('opens whatever has been put in the place of any part of it', () => {
-    const roll = dice(4711);
-    const any = <T>(of: readonly T[]): T => of[Math.min(of.length - 1, Math.floor(roll() * of.length))]!;
-    let opened = 0;
-    for (const [id, own] of rooms)
-      for (let n = 0; n < 12; n++) {
-        const told = JSON.parse(JSON.stringify(own)) as Record<string, unknown>;
-        // Three things of it changed for something they shouldn't be, wherever they lie.
-        for (let k = 0; k < 3; k++) {
-          let at = told;
-          for (;;) {
-            const keys = Object.keys(at).filter((x) => at !== told || !['v', 'id', 'w', 'd'].includes(x));
-            if (!keys.length) break;
-            const key = any(keys);
-            const next = at[key];
-            if (next && typeof next === 'object' && roll() < 0.8) at = next as Record<string, unknown>;
-            else {
-              // (A copy of its own: put twice into one room it could come to be inside itself.)
-              at[key] = structuredClone(any(NASTY));
-              break;
-            }
-          }
-        }
-        const { room } = readRoom(told);
-        if (!room) continue;
-        opened++;
-        const { built, ground } = openSite(site(id), told);
-        for (const p of built.parts)
-          expect(
-            p.t.every((v) => Number.isFinite(v) && Math.abs(v) < 60),
-            `${id}, ${n}: ${JSON.stringify(told.pieces).slice(0, 200)}`,
-          ).toBe(true);
-        expect(built.tris).toBeLessThan(400_000);
-        expect(Number.isFinite(ground.start.x + ground.start.z)).toBe(true);
-      }
-    expect(opened).toBeGreaterThan(rooms.size * 6);
-    // (Some two thousand rooms are built: minutes, on a machine with other things to do.)
-  }, 900_000);
-
-  it('every piece can be set to the least and the most of everything it has', () => {
-    for (const [id, piece] of FURNITURE)
-      for (const end of ['min', 'max'] as const) {
-        const o: Record<string, unknown> = {};
-        for (const [k, p] of Object.entries(piece.params))
-          if (end in p) o[k] = (p as unknown as Record<string, unknown>)[end];
-        const told = plain({ w: 12, d: 10, pieces: [{ p: id, at: [0, 0, 2], o }] });
-        const { built } = openSite(site(), told);
-        const mine = built.parts.filter((p) => p.of === 0);
-        expect(mine.length, `${id} at its ${end}`).toBeGreaterThan(0);
-        for (const p of mine) expect(p.t.every(Number.isFinite), `${id} at its ${end}`).toBe(true);
-      }
+  it('and every zone’s own rooms are tried, each zone in a file of its own', () => {
+    const folders = readdirSync(join(import.meta.dirname, '../../src/models/recipes/inside'), {
+      withFileTypes: true,
+    });
+    expect(
+      folders
+        .filter((f) => f.isDirectory())
+        .map((f) => f.name)
+        .sort(),
+    ).toEqual([...ZONES].sort());
+    for (const zone of ZONES) {
+      const file = readFileSync(join(import.meta.dirname, `strangers-${zone}.test.ts`), 'utf8');
+      expect(file, zone).toContain(`strangers(\n  '${zone}',`);
+      expect(file, zone).toContain(`recipes/inside/${zone}/*.ts`);
+    }
   });
 });
+
+leastAndMost('that every zone shares', SHARED);
 
 describe('an upstairs', () => {
   it.each(['stairs left', 'stairs right'])('is walked up to by its %s', (up) => {

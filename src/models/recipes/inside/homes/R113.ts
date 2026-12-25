@@ -2,6 +2,7 @@ import type { RoomRecipe } from '../../../../inside/recipe';
 import type { RoomMaker } from '../../../../inside/maker';
 import { piece, size, skin } from '../../../../inside/furniture';
 import {
+  outward,
   ball,
   bend,
   box,
@@ -252,7 +253,10 @@ export const rodAndLine = piece({
             (t) => {
               const q: Tris = [];
               drum(q, 0, 0, -0.05, 0.05, 0.08, 10, 0.01);
-              for (let i = 0; i < q.length; i += 3) t.push(q[i + 1]! + 0.42, q[i]! + 0.52, q[i + 2]! - 0.04);
+              outward(t, (r) => {
+                for (let i = 0; i < q.length; i += 3)
+                  r.push(q[i + 1]! + 0.42, q[i]! + 0.52, q[i + 2]! - 0.04);
+              });
             },
             shiny,
           );
@@ -567,6 +571,189 @@ export const troll = piece({
   },
 });
 
+/** The foghorn. Everybody has been asked not to. In comes the weather, and then whoever was waiting for it. */
+export const fog = piece({
+  id: 'in_r113_fog',
+  name: 'Foghorn, and the fog',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    skin: skin('tomato'),
+    w: size('The room’s width', 9.4, 4, 14, 0.1),
+    d: size('Its depth', 5.2, 3, 10, 0.1),
+    x: size('The room’s middle from it', 0, -6, 6, 0.05),
+    z: size('And its depth from it', 0, -6, 6, 0.05),
+    turn: size('Which way it points', 0, -180, 180, 1),
+  },
+  build(o, m) {
+    m.part(
+      'steel',
+      (t) => {
+        drum(t, 0, 0, 0, 0.09, 0.3, 14, 0.03);
+        drum(t, 0, 0, 0.09, 0.78, 0.07, 9);
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'foghorn',
+        kind: 'once',
+        secs: 12,
+        sound: 'horn',
+        hush: 0.45,
+        then: [
+          ['horn', 1.3, -5],
+          ['toot', 4.6, -7],
+          ['bell', 6.2, -3],
+          ['toot', 7.6, -7],
+          ['quack', 8.6],
+        ],
+        says: [
+          'Mooooooop. …Who did that?',
+          'That’s the four o’clock ferry. She’s early. She’s in the kitchen.',
+          'Can’t see my feet. Can’t see YOUR feet.',
+          'It rolls in every afternoon. Mind the ship.',
+        ],
+      },
+      () => {
+        m.at({ deg: o.turn }, () =>
+          m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.85, 0], by: 0.09, every: 0.16 }, () => {
+            m.part(
+              o.skin,
+              (t) => {
+                pipe(
+                  t,
+                  [v(0, 0.9, 0.3), v(0, 0.92, 0.05), v(0, 0.97, -0.2), v(0, 1.05, -0.44)],
+                  [0.07, 0.09, 0.14, 0.3],
+                  14,
+                );
+                ball(t, 0, 0.9, 0.32, 0.12, 1, 10, 6);
+              },
+              shiny,
+            );
+            m.part('ink', (t) => pipe(t, [v(0, 1.045, -0.43), v(0, 1.055, -0.45)], 0.24, 14), matt);
+          }),
+        );
+        m.far(() => {
+          const [W, D] = [o.w / 2, o.d / 2];
+          // Down here it is all wool. It comes in from one side, and goes out by the way it came.
+          let n = 0;
+          for (let i = 0; i < 7; i++)
+            for (let k = 0; k < 4; k++) {
+              const x = o.x + W - 0.5 - (i + 0.5 * (k % 2)) * ((2 * W - 1) / 6.5);
+              const z = o.z - D + 0.5 + k * ((2 * D - 1) / 3);
+              const r = 0.62 + 0.16 * ((i * 3 + k * 5) % 4);
+              m.cue({ after: 0.7 + i * 0.22 + (k % 2) * 0.1, lasts: 10.2 - (n % 5) * 0.12 }, () =>
+                m.move({ k: 'show', at: [x, 0, z] }, () =>
+                  m.move(
+                    {
+                      k: 'bob',
+                      way: [0.3 - 0.2 * (k % 3), 0.05, 0.16],
+                      every: 4 + ((i + k) % 3),
+                      phase: n * 0.17,
+                    },
+                    () =>
+                      m.part(
+                        (i + k) % 3 ? 'snow' : 'frost',
+                        (t) => {
+                          ball(t, x, 0.1, z, r, 0.5, 9, 5);
+                          ball(t, x + r * 0.7, 0.05, z + 0.2, r * 0.6, 0.55, 8, 4);
+                        },
+                        { gloss: 0, glow: 0.12, casts: false },
+                      ),
+                  ),
+                ),
+              );
+              n++;
+            }
+          // And out of it, with her lights on: the ferry.
+          m.passes(
+            [-2 * W + 2, 0, 0],
+            () =>
+              m.move({ k: 'bob', way: [0, 0.07, 0], every: 1.7 }, () =>
+                m.at({ at: [o.x + W - 1, 0.28, o.z + 0.45], deg: 90, scale: 1.1 }, () => ferry(m)),
+              ),
+            { after: 4.2, lasts: 6.6 },
+          );
+        });
+      },
+    );
+    m.solidRound(0, 0, 0.32, 1);
+  },
+});
+/** A small stout ferry, her bow at −z, her waterline at 0. */
+function ferry(m: RoomMaker): void {
+  const deck = (y: number, k: number): V3[] =>
+    (
+      [
+        [0, -0.95],
+        [0.26, -0.6],
+        [0.34, -0.1],
+        [0.34, 0.6],
+        [0.24, 0.78],
+        [-0.24, 0.78],
+        [-0.34, 0.6],
+        [-0.34, -0.1],
+        [-0.26, -0.6],
+      ] as const
+    ).map(([x, z]) => v(x * k, y + (z < -0.5 ? (k - 0.75) * 0.3 : 0), z * (0.85 + k * 0.15)));
+  const [low, high] = [deck(-0.12, 0.78), deck(0.32, 1)];
+  m.part(
+    'tomato',
+    (t) => {
+      for (let i = 0; i < low.length; i++) {
+        const j = (i + 1) % low.length;
+        facing(
+          t,
+          [low[i]!, low[j]!, high[j]!, high[i]!],
+          [low[i]![0] + low[j]![0], 0, low[i]![2] + low[j]![2] - 0.1],
+        );
+      }
+    },
+    shiny,
+  );
+  m.part(
+    'cream2',
+    (t) => {
+      facing(
+        t,
+        high.map((q) => v(q[0], 0.31, q[2])),
+        [0, 1, 0],
+      );
+      soft(t, -0.22, 0.22, 0.31, 0.62, -0.32, 0.52, 0.03);
+      soft(t, -0.16, 0.16, 0.62, 0.84, -0.26, 0.1, 0.03);
+    },
+    satin,
+  );
+  m.part(
+    'bulb',
+    (t) => {
+      for (const z of [-0.12, 0.12, 0.36])
+        for (const s of [-1, 1]) box(t, s * 0.222 - 0.004, s * 0.222 + 0.004, 0.4, 0.54, z - 0.07, z + 0.07);
+      box(t, -0.11, 0.11, 0.68, 0.79, -0.268, -0.26);
+    },
+    lit,
+  );
+  m.part('navy', (t) => drum(t, 0, 0.3, 0.6, 1.02, 0.1, 12, 0.02), shiny);
+  m.part('snow', (t) => drum(t, 0, 0.3, 0.78, 0.88, 0.104, 12), shiny);
+  for (const i of [0, 1, 2])
+    m.move({ k: 'flicker', at: [0, 1.05, 0.3], by: 0.1, rate: 0.7, rise: 0.6 }, () =>
+      m.part('mist', (t) => ball(t, 0.04 * i, 1.08 + i * 0.02, 0.3, 0.1, 0.9, 7, 4), { casts: false }),
+    );
+  // At the front, in a hat much too big: a duck. Of course it is.
+  m.part('sunflower', (t) => {
+    ball(t, 0, 0.42, -0.62, 0.12, 0.85, 9, 5);
+    ball(t, 0, 0.58, -0.66, 0.085, 1, 9, 5);
+  });
+  m.part('marigold', (t) => ball(t, 0, 0.565, -0.755, 0.04, 0.45, 7, 3));
+  m.part('ink', (t) => {
+    for (const s of [-1, 1]) ball(t, s * 0.04, 0.6, -0.735, 0.013, 1.2, 5, 3);
+  });
+  m.part('navy', (t) => lathe(t, [p(0, 0.64), p(0.1, 0.64), p(0.11, 0.7), p(0, 0.72)], 11, 0, -0.65), satin);
+  m.lamp([0, 0.75, -1.2], 'bulb', 1.8, 3.6);
+}
+
 /** The city's idea of a standard lamp. */
 export const lampPost = piece({
   id: 'in_r113_lamp',
@@ -652,6 +839,7 @@ const room: RoomRecipe = {
     { p: 'in_r113_cables', wall: ['back', 0], o: { w: 7.2, h: 3.2 } },
     { p: 'in_r113_strip', at: [0, 0, 0.75], o: { l: 9.9, w: 1.7 } },
     { p: 'in_r113_rod', at: [-0.55, 0, 2.05], deg: 0 },
+    { p: 'in_r113_fog', at: [0.5, 0, -2.1], o: { w: 8.7, d: 4.3, x: -0.5, z: 2.1, turn: 168 } },
     { p: 'in_r113_troll', at: [2.05, 0, 2.05], deg: -8 },
     { p: 'in_sofa', at: [-2.35, 0, 2.35], o: { w: 1.8, skin: 'sunflower', pillow: 'tomato' } },
     { p: 'in_r113_lamp', at: [-4.4, 0, 2.3], o: { h: 2 } },

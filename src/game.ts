@@ -1293,7 +1293,7 @@ export class Game {
 
   /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
   insideOn: RoomOpening | null = null;
-  insideProbe: (() => RoomState) | null = null;
+  insideProbe: ((finger?: readonly [number, number][]) => RoomState) | null = null;
   /** The open room's own way of ending: into the street it was come in from. */
   insideLeave: (() => Promise<void>) | null = null;
 

@@ -617,11 +617,108 @@ export const angler = piece({
       {
         name: 'fishing rod',
         kind: 'once',
-        secs: 1.8,
+        secs: 9.4,
         sound: 'splash',
-        says: ['A bite! …It’s a boot. It’s his other boot.', 'Quiet spot, this. Apart from the wheel.'],
+        then: [
+          ['whirr', 0.4],
+          ['splash', 1.9, 3],
+          ['whirr', 2.5, 3],
+          ['ring', 3.0],
+          ['splash', 4.0, 3],
+          ['whirr', 4.6, -4],
+          ['bubbles', 4.9],
+          ['splash', 5.4, -5],
+          ['toot', 6.6],
+          ['splash', 8.7, -3],
+        ],
+        says: [
+          '“Caught anything?” said the fish.',
+          'A boot. A telephone. And… oh. Good morning.',
+          'It’s for you. It’s the river.',
+          'He threw it back. The fish threw him back as well.',
+        ],
       },
       () => {
+        // What is on the hook: his other boot, somebody's telephone, and somebody with a rod of his own.
+        const lands = (after: number, lasts: number, up: number, make: () => void) =>
+          m.cue({ after, lasts }, () =>
+            m.move({ k: 'show', at: [-r * 0.1, 0, 0], flat: true }, () =>
+              m.move({ k: 'open', way: [0, up, 0], time: 0.5 }, () =>
+                m.at({ at: [-r * 0.1, 0.02 - up, 0] }, make),
+              ),
+            ),
+          );
+        m.far(() => {
+          lands(0.5, 1.5, 0.75, () => {
+            m.part(
+              'leaf',
+              (t) => {
+                pipe(t, [v(0, 0.98, 0.02), v(0, 0.84, 0.02), v(0, 0.76, 0)], [0.1, 0.095, 0.1], 10);
+                egg(t, 0, 0.75, -0.11, 0.1, 0.075, 0.19, 11, 6);
+              },
+              shiny,
+            );
+            m.part('ink', (t) => bx(t, 0, 0.66, -0.07, 0.19, 0.035, 0.38, 0.012));
+          });
+          lands(2.6, 1.5, 0.75, () => {
+            m.part(
+              'tomato',
+              (t) => {
+                lathe(t, [p(0.17, 0.72), p(0.16, 0.77), p(0.09, 0.9), p(0, 0.92)], 12);
+                pipe(
+                  t,
+                  bend([-0.19, 0.9, 0], [0, 1.04, 0], [0.19, 0.9, 0], 6),
+                  [0.06, 0.035, 0.03, 0.03, 0.03, 0.035, 0.06],
+                  7,
+                );
+              },
+              shiny,
+            );
+            m.part('snow', (t) => egg(t, 0, 0.82, -0.11, 0.07, 0.07, 0.03, 12, 5), shiny);
+          });
+          lands(4.8, 4.0, 1.15, () => {
+            m.at({ at: [0, 0.75, 0], deg: 8 }, () => {
+              m.part(
+                'salmon',
+                (t) => {
+                  egg(t, 0, 0, 0, 0.3, 0.52, 0.25, 16, 10);
+                  for (const q of [-1, 1]) egg(t, q * 0.32, -0.06, -0.06, 0.14, 0.07, 0.05, 9, 5);
+                },
+                { gloss: 0.9 },
+              );
+              m.part('cream', (t) => egg(t, 0, -0.12, -0.1, 0.2, 0.36, 0.18, 12, 7), { gloss: 0.6 });
+              eyes(m, 0.2, -0.2, 0.13, 0.075);
+              m.part(
+                'poppy',
+                (t) => pipe(t, bend([-0.08, 0.04, -0.25], [0, 0.0, -0.28], [0.08, 0.04, -0.25], 5), 0.022, 6),
+                shiny,
+              );
+              m.at({ at: [0, 0.47, 0], tip: -8 }, () => hat(m, 0, 0, 0, 0.75, 'butter', 'blue'));
+              // His own. He's been at it all morning, on the other side.
+              m.part(
+                'oak',
+                (t) =>
+                  pipe(
+                    t,
+                    [v(-0.42, -0.1, -0.12), v(-0.62, 0.5, -0.2), v(-0.95, 0.78, -0.28)],
+                    [0.024, 0.018, 0.01],
+                    6,
+                  ),
+                half,
+              );
+              m.part('ink', (t) => rod(t, v(-0.95, 0.78, -0.28), v(-0.95, -0.35, -0.28), 0.006, 3), {
+                casts: false,
+              });
+            });
+          });
+          for (const [i, at] of [0.5, 2.0, 2.6, 4.1, 4.8, 4.95, 8.7].entries())
+            for (let k = 0; k < 5; k++)
+              m.passes(
+                [cos(k * 1.257 + i) * r * 0.9, 0, sin(k * 1.257 + i) * r * 0.9],
+                () => m.part('pool', (t) => ball(t, -r * 0.1, 0.03, 0, 0.06, 1, 6, 4), shiny),
+                { after: at, lasts: 0.5, up: 0.45 },
+              );
+        });
         m.part(
           'oak',
           (t) =>

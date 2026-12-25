@@ -484,9 +484,19 @@ export const clockBack = piece({
       {
         name: 'gable clock',
         kind: 'once',
-        secs: 2.6,
+        secs: 9.6,
         sound: 'gong',
+        then: [
+          ...[0, 4, 7, 5, 4, 2, 4, 0].map((n, i): ['musicbox', number, number] => [
+            'musicbox',
+            0.7 + i * 0.55,
+            n,
+          ]),
+          ['quack', 6.4],
+          ['gong', 8.6, -4],
+        ],
         says: [
+          'Here they come. The King. The Queen. And… oh, he’s late again.',
           'Bong. It’s backwards o’clock.',
           'To the street it’s right. In here you do it in a mirror.',
           'That’s half past. Or half to.',
@@ -522,6 +532,121 @@ export const clockBack = piece({
             ),
           flat,
         );
+        // The little stage under it, a door at each end; and at the hour, the procession.
+        const [y0, w, tall] = [-r - 0.84, 0.64, 0.66];
+        m.part(
+          'oak',
+          (t) => {
+            soft(t, -w - 0.2, w + 0.2, y0 - 0.07, y0, -0.46, 0, 0.015);
+            for (const s of [-1, 1])
+              soft(t, s * w - 0.19, s * w + 0.19, y0, y0 + tall + 0.06, -0.16, 0, 0.015);
+            soft(t, -w - 0.24, w + 0.24, y0 + tall + 0.06, y0 + tall + 0.12, -0.22, 0, 0.015);
+          },
+          satin,
+        );
+        m.part(
+          'brass',
+          (t) => {
+            pipe(t, [v(-w - 0.12, y0 + 0.1, -0.44), v(w + 0.12, y0 + 0.1, -0.44)], 0.012, 4);
+            for (let i = 0; i < 8; i++) {
+              const x = -w - 0.12 + (i * (2 * w + 0.24)) / 7;
+              rod(t, v(x, y0, -0.44), v(x, y0 + 0.1, -0.44), 0.01, 4);
+            }
+          },
+          shiny,
+        );
+        m.part(
+          'ink',
+          (t) => {
+            for (const s of [-1, 1])
+              box(t, s * w - 0.15, s * w + 0.15, y0 + 0.01, y0 + tall, -0.166, -0.16, ['z+']);
+          },
+          flat,
+        );
+        m.cue({ after: 0.2, lasts: 8 }, () => {
+          for (const s of [-1, 1])
+            m.move({ k: 'open', axis: [0, 1, 0], at: [s * (w + 0.15), 0, -0.17], by: -s * 1.9 }, () =>
+              m.part(
+                'tomato',
+                (t) => box(t, s * w - 0.15, s * w + 0.15, y0 + 0.01, y0 + tall, -0.182, -0.168),
+                satin,
+              ),
+            );
+        });
+        const crown = (y: number, c: string) =>
+          m.part(
+            c,
+            (t) => {
+              lathe(t, [p(0.052, y), p(0.06, y + 0.045), p(0.045, y + 0.01), p(0.04, y)], 8);
+              around(5, (_, a, b) => ball(t, a * 0.055, y + 0.055, b * 0.055, 0.011, 1, 5, 3));
+            },
+            shiny,
+          );
+        const doll = (gown: string, skinTone: string, wide: number, top: () => void) => {
+          m.part(
+            gown,
+            (t) =>
+              lathe(t, [p(0, 0), p(0.09 * wide, 0), p(0.08 * wide, 0.05), p(0.045, 0.2), p(0, 0.21)], 10),
+            satin,
+          );
+          m.part(skinTone, (t) => {
+            ball(t, 0, 0.255, 0, 0.06, 1, 10, 6);
+            for (const s of [-1, 1]) ball(t, s * 0.075, 0.14, -0.03, 0.02, 1, 6, 3);
+          });
+          m.part('ink', (t) => {
+            for (const s of [-1, 1]) ball(t, s * 0.024, 0.262, -0.056, 0.008, 1.3, 5, 3);
+          });
+          top();
+        };
+        const march: [number, number, () => void][] = [
+          [
+            0.8,
+            3.6,
+            () =>
+              doll('plum', 'peach', 1.1, () => {
+                m.part('snow', (t) => ball(t, 0, 0.215, -0.045, 0.035, 0.8, 7, 4));
+                crown(0.3, 'gold');
+              }),
+          ],
+          [2.2, 3.6, () => doll('rose', 'cocoa', 1.35, () => crown(0.3, 'gold'))],
+          [
+            3.6,
+            3.6,
+            () => {
+              m.part('sunflower', (t) => {
+                ball(t, 0, 0.09, 0, 0.09, 0.85, 10, 6);
+                ball(t, 0, 0.2, -0.03, 0.06, 1, 9, 5);
+                lathe(t, [p(0, 0.1), p(0.035, 0.12), p(0, 0.2)], 5, 0, 0.09);
+              });
+              m.part('marigold', (t) => ball(t, 0, 0.19, -0.095, 0.026, 0.5, 6, 3));
+              m.part('ink', (t) => {
+                for (const s of [-1, 1]) ball(t, s * 0.03, 0.215, -0.08, 0.009, 1.2, 5, 3);
+              });
+              crown(0.25, 'gold');
+            },
+          ],
+          // Late, and straight out of the bath.
+          [
+            6.4,
+            1.7,
+            () =>
+              doll('icing', 'peach', 0.95, () => {
+                m.part('snow', (t) => {
+                  lathe(t, [p(0, 0.29), p(0.068, 0.29), p(0.075, 0.33), p(0.03, 0.39), p(0, 0.39)], 9);
+                  ball(t, 0.09, 0.16, -0.05, 0.03, 0.8, 6, 3);
+                });
+              }),
+          ],
+        ];
+        for (const [after, lasts, who] of march)
+          m.passes(
+            [-2 * w, 0, 0],
+            () =>
+              m.at({ at: [w, y0, -0.29], scale: 1.75 }, () =>
+                m.move({ k: 'bob', way: [0, 0.025, 0], every: 0.3 }, who),
+              ),
+            { after, lasts },
+          );
         // (Seen from behind, they go the other way.)
         m.move(
           { k: 'hand', axis: [0, 0, -1], at: [0, 0, 0], of: 'hour' },

@@ -769,7 +769,7 @@ export const octopus = piece({
                   p(0.14, 1.5),
                   p(0, 1.52),
                 ],
-                18,
+                13,
               );
             },
             { gloss: 0.7, crease: 40 },
@@ -783,7 +783,7 @@ export const octopus = piece({
                 [-0.26, 1.28, -0.14, 0.05],
                 [0.06, 1.42, 0.2, 0.06],
               ] as const)
-                ball(t, x, y, z, r, 0.6, 7, 3);
+                ball(t, x, y, z, r, 0.6, 5, 3);
             },
             satin,
           );
@@ -811,7 +811,7 @@ export const octopus = piece({
                   v(c * 0.62, 0.2, s * 0.6),
                 ],
                 [0.13, 0.11, 0.08, 0.055, 0.025],
-                7,
+                6,
               );
             }
           },
@@ -1036,27 +1036,24 @@ export const bunting = piece({
         3,
       ),
     );
-    m.toy(
-      { name: 'bunting', kind: 'once', secs: 2, sound: 'swish', says: ['Hooray! What for? Lunch.'] },
-      () =>
-        m.move({ k: 'swing', axis: [1, 0, 0], at: [0, -0.4, 0], by: 0.3, every: 0.6 }, () =>
-          ['tomato', 'sunflower', 'teal', 'flamingo'].forEach((c, k) =>
-            m.part(
-              c,
-              (t) => {
-                for (let i = k; i < n; i += 4) {
-                  const [a, b] = [at(i), at(i + 1)];
-                  facing2(t, [
-                    v(a[0] + 0.03, a[1], 0),
-                    v(b[0] - 0.03, b[1], 0),
-                    v((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.34, 0),
-                  ]);
-                }
-              },
-              { ...matt, crease: 0 },
-            ),
-          ),
+    // (No toy: it is up out of a finger's reach, over everybody's heads. It moves by itself.)
+    m.move({ k: 'swing', axis: [1, 0, 0], at: [0, -0.4, 0], by: 0.12, every: 2.4 }, () =>
+      ['tomato', 'sunflower', 'teal', 'flamingo'].forEach((c, k) =>
+        m.part(
+          c,
+          (t) => {
+            for (let i = k; i < n; i += 4) {
+              const [a, b] = [at(i), at(i + 1)];
+              facing2(t, [
+                v(a[0] + 0.03, a[1], 0),
+                v(b[0] - 0.03, b[1], 0),
+                v((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.34, 0),
+              ]);
+            }
+          },
+          { ...matt, crease: 0 },
         ),
+      ),
     );
   },
 });
@@ -1159,7 +1156,7 @@ const room: RoomRecipe = {
     { p: 'in_c023_octopus', at: [2.4, 0, -0.95], deg: 28 },
     { p: 'in_c023_table', at: [-3.2, 0, -1.9], deg: 6, o: { n: 3 } },
     { p: 'in_c023_table', at: [4.05, 0, -2.4], deg: -4, o: { n: 2, skin: 'tomato' } },
-    { p: 'in_c023_bunting', at: [0, 0, -0.4], o: { w: 11, sag: 0.5 } },
+    { p: 'in_c023_bunting', at: [0, 0, -0.4], o: { w: 9.2, sag: 0.5 } },
     { p: 'in_pendant', at: [2.6, 0, 0.6], o: { kind: 'bell', skin: 'green', drop: 0.9, power: 1.3 } },
     { p: 'in_pendant', at: [-2.4, 0, -0.6], o: { kind: 'bell', skin: 'green', drop: 0.9, power: 1.3 } },
   ],

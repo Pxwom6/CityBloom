@@ -2,7 +2,20 @@ import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { Motion, RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import type { RoomSound } from '../../../../inside/sounds';
-import { ball, bend, cos, drum, hoop, lathe, p, pipe, sin, soft, v } from '../../../../inside/shapes';
+import {
+  outward,
+  ball,
+  bend,
+  cos,
+  drum,
+  hoop,
+  lathe,
+  p,
+  pipe,
+  sin,
+  soft,
+  v,
+} from '../../../../inside/shapes';
 import {
   appears,
   around,
@@ -413,20 +426,24 @@ export const elephant = piece({
               m.part(
                 `${c}+`,
                 (t) =>
-                  warp(
-                    t,
-                    (q) => ball(q, 0, 0, 0, 1, 1, 12, 6),
-                    (x, y, z) => [s * (0.92 + x * 0.46), 1.72 + y * 0.56, 0.05 + z * 0.07 + x * x * 0.1],
+                  outward(t, (r) =>
+                    warp(
+                      r,
+                      (q) => ball(q, 0, 0, 0, 1, 1, 12, 6),
+                      (x, y, z) => [s * (0.92 + x * 0.46), 1.72 + y * 0.56, 0.05 + z * 0.07 + x * x * 0.1],
+                    ),
                   ),
                 { gloss: 0.15 },
               );
               m.part(
                 'icing',
                 (t) =>
-                  warp(
-                    t,
-                    (q) => ball(q, 0, 0, 0, 1, 1, 10, 5),
-                    (x, y, z) => [s * (0.94 + x * 0.32), 1.7 + y * 0.4, -0.0 + z * 0.07],
+                  outward(t, (r) =>
+                    warp(
+                      r,
+                      (q) => ball(q, 0, 0, 0, 1, 1, 10, 5),
+                      (x, y, z) => [s * (0.94 + x * 0.32), 1.7 + y * 0.4, -0.0 + z * 0.07],
+                    ),
                   ),
                 { gloss: 0.1 },
               );

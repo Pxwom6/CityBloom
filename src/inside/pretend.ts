@@ -2,7 +2,7 @@ import { residentAt, seedOf, type Person } from '../client/peopleWho';
 import { linesFor, stageOf } from '../client/peopleLife';
 import { JOBS, MIND_ANY, type JobPlace } from '../data/people';
 import { rollFrom, type Coat } from './paint';
-import { asleepAt, guestOf, openAt, wearFor, type Site } from './site';
+import { asleepAt, guestOf, nightGuest, openAt, wearFor, type Site } from './site';
 import type { When } from './sky';
 import type { Guest } from './who';
 import type { House } from './household';
@@ -108,7 +108,13 @@ export function pretend(o: Pretend): Site {
         const p = someone(40 + n, (q) => q.age > 7);
         guests.push(guestOf(p, /clinic|hospital/.test(o.design) ? 'patient' : 'shop', says(p, n)));
       }
-  }
+  } else
+    guests.push(
+      nightGuest(
+        someone(80, (q) => q.age > 23 && q.age < 66),
+        roll,
+      ),
+    );
   return {
     design: o.design,
     def: o.design.replace(/-\d+$/, ''),

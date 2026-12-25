@@ -859,7 +859,7 @@ const room: RoomRecipe = {
     'It’s round here somewhere. It’s all round here.',
   ],
   openings: [
-    { kind: 'door', wall: 1, along: 0, w: 1.4, h: 2.4, glass: true, c: 'tomato' },
+    { kind: 'door', wall: 0, along: 0, w: 1.4, h: 2.4, glass: true, c: 'tomato' },
     { kind: 'window', wall: 13, along: 0, w: 1.4, h: 1.7, up: 0.7, c: 'tomato' },
     { kind: 'window', wall: 11, along: 0, w: 1.1, h: 1.1, up: 1.3, top: 'round', c: 'tomato' },
   ],

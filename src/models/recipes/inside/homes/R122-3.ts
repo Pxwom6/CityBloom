@@ -43,8 +43,9 @@ export const layers = piece({
     const bitten = (x: number) => o.win > 0 && x > h0 - 0.06 && x < h1 + 0.06;
     const layer = (t: Tris, y0: number, y1: number, z: number, but: readonly ('z+' | 'y-')[] = []) => {
       if (o.win > 0 && y1 > 0.95) {
-        box(t, -w, h0, y0, y1, -z, 0, but);
-        box(t, h1, w, y0, y1, -z, 0, but);
+        // (A bite at its very edge leaves only the other side.)
+        if (h0 > -w) box(t, -w, h0, y0, y1, -z, 0, but);
+        if (w > h1) box(t, h1, w, y0, y1, -z, 0, but);
       } else box(t, -w, w, y0, y1, -z, 0, but);
     };
     m.part(

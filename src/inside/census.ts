@@ -20,7 +20,7 @@ import { BState } from '../sim/world/buildings';
 import { noEntry, type Door } from '../client/entry';
 import type { House } from './household';
 import type { Coat } from './paint';
-import { asleepAt, atHome, guestOf, HOURS, openAt, wearFor, type Site } from './site';
+import { asleepAt, atHome, guestOf, HOURS, nightGuest, openAt, wearFor, type Site } from './site';
 import type { Weather, When } from './sky';
 import type { Guest } from './who';
 
@@ -281,7 +281,11 @@ async function atWork(
   tick: number,
 ): Promise<Guest[]> {
   const hour = hourOfDay(tick);
-  if (!openAt(site, hour)) return [];
+  if (!openAt(site, hour)) {
+    // (The same somebody from closing time until the morning.)
+    const night = 700 + (Math.floor(tick / TICKS_PER_HOUR / 24 - 0.5) % 5000);
+    return [nightGuest(stranger(town, at.id, night, tick, 24, 66), mix(at.id, night, 31))];
+  }
   const { world, life } = game;
   const school = /^(primary|highschool|university)$/.test(site.def);
   const lessons = school && hour >= HOURS.school[0] && hour < HOURS.school[1];

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CIVIC } from '../src/data/civic';
 import { buildCivicModel } from '../src/render/assets/civicModels';
+import { ModelBuilder } from '../src/render/assets/builder';
+import { siteWorks } from '../src/render/assets/projectModels';
 import { Sim } from '../src/sim/sim';
 import { NO_CUSTOM, roomRefusal, type SharedRules } from '../src/sim/rules';
 import { SAVE_VERSION } from '../src/sim/save';
@@ -129,5 +131,23 @@ describe('a landmark in the game’s own look', () => {
       expect(x, `${id} across`).toBeLessThanOrEqual(def.w / 2);
       expect(z, `${id} deep`).toBeLessThanOrEqual(def.d / 2);
     }
+  });
+});
+
+describe('a building site', () => {
+  it('keeps its gravel and steel on its own lot, or does without', () => {
+    // (The blackout tower's, all of it taken up by the tower: the spot asked for is what there is.)
+    for (const [W, D] of [
+      [24, 24],
+      [48, 32],
+    ] as const)
+      for (const stage of [0, 1, 2]) {
+        const m = new ModelBuilder();
+        siteWorks(m, W, D, stage, 30, (x, z) => ({ x, z }));
+        const { pos } = m.build();
+        for (let i = 0; i < pos.length; i += 3)
+          if (pos[i + 1]! < 6)
+            expect(Math.abs(pos[i]!), `${W} m wide, stage ${stage}`).toBeLessThanOrEqual(W / 2);
+      }
   });
 });

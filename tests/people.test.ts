@@ -19,12 +19,14 @@ import {
 } from '../src/data/people';
 import { cleanFollowed, diaryText, personOf, residentsOf, type Followed } from '../src/client/people';
 import { begin, hear, monthOf, newMonth, review } from '../src/client/peopleDiary';
-import { isResidents, linesFor, stageOf } from '../src/client/peopleLife';
-import { fullName, personKey, samePerson, type PersonId } from '../src/client/peopleWho';
+import { isResidents, linesFor, stageOf, workplaceFor, type Town } from '../src/client/peopleLife';
+import { fullName, personKey, samePerson, type Person, type PersonId } from '../src/client/peopleWho';
+import type { ClientWorld } from '../src/client/world';
 import { FESTIVAL_IDS } from '../src/data/festivals';
 import type { TripSample } from '../src/sim/systems/traffic';
 import { Sim } from '../src/sim/sim';
 import type { HomeFacts } from '../src/sim/systems/homeFacts';
+import { BState } from '../src/sim/world/buildings';
 import {
   HOURS_PER_DAY,
   MONTHS_PER_YEAR,
@@ -294,6 +296,38 @@ describe('the people of a town', () => {
     }
     expect(adults).toBeGreaterThan(60);
     expect(Math.abs(atWork - share) / adults).toBeLessThan(0.12);
+  });
+
+  it('work where they would had each asked the whole town over, and somewhere else the moment it shuts', async () => {
+    const page = new PeoplePage(town());
+    const { world } = page;
+    const at: Town = { world, street: () => 'the street' };
+    /** The best offer there is within reach, looked for afresh (to a town it has never seen). */
+    const plainly = (p: Person, home: HomeFacts) =>
+      workplaceFor({ ...at, world: Object.create(world) as ClientWorld }, p, home);
+    const everybody = async () => {
+      const out: { p: Person; home: HomeFacts; work: number | null }[] = [];
+      for (const id of page.homes()) {
+        const home = await page.facts(id);
+        for (const p of page.people.residents(home)) out.push({ p, home, work: workplaceFor(at, p, home) });
+      }
+      return out;
+    };
+    const before = await everybody();
+    expect(before.length).toBeGreaterThan(60);
+    for (const x of before) expect(plainly(x.p, x.home)).toBe(x.work);
+    // The most popular of them shuts: the next frame says so, and nobody has it any more.
+    const zoned = before.map((x) => x.work).filter((id) => id !== null && world.buildings.has(id));
+    const shut = zoned.sort(
+      (a, b) => zoned.filter((x) => x === b).length - zoned.filter((x) => x === a).length,
+    )[0]!;
+    page.sim.state.buildings.get(shut)!.state = BState.Abandoned;
+    page.sim.markBuildingDirty(shut);
+    await page.frame();
+    const after = await everybody();
+    expect(before.some((x) => x.work === shut)).toBe(true);
+    for (const x of after) expect(x.work).not.toBe(shut);
+    for (const x of after) expect(plainly(x.p, x.home)).toBe(x.work);
   });
 
   it('speak of their home’s real good and bad points, and a family rarely in chorus', async () => {

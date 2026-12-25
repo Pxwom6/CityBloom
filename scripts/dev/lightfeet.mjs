@@ -165,6 +165,31 @@ const stand = async (page, d) => {
       () => false,
     );
 };
+/** Doors that open, about `at` and further and further from it: at most `most` of them, and three of a kind. */
+const openDoors = async (page, at, most) => {
+  const out = [];
+  const kinds = new Map();
+  const seen = new Set();
+  for (let r = 0; r <= 600 && out.length < most; r += 100)
+    for (let k = 0; k < Math.max(1, r / 50) && out.length < most; k++) {
+      const a = (k / Math.max(1, r / 50)) * 2 * Math.PI;
+      await page.evaluate(
+        ([x, z]) => window.__game.street.put(x, z, 0),
+        [at.x + Math.cos(a) * r, at.z + Math.sin(a) * r],
+      );
+      await wait(page, 300);
+      for (const d of await doorsNear(page)) {
+        const kind = d.kind === 'civic' ? 'town' : d.kind;
+        const key = `${d.from.x.toFixed()},${d.from.z.toFixed()}`;
+        if (out.length >= most || seen.has(key) || (kinds.get(kind) ?? 0) >= 3) continue;
+        seen.add(key);
+        if (!(await stand(page, d))) continue;
+        kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+        out.push(d);
+      }
+    }
+  return out;
+};
 /** In by the button; the first of several bells. */
 const goIn = async (page) => {
   const here = page.getByTestId('inside');
@@ -292,11 +317,7 @@ async function memory(i, city) {
       out.push({ dist: dists[i], city, rows });
       return browser.close();
     }
-    const doors = [];
-    for (const d of await doorsNear(page)) {
-      if (doors.length >= 6) break;
-      if (await stand(page, d)) doors.push(d);
-    }
+    const doors = await openDoors(page, spot.cross, 6);
     if (!doors.length) throw new Error('no door here opens');
     for (const d of doors) if (await stand(page, d)) break;
     await goIn(page);
@@ -392,16 +413,8 @@ async function times(i, city) {
       await wait(page, 1500);
       if (which === 'first') {
         await slow(cdp, 1);
-        row.doors = [];
         // (One of each kind of building: homes, shops, works, the town's own.)
-        const kinds = new Map();
-        for (const d of await doorsNear(page, 200)) {
-          const kind = d.kind === 'civic' ? 'town' : d.kind;
-          if ((kinds.get(kind) ?? 0) >= 3 || !(await stand(page, d))) continue;
-          kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-          row.doors.push(d);
-          if (row.doors.length >= 5) break;
-        }
+        row.doors = await openDoors(page, spot.cross, 5);
         // Their part of the game must not be here already because somebody stood by a door.
         await slow(cdp, rate);
       }
@@ -414,13 +427,33 @@ async function times(i, city) {
       if (!(await stand(page, d))) continue;
       await wait(page, 600);
       const before = await page.evaluate(() => performance.getEntriesByType('resource').length);
+      const first = on('profile') && !row.rooms.length;
+      if (first) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+        await cdp.send('Profiler.start');
+      }
       const r = await timed(
         page,
         "window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', key: 'g', bubbles: true }));" +
           "window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG', key: 'g', bubbles: true }))",
         "(() => { const b = document.querySelector('[data-testid=inside-bells] button'); if (b) b.click();" +
-          ' return (window.__game.getInside()?.view.frames ?? 0) > 0; })()',
+          ' return (window.__game.getInside()?.view.frames ?? 0) > 0 ||' +
+          " document.querySelector('[data-testid=inside]')?.dataset.phase === 'shut'; })()",
       );
+      if (first) {
+        const { profile } = await cdp.send('Profiler.stop');
+        console.log(
+          `\n${dists[i]} ${city}, in at the first door, ${rate} times slower (all of it as one frame)`,
+        );
+        costs(profile, dists[i], 1);
+      }
+      const at = await page.evaluate(() => {
+        const phase = document.querySelector('[data-testid=inside]')?.dataset.phase ?? 'not in';
+        return phase === 'open'
+          ? ''
+          : ` (${phase}: ${JSON.stringify(window.__game.street.now()?.offer ?? null)})`;
+      });
       const got = await page.evaluate(
         (n) =>
           performance
@@ -429,7 +462,7 @@ async function times(i, city) {
             .map((e) => e.name.split('/').pop()),
         before,
       );
-      row.rooms.push({ name: d.name, ...r, got });
+      row.rooms.push({ name: d.name + at, ...r, got });
       await comeOut(page);
       await wait(page, 500);
     }
@@ -437,7 +470,7 @@ async function times(i, city) {
     console.log(`\n${dists[i]}, ${city}, ${rate} times slower`);
     console.log(`  to the street: first ${show(row.firstDown)}, next ${show(row.nextDown)}`);
     for (const r of row.rooms)
-      console.log(`  to ${r.name}: ${show(r)}${r.got.length ? `, fetched ${r.got.join(', ')}` : ''}`);
+      console.log(`  to ${r.name}: ${show(r)}${r.got.length ? `, fetched ${r.got.length} files` : ''}`);
     await browser.close();
   }
 }

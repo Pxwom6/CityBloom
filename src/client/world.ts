@@ -83,6 +83,8 @@ export class ClientWorld {
   readonly buildings = new Map<number, BuildingData>();
   /** Spatial index of building footprints (by bounding circle). */
   readonly bldHash = new SpatialHash(32);
+  /** Goes up whenever a building comes, goes or changes. */
+  buildingsVersion = 0;
   private buildingListeners: ((changed: number[], removed: number[]) => void)[] = [];
   readonly civics = new Map<number, CivicData>();
   /** Tree grid cells changed since the tree renderer last looked (it takes and clears them). */
@@ -510,6 +512,7 @@ export class ClientWorld {
   }
 
   private setBuilding(b: BuildingData): void {
+    this.buildingsVersion++;
     this.buildings.set(b.id, this.seated(b, this.lot(b)));
     const r = Math.hypot(b.w * 4, b.d * 4);
     this.bldHash.insert(b.id, { minX: b.x - r, minZ: b.z - r, maxX: b.x + r, maxZ: b.z + r });
@@ -702,6 +705,7 @@ export class ClientWorld {
     if (diff.net) this.applyNet(diff.net);
     if (moved) for (const l of this.railwayListeners) l();
     if (diff.buildings) {
+      this.buildingsVersion++;
       for (const id of diff.buildings.removed) {
         this.buildings.delete(id);
         this.bldHash.remove(id);

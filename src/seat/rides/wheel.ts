@@ -150,6 +150,7 @@ export class WheelCarrier implements Carrier {
     const goes = ((WHEEL.at(t + h) - WHEEL.at(t - h)) / (2 * h)) * TAU;
     const [a, w] = [push * TAU * this.far, goes * goes * this.far];
     this.free.step(dt, 0, a * 0.7);
+    const held = t < 0.5 || t > WHEEL.seconds - 2.5;
     this.angles = this.machine.model.turns!.map((q) =>
       q === this.hub ? this.round : q.level ? this.free.out * 0.8 - this.round : 0,
     );
@@ -167,7 +168,7 @@ export class WheelCarrier implements Carrier {
       const [c, s] = [Math.cos(at), Math.sin(at)];
       const lean = all.filter((o) => rowOf(o.seat) === row && o.hands).reduce((n, o) => n + faces(o.seat), 0);
       const own = rowOf(mine) === row && mine >= 0 ? faces(mine) * this.leans : 0;
-      pot.hangs.step(dt, lean + own, -s * a - c * w, c * a - s * w);
+      pot.hangs.step(dt, lean + own, -s * a - c * w, c * a - s * w, held);
       pot.bar.set(this.hub.at[0] + c * this.far, this.hub.at[1] + s * this.far, this.hub.at[2]);
       pot.at.makeRotationZ(pot.hangs.out).setPosition(pot.bar);
       pot.toy.at(pot.at);

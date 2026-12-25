@@ -1,7 +1,7 @@
 /**
  * A basket that hangs from a bar and swings: pushed by whoever leans in it, and by the bar when that sets off or stops.
  * Leaning in time with it makes it swing further, up to a point; nobody can turn it over. Pure: every page reckons its own,
- * from the same leaning, so two friends see their pot swing alike without a word sent about it.
+ * from the same leaning, so two friends see their pot swing much alike without a word sent about it.
  */
 
 /** What pulls it back over how long it is (1/s²: it goes to and fro in about two and a half seconds), and what slows it (1/s). */
@@ -20,15 +20,16 @@ export class Pendulum {
 
   /**
    * `lean`: which way they lean, and how much of them (-1 to 1 each, added up; + is the bar's own +x). `ax`, `ay`: how
-   * the bar itself is hurried along (m/s²), over the length it hangs (1.5 m).
+   * the bar itself is hurried along (m/s²), over the length it hangs (1.5 m). `held`: somebody on the ground has a
+   * hand on it, while people get on and off.
    */
-  step(dt: number, lean: number, ax = 0, ay = 0): void {
+  step(dt: number, lean: number, ax = 0, ay = 0, held = false): void {
     for (let left = Math.min(dt, 0.25); left > 0; left -= STEP) {
       const h = Math.min(STEP, left);
       const { out } = this;
       // (Whoever leans to one side brings the pot's middle there: it hangs a little to the other.)
       const at = out + lean * LEANS;
-      const thick = SLOWS + 5 * (Math.abs(out) / FAR_OUT) ** 8;
+      const thick = (held ? 4 : SLOWS) + 8 * (Math.abs(out) / FAR_OUT) ** 8;
       const push = -(PULL + ay / 1.5) * Math.sin(at) - (ax / 1.5) * Math.cos(out) - thick * this.goes;
       this.goes += push * h;
       this.out += this.goes * h;

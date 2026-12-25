@@ -47,6 +47,9 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - Rain, snow, a storm and the night by eye. A car driven at the river (it turns along the bank), a motorboat out and back up to the city.
 - A brand-new map with nothing on it (jobs say what they need), the river on foot, the edges of the map.
 
+- A hamlet of one street and 64 people: all four jobs, and off the end of the road.
+- WebKit: the fourteen browser tests of the street, the rooms, the jobs and the thumbs.
+
 ## Still to play
 
-Bridges and tunnels; a village of one street; WebKit; twenty minutes on end.
+Bridges and tunnels; twenty minutes on end.

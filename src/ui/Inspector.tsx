@@ -442,7 +442,7 @@ function RoadInspector({ id }: { id: number }) {
       {rt.access && !isRail(seg.type) && game.canGoDown && (
         <footer class="step-inside">
           <button
-            class="btn step-btn"
+            class="btn way-btn"
             data-testid="walk-here"
             onClick={() => void game.goDown(nearView(game, curve))}
           >
@@ -764,7 +764,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       {!walker && game.canGoDown && (
         <footer class="step-inside">
           <button
-            class="btn step-btn"
+            class="btn way-btn"
             data-testid="drive-car"
             onClick={() => void game.goDown({ x: car.x, z: car.z, car: id })}
           >
@@ -824,7 +824,7 @@ function GoInside({ what }: { what: { building: number } | { civic: number } }) 
   return (
     <div class="inspector-mine inspector-inside">
       <button
-        class="btn step-btn door"
+        class="btn way-btn door"
         data-testid="inspector-inside"
         title="Go in and have a look round"
         onClick={() => game.goInside({ door: what })}

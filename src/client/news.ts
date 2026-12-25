@@ -5,7 +5,7 @@ import { PANELS } from '../ui/parts';
 import type { Jobs } from '../street/jobs/jobs';
 import { IS_TEST_BUILD } from '../config';
 import { NEWS } from './settings';
-import { doorNear, mayWalk, walkDown } from './wayDown';
+import { doorNear, mayWalk, underFire, walkDown } from './wayDown';
 
 /**
  * What's new (docs/plans/first-steps.md): told once to a player who had the game before the update, in a city of their
@@ -104,11 +104,6 @@ export function newsDue(g: Game): boolean {
     g.tools.row !== 'select' ||
     !!g.tutorialCard();
   if (busy) return false;
-  const wrong =
-    st.bankrupt ||
-    st.treasury < 0 ||
-    !!st.war?.incoming ||
-    !!st.war?.battle ||
-    g.toasts.some((t) => t.tone === 'bad');
+  const wrong = st.bankrupt || st.treasury < 0 || underFire(g) || g.toasts.some((t) => t.tone === 'bad');
   return !wrong;
 }

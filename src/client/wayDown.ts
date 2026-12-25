@@ -7,7 +7,7 @@ import { noEntry } from './entry';
  * player who only says "down" comes out. (The street itself is `src/street`, fetched when somebody first goes.)
  */
 
-/** Somebody lives here, so there is a street to walk along. Nobody walks out of a match, a bomb's countdown or a visit by this. */
+/** Somebody lives here, so there is a street to walk along. Nobody walks out of a match or a visit by this. */
 export function mayWalk(g: Game): boolean {
   return (
     g.mode === 'play' &&
@@ -16,6 +16,12 @@ export function mayWalk(g: Game): boolean {
     !(g.match.active && !g.match.kept) &&
     g.world.stats.population > 0
   );
+}
+
+/** Under attack, or about to be: the map's corners belong to that. */
+export function underFire(g: Game): boolean {
+  const war = g.world.stats.war;
+  return !!war && (!!war.incoming || !!war.battle || !!war.atom?.inbound);
 }
 
 /** Nothing in hand, open or asked: the map is all that is on show, so its corner is free for the button. */
@@ -28,7 +34,8 @@ export function walkButton(g: Game): boolean {
     !g.selected &&
     !g.popup &&
     !g.question &&
-    !g.overlay.active
+    !g.overlay.active &&
+    !underFire(g)
   );
 }
 

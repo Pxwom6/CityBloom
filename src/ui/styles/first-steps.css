@@ -82,7 +82,7 @@
   }
 }
 /* On a building's card, a street's and a car's: the way in, down and to the wheel, before anything else on it. */
-#ui .btn.step-btn {
+#ui .btn.way-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,12 +96,12 @@
   box-shadow: 0 3px 0 #c9931f;
   font: var(--font-weight-bold) var(--font-size-md) / 1.1 var(--font-display);
 }
-#ui .btn.step-btn svg {
+#ui .btn.way-btn svg {
   width: 24px;
   height: 24px;
   flex: none;
 }
-#ui .btn.step-btn:active {
+#ui .btn.way-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #c9931f;
 }
@@ -109,16 +109,16 @@
   padding: var(--space-1) 0 var(--space-2);
 }
 /* A door is blue, here as in the street. */
-#ui .btn.step-btn.door {
+#ui .btn.way-btn.door {
   background: #7fd0ff;
   box-shadow: 0 3px 0 #3f93c4;
 }
-#ui .btn.step-btn.door:active {
+#ui .btn.way-btn.door:active {
   box-shadow: 0 1px 0 #3f93c4;
 }
 @media (hover: hover) {
   .walk-down:hover,
-  #ui .btn.step-btn:hover {
+  #ui .btn.way-btn:hover {
     filter: brightness(1.04);
   }
 }

@@ -88,6 +88,7 @@ describe('What’s new', () => {
       ['bankrupt', { stats: { bankrupt: true } }],
       ['a raid coming', { stats: { war: { incoming: { kind: 'raid' } } as unknown as CityStats['war'] } }],
       ['a battle', { stats: { war: { battle: {} } as unknown as CityStats['war'] } }],
+      ['a bomb coming', { stats: { war: { atom: { inbound: {} } } as unknown as CityStats['war'] } }],
       ['bad news just told', { toasts: [{ id: 1, text: 'Fire!', tone: 'bad' }] }],
     ];
     for (const [what, over] of [...never, ...notNow]) expect(newsDue(game(over)), what).toBe(false);
@@ -133,6 +134,9 @@ describe('the way down', () => {
       { stats: { population: 0 } },
     ] as Over[])
       expect(walkButton(game(over)), JSON.stringify(over)).toBe(false);
+    // (Under attack the corner is the battle's, or the bomb's card's.)
+    for (const war of [{ incoming: {} }, { battle: {} }, { atom: { inbound: {} } }])
+      expect(walkButton(game({ stats: { war: war as unknown as CityStats['war'] } }))).toBe(false);
     // (A match's city kept afterwards is the player's own.)
     expect(walkButton(game({ match: { active: true, kept: true } }))).toBe(true);
   });

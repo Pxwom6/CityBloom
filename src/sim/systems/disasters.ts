@@ -11,6 +11,7 @@ import { CIVIC } from '../../data/civic';
 import { civicDef, civicRect, type Civic } from '../world/civic';
 import { book } from './economy';
 import { comebackFrom } from './progress';
+import { lifeForbids } from './scenario';
 import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
@@ -439,8 +440,9 @@ function floodHour(sim: Sim): void {
     }
   }
   for (const c of [...s.civics.values()].sort((a, b) => a.id - b.id)) {
-    // (A pier stands on piles over the river bed: it is under when the water is over its deck.)
-    const deck = CIVIC.get(c.def)?.waterfront === 'pier' ? c.y : undefined;
+    // (A pier stands on piles over the river bed, and so may works on a bank: under when the water is over the deck.)
+    const def = CIVIC.get(c.def);
+    const deck = def?.waterfront === 'pier' || (def?.bank && !lifeForbids(sim)) ? c.y : undefined;
     const wet = levels.length > 0 && underFlood(sim, c.x, c.z, levels, deck);
     if (wet !== c.flooded) {
       c.flooded = wet;

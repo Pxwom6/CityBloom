@@ -267,17 +267,24 @@ describe('piers', () => {
     }
   }, 120_000);
 
-  it('are closed by a flood over their deck, not by one below it', () => {
-    let seen = 0;
-    for (const preset of ['highlands', 'islands'] as MapPreset[])
+  it('are closed by a flood over their deck, not by one below it, and so is a river pump at a street’s end', () => {
+    const seen = { ferrypier: 0, riverpump: 0 };
+    for (const [preset, def] of [
+      ['highlands', 'ferrypier'],
+      ['islands', 'ferrypier'],
+      ['highlands', 'riverpump'],
+      ['river', 'riverpump'],
+    ] as [MapPreset, keyof typeof seen][])
       for (const s of shores(found(preset), 4)) {
         const sim = found(preset);
         const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [off(s, 100), off(s, 10)] });
         if (!r.ok || r.created!.length !== 1) continue;
-        const pose = roadEndPose(sim.net, r.created![0]!, 1, 24);
-        const p = sim.dispatch({ type: 'placeBuilding', def: 'ferrypier', ...pose });
+        const pose = roadEndPose(sim.net, r.created![0]!, 1, CIVIC.get(def)!.d);
+        const p = sim.dispatch({ type: 'placeBuilding', def, ...pose });
         if (!p.ok) continue;
         const pier = sim.state.civics.get(p.created![0]!)!;
+        // (A pump half over the bank is like any building there.)
+        if (def === 'riverpump' && !wet(sim, pier)) continue;
         startDisaster(sim, 'flood', off(s, 40));
         for (let k = 0; k < 24 * 6 && sim.state.disasters.length; k++) {
           sim.advance(TICKS_PER_HOUR);
@@ -286,14 +293,16 @@ describe('piers', () => {
           const level = floodLevel(d, sim.state.tick);
           // (It is looked at on the hour: a level that has just passed the deck may be told an hour late.)
           if (Math.abs(level - pier.y) < 1) continue;
-          seen++;
-          expect(pier.flooded, `${preset}: deck ${pier.y.toFixed(1)}, water ${level.toFixed(1)}`).toBe(
-            level > pier.y,
-          );
+          seen[def]++;
+          expect(
+            pier.flooded,
+            `${def}, ${preset}: deck ${pier.y.toFixed(1)}, water ${level.toFixed(1)}`,
+          ).toBe(level > pier.y);
         }
         expect(civicOnline(pier)).toBe(true);
       }
-    expect(seen).toBeGreaterThan(20);
+    expect(seen.ferrypier).toBeGreaterThan(20);
+    expect(seen.riverpump).toBeGreaterThan(20);
   });
 });
 

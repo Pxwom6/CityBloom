@@ -14,8 +14,9 @@ export const FOLLOW = {
   /** No nearer a wall than this, and no nearer the ground. */
   ball: 0.32,
   low: 0.42,
-  /** And with this much between its line to them and a post. */
+  /** And with this much between its line to them and a post; to a car, which is wider, and only while it goes slower than `slow` (m/s). */
   clear: 0.42,
+  wide: { clear: 1.25, slow: 3 },
   /** Round them so far at most to see past one (radians). */
   swing: 0.75,
   /** Up and down as far as it looks. */
@@ -140,7 +141,9 @@ export class Shoulder {
     const cp = Math.cos(this.pitch);
     const back = mix('back') * (tall ? F.tall.back : 1);
     const aside = mix('side') * (tall ? F.tall.side : 1);
-    this.swing(place, px, py, pz, back * cp, aside, dt);
+    // (On the move a post is gone before anybody has gone round it; waiting beside one, half the picture is post.)
+    const looks = !this.driving || Math.abs(who.speed) < F.wide.slow;
+    this.swing(place, px, py, pz, back * cp, aside, dt, looks);
     const look = this.look;
     const fx = Math.cos(look);
     const fz = Math.sin(look);
@@ -179,9 +182,10 @@ export class Shoulder {
     back: number,
     aside: number,
     dt: number,
+    looks: boolean,
   ): void {
     let want = 0;
-    if (!this.driving) {
+    if (looks) {
       // Where it would stand if it didn't swing, seen from them.
       const [c, s] = [Math.cos(this.yaw), Math.sin(this.yaw)];
       const [cx, cz] = [-c * back - s * aside, -s * back + c * aside];
@@ -192,7 +196,7 @@ export class Shoulder {
         const far = Math.sqrt(dx * dx + dz * dz);
         if (far < 0.2 || far > long + 0.2) return;
         // (Leaning on it, they show beside it.)
-        const clear = Math.min(p.r + FOLLOW.clear, far * 0.66);
+        const clear = Math.min(p.r + (this.driving ? FOLLOW.wide : FOLLOW).clear, far * 0.66);
         const half = Math.asin(clear / far);
         const at = Math.atan2(dz * ux - dx * uz, dx * ux + dz * uz);
         if (Math.abs(at) >= half) return;

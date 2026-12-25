@@ -8,7 +8,8 @@
 //   work    the game's own work a frame, draw calls and triangles: over the city by day and by night, in the busiest
 //           street, at a crossing at night in the rain, with ten friends, dressed up at night, in
 //           a room, and in a zoo, a theme park and a coaster's front seat if the city has them (zootown.ts and
-//           parktown.ts beside this make one); --profile adds what the time went on
+//           parktown.ts beside this make one); --profile adds what the time went on,
+//           --series how it went from second to second
 // Usage: npm run build:test && node scripts/dev/lightfeet.mjs memory|times|work [--dist dist-test,dist-live]
 //          [--cities 20k] [--throttle 4] [--rounds 30] [--seconds 4] [--turns 2] [--scenes city,street,…]
 //          [--port 4500] [--shots dir] [--json out.json] [--shadows]
@@ -728,6 +729,11 @@ async function work(i, city, into) {
     const key = `${dists[i]}|${city}|${name}`;
     const row = (into[key] ??= { work: [], interval: [], stats: [], best: Infinity });
     row.work.push(...r.work);
+    if (on('series')) {
+      const each = [];
+      for (let a = 0; a + 120 <= r.work.length; a += 120) each.push(f(pct(r.work.slice(a, a + 120), 0.5)));
+      console.log(`${dists[i]} ${city} ${name}, every 120 frames: ${each.join(' ')}`);
+    }
     // (The Mac is never quiet: of several goes, the one that was disturbed least says the most.)
     for (let a = 0; a + 60 <= r.work.length; a += 30)
       row.best = Math.min(row.best, pct(r.work.slice(a, a + 60), 0.5));

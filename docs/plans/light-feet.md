@@ -15,17 +15,17 @@ Gzipped, as Pages sends it (`scripts/dev/download.mjs`, a production build, no s
 
 | | The bug fixes alone (5d313163) | Before | After |
 | --- | --- | --- | --- |
-| Before the menu | 1,583 KB | 1,677 KB, 45 files | **1,604 KB**, 42 files |
+| Before the menu | 1,583 KB | 1,677 KB, 45 files | **1,606 KB**, 42 files |
 | Behind the menu, for its town | 0 | 0 | 19 KB |
 | Before a city is on show | 147 KB | 160 KB | 162 KB |
 | Behind the city | 182 KB | 195 KB | 195 KB |
-| Kept for offline play | | | 2,311 KB |
+| Kept for offline play | | | 2,313 KB |
 | The second visit | 0 | 0 | 0 |
 
-What is left of the 94 KB the update added is 21: the rules of the park, the zoo and what a town is about to do, in the
+What is left of the 94 KB the update added is 23: the rules of the park, the zoo and what a town is about to do, in the
 city's worker, which needs them at once.
 
-What of it comes with the first use of each thing (`scripts/dev/partsizes.mjs`):
+What of it comes with the first use of each thing (`scripts/dev/partsizes.mjs`; *before* is 49bf62ae here):
 
 | | Before | After |
 | --- | --- | --- |
@@ -85,19 +85,59 @@ On an iPhone's screen with the page's CPU held back, a town of 20,000; in bracke
 
 ## Memory
 
-MEMORY_TABLE
+The page and the graphics chip together, in MB, quality *phone* (`lightfeet.mjs memory`, on an iMac; a run to run differs by
+some 20). Thirty times down into the street, through a door, out and up again in the town of 20,000; ten times in the
+one of 100,000.
 
-- **Blocks of the city** gave their arrays back with every change of detail, and the graphics chip kept the old ones until
-  the browser got round to it: a drive all about town left 114 MB there in a town of 20,000 and 322 MB in one of 100,000.
-  They are kept and filled again (`SPARE` in `src/render/lodChunks.ts`): 83 and 163 MB.
+| | 20,000: before | After | 100,000: before | After |
+| --- | --- | --- | --- | --- |
+| Over the city | 401 | 412 | 702 | 745 |
+| In the street | 410 | 409 | 788 | 744 |
+| In a room | 507 | **492** | 932 | **824** |
+| Up again | 453 | **413** | 873 | **771** |
+| Up, after 10 times | 458 | **396** | 915 | **762** |
+| Up, after 30 times | 433 | **409** | | |
+
+Nothing grows from round to round, before or after.
+
+One run each. Over the city of 100,000 it is 43 MB *more* after, all of it the page's and none the chip's; that is more than
+the 20 above and wasn't explained.
+
+- **Blocks of the city** seen close to stayed on the graphics chip as long as they were within reach, wanted or not: a drive
+  all about town left 114 MB there in a town of 20,000 and 322 MB in one of 100,000. A phone holds on to 400,000 triangles
+  of what isn't wanted now, and lets the longest unwanted go, one a frame (`SPARE` in `src/render/lodChunks.ts`): 83 and
+  163 MB.
 
 ## The work of a frame
 
-WORK_TABLE
+The page's own work, in ms a frame, with its CPU held back four times: the middle frame, and the slowest of twenty. Phone
+quality, on the same spot looking the same way, two or three turns each (`lightfeet.mjs work`, the last run of each on the
+finished build). The Mac had a load of 7 to 16 all the while and the same scene came out up to 2 ms apart from one run to
+the next, so **no difference in this table is bigger than the noise**: it says the update's frames didn't get dearer, not
+that they got cheaper.
 
-- **The 100k city at night** went from 42 to 51 ms with dressing up, on a busy Mac. It isn't real: in pairs, turn about,
-  dressing up costs between nothing and 1 ms at a phone's speed, and this branch and the one before it are within the
-  noise of each other.
+| | Before | After |
+| --- | --- | --- |
+| Over the town of 20,000 | 4.3 / 6.5 | 4.2 / 6.3 |
+| The busiest street, ten friends in it | 6.0 / 10.6 | 5.5 / 7.1 |
+| A crossing at night in the rain | 5.4 / 9.8 | 5.4 / 7.4 |
+| The busiest street, on the first visit | 5.6 / 7.9 | 6.9 / 11.5 |
+| In a theme park, on the first visit | 7.9 / 10.7 | 8.1 / 11.2 |
+| In the front seat of a coaster | 7.0 / 9.6 | 7.0 / 10.6 |
+| Over the city of 100,000 at night | 5.7 / 8.7 | 6.1 / 9.0 |
+| … dressed for a season | 6.9 / 9.1 | 6.7 / 8.7 |
+
+The street and the park held 60 frames a second (one every 16.7 ms), before and after. **The coaster didn't**: a frame every
+25 ms, one in twenty over 44, in both builds, though the page's own work is no more than elsewhere. Whether that is the
+graphics, the moving camera or the busy Mac wasn't found out; it wants a look on a real phone. A room has no number from the
+finished build (the page was held back to a frame a second in that run); two builds earlier it was 6.3 before, 5.4 after.
+
+- **The 100k city at night** went from 42 to 51 ms with dressing up, on a busy Mac. That didn't come back: in two runs of
+  pairs, dressing up cost 0.5 to 1.5 ms at four times slower, in either build.
+- **The first visit to the street** looks about a millisecond a frame dearer than it was (four times slower), and later
+  visits don't: seen in two runs, and small enough to be the noise. The likely cause is making the shaders ahead. What
+  they were asked for with *inherited* from the city's own things, which showed in a profile as slower loops over the scene
+  and is mended (`standIn` in `src/render/shaders.ts`); a second profile didn't show where the rest goes.
 - **What doesn't move** in the street had its place in the world worked out again every frame: 382 things, now 110
   (`src/render/atRest.ts`).
 

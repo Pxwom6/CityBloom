@@ -3690,6 +3690,17 @@ All of it, with what each batch taught, is in `docs/plans/new-buildings.md`. The
   0.0002, 1,500 times a graphics chip's, and that is a centimetre at the end of a long sail. On a chip the limit is still 4 mm.
 - *And it holds the sun*: shadows creep between two pictures, further the slower the machine.
 
+## Dressing up (buildings for the seasons and festivals)
+
+All of it, with the reasons, is in `docs/plans/dress-up.md`. The ones that bind later work:
+
+- *Places to hang things are read off the made building*, not written into its recipe: nothing to download, and a new
+  design is dressed without anybody doing anything.
+- *Homes, shops, offices and works only*, as with paints, and never an empty, burning, burnt or unfinished one.
+- *The lights are steady*: no clock for each bulb, and nothing that flashes.
+- *What is up must show from 230 m by day and by night*, or a player presses a card and thinks nothing happened: strings
+  go along the ridges too, and a far-off building has dashes, not dots.
+
 ## Paints (colours for a city or a district)
 
 All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:

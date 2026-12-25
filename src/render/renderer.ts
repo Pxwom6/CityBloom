@@ -23,6 +23,7 @@ import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
 import { insideBulk, modelBulk } from './bulk';
 import { Calm } from './calm';
+import { seasonNow } from './dress';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
@@ -1164,6 +1165,7 @@ export class GameRenderer {
     const out = this.silly.lights;
     const dark = (this.world.stats.war?.supers?.blackout ? 0.15 : 1) * out;
     const view = this.view.from(this.camera);
+    this.buildings.paintwork.season = seasonNow(this.world);
     this.buildings.update(l.night * dark, this.camera.position, view);
     this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;

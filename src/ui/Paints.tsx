@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PAINTS, isPaint, paintName, type PaintId } from '../data/paints';
+import { dressName } from '../data/dress';
 import { LANDS_WEEK } from '../data/challenges';
 import { GRID_CELL, GRID_RES } from '../data/world';
 import { touchScreen } from '../client/touchWords';
 import { freeMap, isPhone, type Game } from '../game';
-import { bringIn } from './layout';
+import { DressChooser } from './Dressing';
 import { useCardPictures, type CardKey } from './menus/cardPictures';
+import { WearCards, type WearCard } from './WearCards';
 
 /** What a place may wear: a paint, as it was built, or (a district) whatever the city does. */
 type Choice = PaintId | 'built' | 'city';
-
-/** Room left round the card being tried (px). */
-const GAP = 8;
 
 const PICTURES: CardKey[] = ['paint:built', ...PAINTS.map((p): CardKey => `paint:${p.id}`)];
 
@@ -35,8 +34,6 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
   const d = district === undefined ? undefined : w.districts.get(district);
   const now: Choice = district === undefined ? (w.paint ?? 'built') : (d?.paint ?? 'city');
   const [tried, setTried] = useState<Choice | null>(null);
-  const shown = tried ?? now;
-  const cards = useRef<HTMLDivElement>(null);
   const no = paintRefusal(game);
   const place = d ? d.name : 'the city';
 
@@ -50,20 +47,6 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
   useEffect(() => {
     if (tried === now) stop();
   }, [now]);
-
-  // The card on trial, whole and clear of the buttons that have just come up.
-  useEffect(() => {
-    const row = cards.current;
-    const card = row?.querySelector<HTMLElement>(`[data-paint="${tried}"]`);
-    if (!row || !card) return;
-    bringIn(row, card);
-    const list = row.closest('.advisors-list');
-    const foot = row.parentElement!.querySelector('.paint-foot');
-    if (!list || !foot) return;
-    const [at, top] = [card.getBoundingClientRect(), list.getBoundingClientRect().top + GAP];
-    const under = Math.max(0, at.bottom + GAP - foot.getBoundingClientRect().top);
-    list.scrollTop += Math.min(under, at.top - top);
-  }, [tried]);
 
   const attempt = (c: Choice) => {
     if (c === now) return stop();
@@ -108,87 +91,79 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
       : c === 'built'
         ? 'Every colour the builders had'
         : PAINTS.find((p) => p.id === c)!.words;
-  /** Arrow keys go from card to card and try each. */
-  const onKey = (e: KeyboardEvent) => {
-    const at = choices.indexOf(shown);
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (step) {
-      e.preventDefault();
-      e.stopPropagation();
-      const next = choices[(at + step + choices.length) % choices.length]!;
-      attempt(next);
-      cards.current?.querySelector<HTMLElement>(`[data-paint="${next}"]`)?.focus();
-    } else if (e.key === 'Escape' && tried) {
-      e.preventDefault();
-      e.stopPropagation();
-      stop();
-    }
-  };
   if (no) return <p class="muted">{no}</p>;
   return (
-    <section class="paints" data-testid="paints" onKeyDown={onKey}>
-      <p class="muted paints-lead">
-        <span class="paints-what">
-          {d
-            ? `The colours of the homes, shops and works in ${place}.`
-            : 'The colours of every home, shop, office and works.'}{' '}
-        </span>
-        {touchScreen() ? 'Tap' : 'Click'} one to see it on. Free, and you can undo it.
-      </p>
-      <div class="paint-cards" role="radiogroup" aria-label={`Colours of ${place}`} ref={cards}>
-        {choices.map((c) => {
-          const src = picture(`paint:${c === 'city' ? (w.paint ?? 'built') : c}`);
-          return (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={c === shown}
-              tabIndex={c === shown ? 0 : -1}
-              class={`paint-card ${c === shown ? 'active' : ''}`}
-              data-paint={c}
-              data-testid={`paint-${c}`}
-              onClick={() => (tried === c ? keep() : attempt(c))}
-            >
-              <span class={`paint-picture ${(c === 'city' ? w.paint : c) === 'neon' ? 'dark' : ''}`}>
-                {src ? <img src={src} alt="" draggable={false} /> : null}
-                {c === now ? <span class="paint-now">On now</span> : null}
-              </span>
-              <strong>{nameOf(c)}</strong>
-              <small>{wordsOf(c)}</small>
-            </button>
-          );
-        })}
+    <WearCards
+      kind="paint"
+      label={`Colours of ${place}`}
+      cards={choices.map((c): WearCard<Choice> => {
+        const src = picture(`paint:${c === 'city' ? (w.paint ?? 'built') : c}`);
+        return {
+          id: c,
+          name: nameOf(c),
+          words: wordsOf(c),
+          picture: src ? <img src={src} alt="" draggable={false} /> : null,
+          dark: (c === 'city' ? w.paint : c) === 'neon',
+        };
+      })}
+      now={now}
+      tried={tried}
+      keepName={tried === 'city' ? 'Wear the city’s' : `Keep ${nameOf(tried ?? now)}`}
+      attempt={attempt}
+      stop={stop}
+      keep={keep}
+    >
+      <span class="paints-what">
+        {d
+          ? `The colours of the homes, shops and works in ${place}.`
+          : 'The colours of every home, shop, office and works.'}{' '}
+      </span>
+      {touchScreen() ? 'Tap' : 'Click'} one to see it on. Free, and you can undo it.
+    </WearCards>
+  );
+}
+
+/** Its colours, or what it is dressed up with: the two halves of what a place wears. */
+export function Looks({ game, district }: { game: Game; district?: number }) {
+  const [half, setHalf] = useState<'paint' | 'dress'>('paint');
+  if (paintRefusal(game)) return <PaintChooser game={game} />;
+  const where = district === undefined ? {} : { district };
+  return (
+    <>
+      <div class="segmented wear-halves" role="group" aria-label="What to change">
+        {(['paint', 'dress'] as const).map((h) => (
+          <button
+            key={h}
+            type="button"
+            class={half === h ? 'active' : ''}
+            aria-pressed={half === h}
+            data-testid={`wear-${h}`}
+            onClick={() => setHalf(h)}
+          >
+            {h === 'paint' ? 'Colours' : 'Dressing up'}
+          </button>
+        ))}
       </div>
-      {tried ? (
-        <div class="paint-foot" data-testid="paint-foot">
-          <button type="button" class="btn" data-testid="paint-back" onClick={stop}>
-            Put it back
-          </button>
-          <button type="button" class="btn primary" data-testid="paint-keep" onClick={keep}>
-            {tried === 'city' ? 'Wear the city’s' : `Keep ${nameOf(tried)}`}
-          </button>
-        </div>
-      ) : null}
-    </section>
+      {half === 'paint' ? <PaintChooser game={game} {...where} /> : <DressChooser game={game} {...where} />}
+    </>
   );
 }
 
 /** The City panel's Paint tab. */
 export function PaintTab({ game }: { game: Game }) {
-  const own = [...game.world.districts.values()].filter((d) => d.paint);
+  const own = [...game.world.districts.values()].filter((d) => d.paint || d.dress);
   const some = game.world.districts.size > 0;
   if (paintRefusal(game)) return <PaintChooser game={game} />;
   return (
     <>
-      <PaintChooser game={game} />
+      <Looks game={game} />
       <p class="muted paints-note">
         {own.length
           ? `${own.map((d) => d.name).join(', ')} ${own.length === 1 ? 'wears its' : 'wear their'} own. `
           : ''}
-        A district can wear colours of its own
-        {some ? ': choose them in the Districts panel' : ': mark one out on the map first'}. Landmarks,
-        services and the buildings you made keep theirs.
+        A district can have colours of its own, and dress up its own way
+        {some ? ': choose in the Districts panel' : ': mark one out on the map first'}. Landmarks, services
+        and the buildings you made stay as they are.
       </p>
       {/* (With none yet, the tool that makes one, which brings the panel with it.) */}
       <button
@@ -212,11 +187,13 @@ export function DistrictPaint({ game, district }: { game: Game; district: number
       ? paintName(d.paint)
       : 'As built'
     : `As the city (${paintName(game.world.paint)})`;
+  const up = d.dress ? dressName(d.dress) : game.world.dress ? dressName(game.world.dress) : null;
   return (
     <div class="district-paint">
       <span>
         <span class="muted">Colours</span>
         <strong data-testid="district-paint-now">{wears}</strong>
+        {up ? <small data-testid="district-dress-now">{up}</small> : null}
       </span>
       <button
         type="button"
@@ -288,7 +265,7 @@ export function DistrictPaints({ game, district }: { game: Game; district: numbe
         </button>
       </header>
       <div class="advisors-list">
-        <PaintChooser game={game} district={district} />
+        <Looks game={game} district={district} />
       </div>
     </aside>
   );

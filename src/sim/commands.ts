@@ -23,6 +23,7 @@ import type { UnitKind } from '../data/war';
 import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 
 export type ZoneArea = { kind: 'brush'; points: Vec2[]; radius: number } | { kind: 'segment'; id: number };
@@ -163,6 +164,8 @@ export type Command =
    * district that wears the city's again. Colours alone, and free.
    */
   | { type: 'setPaint'; paint: PaintId | 'built' | null; district?: number }
+  /** … and what they are dressed up with (src/data/dress.ts): `null` for a district that does as the city does. */
+  | { type: 'setDress'; dress: DressChoice | 'none' | null; district?: number }
   /**
    * A regional rail link for a city without one (Phase 2 review): the mainline link coming in at
    * `z` on the west edge, with its junction building.
@@ -418,6 +421,7 @@ const COMMAND_KINDS = {
   removeDistrict: true,
   setDistrictPolicy: true,
   setPaint: true,
+  setDress: true,
   buildRailLink: true,
   terraform: true,
   editMap: true,

@@ -27,6 +27,7 @@ import { PROMISES } from '../../src/data/elections';
 import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../../src/data/festivals';
 import { MAP_BRUSHES } from '../../src/data/mapEditor';
 import { MODULES, modulesFor } from '../../src/data/modules';
+import { DRESSES } from '../../src/data/dress';
 import { PAINTS } from '../../src/data/paints';
 import { POLICIES } from '../../src/data/policies';
 import { DEAL_RESOURCES } from '../../src/data/region';
@@ -365,6 +366,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'removeDistrict',
   'setDistrictPolicy',
   'setPaint',
+  'setDress',
   'paintBeach',
   'buildRoad',
   'setOneWay',
@@ -913,6 +915,12 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         paint: r.pick([...PAINTS.map((p) => p.id), 'built', null] as const),
+        ...(r.chance(0.6) ? { district: someId(r, sim, keys(s.districts)) % 255 || 1 } : {}),
+      };
+    case 'setDress':
+      return {
+        type,
+        dress: r.pick([...DRESSES.map((d) => d.id), 'season', 'none', null] as const),
         ...(r.chance(0.6) ? { district: someId(r, sim, keys(s.districts)) % 255 || 1 } : {}),
       };
     case 'buildRailLink':

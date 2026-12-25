@@ -233,6 +233,10 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
     title: 'Colours for your town',
     short: 'Try one on in the City panel, under Paint. It’s free.',
   },
+  dressUp: {
+    title: 'Dress up your town',
+    short: 'Lights, pumpkins or bunting: City, Paint, Dressing up.',
+  },
   challenge: {
     title: 'This week’s challenge',
     short: 'The same map and goals for everyone. Post your score when you are done.',

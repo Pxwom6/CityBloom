@@ -45,6 +45,8 @@ export const EXTRAS = [
   /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
   // The rooms inside the buildings, and the furniture: from the first door somebody opens.
   /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
+  // What buildings are dressed up with: only a town that is, or somebody choosing.
+  /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];
 
 /** One of the bundle's files, and those it needs or may ask for. */

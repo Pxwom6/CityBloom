@@ -1192,6 +1192,22 @@ export const TIPS: Tip[] = [
       g.world.stats.population >= 800,
   },
   {
+    // Dressing up: a while after the colours, which it stands beside.
+    id: 'dressUp',
+    text:
+      'Your town can dress up: lights in winter, pumpkins in October, bunting for a summer fête. City (P) → ' +
+      'Paint → Dressing up. Choose By the season, and it changes by itself all year.',
+    touch:
+      'Your town can dress up: lights in winter, pumpkins in October, bunting for a summer fête. City → ' +
+      'Paint → Dressing up. Choose By the season, and it changes by itself all year.',
+    when: (g) =>
+      g.mode === 'play' &&
+      !g.readOnly &&
+      !g.challengeDef &&
+      !g.world.dress &&
+      g.world.stats.population >= 2000,
+  },
+  {
     // The weekly challenge (M44): what the score is and where it goes, once the city is under way.
     id: 'challenge',
     text:

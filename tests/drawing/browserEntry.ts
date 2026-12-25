@@ -1,7 +1,10 @@
 import { STARTS } from '../../src/builder/starts';
+import { DRESSES } from '../../src/data/dress';
+import type { BakedModel } from '../../src/models/baked';
 import { makeDesign } from '../../src/models/kit/design';
 import type { ModelData } from '../../src/render/assets/builder';
 import { buildHandModel } from '../../src/render/assets/handmade';
+import { dressing } from '../../src/render/dress/sets';
 import { appendModel, Arrays, casterVertices } from '../../src/render/modelMerge';
 
 /**
@@ -52,3 +55,28 @@ export function blocksOfBuildings(blocks: number): { looks: number; bad: number;
 }
 (globalThis as unknown as { blocksOfBuildings: typeof blocksOfBuildings }).blocksOfBuildings =
   blocksOfBuildings;
+
+/**
+ * What designs are dressed up with: how many faces close up, from afar and on the skyline, and a hash of where they
+ * are, to the millimetre, as they are drawn (a hook found or a bulb hung differently in one browser would tell).
+ */
+export function dressedUp(designs: BakedModel[]): string[] {
+  return designs.flatMap((m) =>
+    DRESSES.map(({ id }, k) => {
+      const one = { x: 0, z: 0, mirror: k % 2 === 1, joinPos: false, joinNeg: false };
+      const near = dressing(m, [one], m.id.startsWith('R') ? 'homes' : 'shops', id, k);
+      let h = 0x811c9dc5;
+      for (const d of [near, near.far!, near.sky!]) {
+        const out = new Arrays(false);
+        appendModel(out, d, 100, 10, 200, Math.PI / 2, false, undefined, 1);
+        if (!out.n) continue;
+        const g = out.geometry();
+        for (const v of g.getAttribute('position').array) h = Math.imul(h ^ Math.round(v * 1000), 0x01000193);
+        for (const v of g.getAttribute('paint').array) h = Math.imul(h ^ v, 0x01000193);
+      }
+      const count = [near, near.far!, near.sky!].map((d) => d.pos.length / 9).join('/');
+      return `${m.id} ${id} ${count} ${(h >>> 0).toString(16)}`;
+    }),
+  );
+}
+Object.assign(globalThis, { dressedUp });

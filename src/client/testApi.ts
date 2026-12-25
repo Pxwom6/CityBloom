@@ -1,3 +1,4 @@
+import type { DressChoice, DressId } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
@@ -604,8 +605,25 @@ export interface TestApi {
   };
   /** Try a paint on this page, as its card does (null: as built; nothing: stop trying). */
   tryPaint(paint?: PaintId | null, district?: number): void;
+  /** The same for what the city is dressed up with (src/data/dress.ts), and the set of the season now. */
+  getDress(): {
+    city: DressChoice | null;
+    trial: { dress: DressChoice | null; district?: number } | null;
+    season: DressId;
+    busy: boolean;
+    worn: Record<string, number>;
+  };
+  tryDress(dress?: DressChoice | null, district?: number): void;
   getDistricts(): {
-    list: { id: number; name: string; color: number; policies: string[]; paint?: string; cells: number }[];
+    list: {
+      id: number;
+      name: string;
+      color: number;
+      policies: string[];
+      paint?: string;
+      dress?: string;
+      cells: number;
+    }[];
     selected: number;
   };
   /** Trams and trains as last drawn (M20): the front of each. */
@@ -1890,6 +1908,21 @@ export function installTestApi(game: Game): TestApi {
         worn[k] = (worn[k] ?? 0) + 1;
       }
       return { city: w.paint, trial: work.trial, busy: work.busy, worn };
+    },
+    getDress: () => {
+      const w = game.world;
+      const work = game.renderer.buildings.paintwork;
+      const worn: Record<string, number> = {};
+      for (const b of w.buildings.values()) {
+        const k = work.dressOf(b) ?? 'none';
+        worn[k] = (worn[k] ?? 0) + 1;
+      }
+      return { city: w.dress, trial: work.dressTrial, season: work.season, busy: work.busy, worn };
+    },
+    tryDress: (dress, district) => {
+      const work = game.renderer.buildings.paintwork;
+      work.dressTrial =
+        dress === undefined ? null : { dress, ...(district === undefined ? {} : { district }) };
     },
     tryPaint: (paint, district) => {
       const work = game.renderer.buildings.paintwork;

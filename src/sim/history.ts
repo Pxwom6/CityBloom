@@ -122,7 +122,7 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
 const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
 
 /** Other values a command can change (restored where untouched). */
-const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint'] as const;
+const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'dress'] as const;
 type ValueKey = (typeof VALUES)[number];
 
 function containerOf(s: SimState, c: Container): Map<number, unknown> {
@@ -147,15 +147,15 @@ function containerOf(s: SimState, c: Container): Map<number, unknown> {
 function valueOf(s: SimState, k: ValueKey): unknown {
   if (k === 'riders') return s.transit.riders;
   if (k === 'load') return s.transit.load;
-  // (A city as built has no such key.)
-  if (k === 'paint') return s.paint ?? null;
+  // (A city as built has no such key, nor one that isn't dressed up.)
+  if (k === 'paint' || k === 'dress') return s[k] ?? null;
   return s[k];
 }
 
 function setValue(s: SimState, k: ValueKey, v: unknown): void {
   if (k === 'riders') s.transit.riders = v as SimState['transit']['riders'];
   else if (k === 'load') s.transit.load = v as SimState['transit']['load'];
-  else if (k === 'paint' && v === null) delete s.paint;
+  else if ((k === 'paint' || k === 'dress') && v === null) delete s[k];
   else (s as unknown as Record<string, unknown>)[k] = v;
 }
 

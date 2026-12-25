@@ -12,6 +12,7 @@ import { SolidPlace, Standing, type Place } from '../src/street/place';
 import { FOLLOW, Shoulder } from '../src/street/shoulder';
 import { Solid, type Post } from '../src/street/solid';
 import { Walker } from '../src/street/walker';
+import { VehicleLights } from '../src/render/vehicleLights';
 import { Mover, RoadFlow } from '../src/render/roadFlow';
 import { INNER } from '../src/render/roadShape';
 import { worldOf } from './drawn';
@@ -374,5 +375,26 @@ describe('a car set down', () => {
     const car = new ToyCar({ half: 2, wide: 0.9, axle: 1.2 });
     car.put(bank, 0, 0, 1, 0);
     expect(car.y).toBeCloseTo(6, 1);
+  });
+});
+
+describe('a car between the camera and the player', () => {
+  it('fades away with its lamps: none of them hangs in the air without it', () => {
+    const lit = (at: { x: number; z: number }) => {
+      const l = new VehicleLights();
+      l.night = 1;
+      // Looked at from the west, eight metres behind.
+      l.past = { eye: { x: -8, z: 0 }, x: 0, y: 0, z: 0, clear: 2.5 };
+      l.begin();
+      l.add({ ...at, y: 0, heading: 0, pitch: 0 }, 2, 2, 0.6, 0.7);
+      return l.count;
+    };
+    // In the way, and half a metre beside it: its outer lamp is over a metre from the line of sight.
+    expect(lit({ x: -5.5, z: 0 })).toBe(0);
+    expect(lit({ x: -5.5, z: 0.5 })).toBe(0);
+    // Their own car, one that passes, one behind the camera, and one on the road below.
+    expect(lit({ x: 0, z: 0 })).toBe(4);
+    expect(lit({ x: -5.5, z: 3 })).toBe(4);
+    expect(lit({ x: -14, z: 0 })).toBe(4);
   });
 });

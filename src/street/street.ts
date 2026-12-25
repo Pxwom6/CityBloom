@@ -495,13 +495,13 @@ export class Street implements StreetHost {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     const clear = this.car ? this.car.body.size.half + 0.3 : 0.5;
-    const lamps = this.game.renderer.vehicleLights.past.value;
+    const lamps = this.game.renderer.vehicleLights;
     if (this.phase === 'on') {
       lookPast(who.x, who.y, who.z, clear);
-      lamps.set(who.x, who.y, who.z, clear);
+      lamps.past = { eye: { x: cam.position.x, z: cam.position.z }, x: who.x, y: who.y, z: who.z, clear };
     } else {
       lookPastNobody();
-      lamps.y = -1e4;
+      lamps.past = null;
     }
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
@@ -1025,7 +1025,7 @@ export class Street implements StreetHost {
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
     lookPastNobody();
-    r.vehicleLights.past.value.y = -1e4;
+    r.vehicleLights.past = null;
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();

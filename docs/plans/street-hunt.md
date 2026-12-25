@@ -1,13 +1,14 @@
 # Step Inside, played by hand: what turned up
 
 Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's bars stood in for) with
-`scripts/dev/streetplay.mjs`, which keeps a page open and takes orders over HTTP. Branch `street-hunt`, from `d83a1c6a`.
+`scripts/dev/streetplay.mjs`, which keeps a page open and takes orders over HTTP. Branch `street-hunt`, from `d83a1c6a`,
+and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the wardrobe, the rooms and both co-op parts.
 
 ## Mended
 
 | What | Where | How bad |
 | --- | --- | --- |
-| In a shared city the friends' button lay right over Jobs, which could hardly be tapped | `mates.css` | high |
+| In a shared city the friends' button lay right over Jobs, which could hardly be tapped (the joined branch measures its place now) | `mates.css`, `JobView.tsx` | high |
 | City, Jobs, its list, Done, Again, Stop, the friends' buttons and a room's Out, Next door and bells did nothing while the other thumb was down (a phone makes no click for a second finger) | `src/ui/taps.ts`, `StreetView.tsx`, `Room.tsx` | high |
 | Go or the brake held while hopping out (the fire job hops out by itself) stayed down: the next car drove off alone or would not go | `StreetView.tsx` | high |
 | Braking for a passenger's ring and holding the brake went straight into reverse: the stop never counted. The car now stands half a second first | `car.ts` | high |
@@ -21,6 +22,8 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | Your own last vehicle, left in the lane, stood in front of the next one for ever while you were near it: job after job ended there (v34-coast, four in a row) | `street.ts` | medium |
 | Rain and snow were heard in the street and never seen: the city's drops are dozens of metres apart down there | `weather.ts`, `renderer.ts` | medium |
 | Whoever had a job on when a friend's race began raced behind the job's bar and by its arrows; the job makes way now | `mates.ts`, `jobs.ts`, `parts.ts` | medium |
+| After dark the headlamps of a car standing between the camera and you hung in the air as two white balls: the car fades there, its lamps did not | `vehicleLights.ts`, `street.ts` | small |
+| A friend clears the house you are hosing: its flames stayed in the air and had to be put out one by one | `fire.ts` | small |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
 Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
@@ -48,8 +51,14 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - A brand-new map with nothing on it (jobs say what they need), the river on foot, the edges of the map.
 
 - A hamlet of one street and 64 people: all four jobs, and off the end of the road.
+- On the joined branch: every vehicle of the garage (go, brake, hop out, in again); one door of each of 60 kinds of building, in five cities;
+  the wardrobe opened with the other thumb on the stick or on Go (they stand meanwhile, and nothing stays pressed), at 874x340 with the notch;
+  a bus, a dustcart and a fire engine turned round at a dead end with Hop out, a job or City pressed while they are in the air.
+- Two friends with one page 25 times slower (14 frames a second): both see each other where they are; that phone in a pocket for 17 seconds: its
+  player stands, the city goes on, and it has caught up within four seconds.
+- Twenty minutes on end in Town20k at the phone's quality: 60 frames a second throughout, memory 29 to 41 MB, level from the tenth minute on.
 - WebKit: the fourteen browser tests of the street, the rooms, the jobs and the thumbs.
 
 ## Still to play
 
-Bridges and tunnels; twenty minutes on end.
+Flyovers and tunnels by hand (the unit tests drive over decks); a real iPhone.

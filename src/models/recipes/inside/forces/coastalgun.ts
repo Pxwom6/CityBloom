@@ -16,7 +16,23 @@ import {
   sin,
   v,
 } from '../../../../inside/shapes';
-import { around, blot, bx, chip, flat, fowl, gores, half, matt, rod, shiny, strip, TAU, warp } from './_toys';
+import {
+  around,
+  blot,
+  bx,
+  chip,
+  egg,
+  flat,
+  fowl,
+  gores,
+  half,
+  matt,
+  rod,
+  shiny,
+  strip,
+  TAU,
+  warp,
+} from './_toys';
 
 /** The pop gun on the quay: a cork as big as a barrel, on a string, and the rest of the day at the seaside. */
 
@@ -503,6 +519,205 @@ const at = (deg: number, r: number, k = 0.86): [number, number, number] => [
   Math.round(cos((deg / 360) * TAU) * r * k * 100) / 100,
 ];
 
+/** X marks the spot. It has been dug up nine times, and he has buried it again nine times. */
+export const treasure = piece({
+  id: 'in_coastalgun_treasure',
+  name: 'X, marking the spot',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: { r: size('How big a patch', 0.85, 0.6, 1.3, 0.05) },
+  build(o, m) {
+    m.part(
+      'sand',
+      (t) => {
+        drum(t, 0, 0, 0, 0.05, o.r, 22, 0.03);
+        drum(t, -0.75 * o.r, 0.5 * o.r, 0, 0.16, 0.24, 12, 0.08);
+      },
+      matt,
+    );
+    const spade = () => {
+      m.part(
+        'oak',
+        (t) => {
+          rod(t, v(0, 0.3, 0), v(0, 0.95, 0), 0.028, 6);
+          rod(t, v(-0.1, 0.95, 0), v(0.1, 0.95, 0), 0.03, 6);
+        },
+        half,
+      );
+      m.part('tomato', (t) => bx(t, 0, 0.0, 0, 0.24, 0.32, 0.035, 0.012), shiny);
+    };
+    const DIG = 0.42;
+    const up = 0.4 + 5 * DIG + 0.2;
+    m.toy(
+      {
+        name: 'the spot marked X',
+        kind: 'once',
+        secs: 11.4,
+        sound: 'scratch',
+        then: [
+          ...[1, 2, 3, 4].map((i): ['scratch', number, number] => ['scratch', 0.4 + i * DIG, i]),
+          ['clunk', up - 0.15],
+          ['creak', up + 0.7],
+          ['chime', up + 1.5],
+          ['cheer', up + 1.8],
+          ['snore', up + 3.2, 7],
+          ['honk', up + 4.6, 9],
+          ['thump', up + 6.6],
+        ],
+        says: [
+          '“Do you MIND?”',
+          'It’s treasure to him. He’s got it just how he likes it.',
+          'Arr. X marks the bedroom.',
+          'Dig here. …No. Put it back. Put it BACK.',
+        ],
+      },
+      () => {
+        m.vanish(
+          [0, 0.05, 0],
+          () =>
+            m.part(
+              'tomato',
+              (t) => {
+                for (const q of [-1, 1]) {
+                  const [c, s] = [0.4, 0.4 * q];
+                  const [nx, nz] = [-s * 0.16, c * 0.16];
+                  facing(
+                    t,
+                    [
+                      v(-c + nx, 0.056, -s + nz),
+                      v(c + nx, 0.056, s + nz),
+                      v(c - nx, 0.056, s - nz),
+                      v(-c - nx, 0.056, -s - nz),
+                    ],
+                    [0, 1, 0],
+                  );
+                }
+              },
+              flat,
+            ),
+          { after: 0.5, flat: true },
+        );
+        // The spade does it by itself. Nobody asked it to.
+        m.vanish([0.62, 0, 0.3], () => m.at({ at: [0.62, 0.0, 0.3], lean: -12 }, spade), {
+          after: 0.3,
+          lasts: 5 * DIG + 0.1,
+          flat: true,
+        });
+        m.cue({ after: 0.3, lasts: 5 * DIG + 0.1 }, () =>
+          m.move({ k: 'show', at: [0, 0, 0], flat: true }, () =>
+            m.move({ k: 'bob', way: [0, 0.32, 0.12], every: DIG }, () =>
+              m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.4, 0], by: 0.35, every: DIG }, () =>
+                m.at({ at: [0.15, 0.02, -0.15], tip: 24 }, spade),
+              ),
+            ),
+          ),
+        );
+        for (let i = 0; i < 15; i++)
+          m.passes(
+            [-0.62 * o.r + 0.12 * sin(i * 5), 0.05, 0.45 * o.r + 0.12 * cos(i * 3)],
+            () => m.part('sand', (t) => ball(t, 0, 0.05, 0, 0.06 + 0.02 * (i % 3), 0.8, 6, 4), matt),
+            {
+              after: 0.5 + Math.floor(i / 3) * DIG + (i % 3) * 0.05,
+              lasts: 0.45,
+              up: 0.6,
+            },
+          );
+        // Up it comes; it opens; and somebody was asleep.
+        m.cue({ after: up, lasts: 11.4 - up - 1.5 }, () =>
+          m.move({ k: 'show', at: [0, 0.05, 0], flat: true }, () =>
+            m.move({ k: 'open', way: [0, 0.55, 0], time: 0.5 }, () =>
+              m.at({ at: [0, -0.48, 0.05] }, () => {
+                m.part('oak', (t) => bx(t, 0, 0, 0, 0.82, 0.42, 0.52, 0.03), half);
+                m.part(
+                  'gold',
+                  (t) => {
+                    for (const x of [-0.3, 0.3]) bx(t, x, -0.005, 0, 0.09, 0.44, 0.545, 0.012);
+                    bx(t, 0, 0.27, -0.265, 0.14, 0.16, 0.04, 0.012);
+                  },
+                  shiny,
+                );
+                m.part(
+                  'sunflower',
+                  (t) => {
+                    for (let i = 0; i < 9; i++)
+                      ball(
+                        t,
+                        0.33 * cos(i * 2.4) * (0.4 + (i % 3) * 0.3),
+                        0.42,
+                        0.17 * sin(i * 2.4),
+                        0.09,
+                        0.55,
+                        8,
+                        4,
+                      );
+                  },
+                  { gloss: 1, glow: 0.5 },
+                );
+                m.cue({ after: up + 0.6, lasts: 5.4 }, () =>
+                  m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.42, 0.26], by: 1.75, time: 0.5 }, () =>
+                    m.part(
+                      'oak',
+                      (t) =>
+                        warp(
+                          t,
+                          (q) => drum(q, 0, 0, -0.41, 0.41, 0.26, 14, 0.02),
+                          (x, h, z) => v(h, 0.42 + Math.max(0, x) * 0.8, z),
+                        ),
+                      half,
+                    ),
+                  ),
+                );
+                // Whose bed it is.
+                m.cue({ after: up + 4.4, lasts: 1.7 }, () =>
+                  m.move({ k: 'open', way: [0, 0.3, 0], time: 0.12 }, () => {
+                    m.part(
+                      'coral',
+                      (t) => {
+                        egg(t, [0, 0.44, 0], 0.2, 0.13, 0.15, 12, 7);
+                        for (const q of [-1, 1]) {
+                          rod(t, v(q * 0.07, 0.52, -0.06), v(q * 0.08, 0.64, -0.08), 0.018, 5);
+                          egg(t, [q * 0.29, 0.53, -0.08], 0.1, 0.085, 0.06, 9, 5);
+                          rod(t, v(q * 0.16, 0.45, -0.04), v(q * 0.27, 0.49, -0.07), 0.03, 5);
+                        }
+                      },
+                      shiny,
+                    );
+                    m.part(
+                      'snow',
+                      (t) => {
+                        for (const q of [-1, 1]) ball(t, q * 0.08, 0.66, -0.09, 0.05, 1, 8, 5);
+                      },
+                      shiny,
+                    );
+                    m.part('ink', (t) => {
+                      for (const q of [-1, 1]) ball(t, q * 0.075, 0.655, -0.13, 0.024, 1, 6, 4);
+                      rod(t, v(-0.06, 0.41, -0.146), v(0.06, 0.41, -0.146), 0.012, 4);
+                    });
+                    m.part(
+                      'blue',
+                      (t) => {
+                        pipe(
+                          t,
+                          [v(0, 0.54, 0.02), v(0.02, 0.66, 0.04), v(0.13, 0.76, 0.04), v(0.24, 0.68, 0.03)],
+                          [0.1, 0.075, 0.045, 0.012],
+                          9,
+                        );
+                      },
+                      half,
+                    );
+                    m.part('snow', (t) => ball(t, 0.245, 0.665, 0.03, 0.035, 1, 7, 4), half);
+                  }),
+                );
+              }),
+            ),
+          ),
+        );
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'coastalgun',
@@ -536,6 +751,7 @@ const room: RoomRecipe = {
     { p: 'in_coastalgun_chair', at: [-1.7, 0, -1.7], deg: 5, o: { a: 'blue' } },
     { p: 'in_parasol', at: [-2.35, 0, -0.75], o: { skin: 'sunflower', h: 2.1, r: 0.95 } },
     { p: 'in_coastalgun_telescope', at: at(-86, 4.3), deg: -60 },
+    { p: 'in_coastalgun_treasure', at: [0.55, 0, -0.35] },
     { p: 'in_coastalgun_paddle', at: [0.4, 0, -1.6] },
     { p: 'in_flag', wall: [6, 0, 2.95], o: { w: 2.2 } },
     { p: 'in_flag', wall: [8, 0, 2.95], o: { w: 2.2 } },

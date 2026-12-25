@@ -728,7 +728,7 @@ const room: RoomRecipe = {
     { p: 'in_militarylab_chart', wall: ['back', -1.0, 2.45], o: { w: 2.6 } },
     { p: 'in_militarylab_helmets', at: [-3.2, 0, 0.7], deg: 12 },
     { p: 'in_militarylab_jack', at: [-0.9, 0, -1.2], deg: 14 },
-    { p: 'in_militarylab_tramp', at: [0.75, 0, -1.75], deg: 8 },
+    { p: 'in_militarylab_tramp', at: [0.95, 0, -1.75], deg: 8 },
     { p: 'in_beanbag', at: [4.9, 0, -0.9], o: { skin: 'sunflower' } },
     { p: 'in_beanbag', at: [4.6, 0, 0.6], o: { skin: 'blue' } },
     { p: 'in_toys_lantern', at: [2.2, 0, 1.2], o: { drop: 0, skin: 'teal', power: 2.1, s: 1.5 } },

@@ -1,4 +1,5 @@
 import { touchScreen } from '../client/touchWords';
+import { openYaw } from '../client/openView';
 import { bestSpot, fieldBox, gateOffers, roomier, type Spot, type ToPlace } from '../client/parkPlaces';
 import {
   COASTER_FIRST,
@@ -180,13 +181,22 @@ export class ParkHands {
     const seen = at.x > free.left && at.x < free.right && at.y > free.top && at.y < free.bottom;
     if (seen && !always && c.current.distance < 900) return;
     const wide = Math.max(b.u1 - b.u0, (b.v1 - b.v0) * 1.5);
-    c.setPose({
-      x: mid.x,
-      z: mid.z,
-      distance: Math.max(190, wide * 1.55),
-      yaw: Math.PI - f.angle,
-      tilt: TILT,
-    });
+    const distance = Math.max(190, wide * 1.55);
+    c.setPose({ x: mid.x, z: mid.z, distance, yaw: this.openTo(f, b, distance), tilt: TILT });
+  }
+
+  /** From the gate into a stretch of the park, or a little to the side where a tower stands in the way. */
+  private openTo(f: ParkFrame, b: ReturnType<typeof fieldBox>, distance: number): number {
+    const { controller: c, silly } = this.game.renderer;
+    const yaw = Math.PI - f.angle;
+    if (!silly.town) return yaw;
+    const places = [0.15, 0.5, 0.85].flatMap((k) =>
+      [0.2, 0.75].map((l) => {
+        const p = toWorld(f, b.u0 + (b.u1 - b.u0) * k, b.v0 + (b.v1 - b.v0) * l);
+        return { ...p, y: this.game.world.ground.h(p.x, p.z) };
+      }),
+    );
+    return openYaw(silly.town.highest, places, yaw, c.pitchFor({ ...c.goal, distance, tilt: TILT }));
   }
 
   setTab(t: ParkTab): void {
@@ -502,7 +512,8 @@ export class ParkHands {
       const f = this.gate?.at;
       if (f) {
         const mid = toWorld(f, 0, 30);
-        c.setPose({ x: mid.x, z: mid.z, distance: 260, yaw: Math.PI - f.angle, tilt: TILT });
+        const yaw = this.openTo(f, { u0: -48, u1: 48, v0: 0, v1: 80 }, 260);
+        c.setPose({ x: mid.x, z: mid.z, distance: 260, yaw, tilt: TILT });
       }
       return;
     }

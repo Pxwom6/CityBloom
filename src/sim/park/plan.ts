@@ -461,14 +461,17 @@ export function pathsWith(
   return { paths, laid: [...laid].filter((k) => !p.paths[k]).sort((a, b) => a - b), joined, cut };
 }
 
-/** The path a new park begins with: two squares wide, from the gate far enough in to leave the back for a coaster. */
+/**
+ * What a new park has paved: a square inside the gate where everybody stops to look at the map, and a path on from it,
+ * far enough in for the first rides and not so far that a coaster has no room at the back.
+ */
 export function firstPath(land: Uint8Array): number[] {
   const out: number[] = [];
   for (let b = 1; b < 9; b++)
-    for (const a of [-1, 0]) {
+    for (let a = b < 4 ? -4 : -1; a < (b < 4 ? 4 : 1); a++) {
       const k = fineKey(a, b);
-      if (land[landOf(k)] !== 1) return out;
-      out.push(k);
+      if (land[landOf(k)] === 1) out.push(k);
+      else if (a === -1 || a === 0) return out;
     }
   return out;
 }

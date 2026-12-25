@@ -122,8 +122,16 @@ export function runParkTown(note: Note): string[] {
   put('carousel');
   put('popcorn');
   put('bench');
-  go({ type: 'paintPath', on: true, squares: [fineKey(2, 3), fineKey(3, 3), fineKey(4, 3)], stroke: 3 });
-  go({ type: 'paintPath', on: false, squares: [fineKey(4, 3)], stroke: 4 });
+  // A path of three squares wherever there is room for one, and the last of it taken up again.
+  for (let b = 1; b < 30; b++)
+    for (let a = -16; a < 14; a++) {
+      const squares = [fineKey(a, b), fineKey(a + 1, b), fineKey(a + 2, b)];
+      const dry = sim.preview({ type: 'paintPath', on: true, squares });
+      if (!dry.ok || dry.cost < 60) continue;
+      go({ type: 'paintPath', on: true, squares, stroke: 3 });
+      go({ type: 'paintPath', on: false, squares: squares.slice(2), stroke: 4 });
+      [a, b] = [99, 99];
+    }
   go({ type: 'setPark', price: 9, name: 3 });
   go({ type: 'setCoaster', id: grub, rev: 0, look: 'dipper', called: [2, 5] });
   go({ type: 'setCoaster', id: grub, rev: 0, look: 'noodle' });

@@ -348,13 +348,13 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
   const sky = framesOf(track, 0, long, 0.6, 20);
   m.only(TRI_NEAR, () => {
     m.part('rail', 'sign', (t) => {
-      for (const s of [-1, 1]) along(t, near, square(s * RAIL, 0, 0.09), round);
+      for (const s of [-1, 1]) along(t, near, square(s * RAIL, 0, 0.15), round);
     });
     if (wood)
       m.part('beam', 'wood', (t) => {
         for (const s of [-1, 1]) along(t, near, square(s * RAIL, -0.24, 0.13, 0.12), round);
       });
-    else m.part('beam', 'awning', (t) => along(t, near, square(0, BEAM, 0.17), round));
+    else m.part('beam', 'awning', (t) => along(t, near, square(0, BEAM, 0.22), round));
     // Ties: planks, or wedges from the beam up to both rails.
     m.part('tie', wood ? 'metal' : 'awning', (t) => {
       const apart = wood ? 1.6 : 2.3;
@@ -369,7 +369,7 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
               [0.14, BEAM],
               [RAIL, -0.04],
             ];
-        const [a, b] = [-1, 1].map((k) => line.map(([r, u]) => from(f, r, u, k * (wood ? 0.13 : 0.07)))) as [
+        const [a, b] = [-1, 1].map((k) => line.map(([r, u]) => from(f, r, u, k * (wood ? 0.13 : 0.1)))) as [
           V3[],
           V3[],
         ];
@@ -380,7 +380,7 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
   m.only(
     TRI_FAR,
     () => {
-      m.part('rail', 'sign', (t) => along(t, far, square(0, -0.02, 0.62, 0.1), round));
+      m.part('rail', 'sign', (t) => along(t, far, square(0, -0.02, 0.74, 0.12), round));
       m.part('beam', wood ? 'metal' : 'awning', (t) =>
         along(t, far, wood ? square(0, -0.3, 0.8, 0.14) : square(0, -0.5, 0.2, 0.22), round),
       );
@@ -395,9 +395,9 @@ export function coasterParts(track: Track, look: CoasterLook): Maker {
           t,
           sky,
           [
-            [-0.8, 0.1],
+            [-0.95, 0.1],
             [0, -0.8],
-            [0.8, 0.1],
+            [0.95, 0.1],
           ],
           round,
         ),

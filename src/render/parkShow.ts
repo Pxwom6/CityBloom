@@ -5,6 +5,7 @@ import type { ClientWorld } from '../client/world';
 import type { LifeFrame } from './life';
 import type { LodMaterials, LodRange } from './lodChunks';
 import type { ParkPicture, ParkStats } from './parkPicture';
+import type { WeatherUniforms } from './weather';
 
 /** The theme park: its picture, its tool and its cards. Fetched by a city that has one, or is about to. */
 export const PARK_PART = new Later('park', () => import('../late/park'));
@@ -21,6 +22,7 @@ export class ParkShow {
     private readonly world: ClientWorld,
     private readonly materials: LodMaterials,
     private readonly range: () => LodRange,
+    private readonly weather: WeatherUniforms,
   ) {}
 
   static on(world: ClientWorld): boolean {
@@ -35,7 +37,7 @@ export class ParkShow {
   get picture(): ParkPicture | null {
     const { here } = PARK_PART;
     if (!this.made && here) {
-      this.made = new here.ParkPicture(this.world, this.materials, this.range);
+      this.made = new here.ParkPicture(this.world, this.materials, this.range, this.weather);
       this.made.quality = this.quality;
       this.group.add(this.made.group);
     }

@@ -106,7 +106,25 @@ try {
   await press('park-me');
   await shot('card');
   await page.evaluate(() => window.__game.select?.(null));
-  if (hour) console.log('hour', hour);
+  // Close to, by day and after dark.
+  const hours = hour ? hour.split(',').map(Number) : [];
+  await page.evaluate(() => document.querySelector('[data-testid=inspector-close]')?.click());
+  if (touch) await press('tool-select');
+  else await page.keyboard.press('Escape');
+  const mid = await page.evaluate(() => window.__game.getPark().then((p) => p.mid));
+  for (const h of hours) {
+    await page.evaluate((x) => window.__game.setHour(x), h);
+    for (const [name, pose] of [
+      ['far', { distance: 420, tilt: 0.2, yaw: mid.yaw + 0.4 }],
+      ['near', { distance: 120, tilt: 0.05, yaw: mid.yaw + 0.5 }],
+    ]) {
+      await page.evaluate(({ mid, pose }) => window.__game.setCamera({ x: mid.x, z: mid.z, ...pose }), {
+        mid,
+        pose,
+      });
+      await shot(`${name}-${h}`);
+    }
+  }
 } finally {
   await browser.close();
   process.kill(-server.pid);

@@ -48,7 +48,7 @@ export class LifeRenderer {
   ) {
     this.festivals = new FestivalShow(world, calm);
     this.water = new WaterLifeRenderer(world, weather);
-    this.park = new ParkShow(world, buildings.materials, buildings.range);
+    this.park = new ParkShow(world, buildings.materials, buildings.range, weather);
     this.group.add(this.festivals.group, this.water.group, this.park.group);
   }
 

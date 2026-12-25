@@ -65,10 +65,10 @@ function withPark(sim = city()) {
   const r = must(sim, { type: 'buildPark', x: best!.x, z: best!.z });
   return { sim, gate: r.created![0]!, squares: best!.n };
 }
-/** Something on the first spot of the grid that takes it. */
-function put(sim: Sim, kind: ParkThing['kind'], ready?: string, turn: Turn = 0): number {
+/** Something on the first spot of the grid that takes it, from so far back. */
+function put(sim: Sim, kind: ParkThing['kind'], ready?: string, turn: Turn = 0, back = 8): number {
   const info = READY_COASTERS.find((x) => x.id === ready);
-  for (let v = 8; v < 200; v += 4)
+  for (let v = back; v < 200; v += 4)
     for (const u0 of [-1, 1])
       for (let u = 0; u < 120; u += 4) {
         const at = snapTo({ kind, turn, w: info?.w, d: info?.d }, u * u0, v);
@@ -244,7 +244,8 @@ describe('what stands in it', () => {
   it('may be one of three coasters, with room to walk under the high bits', () => {
     const { sim } = withPark();
     grow(sim, 6, 9);
-    const id = put(sim, 'coaster', 'caterpillar');
+    // (Behind the paved square, which would lie under all of its high bit.)
+    const id = put(sim, 'coaster', 'caterpillar', 0, 60);
     const t = sim.state.park!.things.get(id)!;
     expect(t).toMatchObject({ look: 'caterpillar', called: [2, 2], rev: 0 });
     expect(t.cost).toBeGreaterThan(20_000);

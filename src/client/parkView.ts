@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import type { ParkStats } from '../render/parkPicture';
-import type { ParkThing } from '../sim/park/plan';
+import { frameOf, toWorld, type ParkThing } from '../sim/park/plan';
 import type { ParkReport } from '../sim/systems/themePark';
 
 /** The theme park for tests and pictures (`getPark` in the test API). */
@@ -18,12 +18,15 @@ export interface ParkView {
     drags: boolean;
   } | null;
   drawn: ParkStats;
+  /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
+  mid: { x: number; z: number; yaw: number } | null;
 }
 
 export async function parkView(game: Game): Promise<ParkView> {
   const { park } = game.world;
   const report = await game.client.query<ParkReport | null>({ type: 'park' });
   const h = game.tools.park.hands;
+  const f = frameOf(park);
   const sum = (a: Uint8Array | undefined) => (a ? a.reduce((n, v) => n + v, 0) : 0);
   return {
     things: [...(park?.things.values() ?? [])],
@@ -38,6 +41,7 @@ export async function parkView(game: Game): Promise<ParkView> {
       drags: h.usesLeftDrag,
     },
     drawn: { ...game.renderer.life.park.stats },
+    mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle },
   };
 }
 

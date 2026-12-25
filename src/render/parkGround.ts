@@ -14,12 +14,14 @@ import {
 } from '../sim/park/plan';
 import { Drape, PAINT, type Pt } from './drape';
 import { GeoBuffer, mergeChunks } from './geoBuffer';
+import { dress, layBed, mowLawn, outdoors } from './parkTrim';
+import type { WeatherUniforms } from './weather';
 
 /** Two tiles, turn about, and the light edge round them. */
 const TILES = [new Color('#efc894'), new Color('#e9bb82')] as const;
 const EDGE = new Color('#fff4de');
-/** The path lies this far above the grass, and its edge above that (m). */
-const LIFT = 0.07;
+/** The path lies this far above the grass and a coaster's gravel, and its edge above that (m). */
+const LIFT = 0.15;
 const EDGE_WIDE = 0.4;
 /** An outer corner is cut this far back from the point (m). */
 const ROUND = 1.3;
@@ -32,33 +34,58 @@ const LAMPS = ['#ff5a6e', '#ffd23f', '#3fc6a8', '#5aa9ff', '#c58bff'].map((h) =>
 const STEP = 4;
 const HIGH = 1.25;
 
-/** What lies and stands on the park's field: its paths, and the fence round it with its lamps. */
+type Part = 'lawn' | 'beds' | 'paths' | 'fence' | 'lamps' | 'trim' | 'cloth';
+const PARTS: readonly Part[] = ['lawn', 'beds', 'paths', 'fence', 'lamps', 'trim', 'cloth'];
+/** Farther off than this the fence, its lamps and the flags are finer than a pixel (m). */
+const SEEN = 1100;
+
+/** What lies and stands on the park's field: lawn, gravel, paths, and all that goes round it. */
 export class ParkGround {
   readonly group = new Group();
-  private mat = new MeshLambertMaterial({ vertexColors: true });
+  private readonly mat: MeshLambertMaterial;
+  private readonly cloth: MeshLambertMaterial;
   private lampMat = new MeshBasicMaterial({ vertexColors: true });
-  private paths: Mesh | null = null;
-  private fence: Mesh | null = null;
-  private lamps: Mesh | null = null;
+  private readonly meshes = new Map<Part, Mesh>();
+  /** Triangles, for the tests' numbers. */
+  triangles = 0;
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    weather: WeatherUniforms,
+  ) {
     this.group.name = 'park-ground';
+    this.mat = outdoors(weather);
+    this.cloth = outdoors(weather, true);
   }
 
-  private put(which: 'paths' | 'fence' | 'lamps', buf: GeoBuffer): void {
-    const old = this[which];
+  private put(which: Part, buf: GeoBuffer): void {
+    const old = this.meshes.get(which);
     if (old) {
       this.group.remove(old);
+      this.triangles -= old.geometry.getAttribute('position').count / 3;
       old.geometry.dispose();
-      this[which] = null;
+      this.meshes.delete(which);
     }
     if (!buf.n) return;
-    const mesh = new Mesh(mergeChunks([buf.trimmed()]), which === 'lamps' ? this.lampMat : this.mat);
+    const mat = which === 'lamps' ? this.lampMat : which === 'cloth' ? this.cloth : this.mat;
+    const mesh = new Mesh(mergeChunks([buf.trimmed()]), mat);
     mesh.receiveShadow = which !== 'lamps';
-    mesh.castShadow = which === 'fence';
+    mesh.castShadow = which === 'fence' || which === 'trim' || which === 'cloth';
     mesh.name = `park-${which}`;
-    this[which] = mesh;
+    this.triangles += buf.n / 3;
+    this.meshes.set(which, mesh);
     this.group.add(mesh);
+  }
+
+  /** What is worth drawing from so far away; and a data map colours the ground itself. */
+  show(away: number, mapOn: boolean): void {
+    for (const [which, mesh] of this.meshes)
+      mesh.visible =
+        which === 'lawn'
+          ? !mapOn
+          : which === 'fence' || which === 'lamps' || which === 'cloth'
+            ? away < SEEN
+            : true;
   }
 
   /** By day the lamps are painted balls, after dark they shine. */
@@ -67,7 +94,26 @@ export class ParkGround {
   }
 
   clear(): void {
-    for (const w of ['paths', 'fence', 'lamps'] as const) this.put(w, new GeoBuffer(1));
+    for (const w of PARTS) this.put(w, new GeoBuffer(1));
+  }
+
+  /** The lawn, over the whole field. */
+  drawLawn(park: ParkLayout, f: ParkFrame): void {
+    const buf = new GeoBuffer(8192);
+    mowLawn(new Drape(buf, this.world.ground), park, f);
+    this.put('lawn', buf);
+  }
+
+  /** Whatever fits in between what is built: gravel under the coasters, hedges, flags, flowers and trees. */
+  drawTrim(park: ParkLayout, f: ParkFrame): void {
+    const beds = new GeoBuffer(4096);
+    const lay = new Drape(beds, this.world.ground);
+    for (const t of park.things.values()) if (t.kind === 'coaster') layBed(lay, f, t);
+    this.put('beds', beds);
+    const [solid, cloth] = [new GeoBuffer(8192), new GeoBuffer(2048)];
+    dress({ solid, cloth }, park, f, (x, z) => this.world.ground.h(x, z));
+    this.put('trim', solid);
+    this.put('cloth', cloth);
   }
 
   drawPaths(park: ParkLayout, f: ParkFrame): void {
@@ -243,7 +289,7 @@ export class ParkMarks {
             const p = toWorld(f, u!, v!);
             return lay.pt(p.x, p.z);
           }),
-          0.16,
+          0.26,
           c,
         );
       }

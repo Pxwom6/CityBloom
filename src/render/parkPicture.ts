@@ -25,6 +25,7 @@ import { Arrays, appendModel } from './modelMerge';
 import { ParkFolk } from './parkFolk';
 import { ParkGround, ParkMarks } from './parkGround';
 import { ParkTrain } from './parkTrain';
+import type { WeatherUniforms } from './weather';
 
 /** What the park may cost: guests on its paths, and how far off its trains and its people are still drawn (m). */
 export const PARK_QUALITY: Record<Quality, { folk: number; near: number; trains: number }> = {
@@ -87,9 +88,10 @@ export class ParkPicture {
     private readonly world: ClientWorld,
     private readonly materials: LodMaterials,
     private readonly range: () => LodRange,
+    weather: WeatherUniforms,
   ) {
     this.chunks = new LodChunks('park', CHUNKS, materials, (id) => this.item(id), Infinity);
-    this.ground = new ParkGround(world);
+    this.ground = new ParkGround(world, weather);
     this.marks = new ParkMarks(world);
     this.folk = new ParkFolk(world, this.cost.folk);
     this.group.add(this.chunks.group, this.ground.group, this.folk.crowd.group, this.marks.group);
@@ -155,10 +157,14 @@ export class ParkPicture {
       }
       this.fallen(now);
       const land = `${f.x},${f.z},${f.angle}:${park.land.join('')}`;
-      if (land !== this.land || this.terrain !== this.world.terrainVersion) this.ground.drawFence(park, f);
+      if (land !== this.land || this.terrain !== this.world.terrainVersion) {
+        this.ground.drawFence(park, f);
+        this.ground.drawLawn(park, f);
+      }
       this.land = land;
       this.terrain = this.world.terrainVersion;
       this.ground.drawPaths(park, f);
+      this.ground.drawTrim(park, f);
       this.folk.lay(park);
     } else {
       this.fallen(now);
@@ -255,7 +261,9 @@ export class ParkPicture {
         s.trains++;
       }
       const mid = toWorld(frame, 0, 90);
-      const near = Math.hypot(eye.x - mid.x, eye.y - gate.y, eye.z - mid.z) < this.cost.near + 160;
+      const off = Math.hypot(eye.x - mid.x, eye.y - gate.y, eye.z - mid.z);
+      this.ground.show(off, f.mapOn);
+      const near = off < this.cost.near + 160;
       this.folk.crowd.group.visible = near && !f.mapOn;
       if (near) {
         this.folk.update(frame, guests, hourOfDay(f.tick), f.time, dt);

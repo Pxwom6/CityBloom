@@ -4027,3 +4027,9 @@ Each fault is in `docs/plans/swarm-finds/`.
   many metres back from the shore as the building is deep.
 - *The fuzzer accepts an undo that differs only by who is out driving*, except after building or moving something,
   since vehicles now drive on by the new way.
+
+**Market Town**
+
+- *Its goal is 1,900 vehicles a day, not 2,000*: the back road alone, which isn't meant to be enough, won 3 tries in 20
+  by luck, on `main` as on this branch (homes that burn down take their traffic with them). At 1,900 it won 1 in 40, and the
+  back road with the ban still wins every time, in as many months and with the same stars.

@@ -694,18 +694,25 @@ describe('the map moved under a mouse that stays where it is', () => {
 
 describe('a finger the browser takes away in the middle of a drag', () => {
   it('leaves nothing half drawn: the next drag is a road of its own', async () => {
-    const { g, tools, hand } = stand();
-    g.pointerType = 'touch';
-    tools.use('road');
-    for (const mode of ['straight', 'free'] as const) {
+    /** What the tool asks of a road drawn by touch, after a drag that was taken away or none. */
+    const asked = async (mode: 'straight' | 'free', taken: boolean) => {
+      const { g, tools, hand } = stand();
+      g.pointerType = 'touch';
+      tools.use('road');
       tools.road.setMode(mode);
-      hand.taken(500, 700, 580, 700);
-      expect(tools.road.drawing, mode).toBe(false);
-      hand.wait(1000);
+      if (taken) {
+        hand.taken(500, 700, 580, 700);
+        expect(tools.road.drawing, mode).toBe(false);
+        hand.wait(1000);
+      }
       hand.draw(620, 760, 720, 760);
       await flush();
-      expect(g.question?.text, mode).toBe('This road costs $1,000.');
-      g.answer(false);
+      return g.question?.text;
+    };
+    for (const mode of ['straight', 'free'] as const) {
+      const alone = await asked(mode, false);
+      expect(alone, mode).toMatch(/^This road costs \$[\d,]+\.$/);
+      expect(await asked(mode, true), mode).toBe(alone);
     }
   });
 

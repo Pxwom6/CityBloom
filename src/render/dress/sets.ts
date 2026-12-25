@@ -548,16 +548,65 @@ const AFAR: Record<
     glow: number;
     thick: number;
     apart: number;
+    ribbon: Color;
   }
 > = {
-  winter: { share: 1, cols: BULBS, kind: KIND.lights, glow: 1.1, thick: 0.2, apart: 4 },
-  spooky: { share: 0.6, cols: [SPOOK], kind: KIND.lights, glow: 1.3, thick: 0.2, apart: 5.5 },
-  blossom: { share: 0.62, cols: FLOWERS, kind: KIND.lights, glow: 0.6, thick: 0.22, apart: 3.8 },
-  fete: { share: 1, cols: PENNANTS, kind: KIND.flags, glow: 0.6, thick: 0.28, apart: 2.2 },
-  lanterns: { share: 0.8, cols: PAPER, kind: KIND.lights, glow: 1.2, thick: 0.32, apart: 5.9 },
+  winter: {
+    share: 1,
+    cols: BULBS,
+    kind: KIND.lights,
+    glow: 1.1,
+    thick: 0.2,
+    apart: 4,
+    ribbon: new Color('#f6faff'),
+  },
+  spooky: {
+    share: 0.6,
+    cols: [SPOOK],
+    kind: KIND.lights,
+    glow: 1.2,
+    thick: 0.2,
+    apart: 5.5,
+    ribbon: new Color('#9a4dff'),
+  },
+  blossom: {
+    share: 0.62,
+    cols: FLOWERS,
+    kind: KIND.lights,
+    glow: 0.6,
+    thick: 0.22,
+    apart: 3.8,
+    ribbon: new Color('#ff8cbd'),
+  },
+  fete: {
+    share: 1,
+    cols: PENNANTS,
+    kind: KIND.flags,
+    glow: 0.6,
+    thick: 0.28,
+    apart: 2.2,
+    ribbon: new Color('#f5edda'),
+  },
+  lanterns: {
+    share: 0.8,
+    cols: PAPER,
+    kind: KIND.lights,
+    glow: 1.2,
+    thick: 0.32,
+    apart: 5.9,
+    ribbon: new Color('#ffc93c'),
+  },
 };
 // (Every colour has its place in the one table from the start, whichever town is dressed first.)
-for (const list of [...Object.values(AFAR).flatMap((a) => a.cols), SNOW, FIR, GOLD, PUMPKIN, WATER, HAY])
+for (const list of [
+  ...Object.values(AFAR).flatMap((a) => a.cols.map((c) => [...c, a.ribbon])),
+  SNOW,
+  FIR,
+  GOLD,
+  PUMPKIN,
+  WATER,
+  HAY,
+])
   paletteOf(list);
 
 /** The most records one copy of a design has for its strings: a curly gable's many corners are smoothed over (m). */
@@ -566,9 +615,9 @@ const SMOOTH = [0.35, 0.8];
 
 /** What stands for one copy's strings from afar (`afar.ts`). */
 function runs(to: number[], h: Hooks, set: DressId, look: number, string: number): void {
-  const { share, cols: lists, kind, glow, thick, apart } = AFAR[set];
+  const { share, cols: lists, kind, glow, thick, apart, ribbon } = AFAR[set];
   const cols = lists[look % lists.length]!;
-  const code = codeOf(cols, kind, glow, apart);
+  const code = codeOf(cols, kind, glow, apart, ribbon);
   let left = RUNS;
   for (const l of strung(h.lines, string * share)) {
     const k = larger(l.at[1]!);

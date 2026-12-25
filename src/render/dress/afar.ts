@@ -64,9 +64,16 @@ function paletteTexture(): DataTexture {
 /**
  * What a record is, in one number a float holds exactly: where its colours start and how many there are, its kind,
  * how bright it is after dark (up to 1.9), and how far apart things are on it, in halves of its thickness (up to 7.8).
+ * `ribbon`: the colour a string has between its things by day (kept after its own in the table).
  */
-export const codeOf = (cols: readonly Color[], kind: number, glow: number, apart = 0): number =>
-  paletteOf(cols) +
+export const codeOf = (
+  cols: readonly Color[],
+  kind: number,
+  glow: number,
+  apart = 0,
+  ribbon?: Color,
+): number =>
+  paletteOf(ribbon ? [...cols, ribbon] : cols) +
   128 * (cols.length + 8 * (kind + 4 * (Math.round(16 * glow) + 32 * Math.min(62, Math.round(8 * apart)))));
 
 /** The points of a line (x, y, z each) that matter: no other is further than `off` from the way between them. */
@@ -89,8 +96,8 @@ export function simpler(at: readonly number[], off: number): number[] {
 
 /**
  * The least a string is thick in the picture, of the picture's height: a pixel and three quarters on a phone held
- * sideways, and less of a larger screen, where a pixel is less to see. And the most it is thickened to (m, half). By day, when nothing shines, it is so
- * much thicker again: what a light does at night a broad band of colour has to do.
+ * sideways, and less of a larger screen, where a pixel is less to see. And the most it is thickened to (m, half).
+ * By day, when nothing shines, it is so much thicker again: what a light does at night a band of colour has to do.
  */
 const least = (height: number): number => 0.0045 * Math.sqrt(390 / Math.max(300, height));
 const THICKEST = 0.85;
@@ -134,7 +141,7 @@ vec3 at = aFrom.xyz;
   float bold = mix(1.0, ${BY_DAY.toFixed(1)}, day);
   float thin = uLeast * off / projectionMatrix[1][1] * bold;
   bool string = vLook.z < 1.5;
-  float thick = string ? max(aRun.w, min(thin, ${THICKEST} * bold)) : max(aRun.w, min(1.5 * thin, 1.9 * aRun.w));
+  float thick = string ? max(aRun.w, min(thin, ${THICKEST} * bold)) : max(aRun.w, min(1.5 * thin, 1.6 * aRun.w));
   vLook.y = max(0.0, log2(5.0 * thick / max(vLook.x, 1e-3)));
   float wide = thick * (1.0 + 2.4 * min(1.0, vLook.w) * uNight);
   vCols.w = wide;
@@ -183,23 +190,26 @@ vec4 hung(float k, float px) {
   float u = abs(vSpan.x - (i + 0.5) * apart);
   float r = vSpan.z;
   float d;
+  // By day a ribbon of the set's own colour joins them, from where one of them alone is too small to see: a line of
+  // colour shows on a roof of any other. After dark there are the lights.
+  float block = min(1.0, vLook.y);
+  float broad = r;
   if (vLook.z < 0.5) {
+    broad = 0.8 * r;
     // A light: round, or drawn out along the string where they are far apart.
     float half_ = max(r, min(0.4 * apart, 1.7 * r));
     vec2 q = max(vec2(u, abs(vSpan.y)) - vec2(half_ - r, 0.0), 0.0);
     d = length(q) - r;
   } else {
-    // A flag: as wide as it may be at the string, and a point below; from further off a block of colour on a pale
-    // ribbon, which shows on a roof of any colour.
+    // A flag: as wide as it may be at the string, and a point below; a block of colour from further off.
     float up = clamp((vSpan.y + r) / (2.0 * r), 0.0, 1.0);
-    float block = min(1.0, vLook.y);
     d = max(u - 0.47 * apart * mix(0.12 + 0.88 * up, 0.88, block), abs(vSpan.y) - r);
-    float ribbon = block * (1.0 - smoothstep(-0.6 * px, 0.6 * px, abs(vSpan.y) - r)) *
-      step(0.0, vSpan.x) * step(vSpan.x, vSpan.w);
-    float on = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
-    return vec4(mix(vec3(0.9, 0.84, 0.7), colourOf(i), on), max(on, ribbon));
   }
-  return vec4(colourOf(i), 1.0 - smoothstep(-0.6 * px, 0.6 * px, d));
+  float on = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
+  float ribbon = block * (1.0 - uNight) * (1.0 - smoothstep(-0.6 * px, 0.6 * px, abs(vSpan.y) - broad)) *
+    step(0.0, vSpan.x) * step(vSpan.x, vSpan.w);
+  vec3 between = texelFetch(uColours, ivec2(int(vCols.x + vCols.y + 0.5), 0), 0).rgb;
+  return vec4(mix(between, colourOf(i), max(on, 1.0 - step(1e-3, ribbon))), max(on, ribbon));
 }`;
 
 const FRAG = /* glsl */ `

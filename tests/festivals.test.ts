@@ -18,6 +18,7 @@ import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
 import { startDisaster } from '../src/sim/systems/disasters';
 import { happinessFactors } from '../src/sim/systems/happiness';
 import { festivalCost, festivalRoom, festivalWeather } from '../src/sim/systems/festivals';
+import { waitWords } from '../src/ui/Festivals';
 import { GRID_CELL, GRID_RES } from '../src/data/world';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
@@ -251,6 +252,30 @@ describe('a year of festivals', () => {
     late.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
     late.advance(4 * TICKS_PER_HOUR);
     expect(late.state.festivals!.last.blossom).toBeUndefined();
+  });
+
+  it('says it is minutes away while one chosen now would still open today', () => {
+    const { sim } = town();
+    const next = (id = 'blossom') =>
+      (sim.query({ type: 'festivals' }) as FestivalsReport).calendar.find((c) => c.id === id)!.next;
+    while (dateOf(sim.tick).month !== 3 || dateOf(sim.tick).hour !== 9) sim.advance(TICKS_PER_HOUR);
+    const opens = nextOpening(FESTIVAL.get('blossom')!, sim.tick);
+    expect(next()).toBe(opens);
+    sim.advance(3 * TICKS_PER_HOUR);
+    // (Noon: it would have opened at ten, and most of it is to come.)
+    expect(next()).toBe(opens);
+    sim.dispatch({ type: 'setFestival', festival: 'blossom', size: 'small' });
+    expect(next()).toBe(opens);
+    expect(sim.stats().festivals!.next).toEqual({ id: 'blossom', size: 'small', at: opens });
+    expect(waitWords(sim.tick, next())).toBe('any minute now');
+    // Held, it is next year's that comes next; and so it is on an evening too late to begin.
+    sim.advance(TICKS_PER_HOUR);
+    expect(festivalNow(sim)).toMatchObject({ id: 'blossom' });
+    expect(next()).toBe(opens + TICKS_PER_YEAR);
+    const { sim: late } = town();
+    late.state.tick = opens + 6 * TICKS_PER_HOUR;
+    const report = late.query({ type: 'festivals' }) as FestivalsReport;
+    expect(report.calendar.find((c) => c.id === 'blossom')!.next).toBe(opens + TICKS_PER_YEAR);
   });
 
   it('goes on with a giant duck in town, and not in a flood', () => {

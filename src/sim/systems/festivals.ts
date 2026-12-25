@@ -200,6 +200,18 @@ export function nextOpening(def: FestivalDef, tick: number): number {
   return at >= tick ? at : at + MONTHS_PER_YEAR * TICKS_PER_MONTH;
 }
 
+/**
+ * When it is held next, as the page tells it: today's opening too while one chosen now would still begin late (it
+ * said "in 12 months", and an hour later the festival was on and paid for).
+ */
+function heldNext(def: FestivalDef, f: Festivals | undefined, tick: number): number {
+  return due(def, f ?? { last: {} }, tick) ? opensToday(def, tick) : nextOpening(def, tick);
+}
+
+/** The tick it opens at on the day it is, if this is its month (a month is a day). */
+const opensToday = (def: FestivalDef, tick: number): number =>
+  dateOf(tick).totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+
 // ---------------------------------------------------------------- the slots
 
 /** As each month closes, after the stadium's match day is called (`projectEvents`): the season. */
@@ -227,11 +239,10 @@ export function festivalsHour(sim: Sim): void {
 }
 
 /** The hour that begins next (this runs at 48 minutes past), or the one under way for a choice made late. */
-function due(def: FestivalDef, f: Festivals, tick: number): boolean {
+function due(def: FestivalDef, f: Pick<Festivals, 'last' | 'off'>, tick: number): boolean {
   const next = tick + TICKS_PER_HOUR - (tick % TICKS_PER_HOUR);
-  const d = dateOf(tick);
-  if (d.month !== festivalMonth(def)) return false;
-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  if (dateOf(tick).month !== festivalMonth(def)) return false;
+  const start = opensToday(def, tick);
   if (next < start || tick >= start + def.hours * TICKS_PER_HOUR * FESTIVAL_DAY.late) return false;
   return f.last[def.id]?.tick !== start && f.off?.[def.id] !== start;
 }
@@ -264,8 +275,7 @@ function openFestival(sim: Sim, f: Festivals, def: FestivalDef, choice: Festival
   const s = sim.state;
   const show = def.shows[choice.size];
   const cost = festivalCost(sim, show);
-  const d = dateOf(s.tick);
-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  const start = opensToday(def, s.tick);
   const places = festivalPlaces(sim);
   const place = places.find((c) => c.id === choice.at) ?? places[0];
   const why =
@@ -413,7 +423,7 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
   for (const def of FESTIVALS) {
     const c = f.choice[def.id];
     if (!c) continue;
-    const at = nextOpening(def, sim.state.tick);
+    const at = heldNext(def, f, sim.state.tick);
     if (!next || at < next.at) next = { id: def.id, size: c.size, at };
   }
   const now = festivalNow(sim);
@@ -476,7 +486,7 @@ export function festivalsReport(sim: Sim): FestivalsReport {
       size: f?.choice[def.id]?.size ?? 'none',
       at: f?.choice[def.id]?.at ?? null,
       month: festivalMonth(def),
-      next: nextOpening(def, sim.state.tick),
+      next: heldNext(def, f, sim.state.tick),
       last: f?.last[def.id] ? { ...f.last[def.id]! } : null,
       locked: { small: lock(def.shows.small), big: lock(def.shows.big) },
       cost: { small: festivalCost(sim, def.shows.small), big: festivalCost(sim, def.shows.big) },

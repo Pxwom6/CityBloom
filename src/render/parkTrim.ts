@@ -83,7 +83,8 @@ export function outdoors(
         `#include <color_fragment>
         float green = smoothstep(0.02, 0.09, diffuseColor.g - max(diffuseColor.r, diffuseColor.b));
         diffuseColor.rgb = mix(diffuseColor.rgb, seasonGrass(diffuseColor.rgb), green * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR}, smoothstep(0.1, 0.8, uSnow) * smoothstep(0.55, 0.85, vLevel) * 0.92);
+        // (The paths are swept: a park all in white had no ways in it.)
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR}, smoothstep(0.1, 0.8, uSnow) * smoothstep(0.55, 0.85, vLevel) * mix(0.3, 0.92, green));
         diffuseColor.rgb = weatherGrade(diffuseColor.rgb);`,
       )
       .replace(

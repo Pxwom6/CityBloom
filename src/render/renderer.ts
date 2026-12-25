@@ -425,7 +425,14 @@ export class GameRenderer {
     this.trees = new TreeRenderer(world);
     this.trees.weather = this.weather.uniforms;
     this.trees.blocked = (x, z) =>
-      this.roads.onRoad(x, z, 1.5) || this.onBuilding(x, z) || this.world.civicAt(x, z) !== null;
+      this.roads.onRoad(x, z, 1.5) ||
+      this.onBuilding(x, z) ||
+      this.world.civicAt(x, z) !== null ||
+      this.life.park.bare(x, z);
+    world.on('park', () => {
+      const at = this.life.park.cut();
+      if (at) this.trees.again(at.x, at.z, at.reach);
+    });
     // Garden trees: a hand-made model's tree_spots, planted with the game's own seasonal trees.
     this.trees.lotTrees = (minX, minZ, maxX, maxZ) => {
       const out: Placement[] = [];

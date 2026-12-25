@@ -86,6 +86,8 @@ try {
     const n = (await park()).things.length;
     await page.getByTestId('park-build').click();
     await until((k) => window.__game.getPark().then((p) => p.things.length > k), n);
+    // (A mouse has another of the same in hand by then.)
+    if (!touch && (await park()).tool?.hand) await page.keyboard.press('Escape');
   };
   await put('coasters', coaster);
   for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore

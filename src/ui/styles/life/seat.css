@@ -175,6 +175,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-5);
+  width: max-content;
   max-width: calc(100% - var(--in-left) - var(--in-right));
   max-height: calc(100% - var(--in-top) - var(--in-foot));
   padding: var(--space-4) var(--space-5);
@@ -193,8 +194,10 @@
 .seat-home img {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: min(30rem, 52%);
-  max-height: calc(var(--vh, 1vh) * 74);
+  width: auto;
+  max-width: min(36rem, calc(var(--vw, 1vw) * 50));
+  height: auto;
+  max-height: calc(var(--vh, 1vh) * 70);
   transform: rotate(-2deg);
   border-radius: 3px;
   box-shadow: var(--shadow-md);

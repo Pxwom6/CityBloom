@@ -256,6 +256,13 @@ export class TreeRenderer {
 
   private treesDirty = false;
 
+  /** What keeps trees away (`blocked`) has changed about here: planted again, a region a frame. */
+  again(x: number, z: number, reach: number): void {
+    const at = (v: number) => Math.min(REGIONS - 1, Math.max(0, Math.floor(v / REGION)));
+    for (let j = at(z - reach); j <= at(z + reach); j++)
+      for (let i = at(x - reach); i <= at(x + reach); i++) this.pending.add(j * REGIONS + i);
+  }
+
   /** Regions waiting to be rebuilt round new buildings (M49): `regionsAFrame` of them a frame. */
   private pending = new Set<number>();
   /** Regions round new buildings rebuilt a frame (the Phone preset: one). */

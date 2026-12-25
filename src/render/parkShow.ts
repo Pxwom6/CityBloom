@@ -2,6 +2,7 @@ import { Group } from 'three';
 import { Later } from '../client/later';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
+import { fineOf, frameOf, toPark, toWorld, treeless } from '../sim/park/plan';
 import type { LifeFrame } from './life';
 import type { LodMaterials, LodRange } from './lodChunks';
 import type { ParkPicture, ParkStats } from './parkPicture';
@@ -50,6 +51,35 @@ export class ParkShow {
   at(x: number, y: number, z: number): number | null {
     return this.world.park && this.made ? this.made.at(x, y, z) : null;
   }
+
+  private bareFor = -1;
+  private bareSquares: ReadonlySet<number> = new Set();
+  /** No tree is drawn here: on a path, a ride, or where a coaster comes by. */
+  bare(x: number, z: number): boolean {
+    const { park, parkVersion } = this.world;
+    const f = frameOf(park);
+    if (!park || !f) return false;
+    if (this.bareFor !== parkVersion) {
+      this.bareFor = parkVersion;
+      this.bareSquares = treeless(park);
+    }
+    const p = toPark(f, x, z);
+    return this.bareSquares.has(fineOf(p.x, p.z));
+  }
+
+  private grown = '';
+  /** Where trees must be planted again since this was last asked; null: nowhere. (A new price moves none.) */
+  cut(): { x: number; z: number; reach: number } | null {
+    const { park } = this.world;
+    const f = frameOf(park);
+    const now = park && f ? `${f.x},${f.z}:${[...treeless(park)].join()}` : '';
+    if (now === this.grown) return null;
+    this.grown = now;
+    // (The park that was, if there is none any more: it stood where the last one did.)
+    if (f) this.stood = { ...toWorld(f, 0, 128), reach: 190 };
+    return this.stood;
+  }
+  private stood: { x: number; z: number; reach: number } | null = null;
 
   update(f: LifeFrame): void {
     if (!this.world.park && !this.made) return;

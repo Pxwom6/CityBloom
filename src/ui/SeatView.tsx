@@ -173,7 +173,11 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
         hold(e.currentTarget, e.pointerId);
         hands.down();
       }}
-      onPointerUp={hands.up}
+      onPointerUp={() => {
+        // (Its click comes after it, however long it was held.)
+        last.current = performance.now();
+        hands.up();
+      }}
       onPointerCancel={hands.up}
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}

@@ -200,6 +200,31 @@ export function passageOf(t: Pick<ParkThing, 'u' | 'v' | 'turn' | 'ring'>): Pass
   return over;
 }
 
+/** A tree reaches this high into a coaster (m); one that goes over higher may have a wood under it. */
+const TREES = 9;
+
+/** The 4 m squares no tree may be drawn in: paths, rides, and wherever a coaster comes by low, with its elbows. */
+export function treeless(park: ParkLayout): Set<number> {
+  const out = new Set<number>();
+  park.paths.forEach((on, k) => on && out.add(k));
+  for (const t of park.things.values()) {
+    if (t.kind === 'coaster') {
+      for (const [k, [low]] of passageOf(t)) {
+        if (low > TREES) continue;
+        const [a, b] = fineAt(k);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) out.add(fineKey(a + i, b + j));
+      }
+      continue;
+    }
+    const [w, d] = siteOf(t);
+    const [hw, hd] = t.turn % 2 ? [d / 2, w / 2] : [w / 2, d / 2];
+    for (let b = Math.floor((t.v - hd) / FINE_M); b * FINE_M < t.v + hd; b++)
+      for (let a = Math.floor((t.u - hw) / FINE_M); a * FINE_M < t.u + hw; a++) out.add(fineKey(a, b));
+  }
+  out.delete(-1);
+  return out;
+}
+
 /** The least room a coaster of this ring takes, about its middle: whole squares, an even number of them. */
 export function siteOfRing(ring: Ring): { w: number; d: number } {
   const { track } = coasterOf(ring);

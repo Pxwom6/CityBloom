@@ -29,7 +29,7 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
 /** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
-const PHOTO = { ahead: 3, up: 2.5, side: 2.7, fov: 47 };
+const PHOTO = { ahead: 2.9, up: 2.4, side: 2.6, fov: 40 };
 
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
@@ -360,9 +360,10 @@ export class ParkSeat {
     const { me } = this;
     me.joint('legL', 1.5);
     me.joint('legR', 1.5);
-    const arm = brave ? 2.7 : 1.0;
-    me.joint('armL', arm, brave ? -0.22 : 0);
-    me.joint('armR', arm, brave ? 0.22 : 0);
+    // (Right up and a little apart, or they are over their own face.)
+    const arm = brave ? 3 : 1.0;
+    me.joint('armL', arm, brave ? 0.34 : 0);
+    me.joint('armR', arm, brave ? -0.34 : 0);
     me.glow(byLamps.value * 0.8);
     me.moved({ speed: 3, air: false, sit: true, time: this.clock || 1 });
     carMatrix(this.track, along(this.track, this.s + LEAD), AT);

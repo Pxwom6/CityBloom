@@ -160,10 +160,10 @@ test('from the street, by keys: through the gate, along to the station, on, off 
     id,
   );
   await page.evaluate((s) => window.__game!.street.put(s.x, s.z, 0), at);
-  await expect(page.getByTestId('street-enter')).toContainText('Ride it!');
-  await expect(page.getByTestId('street-enter')).toContainText('Grandad’s Dipper');
+  await expect(page.getByTestId('street-offer')).toContainText('Ride it!');
+  await expect(page.getByTestId('street-offer')).toContainText('Grandad’s Dipper');
   const stood = (await street())!;
-  await page.getByTestId('street-enter').click();
+  await page.getByTestId('street-offer').click();
   await expect.poll(() => phase(page)).toBe('on');
   await expect(page.getByTestId('street')).toHaveCount(0);
   await page.keyboard.down('Space');

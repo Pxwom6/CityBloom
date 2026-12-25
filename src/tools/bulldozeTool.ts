@@ -62,10 +62,15 @@ export class BulldozeTool implements Tool {
     const money = refund > 0 ? ` · refund $${refund.toLocaleString('en-US')}` : '';
     if (t.kind === 'segment')
       return `Bulldoze road${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
-    if (t.kind === 'stop') return `Remove bus stop${money}`;
+    if (t.kind === 'stop') return `Remove ${this.stopName(t.id)}${money}`;
     if (t.kind === 'civic')
       return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}${this.cutsOff(t.id) ? ' · cuts off the place its boats go to' : ''}`;
     return 'Bulldoze building';
+  }
+
+  /** (A bus stop may stand right beside a tram stop.) */
+  private stopName(id: number): string {
+    return this.game.world.stops.get(id)?.tram ? 'tram stop' : 'bus stop';
   }
 
   /** Would a ferry pier's going leave roads with no way to the highway (City Life)? */
@@ -177,7 +182,7 @@ export class BulldozeTool implements Tool {
   /** What a question calls the thing a tap is on. */
   private nameOf(t: BulldozeTarget): string {
     if (t.kind === 'segment') return 'this road';
-    if (t.kind === 'stop') return 'this stop';
+    if (t.kind === 'stop') return `this ${this.stopName(t.id)}`;
     if (t.kind === 'civic')
       return `the ${(CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building').toLowerCase()}`;
     return 'this building';

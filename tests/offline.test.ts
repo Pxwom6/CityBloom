@@ -73,9 +73,11 @@ describe('what is kept for offline play', () => {
     };
     await tell('install');
     await tell('activate');
-    /** What a page asking for a file gets. */
-    return async (f: string) =>
-      ((await tell('fetch', { request: new Request(SITE + f) })) as Response).text();
+    /** What a page asking for a file gets, or a browser going to a page (null: left to the network). */
+    return async (f: string, mode?: 'navigate') => {
+      const request = mode ? { method: 'GET', url: SITE + f, mode } : new Request(SITE + f);
+      return ((await tell('fetch', { request })) as Response | undefined)?.text() ?? null;
+    };
   }
 
   beforeEach(() => {
@@ -105,6 +107,12 @@ describe('what is kept for offline play', () => {
     await version('1', files('a town', 'a picture'), [TOWN, PICTURE]);
     await version('2', files('another', 'a picture'), [TOWN, PICTURE]);
     expect([...store.get('citybloom-2')!.files.keys()]).toEqual([`${SITE}index.html`]);
+  });
+
+  it('the game opens at any of its addresses, and the owner area is not the game', async () => {
+    const go = await version('1', files('the game', 'a picture'), [TOWN, PICTURE]);
+    for (const at of ['', 'index.html', '?load=auto']) expect(await go(at, 'navigate'), at).toBe('the game');
+    expect(await go('owner.html', 'navigate')).toBeNull();
   });
 
   it('the build writes each extra down by what is in it', () => {

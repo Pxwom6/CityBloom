@@ -17,6 +17,9 @@ const EXTRAS = new Map(Object.entries(__EXTRAS__).map(([f, sum]) => [new URL(f, 
 const CACHE = `citybloom-${VERSION}`;
 const INDEX = new URL('index.html', self.location).href;
 
+/** The owner area: a page of its own that isn't kept offline. (Whoever had played the game got the game there.) */
+const APART = /\/owner\.html$/;
+
 /** A file named by its content (assets/index-1a2b3c4d.js, assets/models-0123456789.bin) never changes. */
 const HASHED = /\/assets\/[^/]+-[\w-]{8,}\.\w+$/;
 
@@ -98,6 +101,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate' && APART.test(url.pathname)) return;
   // Pages (with any query: ?load=…, ?new=…) are the one index.html.
   const key = req.mode === 'navigate' ? INDEX : req;
   event.respondWith(

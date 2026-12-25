@@ -707,7 +707,11 @@ function Economy({ w }: { w: WarSummary }) {
             label="Defence funding"
             testid="war-funding"
             title="Scales the defence budget: readiness and how fast units train"
-            onInput={(pct) => void game.dispatch({ type: 'setFunding', dept: 'defence', pct })}
+            onInput={(pct) =>
+              void game.dispatch({ type: 'setFunding', dept: 'defence', pct }).then((r) => {
+                if (!r.ok) game.toast(r.reason, 'bad');
+              })
+            }
           />{' '}
           {w.funding}%
         </dd>

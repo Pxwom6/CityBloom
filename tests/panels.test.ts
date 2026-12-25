@@ -1,6 +1,7 @@
 import { h, render, type ComponentType } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game';
+import { CityPanel } from '../src/ui/CityPanel';
 import { TimeChart } from '../src/ui/charts';
 import { GameContext } from '../src/ui/hooks';
 import { Inspector, clearAway } from '../src/ui/Inspector';
@@ -112,5 +113,34 @@ describe('the inspector', () => {
     clearAway(yes.g as unknown as Game, { kind: 'civic', id: 7 });
     await vi.advanceTimersByTimeAsync(1);
     expect(yes.g).toMatchObject({ selected: null, said: [] });
+  });
+});
+
+describe('a guest in a friend’s city', () => {
+  const reason = 'The host hasn’t let you set policies';
+  const stats = {
+    milestone: 5,
+    peak: 9000,
+    population: 9000,
+    policies: [],
+    visitors: 0,
+    cityName: 'Ours',
+    achievements: {},
+  };
+
+  it('is told why a policy won’t be set', async () => {
+    const { g, draw } = city(
+      { panel: 'city', match: { active: false }, world: { stats, options: {}, districts: new Map() } },
+      { ok: false, reason },
+    );
+    await draw(CityPanel);
+    page.find('city-tab-policies')!.click();
+    await draw(CityPanel);
+    const box = all(page, (n) => n.localName === 'input')[0]!;
+    Object.assign(box, { checked: true });
+    box.fire('change');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(g.sent).toHaveLength(1);
+    expect(g.said).toEqual([reason]);
   });
 });

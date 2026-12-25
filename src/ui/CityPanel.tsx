@@ -189,11 +189,15 @@ export function CityPanel() {
                       disabled={locked}
                       data-testid={`policy-${p.id}`}
                       onChange={(e) =>
-                        void game.dispatch({
-                          type: 'setPolicy',
-                          id: p.id,
-                          on: (e.target as HTMLInputElement).checked,
-                        })
+                        void game
+                          .dispatch({
+                            type: 'setPolicy',
+                            id: p.id,
+                            on: (e.target as HTMLInputElement).checked,
+                          })
+                          .then((r) => {
+                            if (!r.ok) game.toast(r.reason, 'bad');
+                          })
                       }
                     />
                     <span class="policy-name">{p.name}</span>

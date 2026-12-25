@@ -2654,7 +2654,7 @@ export class Game {
           'bad',
         );
         this.audio?.play('raid');
-        if (this.speed > 1) this.setSpeed(1);
+        if (this.speed > 1) this.slowTo(1);
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
@@ -2910,7 +2910,7 @@ export class Game {
           // Kept as it ended, so the score can still be posted another day.
           if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
-        this.setSpeed(0);
+        this.slowTo(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
         const share = Math.round(Number(e.info?.share ?? 0) * 100);
@@ -3919,6 +3919,15 @@ export class Game {
     this.speed = speed;
     if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
+  }
+
+  /**
+   * The game stops or slows the city itself (a scenario over, a bomb on its way). In a shared city the players
+   * who may do it: the others were told that the host hasn't let them, and had touched nothing.
+   */
+  private slowTo(speed: Speed): void {
+    const s = this.net?.session;
+    if (!s?.room || may(s.room.rules, s.you, 'speed')) this.setSpeed(speed);
   }
 
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */

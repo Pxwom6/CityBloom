@@ -19,7 +19,8 @@ describe('what a panel’s button asks for and doesn’t get', () => {
     const page = miniPage();
     // The host has let this player do nothing but build.
     const rules: SharedRules = { perms: { 2: [] }, host: 1, spendLimit: null };
-    const g = Object.assign(Object.create(Game.prototype) as Game, {
+    const g = Object.create(Game.prototype) as Game;
+    Object.assign(g, {
       panel: 'city',
       toasts: [],
       toastId: 1,

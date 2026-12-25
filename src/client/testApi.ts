@@ -239,7 +239,7 @@ export interface TestApi {
   /** Out of it. */
   comeOut(): void;
   /** The room the player is in (null: they are outside). */
-  getInside(): RoomState | null;
+  getInside(finger?: readonly [number, number][]): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -1257,7 +1257,7 @@ export function installTestApi(game: Game): TestApi {
           : { door: on, n },
       ),
     comeOut: () => game.comeOut(),
-    getInside: () => game.insideProbe?.() ?? null,
+    getInside: (finger) => game.insideProbe?.(finger) ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();

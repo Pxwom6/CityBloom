@@ -169,7 +169,7 @@ const walk = async () => {
           const mine = r.toys.map((t, k) => (t.name === toy.name ? k : -1)).filter((k) => k >= 0);
           r = await now();
           // Its middle first, then here and there on it, as anybody would.
-          const spots = mine.slice(0, 4).flatMap((k) => {
+          let spots = mine.slice(0, 4).flatMap((k) => {
             const t = r.toys[k];
             const over = t.spots.flatMap(([x0, y0, x1, y1]) =>
               [
@@ -184,6 +184,25 @@ const walk = async () => {
             );
             return [[t.x, t.y], ...over].slice(0, 15);
           });
+          // (Where it can be seen behind others, a player's eye finds it at once: the same places, those first where a
+          // finger would be on it, and a finer look if none of them is.)
+          const on = async (at) => {
+            const found = await page.evaluate((at) => window.__game.getInside(at).found, at);
+            return at.filter((_, i) => mine.includes(found[i]));
+          };
+          let good = await on(spots);
+          if (!good.length)
+            for (const k of mine.slice(0, 2)) {
+              const s = r.toys[k].spots;
+              const [x0, y0] = [0, 1].map((q) => Math.min(...s.map((b) => b[q])));
+              const [x1, y1] = [2, 3].map((q) => Math.max(...s.map((b) => b[q])));
+              const fine = Array.from({ length: 96 }, (_, i) => [
+                x0 + ((x1 - x0) * ((i % 12) + 0.5)) / 12,
+                y0 + ((y1 - y0) * (Math.floor(i / 12) + 0.5)) / 8,
+              ]);
+              good.push(...(await on(fine)).slice(0, 6));
+            }
+          spots = [...good, ...spots.filter((p) => !good.includes(p))].slice(0, 20);
           let answer = null;
           const others = new Set();
           for (const [x, y] of spots) {

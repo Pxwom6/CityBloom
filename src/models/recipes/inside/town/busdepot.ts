@@ -246,6 +246,14 @@ export const backseat = piece({
           shiny,
         );
         m.part('lemon', (t) => bx(t, w / 2 + 0.16, 1.05, 0.3, 0.14, 0.2, 0.14, 0.04), shiny);
+        // Over it the sign that says so, wagging.
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [w / 2 + 0.16, 1.7, 0.3], by: 0.5, every: 0.33 }, () => {
+          m.part('poppy', (t) => plate(t, w / 2 + 0.16, 1.92, 0.3, 0.24, 0.05, 16), {
+            gloss: 0.6,
+            glow: 0.9,
+          });
+          m.part('snow', (t) => plate(t, w / 2 + 0.16, 1.92, 0.268, 0.15, 0.02, 12), flat);
+        });
         m.move({ k: 'open', way: [0, 0, 0.03] }, () =>
           m.part('poppy', (t) => plate(t, w / 2 + 0.16, 1.15, 0.23, 0.048, 0.04, 12), {
             gloss: 1,

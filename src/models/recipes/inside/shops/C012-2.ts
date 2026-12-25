@@ -621,6 +621,17 @@ export const camera = piece({
         ],
       },
       () => {
+        // Hold still… FLASH.
+        for (const after of [0.9, 1.9])
+          m.cue({ after, lasts: 0.3 }, () => {
+            m.lamp([0, 1.6, -1.1], 'snow', 2.2, 6);
+            m.move({ k: 'show', at: [0, 1.95, -0.6] }, () =>
+              m.part('bulb', (t) => board(t, star(9, 0.42, 0.2, 0, 1.95), -0.64, 0.05), {
+                glow: 1.6,
+                casts: false,
+              }),
+            );
+          });
         m.part(
           'brass',
           (t) => {

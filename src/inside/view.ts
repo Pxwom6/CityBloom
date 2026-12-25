@@ -53,6 +53,7 @@ import { insidePlan } from './plan';
 import type { Built } from './recipe';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
+import { touched } from './touch';
 
 /**
  * A room on the screen: a canvas and a graphics context of its own, as the builder has (the city's picture waits
@@ -85,6 +86,8 @@ export interface Shown {
 }
 
 const FOV = 27;
+/** How far off (as `pick` counts) what a finger is really on is taken to be: only what is small and close by is nearer. */
+const HELD = 55;
 const TILT = { least: 0.24, most: 1.25 };
 const COLOUR_ROWS = 4;
 
@@ -798,6 +801,9 @@ export class RoomView {
   pick(px: number, py: number, reach: number): { toy: number } | { who: number } | null {
     const room = this.room;
     if (!room) return null;
+    // What the finger is really on, whatever else its box reaches over: the swing, not who sits on it. (Something small
+    // beside it can still be meant: a finger is wide.)
+    const on = this.under(px, py);
     let best: { toy: number } | { who: number } | null = null;
     let least = Infinity;
     const offer = (
@@ -813,7 +819,10 @@ export class RoomView {
       // (Of two under the finger, the smaller: the cat, not the bed it is on.)
       const score =
         off * 4 + Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py) * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
-      if (score < least) [least, best] = [score, what];
+      const held =
+        !!on && ('toy' in on ? 'toy' in what && what.toy === on.toy : 'who' in what && what.who === on.who);
+      const much = held ? Math.min(score, HELD) : score;
+      if (much < least) [least, best] = [much, what];
     };
     room.toys.forEach((t, i) => t.boxes.forEach((b) => offer({ toy: i }, b.min, b.max)));
     this.cast.forEach((p, i) => {
@@ -823,6 +832,23 @@ export class RoomView {
       offer({ who: i }, [x - 0.25, y, z - 0.25], [x + 0.25, y + h, z + 0.25]);
     });
     return best;
+  }
+
+  /** The toy or the person right under a point of the canvas, if there is one. */
+  private under(px: number, py: number): { toy: number } | { who: number } | null {
+    const room = this.room;
+    if (!room) return null;
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
+    const { origin: o, direction: d } = ray.ray;
+    const now = { hour: this.when.hour, folds: this.folds, h: room.h, calm: this.calm };
+    // (You are looked through: what you stand before is meant, never you.)
+    const people = this.cast.map((p) => ({
+      at: p.at,
+      r: p.key === 'you' ? 0 : 0.2,
+      h: 1.5 * sizeOf(p.build.age),
+    }));
+    return touched(room, this.go, now, [o.x, o.y, o.z], [d.x, d.y, d.z], people);
   }
 
   /** The part of the canvas a box is in: left, top, right, bottom. */

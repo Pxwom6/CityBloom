@@ -381,52 +381,60 @@ export const beds = piece({
         ],
       },
       () => {
-        m.part(
-          'biscuit',
-          (t) => {
-            egg(t, 0, 0.8, -0.44, 0.24, 0.2, 0.22, 13, 8);
-            for (const s of [-1, 1]) ball(t, s * 0.18, 0.95, -0.34, 0.07, 1, 8, 5);
-            for (const s of [-1, 1]) egg(t, s * 0.36, 0.72, -0.95, 0.09, 0.08, 0.13, 8, 5);
-          },
-          matt,
-        );
-        m.part('cream', (t) => egg(t, 0, 0.83, -0.63, 0.1, 0.075, 0.07, 9, 6), matt);
-        m.part(
-          'ink',
-          (t) => {
-            ball(t, 0, 0.88, -0.69, 0.03, 0.8, 7, 4);
-            for (const s of [-1, 1])
-              pipe(t, [v(s * 0.13, 0.9, -0.63), v(s * 0.1, 0.88, -0.645), v(s * 0.06, 0.9, -0.65)], 0.01, 4);
-          },
-          satin,
-        );
-        m.move(
-          { k: 'bob', way: [0, 0.06, 0], every: 2.6 },
-          () => {
-            for (const q of [0, 1])
-              m.part(
-                q ? 'snow' : 'flamingo',
-                (t) => {
-                  const n = 8;
-                  const at = (i: number, j: number): V3 => {
-                    const a = (i / n) * Math.PI;
-                    return [cos(a) * 0.79, 0.5 + sin(a) * (0.36 - 0.12 * (j / 4)), -0.86 - j * 0.28];
-                  };
-                  for (let j = 0; j < 4; j++)
-                    for (let i = 0; i < n; i++)
-                      if ((i + j) % 2 === q)
-                        facing2(t, [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
-                  if (!q)
-                    facing2(
-                      t,
-                      Array.from({ length: n + 1 }, (_, i) => at(i, 4)),
-                    );
-                },
-                { gloss: 0, crease: 40 },
-              );
-          },
-          false,
-        );
+        // He tests the springs in his sleep.
+        m.move({ k: 'bob', way: [0, 0.42, 0], every: 0.8 }, () => {
+          m.part(
+            'biscuit',
+            (t) => {
+              egg(t, 0, 0.8, -0.44, 0.24, 0.2, 0.22, 13, 8);
+              for (const s of [-1, 1]) ball(t, s * 0.18, 0.95, -0.34, 0.07, 1, 8, 5);
+              for (const s of [-1, 1]) egg(t, s * 0.36, 0.72, -0.95, 0.09, 0.08, 0.13, 8, 5);
+            },
+            matt,
+          );
+          m.part('cream', (t) => egg(t, 0, 0.83, -0.63, 0.1, 0.075, 0.07, 9, 6), matt);
+          m.part(
+            'ink',
+            (t) => {
+              ball(t, 0, 0.88, -0.69, 0.03, 0.8, 7, 4);
+              for (const s of [-1, 1])
+                pipe(
+                  t,
+                  [v(s * 0.13, 0.9, -0.63), v(s * 0.1, 0.88, -0.645), v(s * 0.06, 0.9, -0.65)],
+                  0.01,
+                  4,
+                );
+            },
+            satin,
+          );
+          m.move(
+            { k: 'bob', way: [0, 0.06, 0], every: 2.6 },
+            () => {
+              for (const q of [0, 1])
+                m.part(
+                  q ? 'snow' : 'flamingo',
+                  (t) => {
+                    const n = 8;
+                    const at = (i: number, j: number): V3 => {
+                      const a = (i / n) * Math.PI;
+                      return [cos(a) * 0.79, 0.5 + sin(a) * (0.36 - 0.12 * (j / 4)), -0.86 - j * 0.28];
+                    };
+                    for (let j = 0; j < 4; j++)
+                      for (let i = 0; i < n; i++)
+                        if ((i + j) % 2 === q)
+                          facing2(t, [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]);
+                    if (!q)
+                      facing2(
+                        t,
+                        Array.from({ length: n + 1 }, (_, i) => at(i, 4)),
+                      );
+                  },
+                  { gloss: 0, crease: 40 },
+                );
+            },
+            false,
+          );
+        });
         for (let i = 0; i < 3; i++)
           m.move({ k: 'flicker', at: [0.35, 1.15, -0.5], by: 0.1, rate: 0.42 + i * 0.13, rise: 0.75 }, () =>
             m.part(
@@ -780,7 +788,7 @@ export const bust = piece({
         ],
       },
       () =>
-        m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.25, every: 1.8 }, () => {
+        m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.7, every: 0.9 }, () => {
           m.part(
             'snow',
             (t) => {

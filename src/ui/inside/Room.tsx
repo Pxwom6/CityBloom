@@ -86,7 +86,7 @@ export function RoomScreen() {
       on.entered?.(stage.behind);
       resting ||= window.setTimeout(() => !over_ && game.renderer.rest(true), FADE + 60);
     };
-    game.insideProbe = () => stage.state();
+    game.insideProbe = (finger) => stage.state(finger);
     game.insideLeave = async () => {
       if (over_) return;
       over_ = true;

@@ -74,6 +74,8 @@ export interface RoomState {
   }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
+  /** The toy (its number) a finger finds at each spot asked about, or -1. */
+  found: number[];
   said: string | null;
   /** Whoever or whatever said it, and how many lines there have been. */
   by: { name: string; n: number } | null;
@@ -622,7 +624,8 @@ export class RoomStage {
     return 'Closed for the night. The door was open.';
   }
 
-  state(): RoomState {
+  /** `finger`: spots of the canvas to say what a finger there would find (`found`). */
+  state(finger: readonly [number, number][] = []): RoomState {
     const { site, opened, view, walker } = this;
     const at = (h: Hand) => {
       const p = this.over(h) ?? [0, 0];
@@ -663,6 +666,10 @@ export class RoomStage {
         ...at({ who: p.key }),
       })),
       hand: this.handWords,
+      found: finger.map(([x, y]) => {
+        const hit = view?.pick(x, y, 24);
+        return hit && 'toy' in hit ? hit.toy : -1;
+      }),
       said: this.said?.text ?? null,
       by: this.said && {
         name: 'toy' in this.said.over ? opened!.built.toys[this.said.over.toy]!.name : this.said.title,

@@ -3,7 +3,7 @@
  * its units and training, and Train buttons), and the war room panel (forces, the war economy,
  * readiness and research), opened from the military HQ, the top bar or Shift+M.
  */
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { ATOM } from '../data/atom';
 import { CIVIC } from '../data/civic';
 import { PERSONALITY, UNIT, UNIT_CLASSES, WAR, type UnitKind } from '../data/war';
@@ -12,7 +12,7 @@ import type { WarSummary } from '../sim/systems/war';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
-import { markMore } from './layout';
+import { TabRow } from './TabRow';
 import { IconWarRoom } from './icons';
 import { RegionMap, Reports, SendForce } from './Battle';
 import { Diplomacy } from './Diplomacy';
@@ -457,7 +457,7 @@ export function WarRoomPanel() {
           ×
         </button>
       </header>
-      <WarTabs tabs={tabs} tab={tab} setTab={setTab} />
+      <TabRow tabs={tabs} tab={tab} setTab={setTab} testid="war-tab" />
       {/* Keyed by tab: each tab opens at its top, not where the last one was scrolled to. */}
       <div key={tab} class="tab-body advisors-list" data-testid={`war-${tab}`}>
         {tab === 'forces' && <Forces w={w} />}
@@ -473,39 +473,6 @@ export function WarRoomPanel() {
         {tab === 'atom' && <Bomb />}
       </div>
     </aside>
-  );
-}
-
-/**
- * The war room's tabs. On a phone they are one row that scrolls, so the open one is brought into view and
- * the row's ends say which way there are more (`markMore`).
- */
-function WarTabs(p: { tabs: { id: WarTab; name: string }[]; tab: WarTab; setTab: (t: WarTab) => void }) {
-  const nav = useRef<HTMLElement>(null);
-  useLayoutEffect(() => (nav.current ? markMore(nav.current) : undefined), []);
-  useLayoutEffect(() => {
-    const row = nav.current;
-    const open = row?.querySelector<HTMLElement>('.tab.active');
-    if (!row || !open) return;
-    const r = row.getBoundingClientRect();
-    const t = open.getBoundingClientRect();
-    row.scrollLeft += t.left + t.width / 2 - (r.left + r.width / 2);
-  }, [p.tab]);
-  return (
-    <nav class="tabs" role="tablist" ref={nav}>
-      {p.tabs.map((t) => (
-        <button
-          key={t.id}
-          role="tab"
-          aria-selected={p.tab === t.id}
-          class={`tab ${p.tab === t.id ? 'active' : ''}`}
-          data-testid={`war-tab-${t.id}`}
-          onClick={() => p.setTab(t.id)}
-        >
-          {t.name}
-        </button>
-      ))}
-    </nav>
   );
 }
 

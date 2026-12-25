@@ -32,9 +32,9 @@ type Box = { left: number; top: number; right: number; bottom: number };
 
 const QUICK = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 
-async function open(page: Page, url: string, sides: Insets): Promise<void> {
+async function open(page: Page, url: string, sides: Insets, more = {}): Promise<void> {
   await insets(page, sides);
-  await settings(page, QUICK);
+  await settings(page, { ...QUICK, ...more });
   await page.goto(url);
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
   await frames(page, 3);
@@ -496,6 +496,49 @@ for (const [name, orient, size] of SIZES) {
       expect((await tools(page)).active).toBe('bulldoze');
       errs.check();
     });
+
+    if (name === 'upright')
+      test('with the interface at its biggest, the tools have their names and a finger gets to the last tab', async ({
+        page,
+      }) => {
+        test.setTimeout(200_000);
+        const errs = watchErrors(page);
+        await open(page, './?paused=1&seed=phone', phone.insets, { uiScale: 1.4 });
+        const cut = await page.$$eval('.phone-bar .phone-label', (all) =>
+          all.filter((l) => l.scrollWidth > l.clientWidth).map((l) => l.textContent),
+        );
+        expect(cut, 'the tools’ names are whole').toEqual([]);
+        const f = await fingers(page);
+        for (const [panel, id] of [
+          ['budget', 'budget-tab-history'],
+          ['city', 'city-tab-achievements'],
+        ] as const) {
+          await page.evaluate((p) => window.__game!.openPanel(p), panel);
+          const tab = page.getByTestId(id);
+          await expect(tab).toBeAttached();
+          await page.waitForTimeout(600);
+          // (A row that scrolls may be squeezed by a long list under it.)
+          expect(await tab.evaluate((t) => t.parentElement!.clientHeight)).toBeGreaterThanOrEqual(43);
+          const at = async () => {
+            const b = (await tab.boundingBox())!;
+            return { x: b.x + b.width / 2, y: b.y + b.height / 2, right: b.x + b.width };
+          };
+          // The row is pushed along by a finger, as the tools' is.
+          const { y } = await at();
+          await f.drag(
+            [
+              { x: 330, y },
+              { x: 60, y },
+            ],
+            10,
+          );
+          await expect.poll(async () => (await at()).right, { message: id }).toBeLessThanOrEqual(402);
+          await page.waitForTimeout(400);
+          await f.tap(await at());
+          await expect(tab).toHaveAttribute('aria-selected', 'true');
+        }
+        errs.check();
+      });
 
     test(`a tax set to the point by a finger, under a title with room round it (${name})`, async ({
       page,

@@ -1,0 +1,124 @@
+/* The ways down into the city, and what is told the first time (docs/plans/first-steps.md). */
+
+/* A phone's round button, in the corner where the street has its own: yellow, as "Hop in" is down there. */
+.walk-down {
+  position: absolute;
+  right: calc(var(--edge-right) + 0.35rem);
+  bottom: calc(var(--toolbar-height) + var(--space-3));
+  z-index: var(--z-hud);
+  width: 76px;
+  height: 76px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffd257;
+  color: var(--color-text);
+  box-shadow:
+    0 3px 0 #c9931f,
+    var(--shadow-md);
+  font: var(--font-weight-bold) var(--font-size-sm) / 1 var(--font-display);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: walk-down-in 0.34s var(--ease-out);
+}
+.walk-down svg {
+  width: 44px;
+  height: 44px;
+  margin-bottom: -1px;
+}
+.walk-down:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 #c9931f;
+}
+#ui[data-phone][data-orient='landscape'] .walk-down {
+  bottom: calc(var(--foot) + var(--space-1));
+}
+/* (The notices under the top bar end above it.) */
+#ui[data-phone][data-orient='landscape']:has(.walk-down) .under-bar > .toasts {
+  max-height: calc(100% - 76px - var(--space-3));
+}
+/* (And a sticker just won, which has the middle of the foot: upright that is all of it, so it stands above.) */
+#ui[data-phone][data-orient='portrait']:has(.walk-down) .sticker-note-place {
+  bottom: calc(var(--toolbar-height) + 76px + var(--space-5));
+}
+/* Until they have been down: two small hops, and a long rest. */
+.walk-down[data-new] svg {
+  animation: walk-down-hop 7s ease-in-out 1.2s infinite;
+}
+@keyframes walk-down-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes walk-down-hop {
+  0%,
+  12%,
+  100% {
+    transform: none;
+  }
+  3%,
+  9% {
+    transform: translateY(-7px) rotate(-4deg);
+  }
+  6% {
+    transform: none;
+  }
+}
+/* Among the tools (a laptop's bar, a phone's More): the same yellow, so that it is one thing everywhere. */
+#ui .tool-btn[data-testid='tool-walk']:not(.active) {
+  background: #ffd257;
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-down,
+  .walk-down[data-new] svg {
+    animation: none;
+  }
+}
+/* On a building's card, a street's and a car's: the way in, down and to the wheel, before anything else on it. */
+#ui .btn.step-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #ffd257;
+  color: var(--color-text);
+  box-shadow: 0 3px 0 #c9931f;
+  font: var(--font-weight-bold) var(--font-size-md) / 1.1 var(--font-display);
+}
+#ui .btn.step-btn svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#ui .btn.step-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #c9931f;
+}
+.inspector .inspector-inside {
+  padding: var(--space-1) 0 var(--space-2);
+}
+/* A door is blue, here as in the street. */
+#ui .btn.step-btn.door {
+  background: #7fd0ff;
+  box-shadow: 0 3px 0 #3f93c4;
+}
+#ui .btn.step-btn.door:active {
+  box-shadow: 0 1px 0 #3f93c4;
+}
+@media (hover: hover) {
+  .walk-down:hover,
+  #ui .btn.step-btn:hover {
+    filter: brightness(1.04);
+  }
+}

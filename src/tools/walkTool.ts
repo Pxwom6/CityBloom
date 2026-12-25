@@ -1,4 +1,5 @@
 import { STREET } from '../client/streetPart';
+import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
 import type { Tool, ToolPointer } from './tool';
 
@@ -13,7 +14,9 @@ export class WalkTool implements Tool {
   activate(): void {
     // On its way while they choose where.
     void STREET.load();
-    if (this.game.pointerType === 'touch') this.game.toast('Tap where you want to walk', 'info', 3500);
+    // (By its screen: somebody may press the button before they have touched the map at all.)
+    if (touchScreen() || this.game.pointerType === 'touch')
+      this.game.toast('Tap a street to go down there', 'info', 3500);
     this.game.notify();
   }
 

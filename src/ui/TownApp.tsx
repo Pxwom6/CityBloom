@@ -33,6 +33,7 @@ import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
 import { STREET } from '../client/streetPart';
 import { MATES } from '../client/streetMates';
+import { WalkDown } from './WalkDown';
 
 const RoomPanel = piece(
   SCREENS,
@@ -163,6 +164,7 @@ export function TownApp({ game }: { game: Game }) {
         {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
         {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
         <RunViewerBar />
+        {isPhone() && <WalkDown />}
         <ToolHintLabel />
         <ToolQuestionCard />
         <HeldTip />

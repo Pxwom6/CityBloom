@@ -216,7 +216,8 @@ export function TimeChart(props: {
   const x = (m: number) => left + ((W - left - PAD.r) * (m - props.from)) / span;
   const y = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - (v - tlo) / (thi - tlo || 1));
   const markers = props.markers.filter((m) => m.month >= props.from && m.month <= props.to);
-  const hi2 = hover !== null ? idx[hover]! : null;
+  // (A month closing can leave fewer points than where the mouse rests: the last one, then.)
+  const hi2 = hover !== null ? idx[Math.min(hover, idx.length - 1)]! : null;
   const near =
     hi2 !== null
       ? markers.filter((m) => Math.abs(m.month - props.months[hi2]!) <= Math.max(1, props.step))

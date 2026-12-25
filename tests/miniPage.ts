@@ -63,8 +63,9 @@ export class MiniNode {
   click() {
     this.fire('click');
   }
-  fire(type: 'click' | 'input' | 'change') {
-    this.heard.get(type)?.call(this, { type, target: this });
+  /** (A listener whose event the element doesn't say it knows goes by Preact's name for it: `MouseMove`.) */
+  fire(type: 'click' | 'input' | 'change' | 'MouseMove', event: object = {}) {
+    this.heard.get(type)?.call(this, { type, target: this, ...event });
   }
   /** Typed into, in place of what it held. */
   enter(value: string) {

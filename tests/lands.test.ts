@@ -22,12 +22,15 @@ import { Player } from '../src/sim/ai/mayor';
 import { floodLevel } from '../src/sim/systems/disasters';
 import { sandyCell } from '../src/sim/systems/waterLeisure';
 import { pumpWouldGive } from '../src/sim/systems/utilities';
+import { exportMap } from '../src/sim/actions/mapEdit';
 import { checkMap, mapFromGenerator } from '../src/sim/terrain/customMap';
 import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
 import { fillPits } from '../src/sim/terrain/lands';
 import { Terrain } from '../src/sim/terrain/terrain';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { BERTH_DEPTH, WATERFRONT, deadEnds } from '../src/sim/world/civic';
+import { weatherLines } from '../src/ui/weather';
+import { buildTown } from './helpers';
 
 /**
  * City Life's two new lands (feature 6): the islands and the desert, on twenty seeds of each. Room for a
@@ -598,6 +601,53 @@ describe('a flash flood', () => {
       sim.advance(f.at - sim.state.tick + TICKS_PER_HOUR);
       expect(sim.state.disasters.filter((d) => d.kind === 'flood')).toEqual([]);
     }
+  });
+
+  it('on a map without a riverbed stands high enough to wet the homes it comes to, and is told so', () => {
+    const map = mapFromGenerator('dry', 'lakes', 'Dry lake', true);
+    const z = map.highwayZ - 330;
+    const ed = Sim.create({ editor: true }, map);
+    for (let i = 0; i < 6; i++)
+      ed.dispatch({
+        type: 'editMap',
+        brush: 'water',
+        points: [
+          { x: 60, z },
+          { x: 700, z },
+        ],
+        radius: 80,
+        strength: 3,
+        stroke: 1,
+      });
+    ed.dispatch({ type: 'setMapInfo', climate: 'arid' });
+    const sim = Sim.create({ sandbox: true, disasters: true, region: false }, exportMap(ed)!.map);
+    sim.testMode = true;
+    buildTown(sim, { length: 640, streets: 5 });
+    sim.advance(TICKS_PER_MONTH);
+    sim.dispatch({ type: 'setWeather', intensity: 2 });
+    sim.state.totals.population = 2_000;
+    storm(sim);
+    for (let k = 0; k < 12 && !sim.state.weather.flash; k++) {
+      sim.advance(1);
+      sim.state.totals.population = 2_000;
+      storm(sim);
+    }
+    const f = sim.state.weather.flash!;
+    expect(f).toMatchObject({ shore: true });
+    const wet = [...sim.state.buildings.values()].filter(
+      (b) => Math.hypot(b.x - f.x, b.z - f.z) < 300 && sim.terrain.heightAt(b.x, b.z) < f.level,
+    );
+    expect(wet.length).toBeGreaterThan(0);
+    const said = sim.events.find((e) => e.kind === 'flashFlood')!;
+    const words = [
+      lifeNotice(said)!.text,
+      ...weatherLines(sim.stats().weather, sim.state.tick),
+      ...(sim.query({ type: 'advisors' }) as { title: string; text: string }[])
+        .filter((a) => a.title === 'Flash flood coming')
+        .map((a) => a.text),
+    ].filter((t) => /flood|Water will/i.test(t));
+    expect(words).toHaveLength(3);
+    expect(words.join()).not.toMatch(/riverbed|mesas|desert floor/);
   });
 
   it('never comes with disasters off, to a hamlet, or in another climate', () => {

@@ -3,7 +3,7 @@ import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { noEntry, type Door } from '../../client/entry';
-import { NOISES } from '../../inside/noises';
+import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
 import { BEAT, TUNE } from '../../inside/disco';
 import { WAVES } from '../../inside/figure';
@@ -69,6 +69,8 @@ export interface RoomState {
   mat: { x: number; y: number };
   /** How much of a party it is, 0 to 1. */
   party: number;
+  /** The last beat of the tune, and when (this device's own time, ms). */
+  tune: { beat: number; at: number };
   toys: { name: string; kind: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
@@ -121,6 +123,8 @@ const SEAT = 0.2;
 const ON_SEAT = { touch: 26, mouse: 14 };
 /** How long what somebody sends stands over their head (ms). */
 const EMOTE = 3200;
+/** A beat of the tune is handed to the loudspeaker so long before it is due (ms). */
+const AHEAD = 260;
 
 /** The other way round from `faceOf`: a heading for a room's degrees. */
 const headingOf = (face: number): number => {
@@ -175,8 +179,8 @@ export class RoomStage {
   dancing = false;
   /** Seconds into a wave; less than nothing: none. */
   private waving = -1;
-  /** Until when the tune plays (page clock, ms). */
-  private tune = 0;
+  /** The last beat of the tune that was played, and when it is heard (page clock, ms). */
+  private tune = { beat: 0, at: 0 };
   /** On their way to a seat that was tapped. */
   private sitAt: number | null = null;
   private readonly told = new Set<() => void>();
@@ -419,16 +423,21 @@ export class RoomStage {
   }
 
   /** The floor for whoever dances, and the tune; from two of them on the townspeople who stand about join in. */
-  private party(now: number, dt: number, you: Shown): readonly Shown[] {
+  private party(dt: number, you: Shown): readonly Shown[] {
     const who = this.dancing ? [{ key: 'you', x: you.at[0], z: you.at[2] }] : [];
     for (const f of this.company?.here.values() ?? [])
       if (f.state === 'in' && !f.away && f.at.doing === 'dance')
         who.push({ key: f.key, x: f.at.x, z: f.at.z });
-    this.view!.dancing(who, dt, this.game.settings.reduceFlashes);
-    if (who.length && now > this.tune) {
-      // (On the beat of the last one, where that has only just ended.)
-      this.tune = (now - this.tune < 200 ? this.tune : now) + BEAT * TUNE * 1000;
-      this.sound('dancing');
+    const now = performance.now();
+    const beats = (this.company?.time(now) ?? Date.now()) / 1000 / BEAT;
+    this.view!.dancing(who, dt, beats, this.game.settings.reduceFlashes);
+    // (A little before it is due, so that it comes on time whatever a frame takes.)
+    const beat = Math.ceil(beats);
+    const due = now + (beat - beats) * BEAT * 1000;
+    if (who.length && beat !== this.tune.beat && due - now < AHEAD) {
+      this.tune = { beat, at: due };
+      const play = tuneBeat(beat % TUNE);
+      this.game.audio?.playThis('room:tune', (ctx, out, t, v) => play(ctx, out, t, v, 1), due);
     }
     const { shown } = this.crowd!;
     if (who.length < 2) return shown;
@@ -581,7 +590,7 @@ export class RoomStage {
       ...{ phase: w.gone, wave: this.waving },
     };
     this.shownYou = you;
-    const town = this.party(now, dt, you);
+    const town = this.party(dt, you);
     this.view.setPeople([...town, ...(this.company?.shown ?? []), you]);
     this.view.follow(you.at[0], you.at[2]);
     this.view.draw(now);
@@ -753,14 +762,16 @@ export class RoomStage {
     const { view, crowd, opened, walker } = this;
     if (!view || !crowd || !opened || !walker) return;
     const hit = view.pick(x, y, touch ? 24 : 7);
-    if (hit && 'toy' in hit) this.use(hit.toy);
-    else if (hit) {
+    const toy = hit && 'toy' in hit ? hit : null;
+    // (A chair behind a toy: whichever the finger is nearer the middle of.)
+    const seat = this.seatAt(x, y, Math.min(touch ? ON_SEAT.touch : ON_SEAT.mouse, toy?.far ?? Infinity));
+    if (toy && seat === null) this.use(toy.toy);
+    else if (hit && 'who' in hit) {
       const p = crowd.shown[hit.who];
       if (p) this.greet(p);
       // (One of the friends: one waves to them.)
       else this.wave();
     } else {
-      const seat = this.seatAt(x, y, touch ? ON_SEAT.touch : ON_SEAT.mouse);
       const at = seat === null ? view.floorAt(x, y) : null;
       const to = seat === null ? at && ([at[0], 0, at[1]] as const) : opened.ground.places[seat]!.at;
       const way = to && wayTo(opened.ground, [walker.x, walker.y, walker.z], to, BODY.r);
@@ -927,6 +938,7 @@ export class RoomStage {
         : { x: 0, z: 0, y: 0, face: 0 },
       mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
       party: view?.party ?? 0,
+      tune: { beat: this.tune.beat, at: performance.timeOrigin + this.tune.at },
       toys: (opened?.built.toys ?? []).map((t, i) => {
         const { min, max } = t.box;
         const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [

@@ -2,9 +2,12 @@
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8990 npx vite build --mode test --outDir dist-mates-inside
 //   node scripts/dev/matesinside.mjs <out> [--n 2] [--hour 13] [--only room,sit,dance,street,panel] [--def C121,R0]
 //   [--device phone|laptop|upright] [--dist dist-mates-inside] [--port 4490] [--relay 8990] [--city Saves/Ashton.citybloom]
+//   --only beat [--lines 10,90] [--clocks 0,700]: how far apart the pages play the dance tune, and hear it, in ms; each
+//   page on a line that takes so long there and back (with jitter), its own clock so far out.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, devices } from 'playwright';
+import { WebSocket, WebSocketServer } from 'ws';
 import { clickMain } from './menu.mjs';
 
 const out = process.argv[2] ?? 'shots';
@@ -52,8 +55,34 @@ const PEOPLE = [
   ['Mia', 2, [8, 8, 0, 1, 0, 0, 12, 0, 17, 5, 17, 5, 0, 3, 0, 0, 0]],
   ['Kit', 1, [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0]],
 ];
+const each = (name) => (flag(name, null) ?? '').split(',').filter(Boolean).map(Number);
+const [lines, clocks] = [each('lines'), each('clocks')];
+/** A player's own way to the relay, so long there and back and in order, with jitter. */
+lines.forEach((rtt, k) => {
+  const server = new WebSocketServer({ port: RELAY + 1 + k, host: '127.0.0.1' });
+  server.on('connection', (near, req) => {
+    const far = new WebSocket(`ws://127.0.0.1:${RELAY}${req.url}`);
+    const open = new Promise((r) => far.once('open', r));
+    const way = (to) => {
+      let at = 0;
+      return (data, binary) => {
+        const now = performance.now();
+        at = Math.max(at, now + rtt / 2 + Math.random() ** 3 * rtt * 0.5);
+        setTimeout(() => to.readyState === 1 && to.send(data, { binary }), at - now);
+      };
+    };
+    const [up, down] = [way(far), way(near)];
+    near.on('message', (d, b) => void open.then(() => up(d, b)));
+    far.on('message', (d, b) => down(d, b));
+    near.on('close', () => far.close());
+    far.on('close', () => near.close());
+    far.on('error', () => near.close());
+  });
+});
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+let players = 0;
 async function player(name, color) {
+  const nth = players++;
   const { defaultBrowserType: _b, viewport: _v, ...iphone } = devices['iPhone 13'];
   const ctx = await browser.newContext(
     phone
@@ -75,6 +104,27 @@ async function player(name, color) {
       },
     ],
   );
+  if (only.includes('beat'))
+    await ctx.addInitScript(
+      ([relay, port, wrong]) => {
+        // Every note as it goes to the loudspeaker: when it is heard, by this machine's own time.
+        const [now, W, heard] = [Date.now, WebSocket, (window.heard = [])];
+        const start = OscillatorNode.prototype.start;
+        OscillatorNode.prototype.start = function (t) {
+          const { contextTime: c, performanceTime: p } = this.context.getOutputTimestamp();
+          heard.push(performance.timeOrigin + p + (t - c) * 1000);
+          return start.call(this, t);
+        };
+        Date.now = () => now() + wrong;
+        if (port)
+          window.WebSocket = class extends W {
+            constructor(url, ...more) {
+              super(String(url).replace(`:${relay}`, `:${port}`), ...more);
+            }
+          };
+      },
+      [RELAY, lines.length ? RELAY + 1 + nth : 0, clocks[nth] ?? 0],
+    );
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`${name}: page error:`, e.message));
   page.on('console', (m) => m.type() === 'error' && console.log(`${name}:`, m.text()));
@@ -233,6 +283,40 @@ try {
       for (const p of pages) await p.getByTestId('inside-dance').click();
       await ada.waitForTimeout(2500);
       await Promise.all(pages.map((p, k) => shot(p, `${tag}-dance-${PEOPLE[k][0]}`)));
+    }
+    if (only.includes('beat')) {
+      // They dance for a while; every page is asked which beat it last played, and when.
+      for (const p of pages) await p.getByTestId('inside-dance').click();
+      const beats = pages.map(() => new Map());
+      const from = Date.now();
+      const middle = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
+      const told = (since, until) => {
+        const off = [];
+        for (const [beat, [at, asked]] of beats[0])
+          if (asked >= since && asked < until)
+            for (const b of beats.slice(1)) if (b.has(beat)) off.push(Math.abs(b.get(beat)[0] - at));
+        return `${off.length} beats, ${middle(off)?.toFixed(1)} apart, ${Math.max(...off).toFixed(1)} at worst`;
+      };
+      await Promise.all(pages.map((p) => p.evaluate(() => (window.heard.length = 0))));
+      while (Date.now() - from < 45_000)
+        await Promise.all(
+          pages.map(async (p, k) => {
+            const { tune } = await room(p);
+            beats[k].set(tune.beat, [tune.at, Date.now() - from]);
+            await p.waitForTimeout(60);
+          }),
+        );
+      console.log(`${tag} the first 12 s: ${told(0, 12_000)}`);
+      console.log(`${tag} after that: ${told(12_000, 1e9)}`);
+      // What was sent to the loudspeakers lies on quarters of a second: how far apart two pages' quarters are.
+      const heard = await Promise.all(pages.map((p) => p.evaluate(() => window.heard)));
+      const quarter = heard.map((l) => {
+        const late = l.filter((t) => t > from + 12_000);
+        const at = late[0] ?? 0;
+        return at + middle(late.map((t) => ((((t - at + 125) % 250) + 250) % 250) - 125));
+      });
+      const apart = quarter.map((t) => Math.abs(((((t - quarter[0] + 125) % 250) + 250) % 250) - 125));
+      console.log(`${tag} heard: ${heard.map((l) => l.length)} notes, ${apart.map((d) => d.toFixed(1))} apart`);
     }
     if (only.includes('panel')) {
       await ada.getByTestId('inside-mates').click();

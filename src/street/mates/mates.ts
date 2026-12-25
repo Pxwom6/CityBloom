@@ -545,6 +545,7 @@ export class Mates {
       get slow() {
         return mates.teller.slow;
       },
+      time: (at) => line.box.clock.now(at),
       send: (m) => this.tellAll(m),
     };
     company.meet(party);

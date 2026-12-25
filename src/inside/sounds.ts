@@ -39,7 +39,6 @@ export const ROOM_SOUNDS = [
   'musicbox',
   'jukebox',
   'disco',
-  'dancing',
   'piano',
   'drum',
   'brass',

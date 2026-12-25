@@ -29,7 +29,7 @@ import {
   type IUniform,
 } from 'three';
 import { rgbOf, type Paint } from './colours';
-import { Disco } from './disco';
+import { BEAT, Disco } from './disco';
 import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
 import {
   BACK_FRAG,
@@ -268,6 +268,7 @@ export class RoomView {
   private meshes: (Mesh | Points)[] = [];
   private crowdMesh: Mesh | null = null;
   private disco: Disco | null = null;
+  private beat = 0;
   private halos: Points | null = null;
   private cast: Shown[] = [];
   private castKey = '';
@@ -712,7 +713,8 @@ export class RoomView {
     if (!crowd) return;
     this.cast.forEach((p, i) => {
       const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
-      const held = poseAt(p.pose, this.time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
+      const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
+      const held = poseAt(p.pose, time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
       if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
       const gone = 1 - (p.seen ?? 1);
       const k = sizeOf(p.build.age);
@@ -737,14 +739,23 @@ export class RoomView {
     crowd.texture.needsUpdate = true;
   }
 
-  /** Who is dancing now, and where: the floor lights up round them. `soft`: with flashes softened. */
-  dancing(who: readonly { key: string; x: number; z: number }[], dt: number, soft: boolean): void {
+  /**
+   * Who is dancing now, and where: the floor lights up round them. `beat`: how many there have been (`Disco`); `soft`:
+   * with flashes softened.
+   */
+  dancing(
+    who: readonly { key: string; x: number; z: number }[],
+    dt: number,
+    beat: number,
+    soft: boolean,
+  ): void {
+    this.beat = beat;
     if (!who.length && !this.disco) return;
     if (!this.disco) {
       this.disco = new Disco(this.room!, this.uniforms);
       this.scene.add(this.disco.group);
     }
-    if (!this.disco.frame(dt, this.time, who, soft, this.calm)) this.endDisco();
+    if (!this.disco.frame(dt, beat, who, soft, this.calm)) this.endDisco();
   }
   private endDisco(): void {
     if (!this.disco) return;
@@ -839,11 +850,15 @@ export class RoomView {
 
   // ---- taps
 
-  /** What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it. */
-  pick(px: number, py: number, reach: number): { toy: number } | { who: number } | null {
+  /** What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it; and how far its middle is. */
+  pick(
+    px: number,
+    py: number,
+    reach: number,
+  ): (({ toy: number } | { who: number }) & { far: number }) | null {
     const room = this.room;
     if (!room) return null;
-    let best: { toy: number } | { who: number } | null = null;
+    let best: (({ toy: number } | { who: number }) & { far: number }) | null = null;
     let least = Infinity;
     const offer = (
       what: { toy: number } | { who: number },
@@ -864,9 +879,9 @@ export class RoomView {
       const off = Math.hypot(dx, dy);
       if (off > reach) return;
       // (Of two under the finger, the smaller: the cat, not the bed it is on.)
-      const score =
-        off * 4 + Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py) * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
-      if (score < least) [least, best] = [score, what];
+      const far = Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py);
+      const score = off * 4 + far * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
+      if (score < least) [least, best] = [score, { ...what, far }];
     };
     room.toys.forEach((t, i) => offer({ toy: i }, t.box.min, t.box.max));
     this.cast.forEach((p, i) => {

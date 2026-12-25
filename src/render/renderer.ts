@@ -35,7 +35,8 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
-import { View } from './lodChunks';
+import { atRest } from './atRest';
+import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
@@ -56,6 +57,7 @@ import { BattleStreets, type Fighter } from './battleStreets';
 import type { AtomStats } from './atom';
 import type { WarPicture, WarPlaces } from './warPicture';
 import { LifeRenderer } from './life';
+import { PARK_PART } from './parkShow';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
 import { StreetLightRenderer } from './streetLights';
@@ -429,10 +431,12 @@ export class GameRenderer {
       this.onBuilding(x, z) ||
       this.world.civicAt(x, z) !== null ||
       this.life.park.bare(x, z);
-    world.on('park', () => {
+    const cut = () => {
       const at = this.life.park.cut();
       if (at) this.trees.again(at.x, at.z, at.reach);
-    });
+    };
+    world.on('park', cut);
+    PARK_PART.watch(cut);
     // Garden trees: a hand-made model's tree_spots, planted with the game's own seasonal trees.
     this.trees.lotTrees = (minX, minZ, maxX, maxZ) => {
       const out: Placement[] = [];
@@ -465,6 +469,10 @@ export class GameRenderer {
       return out;
     };
     this.scene.add(this.trees.group);
+    this.scene.matrixAutoUpdate = false;
+    for (const it of [this.terrain, this.roads, this.zones, this.buildings, this.civics, this.trees])
+      atRest(it.group);
+    for (const it of [this.streetProps, this.streetLights]) atRest(it.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
     this.nearShadowsOnly = [
@@ -798,6 +806,10 @@ export class GameRenderer {
     this.lighting.sun.castShadow = on;
   }
 
+  get shadowsOn(): boolean {
+    return this.renderer.shadowMap.enabled;
+  }
+
   /** Graphics settings: resolution, shadows and their detail, draw distance, crowd sizes. */
   applyGraphics(g: {
     pixelRatio: number;
@@ -841,6 +853,7 @@ export class GameRenderer {
     this.buildings.chunks.gapScale = g.lodGap;
     // A slow device builds stale chunks and tree regions a few times a second, not every frame.
     this.buildings.chunks.staleEvery = g.lodGap > 1 ? 200 : 0;
+    for (const c of [this.buildings.chunks, this.civics.chunks]) c.spare = g.lodGap > 1 ? SPARE : Infinity;
     this.trees.regionsAFrame = g.lodGap > 1 ? 1 : 2;
     this.buildings.siteEvery = g.lodGap > 1 ? 250 : 0;
     this.setShadows(g.shadows);

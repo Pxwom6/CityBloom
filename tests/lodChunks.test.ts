@@ -99,6 +99,45 @@ describe('the blocks of buildings', () => {
     expect(corners(chunks)).toEqual(corners(whole));
   });
 
+  it('are let go behind somebody driving across town on a phone, the longest unseen first; what is on show never is', () => {
+    const at = new Map<number, { x: number; z: number }>();
+    for (let x = 0; x <= 2400; x += 32) at.set(at.size + 1, { x, z: 20 });
+    const mat = Array.from({ length: 4 }, () => new MeshBasicMaterial());
+    const drive = (spare: number) => {
+      const chunks = new LodChunks(
+        'street',
+        [64, 64, 128, 256],
+        { colour: mat, depth: [undefined, ...mat.slice(1)] },
+        (id) => ({ ...at.get(id)!, y: 0, yaw: 0, model, look: false, seed: id, reach: 6 }),
+      );
+      chunks.spare = spare;
+      for (const [id, p] of at) chunks.set(id, p);
+      const range = { nearStart: 73, nearEnd: 99, skyStart: 223, skyEnd: 292 };
+      const held = (level: string) => chunks.group.children.filter((m) => m.name.includes(`-${level}-`));
+      const go = (x: number, now: number) => chunks.update(new Vector3(x, 3, 0), range, false, null, now);
+      const most = { near: 0, far: 0, sky: 0 };
+      for (let x = 0; x <= 2400; x += 4) {
+        go(x, x * 40);
+        for (const l of ['near', 'far', 'sky'] as const) most[l] = Math.max(most[l], held(l).length);
+        // (99 m each way, of blocks of 64: three at the least.)
+        const shown = held('near').filter((m) => m.visible).length;
+        expect(shown).toBeGreaterThan(x < 200 || x > 2200 ? 1 : 2);
+      }
+      const { rebuilt } = chunks;
+      // Back a little way, and on: what was left last is still there.
+      for (let k = 0; k < 40; k++) go(2400 - (k % 2) * 100, 2e5 + k * 16);
+      expect(chunks.rebuilt).toBe(rebuilt);
+      return most;
+    };
+    // (A house here is a triangle.)
+    const [all, few] = [drive(Infinity), drive(12)];
+    expect(all.far).toBe(19);
+    expect(few.far).toBeLessThan(12);
+    expect(few.near).toBeLessThan(all.near);
+    // The skyline's blocks stay: zooming out, they are all wanted at once.
+    expect(few.sky).toBe(all.sky);
+  });
+
   it('are all built at once for a picture', () => {
     const [a, b] = [town(), town()];
     a.update(eye, RANGE, true);

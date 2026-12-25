@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { Later } from '../client/later';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
-import { fineOf, frameOf, toPark, toWorld, treeless } from '../sim/park/plan';
+import { fineOf, frameOf, toPark, toWorld } from '../sim/park/frame';
 import type { LifeFrame } from './life';
 import type { LodMaterials, LodRange } from './lodChunks';
 import type { ParkPicture, ParkStats } from './parkPicture';
@@ -58,18 +58,24 @@ export class ParkShow {
   }
 
   private bareFor = -1;
-  private bareSquares: ReadonlySet<number> = new Set();
-  /** No tree is drawn here: on a path, a ride, or where a coaster comes by. */
-  bare(x: number, z: number): boolean {
+  private bareSquares: ReadonlySet<number> = NONE;
+  /** Where no tree may stand; nowhere as yet while the park's part of the game, which has the sums, is on its way. */
+  private get squares(): ReadonlySet<number> {
     const { park, parkVersion } = this.world;
-    const f = frameOf(park);
-    if (!park || !f) return false;
+    const { here } = PARK_PART;
+    if (!park || !here) return NONE;
     if (this.bareFor !== parkVersion) {
       this.bareFor = parkVersion;
-      this.bareSquares = treeless(park);
+      this.bareSquares = here.treeless(park);
     }
+    return this.bareSquares;
+  }
+  /** No tree is drawn here: on a path, a ride, or where a coaster comes by. */
+  bare(x: number, z: number): boolean {
+    const f = frameOf(this.world.park);
+    if (!f) return false;
     const p = toPark(f, x, z);
-    return this.bareSquares.has(fineOf(p.x, p.z));
+    return this.squares.has(fineOf(p.x, p.z));
   }
 
   private grown = '';
@@ -77,7 +83,7 @@ export class ParkShow {
   cut(): { x: number; z: number; reach: number } | null {
     const { park } = this.world;
     const f = frameOf(park);
-    const now = park && f ? `${f.x},${f.z}:${[...treeless(park)].join()}` : '';
+    const now = f && PARK_PART.here ? `${f.x},${f.z}:${[...this.squares].join()}` : '';
     if (now === this.grown) return null;
     this.grown = now;
     // (The park that was, if there is none any more: it stood where the last one did.)

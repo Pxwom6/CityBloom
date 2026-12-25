@@ -18,7 +18,7 @@ picture. A wall between you and the room folds down to its skirting board, and w
 | | |
 | --- | --- |
 | `site.ts` `Site` | a door: which design the building wears, its colours, who is in, the hour, the season, the weather |
-| `rooms.ts` | the design's own recipe, from its zone's late file (`src/late/rooms-<zone>.ts`), fetched when a door of that kind is first opened |
+| `rooms.ts` | the design's own recipe, a file for each room, fetched as somebody comes up to its door |
 | `dress.ts`, `trades.ts` | no recipe yet: one of two dozen plain layouts, dressed for the building's trade. So every door has opened from the first day |
 | `household.ts` | a home's nooks are filled by who lives there: beds for its children, the thing each of them is fond of, the table laid for as many as they are |
 | `paint.ts` | the pots of paint the recipe leaves open are filled from the building's own colours (a flat: from whoever lives in it) |
@@ -276,8 +276,8 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **Plain layouts first, then rooms by hand.** Every door opens from the first day, and each room made by hand replaces
   one plain one without a line changed anywhere else.
 - **A home's furniture comes from its people**, so 88 recipes give thousands of flats, and the flat next door is another.
-- **Rooms come by kind, five files**, not one a door: the first café takes a moment, the next opens at once, and works
-  without a connection from then on.
+- **Every room is a file of its own** (it was five, one a kind of building: as much as 350 KB for one door), fetched as
+  somebody comes up to its door, and there without a connection from then on (docs/plans/light-feet.md).
 - **Its own figures**, with City Life's faces: a room's people sit, lie, cook and dance, which the street's walkers don't.
 - **Extra wings (`annex-…`) have no rooms of their own**: a door of the hospital's new ward is the hospital's.
 - **The city goes on at 1× at the most while you are inside** (a shared one at its own speed): an hour is seven seconds, long

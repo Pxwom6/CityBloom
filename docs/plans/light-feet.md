@@ -1,0 +1,123 @@
+# Light feet: what Step Inside costs a phone
+
+The update brings walking and driving in your city, a room behind every door, jobs, friends in the street, a wardrobe, a
+zoo, dressing up and sounds. This is what all of it costs the phone it is played on (an iPhone held sideways, a town of
+20,000), against the game that is live, what was mended, and what was looked at and left.
+
+It was measured twice: first the update as it stood at 49bf62ae, and then all of it, with the theme park, friends in
+rooms and the bug fixes (`join-inside`, fd6743a4), which is what goes out. *Before* and *after* are that one and this
+branch, unless a line says otherwise. The machines were busy with other work nearly throughout, so times are only ever
+compared in pairs, taken turn about on the same spot; sizes and memory don't mind.
+
+## What is fetched
+
+Gzipped, as Pages sends it (`scripts/dev/download.mjs`, a production build, no service worker):
+
+| | The bug fixes alone (5d313163) | Before | After |
+| --- | --- | --- | --- |
+| Before the menu | 1,583 KB | 1,677 KB, 45 files | **1,604 KB**, 42 files |
+| Behind the menu, for its town | 0 | 0 | 19 KB |
+| Before a city is on show | 147 KB | 160 KB | 162 KB |
+| Behind the city | 182 KB | 195 KB | 195 KB |
+| Kept for offline play | | | 2,311 KB |
+| The second visit | 0 | 0 | 0 |
+
+What is left of the 94 KB the update added is 21: the rules of the park, the zoo and what a town is about to do, in the
+city's worker, which needs them at once.
+
+What of it comes with the first use of each thing (`scripts/dev/partsizes.mjs`):
+
+| | Before | After |
+| --- | --- | --- |
+| The street | 157 KB | 157 KB |
+| The first door | 410 to 700 KB (the rooms' part 346, and a zone's rooms 69 to 352) | **135 KB** (126, and one room) |
+| Every door after | 0 to 352 KB | 9 KB (13 at the most, less where the furniture is known) |
+| The wardrobe | 5 KB (35 without the street) | the same |
+| A zoo | 16 KB | 16 KB, and 8 KB of the kit |
+| Dressing up | 18 KB | 18 KB |
+
+- **The rooms** were five files, one a zone, and brought the whole outdoor kit with them (237 KB): partly for three small
+  sums about settings, which are a file of their own now (`src/models/kit/settings.ts`), and partly for a helper of the
+  bundler's that had ended up in there. Every room is a file of its own (`src/inside/rooms.ts`), fetched as somebody
+  comes up to its door. The first try fetched the *builder* with the first door, for that same helper, and only the
+  counting showed it: a build now stops where one late part brings in another (`late` in `scripts/vite-late.ts`), and
+  `fileOf` there says what goes in which file where the bundler's own judgement won't do.
+- **The kit** the game makes its buildings with came with the first download, all of it. Three shelves that no town begins
+  with come with the first building that has something from them: the zoo's, the transport's (airports, depots), and the
+  war's, which only what players build uses (`src/models/kit/latePieces.ts`). Only the worker of the built game has that
+  smaller kit: the builder, the build and the tests have every piece, with the numbers it had.
+- **The zoo's enclosures** were made on every phone behind the city, zoo or no zoo. They are made for a city that has a
+  piece of one, or whose player picks one up.
+- **The theme park's sums** (rides, tracks, what everybody thinks of them) were in the page's own file, because the city's
+  rules reach them and the page reaches those; nothing on the page called them before there was a park. They are a file of
+  their own now (`parkSums`), for the parts that show a park, build it and ride it. Where the park is, all the page needs
+  from the start, is `src/sim/park/frame.ts`. No sum in `track.ts` or `ring.ts` changed. The same went for the check of
+  what a friend's page orders, which only a room's host runs, and for reading a friend's save, which only a spy who got
+  through needs (`src/late/dossier.ts`).
+- **The rules of the city** that the page never calls are left out of it (`QUIET` in `scripts/vite-late.ts`): the bundler
+  kept a file for every list made at the top of it. `main.ts` had brought in all of the sim for the name of the weekly
+  challenge's town.
+- A build stops where any of it comes back (`tooEarly`), and `tests/firstDownload.test.ts` looks for whole features among
+  what `main.ts` imports.
+- **The copy for offline play was short of a file.** What is only kept once it is used went by its name, and the file every
+  building is drawn with is called `builder`, like the builder's part. A phone that lost its connection after the first
+  visit could have been left with a game that doesn't open. It goes by what needs what now (`extrasAmong`).
+
+## The way in
+
+On an iPhone's screen with the page's CPU held back, a town of 20,000; in brackets the longest the page stood still
+(`lightfeet.mjs times`).
+
+| | Before, 4x slower | After | Before, 6x slower | After |
+| --- | --- | --- | --- | --- |
+| Down into the street, first | 2.5 s (748 ms) | 2.9 s (**217 ms**) | 2.8 s (924 ms) | 2.1 s (**276 ms**) |
+| … and the next time | 1.8 s (140 ms) | 1.7 s (81 ms) | 2.0 s (368 ms) | 1.8 s (173 ms) |
+| Through the first door | 1.9 s (277 ms) | 1.4 s (187 ms) | 2.7 s (362 ms) | 2.0 s (285 ms) |
+| Through other doors | 1.4 to 2.0 s (146 to 309 ms) | 1.1 to 1.4 s (138 to 177 ms) | 1.6 to 2.3 s | 1.3 to 1.9 s |
+
+- **The way down** stood still for forty shaders, asked for one after another as the first picture of the street needed
+  them. They are asked for as the camera sets off, all at once, and made beside the page (`src/render/shaders.ts`,
+  `src/street/ready.ts`); the ones the street alone uses are kept for the next time. The way down takes as long as its
+  camera does, so what counts is that it moves.
+- **At a door**, whoever is in a shop was found by asking for the whole neighbourhood's workplaces again for each of them
+  (`openRound` in `src/client/peopleLife.ts`): 185 ms at four times slower.
+- A room is fetched as somebody comes up to its door, so there is nothing left to fetch at the door itself.
+
+## Memory
+
+MEMORY_TABLE
+
+- **Blocks of the city** gave their arrays back with every change of detail, and the graphics chip kept the old ones until
+  the browser got round to it: a drive all about town left 114 MB there in a town of 20,000 and 322 MB in one of 100,000.
+  They are kept and filled again (`SPARE` in `src/render/lodChunks.ts`): 83 and 163 MB.
+
+## The work of a frame
+
+WORK_TABLE
+
+- **The 100k city at night** went from 42 to 51 ms with dressing up, on a busy Mac. It isn't real: in pairs, turn about,
+  dressing up costs between nothing and 1 ms at a phone's speed, and this branch and the one before it are within the
+  noise of each other.
+- **What doesn't move** in the street had its place in the world worked out again every frame: 382 things, now 110
+  (`src/render/atRest.ts`).
+
+## Looked at, and left
+
+- What every building looks like stays in the page's memory once made: giving it back would mean making it again at the
+  next change of detail, which takes longer than the eye does.
+- `screenSize.ts` reads the page's layout every frame, 1 ms of a frame at four times slower. It is what keeps the game on the
+  screen when an iPhone is turned round and says so late, so it wants trying on one before it is done more seldom.
+- The kit's shelf of high-tech works (20 KB) and of offices (17 KB): no first town has either, but the menu's own town does.
+- The sim's worker is 324 KB, a fifth of the first download, and has all of the war in it. A city in peace needs none of
+  that, but a rule that arrives late is a rule two players' cities can disagree about.
+- Buildings behind the haze in the street are drawn with the rest of their block.
+
+## For whoever is next
+
+- `node scripts/dev/lightfeet.mjs memory|times|work --dist a,b --cities 20k` measures builds against each other as the
+  owner's phone would play them; `best` in its lines is the least disturbed second. `parktown.ts` and `zootown.ts` make
+  cities with a park or a zoo in them.
+- `node scripts/dev/download.mjs dist --city --no-sw --metal` counts a first visit, `partsizes.mjs` every late part.
+- A new late part: `src/late/<name>.ts`, a `Later`, and its name in `EXTRAS` if most cities never use it. A module two parts
+  share that the page's own files happen to reach goes in `game` unless `fileOf` says otherwise.
+

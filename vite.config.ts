@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { late } from './scripts/vite-late';
+import { QUIET, fewerPieces, fileOf, late, roomName } from './scripts/vite-late';
 import { models } from './scripts/vite-models';
 import { pwa } from './scripts/vite-pwa';
 
@@ -36,23 +36,36 @@ export default defineConfig({
   base: process.env.BASE_PATH || '/',
   define: { __BUILD_ID__: JSON.stringify(buildId()), __BUILD_TIME__: JSON.stringify(buildTime()) },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [fewerPieces()] },
   build: {
     target: 'es2022',
     sourcemap: true,
     chunkSizeWarningLimit: 2000,
+    // (A room's files are fetched by the game itself before it is imported (src/client/later.ts): the browser needn't
+    // be told of them once more, room by room.)
+    modulePreload: {
+      resolveDependencies: (file, deps) => (/(^|\/)room-[^/]*$/.test(file) ? [] : deps),
+    },
     // The game, and the owner area (phase 6): a page of its own, linked from nowhere in the game.
     rolldownOptions: {
+      // (What two parts share is a file of its own, never a corner of one of them: the rooms' part fetched all of the
+      // builder for a helper of the bundler's that had ended up in there. `late` stops a build where one does.)
+      experimental: { chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false } },
+      treeshake: { moduleSideEffects: [{ test: QUIET, sideEffects: false }] },
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         owner: resolve(import.meta.dirname, 'owner.html'),
       },
       output: {
-        // The parts that come later (src/late) are known by their names; other chunks may share one of them.
+        codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: fileOf }] },
+        // The parts that come later (src/late) are known by their names, and so are the rooms; other chunks may
+        // share one of them.
         chunkFileNames: (chunk) =>
           /[\\/]src[\\/]late[\\/][^\\/]+$/.test(chunk.facadeModuleId ?? '')
             ? 'assets/late-[name]-[hash].js'
-            : 'assets/[name]-[hash].js',
+            : roomName(chunk.facadeModuleId)
+              ? 'assets/room-[name]-[hash].js'
+              : 'assets/[name]-[hash].js',
       },
     },
   },

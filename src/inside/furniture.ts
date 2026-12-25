@@ -47,8 +47,24 @@ export type InPiece = Omit<InPieceDef, 'build'> & {
   build(o: Record<string, number | string | boolean>, m: RoomMaker): void;
 };
 
+const pieces = new Map<string, InPiece>();
+
+/**
+ * Every piece of furniture that is here, by id: the shelves everybody uses (`pieces.ts`), and what the rooms opened
+ * so far brought along. A room is a file of its own, fetched as its door is opened, so a piece puts itself with the
+ * rest as its file comes. Two with one name would be one lost.
+ */
+export const FURNITURE: ReadonlyMap<string, InPiece> = pieces;
+
+export function keep(p: InPiece): InPiece {
+  const had = pieces.get(p.id);
+  if (had && had !== p) throw new Error(`Two pieces of furniture are called ${p.id}`);
+  pieces.set(p.id, p);
+  return p;
+}
+
 export function piece<const P extends Params>(def: InPieceDef<P>): InPiece {
-  return def as unknown as InPiece;
+  return keep(def as unknown as InPiece);
 }
 
 /** A colour the piece may be told to wear: one of the room's pots of paint, or any colour by name. */

@@ -10,6 +10,7 @@ import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
+import { wearing, type Drawn } from '../render/shaders';
 import type { Car } from '../render/traffic';
 import { noEntry } from '../client/entry';
 import { FLOOR, roadAt } from '../client/roadAt';
@@ -34,13 +35,14 @@ import { Lawn } from './lawn';
 import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
-import { Pace, THIRTY } from './pace';
+import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { lookPast, lookPastNobody } from './seeThrough';
+import { keepWarm, warm } from './ready';
 import { FOLLOW, Shoulder } from './shoulder';
 import { pull, StreetSound, type Bus, type Under } from './sound';
 import { manyPainted, wholeCar, type CarModel } from './toys';
@@ -131,6 +133,9 @@ export class Street implements StreetHost {
   /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
   sign: { name: string; at: number } | null = null;
   readonly scene = new Group();
+  /** What waits a moment for its shaders (`warm`). */
+  private readonly soon = new Group();
+  private warming = true;
   private readonly figure: Figure;
   private readonly people = new Townsfolk();
   private readonly blobs = new Blobs();
@@ -201,21 +206,22 @@ export class Street implements StreetHost {
     this.blobs.shaded(game.settings.shadows);
     this.sounds = new StreetSound(() => this.sound());
     this.lawn = new Lawn(r.weather.uniforms);
-    this.scene.add(this.figure.group, this.people.group, this.puffs.mesh);
-    this.scene.add(this.lawn.mesh, this.lawn.blooms, ...this.stones.meshes);
-    this.scene.add(this.blobs.mesh);
+    this.soon.add(this.figure.group, this.people.group, this.puffs.mesh);
+    this.soon.add(this.lawn.mesh, this.lawn.blooms, ...this.stones.meshes);
+    this.soon.add(this.blobs.mesh);
+    this.soon.visible = false;
+    this.scene.add(this.soon);
     this.scene.name = 'street';
     r.scene.add(this.scene);
     r.pedestrians.group.visible = false;
-    const dress = {} as Record<CarModel, BufferGeometry>;
-    for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    r.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
       lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
     });
 
-    this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0) : null;
+    this.pace = phone
+      ? new Pace(Math.max(0, lastGear - 1), streetFps(GEARS[0]!, game.settings) <= 30 ? THIRTY : 0)
+      : null;
     this.shift();
 
     const car = at.car === undefined ? undefined : r.traffic.car(at.car);
@@ -237,6 +243,13 @@ export class Street implements StreetHost {
     this.record();
     c.eye = this.eye;
     for (const make of [doorPart, ...PARTS]) this.parts.push(make(this));
+
+    // (The car they are in was on the road already.)
+    this.scene.visible = !!this.car;
+    const [any] = r.traffic.group.children as Drawn[];
+    const cars = any ? [wearing(any, this.paint), wearing(any, this.lorry)] : [];
+    const ready = () => this.appear();
+    void warm(r, this.shade, [this.scene, ...cars]).then(ready, ready);
   }
 
   /** Is the player's hand on it (not while the camera is on its way)? */
@@ -251,7 +264,7 @@ export class Street implements StreetHost {
 
   /** The most frames a second worth drawing here (0: all the screen offers). */
   get fps(): number {
-    return this.pace?.now.fps ?? 0;
+    return streetFps(this.pace?.now ?? null, this.game.settings);
   }
 
   /** The browser's Back, Escape and the button that is always there: up to the city. */
@@ -543,6 +556,7 @@ export class Street implements StreetHost {
     this.glide = null;
     if (this.phase === 'down') {
       this.phase = 'on';
+      this.appear();
       this.on('down');
       this.game.drawNow();
     } else if (this.phase === 'up') this.game.streetOver();
@@ -857,6 +871,12 @@ export class Street implements StreetHost {
     return placeName(this.game, b.kind, b.id);
   }
 
+  /** The design it wears (`C011-2`, `firestation`), if it wears one: whose room is behind its door. */
+  designOf(b: NearBuilding): string | null {
+    const { world, renderer } = this.game;
+    return stoodAs(world, renderer.buildings, b.kind, b.id)?.design ?? null;
+  }
+
   /** They are back from indoors: the picture that rested meanwhile is made anew, which is not the phone's fault. */
   rested(): void {
     this.game.renderer.rest(false);
@@ -1025,14 +1045,29 @@ export class Street implements StreetHost {
     this.shift();
   }
 
+  /** Does the sun throw shadows down here? Whatever the city does, on a phone in all but the slowest gear. */
+  private get shade(): boolean {
+    return !!this.pace?.now.shade || this.game.settings.shadows;
+  }
+
   /** The picture as fine as the gear a phone is in: sharpness, and shadows (soft patches in their place). */
   private shift(): void {
     if (!this.pace) return;
-    const { sharp, shade } = this.pace.now;
     const { renderer, settings } = this.game;
-    renderer.sharpness(sharp);
-    renderer.setShadows(shade || settings.shadows);
-    this.blobs.shaded(shade || settings.shadows);
+    renderer.sharpness(this.pace.now.sharp);
+    renderer.setShadows(this.warming ? settings.shadows : this.shade);
+    this.blobs.shaded(this.shade);
+  }
+
+  /** The shadows, and what is only there for somebody in the street: once it can be drawn, or as they set foot in it. */
+  private appear(): void {
+    if (!this.warming) return;
+    this.warming = false;
+    this.soon.visible = this.scene.visible = true;
+    const dress = {} as Record<CarModel, BufferGeometry>;
+    for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
+    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
+    this.shift();
   }
 
   /** The whole of it is put away, and the map's camera is where it was. */
@@ -1040,6 +1075,8 @@ export class Street implements StreetHost {
     const { game, home } = this;
     const r = game.renderer;
     const c = r.controller;
+    if (!this.warming) keepWarm(r);
+    this.warming = false;
     for (const p of this.parts) p.dispose?.();
     c.eye = null;
     r.setStreet(null);

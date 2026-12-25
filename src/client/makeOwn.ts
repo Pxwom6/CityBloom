@@ -26,6 +26,8 @@ export function makeOwn(text: string, target: CustomTarget, theirs = false): Pro
     w.onerror = (e) => end({ why: e.message || 'it couldn’t be made' });
     w.onmessage = (e: MessageEvent<OwnMade>) => {
       const m = e.data;
+      // (A word that it is still fetching some of the kit.)
+      if (!m.own) return;
       if (!m.bytes || !m.size || !m.tris) return end({ why: m.failed ?? 'it couldn’t be made' });
       try {
         const baked = decodeModels(new Uint8Array(m.bytes))[0]!;

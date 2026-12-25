@@ -1,4 +1,4 @@
-import { repairPark } from './systems/themePark';
+import { repairPark } from './park/repair';
 import type { RunEntry } from './runReplay';
 import { emptyChronicle } from './systems/chronicle';
 import { emptyTotals } from './systems/totals';
@@ -20,10 +20,9 @@ import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
+import { SAVE_FORMAT, SAVE_VERSION } from './saveVersion';
 
-/** Bump when the saved state shape changes, and add a migration from the previous version. */
-export const SAVE_VERSION = 35;
-export const SAVE_FORMAT = 'citybloom-save';
+export { SAVE_FORMAT, SAVE_VERSION };
 
 export interface SaveMeta {
   title: string;

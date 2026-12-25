@@ -4,11 +4,16 @@
  * that the page can fetch them as often as it takes before it imports them. A part's files are named by their
  * content and the game's own names each of them already, so its own name still changes whenever theirs do.
  */
-import { basename, dirname } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** The text in `later.ts` that the list takes the place of, as a string's insides. */
 const PLACE = '__LATE_FILES__';
+/** The same in `src/inside/rooms.ts`, for the rooms: a file each, too many for a list the menu has to fetch. */
+const ROOMS_PLACE = '__ROOM_FILES__';
+/** A room's own file (furniture several of them share has a name that begins with `_`), and what it is called. */
+const ROOM = /[\\/]recipes[\\/]inside[\\/][^\\/]+[\\/]([^_\\/][^\\/]*)\.ts$/;
+export const roomName = (id: string | null | undefined): string | null => ROOM.exec(id ?? '')?.[1] ?? null;
 
 interface Chunk {
   type: 'chunk';
@@ -18,24 +23,122 @@ interface Chunk {
   facadeModuleId: string | null;
   imports: string[];
   viteMetadata?: { importedCss?: Set<string> };
+  modules?: Record<string, { renderedLength: number }>;
 }
 
-/** The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. */
-export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk): string[] {
+/** Which part of `src/late/` this is, if it is one. */
+const partOf = ({ facadeModuleId: id }: Chunk): string | null =>
+  id && basename(dirname(id)) === 'late' ? basename(id).replace(/\.tsx?$/, '') : null;
+
+/** A chunk's file, and all it can't run without: what it imports, and the styles. */
+function withImports(
+  chunks: ReadonlyMap<string, Chunk>,
+  start: Chunk,
+  into = new Set<string>(),
+): Set<string> {
+  if (into.has(start.fileName)) return into;
+  into.add(start.fileName);
+  for (const css of start.viteMetadata?.importedCss ?? []) into.add(css);
+  for (const i of start.imports) {
+    const next = chunks.get(i);
+    if (next) withImports(chunks, next, into);
+  }
+  return into;
+}
+
+/**
+ * The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. `after`: a part
+ * that is there already.
+ */
+export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk, after?: Chunk): string[] {
   const has = new Set<string>();
-  const add = (into: Set<string>, c: Chunk) => {
-    if (into.has(c.fileName)) return;
-    into.add(c.fileName);
-    for (const css of c.viteMetadata?.importedCss ?? []) into.add(css);
-    for (const i of c.imports) {
-      const next = chunks.get(i);
-      if (next) add(into, next);
-    }
+  for (const c of chunks.values()) if (c.isEntry && c.fileName.includes('main')) withImports(chunks, c, has);
+  if (after) withImports(chunks, after, has);
+  return [...withImports(chunks, start)].filter((f) => !has.has(f)).sort();
+}
+
+/**
+ * For the workers alone: the one that makes a city's buildings has the kit of `latePieces.ts`, some of whose shelves
+ * come later, where everybody else has all of `pieces.ts`.
+ */
+export function fewerPieces(): Plugin {
+  return {
+    name: 'citybloom-fewer-pieces',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!/(^|\/)pieces$/.test(source) || !importer) return null;
+      const to = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return to && /[\\/]models[\\/]kit[\\/]pieces\.ts$/.test(to.id)
+        ? { ...to, id: to.id.replace(/pieces\.ts$/, 'latePieces.ts') }
+        : null;
+    },
   };
-  for (const c of chunks.values()) if (c.isEntry && c.fileName.includes('main')) add(has, c);
-  const all = new Set<string>();
-  add(all, start);
-  return [...all].filter((f) => !has.has(f)).sort();
+}
+
+/**
+ * The city's rules and figures, but for the few files that act when they are loaded (who drives a plough, a fire engine,
+ * a garbage truck; the list of a town's buildings put together; the paper's stories): one the page wants nothing of is
+ * left out of it whole. The bundler can't tell by itself that a list made at the top of a file (`DEPTS.map(…)`) is
+ * nothing to anybody else, and keeps the file for it. tests/firstDownload.test.ts looks that there are no more of them.
+ */
+export const QUIET =
+  /[\\/]src[\\/](sim[\\/](?!(serialize|worker|systems[\\/](ploughs|incidents|garbage))\.ts$)|data[\\/](?!(civic|paperStories)\.ts$))/;
+
+/** What is known of a module while the built files are made up (Rolldown's `ChunkingContext`). */
+interface Modules {
+  getModuleInfo(id: string): { importedIds: readonly string[] } | null;
+}
+const closures = new WeakMap<Modules, { game: Set<string>; owner: Set<string> }>();
+
+/**
+ * Which file a module goes in where that isn't left to the bundler, which cuts a file for every handful of parts that
+ * share something.
+ *
+ * - `game`: what the page needs before it is a page, but for what the owner's page has too (three.js among it: files of
+ *   their own that stay as they are from one version of the game to the next, so a returning player has them).
+ * - `furniture`: what every room is furnished from, beside the rooms' own part, so that a room needs nothing of that.
+ * - `parkPrices`, `dressNames`: what a park's things are and cost, and what a town can be dressed up as: said by parts
+ *   that have nothing else to do with either, so not to be taken for the parts of those names (`EXTRAS` in vite-pwa.ts).
+ * - `parkSums`: how a theme park's rides and tracks are reckoned, for the parts that show, build and ride them. The
+ *   city's rules reach it and the page reaches those, so it would be in `game`, where nothing calls it (`NOT_FIRST`).
+ */
+export function fileOf(id: string, modules: Modules): string | null {
+  if (/[\\/]sim[\\/](park[\\/](plan|ring|track|crowd|repair)|systems[\\/]themePark)\.ts$/.test(id))
+    return 'parkSums';
+  if (/[\\/]data[\\/]park\.ts$/.test(id)) return 'parkPrices';
+  if (/[\\/]data[\\/]dress\.ts$/.test(id)) return 'dressNames';
+  if (/[\\/]sim[\\/](commandCheck|save)\.ts$/.test(id)) return null;
+  if (/[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/.test(id))
+    return 'furniture';
+  if (!/\.[mc]?[jt]sx?$/.test(id) || /[\\/]src[\\/](owner[\\/])?main\.tsx?$/.test(id)) return null;
+  let of = closures.get(modules);
+  if (!of) {
+    const all = (from: string) => {
+      const has = new Set<string>([resolve(import.meta.dirname, '..', from)]);
+      for (const m of has) for (const next of modules.getModuleInfo(m)?.importedIds ?? []) has.add(next);
+      return has;
+    };
+    closures.set(modules, (of = { game: all('src/main.ts'), owner: all('src/owner/main.tsx') }));
+  }
+  return of.game.has(id) && !of.owner.has(id) ? 'game' : null;
+}
+
+/**
+ * What the page must never have before it is a page, whatever imports it: the sums of the theme park's rides, the check
+ * of what a friend's page orders (whoever hosts the room does that), and the parts that come later. Their code, that is:
+ * a file that is only named by one the page needs is nothing in the built game.
+ */
+const NOT_FIRST =
+  /[\\/]src[\\/](sim[\\/](sim|commandCheck|save|runReplay|park[\\/](plan|ring|track|crowd|repair|parkUndo))\.ts|data[\\/]park\.ts|(street|inside|seat|builder|models[\\/](kit[\\/]shelves|recipes|park))[\\/])/;
+
+/** What the page's files have of that. */
+export function tooEarly(chunks: ReadonlyMap<string, Chunk>): string[] {
+  const page = [...chunks.values()].find((c) => c.isEntry && c.fileName.includes('main'));
+  return [...(page ? withImports(chunks, page) : [])].flatMap((f) =>
+    Object.entries(chunks.get(f)?.modules ?? {})
+      .filter(([id, m]) => m.renderedLength && NOT_FIRST.test(id))
+      .map(([id]) => id),
+  );
 }
 
 export function late(): Plugin {
@@ -48,19 +151,37 @@ export function late(): Plugin {
       for (const [name, c] of Object.entries(bundle)) if (c.type === 'chunk') chunks.set(name, c as never);
       const parts: Record<string, string[]> = {};
       for (const c of chunks.values()) {
-        const id = c.facadeModuleId;
-        if (id && basename(dirname(id)) === 'late')
-          parts[basename(id).replace(/\.tsx?$/, '')] = filesOfPart(chunks, c);
+        const part = partOf(c);
+        if (part) parts[part] = filesOfPart(chunks, c);
       }
-      const list = JSON.stringify(parts);
-      let written = 0;
-      for (const c of chunks.values())
-        for (const quote of ['"', "'", '`'])
-          if (c.code.includes(`${quote}${PLACE}${quote}`)) {
-            c.code = c.code.replaceAll(`${quote}${PLACE}${quote}`, `'${list}'`);
-            written++;
-          }
-      if (Object.keys(parts).length && !written) this.error(`${PLACE} isn't in the built game`);
+      const own = new Map([...chunks.values()].map((c) => [c.fileName, partOf(c)]));
+      // One part never brings another: whoever wanted the small one would be fetching the big one.
+      for (const [name, files] of Object.entries(parts))
+        for (const f of files)
+          if ((own.get(f) ?? name) !== name)
+            this.error(`The part "${name}" brings in all of "${own.get(f)}": share what they share, no more`);
+      const early = tooEarly(chunks);
+      if (early.length)
+        this.error(`${early.join(', ')}: in the first download, where nothing needs it (see src/late)`);
+      const inside = [...chunks.values()].find((c) => partOf(c) === 'inside');
+      const rooms: Record<string, string[]> = {};
+      for (const c of chunks.values()) {
+        const name = roomName(c.facadeModuleId);
+        // (Without the folder and the ending, which are the same for all of them.)
+        if (name) rooms[name] = filesOfPart(chunks, c, inside).map((f) => f.replace(/^assets\/|\.js$/g, ''));
+      }
+      const write = (place: string, list: Record<string, string[]>) => {
+        let written = 0;
+        for (const c of chunks.values())
+          for (const quote of ['"', "'", '`'])
+            if (c.code.includes(`${quote}${place}${quote}`)) {
+              c.code = c.code.replaceAll(`${quote}${place}${quote}`, `'${JSON.stringify(list)}'`);
+              written++;
+            }
+        if (Object.keys(list).length && !written) this.error(`${place} isn't in the built game`);
+      };
+      write(PLACE, parts);
+      write(ROOMS_PLACE, rooms);
     },
   };
 }

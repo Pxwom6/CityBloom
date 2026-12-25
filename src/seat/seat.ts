@@ -14,7 +14,7 @@ import { STAND_IN } from '../sim/ahead';
 import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/park/track';
 import { coasterOf, frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
-import { beside, stationsOf } from '../street/coasters';
+import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
 import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';

@@ -106,11 +106,16 @@ export const FPS_CAPS: FpsCap[] = [0, 60, 30];
 /** Does the system ask for less motion? False where there is no window to ask (tests, the worker). */
 export function prefersReducedMotion(): boolean {
   try {
-    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof matchMedia !== 'function') return false;
+    // (Asked every frame: the question is put once, and its answer keeps itself up to date.)
+    if (lessMotion?.by !== matchMedia)
+      lessMotion = { by: matchMedia, query: matchMedia('(prefers-reduced-motion: reduce)') };
+    return lessMotion.query.matches;
   } catch {
     return false;
   }
 }
+let lessMotion: { by: typeof matchMedia; query: MediaQueryList } | undefined;
 
 /** The update whose news there is to tell. A new one: a new name here, and new cards in `news.ts`. */
 export const NEWS = 'step-inside';

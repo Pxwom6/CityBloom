@@ -7,10 +7,10 @@
  * Without a relay (a build with none set up, or offline) the challenge still plays, from the generator
  * and the page's own clock; only the board is missing.
  */
-import { challengeFor, cleanChallengeDef, type ChallengeDef } from '../data/challenges';
+import { challengeFor, cleanChallengeDef, type ChallengeDef, RUN_VERSION } from '../data/challenges';
 import { CODE_ALPHABET, normaliseCode } from '../../relay/protocol';
 import { challengeWeek, weekStart } from '../../relay/week';
-import { RUN_VERSION, type ChallengeRun, type ReplayResult, type RunEntry } from '../sim/runReplay';
+import type { ChallengeRun, ReplayResult, RunEntry } from '../sim/runReplay';
 import type { RunCheckJob, RunCheckReply } from './runCheckWorker';
 
 export const CHALLENGE_PAGE = {

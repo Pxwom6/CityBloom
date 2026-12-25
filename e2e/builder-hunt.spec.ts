@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, watchErrors } from './helpers';
 import { insets, ownersPhone, touches } from './phone';
-import { frames } from './ui';
+import { findSpot, frames, screen } from './ui';
 
 closeContextsAfterEach();
 
@@ -96,9 +96,13 @@ test.describe('on the owner’s phone, sideways', () => {
   });
 });
 
-for (const way of ['landscape', 'portrait'] as const)
+const small = { use: { ...ownersPhone('landscape').use, viewport: { width: 568, height: 320 } }, insets: {} };
+for (const [way, { use, insets: at }] of [
+  ['the owner’s phone sideways', ownersPhone('landscape')],
+  ['the owner’s phone upright', ownersPhone('portrait')],
+  ['the smallest phone sideways', small],
+] as const)
   test.describe(`words as big as they go, ${way}`, () => {
-    const { use, insets: at } = ownersPhone(way);
     test.use(use);
 
     test('the buttons keep clear of each other and on the screen, and the words on their cards', async ({
@@ -116,7 +120,7 @@ for (const way of ['landscape', 'portrait'] as const)
           const all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)];
           const box = (el: Element) => el.getBoundingClientRect();
           const name = (el: HTMLElement) => el.dataset.testid ?? el.textContent!;
-          const top = all('.bld-top button');
+          const top = all('.bld-top button, .bld-bar button');
           for (const [i, a] of top.entries()) {
             const p = box(a);
             if (p.left < 0 || p.right > innerWidth) out.push(`${name(a)} runs off the screen`);
@@ -177,6 +181,71 @@ test('one building in two tabs: the one only looked at puts nothing back as it w
   await expect(b.getByTestId('builder-works')).toBeVisible({ timeout: 90_000 });
   await b.locator('[data-testid^="builder-work-"]').click();
   await expect.poll(() => count(b)).toBe(n + 3);
+});
+
+test('a building cleared away, changed in the builder, and brought back with undo stands there as it was', async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const errs = watchErrors(page);
+  await page.addInitScript((s) => localStorage.setItem('citybloom.settings', JSON.stringify(s)), settings);
+  await page.goto('./?seed=mbphone&preset=river&paused=1');
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  const click = (id: string) => page.getByTestId(id).click();
+  const c = await page.evaluate(async () => {
+    const g = window.__game!;
+    const c = { x: 24, z: (await g.getState()).highwayZ };
+    await g.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+    await g.dispatch({ type: 'buildRoad', road: 'avenue', points: [c, { x: c.x + 400, z: c.z }] });
+    g.setCamera({ x: c.x + 160, z: c.z - 20, distance: 300, yaw: 0, tilt: 0.75 });
+    return c;
+  });
+  const worn = () =>
+    page.evaluate(() =>
+      window
+        .__game!.getCivics()
+        .filter((x) => x.def.startsWith('landmark'))
+        .map((x) => x.look),
+    );
+  const drawn = () => page.evaluate(() => window.__game!.getMyBuildings().drawn);
+  await click('tool-landmark');
+  await click('place-build');
+  await click('builder-start-shop');
+  await click('builder-done');
+  await expect(page.getByTestId('builder-place')).toBeEnabled({ timeout: 30_000 });
+  await click('builder-place');
+  await expect(page.getByTestId('builder')).toHaveCount(0);
+  const spots = [120, 180, 240].map((dx) => [c.x + dx, c.z - 22] as [number, number]);
+  const p = await screen(page, ...(await findSpot(page, spots, 'the shop')));
+  await page.mouse.click(p.x, p.y);
+  await expect.poll(async () => (await worn()).length).toBe(1);
+  const [hash] = await worn();
+  await expect.poll(drawn).toBe(1);
+
+  await page.evaluate(async () => {
+    const g = window.__game!;
+    const it = g.getCivics().find((x) => x.def.startsWith('landmark'))!;
+    await g.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: it.id } });
+  });
+  await expect.poll(worn).toEqual([]);
+  await page.keyboard.press('Escape');
+  await click('tool-landmark');
+  await click('place-mybuildings');
+  await page.locator('[data-testid^="works-open-"]').first().click();
+  await click('builder-shelf-fun');
+  await click('builder-tile-duck');
+  await click('builder-done');
+  await expect
+    .poll(() => page.evaluate((h) => window.__game!.getMyBuildings().models.some((m) => m.hash !== h), hash!))
+    .toBe(true);
+  await click('builder-another');
+  await click('builder-close');
+  await expect(page.getByTestId('builder')).toHaveCount(0);
+
+  await page.evaluate(() => window.__game!.dispatch({ type: 'undo' }));
+  await expect.poll(worn).toEqual([hash]);
+  await expect.poll(drawn).toBe(1);
+  errs.check();
 });
 
 test('an idea half written is still there after a look elsewhere', async ({ page }) => {

@@ -414,6 +414,25 @@
   padding-bottom: var(--in-bottom);
 }
 
+/* The smallest phones: the tray leaves the eight buttons of the bar their width, and a setting's name stands over it. */
+@media (max-width: 600px) {
+  .bld-desk[data-shape='wide'] {
+    grid-template-columns: minmax(0, 1fr) 36vw;
+  }
+  .bld-desk[data-shape='wide'] .bld-bar {
+    margin-inline: 0;
+  }
+  .bld-desk[data-shape='wide'] .bld-bar button {
+    font-size: 12px;
+  }
+  .bld-desk[data-shape='wide'][data-tight] .bld-stepper {
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+  }
+  .bld-desk[data-shape='wide'] .bld-stepper-name {
+    grid-column: 1 / -1;
+  }
+}
+
 /* ——— The tray ——— */
 .bld-tray {
   flex: 1;

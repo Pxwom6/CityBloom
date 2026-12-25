@@ -195,6 +195,8 @@ export class WaterLifeRenderer {
   private sites = new Map<number, ShoreSite>();
   private sitesKey = '';
   private civicsDirty = true;
+  /** What stands on the shore, and where. */
+  private shoreKey = '';
   /** Times a line's way or a building on the shore has changed. */
   private changes = 0;
   /** The buildings on the beach or right by it, and where they stand (`bySand`). */
@@ -288,10 +290,11 @@ export class WaterLifeRenderer {
     if (!this.civicsDirty && key === this.sitesKey) return;
     this.civicsDirty = false;
     this.sitesKey = key;
-    const before = [...this.sites.keys()].join();
+    let shore = '';
     this.sites.clear();
     for (const c of w.civics.values()) {
       const def = CIVIC.get(c.def);
+      if (def?.waterfront || def?.seaport) shore += `${c.id}@${c.x},${c.z} `;
       if (def?.ferry) this.sites.set(c.id, this.pierSite(c));
       else if (def?.leisure?.kind === 'marina') this.sites.set(c.id, this.marinaSite(c));
       else if (def?.leisure?.kind === 'fishingpier') this.sites.set(c.id, this.fishingSite(c));
@@ -302,7 +305,9 @@ export class WaterLifeRenderer {
       site.gangways.push(jetty);
       this.sites.set(c.id, site);
     }
-    if ([...this.sites.keys()].join() !== before) this.changes++;
+    // (One moved too: the sails went on round and round through it.)
+    if (shore !== this.shoreKey) this.changes++;
+    this.shoreKey = shore;
   }
 
   /** A building's own space to the world's: x along the road, z back from it, out over the water. */

@@ -172,3 +172,39 @@ describe('what is built on a beach', () => {
     expect((s.life as unknown as { cells: unknown }).cells).toBe(cells);
   });
 });
+
+describe('rowing boats and sails', () => {
+  it('go round a pier that was moved into their way', () => {
+    const sim = newSim({ seed: 's1', preset: 'river', sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const end = (z: number) => {
+      let x = 900;
+      while (sim.terrain.heightAt(x, z) >= SHORE_HEIGHT) x++;
+      const seg = road(sim, [
+        { x: x - 76, z },
+        { x: x - 6, z },
+      ]).created![0]!;
+      return roadEndPose(sim.net, seg, 1, CIVIC.get('fishingpier')!.d);
+    };
+    const [first, then] = [end(1200), end(700)];
+    const built = sim.dispatch({ type: 'placeBuilding', def: 'fishingpier', ...first });
+    if (!built.ok) throw new Error(built.reason);
+    const id = built.created![0]!;
+    const s = drawnWater(sim);
+    /** How near a boat comes to a spot in two months, each day at the same hour. */
+    const nearest = () => {
+      let near = Infinity;
+      for (let k = 0; k < 60; k++) {
+        s.draw(300 + 1440 * k, { kind: 'clear', strength: 0 });
+        for (const b of s.where('sail', 'sail2', 'motor', 'row'))
+          near = Math.min(near, Math.hypot(b.x - then.x, b.z - then.z));
+      }
+      return near;
+    };
+    expect(nearest()).toBeLessThan(20);
+    expect(sim.dispatch({ type: 'moveBuilding', id, ...then }).ok).toBe(true);
+    // (A few seconds on: new ways round aren't looked for at every stroke of a tool.)
+    s.step(24);
+    expect(nearest()).toBeGreaterThan(30);
+  });
+});

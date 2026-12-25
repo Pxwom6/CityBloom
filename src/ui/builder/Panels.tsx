@@ -85,12 +85,20 @@ function Hold(p: {
   const timer = useRef(0);
   const go = useRef(p.go);
   go.current = p.go;
+  /** It has gone on by itself since it was pressed: the click as it is let go would be one more than was seen. */
+  const ran = useRef(false);
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
+  // (As far as it goes: a button that can't be pressed may never hear that it was let go.)
+  useEffect(() => {
+    if (p.disabled) stop();
+  }, [p.disabled]);
   const start = () => {
     stop();
+    ran.current = false;
     let wait = 360;
     const again = () => {
+      ran.current = true;
       go.current();
       wait = Math.max(70, wait * 0.6);
       timer.current = window.setTimeout(again, wait);
@@ -108,7 +116,11 @@ function Hold(p: {
       onPointerLeave={stop}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => p.go()}
+      onClick={(e) => {
+        // (`detail` 0: pressed with a key.)
+        if (!ran.current || !e.detail) p.go();
+        ran.current = false;
+      }}
     >
       {p.children}
     </button>

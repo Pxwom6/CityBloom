@@ -329,7 +329,7 @@ export class RoomSession {
       };
       link.onpong = () => {
         this.heardAt = this.now();
-        if (this.askedAt) this.trip = this.now() - this.askedAt;
+        if (this.askedAt) this.street.clock.trip((this.trip = this.now() - this.askedAt));
         this.askedAt = 0;
       };
       // After any messages still being handled (an error comes just before its close).

@@ -524,6 +524,10 @@ export class GameRenderer {
         lots.delete(id);
       }
     });
+    // Another model on a building the city changed nothing about (a player's own or a war one that has come, a
+    // neighbour's look): its garden trees go with it.
+    this.buildings.onRedrawn = (b) => touch(lotOf(b));
+    this.civics.onRedrawn = (c) => touch(siteOf(c));
     world.onNet((c) => {
       if (c.segments.size) this.terrain.roadsChanged(c.segments);
     });
@@ -736,8 +740,8 @@ export class GameRenderer {
    * `all`: some can't be made at all, so every building chooses its look again.
    */
   modelsCame(all = false): void {
-    for (const b of this.buildings.modelsCame(all)) this.touchTrees(lotOf(b));
-    for (const c of this.civics.modelsCame(all)) this.touchTrees(siteOf(c));
+    this.buildings.modelsCame(all);
+    this.civics.modelsCame(all);
   }
 
   /** Build every building mesh the view needs now, rather than a chunk a frame (tests, screenshots). */

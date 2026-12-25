@@ -224,6 +224,23 @@ describe('two fingers with a brush in hand', () => {
     expect(painted(sim)).toBeGreaterThan(10);
   });
 
+  it('and with the finger off the screen, nothing is left beside where it was', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    for (const brush of ['zone', 'district'] as const) {
+      p.use(brush);
+      p.fire('pointerdown', x + 100, z + 14);
+      p.fire('pointermove', x + 140, z + 14);
+      expect(p.seen.hint?.text, brush).toMatch(/brush/);
+      p.fire('pointerup', x + 140, z + 14);
+      expect(p.seen.hint, brush).toBeNull();
+      await p.wait(30);
+    }
+    // (A mouse is still there, and so is its brush.)
+    await p.drag([x + 100, z + 14], [x + 200, z + 14], 'mouse');
+    expect(p.seen.hint?.text).toMatch(/brush/);
+  });
+
   it('in the map editor raise no hill, and leave the highway’s way in where it is', async () => {
     const sim = editor();
     const p = page(sim);

@@ -404,10 +404,13 @@ export class MyBuildings {
     for (const h of this.brought.keys()) if (this.models.has(h)) this.brought.delete(h);
     let n = 0;
     const start = Date.now();
-    for (const raw of list.slice(0, 64) as Partial<SavedModel>[]) {
+    let looked = 0;
+    for (const raw of list as Partial<SavedModel>[]) {
+      // (Those that are here already take no turn: a city of the player's own may be full of them.)
+      if (typeof raw?.hash === 'string' && this.models.has(raw.hash)) continue;
       // A save full of slow models doesn't keep the page checking for minutes.
-      if (Date.now() - start > FRIENDS_KEPT.adoptMs) break;
-      if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash) || this.models.has(raw.hash)) continue;
+      if (++looked > FRIENDS_KEPT.worn || Date.now() - start > FRIENDS_KEPT.adoptMs) break;
+      if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash)) continue;
       const target = cleanTarget(raw.target);
       if (target && typeof raw.recipe === 'string') {
         // (Not what its hash names: it is nobody's building, and isn't handed on.)

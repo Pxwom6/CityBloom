@@ -1767,6 +1767,25 @@ export const till = piece({
   },
 });
 
+/** The change, all of it at once: out of a till's drawer and over the counter. For inside a till's toy (1.6 s). */
+export function coins(m: RoomMaker): void {
+  m.far(() => {
+    for (let i = 0; i < 8; i++) {
+      const a = 0.35 + (i / 7) * 2.45;
+      m.passes(
+        [cos(a) * 0.85, -0.25, -0.15 - sin(a) * 0.55],
+        () =>
+          m.part('gold', (t) => board(t, round(8, 0.08, 0, 0.22), 0.1 - (i % 3) * 0.05, 0.02), {
+            gloss: 1,
+            glow: 0.25,
+            casts: false,
+          }),
+        { after: 0.08 + (i % 3) * 0.12, lasts: 0.95, up: 0.75 + (i % 4) * 0.12 },
+      );
+    }
+  });
+}
+
 function tillOf(m: RoomMaker, kind: string): void {
   // (Its keys face whoever serves, its little flag everybody else.)
   m.toy(
@@ -1796,6 +1815,7 @@ function tillOf(m: RoomMaker, kind: string): void {
         { gloss: 0.8 },
       );
       m.part('ink', (t) => box(t, -0.09, 0.09, 0.2, 0.28, -0.134, -0.129), flat);
+      coins(m);
       m.move({ k: 'open', way: [0, 0.09, 0] }, () =>
         m.part('three', (t) => board(t, star(5, 0.05, 0.022, 0, 0.29), -0.09, 0.02, 0.004), { gloss: 0.8 }),
       );

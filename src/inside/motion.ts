@@ -237,16 +237,16 @@ export function moves(
         // (Up and down again, a lower one after it, flatter as it lands.)
         const s = calm ? 9 : (go.toys[v.toy]?.tapped ?? 9);
         const [up, flat] =
-          s < 0.3
-            ? [Math.sin((s / 0.3) * Math.PI), 0]
-            : s < 0.4
-              ? [0, Math.sin(((s - 0.3) / 0.1) * Math.PI)]
-              : s < 0.6
-                ? [Math.sin(((s - 0.4) / 0.2) * Math.PI) * 0.4, 0]
+          s < 0.36
+            ? [Math.sin((s / 0.36) * Math.PI), 0]
+            : s < 0.46
+              ? [0, Math.sin(((s - 0.36) / 0.1) * Math.PI)]
+              : s < 0.7
+                ? [Math.sin(((s - 0.46) / 0.24) * Math.PI) * 0.4, 0]
                 : [0, 0];
         own = mul(
           shift([0, m.up * up, 0]),
-          grow(m.at, 1 + flat * 0.05 - up * 0.02, 1 - flat * 0.09 + up * 0.05),
+          grow(m.at, 1 + flat * 0.09 - up * 0.04, 1 - flat * 0.16 + up * 0.1),
         );
         break;
       }

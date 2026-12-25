@@ -1477,7 +1477,51 @@ export const counter = piece({
     if (hob) m.at({ at: [-w / 2 + (hobAt + 0.5) * each, 0, 0] }, () => cookerFront(m, each - 0.04, h, d));
     if (sink) {
       const x = -w / 2 + (n > 2 ? 1.1 : 0.5) * each;
-      m.toy({ name: 'tap', sound: 'water', says: [] }, () => {
+      const says = [
+        'It’s been in there since Monday.',
+        'That’s the duck’s bath. We borrow it.',
+        'It does the drying up as well.',
+      ];
+      m.toy({ name: 'tap', sound: 'water', then: [['quack', 1]], says }, () => {
+        // Foam, and who comes up in it.
+        m.appear(
+          [x, h, -0.3],
+          () =>
+            m.part(
+              'snow',
+              (t) => {
+                for (const [dx, dz, r] of [
+                  [-0.17, -0.4, 0.1],
+                  [0.16, -0.42, 0.11],
+                  [0, -0.52, 0.1],
+                  [0.04, -0.24, 0.1],
+                  [-0.15, -0.22, 0.08],
+                ] as const)
+                  ball(t, x + dx, h + 0.03, dz, r, 0.9, 7, 4);
+              },
+              { casts: false },
+            ),
+          { after: 0.3 },
+        );
+        m.appear(
+          [x, h, -0.42],
+          () =>
+            m.move({ k: 'bob', way: [0, 0.07, 0], every: 1.1 }, () => {
+              m.part(
+                'sunflower',
+                (t) => {
+                  ball(t, x, h + 0.14, -0.4, 0.14, 0.75, 9, 5);
+                  ball(t, x, h + 0.29, -0.45, 0.1, 0.95, 9, 5);
+                },
+                { gloss: 0.9 },
+              );
+              m.part('marigold', (t) => ball(t, x, h + 0.28, -0.56, 0.05, 0.45, 7, 4), { gloss: 0.9 });
+              m.part('ink', (t) => {
+                for (const s of [-1, 1]) ball(t, x + s * 0.045, h + 0.32, -0.535, 0.015, 1.2, 5, 3);
+              });
+            }),
+          { after: 0.9 },
+        );
         m.part(
           'chrome',
           (t) => {
@@ -1565,54 +1609,60 @@ function cookerFront(m: RoomMaker, w: number, h: number, d: number): void {
     },
     { gloss: 1 },
   );
-  m.toy({ name: 'pan', sound: 'sizzle', says: ['Nearly done.', 'It’s meant to be that colour.'] }, () => {
-    m.part(
-      'steel',
-      (t) => {
-        for (const [x, z] of [
-          [0, -0.2],
-          [0, -0.43],
-        ] as const)
-          hoop(t, x, h + 0.014, z, 0.08, 0.008, 12, 4);
-      },
-      { gloss: 1 },
-    );
-    m.part(
-      'tomato',
-      (t) => {
-        lathe(
-          t,
-          [p(0, h + 0.02), p(0.1, h + 0.02), p(0.115, h + 0.13), p(0.105, h + 0.13), p(0, h + 0.1)],
-          12,
-          0,
-          -0.2,
-        );
-        pipe(t, [v(0.1, h + 0.1, -0.2), v(0.27, h + 0.12, -0.24)], 0.014, 5);
-      },
-      { gloss: 0.9 },
-    );
-    m.part(
-      'marigold',
-      (t) =>
-        facing(
-          t,
-          round(10, 0.1).map(([a, b]) => [a, h + 0.105, b - 0.2] as V3),
-          [0, 1, 0],
-        ),
-      { crease: 0, gloss: 0.8 },
-    );
-    m.part(
-      'neonblue',
-      (t) => {
-        for (let i = 0; i < 8; i++) {
-          const a = (i * Math.PI) / 4;
-          lathe(t, [p(0.014, h + 0.012), p(0, h + 0.05)], 4, cos(a) * 0.075, -0.2 + sin(a) * 0.075);
-        }
-      },
-      { glow: 1, casts: false },
-    );
-    steam(m, 0, h + 0.13, -0.2, 2);
-  });
+  m.toy(
+    {
+      name: 'pan',
+      sound: 'sizzle',
+      says: ['And… hup!', 'It’s meant to be that colour.', 'The one on the ceiling is from Tuesday.'],
+    },
+    () => {
+      m.part(
+        'steel',
+        (t) => {
+          for (const [x, z] of [
+            [0, -0.2],
+            [0, -0.43],
+          ] as const)
+            hoop(t, x, h + 0.014, z, 0.08, 0.008, 12, 4);
+        },
+        { gloss: 1 },
+      );
+      m.part(
+        'tomato',
+        (t) => {
+          lathe(
+            t,
+            [p(0, h + 0.02), p(0.1, h + 0.02), p(0.115, h + 0.13), p(0.105, h + 0.13), p(0, h + 0.1)],
+            12,
+            0,
+            -0.2,
+          );
+          pipe(t, [v(0.1, h + 0.1, -0.2), v(0.27, h + 0.12, -0.24)], 0.014, 5);
+        },
+        { gloss: 0.9 },
+      );
+      // A pancake, and it is thrown properly: over once each time, and always caught.
+      m.move({ k: 'bob', way: [0, 0.8, 0], every: 0.9 }, () =>
+        m.move({ k: 'spin', axis: [1, 0, 0], at: [0, h + 0.145, -0.2], rate: 1 / 0.9 }, () => {
+          m.part('crust', (t) => drum(t, 0, -0.2, h + 0.13, h + 0.16, 0.13, 14, 0.012));
+          m.part('butter', (t) => soft(t, -0.035, 0.035, h + 0.155, h + 0.185, -0.235, -0.165, 0.01), {
+            gloss: 0.8,
+          });
+        }),
+      );
+      m.part(
+        'neonblue',
+        (t) => {
+          for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            lathe(t, [p(0.014, h + 0.012), p(0, h + 0.05)], 4, cos(a) * 0.075, -0.2 + sin(a) * 0.075);
+          }
+        },
+        { glow: 1, casts: false },
+      );
+      steam(m, 0, h + 0.13, -0.2, 2);
+    },
+  );
 }
 
 /** Puffs that rise from something hot, while its toy is on (or always). */
@@ -2933,6 +2983,20 @@ export const cat = piece({
     const c = o.skin;
     const says = ['Mrrp.', 'It opens one eye.', 'Purring. Like a small tractor.'];
     m.toy({ name: 'cat', kind: 'once', secs: 2, sound: 'meow', says }, () => {
+      // It likes you. It won't be told so, but there it is.
+      m.far(() => {
+        for (let i = 0; i < 4; i++)
+          m.passes(
+            [(i % 2 ? 0.28 : -0.28) * (1 + i * 0.2), 0.95, 0],
+            () =>
+              m.part('tomato', (t) => board(t, heart(0.21, 0, 0.3), -0.16, 0.035, 0.008), {
+                gloss: 0.8,
+                glow: 0.35,
+                casts: false,
+              }),
+            { after: 0.1 + i * 0.3, lasts: 0.95 },
+          );
+      });
       if (o.pose === 'sitting') return catSitting(m, c);
       if (o.pose === 'stretched') {
         m.part(c, (t) => {
@@ -2973,6 +3037,14 @@ export const cat = piece({
   },
 });
 
+/** Up and down on the spot, and once round after his own tail; a sleeper stays where he is. (2.4 s: he lands as he was.) */
+function hopping(m: RoomMaker, still: boolean, make: () => void): void {
+  if (still) return make();
+  m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 1 / 2.4 }, () =>
+    m.move({ k: 'bob', way: [0, 0.36, 0], every: 0.48 }, make),
+  );
+}
+
 export const dog = piece({
   id: 'in_dog',
   name: 'Dog',
@@ -3007,64 +3079,92 @@ export const dog = piece({
         ],
       },
       () =>
-        m.at({ at: [0, y, 0] }, () => {
-          if (o.pose === 'asleep') {
+        hopping(m, o.pose === 'asleep', () =>
+          m.at({ at: [0, y, 0] }, () => {
+            if (o.pose === 'asleep') {
+              // What he is dreaming of. It is as big as he is.
+              m.appear(
+                [0.24, 0.2, -0.05],
+                () => {
+                  m.part(
+                    'snow',
+                    (t) => {
+                      ball(t, 0.22, 0.31, -0.05, 0.04, 1, 7, 4);
+                      ball(t, 0.17, 0.43, -0.04, 0.065, 1, 8, 5);
+                      ball(t, -0.02, 0.76, 0, 0.3, 0.75, 13, 8);
+                    },
+                    { casts: false, glow: 0.2 },
+                  );
+                  m.part('crust', (t) => {
+                    pipe(t, [v(-0.14, 0.7, -0.29), v(0.1, 0.82, -0.29)], 0.03, 6);
+                    for (const [bx, by] of [
+                      [-0.18, 0.72],
+                      [-0.13, 0.65],
+                      [0.09, 0.87],
+                      [0.14, 0.8],
+                    ] as const)
+                      ball(t, bx, by, -0.29, 0.045, 1, 7, 4);
+                  });
+                },
+                { after: 0.15, lasts: 2.1 },
+              );
+              m.part(c, (t) => {
+                soft(t, -0.26, 0.2, 0, 0.17, -0.13, 0.13, 0.08);
+                ball(t, 0.24, 0.1, -0.08, 0.1, 0.9, 10, 6);
+                soft(t, 0.26, 0.4, 0.03, 0.11, -0.16, -0.05, 0.035);
+              });
+              m.part(o.spots ? 'black' : `${c}--`, (t) => {
+                ball(t, 0.2, 0.12, 0.02, 0.05, 1.3, 6, 4);
+                ball(t, 0.4, 0.09, -0.105, 0.02, 1, 6, 4);
+              });
+              m.part('ink', (t) => box(t, 0.28, 0.32, 0.12, 0.126, -0.168, -0.15), { casts: false });
+              if (o.spots)
+                spots(m, [
+                  v(-0.1, 0.165, -0.04),
+                  v(0.05, 0.168, 0.05),
+                  v(-0.2, 0.15, 0.06),
+                  v(-0.05, 0.1, -0.13),
+                  v(0.12, 0.12, -0.125),
+                ]);
+              return;
+            }
             m.part(c, (t) => {
-              soft(t, -0.26, 0.2, 0, 0.17, -0.13, 0.13, 0.08);
-              ball(t, 0.24, 0.1, -0.08, 0.1, 0.9, 10, 6);
-              soft(t, 0.26, 0.4, 0.03, 0.11, -0.16, -0.05, 0.035);
+              lathe(t, [p(0, 0), p(0.14, 0), p(0.16, 0.09), p(0.125, 0.26), p(0.09, 0.4), p(0, 0.42)], 10);
+              ball(t, 0, 0.5, -0.05, 0.125, 0.95, 11, 6);
+              soft(t, -0.055, 0.055, 0.42, 0.51, -0.24, -0.1, 0.04);
+              for (const s of [-1, 1]) {
+                pipe(t, [v(s * 0.07, 0.26, -0.09), v(s * 0.075, 0.02, -0.13)], [0.045, 0.038], 6);
+                ball(t, s * 0.08, 0.025, -0.15, 0.045, 0.7, 7, 4);
+              }
             });
             m.part(o.spots ? 'black' : `${c}--`, (t) => {
-              ball(t, 0.2, 0.12, 0.02, 0.05, 1.3, 6, 4);
-              ball(t, 0.4, 0.09, -0.105, 0.02, 1, 6, 4);
+              for (const s of [-1, 1]) ball(t, s * 0.12, 0.49, -0.02, 0.045, 1.8, 7, 5);
+              ball(t, 0, 0.5, -0.235, 0.025, 0.9, 7, 4);
             });
-            m.part('ink', (t) => box(t, 0.28, 0.32, 0.12, 0.126, -0.168, -0.15), { casts: false });
+            m.part(
+              'ink',
+              (t) => {
+                for (const s of [-1, 1]) ball(t, s * 0.05, 0.545, -0.155, 0.015, 1.3, 6, 4);
+              },
+              { gloss: 1 },
+            );
             if (o.spots)
               spots(m, [
-                v(-0.1, 0.165, -0.04),
-                v(0.05, 0.168, 0.05),
-                v(-0.2, 0.15, 0.06),
-                v(-0.05, 0.1, -0.13),
-                v(0.12, 0.12, -0.125),
+                v(0.09, 0.3, -0.07),
+                v(-0.1, 0.2, -0.09),
+                v(-0.03, 0.34, -0.09),
+                v(0.13, 0.13, -0.03),
+                v(-0.13, 0.36, 0.01),
+                v(0.05, 0.6, -0.08),
               ]);
-            return;
-          }
-          m.part(c, (t) => {
-            lathe(t, [p(0, 0), p(0.14, 0), p(0.16, 0.09), p(0.125, 0.26), p(0.09, 0.4), p(0, 0.42)], 10);
-            ball(t, 0, 0.5, -0.05, 0.125, 0.95, 11, 6);
-            soft(t, -0.055, 0.055, 0.42, 0.51, -0.24, -0.1, 0.04);
-            for (const s of [-1, 1]) {
-              pipe(t, [v(s * 0.07, 0.26, -0.09), v(s * 0.075, 0.02, -0.13)], [0.045, 0.038], 6);
-              ball(t, s * 0.08, 0.025, -0.15, 0.045, 0.7, 7, 4);
-            }
-          });
-          m.part(o.spots ? 'black' : `${c}--`, (t) => {
-            for (const s of [-1, 1]) ball(t, s * 0.12, 0.49, -0.02, 0.045, 1.8, 7, 5);
-            ball(t, 0, 0.5, -0.235, 0.025, 0.9, 7, 4);
-          });
-          m.part(
-            'ink',
-            (t) => {
-              for (const s of [-1, 1]) ball(t, s * 0.05, 0.545, -0.155, 0.015, 1.3, 6, 4);
-            },
-            { gloss: 1 },
-          );
-          if (o.spots)
-            spots(m, [
-              v(0.09, 0.3, -0.07),
-              v(-0.1, 0.2, -0.09),
-              v(-0.03, 0.34, -0.09),
-              v(0.13, 0.13, -0.03),
-              v(-0.13, 0.36, 0.01),
-              v(0.05, 0.6, -0.08),
-            ]);
-          m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0.12], by: 0.6, every: 0.42 }, () =>
-            m.part(c, (t) =>
-              pipe(t, bend([0, 0.06, 0.13], [0, 0.08, 0.3], [0, 0.24, 0.33], 4), [0.03, 0.024, 0.016], 6),
-            ),
-          );
-          m.part('tomato', (t) => lathe(t, [p(0.104, 0.36), p(0.112, 0.38), p(0.1, 0.4)], 10));
-        }),
+            m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0.12], by: 0.6, every: 0.42 }, () =>
+              m.part(c, (t) =>
+                pipe(t, bend([0, 0.06, 0.13], [0, 0.08, 0.3], [0, 0.24, 0.33], 4), [0.03, 0.024, 0.016], 6),
+              ),
+            );
+            m.part('tomato', (t) => lathe(t, [p(0.104, 0.36), p(0.112, 0.38), p(0.1, 0.4)], 10));
+          }),
+        ),
     );
   },
 });

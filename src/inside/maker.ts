@@ -204,7 +204,20 @@ export interface Where {
 }
 
 /** The least (m) that something must move for it to be noticed. */
-const SEEN = 0.045;
+const SEEN = 0.11;
+/** The least (m², all the way round) that must light up for the same: more than the glint in somebody's eye. */
+const SHINES = 0.03;
+function areaOf(t: ArrayLike<number>): number {
+  let sum = 0;
+  for (let i = 0; i < t.length; i += 9) {
+    const [x, y, z] = [t[i]!, t[i + 1]!, t[i + 2]!];
+    const [a, b, c] = [t[i + 3]! - x, t[i + 4]! - y, t[i + 5]! - z];
+    const [d, e, f] = [t[i + 6]! - x, t[i + 7]! - y, t[i + 8]! - z];
+    const [p, q, r] = [b * f - c * e, c * d - a * f, a * e - b * d];
+    sum += Math.sqrt(p * p + q * q + r * r) / 2;
+  }
+  return sum;
+}
 /** How large what is made of these triangles is, along its longest side. */
 function sizeOf(t: Tris): number {
   const [lo, hi] = [
@@ -410,7 +423,7 @@ export class RoomMaker {
     this.mover = mover;
     [this.toyNow, this.cueNow] = before;
     const { min, max } = this.toys[mine]!.box;
-    // (A shiver of a centimetre is no answer to a finger on a phone.)
+    // (A shiver of a few centimetres is no answer to a finger on a phone: whatever has no more to show jumps as well.)
     const reach = this.parts
       .slice(part)
       .reduce((s, p) => (p.toy === mine && p.mover > hop ? Math.max(s, sizeOf(p.t)) : s), 0);
@@ -418,6 +431,8 @@ export class RoomMaker {
       const way = 'way' in m && m.way ? Math.abs(m.way[0]) + Math.abs(m.way[1]) + Math.abs(m.way[2]) : 0;
       if (m.k === 'swing' || (m.k === 'open' && m.axis)) return Math.abs(m.by ?? 1.5) * reach * 0.6 >= SEEN;
       if (m.k === 'bob' || m.k === 'open') return way >= SEEN;
+      // (A button turning on the spot is a button.)
+      if (m.k === 'spin' || m.k === 'show') return reach >= SEEN * 1.5;
       if (m.k === 'flicker') return m.rise ? reach >= SEEN * 2 : m.by * reach >= SEEN || m.by >= 0.3;
       return m.k !== 'still';
     };
@@ -427,10 +442,11 @@ export class RoomMaker {
       min[0] < Infinity &&
       !this.movers.slice(hop + 1).some(shows) &&
       !this.lamps.slice(lamp).some((l) => l.toy === mine) &&
-      !this.parts.slice(part).some((p) => p.toy === mine && p.glow >= 0.3)
+      this.parts.slice(part).reduce((s, p) => (p.toy === mine && p.glow >= 0.3 ? s + areaOf(p.t) : s), 0) <
+        SHINES
     ) {
       const at: V3 = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
-      this.movers[hop]!.m = { k: 'hop', at, up: Math.min(0.09, 0.04 + (max[1] - min[1]) * 0.05) };
+      this.movers[hop]!.m = { k: 'hop', at, up: Math.min(0.26, 0.14 + (max[1] - min[1]) * 0.1) };
       return;
     }
     // (It has something of its own to show: as if there had never been a hop.)

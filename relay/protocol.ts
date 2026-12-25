@@ -54,10 +54,11 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * 10 can play none of these and would come to another town.
  * 12: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
  * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
- * `stwho`; `l` there is what somebody has on, a few small numbers the room only counts). And two more commands a shared city may have, which a page on 11 can't play: `setDress` (what buildings are
- * dressed up with, for the city or a district) and `zooPen` (who lives in a zoo's enclosure, and the star's name), with
- * the zoo's buildings. A room keeps to 12; a region takes 5 to 12, and tells the street's news to pages that know it,
- * but whoever visits a city there needs 12: it may have a zoo in it.
+ * `stwho`); `l` there is what somebody has on, a few small numbers. And two more commands a shared city may have, which
+ * a page on 11 can't play: `setDress` (what buildings are dressed up with, for the city or a district) and `zooPen`
+ * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. A room keeps to 12; a region takes 5
+ * to 12, and tells the street's news to pages that know it, but whoever visits a city there needs 12: it may have a zoo
+ * in it.
  */
 export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */

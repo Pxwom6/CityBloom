@@ -5,6 +5,7 @@ import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { noEntry, type Door } from '../../client/entry';
 import { NOISES } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
+import { BEAT, TUNE } from '../../inside/disco';
 import { WAVES } from '../../inside/figure';
 import type { Place } from '../../inside/maker';
 import type { Pretend } from '../../inside/pretend';
@@ -66,7 +67,9 @@ export interface RoomState {
   you: { x: number; z: number; y: number; face: number };
   /** Just inside the door: where on the canvas. */
   mat: { x: number; y: number };
-  toys: { name: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
+  /** How much of a party it is, 0 to 1. */
+  party: number;
+  toys: { name: string; kind: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
   said: string | null;
@@ -172,6 +175,8 @@ export class RoomStage {
   dancing = false;
   /** Seconds into a wave; less than nothing: none. */
   private waving = -1;
+  /** Until when the tune plays (page clock, ms). */
+  private tune = 0;
   /** On their way to a seat that was tapped. */
   private sitAt: number | null = null;
   private readonly told = new Set<() => void>();
@@ -342,7 +347,7 @@ export class RoomStage {
     for (const [who, e] of company.emotes) if (now - e.at > EMOTE) company.emotes.delete(who);
     // Somebody came or went, or has something over their head: the names over them are drawn again.
     const crew =
-      [...company.here.values()].map((f) => `${f.key}${f.state}${f.away}`).join() +
+      [...company.here.values()].map((f) => `${f.key}${f.state}${f.away}${f.at.doing === 'dance'}`).join() +
       [...company.emotes.values()].map((e) => e.at).join();
     if (crew !== this.crew) {
       this.crew = crew;
@@ -410,6 +415,29 @@ export class RoomStage {
     this.stroll = null;
     this.dancing = !this.dancing;
     this.notify();
+  }
+
+  /** The floor for whoever dances, and the tune; from two of them on the townspeople who stand about join in. */
+  private party(now: number, dt: number, you: Shown): readonly Shown[] {
+    const who = this.dancing ? [{ key: 'you', x: you.at[0], z: you.at[2] }] : [];
+    for (const f of this.company?.here.values() ?? [])
+      if (f.state === 'in' && !f.away && f.at.doing === 'dance')
+        who.push({ key: f.key, x: f.at.x, z: f.at.z });
+    this.view!.dancing(who, dt, this.game.settings.reduceFlashes);
+    if (who.length && now > this.tune) {
+      // (On the beat of the last one, where that has only just ended.)
+      this.tune = (now - this.tune < 200 ? this.tune : now) + BEAT * TUNE * 1000;
+      this.sound('dancing');
+    }
+    const { shown } = this.crowd!;
+    if (who.length < 2) return shown;
+    return shown.map((p) => (p.pose === 'stand' && p.build.age > 3 ? { ...p, pose: 'dance' } : p));
+  }
+  /** Is a friend dancing while this player isn't? */
+  get asked(): boolean {
+    return (
+      !this.dancing && !!this.company && [...this.company.here.values()].some((f) => f.at.doing === 'dance')
+    );
   }
 
   // ---- sitting down
@@ -552,7 +580,8 @@ export class RoomStage {
       ...{ phase: w.gone, wave: this.waving },
     };
     this.shownYou = you;
-    this.view.setPeople([...this.crowd!.shown, ...(this.company?.shown ?? []), you]);
+    const town = this.party(now, dt, you);
+    this.view.setPeople([...town, ...(this.company?.shown ?? []), you]);
     this.view.follow(you.at[0], you.at[2]);
     this.view.draw(now);
     if (this.said && now > this.saidUntil) {
@@ -896,6 +925,7 @@ export class RoomStage {
         ? { x: walker.x, z: walker.z, y: walker.y, face: faceOf(walker.heading) }
         : { x: 0, z: 0, y: 0, face: 0 },
       mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
+      party: view?.party ?? 0,
       toys: (opened?.built.toys ?? []).map((t, i) => {
         const { min, max } = t.box;
         const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [
@@ -903,6 +933,7 @@ export class RoomStage {
         ];
         return {
           name: t.name,
+          kind: t.kind,
           on: !!view?.toys[i]?.on,
           tread: !!t.tread,
           reached: !!opened!.ground.toys[i]?.from,

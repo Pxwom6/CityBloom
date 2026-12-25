@@ -1,0 +1,90 @@
+# Step Inside: friends in the same room
+
+Two friends who go through the same door meet behind it: each in their own clothes, walking, sitting, jumping and waving, and
+what one of them sets going goes for both. It builds on `street-mates.md` (who is where, the messages, the names) and
+`inside.md` (the rooms).
+
+## Rules it keeps
+
+- **Presence, not commands**, as in the street: nothing reaches the sim, the save or the hash.
+- **Numbers only.** What a page says of a room is cleaned by the relay (`cleanRoom`, `cleanToys`, `relay/street.ts`), and a bad
+  part is dropped. A receiving page puts whoever says they are in a wall back inside it, and knows only its own room's toys.
+- **Nobody listening, nothing said.** Alone in the city: no word. A friend elsewhere: which room it is, said twice, and then
+  silence however much one runs about in it.
+- **The protocol number stays the joiner's 13**, and the save's 35: everything here is an optional field of `st`.
+- **Nothing more in the first download.** The room's part comes with the first door, the friends' with the first friend.
+
+## The messages
+
+`st` as in the street, where `s` is the door out there and `doing` is `inside`, and besides:
+
+| Field | What it is |
+| --- | --- |
+| `r` | building or civic (0/1), its number, which door; x y z cm in the room, the way they face, speed, what they do |
+| `y` | what has been set going: threes of a toy's number, how often it was touched, on or off; 16 at most |
+| `h` | how often they have waved in here |
+| `c` | how often they have called "Come here!" (from the street too) |
+
+`doing` has four new ones at its end: `sit`, `lie`, `dance`, and `away` (their page is out of sight).
+
+**Who is told** (`StreetDesk`): going in, out or next door, a page put away or taken up, and a call go to everybody at once.
+Everything else that is said in a room goes only to whoever is in it.
+
+## Decisions, with why
+
+- **Toys have no referee.** Each page keeps, for each toy, how often it was touched and whether it is on; the higher count
+  holds, and of two with the same count the one that is on. So words may come twice, late or the wrong way round, and two who
+  press at once have pressed once. (A referee would cost a journey there and back before one's own tap did anything.)
+- **A toy's number is made of its name and its place**, not of its place in a list: a room furnished a little otherwise on
+  another page still agrees on all that both have.
+- **What plays once isn't played for a latecomer**, what is on is on for them. (A room that rings all its bells as you come in
+  is a fright.)
+- **Keys in the floor play for whoever is seen to step on them**, on each page by itself: the steps are heard of anyway.
+- **They come in by the door and walk out by it**, at a run and in 1.7 s at the most: somebody who vanishes looks like a fault.
+  A phone put away, or a dropped line, fades in dots instead: nobody went anywhere.
+- **A phone that is away for a moment keeps its place** (faint, "away for a moment" in the list); whoever leaves the city is gone.
+- **Sitting and lying down are new, for one player too**: a button by any free chair or bed, or a tap on it. Friends in a room
+  sit down together before they do anything else. Of two on one chair the lower number keeps it.
+- **Friends make room for each other** as in the street, but never into a chair or a wall.
+- **A tap on a friend waves to them**: it is what one tries first.
+- **Friends' names go over the townspeople's**, in their colours, and one over the other where two stand close.
+- **From the street**: over the door "Sam, in the chocolate works"; the list says the same with "Go in"; the door's own button
+  says "Sam is in here"; and by the bells of a block the right one is lit. One tap goes down, to the door and in.
+- **"Come here!" is a card, not a line of text**: who, where they are, and "On my way!", for 15 s, at most every 4 s, wherever the
+  other player is (above, in the street, in another room). It is the one way to say "I'm in here" without typing.
+- **Dancing is the silly thing.** A button when a friend is there. The floor lights up in squares round whoever dances; with
+  two, the room goes dim, a mirror ball comes down, its spots go round the walls, there is a tune, and the townspeople who stand
+  about join in; with every one more the light reaches further. Nobody switches it on: each page makes it of who is dancing, so
+  it costs one word. *Hide and seek indoors* was the other idea: a doll's-house room shows everything, so there is nowhere to hide.
+- **Softened flashes** turn the beat off in the lights; less motion stops ball and spots.
+
+## Network
+
+`npx tsx scripts/dev/streetbudget.ts [minutes]` has a second table for rooms, through the page's own `RoomTeller` and the room's
+own `StreetDesk`: somebody walks, sits, dances, jumps, and touches a toy every ten seconds.
+
+| Where | Each sends | Rooms, an hour | All, an hour |
+| --- | --- | --- | --- |
+| 1, alone in the city | nothing | 0 | 10,800 |
+| 2, each in a room of their own | two words | 4 | 14,400 |
+| 2 in one room | 0.8 a second | 6,000 (0.4 MB) | 20,400 |
+| 4 in one room | 0.8 a second | 11,600 (0.8 MB) | 33,200 |
+| 8 in one room | 0.8 a second | 23,000 (1.7 MB) | 59,000 |
+
+The street itself sends what it did (2 together: 14,100 an hour before and after), so two friends who go inside cost less than
+half of what they cost on the pavement. The caps are the street's.
+
+## Where it is
+
+| File | What |
+| --- | --- |
+| `relay/street.ts` | the words' cleaning, and who is told |
+| `src/inside/company.ts` | the friends in a room: in, about, out, faded, and whose toys go |
+| `src/inside/roomTeller.ts`, `toybox.ts` | what is said of a room and when; the toys' counts |
+| `src/inside/disco.ts` | the dance floor and the mirror ball |
+| `src/street/mates/mates.ts` | where friends are, calls, going in after one, a page put away |
+| `src/ui/inside/stage.ts` | the room's frame: friends, seats, waves, dancing |
+| `src/ui/street/MatesInRoom.tsx` | the button and panel in a room |
+
+Pictures: `scripts/dev/matesinside.mjs` (its head says how). Tests: `relay/tests/streetRooms.test.ts`,
+`tests/inside/company.test.ts`, `e2e/mates-inside.spec.ts` (Chromium and WebKit).

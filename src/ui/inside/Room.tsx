@@ -246,7 +246,12 @@ export function RoomScreen() {
           <div class="ins-row">
             {!!stage.company?.others && (
               <>
-                <Press class="ins-small" id="inside-dance" label="Dance" on={() => stage.dance()}>
+                <Press
+                  class={`ins-small${stage.dancing ? ' ins-on' : stage.asked ? ' ins-asked' : ''}`}
+                  id="inside-dance"
+                  label="Dance"
+                  on={() => stage.dance()}
+                >
                   <IconDance />
                 </Press>
                 <Press class="ins-small" id="inside-wave" label="Wave" on={() => stage.wave()}>
@@ -439,6 +444,10 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
     for (const i of order) {
       const [el, p] = [tags[i]!, at[i]];
       const you = el.dataset.who === 'you';
+      // (Two friends side by side: one name over the other, rather than none.)
+      const over = (q: [number, number]) =>
+        put.some(([x, y]) => Math.abs(x - q[0]) < 58 && Math.abs(y - q[1]) < 23);
+      if (p && mate(i) && !you) for (let n = 0; n < 4 && over(p); n++) p[1] -= 24;
       const hidden =
         !p ||
         el.dataset.gone !== undefined ||

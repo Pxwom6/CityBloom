@@ -353,6 +353,25 @@
   border-radius: 50%;
   background: var(--ins-paper);
 }
+.ins .ins-on {
+  background: #ffd257;
+}
+/* (A friend is dancing.) */
+.ins .ins-asked {
+  animation: ins-asked 1s ease-in-out infinite;
+}
+@keyframes ins-asked {
+  50% {
+    transform: scale(1.12);
+    background: #ffd257;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins .ins-asked {
+    animation: none;
+    background: #ffeeb5;
+  }
+}
 .ins-small svg {
   width: 1.8rem;
   height: 1.8rem;

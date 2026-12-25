@@ -100,7 +100,7 @@ export class Mates {
   private calls = 0;
   private callAt = -Infinity;
   /** On the way in to a friend: whose door is still to be found. */
-  private after: { room: RoomSpot; x: number; z: number; till: number } | null = null;
+  private after: { room: RoomSpot; x: number; z: number; since: number; till: number } | null = null;
   private comings = 0;
   private counted = -1;
   private readonly lit = (l: Parameters<Friend['light']>[0]) => {
@@ -330,8 +330,11 @@ export class Mates {
     if (s !== this.was) this.changeOver(s);
     const others = line.others();
     const ids = new Set(others.map((p) => p.id));
-    for (const id of ids) if (!this.others.has(id)) this.teller.fresh();
-    if (line.comings !== this.comings) this.teller.fresh();
+    // (Somebody new, or the line is: a room that slept meanwhile has forgotten who is where.)
+    if (line.comings !== this.comings || [...ids].some((id) => !this.others.has(id))) {
+      this.teller.fresh();
+      this.company?.teller.fresh();
+    }
     this.comings = line.comings;
     this.others = ids;
     this.say(s, now);
@@ -499,7 +502,11 @@ export class Mates {
     };
   }
 
+  /** (A page that is out of sight says so once, and then nothing.) */
+  private asleep = false;
+
   private tellAll(m: StreetPlace): void {
+    if (this.asleep) return;
     this.down = true;
     this.line.send(this.calls ? { ...m, c: this.calls } : m);
   }
@@ -538,17 +545,18 @@ export class Mates {
   /** Their page is out of sight, or in it again: the others see them fade, and come back. */
   private readonly seen = () => {
     if (document.visibilityState === 'hidden') return this.unseen();
+    this.asleep = false;
     this.teller.fresh();
     this.company?.teller.fresh();
   };
   private readonly unseen = () => {
+    if (this.asleep) return;
     const now = performance.now();
     if (!this.down || !this.line.you || !this.line.others().length) return;
-    if (this.company) return this.company.away(now);
     const s = this.g.street;
-    if (!s) return;
-    this.tellAll({ t: 'st', s: toSample({ ...s.self, speed: 0, doing: 'away' }, now) });
-    this.teller.fresh();
+    if (this.company) this.company.away(now);
+    else if (s) this.tellAll({ t: 'st', s: toSample({ ...s.self, speed: 0, doing: 'away' }, now) });
+    this.asleep = true;
   };
 
   /** The horn: with the next word. */
@@ -574,7 +582,8 @@ export class Mates {
     if (!s) return;
     // Behind a door: in after them, once the way down is over and the houses round it are there.
     const room = this.roomOf(id);
-    this.after = room && { room, x: now.x, z: now.z, till: performance.now() + LOOK };
+    const since = performance.now();
+    this.after = room && { room, x: now.x, z: now.z, since, till: since + LOOK };
     // On the pavement near them, looking their way; or right beside them where that is another floor (a bridge, a hill).
     const l = landing(g.world, now.x, now.z, g.renderer.controller.goal.yaw);
     const same = Math.hypot(l.x - now.x, l.z - now.z) < 25 && Math.abs(l.y - now.y) < 1.5;
@@ -584,9 +593,10 @@ export class Mates {
 
   /** In at the door of the friend they are after, from its step. */
   private goAfter(s: Street | null, now: number): void {
-    const { room, x, z, till } = this.after!;
-    if (!s || now > till || this.hiding) return void (this.after = null);
-    if (s.phase !== 'on' || s.indoors.busy || this.g.screen) return;
+    const { room, x, z, till, since } = this.after!;
+    if (!s || now > Math.min(till, since + LOOK * 5) || this.hiding) return void (this.after = null);
+    // (Still on their way down, or out of another room: the looking hasn't begun.)
+    if (s.phase !== 'on' || s.indoors.busy || this.g.screen) return void (this.after!.till = now + LOOK);
     if (s.car) return s.controls.press('act');
     s.place.look(x, z);
     const kind = room[0] ? 'civic' : 'building';

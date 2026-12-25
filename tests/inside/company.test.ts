@@ -3,6 +3,8 @@ import type { RoomSpot, StreetPlace } from '../../relay/street';
 import { cleanStreet, DOINGS } from '../../relay/street';
 import { PLAIN } from '../../src/look/look';
 import { Company, type FriendHere, type Party } from '../../src/inside/company';
+import { Vector4 } from 'three';
+import { Disco, tilesOf } from '../../src/inside/disco';
 import { gather } from '../../src/inside/gather';
 import { pretend } from '../../src/inside/pretend';
 import { openSite } from '../../src/inside/site';
@@ -430,5 +432,45 @@ describe('what is said of a room', () => {
       if (f > 60 && at) far = Math.max(far, Math.hypot(at.x - was.x, at.z - was.z));
     }
     expect(far).toBeLessThan(0.25);
+  });
+});
+
+describe('the dance floor', () => {
+  it('its squares lie inside the walls of every room, and there is room to dance in most', () => {
+    let small = 0;
+    for (const design of rooms.keys()) {
+      const { built } = open(design);
+      const tiles = tilesOf(built);
+      for (const [x, z] of tiles) expect(insidePlan(built.walls, x, z), design).toBe(true);
+      if (tiles.length < 30) small++;
+    }
+    expect(small).toBeLessThan(rooms.size / 10);
+  });
+
+  it('the light comes with a dancer, a party with two, and it all goes with the last of them', () => {
+    const light = { uBall: { value: new Vector4() }, uSpin: { value: 0 } };
+    const d = new Disco(open('C001').built, light);
+    const step = (n: number, s: number, calm = false) => {
+      const who = Array.from({ length: n }, (_, i) => ({ key: `${i}`, x: i, z: 0 }));
+      let on = true;
+      for (let k = 0; k < s * 60 && on; k++) on = d.frame(1 / 60, k / 60, who, false, calm);
+      return on;
+    };
+    expect(step(1, 2)).toBe(true);
+    expect(d.party).toBe(0);
+    step(2, 2);
+    const two = d.party;
+    expect(two).toBeGreaterThan(0.5);
+    expect(light.uBall.value.w).toBe(two);
+    expect(light.uSpin.value).toBeGreaterThan(0);
+    step(4, 2);
+    expect(d.party).toBeGreaterThan(two);
+    // (Somebody who wants less movement: nothing turns.)
+    const spin = light.uSpin.value;
+    step(4, 1, true);
+    expect(light.uSpin.value).toBe(spin);
+    expect(step(0, 3)).toBe(false);
+    expect(light.uBall.value.w).toBe(0);
+    d.dispose();
   });
 });

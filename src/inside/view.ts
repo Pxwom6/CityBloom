@@ -29,6 +29,7 @@ import {
   type IUniform,
 } from 'three';
 import { rgbOf, type Paint } from './colours';
+import { Disco } from './disco';
 import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
 import {
   BACK_FRAG,
@@ -266,6 +267,7 @@ export class RoomView {
   private crowd: Body | null = null;
   private meshes: (Mesh | Points)[] = [];
   private crowdMesh: Mesh | null = null;
+  private disco: Disco | null = null;
   private halos: Points | null = null;
   private cast: Shown[] = [];
   private castKey = '';
@@ -340,6 +342,8 @@ export class RoomView {
       uLampCol: { value: Array.from({ length: LAMPS }, () => new Color()) },
       uShade: { value: this.shade },
       uShadeBox: { value: new Vector4(0, 0, 1, 1) },
+      uBall: { value: new Vector4(0, 0, 0, 0) },
+      uSpin: { value: 0 },
     };
     const lit = (clear: boolean) =>
       new ShaderMaterial({
@@ -470,6 +474,7 @@ export class RoomView {
       m.geometry.dispose();
     }
     this.meshes = [];
+    this.endDisco();
     this.body?.dispose();
     this.glass?.dispose();
     this.crowd?.dispose();
@@ -730,6 +735,26 @@ export class RoomView {
       });
     });
     crowd.texture.needsUpdate = true;
+  }
+
+  /** Who is dancing now, and where: the floor lights up round them. `soft`: with flashes softened. */
+  dancing(who: readonly { key: string; x: number; z: number }[], dt: number, soft: boolean): void {
+    if (!who.length && !this.disco) return;
+    if (!this.disco) {
+      this.disco = new Disco(this.room!, this.uniforms);
+      this.scene.add(this.disco.group);
+    }
+    if (!this.disco.frame(dt, this.time, who, soft, this.calm)) this.endDisco();
+  }
+  private endDisco(): void {
+    if (!this.disco) return;
+    this.scene.remove(this.disco.group);
+    this.disco.dispose();
+    this.disco = null;
+  }
+  /** How much of a party it is, 0 to 1. */
+  get party(): number {
+    return this.disco?.party ?? 0;
   }
 
   // ---- the camera

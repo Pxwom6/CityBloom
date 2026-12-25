@@ -1,5 +1,7 @@
 /** The room's shaders: one for everything in it, one for what lies outside its windows, one for the air behind it. */
 
+import { SPOTS } from './disco';
+
 /** Where a corner is once its mover has moved it: `uMoves` holds a row for each (three rows of its matrix, then what glows). */
 const MOVED = /* glsl */ `
 uniform highp sampler2D uMoves;
@@ -71,6 +73,7 @@ varying vec4 vCol;
 varying float vGlow;
 varying float vGone;
 
+${SPOTS}
 /** How much of the sun reaches a spot: it has to come in at a window. */
 float throughPanes(vec3 p) {
   float all = 0.0;
@@ -155,12 +158,15 @@ void main() {
     light += c * nl * mix(ao, 1.0, 0.35);
     spec += c * pow(max(dot(n, normalize(l + eye)), 0.0), 32.0) * 0.8;
   }
+  // (At a party the lamps are low.)
+  if (uBall.w > 0.0) light *= 1.0 - 0.5 * uBall.w;
   vec3 colour = vCol.rgb * light;
   float edge = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
   colour += (spec * 0.55 + uUp * edge * 0.35) * shine;
   // (A pale floor in full sun keeps its colour.)
   colour /= 1.0 + max(0.0, max(colour.r, max(colour.g, colour.b)) - 0.45) * 0.55;
   colour += vCol.rgb * vGlow * 1.35;
+  if (uBall.w > 0.0) colour += spots(vAt, n) * (0.25 + 0.6 * vCol.rgb) * uBall.w;
   float alpha = 1.0;
   if (uClear > 0.5) {
     alpha = clamp(0.2 + edge * 0.6 + dot(spec, vec3(0.33)) * shine + vGlow * 0.5, 0.0, 0.92);

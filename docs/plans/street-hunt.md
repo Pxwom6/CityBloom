@@ -19,8 +19,8 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
-Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in: each fails on the old code). The buttons were checked by
-touch with the tool; their browser test (`e2e/street-hunt.spec.ts`) is still to be written.
+Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in: each fails on the old code) and
+`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, a job's card and list in the short window).
 
 ## Seen, not mended
 

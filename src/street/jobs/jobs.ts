@@ -22,7 +22,7 @@ import { Bubbles, JobScene } from './scene';
 import { jobSound, type JobSound } from './sound';
 import { Taxi } from './taxi';
 import type { Job, JobEvent, JobKind, Me, Result, Stop } from './types';
-import { goodsShape, Hat, jobCar, isFor } from './vehicle';
+import { callsOut, goodsShape, Hat, isFor, jobCar, roofOf, wearsHat } from './vehicle';
 import { GOODS, NAMES, NEEDS } from './words';
 
 const TINTS = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Color(v)])) as Record<
@@ -39,7 +39,11 @@ const LOST = { far: 14, long: 0.9 };
 const BESIDE = { car: 10, foot: 5.5 };
 
 /** How high over a car the arrow floats: clear of what is on its roof (m). */
-const OVER: Partial<Record<CarModel, number>> = { sedan: 2.75, hatch: 2.75, van: 3.2, truck: 4.1 };
+const OVER: Partial<Record<CarModel, number>> = {
+  ...{ sedan: 2.75, hatch: 2.75, van: 3.2, truck: 4.1 },
+  ...{ taxi: 3, police: 3, delivery: 4.2, fire: 4 },
+};
+const over = (m: CarModel) => OVER[m] ?? roofOf(m)[1] + 1.2;
 
 /** The card at the end of a go. */
 export interface EndCard {
@@ -73,7 +77,7 @@ export class Jobs implements StreetPart {
   private to: Stop | null = null;
   private lost = 0;
   private look = 0;
-  private hat: { hat: Hat; car: OwnCar } | null = null;
+  private hat: { hat: Hat | null; car: OwnCar } | null = null;
   private coming: { car: OwnCar; t: number; gone: () => void } | null = null;
   private rider: Someone | null = null;
   private acts: Act[] = [];
@@ -302,14 +306,16 @@ export class Jobs implements StreetPart {
     if (!job || this.hat?.car === car) return;
     this.dropHat();
     const goods = job instanceof Delivery && job.loaded ? { what: job.goods, n: job.all - job.given } : null;
-    const hat = new Hat(job.kind, car.model, this.scene.material, goods);
-    car.wear(hat.group);
+    const hat = wearsHat(job.kind, car) ? new Hat(job.kind, car.model, this.scene.material, goods) : null;
+    if (hat) car.wear(hat.group);
+    if (callsOut(job.kind, car)) car.beacons(true);
     this.hat = { hat, car };
     if (this.rider) this.seat(this.rider, car);
   }
 
   private dropHat(): void {
-    this.hat?.hat.dispose();
+    this.hat?.hat?.dispose();
+    this.hat?.car.beacons(false);
     this.hat = null;
   }
 
@@ -659,7 +665,7 @@ export class Jobs implements StreetPart {
     scene.ringsAt(rings, TINTS[job?.kind ?? 'taxi'], this.clock, still);
     this.point(dt, still);
     scene.trail(job && !job.result ? this.follow : null, TINTS[job?.kind ?? 'taxi'], this.clock, still);
-    this.hat?.hat.frame(this.clock, game.settings.reduceFlashes || still);
+    this.hat?.hat?.frame(this.clock, game.settings.reduceFlashes || still);
     // (One may start the next as it goes: those come on the end.)
     const now = this.acts;
     this.acts = [];
@@ -699,7 +705,7 @@ export class Jobs implements StreetPart {
         ? hud.arrow
         : wrap(this.pointAt + wrap(hud.arrow - this.pointAt) * (1 - Math.exp(-dt / 0.1)));
     const { x, y, z } = host.self;
-    const up = host.car ? (OVER[host.car.model] ?? 3.2) : 2.35;
+    const up = host.car ? over(host.car.model) : 2.35;
     const nod = still ? 0 : Math.sin(this.clock * 4) * 0.07;
     this.scene.pointer({ x, y: y + up + nod, z }, yaw, this.pointAt, TINTS[job.kind]);
   }
@@ -951,7 +957,7 @@ export class Jobs implements StreetPart {
     const job = this.job as Delivery;
     const { self } = this.host;
     this.sound('throw');
-    this.hat?.hat.take();
+    this.hat?.hat?.take();
     const who = this.borrow(`home/${to.id}`, 'home');
     const y = this.height(to);
     let caught = false;

@@ -281,6 +281,11 @@ export class RoadFlow {
   readonly afoot: Afoot[] = [];
   /** Those turning back in the road or swinging round a corner, or waiting to: people keep out of their way. */
   readonly turning: Mover[] = [];
+  /**
+   * Down in the street whoever is near is drawn from close by (`src/street/garagePart.ts`): asked for each bus, tram
+   * and service vehicle every frame, and true when the city needn't draw it.
+   */
+  near: ((m: Mover, kind: string) => boolean) | null = null;
   /** Whoever goes by no rules but their own (the player down in the street); nobody, most of the time. */
   readonly strangers: Stranger[] = [];
   /** Cars that turned off after getting nowhere for too long (tests, probes). */

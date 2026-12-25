@@ -3,10 +3,12 @@ import type { StreetNews } from '../../../relay/street';
 import type { Stranger } from '../../render/roadFlow';
 import type { VehicleLights } from '../../render/vehicleLights';
 import type { Blobs } from '../blobs';
+import { ToyBoat } from '../boat';
 import { DRIVE } from '../car';
 import { OwnCar } from '../cars';
 import { Figure, WAVE } from '../people';
 import { isCar, Toy } from '../toys';
+import { ToyTram, type Spot } from '../tram';
 import { Track, type Pose } from './track';
 
 /** Unhurt by a page that says nothing: a cap like anybody's. */
@@ -39,6 +41,8 @@ export class Friend {
   private tilt = 0;
   private lastY = 0;
   private braking = false;
+  /** Where their tram has been, a metre apart, the newest first: the cars behind the first one come that way. */
+  private readonly been: (Spot & { heading: number })[] = [];
 
   constructor(
     readonly id: number,
@@ -64,6 +68,7 @@ export class Friend {
     const wave = waves && !this.waved;
     this.waved = waves;
     if (wave) this.wave = 0;
+    if (horn) this.car?.honk();
     return horn ? 'horn' : wave ? 'wave' : null;
   }
 
@@ -89,6 +94,7 @@ export class Friend {
       this.group.add(this.car.group);
       Object.assign(this.stranger, { half: this.car.body.size.half, wide: this.car.body.size.wide });
     } else {
+      this.figure.glow(0);
       this.group.add(this.figure.group);
       Object.assign(this.stranger, { half: 0.4, wide: 0.4 });
     }
@@ -121,7 +127,10 @@ export class Friend {
     this.lastY = p.y;
     if (blobs && this.scale === 1) {
       const { half, wide } = this.stranger;
-      blobs.add(p.x, p.y, p.z, p.heading, car ? half * 1.1 : 0.5, car ? wide * 1.2 : 0.5, this.tilt);
+      if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
+      else
+        for (const s of car.body.stands)
+          blobs.add(p.x + s.x, p.y + s.y, p.z + s.z, s.heading, half * 1.1, wide * 1.2, s.pitch);
     }
   }
 
@@ -146,22 +155,46 @@ export class Friend {
     }
     this.braking = p.speed < b.v - 0.12 && p.speed > 0.5;
     Object.assign(b, { x: 0, y: 0, z: 0, heading: p.heading, v: p.speed, pitch: this.tilt });
+    if (b instanceof ToyBoat) {
+      b.oars.left = b.oars.right = Math.min(1, v / 1.2);
+      b.at = (b.at + dt * 0.6) % 1;
+    } else if (b instanceof ToyTram) this.trail(b, p);
     car.show(dt, still);
   }
 
+  /** The cars behind a tram's first, along the way that one came. */
+  private trail(tram: ToyTram, p: Pose): void {
+    const { been } = this;
+    const off = () => (been.length ? Math.hypot(p.x - been[0]!.x, p.z - been[0]!.z) : 0);
+    if (off() > 6) been.length = 0;
+    if (!been.length || off() >= 1) been.unshift({ x: p.x, y: p.y, z: p.z, heading: p.heading });
+    if (been.length > 26) been.pop();
+    const near = off();
+    tram.follow((m, out) => {
+      // (Ahead of all of them, and behind the oldest: straight on.)
+      const k = Math.min(Math.floor(m - near), been.length - 1);
+      const from = k < 0 ? p : been[k]!;
+      const rest = k < 0 ? m : m - near - k;
+      const next = k < 0 ? null : been[k + 1];
+      out.x = from.x - p.x + (next ? (next.x - from.x) * rest : -Math.cos(from.heading) * rest);
+      out.y = from.y - p.y + (next ? (next.y - from.y) * rest : 0);
+      out.z = from.z - p.z + (next ? (next.z - from.z) * rest : -Math.sin(from.heading) * rest);
+    });
+  }
+
   /** Their lamps after dark. */
-  light(lights: VehicleLights): void {
+  light(lights: VehicleLights, soft: boolean): void {
     if (!this.car || !this.at || this.inside || this.scale > 1.5) return;
     const b = this.car.body;
     // (Its own group stands where the car is: for the lamps it is told so.)
     Object.assign(b, { x: this.at.x, y: this.at.y, z: this.at.z });
-    this.car.light(lights, this.braking);
+    this.car.light(lights, this.braking, soft);
     Object.assign(b, { x: 0, y: 0, z: 0 });
   }
 
   /** How high over their feet a name goes (m). */
   get tall(): number {
-    return (this.car ? 2.15 : 2.1) * this.scale;
+    return (this.car ? this.car.tall + 0.55 : 2.1) * this.scale;
   }
 
   dispose(): void {

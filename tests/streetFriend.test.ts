@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { StreetLook } from '../relay/street';
 import { Friend } from '../src/street/mates/friend';
 import { toSample } from '../src/street/mates/track';
+import { GARAGE_KINDS } from '../src/street/garage';
+import { ToyTram, TRAM_CARS } from '../src/street/tram';
 import { isCar } from '../src/street/toys';
 
 /** A friend as this page draws them (no screen: the shapes, where they stand, and what the traffic sees). */
@@ -14,7 +16,7 @@ const show = (f: Friend, now: number, far: number | null = null) => f.show(now, 
 
 describe('a friend in the street', () => {
   it('drives the plain car when theirs is of a kind this page doesn’t know, and is never left out', () => {
-    for (const kind of ['icecream', 'toString', 'constructor', '__proto__']) {
+    for (const kind of ['spaceship', 'toString', 'constructor', '__proto__']) {
       expect(isCar(kind)).toBe(false);
       const f = new Friend(2, '#2f7fd0');
       hear(f, at(1, 2, 3, 0, 'drive'), 1000, { cap: '#112233', car: [kind, '#445566'] });
@@ -32,6 +34,59 @@ describe('a friend in the street', () => {
     expect(f.car).toBeNull();
     show(f, 2000);
     expect(f.stranger).toMatchObject({ half: 0.4, wide: 0.4 });
+  });
+
+  it('is seen in anything out of the garage, a tram, a boat and a bus too', () => {
+    for (const kind of GARAGE_KINDS) {
+      const f = new Friend(2, '#2f7fd0');
+      hear(f, at(1, 2, 3, 0, 'drive'), 1000, { cap: '#112233', car: [kind, '#445566'] });
+      for (let t = 1000; t < 1300; t += 16) show(f, t);
+      expect(f.car!.model).toBe(kind);
+      expect(f.stranger.half).toBeCloseTo(f.car!.body.size.half);
+      // Their name hangs over the roof, or over whoever sits on it.
+      expect(f.tall, kind).toBeGreaterThan(1.9);
+      expect(f.tall, kind).toBeLessThan(6.5);
+      f.dispose();
+    }
+  });
+
+  it('in a tram: the cars behind come the way the first one came', () => {
+    const f = new Friend(2, '#2f7fd0');
+    // Round a bend of 30 m at 8 m a second.
+    const R = 30;
+    let now = 1000;
+    for (let k = 0; k < 420; k++, now += 16) {
+      const a = (k * 0.016 * 8) / R;
+      const p = {
+        x: R * Math.sin(a),
+        y: 0,
+        z: R - R * Math.cos(a),
+        heading: a,
+        speed: 8,
+        doing: 'drive' as const,
+      };
+      if (k % 6 === 0)
+        f.hear(
+          {
+            t: 'st',
+            from: 2,
+            s: toSample(p, now),
+            ...(k ? {} : { w: { cap: '#112233', car: ['tram', '#1f6b4a'] } }),
+          },
+          now,
+        );
+      show(f, now);
+    }
+    const tram = f.car!.body as ToyTram;
+    expect(tram).toBeInstanceOf(ToyTram);
+    tram.cars.forEach((c, k) => {
+      const [x, z] = [f.at!.x + c.x, f.at!.z + c.z];
+      // On the bend itself, and one behind the other.
+      expect(Math.abs(Math.hypot(x, z - R) - R)).toBeLessThan(0.7);
+      expect(Math.hypot(c.x, c.z)).toBeGreaterThan(TRAM_CARS[k]!.back - 1.2);
+      expect(Math.hypot(c.x, c.z)).toBeLessThan(TRAM_CARS[k]!.back + 0.4);
+    });
+    f.dispose();
   });
 
   it('stands as high as they say they do: pavement, bridge or hill, on foot and at the wheel', () => {

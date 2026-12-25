@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { isGarageKind, partsFor, type GarageKind } from './garage';
 import { seeThrough } from './seeThrough';
 
 /**
@@ -106,8 +107,8 @@ export class Toy {
 /** The same shape with its white (what takes a colour) painted. */
 export function painted(g: BufferGeometry, colour: Color): BufferGeometry {
   const out = new BufferGeometry();
-  out.setAttribute('position', g.attributes.position!);
-  out.setAttribute('normal', g.attributes.normal!);
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
+  out.setIndex(g.index);
   const was = g.attributes.color!.array as Float32Array;
   const col = new Float32Array(was);
   for (let i = 0; i < col.length; i += 3)
@@ -201,7 +202,9 @@ export function packShape(): BufferGeometry {
 
 // Cars ----------------------------------------------------------------------------------------------
 
-export type CarModel = 'sedan' | 'hatch' | 'van' | 'truck';
+type Everyday = 'sedan' | 'hatch' | 'van' | 'truck';
+/** The four of the city's traffic, made here, and the garage's (`garage.ts`). */
+export type CarModel = Everyday | GarageKind;
 
 const GLASS = '#3c4a58';
 const TYRE = '#1c1d20';
@@ -223,9 +226,12 @@ export interface CarParts {
   wide: number;
   /** Where somebody at the wheel sits: their feet's zero. */
   seat: P3;
+  /** Which way they look there, and how far forward their legs go (radians), if not ahead and straight out. */
+  facing?: number;
+  legs?: number;
 }
 
-const LOOKS: Record<CarModel, Pick<CarParts, 'axles' | 'track' | 'radius' | 'half' | 'wide' | 'seat'>> = {
+const LOOKS: Record<Everyday, Pick<CarParts, 'axles' | 'track' | 'radius' | 'half' | 'wide' | 'seat'>> = {
   sedan: { axles: [1.38, -1.42], track: 0.86, radius: 0.4, half: 2.2, wide: 0.9, seat: [-0.2, -0.42, -0.36] },
   hatch: {
     axles: [1.12, -1.18],
@@ -235,7 +241,7 @@ const LOOKS: Record<CarModel, Pick<CarParts, 'axles' | 'track' | 'radius' | 'hal
     wide: 0.88,
     seat: [-0.25, -0.36, -0.36],
   },
-  van: { axles: [1.5, -1.62], track: 0.93, radius: 0.44, half: 2.4, wide: 0.97, seat: [0.95, 0.05, -0.42] },
+  van: { axles: [1.5, -1.62], track: 0.93, radius: 0.44, half: 2.4, wide: 0.97, seat: [1.34, 0, -0.42] },
   truck: {
     axles: [3.05, -1.9, -3.05],
     track: 1.1,
@@ -253,7 +259,7 @@ function lamps(t: Toy, x: number, y: number, z: number, back: number): void {
   }
 }
 
-function bodyOf(model: CarModel): { body: Toy; glass: Toy } {
+function bodyOf(model: Everyday): { body: Toy; glass: Toy } {
   const body = new Toy();
   const glass = new Toy();
   const { half: h, wide: w } = LOOKS[model];
@@ -272,9 +278,12 @@ function bodyOf(model: CarModel): { body: Toy; glass: Toy } {
     lamps(body, h - 0.02, 0.72, w - 0.26, -h + 0.02);
     for (const s of [1, -1]) body.block([0.62, 0.95, s * w - 0.07], [0.78, 1.09, s * w + 0.09], WHITE, 0.04);
   } else if (model === 'van') {
-    body.block([-h + 0.02, 0.3, -w], [h - 0.55, 2.2, w], WHITE, 0.16, [0, 0.05], 2);
-    body.block([h - 1.2, 0.3, -w], [h - 0.02, 1.2, w], WHITE, 0.16, [0.04, 0.03], 2);
-    glass.block([h - 1.5, 1.12, -w + 0.05], [h - 0.12, 2.06, w - 0.05], GLASS, 0.12, [0.36, 0.1]);
+    // (The load behind, a roof over the cab, and its windows all round it: one sees who drives.)
+    body.block([-h + 0.02, 0.3, -w], [h - 1.62, 2.2, w], WHITE, 0.16, [0, 0.05], 2);
+    body.block([h - 1.9, 2, -w + 0.09], [h - 0.6, 2.2, w - 0.09], WHITE, 0.08);
+    body.block([h - 1.9, 0.3, -w], [h - 0.02, 1.2, w], WHITE, 0.16, [0.04, 0.03], 2);
+    body.block([h - 1.6, 1.17, -w + 0.16], [h - 0.32, 1.23, w - 0.16], '#2e3138', 0.02);
+    glass.block([h - 1.8, 1.12, -w + 0.05], [h - 0.12, 2.06, w - 0.05], GLASS, 0.12, [0.36, 0.1]);
     body.block([-h, 0.24, -w + 0.05], [-h + 0.16, 0.5, w - 0.05], TRIM, 0.05);
     body.block([h - 0.2, 0.24, -w + 0.05], [h, 0.5, w - 0.05], TRIM, 0.05);
     lamps(body, h - 0.02, 0.86, w - 0.24, -h + 0.02);
@@ -305,16 +314,17 @@ const wheelShape = (r: number, wide: number, t = new Toy(), at: P3 = [0, 0, 0], 
     );
 
 /** Is this a kind of car this page has? (A friend's newer page may say one it hasn't.) */
-export const isCar = (model: string): model is CarModel => Object.hasOwn(LOOKS, model);
+export const isCar = (model: string): model is CarModel => Object.hasOwn(LOOKS, model) || isGarageKind(model);
 
 export function carParts(model: CarModel): CarParts {
+  if (isGarageKind(model)) return partsFor(model);
   const look = LOOKS[model];
   const { body, glass } = bodyOf(model);
   return { ...look, body: body.build(), glass: glass.build(), wheel: wheelShape(look.radius, TREAD).build() };
 }
 
 /** The same car in one piece, for the traffic's many: wheels, windows and all. */
-export function wholeCar(model: CarModel): BufferGeometry {
+export function wholeCar(model: Everyday): BufferGeometry {
   const look = LOOKS[model];
   const { body, glass } = bodyOf(model);
   const whole = body.with(glass);

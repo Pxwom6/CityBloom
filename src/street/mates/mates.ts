@@ -77,7 +77,7 @@ export class Mates {
   private comings = 0;
   private counted = -1;
   private readonly lit = (l: Parameters<Friend['light']>[0]) => {
-    for (const f of this.friends.values()) f.light(l);
+    for (const f of this.friends.values()) f.light(l, this.g.renderer.calm.soft);
   };
 
   constructor(

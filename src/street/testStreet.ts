@@ -4,6 +4,8 @@ import type { Game } from '../game';
 import type { Fire } from './jobs/fire';
 import type { Jobs } from './jobs/jobs';
 import type { JobKind } from './jobs/types';
+import type { GarageKind } from './garage';
+import type { GaragePart } from './garagePart';
 import { along, tour, type TourPoint } from './tour';
 
 /** A tour of the streets with the camera behind an unseen walker, timed frame by frame (`scripts/dev/streetprobe.mjs`). */
@@ -54,6 +56,7 @@ export function streetTests(game: Game) {
       Object.assign(p, { x: a.x, z: a.z, distance: 14, yaw: h + Math.PI, tilt: 0 });
   };
   const jobs = () => game.street?.parts.find((p): p is Jobs => (p as Jobs).name === 'jobs') ?? null;
+  const garage = () => game.street?.parts.find((p): p is GaragePart => 'bring' in p);
   return {
     /** The street's jobs (src/street/jobs): what is on, who waits by the kerb, the purse; null up here. */
     jobs() {
@@ -271,6 +274,27 @@ export function streetTests(game: Game) {
         }
       }
       return out;
+    },
+    /** At the wheel of one of the garage's (`garagePart.ts`), where they are or elsewhere. */
+    drive(kind: GarageKind, at?: { x: number; z: number; heading: number }): boolean {
+      return garage()?.bring(kind, at) ?? false;
+    },
+    /** `n` of the garage's stand along the lanes round the player, `level` near or far (0: none), for a measurement. */
+    fleet(
+      n: number,
+      level: 'near' | 'far' = 'near',
+      kinds: GarageKind[] = ['taxi', 'police', 'fire', 'garbage', 'bus'],
+    ) {
+      const s = game.street;
+      if (!s) return;
+      const { x, z } = s.self;
+      const path = tour(game.world, { seed: 5, length: n * 14 + 40, by: 'lane', at: { x, z } });
+      garage()?.stand(
+        [...Array(n).keys()].map((k) => {
+          const p = along(path, 12 + k * 14);
+          return [kinds[k % kinds.length]!, { ...p, pitch: 0 }, { level }];
+        }),
+      );
     },
     /** Where a tour starts: a spot on a pavement, `m` metres along it. */
     spot(seed: number, m = 0, by: 'foot' | 'lane' = 'foot') {

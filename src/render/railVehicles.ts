@@ -480,7 +480,7 @@ export class RailVehicleRenderer {
   /** How the trams move among the traffic (render/roadFlow.ts), and the depots' loops they run. */
   readonly flow: RoadFlow;
   readonly lights: VehicleLights;
-  private trams: LoopLines;
+  readonly trams: LoopLines;
   private lastTick = -1;
 
   constructor(
@@ -832,6 +832,8 @@ export class RailVehicleRenderer {
     lift: number,
     /** Going back the way it came, what was its tail leads. */
     turned = false,
+    /** Somebody else draws it: only its lights are wanted. */
+    seen = false,
   ): void {
     let behind = 0;
     const n = consist.cars.length;
@@ -850,8 +852,10 @@ export class RailVehicleRenderer {
       v.z = (this.a.z + this.b.z) / 2;
       v.heading = Math.atan2(dz, dx);
       v.pitch = Math.atan2(this.a.y - this.b.y, Math.max(car.len / 2, Math.hypot(dx, dz)));
-      this.meshes.get(car.model)!.setMatrixAt(i, pose(this.m, v, lift, !!car.flip !== turned));
-      this.drawn.set(car.model, i + 1);
+      if (!seen) {
+        this.meshes.get(car.model)!.setMatrixAt(i, pose(this.m, v, lift, !!car.flip !== turned));
+        this.drawn.set(car.model, i + 1);
+      }
       // White at the front of the train, red at the back.
       if (k === 0 || k === n - 1)
         this.lights.add(v, k === 0 ? car.len / 2 : 0, k ? car.len / 2 : 0, 0.8, lift + 0.8);
@@ -862,7 +866,8 @@ export class RailVehicleRenderer {
     this.flow.point(m, TRAM_LENGTH / 2, this.a);
     this.fronts.push({ kind: 'tram', x: this.a.x, y: this.a.y, z: this.a.z });
     this.counts.tram++;
-    this.drawCars(TRAM, TRAM_LENGTH / 2, (d, out) => this.flow.point(m, d, out), 0.25);
+    const seen = this.flow.near?.(m, 'tram');
+    this.drawCars(TRAM, TRAM_LENGTH / 2, (d, out) => this.flow.point(m, d, out), 0.25, false, seen);
   }
 
   update(displayTick: number): void {

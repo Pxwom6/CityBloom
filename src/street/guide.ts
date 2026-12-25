@@ -3,7 +3,7 @@ import { isRail, ROAD_TYPES } from '../data/roads';
 import { MAP_SIZE } from '../data/world';
 import { INNER, OUTER, type RoadShape } from '../render/roadShape';
 import { wrap } from './body';
-import { DRIVE, type ToyCar } from './car';
+import { DRIVE, type Drive, type ToyCar } from './car';
 
 /** Where the road goes on ahead of a car whose wheel is left alone. */
 export interface Guide {
@@ -180,7 +180,7 @@ function roadBy(world: ClientWorld, car: { x: number; z: number; heading: number
 export function guideFor(
   world: ClientWorld,
   shape: RoadShape,
-  car: { x: number; z: number; heading: number; v: number },
+  car: { x: number; z: number; heading: number; v: number; feel?: Drive },
   strayed = false,
   beside = 0,
 ): Guide | null {
@@ -195,16 +195,19 @@ export function guideFor(
   const heading = far > 1 ? Math.atan2(aim.z - car.z, aim.x - car.x) : aim.way;
 
   // As fast as it goes now and can still be slow enough for every bend it would have to brake for.
+  // (A bus holds the road less well than a car does, and is longer about slowing down.)
+  const { grip, brake } = car.feel ?? DRIVE;
+  const gently = LOOK.slow * Math.min(1, brake / DRIVE.brake);
   let top = Infinity;
   let was = ahead.at(0).way;
-  const until = (v * v) / (2 * LOOK.slow) + LOOK.every * 2;
+  const until = (v * v) / (2 * gently) + LOOK.every * 2;
   for (let d = LOOK.every; d < until; d += LOOK.every) {
     const { way } = ahead.at(d);
     const bend = Math.abs(wrap(way - was)) / LOOK.every;
     was = way;
     if (bend < 0.012) continue;
-    const slow = Math.max(CORNER, Math.sqrt((DRIVE.grip * 0.55) / bend));
-    top = Math.min(top, Math.sqrt(slow * slow + 2 * LOOK.slow * Math.max(0, d - LOOK.every * 1.4)));
+    const slow = Math.max(CORNER, Math.sqrt((grip * 0.55) / bend));
+    top = Math.min(top, Math.sqrt(slow * slow + 2 * gently * Math.max(0, d - LOOK.every * 1.4)));
   }
   // Askew of where it should point: round first, then on.
   const off = Math.abs(wrap(heading - car.heading));
@@ -259,6 +262,7 @@ export function lead(
   ticks = 8,
   dt = 1 / 60,
 ): void {
+  if (!car.steers) return;
   const on = guideFor(world, shape, car, false, car.beside);
   // (Steered off it by hand it is where somebody wants it, and goes straight on.)
   car.strayed = !on && (car.strayed || (car.led && car.guide !== null));

@@ -39,7 +39,8 @@ export function seeThrough<M extends MeshLambertMaterial>(m: M, body: Matrix4 | 
         uniform float uClear;
         ${body ? 'uniform mat4 uBody;' : ''}
         varying float vWhole;
-        float wholeOf(mat4 body) {
+        // (u: how far along it this bit of it is. A bus fades where it is in the way.)
+        float wholeOf(mat4 body, float u) {
           vec3 at = body[3].xyz;
           if (abs(at.y - uWho.y) > 3.0) return 1.0;
           vec2 way = uWho.xz - cameraPosition.xz;
@@ -47,8 +48,9 @@ export function seeThrough<M extends MeshLambertMaterial>(m: M, body: Matrix4 | 
           way /= far;
           vec2 axis = normalize(body[0].xz) * 1.5;
           float whole = 1.0;
-          for (int k = -1; k <= 1; k++) {
-            vec2 q = at.xz + axis * float(k) - cameraPosition.xz;
+          for (int k = -1; k <= 2; k++) {
+            if (k == 2 && abs(u) < 2.6) break;
+            vec2 q = at.xz + axis * (k == 2 ? u / 1.5 : float(k)) - cameraPosition.xz;
             float along = dot(q, way);
             float off = abs(q.x * way.y - q.y * way.x) - 0.35 * clamp(along / far, 0.0, 1.0);
             float between = smoothstep(-2.0, -1.2, along) * (1.0 - smoothstep(far - uClear - 0.8, far - uClear, along));
@@ -60,7 +62,7 @@ export function seeThrough<M extends MeshLambertMaterial>(m: M, body: Matrix4 | 
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vWhole = wholeOf(${body ? 'uBody' : 'modelMatrix * instanceMatrix'});`,
+        vWhole = wholeOf(${body ? 'uBody' : 'modelMatrix * instanceMatrix'}, position.x);`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(

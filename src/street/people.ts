@@ -22,6 +22,8 @@ export interface Stance {
   /** Up in the air, or sitting. */
   air?: boolean;
   sit?: boolean;
+  /** Sitting, how far forward their legs go (radians). */
+  legs?: number;
   /** Seconds into a wave, or less than nothing. */
   wave: number;
   /** Seconds of the page's clock, for standing about (0: stand like a post). */
@@ -64,7 +66,8 @@ export function limbs(s: Stance, out: Limbs): Limbs {
     out.lean = 0.1;
   }
   if (s.sit) {
-    [out.legL, out.legR, out.armL, out.armR] = [1.5, 1.5, 1.05, 1.05];
+    const legs = s.legs ?? 1.5;
+    [out.legL, out.legR, out.armL, out.armR] = [legs, legs, 1.05, 1.05];
     out.lean = out.bob = 0;
   }
   if (s.wave >= 0 && s.wave < WAVE) {
@@ -130,6 +133,16 @@ export class Figure {
     this.parts.legR.rotation.z = l.legR;
     this.parts.armL.rotation.z = l.armL;
     this.parts.armR.rotation.set(l.out, 0, l.armR);
+  }
+
+  /** At the wheel after dark, in the light of what is on the dashboard (0 to 1): one still sees who drives. */
+  glow(k: number): void {
+    for (const m of this.made.mat) {
+      const { r, g, b } = m.color;
+      // (Their face and hands are painted on what is white, and need less.)
+      const much = k * (r + g + b > 2.9 ? 0.07 : 0.3);
+      m.emissive.setRGB(r * much, g * much * 0.85, b * much * 0.7);
+    }
   }
 
   dispose(): void {

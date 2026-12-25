@@ -1,27 +1,29 @@
 import { Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, type BufferGeometry } from 'three';
 import { OwnCar } from '../cars';
+import { isGarageKind, recipeOf, ROOF as GARAGE_ROOF, VEHICLES, type GarageKind } from '../garage';
 import { Toy, type CarModel } from '../toys';
 import type { JobKind } from './types';
 import type { Goods } from './words';
 
-/**
- * What each job is driven in. The one place that knows: once the garage has a taxi, a fire engine and a police car
- * (`src/street/garage.ts`), they go in this table and lose their hat.
- */
-const RIDES: Record<JobKind, { model: CarModel; colour: string }> = {
-  taxi: { model: 'sedan', colour: '#ffc629' },
-  delivery: { model: 'van', colour: '#ff8a5c' },
-  fire: { model: 'van', colour: '#d8332a' },
-  chase: { model: 'sedan', colour: '#f4f6f8' },
+/** What each job is driven in: the garage's own (`src/street/garage.ts`). */
+const RIDES: Record<JobKind, GarageKind> = {
+  taxi: 'taxi',
+  delivery: 'delivery',
+  fire: 'fire',
+  chase: 'police',
 };
-/** Is this one the job's own already? */
-export const isFor = (kind: JobKind, car: OwnCar): boolean =>
-  car.model === RIDES[kind].model && car.colour === RIDES[kind].colour;
 
-export function jobCar(kind: JobKind): OwnCar {
-  const { model, colour } = RIDES[kind];
-  return new OwnCar(model, colour);
-}
+/** Is this one the job's own already? */
+export const isFor = (kind: JobKind, car: OwnCar): boolean => car.model === RIDES[kind];
+
+/** Does it need something on its roof to show what it is doing? A fire engine is one without; pizzas are seen. */
+export const wearsHat = (kind: JobKind, car: OwnCar): boolean => kind === 'delivery' || !isFor(kind, car);
+
+/** Do its own blue lights go round while this job is on? */
+export const callsOut = (kind: JobKind, car: OwnCar): boolean =>
+  (kind === 'fire' || kind === 'chase') && isFor(kind, car);
+
+export const jobCar = (kind: JobKind): OwnCar => new OwnCar(RIDES[kind], VEHICLES[RIDES[kind]].colour);
 
 /** Where a car's roof is: along it, and how high (m). */
 const ROOF: Partial<Record<CarModel, readonly [number, number]>> = {
@@ -30,7 +32,9 @@ const ROOF: Partial<Record<CarModel, readonly [number, number]>> = {
   van: [-0.4, 2.19],
   truck: [2.7, 2.61],
 };
-const roofOf = (m: CarModel) => ROOF[m] ?? [-0.3, 1.9];
+/** (A bus, a boat: whatever they came in and can't leave where it is. On the top of it, whatever that is.) */
+export const roofOf = (m: CarModel): readonly [number, number] =>
+  isGarageKind(m) ? (GARAGE_ROOF[m] ?? [-0.3, recipeOf(m).size.tall]) : (ROOF[m] ?? [-0.3, 1.9]);
 
 const INK = '#24303c';
 

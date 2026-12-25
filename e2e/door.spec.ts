@@ -86,9 +86,7 @@ test.describe('on a phone held sideways', () => {
   const phone = ownersPhone('landscape');
   test.use({ ...phone.use, serviceWorkers: 'block' });
 
-  test('up to a door by thumb, in, a toy, and out by Back and by the door', async ({
-    page,
-  }) => {
+  test('up to a door by thumb, in, a toy, and out by Back and by the door', async ({ page }) => {
     test.setTimeout(420_000);
     const errs = watchErrors(page);
     await insets(page, phone.insets);

@@ -56,6 +56,7 @@ export const DRIVE = {
   step: 0.42,
   dt: 1 / 60,
 };
+export type Drive = typeof DRIVE;
 
 /** What the driver asks: pedals 0 to 1 (`brake` reverses once it stands), and the wheel -1 (left) to 1. */
 export interface Pedals {
@@ -114,13 +115,15 @@ export class ToyCar {
   private readonly gaveUp = { x: Infinity, z: Infinity };
   /** Off the road (slower, and it throws up grass and leaves). */
   rough = false;
+  /** Goes where its wheels point: a tram keeps to its rails instead, and a boat to the water. */
+  readonly steers: boolean = true;
   /** Where it has been getting nowhere, and for how long (s): in the small, and altogether. */
   private readonly near = { x: 0, z: 0, t: 0 };
   private readonly far = { x: 0, z: 0, t: 0 };
   /** Set for a frame when it bumps into something: how hard (m/s). */
   bumped = 0;
   /** Which way it goes, a moment behind the way it points. */
-  private way = 0;
+  protected way = 0;
   private wasBack = false;
   /**
    * How long it has been pushing at something without getting anywhere (s), where that was and when it last touched it;
@@ -133,11 +136,15 @@ export class ToyCar {
   private swung = 0;
   /** Rolling back out of a corner by itself, for so much longer (s). */
   private rolling = 0;
-  private readonly wall = { x: 0, z: 0 };
-  private readonly around = new Around();
-  private readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
+  protected readonly wall = { x: 0, z: 0 };
+  protected readonly around = new Around();
+  protected readonly to: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
-  constructor(readonly size: CarSize) {}
+  /** `feel`: how this one drives (`garage.ts`), if not as `DRIVE` has it. */
+  constructor(
+    readonly size: CarSize,
+    readonly feel: Drive = DRIVE,
+  ) {}
 
   put(place: Place, x: number, z: number, up: number, heading: number, v = 0): void {
     this.x = x;
@@ -159,14 +166,24 @@ export class ToyCar {
     this.settle(place, 1);
   }
 
+  /** What of it stands on the ground: itself, or each of a tram's cars. */
+  get stands(): readonly { x: number; y: number; z: number; heading: number; pitch: number }[] {
+    return [this];
+  }
+
   /** So far beside its lane it drives now, to go by something (m to the right). */
   get beside(): number {
-    return this.past > 0 ? DRIVE.by[this.manner]! : 0;
+    return this.past > 0 ? this.feel.by[this.manner]! : 0;
+  }
+
+  /** How long it has been about where it is with the pedal down (s). */
+  get held(): number {
+    return this.far.t;
   }
 
   /** Has it been in one spot with the pedal down for so long that nothing will get it out? */
   get lost(): boolean {
-    return this.far.t > DRIVE.lost.after;
+    return this.far.t > this.feel.lost.after;
   }
 
   /** How long it has been within `most` of where it was (s); from here anew once it is further. */
@@ -181,7 +198,7 @@ export class ToyCar {
 
   /** No way on here: back a little, and round it, another way than the last time unless that got it somewhere. */
   goBy(): void {
-    const { by, roll, past } = DRIVE;
+    const { by, roll, past } = this.feel;
     const far = Math.hypot(this.x - this.gaveUp.x, this.z - this.gaveUp.z);
     if (far > 30) this.manner = 0;
     else if (far < 6) this.manner = (this.manner + 1) % by.length;
@@ -198,7 +215,13 @@ export class ToyCar {
 
   /** How sharply it turns now (radians a second) with the wheel all the way over. */
   turnRate(v = Math.abs(this.v)): number {
-    return v < 0.01 ? 0 : Math.min(v / DRIVE.tight, DRIVE.grip / v);
+    return v < 0.01 ? 0 : Math.min(v / this.feel.tight, this.feel.grip / v);
+  }
+
+  /** How far to the side of its nose its middle goes in a turn (radians): a long one's tail follows round. */
+  protected slip(rate: number): number {
+    void rate;
+    return 0;
   }
 
   /** `dt` seconds of it; `onRoad` says whether a place is road. */
@@ -210,10 +233,10 @@ export class ToyCar {
   }
 
   private tick(place: Place, ask: Pedals, dt: number): void {
-    const D = DRIVE;
+    const D = this.feel;
     const was = this.v;
     const guide = ask.steer || this.v < 0 || this.wasBack ? null : this.guide;
-    const top = Math.min(this.rough ? D.offRoad : this.top, guide?.top ?? Infinity);
+    const top = Math.min(this.rough ? D.offRoad : (this.top * D.top) / DRIVE.top, guide?.top ?? Infinity);
     if (this.rolling > 0) {
       this.rolling = ask.go > 0.05 ? this.rolling - dt : 0;
       this.v = this.rolling > 0 ? Math.max(-D.roll.v, this.v - D.pull * dt) : 0;
@@ -258,7 +281,9 @@ export class ToyCar {
     const rate = this.turnRate() * this.wheel * Math.sign(this.v);
     this.heading = wrap(this.heading + rate * dt);
     if (this.v > 0) this.v = Math.max(0, this.v - D.scrub * Math.abs(this.wheel) * (this.v / D.top) * dt);
-    this.way = wrap(this.way + wrap(this.heading - this.way) * (1 - Math.exp(-dt / D.weight)));
+    this.way = wrap(
+      this.way + wrap(this.heading + this.slip(rate) - this.way) * (1 - Math.exp(-dt / D.weight)),
+    );
 
     const gone = this.v * dt;
     this.touched += dt;
@@ -285,7 +310,7 @@ export class ToyCar {
   }
 
   /** Turn it where it stands, towards the way the thumb asks or the way that is more nearly along the wall. */
-  private shuffle(place: Place, aim: number, dt: number): void {
+  protected shuffle(place: Place, aim: number, dt: number): void {
     const back = this.wasBack ? -1 : 1;
     if (Math.abs(aim) > 0.15) this.side = Math.sign(aim) * back;
     else if (!this.side) {
@@ -326,7 +351,7 @@ export class ToyCar {
   }
 
   /** Move it, its two ends each kept out of the walls, so that it swings round what it catches on. */
-  private go(place: Place, dx: number, dz: number): boolean {
+  protected go(place: Place, dx: number, dz: number): boolean {
     const { half, wide } = this.size;
     const reach = Math.max(0.1, half - wide);
     const far = Math.sqrt(dx * dx + dz * dz);
@@ -402,7 +427,7 @@ export class ToyCar {
   }
 
   /** Would a wheel stand in the water, where none does now? */
-  private wet(place: Place, x: number, z: number, heading: number): boolean {
+  protected wet(place: Place, x: number, z: number, heading: number): boolean {
     const c = Math.cos(heading) * this.size.axle;
     const s = Math.sin(heading) * this.size.axle;
     const up = this.y + DRIVE.step + 0.4;
@@ -411,7 +436,7 @@ export class ToyCar {
   }
 
   /** Down on to its wheels: the height under its four corners, and how that tips it. */
-  private settle(place: Place, ease: number): void {
+  protected settle(place: Place, ease: number): void {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const { axle, wide } = this.size;

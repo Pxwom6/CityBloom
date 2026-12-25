@@ -27,11 +27,13 @@ import { forgetCars, OwnCar } from './cars';
 import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
 import { doorPart, type Stood } from './doors';
+import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
 import { backOnRoad, lead } from './guide';
 import { landing, streetAt } from './landing';
 import { Lawn } from './lawn';
+import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
 import { Pace, THIRTY } from './pace';
@@ -41,7 +43,7 @@ import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { StreetSound, type Bus, type Under } from './sound';
 import { lookPast, lookPastNobody } from './seeThrough';
-import { Shoulder } from './shoulder';
+import { FOLLOW, Shoulder } from './shoulder';
 import { manyPainted, wholeCar, type CarModel } from './toys';
 import { WALK, Walker } from './walker';
 
@@ -176,7 +178,7 @@ export class Street implements StreetHost {
     r.traffic.dress({ shapes: dress, paint: this.paint });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
-      lamps: (l) => this.car?.light(l, this.braking),
+      lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
     });
 
     this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0) : null;
@@ -257,7 +259,8 @@ export class Street implements StreetHost {
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
-      this.sounds.motor(b.v, ask.go > 0.1);
+      // (Oars have no motor.)
+      this.sounds.motor(this.car.voice.engine ? b.v : null, ask.go > 0.1);
       const quick = Math.abs(b.v);
       if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
         this.dust = 0;
@@ -323,7 +326,12 @@ export class Street implements StreetHost {
   private hopBack(car: OwnCar): void {
     const { flow } = this.game.renderer.traffic;
     const b = car.body;
-    const to = backOnRoad(this.game.world, flow.shape, b, flow.movers);
+    // (A long one needs room for its tail as well.)
+    const { world } = this.game;
+    const long = b.size.half > 3;
+    const to = long
+      ? laneFor(world, flow.shape, this.place, b)
+      : backOnRoad(world, flow.shape, b, flow.movers);
     // (Traffic all along it: once there is room.)
     if (!to) return;
     const { x, y, z } = b;
@@ -338,6 +346,7 @@ export class Street implements StreetHost {
   private mindTheTrain(dt: number): void {
     const { walker, place, game } = this;
     const body = this.car?.body;
+    if (body && !body.steers) return;
     const who = body ?? walker;
     const half = body ? body.size.half : WALK.r;
     const to = offTheTrack(game.world, game.renderer.railVehicles.fronts, who, half);
@@ -490,6 +499,7 @@ export class Street implements StreetHost {
     if (!strangers.includes(car.stranger)) strangers.push(car.stranger);
     drop(this.place.parked, car.stranger);
     this.view.driving = true;
+    this.view.car = car.view ?? FOLLOW.car;
     this.wave = -1;
     if (hop) {
       this.hop = { x: walker.x, y: walker.y, z: walker.z, t: 0 };
@@ -507,6 +517,7 @@ export class Street implements StreetHost {
     const { x, y, z, heading, v } = was.body;
     car.body.put(place, x, z, y + 1, heading, v);
     this.car = car;
+    this.view.car = car.view ?? FOLLOW.car;
     this.scene.add(car.group);
     const { strangers } = this.game.renderer.traffic.flow;
     drop(strangers, was.stranger);
@@ -548,13 +559,14 @@ export class Street implements StreetHost {
     for (const side of car.door < 0 ? ([-1, 1] as const) : ([1, -1] as const)) {
       const at = car.beside(side);
       if (
-        walker.put(place, at.x, at.z, b.y + 1, b.heading) &&
+        walker.put(place, at.x, at.z, Math.max(b.y + 1, (at.y ?? 0) + 0.5), b.heading) &&
         Math.hypot(walker.x - at.x, walker.z - at.z) < 1.2
       )
         break;
     }
     this.scene.add(this.figure.group);
     this.car = null;
+    car.leave();
     this.sounds.motor(null, false);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
@@ -596,7 +608,9 @@ export class Street implements StreetHost {
       const seg = netState.segments.get(id);
       return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
     });
-    const car = new OwnCar('hatch', this.self.colours.cap);
+    const next = nextCalled(this.self.colours.cap);
+    const car = new OwnCar(next.kind, next.colour);
+    const { half, wide } = car.body.size;
     let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
     let heading = this.view.yaw;
     if (road) {
@@ -614,15 +628,17 @@ export class Street implements StreetHost {
         const t = curve.tangentAt(s);
         // Half up on the kerb on their side of the road, pointing the way that side drives: the rest get by.
         const side = (walker.x - p.x) * -t.z + (walker.z - p.z) * t.x > 0 ? 1 : -1;
-        const off = (type.width / 2 + 0.35) * side;
+        // (A long one has the lamp posts to think of, and stays in the road.)
+        const off = (type.width / 2 + (half > 2.8 ? -wide - 0.3 : 0.35)) * side;
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         const way = netState.segments.get(road.seg)!.oneway || side;
         heading = Math.atan2(t.z * way, t.x * way);
-        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < 7)) continue;
-        const front = { x: at.x + Math.cos(heading) * 2.6, z: at.z + Math.sin(heading) * 2.6 };
+        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
+        const nose = half + 0.4;
+        const front = { x: at.x + Math.cos(heading) * nose, z: at.z + Math.sin(heading) * nose };
         const y = walker.y;
         around.gather(place, front.x, front.z, 5, y + 0.5, y + 1.4);
-        if (around.clearance(front.x, front.z, 5) > 1.1) break;
+        if (around.clearance(front.x, front.z, 5) > wide + 0.18) break;
       }
     }
     place.look(at.x, at.z);
@@ -746,6 +762,7 @@ export class Street implements StreetHost {
 
   private honk(): void {
     const b = this.car!.body;
+    this.car!.honk();
     this.on('horn');
     // Somebody near answers.
     const near = this.game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - b.x, c.z - b.z) < 45);
@@ -758,7 +775,7 @@ export class Street implements StreetHost {
     if (this.lookedFor > 0) return;
     this.lookedFor = 0.15;
     const was = this.act;
-    if (this.car) this.act = Math.abs(this.car.body.v) < 9 ? 'out' : null;
+    if (this.car) this.act = Math.abs(this.car.body.v) < 9 && this.car.lands(this.place) ? 'out' : null;
     else if (this.nearOwn(HOP_REACH) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;
@@ -841,7 +858,8 @@ export class Street implements StreetHost {
     for (const c of car ? [car, ...this.left] : this.left) {
       c.show(dt, still);
       const b = c.body;
-      blobs.add(b.x, b.y, b.z, b.heading, b.size.half * 1.08, b.size.wide * 1.22, b.pitch, 0, b.roll);
+      for (const p of b.stands)
+        blobs.add(p.x, p.y, p.z, p.heading, b.size.half * 1.08, b.size.wide * 1.22, p.pitch, 0, b.roll);
     }
     if (!car || this.hop) {
       this.figure.set(walker.x, walker.y, walker.z, walker.heading, {

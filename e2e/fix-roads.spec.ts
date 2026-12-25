@@ -92,12 +92,12 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
   await page.getByTestId('tool-road').click();
   await page.getByTestId('mode-straight').click();
   await choose(page, 'road-street');
-  // A cut along the blocks either side of the avenue that goes through some of the town.
+  // A cut along the blocks either side of the avenue that goes through some of the town (its homes and shops:
+  // the power station, pumps and landfill to the south-east are nothing a road can go through).
   const cut = await page.evaluate(async (cz) => {
     const g = window.__game!;
     for (const dz of [-60, -100, -40, -130, 40, 80, 110])
       for (const [ax, bx] of [
-        [40, 300],
         [160, 460],
         // (Shorter, from inside a block to a street: no road goes through the power station or the landfill.)
         [160, 312],
@@ -252,7 +252,8 @@ test('P1: a road that joins nothing says so; a cut-off stretch is shown everywhe
   const e = await moveTo(cx + 300, cz + 250);
   await page.mouse.click(e.x, e.y);
   const f = await moveTo(cx + 300, cz + 12);
-  await expect.poll(async () => (await hintNow()).text).toMatch(/^\$/);
+  // (Settled: a slow machine still shows the price of a place the pointer passed on its way.)
+  expect((await settledHint(page)).text).toMatch(/^\$/);
   const joined = await hintNow();
   expect(joined.text).not.toContain('highway');
   expect(joined.text).not.toContain('join');

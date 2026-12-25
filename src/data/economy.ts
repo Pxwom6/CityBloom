@@ -139,6 +139,7 @@ export const LEDGER_LABELS: Record<string, string> = {
   cheats: 'Grants (debug)',
   roads: 'Road construction',
   construction: 'Building construction',
+  transit: 'Bus and tram stops',
   roadUpkeep: 'Road maintenance',
   // The roads department's own upkeep is its depots' (P19): "Road maintenance upkeep" read as the line above.
   'upkeep:roads': 'Public works depots',
@@ -210,6 +211,20 @@ export const LEDGER_LABELS: Record<string, string> = {
   bread: 'Bread for a giant duck',
   lightsOut: 'Shops shut with the lights out',
 };
+
+/** The line beside its own buildings' upkeep that a department's funding pays for too. */
+const FUNDED_TOO: Partial<Record<Dept, string>> = {
+  // The roads themselves (its buildings are the public works depots), the beaches' care, the units.
+  roads: 'roadUpkeep',
+  parks: 'beaches',
+  defence: 'forces',
+};
+
+/** What a department's slider decides in these monthly lines: all that its funding scales (0 or less). */
+export function departmentCost(lines: Record<string, number>, dept: Dept): number {
+  const too = FUNDED_TOO[dept];
+  return (lines[`upkeep:${dept}`] ?? 0) + (too ? (lines[too] ?? 0) : 0);
+}
 
 export function ledgerLabel(key: string): string {
   if (LEDGER_LABELS[key]) return LEDGER_LABELS[key]!;

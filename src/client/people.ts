@@ -209,7 +209,7 @@ export class People implements LifePart {
       watch(this.town, f, tick, this.memory(f), this.followed);
       if (here && f.gone) this.sayGone(f);
     }
-    if (diff.events) hear(this.town, this.followed, diff.events, tick);
+    if (diff.events) hear(this.town, this.followed, diff.events, tick, (f) => this.memory(f));
     const month = monthOf(tick);
     if (month > this.monthNow) {
       this.monthNow = month;

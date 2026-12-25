@@ -3,10 +3,11 @@ import type { CommandResult } from '../commands';
 import type { Sim } from '../sim';
 import { dateOf, formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../time';
 import { BState } from '../world/buildings';
-import { civicOnline } from '../world/civic';
+import { civicOnline, type Civic } from '../world/civic';
 import { ZONE_R } from '../../data/zones';
 import { chronicleEvent } from './chronicle';
 import { fieldAt } from './pollution';
+import { lifeForbids } from './scenario';
 
 /**
  * Elections (M17): every four game years the city votes, mostly on approval. In the six months
@@ -112,11 +113,9 @@ function measures(sim: Sim): { crime: number; air: number; commute: number } {
   return { crime: n ? crime / n : 0, air: n ? air / n : 0, commute: sim.avgCommute() };
 }
 
-function hospitals(sim: Sim): number {
-  let n = 0;
-  for (const c of sim.state.civics.values()) if (c.def === 'hospital' && civicOnline(c)) n++;
-  return n;
-}
+const hospitals = (sim: Sim): Civic[] =>
+  [...sim.state.civics.values()].filter((c) => c.def === 'hospital').sort((a, b) => a.id - b.id);
+const running = (sim: Sim): Civic[] => hospitals(sim).filter(civicOnline);
 
 function taxRates(sim: Sim): number[] {
   const t = sim.state.economy.taxes;
@@ -134,7 +133,9 @@ function baseline(sim: Sim, id: PromiseId): number[] {
     case 'commute':
       return [m.commute];
     case 'hospital':
-      return [hospitals(sim)];
+      // How many were running, and which stood there, running or not: those aren't new, whatever becomes of them.
+      // (A challenge from before City Life keeps the count alone, as its replays do.)
+      return [running(sim).length, ...(lifeForbids(sim) ? [] : hospitals(sim).map((c) => c.id))];
     case 'taxes':
       return taxRates(sim);
     case 'jobs':
@@ -154,7 +155,11 @@ export function promiseKept(sim: Sim, p: ElectionPromise): boolean {
     case 'commute':
       return m.commute > 0 && m.commute <= b[0]! * ELECTIONS.commuteCut;
     case 'hospital':
-      return hospitals(sim) > b[0]!;
+      // (A promise in an older save has only the count.)
+      if (b.length === 1 && (b[0]! > 0 || lifeForbids(sim))) return running(sim).length > b[0]!;
+      return running(sim).some(
+        (c) => !b.includes(c.id, 1) && !!c.access && sim.isSegmentConnected(c.access.seg),
+      );
     case 'taxes':
       return taxRates(sim).every((r, i) => r <= (b[i] ?? r));
     case 'jobs': {

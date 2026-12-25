@@ -368,11 +368,16 @@ function asked(sim: Sim, d: Deal): number {
   return Math.min(d.amount, capacity(sim, n, d.resource, d.direction));
 }
 
+/** This city's share of the power from the region's great work once it is built (M32): free, by the highway. */
+export function projectPower(sim: Sim): number {
+  const p = sim.state.region.project;
+  return p?.built ? p.power : 0;
+}
+
 /** Power or water coming in under deals now (what the neighbours can actually send). */
 export function regionImport(sim: Sim, u: 'power' | 'water' | 'sewage'): number {
   if (u === 'sewage') return 0;
-  // A built region project's power (M32): this city's share, free.
-  let total = u === 'power' && sim.state.region.project?.built ? sim.state.region.project.power : 0;
+  let total = u === 'power' ? projectPower(sim) : 0;
   for (const d of sim.state.region.deals) {
     if (d.resource !== u || d.direction !== 'buy') continue;
     d.delivered = asked(sim, d);
@@ -871,7 +876,7 @@ export function regionReport(sim: Sim): RegionReport {
     s.region.deals
       .filter((d) => d.resource === k && d.direction === dir && !neighbour(sim, d.neighbour)?.player)
       .reduce((n, d) => n + asked(sim, d), 0);
-  const share = s.region.project?.built ? s.region.project.power : 0;
+  const share = projectPower(sim);
   // (A deal's first hour isn't over: nothing can be said of it yet.)
   const running = s.region.deals.filter(
     (d) => neighbour(sim, d.neighbour)?.player && s.tick - d.since >= TICKS_PER_HOUR,

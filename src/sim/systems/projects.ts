@@ -80,10 +80,14 @@ export function projectRequirements(sim: Sim, def: CivicDef): RequirementStatus[
 /** Why a project can't be started yet, or null. Sandbox cities skip the requirements. */
 export function projectBlocked(sim: Sim, def: CivicDef): string | null {
   if (sim.state.options.sandbox) return null;
-  const missing = projectRequirements(sim, def).find((r) => !r.met);
-  return missing
-    ? `Needs ${missing.label.charAt(0).toLowerCase()}${missing.label.slice(1)} (${missing.now})`
-    : null;
+  const all = projectRequirements(sim, def);
+  const at = all.findIndex((r) => !r.met);
+  const missing = all[at];
+  if (!missing) return null;
+  // ("The city runs a hotel" is for the checklist: what is needed is a hotel.)
+  const r = def.project!.requires[at]!;
+  const { label } = r.kind === 'civic' ? r : missing;
+  return `Needs ${label.charAt(0).toLowerCase()}${label.slice(1)} (${missing.now})`;
 }
 
 /** What a project costs in all, and what its first stage costs (paid when it's placed). */

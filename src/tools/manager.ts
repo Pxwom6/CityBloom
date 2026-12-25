@@ -41,6 +41,8 @@ export type ToolId =
 /** A finger held this long without moving is a long press (M49), within this many px. */
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_SLOP = 6;
+/** How long a finger is held still before a 'hold' brush starts work under it (`Tool.brush`): a pinch's second finger is down by then. */
+export const BRUSH_HOLD_MS = 200;
 
 /** Tools that build roads or buildings: the city limit is drawn stronger while one is out (P21). */
 const LIMIT_TOOLS = new Set<ToolId>(['road', 'zone', 'place']);
@@ -94,6 +96,9 @@ export class ToolManager {
    * with nothing held.
    */
   private leftDown: number | null = null;
+  /** A finger's press on a brush, kept from it until it is known to be no pinch (`Tool.brush`). */
+  private early: { tool: Tool; p: ToolPointer; timer: ReturnType<typeof setTimeout> | undefined } | null =
+    null;
 
   /** The last word of a mouse or a hovering pen over the map; null once it has left, or for a finger. */
   private hover: PointerEvent | null = null;
@@ -135,13 +140,15 @@ export class ToolManager {
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
     // A touch the browser takes over (a scroll, a system gesture) is no press, and no click. What the tool
-    // had begun with it goes: no release will come, and the next drag stretched the road half drawn.
+    // had begun with it goes: no release will come, and the next drag stretched the road half drawn (and a brush
+    // held still went on painting, and spending, with nothing on the screen).
     window.addEventListener('pointercancel', (e) => {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
       if (this.leftDown === e.pointerId) {
         this.leftDown = null;
+        this.dropEarly();
         this.active.pointerCancel?.();
       }
       if (this.photoDown?.id === e.pointerId) this.photoDown = null;
@@ -330,6 +337,7 @@ export class ToolManager {
     }
     this.pressed.add(e.pointerId);
     this.endLong();
+    this.dropEarly();
     // A pop-up over the city goes when the map is pressed.
     this.game.openPopup(null);
     // The second click of a double click on a card or a panel's × that has gone: no press on the map
@@ -391,7 +399,24 @@ export class ToolManager {
         };
       return;
     }
-    this.active.pointerDown({ ...this.pointer(e), again });
+    const p = { ...this.pointer(e), again };
+    if (this.active.brush && e.pointerType === 'touch') {
+      const hold = this.active.brush === 'hold';
+      const timer = hold ? setTimeout(() => this.pressEarly(), BRUSH_HOLD_MS) : undefined;
+      this.early = { tool: this.active, p, timer };
+    } else this.active.pointerDown(p);
+  }
+
+  /** The brush has the press that was kept from it: it is no pinch. */
+  private pressEarly(): void {
+    const e = this.early;
+    this.dropEarly();
+    if (e && e.tool === this.active) e.tool.pointerDown(e.p);
+  }
+
+  private dropEarly(): void {
+    clearTimeout(this.early?.timer);
+    this.early = null;
   }
 
   /**
@@ -426,6 +451,11 @@ export class ToolManager {
     }
     if (this.game.photo || !e.isPrimary || this.pinch) return;
     if (this.game.renderer.controller.isDragging && !this.active.usesLeftDrag) return;
+    const first = this.early?.p;
+    if (first) {
+      if (Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) <= clickSlop(first.type)) return;
+      this.pressEarly();
+    }
     this.active.pointerMove(this.pointer(e));
   }
 
@@ -562,6 +592,7 @@ export class ToolManager {
       else c.tool.pointerMove(up);
       return;
     }
+    this.pressEarly();
     this.active.pointerUp(up);
   }
 

@@ -6,9 +6,12 @@ import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
 import { civicOutput } from '../src/sim/systems/utilities';
-import type { ToolHint, ToolPointer } from '../src/tools/tool';
+import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
 import { PlaceTool, givesHere } from '../src/tools/placeTool';
-import { connectPoint, newSim, road } from './helpers';
+import { buildTown, connectPoint, newSim, road, roadsidePose, serveTown } from './helpers';
+import { CIVIC } from '../src/data/civic';
+import { ROAD_TYPES } from '../src/data/roads';
+import { TICKS_PER_MONTH } from '../src/sim/time';
 import { lifeReady } from '../src/data/cityLife';
 import { SHORE_HEIGHT } from '../src/data/world';
 
@@ -26,6 +29,8 @@ function rig(
     hint: null as ToolHint | null,
     foot: null as { state: string } | null,
     toasts: [] as string[],
+    sounds: [] as string[],
+    used: [] as string[],
     maps: [] as (string | null)[],
   };
   const overlay = {
@@ -50,10 +55,11 @@ function rig(
       query: async () => [],
     },
     overlay,
-    tools: { activeId: 'place', use: () => undefined },
+    tools: { activeId: 'place', use: (id: string) => void seen.used.push(id) },
     buildings: { get: () => undefined },
-    audio: null,
-    question: null,
+    audio: { play: (name: string) => void seen.sounds.push(name) },
+    question: null as ToolQuestion | null,
+    ask: (q: ToolQuestion) => void (game.question = q),
     setHint: (h: ToolHint | null) => void (seen.hint = h),
     toast: (t: string) => void seen.toasts.push(t),
     notify: () => undefined,
@@ -75,7 +81,7 @@ function rig(
   });
   /** Let the sim's answers arrive. */
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  return { sim, c, tool, overlay, seen, mouse, settle, world: game.world };
+  return { sim, c, tool, game, overlay, seen, mouse, settle, world: game.world };
 }
 
 describe('moving a building', () => {
@@ -104,6 +110,64 @@ describe('moving a building', () => {
     expect(seen.hint).toBeNull();
     expect(seen.foot).toBeNull();
     expect(seen.toasts).toHaveLength(1);
+  });
+});
+
+describe('another building picked from the row while one is being moved', () => {
+  it('is a new one, and the one that was in hand stays where it is', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('pump');
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    const was = { x: pump.x, z: pump.z };
+    seen.toasts.length = 0;
+    tool.startMove(pump.id, 'pump');
+    tool.pointerMove(mouse(c.x + 300, c.z - 30));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Move the /);
+    // The pump was carried off, "Septic tanks moved", and none were built.
+    tool.setDef('septic');
+    expect(tool.moving).toBeNull();
+    tool.pointerMove(mouse(c.x + 320, c.z - 30));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Septic tanks · \$/);
+    tool.pointerDown(mouse(c.x + 320, c.z - 30));
+    await settle();
+    await settle();
+    expect(seen.toasts).toEqual(['Septic tanks built']);
+    expect([...sim.state.civics.values()].at(-1)!.def).toBe('septic');
+    expect({ x: pump.x, z: pump.z }).toEqual(was);
+  });
+
+  it('stays in hand when the move, already on its way, is done', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('pump');
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    const was = pump.x;
+    tool.startMove(pump.id, 'pump');
+    tool.pointerDown(mouse(c.x + 300, c.z - 30));
+    tool.setDef('septic');
+    await settle();
+    await settle();
+    expect(pump.x).not.toBe(was);
+    expect(seen.used).toEqual([]);
+    expect(tool.holds('septic')).toBe(true);
+  });
+
+  it('takes back what a finger was being asked about the other', async () => {
+    const { c, tool, game, mouse, settle } = rig();
+    tool.setDef('wind');
+    tool.tap(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    expect(game.question?.text).toMatch(/^Wind turbines here cost/);
+    tool.setDef('septic');
+    expect(game.question).toBeNull();
   });
 });
 
@@ -141,6 +205,23 @@ describe('placing a building with the mouse', () => {
     expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Overlaps another building' });
   });
 
+  it('builds once for a double click, and says nothing of the second', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('wind');
+    const at = mouse(c.x + 200, c.z - 30);
+    const n = sim.state.civics.size;
+    tool.pointerDown(at);
+    await settle();
+    tool.pointerDown({ ...at, again: true });
+    await settle();
+    await settle();
+    expect(sim.state.civics.size).toBe(n + 1);
+    // It beeped, and a red "Overlaps another building" stayed on the new one.
+    expect(seen.sounds).toEqual(['place']);
+    expect(seen.hint).toBeNull();
+    expect(seen.foot).toBeNull();
+  });
+
   it('a building that could not be built still says why', async () => {
     const { sim, c, tool, seen, mouse, settle } = rig();
     tool.setDef('wind');
@@ -152,6 +233,115 @@ describe('placing a building with the mouse', () => {
     await settle();
     expect(seen.toasts).toEqual([]);
     expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Not enough money' });
+  });
+});
+
+describe('what a building would clear', () => {
+  /** A town of homes and shops that has grown for a few months, up on the hills. */
+  const town = () => {
+    const sim = newSim({ seed: 'hill', preset: 'highlands', sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(4 * TICKS_PER_MONTH);
+    return sim;
+  };
+  const grown = town();
+
+  /** Every so often along every street, both sides of it: what the preview says goes, and what does. */
+  it('is counted as building it counts it', () => {
+    const sim = grown;
+    let [placed, cleared] = [0, 0];
+    for (const def of ['clinic', 'primary', 'park_large', 'hospital']) {
+      const d = CIVIC.get(def)!;
+      for (const seg of [...sim.state.net.segments.values()]) {
+        if (!ROAD_TYPES[seg.type].access) continue;
+        const length = sim.net.curve(seg.id).length;
+        for (let s = d.w / 2; s <= length - d.w / 2; s += 21)
+          for (const side of [1, -1] as const) {
+            const cmd = {
+              type: 'placeBuilding' as const,
+              def,
+              ...roadsidePose(sim, seg.id, s, side, d.d),
+            };
+            const hash = placed < 5 ? sim.hash() : '';
+            const pre = sim.preview(cmd);
+            // (A look, however close, changes nothing.)
+            if (hash) expect(sim.hash()).toBe(hash);
+            if (!pre.ok) continue;
+            const before = sim.state.buildings.size;
+            expect(sim.dispatch(cmd).ok).toBe(true);
+            const gone = before - sim.state.buildings.size;
+            expect(pre.info!.demolish, `${def} on ${seg.id} at ${s}, side ${side}`).toBe(gone);
+            expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+            placed++;
+            if (gone) cleared++;
+          }
+      }
+    }
+    expect(placed).toBeGreaterThan(40);
+    expect(cleared).toBeGreaterThan(20);
+  });
+
+  it('is said of one being moved, and of a big project, whose bill has the levelling in it', async () => {
+    const { sim, tool, seen, game, mouse, settle } = rig(grown, () => undefined);
+    /** Somewhere a building may go that clears a few homes (and, for a project, needs ground levelled). */
+    const spot = (def: string, cmd: (pose: ReturnType<typeof roadsidePose>) => Command) => {
+      const d = CIVIC.get(def)!;
+      for (const seg of sim.state.net.segments.values()) {
+        const length = sim.net.curve(seg.id).length;
+        if (!ROAD_TYPES[seg.type].access) continue;
+        for (let s = Math.min(d.w, length) / 2; s <= length - Math.min(d.w, length) / 2; s += 7)
+          for (const side of [1, -1] as const) {
+            const pose = roadsidePose(sim, seg.id, s, side, d.d);
+            const r = sim.preview(cmd(pose));
+            if (!r.ok || !(r.info!.demolish as number)) continue;
+            if (d.project && !(r.info!.earth as { cost: number } | null)?.cost) continue;
+            return { pose, r };
+          }
+      }
+      throw new Error(`nowhere for ${def}`);
+    };
+    const d = CIVIC.get('clinic')!;
+    const seg = [...sim.state.net.segments.values()].find((s) => ROAD_TYPES[s.type].access)!;
+    let id = 0;
+    for (let s = 0; !id && s < sim.net.curve(seg.id).length; s += 5) {
+      const r = sim.dispatch({
+        type: 'placeBuilding',
+        def: 'clinic',
+        ...roadsidePose(sim, seg.id, s, 1, d.d),
+      });
+      if (r.ok) id = r.created![0]!;
+    }
+    expect(id).toBeGreaterThan(0);
+    const to = spot('clinic', (pose) => ({ type: 'moveBuilding', id, ...pose }));
+    tool.startMove(id, 'clinic');
+    tool.pointerMove(mouse(to.pose.x, to.pose.z));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Move the .*clinic here · \$[\d,]+ · replaces \d+ building/);
+    tool.tap(mouse(to.pose.x, to.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/^Moving the .*clinic here costs \$[\d,]+ and replaces \d+ building/);
+    expect(game.question!.danger).toBe(true);
+
+    const big = spot('stadium', (pose) => ({ type: 'placeBuilding', def: 'stadium', ...pose }));
+    const stages = CIVIC.get('stadium')!.project!.stages;
+    const earth = (big.r.info!.earth as { cost: number }).cost;
+    const money = (n: number) => '$' + n.toLocaleString('en-US');
+    const all = money(stages.reduce((n, s) => n + s.cost, earth));
+    expect(big.r.cost).toBe(stages[0]!.cost + earth);
+    tool.setDef('stadium');
+    tool.pointerMove(mouse(big.pose.x, big.pose.z));
+    await settle();
+    expect(seen.hint!.text).toContain(`${money(big.r.cost)} now for the`);
+    expect(seen.hint!.text).toContain(`${all} in all`);
+    tool.tap(mouse(big.pose.x, big.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/ now, \$[\d,]+ in all, and replaces \d+ building/);
+    expect(game.question!.text).toContain(`${money(big.r.cost)} now, ${all} in all`);
+    expect(game.question!.danger).toBe(true);
   });
 });
 

@@ -960,7 +960,7 @@ function CivicInspector({ id }: { id: number }) {
             {d.garbage.storage > 0 && (
               <>
                 <dt>Landfill used</dt>
-                <dd class={d.garbage.stored >= d.garbage.storage ? 'neg' : ''}>
+                <dd class={Math.round((d.garbage.stored / d.garbage.storage) * 100) >= 100 ? 'neg' : ''}>
                   {Math.round((d.garbage.stored / d.garbage.storage) * 100)}%
                 </dd>
               </>
@@ -1384,9 +1384,11 @@ function BuildingInspector({ id }: { id: number }) {
           On fire ({Math.round(d.fire * 100)}%).{' '}
           {d.engine
             ? 'Fire engines are on their way.'
-            : d.coverage.fire > 0
-              ? 'No fire engine is free to come yet.'
-              : 'No fire station can reach it quickly.'}
+            : d.noCrews
+              ? 'The fire budget is too low to crew an engine.'
+              : d.coverage.fire > 0
+                ? 'No fire engine is free to come yet.'
+                : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (

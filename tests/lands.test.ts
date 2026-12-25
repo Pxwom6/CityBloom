@@ -22,12 +22,15 @@ import { Player } from '../src/sim/ai/mayor';
 import { floodLevel } from '../src/sim/systems/disasters';
 import { sandyCell } from '../src/sim/systems/waterLeisure';
 import { pumpWouldGive } from '../src/sim/systems/utilities';
+import { exportMap } from '../src/sim/actions/mapEdit';
 import { checkMap, mapFromGenerator } from '../src/sim/terrain/customMap';
 import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
 import { fillPits } from '../src/sim/terrain/lands';
 import { Terrain } from '../src/sim/terrain/terrain';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { BERTH_DEPTH, WATERFRONT, deadEnds } from '../src/sim/world/civic';
+import { weatherLines } from '../src/ui/weather';
+import { buildTown } from './helpers';
 
 /**
  * City Life's two new lands (feature 6): the islands and the desert, on twenty seeds of each. Room for a
@@ -581,6 +584,73 @@ describe('a flash flood', () => {
     expect(b.state.disasters).toEqual(a.state.disasters);
     expect(b.state.weather).toEqual(a.state.weather);
     expect(b.state.rng).toEqual(a.state.rng);
+  });
+
+  it('is called off when the player turns disasters, or the weather, off', () => {
+    for (const off of [
+      { type: 'setDisasters', on: false },
+      { type: 'setWeather', intensity: 0 },
+    ] as const) {
+      const sim = copy();
+      const f = warned(sim);
+      expect(sim.stats().weather.flash).toBeTruthy();
+      expect(sim.preview(off).ok).toBe(true);
+      expect(sim.state.weather.flash).toBe(f);
+      expect(sim.dispatch(off).ok).toBe(true);
+      expect(sim.stats().weather.flash).toBeUndefined();
+      sim.advance(f.at - sim.state.tick + TICKS_PER_HOUR);
+      expect(sim.state.disasters.filter((d) => d.kind === 'flood')).toEqual([]);
+    }
+  });
+
+  /** A town on a player's own map: flat meadow by a lake, in the desert's climate, its banks lowered or not. */
+  const dryLake = (banks: boolean) => {
+    const map = mapFromGenerator('dry', 'lakes', 'Dry lake', true);
+    const line = (dz: number) => [60, 700].map((x) => ({ x, z: map.highwayZ - dz }));
+    const ed = Sim.create({ editor: true }, map);
+    const brush = { type: 'editMap', stroke: 1 } as const;
+    for (let i = 0; i < 6; i++)
+      ed.dispatch({ ...brush, brush: 'water', points: line(330), radius: 80, strength: 3 });
+    if (banks) ed.dispatch({ ...brush, brush: 'lower', points: line(200), radius: 100, strength: 1 });
+    ed.dispatch({ type: 'setMapInfo', climate: 'arid' });
+    const sim = Sim.create({ sandbox: true, disasters: true, region: false }, exportMap(ed)!.map);
+    sim.testMode = true;
+    buildTown(sim, { length: 640, streets: 5 });
+    sim.advance(TICKS_PER_MONTH);
+    sim.dispatch({ type: 'setWeather', intensity: 2 });
+    // (A storm a minute, until one brings a flood.)
+    for (let k = 0; k < 40 && !sim.state.weather.flash; k++) {
+      sim.advance(1);
+      sim.state.totals.population = 2_000;
+      storm(sim);
+    }
+    return sim;
+  };
+
+  it('on a map without a riverbed wets only homes on low banks, and is told so', () => {
+    const sim = dryLake(true);
+    const f = sim.state.weather.flash!;
+    expect(f).toMatchObject({ shore: true });
+    const under = [...sim.state.buildings.values()].map((b) => sim.terrain.heightAt(b.x, b.z) < f.level);
+    expect(under).toContain(true);
+    expect(under).toContain(false);
+    const said = sim.events.find((e) => e.kind === 'flashFlood')!;
+    const words = [
+      lifeNotice(said)!.text,
+      ...weatherLines(sim.stats().weather, sim.state.tick),
+      ...(sim.query({ type: 'advisors' }) as { title: string; text: string }[])
+        .filter((a) => a.title === 'Flash flood coming')
+        .map((a) => a.text),
+    ].filter((t) => /flood|Water will/i.test(t));
+    expect(words).toHaveLength(3);
+    expect(words.join()).not.toMatch(/riverbed|mesas|desert floor/);
+  });
+
+  it('is not warned of where no home by the water is low enough for one: a whole town would be under', () => {
+    const sim = dryLake(false);
+    expect(sim.state.weather).toMatchObject({ kind: 'storm', climate: 'arid' });
+    expect(sim.state.weather.flash).toBeUndefined();
+    expect(sim.events.filter((e) => e.kind === 'flashFlood')).toEqual([]);
   });
 
   it('never comes with disasters off, to a hamlet, or in another climate', () => {

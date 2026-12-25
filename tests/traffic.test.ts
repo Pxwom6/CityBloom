@@ -234,6 +234,46 @@ describe('traffic', () => {
     expect(sim.state.transit.stops.has(id2)).toBe(false);
   });
 
+  it('a street joined to a jammed road doesn’t cure the jam, nor does taking it back', () => {
+    const sim = openSave('public/scenarios/gridlock.citybloom');
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+    const cars = (id: number) => sim.state.traffic.get(id) ?? 0;
+    const roads = () => new Set(sim.state.net.segments.keys());
+    const busy = [...sim.state.net.segments.values()]
+      .filter((s) => s.id !== sim.state.highway.segment && sim.net.curve(s.id).length > 60)
+      .sort((a, b) => cars(b.id) - cars(a.id));
+    /** A street built off the middle of a road, and the two halves it leaves. */
+    const cut = (id: number): number[] => {
+      const was = roads();
+      const { type, name } = sim.state.net.segments.get(id)!;
+      const c = sim.net.curve(id);
+      const p = c.pointAt(c.length / 2);
+      const t = c.tangentAt(c.length / 2);
+      for (const side of [45, -45]) {
+        const to = { x: p.x - t.z * side, z: p.z + t.x * side };
+        if (!sim.dispatch({ type: 'buildRoad', road: 'street', points: [p, to] }).ok) continue;
+        const made = [...sim.state.net.segments.values()].filter((s) => !was.has(s.id));
+        return made.filter((s) => s.type === type && s.name === name).map((s) => s.id);
+      }
+      return [];
+    };
+    let halves: number[] = [];
+    const then = new Map(sim.state.traffic);
+    const jam = busy.find((s) => (halves = cut(s.id)).length === 2)!;
+    const before = then.get(jam.id)!;
+    expect(before).toBeGreaterThan(1000);
+    expect(halves.map(cars)).toEqual([before, before]);
+    expect(sim.state.traffic.has(jam.id)).toBe(false);
+    expect(sim.collectFrame().traffic, 'the page hears of it').toBeDefined();
+    sim.advance(6 * TICKS_PER_HOUR);
+    for (const id of halves) expect(cars(id)).toBeGreaterThan(before * 0.8);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(cars(jam.id)).toBe(before);
+    expect(sim.collectFrame().traffic).toBeDefined();
+    for (const id of halves) expect(sim.state.traffic.has(id)).toBe(false);
+  }, 60_000);
+
   it('saves keep the traffic exactly', () => {
     const sim = Sim.create({ seed: 'citybloom', preset: 'river' });
     sim.testMode = true;

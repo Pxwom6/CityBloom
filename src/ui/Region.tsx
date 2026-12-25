@@ -99,6 +99,18 @@ function SupplyRow(props: { id: string; label: string; children: ComponentChildr
   );
 }
 
+/** Where the garbage goes that no plant takes, `net` a day. */
+export function leftOver(g: SupplyBalance['garbage'], net: number): { text: string; bad: boolean } {
+  const rest = `The other ${formatNumber(net)} a day`;
+  if (!g.landfills) return { text: `${rest} has nowhere to go: there is no working landfill.`, bad: true };
+  if (g.room <= 0) return { text: `${rest} goes to landfill, which is full.`, bad: true };
+  const days = g.room / net;
+  return {
+    text: `${rest} goes to landfill, which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`,
+    bad: days < 30,
+  };
+}
+
 /**
  * What the city makes and uses (P20): power, water and garbage, the winter forecast for power, and
  * last month's money for imports and exports. Asked of the sim on demand (it walks every building).
@@ -112,7 +124,7 @@ function Supply() {
   let piles = 0;
   for (const b of game.world.buildings.values()) if (b.flags & 16) piles++;
   const net = g.made + g.taken - g.sent - g.process;
-  const days = net > 0 ? g.room / net : Infinity;
+  const left = leftOver(g, net);
   const w = s.winter;
   const enough = w ? w.have >= w.need : true;
   return (
@@ -136,12 +148,7 @@ function Supply() {
             <span class="pos">Handled.</span>
           )
         ) : (
-          <span class={days < 30 ? 'neg' : undefined}>
-            The other {formatNumber(net)} a day goes to landfill,{' '}
-            {g.room <= 0
-              ? 'which is full.'
-              : `which has room for about ${calendarSpan(days * HOURS_PER_DAY)}.`}
-          </span>
+          <span class={left.bad ? 'neg' : undefined}>{left.text}</span>
         )}
       </SupplyRow>
       {w && (

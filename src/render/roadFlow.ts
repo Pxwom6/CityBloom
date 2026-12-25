@@ -367,6 +367,9 @@ export class RoadFlow {
     m.queue = this.laneAt(m.key);
     m.roadAt = -1;
     m.still = false;
+    // The road it was to take next has gone since it set out (split, rebuilt or taken up): its trip ends on this one.
+    if (m.kind === 'car' && m.leg + 1 < m.legs.length && !s.has(m.legs[m.leg + 1]!.seg))
+      m.legs = m.legs.slice(0, m.leg + 1);
     m.into = m.leg > 0 || m.loop ? this.joinAfter(m, m.leg - 1) : null;
     m.out = this.joinAfter(m, m.leg);
     if (m.kind === 'car' && m.out && this.closedStreets.has(m.out.b.seg)) {
@@ -443,28 +446,37 @@ export class RoadFlow {
         if (m.legs.some((l) => !this.shape.has(l.seg))) m.gone = true;
         continue;
       }
-      const was = m.join;
-      const served = m.served;
-      m.go = -1;
-      // A car on a road just rebuilt or split is dropped (phase 6 end: reading the gone road's curve
-      // threw in the render loop).
-      if (m.legs.some((l, i) => i >= m.leg && i <= m.leg + 1 && !this.shape.has(l.seg))) {
+      // A car on a road just rebuilt or split, or turning into one, is dropped (phase 6 end: reading the gone
+      // road's curve threw in the render loop).
+      const to = m.leg + (m.kind === 'car' && !m.join ? 0 : 1);
+      if (m.legs.some((l, i) => i >= m.leg && i <= to && !this.shape.has(l.seg))) {
         m.gone = true;
         continue;
       }
-      this.settle(m);
-      m.served = served;
-      if (was) {
-        if (m.out?.kind === was.kind) {
-          m.jt = Math.min(m.jt, m.out.length);
-          m.join = m.out;
-          m.go = m.info ? m.info.id : -1;
-        } else {
-          m.join = null;
-          m.t = m.end;
-        }
-      }
+      // On a junction that is a roundabout now, or one no longer, or with nowhere left to go along its road: it
+      // turns off where it is. (Put back at the line, a dozen off one roundabout stood in one another there.)
+      if (!this.carryOn(m) || (!m.join && m.t > (m.out ? m.end + 1 : m.len - FADE_METRES))) m.leaving = true;
+      // (Just past a junction whose roundabout has its island there now: there's no place for it to be.)
+      if (m.kind === 'car' && !m.join && m.t < m.start - 1) m.gone = true;
     }
+  }
+
+  /**
+   * The roads changed: a vehicle's leg and its way over a junction as they are now, itself where it was. False if
+   * the junction it is crossing is another sort now, so there is no such place.
+   */
+  carryOn(m: Mover): boolean {
+    const { join: was, served, spread } = m;
+    m.go = -1;
+    this.settle(m);
+    m.served = served;
+    m.spread = spread;
+    if (!was) return true;
+    if (m.out?.kind !== was.kind) return false;
+    m.jt = Math.min(m.jt, m.out.length);
+    m.join = m.out;
+    m.go = m.info ? m.info.id : -1;
+    return true;
   }
 
   // Looking along the road --------------------------------------------------------------------------

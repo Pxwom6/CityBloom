@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { sillyNotice, sillyNow, sillyReport, untilWords } from '../src/client/sillyWords';
 import { CIVIC } from '../src/data/civic';
 import { SILLY, SILLY_KINDS, type SillyKind } from '../src/data/silly';
+import { GRID_CELL, GRID_RES, MAP_SIZE } from '../src/data/world';
 import { checkInvariants } from '../src/sim/invariants';
 import { Rng } from '../src/sim/rng';
 import { decodeSave } from '../src/sim/saveBytes';
@@ -11,11 +12,14 @@ import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { cityCentre } from '../src/sim/systems/disasters';
 import { sillyAt, sillyVisitors, type SillyAct } from '../src/sim/systems/silly';
+import { nearestWater } from '../src/sim/systems/sillyWays';
 import { checksum } from '../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { accessOf, BState } from '../src/sim/world/buildings';
+import type { Civic } from '../src/sim/world/civic';
 import { lakeTown } from './disasterTown';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
+import { openSave } from './lifeTown';
 
 /** A town, copied for each test: what is done to one is not done to the next. */
 let inland: SaveFile;
@@ -331,6 +335,165 @@ describe('the giant duck', () => {
   });
 });
 
+describe('where the duck swims', () => {
+  it('is clear of bridges, wherever there is water that is', () => {
+    const sim = openSave('public/scenarios/stadium.citybloom');
+    const over = (p: { x: number; z: number }) =>
+      [...sim.state.net.segments.keys()].some(
+        (id) => sim.net.curve(id).project(p).d < 24 + sim.net.halfWidth(id),
+      );
+    // From every street corner in town: its bridges cross the lake right beside it.
+    const seen = { swims: 0, first: 0 };
+    const wd = sim.waterDist();
+    for (const n of sim.state.net.nodes.values()) {
+      const at = nearestWater(sim, n, SILLY.duck.water);
+      if (!at) continue;
+      seen.swims++;
+      expect(wd[Math.floor(at.z / GRID_CELL) * GRID_RES + Math.floor(at.x / GRID_CELL)]).toBe(0);
+      expect(over(at), `${at.x}, ${at.z}`).toBe(false);
+      if (over(n)) seen.first++;
+    }
+    expect(seen.swims).toBeGreaterThan(20);
+  });
+
+  it('is beside a pier rather than under it, and under it where that is all the water there is', () => {
+    const sim = copy(ashore);
+    loose(sim, 'duck');
+    const { x, z } = sim.state.silly!.coming!;
+    const at = { x, z };
+    expect(nearestWater(sim, at, 20)).toEqual(at);
+    const pier = { id: 9_999, def: 'fishingpier', x, z, y: 1, angle: 0, side: 1, access: null };
+    sim.addCivic({ ...pier, damage: 0, flooded: false, modules: [] } as unknown as Civic);
+    const beside = nearestWater(sim, at, SILLY.duck.water)!;
+    expect(Math.hypot(beside.x - x, beside.z - z)).toBeGreaterThan(30);
+    const pond = sim.waterDist().map((_, k) => {
+      const [i, j] = [k % GRID_RES, Math.floor(k / GRID_RES)];
+      return Math.abs(i - Math.floor(x / GRID_CELL)) <= 1 && Math.abs(j - Math.floor(z / GRID_CELL)) <= 1
+        ? 0
+        : 99;
+    });
+    sim.waterDist = () => pond;
+    expect(nearestWater(sim, at, SILLY.duck.water)).toEqual(at);
+  });
+
+  it('one set loose while the last is still afloat is that one again: never two in one spot', () => {
+    const sim = copy(ashore);
+    for (let visit = 0; visit < 3; visit++) {
+      loose(sim, 'duck');
+      play(sim, (act) => {
+        const v = sim.state.disasters.find((d) => d.visit)!.visit!;
+        // (Coming up, and settling down again, it is the only one there.)
+        if (act !== 'rise' && act !== 'settle') return;
+        for (const m of marks(sim, 'duck'))
+          expect(Math.hypot(m.x - v.way[0]!, m.z - v.way[1]!)).toBeGreaterThan(SILLY.duck.apart);
+      });
+      expect(marks(sim, 'duck')).toHaveLength(1);
+    }
+    const dry = copy(inland);
+    const wd = dry.waterDist().fill(9_999);
+    dry.waterDist = () => wd;
+    for (let visit = 0; visit < 2; visit++) {
+      loose(dry, 'duck');
+      play(dry);
+      expect(marks(dry, 'egg')).toHaveLength(1);
+    }
+  });
+});
+
+describe('a duck that has had its fill', () => {
+  it('is sold no more bread, from the meal that fills it', () => {
+    const sim = copy(ashore);
+    const card = () => sillyNow(sim.disasterData(), sim.state.tick, () => null, 0)!;
+    /** The first spot round the duck that takes bread, or why the last one didn't. */
+    const lay = () => {
+      const here = sillyAt(sim.state.disasters[0]!.visit!, sim.state.tick);
+      let why = '';
+      for (let r = 60; r <= 180; r += 40)
+        for (let k = 0; k < 8; k++) {
+          const at = {
+            x: here.x + Math.cos((k * Math.PI) / 4) * r,
+            z: here.z + Math.sin((k * Math.PI) / 4) * r,
+          };
+          const said = sim.dispatch({ type: 'layBread', at });
+          if (said.ok) return null;
+          why = said.reason;
+          if (why === 'It has eaten its fill') return why;
+        }
+      return why;
+    };
+    loose(sim, 'duck');
+    const { start } = (() => {
+      while (!sim.state.disasters.length) sim.step();
+      return sim.state.disasters[0]!;
+    })();
+    let bought = 0;
+    let refused = 0;
+    let was = '';
+    for (let i = 0; i < 12_000 && sim.state.disasters.length; i++) {
+      sim.step();
+      const v = sim.state.disasters[0]?.visit;
+      if (!v || `${v.act}:${v.from}` === was) continue;
+      was = `${v.act}:${v.from}`;
+      if (v.act === 'rise' || v.act === 'settle') continue;
+      const offered = card().bread;
+      const why = sim.state.silly!.bread ? null : lay();
+      if (why === 'It has eaten its fill') {
+        expect(offered).toBe(false);
+        refused++;
+      } else if (why === null && offered) bought++;
+      // It never walks home past bread that was paid for.
+      if (v.act === 'walk' && !v.bread && v.meals) expect(sim.state.silly!.bread).toBeUndefined();
+    }
+    expect(sim.state.disasters).toEqual([]);
+    expect(sim.state.tick - start).toBeGreaterThan(SILLY.duck.most);
+    expect(bought).toBeGreaterThan(3);
+    expect(refused).toBeGreaterThan(0);
+  });
+});
+
+describe('what the saucer takes for houses, and where it leaves a shed', () => {
+  it('only homes are houses, with a family to wave', () => {
+    let homes = 0;
+    for (let k = 0; k < 12; k++) {
+      const sim = copy(inland);
+      sim.advance(k);
+      loose(sim, 'ufo');
+      while (!sim.state.disasters.length) sim.step();
+      for (const l of sim.state.disasters[0]!.visit!.wants!) {
+        if (!['house', 'shed', 'gone'].includes(l.what)) continue;
+        expect(sim.state.buildings.get(l.id)!.zone, l.what).toBe(1);
+        homes++;
+      }
+    }
+    expect(homes).toBeGreaterThan(12);
+  });
+
+  it('puts the shed down on the map, never on the highway outside it', () => {
+    let off = 0;
+    for (let k = 0; k < 24; k++) {
+      const sim = copy(inland);
+      // (Its dice go by its id: this many throws, for two of them to be the highway's road.)
+      sim.state.nextId += k;
+      for (const c of [...sim.state.civics.values()]) if (c.def === 'park_small') sim.removeCivic(c.id);
+      // (Over the houses by the way in from the highway, which begins outside the map.)
+      const hw = sim.state.net.nodes.get(sim.state.highway.connect)!;
+      loose(sim, 'ufo', { x: hw.x, z: hw.z });
+      off += [...sim.state.net.segments.keys()].filter((id) => {
+        const c = sim.net.curve(id);
+        return c.pointAt(c.length / 2).x < 0 && c.project(hw).d < SILLY.ufo.reach;
+      }).length;
+      play(sim);
+      for (const m of sim.state.silly!.marks) {
+        expect(Math.min(m.x, m.z), m.k).toBeGreaterThanOrEqual(0);
+        expect(Math.max(m.x, m.z), m.k).toBeLessThanOrEqual(MAP_SIZE);
+      }
+      const { marks: kept } = Sim.fromSave(JSON.parse(JSON.stringify(sim.save()))).state.silly!;
+      expect(kept).toEqual(sim.state.silly!.marks);
+    }
+    expect(off).toBeGreaterThan(0);
+  });
+});
+
 describe('saved, undone, forbidden', () => {
   it.each(SILLY_KINDS)(
     'a %s saved in the middle of anything it does goes on to the very same end',
@@ -479,6 +642,10 @@ describe('what is said of them', () => {
       expect(report.text).toMatch(kind === 'ufo' ? /crop circle/ : /swim/);
       expect(sillyNow(sim.disasterData(), sim.state.tick, place, 120)).toBeNull();
     }
+    const trod = (house: number) =>
+      sillyNotice({ kind: 'squashed', id: 1, info: { house } }, [], address)!.text;
+    expect(trod(1)).toMatch(/trod on a house/);
+    expect(trod(0)).toMatch(/trod on a building/);
     expect(sillyReport({ kind: 'flood' })).toBeNull();
     expect(sillyReport({ kind: 'ufo', taken: 0, dark: 1, x: 1, z: 1 })!.text).toMatch(
       /found nothing to look at/,

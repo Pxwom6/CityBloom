@@ -155,7 +155,7 @@ import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
 import { forceReportNotice, raidOverNotice } from './ui/raidWords';
 import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
-import { seasonNotice } from './ui/weather';
+import { seasonNotice, weatherNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import {
@@ -2684,19 +2684,11 @@ export class Game {
         );
       } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
-        const text = seasonNotice(
-          e.id,
-          this.world.stats.weather.winter > 0,
-          this.world.stats.weather.climate,
-        );
+        const { winter, climate, intensity } = this.world.stats.weather;
+        const text = seasonNotice(e.id, winter > 0, climate, intensity === 0);
         if (text) this.notice('season', text, 'info', undefined, true);
       } else if (e.kind === 'weather') {
-        // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
-        const text = {
-          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
-          4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
-          6: 'A heatwave: homes and shops use more power and water.',
-        }[e.id as 3 | 4 | 6];
+        const text = weatherNotice(e.id, this.world.stats.weather.mean);
         if (text) this.notice('weather', text, 'info', undefined, true);
       } else if (e.kind === 'roadRepaired')
         this.notice('roadRepaired', 'A damaged road reopened.', 'ok', undefined, false);

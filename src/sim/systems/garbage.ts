@@ -6,9 +6,11 @@ import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicTrucks, type Civic, type CollectionDay } from '../world/civic';
 import { accrue } from './economy';
 import { attachmentOf } from './commute';
-import { Dijkstra } from './graph';
+import { Dijkstra, type RoadGraph } from './graph';
+import { lifeForbids } from './scenario';
 import {
   registerVehicleKind,
+  roadEnds,
   route,
   sendHome,
   spawnVehicle,
@@ -59,12 +61,45 @@ export function rollCollectionDay(c: Civic): void {
   c.collection = { today: emptyDay(), last: c.collection?.today ?? emptyDay() };
 }
 
-/** A site that takes no more: a landfill with no room, a plant that has done its day’s work. */
-export function garbageFull(c: Civic): boolean {
+/** The room a site has left: a landfill's for good, a plant's until midnight. */
+function roomLeft(c: Civic): number {
   const g = civicDef(c).garbage!;
-  if (g.storage !== undefined) return c.stored >= g.storage;
-  if (g.process !== undefined) return c.processedToday >= g.process;
-  return false;
+  if (g.storage !== undefined) return g.storage - c.stored;
+  if (g.process !== undefined) return g.process - c.processedToday;
+  return Infinity;
+}
+
+/** A site that takes no more: a landfill with no room worth a trip, a plant that has done its day’s work. */
+export function garbageFull(c: Civic): boolean {
+  return roomLeft(c) < GARBAGE.pickupMin;
+}
+
+/**
+ * The room at a site for more than its trucks have on board already. They pick up no more than that: what a
+ * neighbour's deal clears in a day had sent every truck out for a full load, and the rest was gone at the gate
+ * of a full landfill. (No limit in the challenges from before City Life, whose runs were recorded so.)
+ */
+function roomForMore(sim: Sim, c: Civic): number {
+  if (lifeForbids(sim)) return Infinity;
+  let room = roomLeft(c);
+  for (const v of sim.state.vehicles.values()) if (v.home === c.id && v.kind === 'garbage') room -= v.load;
+  return room;
+}
+
+/**
+ * Can a truck drive to a place and home again? Where there are one-way roads (M19) it may not: with no way home it
+ * was gone from the road with its load as it set off back, and with no way there none set out and nobody said why.
+ */
+function thereAndBack(sim: Sim, g: RoadGraph, c: Civic): (at: { seg: number; s: number }) => boolean {
+  if (!g.hasOneWay || lifeForbids(sim)) return () => true;
+  const there = new Set<number>();
+  const back = new Set<number>();
+  dijkstra.run(g, roadEnds(sim, g, c.access!, 'out'), Infinity, (u) => !!there.add(u));
+  dijkstra.runReverse(g, roadEnds(sim, g, c.access!, 'in'), Infinity, (u) => !!back.add(u), g.cost);
+  return (at) =>
+    at.seg === c.access!.seg ||
+    (roadEnds(sim, g, at, 'in').some(({ node }) => there.has(node)) &&
+      roadEnds(sim, g, at, 'out').some(({ node }) => back.has(node)));
 }
 
 /** Hourly: each facility sends free trucks to the fullest reachable buildings. */
@@ -85,7 +120,12 @@ export function dispatchGarbage(sim: Sim): void {
   }
   for (const c of facilities) {
     let free = trucksFor(sim, c) - c.out;
-    if (free <= 0 || garbageFull(c)) continue;
+    if (free <= 0 || roomLeft(c) <= 0) continue;
+    // Less what the trucks on their way to a first pile are there to fetch.
+    let room = roomForMore(sim, c);
+    for (const v of s.vehicles.values())
+      if (v.home === c.id && v.kind === 'garbage' && v.phase === 'out' && !v.load)
+        room -= s.buildings.get(v.target)?.garbage ?? 0;
     const seg = s.net.segments.get(c.access!.seg);
     if (!seg) continue;
     const node = g.index.get(c.access!.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);
@@ -102,15 +142,18 @@ export function dispatchGarbage(sim: Sim): void {
       if (cost === undefined) continue;
       cands.push({ b, cost });
     }
+    if (!cands.length) continue;
     cands.sort((a, b) => b.b.garbage - a.b.garbage || a.cost - b.cost || a.b.id - b.b.id);
+    const serves = thereAndBack(sim, g, c);
     for (const cand of cands) {
-      if (free <= 0) break;
+      if (free <= 0 || room < GARBAGE.pickupMin) break;
       if (targeted.has(cand.b.id)) continue;
       const acc = sim.buildingAccess(cand.b);
-      if (!acc) continue;
-      const legs = route(sim, c.access!, acc);
+      if (!acc || !serves(acc)) continue;
+      const legs = route(sim, c.access!, acc, 'garbage');
       if (!legs) continue;
       spawnVehicle(sim, 'garbage', c.id, cand.b.id, legs);
+      room -= cand.b.garbage;
       targeted.add(cand.b.id);
       // Neighbours the truck will also serve aren't targeted separately this round.
       for (const id of sim.bldHash.queryPoint(cand.b.x, cand.b.z, GARBAGE.pickupRadius)) targeted.add(id);
@@ -131,6 +174,7 @@ function nextStop(sim: Sim, v: Vehicle): boolean {
   if (!home || !here) return false;
   const cap = civicDef(home).garbage!.truckCapacity;
   if (v.load >= cap * GARBAGE.round.full || v.stops + 1 >= GARBAGE.round.stops) return false;
+  if (roomForMore(sim, home) < GARBAGE.pickupMin) return false;
   const taken = new Set<number>();
   for (const o of s.vehicles.values()) if (o.kind === 'garbage' && o.id !== v.id) taken.add(o.target);
   const near = sim.bldHash
@@ -139,8 +183,10 @@ function nextStop(sim: Sim, v: Vehicle): boolean {
     .filter((b) => b && b.garbage >= GARBAGE.pickupMin && !taken.has(b.id))
     .map((b) => ({ b, d: DMath.hypot(b.x - here.x, b.z - here.z) }))
     .sort((a, b) => a.d - b.d || a.b.id - b.b.id);
+  const oneWay = sim.graph().hasOneWay && !lifeForbids(sim);
   for (const { b } of near.slice(0, 4)) {
     const acc = sim.buildingAccess(b);
+    if (oneWay && acc && home.access && !route(sim, acc, home.access, 'garbage')) continue; // (no way home from there)
     if (acc && driveOn(sim, v, b.id, acc)) {
       v.stops++;
       return true;
@@ -165,9 +211,10 @@ export function garbageCovered(sim: Sim): Set<number> {
       reach.add(u);
       return true;
     });
+    const serves = thereAndBack(sim, g, c);
     for (const b of s.buildings.values()) {
       const att = attachmentOf(sim, g, b);
-      if (att && reach.has(att.node)) covered.add(b.id);
+      if (att && reach.has(att.node) && serves(sim.buildingAccess(b)!)) covered.add(b.id);
     }
   }
   return covered;
@@ -177,7 +224,9 @@ registerVehicleKind('garbage', {
   arrive(sim, v) {
     const s = sim.state;
     const home = s.civics.get(v.home);
-    const cap = home ? civicDef(home).garbage!.truckCapacity : 0;
+    const cap = home
+      ? Math.min(civicDef(home).garbage!.truckCapacity, v.load + Math.max(0, roomForMore(sim, home)))
+      : 0;
     const target = s.buildings.get(v.target);
     const near = target ? sim.bldHash.queryPoint(target.x, target.z, GARBAGE.pickupRadius) : [];
     const list = near

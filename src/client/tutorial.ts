@@ -7,6 +7,7 @@ import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
 import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
+import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
@@ -1018,7 +1019,11 @@ export const TIPS: Tip[] = [
     text:
       'A heatwave: homes and shops use more power for cooling and more water, and a long dry spell ' +
       'lowers what groundwater pumps can give.',
-    when: (g) => g.world.stats.weather.kind === 'heat' && g.world.stats.population > 300,
+    // (In the mountains it is seldom hot enough for that.)
+    when: (g) =>
+      g.world.stats.weather.kind === 'heat' &&
+      g.world.stats.weather.mean > WEATHER.coolAbove &&
+      g.world.stats.population > 300,
   },
   {
     id: 'districts',

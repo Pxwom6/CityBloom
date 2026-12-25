@@ -13,7 +13,8 @@ import { BState, type Building } from '../src/sim/world/buildings';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 import { twoDistricts } from './trafficTown';
 import { windStreet } from './envTown';
-import { CIVIC } from '../src/data/civic';
+import { CIVIC, SERVICES } from '../src/data/civic';
+import { toRubble } from '../src/sim/systems/incidents';
 import { whyEmpty } from '../src/client/whyEmpty';
 
 const find = (list: Advice[], advisor: Advice['advisor'], re: RegExp) =>
@@ -496,6 +497,133 @@ describe('fires and engines', () => {
     );
     const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
     expect(told.length).toBe(sent);
+  });
+});
+
+describe('a department paid too little', () => {
+  const RAISE = 'Raise it in the Budget panel (Services).';
+  const town = () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2 + 200);
+    return sim;
+  };
+  const homesOf = (sim: Sim) =>
+    [...sim.state.buildings.values()].filter((b) => b.zone === ZONE_R && b.state === BState.Active && b.pop);
+  const fund = (sim: Sim, dept: 'fire' | 'health', pct: number) =>
+    expect(sim.dispatch({ type: 'setFunding', dept, pct }).ok).toBe(true);
+
+  it('no engine is on its way that nobody is paid to drive, and no station is asked for beside the one there', () => {
+    for (const pct of [15, 0]) {
+      const sim = town();
+      fund(sim, 'fire', pct);
+      sim.advance(TICKS_PER_HOUR * 2);
+      // (Whatever burns already goes out, and any engine sent before the cut is home.)
+      for (const id of sim.state.burning) sim.state.buildings.get(id)!.fire = 0;
+      sim.state.burning = [];
+      for (const v of sim.state.vehicles.values()) if (v.kind === 'fire') v.phase = 'back';
+      const home = homesOf(sim)[0]!;
+      expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id }).ok).toBe(true);
+      const fires = () => advise(sim).find((a) => /burning$/.test(a.title))!.text;
+      expect(fires()).toBe(`The fire budget is at ${pct}%, too little to crew an engine. ${RAISE}`);
+      expect(sim.buildingDetails(home.id)).toMatchObject({ engine: false, noCrews: true });
+      expect(find(advise(sim), 'safety', /beyond fire cover/)!.text).toBe(
+        `The fire budget is at ${pct}%, too little to cover the city. ${RAISE}`,
+      );
+      // Paid again, an engine comes, and that is said.
+      fund(sim, 'fire', 100);
+      sim.advance(TICKS_PER_HOUR);
+      expect(fires()).toBe('Engines are on their way.');
+      expect(sim.buildingDetails(home.id)).toMatchObject({ engine: true, noCrews: false });
+    }
+  });
+
+  it('a clinic with no ambulance is not told that every ambulance is out, nor sold a bay for another', () => {
+    const sim = town();
+    const homes = homesOf(sim);
+    sim.state.incidents.clear();
+    const deadline = sim.state.tick + 600;
+    sim.state.incidents.set(1e6, {
+      id: 1e6,
+      kind: 'emergency',
+      building: homes[0]!.id,
+      deadline,
+      responder: 0,
+    });
+    const waiting = () => find(advise(sim), 'health', /waiting for an ambulance/)!.text;
+    fund(sim, 'health', 45);
+    expect(waiting()).toBe(`The health budget is at 45%, too little to crew an ambulance. ${RAISE}`);
+    fund(sim, 'health', 100);
+    expect(waiting()).not.toMatch(/budget/);
+  });
+
+  it('the sick are "in care" only where they have a bed', () => {
+    const sim = town();
+    const homes = homesOf(sim);
+    expect(sim.state.totals.population).toBeGreaterThan(500);
+    sim.state.incidents.clear();
+    for (const b of homes) b.sick = b.treated = 0;
+    const list = homes.slice(0, 4);
+    for (const b of list) b.sick = 1;
+    const health = () => {
+      const a = advise(sim).find((x) => x.advisor === 'health' && / unwell/.test(x.text))!;
+      return [a.title, a.text];
+    };
+    for (const b of list) b.treated = 1;
+    expect(health()).toEqual(['The sick are cared for', '4 residents unwell and in care.']);
+    list[0]!.treated = 0;
+    expect(health()).toEqual(['The sick are cared for', '4 residents unwell, 3 of them in care.']);
+    for (const b of list.slice(1, 3)) b.treated = 0;
+    expect(health()).toEqual([
+      'Most of the sick go without care',
+      '4 residents unwell, only 1 of them in care. Build a clinic or hospital near them, or add beds.',
+    ]);
+    // (With the health budget at nothing it said "The sick are cared for: 7 residents unwell and in care".)
+    list[3]!.treated = 0;
+    fund(sim, 'health', 0);
+    expect(health()[1]).toBe(
+      `4 residents unwell, and nobody in care. The health budget is at 0%, and every bed is closed. ${RAISE}`,
+    );
+    for (const b of homes) b.sick = 0.2;
+    expect(find(advise(sim), 'health', /sick residents without care/)!.text).toMatch(
+      /^The health budget is at 0%, and every bed is closed\. Raise it in the Budget panel \(Services\)\. Look for/,
+    );
+  });
+});
+
+describe('what is promised of rubble and of a flash flood is so', () => {
+  it('ruins by a fire station clear no sooner than any others, and none is asked for', () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const all = [...sim.state.buildings.values()].filter((b) => b.state === BState.Active);
+    const ruins = all.sort((a, b) => b.covFire - a.covFire || a.id - b.id).slice(0, 6);
+    ruins.slice(3).forEach((b) => (b.covFire = 0));
+    for (const b of ruins) toRubble(sim, b);
+    const rubble = () => advise(sim).find((a) => /rubble$/.test(a.title));
+    expect(rubble()!.text).toBe('Crews clear rubble within about 2 months. Bulldoze it to clear a lot now.');
+    const cleared = ruins.map(() => 0);
+    for (let h = 1; h <= 48; h++) {
+      sim.advance(TICKS_PER_HOUR);
+      ruins.forEach(
+        (b, i) => (cleared[i] ||= sim.state.buildings.get(b.id) === b && b.state === BState.Rubble ? 0 : h),
+      );
+    }
+    expect(new Set(cleared)).toEqual(new Set([SERVICES.rubbleClearHours]));
+  });
+
+  it('the last hour before the water is "1 hour"', () => {
+    const sim = newSim({ preset: 'desert', seed: 'dune' });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const flash = () => advise(sim).find((a) => a.title === 'Flash flood coming')!.text;
+    sim.state.weather.flash = { at: sim.tick + 90, x: 0, z: 0, level: 5 };
+    expect(flash()).toMatch(/in about 2 hours\b/);
+    sim.state.weather.flash.at = sim.tick + 45;
+    expect(flash()).toMatch(/in about 1 hour\b/);
   });
 });
 

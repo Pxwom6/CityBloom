@@ -62,6 +62,24 @@ describe('Back in the builder', () => {
   });
 });
 
+describe('a building’s name', () => {
+  it('is on the shelf as it will read tomorrow', async () => {
+    const { game, studio } = open();
+    studio.begin(shop.recipe, 'Shop', null);
+    studio.finish();
+    for (const [typed, called] of [
+      ['🔥🔥', '🔥🔥'],
+      ['Duck ', 'Duck'],
+      ['', 'My building'],
+    ]) {
+      studio.rename(typed!);
+      await studio.keepNow();
+      expect(game.works.list().map((w) => w.name)).toEqual([called]);
+      expect(readWork(JSON.parse(JSON.stringify(game.works.list()[0])))!.name).toBe(called);
+    }
+  });
+});
+
 describe('a building made by a newer version of the game', () => {
   it('is opened as a copy without what this one hasn’t got, and the whole one stays on the shelf', async () => {
     const { game, studio } = open();

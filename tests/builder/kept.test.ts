@@ -5,7 +5,7 @@ import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
 import { KeptDb } from '../../src/client/idb';
-import { MyBuildings, textOf } from '../../src/client/myBuildings';
+import { cleanModelName, MyBuildings, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
 import { targetOfDef } from '../../src/models/customCheck';
@@ -174,6 +174,22 @@ describe('the shelf', () => {
     expect(await coming).toBeNull();
     expect(game.works.list()).toEqual([]);
     expect(game.buildings.get(first.hash)).toBeUndefined();
+  });
+
+  it('calls a building what the player does, emoji and all, and never nothing', () => {
+    for (const [typed, called] of [
+      ['🦆🦆', '🦆🦆'],
+      ['🇦🇺 Fish & chips ❤️', '🇦🇺 Fish & chips ❤️'],
+      ['  Duck   house ', 'Duck house'],
+      ['', 'My building'],
+      ['...', 'My building'],
+      // (At the last letter there is room for only half of it.)
+      [`${'a'.repeat(39)}🦆`, 'a'.repeat(39)],
+    ]) {
+      expect(cleanModelName(typed)).toBe(called);
+      // As it reads when it is opened again.
+      expect(cleanModelName(called)).toBe(called);
+    }
   });
 
   it('nothing on the device that isn’t a building is read as one', () => {

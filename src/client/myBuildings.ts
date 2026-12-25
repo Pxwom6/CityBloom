@@ -69,10 +69,14 @@ export type AddResult =
 
 /** A model's name, cleaned (nothing unseen, no runs of spaces), at most `CUSTOM.nameChars`. */
 export function cleanModelName(raw: unknown): string {
-  // As a city's name is cleaned (the same 40 characters at most), never empty.
+  // As a city's name is cleaned (the same 40 characters at most), never empty: a duck is a name too.
   const base = typeof raw === 'string' ? raw.replace(/\.(glb|citybloom-building)$/i, '') : '';
-  if (!/\p{L}|\p{N}/u.test(base)) return 'My building';
-  return cleanCityName(base).slice(0, CUSTOM.nameChars);
+  if (!/\p{L}|\p{N}|\p{Emoji_Presentation}|\p{Extended_Pictographic}/u.test(base)) return 'My building';
+  // (An emoji is two letters long or more: cut in the middle, half of one is no letter at all.)
+  return cleanCityName(base)
+    .slice(0, CUSTOM.nameChars)
+    .replace(/[\ud800-\udbff]$/, '')
+    .trim();
 }
 
 /** A target as it travels (a share file, a save): checked as any target is, or null. */

@@ -10,7 +10,7 @@ import { onNewPlot } from '../../builder/change';
 import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
 import { prefersReducedMotion } from '../../client/settings';
-import type { StoredModel } from '../../client/myBuildings';
+import { cleanModelName, type StoredModel } from '../../client/myBuildings';
 import { modelOfWork } from '../../client/ownWork';
 import type { Work } from '../../client/works';
 import type { BuilderState, Game } from '../../game';
@@ -525,7 +525,7 @@ export class Studio {
 
   rename(name: string): void {
     if (!this.work) return;
-    this.work = { ...this.work, name, at: Date.now() };
+    this.work = { ...this.work, name: cleanModelName(name), at: Date.now() };
     if (this.work.text) this.game.works.jot(this.work);
     clearTimeout(this.keepTimer);
     this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
@@ -542,6 +542,7 @@ export class Studio {
       this.keepSoon();
       this.notify();
     }
+  /** (As it will read when it is opened again: with nothing typed it still has a name.) */
   }
 
   private making: Promise<StoredModel | null> | null = null;

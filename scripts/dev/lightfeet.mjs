@@ -116,8 +116,14 @@ const toHour = (page, h) =>
     g.setSpeed(1);
   }, h);
 
-/** The spot with the most cars about it, and the nearest crossing of four streets to it. */
-const busiest = (page) =>
+/** The spot with the most cars about it, and the nearest crossing of four streets to it: the first build's, for all. */
+const pinned = new Map();
+let scene = '';
+const busiest = async (page) => {
+  if (!pinned.has(scene)) pinned.set(scene, await lookForCars(page));
+  return pinned.get(scene);
+};
+const lookForCars = (page) =>
   page.evaluate(() => {
     const g = window.__game;
     const cars = g.getCars();
@@ -160,8 +166,11 @@ const stand = async (page, d) => {
   return page
     .waitForFunction(() => window.__game.street.now()?.offer?.label, null, { timeout: 2_500 })
     .then(
-      // (Where nobody is let in there is only a knocker.)
-      async (label) => (await label.jsonValue()) === 'Go in',
+      // (Once they have landed, and where somebody is let in: elsewhere there is only a knocker.)
+      async () => {
+        await wait(page, 700);
+        return page.evaluate(() => window.__game.street.now()?.offer?.label === 'Go in');
+      },
       () => false,
     );
 };
@@ -241,6 +250,7 @@ async function held(page, cdp) {
 }
 
 async function memory(i, city) {
+  scene = city;
   const { browser, page, cdp, has } = await open(i, city, false);
   const rows = [];
   let was = new Map();
@@ -378,6 +388,7 @@ const timed = (page, go, done, arg) =>
   );
 
 async function times(i, city) {
+  scene = city;
   for (const rate of throttles) {
     const { browser, page, cdp, has } = await open(i, city, false);
     if (!has) return void (await browser.close());
@@ -562,7 +573,8 @@ function costs(prof, dist, frames) {
       }
       maps.set(file, map);
     }
-    const at = maps.get(file) && originalPositionFor(maps.get(file), { line: line + 1, column });
+    const map = line >= 0 && maps.get(file);
+    const at = map && originalPositionFor(map, { line: line + 1, column });
     if (!at?.source) return [`${functionName} ${url.split('/').pop()}`, url.split('/').pop()];
     const source = at.source.replace(/^.*?(src|node_modules|relay)\//, '$1/');
     return [`${source}:${at.line} ${at.name ?? functionName}`, source];
@@ -595,6 +607,7 @@ async function work(i, city, into) {
   const spot = {};
   for (const name of scenes) {
     if (LATER.has(name) && !has) continue;
+    scene = `${city} ${name}`;
     if ((await SCENES[name](page, spot)) === false) continue;
     await page.evaluate(() => window.__game.waitFrames(30));
     await wait(page, 1500);

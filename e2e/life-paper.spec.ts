@@ -13,9 +13,16 @@ import { frames, settings } from './ui';
 
 test.skip(!CITY_LIFE.paper, 'the paper isn’t ready for players in this build');
 
-/** Whatever is easing in has arrived (a word half faded in reads as a faint one). */
+/**
+ * Whatever is easing in has arrived (a word half faded in reads as a faint one). The Walk button's little hops
+ * are no arriving: they go on for twenty seconds, longer than the notice stays.
+ */
 const settled = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || (a as CSSAnimation).animationName === 'walk-down-hop'),
+  );
 
 const paper = (page: Page) => page.evaluate(() => window.__game!.getPaper());
 

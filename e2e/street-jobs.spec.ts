@@ -51,8 +51,9 @@ test.describe('on the owner’s phone, sideways', () => {
       ...{ quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true, streetCard: true },
     });
     await downInTown(page, true);
-    const tidy = async (what: string) =>
-      expect(await phoneProblems(page, '[data-testid="street"]'), what).toEqual([]);
+    // (Once it has come to rest: a card springs in, and is smaller on its way.)
+    const tidy = (what: string) =>
+      expect.poll(() => phoneProblems(page, '[data-testid="street"]'), { message: what }).toEqual([]);
 
     // The list: four jobs, and in a town of this size there is some of each.
     await expect(page.getByTestId('jobs-open')).toContainText('Jobs');

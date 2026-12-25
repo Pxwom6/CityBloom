@@ -22,9 +22,8 @@ switches each effect.
 
 ![The same city at night](docs/screenshots/phase3-night.jpg)
 
-**New in the last update:** all those buildings, [paints](#paints) for a city or a district,
-[a builder](#your-own-buildings) for making your own out of pieces, and
-[two silly disasters](#a-giant-duck-and-a-flying-saucer).
+**New in this update:** [go down into your own city](#step-inside): walk it, drive it, go in at any door, do a
+job, dress yourself up and meet your friends in the street. There's a zoo to build and visit too.
 
 Built with TypeScript, Vite, Three.js and Preact. The buildings are recipes, lists of pieces from one
 kit (`src/models/recipes/`), and your own device puts them together; the army's units are models made for
@@ -319,9 +318,30 @@ camera at the end of the toolbar) hides the interface and lets the camera come d
 set the time of day, field of view, depth of field, tilt-shift and one of six colour grades, ride
 along with a car, bus or passer-by, and save a PNG at up to twice the screen's resolution.
 
+### Step inside
+
+Press the yellow **Walk** button (on a phone it's in the corner of the map; on a computer it's in the toolbar, or
+Shift+I) and you're standing in the street you built.
+
+- **Walk and drive.** Push one thumb to walk and drag the other to look round. Hop in any car, or call one of your own,
+  and hold the green button to go. **City** takes you back up over the roofs.
+- **Go in at any door.** Every building has rooms, and most have people. Tap a building on the map and press **Go
+  inside**, or walk up to its door. Nearly everything in a room does something when you tap it.
+- **Do a job.** Press **Jobs**, or stop for somebody waiting at the kerb: drive a taxi, take pizzas round, put out a
+  fire, or catch a robber. Follow the yellow arrows.
+- **Dress up.** The shirt button is your wardrobe: hair, hats, and a dinosaur suit. Your friends see what you have on.
+- **Meet your friends.** In a shared city, or in a region, everyone who goes down is in the same street. The friends
+  button starts a race or a game of hide and seek.
+
+**Build a zoo** (Parks → Zoo): a gate, paths, and enclosures for twelve kinds of animal, each with a star of its own to
+name. Then go down and visit.
+
+**Learn** has a lesson, **Down in the street**, that shows most of it in three minutes, and the sticker book has a page
+for it.
+
 ### City life
 
-New in December 2026: people with names, a newspaper, festivals and a team, life on the water, stickers and two more
+Since December 2026: people with names, a newspaper, festivals and a team, life on the water, stickers and two more
 lands. [The whole of it in one picture](docs/screenshots/city-life.jpg), to show a friend.
 
 ![Biscuit Bay on a July afternoon: a full beach, the ferry at its pier, and the marina](docs/screenshots/life-town.jpg)
@@ -352,7 +372,7 @@ a **beach** along the shore (it fills on warm days, and closes if the water is d
 **Two more lands** to found a city on. The **Islands** are warm, green and short of room. The **Desert** has red mesas,
 one river, an old well to start from, hot summers, and flash floods down its dry riverbeds.
 
-**The sticker book** (top bar) has 71 stickers to win on twelve pages, six of them secret. Some unlock paint for your
+**The sticker book** (top bar) has 82 stickers to win on fourteen pages, six of them secret. Some unlock paint for your
 town: lantern lamps, a bumblebee bus, a flag.
 
 **Learn** has a lesson, **City life**, that shows the whole lot in a few minutes. All of it works on a phone.

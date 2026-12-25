@@ -110,6 +110,24 @@ is **13**. More of it will come: `git merge` it again, and settle what clashes l
 - **Roads go round civic buildings** now, never through them: a browser test that wants a street in the test town keeps to
   the west of the landfill.
 
+**The second round** (`bug-swarm` 6a8bbc4d, the very commit that goes into `main`): the brushes send their strokes gathered
+(`src/tools/strokes.ts`), and ours show them at the press (`Game.act` where the swarm has `dispatch`), so a tool's stand-in
+for the game in a test needs both. `onNextFrame` is there once.
+
+## Two friends in a room, and what is remade in it
+
+- **A toy goes the same on both pages**: a friend's touch runs through `Goings.set` (`src/inside/motion.ts`), which is a tap
+  whose outcome is known, so what has its turn later, stops by itself or puts the others' lights out does so for both. The
+  sounds that follow a tap are queued by one function for one's own tap, a step on a floor key and a friend's touch
+  (`heard` in `src/ui/inside/stage.ts`).
+- **A house on fire** puts both of them out on the pavement, each page by its own copy of the city, which is the same one. The
+  room is as anybody finds it when they go in again: a room's toys are kept by nobody. (`e2e/mates-inside.spec.ts`; no cheat
+  can light a house in a shared city, so the test does it on both pages with `showFire`.)
+- **Blue lights on a one-way street**: both its lanes went over to the right, into the way of the fire engine between them.
+  Each goes to its own side now (`pullOver` in `src/render/roadFlow.ts`), for the city's own engines too.
+- **What's new** has a card for the theme park, and the one for doors says that friends can come. Friends in a room have no
+  card of their own: somebody who is alone has nowhere to be sent by it.
+
 ## What it costs a phone
 
 An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own memory and what is on the graphics chip):

@@ -258,7 +258,9 @@ test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the do
   await expect
     .poll(async () => {
       const now = (await room(page))!;
-      return now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
+      // (What was in reach may be a chair: then they sit on it.)
+      const sat = now.doing !== before.doing;
+      return sat || now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
     })
     .toBe(true);
 

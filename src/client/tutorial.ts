@@ -13,6 +13,8 @@ import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
+import { STEP_TIPS, dressItUp } from './stepTips';
+import { mayWalk, walkTarget } from './wayDown';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import type { Screen } from '../game';
@@ -409,6 +411,10 @@ export const TUTORIAL: TutorialStep[] = [
   },
 ];
 
+/** Nothing on fire, dark or in hand: a moment for looking round. */
+const quiet = (g: Game): boolean =>
+  !burning(g) && g.tools.activeId === 'select' && !g.panel && !g.selected && g.world.stats.treasury > 0;
+
 /** The first problems, each taught once, the moment it comes (once the city is running). */
 export const TUTORIAL_EVENTS: TutorialStep[] = [
   {
@@ -454,6 +460,22 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     target: 'tool-road',
     pause: true,
     when: (g) => g.advice.some((a) => a.advisor === 'transport' && a.severity >= 2),
+  },
+  {
+    // (Not a problem but a treat, and a lesson like these because the steps are kept by their numbers.)
+    id: 'firstWalk',
+    title: 'Go and say hello',
+    text:
+      'People live here now. Pick Walk in the toolbar and click a street: walk round your own town, hop in ' +
+      'any car, and go in at any door.',
+    touch:
+      'People live here now. Tap the yellow Walk button: walk round your own town, hop in any car, and go in ' +
+      'at any door.',
+    short: 'People live here now. Tap Walk, and meet them in the street.',
+    target: 'tool-walk',
+    aim: walkTarget,
+    when: (g) => pop(g) >= 40 && !g.settings.streetCard && mayWalk(g) && quiet(g),
+    done: (g) => g.settings.streetCard,
   },
 ];
 
@@ -509,6 +531,14 @@ export interface Tip {
    * general one still waiting its turn (phase 5 end: the Diplomacy tip came up as a bomb landed).
    */
   urgent?: true;
+  /** The button or the row it is about, by test id: a ring round it, and an arrow (as a tutorial's card has). */
+  target?: (g: Game) => string;
+  /** It is about the card of what was tapped, and stands beside it (a phone's tips wait for that to go). */
+  beside?: true;
+  /** What it says has been done, or its moment is over: it goes by itself. */
+  done?: (g: Game) => boolean;
+  /** Its own button, in the place of "Got it": straight to what it is about. */
+  go?: { label: string; run: (g: Game) => void };
 }
 
 /**
@@ -517,7 +547,12 @@ export interface Tip {
  */
 const inSharedRegion = (g: Game): boolean => g.region?.state === 'in' && !g.match?.active;
 
+/** The first winter: not to a player at war, nor where there are no seasons. */
+const wintry = (g: Game): boolean =>
+  g.world.stats.weather.seasons && g.world.stats.weather.season === 'winter' && !g.world.stats.war?.diplomacy;
+
 export const TIPS: Tip[] = [
+  ...STEP_TIPS,
   {
     id: 'shared',
     text:
@@ -1205,7 +1240,9 @@ export const TIPS: Tip[] = [
       !g.readOnly &&
       !g.challengeDef &&
       !g.world.dress &&
-      g.world.stats.population >= 2000,
+      // (Or in a town's first winter, when there are lights to be had.)
+      (g.world.stats.population >= 2000 || (g.world.stats.population >= 200 && wintry(g))),
+    go: dressItUp,
   },
   {
     // The weekly challenge (M44): what the score is and where it goes, once the city is under way.
@@ -1237,7 +1274,7 @@ export function pickTip(
   hidden: boolean,
   seen: ReadonlySet<string>,
 ): Tip | null {
-  if (current) return hidden && !current.when(g) ? null : current;
+  if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
   if (hidden) return null;
   const due = (t: Tip) => !seen.has(t.id) && t.when(g);
   return TIPS.find((t) => t.urgent && due(t)) ?? TIPS.find(due) ?? null;

@@ -3,6 +3,7 @@ import { PAINTS, isPaint, paintName, type PaintId } from '../data/paints';
 import { dressName } from '../data/dress';
 import { LANDS_WEEK } from '../data/challenges';
 import { GRID_CELL, GRID_RES } from '../data/world';
+import { cityPart, tookCityPart } from '../client/cityPart';
 import { touchScreen } from '../client/touchWords';
 import { freeMap, isPhone, type Game } from '../game';
 import { DressChooser } from './Dressing';
@@ -123,7 +124,11 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
 
 /** Its colours, or what it is dressed up with: the two halves of what a place wears. */
 export function Looks({ game, district }: { game: Game; district?: number }) {
-  const [half, setHalf] = useState<'paint' | 'dress'>('paint');
+  // (Or as it was asked for: a tip's "Show me" opens it on the dressing up.)
+  const [half, setHalf] = useState<'paint' | 'dress'>(() => tookCityPart() ?? 'paint');
+  useEffect(() => {
+    if (cityPart()) setHalf(tookCityPart()!);
+  });
   if (paintRefusal(game)) return <PaintChooser game={game} />;
   const where = district === undefined ? {} : { district };
   return (

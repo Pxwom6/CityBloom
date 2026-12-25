@@ -716,6 +716,7 @@ export class RoadFlow {
     const len = this.world.net.curve(seg).length;
     const keys = this.shape.lanes(seg);
     const lanes = keys.length;
+    const arrows = lanes > 1 && !!this.world.netState.segments.get(seg)?.oneway;
     for (const key of keys) {
       const same = ((key & 2) !== 0) === fwd;
       const at = same ? u : len - u;
@@ -730,7 +731,8 @@ export class RoadFlow {
           continue;
         }
         if (same) near = true;
-        e.m.want = lanes > 2 && !(key & 1) ? -0.35 : 1.25;
+        // (On a one-way street those in the left-hand lane go over to the left: the middle lies between the two.)
+        e.m.want = key & 1 ? 1.25 : lanes > 2 ? -0.35 : arrows ? -1.25 : 1.25;
       }
     }
     return near && !tight;

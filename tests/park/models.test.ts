@@ -1,9 +1,10 @@
 import { Vector3, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PARK_BUDGETS, READY_COASTERS } from '../../src/data/park';
+import { PARK_BUDGETS, PARK_GATE, PARK_THING, READY_COASTERS } from '../../src/data/park';
 import type { BakedModel } from '../../src/models/baked';
 import { TRI_FAR, TRI_NEAR } from '../../src/models/baked';
 import { makeDesign } from '../../src/models/kit/design';
+import { levelParts } from '../../src/models/kit/distance';
 import { normalOf, openEdges, volume6, type Tris, type V3 } from '../../src/models/kit/geometry';
 import { PARK_PIECES } from '../../src/models/kit/parkPieces';
 import { Maker, type Param, type Piece } from '../../src/models/kit/piece';
@@ -410,5 +411,22 @@ describe('a train by the city’s clock', () => {
         .dot(up),
     ).toBeGreaterThan(1.2);
     train.dispose();
+  });
+});
+
+describe('what the sim knows of the toys', () => {
+  it('their sites are theirs, and none is higher than a coaster over it has been told', () => {
+    const wrong: string[] = [];
+    for (const r of recipes) {
+      const id = r.id.replace('park-', '');
+      const info = id === 'gate' ? PARK_GATE : PARK_THING.get(id)!;
+      let top = 0;
+      for (const p of levelParts(r))
+        for (let i = 1; i < p.tris.length; i += 3) top = Math.max(top, p.tris[i]!);
+      if (top > info.top || top < info.top - 2.5)
+        wrong.push(`${id} is ${top.toFixed(1)} m high, not ${info.top}`);
+      expect([r.w, r.d], id).toEqual([info.w, info.d]);
+    }
+    expect(wrong).toEqual([]);
   });
 });

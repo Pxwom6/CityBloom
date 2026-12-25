@@ -173,8 +173,9 @@ test('with a mouse and keys on a laptop, and the spade', async ({ page }) => {
   const p = await spot(page, 26, 34);
   await page.mouse.move(p.x, p.y, { steps: 4 });
   await expect.poll(async () => (await park(page)).tool!.hand!.u).toBeGreaterThan(20);
+  const turn = (await park(page)).tool!.hand!.turn;
   await page.keyboard.press('r');
-  await expect.poll(async () => (await park(page)).tool!.hand!.turn).toBe(1);
+  await expect.poll(async () => (await park(page)).tool!.hand!.turn).toBe((turn + 1) % 4);
   await expect.poll(async () => (await park(page)).tool?.said?.ok).toBe(true);
   await page.mouse.click(p.x, p.y);
   await expect.poll(() => things(page)).toBe(2);

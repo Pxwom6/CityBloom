@@ -276,6 +276,14 @@ describe('what I do is worked out on a piece of the city (net-smooth, part two)'
     expect(t.shown.park?.things.size).toBe(1);
     ok(press(t, { type: 'undo' }));
     expect(t.shown.park).toBeNull();
+    // A ride can be tried in a park that is only on its way.
+    const cups: Command = { type: 'placeRide', kind: 'teacups', u: 24, v: 40, turn: 0 };
+    expect(t.frames.preview(t.sim, cups, ME).ok).toBe(false);
+    t.frames.add(1, gate.cmd, ME);
+    t.frame();
+    expect(t.frames.preview(t.sim, cups, ME)).toMatchObject({ ok: true });
+    t.frames.done(1);
+    t.frame();
     ok(press(t, { type: 'redo' }));
     const place = (what: Partial<Command> & { kind: 'teacups' | 'icecream' | 'coaster' }): Command => {
       for (let v = 12; v < 120; v += 4)
@@ -291,9 +299,9 @@ describe('what I do is worked out on a piece of the city (net-smooth, part two)'
     ok(press(t, { type: 'paintPark', on: true, squares: more.slice(0, 6) }));
     ok(press(t, place({ kind: 'teacups' })));
     ok(press(t, place({ kind: 'icecream' })));
-    const [, cups] = [...t.sim.state.park!.things.values()];
+    const [, first] = [...t.sim.state.park!.things.values()];
     const to = place({ kind: 'teacups' }) as Extract<Command, { type: 'placeRide' }>;
-    ok(press(t, { type: 'moveRide', id: cups!.id, u: to.u, v: to.v, turn: to.turn }));
+    ok(press(t, { type: 'moveRide', id: first!.id, u: to.u, v: to.v, turn: to.turn }));
     ok(press(t, { type: 'undo' }));
     const path = [...Array(16384).keys()].filter(
       (k) => t.sim.preview({ type: 'paintPath', on: true, squares: [k] }, ME).ok,
@@ -310,7 +318,7 @@ describe('what I do is worked out on a piece of the city (net-smooth, part two)'
     expect(t.shown.park).toBeNull();
     // What is only on its way can't be moved or changed yet.
     expect(speaksOfAhead({ type: 'removeRide', id: STAND_IN + 3 })).toBe(true);
-    expect(speaksOfAhead({ type: 'moveRide', id: cups!.id, u: 0, v: 0, turn: 0 })).toBe(false);
+    expect(speaksOfAhead({ type: 'moveRide', id: first!.id, u: 0, v: 0, turn: 0 })).toBe(false);
   });
 
   it('several at once, each on top of the last, and the ones in the way of each other', () => {

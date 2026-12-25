@@ -436,8 +436,14 @@ export function previewAfter(
   return sim.preview(cmd, by);
 }
 
+const PARKS: ReadonlySet<Command['type']> = new Set<Command['type']>([
+  ...(['buildPark', 'paintPark', 'paintPath', 'placeRide', 'moveRide', 'setCoaster', 'removeRide'] as const),
+]);
+
 /** Do two of these meet, or come near enough to matter to each other? */
 export function meet(city: Sim, waiting: readonly Waiting[], cmd: Command): boolean {
+  // (A park only on its way is nowhere yet: whatever goes into it is about that one.)
+  if (PARKS.has(cmd.type) && waiting.some((w) => PARKS.has(w.cmd.type))) return true;
   const theirs = waiting.flatMap((w) =>
     w.cmd.type === 'undo' || w.cmd.type === 'redo' ? [] : where(city, w.cmd),
   );

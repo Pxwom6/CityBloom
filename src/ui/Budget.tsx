@@ -219,7 +219,7 @@ export function BudgetPanel() {
                   valueText={`${v}%`}
                   testid={`funding-${d.id}`}
                   onInput={(pct) => {
-                    void game.dispatch({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
+                    void game.order({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
                   }}
                 />
                 <span class="val">{v}%</span>

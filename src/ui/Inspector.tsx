@@ -1115,7 +1115,7 @@ function CivicInspector({ id }: { id: number }) {
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
           onConfirm={() => {
-            void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
+            void game.order({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
             game.select(null);
           }}
         />
@@ -1452,7 +1452,7 @@ function BuildingInspector({ id }: { id: number }) {
         name={d.name}
         refund={0}
         onConfirm={() => {
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
+          void game.order({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
           game.select(null);
         }}
       />

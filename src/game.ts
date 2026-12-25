@@ -725,6 +725,17 @@ export class Game {
       .finally(() => this.pending.delete(key));
   }
 
+  /**
+   * A command from a panel's button or switch. What the city or the room turns down is said, with the reason: a
+   * switch that sprang back, or a building that stood after "Bulldoze", said nothing.
+   */
+  async order(cmd: Command): Promise<CommandResult> {
+    const r = await this.dispatch(cmd);
+    // (`showAhead` has said it already of a building that was gone from the picture and is back.)
+    if (!r.ok && !this.toasts.some((t) => t.text.endsWith(r.reason))) this.toast(r.reason, 'bad');
+    return r;
+  }
+
   /** Who waits for the city's next frame to be on the page. */
   private onNextFrame: (() => void)[] = [];
 

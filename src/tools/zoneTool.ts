@@ -1,9 +1,10 @@
-import { CELL, ROWS, type ZoneLetter } from '../data/zones';
-import { roadHalfWidth } from '../data/roads';
-import type { Vec2 } from '../sim/geom';
+import { zonedDef } from '../data/buildings';
+import { CELL, ROWS, ZONE_LETTERS, ZONE_NONE, type ZoneCode, type ZoneLetter } from '../data/zones';
+import { dist, type Vec2 } from '../sim/geom';
+import { keyBlock, keyIdx, type Network, type ZoneBlock } from '../sim/world/network';
 import type { Game } from '../game';
 import type { CommandResult } from '../sim/commands';
-import { nextStroke } from './strokes';
+import { STROKE_MOST, nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
 
 const BRUSH_COLOURS: Record<ZoneLetter | 'none', string> = {
@@ -13,19 +14,86 @@ const BRUSH_COLOURS: Record<ZoneLetter | 'none', string> = {
   none: '#ffffff',
 };
 
+/** The radius of the thin brush that paints cell by cell: a cell the line goes through, and none beside it. */
+const THIN = CELL / 2 + 1;
+
+/** The point of a line nearest to `p`. */
+function nearestOn(line: readonly Vec2[], p: Vec2): Vec2 {
+  let best = line[0]!;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]!;
+    const [dx, dz] = [line[i + 1]!.x - a.x, line[i + 1]!.z - a.z];
+    const l2 = dx * dx + dz * dz;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2)) : 0;
+    const q = { x: a.x + t * dx, z: a.z + t * dz };
+    if (dist(q, p) < dist(best, p)) best = q;
+  }
+  return best;
+}
+
 /**
- * Where a brush point's front row is (phase 6 end): lots grow only from the row of cells against the
- * kerb, so a stroke painted a little way off a road (as a finger does, beside the street rather than on
- * it) zoned the rows behind and left paint that never grew. For a point `d` metres from a road's centre
- * line (nearest at `at`) whose brush reaches that road's rows but not its front row, the front row's
- * centre in line with the point; otherwise null.
+ * What a stroke needs painted besides for what it covers to grow (phase 6 end). Lots grow only from the row of cells
+ * against the kerb, so a stroke painted a little way off a road (as a finger does, beside the street rather than on it,
+ * or down the middle of a block) zoned the rows behind and left paint that never grew. For every column of cells the
+ * stroke covers without its front, here are the cells between: as lines for a thin brush (`THIN`).
+ *
+ * A stroke that only just reaches the back of the next street's lots, with a street nearer to it, zones nothing in front
+ * of them, and a column whose front has another zone, or a building, is left as it is. `done`: the columns seen to
+ * already in this stroke.
+ *
+ * A stroke of Dezone leaves the front as it is (lots may be meant to be kept, only shallower), but for a front it makes
+ * too shallow for the smallest lot: a row of homes by itself was paint that never grew.
  */
-export function kerbPoint(p: Vec2, radius: number, at: Vec2, d: number, halfWidth: number): Vec2 | null {
-  const front = halfWidth + CELL / 2;
-  const back = halfWidth + (ROWS - 0.5) * CELL;
-  if (d - radius <= front || d - radius > back || d <= 0) return null;
-  const k = front / d;
-  return { x: at.x + (p.x - at.x) * k, z: at.z + (p.z - at.z) * k };
+export function kerbLines(
+  net: Network,
+  line: readonly Vec2[],
+  radius: number,
+  zone: ZoneLetter | 'none',
+  done: Set<number>,
+): Vec2[][] {
+  const { blocks, segments } = net.st;
+  const code = zone === 'none' ? ZONE_NONE : ZONE_LETTERS[zone];
+  const open = (b: ZoneBlock, i: number) => !!b.valid[i] && !b.bld[i];
+  /** The rows the stroke covers of each column, the nearest to the kerb and how many. */
+  const cols = new Map<number, { front: number; rows: number }>();
+  for (const k of net.cellsNearPath([...line], radius)) {
+    const i = keyIdx(k);
+    if (!open(blocks.get(keyBlock(k))!, i)) continue;
+    const row = i % ROWS;
+    const c = cols.get(k - row);
+    cols.set(k - row, { front: Math.min(row, c?.front ?? ROWS), rows: (c?.rows ?? 0) + 1 });
+  }
+  /** Is no street nearer to the stroke than this column's (give or take a cell)? */
+  const nearest = (b: ZoneBlock, kerb: Vec2) => {
+    const p = nearestOn(line, kerb);
+    const hit = net.nearestSegment(p, radius + ROWS * CELL + 12, (id) => {
+      const s = segments.get(id)!;
+      return !!s.left || !!s.right;
+    });
+    return !hit || net.curve(b.seg).project(p).d <= hit.d + CELL;
+  };
+  const out: Vec2[][] = [];
+  let last = NaN;
+  for (const [k, { front, rows }] of [...cols].sort((a, b) => a[0] - b[0])) {
+    if (!front || done.has(k)) continue;
+    const b = blocks.get(keyBlock(k))!;
+    const at = (row: number) => net.cellCenter(b.id, keyIdx(k) + row);
+    const before = Array.from({ length: front }, (_, row) => keyIdx(k) + row);
+    const now = b.zone[keyIdx(k)] as ZoneCode;
+    const own = code || now;
+    if (before.some((i) => !open(b, i) || (b.zone[i] !== ZONE_NONE && b.zone[i] !== own))) continue;
+    if (!code && (!now || front >= zonedDef(now, 0, 0, 1).d)) continue;
+    if (rows < 2 && !nearest(b, at(0))) continue;
+    done.add(k);
+    if (before.every((i) => b.zone[i] === code)) continue;
+    // Up the column and back, and on to the next one along the kerb.
+    const up = front > 1 ? [at(0), at(front - 1), at(0)] : [at(0)];
+    const on = out[out.length - 1];
+    if (on && k === last + ROWS && on.length + up.length <= STROKE_MOST) on.push(...up);
+    else out.push(up);
+    last = k;
+  }
+  return out;
 }
 
 /**
@@ -40,9 +108,9 @@ export class ZoneTool implements Tool {
   radius = 24;
   private painting = false;
   private last: Vec2 | null = null;
-  /** The last front-row point painted in this stroke, and the road it was in front of. */
-  private lastKerb: { seg: number; p: Vec2 } | null = null;
   private stroke = 0;
+  /** The columns of cells whose front this stroke has painted (`kerbLines`). */
+  private kerbs = new Set<number>();
   /** The stroke whose refusal has been shown (a drag paints every few metres: say it once). */
   private told = 0;
 
@@ -68,41 +136,14 @@ export class ZoneTool implements Tool {
     return was;
   }
 
+  /** Paint along a line, with the cells between it and the kerb (`kerbLines`). */
   private paint(points: Vec2[]): void {
-    const stroke = this.stroke;
-    void this.game
-      .dispatch({
-        type: 'zone',
-        zone: this.zone,
-        area: { kind: 'brush', points, radius: this.radius },
-        stroke,
-      })
-      .then((r) => this.report(r, stroke));
-    if (this.zone !== 'none') this.paintKerb(points[points.length - 1]!, stroke);
-  }
-
-  /** The front row in front of a brush point that doesn't reach it (`kerbPoint`), in the same stroke. */
-  private paintKerb(p: Vec2, stroke: number): void {
-    const w = this.game.world;
-    const hit = w.net.nearestSegment(p, this.radius + ROWS * CELL + 12, (id) => {
-      const s = w.netState.segments.get(id);
-      return !!s && (!!s.left || !!s.right);
-    });
-    const seg = hit ? w.netState.segments.get(hit.seg) : undefined;
-    const q = hit && seg ? kerbPoint(p, this.radius, hit, hit.d, roadHalfWidth(seg.type)) : null;
-    if (!hit || !q) {
-      this.lastKerb = null;
-      return;
-    }
-    // Along the same road, a line between the points; round a corner, the point alone.
-    const points = this.lastKerb?.seg === hit.seg ? [this.lastKerb.p, q] : [q];
-    this.lastKerb = { seg: hit.seg, p: q };
-    void this.game.dispatch({
-      type: 'zone',
-      zone: this.zone,
-      area: { kind: 'brush', points, radius: CELL / 2 + 1 },
-      stroke,
-    });
+    const { zone, stroke } = this;
+    const send = (line: Vec2[], radius: number) =>
+      this.game.dispatch({ type: 'zone', zone, area: { kind: 'brush', points: line, radius }, stroke });
+    void send(points, this.radius).then((r) => this.report(r, stroke));
+    const kerbs = kerbLines(this.game.world.net, points, this.radius, zone, this.kerbs);
+    for (const line of kerbs) void send(line, THIN);
   }
 
   /**
@@ -131,7 +172,7 @@ export class ZoneTool implements Tool {
       return;
     }
     this.painting = true;
-    this.lastKerb = null;
+    this.kerbs.clear();
     this.stroke = nextStroke();
     this.last = { x: p.ground.x, z: p.ground.z };
     this.paint([this.last]);

@@ -6,15 +6,18 @@
 import { describe, expect, it } from 'vitest';
 import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
-import { LESSONS } from '../src/client/lessons';
+import { LESSON, LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
-import type { Game } from '../src/game';
+import { Game } from '../src/game';
+import { newCity, roomCity } from '../src/client/autosave';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
 
 interface Fake {
   settings: { tutorialStep: number; tutorialAway: boolean; tutorialSeen: string[] };
   speed: number;
   net: null;
+  /** The city open is the player's own (not a lesson's town or a visit). */
+  tutorialHere: boolean;
   panel: string | null;
   overlay: { active: string | null };
   camera: unknown[];
@@ -31,6 +34,7 @@ interface Fake {
     highway: { connect: number };
     civics: Map<number, { def: string }>;
     buildings: Map<number, { x: number; z: number; flags: number }>;
+    disasters: { active: object[] };
     /** The roads that can't reach the highway (P1), as `ClientWorld.roadIslands` gives them. */
     roadIslands: () => { list: { segs: number[] }[]; of: Map<number, number> };
   };
@@ -43,6 +47,7 @@ function setup() {
     settings: { tutorialStep: -1, tutorialAway: false, tutorialSeen: [] },
     speed: 1,
     net: null,
+    tutorialHere: true,
     panel: null,
     overlay: { active: null },
     camera: [],
@@ -55,6 +60,7 @@ function setup() {
       highway: { connect: 1 },
       civics: new Map(),
       buildings: new Map(),
+      disasters: { active: [] },
       roadIslands: () => ({
         list: cut.size ? [{ segs: [...cut] }] : [],
         of: new Map([...cut].map((id) => [id, 0])),
@@ -69,6 +75,9 @@ function setup() {
     get speed() {
       return f.speed;
     },
+    get tutorialHere() {
+      return f.tutorialHere;
+    },
     get panel() {
       return f.panel;
     },
@@ -81,7 +90,11 @@ function setup() {
       return f.manualSaves;
     },
     updateSettings: (p: Partial<Fake['settings']>) => Object.assign(f.settings, p),
-    setSpeed: (s: number) => (f.speed = s),
+    // (No menu here: time has the speed it goes at.)
+    get pace() {
+      return f.speed;
+    },
+    setPace: (s: number) => (f.speed = s),
     setCamera: (p: unknown) => f.camera.push(p),
     notify: () => undefined,
     audio: null,
@@ -103,6 +116,34 @@ function setup() {
     civic: (def: string) => f.world.civics.set(f.world.civics.size + 1, { def }),
   };
   return { f, runner, at, build, game: game as unknown as Game };
+}
+
+/** The game itself, as far as time and the menus go, over the stand-in's city; time runs at 2. */
+function real() {
+  const { f, game } = setup();
+  const g = Object.create(Game.prototype) as Game;
+  const own = Object.getOwnPropertyDescriptors(game) as PropertyDescriptorMap;
+  for (const k of ['speed', 'pace', 'setPace', 'notify', 'tutorialHere', 'tutorialSaw']) delete own[k];
+  Object.defineProperties(g, own);
+  Object.assign(g, {
+    mode: 'play',
+    screens: [],
+    speed: 2,
+    speedBeforeMenu: null,
+    listeners: new Set(),
+    city: newCity(),
+    match: { active: false },
+    lessonTown: false,
+    readOnly: false,
+    health: { again: () => undefined },
+    pageAway: { waits: false },
+    client: { setSpeed: () => undefined },
+    tools: { use: () => undefined },
+    select: () => undefined,
+    renderer: { controller: {} },
+  });
+  const runner = (g.tutorial = new TutorialRunner(g));
+  return { f, g, runner };
 }
 
 describe('the first-city tutorial', () => {
@@ -265,6 +306,31 @@ describe('the first-city tutorial', () => {
     expect(f.speed).toBe(2);
   });
 
+  it('a card passed in the menu leaves the city stopped until the menu closes, then gives its time back', () => {
+    // The Save card as it says to do it: open the menu, save there, resume.
+    const { f, g, runner } = real();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'save');
+    runner.check();
+    expect(g.speed).toBe(0);
+    g.openScreen('pause');
+    f.manualSaves = 1;
+    runner.check();
+    expect(runner.card()?.step.id).toBe('grow1000');
+    expect(g.speed, 'under the menu').toBe(0);
+    g.resume();
+    expect(g.speed, 'after Resume').toBe(2);
+    // And a card that holds the game still while it is read does so when it comes up under the menu
+    // ("Continue the tutorial"): the menu's closing doesn't start time over it.
+    runner.leave();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'demand');
+    g.openScreen('pause');
+    runner.resume();
+    g.resume();
+    expect(g.speed, 'the demand card is up').toBe(0);
+    runner.next();
+    expect(g.speed).toBe(2);
+  });
+
   it('flies the camera once per card', () => {
     const { f, runner } = setup();
     runner.start();
@@ -370,6 +436,74 @@ describe('the first-city tutorial', () => {
     expect(f.settings.tutorialSeen).toEqual(['firstFire', 'firstPowerCut', 'firstJam']);
   });
 
+  it('waits at its step while a lesson’s town or a visit is open, whatever stands there', () => {
+    const { f, runner, at, build } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'homes');
+    runner.check();
+    // Another page now: Learn's town has everything, and a fire.
+    f.tutorialHere = false;
+    build.zones();
+    for (const def of ['wind', 'pump', 'septic']) build.civic(def);
+    f.world.stats.population = 60;
+    f.world.buildings.set(1, { x: 5, z: 5, flags: 128 });
+    runner.lesson = { id: 'x', title: '', steps: [{ id: 'last', title: '', text: '' }] } as never;
+    runner.check();
+    expect(at()).toBe('last');
+    // The lesson done and its town played on, and its button pressed twice.
+    Object.assign(f.settings, { lessonsDone: [] });
+    runner.next();
+    runner.next();
+    runner.check();
+    expect(at()).toBeNull();
+    expect(f.settings.tutorialSeen).toEqual([]);
+    f.tutorialHere = true;
+    expect(at()).toBe('homes');
+  });
+
+  it('is at home in a city of the player’s own, not a friend’s, nor where a lesson, a scenario or a match has its own', () => {
+    const { g, f } = real();
+    const here = (city: object) => (Object.assign(Object.create(g), city) as Game).tutorialHere;
+    expect(here({})).toBe(true);
+    expect(here({ lessonTown: true })).toBe(false);
+    expect(here({ readOnly: true })).toBe(false);
+    // A friend's town, joined, is as far on as they have built it (whoever opened their own to friends has it still).
+    expect(here({ city: roomCity('7KQ2MX') })).toBe(false);
+    expect(here({ match: { active: true } })).toBe(false);
+    expect(here({ world: { stats: { ...f.world.stats, scenario: { id: 'market' } } } })).toBe(false);
+  });
+
+  it('while it waits, the tips it would hold back come: a scenario’s or a match’s own among them', () => {
+    const { g, f } = real();
+    f.settings.tutorialStep = 2;
+    const asked: string[] = [];
+    Object.assign(f.settings, { tips: true, seenTips: [] });
+    Object.assign(g, { tip: null, pickTip: () => (asked.push('tip'), null) });
+    const look = () => (g as unknown as { checkGuidance(): void }).checkGuidance();
+    look();
+    expect(asked).toEqual([]);
+    Object.assign(g, { match: { active: true } });
+    look();
+    expect(asked).toEqual(['tip']);
+  });
+
+  it('waits while the player is taking a photo: nothing stops the city or moves the camera unseen', () => {
+    const { f, g } = real();
+    const look = () => (g as unknown as { checkGuidance(): void }).checkGuidance();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'grow150');
+    look();
+    const views = f.camera.length;
+    g.photo = {} as Game['photo'];
+    f.world.buildings.set(1, { x: 50, z: 60, flags: 128 });
+    look();
+    expect([g.speed, f.camera.length]).toEqual([2, views]);
+    // Back in the city, the card comes: a building is burning.
+    g.photo = null;
+    look();
+    expect(g.tutorialCard()?.step.id).toBe('firstFire');
+    expect([g.speed, f.camera.length]).toEqual([0, views + 1]);
+  });
+
   it('explains a fire that comes while the first families are still arriving (phase 6 end)', () => {
     const { f, runner, at } = setup();
     runner.start();
@@ -473,6 +607,20 @@ describe('a lesson and the panels it uses', () => {
     expect([at(), f.panel]).toEqual(['last', 'city']);
     // A panel the player opened of their own accord is left alone.
     expect(game).toBeTruthy();
+  });
+
+  it('an earthquake over between two checks has been tried, as the lesson on disasters asks', () => {
+    const { f, runner, at } = setup();
+    runner.lesson = LESSON.get('disasters')!;
+    runner.lessonStep = runner.lesson.steps.findIndex((s) => s.id === 'disastersStart');
+    runner.check();
+    expect(at()).toBe('disastersStart');
+    f.world.disasters.active = [{ kind: 'earthquake' }];
+    // The news of it, as `Game.notify` passes it on.
+    runner.noteSeen();
+    f.world.disasters.active = [];
+    runner.check();
+    expect(at()).toBe('disastersRespond');
   });
 
   it('the first card says what land the city is on, and the desert is told where its water is', () => {

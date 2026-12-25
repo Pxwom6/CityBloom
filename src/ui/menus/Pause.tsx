@@ -83,7 +83,7 @@ export function PauseMenu() {
               <span>{running ? 'Back to the city' : 'Resume'}</span>
             </button>
             {/* The tutorial left for now (M42) carries on from the step it was on. */}
-            {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
+            {game.tutorialHere && game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
               <button
                 class="mbtn"
                 data-testid="pause-tutorial"

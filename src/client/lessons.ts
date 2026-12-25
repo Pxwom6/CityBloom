@@ -18,7 +18,6 @@ export interface LessonBase {
   loans: number;
   districts: number;
   busLines: number;
-  disasters: number;
   civics: Record<string, number>;
 }
 
@@ -51,7 +50,6 @@ export function lessonBase(g: Game): LessonBase {
     loans: g.world.stats.loans,
     districts: g.world.districts.size,
     busLines: g.world.lines.filter((l) => l.mode === 'bus').length,
-    disasters: g.world.disasters.active.length,
     civics,
   };
 }
@@ -308,7 +306,7 @@ export const LESSONS: Lesson[] = [
         title: 'Try one',
         text: 'Open the Disasters tool and set off a meteor or a quake on the edge of town. It’s only practice.',
         target: 'tool-disasters',
-        done: (g) => g.world.disasters.active.length > base(g).disasters,
+        done: (g) => saw(g, 'disaster'),
       },
       {
         id: 'disastersRespond',
@@ -506,8 +504,10 @@ export const LESSONS: Lesson[] = [
         touch:
           'Or start a region from the Region panel: up to four cities side by side, trading power and water ' +
           'and sharing commuters.',
+        // (The menu this lesson had opened may still be up: behind it, the lesson seemed to end at the roles.)
+        screen: 'pause',
       },
-      finish('playing with friends'),
+      { ...finish('playing with friends'), screen: 'pause' },
     ],
   },
   {

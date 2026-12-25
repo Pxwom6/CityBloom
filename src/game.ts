@@ -1933,7 +1933,7 @@ export class Game {
         loadProfile(),
         this.world.stats.cityName,
         () => this.saveHead(),
-        this.speedBeforeMenu ?? this.speed,
+        this.pace,
       );
       this.attachNet(mp);
       await mp.session.start();
@@ -3224,6 +3224,20 @@ export class Game {
     this.drawNow();
   }
 
+  /** The speed the city's time has: with a menu up, the one it goes back to as the menus close. */
+  get pace(): Speed {
+    return this.speedBeforeMenu ?? this.speed;
+  }
+
+  /**
+   * Set time's speed without starting it behind an open menu: there it is what closing the menus gives back.
+   * (Saved from the menu, as the tutorial's card says to, the city ran on under "Paused", and Resume stopped it.)
+   */
+  setPace(speed: Speed): void {
+    if (this.speedBeforeMenu === null) this.setSpeed(speed);
+    else this.speedBeforeMenu = speed;
+  }
+
   private resumeFromMenu(): void {
     this.renderer.controller.inputEnabled = true;
     if (this.speedBeforeMenu !== null) this.setSpeed(this.speedBeforeMenu);
@@ -3750,6 +3764,15 @@ export class Game {
     this.updateSettings({ roomIntro: true });
   }
 
+  /**
+   * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
+   * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
+   */
+  get tutorialHere(): boolean {
+    if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
+    return !this.match.active && !this.world.stats.scenario;
+  }
+
   startTutorial(): void {
     // Started from Settings with a panel left open behind the menu, its first card didn't show: a panel
     // hides the cards that aren't about it.
@@ -3791,10 +3814,12 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play' || !this.tutorial) return;
+    // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
+    if (this.mode !== 'play' || !this.tutorial || this.photo) return;
     this.tutorial.check();
-    // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
+    // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
+    const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
+    if (!this.settings.tips || taught || this.tutorial.card()) return;
     const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;

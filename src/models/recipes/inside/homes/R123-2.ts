@@ -864,23 +864,31 @@ export const wellies = piece({
       {
         name: 'fish in a wellington',
         kind: 'once',
-        secs: 1.2,
+        secs: 2.4,
         sound: 'splash',
-        says: ['Flop! It was a very high tide.', 'That’s the good pair. That’s also the aquarium.'],
+        then: [['splash', 1.2]],
+        says: [
+          'Flop! Wrong boot. Flop!',
+          'It was a very high tide.',
+          'That’s the good pair. That’s also the aquarium.',
+        ],
       },
       () =>
-        m.move({ k: 'bob', way: [0, 0.42, 0], every: 1.2 }, () =>
-          m.at({ at: [-0.41, 0.4, 0.02], lean: 80 }, () => {
-            m.part(
-              'marigold',
-              (t) => {
-                pipe(t, [v(0, 0, -0.1), v(0, 0, 0), v(0, 0, 0.09)], [0.02, 0.05, 0.015], 7);
-                for (const s of [-1, 1])
-                  sheet(t, [v(0, 0, 0.08), v(0, s * 0.06, 0.16), v(0, s * 0.02, 0.14)]);
-              },
-              shiny,
-            );
-          }),
+        // Over to the smallest boot, which she doesn't fit; and home.
+        m.move({ k: 'bob', way: [0.95, 0, 0], every: 2.4 }, () =>
+          m.move({ k: 'bob', way: [0, 0.85, 0], every: 1.2 }, () =>
+            m.at({ at: [-0.41, 0.42, 0.02], lean: 80, scale: 2.4 }, () => {
+              m.part(
+                'marigold',
+                (t) => {
+                  pipe(t, [v(0, 0, -0.1), v(0, 0, 0), v(0, 0, 0.09)], [0.02, 0.05, 0.015], 7);
+                  for (const s of [-1, 1])
+                    sheet(t, [v(0, 0, 0.08), v(0, s * 0.06, 0.16), v(0, s * 0.02, 0.14)]);
+                },
+                shiny,
+              );
+            }),
+          ),
         ),
     );
   },

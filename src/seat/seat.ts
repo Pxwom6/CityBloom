@@ -306,7 +306,7 @@ export class ParkSeat {
     if (this.phase !== 'out') {
       this.board();
       const now = together.now();
-      if (together.frame(now, this.phase === 'sit')) {
+      if (together.frame(now, this.phase === 'sit', performance.now())) {
         this.phase = 'on';
         this.rounds++;
         this.t = this.sitters.length ? Math.max(0, now - together.at) / 1000 : 0;
@@ -332,7 +332,7 @@ export class ParkSeat {
     // Over to whoever has just sat down beside them, and back.
     if (this.glance > 0 && !h.held && this.phase !== 'on') {
       this.glance -= dt;
-      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -0.6 : 0.6) : 0;
+      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -0.42 : 0.42) : 0;
       h.yaw += (to - h.yaw) * (1 - Math.exp(-dt * 5));
     } else if (!h.held && (h.let += dt) > 0.9) {
       const k = Math.exp(-dt / 0.35);

@@ -19,6 +19,7 @@ import {
   trainOf,
   WAITS,
   type Aboard,
+  type Rider,
 } from '../../src/seat/together';
 
 /** Friends in one train (src/seat/together.ts): several pages on the real desk, each on a line and a clock of its own. */
@@ -264,6 +265,49 @@ describe('riding together', () => {
     expect([sam.state, kit.state]).toEqual([GONE, GONE]);
     expect(Math.abs(sam.at - kit.at)).toBeLessThan(1);
     expect(new Set([sam.seat, kit.seat]).size).toBe(2);
+  });
+
+  it('somebody joins the city while the train stands there: it goes when it would have, and he can still get on', () => {
+    // Alone, a page goes by its own clock; with a friend in the city by the room's, which here is minutes away from it.
+    let own = 5000;
+    let line: Aboard | null = null;
+    const heard: Rider[] = [];
+    const said: RideSpot[] = [];
+    const t = new Together(5, ROUND, () => line);
+    const step = (ms: number) => {
+      for (let k = 0; k < ms; k += 16) {
+        own += 16;
+        t.frame(line ? own + 1.7e12 : own, true, own);
+      }
+    };
+    step(1000);
+    const left = t.leavesIn(own);
+    line = {
+      ...{ you: 1, others: 1, sure: true, riders: () => heard, now: () => own + 1.7e12 },
+      tell: (k) => void said.push(k),
+    };
+    step(160);
+    expect(t.state).toBe(WAITS);
+    expect(t.leavesIn(own + 1.7e12)).toBeCloseTo(left - 160, -2);
+    expect(said.at(-1)![2]).toBeGreaterThan(1.7e12);
+    heard.push({ id: 2, seat: 1, at: own + 1.7e12 + 4000, state: WAITS, hands: false });
+    step(3000);
+    expect([t.state, ids(t)]).toEqual([WAITS, [2]]);
+    step(1500);
+    expect(t.state).toBe(GONE);
+    // And in the middle of a round: it left as long ago as it did.
+    const alone = new Together(5, ROUND, () => line);
+    line = null;
+    heard.length = 0;
+    for (let k = 0; k < 9000; k += 16) alone.frame((own += 16), true, own);
+    const since = own - alone.at;
+    line = {
+      ...{ you: 1, others: 1, sure: true, riders: () => heard },
+      now: () => own + 1.7e12,
+      tell: () => {},
+    };
+    alone.frame((own += 16) + 1.7e12, true, own);
+    expect(own + 1.7e12 - alone.at).toBeCloseTo(since + 16, -1);
   });
 
   it('never a stuck train: one who looks at his photo, gets off, or loses the line holds nobody up', () => {

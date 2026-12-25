@@ -181,8 +181,26 @@ export class Together {
     return o.state === GONE && now < o.at + this.round + TIMES.back;
   }
 
-  /** A moment of it. True: this moment the train sets out (`ready`: they sit). */
-  frame(now: number, ready = true): boolean {
+  /** The two clocks at the last moment: the friends', and this page's own. */
+  private last: { now: number; own: number } | null = null;
+
+  /**
+   * The friends' clock was put right by more than a moment, or there is one only now (somebody came into the city): what
+   * this player waits for, or how long they have been out, is as long as it was.
+   */
+  private rebase(now: number, own: number): void {
+    const { last } = this;
+    this.last = { now, own };
+    const by = last ? now - last.now - (own - last.own) : 0;
+    if (Math.abs(by) < 400 || this.here_.size) return;
+    this.at += by;
+    this.floor += by;
+    if (this.began !== null) this.began += by;
+  }
+
+  /** A moment of it, `own` by this page's own clock. True: this moment the train sets out (`ready`: they sit). */
+  frame(now: number, ready = true, own = now): boolean {
+    this.rebase(now, own);
     const l = this.aboard;
     this.began ??= now;
     if (this.at === Infinity) {

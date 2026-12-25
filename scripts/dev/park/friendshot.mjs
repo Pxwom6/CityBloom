@@ -168,8 +168,14 @@ try {
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'on', 'the train to go');
   const { seconds } = await seat(ada);
   await Promise.all(riders.map((p) => press(p, 'seat-hands')));
+  for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
+    await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
+    await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore
+  }
   if (map) {
     for (const [i, yaw] of [0.6, 2.4, 4.2].entries()) await beside(yaw, `train-${i}`);
+    await map.getByTestId('mates-ride-no').click();
+    await beside(1.5, 'train-3');
     // Down in the street, beside the station: the card there, and the train as it comes by.
     const st = (await park(map)).stations[0];
     await map.evaluate(({ x, z }) => void window.__game.street.goDown({ x, z }), st);
@@ -177,10 +183,6 @@ try {
     await map.evaluate(({ x, z, heading }) => window.__game.street.put(x, z, heading), st);
     await map.waitForTimeout(900);
     await shot(map, 'street');
-  }
-  for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
-    await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
-    await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore
   }
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'home', 'the ride to end');
   await ada.waitForTimeout(900);

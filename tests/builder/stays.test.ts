@@ -250,3 +250,22 @@ describe('a deck on two blocks', () => {
     expect(s.kept.pieces[1]!.at[1]).toBe(0);
   });
 });
+
+describe('a door dragged up its wall', () => {
+  it('stops under the wall’s top', () => {
+    for (const t of ['door', 'shopfront']) {
+      const s = new BuilderSession(blankPlot(16, 16));
+      for (const own of ['block', t]) s.tap(own, FRONT);
+      const { i } = s;
+      const [wall, door] = [boxOf(s.kept.pieces[1]!), boxOf(s.kept.pieces[i]!)];
+      const mid = (door.x0 + door.x1) / 2;
+      s.lift(i);
+      for (const y of [1, 2, 2.6, 3, wall.y1 - 0.1]) {
+        s.carry({ from: [mid, y, -30], dir: [0, 0, 1] }, FRONT, 0.1);
+        const at = s.recipe.pieces[i]!;
+        expect(boxOf(at).y1, `${t} at ${y}`).toBeLessThanOrEqual(wall.y1 + 0.05);
+      }
+      s.drop();
+    }
+  });
+});

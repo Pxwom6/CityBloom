@@ -205,7 +205,9 @@ export function placeOnWall(
   let h: number;
   if (fit === 'foot' || fit === 'front' || fit === 'step') {
     const steps = fit === 'step' && w.y0 < 0.3 && u.p !== 'bay' ? 0 : ground;
-    h = foot < ground + 1.1 ? steps : pulled(foot, floors.slice(1), pull * 2);
+    // (Upstairs it goes no higher than its wall.)
+    const top = Math.max(steps, w.y1 - box.y1);
+    h = foot < ground + 1.1 ? steps : Math.min(top, pulled(foot, floors.slice(1), pull * 2));
   } else if (fit === 'span') h = w.y1 - Math.max(0.02, box.y1 + (u.p === 'icing' ? 0 : 0.1));
   else if (fit === 'sheet' || fit === 'pier') h = w.y0;
   else {

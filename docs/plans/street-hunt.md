@@ -23,10 +23,12 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | Rain and snow were heard in the street and never seen: the city's drops are dozens of metres apart down there | `weather.ts`, `renderer.ts` | medium |
 | Whoever had a job on when a friend's race began raced behind the job's bar and by its arrows; the job makes way now | `mates.ts`, `jobs.ts`, `parts.ts` | medium |
 | After dark the headlamps of a car standing between the camera and you hung in the air as two white balls: the car fades there, its lamps did not | `vehicleLights.ts`, `street.ts` | small |
+| "Lift me out" was there for half a second before a wedged bus leapt by itself: nobody could tap it (now a second and a half) | `garagePart.ts` | small |
 | A friend clears the house you are hosing: its flames stayed in the air and had to be put out one by one | `fire.ts` | small |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
-Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
+Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
+house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
 that Jobs isn't covered by the friends' button and that a race ends a job.
 
@@ -39,8 +41,9 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 
 ## Played, and found sound
 
-- Every job to its end: taxi, deliveries, fire, robber, in Ashton, Town20k and v34-coast (one to three rounds each, not ten yet); hopping out in the middle
-  and calling another car; the road cleared from under the wheels.
+- Every job to its end: taxi, deliveries, fire, robber, forty in a row on the joined branch (two rounds each in v34-coast, v21-highlands,
+  v21-lakes, Ashton and Town20k), all finished, after some forty before it; hopping out in the middle and calling another car; the road or the
+  house cleared in the middle of it.
 - Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass), or
   set alight; a night and a snowfall while inside.
 - Through a door in the middle of a job: it waits. Up to the city: the job is dropped without a word, by design.

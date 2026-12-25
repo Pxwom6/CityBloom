@@ -36,6 +36,8 @@ export function drives(town: StreetTown, b: ToyCar, seed: number, minutes: numbe
   const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
   place.look(p.x, p.z);
   b.put(place, p.x, p.z, p.y + 3, p.heading);
+  const start = laneFor(world, flow.shape, place, b);
+  if (start) b.put(place, start.x, start.z, start.y + 1, start.heading);
   const stops: Halt[] = [];
   const lifts: Halt[] = [];
   let [metres, turns] = [0, 0];
@@ -70,7 +72,7 @@ export function drives(town: StreetTown, b: ToyCar, seed: number, minutes: numbe
     if (process.env.TRACE) {
       const [tx, tz, r, from = 0, till = 1e9] = process.env.TRACE.split(',').map(Number) as number[];
       if (k % 10 === 0 && k / rate >= from! && k / rate < till! && Math.hypot(b.x - tx!, b.z - tz!) < r!)
-        console.log((k / rate).toFixed(1), b.x.toFixed(1), b.z.toFixed(1), 'h', b.heading.toFixed(2), 'v', b.v.toFixed(1), 'w', b.wheel.toFixed(2), 'g', b.guide ? `${b.guide.heading.toFixed(2)} ${b.guide.top.toFixed(1)} end ${b.guide.ends.toFixed(0)}` : '-', 'by', b.beside, 'q', b.queued.toFixed(1), 'held', b.held.toFixed(1), b.strayed ? 'strayed' : '', 'near', by().map((m) => `${m.x.toFixed(0)},${m.z.toFixed(0)}`).join(' '));
+        console.log((k / rate).toFixed(1), b.x.toFixed(1), b.z.toFixed(1), 'h', b.heading.toFixed(2), 'v', b.v.toFixed(1), 'w', b.wheel.toFixed(2), 'g', b.guide ? `${b.guide.heading.toFixed(2)} ${b.guide.top.toFixed(1)} end ${b.guide.ends.toFixed(0)}` : '-', 'by', b.beside, 'q', b.queued.toFixed(1), 'held', b.held.toFixed(1), b.strayed ? 'strayed' : '', 'near', by().map((m) => `${m.kind}${m.x.toFixed(0)},${m.z.toFixed(0)}h${m.heading.toFixed(1)}v${(m.v * 8).toFixed(1)}`).join(' '));
     }
     metres += Math.hypot(b.x - was.x, b.z - was.z);
     if (b.queued > 0 || by().length) spot.waits++;

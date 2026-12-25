@@ -610,10 +610,50 @@ test('a machine that can’t keep up is late on its own: the city goes on, and w
   await expect.poll(async () => (await show(sam, 400, cz - 50)).road, { timeout: 30_000 }).toBe(true);
   expect((await net(sam))!.tick).toBeLessThan(built);
 
-  // Able again, and the city paused: level, and the same city to the bit.
-  await quick();
+  // Down in the street the two are together all the same, where each of them is and not where the city was.
   await ada.keyboard.press('Escape');
   await ada.getByTestId('tool-select').click();
+  const street = (p: Page) =>
+    p.evaluate(() => ({
+      me: window.__game!.street.now(),
+      mate: window.__game!.street.mates()?.friends[0]?.at ?? null,
+    }));
+  for (const [p, x] of [
+    [ada, 200],
+    [sam, 206],
+  ] as const) {
+    await p.evaluate(([x, z]) => window.__game!.street.goDown({ x: x!, z: z! }), [x, cz + 9]);
+    const go = p.getByTestId('street-card-go');
+    await expect
+      .poll(
+        async () => {
+          if (await go.isVisible()) await go.click();
+          return (await street(p)).me?.phase;
+        },
+        { timeout: 60_000 },
+      )
+      .toBe('on');
+  }
+  const off = async (p: Page, them: Page) => {
+    const [{ mate }, { me }] = [await street(p), await street(them)];
+    return mate && me ? Math.hypot(mate.x - me.x, mate.z - me.z) : Infinity;
+  };
+  const set = (await street(ada)).me!;
+  await ada.keyboard.down('KeyW');
+  await expect
+    .poll(async () => Math.hypot((await street(ada)).me!.x - set.x, (await street(ada)).me!.z - set.z))
+    .toBeGreaterThan(4);
+  await ada.keyboard.up('KeyW');
+  await expect.poll(() => off(sam, ada)).toBeLessThan(0.3);
+  await expect.poll(() => off(ada, sam)).toBeLessThan(0.3);
+  expect((await net(sam))!.allowed - (await net(sam))!.tick).toBeGreaterThan(48);
+  for (const p of [ada, sam]) {
+    await p.getByTestId('street-up').click();
+    await expect.poll(async () => (await street(p)).me).toBeNull();
+  }
+
+  // Able again, and the city paused: level, and the same city to the bit.
+  await quick();
   await ada.getByTestId('speed-0').click();
   await same(ada, sam);
   expect((await show(sam, 400, cz - 50)).road).toBe(true);

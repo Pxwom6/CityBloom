@@ -90,6 +90,8 @@ export const SILLY = {
     /** Months its footprints last, and it floats on the water (or its egg stands in the park). */
     printMonths: 5,
     floatMonths: 4,
+    /** Two of them never float (nor two eggs stand) nearer to each other than this. */
+    apart: 60,
   },
 
   /** Bread: a plaza of stalls put up for a duck. */

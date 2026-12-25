@@ -376,6 +376,28 @@ describe('where the duck swims', () => {
     expect(nearestWater(sim, at, SILLY.duck.water)).toEqual(at);
   });
 
+  it('one set loose while the last is still afloat is that one again: never two in one spot', () => {
+    const sim = copy(ashore);
+    for (let visit = 0; visit < 3; visit++) {
+      loose(sim, 'duck');
+      play(sim, (act) => {
+        const v = sim.state.disasters.find((d) => d.visit)!.visit!;
+        // (Coming up, and settling down again, it is the only one there.)
+        if (act !== 'rise' && act !== 'settle') return;
+        for (const m of marks(sim, 'duck'))
+          expect(Math.hypot(m.x - v.way[0]!, m.z - v.way[1]!)).toBeGreaterThan(SILLY.duck.apart);
+      });
+      expect(marks(sim, 'duck')).toHaveLength(1);
+    }
+    const dry = copy(inland);
+    const wd = dry.waterDist().fill(9_999);
+    dry.waterDist = () => wd;
+    for (let visit = 0; visit < 2; visit++) {
+      loose(dry, 'duck');
+      play(dry);
+      expect(marks(dry, 'egg')).toHaveLength(1);
+    }
+  });
 });
 
 describe('saved, undone, forbidden', () => {

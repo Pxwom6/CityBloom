@@ -750,6 +750,7 @@ function duckArrives(sim: Sim, c: Vec2): Visit {
   const t = sim.state.tick;
   const wet = nearestWater(sim, c, 30);
   const at = wet ?? landing(sim, c);
+  if (wet) onlyOne(sim, 'duck', at);
   return {
     act: wet ? 'rise' : 'fall',
     from: t,
@@ -785,6 +786,7 @@ function walkOn(sim: Sim, d: Disaster, at: Vec2): void {
     if (!water || v.chute) {
       // Nowhere to swim: a gust takes its parachute. It leaves something to remember it by.
       const [x, z] = v.way.length > 2 ? [v.way[2]!, v.way[3]!] : [at.x, at.z];
+      onlyOne(sim, 'egg', { x, z });
       mark(sim, { k: 'egg', x, z, a: 0, r: 4 }, SILLY.duck.floatMonths);
       return act(sim, v, 'up', SILLY.duck.up, [at.x, at.z]);
     }
@@ -827,13 +829,15 @@ function duckNext(sim: Sim, d: Disaster, v: Visit): void {
   if (v.act === 'rise') return walkOn(sim, d, at);
   if (v.act === 'walk') {
     const home = !v.bread && (v.meals ?? 0) > 0;
-    if (home)
+    if (home) {
+      onlyOne(sim, 'duck', at);
       return act(sim, v, 'settle', settle, [
         at.x,
         at.z,
         at.x + DMath.cos(at.a) * 9,
         at.z + DMath.sin(at.a) * 9,
       ]);
+    }
     const bread = v.bread ? nearestOf(s.silly?.bread ?? [], at) : null;
     const to = bread ??
       nearestOf(parksNear(sim, at, 200), at) ?? { x: at.x + DMath.cos(at.a), z: at.z + DMath.sin(at.a) };
@@ -905,6 +909,18 @@ function mark(sim: Sim, m: Omit<SillyMark, 'from' | 'until'>, months: number): v
     const k = marks.findIndex((o) => o.k === 'foot' || o.k === 'puddle');
     marks.splice(Math.max(0, k), 1);
   }
+  sim.disastersChanged();
+}
+
+/**
+ * One duck to a spot, and one egg: the last one still afloat where this one comes up or settles is this one (a duck
+ * always swims at the water nearest the park, and two there were drawn as one with two heads).
+ */
+function onlyOne(sim: Sim, k: 'duck' | 'egg', at: Vec2): void {
+  const silly = sim.state.silly!;
+  const kept = silly.marks.filter((m) => m.k !== k || DMath.hypot(m.x - at.x, m.z - at.z) > SILLY.duck.apart);
+  if (kept.length === silly.marks.length) return;
+  silly.marks = kept;
   sim.disastersChanged();
 }
 

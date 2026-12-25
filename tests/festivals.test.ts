@@ -8,10 +8,11 @@ import {
   festivalMood,
   festivalNow,
   festivalVisitors,
+  festivalsHour,
   nextOpening,
   type FestivalsReport,
 } from '../src/sim/systems/festivals';
-import { TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
+import { HOURLY_AT, TICKS_PER_HOUR, TICKS_PER_MONTH, TICKS_PER_YEAR, dateOf } from '../src/sim/time';
 import { lifeNotice } from '../src/client/lifeNotices';
 import { FESTIVAL_DAY } from '../src/data/festivals';
 import { Sim as SimClass, type SimEvent } from '../src/sim/sim';
@@ -295,6 +296,35 @@ describe('a year of festivals', () => {
     late.state.tick = opens + 6 * TICKS_PER_HOUR;
     const report = late.query({ type: 'festivals' }) as FestivalsReport;
     expect(report.calendar.find((c) => c.id === 'blossom')!.next).toBe(opens + TICKS_PER_YEAR);
+  });
+
+  it('says it is minutes away only while it would be, for every festival', () => {
+    const { sim } = town();
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.state.options.sandbox = true;
+    const year = sim.tick + TICKS_PER_YEAR;
+    for (const def of FESTIVALS) {
+      const opens = nextOpening(def, year);
+      const seen = new Set<string>();
+      // (Chosen on the day itself, from its hour to its last: it is on by the hour's next turn, or never.)
+      for (let past = 7; past < def.hours * TICKS_PER_HOUR; past += 13) {
+        delete sim.state.festivals;
+        sim.state.tick = opens + past;
+        const { next } = (sim.query({ type: 'festivals' }) as FestivalsReport).calendar.find(
+          (c) => c.id === def.id,
+        )!;
+        sim.dispatch({ type: 'setFestival', festival: def.id, size: 'small' });
+        for (let k = 0; k < TICKS_PER_HOUR; k++) {
+          sim.state.tick++;
+          if (sim.state.tick % TICKS_PER_HOUR === HOURLY_AT.economy) festivalsHour(sim);
+        }
+        const held = festivalNow(sim)?.id === def.id;
+        expect(next, `${def.id}, ${past} minutes on`).toBe(held ? opens : opens + TICKS_PER_YEAR);
+        seen.add(waitWords(opens + past, next));
+      }
+      expect([...seen]).toEqual(['any minute now', 'in 12 months']);
+    }
   });
 
   it('goes on with a giant duck in town, and not in a flood', () => {

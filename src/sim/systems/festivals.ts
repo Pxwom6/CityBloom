@@ -15,6 +15,7 @@ import { DMath, formatInt } from '../dmath';
 import { Rng, type RngState } from '../rng';
 import type { Sim } from '../sim';
 import {
+  HOURLY_AT,
   MONTHS_PER_YEAR,
   START_MONTH,
   START_TICK_OFFSET,
@@ -202,10 +203,12 @@ export function nextOpening(def: FestivalDef, tick: number): number {
 
 /**
  * When it is held next, as the page tells it: today's opening too while one chosen now would still begin late (it
- * said "in 12 months", and an hour later the festival was on and paid for).
+ * said "in 12 months", and an hour later the festival was on and paid for). Asked of the next turn of
+ * `festivalsHour`, by which time it may be too late to begin.
  */
 function heldNext(def: FestivalDef, f: Festivals | undefined, tick: number): number {
-  return due(def, f ?? { last: {} }, tick) ? opensToday(def, tick) : nextOpening(def, tick);
+  const wait = (HOURLY_AT.economy + TICKS_PER_HOUR - 1 - (tick % TICKS_PER_HOUR)) % TICKS_PER_HOUR;
+  return due(def, f ?? { last: {} }, tick + 1 + wait) ? opensToday(def, tick) : nextOpening(def, tick);
 }
 
 /** The tick it opens at on the day it is, if this is its month (a month is a day). */

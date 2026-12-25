@@ -3698,8 +3698,9 @@ All of it, with the reasons, is in `docs/plans/dress-up.md`. The ones that bind 
   design is dressed without anybody doing anything.
 - *Homes, shops, offices and works only*, as with paints, and never an empty, burning, burnt or unfinished one.
 - *The lights are steady*: no clock for each bulb, and nothing that flashes.
-- *What is up must show from 230 m by day and by night*, or a player presses a card and thinks nothing happened: strings
-  go along the ridges too, and a far-off building has dashes, not dots.
+- *What is up must show from 200 to 600 m by day and by night*, or a player presses a card and thinks nothing happened:
+  strings go along the ridges too, and from afar they are strips that never get thinner than a pixel or two
+  (`src/render/dress/afar.ts`), with a halo after dark and a ribbon of the set's colour by day.
 
 ## Paints (colours for a city or a district)
 

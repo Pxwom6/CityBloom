@@ -286,6 +286,15 @@ export class Mates {
     this.g.notify();
   }
 
+  /** Where a train with friends in it is just now (tests and pictures). */
+  get trainAt(): { x: number; y: number; z: number } | null {
+    for (const id of this.friends.keys()) {
+      const at = this.riders.spot(id);
+      if (at) return { x: at.x, y: at.y, z: at.z };
+    }
+    return null;
+  }
+
   /** The trains with friends in them, but for the one this player is in. */
   private trains(dt: number): void {
     const { g, sits } = this;

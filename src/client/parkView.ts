@@ -55,8 +55,9 @@ export interface ParkView {
   } | null;
   /** A friend there is a train to catch with. */
   ride: { id: number; coaster: number } | null;
-  /** Coasters whose trains friends are in, as this page draws them. */
+  /** Coasters whose trains friends are in, as this page draws them; and where such a train's first car is. */
   riding: number[];
+  train: { x: number; y: number; z: number } | null;
   /** What the park's own trains go by (s). */
   clock: number | null;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
@@ -90,6 +91,7 @@ export async function parkView(game: Game): Promise<ParkView> {
     seat: seatView(game),
     ride: rideView(game),
     riding: [...game.renderer.life.park.busy],
+    train: game.mates.here?.trainAt ?? null,
     clock: game.renderer.life.park.clock?.() ?? null,
     mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
   };

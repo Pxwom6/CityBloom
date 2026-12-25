@@ -13,6 +13,9 @@ export const ASIDE = 0.37;
 export const rowOf = (seat: number): number => seat >> 1;
 export const acrossOf = (seat: number, shared: boolean): number => (shared ? (seat % 2 ? ASIDE : -ASIDE) : 0);
 
+/** The track's lamps on them after dark (a dashboard's light is 1). */
+const GLOW = 2.2;
+
 const AT = new Matrix4();
 const PLACE = new Matrix4();
 
@@ -31,7 +34,7 @@ export function sitIn(
   const arm = 1 + 2 * up;
   p.joint('armL', arm + sway, 0.34 * up);
   p.joint('armR', to.wave ? 2.7 : arm - sway, to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -0.34 * up);
-  p.glow(byLamps.value * 0.8);
+  p.glow(byLamps.value * GLOW);
   p.moved({ speed: 3, air: false, sit: true, time: time || 1 });
   carMatrix(track, along(track, s + LEAD - to.row * TRAIN.gap), AT);
   // (A person faces +x, a car −z; their hips on its seat.)
@@ -103,7 +106,7 @@ export class Crew {
       m.wave = Math.max(0, m.wave - dt);
       const beside = eyes && rowOf(mine) === row;
       const across = m.across * (beside ? 0.85 : 1);
-      sitIn(m.p, track, s, { row, across, up: m.up, time, wave: m.wave, ahead: beside ? 0.42 : 0 });
+      sitIn(m.p, track, s, { row, across, up: m.up, time, wave: m.wave, ahead: beside ? 0.33 : 0 });
     }
     for (const [id, m] of this.people)
       if (!seen.has(id)) {

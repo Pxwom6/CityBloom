@@ -45,7 +45,7 @@ const BOTH = { ahead: 3.6, up: 2.5, side: 1.6, fov: 36 };
 /** From behind others: over the front of the train, with them in it too. */
 const BEHIND = { ahead: 5.5, up: 3.1, side: 2.2, fov: 36 };
 /** With somebody beside them they sit back a little and see a little wider, towards them (m, degrees, radians). */
-const BESIDE = { back: 0.12, wider: 8, to: 0.05 };
+const BESIDE = { back: 0.12, wider: 8, to: 0.03 };
 
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;

@@ -146,6 +146,13 @@ try {
     await map.evaluate((m) => window.__game.setCamera({ x: m.x, z: m.z, distance: 210, yaw: m.yaw, tilt: 0.35 }), mid); // prettier-ignore
   }
   const others = riders.slice(1);
+  // Close by the friends' train, as somebody looks at it from the map: a little behind it by the time it is drawn.
+  const beside = async (yaw, name) => {
+    const { train: a } = await park(map);
+    if (!a) return console.log(name, 'no train to see');
+    await map.evaluate(({ x, z, yaw }) => window.__game.setCamera({ x, z, distance: 30, yaw, tilt: 0.5 }), { ...a, yaw }); // prettier-ignore
+    await shot(map, name);
+  };
   await ada.evaluate((id) => window.__game.pickPark(id), id);
   await press(ada, 'park-ride');
   await others[0].getByTestId('mates-ride-go').waitFor({ timeout: 30_000 });
@@ -162,6 +169,7 @@ try {
   const { seconds } = await seat(ada);
   await Promise.all(riders.map((p) => press(p, 'seat-hands')));
   if (map) {
+    for (const [i, yaw] of [0.6, 2.4, 4.2].entries()) await beside(yaw, `train-${i}`);
     // Down in the street, beside the station: the card there, and the train as it comes by.
     const st = (await park(map)).stations[0];
     await map.evaluate(({ x, z }) => void window.__game.street.goDown({ x, z }), st);

@@ -432,6 +432,8 @@ function Panel({ mates: m }: P) {
 function RideCard({ mates: m }: P) {
   const { ride } = m;
   if (!ride || !m.g.canGoDown) return null;
+  // (By the station the button there says the same.)
+  if (m.g.street?.offer?.label === `Ride with ${ride.name}`) return null;
   return (
     <div class="mates-card panel" data-testid="mates-ride" role="status">
       <h3>

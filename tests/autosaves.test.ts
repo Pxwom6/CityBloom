@@ -320,7 +320,15 @@ describe('a save made by hand', () => {
     await a.g.watchBattle('raid-1');
     expect((await list()).sort()).toEqual(['Autosave | Warton | 1522', 'Before the war | Warton | 1519']);
     // And Back to my city opens the city as it was left.
-    expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
+    const back = `auto-${a.g.city.id}`;
+    expect(goTo).toHaveBeenCalledWith(`/?battle=raid-1&back=${back}`);
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith('/?load=auto');
+    // Also when another tab's city has been saved meanwhile, and this one's autosave stands aside for it.
+    await (await page('Ashford', { pop: 3000 })).away();
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith(`/?load=${back}`);
+    expect((await saves.readSlot(back))?.meta.cityName).toBe('Warton');
   });
 
   it('never goes where the weekly challenge saves itself, for the next one to write over', async () => {

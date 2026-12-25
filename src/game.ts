@@ -35,6 +35,7 @@ import { outOfRoom } from './client/idb';
 import {
   exportSave,
   newSlotId,
+  openSave,
   writeAutosave,
   writeChallenge,
   writeSlot,
@@ -131,7 +132,17 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
+import {
+  asideSlot,
+  AUTO,
+  CHALLENGE,
+  gamesOwn,
+  inFriendsRoom,
+  isAutosave,
+  newCity,
+  ownCopy,
+  type PageCity,
+} from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -3391,9 +3402,14 @@ export class Game {
     return this.savedIn ? { slot: this.savedIn, at: this.lastSavedAt } : null;
   }
 
+  /** That save, as an address goes back to it: an autosave by its city, which another tab's may move aside. */
+  private get wayBack(): string {
+    return !this.savedIn || isAutosave(this.savedIn) ? asideSlot(this.city.id) : this.savedIn;
+  }
+
   /** Back to the city's last save (it has stopped). */
   async openLastSave(): Promise<void> {
-    if (this.savedIn) goTo(`${location.pathname}?load=${encodeURIComponent(this.savedIn)}`);
+    if (this.savedIn) await openSave(this.wayBack);
   }
 
   /**
@@ -3897,9 +3913,7 @@ export class Game {
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
-    goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
-    );
+    goTo(`${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.wayBack)}`);
   }
 
   /**
@@ -3950,7 +3964,8 @@ export class Game {
   /** Leave a battle being watched for the city it came from. */
   backToCity(): void {
     const back = this.viewing?.back;
-    goTo(back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname);
+    if (back) void openSave(back);
+    else goTo(location.pathname);
   }
 
   /** The camera staying with the fighting (`followBattle`). */

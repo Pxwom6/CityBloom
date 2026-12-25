@@ -150,6 +150,17 @@ export function planAutosave(
   return plan;
 }
 
+/**
+ * Where a city's autosave is now, among all the saves: another tab's city may have taken `auto` over since, and
+ * this one's stands aside. Named by the slot it would stand aside in; any other slot is where it says.
+ */
+export function autosaveNow(slot: string, all: readonly SlotInfo[]): string {
+  if (!slot.startsWith(ASIDE)) return slot;
+  const city = slot.slice(ASIDE.length);
+  const own = all.filter((s) => isAutosave(s.slot) && s.city === city);
+  return own.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0]?.slot ?? AUTO;
+}
+
 /** Of all the saves, the autosaves set aside that are past the few of their kind to keep (see the top). */
 export function tooMany(all: readonly SlotInfo[]): string[] {
   const newest = (a: SlotInfo, b: SlotInfo) => b.savedAt.localeCompare(a.savedAt);

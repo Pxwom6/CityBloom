@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { lifeReady } from '../src/data/cityLife';
+import { CIVIC } from '../src/data/civic';
 import type { MapPreset } from '../src/data/world';
+import { pointRectDistance } from '../src/sim/geom';
 import { ferryTrouble, ferryWays, pierWouldJoin } from '../src/sim/systems/ferries';
+import { civicRect, roadEndPose } from '../src/sim/world/civic';
 import { ferryMap, waysHash } from './ferryMaps';
+import { newSim, road } from './helpers';
+import { banks } from './waterTown';
 
 /**
  * The ways boats go, point for point, on 48 busy seas with bridges and marinas in them: as they were found
@@ -21,6 +26,43 @@ describe.skipIf(!lifeReady('water'))('the ways boats go', () => {
       const [p, seed, piers] = name.split(' ');
       if (p !== preset) continue;
       expect(waysHash(ferryWays(ferryMap(p as MapPreset, seed!, Number(piers)))), name).toBe(hash);
+    }
+  });
+});
+
+describe.skipIf(!lifeReady('water'))('a ferry', () => {
+  it('goes round a river pump that stands out in the water', () => {
+    for (const seed of ['b', 'k']) {
+      const sim = newSim({ seed, preset: 'river', sandbox: true });
+      sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+      // Streets down to both banks, a pier at the first and the last of them.
+      const ends: number[] = [];
+      for (let z = 500; z < 1500; z += 60) {
+        const { west, east } = banks(sim, z, 700);
+        for (const [from, to] of [
+          [west - 60, west - 4],
+          [east + 60, east + 4],
+        ] as const)
+          ends.push(
+            road(sim, [
+              { x: from, z },
+              { x: to, z },
+            ]).created![0]!,
+          );
+      }
+      const at = (def: string, seg: number) => ({ def, ...roadEndPose(sim.net, seg, 1, CIVIC.get(def)!.d) });
+      for (const seg of [ends.shift()!, ends.pop()!])
+        expect(sim.dispatch({ type: 'placeBuilding', ...at('ferrypier', seg) }).ok).toBe(true);
+      const passes = (seg: number) =>
+        Math.min(
+          ...ferryWays(sim)[0]!.path.map((p) => pointRectDistance(p, civicRect(at('riverpump', seg)))),
+        );
+      // The pump goes at the street's end the boats come nearest to.
+      const seg = ends.reduce((a, b) => (passes(b) < passes(a) ? b : a));
+      expect(passes(seg)).toBeLessThan(2);
+      expect(sim.dispatch({ type: 'placeBuilding', ...at('riverpump', seg) }).ok).toBe(true);
+      // (A boat is 6 m across.)
+      expect(passes(seg), seed).toBeGreaterThan(4);
     }
   });
 });

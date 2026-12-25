@@ -109,12 +109,19 @@ const nodeAt = (x: number, z: number): number => {
 };
 const pointOf = (n: number): Vec2 => ({ x: (n % N) * HEIGHT_STEP, z: Math.floor(n / N) * HEIGHT_STEP });
 
+/** Do works on a bank reach out to where boats go? (Built past a street's end they do: a ferry sailed through one.) */
+function wadesOut(sim: Sim, c: Civic): boolean {
+  const away = awayDir(c.angle, c.side);
+  const half = civicDef(c).d / 2;
+  return sim.terrain.heightAt(c.x + away.x * half, c.z + away.z * half) <= FERRY.depth;
+}
+
 /** Civic buildings that stand in the water: a boat goes round them, and round what lies off their quay. */
 function inTheWater(sim: Sim): Civic[] {
   const out: Civic[] = [];
   for (const c of sim.state.civics.values()) {
     const d = civicDef(c);
-    if (d.waterfront || d.seaport) out.push(c);
+    if (d.waterfront || d.seaport || (d.bank && wadesOut(sim, c))) out.push(c);
   }
   return out.sort((a, b) => a.id - b.id);
 }
@@ -157,8 +164,10 @@ function survey(sim: Sim, quays: Civic[], spans: number[]): Sea {
   for (const c of quays) {
     const d = civicDef(c);
     const away = awayDir(c.angle, c.side);
-    const hw = d.w / 2 + FERRY.berth;
-    const back = d.d / 2 + reachOf(sim, c);
+    // (Boats pass a pump closer by: with a few on either bank there is little enough river left.)
+    const off = d.bank ? HEIGHT_STEP : FERRY.berth;
+    const hw = d.w / 2 + off;
+    const back = d.d / 2 + (d.bank ? off : reachOf(sim, c));
     wall(c.x, c.z, DMath.hypot(hw, back) + HEIGHT_STEP, (dx, dz) => {
       const out = dx * away.x + dz * away.z;
       const along = dx * away.z - dz * away.x;

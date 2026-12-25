@@ -335,6 +335,55 @@ describe('ferries tied up for a storm', () => {
   });
 });
 
+describe('the boats of a line whose pier is out of action', () => {
+  it('go in and wait, and are off again when it is mended; bulldozed or moved, they are gone', () => {
+    const sim = newSim({ seed: 'd', disasters: false });
+    const { piers, c } = riverTown(sim);
+    const [a] = piers();
+    const w = drawnWater(sim, c, 600);
+    const boats = () => w.life.ferries.map((f) => ({ x: f.x, z: f.z, speed: f.speed }));
+    /** The clock on, frame by frame: the farthest any boat goes in one. */
+    const sail = (ticks: number) => {
+      let hop = 0;
+      let was = boats();
+      for (let i = 0; i < ticks * 2; i++) {
+        w.step(0.5);
+        const now = boats();
+        expect(now.length).toBe(was.length);
+        now.forEach((b, k) => (hop = Math.max(hop, Math.hypot(b.x - was[k]!.x, b.z - was[k]!.z))));
+        was = now;
+      }
+      return hop;
+    };
+    w.step(0.5);
+    // (Out on the water as it happens.)
+    for (let i = 0; i < 4_000 && boats().some((b) => b.speed < 0.9); i++) w.step(0.5);
+    const usual = sail(20);
+    expect(usual).toBeGreaterThan(0.5);
+    const pier = sim.state.civics.get(a!)!;
+    pier.damage = 60;
+    sim.civicStatusChanged(a!);
+    expect(sail(900)).toBeLessThan(usual * 1.6);
+    expect(sim.lines().filter((l) => l.mode === 'ferry')).toEqual([]);
+    expect(boats().every((b) => b.speed < 0.01)).toBe(true);
+    pier.damage = 0;
+    sim.civicStatusChanged(a!);
+    expect(sail(900)).toBeLessThan(usual * 1.6);
+    expect(sim.lines().some((l) => l.mode === 'ferry')).toBe(true);
+    let under = 0;
+    for (let i = 0; i < 600; i++) {
+      w.step(0.5);
+      under = Math.max(under, ...boats().map((b) => b.speed));
+    }
+    expect(under).toBeGreaterThan(0.9);
+    // No pier, no boats.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: a! } }).ok).toBe(true);
+    w.step(0.5);
+    w.step(0.5);
+    expect(boats()).toEqual([]);
+  });
+});
+
 describe('planes and ships of a port that closes', () => {
   /** An airport or a seaport by itself, on a day with work for all its planes or ships. */
   const port = (def: 'airport' | 'seaport') => {

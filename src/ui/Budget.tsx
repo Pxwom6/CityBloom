@@ -14,7 +14,7 @@ import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, sendOrSay, useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, formatMoneyShort, sendOrSay, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
@@ -107,7 +107,8 @@ export function BudgetPanel() {
       <header>
         <h2>Budget</h2>
         <div class="budget-summary">
-          <span>Treasury {formatMoney(b.treasury)}</span>
+          {/* (Past a billion in short, as the bar has it: a very rich city's ran under the ×.) */}
+          <span>Treasury {formatMoneyShort(b.treasury, 1_000_000_000)}</span>
           <span class={net < 0 ? 'neg' : 'pos'}>
             {net >= 0 ? '+' : ''}
             {formatMoney(net)} / month

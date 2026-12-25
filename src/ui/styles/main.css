@@ -5826,10 +5826,16 @@ body {
 #ui[data-phone] .city > .tabs {
   gap: 0;
 }
-#ui[data-phone] .city .tab {
+#ui[data-phone] aside.panel .tabs .tab {
   min-width: 44px;
+}
+#ui[data-phone] .city .tab {
   padding-left: 0.22rem;
   padding-right: 0.22rem;
+}
+/* (Six in a row on a small phone held sideways: "PoliciesFestivals" ran together.) */
+#ui[data-phone][data-orient='landscape'] .city .tab {
+  font-size: clamp(11.5px, 1.8vw, var(--font-size-sm));
 }
 #ui[data-phone][data-orient='landscape']:has(aside.panel) {
   --edge-right: calc(var(--side-sheet) + var(--space-2));

@@ -2144,7 +2144,7 @@ export class Game {
   /** A pop-up's own button: open it, or put it away (but not with the second click of a double click). */
   togglePopup(p: Popup): void {
     if (this.popup !== p) this.openPopup(p);
-    else if (!this.presses.again()) this.openPopup(null);
+    else if (!this.presses.second()) this.openPopup(null);
   }
 
   /**

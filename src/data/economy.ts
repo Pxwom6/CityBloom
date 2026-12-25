@@ -139,6 +139,7 @@ export const LEDGER_LABELS: Record<string, string> = {
   cheats: 'Grants (debug)',
   roads: 'Road construction',
   construction: 'Building construction',
+  transit: 'Bus and tram stops',
   roadUpkeep: 'Road maintenance',
   // The roads department's own upkeep is its depots' (P19): "Road maintenance upkeep" read as the line above.
   'upkeep:roads': 'Public works depots',

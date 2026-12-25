@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { TICKS_PER_MONTH } from '../src/sim/time';
@@ -80,6 +82,26 @@ describe('budget line names (P19)', () => {
     const labels = [...keys].map(ledgerLabel);
     expect(new Set(labels).size).toBe(labels.length);
   });
+});
+
+it('every line the sim books has a name in the budget, not its key', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+    );
+  const keys = new Map<string, string>();
+  for (const f of files('src/sim')) {
+    const text = readFileSync(f, 'utf8');
+    for (const re of [
+      /\b(?:spend|earn)\((?:[^()]|\([^()]*\))*,\s*'([\w:]+)'\s*\)/g,
+      /\b(?:book|accrue)\(\s*sim,\s*'([\w:]+)'/g,
+    ])
+      for (const m of text.matchAll(re)) keys.set(m[1]!, f);
+  }
+  expect(keys.size).toBeGreaterThan(20);
+  // (A stop's cost stood among the expenses as "transit".)
+  expect(keys.has('transit')).toBe(true);
+  for (const [k, f] of keys) expect(ledgerLabel(k), `${k}, booked in ${f}`).not.toBe(k);
 });
 
 describe('tax bands nobody pays (P17)', () => {

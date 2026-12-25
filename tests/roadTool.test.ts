@@ -416,6 +416,35 @@ describe('the road the pen stands on goes', () => {
   });
 });
 
+describe('a street that ends beyond a railway, zoomed far out', () => {
+  it('is not pulled onto the track, where no road can end, nor a railway onto a street', async () => {
+    for (const [there, drawn] of [
+      ['rail', 'street'],
+      ['street', 'rail'],
+    ] as const) {
+      const r = rig({ distance: 1600 });
+      await r.change((sim) => road(sim, [r.spot([60, 100]), r.spot([460, 100])], there));
+      r.tool.setType(drawn);
+      for (const x of [160, 260]) {
+        await r.hand.click([x, 260]);
+        await r.hand.click([x, 75]);
+        r.tool.cancel();
+      }
+      expect(r.seen.answers, drawn).toMatchObject([{ ok: true }, { ok: true }]);
+    }
+  });
+
+  it('still finds the end of a track or a street of its own kind from as far', async () => {
+    for (const type of ['rail', 'street'] as const) {
+      const r = rig({ distance: 1600 });
+      await r.change((sim) => road(sim, [r.spot([60, 100]), r.spot([460, 100])], type));
+      r.tool.setType(type);
+      await r.hand.move([460, 124]);
+      expect(r.seen.snap, type).toMatchObject(r.spot([460, 100]));
+    }
+  });
+});
+
 describe('the curve tool', () => {
   it('puts the bend where its line showed it: straight on from the street it carries on', async () => {
     const r = rig({ mode: 'curve' });

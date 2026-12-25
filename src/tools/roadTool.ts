@@ -285,6 +285,7 @@ export class RoadTool implements Tool {
       from,
       grid: this.grid,
       scale: this.snapScale(),
+      type: this.type,
       near: ROAD_TYPES[this.type].access,
       arriving,
     });

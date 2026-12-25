@@ -435,9 +435,17 @@ function planCut(
   const rawLength = pieces.reduce((sum, p) => sum + new Curve(p[0], p[1], p[2]).length, 0);
   if (rawLength < ROAD_RULES.minLength) return fail(plan, 'Road is too short', pieces[0]![2]);
 
-  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points.
-  const anchors: Endpoint[] = [resolveAnchor(net, pieces[0]![0])];
-  pieces.forEach((p, i) => anchors.push(ends[i] ?? resolveAnchor(net, p[2])));
+  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points. A road that joins
+  // another twice within 3 m (a ring come round to where it left a street) joins it once, as it would there now.
+  const joined: Extract<Endpoint, { kind: 'split' }>[] = [];
+  const once = (e: Endpoint): Endpoint => {
+    if (asItWas || e.kind !== 'split') return e;
+    const same = joined.find((o) => o.seg === e.seg && Math.abs(o.s - e.s) < 3);
+    if (!same) joined.push(e);
+    return same ?? e;
+  };
+  const anchors: Endpoint[] = [once(resolveAnchor(net, pieces[0]![0]))];
+  pieces.forEach((p, i) => anchors.push(once(ends[i] ?? resolveAnchor(net, p[2]))));
   const resolved: { a: Vec2; c: Vec2; b: Vec2; ea: Endpoint; eb: Endpoint }[] = pieces.map((p, i) => {
     const ea = anchors[i]!;
     const eb = anchors[i + 1]!;
@@ -487,13 +495,13 @@ function planCut(
           (!asItWas && c.ep.kind === 'node' && ep.kind === 'node' && c.ep.id === ep.id),
       );
     /** Has the road's end nearest `s` joined segment `sid` there already? */
-    const joined = (s: number, sid: number) =>
+    const metThere = (s: number, sid: number) =>
       (s < 2 && (asItWas || endsOn(net, r.ea, sid))) ||
       (s > curve.length - 2 && (asItWas || endsOn(net, r.eb, sid)));
     for (const sid of net.segHash.query(box)) {
       const other = net.curve(sid);
       for (const x of curveCrossings(curve, other)) {
-        if (joined(x.sa, sid)) continue;
+        if (metThere(x.sa, sid)) continue;
         const seg = net.segment(sid);
         // Grade separation (M19): the city highway and the regional highway pass over or under what
         // they cross, and anything passes under a viaduct high enough.
@@ -505,7 +513,7 @@ function planCut(
         }
         if (ROAD_TYPES[seg.type].buildable === false)
           return fail(plan, `Can't cross the regional ${isRail(seg.type) ? 'railway' : 'highway'}`, x);
-        const ep = meetingPoint(net, sid, x.sb);
+        const ep = once(meetingPoint(net, sid, x.sb));
         // A level crossing (M20) is mid-road, never at a junction.
         if (isRail(type) !== isRail(seg.type) && ep.kind === 'node' && (asItWas || !plainJoint(net, ep.id)))
           return fail(plan, 'A railway crosses roads away from their junctions', x);

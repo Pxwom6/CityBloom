@@ -1,6 +1,6 @@
 import { nextStroke } from './strokes';
 import { JUNCTION, TRAM } from '../data/balance';
-import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
+import { ROAD_RULES, ROAD_TYPES, SNAP, isRail, type RoadTypeId } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { compass, Curve, mid, type Vec2 } from '../sim/geom';
 import type { Game } from '../game';
@@ -1113,7 +1113,7 @@ export class RoadTool implements Tool {
       if (Math.hypot(p.ground.x - last.x, p.ground.z - last.z) >= 6)
         this.freePath.push({ x: p.ground.x, z: p.ground.z });
       // The end snaps while drawing, so a join shows before the button comes up (PR #14 review).
-      this.freeEnd = this.snap(p.ground, null, this.freeArriving(p.ground));
+      this.freeEnd = this.snapFreeEnd(p.ground);
       this.cursor = this.freeEnd;
       this.refresh();
       return;
@@ -1139,6 +1139,18 @@ export class RoadTool implements Tool {
     this.hoverSeg = id;
     this.lastResult = null;
     return true;
+  }
+
+  /** Where a free-form road let go at `p` ends: where it began, if it has come round to there, or where it snaps. */
+  private snapFreeEnd(p: Vec2): SnapResult {
+    const start = this.freePath[0]!;
+    const far = (q: Vec2) => Math.hypot(q.x - start.x, q.z - start.z);
+    const reach = SNAP.node * this.snapScale();
+    // (Round: it has been further off than the tightest bend and back, and isn't just a short road.)
+    const round = Math.max(2 * ROAD_RULES.minRadius, 2 * reach);
+    if (!this.loose && far(p) <= reach && this.freePath.some((q) => far(q) > round))
+      return { x: start.x, z: start.z, kind: 'node' };
+    return this.snap(p, null, this.freeArriving(p));
   }
 
   /**
@@ -1194,7 +1206,7 @@ export class RoadTool implements Tool {
       this.dragging = false;
       // Built to the end the ghost showed (PR #14 review); snapped here if the pointer never moved.
       this.loose = p.alt;
-      this.freeEnd ??= p.ground ? this.snap(p.ground, null, this.freeArriving(p.ground)) : null;
+      this.freeEnd ??= p.ground ? this.snapFreeEnd(p.ground) : null;
       // (A stroke let go can't be carried on: refused or turned down it goes, as a dragged road does.)
       void this.commit(false);
       return;

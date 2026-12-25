@@ -1,3 +1,4 @@
+import { Vector4 } from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { ZONED_DEFS } from '../src/data/buildings';
@@ -8,7 +9,7 @@ import { makeDesign } from '../src/models/kit/design';
 import { targetOf } from '../src/models/spec';
 import { useOf } from '../src/render/assets/handmade';
 import { hooksOf } from '../src/render/dress/hooks';
-import { codeOf, KIND, RECORD, simpler, stand } from '../src/render/dress/afar';
+import { codeOf, FarLights, KIND, RECORD, simpler, stand, type FarItem } from '../src/render/dress/afar';
 import { DRESS_MOST, trimmed } from '../src/render/dress/sets';
 
 /**
@@ -133,6 +134,45 @@ describe('from afar', () => {
     expect([...out.slice(RECORD)].map((v) => Math.round(v * 1000) / 1000)).toEqual([
       ...[103, 12, 199, 77, 0, 0, -4, 0.2],
     ]);
+  });
+
+  it('is made block by block, and gone with the last building that wears it', () => {
+    const town = new Map<number, FarItem>();
+    const stands = (id: number, x: number, records: number) =>
+      town.set(id, { x, y: 0, z: 40, yaw: 0, height: 6, records: new Float32Array(RECORD * records) });
+    const uniforms = { uNight: { value: 0 }, uLod: { value: new Vector4() }, uOverlayOn: { value: 0 } };
+    const lights = new FarLights(uniforms, (id) => town.get(id) ?? null);
+    const put = (id: number) => lights.set(id, town.get(id) ?? null);
+    expect(lights.count).toEqual({ buildings: 0, blocks: 0, records: 0 });
+    stands(1, 10, 3);
+    stands(2, 300, 4);
+    stands(3, 900, 5);
+    for (const id of [1, 2, 3]) put(id);
+    // One block a frame, so a town that is dressed all at once doesn't hold a frame up.
+    lights.update(390, false, 0);
+    expect(lights.count.blocks).toBe(1);
+    lights.update(390, false, 16);
+    expect(lights.count).toEqual({ buildings: 3, blocks: 2, records: 12 });
+    // Dressed otherwise: made again, but not every frame while a whole street changes.
+    stands(1, 10, 1);
+    put(1);
+    lights.update(390, false, 100);
+    expect(lights.count.records).toBe(12);
+    lights.update(390, false, 1000);
+    expect(lights.count.records).toBe(10);
+    // Pulled down, and with the last of them the block goes.
+    lights.set(3, null);
+    lights.update(390, false, 2000);
+    expect(lights.count).toEqual({ buildings: 2, blocks: 1, records: 5 });
+    lights.reset();
+    expect(lights.count.blocks).toBe(0);
+    lights.update(390, true);
+    expect(lights.count.records).toBe(5);
+    lights.set(1, null);
+    lights.set(2, null);
+    lights.update(390, true);
+    expect(lights.count).toEqual({ buildings: 0, blocks: 0, records: 0 });
+    expect(lights.group.children).toEqual([]);
   });
 
   it('says in one number what it is, which a float holds to the last digit', () => {

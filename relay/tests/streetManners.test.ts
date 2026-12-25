@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAP_SIZE } from '../../src/data/world';
+import { Teller } from '../../src/street/mates/teller';
 import { PROTOCOL_VERSION, type RoomMsg } from '../protocol';
 import { MemoryStore, type Conn, type Room } from '../room';
 import { cleanStreet, STREET_LIMITS, StreetDesk, type StreetNews } from '../street';
@@ -124,5 +125,51 @@ describe('a game', () => {
     for (let id = 2; id < 20; id++) g = gameAct(g, id, { a: 'join' }, 10, room)!;
     expect(playing(g)).toHaveLength(GAME.most);
     expect(g.players).toHaveLength(GAME.most);
+  });
+});
+
+describe('what it costs', () => {
+  it('four friends who run about together all day and all night stay within the free plan, and write nothing', () => {
+    const clock = new FakeClock();
+    const store = new MemoryStore();
+    const room = makeRoom('STREET', store, clock, {});
+    let heard = 0;
+    const pages = ['Ada', 'Ben', 'Cam', 'Dee'].map((name, k) => {
+      const conn: Conn = { send: (m) => void (m.t === 'st' && heard++), close: () => undefined };
+      const say = (m: object) => room.message(conn, JSON.stringify(m));
+      room.open(conn);
+      const create = k ? {} : { create: { cityName: 'Port Mates', speed: 0 } };
+      say({ t: 'hello', v: PROTOCOL_VERSION, name, color: k, ...create });
+      const meta = { id: 'up', tick: 0, seq: -1, eventHash: 0, parts: 1, cityName: 'P', population: 0 };
+      if (!k) say({ t: 'snap', meta, part: 0, data: 'AAAA' });
+      return { say, teller: new Teller(), at: k * 1.7 };
+    });
+    clock.advance(3000);
+    const [rows, seconds] = [store.rowsWritten, 120];
+    let said = 0;
+    for (let k = 0; k < seconds * 30; k++) {
+      clock.advance(1000 / 30);
+      const poses = pages.map((p) => {
+        // Round the fountain, now a little quicker and now a little slower.
+        const speed = 4 + Math.sin(clock.t / 900 + p.at);
+        p.at += speed / 15 / 30;
+        const [x, z] = [500 + Math.cos(p.at) * 15, 500 + Math.sin(p.at) * 15];
+        return { x, y: 0, z, heading: p.at + Math.PI / 2, speed, doing: 'run' as const };
+      });
+      for (const [i, p] of pages.entries()) {
+        const others = poses.filter((_, n) => n !== i).map((o) => ({ x: o.x, z: o.z, reach: 0 }));
+        // (A page's own clock, from when it was opened.)
+        const m = p.teller.next(poses[i]!, look(1), others, clock.t % 1e9);
+        if (!m) continue;
+        said++;
+        p.say(m);
+      }
+    }
+    // (Every word reached every one of the others: the caps are for those who say more than a page does.)
+    expect(heard).toBe(said * 3);
+    expect(store.rowsWritten).toBe(rows);
+    // With what four pages say anyway (`scripts/dev/streetbudget.ts`: six a second), a twentieth of a request each.
+    const hour = (said / seconds + 6) * 3600;
+    expect((hour * 24) / 20).toBeLessThan(100_000);
   });
 });

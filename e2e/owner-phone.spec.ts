@@ -638,6 +638,13 @@ for (const [name, orient, size] of SIZES) {
       await nothingCovered(page, 'the taxes');
       if (orient === 'landscape')
         expect(await townWidth(page), 'the town beside the budget').toBeGreaterThan(0.4);
+      // Six tabs in the City panel, and the shortest of them (Paint) is a full press wide.
+      await page.evaluate(() => window.__game!.openPanel('city'));
+      await expect(page.getByTestId('city-tab-paint')).toBeVisible();
+      const tabs = await page.$$eval('.city > .tabs .tab', (all) =>
+        all.map((t) => t.getBoundingClientRect().width),
+      );
+      expect(Math.min(...tabs)).toBeGreaterThanOrEqual(43.5);
       errs.check();
     });
   });

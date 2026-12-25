@@ -5806,9 +5806,10 @@ body {
 }
 /* (On the shortest phone they take a little of the sheet's edge.) */
 #ui[data-phone][data-orient='landscape'] .city > .tabs {
-  margin-right: calc(-1 * var(--space-2));
+  margin-right: calc(-1 * var(--space-3));
 }
 #ui[data-phone] .city .tab {
+  min-width: 44px;
   padding-left: 0.22rem;
   padding-right: 0.22rem;
 }

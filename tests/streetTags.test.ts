@@ -1,6 +1,6 @@
 import { PerspectiveCamera } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Tags, type TagWants } from '../src/street/mates/tags';
+import { Tags, type Cover, type TagWants } from '../src/street/mates/tags';
 
 /** As much of a page as the names use. */
 const element = () => {
@@ -27,16 +27,16 @@ function picture() {
   const host = element();
   const tags = new Tags({ parentElement: host, nextSibling: null } as unknown as HTMLCanvasElement);
   const layer = host.children[0] as { children: unknown[] };
-  const show = (people: [x: number, z: number][], from = 0) => {
+  const show = (people: [x: number, z: number, y?: number][], from = 0, under: Cover | null = null) => {
     tags.update(
-      people.map(([x, z], k): TagWants => {
+      people.map(([x, z, y = 2], k): TagWants => {
         const off = Math.hypot(x, z);
         return {
           id: from + k + 1,
           name: `P${k}`,
           colour: '#fff',
           x,
-          y: 2,
+          y,
           z,
           note: '20 m',
           edge: true,
@@ -44,7 +44,7 @@ function picture() {
           off,
         };
       }),
-      ...([camera, W, H, 0] as const),
+      ...([camera, W, H, 0, under] as const),
     );
     return tags.shown();
   };
@@ -62,6 +62,37 @@ describe('names in the street', () => {
     const t = show([[20, 0]])[1]!;
     expect(t.edge).toBe(false);
     expect(t.x).toBeCloseTo(W / 2, 3);
+  });
+
+  it('step out from under a card, to the nearer side of it that has room', () => {
+    const { show } = picture();
+    const at = show([[20, 0]])[1]!;
+    const half = 96 / 2;
+    const card = (left: number, right: number, top = at.y - 60, bottom = at.y + 10): Cover => ({ left, right, top, bottom }); // prettier-ignore
+    const x = (c: Cover) => show([[20, 0]], 0, c)[1]!.x;
+    // Beside it: left of one that reaches further to the right, and the other way about.
+    expect(x(card(400, 800))).toBeCloseTo(400 - 8 - half);
+    expect(x(card(100, 440))).toBeCloseTo(440 + 8 + half);
+    // One it can only pass on the right; and one with no room on either side of it: below, one under the other.
+    expect(x(card(90, 500))).toBeCloseTo(500 + 8 + half);
+    const wide = card(60, 790);
+    const [a, b] = Object.values(show([[20, 0], [22, 0]], 0, wide)); // prettier-ignore
+    expect(a!.x).toBeCloseTo(at.x);
+    expect(a!.y).toBeGreaterThan(wide.bottom + 28);
+    expect(b!.y).toBeGreaterThanOrEqual(a!.y + 28);
+    // And never on top of one that stands there by itself.
+    const near = card(60, 790, at.y - 120, at.y - 40);
+    const two: [number, number, number][] = [
+      [20, 0, 2],
+      [20, 0, 5],
+    ];
+    expect(show(two)[2]!.y).toBeLessThan(near.bottom);
+    const [own, sent] = Object.values(show(two, 0, near));
+    expect(own!.y).toBeCloseTo(at.y);
+    expect(sent!.y).toBeGreaterThanOrEqual(own!.y + 28);
+    // One that isn't over it leaves it alone.
+    expect(x(card(400, 800, 0, at.y - 60))).toBeCloseTo(at.x);
+    expect(x(card(600, 800))).toBeCloseTo(at.x);
   });
 
   it('point at the others from the sides, above the thumbs and never over the player', () => {

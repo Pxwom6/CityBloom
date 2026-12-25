@@ -34,7 +34,7 @@ import { course, Field, grid, type Facing, type Roads } from './course';
 import { GameMarks } from './finish';
 import { makeRoom, type Shape } from './apart';
 import { Balloon, Friend } from './friend';
-import { Tags, type TagWants } from './tags';
+import { Tags, type TagWants, type Cover } from './tags';
 import { Teller, type Watcher } from './teller';
 import { toSample } from './track';
 
@@ -561,8 +561,16 @@ export class Mates {
     const { canvas, camera } = this.g.renderer;
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
-    this.tags.update(this.named, camera, w, h, performance.now());
+    const now = performance.now();
+    if (now - this.looked > 200) {
+      this.looked = now;
+      this.card = this.named.length ? cardOn(canvas) : null;
+    }
+    this.tags.update(this.named, camera, w, h, now, this.card);
   }
+  /** A card that asks or tells the player something, for their names to keep out from under; looked for now and then. */
+  private card: Cover | null = null;
+  private looked = 0;
 
   /** Those who are up over the city, each a balloon where they look. */
   private above(others: readonly StreetPerson[], tags: TagWants[], dt: number, still: boolean): void {
@@ -1145,6 +1153,15 @@ export class Mates {
     this.g.renderer.lampsToo.delete(this.lit);
     this.group.removeFromParent();
   }
+}
+
+/** Where in the picture such a card is, if there is one. */
+function cardOn(canvas: HTMLElement): Cover | null {
+  const card = document.querySelector('.mates-card, .seat-home');
+  if (!card) return null;
+  const [c, of] = [card.getBoundingClientRect(), canvas.getBoundingClientRect()];
+  const [x, y] = [of.left, of.top];
+  return { left: c.left - x, top: c.top - y, right: c.right - x, bottom: c.bottom - y };
 }
 
 const NO_DOOR = { x: 0, y: 0, z: 0, heading: 0 };

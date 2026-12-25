@@ -286,6 +286,18 @@
   transform: none;
   width: auto;
 }
+/* (Names ride along with a train up there: no wider than its words, at the edge of a phone held sideways.) */
+.mates-card.mates-ride {
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-3));
+}
+.under-bar .mates-card.mates-ride {
+  align-self: center;
+  max-width: 100%;
+}
+#ui[data-phone][data-orient='landscape'] .under-bar .mates-card.mates-ride {
+  align-self: flex-end;
+}
 .mates-over .mates-card {
   top: calc(var(--in-top) + 56px);
   max-width: calc(100% - var(--in-left) - var(--in-right));

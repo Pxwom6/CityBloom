@@ -4227,3 +4227,35 @@ Each fault is in `docs/plans/swarm-finds/`.
   the water still give way to a pier's own boats close by.
 - *A road a little too steep is refused with its slope to one decimal, rounded up*, only where both figures would read
   the same as whole per cents.
+
+**The phone**
+
+- *By touch the map goes by its own first finger, not by the browser's primary one*: with a thumb resting on the tools
+  the browser calls that the primary pointer, and all the other hand did was lost.
+- *A finger's press reaches the tram track tool, the terrain brush, and a tool with a question up only once it is
+  known to be no pinch*: two fingers to look closer paid for track, or lost the question. One finger on the map still
+  answers no.
+- *A clean-up crew asks first by touch, and not by mouse*: a mouse has the ring and the price under it before it
+  clicks.
+- *The second tap of a double tap never answers Delete, however late the page gets to it*: the press's own time is
+  asked, not the page's.
+- *A title read with a finger held on its button swallows only that press's click*: until a moment after the finger
+  lifts, and the next press starts afresh. It went by the time since the title came up, so a long read pressed the
+  button.
+- *A question makes way for a menu or a panel opened after it, once that has come to rest*: it already kept off one
+  that was open first.
+- *The builder frames the whole building again when the phone is turned, and at no other change of size*: Safari's
+  bars and the tray's grip change the size too, and the view the player chose is theirs.
+- *The builder's grip acts as the finger lifts, not at the click*: Chrome makes no click of a tap that comes while a
+  throw would still be running. Its click is left to keys and screen readers.
+- *Moving a building by touch says what to do in a notice*: a finger has no outline under it, and the sheet closing
+  was all that happened.
+- *The budget's, the City panel's and the war room's tabs are one component (`src/ui/TabRow.tsx`), a row that scrolls
+  on a phone*: with the interface made bigger the last ones lay off the screen. Such a row needs `flex: none`: it can
+  shrink once it scrolls, and lost half its height under a long list.
+- *The tools' names under the phone's bar grow with the interface only as far as eight fit the width* (12 px at
+  least): cut to 'Sel…' and 'Ro…' they said less than small ones.
+- *The second tap of a double tap never answers a card's 'Replace it?' or 'Delete it for good?'*: on a phone held
+  upright Overwrite's yes lies where Overwrite was, and a saved city written over can't be brought back.
+- *By touch the clean-up tool doesn't look at a spot again after sending a crew there*: a finger has no hover to move
+  on, and the refusal of a second crew read as the first one failing.

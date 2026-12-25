@@ -348,7 +348,7 @@ describe('planes and ships of a port that closes', () => {
       Object.assign(world.stats, {
         region: {
           shipLoads: yes ? 400 : 0,
-          flows: { visitors: { air: yes ? 2_000 : 0, rail: 0, road: 0, sea: 0 } },
+          flows: { visitors: { air: yes ? 2_000 : 30, rail: 0, road: 0, sea: 0 } },
         },
       });
     busy(true);
@@ -444,10 +444,13 @@ describe('planes and ships of a port that closes', () => {
     expect(portCalls({ kind: 'airport', visitors: 0, loads: 0 })).toBe('None');
   });
 
-  it('are none at a port that is closed as the city is opened', () => {
+  it('are none at a port that is closed as the city is opened, or that nobody comes to', () => {
     const p = port('airport');
     p.c.damage = 30;
     expect(p.play(5_000, 200).most).toBe(0);
+    const cutOff = port('airport');
+    cutOff.world.stats.region!.flows!.visitors.air = 0;
+    expect(cutOff.play(5_000, 1_400).most).toBe(0);
   });
 });
 

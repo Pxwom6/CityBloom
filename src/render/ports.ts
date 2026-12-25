@@ -191,7 +191,9 @@ export class PortRenderer {
   update(tick: number): void {
     const w = this.world;
     const flows = w.stats.region?.flows;
-    const flights = Math.max(1, Math.round((flows?.visitors.air ?? 0) / 90));
+    // (One before anybody has been counted, and none where nobody flies in, as its card has it.)
+    const air = flows ? flows.visitors.air : 1;
+    const flights = air > 0 ? Math.max(1, Math.round(air / 90)) : 0;
     const loads = w.stats.region?.shipLoads ?? 0;
     let np = 0;
     let ns = 0;

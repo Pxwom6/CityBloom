@@ -14,9 +14,9 @@ play, war, buses and trains, the brushes with goals and advice, and drawing.
 - `src/net`: `session.ts` (`copyGone`), `regionLink.ts` (what a friend's deal brings), `multiplayer.ts` (`roomSlot`);
 - `src/render/roadFlow.ts`: a few lines of `resettle` (only cars end their trip there); `roadShape.ts`, `footways.ts`, `roadMesh.ts` and `roads.ts` a good deal.
 
-**Rules of the sim have changed** (a goal's train and tram riders; a computer neighbour pays only to end a war it is losing;
-ferries go round pumps), so this round needs a protocol of its own when it goes in: 13, or 14 if Step Inside is there first.
-It isn't raised yet.
+**Protocol 13**, because rules of the sim have changed (a goal's train and tram riders; a computer neighbour pays only to
+end a war it is losing; ferries go round pumps). Step Inside was built as 13 too: whichever of the two goes in second takes
+14, in `relay/protocol.ts` (the number and its line above) and the two tests that name it (`regionAtom`, `roomSession`).
 **Merged so far, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
 pieces, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
 trains, the brushes with goals and advice, and what is drawn. **Under way:** the builder on screen. **Not run yet:** the

@@ -535,6 +535,6 @@ describe('sharing a city', () => {
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
     // (Asked for, so it needed no new protocol; City Life, the builder, paints and a duck, then the bug swarm's rules
     // have raised it since.)
-    expect(PROTOCOL_VERSION).toBe(12);
+    expect(PROTOCOL_VERSION).toBe(13);
   });
 });

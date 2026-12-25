@@ -1,9 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../src/data/achievements';
-import type { Sim } from '../src/sim/sim';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
+import { CHALLENGE_TOWN } from '../src/sim/runReplay';
+import { Sim } from '../src/sim/sim';
+import { progressHour } from '../src/sim/systems/progress';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
+import type { Civic } from '../src/sim/world/civic';
 import { buildTown, newSim } from './helpers';
 
 describe('achievements', () => {
@@ -59,5 +63,31 @@ describe('what happened between two hours', () => {
     expect(alone.state.progress.recoverTo).toBeGreaterThan(0);
     expect(seen.state.progress.recoverTo).toBe(alone.state.progress.recoverTo);
     expect(seen.hash()).toBe(alone.hash());
+  });
+});
+
+describe('what counts towards one', () => {
+  const inWeek = (week: number) => Sim.create(challengeOptions(challengeFor(week), CHALLENGE_TOWN));
+  /** Does a city of 2,500 with these buildings win it (a star: one still being built)? */
+  function wins(id: string, defs: string[], sim = newSim({ disasters: false })): boolean {
+    defs.forEach((name, k) => {
+      const building = name.endsWith('*') ? { build: { stage: 0, months: 0, waiting: false } } : {};
+      const c = { id: 9_000 + k, def: name.replace('*', ''), ...building };
+      sim.state.civics.set(c.id, c as Civic);
+    });
+    sim.state.totals.population = 2_500;
+    progressHour(sim);
+    return sim.state.progress.achievements[id] !== undefined;
+  }
+
+  it('the solar tower is sun, and a plant that is still being built powers nobody yet', () => {
+    expect(wins('greenGrid', ['wind', 'solar'])).toBe(true);
+    expect(wins('greenGrid', ['wind', 'helioarray'])).toBe(true);
+    expect(wins('greenGrid', ['wind', 'helioarray*'])).toBe(true);
+    expect(wins('greenGrid', ['helioarray*'])).toBe(false);
+    expect(wins('greenGrid', ['wind', 'coal'])).toBe(false);
+    // (The runs of a challenge from before City Life are played again by the rule they were played to.)
+    expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK - 1))).toBe(false);
+    expect(wins('greenGrid', ['wind', 'helioarray'], inWeek(LANDS_WEEK))).toBe(true);
   });
 });

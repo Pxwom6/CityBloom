@@ -173,6 +173,27 @@ describe('units going into a battle and home from it', () => {
     h.step([pose(2, 90, 0, 'battle')], 3, true);
     expect(h.step([pose(2, 0, 0, 'parked')], 3 + 24 * 60 + 1, false)).toHaveLength(1);
   });
+
+  it('a unit out from its base that is given another turn shrinks away where it was, and is seen once', () => {
+    const h = new UnitHandover();
+    // A bomber on its way round, and a frame that took two whole seconds.
+    h.step([pose(3, 0, 0, 'flying')], 0, false);
+    expect(h.step([pose(3, 16, 0, 'flying')], 1, false)).toHaveLength(1);
+    expect(h.step([pose(3, 272, 0, 'flying')], 17, false)).toHaveLength(1);
+    // Another unit of its base sent off to a battle, and one more, while the city is paused.
+    for (const at of [1200, -700])
+      expect(h.step([pose(3, at, 0, 'parked')], 17, false)).toEqual([
+        { pose: pose(3, at, 0, 'parked'), scale: 0 },
+        { pose: pose(3, 272, 0, 'flying'), scale: 1, ghost: true },
+      ]);
+    for (let t = 17; t < 40; t += 0.5) {
+      const seen = h.step([pose(3, -700, 0, 'parked')], t, false).filter((d) => d.scale > 0.05);
+      expect(seen.length, `at ${t}`).toBeLessThanOrEqual(1);
+    }
+    expect(h.step([pose(3, -700, 0, 'parked')], 40, false)).toEqual([
+      { pose: pose(3, -700, 0, 'parked'), scale: 1 },
+    ]);
+  });
 });
 
 describe('a battle’s two colours', () => {

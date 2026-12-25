@@ -648,8 +648,12 @@ export class CameraController {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    // A Mac says nothing of a key let go while Cmd is down, so whatever was held is let go with it; and Cmd or
+    // Ctrl with a letter is the browser's: ⌘= to make the page bigger flew the view all the way in.
+    if (e.metaKey) this.keys.clear();
     if (typingIn(e)) return;
     if (!this.inputEnabled) return;
+    if (e.metaKey || e.ctrlKey) return;
     this.fling = null;
     this.keys.add(e.code);
   };

@@ -15,11 +15,15 @@ export function Grip(p: {
     null,
   );
   const pulled = useRef(false);
+  /** This press has done its work as the finger lifted: the click that may follow it is no other. */
+  const done = useRef(false);
   const end = (e: PointerEvent, off: boolean) => {
     const h = held.current;
     if (!h || h.id !== e.pointerId) return;
     held.current = null;
-    if (!pulled.current) return;
+    done.current = pulled.current || !off;
+    // A tap. (Not left to its click: Chrome makes none of a tap that comes while a throw's movement would still run.)
+    if (!pulled.current) return void (off || p.pull(!p.up));
     const now = h.from + h.y - h.y1;
     const [low, high] = p.lay(now);
     // Where it was thrown, or whichever is nearer.
@@ -35,7 +39,7 @@ export function Grip(p: {
       onPointerDown={(e) => {
         if (e.button) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        pulled.current = false;
+        pulled.current = done.current = false;
         held.current = {
           id: e.pointerId,
           y: e.clientY,
@@ -57,9 +61,9 @@ export function Grip(p: {
       onPointerUp={(e) => end(e, false)}
       onPointerCancel={(e) => end(e, true)}
       onClick={() => {
-        // (The click that ends a pull is no tap.)
-        if (pulled.current) pulled.current = false;
-        else p.pull(!p.up);
+        // (From the keys, or a screen reader.)
+        if (!done.current) p.pull(!p.up);
+        done.current = false;
       }}
     >
       <i aria-hidden="true" />

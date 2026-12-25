@@ -20,6 +20,7 @@ const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
 export class BeachTool implements Tool {
   readonly id = 'beach';
   readonly usesLeftDrag = true;
+  readonly brush = 'drag';
   /** Laying sand, or taking it up. */
   mode: 'paint' | 'take' = 'paint';
   radius = 32;

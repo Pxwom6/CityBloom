@@ -4160,6 +4160,226 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *"In care" counts only the sick who have a bed.*
 - *A car with a roundabout's island built over it is taken off the road*, as one whose road is rebuilt under it is: the
   nearest place on the ring is seven metres away.
-- *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
-  stand half way round.
+- *A base's units go out in turn by the clock, a few to each place.*
 - *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.
+
+### The bug swarm, second round (from 25 December 2026)
+
+- *Short of power, water or sewage with that budget cut, the advisor names the budget where paying in full would do, or
+  where it is under half*: at nothing another plant gives nothing either; otherwise it still says to build.
+- *Garbage trucks and ambulances: with under half of them crewed, the advisor names the budget before it offers more of
+  them*: what is bought would stand at home too.
+- *The advisors' titles and severities stay as they are, only their words change*: the balance mayor acts on them.
+- *A press the browser takes over, or one taken back with the other button, is no first click*: as after a pinch, the
+  next press on that spot is meant.
+- *Only the depot about to have a stop is asked for a way back from it*: asking every depot nearly doubled the time to
+  work out the lines of a big city with one-way streets, and gave the same lines.
+- *A goal's train and tram riders are the last round's, by the depot they rode from*, not by the lines as they are now:
+  the lines are as old as the last page that drew them, so two players' cities could count differently. Challenges
+  before week 56 keep the old count.
+
+**Online play and saves**
+
+- In a shared city a preview answers for the player asking: the host's rules (whose work it is, the spending limit)
+  are part of it, so the tools say no before a click and the page never shows what the room would turn down.
+- The slot where a room in this browser keeps its own copy (`room<CODE>`) counts as the game's own, like the
+  challenge's: the Save screen doesn't offer it, and a save by hand sent there gets a new slot. It still opens from
+  Load.
+- An address that goes back to an autosave names the city, not the slot (`back=auto-<city>`), and `openSave` finds
+  where that city's autosave stands now. An old `back=auto` still works.
+- City Life's part of a save's head is left out, and reported, if it can't be made: it never stops a save.
+- A room waiting for the next part of its first city is kept awake for up to two minutes a part.
+
+**War and regions**
+
+- *A computer neighbour pays, or gives up land, only to end a war it is losing* (or to win back a quarter, or for its
+  freedom): a ceasefire can follow another for as long as a war stands and each made it fonder of the city, so a war
+  nobody fought paid millions. Asked for money it offers the ceasefire or the peace alone, or says why not.
+- *The winter forecast and the advisors leave out a neighbour whose deals are stopped*: nobody knows when the fighting
+  will end, and a warning too many is better than a dark winter.
+- *A deal a friend signed to sell the city something is for no more than the city last said it needs*
+  (`regionUpdateFor`): only the friend can end it, and one who was away for weeks went on being paid for power the
+  city made itself. It comes back if the city runs short again.
+- *Cities in a region still pay and earn by their own months*: a pause, a faster pace or a stay away changes how many
+  months pass, never the monthly rate, which both sides count alike (M32's decision, looked at again).
+
+**A seaside town, played by hand**
+
+- *A pier goes on past the end of its street with the pointer on the end itself*: this side of the road is tried
+  first, then its end, then the other side; in water too shallow for boats it stays at the end to say so, for "run a
+  road down to the shore" was said of a road that did.
+- *The end of a street is only offered where no city building stands*: with a pier there already, a pump pointed at
+  beside the street jumped on to the pier.
+- *A beach's huts and people are put down again when a building by the sand comes, moves or goes, and not when only
+  its lights or people change*: nothing did so for buildings that came after the beach.
+- *A ferry goes round works on a bank only where they reach water deep enough for boats, and passes 8 m off them, not
+  12*: works beside a shore road change nothing, so towns that had a ferry before works could stand past a street's
+  end keep their ways, and a few pumps on either bank don't close a river. Not kept out of challenges: no ferry runs
+  in one before week 56.
+- *A bridge is the end of a container ship's way, a pier or marina is not*: a ship fades out short of a bridge as it
+  does of land; among swings with the same reach it takes the one clearer of piers and jetties, because refusing them
+  outright made ships beside a marina appear at the quay and vanish.
+- *Works on a bank never part ferry piers*: a boat goes round a river pump or an outflow, but where counting them
+  would leave fewer piers joined than there would be without them, the ways are found without them, as before. A town
+  with no other way over is worth more than a boat drawn clear of a pump.
+- *A boat turns off before a pump on the other bank, and keeps 4 m off works even by its own pier*: other things in
+  the water still give way to a pier's own boats close by.
+- *A road a little too steep is refused with its slope to one decimal, rounded up*, only where both figures would read
+  the same as whole per cents.
+
+**The phone**
+
+- *By touch the map goes by its own first finger, not by the browser's primary one*: with a thumb resting on the tools
+  the browser calls that the primary pointer, and all the other hand did was lost.
+- *A finger's press reaches the tram track tool, the terrain brush, and a tool with a question up only once it is
+  known to be no pinch*: two fingers to look closer paid for track, or lost the question. One finger on the map still
+  answers no.
+- *A clean-up crew asks first by touch, and not by mouse*: a mouse has the ring and the price under it before it
+  clicks.
+- *The second tap of a double tap never answers Delete, however late the page gets to it*: the press's own time is
+  asked, not the page's.
+- *A title read with a finger held on its button swallows only that press's click*: until a moment after the finger
+  lifts, and the next press starts afresh. It went by the time since the title came up, so a long read pressed the
+  button.
+- *A question makes way for a menu or a panel opened after it, once that has come to rest*: it already kept off one
+  that was open first.
+- *The builder frames the whole building again when the phone is turned, and at no other change of size*: Safari's
+  bars and the tray's grip change the size too, and the view the player chose is theirs.
+- *The builder's grip acts as the finger lifts, not at the click*: Chrome makes no click of a tap that comes while a
+  throw would still be running. Its click is left to keys and screen readers.
+- *Moving a building by touch says what to do in a notice*: a finger has no outline under it, and the sheet closing
+  was all that happened.
+- *The budget's, the City panel's and the war room's tabs are one component (`src/ui/TabRow.tsx`), a row that scrolls
+  on a phone*: with the interface made bigger the last ones lay off the screen. Such a row needs `flex: none`: it can
+  shrink once it scrolls, and lost half its height under a long list.
+- *The tools' names under the phone's bar grow with the interface only as far as eight fit the width* (12 px at
+  least): cut to 'Sel…' and 'Ro…' they said less than small ones.
+- *The second tap of a double tap never answers a card's 'Replace it?' or 'Delete it for good?'*: on a phone held
+  upright Overwrite's yes lies where Overwrite was, and a saved city written over can't be brought back.
+- *By touch the clean-up tool doesn't look at a spot again after sending a crew there*: a finger has no hover to move
+  on, and the refusal of a second crew read as the first one failing.
+
+**The page and its worker**
+
+- *A weekly challenge still being played may be shared with friends, but the pause menu says first that its score
+  can't go on the board, and the worker drops its run as it is shared*: a run is one player's moves played back by
+  everybody, and what friends do isn't in it. Refusing to share would have taken away playing the week's challenge
+  together. A try that was over before it was shared keeps its run and can still be posted.
+- *A challenge city's save always says which week's it is, with or without a run*: a save that didn't was taken for a
+  city of the player's own, and each autosave moved the last one to a slot of its own.
+- *A score made with friends doesn't count as this device's best for the week*: that figure is what offers "Post your
+  score".
+- *Whether disasters come by themselves is in the city's stats (`CityStats.randomDisasters`), not remembered by the
+  page*: anyone in a shared city may switch it. It is only for show, and nothing in the sim's state, saves or protocol
+  changed.
+- *A panel's button or switch sends its command with `Game.order`, which says why when it is turned down*; `dispatch`
+  is for callers that handle the answer themselves.
+- *A stop or slow-down the game makes by itself (`Game.slowTo`) is asked of the room only by players who may change
+  the speed.*
+- *"Choose Quit again to leave without saving" holds for the next press only*: playing on, or any save that goes in,
+  ends it.
+- *The weekly challenge's own slot takes only a try begun on this page, or the city that is there already* (`isTheTry`
+  in `src/client/autosave.ts`): a friend's town played on after leaving their room, last week's opened from a save, or
+  an earlier save of a try that is further on, goes with the ordinary autosaves, where no city is written over by
+  another. A new try still takes the last one's place, as ever.
+- *Play with friends, on the main menu, never picks the week's challenge while it is still being played*
+  (`latestToShare`): shared from there its score was lost unasked. The pause menu still shares it, and asks first. A
+  try that is over may be picked: its run is kept.
+- *A city that starts to wait after its page has gone away is saved then*, as it is when the page goes.
+
+**Roads, drawn by hand**
+
+- *Between two roads that slant, the kerbs run on along both to where they meet, and turn there with a radius of 4 m*:
+  straight from road end to road end the junction lay over the lots the sim gives out, which keep only to the roads'
+  own strips.
+- *A square crossroads, and the point between two roads of a kind that meet sharply, keep the cut corner they had*:
+  there the pavements' backs meet at the roads' ends already, and a rounder kerb would come under the cars that turn
+  there.
+- *Each half of a corner is paved like the road it is on*: at a level crossing or a dirt road, the first road round
+  used to decide for both.
+- *A road that only runs on at its other end needs room for one crossing, not two*: free-hand roads come in pieces of
+  about 50 m.
+- *Where a short road's kerbs end is one sum, asked by the drawing and by the people walking* (`stopsAt`, `standBack`
+  in src/render/roadShape.ts): between two slanting junctions close together the kerbs end past the road's middle, and
+  people used to turn at the middle, in the carriageway.
+
+**The builder's pieces**
+
+- *A copy in the maker stands on something or isn't made*: a chimney's copy looks for roof first and then for what is
+  under it there, a door's never goes upstairs, and a roof on its walls isn't copied alone ("Copy the walls: their
+  roof comes along").
+- *Undo of a plot undoes what the building is for*: the plot and the target are one choice for the player, so the last
+  target of that size comes back, and a building kept with a target of another size is put right as it is opened.
+- *A size that can't be brought back on to the plot is refused, not trimmed*: the kit's odd sizes (how far out a ring
+  of flowers goes) aren't among those that shrink with the piece, and a press that does nothing but say why is plainer
+  than one that takes the piece over the street.
+- *On a smaller plot each piece shrinks at its own turn, never before the wall it is on*: pushed in early, windows and
+  storeys lost their wall and hung in the air.
+- *What comes in one size and is longer than the plot is left behind, hung pieces too*: the building can then be sent,
+  placed and opened again as it is seen.
+- *Walls stop short of the plot's edge for what hangs on them*: brought to a smaller plot, a house gives up at most a
+  quarter of its room so that its awning, canopy or porch stays in front of the wall; at the very edge it was inside
+  it.
+- *+ on Width or Depth stops when the awning has no more room, not when the wall has none*: the press says 'That is as
+  big as this plot takes' and nothing changes, plainer than an awning that sinks into its wall.
+
+**Panels and keys**
+
+- *A key pressed with Cmd or Ctrl is the browser's, except undo and redo*: a Mac sends no keyup for a letter let go
+  while Cmd is down, so the camera would go on moving; pressing Cmd lets go of every held camera key.
+- *A held key is one press for shortcuts, tools, Escape and photo mode*: a key repeats many times a second and panels
+  flapped; undo and redo still repeat, as they do everywhere else.
+- *Undo and redo go by the letter (`e.key`), the other shortcuts by the place on the keyboard (`e.code`)*: a German
+  keyboard has Z and Y the other way round.
+- *The inspector's card closes at once when Bulldoze is confirmed, and a refusal comes as a message*: the card would
+  otherwise wait on the sim, or on the room in a friend's city.
+- *The Budget's header shows the top bar's own figure, not the sum of its rounded lines*: two totals a dollar apart
+  look like a mistake, so its lines may add up to a dollar or two more or less than the header.
+- *Escape in a name field puts the old name back and leaves the field; the next Escape closes the panel*: leaving a
+  field keeps what is in it, so what is in it has to be right first.
+- *The demand card goes away at Escape or a second press even with the mouse on the bars*: it comes back when the
+  mouse comes back to them.
+- *The outcome of a blackout has a notice key of its own*: a notice with the same key is quiet for twenty seconds, and
+  an hour of charging is six.
+- *In photo mode only its own keys (Esc, K, H, Space, Enter) count once when held*: a held Tab must go on from button
+  to button.
+- *The builder's undo, redo and copy go by the letter on the key, as the city's do* (`letterKey`): two rules for one
+  shortcut had Ctrl+Z redoing on a German keyboard.
+- *What a panel's button is refused is said by `Game.order`, the inspector's Bulldoze included (`clearAway`)*: in a
+  shared city the picture may have said it already, and one message is enough.
+
+**What is drawn**
+
+- *Only cars end their trip where the road ahead has gone; a truck, engine or ambulance at its work stays until the
+  sim says it is done*: it stands at the very end of its way, and read as a car with nowhere left to go.
+- *A unit given another turn at its base shrinks away and grows where it is now*, as one going into a battle does: a
+  unit joining or leaving a full base changes whose turn it is.
+- *A plane or ship on its way as its port closes finishes its round, and the next comes at the start of one*; a port
+  seen for the first time, or after a leap of the clock, has them out at once, and a seaport's first ship is there
+  with its first loads.
+- *Planes climb and come in up to 110 m higher where a hill is in the way*, all of it reached 220 m past the fence:
+  steeper than a real one, better than through the rock.
+- *A landmark of 8 or 16 m in the game's own look is the plaza made smaller, without benches at 8 m.*
+- *A building site with no room on its lot for gravel or steel does without them.*
+
+**The tutorial, photos and playing offline**
+
+- *The first-city tutorial waits wherever the city isn't the player's own to learn in*: a lesson's town, a visit, a
+  scenario, a challenge and a match already hold what its steps ask for, so it was played through unseen; Settings and
+  the pause menu don't offer it there, and the tips it held back come.
+- *A card that holds time gives it back to the open menu, not to the city*: a card passed in the menu used to set the
+  city running under the word Paused.
+- *Lessons and scenarios kept for offline play carry a fingerprint of what is in them*: an update fetches again only
+  those the player had opened and that changed, so nobody plays an old town in a new version or downloads what they
+  never opened.
+- *Photo mode hides the other players' cursors, names and outlines*: they are not part of the city, and a photo is of
+  the city.
+- *Tutorial and lesson cards wait while photo mode is open*: they can't be seen there, and one that stops time or
+  moves the camera spoils the shot.
+- *The owner area always comes from the network*: it isn't kept offline, and the offline copy answered for it with the
+  game.
+- *The first-city tutorial waits in a friend's room too, by whose city it is and not by who is host now*: a friend's
+  town is as far on as they built it, and a guest who becomes host would have had it played through; whoever opened
+  their own city to friends keeps the tutorial.
+- *Photo mode leaves out 'Keep the city running' in a shared city*: a room's city runs at the room's speed, so the
+  switch did nothing.

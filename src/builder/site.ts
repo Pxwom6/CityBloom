@@ -114,8 +114,20 @@ export function hungOn(uses: readonly Use[], w: Wall, skip?: (i: number) => bool
 }
 
 /** The top a point stands on, looking down from `y`: its height, or the ground's. */
-export function floorAt(uses: readonly Use[], x: number, z: number, skip?: (i: number) => boolean): number {
-  const h = drop(uses, x, z, (i) => !!skip?.(i) || hangs(uses[i]!) || pieceOf(uses[i]!).shelf === 'garden');
+export function floorAt(
+  uses: readonly Use[],
+  x: number,
+  z: number,
+  skip?: (i: number) => boolean,
+  y?: number,
+): number {
+  const h = drop(
+    uses,
+    x,
+    z,
+    (i) => !!skip?.(i) || hangs(uses[i]!) || pieceOf(uses[i]!).shelf === 'garden',
+    y,
+  );
   return h ? h.at[1] : 0;
 }
 
@@ -190,7 +202,11 @@ export function hostOf(uses: readonly Use[], i: number): number {
         Math.max(0, Math.min(t.x1, b.x1) - Math.max(t.x0, b.x0)) *
         Math.max(0, Math.min(t.z1, b.z1) - Math.max(t.z0, b.z0));
       if (over <= 0.02) continue;
-      const off = dy + 0.4 * (1 - Math.min(1, over / Math.max(0.01, (b.x1 - b.x0) * (b.z1 - b.z0))));
+      // (A roof is on its walls, though the cornice round their top is as high, and wider.)
+      const off =
+        dy +
+        0.4 * (1 - Math.min(1, over / Math.max(0.01, (b.x1 - b.x0) * (b.z1 - b.z0)))) +
+        (isRing(v) ? 1 : 0);
       if (off < least) [least, best] = [off, k];
     }
     if (f.slopes.length) {

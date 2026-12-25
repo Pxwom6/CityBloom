@@ -1548,12 +1548,7 @@ export class Sim {
       const dry = this.apply(cmd, true);
       if (!dry.ok) return dry;
       this.syncRng();
-      const why = simRefusal(this.rules, by, cmd, {
-        builder: (id) => this.state.builtBy.get(id),
-        road: (seg) => this.state.net.segments.get(seg)?.type,
-        movesRules: () => cmd.type === 'paintDistrict' && movesDistrictRules(this, cmd.district, cmd.area),
-        cost: dry.cost,
-      });
+      const why = this.hostSaysNo(cmd, by, dry.cost);
       if (why) return fail(why);
     }
     const scope = this.state.economy.bankrupt ? null : this.undoScope(cmd);
@@ -1593,10 +1588,23 @@ export class Sim {
         s.builtBy.delete(id);
   }
 
+  /** Why the shared city's rules turn this player's command away, or null. */
+  private hostSaysNo(cmd: Command, by: number, cost: number): string | null {
+    return simRefusal(this.rules, by, cmd, {
+      builder: (id) => this.state.builtBy.get(id),
+      road: (seg) => this.state.net.segments.get(seg)?.type,
+      movesRules: () => cmd.type === 'paintDistrict' && movesDistrictRules(this, cmd.district, cmd.area),
+      cost,
+    });
+  }
+
   /** Dry run: validity and cost without changing any state. */
   preview(cmd: Command, by = 0): CommandResult {
     this.actor = by;
-    return this.apply(cmd, true);
+    const r = this.apply(cmd, true);
+    // (Said here too: a page shows what it takes to be done, and a guest saw the host's school go and come back.)
+    const why = r.ok && this.shared && by ? this.hostSaysNo(cmd, by, r.cost) : null;
+    return why ? fail(why) : r;
   }
 
   private apply(cmd: Command, dryRun: boolean): CommandResult {
@@ -2748,6 +2756,7 @@ export class Sim {
       treasury: this.state.treasury,
       cityName: this.state.cityName,
       population: t.population,
+      randomDisasters: this.state.options.disasters,
       undoAvailable: this.history.undo.length > 0,
       redoAvailable: this.history.redo.length > 0,
       undoLabel: this.history.undo[this.history.undo.length - 1]?.label ?? null,

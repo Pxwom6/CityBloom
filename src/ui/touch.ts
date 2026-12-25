@@ -63,7 +63,8 @@ export function installInputKind(doc: Document = document): void {
 
 export function installTouch(root: HTMLElement): void {
   let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number; id: number } | null = null;
-  let swallowClick = 0;
+  /** The press now on has shown a title: until a moment after it is let go, however long it was read, a click is its own. */
+  let swallowTill = 0;
   let bubble: HTMLDivElement | null = null;
   let bubbleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -101,6 +102,7 @@ export function installTouch(root: HTMLElement): void {
     'pointerdown',
     (e) => {
       hideBubble();
+      swallowTill = 0;
       if (e.pointerType === 'mouse') return;
       const target = e.target as HTMLElement | null;
       // The toolbar's own tooltips open themselves (Toolbar's Tip); a − or + is held to step on.
@@ -115,7 +117,7 @@ export function installTouch(root: HTMLElement): void {
         id: e.pointerId,
         timer: setTimeout(() => {
           press = null;
-          swallowClick = performance.now();
+          swallowTill = Infinity;
           showBubble(el, text);
           navigator.vibrate?.(10);
         }, LONG_PRESS_MS),
@@ -131,17 +133,20 @@ export function installTouch(root: HTMLElement): void {
     },
     true,
   );
-  root.addEventListener('pointerup', endPress, true);
-  root.addEventListener('pointercancel', endPress, true);
+  const lifted = () => {
+    endPress();
+    if (swallowTill) swallowTill = performance.now() + 1000;
+  };
+  root.addEventListener('pointerup', lifted, true);
+  root.addEventListener('pointercancel', lifted, true);
   root.addEventListener(
     'click',
     (e) => {
       // The long press showed the title: lifting the finger isn't a press of what it was on.
-      if (swallowClick && performance.now() - swallowClick < 1000) {
-        swallowClick = 0;
-        e.stopPropagation();
-        e.preventDefault();
-      }
+      if (performance.now() >= swallowTill) return;
+      swallowTill = 0;
+      e.stopPropagation();
+      e.preventDefault();
     },
     true,
   );

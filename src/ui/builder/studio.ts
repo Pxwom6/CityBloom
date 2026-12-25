@@ -62,8 +62,6 @@ export class Studio {
   private size = { w: 2, h: 2 };
   private framed = false;
   private paintedWith = '';
-  /** What this building was last for on each size of plot. */
-  private aims = new Map<string, CustomTarget>();
 
   constructor(readonly game: Game) {
     game.builderProbe = () => this.probe();
@@ -191,15 +189,31 @@ export class Studio {
   private set(r: Recipe): void {
     const s = new BuilderSession(r);
     this.session = s;
+    this.aims = [];
+    this.keepAim();
     s.onChange = () => this.changed();
     this.panel = null;
     this.finishing = false;
     this.framed = false;
     this.shelf = s.empty ? 'walls' : this.shelf;
-    this.aims.clear();
-    this.forPlot();
     this.draw();
     this.notify();
+  }
+
+  /** What it was for before, of each size of plot, the last first. */
+  private aims: CustomTarget[] = [];
+  /** An undone or redone change of plot is one of what it is for too: it would stand past the plot it is given. */
+  private keepAim(): void {
+    const { session: s, work: w } = this;
+    if (!s || !w) return;
+    const fits = (t: CustomTarget) => {
+      const site = siteOf(t);
+      return !!site && site.w === s.kept.w && site.d === s.kept.d;
+    };
+    if (fits(w.target)) return;
+    const target = this.aims.find(fits) ?? this.targetFor(s.kept);
+    this.aims.unshift(w.target);
+    this.work = { ...w, target, hash: null };
   }
 
   /** The smallest landmark's plot it fits on, or the building there is of just its size. */
@@ -211,16 +225,6 @@ export class Studio {
     if (same) return same;
     const n = Math.min(4, Math.max(1, Math.ceil(Math.max(r.w, r.d) / 8 - 0.01)));
     return { kind: 'landmark', size: n as 1 | 2 | 3 | 4 };
-  }
-
-  /** It is for something with a plot of its size: undone to another plot, for what it was for on that one. */
-  private forPlot(): void {
-    const { session: s, work: w } = this;
-    const site = w && siteOf(w.target);
-    if (!s || !site) return;
-    const plot = `${s.kept.w}x${s.kept.d}`;
-    if (site.w === s.kept.w && site.d === s.kept.d) this.aims.set(plot, w.target);
-    else this.work = { ...w, target: this.aims.get(plot) ?? this.targetFor(s.kept), hash: null };
   }
 
   /** Back to the front page, the building kept as it is. */
@@ -299,6 +303,7 @@ export class Studio {
   /** The canvas's size, and the part of it nothing covers (CSS px). */
   place(w: number, h: number, free: Rect): void {
     const first = !this.framed;
+    const turned = this.size.w < this.size.h !== w < h;
     this.size = { w, h };
     this.rect = free;
     this.view?.resize(w, h, free);
@@ -306,6 +311,8 @@ export class Studio {
       this.framed = true;
       this.view.frame(this.session.recipe.pieces, { yaw: 0.5, tilt: 0.4 }, true);
     }
+    // A phone was turned: what filled the screen one way runs off its sides the other way.
+    else if (turned) this.frame();
   }
   get free(): Rect {
     return this.rect;
@@ -342,7 +349,7 @@ export class Studio {
       this.tell(s.said.text);
     }
     if (s.i < 0 && this.panel && !['paint', 'plot'].includes(this.panel)) this.panel = null;
-    this.forPlot();
+    this.keepAim();
     this.keepSoon();
     this.notify();
   }
@@ -553,13 +560,13 @@ export class Studio {
   }
   aim(target: CustomTarget): void {
     if (!this.work || !this.session) return;
+    this.aims.unshift(this.work.target);
     this.work = { ...this.work, target, hash: null };
     const site = siteOf(target);
     if (site && (site.w !== this.session.kept.w || site.d !== this.session.kept.d)) {
       this.session.plot(site.w, site.d);
       this.frame();
     } else {
-      this.forPlot();
       this.write(this.work);
       this.notify();
     }

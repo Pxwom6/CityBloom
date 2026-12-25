@@ -1,10 +1,10 @@
 import { FERRY } from '../../data/waterLife';
 import { HEIGHT_RES, HEIGHT_STEP } from '../../data/world';
 import { DMath } from '../dmath';
-import type { Vec2 } from '../geom';
+import { pointRectDistance, type ORect, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { deckAt } from '../world/bridge';
-import { WATERFRONT, awayDir, berth, civicDef, civicOnline, type Civic } from '../world/civic';
+import { WATERFRONT, awayDir, berth, civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import type { BusLine } from './transit';
 
 /**
@@ -100,6 +100,8 @@ interface Sea {
   /** For every sample: 0 where no boat goes, else 1 + how many samples it is from the edge of where they do (to `CLEAR`). */
   clear: Uint8Array;
   gates: Gate[];
+  /** The works on a bank that stand out in it: a boat keeps off those by its own pier too. */
+  works: ORect[];
 }
 
 const nodeAt = (x: number, z: number): number => {
@@ -109,15 +111,26 @@ const nodeAt = (x: number, z: number): number => {
 };
 const pointOf = (n: number): Vec2 => ({ x: (n % N) * HEIGHT_STEP, z: Math.floor(n / N) * HEIGHT_STEP });
 
+/** Do works on a bank reach out to where boats go? (Built past a street's end they do: a ferry sailed through one.) */
+function wadesOut(sim: Sim, c: Civic): boolean {
+  const away = awayDir(c.angle, c.side);
+  const half = civicDef(c).d / 2;
+  return sim.terrain.heightAt(c.x + away.x * half, c.z + away.z * half) <= FERRY.depth;
+}
+
 /** Civic buildings that stand in the water: a boat goes round them, and round what lies off their quay. */
 function inTheWater(sim: Sim): Civic[] {
   const out: Civic[] = [];
   for (const c of sim.state.civics.values()) {
     const d = civicDef(c);
-    if (d.waterfront || d.seaport) out.push(c);
+    if (d.waterfront || d.seaport || (d.bank && wadesOut(sim, c))) out.push(c);
   }
   return out.sort((a, b) => a.id - b.id);
 }
+
+/** Is a boat clear of the works that stand out in the water? (Half its width, and a little.) */
+const offWorks = (works: readonly ORect[], x: number, z: number): boolean =>
+  !works.some((r) => pointRectDistance({ x, z }, r) < 4);
 
 /** Roads and railways that cross water, in id order. */
 function bridges(sim: Sim): number[] {
@@ -157,8 +170,10 @@ function survey(sim: Sim, quays: Civic[], spans: number[]): Sea {
   for (const c of quays) {
     const d = civicDef(c);
     const away = awayDir(c.angle, c.side);
-    const hw = d.w / 2 + FERRY.berth;
-    const back = d.d / 2 + reachOf(sim, c);
+    // (Boats pass a pump closer by: with a few on either bank there is little enough river left.)
+    const off = d.bank ? HEIGHT_STEP : FERRY.berth;
+    const hw = d.w / 2 + off;
+    const back = d.d / 2 + (d.bank ? off : reachOf(sim, c));
     wall(c.x, c.z, DMath.hypot(hw, back) + HEIGHT_STEP, (dx, dz) => {
       const out = dx * away.x + dz * away.z;
       const along = dx * away.z - dz * away.x;
@@ -210,7 +225,8 @@ function survey(sim: Sim, quays: Civic[], spans: number[]): Sea {
           1 + Math.min(clear[n + 1]!, clear[n + N + 1]!, clear[n + N]!, clear[n + N - 1]!),
         );
     }
-  const sea = { clear, gates: [] as Gate[] };
+  const works = quays.filter((c) => civicDef(c).bank).map((c) => civicRect(c));
+  const sea: Sea = { clear, gates: [], works };
   for (const g of gates) {
     const na = wetNode(sim, clear, g.a);
     const nb = wetNode(sim, clear, g.b);
@@ -253,7 +269,7 @@ interface Stand {
   node: number;
 }
 
-function standOf(sim: Sim, clear: Uint8Array, civic: Civic, landing: Vec2): Stand | null {
+function standOf(sim: Sim, { clear, works }: Sea, civic: Civic, landing: Vec2): Stand | null {
   const away = awayDir(civic.angle, civic.side);
   const out = (d: number): Vec2 => ({ x: landing.x + away.x * d, z: landing.z + away.z * d });
   const lie = pierBerth((x, z) => sim.terrain.heightAt(x, z), civic)?.lie ?? 0;
@@ -262,6 +278,8 @@ function standOf(sim: Sim, clear: Uint8Array, civic: Civic, landing: Vec2): Stan
   let most = -Infinity;
   for (let d = lie; d <= lie + FERRY.approach; d += 4) {
     if (!deepBetween(sim, landing, out(d))) break;
+    // (Nor as far as a pump on the other bank: it sailed into that, round behind it and back.)
+    if (d > lie && !offWorks(works, out(d).x, out(d).z)) break;
     const node = wetNode(sim, clear, out(d));
     if (node < 0) continue;
     // (But never at the pier's very end: it needs a boat's length to turn in.)
@@ -523,6 +541,7 @@ function open(sim: Sim, sea: Sea, a: Vec2, b: Vec2, least: number, homes: readon
     const z = a.z + ((b.z - a.z) * k) / n;
     const room = clearAt(sea, x, z);
     if (room < least && !homes.some((h) => DMath.hypot(x - h.x, z - h.z) < FERRY.approach)) return false;
+    if (room < least && !offWorks(sea.works, x, z)) return false;
     // (Two samples from the edge, all the ground round here is deep.)
     if (room < 2 && sim.terrain.heightAt(x, z) > FERRY.depth) return false;
   }
@@ -584,7 +603,10 @@ function round(sim: Sim, sea: Sea, pts: Vec2[], keep: ReadonlySet<Vec2>): Vec2[]
           x: u * u * s.x + 2 * u * t * p.x + t * t * e.x,
           z: u * u * s.z + 2 * u * t * p.z + t * t * e.z,
         };
-        good = sim.terrain.heightAt(q.x, q.z) <= FERRY.depth && clearAt(sea, q.x, q.z) >= least;
+        good =
+          sim.terrain.heightAt(q.x, q.z) <= FERRY.depth &&
+          clearAt(sea, q.x, q.z) >= least &&
+          offWorks(sea.works, q.x, q.z);
         list.push(q);
       }
       if (good) {
@@ -699,16 +721,27 @@ export function ferryWays(sim: Sim, built = false): FerryWay[] {
   if (!had) ways.set(sim, (had = new Map()));
   const same = had.get(key);
   if (same) return same;
-  const found = findWays(sim, piers, survey(sim, quays, spans));
+  let found = findWays(sim, piers, survey(sim, quays, spans));
+  // Works never part piers that boats would go between without them: the way is a little dearer beside each, and a
+  // pump by a long crossing would have cut off the town at the far end.
+  const rest = quays.filter((c) => !civicDef(c).bank);
+  if (rest.length < quays.length && joined(found) < (piers.length * (piers.length - 1)) / 2) {
+    const past = findWays(sim, piers, survey(sim, rest, spans));
+    if (joined(past) > joined(found)) found = past;
+  }
   if (had.size > 1) had.delete(had.keys().next().value!);
   had.set(key, found);
   return found;
 }
 
+/** How many pairs of piers have boats between them. */
+const joined = (found: readonly FerryWay[]): number =>
+  found.reduce((n, w) => n + (w.piers.length * (w.piers.length - 1)) / 2, 0);
+
 function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea): FerryWay[] {
   const stands: Stand[] = [];
   for (const p of piers) {
-    const s = standOf(sim, sea.clear, p.civic, p.landing);
+    const s = standOf(sim, sea, p.civic, p.landing);
     if (s) stands.push(s);
   }
   const n = stands.length;
@@ -930,12 +963,27 @@ function pierReach(sim: Sim, site: Site, id?: number): { near: Civic[]; far: Civ
   const others = ferryPiers(sim).filter((p) => p.civic.id !== id);
   if (!others.length) return { near: [], far: [] };
   const here = { ...site, id: id ?? -1 } as Civic;
-  const sea = survey(sim, [...inTheWater(sim).filter((c) => c.id !== id), here], bridges(sim));
-  const from = standOf(sim, sea.clear, here, landing);
+  const quays = [...inTheWater(sim).filter((c) => c.id !== id), here];
+  const found = reachIn(sim, survey(sim, quays, bridges(sim)), here, landing, others);
+  // (Past works on a bank where they would part them, as `ferryWays` does.)
+  const rest = quays.filter((c) => !civicDef(c).bank);
+  if (rest.length === quays.length || found.near.length === others.length) return found;
+  const past = reachIn(sim, survey(sim, rest, bridges(sim)), here, landing, others);
+  return past.near.length > found.near.length || !past.near.length ? past : found;
+}
+
+function reachIn(
+  sim: Sim,
+  sea: Sea,
+  here: Civic,
+  landing: Vec2,
+  others: readonly { civic: Civic; landing: Vec2 }[],
+): { near: Civic[]; far: Civic[] } {
+  const from = standOf(sim, sea, here, landing);
   if (!from) return { near: [], far: [] };
   const stands: Stand[] = [];
   for (const p of others) {
-    const s = standOf(sim, sea.clear, p.civic, p.landing);
+    const s = standOf(sim, sea, p.civic, p.landing);
     if (s) stands.push(s);
   }
   const spans = draw(sea, [from, ...stands]);

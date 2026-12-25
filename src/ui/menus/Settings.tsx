@@ -340,6 +340,7 @@ function GameTab({ game }: { game: Game }) {
       setPending({});
   });
   const inCity = game.mode === 'play';
+  const teaches = inCity && game.tutorialHere;
   // Seasons and weather (M22): this city's (unless a scenario sets them), and new ones'.
   const w = { ...cityWeather, ...pending };
   const locked = inCity && game.world.stats.scenario?.status === 'playing';
@@ -454,9 +455,9 @@ function GameTab({ game }: { game: Game }) {
             set={(crashReports) => set({ crashReports })}
           />
         </div>
-        {(inCity || s.seenTips.length > 0) && (
+        {(teaches || s.seenTips.length > 0) && (
           <div class="mset-actions">
-            {inCity && s.tutorialStep >= 0 && s.tutorialAway && (
+            {teaches && s.tutorialStep >= 0 && s.tutorialAway && (
               <button
                 class="mbtn small"
                 data-testid="continue-tutorial"
@@ -469,7 +470,7 @@ function GameTab({ game }: { game: Game }) {
                 <span>Continue the tutorial</span>
               </button>
             )}
-            {inCity && (
+            {teaches && (
               <button
                 class="mbtn small"
                 data-testid="restart-tutorial"

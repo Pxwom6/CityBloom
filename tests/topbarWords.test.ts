@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoneyShort } from '../src/ui/hooks';
+import { formatMoney, formatMoneyShort, formatNumber } from '../src/ui/hooks';
 import { demandWords } from '../src/ui/Rci';
 
 describe('money in the top bar of a phone', () => {
@@ -22,6 +22,14 @@ describe('money in the top bar of a phone', () => {
     expect(formatMoneyShort(-12_600_000)).toBe('\u2212$12.6M');
     expect(formatMoneyShort(1_254_732, 1_000_000)).toBe('$1.25M');
     expect(formatMoneyShort(9_996_000, 1_000_000)).toBe('$10.0M');
+  });
+});
+
+describe('nothing, in a panel', () => {
+  it('has no minus, whichever side of it the sum came from', () => {
+    expect([0, -0, -0.3, 0.3].map(formatNumber)).toEqual(['0', '0', '0', '0']);
+    expect([0, -0, -0.3, 0.3].map(formatMoney)).toEqual(['$0', '$0', '$0', '$0']);
+    expect([formatNumber(-1_200.4), formatMoney(-1_200.4)]).toEqual(['-1,200', '\u2212$1,200']);
   });
 });
 

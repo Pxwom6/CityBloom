@@ -21,6 +21,7 @@ import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
+import { nameKeys } from '../client/keys';
 import { useGameUpdates, useOwnPress } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
 import { modelOfWork } from '../client/ownWork';
@@ -337,11 +338,8 @@ export function MyBuildingsPanel() {
                       defaultValue={m.name}
                       data-testid="buildings-rename-input"
                       ref={(el) => el?.focus()}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                        if (e.key === 'Escape') setRenaming(null);
-                      }}
+                      // (A field taken away while it has the focus is left first: Escape kept the name.)
+                      onKeyDown={(e) => nameKeys(e, m.name)}
                       onBlur={(e) => {
                         const v = (e.target as HTMLInputElement).value;
                         setRenaming(null);
@@ -398,7 +396,9 @@ export function MyBuildingsPanel() {
                       <button
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
-                        onClick={() => {
+                        onClick={(e) => {
+                          // (It stands where Delete was: a double tap on that only asks.)
+                          if (game.presses.again(e.timeStamp)) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}

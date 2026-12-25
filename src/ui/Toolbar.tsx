@@ -11,7 +11,7 @@ import { stillMouse, type At } from './stillMouse';
 import { isOpen, opensAt } from '../client/opensAt';
 import { TipBody, civicTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
 import { bringIn, markMore, placeNear, tipShift } from './layout';
-import { openMap } from './onMap';
+import { openMap, openSheets } from './onMap';
 import { Brush } from './Slider';
 import { isPhone } from '../game';
 import { CIVIC, CIVIC_DEFS, type CivicCategory, type CivicDef } from '../data/civic';
@@ -1099,15 +1099,24 @@ export function ToolQuestionCard() {
     const on = (p: { x: number; z: number }) => c.groundToScreen(p.x, p.z);
     let placed: { x: number; y: number } | null = null;
     let was: { x: number; y: number } | null = null;
+    let [sheets, beside] = ['', ''];
     let raf = 0;
     const follow = () => {
       raf = requestAnimationFrame(follow);
       const now = at ? on(at) : { x: q.x, y: q.y };
       const moving = !!was && Math.hypot(now.x - was.x, now.y - was.y) > 0.5;
       was = now;
-      // It stays put through a small move of the map, and goes back beside its spot once the map rests.
-      if (placed && (moving || Math.hypot(now.x - placed.x, now.y - placed.y) < 2)) return;
-      placed = now;
+      const open = openSheets();
+      const resting = open === sheets;
+      sheets = open;
+      // It stays put through a small move of the map, and goes back beside its spot once the map rests. And it
+      // makes way for a panel or a menu, once that has come to rest (it lay over the maps, and over six of the
+      // buttons in the top bar's More menu).
+      if (placed) {
+        const same = open === beside && Math.hypot(now.x - placed.x, now.y - placed.y) < 2;
+        if (moving || !resting || same) return;
+      }
+      [placed, beside] = [now, open];
       const { free, stands } = openMap(el);
       const size = { width: el.offsetWidth, height: el.offsetHeight };
       const { x, y } = placeNear(size, now, spots.map(on), free, stands);

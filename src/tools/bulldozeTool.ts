@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import type { Vec2 } from '../sim/geom';
 import { along, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 import { CIVIC } from '../data/civic';
+import { nameInSentence } from '../ui/warWords';
 
 /** Click a building, civic building or road to demolish it. Hovering shows what would go. */
 export class BulldozeTool implements Tool {
@@ -184,7 +185,7 @@ export class BulldozeTool implements Tool {
     if (t.kind === 'segment') return 'this road';
     if (t.kind === 'stop') return `this ${this.stopName(t.id)}`;
     if (t.kind === 'civic')
-      return `the ${(CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building').toLowerCase()}`;
+      return `the ${nameInSentence(CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building')}`;
     return 'this building';
   }
 

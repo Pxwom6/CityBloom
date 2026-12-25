@@ -83,19 +83,21 @@ function Hold(p: {
   children: ComponentChildren;
 }) {
   const timer = useRef(0);
-  const go = useRef(p.go);
-  go.current = p.go;
-  /** It went on while it was held: the click that comes as it is let go is no step more. */
-  const went = useRef(false);
+  const now = useRef(p);
+  now.current = p;
+  /** It has repeated under this press: the click as the finger lifts is no further step. */
+  const ran = useRef(false);
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
   const start = () => {
     stop();
-    went.current = false;
+    ran.current = false;
     let wait = 360;
     const again = () => {
-      went.current = true;
-      go.current();
+      ran.current = !now.current.disabled;
+      // (At its end. A button gone dead under the finger may not be told that it lifted.)
+      if (!ran.current) return;
+      now.current.go();
       wait = Math.max(70, wait * 0.6);
       timer.current = window.setTimeout(again, wait);
     };
@@ -112,10 +114,10 @@ function Hold(p: {
       onPointerLeave={stop}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={() => (went.current = false)}
+      onKeyDown={() => (ran.current = false)}
       onClick={() => {
-        if (went.current) went.current = false;
-        else p.go();
+        if (!ran.current) p.go();
+        ran.current = false;
       }}
     >
       {p.children}

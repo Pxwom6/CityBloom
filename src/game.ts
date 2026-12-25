@@ -35,6 +35,8 @@ import { outOfRoom } from './client/idb';
 import {
   exportSave,
   newSlotId,
+  openSave,
+  slotInfo,
   writeAutosave,
   writeChallenge,
   writeSlot,
@@ -131,7 +133,18 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
+import {
+  asideSlot,
+  AUTO,
+  CHALLENGE,
+  gamesOwn,
+  inFriendsRoom,
+  isAutosave,
+  isTheTry,
+  newCity,
+  ownCopy,
+  type PageCity,
+} from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -456,8 +469,8 @@ export class Game {
   private noticeId = 1;
   private toastId = 1;
   audio: AudioEngine | null = null;
-  /** Random disasters on (a per-city option; the disasters menu toggles it). */
-  randomDisasters: boolean;
+  /** Random disasters as just chosen here, until the city has heard. */
+  private chosenDisasters: boolean | null = null;
   /** Player settings (volumes now; graphics and controls with the game shell). */
   settings: Settings = loadSettings();
   private ambientAt = 0;
@@ -571,7 +584,6 @@ export class Game {
         this.world.displayTick = diff.tick;
       this.notify();
     });
-    this.randomDisasters = world.options.disasters;
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
@@ -714,6 +726,17 @@ export class Game {
         return who ? { ...r, reason: `${r.reason} (${who} got there first)` } : r;
       })
       .finally(() => this.pending.delete(key));
+  }
+
+  /**
+   * A command from a panel's button or switch. What the city or the room turns down is said, with the reason: a
+   * switch that sprang back, or a building that stood after "Bulldoze", said nothing.
+   */
+  async order(cmd: Command): Promise<CommandResult> {
+    const r = await this.dispatch(cmd);
+    // (`showAhead` has said it already of a building that was gone from the picture and is back.)
+    if (!r.ok && !this.toasts.some((t) => t.text.endsWith(r.reason))) this.toast(r.reason, 'bad');
+    return r;
   }
 
   /** Who waits for the city's next frame to be on the page. */
@@ -1636,6 +1659,8 @@ export class Game {
         // A region in its host's browser that can't be found again won't answer for a gift either.
         else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
+        // Its time is its player's alone from here.
+        this.pageAway.wait();
       }
       this.notify();
     };
@@ -1909,7 +1934,7 @@ export class Game {
         loadProfile(),
         this.world.stats.cityName,
         () => this.saveHead(),
-        this.speedBeforeMenu ?? this.speed,
+        this.pace,
       );
       this.attachNet(mp);
       await mp.session.start();
@@ -2632,7 +2657,7 @@ export class Game {
           'bad',
         );
         this.audio?.play('raid');
-        if (this.speed > 1) this.setSpeed(1);
+        if (this.speed > 1) this.slowTo(1);
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
@@ -2775,8 +2800,9 @@ export class Game {
         );
       else if (e.kind === 'blackout') {
         this.audio?.play('powerDown');
+        // (News of its own: an hour is six seconds, and the charging had only just been said.)
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           e.info?.friend
             ? `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: its power plants falter and its radars give it no warning.`
             : `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: no raids or spies from it, and its guns are half-blind.`,
@@ -2784,7 +2810,7 @@ export class Game {
         );
       } else if (e.kind === 'blackoutRefused')
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           `The region turned the blackout at ${String(e.info?.to)} away${e.info?.reason ? `: ${String(e.info.reason)}` : ''}. The tower stands ready.`,
           'bad',
         );
@@ -2878,11 +2904,17 @@ export class Game {
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
-          if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // (One played with friends has no run of its own, and never goes on the board.)
+          const score = sc?.challenge?.score;
+          if (score !== undefined)
+            void this.client
+              .challengeRun()
+              .catch(() => true)
+              .then((run) => run && keepBest(ch.week, score));
           // Kept as it ended, so the score can still be posted another day.
           if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
-        this.setSpeed(0);
+        this.slowTo(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
         const share = Math.round(Number(e.info?.share ?? 0) * 100);
@@ -2948,13 +2980,18 @@ export class Game {
     this.notify();
   }
 
+  /** Random disasters on? The disasters menu and Settings switch it, and in a shared city so may friends. */
+  get randomDisasters(): boolean {
+    return this.chosenDisasters ?? this.world.stats.randomDisasters;
+  }
+
   setRandomDisasters(on: boolean): void {
-    this.randomDisasters = on;
+    this.chosenDisasters = on;
     void this.dispatch({ type: 'setDisasters', on }).then((r) => {
-      if (r.ok) return;
+      if (this.chosenDisasters === on) this.chosenDisasters = null;
       // (In a friend's city it may not be this player's to choose.)
-      this.randomDisasters = !on;
-      this.toast(r.reason, 'bad');
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
     });
     this.notify();
   }
@@ -3103,7 +3140,7 @@ export class Game {
     let reply: PostReply;
     try {
       const run = await this.client.challengeRun();
-      if (!run) reply = fail('This city has no run to post');
+      if (!run) reply = fail('Played with friends, this try’s score can’t go on the board');
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
@@ -3197,10 +3234,25 @@ export class Game {
     this.drawNow();
   }
 
+  /** The speed the city's time has: with a menu up, the one it goes back to as the menus close. */
+  get pace(): Speed {
+    return this.speedBeforeMenu ?? this.speed;
+  }
+
+  /**
+   * Set time's speed without starting it behind an open menu: there it is what closing the menus gives back.
+   * (Saved from the menu, as the tutorial's card says to, the city ran on under "Paused", and Resume stopped it.)
+   */
+  setPace(speed: Speed): void {
+    if (this.speedBeforeMenu === null) this.setSpeed(speed);
+    else this.speedBeforeMenu = speed;
+  }
+
   private resumeFromMenu(): void {
     this.renderer.controller.inputEnabled = true;
     if (this.speedBeforeMenu !== null) this.setSpeed(this.speedBeforeMenu);
     this.speedBeforeMenu = null;
+    this.quitUnsaved = false;
   }
 
   /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
@@ -3254,8 +3306,8 @@ export class Game {
       slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
     } else if (!auto && gamesOwn(slot)) {
-      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
-      // place for a save by hand.
+      // An autosave set aside is another city's, and the challenge's goes with the next one, as a room's own
+      // copy does: none is the place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }
@@ -3279,12 +3331,15 @@ export class Game {
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
-      if (slot === AUTO) {
+      // (Not over the player's own try, by a friend's they went on with, say.)
+      if (slot === CHALLENGE && !isTheTry(this.city, await slotInfo(CHALLENGE))) slot = AUTO;
+      if (slot === AUTO)
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
-        this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      if (auto) this.city = { ...this.city, wrote: info.savedAt };
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
+      this.quitUnsaved = false;
       if (!auto) {
         this.slot = slot;
         this.manualSaves++;
@@ -3364,6 +3419,7 @@ export class Game {
     else this.tools.back();
   }
 
+  /** Quit couldn't save, and the next Quit leaves without: until the player plays on, or a save goes in. */
   private quitUnsaved = false;
 
   /** Whether the city still runs (`cityHealth.ts`). */
@@ -3401,9 +3457,14 @@ export class Game {
     return this.savedIn ? { slot: this.savedIn, at: this.lastSavedAt } : null;
   }
 
+  /** That save, as an address goes back to it: an autosave by its city, which another tab's may move aside. */
+  private get wayBack(): string {
+    return !this.savedIn || isAutosave(this.savedIn) ? asideSlot(this.city.id) : this.savedIn;
+  }
+
   /** Back to the city's last save (it has stopped). */
   async openLastSave(): Promise<void> {
-    if (this.savedIn) goTo(`${location.pathname}?load=${encodeURIComponent(this.savedIn)}`);
+    if (this.savedIn) await openSave(this.wayBack);
   }
 
   /**
@@ -3678,6 +3739,7 @@ export class Game {
     this.audio?.play('place');
     const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
+    this.life.stickers.count('photos');
     return saved;
   }
 
@@ -3710,6 +3772,15 @@ export class Game {
   closeRoomIntro(): void {
     this.roomIntro = false;
     this.updateSettings({ roomIntro: true });
+  }
+
+  /**
+   * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
+   * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
+   */
+  get tutorialHere(): boolean {
+    if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
+    return !this.match.active && !this.world.stats.scenario;
   }
 
   startTutorial(): void {
@@ -3753,10 +3824,12 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play' || !this.tutorial) return;
+    // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
+    if (this.mode !== 'play' || !this.tutorial || this.photo) return;
     this.tutorial.check();
-    // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
+    // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
+    const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
+    if (!this.settings.tips || taught || this.tutorial.card()) return;
     const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;
@@ -3889,6 +3962,15 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * The game stops or slows the city itself (a scenario over, a bomb on its way). In a shared city the players
+   * who may do it: the others were told that the host hasn't let them, and had touched nothing.
+   */
+  private slowTo(speed: Speed): void {
+    const s = this.net?.session;
+    if (!s?.room || may(s.room.rules, s.you, 'speed')) this.setSpeed(speed);
+  }
+
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */
   /**
    * Watch a battle fought in a neighbour's town (M35): the city is saved, and the town opens in this
@@ -3907,9 +3989,7 @@ export class Game {
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
-    goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
-    );
+    goTo(`${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.wayBack)}`);
   }
 
   /**
@@ -3960,7 +4040,8 @@ export class Game {
   /** Leave a battle being watched for the city it came from. */
   backToCity(): void {
     const back = this.viewing?.back;
-    goTo(back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname);
+    if (back) void openSave(back);
+    else goTo(location.pathname);
   }
 
   /** The camera staying with the fighting (`followBattle`). */

@@ -746,22 +746,25 @@ export function buildCivicModel(
       break;
     }
     case 'plaza': {
+      // (Laid out for 24 m; on a player's smaller landmark all of it is that much smaller, to stay on its lot.)
+      const k = Math.min(1, Math.min(W, D) / 24);
       base(m, W, D, PAVING);
       m.ground(-W / 2 + 1, W / 2 - 1, -D / 2 + 1, D / 2 - 1, 0.08, C('#cfc6b3'));
-      m.cylinder(0, 0, 4, 0, 0.7, STONE, 16, WATER);
-      m.cylinder(0, 0, 0.6, 0.7, 2.4, STONE, 8);
-      m.cylinder(0, 0, 1.4, 2.4, 2.6, STONE, 10, WATER);
-      for (const [x, z] of [
+      m.cylinder(0, 0, 4 * k, 0, 0.7 * k, STONE, 16, WATER);
+      m.cylinder(0, 0, 0.6 * k, 0.7 * k, 2.4 * k, STONE, 8);
+      m.cylinder(0, 0, 1.4 * k, 2.4 * k, 2.6 * k, STONE, 10, WATER);
+      for (const [u, v] of [
         [-8, -8],
         [8, -8],
         [-8, 8],
         [8, 8],
       ] as const) {
-        m.box(x - 1.4, x + 1.4, 0, 0.7, z - 1.4, z + 1.4, STONE, DIRT);
-        tree(m, x, z, 2.2, r);
+        const [x, z] = [u * k, v * k];
+        m.box(x - 1.4 * k, x + 1.4 * k, 0, 0.7 * k, z - 1.4 * k, z + 1.4 * k, STONE, DIRT);
+        tree(m, x, z, 2.2 * k, r);
       }
-      for (const x of [-4, 4]) bench(m, x, -6.5, true);
-      for (const x of [-4, 4]) bench(m, x, 6.5, true);
+      // (No room to sit down on one of 8 m.)
+      if (k > 0.5) for (const z of [-6.5, 6.5]) for (const x of [-4, 4]) bench(m, x * k, z * k, true);
       break;
     }
     case 'park_large': {

@@ -57,9 +57,9 @@ export class TutorialRunner {
    * or skipped, or that card skipped, starts it for them.
    */
   openStill(): void {
-    if (this.g.net || this.g.speed === 0) return;
-    this.opening = this.g.speed;
-    this.g.setSpeed(0);
+    if (this.g.net || this.g.pace === 0) return;
+    this.opening = this.g.pace;
+    this.g.setPace(0);
   }
 
   /** Time stands since the city opened: is it the player's, or due to start by itself? (`openStill`) */
@@ -68,9 +68,9 @@ export class TutorialRunner {
     const step = this.g.settings.tutorialStep;
     const over =
       step < 0 || this.g.settings.tutorialAway || step > TUTORIAL.findIndex((t) => t.id === 'time');
-    if (this.g.speed === 0 && !this.g.net) {
+    if (this.g.pace === 0 && !this.g.net) {
       if (!over) return;
-      this.g.setSpeed(this.opening);
+      this.g.setPace(this.opening);
     }
     this.opening = null;
   }
@@ -95,6 +95,7 @@ export class TutorialRunner {
         ? { step, index: this.lessonStep, total: this.lesson.steps.length, event: false, lesson: this.lesson }
         : null;
     }
+    if (!this.g.tutorialHere) return null;
     if (this.event) return { step: this.event, index: -1, total: TUTORIAL.length, event: true };
     const k = this.g.settings.tutorialStep;
     if (k < 0 || k >= TUTORIAL.length || this.g.settings.tutorialAway) return null;
@@ -117,6 +118,7 @@ export class TutorialRunner {
       this.g.notify();
       return;
     }
+    if (!this.g.tutorialHere) return;
     const at = this.g.settings.tutorialStep;
     const next = at + 1;
     this.g.updateSettings({ tutorialStep: next >= TUTORIAL.length ? -1 : next });
@@ -188,18 +190,20 @@ export class TutorialRunner {
 
   /** A card held the game still: time runs again as it was (unless the player has set it going). */
   private giveBack(): void {
-    if (this.held !== null && this.g.speed === 0 && !this.g.net) this.g.setSpeed(this.held);
+    if (this.held !== null && this.g.pace === 0 && !this.g.net) this.g.setPace(this.held);
     this.held = null;
   }
 
   /**
    * Remember what the player has open now: called as panels, screens and data maps open (the game's
    * `notify`), so one opened and closed between two checks still counts (phase 6 end: advisors opened
-   * and closed within the check's two seconds left the card waiting for good).
+   * and closed within the check's two seconds left the card waiting for good). A disaster the same, told as it strikes.
    */
   noteSeen(): void {
     const g = this.g;
     for (const k of tutorialSaw(g.panel, g.overlay?.active ?? null, g.screen)) this.saw.add(k);
+    // (An earthquake is over within a second at the faster speeds, between two checks.)
+    if (g.world.disasters.active.length) this.saw.add('disaster');
   }
 
   /**
@@ -219,6 +223,28 @@ export class TutorialRunner {
       if (this.lessonStep >= this.lesson.steps.length) this.finishLesson();
     }
     if (this.frozen) return;
+    if (g.tutorialHere) this.checkTutorial();
+    const card = this.card();
+    const id = card?.step.id ?? null;
+    if (id === this.shownId) return;
+    this.shownId = id;
+    this.giveBack();
+    if (!card) return;
+    if (card.step.pause && !g.net && g.pace > 0) {
+      this.held = g.pace;
+      g.setPace(0);
+    }
+    const pose = card.step.camera?.(g);
+    if (pose) g.setCamera(pose, false);
+    g.notify();
+  }
+
+  /**
+   * The first-city tutorial's part of the check. (A lesson's town ticked its steps off, and the player's own city
+   * was then past the road, the power and the water it still lacked.)
+   */
+  private checkTutorial(): void {
+    const g = this.g;
     let step = g.settings.tutorialStep;
     while (step >= 0 && step < TUTORIAL.length && TUTORIAL[step]!.done?.(g)) step++;
     if (step !== g.settings.tutorialStep) {
@@ -235,25 +261,12 @@ export class TutorialRunner {
     // a phone's small town down while that card waited for 40 residents, unexplained; phase 6 end), one
     // at a time, each once.
     const timeStep = TUTORIAL.findIndex((t) => t.id === 'time');
-    if (running && !this.lesson && !this.event && g.settings.tutorialStep >= timeStep) {
+    if (running && !this.event && g.settings.tutorialStep >= timeStep) {
       const ev = TUTORIAL_EVENTS.find((e) => !g.settings.tutorialSeen.includes(e.id) && e.when?.(g));
       if (ev) {
         this.event = ev;
         g.updateSettings({ tutorialSeen: [...g.settings.tutorialSeen, ev.id] });
       }
     }
-    const card = this.card();
-    const id = card?.step.id ?? null;
-    if (id === this.shownId) return;
-    this.shownId = id;
-    this.giveBack();
-    if (!card) return;
-    if (card.step.pause && !g.net && g.speed > 0) {
-      this.held = g.speed;
-      g.setSpeed(0);
-    }
-    const pose = card.step.camera?.(g);
-    if (pose) g.setCamera(pose, false);
-    g.notify();
   }
 }

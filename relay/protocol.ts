@@ -55,8 +55,11 @@ import { MATCH } from '../src/data/match';
  * 12: the bug swarm's fixes (`docs/plans/swarm-finds/`). No new message, but rules of the sim changed (where a road, a
  * pump or a pier may stand, how buses, deals, raids and undo go), and a page on 11 would come to another town with
  * the same commands. So a room keeps to 12; a region takes 5 to 12.
+ * 13: the bug swarm's second round. No new message, but rules of the sim changed again (who counts as a rider for a
+ * goal, when a computer neighbour pays for peace, how a ferry goes round a pump), so a room keeps to 13; a region
+ * takes 5 to 13.
  */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

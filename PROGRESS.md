@@ -5,8 +5,29 @@ The first round (below) is live: pull request 32, merged as 5d313163, protocol 1
 pull request of its own. Eight hunts that were cut off, each mending what it finds (the phone, a seaside town by hand,
 roads by hand, the builder twice, panels, the page and its worker, photo mode to offline), and second looks at online
 play, war, buses and trains, the brushes with goals and advice, and drawing.
-**For Step Inside (protocol 13), which changes `src/tools`, `src/render/roadFlow.ts`, `relay/room.ts` and `src/net`:** what
-this round changes there will be listed here as it is merged. So far: nothing.
+**For Step Inside, which changes `src/tools`, `src/render/roadFlow.ts`, `relay/room.ts` and `src/net`:** this round changes
+- `src/tools`: `manager.ts` (the map goes by its own first finger, `leads`; a press taken over forgets the double click;
+  held keys count once), `placeTool.ts` (`shorePose`, piers at a street's end), `snap.ts` (square corners by hand),
+  `roadTool.ts`, `beachTool.ts`, `terrainTool.ts` (`brush`), `cleanTool.ts` (asks by touch), `districtTool.ts`,
+  `bulldozeTool.ts`;
+- `relay/room.ts`: a room stays awake between two parts of its first city (`staysUp`); nothing in the messages;
+- `src/net`: `session.ts` (`copyGone`), `regionLink.ts` (what a friend's deal brings), `multiplayer.ts` (`roomSlot`);
+- `src/render/roadFlow.ts`: a few lines of `resettle` (only cars end their trip there); `roadShape.ts`, `footways.ts`, `roadMesh.ts` and `roads.ts` a good deal.
+
+**Protocol 13**, because rules of the sim have changed (a goal's train and tram riders; a computer neighbour pays only to
+end a war it is losing; ferries go round pumps). Step Inside was built as 13 too: whichever of the two goes in second takes
+14, in `relay/protocol.ts` (the number and its line above) and the two tests that name it (`regionAtom`, `roomSession`).
+**Merged so far, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
+pieces, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
+trains, the brushes with goals and advice, and what is drawn. **Under way:** the builder on screen. **Not run yet:** the
+whole browser round and the balance and bench runs.
+**Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
+a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just
+before the junction; with nobody living in the city the Election tab still says who would win; a beach under flood water
+is drawn packed and counts its visitors, and a marina cut off from the road earns on (each a rule of the sim, for a later
+week); a beach closed for dirty water is drawn full after its save is opened again; planes may clip steep rock within 60 m
+of an airport's fence in the desert. `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
+scenarios.
 
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).

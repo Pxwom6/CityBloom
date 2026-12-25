@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { sillyNotice, sillyNow, sillyReport, untilWords } from '../src/client/sillyWords';
 import { CIVIC } from '../src/data/civic';
 import { SILLY, SILLY_KINDS, type SillyKind } from '../src/data/silly';
+import { GRID_CELL, GRID_RES } from '../src/data/world';
 import { checkInvariants } from '../src/sim/invariants';
 import { Rng } from '../src/sim/rng';
 import { decodeSave } from '../src/sim/saveBytes';
@@ -11,11 +12,14 @@ import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { cityCentre } from '../src/sim/systems/disasters';
 import { sillyAt, sillyVisitors, type SillyAct } from '../src/sim/systems/silly';
+import { nearestWater } from '../src/sim/systems/sillyWays';
 import { checksum } from '../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
 import { accessOf, BState } from '../src/sim/world/buildings';
+import type { Civic } from '../src/sim/world/civic';
 import { lakeTown } from './disasterTown';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
+import { openSave } from './lifeTown';
 
 /** A town, copied for each test: what is done to one is not done to the next. */
 let inland: SaveFile;
@@ -329,6 +333,49 @@ describe('the giant duck', () => {
     expect(marks(sim, 'duck')).toHaveLength(0);
     expect(marks(sim, 'puddle')).toHaveLength(0);
   });
+});
+
+describe('where the duck swims', () => {
+  it('is clear of bridges, wherever there is water that is', () => {
+    const sim = openSave('public/scenarios/stadium.citybloom');
+    const over = (p: { x: number; z: number }) =>
+      [...sim.state.net.segments.keys()].some(
+        (id) => sim.net.curve(id).project(p).d < 24 + sim.net.halfWidth(id),
+      );
+    // From every street corner in town: its bridges cross the lake right beside it.
+    const seen = { swims: 0, first: 0 };
+    const wd = sim.waterDist();
+    for (const n of sim.state.net.nodes.values()) {
+      const at = nearestWater(sim, n, SILLY.duck.water);
+      if (!at) continue;
+      seen.swims++;
+      expect(wd[Math.floor(at.z / GRID_CELL) * GRID_RES + Math.floor(at.x / GRID_CELL)]).toBe(0);
+      expect(over(at), `${at.x}, ${at.z}`).toBe(false);
+      if (over(n)) seen.first++;
+    }
+    expect(seen.swims).toBeGreaterThan(20);
+  });
+
+  it('is beside a pier rather than under it, and under it where that is all the water there is', () => {
+    const sim = copy(ashore);
+    loose(sim, 'duck');
+    const { x, z } = sim.state.silly!.coming!;
+    const at = { x, z };
+    expect(nearestWater(sim, at, 20)).toEqual(at);
+    const pier = { id: 9_999, def: 'fishingpier', x, z, y: 1, angle: 0, side: 1, access: null };
+    sim.addCivic({ ...pier, damage: 0, flooded: false, modules: [] } as unknown as Civic);
+    const beside = nearestWater(sim, at, SILLY.duck.water)!;
+    expect(Math.hypot(beside.x - x, beside.z - z)).toBeGreaterThan(30);
+    const pond = sim.waterDist().map((_, k) => {
+      const [i, j] = [k % GRID_RES, Math.floor(k / GRID_RES)];
+      return Math.abs(i - Math.floor(x / GRID_CELL)) <= 1 && Math.abs(j - Math.floor(z / GRID_CELL)) <= 1
+        ? 0
+        : 99;
+    });
+    sim.waterDist = () => pond;
+    expect(nearestWater(sim, at, SILLY.duck.water)).toEqual(at);
+  });
+
 });
 
 describe('saved, undone, forbidden', () => {

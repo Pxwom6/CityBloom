@@ -190,13 +190,15 @@ test.describe('upright, by a quick finger', () => {
     await twice(page.getByTestId('builder-keep'));
     await expect(page.getByTestId('builder-tray')).toBeVisible();
     expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(sent);
-    // Size brings out its panel, which stays; and the way back from it, where the shelves are, opens none of them.
+    // Size brings out its panel, which stays.
     await page.getByTestId('builder-tile-block').tap();
     await expect.poll(() => count(page)).toBe(sent.length + 1);
     await twice(page.getByTestId('builder-size'));
     await expect(page.getByTestId('builder-panel-size')).toBeVisible();
-    await twice(page.getByTestId('builder-panel-back'));
-    await expect(page.getByTestId('builder-shelf-walls')).toHaveAttribute('aria-selected', 'true');
+    // And straight after the way back from it, the shelf that stands there opens at the first tap.
+    await page.getByTestId('builder-panel-back').tap();
+    await page.getByTestId('builder-shelf-windows').tap();
+    await expect(page.getByTestId('builder-shelf-windows')).toHaveAttribute('aria-selected', 'true');
     errs.check();
   });
 });

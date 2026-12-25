@@ -196,8 +196,9 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
 
   const ownPress = useOwnPress(s);
   const { panel } = studio;
-  // (The pieces come up where Keep it was, under a friend's building, and where the way back from a panel was.)
-  const ownUnder = useOwnPress(studio.looking ? 'looking' : (panel ?? 'tray'));
+  // (The pieces come up where Keep it was, under a friend's building. The shelves, where the way back from a panel was,
+  // are often what is wanted next, and quickly.)
+  const ownUnder = useOwnPress(studio.looking);
   const pull = (up: boolean) => {
     studio.roomy = up;
     lay.current();

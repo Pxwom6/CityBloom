@@ -224,7 +224,7 @@ import {
   startScenario,
   type ScenarioSummary,
 } from './systems/scenario';
-import { segSpeed, stepVehicles } from './systems/vehicles';
+import { driveOnAsBuilt, segSpeed, stepVehicles, underway } from './systems/vehicles';
 import { computeOverlay } from './systems/overlays';
 import {
   applyCoverageFields,
@@ -1545,6 +1545,7 @@ export class Sim {
       this.syncRng();
     }
     const pre = scope ? capture(this.state, scope) : null;
+    const out = scope?.containers.includes('segments') && !lifeForbids(this) ? underway(this) : null;
     const result = this.apply(cmd, false);
     // (A district is numbered apart from all that's built: on this list it would be some road's or building's.)
     if (result.ok && by && this.shared && cmd.type !== 'createDistrict')
@@ -1556,6 +1557,8 @@ export class Sim {
         ...(by ? { by } : {}),
       });
       if (pre) this.record(cmd, pre);
+      // (Once the edit is kept: where they drive now is no part of what an undo puts back.)
+      if (out) driveOnAsBuilt(this, out);
     }
     return result;
   }
@@ -2308,6 +2311,7 @@ export class Sim {
       (lifeForbids(this) ? null : groundTaken(this, edit, dir, this.movedSince(edit)));
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
+    const out = lifeForbids(this) ? null : underway(this);
     const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
     if (!r.ok) return fail(`Can't ${dir} the ${edit.label}: ${r.reason}`, { info: { label: edit.label } });
     from.pop();
@@ -2328,6 +2332,7 @@ export class Sim {
         }
     this.afterEdit(r.touched);
     this.builtFrom(edit);
+    if (out) driveOnAsBuilt(this, out);
     return ok(cost, { info: { label: edit.label } });
   }
 

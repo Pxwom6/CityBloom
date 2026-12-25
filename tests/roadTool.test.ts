@@ -39,7 +39,6 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
   };
   /** In a shared city: the commands the room hasn't answered yet. */
   const held: (() => void)[] = [];
-  let tool!: RoadTool;
   const tools = {
     activeId: 'road',
     active: null as unknown,
@@ -95,7 +94,7 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
       return res;
     },
   };
-  tool = new RoadTool(g as unknown as Game);
+  const tool = new RoadTool(g as unknown as Game);
   tools.active = tool;
   if (o.mode) tool.setMode(o.mode);
   const at = ([x, z]: Spot, over: Partial<ToolPointer> = {}): ToolPointer => ({

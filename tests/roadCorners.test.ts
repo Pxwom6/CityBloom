@@ -201,6 +201,55 @@ describe('junctions with slanting roads', () => {
   });
 });
 
+describe('two slanting junctions a little way apart', () => {
+  it('have everybody on the pavement between them, and nobody over the kerb', () => {
+    const wrong: string[] = [];
+    for (const [main, deg, gap] of [
+      ['street', 35, 30],
+      ['avenue', 35, 40],
+      ['avenue', 45, 30],
+      ['boulevard', 45, 40],
+    ] as const) {
+      const { sim, at } = city();
+      const a = (deg * Math.PI) / 180;
+      road(sim, [at(0, 0), at(400, 0)], main);
+      for (const x of [180, 180 + gap]) road(sim, [at(x, 0), at(x + Math.cos(a) * 140, Math.sin(a) * 140)]);
+      const world = worldOf(sim);
+      const drawn = new Drawn(new RoadRenderer(world).group, (n) => n.startsWith('regional'));
+      const shape = new RoadShape(world, () => 0);
+      const feet = new Footways(world, shape);
+      let ways = 0;
+      for (const n of world.netState.nodes.values()) {
+        const segs = world.net.segmentsAt(n.id);
+        if (segs.length < 3) continue;
+        const legs = segs.map((id) => {
+          const long = world.net.curve(id).length;
+          return world.net.segment(id).a === n.id
+            ? { seg: id, s0: 0, s1: long }
+            : { seg: id, s0: long, s1: 0 };
+        });
+        for (const from of legs)
+          for (const to of legs) {
+            if (from === to) continue;
+            ways++;
+            const into = { seg: from.seg, s0: from.s1, s1: from.s0 };
+            strays(
+              drawn,
+              shape,
+              feet,
+              into,
+              to,
+              (what) => wrong.push(`${main} ${deg}, ${gap} m: ${what}`),
+              true,
+            );
+          }
+      }
+      expect(ways).toBe(12);
+    }
+    expect([...new Set(wrong)]).toEqual([]);
+  });
+});
+
 describe('the corners of a slanting junction', () => {
   it('keep to the edges of its roads, off the gardens, with everybody inside them', () => {
     const wrong: string[] = [];

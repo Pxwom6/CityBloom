@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshLambertMaterial } from 'three';
 import { releaseAfterUpload } from './release';
 import type { ClientWorld, NetChanges } from '../client/world';
-import { Curve, angleOf, v2, type Vec2 } from '../sim/geom';
+import { Curve, v2, type Vec2 } from '../sim/geom';
 import type { Ground } from './drape';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
 import {
@@ -16,17 +16,15 @@ import {
   buildTramLines,
   buildTramTrack,
   mitreLean,
-  runsOn,
-  standsBack,
   type Approach,
   ZEBRA,
 } from './roadMesh';
 import { ZONE_C } from '../data/zones';
 import { JUNCTION } from '../data/balance';
-import { ROAD_TYPES, isRail } from '../data/roads';
+import { ROAD_TYPES } from '../data/roads';
 import { deckAt } from '../sim/world/bridge';
-import { ringTracks } from './roadShape';
-import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset, type RoadStyle } from './roadStyle';
+import { ringBack, ringTracks, standBack, stopsAt } from './roadShape';
+import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset } from './roadStyle';
 import {
   GRADE_GLSL,
   ROAD_SNOW_GLSL,
@@ -47,10 +45,6 @@ const CHUNK = 512;
 
 /** How far a bridge's piers keep from a road that passes under it, metres (from their middle: they are 2.2 m thick). */
 const PIER_CLEAR = 1.5;
-
-/** How far from the middle of a roundabout, `outer` to its kerb, a road's own kerbs meet that. */
-const ringBack = (outer: number, style: RoadStyle): number =>
-  Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2));
 
 interface Element {
   chunk: number;
@@ -213,28 +207,6 @@ ${GRADE_GLSL}`,
   /** The roundabouts, out to the back of the footway round each. */
   private rings = new Map<number, { x: number; z: number; r: number }>();
 
-  /** How far from the middle of a junction each of its roads would stop, given the room. */
-  private standBack(nodeId: number): Map<number, number> {
-    const net = this.world.net;
-    const segs = net.segmentsAt(nodeId);
-    const ring = this.world.netState.nodes.get(nodeId)?.roundabout;
-    if (ring)
-      return new Map(
-        segs.map((sid) => [sid, ringBack(ring + JUNCTION.ringWidth / 2, ROAD_STYLES[net.segment(sid).type])]),
-      );
-    const arms = segs
-      .map((sid) => {
-        const { type } = net.segment(sid);
-        return { sid, type, ang: angleOf(net.directionAt(sid, nodeId)), half: ROAD_STYLES[type].totalHalf };
-      })
-      .sort((a, b) => a.ang - b.ang);
-    const types = arms.map((a) => a.type);
-    if (arms.length < 2 || types.every(isRail) || runsOn(types, arms[1]!.ang - arms[0]!.ang))
-      return new Map();
-    const far = standsBack(arms);
-    return new Map(arms.map((a, i) => [a.sid, far[i]!]));
-  }
-
   /** Trim distance at a node for each incident segment, or 0 where the road simply continues. */
   private nodeLayout(nodeId: number): {
     trims: Map<number, number>;
@@ -296,19 +268,14 @@ ${GRADE_GLSL}`,
       return out;
     };
     // Railway joints and switches (M20), and a road that only bends: they simply run on into each other.
-    const back = this.standBack(nodeId);
+    const back = standBack(this.world, nodeId);
     if (!back.size) return { trims, approaches: [], joint: joint() };
     const approaches: Approach[] = [];
     for (const it of items) {
       const curve = net.curve(it.sid);
       const seg = net.segment(it.sid);
       const start = seg.a === nodeId;
-      let t = Math.min(back.get(it.sid)!, curve.length * 0.45);
-      // Too short for that: it has whatever the junction at the other end leaves it.
-      if (t < back.get(it.sid)!) {
-        const other = this.standBack(start ? seg.b : seg.a).get(it.sid) ?? 0;
-        t = Math.max(t, Math.min(back.get(it.sid)!, curve.length * 0.9 - other));
-      }
+      const t = stopsAt(this.world, it.sid, nodeId, back);
       trims.set(it.sid, t);
       const s = start ? t : curve.length - t;
       const p = curve.pointAt(s);
@@ -347,7 +314,7 @@ ${GRADE_GLSL}`,
         // Only where the road is long enough to hold a crossing, and one at its other end where it doesn't just
         // run on there, as one drawn by hand does every fifty metres.
         const s = net.segment(id);
-        const other = this.standBack(s.a === nodeId ? s.b : s.a).get(id);
+        const other = standBack(this.world, s.a === nodeId ? s.b : s.a).get(id);
         const room = net.curve(id).length - (trims.get(id) ?? 0) - (other ?? 0);
         if (room >= (other === undefined ? 1 : 2) * (ZEBRA.stop + 2) && !this.world.deck(id)) zebra.add(id);
       } else if (a.style.asphaltHalf < widest) giveWay.add(id);

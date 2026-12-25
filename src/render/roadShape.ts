@@ -3,10 +3,10 @@ import { JUNCTION } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { ZONE_C } from '../data/zones';
-import type { Curve, Vec2 } from '../sim/geom';
+import { angleOf, type Curve, type Vec2 } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
 import { runsOn, standsBack, ZEBRA } from './roadMesh';
-import { ROAD_STYLES, tramOffset } from './roadStyle';
+import { ROAD_STYLES, tramOffset, type RoadStyle } from './roadStyle';
 
 /**
  * Where the visible traffic drives (the polish round): the line a vehicle keeps to along a road, and
@@ -27,6 +27,44 @@ export interface Point {
   x: number;
   y: number;
   z: number;
+}
+
+/** How far from the middle of a roundabout, `outer` to its kerb, a road's own kerbs meet that. */
+export const ringBack = (outer: number, style: RoadStyle): number =>
+  Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2));
+
+/** How far from the middle of a junction each of its roads would stop, given the room: none where one runs on. */
+export function standBack(world: ClientWorld, node: number): Map<number, number> {
+  const { net } = world;
+  const segs = net.segmentsAt(node).filter((s) => world.netState.segments.has(s));
+  const ring = world.netState.nodes.get(node)?.roundabout;
+  if (ring) {
+    const outer = ring + JUNCTION.ringWidth / 2;
+    return new Map(segs.map((s) => [s, ringBack(outer, ROAD_STYLES[net.segment(s).type])]));
+  }
+  const arms = segs
+    .map((s) => {
+      const { type } = net.segment(s);
+      return { s, type, ang: angleOf(net.directionAt(s, node)), half: ROAD_STYLES[type].totalHalf };
+    })
+    .sort((a, b) => a.ang - b.ang);
+  const types = arms.map((a) => a.type);
+  if (arms.length < 2 || types.every(isRail) || runsOn(types, arms[1]!.ang - arms[0]!.ang)) return new Map();
+  const far = standsBack(arms);
+  return new Map(arms.map((a, i) => [a.s, far[i]!]));
+}
+
+/**
+ * How far from the middle of `node` its road `seg` does stop, `back` being how far each there would. One too
+ * short for that has whatever the junction at its other end leaves it.
+ */
+export function stopsAt(world: ClientWorld, seg: number, node: number, back: Map<number, number>): number {
+  const { length } = world.net.curve(seg);
+  const want = back.get(seg)!;
+  if (want <= length * 0.45) return want;
+  const s = world.net.segment(seg);
+  const other = standBack(world, s.a === node ? s.b : s.a).get(seg) ?? 0;
+  return Math.max(length * 0.45, Math.min(want, length * 0.9 - other));
 }
 
 export type HeightOn = (seg: number, s: number, x: number, z: number) => number;
@@ -291,7 +329,8 @@ export class RoadShape {
       info.reach.set(seg, stop);
       info.stop.set(seg, Math.min(stop, most));
       info.clear.set(seg, Math.min(clear, most));
-      info.foot.set(seg, Math.min(foot, most));
+      // (At the end of its kerbs at least, where a short road's are past that.)
+      info.foot.set(seg, Math.min(foot, Math.max(most, (info.edge.get(seg) ?? 0) - 0.2)));
       if (foot > most) info.tight.add(seg);
     };
     const kind = this.world.junctionKind(id);
@@ -309,15 +348,8 @@ export class RoadShape {
       return info;
     }
     // How far each road stands back from the middle, as the junction is drawn (render/roads.ts).
-    const list = roads.map((s) => {
-      const d = net.directionAt(s, id);
-      return { s, ang: Math.atan2(d.z, d.x), half: ROAD_STYLES[net.segment(s).type].totalHalf };
-    });
-    list.sort((p, q) => p.ang - q.ang);
-    const trims = standsBack(list);
-    const types = list.map((q) => net.segment(q.s).type);
-    if (list.length > 1 && !runsOn(types, list[1]!.ang - list[0]!.ang))
-      list.forEach((q, i) => info.edge.set(q.s, trims[i]!));
+    const back = standBack(this.world, id);
+    for (const s of back.keys()) info.edge.set(s, stopsAt(this.world, s, id, back));
     if (roads.length === 2 && this.laneOn(roads[0]!, OUTER) === this.laneOn(roads[1]!, OUTER)) return info;
     if (roads.length < 3 || kind === 'none') {
       info.kind = 'merge';
@@ -326,13 +358,12 @@ export class RoadShape {
     }
     info.kind = 'plain';
     const zebra = this.zebra(roads);
-    list.forEach((q, i) => {
-      const trim = trims[i]!;
+    for (const [s, trim] of back) {
       const over = trim + ZEBRA.from;
-      if (zebra && ROAD_STYLES[net.segment(q.s).type].town)
-        set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
-      else set(q.s, trim + 1.6, trim, trim - 0.2);
-    });
+      if (zebra && ROAD_STYLES[net.segment(s).type].town)
+        set(s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
+      else set(s, trim + 1.6, trim, trim - 0.2);
+    }
     return info;
   }
 

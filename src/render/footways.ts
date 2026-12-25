@@ -66,6 +66,9 @@ export class Footways {
       const s = this.world.netState.segments.get(seg);
       if (!s || isRail(s.type)) continue;
       const d = net.directionAt(seg, node);
+      const { length } = net.curve(seg);
+      const edge = info.edge.get(seg) ?? 0;
+      const other = this.shape.node(s.a === node ? s.b : s.a).edge.get(seg) ?? 0;
       out.push({
         seg,
         atB: s.b === node,
@@ -75,8 +78,9 @@ export class Footways {
         off: footOffset(this.world, seg),
         foot: info.foot.get(seg) ?? 0,
         back: ROAD_STYLES[s.type].totalHalf,
-        edge: info.edge.get(seg) ?? 0,
-        most: net.curve(seg).length * 0.45,
+        edge,
+        // As far along as its kerbs end, on a short road, and never past the end of those at its other end.
+        most: Math.max(edge, Math.min(length * 0.45, length - other)),
         tight: info.tight.has(seg),
       });
     }

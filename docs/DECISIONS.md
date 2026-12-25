@@ -3824,3 +3824,37 @@ All of it, with the reasons, is in `docs/plans/builder.md`. The ones that bind l
   less (phones on some networks) share the count, as homes behind one IPv4 address already do.
 - *A report's build date is left out if it is more than a day after the desk's own clock*: a build's date is its
   commit's, and the report still counts.
+
+**Regions of friends and the quick match**
+
+- *A city's deals with a town end when a friend's city takes its place, and the player is told*: the friend agreed to
+  none of them, and used to be billed for them.
+- *The page says so with the region's news (`RegionUpdate.endDeals`, always set by `regionUpdateFor`), and an update
+  without it passes the deals on as before*: the cross-browser script's town has such a deal in its seventh month, and
+  its kept hashes (`m36-war.json`) must not move. If that golden is ever rewritten for another reason, the field can
+  go.
+- *A city given a new place in a region gives last region's friends' places back to the towns from its seed
+  (`RegionUpdate.fresh`)*: places are numbers within one region, so last night's friend 2 is not tonight's; the link
+  knows from the welcome whether the place is a new one, so nothing new is saved.
+- *A place held by a friend who isn't in the region's list is free when somebody needs one*: it mends cities saved
+  with an earlier region's friends still in their places.
+- *A city offers its friends what its own plants and pumps leave over, with towns' deals taken out*: counting a deal
+  against the offer it was signed for cut every deal down to a sixth, and what a city only buys in isn't its to sell
+  on.
+- *A report says what went through each friend's deal last hour (`went`), beside `deals` and not in it*: both cities
+  then count the same amount, and a figure that changes hourly mustn't make the room write its record at once (free
+  plan, F8).
+- *What each friend is offered is worked out by the page that reads the report (`offersTo`)*: no friend is offered
+  what another has already, and the room needs no new message or protocol version.
+- *A deal signed by the side that sends is for what it sent last hour*: the buyer pays for what comes, an hour behind,
+  and the deal stands at nothing while the seller has none to send.
+- *A deal a friend signed can be ended by the other city only once it has left the region*: in the region it is the
+  friend's to end, and out of it nobody else could.
+- *Whatever a city had with a neighbour that goes ends with it, raids and strikes too, war declared or not*: they used
+  to run on against the friend who took its place.
+- *Only a player who left is dropped from a rematch (`MatchPlayer.left`), not one who is `out` of the round*: a player
+  who sat out was promised the next round, and a blink at the bell isn't leaving.
+- *With nobody there to take it, the host's part goes to the first to come, and when the host went is written down*: a
+  match could wait for ever for a host who had gone, also after the room had slept.
+- *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again
+  and again.

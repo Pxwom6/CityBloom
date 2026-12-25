@@ -147,7 +147,7 @@ test.describe('on a phone held sideways', () => {
 
     // The browser's Back is a way out, as the button is: they stand outside the door they went in by.
     await page.goBack();
-    await outside(page, (await now(page))!.indoors === 'out' ? d : d);
+    await outside(page, d);
     // And in again, and out by walking back through the door.
     await page.getByTestId('street-offer').tap();
     if (
@@ -203,10 +203,13 @@ test.describe('on a laptop', () => {
     await expect(async () => {
       if (!(await page.getByTestId('inside').count())) return;
       const { you } = (await room(page))!;
-      const key = Math.abs(you.x - r.you.x) > 0.3 ? (you.x > r.you.x ? 'KeyD' : 'KeyA') : 'KeyS';
-      await page.keyboard.press(key, { delay: 220 });
+      const aside = you.x - r.you.x;
+      // (A jog is 3.7 m a second: held as long as it takes to be before the door, and then out by it.)
+      if (Math.abs(aside) > 0.3)
+        await page.keyboard.press(aside > 0 ? 'KeyD' : 'KeyA', { delay: Math.abs(aside) * 200 });
+      else await page.keyboard.press('KeyS', { delay: 220 });
       await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 100 });
-    }).toPass({ timeout: 120_000 });
+    }).toPass({ timeout: 60_000 });
     await outside(page, d);
 
     // Escape is a way out as well, and the next one goes up to the city.

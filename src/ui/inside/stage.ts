@@ -36,6 +36,8 @@ export type RoomOpening = (
   left?: () => void;
   /** They came in on foot from the street: the hands go on as they were, and the city's picture may rest. */
   controls?: Controls;
+  /** What the building is called out there. */
+  name?: string;
   /** The first room is open. */
   entered?: () => void;
   /** Their steps, and their jumps, are heard as in the street. */
@@ -151,6 +153,11 @@ export class RoomStage {
       },
       pose: 'stand',
     };
+  }
+
+  /** What stands over the room: the building, as the street has it. */
+  get name(): string {
+    return this.to.name ?? (this.own ? this.opened!.recipe.name : this.site?.name) ?? '';
   }
 
   /** Did they walk in from the street? */

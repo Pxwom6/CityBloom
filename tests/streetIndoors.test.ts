@@ -48,6 +48,7 @@ function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?:
     game: game as unknown as Game,
     on: (what: string) => heard.push(what),
     say: (words: string) => said.push(words),
+    nameOf: () => 'A house',
     rested: () => s.rests++,
   };
   const indoors = new Indoors(s as unknown as Street, () => !o.slow);
@@ -101,7 +102,9 @@ describe('through a door', () => {
     const out = (t.walker.x - way.x) * Math.cos(way.out) + (t.walker.z - way.z) * Math.sin(way.out);
     expect(out).toBeGreaterThan(0.5);
     expect(out).toBeLessThan(4.5);
-    expect(Math.cos(t.view.yaw - way.out)).toBeGreaterThan(0.99);
+    // The camera has room behind them, or it would be in their hat, and looks away from the wall.
+    expect(t.view.distance).toBeGreaterThan(2);
+    expect(Math.cos(t.view.yaw - way.out)).toBeGreaterThan(0.3);
     expect(t.heard).toEqual(['knock', 'door']);
   });
 

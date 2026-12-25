@@ -271,8 +271,11 @@ test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the do
     if (!(await page.getByTestId('inside').count())) return;
     // (Straight at the doormat.)
     const { you } = (await room(page))!;
-    const key = Math.abs(you.x - p.you.x) > 0.3 ? (you.x > p.you.x ? 'KeyD' : 'KeyA') : 'KeyS';
-    await page.keyboard.press(key, { delay: 220 });
+    const aside = you.x - p.you.x;
+    // (A jog is 3.7 m a second: held as long as it takes to be before the door, and then out by it.)
+    if (Math.abs(aside) > 0.3)
+      await page.keyboard.press(aside > 0 ? 'KeyD' : 'KeyA', { delay: Math.abs(aside) * 200 });
+    else await page.keyboard.press('KeyS', { delay: 220 });
     await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 100 });
   }).toPass({ timeout: 120_000 });
   errs.check();

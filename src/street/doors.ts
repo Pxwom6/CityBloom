@@ -55,7 +55,7 @@ export function doorsAt(
 
 /** How near its sill one must be to be asked in (m), and how far outside it somebody who comes out is put. */
 const NEAR = 1.9;
-const STEP = 0.8;
+const STEP = 1.4;
 
 /** Where somebody who comes out of a door stands: on its step, or the nearest place to it, facing away from it. */
 export function doorstep(

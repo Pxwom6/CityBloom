@@ -388,7 +388,7 @@ export class Street implements StreetHost {
     off.x *= fade;
     off.y *= fade;
     off.z *= fade;
-    const who = {
+    const who = this.indoors.eyes ?? {
       x: self.x + off.x,
       y: self.y + off.y,
       z: self.z + off.z,

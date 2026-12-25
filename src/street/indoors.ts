@@ -3,6 +3,7 @@ import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
 import { noEntry } from '../client/entry';
 import { INSIDE } from '../ui/parts';
+import type { Followed } from './shoulder';
 import type { Street } from './street';
 import { WALK } from './walker';
 
@@ -20,6 +21,9 @@ const LONG = { least: 0.18, most: 0.75 };
 /** Seconds before they knock again, and before they give up, while the rooms' part of the game is on its way. */
 const KNOCK = 0.7;
 const GIVE_UP = 10;
+/** How far round from straight ahead the camera may look as they come out (radians), and how much room it wants (m). */
+const TURNS = [0, 0.5, -0.5, 0.85, -0.85, 1.15, -1.15];
+const ROOM = 2.5;
 /** How far before the sill they stop to knock (m). */
 const BEFORE = 0.3;
 
@@ -116,7 +120,7 @@ export class Indoors {
     this.steps = new Led(walker, to);
     this.ask = () =>
       game.goInside({
-        ...{ door: on, bells: true, controls: s.controls },
+        ...{ door: on, bells: true, controls: s.controls, name: s.nameOf(b) },
         entered: () => this.entered(),
         left: () => this.back(),
         heard: (what, how) => s.on(what, how, 'wood'),
@@ -143,16 +147,33 @@ export class Indoors {
     place.look(door.x, door.z);
     const at = doorstep(place, door, WALK.r);
     const here = { x: door.x, y: at?.y ?? door.y, z: door.z, heading: door.out };
+    this.eyes = at && { ...at, speed: 0 };
     this.carry = new Carry(s.controls, door.out);
     this.phase = 'leaving';
     if (at) {
       this.steps = game.lessMotion ? null : new Led(here, at);
       Object.assign(walker, this.steps ? here : at, { vx: 0, vz: 0, vy: 0, grounded: true });
     } else walker.put(place, here.x, here.z, here.y + 0.5, here.heading);
-    view.set(walker, false);
+    if (this.eyes) this.lookOut(this.eyes);
+    else view.set(walker, false);
     if (!this.steps) this.over();
     s.on('door');
   }
+
+  /** The camera over their shoulder, or, with the wall at its back, turned along it until there is room for it. */
+  private lookOut(who: Followed): void {
+    const { view, place } = this.s;
+    let [best, far] = [0, -1];
+    for (const turn of TURNS) {
+      view.set({ ...who, heading: who.heading + turn }, false);
+      view.follow(place.still, who, 0);
+      if (view.distance > far + 0.3) [best, far] = [turn, view.distance];
+      if (far > ROOM) break;
+    }
+    view.set({ ...who, heading: who.heading + best }, false);
+  }
+  /** Where the camera looks while they walk out: at the spot they will stand on. */
+  eyes: Followed | null = null;
 
   /** They are wanted in the street at once (a race begins). */
   drop(): void {
@@ -165,7 +186,7 @@ export class Indoors {
 
   private over(): void {
     this.phase = 'out';
-    this.door = this.steps = this.ask = null;
+    this.door = this.steps = this.ask = this.eyes = null;
     this.s.game.drawNow();
   }
 

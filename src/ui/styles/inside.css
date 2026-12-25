@@ -51,6 +51,12 @@
   opacity: 0;
   transition: opacity 0.24s ease;
 }
+/* (Nothing between the street and the room that would dim the one before the other is there.) */
+.shell:has(> .ins) {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* The room comes up over the street in one soft change, and goes the same way: what is round it has the hour's own
    colour, so that nothing is ever suddenly bright. */
 .ins-back {
@@ -63,6 +69,10 @@
 .ins[data-drawn] .ins-back,
 .ins[data-drawn][data-phase='open'] .ins-canvas {
   opacity: 1;
+}
+.ins[data-phase='bells'] .ins-back {
+  background: #101a2a;
+  opacity: 0.42;
 }
 .ins[data-gone] {
   opacity: 0;

@@ -129,7 +129,7 @@ export function RoomScreen() {
   if (!stage) return null;
   const { site, phase, said } = stage;
   const words = stage.handWords;
-  const name = site ? (stage.own ? stage.opened!.recipe.name : site.name) : '';
+  const name = site ? stage.name : '';
   const side = game.settings.leftHanded ? 'right' : 'left';
   const swap = () => {
     game.updateSettings({ leftHanded: !game.settings.leftHanded });

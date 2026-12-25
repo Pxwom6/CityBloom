@@ -270,7 +270,9 @@ export class Mates {
   private calledBy(f: Friend): void {
     if (this.hides(f.id) || this.company?.here.get(f.id)?.state === 'in') return;
     this.called = { id: f.id, at: performance.now() };
-    this.g.street?.sounds.play('hail');
+    const { street, audio } = this.g;
+    if (street) street.sounds.play('hail');
+    else audio?.play('alert');
     this.g.notify();
     this.g.drawNow();
   }
@@ -612,7 +614,7 @@ export class Mates {
     s.indoors.enter(b, door, room[2]);
   }
 
-  /** "Come here!": a card on the others' screens with the way to here, and their maps show where. False: too soon. */
+  /** "Come here!": a card on the others' screens with the way to here. False: too soon. */
   callAll(): boolean {
     const now = performance.now();
     const s = this.g.street;
@@ -621,7 +623,6 @@ export class Mates {
     this.calls++;
     this.teller.nudge();
     this.company?.teller.nudge();
-    if (s) this.g.net?.session.ping([Math.round(s.self.x), Math.round(s.self.z)]);
     if (this.company) this.company.emotes.set('you', { what: 'Come here!', at: now });
     else s?.say('Come here!');
     this.open = false;

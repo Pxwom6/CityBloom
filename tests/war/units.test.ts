@@ -422,6 +422,59 @@ describe('unit poses (M34)', () => {
     expect(m).toBeGreaterThan(l);
   });
 
+  it('none is snatched home from the middle of its round, or put in the air there, at any quality', () => {
+    // (Full bases: more of each than may be out at once.)
+    const was = world.forces;
+    const full: [string, UnitKind, number][] = [
+      ['airfield', 'fighter', 4],
+      ['airfield', 'bomber', 1],
+      ['airfield', 'helicopter', 3],
+      ['airfield', 'drone', 4],
+      ['vehicledepot', 'tank', 6],
+      ['vehicledepot', 'artillery', 3],
+      ['vehicledepot', 'transport', 3],
+      ['navalyard', 'patrolboat', 5],
+      ['navalyard', 'submarine', 2],
+    ];
+    let id = 1;
+    const units = full.flatMap(([base, kind, n]) =>
+      Array.from({ length: n }, () => ({ id: id++, kind, base: bases[base]!, hp: 1 })),
+    );
+    world.forces = { units, orders: [], trials: [] };
+    try {
+      for (const q of ['high', 'medium', 'low', 'phone'] as const) {
+        const lim = QUALITY_PARAMS[q].units;
+        const cache = new PoseCache();
+        const last = new Map<number, UnitPose>();
+        const out = new Set<number>();
+        for (let t = 0; t < 2880; t += 0.4) {
+          const count: Record<string, number> = {};
+          for (const p of unitPoses(world, t, lim, cache)) {
+            const a = last.get(p.id);
+            if (a)
+              expect(
+                Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z),
+                `${q}: ${p.kind} ${p.id} ${a.doing} to ${p.doing} at ${t.toFixed(1)}`,
+              ).toBeLessThan(8);
+            last.set(p.id, p);
+            if (p.doing !== 'patrol' && p.doing !== 'flying' && p.doing !== 'sailing') continue;
+            out.add(p.id);
+            const group = p.kind === 'fighter' || p.kind === 'bomber' ? 'planes' : p.doing;
+            count[group] = (count[group] ?? 0) + 1;
+          }
+          for (const [group, n] of Object.entries(count))
+            expect(n, `${q}: ${group} out at once`).toBeLessThanOrEqual(
+              group === 'planes' || group === 'flying' ? lim.fly : lim.patrol,
+            );
+        }
+        // Several take their turn even where only one may be out.
+        expect(out.size, q).toBeGreaterThan(4);
+      }
+    } finally {
+      world.forces = was;
+    }
+  }, 120_000);
+
   it('the renderer draws each kind instanced: near, far and dots by distance', () => {
     const r = new UnitRenderer(world);
     const c = world.civics.get(bases.barracks!)!;

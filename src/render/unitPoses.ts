@@ -550,6 +550,34 @@ export class PoseCache {
   }
 }
 
+/** Ticks between one unit's coming home and the next one's setting off, where they take turns. */
+const BETWEEN = 60;
+
+/**
+ * Which of a base's units are out, and how long since they set off (ticks): at most `most` at a time, each every
+ * `period` ticks on a clock of its own. Where there are more of them than that, each of those places is a few
+ * units', who go round in turn. It goes by the clock alone and is settled before anybody sets off: one is never put
+ * back in its stand from the middle of its round for another's sake.
+ */
+function outings<U extends { id: number }>(
+  units: U[],
+  most: number,
+  tick: number,
+  salt: number,
+  period: (u: U) => number,
+  lasts: (u: U) => number,
+): Map<number, number> {
+  const out = new Map<number, number>();
+  for (let k = 0; k < Math.min(most, units.length); k++) {
+    const crew = units.filter((_, i) => i % most === k);
+    const P = crew.length > 1 ? Math.max(...crew.map(lasts)) + BETWEEN : period(crew[0]!);
+    const at = tick + Math.floor(idHash(crew[0]!.id, salt) * P);
+    const round = Math.floor(at / P);
+    out.set(crew[((round % crew.length) + crew.length) % crew.length]!.id, at - round * P);
+  }
+  return out;
+}
+
 function barracksPoses(
   site: Site,
   units: { id: number; kind: UnitKind }[],
@@ -631,7 +659,31 @@ function depotPoses(
   const pad = cache.loop(`${key}|pad`, () => new Loop(site, roundedRect(PAD), 0.8));
   const w = Math.min(smooth(phase / 30), smooth((length - phase) / 30));
   // Patrols: vehicles from the forecourt drive a loop on the roads near the depot.
-  let patrolling = 0;
+  const patrol = (u: { id: number }, s: Slot) =>
+    cache.route(`${key}|patrol|${u.id}|${s.x}|${world.roadsVersion}`, () => {
+      // Out of the forecourt straight to the road, along the roads and back, reversing in.
+      const front = -site.D / 2;
+      const road = roadPatrol(world, site.at(s.x, front - 6), u.id, 360 + idHash(u.id, 3) * 300);
+      if (!road) return null;
+      const exit = [site.pt(s.x, s.z, 0.6), site.pt(s.x, front + 1, 0.9)];
+      const entry = [site.pt(s.x, front + 1, 0.6), site.pt(s.x, s.z, 0.6)];
+      return new Route([...exit, ...road, ...entry]);
+    });
+  const rounds = new Map<number, Route>();
+  units.forEach((u, i) => {
+    const s = slots[i];
+    const route = lim.patrol && s && !s.back ? patrol(u, s) : null;
+    if (route) rounds.set(u.id, route);
+  });
+  const fore = units.filter((u) => rounds.has(u.id));
+  const away = outings(
+    fore,
+    lim.patrol,
+    tick,
+    5,
+    () => 1440,
+    (u) => rounds.get(u.id)!.duration,
+  );
   units.forEach((u, i) => {
     const s = slots[i];
     if (!s) return;
@@ -645,31 +697,17 @@ function depotPoses(
       out.push(blend(home, pose, w));
       return;
     }
-    if (!s.back && patrolling < lim.patrol) {
-      const route = cache.route(`${key}|patrol|${u.id}|${s.x}|${world.roadsVersion}`, () => {
-        // Out of the forecourt straight to the road, along the roads and back, reversing in.
-        const front = -site.D / 2;
-        const road = roadPatrol(world, site.at(s.x, front - 6), u.id, 360 + idHash(u.id, 3) * 300);
-        if (!road) return null;
-        const exit = [site.pt(s.x, s.z, 0.6), site.pt(s.x, front + 1, 0.9)];
-        const entry = [site.pt(s.x, front + 1, 0.6), site.pt(s.x, s.z, 0.6)];
-        return new Route([...exit, ...road, ...entry]);
-      });
-      if (route) {
-        const P = 1440;
-        const t = (((tick + Math.floor(idHash(u.id, 5) * P)) % P) + P) % P;
-        if (t < route.duration) {
-          patrolling++;
-          const p = route.at(t);
-          const pose = moving(u, p, 'patrol');
-          pose.turret = 0.4 * Math.sin(tick * 0.02 + u.id);
-          // Leave facing the road; come home and turn round in the slot.
-          const settle = smooth((route.duration - t) / 12);
-          if (route.duration - t < 12) pose.yaw = home.yaw + turnTo(home.yaw, p.yaw) * settle;
-          out.push(pose);
-          return;
-        }
-      }
+    const t = away.get(u.id);
+    const route = rounds.get(u.id);
+    if (route && t !== undefined && t < route.duration) {
+      const p = route.at(t);
+      const pose = moving(u, p, 'patrol');
+      pose.turret = 0.4 * Math.sin(tick * 0.02 + u.id);
+      // Leave facing the road; come home and turn round in the slot.
+      const settle = smooth((route.duration - t) / 12);
+      if (route.duration - t < 12) pose.yaw = home.yaw + turnTo(home.yaw, p.yaw) * settle;
+      out.push(pose);
+      return;
     }
     out.push(home);
   });
@@ -693,26 +731,40 @@ function airfieldPoses(
       return s.fits >= 28 ? 0 : 1;
     }),
   );
-  let planes = 0;
-  let rotors = 0;
+  const isPlane = (u: { kind: UnitKind }) => u.kind === 'fighter' || u.kind === 'bomber';
+  const rounds = new Map<number, Route>();
+  units.forEach((u, i) => {
+    const s = slots[i];
+    if (!s) return;
+    const route = cache.route(`${key}|fly|${u.id}|${s.x}|${s.z}`, () =>
+      isPlane(u)
+        ? new Route(circuit(site, s, u.kind === 'bomber' ? 0.75 : 1, idHash(u.id, 9)))
+        : new Route(hover(site, s, u.kind === 'drone', idHash(u.id, 9))),
+    )!;
+    rounds.set(u.id, route);
+  });
+  const period = (u: { kind: UnitKind }) => (!isPlane(u) ? 1100 : u.kind === 'bomber' ? 2000 : 1500);
+  const away = new Map(
+    // (So many planes, and as many helicopters and drones.)
+    [true, false].flatMap((planes) => [
+      ...outings(
+        units.filter((u) => rounds.has(u.id) && isPlane(u) === planes),
+        lim.fly,
+        tick,
+        4,
+        period,
+        (u) => rounds.get(u.id)!.duration,
+      ),
+    ]),
+  );
   units.forEach((u, i) => {
     const s = slots[i];
     if (!s) return;
     const home = parked(site, u, s);
-    const plane = u.kind === 'fighter' || u.kind === 'bomber';
-    const cap = lim.fly;
-    if (plane ? planes >= cap : rotors >= cap) return void out.push(home);
-    const slow = u.kind === 'bomber' ? 0.75 : 1;
-    const route = cache.route(`${key}|fly|${u.id}|${s.x}|${s.z}`, () =>
-      plane
-        ? new Route(circuit(site, s, slow, idHash(u.id, 9)))
-        : new Route(hover(site, s, u.kind === 'drone', idHash(u.id, 9))),
-    )!;
-    const P = plane ? (u.kind === 'bomber' ? 2000 : 1500) : 1100;
-    const t = (((tick + Math.floor(idHash(u.id, 4) * P)) % P) + P) % P;
-    if (t >= route.duration) return void out.push(home);
-    if (plane) planes++;
-    else rotors++;
+    const plane = isPlane(u);
+    const t = away.get(u.id);
+    const route = rounds.get(u.id)!;
+    if (t === undefined || t >= route.duration) return void out.push(home);
     const p = route.at(t);
     const pose = moving(u, p, 'flying');
     const airborne = p.y - site.c.y > 1.5;
@@ -808,13 +860,10 @@ function navalPoses(
     const pts = seaLoop(world, site);
     return pts ? new Route(pts) : null;
   });
-  let sailing = 0;
+  const rounds = new Map<number, Route>();
   units.forEach((u, i) => {
     const s = slots[i];
-    if (!s) return;
-    const home = parked(site, u, s, 0);
-    home.y = 0;
-    if (!loop || sailing >= lim.patrol) return void out.push(home);
+    if (!s || !loop) return;
     // Out from the berth to the loop, round it twice, and back.
     const route = cache.route(`${key}|sail|${u.id}|${s.x}|${s.z}`, () => {
       const off = site.at(s.x, site.D / 2 + 30 + (s.z - site.D / 2));
@@ -828,10 +877,24 @@ function navalPoses(
       pts.push({ x: off.x, y: 0, z: off.z, v: 0.6 }, { x: berth.x, y: 0, z: berth.z, v: 0.6 });
       return new Route(pts);
     })!;
-    const P = 1800;
-    const t = (((tick + Math.floor(idHash(u.id, 6) * P)) % P) + P) % P;
-    if (t >= route.duration) return void out.push(home);
-    sailing++;
+    rounds.set(u.id, route);
+  });
+  const away = outings(
+    units.filter((u) => rounds.has(u.id)),
+    lim.patrol,
+    tick,
+    6,
+    () => 1800,
+    (u) => rounds.get(u.id)!.duration,
+  );
+  units.forEach((u, i) => {
+    const s = slots[i];
+    if (!s) return;
+    const home = parked(site, u, s, 0);
+    home.y = 0;
+    const t = away.get(u.id);
+    const route = rounds.get(u.id);
+    if (!route || t === undefined || t >= route.duration) return void out.push(home);
     const p = route.at(t);
     const pose = moving(u, p, 'sailing');
     pose.y = 0;

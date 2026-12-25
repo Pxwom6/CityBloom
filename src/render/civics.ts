@@ -39,6 +39,8 @@ export class CivicRenderer {
    * friends' buildings hidden. Set by the game.
    */
   customLook: ((hash: string, def: string) => BakedModel | null) | null = null;
+  /** Told of a building drawn again though nothing about it changed: its garden trees go by its model. */
+  onRedrawn: ((c: CivicData) => void) | null = null;
 
   constructor(
     private world: ClientWorld,
@@ -87,11 +89,13 @@ export class CivicRenderer {
 
   /** Draw again the buildings wearing players' own models (one arrived, or friends' were shown or hidden). */
   redrawLooks(): void {
-    for (const c of this.world.civics.values()) {
-      if (!c.look) continue;
-      this.looks.delete(c.id);
-      this.place(c.id);
-    }
+    for (const c of this.world.civics.values()) if (c.look) this.again(c);
+  }
+
+  private again(c: CivicData): void {
+    this.looks.delete(c.id);
+    this.place(c.id);
+    this.onRedrawn?.(c);
   }
 
   private item(id: number): ChunkItem | null {
@@ -181,23 +185,12 @@ export class CivicRenderer {
    * (the war models arriving in a city with war on, M34): those whose def passes `which`.
    */
   redraw(which: (def: string) => boolean): void {
-    for (const c of this.world.civics.values()) {
-      if (!which(c.def)) continue;
-      this.looks.delete(c.id);
-      this.place(c.id);
-    }
+    for (const c of this.world.civics.values()) if (which(c.def)) this.again(c);
   }
 
   /** As `BuildingRenderer.modelsCame`: the sites that stood waiting for a kit building are drawn again. */
-  modelsCame(all = false): CivicData[] {
-    const again: CivicData[] = [];
-    for (const c of this.world.civics.values()) {
-      if (!all && !this.waiting.has(c.id)) continue;
-      this.looks.delete(c.id);
-      this.place(c.id);
-      again.push(c);
-    }
-    return again;
+  modelsCame(all = false): void {
+    for (const c of this.world.civics.values()) if (all || this.waiting.has(c.id)) this.again(c);
   }
 
   /** Once a frame: the levels of detail for where the camera is, and any rebuilds. */

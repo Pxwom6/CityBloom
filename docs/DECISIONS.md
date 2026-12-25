@@ -4150,3 +4150,16 @@ Each fault is in `docs/plans/swarm-finds/`.
   the thirteenth starts again.
 - *Each of these rule changes (achievements, scenario goals, district colours, the hospital promise) keeps out of
   challenges before week 56 through `lifeForbids`*: their runs are replayed by the rule they were played to.
+
+**The advisors and what is drawn** (finished in the main session: the helpers were cut off)
+
+- *An advisor tells a player to build another station only where one would help*: with a budget cut too low to crew
+  what stands, it names the budget; with every garbage site at its four extra trucks, it asks for a site.
+- *What the recycling centres earn shows in the budget and the top bar, from the last day's sales*: it is booked as each
+  truck unloads, so it was in the treasury and in no figure.
+- *"In care" counts only the sick who have a bed.*
+- *A car with a roundabout's island built over it is taken off the road*, as one whose road is rebuilt under it is: the
+  nearest place on the ring is seven metres away.
+- *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
+  stand half way round.
+- *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.

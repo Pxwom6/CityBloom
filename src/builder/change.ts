@@ -920,6 +920,10 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
     pieces = moveIn(to, pieces, k, inside, true);
     if (!backInside(boxOf(inside), to, pastOf(u))) huge.push(k);
   }
+  // (Nor is what hangs on a wall and is longer than the plot now that its wall has shrunk: a cow's spots.)
+  pieces.forEach((u, k) => {
+    if (pieceOf(u).sits === 'wall' && !backInside(boxOf(keepIn(to, u)), to, pastOf(u))) huge.push(k);
+  });
   const gone = withDependants(pieces, huge);
   if (huge.length) pieces = pieces.filter((_, k) => !gone.has(k));
   return { ...to, pieces: tidyIn(to, pieces) };

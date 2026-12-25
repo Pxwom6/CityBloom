@@ -113,6 +113,29 @@ describe('moving a building', () => {
   });
 });
 
+describe('a building of the player’s own in hand', () => {
+  it('is put down when it is deleted, and never goes up in the game’s look', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    const press = async (dx: number) => {
+      tool.pointerMove(mouse(c.x + dx, c.z - 30));
+      await settle();
+      tool.pointerDown(mouse(c.x + dx, c.z - 30));
+      await settle();
+      await settle();
+      return [...sim.state.civics.values()].map((v) => v.look);
+    };
+    const mine = 'a'.repeat(16);
+    tool.setOwn('landmark1', mine);
+    expect(await press(200)).toEqual([mine]);
+    // (Another of them: this one is still in hand.)
+    tool.deleted('b'.repeat(16));
+    expect(await press(240)).toEqual([mine, mine]);
+    tool.deleted(mine);
+    expect(seen.used).toEqual(['select']);
+    expect(await press(280)).toHaveLength(2);
+  });
+});
+
 describe('another building picked from the row while one is being moved', () => {
   it('is a new one, and the one that was in hand stays where it is', async () => {
     const { sim, c, tool, seen, mouse, settle } = rig();

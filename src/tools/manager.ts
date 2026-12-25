@@ -647,26 +647,25 @@ export class ToolManager {
     if (e.code === 'Escape') {
       // Handled here: the menus' own Escape listener must not undo what this press opened.
       e.preventDefault();
-      this.escape();
+      if (!e.repeat) this.escape();
       return;
     }
-    // Undo: ⌘Z / Ctrl+Z or U; redo: ⇧⌘Z / Ctrl+Shift+Z, Ctrl+Y or Shift+U (M14).
+    // Undo: ⌘Z / Ctrl+Z or U; redo: ⇧⌘Z / Ctrl+Shift+Z, Ctrl+Y or Shift+U (M14). Z and Y are the letters on
+    // the keys: a German keyboard has them the other way round, and its Ctrl+Z was the redo.
     const mod = modDown(e);
-    if (
-      (e.code === 'KeyZ' && mod && e.shiftKey) ||
-      (e.code === 'KeyY' && mod) ||
-      (e.code === 'KeyU' && e.shiftKey)
-    ) {
+    const key = mod && /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code;
+    if ((key === 'KeyZ' && mod && e.shiftKey) || (key === 'KeyY' && mod) || (key === 'KeyU' && e.shiftKey)) {
       e.preventDefault();
       void this.game.redo();
       return;
     }
-    if ((e.code === 'KeyZ' && mod) || (e.code === 'KeyU' && !mod)) {
+    if ((key === 'KeyZ' && mod) || (key === 'KeyU' && !mod)) {
       e.preventDefault();
       void this.game.undo();
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // (Held down, a key sends itself again and again: a tool is taken out or put away once.)
+    if (mod || e.altKey || e.repeat) return;
     // The city's tools aren't in the map editor.
     if (this.game.mode === 'editor') return;
     switch (e.code) {
@@ -714,6 +713,8 @@ export class ToolManager {
     // A focused button in the photo panel answers Enter and Space itself.
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement | null)?.tagName === 'BUTTON')
       return false;
+    // (K held down went in and out of photo mode, as fast as the key repeats.)
+    if (e.repeat) return true;
     switch (e.code) {
       case 'Escape':
         if (p.picking) g.setPhoto({ picking: false });

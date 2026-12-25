@@ -1552,6 +1552,8 @@ export class Sim {
     // (A district is numbered apart from all that's built: on this list it would be some road's or building's.)
     if (result.ok && by && this.shared && cmd.type !== 'createDistrict')
       for (const id of result.created ?? []) this.state.builtBy.set(id, by);
+    // (Whose the things were that this took away goes with the edit: put back another day, they're theirs again.)
+    if (result.ok && pre && this.shared) this.forgetBuilders();
     if (result.ok) {
       this.log.push({
         tick: this.state.tick,

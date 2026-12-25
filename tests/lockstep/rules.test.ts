@@ -4,6 +4,7 @@ import { SAVE_VERSION, type SaveFile } from '../../src/sim/save';
 import { decodeSave, encodeSave } from '../../src/client/saves';
 import { CIVIC } from '../../src/data/civic';
 import type { Command } from '../../src/sim/commands';
+import { TICKS_PER_MONTH } from '../../src/sim/time';
 import { may, permsOf, ROLES, roomRefusal, setPerms, type SharedRules } from '../../src/sim/rules';
 import { newTown, placeAlong } from './scriptedTown';
 
@@ -187,6 +188,21 @@ describe('a city its host had already built when the room opened', () => {
     back.rules = sim.rules;
     for (const id of mine)
       expect(back.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } }, 2).ok).toBe(true);
+  });
+
+  it('what an undo puts back is still whoever’s it was, a month later too', () => {
+    const { sim, made, road, clear } = opened();
+    const [own] = made(road('street', 100, -200, 260, -200), 2);
+    // Taken up by its builder, and another's crossed: the host's, laid with the room open.
+    const [hosts] = made(road('street', 100, 200, 260, 200), 1);
+    expect(clear('segment', own!, 2).ok).toBe(true);
+    made(road('street', 180, 120, 180, 280), 3);
+    expect(sim.state.net.segments.has(hosts!)).toBe(false);
+    sim.advance(2 * TICKS_PER_MONTH);
+    for (const by of [2, 3]) expect(sim.dispatch({ type: 'undo' }, by).ok).toBe(true);
+    expect(sim.state.builtBy.get(hosts!)).toBe(1);
+    expect(clear('segment', hosts!, 2)).toMatchObject(NO);
+    expect(clear('segment', own!, 2).ok).toBe(true);
   });
 
   it('a district a guest names gives them no say over a road with the same number', () => {

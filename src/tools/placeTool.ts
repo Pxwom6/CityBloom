@@ -1,4 +1,4 @@
-import { CIVIC, type CivicCategory } from '../data/civic';
+import { CIVIC, type CivicCategory, type CivicDef } from '../data/civic';
 import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
@@ -544,6 +544,13 @@ export class PlaceTool implements Tool {
     const name = this.nameOf();
     const at = { ...this.pointer };
     const def = CIVIC.get(this.def)!;
+    // In a shared city the answer takes its time, and nothing waits for it: the building is on show already
+    // (`ahead.ts`), so by touch the tool is put down now, and by mouse there is nothing to outline over it.
+    const now =
+      !!this.game.net && moving === null && cmd.type === 'placeBuilding' && this.last?.res.ok === true;
+    const early = now && touch && this.game.tools.active === this;
+    if (early) this.game.tools.putDown();
+    else if (now && !touch) this.standsAt(cmd, at, def);
     void this.game.dispatch(cmd).then((r) => {
       if (r.ok && cmd.type === 'buildRailLink') {
         // One link a city: done, and the button leaves the toolbar.
@@ -563,26 +570,35 @@ export class PlaceTool implements Tool {
         // (Still in hand it read "Overlaps another building" over the building just built.) Unless the
         // player has something else in hand by now.
         if (touch) {
-          if (this.game.tools.active === this) this.game.tools.putDown();
+          if (!early && this.game.tools.active === this) this.game.tools.putDown();
           return;
         }
         // Nor is there anything to say with the mouse still on it.
-        if (cmd.type === 'placeBuilding' && cmd.def === this.def) {
-          const { x, z, angle } = cmd;
-          const built = { ...at, rect: { x, z, angle, hw: def.w / 2, hd: def.d / 2 } };
-          if (this.onBuilt(built)) {
-            this.clearGhost();
-            this.built = built;
-            return;
-          }
-        }
+        if (cmd.type === 'placeBuilding' && cmd.def === this.def && this.standsAt(cmd, at, def)) return;
       } else {
         this.game.audio?.play('error');
+        // (Put away with the building: the page says why it didn't stand.)
+        if (early) return;
+        this.built = null;
         this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });
       }
       this.last = null;
       void this.refresh();
     });
+  }
+
+  /** The building stands with the mouse still on it: nothing to outline there. False once the mouse has moved off. */
+  private standsAt(
+    cmd: Extract<Command, { type: 'placeBuilding' }>,
+    at: { x: number; y: number },
+    def: CivicDef,
+  ): boolean {
+    const { x, z, angle } = cmd;
+    const built = { ...at, rect: { x, z, angle, hw: def.w / 2, hd: def.d / 2 } };
+    if (!this.onBuilt(built)) return false;
+    this.clearGhost();
+    this.built = built;
+    return true;
   }
 
   pointerUp(): void {}

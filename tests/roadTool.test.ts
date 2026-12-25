@@ -69,7 +69,10 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
         clear: () => void (seen.ghost = null),
       },
     },
-    client: { preview: (cmd: Command) => Promise.resolve(sim.preview(structuredClone(cmd))) },
+    client: {
+      preview: (cmd: Command) => Promise.resolve(sim.preview(structuredClone(cmd))),
+      justLooked: () => null,
+    },
     tools,
     audio: null,
     pointerType: o.touch ? 'touch' : 'mouse',
@@ -264,7 +267,7 @@ describe('drawing on in a shared city before the room has answered', () => {
     expect(sent(r)).toEqual(['100,100 200,200', '200,200 300,300']);
   });
 
-  it('refused after all, the pen goes back; gone on with, a toast says so', async () => {
+  it('refused after all, a toast says so, and the pen goes back unless it has gone on', async () => {
     const r = rig();
     r.g.net = {};
     await r.hand.click(A);
@@ -273,7 +276,8 @@ describe('drawing on in a shared city before the room has answered', () => {
     r.sim.state.treasury = 0;
     await r.answer();
     expect(r.seen.answers[0]?.ok).toBe(false);
-    expect(r.seen.toasts).toEqual([]);
+    // (It stood there already, on show.)
+    expect(r.seen.toasts).toHaveLength(1);
     await r.hand.move(C);
     expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(A));
 
@@ -283,8 +287,8 @@ describe('drawing on in a shared city before the room has answered', () => {
     await r.hand.click([300, 200]);
     r.sim.state.treasury = 0;
     await r.answer();
-    expect(r.seen.toasts).toHaveLength(1);
-    expect(r.seen.toasts[0]).toMatch(/^Can't build that road: not enough money/i);
+    expect(r.seen.toasts).toHaveLength(2);
+    expect(r.seen.toasts[1]).toMatch(/^Can't build that road: not enough money/i);
     await r.hand.move([400, 300]);
     expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot([300, 200]));
   });

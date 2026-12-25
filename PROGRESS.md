@@ -83,6 +83,18 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+
+## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
+The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city
+shows at the press and is taken back, with the reason, if the room refuses it; time runs evenly; friends' cursors and views
+glide; a phone put away for a moment is level again at once. Plan, table and what is left: `docs/plans/net-smooth.md`.
+- Press to seen, a road on a mobile line (150 ms), one page slowed four times: own screen 529 to 24 ms, a friend's 439 to
+  238 ms. The protocol stays 11.
+- Unit: 7,660 of 7,661 passed in one run; the one that didn't was a stand-in game without the new view (`gameRooms`), mended.
+- Browser: 124 sets of 124 pass on the GPU; `m15-publish` is made for a page without one and wasn't run again.
+- Not tried between real phones. Still waiting for the line: undo, road upgrades and removal, stops, terrain, moved buildings
+  (being made in `net-smooth-2`).
+
 ## New buildings (December 2026)
 Every building made again, colours for a city or a district, a builder of your own, wheels that turn, and two silly
 disasters. Branch `new-buildings`, on top of City Life; one pull request into `main`, which the owner merges. Plans, with
@@ -107,14 +119,13 @@ protocol 11, so everybody in a shared city needs this version.
   a still scene
 
 **Tests** (the round on c3f6c25b; what came after it has tests of its own, which pass on ab9caa03):
-- Types and lint clean. Unit, 7,618 tests on ac419151: 7,589 pass on the iMac with five suites on it at once, and 28 ran into
-  their time limits there; the 19 files they are in pass on the MacBook on ab9caa03 (826 tests).
+- Types and lint clean. Unit: all 7,620 pass in one run on a quiet MacBook, on the final code (4301d28e).
 - Cross-browser: Chromium, WebKit and Firefox pass on GitHub, on 4301d28e.
 - Browser, 124 sets: on the GPU 123 pass, all but `m15-publish`, which is made for a page without one and passes there.
 - Browser, in software: 94 of 124 pass on the iMac Pro, an old and busy Intel Mac, where a page draws a frame a second or
-  less. 17 of the other 30 were tried again in software on the MacBook: 14 pass now (turning
-  once it was made fair to a page without a chip), five of the six tests in `paints` do and the last is still to be
-  finished on a quiet Mac, and two fail the same way on `main`: the challenge's
+  less. 17 of the other 30 were tried again in software on the MacBook: 15 pass now (`turning`
+  and `paints` once they were made fair to a page without a chip: painting a town takes about 130 frames, so `paints` waits
+  as long as the painting gets on), and two fail the same way on `main`: the challenge's
   Monday roll-over (`m44-challenge`) and a building picked up by a double tap, sideways (`owner-phone`). The other 13, twelve
   of them for two players or more and `fix-layout`, were not tried again in software.
 - Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.

@@ -133,7 +133,9 @@ export function TopBar() {
       <WarRoomButton />
     </>
   );
-  const treasury = phone ? formatMoneyShort(st.treasury) : formatMoney(st.treasury);
+  // (In a shared city, less what this player has just spent and the room is still to hear of.)
+  const purse = st.treasury - game.ahead.spent;
+  const treasury = phone ? formatMoneyShort(purse) : formatMoney(purse);
   const net = phone ? formatMoneyShort(st.netMonthly, 1_000_000) : formatMoney(st.netMonthly);
   return (
     <div
@@ -158,7 +160,7 @@ export function TopBar() {
         onClick={() => game.openPanel('budget')}
       >
         <span class="label">Treasury</span>
-        <span class={`value ${st.treasury < 0 ? 'negative' : ''}`} data-testid="treasury">
+        <span class={`value ${purse < 0 ? 'negative' : ''}`} data-testid="treasury">
           {treasury}
         </span>
         <span class={`sub ${st.netMonthly < 0 ? 'negative' : 'positive'}`} data-testid="net-income">

@@ -826,7 +826,12 @@ export class Room {
         }
         const moved = p.tick !== m.tick;
         p.tick = m.tick;
-        if (moved) this.broadcast({ t: 'ticks', ticks: [[p.id, p.tick]] }, p.id);
+        // (How far behind its own word its game is goes along, for the page keeping time: `KeepUp`.)
+        if (moved)
+          this.broadcast(
+            { t: 'ticks', ticks: [m.back === undefined ? [p.id, p.tick] : [p.id, p.tick, m.back]] },
+            p.id,
+          );
         // (Said before the fresh copy reached them, or while it was loading.)
         const old = p.copy !== undefined && m.copy !== undefined && m.copy !== p.copy;
         if (p.joining && !old && !this.waiting.has(p.id) && m.tick >= this.allowed - CAUGHT_UP) {

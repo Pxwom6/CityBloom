@@ -18,6 +18,7 @@ import {
   type PerspectiveCamera,
 } from 'three';
 import type { Shape } from '../../relay/protocol';
+import { Glide } from './glide';
 
 export interface PresenceMark {
   /** Player id (or a negative key for pending commands). */
@@ -37,7 +38,35 @@ interface Slot {
   lines: LineSegments;
   ghostKey: string;
   label: HTMLDivElement | null;
+  /** A mate's cursor and the outline in their hand move evenly between their page's words. */
+  cursor: Glide;
+  held: Glide;
+  /** What sort of outline that is: another sort takes its place at once. */
+  kind: string;
 }
+
+/** Their pages say where they are four times a second at most (ms), a little longer for a word that is late. */
+const WORD = 280;
+/** Further than this (m) at once isn't a hand moving. */
+const LEAP = 400;
+
+/** An outline's numbers in a row, and the same outline with others in their place. */
+const numbers = (g: Shape): number[] => [
+  ...(g.rects ?? []).flat(),
+  ...(g.circles ?? []).flat(),
+  ...(g.lines ?? []).flat(),
+];
+function withNumbers(g: Shape, v: readonly number[]): Shape {
+  let i = 0;
+  const take = (l: readonly number[][]) => l.map((x) => x.map(() => v[i++]!));
+  return {
+    ...(g.rects ? { rects: take(g.rects) as Shape['rects'] } : {}),
+    ...(g.circles ? { circles: take(g.circles) as Shape['circles'] } : {}),
+    ...(g.lines ? { lines: take(g.lines) } : {}),
+  };
+}
+const kindOf = (g: Shape): string =>
+  [g.rects, g.circles, g.lines].map((l) => (l ?? []).map((x) => x.length).join()).join('/');
 
 const RING = new RingGeometry(3, 4.6, 32).rotateX(-Math.PI / 2);
 const v = new Vector3();
@@ -97,7 +126,15 @@ export class PresenceLayer {
         label.textContent = m.name;
         this.layer.appendChild(label);
       }
-      s = { ring, lines, ghostKey: '', label };
+      s = {
+        ring,
+        lines,
+        ghostKey: '',
+        kind: '',
+        label,
+        cursor: new Glide(WORD, LEAP),
+        held: new Glide(WORD, LEAP),
+      };
       this.slots.set(m.key, s);
     }
     return s;
@@ -137,17 +174,28 @@ export class PresenceLayer {
       seen.add(m.key);
       const s = this.slot(m);
       s.ring.visible = !!m.at && !m.pending;
-      if (m.at) s.ring.position.set(m.at[0], this.y(m.at[0], m.at[1]), m.at[1]);
-      const key = JSON.stringify(m.ghost ?? null);
+      s.cursor.aim(m.at, now);
+      const at = s.cursor.now(now) as [number, number] | null;
+      if (at) s.ring.position.set(at[0], this.y(at[0], at[1]), at[1]);
+      let ghost = m.ghost;
+      if (ghost && !m.pending) {
+        // (Its kind goes first, so another tool's outline takes this one's place at once.)
+        const kind = kindOf(ghost);
+        if (kind !== s.kind) s.held.aim(null, now);
+        s.kind = kind;
+        s.held.aim(numbers(ghost), now);
+        ghost = withNumbers(ghost, s.held.now(now)!);
+      } else s.kind = '';
+      const key = JSON.stringify(ghost ?? null);
       if (key !== s.ghostKey) {
         s.ghostKey = key;
         s.lines.geometry.dispose();
-        s.lines.geometry = this.ghostGeometry(m.ghost);
+        s.lines.geometry = this.ghostGeometry(ghost);
       }
       if (s.label) {
         const says = m.doing ? `${m.name}: ${m.doing}` : m.name!;
         if (s.label.textContent !== says) s.label.textContent = says;
-        this.place(s.label, m.at, camera, width, height);
+        this.place(s.label, at, camera, width, height);
       }
     }
     for (const [k, s] of this.slots)

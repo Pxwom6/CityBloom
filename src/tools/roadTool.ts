@@ -159,6 +159,8 @@ export class RoadTool implements Tool {
    * the segments it made and a spot in the middle of them, so that undoing one takes the pen back too.
    */
   private links: Link[] = [];
+  /** The pen at the end of a road the room hasn't answered for: what is drawn from it joins that road. */
+  private onItsWay: SnapResult | null = null;
   /** A preview has needed real earthworks or run into steep ground (drives a one-time tip). */
   sawEarthworks = false;
 
@@ -633,7 +635,7 @@ export class RoadTool implements Tool {
     const fresh = this.lastResult && this.lastResult.seq === this.previewSeq;
     // P1: a road that joins nothing, or only cut-off roads, says so (from the last answer, so the
     // hint doesn't flicker while a fresh one comes back).
-    const links = res?.ok ? linkNotes(res.info) : [];
+    const links = this.start && this.start === this.onItsWay ? [] : res?.ok ? linkNotes(res.info) : [];
     const state = !res ? 'pending' : res.ok ? (links.length ? 'unlinked' : 'ok') : 'bad';
     // A fresh preview carries the planned pieces (split at junctions) and their graded profiles.
     const info = fresh ? (res?.info as PreviewInfo | undefined) : undefined;
@@ -735,7 +737,9 @@ export class RoadTool implements Tool {
     // By touch (M49), anything that costs money waits for a yes: a finger can't hover to see the
     // price first, and a slip shouldn't spend.
     const touch = this.game.pointerType === 'touch';
-    const pre = await this.game.client.preview(cmd);
+    // (In a shared city the road stands at the press: what the sim said within the last second will do.)
+    const { client, net } = this.game;
+    const pre = (net && client.justLooked(cmd, 1000)) || (await client.preview(cmd));
     const ids = pre.ok ? doomedOf(pre.info) : [];
     const cost = pre.ok ? pre.cost : 0;
     // Nothing to demolish (and nothing to pay by touch): built as clicked, even if Escape came
@@ -880,16 +884,25 @@ export class RoadTool implements Tool {
     const moved =
       epoch === this.epoch && this.start === from && this.freePath === path && (pre === 'fits' || !chain);
     if (moved) goOn();
-    // A finger moves the map again at once: the room's outline of the road stands in for the ghost.
-    if (moved && touch && pre === 'fits' && this.game.net) this.putDown();
+    // In a shared city the road is on show from now on (`ahead.ts`), so its ghost goes; and a finger moves
+    // the map again at once.
+    const shown = moved && pre === 'fits' && !!this.game.net;
+    if (shown) {
+      this.onItsWay = pen;
+      this.game.renderer.ghost.showRoad(null, this.type, 'ok');
+      this.game.renderer.ghost.showClear(null);
+      if (touch) this.putDown();
+    }
     const { res, live } = await this.send(cmd, epoch);
     // Whether the pen is where this road left it.
     const mine = live && this.start === (moved ? pen : from);
+    if (this.onItsWay === pen) this.onItsWay = null;
     if (res.ok) this.game.audio?.play('build');
     else {
       this.game.audio?.play('error');
-      // The ghost showed a chained road red; a dragged one, or one given up on, needs saying.
-      if (!chain || !mine) {
+      // The ghost showed a chained road red; a dragged one, one given up on or one that stood there already
+      // needs saying.
+      if (!chain || !mine || shown) {
         const why = res.reason.charAt(0).toLowerCase() + res.reason.slice(1);
         this.game.toast(`Can't build that road: ${why}.`, 'bad', 3000);
       }

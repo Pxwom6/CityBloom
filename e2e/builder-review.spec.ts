@@ -192,6 +192,19 @@ test('a step held goes on until it is let go, and no further', async ({ page }) 
   errs.check();
 });
 
+test('Escape in the box for a building’s name steps out of its card, as it does anywhere else', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-done').click();
+  await page.getByTestId('builder-name').fill('Ivy House');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('builder-finish')).toHaveCount(0);
+  await expect(page.getByTestId('builder-canvas')).toBeVisible();
+  errs.check();
+});
+
 test('Escape while a piece is dragged puts it back, and leaves the rest as it is', async ({ page }) => {
   const errs = watchErrors(page);
   const n = await shop(page, false);

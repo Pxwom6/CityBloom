@@ -603,41 +603,37 @@ describe('a flash flood', () => {
     }
   });
 
-  it('on a map without a riverbed stands high enough to wet the homes it comes to, and is told so', () => {
+  /** A town on a player's own map: flat meadow by a lake, in the desert's climate, its banks lowered or not. */
+  const dryLake = (banks: boolean) => {
     const map = mapFromGenerator('dry', 'lakes', 'Dry lake', true);
-    const z = map.highwayZ - 330;
+    const line = (dz: number) => [60, 700].map((x) => ({ x, z: map.highwayZ - dz }));
     const ed = Sim.create({ editor: true }, map);
+    const brush = { type: 'editMap', stroke: 1 } as const;
     for (let i = 0; i < 6; i++)
-      ed.dispatch({
-        type: 'editMap',
-        brush: 'water',
-        points: [
-          { x: 60, z },
-          { x: 700, z },
-        ],
-        radius: 80,
-        strength: 3,
-        stroke: 1,
-      });
+      ed.dispatch({ ...brush, brush: 'water', points: line(330), radius: 80, strength: 3 });
+    if (banks) ed.dispatch({ ...brush, brush: 'lower', points: line(200), radius: 100, strength: 1 });
     ed.dispatch({ type: 'setMapInfo', climate: 'arid' });
     const sim = Sim.create({ sandbox: true, disasters: true, region: false }, exportMap(ed)!.map);
     sim.testMode = true;
     buildTown(sim, { length: 640, streets: 5 });
     sim.advance(TICKS_PER_MONTH);
     sim.dispatch({ type: 'setWeather', intensity: 2 });
-    sim.state.totals.population = 2_000;
-    storm(sim);
-    for (let k = 0; k < 12 && !sim.state.weather.flash; k++) {
+    // (A storm a minute, until one brings a flood.)
+    for (let k = 0; k < 40 && !sim.state.weather.flash; k++) {
       sim.advance(1);
       sim.state.totals.population = 2_000;
       storm(sim);
     }
+    return sim;
+  };
+
+  it('on a map without a riverbed wets only homes on low banks, and is told so', () => {
+    const sim = dryLake(true);
     const f = sim.state.weather.flash!;
     expect(f).toMatchObject({ shore: true });
-    const wet = [...sim.state.buildings.values()].filter(
-      (b) => Math.hypot(b.x - f.x, b.z - f.z) < 300 && sim.terrain.heightAt(b.x, b.z) < f.level,
-    );
-    expect(wet.length).toBeGreaterThan(0);
+    const under = [...sim.state.buildings.values()].map((b) => sim.terrain.heightAt(b.x, b.z) < f.level);
+    expect(under).toContain(true);
+    expect(under).toContain(false);
     const said = sim.events.find((e) => e.kind === 'flashFlood')!;
     const words = [
       lifeNotice(said)!.text,
@@ -648,6 +644,13 @@ describe('a flash flood', () => {
     ].filter((t) => /flood|Water will/i.test(t));
     expect(words).toHaveLength(3);
     expect(words.join()).not.toMatch(/riverbed|mesas|desert floor/);
+  });
+
+  it('is not warned of where no home by the water is low enough for one: a whole town would be under', () => {
+    const sim = dryLake(false);
+    expect(sim.state.weather).toMatchObject({ kind: 'storm', climate: 'arid' });
+    expect(sim.state.weather.flash).toBeUndefined();
+    expect(sim.events.filter((e) => e.kind === 'flashFlood')).toEqual([]);
   });
 
   it('never comes with disasters off, to a hamlet, or in another climate', () => {

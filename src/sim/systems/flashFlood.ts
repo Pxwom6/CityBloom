@@ -5,7 +5,7 @@ import { Rng } from '../rng';
 import type { Sim } from '../sim';
 import { TICKS_PER_HOUR } from '../time';
 import { BState } from '../world/buildings';
-import { floodPeak, startDisaster, waterDistanceAt } from './disasters';
+import { startDisaster, waterDistanceAt } from './disasters';
 
 /**
  * Flash floods (City Life, feature 6): in the desert a storm over the mesas sends water down a dry riverbed
@@ -66,16 +66,12 @@ export function flashWarning(sim: Sim, strength: number): void {
   const at = course(sim, rng);
   if (!at) return;
   const [lo, hi] = FLASH_FLOOD.level;
-  // (Those are the generated desert's heights. By other water it stands as high as any flood there would, and
-  // where that is under the ground it was to wet, there is none: a warning came, and nobody got their feet wet.)
-  const peak = at.shore ? floodPeak(sim, at.x, at.z) : 0;
-  if (at.shore && sim.terrain.heightAt(at.x, at.z) >= peak) return;
   const hours = FLASH_FLOOD.hours[0] + rng.int(FLASH_FLOOD.hours[1] - FLASH_FLOOD.hours[0] + 1);
-  s.weather.flash = {
-    at: s.tick + hours * TICKS_PER_HOUR,
-    ...at,
-    level: Math.round((peak || lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10,
-  };
+  const level = Math.round((lo + (hi - lo) * Math.min(1, strength * (0.8 + 0.4 * rng.next()))) * 10) / 10;
+  // (Those are the heights of the generated desert's beds and banks. On another land, with homes no lower than that
+  // by the water, there is no flood: a warning came, and nobody got their feet wet.)
+  if (at.shore && sim.terrain.heightAt(at.x, at.z) >= level) return;
+  s.weather.flash = { at: s.tick + hours * TICKS_PER_HOUR, ...at, level };
   const info = { hours, x: at.x, z: at.z, ...(at.shore ? { shore: 1 } : {}) };
   sim.events.push({ kind: 'flashFlood', id: 0, info });
 }

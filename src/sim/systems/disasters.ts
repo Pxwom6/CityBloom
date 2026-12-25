@@ -122,7 +122,7 @@ export function waterDistanceAt(sim: Sim, x: number, z: number): number {
 }
 
 /** Peak flood level near a source: well above most of the low shoreline land around it. */
-export function floodPeak(sim: Sim, x: number, z: number): number {
+function floodPeak(sim: Sim, x: number, z: number): number {
   const wd = sim.waterDist();
   const hs: number[] = [];
   const r = 260;

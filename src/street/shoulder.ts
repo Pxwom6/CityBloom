@@ -24,6 +24,11 @@ export const FOLLOW = {
   upTo: 0.95,
   /** Out again from a wall (m/s); in towards the player it goes at once. */
   out: 3.4,
+  /**
+   * With a wall at a car's back there is no room behind it but over it: so high it goes (m), this much clear of its
+   * tail (m), and looks down at it.
+   */
+  above: { most: 4.6, clear: 1.3 },
   /** A thumb or a hand's rest, after which it comes round behind by itself (s). */
   rest: 1.1,
 };
@@ -54,6 +59,8 @@ export class Shoulder {
   driving = false;
   /** How far behind what they drive, and how high: a bus wants more than a scooter. */
   car: { back: number; up: number } = FOLLOW.car;
+  /** Half the length of it (m). */
+  half = 2.2;
   /** The picture is higher than it is wide. */
   tall = false;
   private at = 0;
@@ -61,6 +68,9 @@ export class Shoulder {
   private dodge = 0;
   /** Lifted so far, to see over a car that stands between it and them (m). */
   private over = 0;
+  /** Up over what they drive, for want of room behind it (m), and so much lower it looks for that (radians). */
+  private high = 0;
+  private down = 0;
   /** The height it looks from, following the feet a little behind (a kerb is no jolt). */
   private height = NaN;
   /** Seconds since the player turned it. */
@@ -76,7 +86,7 @@ export class Shoulder {
 
   /** How far up it looks in the end (radians). */
   get tip(): number {
-    return this.pitch - (this.tall ? FOLLOW.tall.tip : 0);
+    return this.pitch - (this.tall ? FOLLOW.tall.tip : 0) - this.down;
   }
 
   /** Behind somebody, at once. */
@@ -87,7 +97,7 @@ export class Shoulder {
     this.pitch = driving ? FOLLOW.car.pitch : FOLLOW.foot.pitch;
     this.height = who.y;
     this.share = 1;
-    this.dodge = 0;
+    this.dodge = this.high = this.down = 0;
     this.rest = 10;
   }
 
@@ -164,10 +174,35 @@ export class Shoulder {
       }
     this.over += (lift - this.over) * (1 - Math.exp(-dt / 0.14));
     this.y += this.over;
+    this.rise(place, who, back * s, dt);
     // Over the ground that rises behind them.
     const floor = place.floor(this.x, this.z, Math.max(this.y, who.y) + 0.9);
     if (floor !== null) this.y = Math.max(this.y, floor + F.low);
     this.distance = back * s;
+  }
+
+  /** Its back to a wall, a car would have the camera in its boot: up it goes, as far as nothing hangs over it there. */
+  private rise(place: Place, who: Followed, behind: number, dt: number): void {
+    const { most, clear } = FOLLOW.above;
+    const room = this.half + clear;
+    const want = this.driving ? most * Math.max(0, Math.min(1, (room - behind) / (room * 0.6))) : 0;
+    let free = 0;
+    if (want > 0) {
+      const { x, y, z, around } = this;
+      around.gather(place, x, z, FOLLOW.ball, y, y + most + FOLLOW.ball);
+      around.posts.length = 0;
+      const roof = place.floor(x, z, y + most + 0.5) ?? -Infinity;
+      free = roof > y + 0.2 ? Math.max(0, roof - y - 0.5) : most;
+      for (const w of around.walls)
+        if (w.y0 > y + 0.3 && around.clearance(x, z) < FOLLOW.ball) free = Math.min(free, w.y0 - y - 0.3);
+    }
+    const up = Math.min(want, free);
+    this.high += (up - this.high) * (1 - Math.exp(-dt / (up > this.high ? 0.16 : 0.35)));
+    if (this.high < 1e-3) this.high = 0;
+    this.y += this.high;
+    // (They stay in the picture: it looks down to them by as much as it has risen.)
+    const under = Math.atan2(this.y - who.y - 1, Math.max(1.2, behind));
+    this.down = Math.max(0, under + this.pitch) * Math.min(1, this.high / 1.5);
   }
 
   /**

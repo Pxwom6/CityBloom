@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientWorld } from '../src/client/world';
+import { ToyCar, type Pedals } from '../src/street/car';
+import { Arrive } from '../src/street/jobs/arrive';
+import type { Stop } from '../src/street/jobs/types';
 import { landing } from '../src/street/landing';
-import { SolidPlace } from '../src/street/place';
-import { Shoulder } from '../src/street/shoulder';
-import type { Post } from '../src/street/solid';
+import { SolidPlace, Standing, type Place } from '../src/street/place';
+import { FOLLOW, Shoulder } from '../src/street/shoulder';
+import { Solid, type Post } from '../src/street/solid';
 import { worldOf } from './drawn';
 import { connectPoint, newSim, road } from './helpers';
 
@@ -77,5 +80,113 @@ describe('the camera behind a car', () => {
     view.set(car, true);
     for (let k = 0; k < 30; k++) view.follow(place, car, 1 / 30);
     expect(view.look).toBeCloseTo(0, 5);
+  });
+});
+
+describe('a car with its back to a wall', () => {
+  /** A wall across the way behind it, so far from its middle. */
+  const against = (behind: number, half = 2.2): Shoulder => {
+    const wall = new Solid(
+      new Float32Array([...[0, 0, -20, 0, 9, -20, 0, 9, 20], ...[0, 0, -20, 0, 9, 20, 0, 0, 20]]),
+    );
+    const place = new SolidPlace([new Standing(wall, { x: -behind, y: 0, z: 0, yaw: 0 })]);
+    const view = new Shoulder();
+    view.half = half;
+    const car = { x: 0, y: 0, z: 0, heading: 0, speed: 0 };
+    view.set(car, true);
+    for (let k = 0; k < 90; k++) view.follow(place, car, 1 / 30);
+    return view;
+  };
+
+  it('is looked at from over it, not from inside its boot', () => {
+    for (const [behind, half] of [
+      [2.6, 2.2],
+      [4.6, 4],
+      [6, 5.5],
+    ] as const) {
+      const v = against(behind, half);
+      expect(-v.x, `${behind} m behind it`).toBeLessThan(behind);
+      expect(v.y, 'over its roof').toBeGreaterThan(3.6);
+      // It is still in the picture: the camera looks down at it.
+      const down = Math.atan2(v.y - 1, -v.x);
+      expect(Math.abs(down + v.tip)).toBeLessThan(0.35);
+    }
+  });
+  it('and from where it always was with room enough', () => {
+    const v = against(12);
+    expect(v.y).toBeLessThan(3.4);
+    expect(v.tip).toBeCloseTo(FOLLOW.car.pitch, 3);
+  });
+});
+
+describe('a car shut in on every side', () => {
+  /** A yard just bigger than the car. */
+  const yard: Place = {
+    floor: () => 0,
+    walls: (x, z, r, y0, y1, see) => {
+      const [a, b] = [2.9, 1.5];
+      const w = (ax: number, az: number, bx: number, bz: number) => see({ ax, az, bx, bz, y0: 0, y1: 3 });
+      void [x, z, r, y0, y1];
+      w(-a, -b, a, -b);
+      w(a, -b, a, b);
+      w(a, b, -a, b);
+      w(-a, b, -a, -b);
+    },
+    posts: () => undefined,
+  };
+  it('is lost whether its driver only pushes on or goes to and fro', () => {
+    for (const back of [0, 2.8]) {
+      const c = new ToyCar({ half: 2.2, wide: 0.88, axle: 1.35 });
+      c.put(yard, 0, 0, 1, 0);
+      let t = 0;
+      while (!c.lost && t < 20) {
+        const go = t % (1.8 + back) < 1.8;
+        c.step(yard, { go: +go, brake: +!go, steer: 0 }, 1 / 60, () => true);
+        t += 1 / 60;
+      }
+      expect(t, `backing ${back} s at a time`).toBeLessThan(16);
+    }
+  });
+});
+
+describe('the brake', () => {
+  const place: Place = { floor: () => 0, walls: () => undefined, posts: () => undefined };
+  const drive = (seconds: number, ask: Partial<Pedals>, car: ToyCar) => {
+    for (let t = 0; t < seconds; t += 1 / 60)
+      car.step(place, { go: 0, brake: 0, steer: 0, ...ask }, 1 / 60, () => true);
+  };
+  const car = () => {
+    const c = new ToyCar({ half: 2.2, wide: 0.88, axle: 1.35 });
+    c.put(place, 0, 0, 1, 0);
+    return c;
+  };
+
+  it('held on in a passenger’s ring lets it stand there long enough to count, and then backs away', () => {
+    const c = car();
+    drive(2, { go: 1 }, c);
+    const ring = new Arrive();
+    let there = 0;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      drive(1 / 60, { brake: 1 }, c);
+      const me = {
+        x: c.x,
+        z: c.z,
+        heading: 0,
+        speed: c.v,
+        driving: true,
+        bump: 0,
+        rough: false,
+        held: false,
+      };
+      const stop = { x: c.x, z: c.z, r: 7, px: 0, pz: 0 } as Stop;
+      if (ring.step(me, 1 / 60, [stop]) && c.v === 0) there++;
+    }
+    expect(there).toBeGreaterThan(0);
+    expect(c.v).toBeLessThan(-3);
+  });
+  it('pressed where it stands backs at once', () => {
+    const c = car();
+    drive(0.3, { brake: 1 }, c);
+    expect(c.v).toBeLessThan(-1.5);
   });
 });

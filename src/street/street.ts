@@ -501,6 +501,7 @@ export class Street implements StreetHost {
     drop(this.place.parked, car.stranger);
     this.view.driving = true;
     this.view.car = car.view ?? FOLLOW.car;
+    this.view.half = car.body.size.half;
     this.wave = -1;
     if (hop) {
       this.hop = { x: walker.x, y: walker.y, z: walker.z, t: 0 };
@@ -519,6 +520,7 @@ export class Street implements StreetHost {
     car.body.put(place, x, z, y + 1, heading, v);
     this.car = car;
     this.view.car = car.view ?? FOLLOW.car;
+    this.view.half = car.body.size.half;
     this.scene.add(car.group);
     const { strangers } = this.game.renderer.traffic.flow;
     drop(strangers, was.stranger);

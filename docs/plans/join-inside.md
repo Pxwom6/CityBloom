@@ -128,6 +128,18 @@ for the game in a test needs both. `onNextFrame` is there once.
 - **What's new** has a card for the theme park, and the one for doors says that friends can come. Friends in a room have no
   card of their own: somebody who is alone has nowhere to be sent by it.
 
+## The last joins (the evening of 25 December)
+
+- **Two clocks of one room.** Dancing in time and riding together go by the clock in `src/net/roomClock.ts` (it goes there
+  gently, and knows how long a word takes on its way); races and hide and seek by the one in `src/street/mates/roomClock.ts`
+  (it must never go back, or a race would begin twice). *Each is right for what it is for, so both stay.*
+- **The spending limit** counts what a treaty costs there and then, for whoever proposes it and whoever signs; and doing
+  something again is held to the host's rules as they are by then, taking it back never is (`hostSays` in `src/sim/sim.ts`).
+- **How wide awake somebody is** (`asleep` in a body's build) is compared as yes or no, so that a friend whose page says
+  nothing about it isn't made again at every word.
+- **Friends in the same train or room have no card in What's new:** the cards for the theme park and for doors say it, as both
+  have somewhere to send a player who is alone.
+
 ## What it costs a phone
 
 An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own memory and what is on the graphics chip):

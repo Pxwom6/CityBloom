@@ -7,6 +7,7 @@
  * What a page sends is not to be trusted: every number is cleaned, whatever makes no sense is dropped (never worth a
  * connection: a fault in the street mustn't cost a friend the city), and rates are capped by player and by room.
  */
+import { MAP_SIZE } from '../src/data/world';
 import { TokenBucket } from './limits';
 import {
   GAME,
@@ -121,6 +122,11 @@ export const STREET_LIMITS = {
   asks: 2,
   asksBurst: 8,
   makeEvery: 4_000,
+  /** How often a call goes to everybody (ms; a page lets its player call every four seconds). */
+  callEvery: 3_500,
+  /** How often what they look like does, a second and at once: the others' pages make them anew each time. */
+  looks: 1,
+  looksBurst: 4,
   /** Far from whoever hears of it, a friend's place is passed on this often (ms); a good way off, this often. */
   far: 1_000,
   mid: 450,
@@ -140,6 +146,8 @@ const KIND = /^[a-z][a-z0-9-]{0,15}$/i;
 /** Metres: no city is wider than this, and nothing in one higher or deeper. */
 const WIDE = 10_000;
 const HIGH = 600;
+/** Where a game may start and end: in the city. */
+const inTown = (v: unknown): v is number => real(v, 0, MAP_SIZE);
 
 /** A place in the street, or null for anything that isn't one. */
 export function cleanSample(v: unknown): StreetSample | null {
@@ -236,12 +244,12 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       const kind = GAME_KINDS.find((k) => k === m.kind);
       const at = m.at;
       if (!kind || !Array.isArray(at) || at.length !== 4) return none;
-      if (!real(at[0], -WIDE, WIDE) || !real(at[1], -HIGH, HIGH) || !real(at[2], -WIDE, WIDE)) return none;
+      if (!inTown(at[0]) || !real(at[1], -HIGH, HIGH) || !inTown(at[2])) return none;
       if (!real(at[3], -7, 7)) return none;
       const from: [number, number, number, number] = [tenth(at[0]), tenth(at[1]), tenth(at[2]), at[3]];
       if (kind === 'hide') return { t: 'sg', a: 'make', kind, at: from };
       const to = m.to;
-      if (!Array.isArray(to) || to.length !== 2 || !to.every((v) => real(v, -WIDE, WIDE))) return none;
+      if (!Array.isArray(to) || to.length !== 2 || !to.every(inTown)) return none;
       if (!real(m.len, ...GAME.length)) return none;
       return {
         ...{ t: 'sg', a: 'make', kind, at: from },
@@ -285,6 +293,11 @@ interface Known {
   all: TokenBucket;
   asks: TokenBucket;
   made: number;
+  /** How often they have called, by their own count and by the room's, and when it last let a call through. */
+  calls: { theirs: number | null; ours: number; at: number };
+  looks: TokenBucket;
+  /** What they look like now, not passed on yet: they had changed too often. */
+  owed?: StreetLook;
   /** When each of the others was last passed on to them. */
   told: Map<number, number>;
 }
@@ -326,6 +339,8 @@ export class StreetDesk {
         ...{ down: null, eye: null, made: -Infinity, told: new Map<number, number>() },
         all: new TokenBucket(l.rate, l.burst, now),
         asks: new TokenBucket(l.asks, l.asksBurst, now),
+        calls: { theirs: null, ours: 0, at: -Infinity },
+        looks: new TokenBucket(l.looks, l.looksBurst, now),
       };
       this.known.set(id, k);
     }
@@ -342,7 +357,8 @@ export class StreetDesk {
     this.of(id).eye = { x, z, far };
   }
 
-  message(from: number, m: StreetMsg): void {
+  /** `quiet`: somebody the host has muted, who neither calls nor sounds a horn. */
+  message(from: number, m: StreetMsg, quiet = false): void {
     const now = this.env.now();
     const me = this.of(from);
     if (m.t === 'sg') return this.ask(from, me, m, now);
@@ -355,6 +371,7 @@ export class StreetDesk {
       return;
     }
     if (!me.all.take(now) || !this.room.take(now)) return;
+    m = this.mannered(me, m, now, quiet);
     const w = m.w ?? me.down?.w;
     const was = me.down;
     const { r } = m;
@@ -378,6 +395,32 @@ export class StreetDesk {
     }
     if (this.game) this.set(gameMoved(this.game, from, now, this.rules), now);
     this.count(now);
+  }
+
+  /**
+   * What goes to everybody at once wherever they are, a card and a bell on their screens or somebody made anew, goes no
+   * oftener than a page would send it, whatever this one says: the room counts the calls for itself.
+   */
+  private mannered(me: Known, m: StreetPlace, now: number, quiet: boolean): StreetPlace {
+    const { w, c, b, ...rest } = m;
+    const { calls } = me;
+    // (Calls from before this room knew them, or it has slept, are over: their count holds, and rings nowhere.)
+    const more = calls.theirs !== null && (c ?? 0) > calls.theirs;
+    if (calls.theirs === null) calls.ours = c ?? 0;
+    calls.theirs = c ?? 0;
+    if (more && !quiet && now - calls.at >= this.limits.callEvery) {
+      calls.at = now;
+      calls.ours = Math.min(calls.ours + 1, 1e6);
+    }
+    const look = w ?? me.owed;
+    const worn = look && me.looks.take(now);
+    me.owed = worn ? undefined : look;
+    return {
+      ...rest,
+      ...(worn ? { w: look } : {}),
+      ...(b !== undefined && !quiet ? { b } : {}),
+      ...(c !== undefined && calls.ours ? { c: calls.ours } : {}),
+    };
   }
 
   /** How long to leave between two words of somebody there, for somebody who is where `to` is. */

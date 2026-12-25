@@ -928,7 +928,7 @@ export class Room {
       case 'st':
       case 'sg':
         this.street ??= new StreetDesk(this.env, () => this.streetPeers());
-        return this.street.message(p.id, m);
+        return this.street.message(p.id, m, this.info.muted.includes(p.id));
       case 'none':
         return;
       case 'ping':

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { Apart } from './Apart';
 import { DebugPanel } from './DebugPanel';
-import { GameContext } from './hooks';
+import { GameContext, useGame } from './hooks';
 import { TopBar } from './TopBar';
 import { HeldTip } from './choice';
 import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
@@ -34,6 +34,7 @@ import { goTo } from '../client/goTo';
 import { STREET } from '../client/streetPart';
 import { MATES } from '../client/streetMates';
 import { WalkDown } from './WalkDown';
+import { newsDue } from '../client/news';
 
 const RoomPanel = piece(
   SCREENS,
@@ -117,6 +118,20 @@ function useWhether(game: Game, is: (g: Game) => boolean): boolean {
   return on;
 }
 
+/** What's new, once, at a quiet moment: twice in a row nothing else going on (`src/client/news.ts`). */
+function TellNews() {
+  const game = useGame();
+  useEffect(() => {
+    let calm = 0;
+    const timer = setInterval(() => {
+      calm = newsDue(game) ? calm + 1 : 0;
+      if (calm > 1) game.openScreen('news');
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [game]);
+  return null;
+}
+
 /** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
 export function TownApp({ game }: { game: Game }) {
   const photo = useWhether(game, (g) => !!g.photo);
@@ -165,6 +180,7 @@ export function TownApp({ game }: { game: Game }) {
         {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
         <RunViewerBar />
         {isPhone() && <WalkDown />}
+        <TellNews />
         <ToolHintLabel />
         <ToolQuestionCard />
         <HeldTip />

@@ -695,6 +695,7 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
+    game.openedStill = !!save && params.get('paused') !== '1';
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);

@@ -32,6 +32,12 @@ export function walkButton(g: Game): boolean {
   );
 }
 
+/** What to press to go down: a phone has a button of its own on the map, any other screen the toolbar's. */
+export const walkTarget = (): string =>
+  typeof document !== 'undefined' && document.getElementById('ui')?.dataset.phone !== undefined
+    ? 'walk-down'
+    : 'tool-walk';
+
 /** With houses this near the middle of the view, the middle it is (m). */
 const NEAR = 70;
 

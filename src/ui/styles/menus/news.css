@@ -1,0 +1,108 @@
+/* What's new (News.tsx): a picture, a line and a way there, on each card. */
+.news-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news-cards > li {
+  display: flex;
+}
+.news-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.news-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: #cfe3d2;
+}
+.news-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem 0.8rem;
+}
+.news-text strong {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+}
+.news-text small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.35;
+}
+.news-go {
+  margin-top: auto;
+  padding: 0.45rem 0.95rem;
+  border-radius: var(--radius-pill);
+  background: #ffd257;
+  color: #2b2f36;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.news-card:disabled {
+  cursor: default;
+}
+.news-card:disabled .news-go {
+  background: var(--color-surface-sunken, #e9e4d8);
+  color: var(--color-text-muted);
+}
+/* A phone held upright: a list, the pictures down its left side. */
+#ui[data-phone] .news-cards {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+#ui[data-phone][data-orient='portrait'] .news-card {
+  flex-direction: row;
+  align-items: stretch;
+}
+#ui[data-phone][data-orient='portrait'] .news-card img {
+  flex: none;
+  width: 38%;
+  aspect-ratio: auto;
+}
+/* Sideways: a row to push along, with the next one showing at the edge. */
+#ui[data-phone][data-orient='landscape'] .news-cards {
+  display: flex;
+  gap: var(--space-3);
+}
+#ui[data-phone][data-orient='landscape'] .news .mscreen-body {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--space-4);
+}
+#ui[data-phone][data-orient='landscape'] .news-cards > li {
+  flex: 0 0 13.5rem;
+  scroll-snap-align: start;
+}
+#ui[data-phone][data-orient='landscape'] .news-card img {
+  height: 6.4rem;
+}
+@media (hover: hover) {
+  .news-card:hover:not(:disabled) {
+    box-shadow: var(--shadow-lg, var(--shadow-md));
+  }
+}

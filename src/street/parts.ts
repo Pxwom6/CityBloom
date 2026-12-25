@@ -27,6 +27,8 @@ export interface StreetPart {
   indoors?(dt: number): void;
   /** Something happened to the player: a step, a horn, a bump (`StreetEvent`; `how` is how hard, or how many). */
   heard?(what: StreetEvent, how?: number): void;
+  /** Does it show the player a way to go now, with arrows on the road? (`firsts.ts` says so the first time.) */
+  showsWay?(): boolean;
   /** Drawn over the view, between the two top corners: keep it small, and under 44 px high on a phone. */
   View?: ComponentType<{ street: StreetHost }>;
   /** The player goes back up: take down whatever isn't in `scene` (that goes by itself, but dispose of what you made). */

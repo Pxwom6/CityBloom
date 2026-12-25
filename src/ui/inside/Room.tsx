@@ -115,11 +115,12 @@ export function RoomScreen() {
     };
   }, [stage]);
 
-  // The words on how to walk go once they have.
+  // The words go once they have used something, or, for somebody who has never walked before, once they have.
   useEffect(() => {
     if (told || !stage) return;
     const t = setInterval(() => {
-      if ((stage.walker?.gone ?? 0) < 2.5) return;
+      const walked = !game.settings.streetCard && (stage.walker?.gone ?? 0) >= 2.5;
+      if (!walked && !stage.said) return;
       keep(TOLD, '1');
       setTold(true);
     }, 400);
@@ -216,11 +217,12 @@ export function RoomScreen() {
             {touch ? (
               <>
                 <span>
-                  Drag {side === 'left' ? 'on the left' : 'on the right'} to walk, on the other side to look
-                  round. Tap anything.
+                  {/* (Whoever walked in from the street knows their thumbs: what is new is what is in here.) */}
+                  {!game.settings.streetCard && 'Push the stick to walk. '}
+                  <b>Tap anything!</b>
                 </span>
                 <button data-testid="inside-swap" onClick={swap}>
-                  Other hand
+                  Swap hands
                 </button>
               </>
             ) : (

@@ -422,14 +422,27 @@ export function TipCard() {
   const tip = game.tip;
   /** The tip opened to be read whole. */
   const [whole, setWhole] = useState<string | null>(null);
-  if (!tip || game.mode !== 'play' || game.screen || game.panel) return null;
   // (Something open, or asking, has a phone's screen first: the tip waits.)
   const phone = isPhone();
-  if (phone && (game.selected || game.popup || game.question)) return null;
+  const shown =
+    !!tip &&
+    game.mode === 'play' &&
+    !game.screen &&
+    !game.panel &&
+    !(phone && ((game.selected && !tip.beside) || game.popup || game.question));
+  const target = shown ? tip.target?.(game) : undefined;
+  useHighlight(target);
+  if (!tip || !shown) return null;
   const words = TIP_WORDS[tip.id];
   const small = phone && !!words && whole !== tip.id;
-  return (
-    <div class={`guide tip-card panel ${small ? 'guide-small' : ''}`} data-testid="tip" role="status">
+  const go = tip.go;
+  const card = (
+    <div
+      class={`guide tip-card panel ${small ? 'guide-small' : ''}`}
+      data-testid="tip"
+      data-tip={tip.id}
+      role="status"
+    >
       {small && (
         <button
           class="guide-fold"
@@ -444,13 +457,34 @@ export function TipCard() {
       {words && <h3>{words.title}</h3>}
       <p>{small ? words.short : wordsFor(tip, touchScreen())}</p>
       <div class="guide-actions">
-        <button class="btn quiet" data-testid="tip-off" onClick={() => game.dismissTip(true)}>
-          No more tips
+        {/* (A small card with a button of its own keeps two: the whole one has all three.) */}
+        {!(small && go) && (
+          <button class="btn quiet" data-testid="tip-off" onClick={() => game.dismissTip(true)}>
+            No more tips
+          </button>
+        )}
+        <button class={`btn ${go ? '' : 'active'}`} data-testid="tip-ok" onClick={() => game.dismissTip()}>
+          {go ? 'Not now' : 'Got it'}
         </button>
-        <button class="btn active" data-testid="tip-ok" onClick={() => game.dismissTip()}>
-          Got it
-        </button>
+        {go && (
+          <button
+            class="btn active"
+            data-testid="tip-go"
+            onClick={() => {
+              game.dismissTip();
+              go.run(game);
+            }}
+          >
+            {go.label}
+          </button>
+        )}
       </div>
     </div>
+  );
+  return (
+    <>
+      {target && <GuidePointer testid={target} />}
+      {card}
+    </>
   );
 }

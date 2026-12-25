@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { cityPart } from '../client/cityPart';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
@@ -48,6 +49,9 @@ export function CityPanel() {
   const game = useGameUpdates(400);
   const [tab, setTab] = useState<Tab>('progress');
   useFestivals(game, () => setTab('festivals'));
+  useEffect(() => {
+    if (game.panel === 'city' && cityPart()) setTab('paint');
+  });
   if (game.panel !== 'city') return null;
   const st = game.world.stats;
   const k = st.milestone;

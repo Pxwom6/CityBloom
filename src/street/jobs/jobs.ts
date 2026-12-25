@@ -152,6 +152,11 @@ export class Jobs implements StreetPart {
     this.keepOn('hose', wet ? (this.clock - this.hissed < 0.3 ? 1 : 0.6) : null);
   }
 
+  /** Arrows on the road to where they are to go. */
+  showsWay(): boolean {
+    return !!this.follow && !!this.job && !this.job.result && this.hud.arrow !== null;
+  }
+
   /** Behind a door they hear no more of it; it is all there again when they come out. */
   indoors(): void {
     this.keepOn('siren', null);

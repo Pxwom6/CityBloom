@@ -27,6 +27,7 @@ import { forgetCars, OwnCar } from './cars';
 import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
 import { doorPart, type Stood } from './doors';
+import { Firsts, type First } from './firsts';
 import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
@@ -78,6 +79,19 @@ interface Bystander {
   id: number;
 }
 
+/** What this player has been told down here: the thumbs in a setting of their own, the rest among the tips seen. */
+const toldTo = (game: Game) => ({
+  has: (what: First) =>
+    what === 'walk' || what === 'look'
+      ? game.settings.streetCard
+      : !game.settings.tips || game.settings.seenTips.includes(`street:${what}`),
+  add: (what: First) => {
+    if (what === 'walk') return game.updateSettings({ streetCard: true });
+    if (what === 'look') return;
+    game.updateSettings({ seenTips: [...game.settings.seenTips, `street:${what}`] });
+  },
+});
+
 /** How long it is up, how high it goes (m), and how much of its bounce is left as it lands (`OwnCar.drop`). */
 const TWIRL = { round: { for: 0.7, high: 1.9 }, over: { for: 0.95, high: 4 }, lands: 0.42 };
 interface Pose {
@@ -111,6 +125,8 @@ export class Street implements StreetHost {
   readonly parts: StreetPart[] = [];
   /** At a door, behind it, out of it again (`Game.goInside`). */
   readonly indoors = new Indoors(this);
+  /** What they are told the first time (`firsts.ts`). */
+  readonly firsts: Firsts;
   /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
   sign: { name: string; at: number } | null = null;
   readonly scene = new Group();
@@ -122,6 +138,8 @@ export class Street implements StreetHost {
   private glide: Glide | null;
   private readonly home: { pose: CameraPose; camera: PerspectiveCamera };
   private readonly speedWas: Speed;
+  /** The city stood still since it was opened, and goes on while they are down in it. */
+  private readonly woke: boolean;
   private wave = -1;
   private clock = 0;
   /** Hopping into a car: from where, and how far through it (s). */
@@ -157,6 +175,7 @@ export class Street implements StreetHost {
     const r = game.renderer;
     const c = r.controller;
     const world = game.world;
+    this.firsts = new Firsts(toldTo(game));
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
@@ -211,7 +230,9 @@ export class Street implements StreetHost {
     this.view.set(this.walker, false);
     if (car) this.take(car, false);
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : DOWN.glide, true);
-    if (game.speed > 1 && !game.net) game.setSpeed(1);
+    // (Nobody would move, down in a city that opened standing still. One stopped by hand stays so.)
+    this.woke = game.openedStill && !game.net;
+    if ((game.speed > 1 && !game.net) || this.woke) game.setSpeed(1);
     this.record();
     c.eye = this.eye;
     for (const make of [doorPart, ...PARTS]) this.parts.push(make(this));
@@ -313,7 +334,17 @@ export class Street implements StreetHost {
     this.lookFor(dt);
     this.record();
     for (const p of this.parts) p.frame?.(dt);
+    this.tellFirsts(dt);
     this.show(dt);
+  }
+
+  /** (Not while they are led to a door, or the camera is still coming.) */
+  private tellFirsts(dt: number): void {
+    if (!this.live || this.hop) return;
+    const { walker, view, car, self } = this;
+    const way = this.parts.some((p) => p.showsWay?.() ?? false);
+    const seen = { walked: walker.gone, yaw: view.yaw, driving: !!car, speed: self.speed, way };
+    if (this.firsts.frame(dt, seen)) this.game.drawNow();
   }
 
   private side = 0;
@@ -1014,7 +1045,8 @@ export class Street implements StreetHost {
     this.sounds.dispose();
     this.blobs.dispose();
     this.place.clear();
-    if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
+    if ((this.speedWas > 1 || this.woke) && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
+    game.openedStill ||= this.woke && game.speed === 0;
   }
 }
 

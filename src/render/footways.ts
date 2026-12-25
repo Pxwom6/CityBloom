@@ -2,6 +2,7 @@ import type { ClientWorld } from '../client/world';
 import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Leg } from '../sim/systems/graph';
+import { roundBend } from './roadMesh';
 import { armKey, type RoadShape } from './roadShape';
 
 /** Metres from the middle of a road to where people walk on its pavement. */
@@ -192,11 +193,17 @@ export class Footways {
       u = Math.max(-1.6 * a.off, Math.min(a.most, (ex * b.dz - ez * b.dx) / cross));
       w = Math.max(-1.6 * b.off, Math.min(b.most, (ex * a.dz - ez * a.dx) / cross));
     }
-    // The kerb runs straight across the corner from the end of one road's to the start of the next's.
+    // The kerb runs straight across the corner from the end of one road's to the start of the next's, and round
+    // the outside of a bend (`roundCorner` in render/roadMesh.ts).
     u = Math.max(u, Math.min(a.most, a.edge));
     w = Math.max(w, Math.min(b.most, b.edge));
     const p: [number, number] = [cx + ax + a.dx * u, cz + az + a.dz * u];
     const q: [number, number] = [cx + bx + b.dx * w, cz + bz + b.dz * w];
+    const turn = ((b.angle - a.angle + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+    if (turn > 0.02 && a.edge && b.edge) {
+      const bend = roundBend({ x: cx, z: cz }, a.angle + Math.PI / 2, turn, [a.off, b.off], [u, w]);
+      return { pts: [p, ...bend.map((r): [number, number] => [r.x, r.z]), q], first: u, last: w };
+    }
     const same = Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3;
     return { pts: same ? [p] : [p, q], first: u, last: w };
   }

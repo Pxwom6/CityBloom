@@ -15,6 +15,8 @@ import {
   buildTramJunction,
   buildTramTrack,
   mitreLean,
+  runsOn,
+  standsBack,
   type Approach,
   ZEBRA,
 } from './roadMesh';
@@ -22,7 +24,7 @@ import { ZONE_C } from '../data/zones';
 import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { deckAt } from '../sim/world/bridge';
-import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset } from './roadStyle';
+import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset, type RoadStyle } from './roadStyle';
 import {
   GRADE_GLSL,
   ROAD_SNOW_GLSL,
@@ -43,6 +45,10 @@ const CHUNK = 512;
 
 /** How far a bridge's piers keep from a road that passes under it, metres (from their middle: they are 2.2 m thick). */
 const PIER_CLEAR = 1.5;
+
+/** How far from the middle of a roundabout, `outer` to its kerb, a road's own kerbs meet that. */
+const ringBack = (outer: number, style: RoadStyle): number =>
+  Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2));
 
 interface Element {
   chunk: number;
@@ -173,8 +179,12 @@ ${GRADE_GLSL}`,
     }
     for (const id of c.nodes) {
       this.dirtyNodes.add(id);
-      // A node's degree changes the trims of all its segments.
-      for (const sid of this.world.net.segmentsAt(id)) this.dirtySegs.add(sid);
+      // A node's degree changes the trims of all its segments, and what a short one leaves its other end.
+      for (const sid of this.world.net.segmentsAt(id)) {
+        this.dirtySegs.add(sid);
+        const s = st.segments.get(sid);
+        if (s) this.dirtyNodes.add(s.a === id ? s.b : s.a);
+      }
     }
     // A bridge over a road that has just been built, or widened, keeps its piers off it.
     for (const id of c.segments)
@@ -200,6 +210,28 @@ ${GRADE_GLSL}`,
   readonly trims = new Map<number, [number, number]>();
   /** The roundabouts, out to the back of the footway round each. */
   private rings = new Map<number, { x: number; z: number; r: number }>();
+
+  /** How far from the middle of a junction each of its roads would stop, given the room. */
+  private standBack(nodeId: number): Map<number, number> {
+    const net = this.world.net;
+    const segs = net.segmentsAt(nodeId);
+    const ring = this.world.netState.nodes.get(nodeId)?.roundabout;
+    if (ring)
+      return new Map(
+        segs.map((sid) => [sid, ringBack(ring + JUNCTION.ringWidth / 2, ROAD_STYLES[net.segment(sid).type])]),
+      );
+    const arms = segs
+      .map((sid) => {
+        const { type } = net.segment(sid);
+        return { sid, type, ang: angleOf(net.directionAt(sid, nodeId)), half: ROAD_STYLES[type].totalHalf };
+      })
+      .sort((a, b) => a.ang - b.ang);
+    const types = arms.map((a) => a.type);
+    if (arms.length < 2 || types.every(isRail) || runsOn(types, arms[1]!.ang - arms[0]!.ang))
+      return new Map();
+    const far = standsBack(arms);
+    return new Map(arms.map((a, i) => [a.sid, far[i]!]));
+  }
 
   /** Trim distance at a node for each incident segment, or 0 where the road simply continues. */
   private nodeLayout(nodeId: number): {
@@ -227,7 +259,7 @@ ${GRADE_GLSL}`,
       for (const sid of segs) {
         const style = ROAD_STYLES[net.segment(sid).type];
         const curve = net.curve(sid);
-        const t = Math.min(curve.length * 0.45, Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2)));
+        const t = Math.min(curve.length * 0.45, ringBack(outer, style));
         trims.set(sid, t);
         const seg = net.segment(sid);
         const s = seg.a === nodeId ? t : curve.length - t;
@@ -249,7 +281,7 @@ ${GRADE_GLSL}`,
     if (segs.length < 2) return { trims, approaches: [] };
     const items = segs.map((sid) => {
       const d = net.directionAt(sid, nodeId);
-      return { sid, dir: d, ang: angleOf(d), style: ROAD_STYLES[net.segment(sid).type] };
+      return { sid, dir: d, style: ROAD_STYLES[net.segment(sid).type] };
     });
     const joint = (): Map<number, number> => {
       const out = new Map<number, number>();
@@ -260,36 +292,27 @@ ${GRADE_GLSL}`,
       });
       return out;
     };
-    // Railway joints and switches (M20): the tracks simply run on into each other.
-    if (segs.every((sid) => isRail(net.segment(sid).type))) return { trims, approaches: [], joint: joint() };
-    items.sort((a, b) => a.ang - b.ang);
-    const gaps = items.map((it, i) => {
-      const next = items[(i + 1) % items.length]!;
-      let g = next.ang - it.ang;
-      if (g <= 0) g += Math.PI * 2;
-      return g;
-    });
-    const sameType = items.every((it) => it.style === items[0]!.style);
-    if (items.length === 2 && sameType && Math.min(gaps[0]!, gaps[1]!) > (150 * Math.PI) / 180)
-      return { trims, approaches: [], joint: joint() };
-    const maxHalf = Math.max(...items.map((i) => i.style.totalHalf));
+    // Railway joints and switches (M20), and a road that only bends: they simply run on into each other.
+    const back = this.standBack(nodeId);
+    if (!back.size) return { trims, approaches: [], joint: joint() };
     const approaches: Approach[] = [];
-    items.forEach((it, i) => {
-      const gap = Math.min(gaps[i]!, gaps[(i - 1 + items.length) % items.length]!);
-      const trim = Math.min(
-        maxHalf * 3,
-        Math.max(maxHalf, maxHalf / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
-      );
+    for (const it of items) {
       const curve = net.curve(it.sid);
       const seg = net.segment(it.sid);
-      const t = Math.min(trim, curve.length * 0.45);
+      const start = seg.a === nodeId;
+      let t = Math.min(back.get(it.sid)!, curve.length * 0.45);
+      // Too short for that: it has whatever the junction at the other end leaves it.
+      if (t < back.get(it.sid)!) {
+        const other = this.standBack(start ? seg.b : seg.a).get(it.sid) ?? 0;
+        t = Math.max(t, Math.min(back.get(it.sid)!, curve.length * 0.9 - other));
+      }
       trims.set(it.sid, t);
-      const s = seg.a === nodeId ? t : curve.length - t;
+      const s = start ? t : curve.length - t;
       const p = curve.pointAt(s);
       const tan = curve.tangentAt(s);
-      const dir = seg.a === nodeId ? tan : v2(-tan.x, -tan.z);
-      approaches.push({ p, dir, style: it.style, seg: it.sid });
-    });
+      const dir = start ? tan : v2(-tan.x, -tan.z);
+      approaches.push({ p, dir, out: it.dir, style: it.style, seg: it.sid });
+    }
     return { trims, approaches, ...this.junctionPaint(approaches, trims) };
   }
 

@@ -1,0 +1,184 @@
+import { Color } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { ClientWorld } from '../src/client/world';
+import type { RoadTypeId } from '../src/data/roads';
+import { Footways } from '../src/render/footways';
+import { INNER, LONG, OUTER, RoadShape, type Line } from '../src/render/roadShape';
+import { ROAD_STYLES } from '../src/render/roadStyle';
+import { RoadRenderer } from '../src/render/roads';
+import type { Sim } from '../src/sim/sim';
+import { coloured, Drawn, worldOf } from './drawn';
+import { connectPoint, newSim, road } from './helpers';
+
+/**
+ * Roads round their corners, as they are drawn and as they are used: a bend keeps its whole width, with its
+ * kerb on the outside of it, and whoever goes round it stays on the road, or on the pavement.
+ */
+
+const asphalt = coloured(...Object.values(ROAD_STYLES).map((s) => s.asphalt));
+const pavement = coloured(new Color('#cfc9bd'), new Color('#dcdedf'), new Color('#b4aea2'));
+const TOWN = ['street', 'avenue', 'boulevard'] as const;
+
+function city(): { sim: Sim; at: (x: number, z: number) => { x: number; z: number } } {
+  const sim = newSim({ seed: 'models', preset: 'lakes' });
+  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9e6 });
+  const c = connectPoint(sim);
+  return { sim, at: (x, z) => ({ x: c.x + x, z: c.z + z }) };
+}
+
+/** Two roads that meet at an angle, on their own: the one comes from the west, the other leaves `deg` round from it. */
+function bend(one: RoadTypeId, two: RoadTypeId, deg: number) {
+  const { sim, at } = city();
+  const n = at(300, 200);
+  const a = (deg * Math.PI) / 180;
+  road(sim, [at(100, 200), n], one);
+  road(sim, [n, { x: n.x - Math.cos(a) * 160, z: n.z + Math.sin(a) * 160 }], two);
+  const world = worldOf(sim);
+  const renderer = new RoadRenderer(world);
+  return { world, n, drawn: new Drawn(renderer.group, (name) => name.startsWith('regional')) };
+}
+
+/** How far a point is past the kerbs of the roads there, and past the backs of their pavements (less than 0: within). */
+function nearest(world: ClientWorld, x: number, z: number) {
+  let kerb = Infinity;
+  let back = Infinity;
+  let middle = Infinity;
+  for (const s of world.netState.segments.values()) {
+    const { d } = world.net.curve(s.id).project({ x, z });
+    kerb = Math.min(kerb, d - ROAD_STYLES[s.type].asphaltHalf);
+    back = Math.min(back, d - ROAD_STYLES[s.type].totalHalf);
+    middle = Math.min(middle, d - ROAD_STYLES[s.type].medianHalf);
+  }
+  return { kerb, back, median: middle <= 0.1 };
+}
+
+describe('a bend in the road', () => {
+  for (const [one, two] of [...TOWN.map((t) => [t, t] as const), ['street', 'boulevard'] as const])
+    it(`is as wide as its roads, with its kerb round the outside (${one} into ${two})`, () => {
+      const wrong: string[] = [];
+      for (const deg of [30, 45, 60, 75, 90, 110, 130]) {
+        const { world, n, drawn } = bend(one, two, deg);
+        const most = 1.6 * Math.max(ROAD_STYLES[one].totalHalf, ROAD_STYLES[two].totalHalf);
+        let [out, on] = [0, 0];
+        for (let x = -most; x <= most; x += 0.5)
+          for (let z = -most; z <= most; z += 0.5) {
+            const { kerb, back, median } = nearest(world, n.x + x, n.z + z);
+            const [road, walk] = [asphalt, pavement].map((is) => drawn.over(n.x + x, n.z + z, is)[0] ?? -99);
+            // (A road narrowing into another takes its width from both.)
+            if (back > (one === two ? 0.3 : 2) && road! > -99) out++;
+            if (one === two && kerb < -0.3 && !median && walk! > road!) on++;
+          }
+        if (out) wrong.push(`${deg} degrees: ${out / 4} m2 of asphalt out on the grass`);
+        if (on) wrong.push(`${deg} degrees: ${on / 4} m2 of pavement in the carriageway`);
+      }
+      expect(wrong).toEqual([]);
+    });
+
+  it('keeps cars and buses on the road and people on the pavement, whichever way they go round', () => {
+    const wrong: string[] = [];
+    for (const type of TOWN)
+      for (const deg of [30, 45, 60, 75, 90, 110, 130]) {
+        const { world, drawn } = bend(type, type, deg);
+        const shape = new RoadShape(world, () => 0);
+        const feet = new Footways(world, shape);
+        const [a, b] = [...world.netState.segments.values()].filter((s) => s.type === type);
+        const legs = [a!, b!].map((s) => ({ seg: s.id, s0: 0, s1: world.net.curve(s.id).length }));
+        const back = legs.map((l) => ({ seg: l.seg, s0: l.s1, s1: l.s0 }));
+        for (const [name, from, to] of [
+          ['one way', legs[0]!, legs[1]!],
+          ['the other', back[1]!, back[0]!],
+        ] as const) {
+          for (const line of [INNER, OUTER, LONG] as Line[]) {
+            const { pts } = shape.join(from, to, line);
+            for (let i = 0; i + 3 < pts.length; i += 2) {
+              const [x, z] = [pts[i]!, pts[i + 1]!];
+              const [dx, dz] = [pts[i + 2]! - x, pts[i + 3]! - z];
+              const len = Math.hypot(dx, dz) || 1;
+              // Both sides of a car, which is a metre and three quarters wide.
+              for (const w of [-0.87, 0.87]) {
+                const p = [x - (dz / len) * w, z + (dx / len) * w] as const;
+                if ((drawn.over(...p, asphalt)[0] ?? -99) > (drawn.over(...p, pavement)[0] ?? -98)) continue;
+                wrong.push(`${type} ${deg} ${name}: a vehicle in lane ${line} over the kerb`);
+              }
+            }
+          }
+          for (const side of [1, -1] as const) {
+            const way = feet.round(from, to, side)!;
+            if (way.side !== side) continue;
+            for (let i = 0; i + 3 < way.pts.length; i += 2)
+              for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+                const x = way.pts[i]! + (way.pts[i + 2]! - way.pts[i]!) * t;
+                const z = way.pts[i + 1]! + (way.pts[i + 3]! - way.pts[i + 1]!) * t;
+                if (!drawn.over(x, z, pavement).length)
+                  wrong.push(`${type} ${deg} ${name}: somebody off the pavement on side ${side}`);
+              }
+          }
+        }
+      }
+    expect([...new Set(wrong)]).toEqual([]);
+  });
+});
+
+describe('junctions with slanting roads', () => {
+  it('keep their pavements off the road, sharp ones and ones close together', () => {
+    const wrong: string[] = [];
+    // Side streets into an avenue or a boulevard: how far along, which side, and at what slant.
+    const plans: [string, 'avenue' | 'boulevard', [number, 1 | -1, number][]][] = [
+      ['a sharp side street', 'avenue', [[200, 1, 30]]],
+      [
+        'a slanting crossroads',
+        'avenue',
+        [
+          [200, 1, 40],
+          [200, -1, 140],
+        ],
+      ],
+      [
+        'two 37 m apart, on one side',
+        'avenue',
+        [
+          [200, 1, 60],
+          [237, 1, 60],
+        ],
+      ],
+      [
+        'two 37 m apart, on either side',
+        'avenue',
+        [
+          [200, 1, 45],
+          [237, -1, 90],
+        ],
+      ],
+      [
+        'two 50 m apart on a boulevard',
+        'boulevard',
+        [
+          [200, 1, 40],
+          [250, 1, 40],
+        ],
+      ],
+    ];
+    for (const [name, main, sides] of plans) {
+      const { sim, at } = city();
+      road(sim, [at(0, 0), at(500, 0)], main);
+      for (const [x, side, deg] of sides) {
+        const a = (deg * Math.PI) / 180;
+        road(sim, [at(x, 0), at(x + Math.cos(a) * 140, side * Math.sin(a) * 140)]);
+      }
+      const world = worldOf(sim);
+      const drawn = new Drawn(new RoadRenderer(world).group, (n) => n.startsWith('regional'));
+      let on = 0;
+      for (let x = 150; x <= 330; x += 0.5)
+        for (let z = -45; z <= 45; z += 0.5) {
+          const p = at(x, z);
+          const { kerb, median } = nearest(world, p.x, p.z);
+          if (kerb > -0.3 || median) continue;
+          const [way, walk] = [asphalt, pavement].map((is) => drawn.over(p.x, p.z, is)[0] ?? -99);
+          if (walk! > way!) on++;
+        }
+      if (on) wrong.push(`${name}: ${on / 4} m2 of pavement in the carriageway`);
+    }
+    expect(wrong).toEqual([]);
+  });
+});

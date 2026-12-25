@@ -5,7 +5,7 @@ import { ROAD_TYPES, isRail } from '../data/roads';
 import { ZONE_C } from '../data/zones';
 import type { Curve } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
-import { ZEBRA } from './roadMesh';
+import { runsOn, standsBack, ZEBRA } from './roadMesh';
 import { ROAD_STYLES, tramOffset } from './roadStyle';
 
 /**
@@ -308,6 +308,16 @@ export class RoadShape {
       for (const s of roads) set(s, rail + 2.4, rail + 1);
       return info;
     }
+    // How far each road stands back from the middle, as the junction is drawn (render/roads.ts).
+    const list = roads.map((s) => {
+      const d = net.directionAt(s, id);
+      return { s, ang: Math.atan2(d.z, d.x), half: ROAD_STYLES[net.segment(s).type].totalHalf };
+    });
+    list.sort((p, q) => p.ang - q.ang);
+    const trims = standsBack(list);
+    const types = list.map((q) => net.segment(q.s).type);
+    if (list.length > 1 && !runsOn(types, list[1]!.ang - list[0]!.ang))
+      list.forEach((q, i) => info.edge.set(q.s, trims[i]!));
     if (roads.length === 2 && this.laneOn(roads[0]!, OUTER) === this.laneOn(roads[1]!, OUTER)) return info;
     if (roads.length < 3 || kind === 'none') {
       info.kind = 'merge';
@@ -315,26 +325,12 @@ export class RoadShape {
       return info;
     }
     info.kind = 'plain';
-    // How far each road stands back from the middle, as the junction is drawn (render/roads.ts).
-    const ang = (s: number) => {
-      const d = net.directionAt(s, id);
-      return Math.atan2(d.z, d.x);
-    };
-    const list = roads.map((s) => ({ s, a: ang(s), st: ROAD_STYLES[net.segment(s).type] }));
-    list.sort((p, q) => p.a - q.a);
-    const widest = Math.max(...list.map((q) => q.st.totalHalf));
     const zebra = this.zebra(roads);
     list.forEach((q, i) => {
-      const next = list[(i + 1) % list.length]!;
-      const prev = list[(i - 1 + list.length) % list.length]!;
-      const gap = Math.min((next.a - q.a + TWO_PI) % TWO_PI, (q.a - prev.a + TWO_PI) % TWO_PI) || Math.PI;
-      const trim = Math.min(
-        widest * 3,
-        Math.max(widest, widest / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
-      );
+      const trim = trims[i]!;
       const over = trim + ZEBRA.from;
-      info.edge.set(q.s, trim);
-      if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
+      if (zebra && ROAD_STYLES[net.segment(q.s).type].town)
+        set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
       else set(q.s, trim + 1.6, trim, trim - 0.2);
     });
     return info;
@@ -511,10 +507,29 @@ export class RoadShape {
       j.cut = Math.min(limA, Math.max(0.5, arm - along));
       j.lead = Math.min(limB, Math.max(0.5, arm - after));
     }
-    const p = this.at(a, lenA - j.cut, offA);
-    const q = this.at(b, j.lead, offB);
-    const xs: number[] = [];
-    curveBetween(xs, p, q, 14);
+    const way = (): number[] => {
+      const xs: number[] = [];
+      curveBetween(xs, this.at(a, lenA - j.cut, offA), this.at(b, j.lead, offB), 14);
+      return xs;
+    };
+    let xs = way();
+    // Round the outside of a sharp bend the lanes' lines meet far out on the grass: there the wheel is turned
+    // sooner, by as much as keeps the whole width of a car or a bus inside the kerb.
+    const n = this.world.netState.nodes.get(j.node);
+    if (n && cross < 0 && this.world.net.segmentsAt(n.id).length === 2) {
+      const width = (l: Leg) => ROAD_TYPES[this.world.netState.segments.get(l.seg)!.type].width;
+      const kerb = Math.min(width(a), width(b)) / 2 - 1.2;
+      const past = () =>
+        xs.some(
+          (x, i) => i % 2 === 0 && Math.hypot(x - n.x, xs[i + 1]! - n.z) > kerb && beyond(x, xs[i + 1]!),
+        );
+      const beyond = (x: number, z: number) => (x - n.x) * (p0.hx - q0.hx) + (z - n.z) * (p0.hz - q0.hz) > 0;
+      for (let k = 0; k < 30 && past(); k++) {
+        j.cut = Math.min(limA, j.cut + 1);
+        j.lead = Math.min(limB, j.lead + 1);
+        xs = way();
+      }
+    }
     this.lay(j, xs);
   }
 

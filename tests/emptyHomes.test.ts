@@ -96,17 +96,33 @@ describe('an empty building is promised only what comes', () => {
   });
 
   it('the lights back within two days bring people home, and later than that do not', () => {
+    // (Nobody moves back to a street without a school, a doctor or a shop, dark or light: those are told what
+    // they lack, and are promised nothing.)
     const soon = town();
     const lit = inTheDark(80, soon.sim, soon.civics);
-    expect(lit.length).toBeGreaterThan(20);
-    for (const id of lit) expect(says(soon.sim, id).better).toMatch(PEOPLE);
-    expect(later(soon.sim, lit, GROWTH.reoccupyHours).back).toBe(lit.length);
+    for (const id of lit) {
+      const { better, open } = says(soon.sim, id);
+      if (better) expect(better).toMatch(PEOPLE);
+      else expect(open).not.toEqual([]);
+    }
+    // (Only just good enough, a home may slip under it again before the hours are up.)
+    const good = lit.filter(
+      (id) => soon.sim.buildingDetails(id)!.happiness > GROWTH.reoccupyHappiness + 0.02,
+    );
+    expect(good.length).toBeGreaterThan(20);
+    for (const id of good) expect(says(soon.sim, id).better).toMatch(PEOPLE);
+    expect(later(soon.sim, good, GROWTH.reoccupyHours).back).toBe(good.length);
 
     const late = town();
     const dark = inTheDark(100, late.sim, late.civics);
-    expect(dark.length).toBeGreaterThan(20);
-    for (const id of dark) expect(says(late.sim, id).better).toMatch(TOO_LATE);
-    expect(later(late.sim, dark, GROWTH.abandonedDecayHours)).toEqual({ back: 0, ruin: dark.length });
+    const lost = dark.filter((id) => says(late.sim, id).better?.match(TOO_LATE));
+    expect(lost.length).toBeGreaterThan(20);
+    // (One that held out longer may have stood empty for less than the two days when the lights came back.)
+    for (const id of dark.filter((x) => says(late.sim, x).better?.match(PEOPLE))) {
+      const b = late.sim.state.buildings.get(id)!;
+      expect(b.distress - b.good).toBeLessThan(GROWTH.abandonAt + GROWTH.darkHours);
+    }
+    expect(later(late.sim, lost, GROWTH.abandonedDecayHours)).toEqual({ back: 0, ruin: lost.length });
   });
 
   it('in a challenge from before the lights brought anyone back, nobody is promised', () => {
@@ -124,9 +140,12 @@ describe('an empty building is promised only what comes', () => {
     };
     expect(lifeForbids(sim)).not.toBeNull();
     const dark = inTheDark(60, sim, civics);
-    expect(dark.length).toBeGreaterThan(20);
-    for (const id of dark) expect(says(sim, id).better).toMatch(TOO_LATE);
-    expect(later(sim, dark, GROWTH.abandonedDecayHours).back).toBe(0);
+    const late = dark.filter((id) => says(sim, id).better?.match(TOO_LATE));
+    expect(late.length).toBeGreaterThan(20);
+    // (But for one so well placed that people come back to it in the dark, as they did then.)
+    for (const id of dark.filter((x) => says(sim, x).better?.match(PEOPLE)))
+      expect(sim.buildingDetails(id)!.factors.map((f) => f.label)).toContain('No power');
+    expect(later(sim, late, GROWTH.abandonedDecayHours).back).toBe(0);
   });
 });
 

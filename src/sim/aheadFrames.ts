@@ -10,7 +10,7 @@
  */
 import type { Command, CommandResult } from './commands';
 import { foresee, meet, previewAfter, type Foreseen, type Part, type Waiting } from './foresee';
-import type { AheadNews, BlockData, FrameDiff, NetDiff, TransitData } from './protocol';
+import type { BlockData, FrameDiff, NetDiff, TransitData } from './protocol';
 import { blockData, type Sim } from './sim';
 import { beachView } from './systems/waterLeisure';
 
@@ -112,12 +112,12 @@ export class AheadFrames {
       this.ground(city, diff, out, now, was);
       this.rest(city, diff, out, now, was);
     }
-    if (this.on) out.ahead = this.news(this.on);
+    if (this.on) {
+      const { seen, cost, undo } = this.on;
+      out.ahead = { seen, cost };
+      out.stats = { ...diff.stats, undoAvailable: undo !== null, undoLabel: undo };
+    }
     return out;
-  }
-
-  private news(on: Foreseen): AheadNews {
-    return { seen: on.seen, cost: on.cost };
   }
 
   /** Has the city changed where the piece was taken from? */

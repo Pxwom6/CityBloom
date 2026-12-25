@@ -28,6 +28,7 @@ function town(seed = 'ahead') {
   sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
   for (let k = 0; k < 60 * 24 * 3; k++) sim.step();
   sim.shared = true;
+  sim.viewer = ME;
   sim.collectFrame();
   const errors: unknown[] = [];
   const frames = new AheadFrames((e) => errors.push(e));
@@ -110,6 +111,7 @@ function press(t: Town, cmd: Command, ref = 7): CommandResult {
   expect(whole(t.sim)).toBe(before);
   const ahead = map(t.shown);
   const spent = news?.cost ?? 0;
+  const label = t.shown.stats.undoLabel;
   const purse = t.sim.state.treasury;
   const r = t.sim.dispatch(cmd, ME);
   expect(!!news, r.ok ? 'shown' : r.reason).toBe(r.ok);
@@ -119,6 +121,7 @@ function press(t: Town, cmd: Command, ref = 7): CommandResult {
     expect(t.sim.state.treasury).toBe(purse - spent);
     // What stood there at the press is what the city has now.
     expect(ahead).toEqual(map(t.shown));
+    expect(label).toBe(t.plain.stats.undoLabel);
   }
   // And the page that was told nothing shows the same, number by number.
   expect(map(t.shown, true)).toEqual(map(t.plain, true));

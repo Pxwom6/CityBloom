@@ -770,16 +770,25 @@ export class RoomSession {
 
   /** Send a command for the room to order; resolves with the sim's result once applied here. */
   command(cmd: Command): Promise<CommandResult> {
+    return this.order(cmd).answer;
+  }
+
+  /** The same, with the number it goes under (`Stamped.ev.ref`; 0: there was no line to send it on). */
+  order(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
     if (!this.link || this.state === 'closed')
-      return Promise.resolve({
-        ok: false,
-        reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
-      });
+      return {
+        ref: 0,
+        answer: Promise.resolve({
+          ok: false,
+          reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
+        }),
+      };
     const ref = this.nextRef++;
-    return new Promise((resolve) => {
+    const answer = new Promise<CommandResult>((resolve) => {
       this.pending.set(ref, { resolve, ordered: false });
       this.send({ t: 'cmd', ref, cmd: cmd as unknown as { type: string } });
     });
+    return { ref, answer };
   }
 
   /** Tell the others where this player is and what they're doing (the caller keeps it sparing). */

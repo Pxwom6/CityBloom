@@ -255,7 +255,7 @@ function StopInspector({ id }: { id: number }) {
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
         onConfirm={() =>
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
+          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
             if (r.ok) {
               game.audio?.play('bulldoze');
               game.select(null);
@@ -377,7 +377,7 @@ function RoadInspector({ id }: { id: number }) {
   const b = w.net.node(seg.b);
   const heading = (d: number) => compass((b.x - a.x) * d, (b.z - a.z) * d);
   const act = (cmd: Command, done: string) =>
-    game.dispatch(cmd).then((r) => {
+    game.act(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         game.toast(done, 'ok', 2000);

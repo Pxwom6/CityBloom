@@ -46,7 +46,9 @@ export class Terrain {
 
   /** The same ground, with heights of its own to dig in (what a player has done is tried on it: `foresee.ts`). */
   copy(): Terrain {
-    return Object.assign(Object.create(Terrain.prototype) as Terrain, this, { heights: this.heights.slice() });
+    return Object.assign(Object.create(Terrain.prototype) as Terrain, this, {
+      heights: this.heights.slice(),
+    });
   }
 
   /** Lay saved earthworks over the generated ground. */

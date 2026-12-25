@@ -85,14 +85,12 @@ export function PaintChooser({ game, district }: { game: Game; district?: number
     };
     const paint = tried === 'city' ? null : tried;
     setTried(null);
-    void game
-      .dispatch({ type: 'setPaint', paint, ...(district === undefined ? {} : { district }) })
-      .then((r) => {
-        // (The city says so within a frame or two, unless it was undone in the same breath.)
-        if (r.ok) return void window.setTimeout(drop, 2000);
-        drop();
-        game.toast(r.reason, 'bad');
-      });
+    void game.act({ type: 'setPaint', paint, ...(district === undefined ? {} : { district }) }).then((r) => {
+      // (The city says so within a frame or two, unless it was undone in the same breath.)
+      if (r.ok) return void window.setTimeout(drop, 2000);
+      drop();
+      game.toast(r.reason, 'bad');
+    });
   };
   const choices: Choice[] = [
     ...(d ? (['city'] as const) : []),

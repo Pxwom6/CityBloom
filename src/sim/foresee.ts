@@ -62,6 +62,8 @@ export interface Foreseen {
   seen: [ref: number, result: CommandResult][];
   /** What they cost together (less than nothing: money back). */
   cost: number;
+  /** What the undo button would then take back. */
+  undo: string | null;
   /** What of the city the piece was made from: news of these means working it out again. */
   from: Near;
 }
@@ -344,7 +346,7 @@ const lastOf = (edits: readonly Edit[], n: number): Edit[] =>
   n ? edits.slice(-n).map((e) => ({ ...structuredClone({ ...e, orders: [] }) })) : [];
 
 /** A piece of the city round these commands, ready to try them on. */
-function pieceFor(city: Sim, cmds: readonly Command[], by: number): { sim: Sim; from: Near } {
+function pieceFor(city: Sim, cmds: readonly Command[], by: number): { sim: Sim; from: Near; steps: number } {
   const g = new Gather(city);
   const boxes = cmds.flatMap((c) => where(city, c));
   // As many steps back (and forward) as are asked for may be the city's own, from before any of these.
@@ -359,7 +361,7 @@ function pieceFor(city: Sim, cmds: readonly Command[], by: number): { sim: Sim; 
   sim.viewer = by;
   sim.rules = structuredClone(city.rules);
   if (steps) Object.assign(sim.historyOf(by), { undo, redo });
-  return { sim, from: g };
+  return { sim, from: g, steps: undo.length };
 }
 
 /** What the city says of a command once those waiting are done (a street built beside one on its way). */
@@ -396,7 +398,7 @@ export function foresee(
   stats: CityStats,
 ): Foreseen | null {
   if (!waiting.length) return null;
-  const { sim, from } = pieceFor(
+  const { sim, from, steps } = pieceFor(
     city,
     waiting.map((w) => w.cmd),
     by,
@@ -421,7 +423,11 @@ export function foresee(
     cost += r.cost;
   }
   if (!seen.length) return null;
-  return { part: partOf(city, sim, from, cuts, stats), seen, cost, from };
+  // (The piece knows the last few steps only: past those it is the city's own again.)
+  const mine = sim.historyOf(by).undo;
+  const theirs = city.historyOf(by).undo;
+  const top = mine.at(-1) ?? theirs[theirs.length - steps - 1];
+  return { part: partOf(city, sim, from, cuts, stats), seen, cost, undo: top?.label ?? null, from };
 }
 
 /** What has come of the piece, against the city it was copied from. */

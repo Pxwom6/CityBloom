@@ -358,8 +358,7 @@ function share(s: Sim, lastSeq: number, eventHash?: number): void {
     if (a.ev.kind === 'cmd') {
       applied.push(a);
       if (a.ev.by === player && a.ev.ref !== undefined) ahead.done(a.ev.ref);
-    }
-    else if (a.ev.kind === 'settle' && a.ev.taker === player && a.save) {
+    } else if (a.ev.kind === 'settle' && a.ev.taker === player && a.save) {
       const snapshot: SharedSnapshot = {
         save: a.save,
         rules: lockstep!.sim.rules,

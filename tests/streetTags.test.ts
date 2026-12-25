@@ -53,7 +53,7 @@ function picture() {
     const arrow = tag.children.find((c) => c.className === 'mate-arrow')!;
     return Number(/rotate\((.*)rad\)/.exec(arrow.style.transform)![1]);
   };
-  return { show, turned };
+  return { show, turned, tags };
 }
 
 describe('names in the street', () => {
@@ -108,5 +108,32 @@ describe('names in the street', () => {
     for (const [k, a] of ys.entries())
       for (const b of ys.slice(k + 1)) expect(Math.abs(a - b)).toBeGreaterThanOrEqual(31);
     expect(Object.keys(seven)[0]).toBe('1');
+  });
+
+  it('never lie under a button, wherever their friend goes', () => {
+    const { show, tags } = picture();
+    // The big buttons of an iPhone held sideways, driver at the wheel: two small ones, an offer, Hop out, the pedals.
+    const box = (left: number, top: number, wide: number, high: number) => {
+      return { left, top, right: left + wide, bottom: top + high };
+    };
+    tags.around = [
+      box(638, 12, 48, 48),
+      box(692, 12, 48, 48),
+      box(670, 120, 120, 48),
+      box(680, 180, 110, 48),
+      box(620, 290, 66, 66),
+      box(700, 280, 84, 84),
+      box(12, 12, 90, 48),
+    ];
+    for (let far = 6; far < 60; far += 9)
+      for (let a = 0; a < 360; a += 3) {
+        const t = show([[Math.cos(a / 57.3) * far, Math.sin(a / 57.3) * far]])[1]!;
+        for (const b of tags.around) {
+          const over = t.x + 48 > b.left && t.x - 48 < b.right && t.y > b.top && t.y - 27 < b.bottom;
+          expect(over, `${far} m off at ${a}°, by the button at ${b.left},${b.top}`).toBe(false);
+        }
+        expect(t.x).toBeGreaterThan(48);
+        expect(t.x).toBeLessThan(W - 48);
+      }
   });
 });

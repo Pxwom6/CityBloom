@@ -134,8 +134,9 @@ export class Walker {
     const far = Math.sqrt(dx * dx + dz * dz);
     if (far < 1e-5) return;
     const W = this.size;
-    const lo = this.y + (this.grounded ? W.step : 0.12);
-    this.around.gather(place, this.x, this.z, W.r + far + 0.1, lo, this.y + W.tall - 0.15);
+    const { y } = this;
+    this.around.gather(place, this.x, this.z, W.r * 2 + far + 0.1, y + 0.12, y + W.tall - 0.15);
+    if (this.grounded) this.around.stepOver(this.x, this.z, y + W.step, W.r);
     const to = this.to;
     for (const turn of TURNS) {
       const c = Math.cos(turn);

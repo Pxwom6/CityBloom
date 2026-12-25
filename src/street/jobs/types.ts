@@ -92,6 +92,8 @@ export interface Job {
   told(): JobEvent[];
   /** The roads or the buildings have changed: swap what isn't there any more. */
   changed(): void;
+  /** They were up in the city for a while and are down again, wherever that is: time enough from there. */
+  back(me: Me): void;
 }
 
 /** Dice: 0 up to 1. */

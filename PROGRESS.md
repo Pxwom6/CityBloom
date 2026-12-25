@@ -104,16 +104,20 @@ merged (its notes stay below and in git).
 
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
-Joined, one merge at a time: the street, its jobs, its friends, the garage (both rounds), the sounds, the wardrobe, every
-room, the door between street and room, dressing up, the zoo, and shared cities without the delay (both parts). What was
-decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which goes out first; in it: friends in the street, `inside` among what they
-do there, `l` for what they wear, `setDress`, `zooPen`); saves stay at 35.
-- The bug swarm (281a7ced) is joined in, and how to join more of it is in the plan. Its road tool put the pen back at a new
-  street's start in a shared city: mended here (`e2e/road-pen.spec.ts`), and `main` needs the same.
-- Known: friends don't meet inside the same room; a page the phone has thrown away comes back over the city, not in the street or
-  the room; the first room of a kind is a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
+Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them
+remade), friends in the same room, the door between street and room, dressing up, the zoo, the theme park with its front seat,
+shared cities without the delay, the street's faults hunted down, and the first steps (the Walk button, What's new, a lesson,
+six stickers). What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which
+goes out first and is in here as `bug-swarm` 6a8bbc4d); saves stay at 35.
+- **Tested in parts**, never the whole suites on one commit: the named unit tests near each part, the war and peace goldens, the
+  cross-browser test in Chromium and WebKit (214d10e4), and four browser rounds since the first swarm (some 240 tests), in Chromium only.
+- **Still to come:** `light-feet`, the whole unit suite, the browser round in WebKit, bench and balance.
+- **The first download is 1,677 KB** (214d10e4), 94 KB more than with the swarm alone (1,583). The theme park's rules are 47 of
+  them: the city's worker and the page's own look ahead both have them from the start.
+- Known: a page the phone has thrown away comes back over the city, not in the street or the room; the first room of a kind is
+  a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
-  mobile data; a door held upright; the wardrobe with the notch.
+  mobile data; a toy two friends share; a door held upright; the wardrobe with the notch.
 
 ## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
 The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city

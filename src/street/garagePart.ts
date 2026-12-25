@@ -3,6 +3,7 @@ import { burst } from '../audio/synth';
 import type { LoopLines } from '../render/loopLines';
 import type { Mover } from '../render/roadFlow';
 import { Wakes } from '../render/waterProps';
+import { nearestBank } from './bank';
 import { MOTOR, ToyBoat } from './boat';
 import { wrap } from './body';
 import { OwnCar } from './cars';
@@ -183,6 +184,13 @@ export class GaragePart implements StreetPart {
       if (l.car === car) this.watch(t, l);
     }
     this.wakes.begin(this.time, game.renderer.vehicleLights.night);
+    if (this.ashore) {
+      if (car !== this.ashore || Math.abs(car.body.v) > 1) this.ashore = null;
+      else if (game.street?.act === 'out') {
+        this.ashore = null;
+        game.street.controls.press('act');
+      }
+    }
     const boat = car?.body;
     if (boat instanceof ToyBoat) this.wash(boat, car!.model === 'rowboat');
     else this.crumbs.length = 0;
@@ -353,6 +361,23 @@ export class GaragePart implements StreetPart {
     this.street.board(car);
   }
 
+  /** Out on the water there is no hopping out: up comes the boat, and down by the nearest bank, and they are ashore. */
+  private toBank(car: OwnCar): void {
+    const { street } = this;
+    const { place } = street;
+    const at = nearestBank(place, this.probe, car.body);
+    if (!at) return street.say('No bank near here');
+    place.look(at.x, at.z);
+    car.body.put(place, at.x, at.z, 0, at.heading);
+    this.crumbs.length = 0;
+    this.asked.x = Infinity;
+    street.sounds.play('call');
+    street.say('Back on dry land');
+    this.ashore = car;
+  }
+  /** Brought to the bank, and hopping out as soon as the street has seen that they can. */
+  private ashore: OwnCar | null = null;
+
   /** Foam behind it, and the splash of the oars. */
   private wash(b: ToyBoat, rows: boolean): void {
     const [c, s] = [Math.cos(b.heading), Math.sin(b.heading)];
@@ -402,6 +427,10 @@ export class GaragePart implements StreetPart {
     if (car) {
       const l = this.lent.find((o) => o.car === car);
       if (l && car.body instanceof ToyTram) return this.changeEnds(car.body, l);
+      if (car.body instanceof ToyBoat)
+        return car.lands(this.street.place)
+          ? null
+          : { label: 'To the bank', away: 0, go: () => this.toBank(car) };
       return car.body.steers &&
         car.body.held > Math.min(STUCK, car.body.feel.lost.after - FIRST) &&
         !this.street.aloft

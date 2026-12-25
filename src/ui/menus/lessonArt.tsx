@@ -355,6 +355,35 @@ const Someone = (p: {
   </g>
 );
 
+const Street = () => (
+  <Scene id="street" top="#8fd3f4" foot="#e8f6d8">
+    <circle cx="42" cy="34" r="12" fill="#fff3c4" />
+    <Cloud x={186} y={32} s={0.8} fill="#fff" />
+    <House x={30} y={92} s={1.25} wall="#fbe3e0" roof="#c8534a" />
+    <House x={96} y={92} s={1.25} wall="#fff4dc" roof="#5b7fc4" />
+    <House x={212} y={92} s={1.25} wall="#e3f0dc" roof="#4d9e4a" />
+    {/* The pavement, the kerb and the road. */}
+    <path d="M0 92h240v20H0z" fill="#d9d2c0" />
+    <path d="M0 112h240v5H0z" fill="#b9b2a2" />
+    <path d="M0 117h240v33H0z" fill="#59636e" />
+    <path d="M8 134h26M58 134h26M108 134h26M158 134h26M208 134h26" stroke="#ffd257" stroke-width="3" />
+    <Someone x={70} y={114} s={1.15} skin="#f0c39a" hair="#d8433b" shirt="#2e86de" wave />
+    {/* A car, and the way it is to go. */}
+    <g transform="translate(166 136)">
+      <path d="M-26-16c4-13 8-17 17-17h14c9 0 13 6 16 17z" fill="#f2b81c" />
+      <path d="M-18-17c3-8 5-11 10-11h4v11zM0-17v-11h5c5 0 8 4 10 11z" fill="#dff1fb" />
+      <rect x="-36" y="-17" width="72" height="16" rx="7" fill="#f2b81c" />
+      <rect x="-36" y="-8" width="72" height="7" rx="3.5" fill="#1d2b3a" opacity="0.14" />
+      <rect x="-8" y="-39" width="13" height="6" rx="2" fill="#fff" />
+      <circle cx="-20" cy="0" r="8" fill="#28323d" />
+      <circle cx="20" cy="0" r="8" fill="#28323d" />
+      <circle cx="-20" cy="0" r="3.2" fill="#dfe6ec" />
+      <circle cx="20" cy="0" r="3.2" fill="#dfe6ec" />
+    </g>
+    <path d="M206 76h14v-8l14 13-14 13v-8h-14z" fill="#ffc531" stroke="#fff" stroke-width="2.5" />
+  </Scene>
+);
+
 const Life = () => (
   <Scene id="citylife" top="#f9a8b4" foot="#ffeccb">
     <circle cx="196" cy="52" r="15" fill="#fff3c4" />
@@ -562,6 +591,7 @@ const ART: Record<string, () => JSX.Element> = {
   disasters: Disasters,
   districts: Districts,
   citylife: Life,
+  street: Street,
   friends: Friends,
   war: War,
   buildings: Buildings,

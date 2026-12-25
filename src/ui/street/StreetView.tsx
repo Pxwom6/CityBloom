@@ -8,7 +8,7 @@ import { tapsOfAnyFinger } from '../taps';
 import { IconTop } from '../look/icons';
 import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
-import { StreetCard } from './StreetCard';
+import { FirstWords } from './StreetCard';
 import { IconBrake, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
 
 /** How far the thumb goes from where it landed to the stick's edge (px), and how far past it the stick comes along. */
@@ -33,11 +33,10 @@ export function StreetView() {
     return over ? tapsOfAnyFinger(over) : undefined;
   }, [!!s]);
   if (!s) return null;
-  // (There from the first moment of the way down, or it comes up over hands that are already walking.)
-  const card = !game.settings.streetCard && s.phase !== 'up';
   // At a door, and behind it, nothing of the street's is over the view.
   const bare = s.indoors.away;
-  const read = () => game.updateSettings({ streetCard: true });
+  // The first time, their two thumbs before anything else: the rest comes once they have walked.
+  const first = s.firsts.is('walk');
   return (
     <div
       class="street-view"
@@ -48,11 +47,11 @@ export function StreetView() {
       data-hand={game.settings.leftHanded ? 'left' : 'right'}
       data-driving={s.car ? '' : undefined}
     >
-      <Pad street={s} off={card} touched={setTouch} />
-      <Keys street={s} card={card} done={read} />
+      <Pad street={s} touched={setTouch} />
+      <Keys street={s} />
       {!bare && <StreetSign street={s} />}
       <Said street={s} />
-      {s.phase === 'on' && !card && !bare && (
+      {s.phase === 'on' && !first && !bare && (
         <div class="street-parts">{s.parts.map((p, k) => p.View && <p.View key={k} street={s} />)}</div>
       )}
       {performance.now() - s.flash < 400 && <div class="street-flash" key={s.flash} />}
@@ -68,13 +67,13 @@ export function StreetView() {
           {!touch && <kbd>Esc</kbd>}
         </button>
       )}
-      {s.phase === 'on' && !card && !bare && <Buttons street={s} touch={touch} />}
-      {card && (
-        <StreetCard
+      {s.phase === 'on' && !first && !bare && <Buttons street={s} touch={touch} />}
+      {s.phase !== 'up' && !bare && (
+        <FirstWords
+          now={s.firsts.now}
           touch={touch}
           left={game.settings.leftHanded}
           swap={() => game.updateSettings({ leftHanded: !game.settings.leftHanded })}
-          done={read}
         />
       )}
     </div>
@@ -82,24 +81,10 @@ export function StreetView() {
 }
 
 /** The whole view: one thumb walks and steers from wherever it lands on its side, the other looks round. */
-function Pad({
-  street: s,
-  off,
-  touched,
-}: {
-  street: Street;
-  off: boolean;
-  touched: (touch: boolean) => void;
-}) {
+function Pad({ street: s, touched }: { street: Street; touched: (touch: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const knob = useRef<HTMLDivElement>(null);
-  const shut = useRef(off);
-  shut.current = off;
-  // (With the picture, not after it: a thumb set down the moment the card has gone counts.)
-  useLayoutEffect(() => {
-    if (off) s.controls.release();
-  }, [s, off]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -136,7 +121,7 @@ function Pad({
     const down = (e: PointerEvent) => {
       const mouse = e.pointerType === 'mouse';
       // (A thumb set down while the street is still coming walks them off as soon as they stand in it.)
-      if (shut.current || s.phase === 'up' || (mouse && s.phase !== 'on')) return;
+      if (s.phase === 'up' || (mouse && s.phase !== 'on')) return;
       touched(!mouse);
       const r = el.getBoundingClientRect();
       const left = e.clientX - r.left < r.width * 0.46;
@@ -152,14 +137,13 @@ function Pad({
         });
     };
     const move = (e: PointerEvent) => {
-      if (shut.current) return;
       if (stick?.id === e.pointerId) return push(e);
       const l = looks.get(e.pointerId);
       if (document.pointerLockElement === el) {
         controls.look(e.movementX * LOOK.locked, -e.movementY * LOOK.locked);
         return;
       }
-      // A thumb that has rested there since before it counted (under the card).
+      // A thumb that has rested there since before it counted.
       if (!l) return e.pointerType === 'mouse' ? undefined : down(e);
       const k = l.mouse ? LOOK.mouse : LOOK.touch;
       controls.look((e.clientX - l.x) * k, -(e.clientY - l.y) * k * 0.8);
@@ -231,14 +215,11 @@ async function askLock(el: HTMLElement): Promise<void> {
   }
 }
 
-function Keys({ street: s, card, done }: { street: Street; card: boolean; done: () => void }) {
+function Keys({ street: s }: { street: Street }) {
   useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || s.game.screen) return;
-      if (card) {
-        // (Its own button answers Enter and Space; Escape puts it away, and the next one goes up.)
-        if (e.code === 'Escape') done();
-      } else if (e.code === 'Escape') {
+      if (e.code === 'Escape') {
         e.preventDefault();
         s.leave();
       } else if (e.code === 'KeyC' && s.live) {
@@ -257,7 +238,7 @@ function Keys({ street: s, card, done }: { street: Street; card: boolean; done: 
       window.removeEventListener('blur', away);
       document.removeEventListener('visibilitychange', away);
     };
-  }, [s, card]);
+  }, [s]);
   return null;
 }
 
@@ -368,9 +349,12 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
         {touch &&
           (s.car ? (
             <div class="street-pedals">
-              <Big id="brake" class="brake" label="Brake and reverse" hold={(on) => (pedals.brake = on)}>
-                <IconBrake />
-              </Big>
+              {/* (The first time there is one button to find, and words beside it.) */}
+              {!s.firsts.is('go') && (
+                <Big id="brake" class="brake" label="Brake and reverse" hold={(on) => (pedals.brake = on)}>
+                  <IconBrake />
+                </Big>
+              )}
               <Big id="go" class="go" label="Go" hold={(on) => (pedals.go = on)}>
                 <IconGo />
               </Big>

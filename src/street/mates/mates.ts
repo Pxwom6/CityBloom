@@ -62,6 +62,10 @@ const STACK = 30;
 /** A road lies this much over its line (m): `roadStyle.ts`. */
 const ASPHALT = 0.2;
 
+/** What stands over the street: no friend's name lies under any of it. */
+const OVER =
+  '.street-view button, .street-view .jobs-line, .mates-line, .mates-chip, .mates-card, .mates-panel';
+
 const NOWHERE: Standing = { left: 0, warm: null, astray: null };
 
 /**
@@ -412,12 +416,25 @@ export class Mates {
   private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
   private named: TagWants[] = [];
+  private keptAt = 0;
   /** Once the camera stands where it will: the names over them. */
   names(): void {
     const { canvas, camera } = this.g.renderer;
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
-    this.tags.update(this.named, camera, w, h, performance.now());
+    const now = performance.now();
+    if (this.named.length && now > this.keptAt) {
+      this.keptAt = now + 250;
+      const at = canvas.getBoundingClientRect();
+      this.tags.around = [...document.querySelectorAll(OVER)].map((e) => {
+        const r = e.getBoundingClientRect();
+        return {
+          ...{ left: r.left - at.left, right: r.right - at.left },
+          ...{ top: r.top - at.top, bottom: r.bottom - at.top },
+        };
+      });
+    }
+    this.tags.update(this.named, camera, w, h, now);
   }
 
   /** Those who are up over the city, each a balloon where they look. */

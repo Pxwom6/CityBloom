@@ -5,14 +5,14 @@ import { insets, ownersPhone } from './phone';
 import { frames, settings } from './ui';
 
 /**
- * The first card of Step Inside goes, and the street listens at once. For a tenth of a second it didn't: a thumb put down
- * then was never heard, however long it was held, and the player stood where they were.
+ * The first time down in Step Inside the street listens at once, with the words for the two thumbs over it. (They were a
+ * card once, and for a tenth of a second after it had gone a thumb put down was never heard, however long it was held.)
  */
 const town = readFileSync('Saves/Ashton.citybloom');
 const phone = ownersPhone('portrait');
 test.use({ ...phone.use, serviceWorkers: 'block' });
 
-test('a thumb or a key that is down the moment the card goes is heard', async ({ page }) => {
+test('a thumb or a key that is down the moment the first words are there is heard', async ({ page }) => {
   test.setTimeout(300_000);
   const errs = watchErrors(page);
   await insets(page, phone.insets);
@@ -31,14 +31,11 @@ test('a thumb or a key that is down the moment the card goes is heard', async ({
     { timeout: 180_000 },
   );
   await frames(page, 4);
-  await page.evaluate(() => window.__game!.street.goDown({ x: 257, z: 1401 }));
-  await expect(page.getByTestId('street-card')).toBeVisible({ timeout: 60_000 });
-
-  // In the page itself, so that nothing comes between the card's going and the thumb.
+  // In the page itself, so that nothing comes between the words and the thumb.
   await page.evaluate(() => {
     const w = window as unknown as { heard?: { thumb: boolean; key: boolean } };
     const seen = new MutationObserver(() => {
-      if (document.querySelector('[data-testid="street-card"]')) return;
+      if (!document.querySelector('[data-testid="street-card"]')) return;
       seen.disconnect();
       const pad = document.querySelector('[data-testid="street-pad"]')!;
       const at = {
@@ -58,9 +55,9 @@ test('a thumb or a key that is down the moment the card goes is heard', async ({
     });
     seen.observe(document.body, { childList: true, subtree: true });
   });
-  await page.getByTestId('street-card-go').tap();
+  await page.evaluate(() => void window.__game!.street.goDown({ x: 257, z: 1401 }));
   const heard = await page.waitForFunction(() => (window as unknown as { heard?: object }).heard, null, {
-    timeout: 20_000,
+    timeout: 60_000,
   });
   expect(await heard.jsonValue()).toEqual({ thumb: true, key: true });
   errs.check();

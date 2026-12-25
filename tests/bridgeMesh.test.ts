@@ -5,7 +5,9 @@ import { GeoBuffer, mergeChunks } from '../src/render/geoBuffer';
 import { buildBridgeStructure, HANDRAIL } from '../src/render/roadMesh';
 import { ROAD_STYLES } from '../src/render/roadStyle';
 import { Curve, v2 } from '../src/sim/geom';
-import { coloured, Drawn, type Tri } from './drawn';
+import { RoadRenderer } from '../src/render/roads';
+import { coloured, Drawn, worldOf, type Tri } from './drawn';
+import { connectPoint, newSim, road } from './helpers';
 
 /** A bridge's handrail stands on posts, and its girders face the way they are seen from (polish update). */
 describe('bridge structure', () => {
@@ -63,5 +65,58 @@ describe('bridge structure', () => {
       const cz = (zs(t)[0]! + zs(t)[1]! + zs(t)[2]!) / 3 - 50;
       expect(t.n[0] * cx + t.n[2] * cz).toBeGreaterThan(0);
     }
+  });
+
+  it('piers stand beside a road that passes under, or are left out, and nowhere else change', () => {
+    const pier = coloured(new Color('#b9b4aa'));
+    const feet = (onRoad?: (x: number, z: number) => boolean) => {
+      const buf = new GeoBuffer();
+      buildBridgeStructure(buf, curve, style, flat, deck, undefined, onRoad);
+      const walls = new Drawn(mergeChunks([buf.trimmed()])).tris.filter(pier);
+      return [
+        ...new Set(
+          walls
+            .filter((t) => Math.abs(t.n[0]) > 0.5)
+            .flatMap(xs)
+            .map(Math.round),
+        ),
+      ].sort((a, b) => a - b);
+    };
+    const all = feet();
+    // (A pier every 24 m where the deck is up: 2.2 m thick, so a wall either side of 136, 160, … each.)
+    expect(all).toEqual(feet(() => false));
+    const spans = (xs: number[]) => xs.filter((_, i) => i % 2 === 0).map((x, i) => (x + xs[2 * i + 1]!) / 2);
+    expect(spans(all)).toContain(184);
+    // A street 11 m across under the pier at 184: it moves the least it can.
+    const street = spans(feet((x) => Math.abs(x - 186) < 7));
+    expect(street).not.toContain(184);
+    expect(street.filter((x) => Math.abs(x - 186) < 7)).toEqual([]);
+    expect(street).toContain(178);
+    expect(street.length).toBe(spans(all).length);
+    // A boulevard 28 m across: no room beside it.
+    expect(spans(feet((x) => Math.abs(x - 184) < 15)).length).toBe(spans(all).length - 1);
+  });
+
+  it('no pier of a city highway stands on the road beneath it', () => {
+    const sim = newSim({ seed: 'hwy' });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
+    const c = connectPoint(sim);
+    const pier = coloured(new Color('#b9b4aa'));
+    for (const under of ['street', 'boulevard'] as const)
+      for (const dx of [392, 396, 400, 404, 408, 412]) {
+        const x = c.x + dx;
+        road(sim, [v2(x, c.z - 200), v2(x, c.z + 200)], under);
+        road(sim, [v2(c.x + 250, c.z + 60), v2(c.x + 600, c.z + 60)], 'motorway');
+        const { tris } = new Drawn(new RoadRenderer(worldOf(sim)).group);
+        const piers = tris.filter(pier);
+        expect(piers.length, 'it still has some').toBeGreaterThanOrEqual(8);
+        const half = ROAD_STYLES[under].totalHalf;
+        const on = piers.filter((t) =>
+          xs(t).some((px, i) => Math.abs(px - x) < half && Math.abs(zs(t)[i]! - c.z - 60) < 14),
+        );
+        expect(on.length, `${under} at ${dx}`).toBe(0);
+        for (let k = 0; k < 2; k++) sim.dispatch({ type: 'undo' });
+      }
   });
 });

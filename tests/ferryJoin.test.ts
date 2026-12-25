@@ -7,9 +7,10 @@ import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
 import { ferryRoom } from '../src/sim/systems/crossings';
 import { ferryLines } from '../src/sim/systems/ferries';
+import { stopsNearNodes } from '../src/sim/systems/transit';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
-import { buildPier, placeOnRoads } from '../src/sim/ai/isles';
+import { buildPier, landPieces, pierSites, placeOnRoads, type PierSite } from '../src/sim/ai/isles';
 import { militaryDetails } from '../src/sim/systems/war';
 import { ferryTown, type FerryTown } from './ferryTown';
 import { placeAlong } from './helpers';
@@ -133,6 +134,33 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
     for (const t of grown.tripSamples) for (const l of t.legs) expect(l.seg).toBeGreaterThan(0);
   });
 
+  it('nobody walks over the sea to the pier on the other side, however narrow the strait', () => {
+    const sim = Sim.create({ seed: 'isle1', preset: 'islands', disasters: false });
+    sim.testMode = true;
+    const t = ferryTown(sim);
+    const lines = sim.lines();
+    const li = lines.findIndex((l) => l.mode === 'ferry');
+    const line = lines[li]!;
+    const [a, b] = line.stopPos as [{ x: number; z: number }, { x: number; z: number }];
+    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(320);
+    const g = sim.graph();
+    const isle = new Set(
+      t.isle.flatMap((id) => [sim.net.segment(id).a, sim.net.segment(id).b]).map((n) => g.index.get(n)),
+    );
+    /** Junctions over there, and here, that each pier is a walk from. */
+    const near = [
+      [0, 0],
+      [0, 0],
+    ];
+    for (const [n, list] of stopsNearNodes(sim, lines))
+      for (const x of list) if (x.line === li) near[x.stop]![isle.has(n) ? 0 : 1]!++;
+    const over = line.stops.indexOf(t.piers[1]);
+    expect(near[over]![0]).toBeGreaterThan(0);
+    expect(near[over]![1]).toBe(0);
+    expect(near[1 - over]![1]).toBeGreaterThan(0);
+    expect(near[1 - over]![0]).toBe(0);
+  });
+
   it('plays on the same from a save, and in two players’ cities', () => {
     const a = copy(grown);
     const b = copy(grown);
@@ -194,6 +222,35 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
     sim.advance(TICKS_PER_HOUR * 6);
     expect(sim.boatsTo(town.isle[0]!)!.people).toBe(true);
     expect(advice(sim, /ferry is full/)).toBeUndefined();
+  });
+
+  it('a third pier never leaves less room on the boats, over the narrowest strait there is', () => {
+    const sim = Sim.create({ seed: 'b', preset: 'islands', disasters: false });
+    sim.testMode = true;
+    const t = ferryTown(sim);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9_000_000 });
+    const [line] = ferryLines(sim);
+    expect(line!.stopDist.at(-1)).toBeLessThan(200);
+    const room = ferryRoom(line!);
+    const away = (s: PierSite) =>
+      Math.min(...t.sites.map((k) => Math.hypot(k.mid.x - s.mid.x, k.mid.z - s.mid.z)));
+    const sites = pierSites(sim, landPieces(sim))
+      .filter((s) => t.sites.some((k) => k.piece === s.piece) && away(s) > 70 && away(s) < 420)
+      .sort((a, b) => away(a) - away(b));
+    let tried = 0;
+    for (let i = 0; i < sites.length && tried < 8; i += Math.ceil(sites.length / 24)) {
+      const p = buildPier(sim, sites[i]!, sites[i]!.piece === t.sites[0].piece ? t.home : t.isle);
+      if (!p) continue;
+      const now = ferryLines(sim).find((l) => l.stops.includes(p.pier));
+      if (now?.stops.length === 3) {
+        tried++;
+        expect(ferryRoom(now).people, `${Math.round(away(sites[i]!))} m off`).toBeGreaterThan(room.people);
+        expect(ferryRoom(now).vans).toBeGreaterThan(room.vans);
+      }
+      sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: p.pier } });
+      for (const id of p.segs) sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } });
+    }
+    expect(tried).toBeGreaterThan(3);
   });
 
   it('is cut off when its pier goes: a warning, and it empties as if a bridge were gone; mended, it fills again', () => {

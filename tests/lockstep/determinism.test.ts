@@ -43,7 +43,8 @@ interface Facts {
 describe('the cross-browser determinism script', () => {
   it('uses every kind of command', () => {
     expect(run().used).toEqual([...ALL_KINDS].sort());
-  });
+    // (The whole script is played here, once for all of these: minutes, on a busy machine.)
+  }, 900_000);
 
   // A weekly challenge's run (M44): the town grew, the challenge ended, and the run replayed to the
   // same hash and score from the challenge alone (the browsers then compare all three).

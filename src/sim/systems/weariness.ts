@@ -11,7 +11,7 @@
  */
 import { WEARINESS } from '../../data/warEconomy';
 import type { Sim } from '../sim';
-import { HOURS_PER_DAY, TICKS_PER_MONTH } from '../time';
+import { HOURS_PER_DAY, TICKS_PER_MONTH, calendarSpan } from '../time';
 import { fightingWith, note } from './diplomacy';
 import { economy, warDifficulty } from './warEconomy';
 
@@ -115,7 +115,7 @@ export function peaceCame(sim: Sim): void {
     sim,
     0,
     'recovery',
-    `The fighting is over: the city begins to recover, and its mood lifts for ${WEARINESS.recovery.days} days`,
+    `The fighting is over: the city begins to recover, and its mood lifts for ${calendarSpan(WEARINESS.recovery.days * HOURS_PER_DAY)}`,
     'good',
   );
 }

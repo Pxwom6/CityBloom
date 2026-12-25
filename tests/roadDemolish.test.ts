@@ -105,6 +105,33 @@ describe('road previews count the buildings they remove (P2)', () => {
     expect(cases).toBeGreaterThan(5);
   });
 
+  it('a road on embankments names the lots their slopes tilt', () => {
+    // City highways climb over the town on earth banks, whose sides leave the lots beside them too steep.
+    const { sim } = grownTown('citybloom');
+    const c = connectPoint(sim);
+    let tilted = 0;
+    for (const dz of [-130, -90, -50, 60, 100])
+      for (const slant of [0, 30]) {
+        const cmd: Command = {
+          type: 'buildRoad',
+          road: 'motorway',
+          points: [
+            { x: c.x + 5, z: c.z + dz },
+            { x: c.x + 470, z: c.z + dz + slant },
+          ],
+        };
+        const pre = sim.preview(cmd);
+        if (!pre.ok) continue;
+        const [a, b] = cmd.points as [Vec2, Vec2];
+        const surface = sim.net.buildingsUnder(new Curve(a, mid(a, b), b), roadHalfWidth('motorway'));
+        const { gone } = removedBy(sim, cmd);
+        expect(named(pre), `${dz}, ${slant}`).toEqual(gone);
+        if (gone.length > surface.length) tilted++;
+        expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+      }
+    expect(tilted).toBeGreaterThan(5);
+  });
+
   it('a road that starts or ends on a street names the lots its junction takes', () => {
     // Splitting a street gives neither half the column of lots the new junction lands in.
     const { sim } = grownTown('citybloom');

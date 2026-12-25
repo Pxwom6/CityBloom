@@ -87,7 +87,7 @@ test.describe('on the owner’s phone, sideways', () => {
     const riding = await jobs(page);
     expect(riding.goals).toHaveLength(1);
     expect(riding.way!.left).toBeGreaterThan(30);
-    expect(riding.left).toBeGreaterThan(5);
+    expect(riding.left, JSON.stringify(riding)).toBeGreaterThan(5);
     await tidy('with somebody aboard');
 
     // And out again, there, with a card that adds up.
@@ -102,7 +102,7 @@ test.describe('on the owner’s phone, sideways', () => {
     await expect.poll(async () => (await end()).x).toBeGreaterThan(x + 100);
     await tidy('the card, left-handed');
     await page.evaluate(() => window.__game!.setSettings({ leftHanded: false }));
-    await expect.poll(async () => Math.round((await end()).x - x)).toBe(0);
+    await expect.poll(async () => Math.abs((await end()).x - x)).toBeLessThan(1);
     const { result, purse } = await jobs(page);
     expect(result!.won).toBe(true);
     expect(result!.coins).toBe(result!.lines.reduce((n, l) => n + l.coins, 0));

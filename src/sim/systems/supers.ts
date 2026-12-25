@@ -10,7 +10,7 @@ import { fail, ok, type CommandResult } from '../commands';
 import { formatInt } from '../dmath';
 import type { Sim } from '../sim';
 import { civicOnline, type Civic } from '../world/civic';
-import { incident, strikeBreaks, strikeRefusal } from './diplomacy';
+import { incident, note, strikeBreaks, strikeRefusal } from './diplomacy';
 import type { Neighbour } from './region';
 import { superweaponsAllowed } from './research';
 import { friendBlackout, friendTowerHour } from './regionOps';
@@ -138,7 +138,12 @@ export function supersHour(sim: Sim): void {
   else if (t?.charging && w.clock >= t.charging.at) {
     const n = sim.state.region.neighbours.find((x) => x.id === t.charging!.to);
     delete t.charging;
-    if (n?.rival && !n.player) {
+    // A strike like any other: asked again as it fires, for a peace, a pact or a ceasefire signed since the
+    // tower was aimed. It stands down then, its charge kept.
+    if (n?.rival && !n.player && strikeRefusal(sim, n.id, 'power', false)) {
+      t.ready = w.clock;
+      note(sim, n.id, 'blackoutOff', `The blackout tower stands down: ${n.name} may no longer be struck`);
+    } else if (n?.rival && !n.player) {
       n.rival.blackout = { from: w.clock, until: w.clock + BLACKOUT.lasts };
       incident(
         sim,

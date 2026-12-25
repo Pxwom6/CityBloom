@@ -7,8 +7,11 @@ export class MiniNode {
   attributes: { name: string; value: string }[] = [];
   style = { cssText: '', setProperty: () => undefined };
   data = '';
-  /** (Preact asks whether an element knows `onclick` before it writes the event's name small.) */
+  /** (Preact asks whether an element knows an event, `onclick`, before it writes the event's name small.) */
   onclick = null;
+  oninput = null;
+  onchange = null;
+  value = '';
   private heard = new Map<string, (this: MiniNode, e: object) => void>();
   constructor(
     readonly nodeType: number,
@@ -58,7 +61,15 @@ export class MiniNode {
     return null;
   }
   click() {
-    this.heard.get('click')?.call(this, { type: 'click', target: this });
+    this.fire('click');
+  }
+  fire(type: 'click' | 'input' | 'change') {
+    this.heard.get(type)?.call(this, { type, target: this });
+  }
+  /** Typed into, in place of what it held. */
+  enter(value: string) {
+    this.value = value;
+    this.heard.get('input')?.call(this, { type: 'input', target: this });
   }
 }
 

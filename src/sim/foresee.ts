@@ -155,6 +155,7 @@ function where(city: Sim, cmd: Command): Box[] {
     case 'moveBuilding':
       return [...building(cmd.id), around(cmd, REACH * 1.5)];
     case 'setLook':
+    case 'zooPen':
       return building(cmd.civic);
     case 'placeStop':
       return [around(cmd, REACH)];
@@ -378,12 +379,7 @@ function copyOf(s: SimState, g: Gather): SimState {
     roadDamage: has(roadDamage, (id) => g.segments.has(id)),
     builtBy: has(
       builtBy,
-      (id) =>
-        g.segments.has(id) ||
-        g.nodes.has(id) ||
-        civics.has(id) ||
-        transit.stops.has(id) ||
-        s.districts.has(id),
+      (id) => g.segments.has(id) || g.nodes.has(id) || civics.has(id) || transit.stops.has(id),
     ),
     trees: trees.slice(),
     terrainDelta: terrainDelta.slice(),

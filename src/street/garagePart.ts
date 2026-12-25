@@ -36,6 +36,8 @@ const CITY: Record<string, GarageKind> = {
 const REACH = { board: 4, slow: 3, boat: 6.5 };
 /** Getting nowhere with a pedal down for so long (s) is being stuck: by then it has tried to back out by itself. */
 const STUCK = 4;
+/** But a long one soon leaps by itself (`PATIENT`): the button is there so long before that (s), or it only flashes by. */
+const FIRST = 1.5;
 /** Ticks of the city's clock to a second at 1x. */
 const TICKS = 8;
 
@@ -400,7 +402,9 @@ export class GaragePart implements StreetPart {
     if (car) {
       const l = this.lent.find((o) => o.car === car);
       if (l && car.body instanceof ToyTram) return this.changeEnds(car.body, l);
-      return car.body.steers && car.body.held > STUCK && !this.street.aloft
+      return car.body.steers &&
+        car.body.held > Math.min(STUCK, car.body.feel.lost.after - FIRST) &&
+        !this.street.aloft
         ? { label: 'Lift me out', away: 0, go: () => this.liftOut(car) }
         : null;
     }

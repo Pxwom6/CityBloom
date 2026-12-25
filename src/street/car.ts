@@ -42,6 +42,14 @@ export const DRIVE = {
   stir: 0.3,
   /** Turning on the spot hasn't done it (s): it rolls back a little by itself, so long and so fast, and tries again. */
   jammed: 1.3,
+  /**
+   * The brake held until it stands holds it there for a moment (s) before it backs away: whoever brakes for a passenger's
+   * ring means to stop in it. Pressed anew where it stands, it backs at once.
+   */
+  beat: 0.5,
+  crawl: 3,
+  /** As steep as a bank gets that it still stands on (so much up for one along). */
+  bank: 0.9,
   roll: { for: 0.75, v: 3.2, more: 0.4 },
   /** So near where it was (m) after so long with the pedal down (s) is getting nowhere, whatever it does there. */
   nowhere: { near: 1.6, after: 2.6 },
@@ -131,6 +139,8 @@ export class ToyCar {
   /** Which way it goes, a moment behind the way it points. */
   protected way = 0;
   private wasBack = false;
+  /** Braked to a standstill, it stands for so much longer (s). */
+  private standing = 0;
   /**
    * How long it has been pushing at something without getting anywhere (s), where that was and when it last touched it;
    * which way it works round it (0: not chosen), and for how long that way has been shut too.
@@ -158,7 +168,7 @@ export class ToyCar {
     this.heading = this.way = heading;
     this.v = v;
     this.wheel = this.dip = this.lean = 0;
-    this.pinned = this.side = this.swung = this.rolling = 0;
+    this.pinned = this.side = this.swung = this.rolling = this.standing = 0;
     this.strayed = this.ends = false;
     this.queued = this.past = 0;
     this.gaveUp.x = Infinity;
@@ -182,12 +192,12 @@ export class ToyCar {
     return this.past > 0 ? this.feel.by[this.manner]! : 0;
   }
 
-  /** How long it has been about where it is with the pedal down (s). */
+  /** How long it has been about where it is with a pedal down (s). */
   get held(): number {
     return this.far.t;
   }
 
-  /** Has it been in one spot with the pedal down for so long that nothing will get it out? */
+  /** Has it been in one spot with a pedal down for so long that nothing will get it out? */
   get lost(): boolean {
     return this.far.t > this.feel.lost.after;
   }
@@ -257,15 +267,22 @@ export class ToyCar {
       const turn = -this.side * Math.min(1, dt / D.over);
       this.wheel = Math.max(-1, Math.min(1, this.wheel + turn));
     }
-    // Brake first, then back: a new press of the brake from a standstill reverses.
+    // Brake first, then back: a new press of the brake from a standstill reverses, and one held on in a moment.
     else if (ask.brake > 0.05 && ask.go <= 0.05) {
-      if (this.v > 0.3 && !this.wasBack) this.v = Math.max(0, this.v - D.brake * ask.brake * dt);
-      else {
+      if (this.v > 0.3 && !this.wasBack) {
+        this.v = Math.max(0, this.v - D.brake * ask.brake * dt);
+        // (From a crawl it is meant to go back.)
+        if (this.v > D.crawl) this.standing = D.beat;
+      } else if (this.standing > 0) {
+        this.standing -= dt;
+        this.v = 0;
+      } else {
         this.wasBack = true;
         this.v = Math.max(-D.back, this.v - D.pull * 0.7 * ask.brake * dt);
       }
     } else {
       this.wasBack = false;
+      this.standing = 0;
       if (ask.go > 0.05) {
         if (this.v < 0) this.v = Math.min(0, this.v + D.brake * dt);
         else {
@@ -315,7 +332,9 @@ export class ToyCar {
     if (this.waits(this.near, D.nowhere.near) > D.nowhere.after && this.rolling <= 0) this.goBy();
     this.near.t += ask.go > 0.3 && !this.queued ? dt : 0;
     this.waits(this.far, D.lost.near);
-    this.far.t += ask.go > 0.3 && !this.queued ? dt : 0;
+    // (To and fro on the spot is no way out either.)
+    const tries = ask.go > 0.3 ? !this.queued : this.wasBack;
+    this.far.t += tries ? dt : 0;
     this.settle(place, 1 - Math.exp(-dt / 0.06));
 
     const ease = 1 - Math.exp(-dt / 0.12);
@@ -444,8 +463,9 @@ export class ToyCar {
   protected wet(place: Place, x: number, z: number, heading: number): boolean {
     const c = Math.cos(heading) * this.size.axle;
     const s = Math.sin(heading) * this.size.axle;
-    const up = this.y + DRIVE.step + 0.4;
     const nose = Math.sign(this.v) || 1;
+    // (Up a steep bank the ground ahead is as much higher as the car is tipped: that is no water.)
+    const up = this.y + DRIVE.step + 0.4 + Math.max(0, Math.tan(this.pitch) * this.size.axle * nose);
     return place.floor(x + c * nose, z + s * nose, up) === null;
   }
 
@@ -454,14 +474,21 @@ export class ToyCar {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const { axle, wide } = this.size;
-    const under = (u: number, v: number) =>
-      place.floor(this.x + c * u - s * v, this.z + s * u + c * v, this.y + DRIVE.step + 0.2) ?? this.y;
+    // (On a steep bank one end stands higher than its middle, a long one's by metres: each wheel looks for the ground
+    // from where it hangs, or from a bank's height over that. With nothing under its middle it has sunk: up it comes.)
+    const up = this.y + DRIVE.step + 0.2;
+    const tip = Math.tan(this.pitch);
+    const lies = place.floor(this.x, this.z, up) ?? place.floor(this.x, this.z, up + 2) ?? this.y;
+    const under = (u: number, v: number) => {
+      const [x, z] = [this.x + c * u - s * v, this.z + s * u + c * v];
+      const from = up + Math.max(0, tip * u);
+      return place.floor(x, z, from) ?? place.floor(x, z, from + DRIVE.bank * axle) ?? Math.max(this.y, lies);
+    };
     const w = wide * 0.8;
     const [fl, fr, bl, br] = [under(axle, -w), under(axle, w), under(-axle, -w), under(-axle, w)];
     // (Over a crest, or with two wheels past the edge of a road on a hillside, its floor still lies on the top of it: no
     // lower than a wheel hangs, or it would sink in and stick there.)
-    const crest = place.floor(this.x, this.z, this.y + DRIVE.step + 0.2) ?? -Infinity;
-    const y = Math.max((fl + fr + bl + br) / 4, crest - CREST);
+    const y = Math.max((fl + fr + bl + br) / 4, lies - CREST);
     // Down hill it follows the ground; off a kerb or an edge it drops, no faster than it would fall.
     this.y = y < this.y - 0.6 ? this.y - 0.22 : this.y + (y - this.y) * Math.max(ease, 0.35);
     this.pitch += (Math.atan2((fl + fr - bl - br) / 2, 2 * axle) - this.pitch) * ease;

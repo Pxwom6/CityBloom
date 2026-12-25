@@ -7,7 +7,7 @@
  * page (`?battle=`), where the battle plays out again in the town's own sim.
  */
 import { TOWN } from '../data/battle';
-import { townKey, type TownSpec } from '../sim/ai/town';
+import { townKey, townOf, townTarget, type TownSpec } from '../sim/ai/town';
 import { awayBattleId, type AwayCity } from '../sim/battle/away';
 import type { AwayResult } from '../sim/systems/expeditions';
 import type { BattleSent } from '../net/regionLink';
@@ -148,7 +148,8 @@ export const isRegionReplay = (r: Pick<BattleRecord, 'region'>): boolean => r.re
  * Which records go when `city` keeps its newest: its own battles past `KEEP_BATTLES` and its region
  * replays past `KEEP_REPLAYS`, each counted alone; and the towns that were kept only for those (a
  * replay's own copy or an attacker's), never one that a record staying still shows its battle in
- * (a replay of a battle this city fought is shown in the town it already kept for it).
+ * (a replay of a battle this city fought is shown in the town it already kept for it). A computer
+ * neighbour's town is kept for its next battle: the one its latest was fought in, not those it has outgrown.
  */
 export function battlesToDrop(
   all: readonly BattleRecord[],
@@ -163,16 +164,15 @@ export function battlesToDrop(
   ];
   const going = new Set(records.map((r) => r.id));
   const needed = new Set<string>();
+  const latest = new Map<string, string>();
   for (const r of all) if (!going.has(r.id) && r.townKey) needed.add(r.townKey);
+  const copied = (key: string) => key.startsWith('replay:') || key.startsWith('player:');
+  for (const r of mine)
+    if (r.townKey && !copied(r.townKey) && !latest.has(townOf(r.townKey)))
+      latest.set(townOf(r.townKey), r.townKey);
   const towns = new Set<string>();
-  for (const r of records)
-    // Computer neighbours' towns are kept for their next battle; a replay's own copy goes with it.
-    if (
-      r.townKey &&
-      (r.townKey.startsWith('replay:') || r.townKey.startsWith('player:')) &&
-      !needed.has(r.townKey)
-    )
-      towns.add(r.townKey);
+  for (const { townKey: key } of records)
+    if (key && !needed.has(key) && (copied(key) || latest.get(townOf(key)) !== key)) towns.add(key);
   return { records, towns: [...towns] };
 }
 
@@ -484,8 +484,7 @@ export class AwayBattles {
       };
       const key = townKey(spec);
       const kept = await loadTown(key);
-      if (!kept)
-        this.scoutingJobs.set(id, { name: n.name, population: 0, target: Math.min(n.population, spec.cap!) });
+      if (!kept) this.scoutingJobs.set(id, { name: n.name, population: 0, target: townTarget(spec) });
       this.host.changed();
       const reply = await this.run({ type: 'away', id, spec, city, town: kept });
       if (reply.type !== 'away') throw new Error(reply.type === 'error' ? reply.message : 'No battle');

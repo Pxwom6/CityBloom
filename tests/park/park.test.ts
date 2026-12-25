@@ -25,7 +25,7 @@ import {
   type ParkThing,
   type Turn,
 } from '../../src/sim/park/plan';
-import { simRefusal, type SharedRules } from '../../src/sim/rules';
+import { simRefusal, type SharedRules, type Stakes } from '../../src/sim/rules';
 import type { SaveFile } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
 import { monthlyRates } from '../../src/sim/systems/economy';
@@ -427,11 +427,20 @@ describe('undo, a save and a shared city', () => {
 
   it('a guest needs the host’s word to take somebody else’s ride away, or to set the price', () => {
     const rules: SharedRules = { host: 1, perms: { 2: [] }, spendLimit: null };
-    const by = (id: number) => (id === 7 ? 1 : 2);
-    const no = (cmd: Command) => simRefusal(rules, 2, cmd, by, 0);
-    expect(no({ type: 'removeRide', id: 7 })).toMatch(/bulldoze/);
+    // (5 is the guest's own gate, and 7 a friend's ride behind it.)
+    const stakes: Stakes = {
+      builder: (id) => (id === 7 ? 1 : 2),
+      within: (id) => (id === 5 ? [5, 7, 8] : [id]),
+      road: () => undefined,
+      movesRules: () => false,
+      cost: 0,
+    };
+    const no = (cmd: Command) => simRefusal(rules, 2, cmd, stakes);
+    expect(no({ type: 'removeRide', id: 7 })).toMatch(/let you take down what others built/);
     expect(no({ type: 'removeRide', id: 8 })).toBeNull();
-    expect(no({ type: 'moveRide', id: 7, u: 0, v: 40, turn: 0 })).toMatch(/bulldoze/);
+    expect(no({ type: 'removeRide', id: 5 })).toMatch(/let you take down what others built/);
+    expect(no({ type: 'moveRide', id: 7, u: 0, v: 40, turn: 0 })).toMatch(/let you move what others built/);
+    expect(no({ type: 'setCoaster', id: 7, rev: 0, look: 'noodle' })).toMatch(/change a coaster others/);
     expect(no({ type: 'setPark', price: 9 })).toMatch(/prices/);
     expect(no({ type: 'placeRide', kind: 'slide', u: 0, v: 40, turn: 0 })).toBeNull();
     expect(no({ type: 'paintPath', on: false, squares: [4] })).toMatch(/take up the park/);

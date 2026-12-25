@@ -31,8 +31,8 @@ export interface CityRecord {
   frames: Record<TimelapseView, number>;
 }
 
-const range = (city: string, view: TimelapseView) =>
-  IDBKeyRange.bound([city, view, -Infinity], [city, view, Infinity]);
+const range = (city: string, view: TimelapseView, until: number) =>
+  IDBKeyRange.bound([city, view, -Infinity], [city, view, until]);
 
 export class TimelapseStore {
   private readonly kept = new KeptDb(DB_NAME, (db) => {
@@ -46,17 +46,28 @@ export class TimelapseStore {
   /**
    * Keep a frame, and its view within its limits: its older frames thinned evenly. What is there already is read
    * once and remembered: every picture a city had was fetched again for each new one, every few seconds at 3×.
+   *
+   * `since` is the last moment this city was recorded at in this view (or opened at). Any frame between then and
+   * now is from a life that was left behind, by going back to an earlier save: this one takes its place.
    */
-  async keep(f: FrameRecord, rec: CityRecord, perView: number, viewBytes: number): Promise<void> {
+  async keep(
+    f: FrameRecord,
+    rec: CityRecord,
+    perView: number,
+    viewBytes: number,
+    since = f.tick,
+  ): Promise<void> {
     const key = `${f.city}/${f.view}`;
     try {
-      await this.putFrame(f, rec);
-      const known = this.refs.get(key);
-      const all = known
-        ? [...known.filter((x) => x.tick !== f.tick), { tick: f.tick, bytes: f.bytes }]
-        : (await this.frames(f.city, f.view)).map(({ tick, bytes }) => ({ tick, bytes }));
+      const known =
+        this.refs.get(key) ?? (await this.frames(f.city, f.view)).map(({ tick, bytes }) => ({ tick, bytes }));
+      await this.putFrame(f, rec, known.find((x) => x.tick === f.tick)?.bytes);
+      const all = known.filter((x) => x.tick !== f.tick);
+      all.push({ tick: f.tick, bytes: f.bytes });
       all.sort((a, b) => a.tick - b.tick);
-      const drop = new Set(thinFrames(all, perView, viewBytes));
+      const left = new Set(all.filter((x) => x.tick > since && x.tick < f.tick).map((x) => x.tick));
+      const mine = all.filter((x) => !left.has(x.tick));
+      const drop = new Set([...left, ...thinFrames(mine, perView, viewBytes)]);
       await this.dropFrames(
         f.city,
         f.view,
@@ -91,19 +102,41 @@ export class TimelapseStore {
     return this.kept.use((db) => req(db.transaction('cities').objectStore('cities').getAll()));
   }
 
-  /** A view's frames, oldest first (their pictures are read only when used). */
-  frames(city: string, view: TimelapseView): Promise<FrameRecord[]> {
+  /** A view's frames up to a tick, oldest first (their pictures are read only when used). */
+  frames(city: string, view: TimelapseView, until = Infinity): Promise<FrameRecord[]> {
     return this.kept.use((db) =>
-      req(db.transaction('frames').objectStore('frames').getAll(range(city, view))),
+      req(
+        db
+          .transaction('frames')
+          .objectStore('frames')
+          .getAll(range(city, view, until)),
+      ),
     );
   }
 
-  /** Keep a frame and update its city's record (which counts what is kept: a frame refused isn't in it). */
-  async putFrame(f: FrameRecord, rec: CityRecord): Promise<void> {
+  /** How many frames of a view are from later than `tick`. */
+  async later(city: string, view: TimelapseView, tick: number): Promise<number> {
+    const count = (until: number) =>
+      this.kept.use((db) =>
+        req(
+          db
+            .transaction('frames')
+            .objectStore('frames')
+            .count(range(city, view, until)),
+        ),
+      );
+    return (await count(Infinity)) - (await count(tick));
+  }
+
+  /**
+   * Keep a frame and update its city's record (which counts what is kept: a frame refused isn't in it).
+   * `was`: the bytes of the one of the same tick that it takes the place of.
+   */
+  async putFrame(f: FrameRecord, rec: CityRecord, was?: number): Promise<void> {
     const next: CityRecord = {
       ...rec,
-      bytes: rec.bytes + f.bytes,
-      frames: { ...rec.frames, [f.view]: rec.frames[f.view] + 1 },
+      bytes: rec.bytes + f.bytes - (was ?? 0),
+      frames: { ...rec.frames, [f.view]: rec.frames[f.view] + (was === undefined ? 1 : 0) },
       lastAt: Date.now(),
     };
     await this.kept.use((db) => {

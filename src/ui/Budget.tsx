@@ -9,6 +9,7 @@ import {
   ledgerLabel,
   type Dept,
 } from '../data/economy';
+import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
@@ -264,7 +265,7 @@ export function BudgetPanel() {
           <h3>Borrow</h3>
           <div class="loan-options">
             {LOAN_OPTIONS.map((o) => {
-              const locked = !game.world.stats.unlockAll && game.world.stats.peak < o.unlockPopulation;
+              const locked = !isOpen(game.world, o.unlockPopulation);
               // The terms before borrowing (P24): what it costs a month, and in all.
               const payment = Math.round(annuity(o.amount, o.annualRate, o.months));
               return (
@@ -275,7 +276,7 @@ export function BudgetPanel() {
                   disabled={locked || b.loans.length >= MAX_LOANS || order.busy}
                   title={
                     locked
-                      ? `Needs ${o.unlockPopulation.toLocaleString('en-US')} residents`
+                      ? `Needs ${opensAt(game.world, o.unlockPopulation).toLocaleString('en-US')} residents`
                       : `${(o.annualRate * 100).toFixed(1)}% a year over ${o.months} months: ${formatMoney(payment)} a month, ${formatMoney(payment * o.months)} in all`
                   }
                   onClick={() =>

@@ -6,6 +6,7 @@ import {
   MeshLambertMaterial,
   Points,
   ShaderMaterial,
+  Vector4,
 } from 'three';
 import type { ModelData } from './assets/builder';
 
@@ -27,6 +28,11 @@ export class VehicleLights {
   private pos = new Float32Array(MAX * 3);
   private col = new Float32Array(MAX * 3);
   private glow = { value: 0 };
+  /**
+   * Down in the street: who is looked at, and so far from them (m) a lamp counts as before them. Whatever stands between
+   * them and the camera fades (`street/seeThrough.ts`), and its lamps with it.
+   */
+  readonly past = { value: new Vector4(0, -1e4, 0, 1) };
 
   constructor() {
     const g = new BufferGeometry();
@@ -46,10 +52,11 @@ export class VehicleLights {
         depthWrite: false,
         blending: AdditiveBlending,
         vertexColors: true,
-        uniforms: { uScale: { value: 1 } },
+        uniforms: { uScale: { value: 1 }, uPast: this.past },
         vertexShader: /* glsl */ `
           varying vec3 vCol;
           uniform float uScale;
+          uniform vec4 uPast;
           void main() {
             vCol = color;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -57,6 +64,15 @@ export class VehicleLights {
             gl_PointSize = max(2.0, 0.9 * uScale / max(1.0, -mv.z));
             // (Down in the street a car may brush by the camera: its lamps don't fill the picture.)
             vCol *= smoothstep(1.0, 3.2, -mv.z);
+            if (abs(position.y - uPast.y) < 3.0) {
+              vec2 way = uPast.xz - cameraPosition.xz;
+              float far = max(length(way), 0.01);
+              way /= far;
+              vec2 q = position.xz - cameraPosition.xz;
+              float along = dot(q, way);
+              float off = abs(q.x * way.y - q.y * way.x);
+              vCol *= max(smoothstep(1.0, 1.4, off), smoothstep(far - uPast.w - 0.4, far - uPast.w, along));
+            }
           }`,
         fragmentShader: /* glsl */ `
           varying vec3 vCol;

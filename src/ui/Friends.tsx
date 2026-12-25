@@ -25,6 +25,7 @@ import type { Game } from '../game';
 import { MATCH } from '../data/match';
 import { PERMISSIONS, permsOf, type Permission } from '../sim/rules';
 import { Avatar, ColorPicker } from './Avatar';
+import { SpendLimit } from './SpendLimit';
 import { Choices, MenuScreen, More, PickCard, Section } from './menus/kit';
 import { useCardPictures } from './menus/cardPictures';
 import {
@@ -664,18 +665,7 @@ export function RoomPanel() {
               title="Players without “Spend above the limit” can't spend more than this on one action"
             >
               <span>Spending limit</span>
-              <input
-                type="number"
-                min={0}
-                step={1000}
-                placeholder="none"
-                value={room.rules.spendLimit ?? ''}
-                data-testid="room-spend-limit"
-                onChange={(e) => {
-                  const v = (e.target as HTMLInputElement).value.trim();
-                  s.setSpendLimit(v === '' ? null : Math.max(0, Math.round(Number(v))));
-                }}
-              />
+              <SpendLimit limit={room.rules.spendLimit} set={(limit) => s.setSpendLimit(limit)} />
             </label>
             <label
               class="check"

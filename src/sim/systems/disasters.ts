@@ -7,9 +7,11 @@ import type { CommandResult } from '../commands';
 import type { Sim } from '../sim';
 import { TICKS_PER_HOUR } from '../time';
 import { BState, type Building } from '../world/buildings';
+import { CIVIC } from '../../data/civic';
 import { civicDef, civicRect, type Civic } from '../world/civic';
 import { book } from './economy';
 import { comebackFrom } from './progress';
+import { lifeForbids } from './scenario';
 import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
@@ -397,11 +399,17 @@ export function floodedSegments(sim: Sim): Set<number> {
   return out;
 }
 
-/** Is a point under any flood right now? */
-function underFlood(sim: Sim, x: number, z: number, levels: { d: Disaster; level: number }[]): boolean {
+/** Is a point under any flood right now? (`y`: how high what stands there is, where that isn't the ground's height.) */
+function underFlood(
+  sim: Sim,
+  x: number,
+  z: number,
+  levels: { d: Disaster; level: number }[],
+  y = sim.terrain.heightAt(x, z),
+): boolean {
   for (const { d, level } of levels) {
     if (DMath.hypot(x - d.x, z - d.z) > DISASTERS.flood.radius) continue;
-    if (sim.terrain.heightAt(x, z) < level) return true;
+    if (y < level) return true;
   }
   return false;
 }
@@ -432,7 +440,10 @@ function floodHour(sim: Sim): void {
     }
   }
   for (const c of [...s.civics.values()].sort((a, b) => a.id - b.id)) {
-    const wet = levels.length > 0 && underFlood(sim, c.x, c.z, levels);
+    // (A pier stands on piles over the river bed, and so may works on a bank: under when the water is over the deck.)
+    const def = CIVIC.get(c.def);
+    const deck = def?.waterfront === 'pier' || (def?.bank && !lifeForbids(sim)) ? c.y : undefined;
+    const wet = levels.length > 0 && underFlood(sim, c.x, c.z, levels, deck);
     if (wet !== c.flooded) {
       c.flooded = wet;
       sim.civicStatusChanged(c.id);

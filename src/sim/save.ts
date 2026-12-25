@@ -425,6 +425,14 @@ function repairState(state: SimState): void {
     else delete state.zoo;
   }
   repairStars(state);
+  // A unit brought back by an undo after its force had fought without it was away for good, with no force to come
+  // home with. (Undo sees to it now; this is for the cities that have one.)
+  for (const u of state.war?.units.values() ?? [])
+    if (
+      u.away !== undefined &&
+      !state.war!.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id))
+    )
+      delete u.away;
   repairSilly(state);
   // The theme park: brought into range, or dropped if it is none.
   if (state.park !== undefined) {

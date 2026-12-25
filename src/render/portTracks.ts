@@ -222,8 +222,10 @@ export function planeAt(k: number, t: number, out: Placed): boolean {
 
 /** A ship's round, in ticks (a day): two ships are half of it apart. */
 export const SHIP_ROUND = 1440;
-const SEA = 1300;
+export const SEA = 1300;
 const BERTH_OFF = 12;
+/** From a ship's middle to its bow, or its stern. */
+const SHIP_HALF = 40;
 const SHIP_IN = 460;
 const SHIP_LIES = 460;
 const SHIP_SLOWS = 420;
@@ -231,9 +233,10 @@ const SHIP_SLOWS = 420;
 /**
  * A ship `t` ticks into its round. `x` is metres along the quay (its bow's way when it lies alongside)
  * and `z` metres out from the berth; `bend` is how wide it swings between the two. It comes in on one side
- * and goes out on the other, so two never meet, and turns a quarter turn each time. False while it is away.
+ * and goes out on the other, so two never meet, and turns a quarter turn each time. False while it is away:
+ * further out than `reach`, which is short of the open sea where there is land in its way.
  */
-export function shipAt(t: number, bend: number, out: Placed): boolean {
+export function shipAt(t: number, bend: number, out: Placed, reach = SEA): boolean {
   out.y = 0;
   out.pitch = 0;
   out.size = 1;
@@ -261,6 +264,29 @@ export function shipAt(t: number, bend: number, out: Placed): boolean {
     out.z = BERTH_OFF + bend + (far - arc);
     out.h = -side * (Math.PI / 2);
   }
-  out.size = clamp01((SEA + 5 - out.z) / 90);
+  if (out.z > reach + 5) return false;
+  out.size = clamp01((reach + 5 - out.z) / Math.min(90, (reach + 5 - BERTH_OFF) * 0.6));
   return true;
+}
+
+/**
+ * How a ship gets to a berth: how wide it swings (as wide as the water lets it) and how far out it can be seen, both
+ * ways in water from bow to stern. `h` is the ground's height by metres along the quay and out from the berth, null
+ * past the map's edge. Among islands, and on a pool in the desert, there is land in the way: the ship fades out short
+ * of it, as it does out at sea, and where there is no room at all it comes and goes at the quay.
+ */
+export function shipCourse(h: (x: number, z: number) => number | null): { bend: number; reach: number } {
+  const o: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
+  const wet = (x: number, z: number, deep: number) => (h(x, z) ?? -99) <= deep;
+  let best = { bend: 40, reach: 0 };
+  for (const bend of [130, 100, 70, 50, 40]) {
+    let reach = SEA;
+    for (let t = 0; t < SHIP_ROUND; t += 8) {
+      if (!shipAt(t, bend, o, reach) || o.z <= BERTH_OFF + 0.5) continue;
+      const [ax, az] = [Math.cos(o.h) * SHIP_HALF, -Math.sin(o.h) * SHIP_HALF];
+      if (!wet(o.x, o.z, -3) || !wet(o.x + ax, o.z + az, -1) || !wet(o.x - ax, o.z - az, -1)) reach = o.z - 5;
+    }
+    if (reach > best.reach * 1.1) best = { bend, reach };
+  }
+  return { ...best, reach: Math.max(best.reach, BERTH_OFF + 1) };
 }

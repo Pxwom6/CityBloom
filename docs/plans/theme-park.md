@@ -265,7 +265,7 @@ keeping what scored best without wobbling.
   it is clearly better: Wild then has a loop or a corkscrew and at least 5 points, Classic about 4.
 - **In a shared city all of it shows at the press** (`ahead.ts`, `foresee.ts`), as roads and buildings do: gate, field, paths,
   rides and coasters are tried on a piece of the city, and taken back with a word if the room says no.
-- **The park is part of protocol 12 and save 35,** which had not gone out yet: raising them again would have told nobody
+- **The park is part of protocol 13 and save 35,** which had not gone out yet: raising them again would have told nobody
   anything. Test builds of 12 from before it must not meet newer ones.
 - **Not made of what is planned above:** the two arrows for a metre taller or lower, and the camera that comes down beside a
   stretch.

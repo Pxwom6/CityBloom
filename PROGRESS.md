@@ -1,5 +1,15 @@
 # PROGRESS
 
+## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
+31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
+Merged: shores and ships, undo, road building and the road planner, the road tool, buses and trains, war, rooms, the
+weekly board and desks, regions and the match, saves and the map editor, homes and shops, part of the streets.
+**Being worked on** (25 December): the rest of the streets, the brushes, goals and diaries, weather and visitors, the
+advisors, what is drawn; and a second agent's review of everything merged.
+**Not run yet on the merged code:** the whole unit suite, any e2e spec, the cross-browser test, bench and balance.
+`relay/tests/lifeRoom.test.ts` failed on the busy machine, with the changes and without: run it alone.
+Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
+
 ## Owner key (`OWNER_KEY`): set
 The owner added the `OWNER_KEY` repository secret (27 November 2026). The deploy workflow passes it to the
 Worker as a Worker secret on each push to `main`, so the owner area (problem reports from M41, the weekly
@@ -77,8 +87,10 @@ merged (its notes stay below and in git).
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
 Joined, one merge at a time: the street, its jobs, its friends, the garage (both rounds), the sounds, the wardrobe, every
 room, the door between street and room, dressing up, the zoo, and shared cities without the delay (both parts). What was
-decided on the way, and why: `docs/plans/join-inside.md`. Protocol 12 (in it: friends in the street, `inside` among what they
+decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which goes out first; in it: friends in the street, `inside` among what they
 do there, `l` for what they wear, `setDress`, `zooPen`); saves stay at 35.
+- The bug swarm (281a7ced) is joined in, and how to join more of it is in the plan. Its road tool put the pen back at a new
+  street's start in a shared city: mended here (`e2e/road-pen.spec.ts`), and `main` needs the same.
 - Known: friends don't meet inside the same room; a page the phone has thrown away comes back over the city, not in the street or
   the room; the first room of a kind is a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on

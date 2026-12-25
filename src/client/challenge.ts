@@ -21,6 +21,12 @@ export const CHALLENGE_PAGE = {
   /** Runs the page replays to check, each time the board is opened (one on a phone). */
   verifyMax: 2,
   verifyPhone: 1,
+  /**
+   * How long one may take before the page leaves it to a quicker machine, and how big one may open: both
+   * far past what a player's comes to (seconds, and some kilobytes).
+   */
+  checkMs: 5 * 60_000,
+  runBytes: 16_000_000,
   /** Rows of the board to show. */
   rows: 50,
 } as const;
@@ -30,6 +36,7 @@ const KEYS = {
   player: 'citybloom.challenge.player',
   groups: 'citybloom.challenge.groups',
   best: 'citybloom.challenge.best',
+  posted: 'citybloom.challenge.posted',
   checked: 'citybloom.challenge.checked',
   play: 'citybloom.challenge',
 } as const;
@@ -130,15 +137,29 @@ export function groupCode(typed: string): { code: string } | { why: string } {
   return code ? { code } : { why: 'A group code is six letters and numbers' };
 }
 
-/** The player's best score on this device for a week. */
-export function bestOnDevice(week: number): number | null {
-  const b = read<Record<string, number>>(KEYS.best, {});
-  const v = b[String(week)];
+/** The player's best score on this device for a week, and the best of theirs the board has had. */
+export const bestOnDevice = (week: number): number | null => bestKept(KEYS.best, week);
+export const postedOnDevice = (week: number): number | null => bestKept(KEYS.posted, week);
+
+function bestKept(key: string, week: number): number | null {
+  const v = read<Record<string, number>>(key, {})[String(week)];
   return typeof v === 'number' ? v : null;
 }
 
-export function keepBest(week: number, score: number): boolean {
-  const b = read<Record<string, number>>(KEYS.best, {});
+export const keepBest = (week: number, score: number): boolean => keepIfBest(KEYS.best, week, score);
+export const keepPosted = (week: number, score: number): boolean => keepIfBest(KEYS.posted, week, score);
+
+/** Is there a score here for the board that it hasn't had? */
+export const toPost = (week: number): boolean => (bestOnDevice(week) ?? 0) > (postedOnDevice(week) ?? -1);
+
+/**
+ * Is a week's board still open? It takes last week's scores for an hour (`BOARD_LIMITS.grace`). By this page's
+ * clock, so only for what to offer: the board has the last word.
+ */
+export const boardOpen = (week: number, now = Date.now()): boolean => now < weekStart(week + 1) + 60 * 60_000;
+
+function keepIfBest(key: string, week: number, score: number): boolean {
+  const b = read<Record<string, number>>(key, {});
   const prev = b[String(week)];
   if (typeof prev === 'number' && prev >= score) return false;
   // Only the last few weeks are worth keeping.
@@ -147,7 +168,7 @@ export function keepBest(week: number, score: number): boolean {
     number
   >;
   kept[String(week)] = score;
-  write(KEYS.best, kept);
+  write(key, kept);
   return true;
 }
 
@@ -194,26 +215,60 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
-async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const out = new Blob([bytes as BlobPart]).stream().pipeThrough(stream);
+async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
+  const out = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(out).arrayBuffer());
+}
+
+/**
+ * Gzipped text opened, but no further than `most` bytes (null past them). It goes in a kilobyte at a time, as a
+ * browser opens each piece whole before it says how much there was.
+ */
+async function gunzip(bytes: Uint8Array, most: number): Promise<string | null> {
+  let at = 0;
+  const pieces = new ReadableStream<BufferSource>({
+    pull(to) {
+      if (at >= bytes.length) return to.close();
+      to.enqueue(bytes.slice(at, at + 1024));
+      at += 1024;
+    },
+  });
+  const from = pieces.pipeThrough(new DecompressionStream('gzip')).getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (let size = 0; ;) {
+    const { done, value } = await from.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    if (size > most) {
+      from.cancel().catch(() => undefined);
+      return null;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
 }
 
 /** A run's entries and end, packed for the board (gzip, then base64). */
 export async function packRun(entries: RunEntry[], end: number): Promise<string> {
   const json = JSON.stringify({ v: RUN_VERSION, entries, end });
-  return bytesToBase64(await pipe(new TextEncoder().encode(json), new CompressionStream('gzip')));
+  return bytesToBase64(await gzip(new TextEncoder().encode(json)));
 }
+
+/** A run that came from the board and doesn't open: the run's fault, not the network's. */
+export class BadRun extends Error {}
 
 /** A packed run back to its entries and end (null if it isn't one). */
 export async function unpackRun(
   packed: string,
 ): Promise<{ v: number; entries: RunEntry[]; end: number } | null> {
+  // (A browser that can't open any run has nothing to say about this one.)
+  if (typeof DecompressionStream === 'undefined') throw new Error('This browser can’t open runs');
   try {
     const bin = atob(packed);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const json = new TextDecoder().decode(await pipe(bytes, new DecompressionStream('gzip')));
+    const json = await gunzip(bytes, CHALLENGE_PAGE.runBytes);
+    if (json === null) return null;
     const r = JSON.parse(json) as { v?: unknown; entries?: unknown; end?: unknown };
     if (typeof r.v !== 'number' || !Array.isArray(r.entries) || typeof r.end !== 'number') return null;
     return { v: r.v, entries: r.entries as RunEntry[], end: r.end };
@@ -358,7 +413,10 @@ export class ChallengeClient {
     }
   }
 
-  /** A kept run to watch: the week's challenge as the board knows it, the run's entries, its claims. */
+  /**
+   * A kept run to watch: the week's challenge as the board knows it, the run's entries, its claims.
+   * Throws `BadRun` for one that doesn't open.
+   */
   async fetchRun(id: number): Promise<FetchedRun> {
     const r = await this.get<{
       id: number;
@@ -378,7 +436,7 @@ export class ChallengeClient {
         : challengeFor(r.week);
     const packed = await unpackRun(r.run);
     if (!def) throw new Error('That run’s challenge can’t be read');
-    if (!packed) throw new Error('That run can’t be read');
+    if (!packed) throw new BadRun('That run can’t be read');
     return {
       id: r.id,
       name: r.name,
@@ -405,17 +463,28 @@ export class ChallengeClient {
   }
 }
 
-/** Replay a run in a worker of its own (closed after): whether it came to what it claims. */
-export function checkRun(run: ChallengeRun): Promise<ReplayResult> {
+/**
+ * Replay a run in a worker of its own (closed after): whether it came to what it claims, or null if this
+ * machine was too long about it to say.
+ */
+export function checkRun(run: ChallengeRun): Promise<ReplayResult | null> {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./runCheckWorker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<RunCheckReply>) => {
+    const end = () => {
+      clearTimeout(late);
       w.terminate();
+    };
+    const late = setTimeout(() => {
+      end();
+      resolve(null);
+    }, CHALLENGE_PAGE.checkMs);
+    w.onmessage = (e: MessageEvent<RunCheckReply>) => {
+      end();
       if ('error' in e.data) reject(new Error(e.data.error));
       else resolve(e.data.result);
     };
     w.onerror = (e) => {
-      w.terminate();
+      end();
       reject(new Error(e.message));
     };
     w.postMessage({ id: 1, run } satisfies RunCheckJob);
@@ -433,20 +502,26 @@ export async function checkBoard(
   onChecked?: (id: number, ok: boolean) => void,
 ): Promise<{ id: number; ok: boolean }[]> {
   const found: { id: number; ok: boolean }[] = [];
+  let slow = 0;
   for (const row of rows) {
-    if (found.length >= max) break;
-    if (!row.run || row.checked || wasChecked(row.id)) continue;
-    let fetched: FetchedRun;
-    try {
-      fetched = await client.fetchRun(row.id);
-    } catch {
-      continue;
-    }
+    if (found.length + slow >= max) break;
+    // (One with a tick as well: that is what other pages found.)
+    if (!row.run || wasChecked(row.id)) continue;
     let ok: boolean;
     try {
-      ok = (await checkRun(fetched.run)).ok;
-    } catch {
-      continue;
+      const r = await checkRun((await client.fetchRun(row.id)).run);
+      if (!r) {
+        // Not one for this machine: it says nothing of it, and leaves it alone from now on.
+        markChecked(row.id);
+        slow++;
+        continue;
+      }
+      ok = r.ok;
+    } catch (e) {
+      // A request that failed, or a worker that wouldn't start, says nothing about the run. One that came
+      // and doesn't open didn't replay.
+      if (!(e instanceof BadRun)) continue;
+      ok = false;
     }
     markChecked(row.id);
     await client.verdict(row.id, ok);

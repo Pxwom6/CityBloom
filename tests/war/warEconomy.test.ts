@@ -512,6 +512,8 @@ describe('M38: loans to allies', () => {
       toMonthStart(sim);
       interest += lastMonth(sim, 'allyInterest');
       repaid += lastMonth(sim, 'allyRepaid');
+      const loan = warEconomySummary(sim)!.neighbours.find((x) => x.id === ally)!.loan;
+      expect(loan?.monthsLeft ?? 0).toBe(Math.max(0, LENDING.months - m));
       if (m === 1) {
         // A full month in: close to the instalment, and the interest a little under the first month's.
         expect(Math.abs(lastMonth(sim, 'allyInterest') - Math.round((amount * annual) / 12))).toBeLessThan(
@@ -607,7 +609,12 @@ describe('M38: loans to allies', () => {
     sim.advance(2 * H);
     expect(eco(sim).loans[0]!.balance).toBe(balance);
     expect(total(sim, 'allyRepaid')).toBe(repaid);
-    expect(warEconomySummary(sim)!.neighbours.find((x) => x.id === ally)!.loan!.frozen).toBe(true);
+    const row = () => warEconomySummary(sim)!.neighbours.find((x) => x.id === ally)!.loan!;
+    expect(row().frozen).toBe(true);
+    // However long the freeze, the instalments still to come are as many as they were.
+    expect(row().monthsLeft).toBe(LENDING.months);
+    for (let m = 0; m < 3; m++) toMonthStart(sim);
+    expect(row()).toMatchObject({ frozen: true, balance: Math.round(balance), monthsLeft: LENDING.months });
     dip(sim).wars = dip(sim).wars.filter((w) => w.id !== 9_001);
     sim.advance(2 * H);
     expect(eco(sim).loans[0]!.balance).toBeLessThan(balance);

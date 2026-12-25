@@ -27,8 +27,7 @@ import { TERRAIN_VERSION, TerrainGen } from '../src/sim/terrain/generate';
 import { fillPits } from '../src/sim/terrain/lands';
 import { Terrain } from '../src/sim/terrain/terrain';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../src/sim/time';
-import { BERTH_DEPTH, WATERFRONT } from '../src/sim/world/civic';
-import { roadsidePose } from './helpers';
+import { BERTH_DEPTH, WATERFRONT, deadEnds } from '../src/sim/world/civic';
 
 /**
  * City Life's two new lands (feature 6): the islands and the desert, on twenty seeds of each. Room for a
@@ -423,18 +422,10 @@ describe('the desert', () => {
         ],
       });
       expect(r, seed).toMatchObject({ ok: true });
-      // Somewhere along the last of that street, on either side.
+      // Straight on where that street ends, its wheel in the river.
       const last = Math.max(...((r.ok && r.created) || []).filter((id) => sim.state.net.segments.has(id)));
-      const { length } = sim.net.curve(last);
-      const placed = [1, -1].some((side) =>
-        Array.from({ length: 10 }, (_, k) => length - 12 - k * 6).some(
-          (at) =>
-            sim.dispatch({
-              type: 'placeBuilding',
-              def: 'riverpump',
-              ...roadsidePose(sim, last, at, side as 1 | -1, CIVIC.get('riverpump')!.d),
-            }).ok,
-        ),
+      const placed = deadEnds(sim.net, last, CIVIC.get('riverpump')!.d).some(
+        ({ pose }) => sim.dispatch({ type: 'placeBuilding', def: 'riverpump', ...pose }).ok,
       );
       expect(placed, `${seed}: a river pump at the end of the street`).toBe(true);
     }

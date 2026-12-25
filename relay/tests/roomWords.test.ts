@@ -163,14 +163,14 @@ describe('a quick match’s words', () => {
   });
 });
 
-describe('a page of another version (City Life took the protocol to 10, the builder, paints and a duck to 11)', () => {
+describe('a page of another version (City Life took the protocol to 10, the builder to 11, the swarm’s fixes to 12)', () => {
   const OLD = LIFE_PROTOCOL - 1;
   const why = (r: Raw<RoomMsg> | Raw<RegionRoomMsg>) =>
     (r.got as { t: string; text?: string }[]).find((m) => m.t === 'error')?.text;
 
   it('a shared city takes only its own version, and says which of the two is to reload', () => {
     const { join } = shared();
-    expect([LIFE_PROTOCOL, KIT_PROTOCOL, STREET_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 12, 12]);
+    expect([LIFE_PROTOCOL, KIT_PROTOCOL, STREET_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 13, 13]);
     for (const v of [OLD, LIFE_PROTOCOL, PROTOCOL_VERSION - 1])
       expect(why(join('Old', 1, { v }))).toMatch(/newer version of Citybloom: reload to update/);
     // And what they are missing, in plain words.

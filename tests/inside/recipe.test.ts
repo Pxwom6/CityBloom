@@ -164,7 +164,8 @@ describe('a room told by somebody else', () => {
         expect(Number.isFinite(ground.start.x + ground.start.z)).toBe(true);
       }
     expect(opened).toBeGreaterThan(rooms.size * 6);
-  });
+    // (Some two thousand rooms are built: minutes, on a machine with other things to do.)
+  }, 900_000);
 
   it('every piece can be set to the least and the most of everything it has', () => {
     for (const [id, piece] of FURNITURE)

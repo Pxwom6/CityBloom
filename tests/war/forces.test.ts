@@ -7,7 +7,7 @@ import { unlocksAt } from '../../src/data/unlocks';
 import { checksum, partHashes } from '../../src/sim/sync';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
 import { decodeValue, encodeValue } from '../../src/sim/serialize';
-import { safetyAt } from '../../src/sim/systems/war';
+import { militaryDetails, safetyAt, warSummary } from '../../src/sim/systems/war';
 import { growTown } from '../lockstep/scriptedTown';
 import { buildTown, newSim, placeAlong, serveTown } from '../helpers';
 import { WATERFRONT, berth, roadsidePose } from '../../src/sim/world/civic';
@@ -311,6 +311,82 @@ describe('armed forces (M34)', () => {
     expect(sim.state.civics.has(barracks)).toBe(true);
     expect(sim.state.war!.units.size).toBe(1);
     expect(sim.state.war!.orders.size).toBe(1);
+  });
+
+  it('a force is never left with nobody in it: units away can’t be stood down, and a cleared base ends its force', () => {
+    const { sim } = warTown();
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+    const segs = allSegments(sim);
+    place(sim, 'militaryhq', segs);
+    const barracks = place(sim, 'barracks', segs);
+    sim.advance(24 * TICKS_PER_HOUR);
+    const w = sim.state.war!;
+    const n = sim.state.region.neighbours.find((x) => x.rival)!;
+    const squads = [0, 1].map(() => {
+      const id = sim.state.nextId++;
+      w.units.set(id, { id, kind: 'infantry', base: barracks, hp: 1, born: sim.state.tick });
+      return id;
+    });
+    const send = (units: number[]) => {
+      const r = sim.dispatch({
+        type: 'sendForce',
+        units,
+        to: n.id,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      });
+      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
+    };
+    send([squads[0]!]);
+    const down = sim.dispatch({ type: 'disbandUnit', unit: squads[0]! });
+    expect(down.ok).toBe(false);
+    if (!down.ok)
+      expect(down.reason).toBe('The infantry squad is away with a force: it stands down once it is home');
+    const at = militaryDetails(sim, sim.state.civics.get(barracks)!);
+    expect(at.units.map((u) => !!u.away)).toEqual([true, false]);
+    expect(sim.dispatch({ type: 'disbandUnit', unit: squads[1]! }).ok).toBe(true);
+
+    // The base goes with its force on the road. Taken back at once, the force marches on.
+    const clear = () => sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: barracks } });
+    expect(clear().ok).toBe(true);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    sim.step();
+    expect(w.expeditions).toHaveLength(1);
+    expect(w.units.get(squads[0]!)?.away).toBe(w.expeditions![0]!.id);
+    // Left cleared, there is no force: nobody arrives, nothing is fought, and it is no grudge.
+    const relation = n.rival!.relation;
+    expect(clear().ok).toBe(true);
+    sim.step();
+    expect(w.expeditions).toBeUndefined();
+    expect(n.rival!.relation).toBe(relation);
+    // Brought back later, the squad is at its base, not away for ever.
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    expect(w.units.get(squads[0]!)).toMatchObject({ kind: 'infantry', base: barracks });
+    expect(w.units.get(squads[0]!)?.away).toBeUndefined();
+  });
+
+  it('the war room counts only those still in a force', () => {
+    const { sim } = warTown(1);
+    const w = sim.state.war!;
+    const n = sim.state.region.neighbours.find((x) => x.rival)!;
+    w.units.set(900_001, { id: 900_001, kind: 'tank', base: 0, hp: 1, born: 0, away: 900_000 });
+    w.expeditions = [
+      {
+        id: 900_000,
+        units: [900_001, 900_002, 900_003],
+        to: n.id,
+        name: n.name,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+        depart: sim.state.tick,
+        arrive: sim.state.tick,
+        home: 0,
+        state: 'fighting',
+      },
+    ];
+    expect(warSummary(sim, () => 0)!.expeditions[0]!.units).toBe(1);
   });
 
   it('training called off is paid back once, however often its base is bulldozed and brought back', () => {

@@ -4,6 +4,7 @@ import type { OwnCar } from '../src/street/cars';
 import { CityPlace } from '../src/street/cityPlace';
 import { GaragePart } from '../src/street/garagePart';
 import type { StreetHost } from '../src/street/parts';
+import type { Place } from '../src/street/place';
 import { ToyBoat } from '../src/street/boat';
 import { ToyTram } from '../src/street/tram';
 import { streetTown, type StreetTown } from './streetTown';
@@ -206,6 +207,40 @@ describe('the garage down in the street', () => {
       return Math.hypot(b.x - from.x, b.z - from.z);
     });
     expect(Math.max(...far)).toBeGreaterThan(5);
+    part.dispose();
+  }, 120_000);
+
+  it('a wedged bus shows its button long enough to be tapped before it leaps by itself', async () => {
+    const town = await streetTown('Saves/Town20k.citybloom');
+    const { part, host } = downIn(town, { x: 1030, y: 0.5, z: 1390 });
+    expect(part.bring('bus')).toBe(true);
+    const b = host.car!.body;
+    // A yard just bigger than the bus.
+    const yard: Place = {
+      floor: () => 0,
+      walls: (_x, _z, _r, _y0, _y1, see) => {
+        const [u, v] = [b.size.half + 0.6, b.size.wide + 0.5];
+        const c = [
+          [-u, -v],
+          [u, -v],
+          [u, v],
+          [-u, v],
+        ] as const;
+        c.forEach(([ax, az], k) => {
+          const [bx, bz] = c[(k + 1) % 4]!;
+          see({ ax, az, bx, bz, y0: 0, y1: 4 });
+        });
+      },
+      posts: () => undefined,
+    };
+    b.put(yard, 0, 0, 1, 0);
+    let shown = 0;
+    for (let t = 0; t < 20 && !b.lost; t += 1 / 60) {
+      b.step(yard, { go: 1, brake: 0, steer: 0 }, 1 / 60, () => true);
+      if (part.offer()?.label === 'Lift me out') shown += 1 / 60;
+    }
+    expect(b.lost).toBe(true);
+    expect(shown).toBeGreaterThan(1.2);
     part.dispose();
   }, 120_000);
 });

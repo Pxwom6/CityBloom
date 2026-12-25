@@ -18,12 +18,14 @@ export const FakeKeyRange = {
   bound: (lower: Range['lower'], upper: Range['upper']): Range => ({ lower, upper }),
 };
 
+type Key = (string | number)[];
+const partsOf = (r: Row, path: string | string[]): Key => [path].flat().map((p) => r[p] as string | number);
+const cmp = (a: Key, b: Key) => {
+  const i = a.findIndex((x, k) => x !== b[k]);
+  return i < 0 ? 0 : a[i]! < b[i]! ? -1 : 1;
+};
 function within(r: Row, path: string | string[], { lower, upper }: Range): boolean {
-  const key = [path].flat().map((p) => r[p] as string | number);
-  const cmp = (a: (string | number)[], b: (string | number)[]) => {
-    const i = a.findIndex((x, k) => x !== b[k]);
-    return i < 0 ? 0 : a[i]! < b[i]! ? -1 : 1;
-  };
+  const key = partsOf(r, path);
   return cmp(key, lower) >= 0 && cmp(key, upper) <= 0;
 }
 
@@ -111,10 +113,14 @@ export class FakeIdb {
             ask(() => {
               const rows = [...store.rows.values()]
                 .filter((r) => !range || within(r, store.keyPath, range))
+                // (In the order of their keys, whenever they were put there, as the real one gives them.)
+                .sort((a, b) => cmp(partsOf(a, store.keyPath), partsOf(b, store.keyPath)))
                 .map((r) => structuredClone(r));
               this.read += rows.length;
               return rows;
             }),
+          count: (range: Range) =>
+            ask(() => [...store.rows.values()].filter((r) => within(r, store.keyPath, range)).length),
           put: (r: Row) => {
             const copy = structuredClone(r);
             return ask(() => void store.rows.set(keyOf(copy, store.keyPath), copy));

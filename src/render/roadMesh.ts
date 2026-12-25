@@ -439,10 +439,14 @@ const RAIL = new Color('#d9d6cf');
 /** The handrail's foot and top above the deck, its posts' spacing and their half width (m). */
 export const HANDRAIL = { low: 0.85, high: 1.05, post: 6, half: 0.06 };
 
+/** Where else a pier may stand if a road runs there, metres along the deck: nearest first, short of the next pier's. */
+const PIER_SHIFTS = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10, -10];
+
 /**
  * Bridge structure under and beside a deck: a girder fascia along both edges, piers down to the
  * ground or riverbed every ~24 m where the deck is well above it, and railings on posts. `lean` is
- * the road's own at its two ends (`mitreLean`).
+ * the road's own at its two ends (`mitreLean`). A pier that would stand on a road passing under
+ * (`onRoad`) stands beside it, or is left out where the road is too wide for that.
  */
 export function buildBridgeStructure(
   out: GeoBuffer,
@@ -451,6 +455,7 @@ export function buildBridgeStructure(
   ground: Ground,
   deck: (s: number) => number,
   lean?: [number, number],
+  onRoad?: (x: number, z: number, top: number) => boolean,
 ): void {
   const half = style.totalHalf;
   const step = 3;
@@ -494,15 +499,23 @@ export function buildBridgeStructure(
     out.quad(at(i + 1, -1, -1.2), at(i, -1, -1.2), at(i, 1, -1.2), at(i + 1, 1, -1.2), GIRDER, false);
   }
   // Piers.
-  for (let s = 12; s < curve.length - 12; s += 24) {
+  const w = half * 0.7;
+  const d = 1.1;
+  const free = (s: number) => {
+    const p = curve.pointAt(s);
+    const t = curve.tangentAt(s);
+    return ![-1, -0.5, 0, 0.5, 1].some((v) => onRoad?.(p.x + t.z * v * w, p.z - t.x * v * w, deck(s) - 1.2));
+  };
+  for (let at = 12; at < curve.length - 12; at += 24) {
+    const shift = PIER_SHIFTS.find((x) => free(at + x));
+    if (shift === undefined) continue;
+    const s = at + shift;
     const p = curve.pointAt(s);
     const gy = Math.max(0, ground.h(p.x, p.z));
     if (deck(s) - gy <= 0.8) continue;
     const t = curve.tangentAt(s);
     const top = deck(s) - 1.2;
     const bottom = Math.min(gy, 0) - 4;
-    const w = half * 0.7;
-    const d = 1.1;
     const corner = (u: number, v: number, y: number) => [p.x + t.x * u + t.z * v, y, p.z + t.z * u - t.x * v];
     for (const [u0, v0, u1, v1] of [
       [-d, -w, -d, w],

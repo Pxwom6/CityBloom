@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
 import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
@@ -220,6 +221,66 @@ describe('a groundwater pump in hand', () => {
   });
 });
 
+describe('a river pump in hand', () => {
+  it('turns its back to the water by itself, whichever side of the shore road the mouse is on', async () => {
+    let shore = 0;
+    const { sim, c, tool, seen, mouse, settle } = rig(newSim({ seed: 'd', preset: 'river' }), (sim, c) => {
+      shore = c.x;
+      while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+      // Down to the bank, and along it.
+      road(sim, [c, { x: shore - 60, z: c.z }], 'street');
+      road(
+        sim,
+        [
+          { x: shore - 60, z: c.z },
+          { x: shore - 10, z: c.z },
+        ],
+        'street',
+      );
+    });
+    tool.setDef('riverpump');
+    // By the end of the street, on either side of it, the pump goes on past the end into the river.
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 24, c.z + dz));
+      await settle();
+      expect(seen.hint?.tone, seen.hint?.text).toBe('ok');
+    }
+    tool.pointerDown(mouse(shore - 24, c.z + 16));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    expect(pump.def).toBe('riverpump');
+    expect(pump.x).toBeGreaterThan(shore - 10);
+    expect(sim.terrain.heightAt(pump.x + 12, pump.z)).toBeLessThan(SHORE_HEIGHT);
+    // Well back from the river nothing would do: it says what it wants.
+    tool.setDef('riverpump');
+    tool.pointerMove(mouse(shore - 160, c.z + 22));
+    await settle();
+    expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+  });
+
+  it('stays on the mouse’s side of the road in a weekly challenge that keeps the old rule', async () => {
+    // (Turned to the water there, it was refused on either side: "Can't build on water".)
+    const def = Array.from({ length: 6 }, (_, k) => challengeFor(50 + k)).find((d) => d.preset === 'river')!;
+    expect(def.week).toBeLessThan(LANDS_WEEK);
+    let shore = 0;
+    const { c, tool, seen, mouse, settle } = rig(
+      Sim.create(challengeOptions(def, 'Challenge town')),
+      (sim, c) => {
+        shore = c.x;
+        while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+        road(sim, [c, { x: shore - 14, z: c.z }], 'street');
+      },
+    );
+    tool.setDef('riverpump');
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 30, c.z + dz));
+      await settle();
+      expect(seen.hint?.tone, seen.hint?.text).toBe('ok');
+    }
+  });
+});
+
 describe('a ferry pier in hand', () => {
   it.skipIf(!lifeReady('lands') || !lifeReady('water'))(
     'goes on where a street ends at the shore, with the mouse out over the water, and beside it with the mouse there',
@@ -263,6 +324,7 @@ describe('a ferry pier in hand', () => {
   it('says where its boats would go, and which roads they would join to the highway', () => {
     expect(givesHere({ info: {} })).toBe('');
     expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
+    expect(givesHere({ info: { joins: 0, far: true } }, true)).toMatch(/too far for a ferry/);
     expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
     expect(givesHere({ info: { joins: 1, opens: 'here' } }, true)).toMatch(/homes can grow here/);
     expect(givesHere({ info: { joins: 1, opens: 'there' } })).toMatch(/across the water to the highway/);

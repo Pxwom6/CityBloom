@@ -287,7 +287,12 @@ describe('M38: peace brings recovery', () => {
     const tick = sim.state.tick;
     const e = eco(sim);
     expect(e.recoveryUntil).toBe(tick + WEARINESS.recovery.days * M);
-    expect(sim.events.filter((x) => x.kind === 'diplomacy' && x.info?.what === 'recovery')).toHaveLength(1);
+    // (Ten game days are ten months by the date on screen, which is how the city is told.)
+    expect(
+      sim.events
+        .filter((x) => x.kind === 'diplomacy' && x.info?.what === 'recovery')
+        .map((x) => x.info!.text),
+    ).toEqual(['The fighting is over: the city begins to recover, and its mood lifts for 10 months']);
     // Straight away: the cost of weariness less the cheer of the relief.
     expect(warCheer(sim)).toBeCloseTo(w0 * WEARINESS.approval + WEARINESS.recovery.cheer, 4);
     // Halfway the relief is half as big, and the weariness (falling) costs less.

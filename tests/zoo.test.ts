@@ -5,7 +5,7 @@ import { challengeFor, challengeOptions } from '../src/data/challenges';
 import { MILESTONES } from '../src/data/progression';
 import { ANIMALS, ANIMAL_INFO, ZOO, ZOO_DEFS, ZOO_NAMES } from '../src/data/zoo';
 import { battleLayout } from '../src/sim/battle/layout';
-import { simRefusal, type SharedRules } from '../src/sim/rules';
+import { simRefusal, type SharedRules, type Stakes } from '../src/sim/rules';
 import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { monthlyRates } from '../src/sim/systems/economy';
@@ -287,15 +287,22 @@ describe('an enclosure’s own command', () => {
 
   it('in a shared city anyone may join in, but not turn out what another built', () => {
     const rules: SharedRules = { host: 1, perms: { 2: [] }, spendLimit: null };
-    const builder = () => 3;
+    const by = (builder?: number): Stakes => ({
+      builder: () => builder,
+      road: () => undefined,
+      movesRules: () => false,
+      cost: 0,
+    });
     const place = { type: 'placeBuilding', def: 'zoo_lion', x: 0, z: 0, angle: 0, side: 1 } as const;
     const swap = { type: 'zooPen', civic: 5, animal: 'panda' } as const;
     const name = { type: 'zooPen', civic: 5, name: 'Biscuit' } as const;
-    expect(simRefusal(rules, 2, place, builder, 0)).toBeNull();
-    expect(simRefusal(rules, 2, name, builder, 0)).toBeNull();
-    expect(simRefusal(rules, 2, swap, builder, 0)).toMatch(/bulldoze what others built/);
-    expect(simRefusal(rules, 2, swap, () => 2, 0)).toBeNull();
-    expect(simRefusal(rules, 1, swap, builder, 0)).toBeNull();
+    expect(simRefusal(rules, 2, place, by(3))).toBeNull();
+    expect(simRefusal(rules, 2, name, by(3))).toBeNull();
+    expect(simRefusal(rules, 2, swap, by(3))).toMatch(/let you change the animals others chose/);
+    // What was there when the room opened is on nobody's record: it is the host's.
+    expect(simRefusal(rules, 2, swap, by())).toMatch(/let you change the animals others chose/);
+    expect(simRefusal(rules, 2, swap, by(2))).toBeNull();
+    expect(simRefusal(rules, 1, swap, by(3))).toBeNull();
   });
 });
 

@@ -44,15 +44,22 @@ export const townSeed = (spec: TownSpec): string => `${spec.citySeed}:town:${spe
 /** Seeds a town tries in turn: its own, then sisters if a map won't take a town. */
 const SISTERS = ['', ':b', ':c'];
 
-/** The size a town is grown to: its population, capped; at least a small town. */
+/**
+ * The size a town is grown to: its population, capped; at least a small town. To the nearest thousand: a
+ * neighbour gains or loses a few residents every month, and to the head each battle grew it a new town.
+ */
 export function townTarget(spec: TownSpec): number {
-  return Math.max(800, Math.min(spec.population, spec.cap ?? TOWN.cap));
+  const about = Math.round(spec.population / TOWN.step) * TOWN.step;
+  return Math.max(800, Math.min(about, spec.cap ?? TOWN.cap));
 }
 
 /** A key for a grown town: the same key, the same town. */
 export function townKey(spec: TownSpec): string {
   return `${townSeed(spec)}|${spec.kind}|${spec.personality}|${townTarget(spec)}|v${TOWN.version}`;
 }
+
+/** Whose town a key is for, whatever size it was grown to (`townSeed`; a city's seed may hold a bar of its own). */
+export const townOf = (key: string): string => key.split('|').slice(0, -4).join('|');
 
 /** Grow a neighbour's town and arm it. `progress` hears the population now and then. */
 export function growRivalTown(spec: TownSpec, progress?: (population: number, months: number) => void): Sim {

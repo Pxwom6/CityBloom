@@ -1,13 +1,36 @@
-import { ROAD_RULES, ROAD_TYPES, isRail, roadClass, roadHalfWidth, type RoadTypeId } from '../../data/roads';
-import { GRID_CELL, GRID_RES } from '../../data/world';
+import {
+  GRADE_SEP,
+  GRADING,
+  ROAD_RULES,
+  ROAD_TYPES,
+  isRail,
+  levelCrossing,
+  roadClass,
+  roadHalfWidth,
+  type RoadTypeId,
+} from '../../data/roads';
+import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import { fail, ok, type BulldozeTarget, type CommandResult } from '../commands';
-import { Curve, compass, pointRectDistance, type Vec2 } from '../geom';
+import { CIVIC_HEIGHTS } from '../../models/heights';
+import {
+  Curve,
+  angleDiff,
+  angleOf,
+  compass,
+  curveCrossings,
+  dist,
+  mid,
+  pointRectDistance,
+  rectsOverlap,
+  type Vec2,
+} from '../geom';
 import { footprint } from '../world/buildings';
 import { bulldozeCivic, civicRect } from '../world/civic';
 import type { Sim } from '../sim';
 import { applyRoadPlan, planRoad, type RoadPlan } from '../world/roadPlanner';
 import { planEarthworks, reshapeGround, settledHeight, type EarthPlan } from '../world/earthworks';
-import { gradeProfile } from '../world/grading';
+import { gradeProfile, profileAt, type GradeLimit } from '../world/grading';
+import { BRIDGE, deckAt, deckProfile } from '../world/bridge';
 import { lifeForbids } from '../systems/scenario';
 import { removeStop } from '../systems/transit';
 import { PARK_THERE, parkHere } from '../systems/themePark';
@@ -24,6 +47,7 @@ import {
   straighteningsOverlap,
   type ArmEnd,
   type ArmShortfall,
+  type RingArm,
   type RingSite,
   type Straightening,
 } from '../world/roundabout';
@@ -49,6 +73,8 @@ export function buildRoad(
   const s = sim.state;
   const locked = roadLocked(sim, road);
   if (locked) return fail(locked);
+  // (A weekly challenge from before week 56 keeps the rules its runs were recorded by.)
+  const asItWas = !!lifeForbids(sim);
   // Earthworks leave the ground under buildings alone, except those the road will replace.
   let doomed = new Set<number>();
   const plan = planRoad(
@@ -62,7 +88,7 @@ export function buildRoad(
       doomed = new Set(buildingsInTheWay(sim, pieces, road));
       return keepUnder(sim, doomed);
     },
-    !!lifeForbids(sim),
+    asItWas,
   );
   // What it takes away (P2): lots under its surface, and lots where it splits a street.
   const demolished = plan.ok ? roadLosses(sim, plan) : [];
@@ -77,6 +103,14 @@ export function buildRoad(
     grade: gradeInfo(plan),
   };
   if (!plan.ok) return fail(plan.reason ?? 'Invalid road', { at: plan.at, info: preview });
+  if (!asItWas) {
+    const civic = civicInTheWay(sim, plan);
+    if (civic) return fail('A civic building is in the way', { at: civic, info: preview });
+    for (const p of plan.pieces)
+      for (const e of [p.ea, p.eb])
+        if (e.kind === 'node' && ringTooSmall(sim, e.id, road))
+          return fail(ringRefusal(road), { at: { x: e.x, z: e.z }, info: preview });
+  }
   // (The theme park's fence is as good as a wall.)
   const park = s.park && throughPark(sim, plan);
   if (park) return fail(PARK_THERE, { at: park, info: preview });
@@ -177,34 +211,54 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
     return fail('Take up the tram track first: trams run only on streets, avenues and boulevards');
   const curve = sim.net.curve(segId);
   const len = curve.length;
+  const at = curve.pointAt(len / 2);
+  // (A weekly challenge from before week 56 keeps the rules its runs were recorded by.)
+  const asItWas = !!lifeForbids(sim);
+  // What the road tool won't build is no upgrade either. (Roads that are so already stay as they are.)
+  const not = asItWas ? null : wontTake(sim, segId, road);
+  if (not) return not;
+  // Over water, or on a viaduct, both types cost as much more a metre as when they are built there.
+  const raised = asItWas ? 0 : (sim.deck(segId)?.overWater ?? 0);
   const cost = Math.max(
     0,
-    Math.round(len * (ROAD_TYPES[road].costPerMetre - ROAD_TYPES[seg.type].costPerMetre)),
+    Math.round(
+      (len + raised * (BRIDGE.costFactor - 1)) *
+        (ROAD_TYPES[road].costPerMetre - ROAD_TYPES[seg.type].costPerMetre),
+    ),
   );
-  const at = curve.pointAt(len / 2);
   if (cost > s.treasury && !s.options.sandbox) return fail('Not enough money', { at });
-  // Room for the new width: other roads (not joined at the ends) and civic buildings.
+  // Room for the new width, if it is any wider: other roads (not joined at the ends) and civic buildings.
   const hwNew = roadHalfWidth(road);
-  const pts: Vec2[] = [];
-  for (let d = 6; d < len - 6; d += 4) pts.push(curve.pointAt(d));
+  const wider = asItWas || hwNew > roadHalfWidth(seg.type);
+  const ds: number[] = [];
+  for (let d = 6; d < len - 6; d += 4) ds.push(d);
+  const pts = ds.map((d) => curve.pointAt(d));
   const box = curve.bbox(hwNew + 40);
+  const under: GradeLimit[] = [];
   for (const other of sim.net.segHash.query(box).sort((x, y) => x - y)) {
     if (other === segId) continue;
     const o = sim.net.segment(other);
     if (o.a === seg.a || o.a === seg.b || o.b === seg.a || o.b === seg.b) continue;
     const oc = sim.net.curve(other);
     const need = hwNew + sim.net.halfWidth(other) - 0.5;
-    for (const p of pts) if (oc.project(p).d < need) return fail('Not enough room to widen here', { at: p });
+    const apart = asItWas ? [] : flyovers(sim, segId, road, other);
+    under.push(...apart.flatMap((x) => x.under));
+    if (!wider) continue;
+    for (const [k, p] of pts.entries())
+      if (oc.project(p).d < need && !apart.some((x) => Math.abs(ds[k]! - x.s) < x.skip))
+        return fail('Not enough room to widen here', { at: p });
   }
-  for (const c of s.civics.values()) {
-    const r = civicRect(c, 0.3);
-    for (const p of pts)
-      if (pointRectDistance(p, r) < hwNew) return fail('A civic building is in the way', { at: p });
-  }
-  if (s.park) for (const p of pts) if (parkHere(sim, p.x, p.z, hwNew)) return fail(PARK_THERE, { at: p });
+  if (wider)
+    for (const c of s.civics.values()) {
+      const r = civicRect(c, 0.3);
+      for (const p of pts)
+        if (pointRectDistance(p, r) < hwNew) return fail('A civic building is in the way', { at: p });
+    }
+  if (wider && s.park)
+    for (const p of pts) if (parkHere(sim, p.x, p.z, hwNew)) return fail(PARK_THERE, { at: p });
   // The new type's grade limit (M13): regrade the road between its junctions and widen its
   // formation; bridges and viaducts keep their decks, which must not climb too steeply.
-  const graded = regrade(sim, segId, road);
+  const graded = regrade(sim, segId, road, under);
   if (graded.reason) return fail(graded.reason, { at: graded.at ?? at });
   const earth = graded.earth;
   const total = cost + (earth?.cost ?? 0);
@@ -232,6 +286,92 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
   clearTreesAlong(sim, [segId]);
   sim.markNetworkChanged();
   return ok(total, { info });
+}
+
+/** Why a road can't become a `road` where it is: the rules the road tool builds by, in its words. */
+function wontTake(sim: Sim, segId: number, road: RoadTypeId): CommandResult | null {
+  const seg = sim.net.segment(segId);
+  const curve = sim.net.curve(segId);
+  if (road === 'dirt' && sim.deck(segId))
+    return fail(
+      seg.deck
+        ? "Dirt roads can't go on a viaduct: use a street or wider"
+        : "Dirt roads can't cross water: use a street or wider",
+      { at: curve.pointAt(curve.length / 2) },
+    );
+  for (const id of [seg.a, seg.b]) {
+    const n = sim.net.node(id);
+    const at = { x: n.x, z: n.z };
+    if (!levelCrossing(road) && sim.net.segmentsAt(id).some((x) => isRail(sim.net.segment(x).type)))
+      return fail(
+        `${capital(articled(ROAD_TYPES[road].name))} can't cross a railway on the level: build it as a new road, and it passes over`,
+        { at },
+      );
+    if (ringTooSmall(sim, id, road)) return fail(ringRefusal(road), { at });
+  }
+  return null;
+}
+
+/** Is there a roundabout at `node` smaller than the smallest a road this wide may meet (`placeRoundabout`)? */
+function ringTooSmall(sim: Sim, node: number, road: RoadTypeId): boolean {
+  const r = sim.net.node(node).roundabout;
+  return !!r && r < ringSizes(road).mini;
+}
+
+const ringRefusal = (road: RoadTypeId) =>
+  `The roundabout here is too small for ${articled(ROAD_TYPES[road].name)}: take it out first`;
+
+/** The least a road that passes over another may stand above it once either is widened (its deck and a lorry), metres. */
+const HEADROOM = GRADE_SEP.clearance - 1.5;
+
+/**
+ * Where a road changed to `road` passes over or under `other`, with room between them for its new width: how far
+ * along it, how far to either side the two overlap, and the heights it mustn't be raised past under a deck.
+ */
+function flyovers(
+  sim: Sim,
+  segId: number,
+  road: RoadTypeId,
+  other: number,
+): { s: number; skip: number; under: GradeLimit[] }[] {
+  const curve = sim.net.curve(segId);
+  const oc = sim.net.curve(other);
+  const height = (id: number, d: number) => {
+    const c = sim.net.curve(id);
+    const s = Math.max(0, Math.min(c.length, d));
+    const p = c.pointAt(s);
+    return sim.roadHeightAt(id, s, p.x, p.z);
+  };
+  const hw = roadHalfWidth(road);
+  const hwOther = sim.net.halfWidth(other);
+  const out: { s: number; skip: number; under: GradeLimit[] }[] = [];
+  for (const x of curveCrossings(curve, oc)) {
+    const ang = angleDiff(angleOf(curve.tangentAt(x.sa)), angleOf(oc.tangentAt(x.sb)));
+    const sin = DMath.sin(ang);
+    if (sin < 0.1) continue;
+    const mine = height(segId, x.sa);
+    const theirs = height(other, x.sb);
+    const over = mine > theirs;
+    // Each has to clear the other at the far edges of its width too: a deck comes down from its crossing.
+    const room = [-1, 0, 1].every(
+      (e) =>
+        Math.abs(height(segId, x.sa + (e * hwOther) / sin) - theirs) >= HEADROOM &&
+        Math.abs(height(other, x.sb + (e * hw) / sin) - mine) >= HEADROOM,
+    );
+    if (!room) continue;
+    const under: GradeLimit[] = [];
+    const half = (hwOther + GRADING.shoulder) / sin;
+    // The ground under a deck stays no higher than it is, or than the road would be built there now.
+    if (!over)
+      for (let s = x.sa - half; s <= x.sa + half; s += GRADING.step)
+        under.push({
+          s,
+          half: 0,
+          max: Math.max(height(segId, s), height(other, x.sb) - GRADE_SEP.clearance),
+        });
+    out.push({ s: x.sa, skip: (hw + hwOther + ROAD_RULES.clearance) / sin + 2, under });
+  }
+  return out;
 }
 
 /** Where an upgrade can change which lots stand: along the road, and wherever the ground moves. */
@@ -288,6 +428,8 @@ function regrade(
   sim: Sim,
   segId: number,
   road: RoadTypeId,
+  /** How high it may be where it passes under another road. */
+  under: readonly GradeLimit[],
 ): { earth: EarthPlan | null; reason?: string; at?: Vec2 } {
   const seg = sim.net.segment(segId);
   const curve = sim.net.curve(segId);
@@ -312,7 +454,7 @@ function regrade(
   const B = sim.net.node(seg.b);
   const fine = new Curve(curve.a, curve.c, curve.b, 4);
   const heightAt = (x: number, z: number) => sim.terrain.heightAt(x, z);
-  const prof = gradeProfile(fine, heightAt, road, heightAt(A.x, A.z), heightAt(B.x, B.z));
+  const prof = gradeProfile(fine, heightAt, road, heightAt(A.x, A.z), heightAt(B.x, B.z), under);
   if (prof.fail) return { earth: null, reason: prof.fail.reason, at: fine.pointAt(prof.s[prof.fail.at]!) };
   if (prof.raisedLength > 0)
     return {
@@ -326,6 +468,7 @@ function regrade(
     [{ curve: fine, type: road, prof, joined: [true, true] }],
     keepUnder(sim, new Set()),
     new Set([segId]),
+    !!lifeForbids(sim),
   );
   return { earth };
 }
@@ -333,6 +476,8 @@ function regrade(
 function articled(name: string): string {
   return /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
 }
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 export function bulldoze(sim: Sim, target: BulldozeTarget, dryRun: boolean): CommandResult {
   if (target.kind === 'segment') {
@@ -400,6 +545,52 @@ export function buildingsInTheWay(
   return [...out].sort((a, b) => a - b);
 }
 
+/** A deck goes over a civic building this far or more above its roof, metres (its girders, and some air). */
+const OVER_ROOF = 2;
+/** For buildings with no height of their own on record (military ones, a player's landmark), metres. */
+const TALL = 40;
+
+/**
+ * Where a planned road would run through a civic building, or null. The road's own strip decides, square at
+ * its ends: one that runs past a building's front, or sets off the other way from the road it faces, is
+ * clear of it however wide, and so is a deck high enough to pass over its roof.
+ */
+function civicInTheWay(sim: Sim, plan: RoadPlan): Vec2 | null {
+  const hw = roadHalfWidth(plan.type);
+  for (const [i, p] of plan.pieces.entries()) {
+    const curve = new Curve(p.a, p.c, p.b);
+    for (const id of sim.civHash.query(curve.bbox(hw))) {
+      const c = sim.state.civics.get(id)!;
+      // (As much as a building may overlap a road it is placed beside.)
+      const r = civicRect(c, 0.5);
+      const roof = c.y + (CIVIC_HEIGHTS[c.def] ?? TALL) + OVER_ROOF;
+      for (let k = 0; k + 1 < curve.xs.length; k++) {
+        const a = { x: curve.xs[k]!, z: curve.zs[k]! };
+        const b = { x: curve.xs[k + 1]!, z: curve.zs[k + 1]! };
+        const m = mid(a, b);
+        const half = dist(a, b) / 2;
+        if (pointRectDistance(m, r) > hw + half) continue;
+        const strip = { x: m.x, z: m.z, hw: half, hd: hw, angle: DMath.atan2(b.z - a.z, b.x - a.x) };
+        if (rectsOverlap(strip, r) && surfaceAt(sim, plan, i, curve.cum[k]! + half) < roof) return m;
+      }
+    }
+  }
+  return null;
+}
+
+/** How high piece `i` of a planned road runs `s` metres along it: its graded profile, or its bridge's deck. */
+function surfaceAt(sim: Sim, plan: RoadPlan, i: number, s: number): number {
+  const prof = plan.profiles[i];
+  if (prof) return profileAt(prof, s);
+  const p = plan.pieces[i]!;
+  const deck = deckProfile(
+    new Curve(p.a, p.c, p.b, 4),
+    (x, z) => sim.terrain.heightAt(x, z),
+    ROAD_TYPES[plan.type].maxGrade,
+  );
+  return deck ? deckAt(deck, s) : -Infinity;
+}
+
 /**
  * What a planned road joins (P1): 'highway' if one of its ends or crossings meets a road that
  * reaches the highway, 'island' if it meets only roads that don't, 'none' if it meets no road at
@@ -421,9 +612,22 @@ function linkInfo(sim: Sim, plan: RoadPlan): 'highway' | 'island' | 'none' | und
   return joined ? 'island' : 'none';
 }
 
+/** The buildings earthworks would leave on lots too steep to stand on: they are laid for a moment, and put back. */
+function earthLosses(sim: Sim, earth: EarthPlan): number[] {
+  const t = sim.terrain;
+  const heights = earth.idx.map((i) => t.heights[i]!);
+  try {
+    earth.idx.forEach((i, n) => (t.heights[i] = settledHeight(t.base[i]!, earth.to[n]!)));
+    return sim.net.buildingsOnBadGround(earth.box!);
+  } finally {
+    earth.idx.forEach((i, n) => (t.heights[i] = heights[n]!));
+  }
+}
+
 /**
  * The buildings a planned road will demolish (P2), as building it judges them: lots its surface
- * covers (a curve as the network makes a segment's), and lots lost where it splits a street.
+ * covers (a curve as the network makes a segment's), lots lost where it splits a street, and lots
+ * its cuttings and embankments tilt.
  */
 function roadLosses(sim: Sim, plan: RoadPlan): number[] {
   const out = new Set<number>();
@@ -431,6 +635,7 @@ function roadLosses(sim: Sim, plan: RoadPlan): number[] {
   for (const p of plan.pieces)
     for (const id of sim.net.buildingsUnder(new Curve(p.a, p.c, p.b), hw)) out.add(id);
   for (const sp of plan.splits) for (const id of sim.net.splitLosses(sp.seg, sp.s)) out.add(id);
+  if (plan.earth?.box) for (const id of earthLosses(sim, plan.earth)) out.add(id);
   return [...out].sort((a, b) => a - b);
 }
 
@@ -554,6 +759,30 @@ const WHAT: Record<ArmEnd, string> = {
   end: 'the end of the road',
 };
 
+/** Why a ring of radius `r` has no ground to lie on: its roads are up on a bridge there, or it reaches over water. */
+function offTheGround(sim: Sim, site: RoundaboutSite, arms: RingArm[], r: number): string | null {
+  const ground = (p: Vec2) => sim.terrain.heightAt(p.x, p.z);
+  const outer = ringOuter(r);
+  for (const arm of arms) {
+    const curve = sim.net.curve(arm.seg);
+    const far = sim.net.segment(arm.seg).b === arm.firstNode;
+    for (let d = 0; d <= Math.min(outer, arm.first); d += 4) {
+      const s = 'node' in site ? (far ? d : curve.length - d) : far ? site.s + d : site.s - d;
+      const p = curve.pointAt(s);
+      if (sim.roadHeightAt(arm.seg, s, p.x, p.z) > Math.max(0, ground(p)) + 1)
+        return "A roundabout can't go on a bridge";
+    }
+  }
+  const c = 'node' in site ? sim.net.node(site.node) : site;
+  for (let k = 0; k < 32; k++) {
+    const [x, z] = [DMath.cos((k * Math.PI) / 16), DMath.sin((k * Math.PI) / 16)];
+    for (const d of [r, outer])
+      if (ground({ x: c.x + x * d, z: c.z + z * d }) < SHORE_HEIGHT)
+        return 'No room for a roundabout: the ring would stand in the water';
+  }
+  return null;
+}
+
 /**
  * Put a roundabout on a junction, or on a road at `at` (M19). `radius` is the ring's centre line;
  * without one the site gets the usual size for the widest road meeting it, or the largest smaller
@@ -597,6 +826,8 @@ export function placeRoundabout(
   // The roads that will meet the ring, each measured out to what stops it.
   const arms = ringArms(net, site);
   if (arms.length < 2) return fail('A roundabout needs at least two roads meeting it');
+  // (A weekly challenge from before week 56 keeps the rules its runs were recorded by.)
+  const asItWas = !!lifeForbids(sim);
   let widest: RoadTypeId = 'street';
   for (const a of arms) {
     const t = net.segment(a.seg).type;
@@ -641,6 +872,8 @@ export function placeRoundabout(
     // Two bends on the one road (it loops back into the junction): refused, not half done.
     if (straighteningsOverlap(straighten))
       return { ok: false, reason: 'The roads into the ring loop round into each other', at: centre };
+    const off = asItWas ? null : offTheGround(sim, site, arms, r);
+    if (off) return { ok: false, reason: off, at: centre };
     // Other roads through the ring (an arm's own road beyond its first junction may come near).
     const own = new Set(arms.map((a) => a.seg));
     const later = new Set(arms.flatMap((a) => a.chain.slice(1)));
@@ -737,7 +970,12 @@ export function placeRoundabout(
   let nodeId: number;
   if ('node' in site) nodeId = site.node;
   else nodeId = net.splitSegment(site.seg, site.s).node.id;
-  for (const t of chosen.straighten) straighten(net, nodeId, t);
+  for (const t of chosen.straighten) {
+    // Laid straight, the road is still whoever's it was (M31).
+    const by = sim.state.builtBy.get(t.arm.chain[0]!);
+    const laid = straighten(net, nodeId, t);
+    if (by !== undefined) sim.state.builtBy.set(laid, by);
+  }
   for (const id of chosen.doomed) if (sim.state.buildings.has(id)) sim.removeBuilding(id);
   clearTreesIn(sim, centre, outer + 1);
   net.node(nodeId).roundabout = r;

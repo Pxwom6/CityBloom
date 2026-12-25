@@ -93,6 +93,7 @@ function match(settings: Partial<MatchSettings> = {}, players = 2, opts: { kind?
   return { clock, store, room, cities, s };
 }
 
+const secretOf = (r: Raw) => (r.got.find((m) => m.t === 'rwelcome') as { secret: string }).secret;
 const ready = (rs: Raw[], round = 1) => rs.forEach((r) => r.say({ t: 'mready', round }));
 const result = (r: Raw): MatchResult | undefined => view(r).match?.result;
 
@@ -260,6 +261,92 @@ describe('M43 a quick match in the region room', () => {
     expect(view(b!).host).toBe(2);
   });
 
+  describe('an online match whose host goes while nobody else is there', () => {
+    const inWith = (room: RegionRoom, k: number, extra: object = {}, round = 1): Raw => {
+      const r = hello(room, k, extra);
+      r.say({ t: 'mready', round });
+      return r;
+    };
+
+    it.each(['closes the page', 'goes back to the menu'])(
+      'has the first player to come for its host (the host %s)',
+      (how) => {
+        const w = match({}, 1);
+        const a = w.cities[0]!;
+        ready([a]);
+        if (how === 'goes back to the menu') a.say({ t: 'mleave' });
+        w.room.closed(a.conn);
+        w.clock.advance(2 * MATCH.hostGraceMs);
+        const b = inWith(w.room, 1);
+        const c = inWith(w.room, 2);
+        expect(view(c).host).toBe(b.slot);
+        expect(b.got).toContainEqual({ t: 'notice', text: 'You’re the host now' });
+        b.say({ t: 'mstart' });
+        expect(view(c).match!.phase).toBe('countdown');
+      },
+    );
+
+    it('has a host for the rematch when everyone was away for a while after the result', () => {
+      const w = match({ mode: 'rich' }, 3);
+      play(w);
+      w.clock.advance(15 * 60_000);
+      for (const r of w.cities)
+        report(r, { population: 10, tick: matchEndTick(w.s) }, { final: true, hash: 'h' });
+      for (const r of w.cities) w.room.closed(r.conn);
+      w.clock.advance(2 * MATCH.hostGraceMs);
+      const [, b, c] = w.cities;
+      const b2 = hello(w.room, 1, { rejoin: { slot: 2, secret: secretOf(b!) } });
+      const c2 = hello(w.room, 2, { rejoin: { slot: 3, secret: secretOf(c!) } });
+      expect(view(c2).host).toBe(2);
+      b2.say({ t: 'mnext' });
+      expect(view(c2).match).toMatchObject({ phase: 'lobby', round: 2 });
+    });
+
+    it('keeps the part for a host who is only gone a moment, and knows since when after a sleep', () => {
+      const w = match({}, 1);
+      const a = w.cities[0]!;
+      w.room.closed(a.conn);
+      w.clock.advance(MATCH.hostGraceMs / 2);
+      const b = inWith(w.room, 1);
+      expect(view(b).host).toBe(1);
+      // The room is begun again from its record: the host is still away, and has been for as long.
+      const again = new RegionRoom('7MATCH', 'local', w.store, w.clock, { testMatches: true });
+      w.clock.advance(MATCH.hostGraceMs / 2);
+      const b2 = inWith(again, 1, { rejoin: { slot: 2, secret: secretOf(b) } });
+      expect(view(b2).host).toBe(2);
+    });
+
+    it('sets no timer for a moment already past', () => {
+      const w = match({}, 1);
+      ready(w.cities);
+      w.room.closed(w.cities[0]!.conn);
+      let set = 0;
+      const later = w.clock.later;
+      w.clock.later = (ms, fn) => {
+        if (++set > 20) throw new Error('timers without end');
+        return later(ms, fn);
+      };
+      w.clock.advance(10 * MATCH.hostGraceMs);
+      // Nor in a rematch the host alone came back for.
+      const x = match({ mode: 'rich' }, 2);
+      play(x);
+      x.clock.advance(15 * 60_000);
+      for (const r of x.cities)
+        report(r, { population: 10, tick: matchEndTick(x.s) }, { final: true, hash: 'h' });
+      x.cities[0]!.say({ t: 'mnext' });
+      x.room.closed(x.cities[1]!.conn);
+      ready([x.cities[0]!], 2);
+      set = 0;
+      const xs = x.clock.later;
+      x.clock.later = (ms, fn) => {
+        if (++set > 20) throw new Error('timers without end');
+        return xs(ms, fn);
+      };
+      x.clock.advance(3 * MATCH.rematchWaitMs);
+      expect(view(x.cities[0]!).match!.phase).toBe('lobby');
+    });
+  });
+
   it('keeps a peer-to-peer host’s role (the room lives in its browser)', () => {
     const w = match({}, 3, { kind: 'p2p' });
     play(w);
@@ -318,6 +405,71 @@ describe('M43 a quick match in the region room', () => {
     expect(view(a!).cities.map((x) => x.slot)).toEqual([1, 2]);
     ready([a!, b!], 2);
     expect(view(a!).match).toMatchObject({ phase: 'countdown', round: 2 });
+  });
+
+  it('keeps a place in the next round for a player who sat one out, and waits for them like anyone', () => {
+    const w = match({ mode: 'rich' }, 3);
+    const [a, b, c] = w.cities;
+    const again = (r: Raw, k: number) => hello(w.room, k, { rejoin: { slot: r.slot, secret: secretOf(r) } });
+    const over = (rs: Raw[], round: number) => {
+      w.clock.advance(MATCH.countdownMs + 15 * 60_000);
+      for (const r of rs)
+        report(r, { population: 10, tick: matchEndTick(w.s) }, { round, final: true, hash: 'h' });
+    };
+    ready(w.cities);
+    a!.say({ t: 'mstart' });
+    over([a!, b!, c!], 1);
+    a!.say({ t: 'mnext' });
+    // Cy's page takes too long: round 2 starts without it, and it is back to watch.
+    w.room.closed(c!.conn);
+    ready([a!, b!], 2);
+    w.clock.advance(MATCH.rematchWaitMs);
+    const c2 = again(c!, 2);
+    expect(view(c2).match).toMatchObject({ phase: 'countdown', round: 2 });
+    over([a!, b!], 2);
+    expect(result(a!)!.rows.find((r) => r.slot === 3)).toMatchObject({ out: true });
+    // Another rematch: Cy is in it, and the others wait for its page to come back.
+    a!.say({ t: 'mnext' });
+    expect(view(a!).match!.players.map((p) => [p.slot, !!p.out])).toEqual([
+      [1, false],
+      [2, false],
+      [3, false],
+    ]);
+    w.room.closed(c2.conn);
+    ready([a!, b!], 3);
+    w.clock.advance(20_000);
+    expect(view(a!).match!.phase).toBe('lobby');
+    const c3 = again(c2, 2);
+    expect(c3.slot).toBe(3);
+    ready([c3], 3);
+    expect(view(a!).match).toMatchObject({ phase: 'countdown', round: 3 });
+  });
+
+  it('lets in to the rematch a player whose connection was down as the match was decided', () => {
+    const w = match({ mode: 'rich' }, 3);
+    const [a, b, c] = w.cities;
+    play(w);
+    w.clock.advance(15 * 60_000 - 5_000);
+    w.room.closed(a!.conn);
+    w.clock.advance(5_000);
+    for (const r of [b!, c!])
+      report(r, { population: 10, tick: matchEndTick(w.s) }, { final: true, hash: 'h' });
+    expect(result(b!)!.rows.find((r) => r.slot === 1)).toMatchObject({ out: true });
+    // Ada, the host, is back a moment later, asks for the rematch herself, and her page reloads into it.
+    const rejoin = { slot: 1, secret: secretOf(a!) };
+    w.clock.advance(20_000);
+    const a2 = hello(w.room, 0, { rejoin });
+    a2.say({ t: 'mnext' });
+    expect(view(b!).match).toMatchObject({ phase: 'lobby', round: 2 });
+    expect(view(b!).cities.map((x) => x.slot)).toEqual([1, 2, 3]);
+    w.room.closed(a2.conn);
+    ready([b!, c!], 2);
+    w.clock.advance(10_000);
+    const a3 = hello(w.room, 0, { rejoin });
+    expect(a3.slot).toBe(1);
+    expect(view(b!).host).toBe(1);
+    ready([a3], 2);
+    expect(view(b!).match).toMatchObject({ phase: 'countdown', round: 2 });
   });
 
   it('waits for every player of a rematch to come back, then a while at most', () => {

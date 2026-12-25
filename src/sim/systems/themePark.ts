@@ -126,33 +126,46 @@ function ground(sim: Sim, f: ParkFrame, k: number): { why: string } | { doomed: 
     [lo, hi] = [Math.min(lo, h), Math.max(hi, h)];
   }
   if (hi - lo > PARK.steep) return { why: 'Too steep there: level it with the terrain tool first' };
-  const at = toWorld(f, (i + 0.5) * LAND_M, (j + 0.5) * LAND_M);
+  const { rect, at } = squareOf(f, k);
   const closed = sim.state.fallout ? falloutRefusal(sim, at.x, at.z) : null;
   if (closed) return { why: closed };
-  const rect: ORect = { ...at, hw: LAND_M / 2 - 0.3, hd: LAND_M / 2 - 0.3, angle: f.angle };
-  for (const id of sim.net.segHash.queryPoint(at.x, at.z, LAND_M + 16)) {
-    const c = sim.net.curve(id);
-    const wide = sim.net.halfWidth(id);
-    for (let n = 0; n < c.xs.length; n++)
-      if (pointRectDistance({ x: c.xs[n]!, z: c.zs[n]! }, rect) < wide)
-        return { why: 'A road is in the way' };
-  }
-  for (const id of sim.civHash.queryPoint(at.x, at.z, LAND_M + 80)) {
-    const c = sim.state.civics.get(id);
-    if (c && rectsOverlap(rect, civicRect(c, 0.3))) return { why: 'A city building is in the way' };
-  }
-  const beach = sim.state.beach;
-  if (beach)
-    for (const p of corners(f, i, j)) {
-      const cell = Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL);
-      if (beach[cell]) return { why: 'The beach is there' };
-    }
+  const why = cityThere(sim, f, k);
+  if (why) return { why };
   const doomed: number[] = [];
   for (const id of sim.bldHash.queryPoint(at.x, at.z, LAND_M + 40)) {
     const b = sim.state.buildings.get(id);
     if (b && rectsOverlap(rect, zonedFootprint(b, 0.5))) doomed.push(id);
   }
   return { doomed };
+}
+
+const squareOf = (f: ParkFrame, k: number): { rect: ORect; at: Vec2 } => {
+  const [i, j] = landAt(k);
+  const at = toWorld(f, (i + 0.5) * LAND_M, (j + 0.5) * LAND_M);
+  return { at, rect: { ...at, hw: LAND_M / 2 - 0.3, hd: LAND_M / 2 - 0.3, angle: f.angle } };
+};
+
+/** What of the city's stands on this square of ground, and stays there: a road, a building of its own, the beach. */
+export function cityThere(sim: Sim, f: ParkFrame, k: number): string | null {
+  const [i, j] = landAt(k);
+  const { rect, at } = squareOf(f, k);
+  for (const id of sim.net.segHash.queryPoint(at.x, at.z, LAND_M + 16)) {
+    const c = sim.net.curve(id);
+    const wide = sim.net.halfWidth(id);
+    for (let n = 0; n < c.xs.length; n++)
+      if (pointRectDistance({ x: c.xs[n]!, z: c.zs[n]! }, rect) < wide) return 'A road is in the way';
+  }
+  for (const id of sim.civHash.queryPoint(at.x, at.z, LAND_M + 80)) {
+    const c = sim.state.civics.get(id);
+    if (c && rectsOverlap(rect, civicRect(c, 0.3))) return 'A city building is in the way';
+  }
+  const beach = sim.state.beach;
+  if (beach)
+    for (const p of corners(f, i, j)) {
+      const cell = Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL);
+      if (beach[cell]) return 'The beach is there';
+    }
+  return null;
 }
 
 /** What has to be true of the road a gate stands at, and where exactly it stands: the middle of its front, by the road's edge. */

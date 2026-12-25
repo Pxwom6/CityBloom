@@ -196,7 +196,7 @@ export function checkLinks(sim: Sim): void {
   if (w) {
     for (const u of w.units.values()) {
       if (!s.civics.has(u.base)) bad(`unit ${u.id} has no base ${u.base}`);
-      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away))
+      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id)))
         bad(`unit ${u.id} away with a force gone: ${u.away}`);
       if (!(u.hp > 0 && u.hp <= 1)) bad(`unit ${u.id} hp ${u.hp}`);
     }
@@ -217,7 +217,9 @@ export function checkLinks(sim: Sim): void {
     if (r && !(r.forces >= 0 && r.defences >= 0 && Number.isFinite(r.relation)))
       bad(`${n.name}: forces ${r.forces}, defences ${r.defences}, relation ${r.relation}`);
   }
-  for (const d of s.region.deals) if (!(d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
+  // (A friend's deal may bring nothing for a while: `RegionContract`.)
+  for (const d of s.region.deals)
+    if (!(d.remote ? d.amount >= 0 : d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
 }
 
 /** No number in the state is NaN or infinite (a save would write null, and the city would open broken). */
@@ -257,6 +259,17 @@ function differing(a: Sim, b: Sim): string {
 const canon = (sim: Sim): string => {
   sim.syncRngState();
   return stateToCanonicalJson(sim.state);
+};
+
+/**
+ * The city but for who is out driving: when the road under an engine or a lorry goes it looks for another way at once,
+ * or turns for home (`driveOnAsBuilt`), and an undo that brings the road back leaves it to that.
+ */
+const parked = (json: string): string => {
+  const s = JSON.parse(json) as { vehicles?: unknown; civics: { $m: [number, { out?: number }][] } };
+  delete s.vehicles;
+  for (const [, c] of s.civics.$m) delete c.out;
+  return JSON.stringify(s);
 };
 
 /** Where two canonical states first differ. */
@@ -518,12 +531,13 @@ function step(p: Player, op: Op): CommandResult | null {
       settled(p);
       const x1 = canon(sim);
       if (x0 === x1) return r;
+      const roads = op.cmd.type !== 'moveBuilding' && op.cmd.type !== 'placeBuilding';
       const say = (dir: 'undo' | 'redo', want: string) => {
         const u = dispatch(p, { type: dir }, by);
         if (!u.ok) throw new Fault('undo', `${dir} of ${op.cmd.type} at once was refused: ${u.reason}`);
         settled(p);
         const now = canon(sim);
-        if (now !== want)
+        if (now !== want && !(roads && parked(now) === parked(want)))
           throw new Fault('undo', `${dir} of ${op.cmd.type} left another city: ${firstDiff(want, now)}`);
       };
       say('undo', x0);
@@ -1022,6 +1036,8 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         update: {
+          endDeals: true as const,
+          ...(r.chance(0.1) ? { fresh: true as const } : {}),
           cities: cities as never,
           contracts:
             friends.length && bool()

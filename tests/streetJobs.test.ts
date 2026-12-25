@@ -479,6 +479,25 @@ describe('a real fire and a pretend one', () => {
     expect(job.flames[0]!.heat).toBeGreaterThan(low);
     expect(job.result).toBeNull();
   });
+
+  it('is over when a friend clears the house from under the flames', () => {
+    const { sim, world, map } = open('Saves/Ashton.citybloom');
+    const at = middle(world);
+    const job = Fire.make(map, me(at), NONE, dice(6), perch)!;
+    for (let t = 0; t < 1; t += 0.1) job.step(me(job.to), 0.1);
+    expect(job.hosing).toBe(true);
+    // (Something else changes: they spray on.)
+    job.changed();
+    expect(job.result).toBeNull();
+    const kind = world.civics.has(job.to.id) ? 'civic' : 'building';
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind, id: job.to.id } }).ok).toBe(true);
+    sim.advance(1);
+    world.applyFrame(sim.collectFrame());
+    map.refresh();
+    job.changed();
+    expect(job.result).toMatchObject({ won: true });
+    expect(job.burningLeft).toBe(0);
+  });
 });
 
 /** A street off the highway's end with a handful of cottages, and hardly anything else. */

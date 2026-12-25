@@ -106,6 +106,23 @@ export function paintDistrict(
   return ok(0, { info: { cells: cells.length } });
 }
 
+/** Would this stroke change where some district's own policies, colours or decorations hold? */
+export function movesDistrictRules(
+  sim: Sim,
+  district: number,
+  area: { points: Vec2[]; radius: number },
+): boolean {
+  const s = sim.state;
+  const ruled = new Set<number>();
+  for (const d of s.districts.values())
+    if (d.policies.length || d.paint !== undefined || d.dress !== undefined) ruled.add(d.id);
+  if (!ruled.size) return false;
+  return cellsNearPath(area.points, area.radius).some((k) => {
+    const was = s.districtCells[k]!;
+    return was !== district && (ruled.has(district) || ruled.has(was));
+  });
+}
+
 export function renameDistrict(sim: Sim, district: number, name: string, dryRun: boolean): CommandResult {
   const d = sim.state.districts.get(district);
   if (!d) return fail('No such district');
@@ -286,11 +303,13 @@ export function districtFigures(sim: Sim): Map<number, DistrictFigures> {
     if (b.state !== BState.Active) continue;
     const f = get(districtAt(cells, b.x, b.z));
     f.buildings++;
+    // (Not from the middle of a matching round, when every works stands empty.)
+    const { pop, seekers } = sim.figures(b);
     if (b.zone === ZONE_R) {
-      f.population += b.pop;
-      f.workers += b.seekers;
-      f.hsum += b.happiness * b.pop;
-    } else f.jobs += b.pop;
+      f.population += pop;
+      f.workers += seekers;
+      f.hsum += b.happiness * pop;
+    } else f.jobs += pop;
   }
   const res = new Map<number, DistrictFigures>();
   for (const [id, f] of [...out].sort((a, b) => a[0] - b[0]))

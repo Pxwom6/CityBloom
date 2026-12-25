@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isOpen, opensAt } from '../client/opensAt';
 import { CIVIC } from '../data/civic';
 import { defOn } from '../data/lands';
 import { ANIMAL, ANIMALS, ZOO, ZOO_NAMES, zooId, type AnimalId } from '../data/zoo';
@@ -50,7 +51,7 @@ export function ZooOptions() {
   const pens = ANIMALS.reduce((n, a) => n + (have.get(zooId(a)) ?? 0), 0);
   const button = (id: string, face: AnimalId | 'gate' | 'keeper' | 'snacks', lines: string[] = []) => {
     const d = defOn(world.land, CIVIC.get(id)!);
-    const locked = !st.unlockAll && st.peak < d.unlockPopulation;
+    const locked = !isOpen(world, d.unlockPopulation);
     const n = have.get(id) ?? 0;
     const done = id === 'zoogate' && gate;
     return (
@@ -68,7 +69,9 @@ export function ZooOptions() {
           {locked && <IconLock class="zoo-lock" />}
           {n > 0 && <i class="zoo-have">{id === 'zoogate' ? '✓' : n}</i>}
         </span>
-        <span class="zoo-word">{locked ? d.unlockPopulation.toLocaleString('en-US') : shortName(id)}</span>
+        <span class="zoo-word">
+          {locked ? opensAt(world, d.unlockPopulation).toLocaleString('en-US') : shortName(id)}
+        </span>
       </ToolButton>
     );
   };
@@ -120,7 +123,6 @@ export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDeta
   useEffect(() => {
     if (open) list.current?.scrollIntoView({ block: 'nearest' });
   }, [open]);
-  const st = game.world.stats;
   const mine = (cmd: { animal?: AnimalId; name?: string }) => {
     setOpen(null);
     void game.dispatch({ type: 'zooPen', civic: civicId, ...cmd }).then((r) => {
@@ -183,7 +185,7 @@ export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDeta
             <div class="zoo-who" data-testid="zoo-who" ref={list}>
               {ANIMALS.filter((a) => a !== info.id).map((a) => {
                 const d = CIVIC.get(zooId(a))!;
-                const locked = !st.unlockAll && st.peak < d.unlockPopulation;
+                const locked = !isOpen(game.world, d.unlockPopulation);
                 return (
                   <button
                     key={a}
@@ -196,7 +198,7 @@ export function ZooSection({ civicId, z, refund }: { civicId: number; z: ZooDeta
                     <span>{shortName(zooId(a))}</span>
                     <small>
                       {locked
-                        ? `at ${d.unlockPopulation.toLocaleString('en-US')}`
+                        ? `at ${opensAt(game.world, d.unlockPopulation).toLocaleString('en-US')}`
                         : priceWords(d.cost - refund)}
                     </small>
                   </button>

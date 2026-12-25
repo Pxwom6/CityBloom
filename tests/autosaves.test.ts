@@ -90,6 +90,7 @@ async function page(
   g.city = opened ? auto.openedCity(o.slot!, opened.meta) : auto.newCity(tick);
   return {
     g,
+    at,
     /** Time passes, and the page is put away (a phone's app switcher). */
     away: async (ticks = 100, people = 0) => {
       at.tick += ticks;
@@ -106,6 +107,61 @@ describe('a save’s card', () => {
     expect((await saves.listSlots()).find((s) => s.cityName === 'Dustwater')!.climate).toBe('arid');
     const odd = { ...structuredClone(base), meta: { ...base.meta, climate: '<b>moon</b>' } };
     expect(saves.slotRecord('import', odd).climate).toBeUndefined();
+  });
+});
+
+describe('a city file brought in, whose head says anything', () => {
+  /** A good city's file, its head as the test would have it. */
+  const file = (meta: object, more: object = {}) => ({
+    ...base,
+    ...more,
+    meta: { title: 'Citybloom', ...meta } as unknown as SaveMeta,
+  });
+  const whole = { cityName: 'Good', population: 1610, tick: 11_520, savedAt: '2026-12-20T00:00:00.000Z' };
+  /** What the menu and the list of saves ask of each save they show. */
+  const shows = (s: Awaited<ReturnType<typeof saves.listSlots>>[number]) =>
+    `${s.label} | ${s.cityName} | ${s.population.toLocaleString('en-US')}`;
+
+  it('is listed among the others: the main menu was gone on every visit after', async () => {
+    await saves.writeSlot('s1', file(whole), 'Good');
+    // Nothing at all, and everything of the wrong kind.
+    await saves.writeSlot('s2', file({}));
+    const odd = { cityName: 7, population: '12', tick: -4, savedAt: 9, city: {}, challenge: { week: 'x' } };
+    await saves.writeSlot('s3', file(odd), 'Odd');
+    const all = await saves.listSlots();
+    expect(all.map(shows).sort()).toEqual(['City | City | 0', 'Good | Good | 1,610', 'Odd | City | 0']);
+    expect(all[0]).toMatchObject({ slot: 's1', tick: 11_520 });
+    expect(all.map((s) => s.challenge ?? s.city)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('kept before this, it is put right as it is listed, and doesn’t stop the autosave', async () => {
+    const a = await page('Ashford', { pop: 300 });
+    await a.away();
+    // As the last version stored what the file said.
+    const rows = idb.stores.get('saves')!.rows;
+    for (const slot of ['s2', 'auto-c1', 'auto-c2'])
+      rows.set(slot, { slot, label: 'No figures (imported)', bytes: 9, data: new Uint8Array(1) });
+    expect((await saves.listSlots()).map(shows)).toContain('No figures (imported) | City | 0');
+    const b = await page('Brookton', { pop: 50 });
+    await b.away();
+    expect(await list()).toEqual(
+      expect.arrayContaining(['Autosave | Brookton | 50', 'Autosave: Ashford | Ashford | 300']),
+    );
+  });
+
+  it('is a city of this game’s, and one a newer version made is known by its version', async () => {
+    const read = (f: object) => saves.importSaveFile(new File([JSON.stringify(f)], 'a.citybloom'));
+    const good = await read(file(whole));
+    expect(good.meta.cityName).toBe('Good');
+    expect(saves.fromNewer(good)).toBe(false);
+    expect(saves.fromNewer(await read(file(whole, { version: base.version + 1 })))).toBe(true);
+    for (const not of [
+      {},
+      { meta: {}, state: {} },
+      { ...base, format: 'citybloom-map' },
+      { ...base, state: null },
+    ])
+      await expect(read(not)).rejects.toThrow();
   });
 });
 
@@ -248,6 +304,66 @@ describe('the number of autosaves', () => {
   });
 });
 
+describe('a save made by hand', () => {
+  it('stays the moment it was when a battle is watched: the city as it is now goes to the autosave', async () => {
+    const goTo = vi.fn();
+    vi.stubGlobal('location', { pathname: '/', replace: goTo });
+    const a = await page('Warton', { pop: 1519, tick: 7859 });
+    expect(await a.g.saveTo('s1', 'Before the war', true)).toBe(true);
+    // (The battles' own database, beside the saves in this stand-in.)
+    idb.stores.set('battles', {
+      keyPath: 'id',
+      rows: new Map([['raid-1', { id: 'raid-1', townKey: null }]]),
+    });
+    a.at.tick = 36_749;
+    a.at.pop = 1522;
+    await a.g.watchBattle('raid-1');
+    expect((await list()).sort()).toEqual(['Autosave | Warton | 1522', 'Before the war | Warton | 1519']);
+    // And Back to my city opens the city as it was left.
+    expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
+  });
+
+  it('never goes where the weekly challenge saves itself, for the next one to write over', async () => {
+    const week = (n: number) => ({ id: `week-${n}`, week: n });
+    const challenge = async (n: number) => {
+      const c = await page('Challenge town', { pop: 0, scenario: `week-${n}` });
+      c.g.world.options.challenge = week(n) as never;
+      const pack = c.g.client.savePacked.bind(c.g.client);
+      c.g.client.savePacked = (add) => pack({ ...add, challenge: { week: n, done: false } });
+      expect(await c.g.saveTo('auto', 'Autosave', true)).toBe(true);
+    };
+    await challenge(49);
+    // (The Save screen doesn't offer it; nor does anything else that names it get there.)
+    expect(auto.gamesOwn('challenge')).toBe(true);
+    const a = await page('Ashford', { pop: 3000 });
+    expect(await a.g.saveTo('challenge', 'Challenge, week 50', true)).toBe(true);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 50 | Challenge town | 0',
+    ]);
+    await challenge(50);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 51 | Challenge town | 0',
+    ]);
+  });
+
+  it('that went there before this is moved out of the challenge’s way, not written over', async () => {
+    await saves.writeSlot(
+      'challenge',
+      { ...base, meta: { ...base.meta, cityName: 'Ashford', population: 3000 } },
+      'Challenge, week 50',
+    );
+    const c = await page('Challenge town', { pop: 0, scenario: 'week-50' });
+    c.g.world.options.challenge = { id: 'week-50', week: 50 } as never;
+    expect(await c.g.saveTo('auto', 'Autosave', true)).toBe(true);
+    expect((await list()).sort()).toEqual([
+      'Ashford | Ashford | 3000',
+      'Challenge, week 51 | Challenge town | 0',
+    ]);
+  });
+});
+
 describe('a friend’s room and the player’s own autosave', () => {
   it('a city seen in a friend’s room has a slot of its own, and the player’s is untouched', async () => {
     const mine = await page('Samford', { pop: 300 });
@@ -312,6 +428,33 @@ describe('a friend’s room and the player’s own autosave', () => {
     guest.g.world.stats.scenario = { id: 'week-3' } as never;
     await guest.away();
     expect((await saves.listSlots()).map((s) => s.slot)).toEqual(['auto-room7KQ2MX']);
+  });
+});
+
+describe('a city shared from this browser', () => {
+  it('has its copies of each evening told apart by when they were kept, and known as the player’s city', async () => {
+    const { keepRoomCopy } = await import('../src/net/multiplayer');
+    const { encodeSnapshot } = await import('../src/net/snapshot');
+    const a = await page('Ashford', { pop: 300 });
+    vi.useFakeTimers({ now: Date.parse('2026-12-20T20:00:00.000Z'), toFake: ['Date'] });
+    for (const code of ['AMDEWS', 'AYFGAT']) {
+      // The room's own has no date: every player makes the same bytes of it.
+      const save = { ...base, meta: { ...base.meta, cityName: 'Ashford', savedAt: '' } };
+      const { parts } = encodeSnapshot({ save, history: [], seq: 0, eventHash: 0 }, 's');
+      await keepRoomCopy(code, parts, { city: a.g.city.id });
+      vi.setSystemTime(Date.now() + 86_400_000);
+    }
+    vi.useRealTimers();
+    expect((await saves.listSlots()).map((s) => [s.slot, s.label, s.savedAt])).toEqual([
+      ['roomAYFGAT', 'Shared: Ashford', '2026-12-21T20:00:00.000Z'],
+      ['roomAMDEWS', 'Shared: Ashford', '2026-12-20T20:00:00.000Z'],
+    ]);
+    // Opened again it's the same city, with the one autosave, not another of the same name.
+    const back = await page('', { slot: 'roomAYFGAT' });
+    await back.away();
+    expect((await saves.listSlots()).filter((s) => s.slot.startsWith('auto')).map((s) => s.city)).toEqual([
+      a.g.city.id,
+    ]);
   });
 });
 

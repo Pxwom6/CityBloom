@@ -89,7 +89,7 @@ export function outdoors(
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.52) * mix(${cloth ? '0.34, 0.34' : '0.3, 0.05'}, green) * uLamps;`,
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.52) * mix(${cloth ? '0.34, 0.34' : '0.24, 0.06'}, green) * uLamps;`,
       );
   };
   mat.customProgramCacheKey = () => `park-outdoors${cloth ? '-cloth' : ''}`;
@@ -291,7 +291,7 @@ export function gem(out: GeoBuffer, p: P3, r: number, c: Color): void {
 /** Light on the ground after dark: butter-coloured by the gate and the stalls, and a colour of its own round every ride. */
 const POOLS = {
   warm: '#ffc873',
-  rides: ['#ff8a6b', '#7fc4ff', '#ff9cd2', '#8fe0b0', '#c9a2ff'],
+  rides: ['#ff9a5c', '#ffb36b', '#ff8fb0', '#ffd27a', '#e79cff'],
   sides: 14,
   most: 90,
 };

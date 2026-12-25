@@ -114,7 +114,7 @@ export class ParkGround {
   light(night: number): void {
     this.lampMat.color.setScalar(0.8 + night * 1.6);
     this.dark.value = night;
-    this.glow.material.color.setScalar(night * 0.75);
+    this.glow.material.color.setScalar(night * 0.26);
     this.glow.visible = night > 0.03 && this.near;
   }
 

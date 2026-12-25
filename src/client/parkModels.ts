@@ -2,7 +2,7 @@ import type { ParkKind } from '../data/park';
 import type { BakedModel } from '../models/baked';
 import { decodeModels } from '../models/codec';
 import { buildHandModel } from '../render/assets/handmade';
-import type { ModelData } from '../render/assets/builder';
+import { OWN_GLOW, type ModelData } from '../render/assets/builder';
 import { siteOf, type ParkThing } from '../sim/park/plan';
 import type { ParkJob, ParkMade } from './parkWorker';
 
@@ -84,14 +84,13 @@ export class ParkModels {
   }
 }
 
+/** After dark all of a ride is seen by its lamps: every face shines a little in its own colour. */
+const LAMPLIT = OWN_GLOW + 0.17;
+
 /** On the park's own grass, every colour its own. */
-const dressed = (m: BakedModel): ModelData =>
-  buildHandModel(m, {
-    W: m.w,
-    D: m.d,
-    seed: 0,
-    lit: 0.6,
-    mirror: false,
-    base: null,
-    own: ['sign', 'awning'],
-  });
+function dressed(m: BakedModel): ModelData {
+  const of: Parameters<typeof buildHandModel>[1] = { W: m.w, D: m.d, seed: 0, lit: 0.6, mirror: false, base: null, own: ['sign', 'awning'] }; // prettier-ignore
+  const made = buildHandModel(m, of);
+  for (let i = 0; i < made.emi.length; i++) if (made.emi[i] === 0) made.emi[i] = LAMPLIT;
+  return made;
+}

@@ -49,6 +49,21 @@ const OPEN_AIR: Record<string, number> = {
   works: 10,
   skyneedle: 5,
   oilwell: 1,
+  // The zoo's enclosures: animals and what they live among, a lantern at two corners, and here and there a house.
+  zoo_penguin: 2,
+  zoo_kangaroo: 5,
+  zoo_turtle: 2,
+  zoo_flamingo: 2,
+  zoo_lion: 2,
+  zoo_monkey: 2,
+  zoo_giraffe: 6,
+  zoo_echidna: 2,
+  zoo_capybara: 7,
+  zoo_elephant: 9,
+  zoo_koala: 8,
+  zoo_panda: 2,
+  zoosnacks: 5,
+  zoogate: 6,
 };
 
 describe('the building recipes', () => {

@@ -114,6 +114,16 @@ test.describe('on an iPhone held sideways', () => {
       expect(Math.hypot(you.x - from.x, you.z - from.z)).toBeGreaterThan(0.4);
     }).toPass({ timeout: 60_000 });
     // A finger on the other side turns the room, and doesn't walk.
+    // (Once they have come to a stop: they run on a step after the thumb is up.)
+    let last = Infinity;
+    await expect
+      .poll(async () => {
+        const { x, z } = (await room(page))!.you;
+        const moved = Math.abs(x + z * 7 - last);
+        last = x + z * 7;
+        return moved;
+      })
+      .toBeLessThan(1e-6);
     const still = (await room(page))!;
     await f.drag([
       { x: width * 0.6, y: height * 0.35 },

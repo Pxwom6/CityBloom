@@ -28,6 +28,7 @@ import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
+import type { ZooState } from './systems/zoo';
 import type { ShoreState } from './systems/waterLeisure';
 import type { Silly } from './systems/silly';
 
@@ -207,6 +208,8 @@ export interface SimState {
   beach?: Uint8Array;
   /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
   shore?: ShoreState;
+  /** The zoo as it was at the last hour (`systems/zoo.ts`); a city without a zoo gate has no such key. */
+  zoo?: ZooState;
   /**
    * The flying saucer and the giant duck (docs/plans/silly-disasters.md): one on its way, and what they left.
    * Made when the first is seen; any other city has no such key.

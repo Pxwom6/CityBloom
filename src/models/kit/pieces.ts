@@ -15,6 +15,7 @@ import * as tech from './shelves/tech';
 import * as transport from './shelves/transport';
 import * as war from './shelves/war';
 import * as works from './shelves/works';
+import * as zoo from './shelves/zoo';
 import * as walls from './walls';
 import * as towers from './shelves/towers';
 
@@ -51,4 +52,5 @@ export const PIECES = shelve([
   tech,
   transport,
   war,
+  zoo,
 ]);

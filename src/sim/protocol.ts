@@ -32,6 +32,7 @@ import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
 import type { leisureDetails } from './systems/waterLeisure';
+import type { ZooDetails, ZooState } from './systems/zoo';
 
 export interface CityStats {
   tick: number;
@@ -101,6 +102,8 @@ export interface CityStats {
   war: WarSummary | null;
   /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
   festivals: FestivalsSummary | null;
+  /** The zoo as it was at the last hour; null in a city without a zoo gate. */
+  zoo: ZooState | null;
 }
 
 export interface ElectionSummary {
@@ -184,6 +187,8 @@ export interface CivicDetails {
   } | null;
   /** The marina and the fishing pier (City Life): visitors a day now and at most, and what its moorings pay a month. */
   leisure: ReturnType<typeof leisureDetails>;
+  /** A piece of the zoo, and how the whole of it is doing. */
+  zoo: ZooDetails | null;
   /** Rail freight terminals (M20): linked to the regional railway, and truckloads a day onto trains. */
   railFreight: { linked: boolean; trucks: number } | null;
   /**
@@ -449,6 +454,8 @@ export interface CivicData {
   stage?: number;
   /** A player's own model for it (M46), by hash. */
   look?: string;
+  /** What the star of an enclosure at the zoo is called. */
+  star?: string;
 }
 
 export interface VehicleData {

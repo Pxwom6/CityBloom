@@ -336,6 +336,7 @@ import {
 } from './systems/festivals';
 import { ferryPiers, ferryTrouble } from './systems/ferries';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -490,7 +491,10 @@ export type SimEvent = {
     // Life on the water (City Life): a first ferry line, and a beach emptied by dirty water or open again.
     | 'ferryStarted'
     | 'beachDirty'
-    | 'beachClean';
+    | 'beachClean'
+    // The zoo: its first day open, and the day it has every kind of animal there is.
+    | 'zooOpened'
+    | 'zooFull';
   id: number;
   /** Extra details for the notification (disaster reports, destroyed buildings). */
   info?: Record<string, number | string>;
@@ -1730,6 +1734,8 @@ export class Sim {
         }
         return ok(0);
       }
+      case 'zooPen':
+        return setZooPen(this, cmd, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -2150,6 +2156,7 @@ export class Sim {
       case 'moveBuilding':
       case 'buildRailLink':
       case 'setLook':
+      case 'zooPen':
         return FULL_SCOPE;
       default:
         return null;
@@ -2205,6 +2212,8 @@ export class Sim {
         return 'move';
       case 'setLook':
         return 'look';
+      case 'zooPen':
+        return cmd.animal ? 'new animal' : 'new name';
       default:
         return cmd.type;
     }
@@ -2547,6 +2556,7 @@ export class Sim {
         // City Life, before the day's visitors are counted: a festival opens or closes, the beach fills.
         if (s.festivals) run('festivals', () => festivalsHour(this));
         if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
+        if (s.zoo || zooPieces(s).length) run('zoo', () => zooHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2672,6 +2682,7 @@ export class Sim {
         : null,
       war: this.warStats(),
       festivals: festivalsSummary(this),
+      zoo: this.state.zoo ? { ...this.state.zoo } : null,
     };
   }
 
@@ -2884,7 +2895,8 @@ export class Sim {
       y: c.y,
       angle: c.angle,
       side: c.side,
-      access: !!c.access,
+      // (A piece of the zoo is reached through its gate.)
+      access: !!c.access || (!!d.zoo && d.zoo.part !== 'gate'),
       fill: d.garbage?.storage ? c.stored / d.garbage.storage : 0,
       out: c.out,
       variant: c.variant,
@@ -2893,6 +2905,7 @@ export class Sim {
       modules: [...c.modules],
       stage: c.build?.stage,
       ...(c.look ? { look: c.look } : {}),
+      ...(d.zoo?.part === 'pen' ? { star: starOf(c) } : {}),
     };
   }
 
@@ -3265,6 +3278,7 @@ export class Sim {
       service: d.service ? this.serviceDetails(c) : null,
       transit: d.transit || d.tram || d.rail || d.ferry ? this.transitDetails(c) : null,
       leisure: leisureDetails(this, c),
+      zoo: zooDetails(this, c),
       railFreight: d.railFreight
         ? { linked: railTerminals(this).some((t) => t.id === c.id), trucks: this.railFreight.get(c.id) ?? 0 }
         : null,

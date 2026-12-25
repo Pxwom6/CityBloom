@@ -448,6 +448,8 @@ export function scenarioForbids(
     const no = lifeForbids(sim);
     if (no) return no;
   }
+  // (The zoo came after them all: their goals, stars and boards were made without it.)
+  if (what.civic && CIVIC.get(what.civic)?.zoo) return `No zoo ${where}`;
   for (const l of def.limits) {
     if (l.kind === 'noCivic' && what.civic && l.defs.includes(what.civic)) return `${l.label} ${where}`;
     if (l.kind === 'noLoans' && what.loan) return `${l.label} ${where}`;

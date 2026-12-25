@@ -25,6 +25,7 @@ import { runLooksSection } from './looksSection';
 import { runDressSection } from './dressSection';
 import { runPaintSection } from './paintSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
+import { runZooSection } from './zooSection';
 
 export interface DeterminismResult {
   months: string[];
@@ -70,6 +71,8 @@ export interface DeterminismResult {
   dress: string[];
   /** City Life: festivals chosen, a beach painted, undone and kept, the new lands' ground (`lifeSection.ts`). */
   life: LifeResult;
+  /** A zoo laid out, an animal and a name changed, undone and redone, a month and a save (`zooSection.ts`). */
+  zoo: string[];
   used: CommandType[];
   refused: string[];
 }
@@ -771,6 +774,7 @@ export function runDeterminism(
   const life = runLifeSection(note);
   const paints = runPaintSection(note);
   const dress = runDressSection(note);
+  const zoo = runZooSection(note);
   return {
     months: hashes,
     population: sim.state.totals.population,
@@ -790,6 +794,7 @@ export function runDeterminism(
     life,
     paints,
     dress,
+    zoo,
     used: [...used].sort(),
     refused,
   };

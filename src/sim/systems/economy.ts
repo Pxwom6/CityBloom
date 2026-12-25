@@ -34,6 +34,7 @@ import { diplomacyRates } from './diplomacy';
 import { warEconomyRates } from './warEconomy';
 import { radiationWork } from './fallout';
 import { beachUpkeep, moorings } from './waterLeisure';
+import { zooTickets } from './zoo';
 
 export interface Loan {
   id: number;
@@ -246,6 +247,8 @@ export function monthlyRates(
   if (s.beach) add('beaches', -beachUpkeep(sim) * (fundingPct(e, 'parks') / 100) * scale);
   // What the boats at the marina pay (City Life).
   add('moorings', moorings(sim));
+  // What the zoo's visitors pay at the gate and the stalls.
+  add('zoo', zooTickets(sim));
   for (const loan of e.loans) {
     const r = loan.annualRate / 12;
     const interest = Math.min(loan.balance * r, loan.payment);

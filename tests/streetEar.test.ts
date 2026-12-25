@@ -250,4 +250,60 @@ describe('the ear, in Ashton', () => {
     expect(after(30)).toBeCloseTo(after(120), 6);
     expect(after(60)).toBeGreaterThan(0.5);
   });
+
+  it('behind a door the street falls silent but for the birds, and comes back as they come out', () => {
+    const { ctx, sounds, self, part } = listen();
+    const p = along(tour(town.world, { seed: 5, length: 60, by: 'foot' }), 10);
+    Object.assign(self, p);
+    town.streets.view.cam = { x: p.x, z: p.z, distance: 60 };
+    const go = (what: 'frame' | 'indoors', seconds: number, until: () => boolean = () => false) => {
+      for (let k = 0; k < seconds * 60 && !until(); k++) {
+        town.streets.step(8 / 60);
+        ctx.currentTime += 1 / 60;
+        part[what]!(1 / 60);
+      }
+      return sounds.all.now.names;
+    };
+    expect(go('frame', 90, () => sounds.all.now.names.includes('passing'))).toContain('passing');
+    sounds.room([['kitchen', 0.6]]);
+    const inside = go('indoors', 4);
+    expect(inside).toContain('kitchen');
+    for (const name of ['passing', 'chatter', 'siren', 'skid']) expect(inside).not.toContain(name);
+    sounds.room(null);
+    const out = go('frame', 90, () => sounds.all.now.names.includes('passing'));
+    expect(out).toContain('passing');
+    expect(sounds.indoors).toBe(0);
+  });
+
+  it('the animals of a zoo near by call out by day, not at night nor while the city stands still', () => {
+    const { ctx, sounds, self, game, part } = listen();
+    const pens = [
+      { def: 'zoo_lion', x: 1010, z: 1000 },
+      { def: 'zoo_giraffe', x: 1000, z: 1010 },
+      { def: 'zoo_penguin', x: 990, z: 1000 },
+    ];
+    game.world = Object.create(town.world, {
+      civics: { value: new Map(pens.map((p, k) => [k, p])) },
+      civHash: { value: { query: () => pens.keys() } },
+    }) as typeof game.world;
+    Object.assign(self, { x: 1000, z: 1000 });
+    const { played } = sounds.all;
+    const minute = () => {
+      for (let k = 0; k < 60 * 60; k++) {
+        ctx.currentTime += 1 / 60;
+        part.frame!(1 / 60);
+      }
+      return (played.lion ?? 0) + (played.penguin ?? 0);
+    };
+    const day = minute();
+    expect(day).toBeGreaterThan(4);
+    expect(day).toBeLessThan(18);
+    expect(played.lion).toBeGreaterThan(0);
+    expect(played.penguin).toBeGreaterThan(0);
+    game.speed = 0;
+    expect(minute()).toBe(day);
+    game.speed = 1;
+    game.renderer.lighting.night = 1;
+    expect(minute()).toBe(day);
+  });
 });

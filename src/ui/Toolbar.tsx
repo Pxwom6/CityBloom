@@ -20,6 +20,7 @@ import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
+import { ZooButton, ZooOptions, zooHere } from './ZooButton';
 import { UNIT } from '../data/war';
 import { TRAM } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
@@ -591,7 +592,8 @@ export function Toolbar() {
           />
         </div>
       )}
-      {(row === 'place' || row === 'stop') && (
+      {row === 'place' && tools.place.category === 'zoo' && <ZooOptions />}
+      {(row === 'stop' || (row === 'place' && tools.place.category !== 'zoo')) && (
         <div class="subbar panel" data-testid="place-options">
           {row === 'place' && tools.place.category === 'landmark' && <BuildYourOwn />}
           {CIVIC_DEFS.filter(
@@ -648,6 +650,7 @@ export function Toolbar() {
           )}
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
+          {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
       {mapsOpen && <MapsMenu onClose={closePopup} />}
@@ -973,6 +976,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
             <span class="phone-label">{name}</span>
           </ToolButton>
         ))}
+        {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );
   const use = (id: ToolId) => {

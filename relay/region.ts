@@ -53,6 +53,7 @@ import {
   playerColor,
   LIFE_PROTOCOL,
   PROTOCOL_VERSION,
+  STREET_PROTOCOL,
   versionWords,
   SNAPSHOT_PART,
   boundedJson,
@@ -2315,6 +2316,9 @@ export class RegionRoom {
     if (!this.meta)
       return this.reject(conn, 'no-region', `No ${m.for === 'match' ? 'match' : 'region'} with that code`);
     if (m.visitor) {
+      // (A city may have what an older page has never heard of standing in it: a zoo, for one.)
+      if (m.v < STREET_PROTOCOL)
+        return this.reject(conn, 'version', versionWords('city', true, this.kind, m.v));
       st.who = { name: m.mayor, color: m.color };
       conn.send({ t: 'rwelcome', slot: 0, secret: '', region: this.view() });
       return;

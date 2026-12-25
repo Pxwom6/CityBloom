@@ -21,6 +21,9 @@ import { join } from 'node:path';
 import { friend } from '../../tests/war/liveTown';
 import { ATOM_STAGES, RIVAL_STAGES } from '../../src/data/atom';
 import { CIVIC, CIVIC_DEFS, SERVICE_KINDS } from '../../src/data/civic';
+import { ANIMALS, ZOO_NAMES } from '../../src/data/zoo';
+import { zooPieces } from '../../src/sim/systems/zoo';
+import { zooSpots } from '../../src/sim/world/zooPlan';
 import { DEPTS, LOAN_OPTIONS } from '../../src/data/economy';
 import { DIPLOMACY, type Term } from '../../src/data/diplomacy';
 import { PROMISES } from '../../src/data/elections';
@@ -381,6 +384,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'moveBuilding',
   'buildRailLink',
   'setLook',
+  'zooPen',
 ]);
 
 function dispatch(p: Player, cmd: Command, by: number): CommandResult {
@@ -674,6 +678,9 @@ function brush(r: Rng, sim: Sim, lo: number, hi: number) {
 
 function pose(r: Rng, sim: Sim, def: string) {
   const d = CIVIC.get(def)!;
+  // A piece of a zoo: mostly where one would fit.
+  const zoo = d.zoo && r.chance(0.9) ? zooSpots(zooPieces(sim.state), def) : [];
+  if (zoo.length) return zoo[r.int(Math.min(4, zoo.length))]!;
   const segs = [...sim.state.net.segments.values()].filter((g) =>
     d.track === 'rail'
       ? g.type === 'rail' || g.type === 'mainline'
@@ -854,6 +861,10 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     }
     case 'setLook':
       return { type, civic: civic(), look: r.chance(0.7) ? r.pick(LOOKS) : null };
+    case 'zooPen': {
+      const name = r.chance(0.5) ? { name: r.pick(ZOO_NAMES) } : {};
+      return { type, civic: civic(), ...(r.chance(0.7) ? { animal: r.pick(ANIMALS) } : name), ...name };
+    }
     case 'disaster':
       return {
         type,

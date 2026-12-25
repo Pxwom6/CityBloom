@@ -234,8 +234,11 @@ export function simRefusal(
   if (!rules || !player) return null;
   const r = roomRefusal(rules, player, cmd);
   if (r) return r;
-  if (cmd.type === 'bulldoze' && !may(rules, player, 'bulldoze')) {
-    const by = builder(cmd.target.id);
+  // (Another animal in an enclosure takes away the one that was there.)
+  const undone =
+    cmd.type === 'bulldoze' ? cmd.target.id : cmd.type === 'zooPen' && cmd.animal ? cmd.civic : null;
+  if (undone !== null && !may(rules, player, 'bulldoze')) {
+    const by = builder(undone);
     if (by !== undefined && by !== player) return `The host hasn't let you ${WORDS.bulldoze}`;
   }
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))

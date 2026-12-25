@@ -4,7 +4,14 @@ import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
-import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
+import {
+  festivalsView,
+  waterView,
+  zooView,
+  type FestivalsView,
+  type WaterView,
+  type ZooView,
+} from './lifeView';
 import { sillyView, type SillyView } from './sillyView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
@@ -401,6 +408,7 @@ export interface TestApi {
   getStickers(): StickersReport;
   getFestivals(): Promise<FestivalsView>;
   getWaterLife(): Promise<WaterView>;
+  getZoo(): ZooView;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
   /**
@@ -1502,6 +1510,7 @@ export function installTestApi(game: Game): TestApi {
     getStickers: () => game.life.stickers?.report(),
     getFestivals: () => festivalsView(game),
     getWaterLife: () => waterView(game),
+    getZoo: () => zooView(game),
     getAtom: () => {
       const st = game.world.stats;
       const a = st.war?.atom ?? null;
@@ -2119,7 +2128,8 @@ export function installTestApi(game: Game): TestApi {
     },
     groupShown: (name) => game.renderer.scene.children.find((c) => c.name === name)?.visible ?? null,
     showGroup: (name, visible) => {
-      const o = game.renderer.scene.children.find((c) => c.name === name);
+      const { scene } = game.renderer;
+      const o = scene.children.find((c) => c.name === name) ?? scene.getObjectByName(name);
       if (o) o.visible = visible;
     },
     setTone: (mapping, exposure) => {

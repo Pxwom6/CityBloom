@@ -126,6 +126,13 @@ export function checksum(sim: Sim): string {
     m.int(s.shore.dirty);
     m.int(s.shore.foul ? 1 : 0);
   }
+  // The zoo, only in a city that has one.
+  if (s.zoo) {
+    m.int(s.zoo.open * 64 + s.zoo.kinds);
+    m.int(s.zoo.guests);
+    m.int(s.zoo.tickets);
+    m.num(s.zoo.glad);
+  }
   // A flying saucer or a giant duck, only once one has been seen: where it is up to, and what it left.
   const y = s.silly;
   if (y) {

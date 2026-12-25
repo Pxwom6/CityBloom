@@ -275,6 +275,7 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
   const { score, facts } = own.coaster.thrill;
   if (own.run !== null) {
     const run = own.run;
+    const none = TRICKS.every((t) => !offer(own, run, t).own);
     return (
       <div class="subbar panel park-row" data-testid="park-options">
         <button
@@ -285,7 +286,12 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
         >
           ✓
         </button>
-        {TRICKS.map((t) => {
+        {none && (
+          <p class="park-say" data-testid="park-say">
+            <b>No room on this stretch.</b> Tap another, or pull its dots apart first.
+          </p>
+        )}
+        {(none ? [] : TRICKS).map((t) => {
           const o = offer(own, run, t);
           return (
             <button
@@ -314,7 +320,7 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
   const standing = hands.hand!.rev !== undefined;
   const tall = `${Math.round(facts.drop)} m drop`;
   return (
-    <div class="subbar panel park-row park-hand" data-testid="park-options">
+    <div class="subbar panel park-row park-hand park-own" data-testid="park-options">
       <button
         class="btn park-no"
         data-testid="park-no"
@@ -331,7 +337,7 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
         <button class="park-name" data-testid="park-own-name" onClick={() => hands.rename()}>
           {coasterName(own.called)}
         </button>
-        {said && !said.ok && !wants.length ? `${said.why}.` : `${tall}. Pull the dots, or tap the track.`}
+        {said && !said.ok && !wants.length ? `${said.why}.` : `${tall} · pull a dot, tap the track`}
       </p>
       {own.line && <Moods hands={hands} on={own.mood} />}
       {!standing && (

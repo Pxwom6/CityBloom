@@ -169,6 +169,34 @@
 #ui[data-phone] .park-name {
   min-height: 28px;
 }
+.park-own .park-say {
+  min-width: 6rem;
+  font-size: var(--font-size-xs);
+}
+.park-own .park-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#ui[data-phone][data-orient='landscape'] .subbar.park-own {
+  width: 100%;
+  gap: 6px;
+}
+#ui[data-phone][data-orient='landscape'] .park-own .btn.park-go {
+  min-width: 6rem;
+  padding: 0 var(--space-2);
+}
+/* Upright there is room for two lines: what it is, and what to do with it. */
+#ui[data-phone][data-orient='portrait'] .subbar.park-hand {
+  flex-wrap: wrap;
+}
+#ui[data-phone][data-orient='portrait'] .park-hand .park-say {
+  flex: 1 1 12rem;
+}
+#ui[data-phone][data-orient='portrait'] .park-hand .btn.park-go {
+  flex: 1 1 auto;
+}
 .park-trick.off {
   opacity: 0.45;
 }

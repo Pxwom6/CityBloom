@@ -585,6 +585,7 @@ export class ParkHands {
     }
     game.audio?.play('place');
     const joined = r.info?.joined !== false;
+    if (hand.own) this.admire(hand);
     if (hand.rev !== undefined) game.toast(`${name} has a new way round`, 'ok', 3000);
     if (hand.moving === null) game.toast(joined ? `${name} is open` : `${name} is built, but no path goes to it: draw one`, joined ? 'ok' : 'info', 3000); // prettier-ignore
     // A mouse goes on with another of the same (a bench, a stall); a finger puts it down.
@@ -607,7 +608,7 @@ export class ParkHands {
     this.sketch = { mood: this.mood, say: null };
     const b = fieldBox(park);
     const mid = toWorld(f, (b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2);
-    const distance = Math.max(200, Math.max(b.u1 - b.u0, (b.v1 - b.v0) * 1.7) * 1.5);
+    const distance = Math.max(165, Math.max(b.u1 - b.u0, (b.v1 - b.v0) * 1.7) * 1.25);
     const yaw = this.openTo(f, b, distance, DOWN);
     this.game.renderer.controller.setPose({ x: mid.x, z: mid.z, distance, yaw, tilt: DOWN });
     this.game.tools.dragging();
@@ -728,6 +729,22 @@ export class ParkHands {
     hand.what = siteWhat(hand.own);
     this.said = null;
     this.shown();
+  }
+
+  /** It stands: the camera comes down beside it, in time for the first train. */
+  private admire(hand: InHand): void {
+    const f = this.frame;
+    if (!f) return;
+    const [w, d] = siteOf(hand.what);
+    const at = toWorld(f, hand.spot.u, hand.spot.v);
+    const b = {
+      u0: hand.spot.u - w / 2,
+      u1: hand.spot.u + w / 2,
+      v0: hand.spot.v - d / 2,
+      v1: hand.spot.v + d / 2,
+    };
+    const distance = Math.max(120, Math.max(w, d) * 1.5);
+    this.game.renderer.controller.setPose({ x: at.x, z: at.z, distance, yaw: this.openTo(f, b, distance, 0.12), tilt: 0.12 }); // prettier-ignore
   }
 
   /** Another name for it. */

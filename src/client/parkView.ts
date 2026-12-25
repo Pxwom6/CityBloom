@@ -1,6 +1,7 @@
 import type { Game } from '../game';
+import type { ParkHands } from '../tools/parkHands';
 import type { ParkStats } from '../render/parkPicture';
-import { frameOf, toWorld, type ParkThing } from '../sim/park/plan';
+import { frameOf, spin, toWorld, type ParkThing } from '../sim/park/plan';
 import type { ParkReport } from '../sim/systems/themePark';
 
 /** The theme park for tests and pictures (`getPark` in the test API). */
@@ -16,6 +17,14 @@ export interface ParkView {
     said: { ok: boolean; why: string; cost: number; joined: boolean } | null;
     gate: { ok: boolean; x: number; z: number; squares: number } | null;
     drags: boolean;
+    /** A coaster of one's own in hand: where its dots are, and the middle of its longest stretch (the park's metres). */
+    own: {
+      corners: { u: number; v: number }[];
+      middle: { u: number; v: number };
+      score: number;
+      say: string | null;
+      run: number | null;
+    } | null;
   } | null;
   drawn: ParkStats;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
@@ -39,9 +48,32 @@ export async function parkView(game: Game): Promise<ParkView> {
       said: h.said && { ok: h.said.ok, why: h.said.why, cost: h.said.cost, joined: h.said.joined },
       gate: h.gate && { ok: h.gate.ok, x: h.gate.x, z: h.gate.z, squares: h.gate.squares },
       drags: h.usesLeftDrag,
+      own: ownView(h),
     },
     drawn: { ...game.renderer.life.park.stats },
     mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
+  };
+}
+
+function ownView(h: ParkHands): NonNullable<ParkView['tool']>['own'] {
+  const { hand } = h;
+  if (!hand?.own) return null;
+  const { ring, coaster, run } = hand.own;
+  const at = (x: number, z: number) => {
+    const p = spin(hand.spot, x, z);
+    return { u: p.x, v: p.z };
+  };
+  const n = ring.corners.length;
+  const long = ring.corners.map((c, i) => {
+    const d = ring.corners[(i + 1) % n]!;
+    return { long: Math.hypot(d.x - c.x, d.z - c.z), mid: at((c.x + d.x) / 2, (c.z + d.z) / 2) };
+  });
+  return {
+    corners: ring.corners.map((c) => at(c.x, c.z)),
+    middle: long.reduce((a, b) => (b.long > a.long ? b : a)).mid,
+    score: coaster.thrill.score,
+    say: coaster.say,
+    run,
   };
 }
 

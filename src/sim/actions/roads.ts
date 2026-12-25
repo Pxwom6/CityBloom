@@ -33,6 +33,7 @@ import { gradeProfile, profileAt, type GradeLimit } from '../world/grading';
 import { BRIDGE, deckAt, deckProfile } from '../world/bridge';
 import { lifeForbids } from '../systems/scenario';
 import { removeStop } from '../systems/transit';
+import { PARK_THERE, parkHere } from '../systems/themePark';
 import { JUNCTION, TRAM } from '../../data/balance';
 import {
   planStraighten,
@@ -110,6 +111,9 @@ export function buildRoad(
         if (e.kind === 'node' && ringTooSmall(sim, e.id, road))
           return fail(ringRefusal(road), { at: { x: e.x, z: e.z }, info: preview });
   }
+  // (The theme park's fence is as good as a wall.)
+  const park = s.park && throughPark(sim, plan);
+  if (park) return fail(PARK_THERE, { at: park, info: preview });
   if (dryRun) return ok(plan.cost, { info: preview });
   // Railways run both ways (M20).
   plan.oneway = oneway && road !== 'rail';
@@ -124,6 +128,19 @@ export function buildRoad(
   clearTreesAlong(sim, res.segments);
   sim.markNetworkChanged();
   return ok(plan.cost, { created: res.segments, info: preview });
+}
+
+/** Where a road would go into the theme park, or null. */
+function throughPark(sim: Sim, plan: RoadPlan): Vec2 | null {
+  const wide = roadHalfWidth(plan.type);
+  for (const p of plan.pieces) {
+    const c = new Curve(p.a, p.c, p.b);
+    for (let i = 0; i < c.xs.length; i++) {
+      const at = { x: c.xs[i]!, z: c.zs[i]! };
+      if (parkHere(sim, at.x, at.z, wide)) return at;
+    }
+  }
+  return null;
 }
 
 /** What the road preview shows about grading (M13): the profile of each piece and the earthworks. */
@@ -166,7 +183,7 @@ function keepUnder(sim: Sim, doomed: Set<number>): (x: number, z: number) => boo
       if (!doomed.has(id) && pointRectDistance(p, footprint(sim.state.buildings.get(id)!)) < 2) return true;
     for (const id of sim.civHash.queryPoint(x, z, 3))
       if (pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < 2) return true;
-    return false;
+    return parkHere(sim, x, z, 2);
   };
 }
 
@@ -237,6 +254,8 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
       for (const p of pts)
         if (pointRectDistance(p, r) < hwNew) return fail('A civic building is in the way', { at: p });
     }
+  if (wider && s.park)
+    for (const p of pts) if (parkHere(sim, p.x, p.z, hwNew)) return fail(PARK_THERE, { at: p });
   // The new type's grade limit (M13): regrade the road between its junctions and widen its
   // formation; bridges and viaducts keep their decks, which must not climb too steeply.
   const graded = regrade(sim, segId, road, under);
@@ -874,6 +893,7 @@ export function placeRoundabout(
     for (const c of sim.state.civics.values())
       if (pointRectDistance(centre, civicRect(c)) < outer)
         return { ok: false, reason: 'A building is in the way of the ring', at: centre };
+    if (parkHere(sim, centre.x, centre.z, outer)) return { ok: false, reason: PARK_THERE, at: centre };
     const doomed = new Set<number>();
     for (const id of sim.bldHash.query(box(outer))) {
       const b = sim.state.buildings.get(id)!;

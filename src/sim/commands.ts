@@ -1,3 +1,6 @@
+import type { ParkKind } from '../data/park';
+import type { Turn } from './park/plan';
+import type { CoasterWish } from './systems/themePark';
 import type { WeatherIntensity, WeatherKind } from '../data/climate';
 import type { DealDirection, DealResource } from '../data/region';
 import type { Branch, DomeMode, TierKey } from '../data/research';
@@ -379,6 +382,27 @@ export type Command =
       area: { kind: 'brush'; points: Vec2[]; radius: number };
       stroke?: number;
     }
+  /**
+   * The theme park (docs/plans/theme-park.md): its gate by the road at a spot; a ride, a stall or a coaster put down
+   * in it (its place in the park's own metres, `src/sim/park/plan.ts`), moved, or taken away (with the gate goes the
+   * whole park); its field and paths painted a square at a time; the price, whether it is open, and its name by number;
+   * and a coaster changed, from the `rev` it was begun from.
+   */
+  | { type: 'buildPark'; x: number; z: number }
+  | {
+      type: 'placeRide';
+      kind: ParkKind | 'coaster';
+      u: number;
+      v: number;
+      turn: Turn;
+      coaster?: CoasterWish;
+    }
+  | { type: 'moveRide'; id: number; u: number; v: number; turn: Turn }
+  | { type: 'removeRide'; id: number }
+  | { type: 'paintPark'; on: boolean; squares: number[]; stroke?: number }
+  | { type: 'paintPath'; on: boolean; squares: number[]; stroke?: number }
+  | { type: 'setPark'; price?: number; open?: boolean; name?: number }
+  | ({ type: 'setCoaster'; id: number; rev: number } & CoasterWish)
   /** Test mode (City Life): hold this festival now, whatever the calendar and the mayor say. */
   | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> };
 
@@ -491,6 +515,14 @@ const COMMAND_KINDS = {
   setFestival: true,
   setClub: true,
   paintBeach: true,
+  buildPark: true,
+  placeRide: true,
+  moveRide: true,
+  removeRide: true,
+  paintPark: true,
+  paintPath: true,
+  setPark: true,
+  setCoaster: true,
 } as const satisfies Record<CommandType, true>;
 
 export const COMMAND_TYPES = Object.keys(COMMAND_KINDS) as CommandType[];

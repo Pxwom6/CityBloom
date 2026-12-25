@@ -5,6 +5,7 @@ import { pointRectDistance, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { footprint } from './buildings';
 import { civicRect } from './civic';
+import { parkHere } from '../systems/themePark';
 import type { EarthPlan } from './earthworks';
 import { DMath } from '../dmath';
 
@@ -54,7 +55,7 @@ export function groundHeld(sim: Sim, x: number, z: number): boolean {
     const c = sim.state.civics.get(id);
     if (c && pointRectDistance(p, civicRect(c)) <= hold) return true;
   }
-  return false;
+  return parkHere(sim, x, z, hold);
 }
 
 /** Plan one application of the brush along `points`; `level` is the height the level tool aims for. */

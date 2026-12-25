@@ -32,6 +32,10 @@ import { ARMS, INVEST, LENDING, WAR_AID } from '../data/warEconomy';
 import { MAP_SIZE } from '../data/world';
 import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../data/festivals';
 import { BEACH } from '../data/waterLife';
+import { PARK, PARK_NAMES, PARK_THING, type ParkKind } from '../data/park';
+import { FINE_SIZE, LAND_SIZE, type Turn } from './park/plan';
+import { readRing } from './park/ring';
+import { isCalled, isLook, readSquares, type CoasterWish } from './systems/themePark';
 import { ANIMALS, isZooName } from '../data/zoo';
 
 /**
@@ -558,7 +562,83 @@ const CHECKS: Record<CommandType, Check> = {
     const s = stroke(c);
     return isBool(c.on) && area && s ? { type: 'paintBeach', on: c.on, area, ...s } : BAD;
   },
+  // The theme park.
+  buildPark: (c) =>
+    isNum(c.x, 0, MAP_SIZE) && isNum(c.z, 0, MAP_SIZE) ? { type: 'buildPark', x: c.x, z: c.z } : BAD,
+  placeRide: (c) => {
+    const at = parkSpot(c);
+    if (!at || typeof c.kind !== 'string') return BAD;
+    if (c.kind !== 'coaster')
+      return PARK_THING.has(c.kind) ? { type: 'placeRide', kind: c.kind as ParkKind, ...at } : BAD;
+    const coaster = isObj(c.coaster) ? coasterWish(c.coaster) : null;
+    return coaster && (coaster.ready || coaster.ring)
+      ? { type: 'placeRide', kind: 'coaster', ...at, coaster }
+      : BAD;
+  },
+  moveRide: (c) => {
+    const at = parkSpot(c);
+    return isInt(c.id) && at ? { type: 'moveRide', id: c.id, ...at } : BAD;
+  },
+  removeRide: (c) => (isInt(c.id) ? { type: 'removeRide', id: c.id } : BAD),
+  paintPark: (c) => {
+    const squares = readSquares(c.squares, LAND_SIZE, PARK.squares);
+    const s = stroke(c);
+    return isBool(c.on) && squares && s ? { type: 'paintPark', on: c.on, squares, ...s } : BAD;
+  },
+  paintPath: (c) => {
+    const squares = readSquares(c.squares, FINE_SIZE, 512);
+    const s = stroke(c);
+    return isBool(c.on) && squares && s ? { type: 'paintPath', on: c.on, squares, ...s } : BAD;
+  },
+  setPark: (c) =>
+    (c.price === undefined || (isInt(c.price) && isNum(c.price, PARK.price.least, PARK.price.most))) &&
+    (c.open === undefined || isBool(c.open)) &&
+    (c.name === undefined || (isInt(c.name) && isNum(c.name, 0, PARK_NAMES.length - 1))) &&
+    (c.price !== undefined || c.open !== undefined || c.name !== undefined)
+      ? {
+          type: 'setPark',
+          ...(c.price === undefined ? {} : { price: c.price }),
+          ...(c.open === undefined ? {} : { open: c.open }),
+          ...(c.name === undefined ? {} : { name: c.name }),
+        }
+      : BAD,
+  setCoaster: (c) => {
+    const wish = coasterWish(c);
+    return isInt(c.id) && isInt(c.rev) && wish && Object.keys(wish).length
+      ? { type: 'setCoaster', id: c.id, rev: c.rev, ...wish }
+      : BAD;
+  },
 };
+
+/** A place in the park: whole metres in its window, and quarter turns. */
+function parkSpot(c: Record<string, unknown>): { u: number; v: number; turn: Turn } | null {
+  const whole = (v: unknown, lo: number, hi: number): v is number => isNum(v, lo, hi) && Number.isInteger(v);
+  return whole(c.u, -256, 256) && whole(c.v, 0, 512) && whole(c.turn, 0, 3)
+    ? { u: c.u, v: c.v, turn: c.turn as Turn }
+    : null;
+}
+
+/** A coaster as a friend's page asks for it: a ready-made one by name, or a ring brought into range. */
+function coasterWish(c: Record<string, unknown>): CoasterWish | null {
+  const out: CoasterWish = {};
+  if (c.ready !== undefined) {
+    if (!isLook(c.ready)) return null;
+    out.ready = c.ready;
+  } else if (c.ring !== undefined) {
+    const ring = readRing(c.ring);
+    if (!ring) return null;
+    out.ring = ring;
+  }
+  if (c.look !== undefined) {
+    if (!isLook(c.look)) return null;
+    out.look = c.look;
+  }
+  if (c.called !== undefined) {
+    if (!isCalled(c.called)) return null;
+    out.called = [c.called[0], c.called[1]];
+  }
+  return out;
+}
 
 /**
  * A command from another player, checked: a clean copy to order and apply, or why not. Page-only

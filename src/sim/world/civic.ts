@@ -1,3 +1,5 @@
+import { parkUnder } from '../park/plan';
+import { PARK_THERE, parkHere } from '../systems/themePark';
 import { atomKeeps } from '../systems/atom';
 import { baseKeepsSuper } from '../systems/war';
 import { lifeForbids, scenarioForbids } from '../systems/scenario';
@@ -510,6 +512,7 @@ export function checkPlacement(
     const other = sim.state.civics.get(id)!;
     if (rectsOverlap(shrunk, civicRect(other))) return { ...res, reason: 'Overlaps another building' };
   }
+  if (sim.state.park && parkUnder(sim.state.park, shrunk)) return { ...res, reason: PARK_THERE };
   res.access = findAccess(sim, { x, z, angle, side, def: defId });
   // A piece of a zoo joins on to the gate, or to a piece that does, and stands as high as that: it needs no road.
   const zoo =
@@ -615,7 +618,7 @@ export function checkPlacement(
           return true;
       for (const id of sim.civHash.queryPoint(px, pz, 3))
         if (id !== ignoreCivic && pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < 2) return true;
-      return false;
+      return parkHere(sim, px, pz, 2);
     };
     res.pad = planPad(sim.terrain, sim.net, rect, res.y, keep, !!lifeForbids(sim));
   }

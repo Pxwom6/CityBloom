@@ -1,3 +1,4 @@
+import { parkVisitors } from './themePark';
 import { spinoff } from './research';
 import { CIVIC, SPECIALISATION } from '../../data/civic';
 import { POLICY_EFFECTS } from '../../data/policies';
@@ -118,8 +119,10 @@ export function specialisationsHour(sim: Sim): void {
     if (d.airport) air += d.airport.visitors * eff * appeal + base * d.airport.boost;
     if (d.seaport) sea += d.seaport.visitors * eff * appeal;
   }
-  // A festival's crowd, the shore's (City Life), whoever comes to see a crop circle and the zoo's: nothing without them.
-  const extra = festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim) + zooVisitors(sim);
+  // A festival's crowd, the shore's (City Life), whoever comes to see a crop circle, the zoo's and the theme park's from
+  // out of town: nothing without them.
+  const extra =
+    festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim) + zooVisitors(sim) + parkVisitors(sim);
   const visitors = base + air + sea + match * eff + extra * eff;
   const overnight = Math.min(visitors * SPECIALISATION.overnightShare, rooms * eff);
   // The rest come by road, or some by train where a station serves the regional line.

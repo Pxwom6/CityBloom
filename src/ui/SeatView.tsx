@@ -1,0 +1,289 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { typingIn } from '../client/keys';
+import type { ParkSeat } from '../seat/seat';
+import { useGameUpdates } from './hooks';
+
+/** Radians the head turns for each px a thumb or a mouse goes. */
+const NECK = { touch: 0.0062, mouse: 0.0042 };
+/** A press shorter than this keeps the hands up until the next one; a longer one, only as long as it lasts (ms). */
+const TAP = 300;
+
+const coarse = () => matchMedia('(pointer: coarse)').matches;
+
+const line = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  'stroke-width': 2.4,
+  'stroke-linecap': 'round',
+  'stroke-linejoin': 'round',
+  'aria-hidden': true,
+} as const;
+/** Somebody with both arms in the air, or with both hands on the bar. */
+const IconHands = ({ up }: { up: boolean }) => (
+  <svg {...line}>
+    <circle cx="12" cy="8" r="2.9" />
+    {up ? (
+      <path d="M12 12v6M12 13.2 6.4 9.4 5 3.6M12 13.2l5.6-3.8L19 3.6" />
+    ) : (
+      <path d="M12 12v6M12 13l-5 1.6 1.4 3.4M12 13l5 1.6-1.4 3.4M5 18.2h14" />
+    )}
+    <path d="M7 21.4h10" />
+  </svg>
+);
+const IconOut = () => (
+  <svg {...line}>
+    <path d="M10 4H5v16h5M9.5 12H20M16 7.5l4.5 4.5L16 16.5" />
+  </svg>
+);
+
+/** In the front seat of a coaster (src/seat): the view, a way out, and a button for both hands. */
+export function SeatView() {
+  const game = useGameUpdates(100);
+  const s = game.seat;
+  const [touch, setTouch] = useState(coarse);
+  if (!s) return null;
+  const { phase } = s;
+  return (
+    <div
+      class="seat-view"
+      data-testid="seat"
+      data-phase={phase}
+      data-hand={game.settings.leftHanded ? 'left' : 'right'}
+      data-touch={touch ? '' : undefined}
+    >
+      <Neck seat={s} touched={setTouch} />
+      <Keys seat={s} />
+      {performance.now() - s.flash < 700 && (
+        <div class={`seat-flash ${game.renderer.calm.soft ? 'soft' : ''}`} key={s.flash} />
+      )}
+      {phase !== 'out' && phase !== 'home' && (
+        <button class="seat-btn seat-out" data-testid="seat-out" onClick={() => s.leave()}>
+          <IconOut />
+          <span>Get off</span>
+          {!touch && <kbd>Esc</kbd>}
+        </button>
+      )}
+      {phase === 'on' && <Speed seat={s} />}
+      {phase === 'sit' && <p class="seat-name">{s.name}</p>}
+      {s.riding && <HandsUp seat={s} touch={touch} />}
+      {s.riding && s.rounds < 2 && s.t < 6 && (
+        <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
+      )}
+      {phase === 'home' && <Home seat={s} touch={touch} />}
+    </div>
+  );
+}
+
+/** How fast it goes, a few times a second: it is the train's, not the interface's, to redraw. */
+function Speed({ seat: s }: { seat: ParkSeat }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (ref.current) ref.current.textContent = `${s.kmh}`;
+    }, 120);
+    return () => clearInterval(id);
+  }, [s]);
+  return (
+    <p class="seat-speed" data-testid="seat-speed">
+      <b ref={ref}>{s.kmh}</b> km/h
+    </p>
+  );
+}
+
+/** The whole view turns their head. */
+function Neck({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let on: { id: number; x: number; y: number } | null = null;
+    const down = (e: PointerEvent) => {
+      touched(e.pointerType !== 'mouse');
+      if (on) return;
+      on = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      hold(el, e.pointerId);
+      s.holdLook(true);
+    };
+    const move = (e: PointerEvent) => {
+      if (on?.id !== e.pointerId) return;
+      const k = e.pointerType === 'mouse' ? NECK.mouse : NECK.touch;
+      // (As down in the street: to the right is to the right.)
+      s.look((e.clientX - on.x) * k, -(e.clientY - on.y) * k * 0.8);
+      [on.x, on.y] = [e.clientX, e.clientY];
+    };
+    const up = (e: PointerEvent) => {
+      if (on?.id !== e.pointerId) return;
+      on = null;
+      s.holdLook(false);
+    };
+    const still = (e: Event) => e.preventDefault();
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', still, { passive: false });
+    el.addEventListener('contextmenu', still);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', still);
+      el.removeEventListener('contextmenu', still);
+      s.holdLook(false);
+    };
+  }, [s]);
+  return <div class="seat-neck" ref={ref} data-testid="seat-neck" />;
+}
+
+function hold(el: HTMLElement, id: number): void {
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // (A pointer the browser no longer knows: the press counts all the same.)
+  }
+}
+
+/** A press or a hold that puts both hands up: whichever of the two feels right is right. */
+function useHands(s: ParkSeat) {
+  const since = useRef(-Infinity);
+  return {
+    down: () => {
+      since.current = s.handsUp ? -Infinity : performance.now();
+      s.setHands(!s.handsUp);
+    },
+    up: () => {
+      if (s.handsUp && performance.now() - since.current > TAP) s.setHands(false);
+    },
+  };
+}
+
+function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
+  const hands = useHands(s);
+  const last = useRef(-Infinity);
+  return (
+    <button
+      type="button"
+      class={`seat-btn seat-hands ${s.handsUp ? 'up' : ''}`}
+      data-testid="seat-hands"
+      aria-pressed={s.handsUp}
+      onPointerDown={(e) => {
+        last.current = performance.now();
+        hold(e.currentTarget, e.pointerId);
+        hands.down();
+      }}
+      onPointerUp={() => {
+        // (Its click comes after it, however long it was held.)
+        last.current = performance.now();
+        hands.up();
+      }}
+      onPointerCancel={hands.up}
+      // (Enter on it, or a reader's own press: no finger went down first.)
+      onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
+    >
+      <IconHands up={s.handsUp} />
+      <span>{s.handsUp ? 'Hold on' : 'Hands up!'}</span>
+      {!touch && <kbd>Space</kbd>}
+    </button>
+  );
+}
+
+const TURN: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  KeyA: [-1, 0],
+  ArrowRight: [1, 0],
+  KeyD: [1, 0],
+  ArrowUp: [0, 1],
+  KeyW: [0, 1],
+  ArrowDown: [0, -1],
+  KeyS: [0, -1],
+};
+
+function Keys({ seat: s }: { seat: ParkSeat }) {
+  const hands = useHands(s);
+  useLayoutEffect(() => {
+    const on = new Set<string>();
+    let frame = 0;
+    let was = 0;
+    const turn = (now: number) => {
+      const dt = Math.min(0.05, (now - was) / 1000);
+      was = now;
+      for (const k of on) s.look(TURN[k]![0] * dt * 2.2, TURN[k]![1] * dt * 1.4);
+      frame = on.size ? requestAnimationFrame(turn) : 0;
+    };
+    const down = (e: KeyboardEvent) => {
+      if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || s.game.screen) return;
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        s.leave();
+      } else if (e.code === 'Space' && s.riding) {
+        e.preventDefault();
+        if (!e.repeat) hands.down();
+      } else if (TURN[e.code]) {
+        e.preventDefault();
+        on.add(e.code);
+        s.holdLook(true);
+        if (!frame) {
+          was = performance.now();
+          frame = requestAnimationFrame(turn);
+        }
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') hands.up();
+      if (on.delete(e.code) && !on.size) s.holdLook(false);
+    };
+    const away = () => {
+      on.clear();
+      s.holdLook(false);
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', away);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', away);
+    };
+  }, [s]);
+  return null;
+}
+
+/** Back in the station: the photo from the way down, once more, or out. */
+function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
+  const { photo } = s;
+  const top = Math.round(s.ride.top * 3.6);
+  const long = Math.round(s.brave);
+  const words =
+    long >= s.ride.seconds * 0.8
+      ? 'Hands up all the way round. A legend!'
+      : long >= 2
+        ? `Hands up for ${long} seconds. Brave!`
+        : 'Next time with your hands up?';
+  return (
+    <div class="seat-home" data-testid="seat-home" role="dialog" aria-label={s.name}>
+      {photo && <img src={photo.url} alt="You, on the way down" data-testid="seat-photo" />}
+      <div class="seat-words">
+        <h2>{s.name}</h2>
+        <p>
+          <b>{top} km/h</b> at its fastest. {words}
+        </p>
+        <button class="seat-btn seat-again" data-testid="seat-again" onClick={() => s.again()}>
+          Again!
+        </button>
+        {photo && (
+          <button class="seat-btn" data-testid="seat-keep" onClick={() => void s.keep()}>
+            Keep the photo
+          </button>
+        )}
+        <button class="seat-btn" data-testid="seat-off" onClick={() => s.leave()}>
+          <IconOut />
+          <span>Get off</span>
+          {!touch && <kbd>Esc</kbd>}
+        </button>
+      </div>
+    </div>
+  );
+}

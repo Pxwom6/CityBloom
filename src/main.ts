@@ -44,6 +44,7 @@ import { PANELS, SCREENS, WAR } from './ui/parts';
 import { DRESSING, dressedUp } from './render/dress';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
 import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
+import { PARK_PART, ParkShow } from './render/parkShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
@@ -491,6 +492,7 @@ async function boot(): Promise<void> {
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
     ...(!atMenu && dressedUp(world) ? [DRESSING] : []),
     ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
+    ...(!atMenu && ParkShow.on(world) ? [PARK_PART] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();

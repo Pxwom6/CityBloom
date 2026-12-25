@@ -31,6 +31,7 @@ import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
+import { SEAT } from '../client/seatPart';
 import { STREET } from '../client/streetPart';
 import { MATES } from '../client/streetMates';
 
@@ -120,6 +121,7 @@ function useWhether(game: Game, is: (g: Game) => boolean): boolean {
 export function TownApp({ game }: { game: Game }) {
   const photo = useWhether(game, (g) => !!g.photo);
   const street = useWhether(game, (g) => !!g.street);
+  const seat = useWhether(game, (g) => !!g.seat);
   // The map editor (M24) has its own bars; on a phone it says plainly it needs a bigger screen (M49).
   if (game.mode === 'editor')
     return (
@@ -128,6 +130,17 @@ export function TownApp({ game }: { game: Game }) {
           {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
           <StoppedCard />
           <ToastLayer />
+        </Apart>
+      </GameContext.Provider>
+    );
+  // On a coaster there is only the ride (src/seat), wherever they got on.
+  if (seat && SEAT.here)
+    return (
+      <GameContext.Provider value={game}>
+        <Apart>
+          <SEAT.here.SeatView />
+          <Shell />
+          <StoppedCard />
         </Apart>
       </GameContext.Provider>
     );

@@ -102,6 +102,10 @@ is **13**. More of it will come: `git merge` it again, and settle what clashes l
 - **On show at the press**: another animal, a star's name and the lights along the roofs too (`FORESEEN` in `src/sim/ahead.ts`).
 - **When things open**: anything that shows a padlock asks `isOpen` and `opensAt` (`src/client/opensAt.ts`), the zoo's cards as
   well now, so that in a quick match they open when the city says so.
+- **The theme park, under the swarm's rules** (`src/sim/park/parkUndo.ts`): an undo or a redo never puts the park on a street or
+  a school built since, a ride on a ride, or the field out from under one; what was done in one park isn't undone in another;
+  and a road or a school doesn't come back into it. A guest who may not clear others' work can't take their own gate away while
+  a friend's ride stands behind it (`within` in `Stakes`): the whole park goes with the gate.
 - **Roads go round civic buildings** now, never through them: a browser test that wants a street in the test town keeps to
   the west of the landfill.
 

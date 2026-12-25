@@ -4,6 +4,7 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
+import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
@@ -34,6 +35,7 @@ import type { TransitMode } from '../sim/systems/transit';
 
 const MilitarySection = piece(WAR, (w) => w.MilitarySection);
 const LookChooser = piece(PANELS, (p) => p.LookChooser);
+const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
 const ZooSection = piece(PANELS, (p) => p.ZooSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
@@ -184,6 +186,7 @@ export function Inspector() {
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
   if (game.selected?.kind === 'beach') return <BeachInspector />;
+  if (game.selected?.kind === 'park') return <ParkCard id={game.selected.id} />;
   return game.selected && <BuildingInspector id={game.selected.id} />;
 }
 

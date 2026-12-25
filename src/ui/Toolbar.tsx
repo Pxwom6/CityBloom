@@ -21,6 +21,7 @@ import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
+import { ParkButton, ParkOptions, parkMay } from './ParkButton';
 import { ZooButton, ZooOptions, zooHere } from './ZooButton';
 import { UNIT } from '../data/war';
 import { TRAM } from '../data/balance';
@@ -555,6 +556,7 @@ export function Toolbar() {
       {active === 'district' && <DistrictOptions />}
       {row === 'terrain' && <TerrainOptions />}
       {row === 'beach' && <BeachOptions />}
+      {row === 'park' && <ParkOptions />}
       {row === 'zone' && (
         <div class="subbar panel" data-testid="zone-options">
           {ZONES.map(({ z, name, Icon, key, cls, effect }) => (
@@ -651,6 +653,7 @@ export function Toolbar() {
           )}
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
+          {row === 'place' && tools.place.category === 'parks' && parkMay(game) && <ParkButton />}
           {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
@@ -860,7 +863,7 @@ function PhoneBar() {
     game.openPopup(null);
     tools.toggle(id);
   };
-  const building = active === 'place' || active === 'stop' || active === 'beach';
+  const building = active === 'place' || active === 'stop' || active === 'beach' || active === 'park';
   const more = active === 'district' || active === 'terrain' || active === 'disaster';
   return (
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
@@ -977,6 +980,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
             <span class="phone-label">{name}</span>
           </ToolButton>
         ))}
+        {parkMay(game) && <ParkButton sheet={props.close} />}
         {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );

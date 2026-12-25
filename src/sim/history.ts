@@ -2,6 +2,8 @@ import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import type { SimState } from './state';
 import { roadHalfWidth, type RoadTypeId } from '../data/roads';
 import { GRID_RES } from '../data/world';
+import { FINE_SIZE, gateOf, LAND_SIZE } from './park/plan';
+import { emptyPark } from './systems/themePark';
 
 /**
  * Undo and redo (M14). Rather than hand-written reversal code per command, every undoable command
@@ -36,6 +38,8 @@ export type Container =
   /** War (M34): units and training (a base's are stood down with it, and come back with an undo). */
   | 'units'
   | 'orders'
+  /** The theme park's gate, rides and coasters. */
+  | 'rides'
   /** Who built what in a shared city (M31): forgotten with an undo, known again with a redo. */
   | 'builtBy';
 
@@ -53,6 +57,7 @@ export const CONTAINERS: readonly Container[] = [
   'districts',
   'units',
   'orders',
+  'rides',
   'builtBy',
 ];
 
@@ -92,6 +97,8 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
   // So is training's: called off (or done) after an undo brought it back, a redo and an undo would bring it
   // back again, to be called off again for its money.
   orders: ['kind', 'base'],
+  // What a ride is and where; the gate's price, name and whether it is open are the mayor's to change.
+  rides: ['kind', 'u', 'v', 'turn', 'ring', 'rev', 'at'],
   builtBy: false,
 };
 
@@ -104,6 +111,8 @@ const ARRAYS = {
   trees: false,
   districtCells: false,
   beach: false,
+  parkLand: true,
+  parkPaths: false,
   mapOre: false,
   mapOil: false,
 } as const;
@@ -116,11 +125,16 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
   }
   // A city without a beach (City Life) has no such key: it reads as one with no cell painted.
   if (k === 'beach') return s.beach ?? NO_BEACH;
+  // (Nor has a city without a theme park.)
+  if (k === 'parkLand') return s.park?.land ?? NO_LAND;
+  if (k === 'parkPaths') return s.park?.paths ?? NO_PATHS;
   return s[k];
 }
 
 /** Never written to: an edit that puts beach back makes the city an array of its own first. */
 const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
+const NO_LAND: Uint8Array = new Uint8Array(LAND_SIZE);
+const NO_PATHS: Uint8Array = new Uint8Array(FINE_SIZE);
 
 /** Other values a command can change (restored where untouched). */
 const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'dress', 'mapSet'] as const;
@@ -140,6 +154,8 @@ function containerOf(s: SimState, c: Container): Map<number, unknown> {
       return (s.war?.units ?? NONE) as Map<number, unknown>;
     case 'orders':
       return (s.war?.orders ?? NONE) as Map<number, unknown>;
+    case 'rides':
+      return (s.park?.things ?? NONE) as Map<number, unknown>;
     default:
       return s[c] as Map<number, unknown>;
   }
@@ -194,6 +210,14 @@ export const MAP_SET_SCOPE: Scope = { containers: [], arrays: [] };
 export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
 /** The beach (City Life): its painted cells, and the trees that stood on them. */
 export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
+
+/** The theme park: what stands in it, its field and paths, the ground made level, and whoever had to make way. */
+export const PARK_SCOPE: Scope = {
+  containers: CONTAINERS,
+  arrays: ['terrainDelta', 'trees', 'parkLand', 'parkPaths'],
+};
+/** Its paths alone. */
+export const PATH_SCOPE: Scope = { containers: [], arrays: ['parkPaths', 'trees'] };
 
 /**
  * A captured entity: its JSON, or for one holding typed arrays (lots), the JSON of its other fields
@@ -447,6 +471,8 @@ const REASONS: Partial<Record<string, string>> = {
   segments: 'the roads there have changed since',
   stops: 'the bus stops there have changed since',
   terrainDelta: 'the ground there has been reshaped since',
+  rides: 'the park has changed there since',
+  parkLand: 'the park has changed there since',
   units: 'a unit there has been lost or moved since',
   orders: 'the training there has ended since',
   districts: 'that district has changed since',
@@ -593,6 +619,19 @@ export function applyEdit(
       if (to(ch) === null) districts.delete(ch.id!);
       else districts.add(ch.id!);
 
+  // (A gate undone takes the whole park with it: not while something of somebody else's stands in it.)
+  const gate = gateOf(s.park);
+  if (
+    gate &&
+    order.some((ch) => ch.c === 'rides' && ch.id === gate.id && ch.f === undefined && to(ch) === null)
+  ) {
+    const going = new Set(order.filter((ch) => ch.c === 'rides' && to(ch) === null).map((ch) => ch.id));
+    if ([...s.park!.things.keys()].some((id) => !going.has(id))) return { ok: false, reason: REASONS.rides! };
+  }
+  // (And one brought back starts from an empty field.)
+  if (!s.park && order.some((ch) => ch.c === 'rides' && ch.f === undefined && to(ch) !== null))
+    s.park = emptyPark();
+
   // 2. Apply.
   const touched: Touched = { ids: {}, arrays: {}, values: new Set() };
   const touch = (c: Container, id: number) => (touched.ids[c] ??= new Set()).add(id);
@@ -667,6 +706,9 @@ export function applyEdit(
 
   // The last of a beach undone: the city has none, and no key for one, as before it was painted.
   if (s.beach && !s.beach.some((v) => v)) delete s.beach;
+
+  // The gate undone: the city has no park, and no key for one.
+  if (s.park && !gateOf(s.park)) delete s.park;
 
   // 3. The order entries were in: the recorded order for those still there, then any others.
   for (const o of edit.orders) {

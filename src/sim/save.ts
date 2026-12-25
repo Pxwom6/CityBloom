@@ -1,3 +1,4 @@
+import { repairPark } from './systems/themePark';
 import type { RunEntry } from './runReplay';
 import { emptyChronicle } from './systems/chronicle';
 import { emptyTotals } from './systems/totals';
@@ -433,6 +434,12 @@ function repairState(state: SimState): void {
     )
       delete u.away;
   repairSilly(state);
+  // The theme park: brought into range, or dropped if it is none.
+  if (state.park !== undefined) {
+    const park = repairPark(state.park);
+    if (park) state.park = park;
+    else delete state.park;
+  }
   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
   repairPaints(state);
 }

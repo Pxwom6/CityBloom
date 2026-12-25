@@ -4,6 +4,7 @@ import { DMath } from '../dmath';
 import { pointRectDistance, rectsOverlap } from '../geom';
 import { outcome, type Edit } from '../history';
 import type { Sim } from '../sim';
+import { parkCovers, parkTaken } from '../park/parkUndo';
 import { civicDef, civicRect, lowerName, type Civic } from './civic';
 import { keyBlock, keyIdx, Network, type RoadSegment } from './network';
 import type { Box } from './spatial';
@@ -45,6 +46,8 @@ export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string 
     if (!now || civicDef(now).zoo?.part !== 'gate' || (c && c.x === now.x && c.z === now.z)) continue;
     if (others.some((o) => civicDef(o).zoo && fresh(o.id))) return 'there is more of the zoo behind it now';
   }
+  const park = parkTaken(sim, edit, dir);
+  if (park) return park;
   if (!roads.length && !comers.length) return null;
 
   for (const c of comers)
@@ -83,6 +86,13 @@ export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string 
     if (!corner(g.a) || !corner(g.b)) return BUILT;
     add(g);
   }
+
+  const fence = parkCovers(
+    sim,
+    roads.map((g) => ({ curve: near.curve(g.id), half: near.halfWidth(g.id) })),
+    comers,
+  );
+  if (fence) return fence;
 
   /** Does a road's surface run over a building's site? */
   const covers = (seg: number, c: { x: number; z: number; angle: number; def: string }) => {

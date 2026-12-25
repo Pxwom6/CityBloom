@@ -82,6 +82,27 @@ test('two thumbs: every button answers the second one, and nothing stays pressed
   expect(await pedals(page)).toEqual({ go: false, brake: false });
   await send('touchEnd', [go]);
 
+  // The one left in the lane is gone soon after they sit in another right behind it: nothing else would ever move it.
+  const [lane, on] = await page.evaluate(() => {
+    const { spot } = window.__game!.street;
+    const [a, b] = [spot(4, 30, 'lane'), spot(4, 39, 'lane')];
+    const heading = Math.atan2(b.z - a.z, b.x - a.x);
+    return [
+      { x: a.x, z: a.z, heading },
+      { x: b.x, z: b.z, heading },
+    ] as const;
+  });
+  await page.evaluate((at) => window.__game!.street.drive('fire', at), on);
+  const sits = () =>
+    page.waitForFunction(() => !(window.__game!.street.game().street as unknown as { hop: unknown }).hop);
+  await sits();
+  await page.getByTestId('street-act').tap();
+  await expect.poll(async () => (await now(page))!.doing).not.toBe('drive');
+  const leftOnes = () => page.evaluate(() => window.__game!.street.game().street!.left.map((c) => c.model));
+  expect(await leftOnes()).toContain('fire');
+  await page.evaluate((at) => window.__game!.street.drive('taxi', at), lane);
+  await expect.poll(leftOnes).not.toContain('fire');
+
   // A job's card at its end: Done and Again are in the short window whole.
   await page.evaluate(() => window.__game!.street.takeJob('taxi'));
   await expect(page.getByTestId('jobs-stop')).toBeVisible();

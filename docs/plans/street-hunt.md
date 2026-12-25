@@ -18,15 +18,15 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | A lamp post between the camera and a standing car hid it | `shoulder.ts` | medium |
 | In Safari's short window a job card's Done and Again were cut off, and the fourth job in the list | `street-jobs.css` | medium |
 | A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
+| Your own last vehicle, left in the lane, stood in front of the next one for ever while you were near it: job after job ended there (v34-coast, four in a row) | `street.ts` | medium |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
 Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
-`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, a job's card and list in the short window).
+`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window).
 
 ## Seen, not mended
 
 - A friend's name tag can lie under Hop out at the right edge (it keeps clear of the upper half only). Small.
-- Your own car left in the lane holds up the next job's vehicle while you are near it, and the job's clock waits. Small.
 - In Ashton's jams a fire engine crawls behind the queue for minutes (its clock waits). Cars giving way to the siren
   would be a feature of its own.
 - Walking straight into a low planter stops with the feet in it. Looks only.

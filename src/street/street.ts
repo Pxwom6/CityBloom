@@ -55,8 +55,11 @@ const HOP_REACH = 11;
 const HOP = 0.42;
 /** Cars left standing at once: the oldest is driven home. */
 const KEPT = 2;
-/** One left in the road goes once they are so far from it (m) for so long (s): nobody waits behind it for ever. */
-const ALONE = { far: 9, after: 7 };
+/**
+ * One left in the road goes once they are so far from it (m) for so long (s): nobody waits behind it for ever. Sooner
+ * once they sit in another: they are who would wait behind it.
+ */
+const ALONE = { far: 9, after: 7, next: 2 };
 const DOWN = { glide: 1.7, up: 1.1 };
 /** How far off things still throw shadows (m). */
 const SHADE = { phone: 45, else: 170 };
@@ -883,8 +886,11 @@ export class Street implements StreetHost {
     // One left far behind has been driven home; sooner where it stands in everybody's way.
     for (const c of [...this.left]) {
       const away = c.away(near.x, near.z);
-      c.alone = away > ALONE.far && this.inLane(c) ? c.alone + dt : 0;
-      if (away > 140 || c.alone > ALONE.after) this.giveUp(c);
+      const next = !!car && !this.hop;
+      c.alone = (next || away > ALONE.far) && this.inLane(c) ? c.alone + dt : 0;
+      if (away <= 140 && c.alone <= (next ? ALONE.next : ALONE.after)) continue;
+      if (away < 60) this.puffs.throw(c.body.x, c.body.y, c.body.z, c.body.heading, 1.5, 'stone', 5);
+      this.giveUp(c);
     }
   }
 

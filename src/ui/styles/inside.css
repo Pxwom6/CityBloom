@@ -356,20 +356,24 @@
 .ins .ins-on {
   background: #ffd257;
 }
-/* (A friend is dancing.) */
+/* (A friend is dancing: the button stays where it is, the note on it hops.) */
 .ins .ins-asked {
-  animation: ins-asked 1s ease-in-out infinite;
+  background: #ffeeb5;
+}
+.ins-asked svg {
+  animation: ins-asked 0.5s ease-in-out infinite alternate;
 }
 @keyframes ins-asked {
-  50% {
-    transform: scale(1.12);
-    background: #ffd257;
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: translateY(-0.2rem) rotate(14deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ins .ins-asked {
+  .ins-asked svg {
     animation: none;
-    background: #ffeeb5;
   }
 }
 .ins-small svg {

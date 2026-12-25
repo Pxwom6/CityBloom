@@ -92,11 +92,6 @@ const shot = async (p, name) => {
   await p.screenshot({ path: `${out}/${name}.png` });
   console.log(`${name}.png`);
 };
-const key = async (p, code, ms) => {
-  await p.keyboard.down(code);
-  await p.waitForTimeout(ms);
-  await p.keyboard.up(code);
-};
 const hour = (p, h) =>
   p.evaluate(async (h) => {
     const g = window.__game;
@@ -189,10 +184,9 @@ try {
       await spread(pages);
       for (const [k, p] of pages.entries()) await told(p, PEOPLE[k][0]);
       if (only.includes('room')) {
-        await pages[1].evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' })));
-        await ada.waitForTimeout(450);
+        await pages[1].getByTestId('inside-wave').click();
+        await ada.waitForTimeout(350);
         await Promise.all(pages.map((p, k) => shot(p, `${tag}-room-${PEOPLE[k][0]}`)));
-        await pages[1].evaluate(() => window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV' })));
       }
       if (only.includes('sit')) {
         for (const p of pages) {
@@ -229,7 +223,6 @@ try {
       await ada.waitForTimeout(900);
     }
   }
-  void key;
 } finally {
   await browser.close();
 }

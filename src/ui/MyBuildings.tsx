@@ -700,13 +700,13 @@ export function LookChooser(props: { civicId: number; def: string }) {
           <option value="">The game's own</option>
           {options.map((m) => (
             <option key={m.hash} value={m.hash} disabled={off}>
-              {m.mine ? m.name : `${m.name} (a friend's)`}
+              {m.mine ? m.name : `${m.name} (${m.stood ? 'an earlier one' : 'a friend’s'})`}
             </option>
           ))}
           {c.look && !wearing && <option value={c.look}>A friend's model (not here yet)</option>}
         </select>
       </label>
-      {hidden && wearing && !wearing.mine && (
+      {hidden && wearing && !wearing.mine && !wearing.stood && (
         <p class="muted">Friends' buildings are hidden in My buildings: it shows as the game's own.</p>
       )}
     </div>

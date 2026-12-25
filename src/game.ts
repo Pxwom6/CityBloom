@@ -615,6 +615,7 @@ export class Game {
       (funding) => renderer.civics.paid(funding),
     );
     this.buildings.inUse = () => this.looksInCity();
+    this.watchLooks();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
@@ -2978,11 +2979,20 @@ export class Game {
    */
   customModel(hash: string, def?: string): BakedModel | null {
     const m = this.buildings.get(hash);
-    if (!m || (!m.mine && !this.settings.showFriendsBuildings)) return null;
+    if (!m || (!m.mine && !m.stood && !this.settings.showFriendsBuildings)) return null;
     // The host turned custom buildings off in this room: everyone sees the game's own.
     if (this.net?.session.room?.rules.customBuildings === false) return null;
     if (def && !fitsTarget(m, targetOfDef(def))) return null;
     return m.baked;
+  }
+
+  /** The player's own that stand in a city stay on the device, whatever becomes of them (`StoredModel.stood`). */
+  private watchLooks(): void {
+    void this.buildings.standing(this.looksInCity());
+    this.world.onCivics((changed) => {
+      const looks = changed.flatMap((id) => this.world.civics.get(id)?.look ?? []);
+      if (looks.length) void this.buildings.standing(looks);
+    });
   }
 
   /** The hashes of the models the city's buildings wear (M46). */

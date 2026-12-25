@@ -29,8 +29,13 @@ export interface StoredModel {
    * kit may make another's a little differently, so a newer version makes it again).
    */
   kit?: string;
-  /** Imported by this player (shown in My Buildings); otherwise a friend's. */
+  /** On this player's shelf (My Buildings); otherwise a friend's, or one that was on it (`stood`). */
   mine: boolean;
+  /**
+   * One of the player's own that has stood in a city. Changed or deleted since, it is off the shelf, but it stays on
+   * the device as a friend's does, for undo or a shared city may bring it back; and it isn't taken for a friend's.
+   */
+  stood?: true;
   added: number;
 }
 
@@ -214,6 +219,7 @@ export class MyBuildings {
       baked: r.baked,
       kit: BUILD_ID,
       mine: mine || !!had?.mine,
+      ...(had?.stood ? { stood: true } : {}),
       added: Date.now(),
     };
     await this.put(model);
@@ -271,6 +277,7 @@ export class MyBuildings {
       bytes: bytes.slice(),
       baked: result.baked,
       mine: mine || !!had?.mine,
+      ...(had?.stood ? { stood: true } : {}),
       added: Date.now(),
     };
     await this.put(model);
@@ -289,7 +296,16 @@ export class MyBuildings {
       if (keep.has(m.hash)) continue;
       count--;
       bytes -= m.bytes.length;
-      await this.remove(m.hash);
+      await this.drop(m.hash);
+    }
+  }
+
+  /** These stand in the open city: the player's own among them are marked as having stood in one. */
+  async standing(hashes: readonly string[]): Promise<void> {
+    await this.ready;
+    for (const h of hashes) {
+      const m = this.models.get(h);
+      if (m?.mine && !m.stood) await this.put({ ...m, stood: true });
     }
   }
 
@@ -300,15 +316,19 @@ export class MyBuildings {
 
   /**
    * Take a model off the player's list. `keep`: the open city's buildings wear it, so it stays on this
-   * device as a friend's would (off the list, still drawn, still saved with the city).
+   * device as a friend's would (off the list, still drawn, still saved with the city); so does one that has
+   * stood in a city, among the friends' models that go when there are too many.
    */
   async remove(hash: string, keep = false): Promise<void> {
     const m = this.models.get(hash);
     if (!m) return;
-    if (keep) {
-      await this.put({ ...m, mine: false });
-      return;
-    }
+    if (!keep && !m.stood) return this.drop(hash);
+    await this.put({ ...m, mine: false, ...(m.mine ? { stood: true } : {}), added: Date.now() });
+    await this.trimFriends();
+  }
+
+  /** Off the device. */
+  private async drop(hash: string): Promise<void> {
     this.models.delete(hash);
     await this.kept
       .use((db) => inStore(db, 'models', 'readwrite', (s) => s.delete(hash)))

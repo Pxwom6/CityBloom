@@ -583,6 +583,23 @@ describe('a flash flood', () => {
     expect(b.state.rng).toEqual(a.state.rng);
   });
 
+  it('is called off when the player turns disasters, or the weather, off', () => {
+    for (const off of [
+      { type: 'setDisasters', on: false },
+      { type: 'setWeather', intensity: 0 },
+    ] as const) {
+      const sim = copy();
+      const f = warned(sim);
+      expect(sim.stats().weather.flash).toBeTruthy();
+      expect(sim.preview(off).ok).toBe(true);
+      expect(sim.state.weather.flash).toBe(f);
+      expect(sim.dispatch(off).ok).toBe(true);
+      expect(sim.stats().weather.flash).toBeUndefined();
+      sim.advance(f.at - sim.state.tick + TICKS_PER_HOUR);
+      expect(sim.state.disasters.filter((d) => d.kind === 'flood')).toEqual([]);
+    }
+  });
+
   it('never comes with disasters off, to a hamlet, or in another climate', () => {
     const off = copy();
     off.dispatch({ type: 'setDisasters', on: false });

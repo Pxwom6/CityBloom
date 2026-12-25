@@ -86,6 +86,10 @@ export function streetTests(game: Game) {
     drive(kind: GarageKind, at?: { x: number; z: number; heading: number }): boolean {
       return garage()?.bring(kind, at) ?? false;
     },
+    /** Follow what they drive from elsewhere, to try a view: how far behind, how high and how far to the side (m). */
+    follow(car: { back: number; up: number; side?: number }): void {
+      if (game.street) game.street.view.car = car;
+    },
     /** `n` of the garage's stand along the lanes round the player, `level` near or far (0: none), for a measurement. */
     crowd(
       n: number,

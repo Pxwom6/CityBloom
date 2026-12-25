@@ -104,8 +104,8 @@ export interface Vehicle {
   feel: Partial<Drive>;
   /** How it moves on its springs next to a car: more is softer. Less than nothing: it leans into its turns. */
   sway: number;
-  /** How far behind and above it the player's view stands (m), and how far up it looks past it. */
-  view: { back: number; up: number };
+  /** How far behind it the player's view stands, how high the point it looks past is, and how far to its side (m). */
+  view: { back: number; up: number; side?: number };
   /** How far forward a driver's legs go (radians), if not straight out. */
   legs?: number;
 }
@@ -334,7 +334,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       scrub: 4,
     },
   },
-  // (Followed from above the wire, which would be right across the view.)
+  // (Seen from inside, over the driver's shoulder: from behind there would be roof, and the wire across the view.)
   tram: {
     ...{
       name: 'Tram',
@@ -342,7 +342,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       voice: voice('hornTram', 1, 'engineTram'),
       colour: '#efe6cf',
       sway: 1,
-      view: { back: 8.4, up: 6.5 },
+      view: { back: 0.4, up: 2.85 },
     },
     feel: {},
   },
@@ -353,7 +353,7 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
       voice: voice('hornTram', 1, 'engineTram'),
       colour: '#efe6cf',
       sway: 1,
-      view: { back: 8.4, up: 6.5 },
+      view: { back: 0.4, up: 2.85 },
     },
     feel: {},
   },

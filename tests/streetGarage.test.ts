@@ -1,5 +1,6 @@
 import {
   Color,
+  DoubleSide,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -28,8 +29,10 @@ import {
   wholeOf,
 } from '../src/street/garage';
 import { fleetMaterial, lampLit, noGlow, windowMaterial } from '../src/street/garageLook';
+import { MIRRORS, mirrorsOf } from '../src/street/mirrors';
 import { Figure } from '../src/street/people';
-import { manyPainted } from '../src/street/toys';
+import { FOLLOW } from '../src/street/shoulder';
+import { carParts, manyPainted, type CarModel } from '../src/street/toys';
 
 const shapeOf = (g: BufferGeometry) => ({
   at: g.getAttribute('position').array as Float32Array,
@@ -167,7 +170,9 @@ describe('the garage', () => {
         expect(voiceOf(kind).horn).toMatch(/^horn/);
         // (The camera looks down a little, so it stands higher than the point it looks past.)
         expect(v.view.up + v.view.back * 0.17).toBeGreaterThan(Math.min(size.tall, 3.2) * 0.8);
-        expect(v.view.back).toBeGreaterThan(size.half);
+        // (A tram is seen from inside, behind whoever drives it.)
+        if (v.on === 'rails') expect(v.view.back).toBeLessThan(1);
+        else expect(v.view.back).toBeGreaterThan(size.half);
       });
     });
 
@@ -266,6 +271,76 @@ describe('the garage', () => {
       );
       expect(Math.max(...highs), kind).toBeLessThan(y + 0.03);
       expect(Math.min(...highs), kind).toBeGreaterThan(y - 0.25);
+    }
+  });
+});
+
+describe('who is at the wheel', () => {
+  const blocked = (body: Mesh, from: Vector3, to: Vector3) => {
+    const way = to.clone().sub(from);
+    const far = way.length();
+    return new Raycaster(from, way.normalize(), 0, far - 0.05).intersectObject(body).length > 0;
+  };
+  const share = (n: boolean[]) => n.filter((b) => !b).length / n.length;
+
+  it('can be seen through the windows from either side, in every one of them', () => {
+    for (const kind of GARAGE_KINDS.filter((k) => k !== 'tramMiddle')) {
+      const body = new Mesh(partsFor(kind).body, new MeshBasicMaterial({ side: DoubleSide }));
+      const [x, y, z] = recipeOf(kind).seat;
+      for (const side of [1, -1]) {
+        const seen = [-6, -3, 0, 3, 6].map((ahead) => {
+          const from = new Vector3(x + ahead, 2, z + side * 8);
+          return share(
+            [1.4, 1.5, 1.6, 1.7].flatMap((h) =>
+              [-0.12, 0, 0.12].map((d) => blocked(body, from, new Vector3(x + d, y + h, z))),
+            ),
+          );
+        });
+        const name = `${kind} from the ${side > 0 ? 'right' : 'left'}: ${seen.map((n) => n.toFixed(2)).join(' ')}`;
+        expect(Math.max(...seen), name).toBeGreaterThan(0.9);
+        expect(seen.reduce((a, b) => a + b) / seen.length, name).toBeGreaterThan(0.45);
+      }
+    }
+  });
+
+  it('or in the mirrors, from behind, where the player looks from', () => {
+    for (const [kind, at] of Object.entries(MIRRORS) as [
+      CarModel,
+      readonly [number, number, number, number],
+    ][]) {
+      const [x, y, out, r] = at;
+      const p = carParts(kind);
+      const car = new OwnCar(kind, '#4488cc');
+      const { back, up } = car.view ?? FOLLOW.car;
+      car.dispose();
+      const pitch = FOLLOW.car.pitch;
+      const eye = new Vector3(-back * Math.cos(pitch), up - back * Math.sin(pitch), 0);
+      const body = new Mesh(p.body, new MeshBasicMaterial({ side: DoubleSide }));
+      for (const s of [1, -1]) {
+        const face = [-0.4, -0.1, 0.2, 0.5].flatMap((h) =>
+          [-0.3, 0, 0.3].map((d) => blocked(body, eye, new Vector3(x - r * 0.3, y + h * r, s * out + d * r))),
+        );
+        expect(share(face), kind).toBeGreaterThan(0.7);
+      }
+      const g = mirrorsOf(kind, '#d8433b')!;
+      expect(g.attributes.position!.count / 3).toBeLessThan(900);
+      g.computeBoundingBox();
+      // (No further out than a lamp post stands from the kerb.)
+      expect(g.boundingBox!.max.z - p.wide, kind).toBeLessThan(1.05);
+      g.dispose();
+    }
+    // Whatever has no mirrors has no roof between them and the view either, but for the tram: seen from inside.
+    const open = GARAGE_KINDS.filter((k) => !MIRRORS[k] && k !== 'tramMiddle');
+    expect(open.sort()).toEqual(['bubble', 'cabrio', 'motorboat', 'rowboat', 'scooter', 'tram']);
+    for (const kind of open) {
+      const { back, up } = VEHICLES[kind].view;
+      const [x, y, z] = recipeOf(kind).seat;
+      const eye = new Vector3(-back * Math.cos(-0.17), up + back * Math.sin(0.17), 0);
+      const body = new Mesh(partsFor(kind).body, new MeshBasicMaterial());
+      const cap = [1.6, 1.7].flatMap((h) =>
+        [-0.1, 0, 0.1].map((d) => blocked(body, eye, new Vector3(x, y + h, z + d))),
+      );
+      expect(share(cap), kind).toBeGreaterThan(0.6);
     }
   });
 });

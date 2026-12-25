@@ -87,7 +87,7 @@ export class Figure {
   private readonly made: { geo: BufferGeometry[]; mat: MeshLambertMaterial[] } = { geo: [], mat: [] };
   private readonly pose = fresh();
 
-  constructor(colours: { cap: string; shirt: string }) {
+  constructor(readonly colours: { cap: string; shirt: string }) {
     const p = personParts('#3d5a8a');
     const paint = (c: string) => {
       const m = new MeshLambertMaterial({ vertexColors: true, color: new Color(c) });

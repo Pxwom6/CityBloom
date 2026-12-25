@@ -141,9 +141,8 @@ const look = (s: Standing): number => {
 };
 
 /** Does this one thing shut somebody in at (x, z), whichever way they would walk? */
-export function shutsIn(s: Standing, x: number, y: number, z: number): boolean {
+export function shutsIn(s: Standing, x: number, y: number, z: number, far = look(s)): boolean {
   if (!s.reaches(x, z, 0)) return false;
-  const far = look(s);
   const around = new Around().gather(new SolidPlace([s]), x, z, far, y + 0.55, y + 1.3);
   // (Room for a body, not for a hair: exactly through the corner of two walls no wall is met.)
   const shut = (dx: number, dz: number) =>
@@ -163,6 +162,24 @@ export function wayOut(s: Standing, x: number, y: number, z: number): { x: numbe
   const free = (x: number, z: number) =>
     near.gather(place, x, z, 1, y + 0.55, y + 1.3).clearance(x, z, 1) > BODY * 2 && !shutsIn(s, x, y, z);
   for (let r = 1; r < look(s); r += 0.75) {
+    const at = ways(r, (dx, dz) => (free(x + dx, z + dz) ? { x: x + dx, z: z + dz } : null));
+    if (at) return at;
+  }
+  return null;
+}
+
+/** The same for a pen of the zoo that went up round them: beside it, and in none of the others. */
+export function outOfPen(
+  s: Standing,
+  pens: readonly Standing[],
+  x: number,
+  y: number,
+  z: number,
+): { x: number; z: number } | null {
+  const far = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) + 1;
+  if (!shutsIn(s, x, y, z, far)) return null;
+  const free = (x: number, z: number) => !pens.some((p) => p.reaches(x, z, BODY * 2));
+  for (let r = 1; r < far * 2; r += 0.75) {
     const at = ways(r, (dx, dz) => (free(x + dx, z + dz) ? { x: x + dx, z: z + dz } : null));
     if (at) return at;
   }

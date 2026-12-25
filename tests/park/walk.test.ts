@@ -7,14 +7,18 @@ import { readRecipe, type Recipe } from '../../src/models/kit/recipe';
 import { coasterModel } from '../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../src/models/park/looks';
 import { readyRing } from '../../src/sim/park/ring';
-import { rideSolid, wayOut } from '../../src/street/parkSolid';
+import { outOfPen, rideSolid, wayOut } from '../../src/street/parkSolid';
 import { SolidPlace, Standing } from '../../src/street/place';
 import { Solid } from '../../src/street/solid';
+import { solidOf } from '../../src/street/cityPlace';
 import { Walker } from '../../src/street/walker';
 
 /** The theme park to somebody on foot: they walk round its rides and stalls, not through them, and in at its gate. */
 const files = import.meta.glob('../../src/models/recipes/park/*.ts', { eager: true, import: 'default' });
 const recipes = Object.values(files) as Recipe[];
+const zoo = Object.values(
+  import.meta.glob('../../src/models/recipes/zoo_*.ts', { eager: true, import: 'default' }),
+) as Recipe[];
 const F = 300;
 const field = new Solid([-F, 0, -F, -F, 0, F, F, 0, F, -F, 0, -F, F, 0, F, F, 0, -F]);
 const NOWHERE = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -32,6 +36,36 @@ function walk(place: SolidPlace, x: number, z: number, way: number, seconds: num
     w.step(place, { x: Math.cos(way), z: Math.sin(way), jump: false }, 1 / 60);
   return w;
 }
+
+describe('on foot in the zoo', () => {
+  expect(zoo.length).toBe(12);
+  for (const r of zoo)
+    it(`${r.id}: whoever it goes up round is set down outside it, in none of the others`, () => {
+      const solid = solidOf(model(r));
+      const size = new Standing(solid, NOWHERE);
+      const pens = [0, 1].map((k) => new Standing(solid, { ...NOWHERE, x: k * (size.x1 - size.x0) }));
+      const place = new SolidPlace([new Standing(field, NOWHERE), ...pens]);
+      for (const [x, z] of [
+        [0, 0],
+        [8, 5],
+        [-9, -6],
+      ] as const) {
+        const w = new Walker();
+        expect(w.put(place, x, z, 1)).toBe(true);
+        // (By the stick alone there is no way out, or it isn't a pen.)
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const t = walk(place, w.x, w.z, a, 6);
+          expect(pens.some((p) => p.reaches(t.x, t.z, 0))).toBe(true);
+        }
+        const out = outOfPen(pens[0]!, pens, w.x, w.y, w.z);
+        expect(out).not.toBeNull();
+        expect(w.put(place, out!.x, out!.z, w.y + 3)).toBe(true);
+        expect(pens.some((p) => p.reaches(w.x, w.z, 0))).toBe(false);
+        expect(outOfPen(pens[0]!, pens, w.x, w.y, w.z)).toBeNull();
+      }
+    });
+});
 
 describe('on foot in the theme park', () => {
   for (const r of recipes.filter((r) => !['park-gate', 'park-bench', 'park-queue'].includes(r.id)))

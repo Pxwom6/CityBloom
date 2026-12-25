@@ -8,7 +8,7 @@ import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { Door } from '../models/kit/doors';
 import { doorsAt, type Stood, type StreetDoor } from './doors';
-import { rideSolid, wayOut } from './parkSolid';
+import { outOfPen, rideSolid, wayOut } from './parkSolid';
 import { Standing, type Place } from './place';
 import { Solid, type Post, type Wall } from './solid';
 
@@ -117,6 +117,9 @@ export class CityPlace implements Place {
     this.waiting = [];
     this.parts = [];
     this.buildings = [];
+    this.rides = [];
+    this.pens = [];
+    this.looked = true;
     this.gatherBuildings(x, z);
     this.gatherRoads(x, z);
     this.gatherPark(x, z);
@@ -175,6 +178,10 @@ export class CityPlace implements Place {
       if (!c) continue;
       const model = this.city.civic(c);
       this.stand('civic', c, model, true, 0);
+      // (A fence all round, too high to jump: only out over it, if it went up round them.)
+      if (!c.def.startsWith('zoo_')) continue;
+      this.pens.push(this.parts.at(-1) as Standing);
+      this.looked = false;
     }
   }
 
@@ -198,6 +205,8 @@ export class CityPlace implements Place {
 
   /** The theme park's things near by, and whether anybody has looked yet if one of them was built over them. */
   private rides: Standing[] = [];
+  /** And the zoo's pens. */
+  private pens: Standing[] = [];
   private looked = true;
 
   /** Out of a ride or stall that was built over them: where to; null, as good as always: nothing shuts them in. */
@@ -208,12 +217,14 @@ export class CityPlace implements Place {
       const out = wayOut(s, at.x, at.y, at.z);
       if (out) return out;
     }
+    for (const s of this.pens) {
+      const out = outOfPen(s, this.pens, at.x, at.y, at.z);
+      if (out) return out;
+    }
     return null;
   }
 
   private gatherPark(x: number, z: number): void {
-    this.rides = [];
-    this.looked = true;
     const park = this.city.park?.();
     if (!park) return;
     this.looked = false;

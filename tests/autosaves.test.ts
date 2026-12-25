@@ -548,6 +548,38 @@ describe('a save the browser won’t keep', () => {
     vi.restoreAllMocks();
   });
 
+  it('has Quit leave without it only then and there: played on, the city is saved again as it is left', async () => {
+    const { g, at } = await page('Fullbridge');
+    const left: string[] = [];
+    vi.stubGlobal('location', { pathname: '/', replace: (to: string) => left.push(to) });
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    Object.assign(g, {
+      renderer: { controller: {} },
+      screens: ['pause'],
+      speedBeforeMenu: null,
+      leaveRoom: () => undefined,
+      drawNow: () => undefined,
+    });
+    idb.refuses = 'QuotaExceededError';
+    await g.quitToMenu();
+    expect(left).toEqual([]);
+    expect(said.at(-1)).toContain('Choose Quit again to leave without saving');
+    // The player makes room and plays on instead, and leaves an hour later.
+    g.closeScreen();
+    idb.refuses = null;
+    at.pop = 4000;
+    await g.quitToMenu();
+    expect(left).toEqual(['/']);
+    expect(await list()).toEqual(['Autosave | Fullbridge | 4000']);
+    // The device still full, the second Quit in a row does leave.
+    idb.refuses = 'QuotaExceededError';
+    await g.quitToMenu();
+    expect(left).toHaveLength(1);
+    await g.quitToMenu();
+    expect(left).toHaveLength(2);
+  });
+
   it('goes in on a new connection when the browser has dropped the last', async () => {
     const { g } = await page('Lostford');
     const open = idb.open.bind(idb);

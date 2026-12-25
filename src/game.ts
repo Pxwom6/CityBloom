@@ -3191,6 +3191,7 @@ export class Game {
     this.renderer.controller.inputEnabled = true;
     if (this.speedBeforeMenu !== null) this.setSpeed(this.speedBeforeMenu);
     this.speedBeforeMenu = null;
+    this.quitUnsaved = false;
   }
 
   /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
@@ -3275,6 +3276,7 @@ export class Game {
       } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
+      this.quitUnsaved = false;
       if (!auto) {
         this.slot = slot;
         this.manualSaves++;
@@ -3354,6 +3356,7 @@ export class Game {
     else this.tools.back();
   }
 
+  /** Quit couldn't save, and the next Quit leaves without: until the player plays on, or a save goes in. */
   private quitUnsaved = false;
 
   /** Whether the city still runs (`cityHealth.ts`). */

@@ -840,17 +840,30 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
   return { ...to, pieces: tidyIn(to, pieces) };
 }
 
+const AS_BIG = 'That is as big as this plot takes';
+
 /** Bigger or smaller all round. */
 export function bigger(r: Recipe, i: number, k: number): Changed {
   const u = r.pieces[i]!;
-  const next = keepIn(r, scaled(u, k));
-  return { pieces: tidyIn(r, change(r.pieces, i, next)), i };
+  const to = scaled(u, k);
+  if (k > 1 && pieceOf(u).sits !== 'wall' && !backInside(boxOf(to), r, pastOf(u)))
+    return { pieces: [...r.pieces], i, say: AS_BIG };
+  const next = keepIn(r, to);
+  return { pieces: moveIn(r, r.pieces, i, next), i };
 }
 
 /** One setting of a piece changed. */
 export function setOne(r: Recipe, i: number, key: string, v: Setting): Changed {
   const next = keepIn(r, withSetting(r.pieces[i]!, { [key]: v }));
-  return { pieces: tidyIn(r, change(r.pieces, i, next)), i };
+  // As big as the plot already: it stays as it is, and doesn't get lower to be wider.
+  const [was, is] = [settingsOf(r.pieces[i]!), settingsOf(next)];
+  const sizes = Object.entries(pieceOf(next).params).flatMap(([k, p]) =>
+    p.kind === 'size' && !/^(eave|verge|out)$/.test(k) ? [k] : [],
+  );
+  if (typeof v === 'number' && v > n(was, key))
+    if (n(is, key) <= n(was, key) || sizes.some((k) => n(is, k) < n(was, k)))
+      return { pieces: [...r.pieces], i, say: AS_BIG };
+  return { pieces: moveIn(r, r.pieces, i, next), i };
 }
 
 export { fitOver, wallsFacing };

@@ -1365,7 +1365,32 @@ export function keepIn(r: Pick<Recipe, 'w' | 'd'>, u: Use): Use {
     const o = settingsOf(q);
     if (n(o, 'eave') > 0.1 || n(o, 'verge') > 0.1)
       q = setIn(q, { eave: n(o, 'eave') * 0.6, verge: n(o, 'verge') * 0.6 });
-    else q = scaled(q, 0.88);
+    else q = cut(q, r, past) ?? scaled(q, 0.88);
   }
   return q;
+}
+
+/** A little too wide or too deep: as wide and as deep as there is room for, and the rest of it as it was. */
+function cut(u: Use, r: Pick<Recipe, 'w' | 'd'>, past: number): Use | null {
+  if ((u.turn ?? 0) % 2 || u.row) return null;
+  const b = boxOf(u);
+  const over = [b.x1 - b.x0 - r.w - 2 * past, b.z1 - b.z0 - r.d - 2 * past];
+  if ((u.turn ?? 0) % 4 === 2) over.reverse();
+  const params = pieceOf(u).params;
+  const o = settingsOf(u);
+  const by: [key: string, over: number][] =
+    'w' in params || 'd' in params
+      ? [
+          ['w', over[0]!],
+          ['d', over[1]!],
+        ]
+      : [['r', Math.max(...over) / 2]];
+  const to: Record<string, number> = {};
+  for (const [key, off] of by) {
+    if (off <= 1e-6) continue;
+    const p = params[key];
+    if (p?.kind !== 'size' || off > n(o, key) * 0.15) return null;
+    to[key] = Math.floor((n(o, key) - off) / p.step + 1e-6) * p.step;
+  }
+  return setIn(u, to);
 }

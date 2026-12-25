@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isBody } from '../../src/builder/place';
 import type { Eye } from '../../src/builder/place';
 import { BuilderSession } from '../../src/builder/session';
-import { boxOf, pieceOf, type Ray } from '../../src/builder/shapes';
+import { boxOf, pieceOf, settingsOf, type Ray } from '../../src/builder/shapes';
 import { hostOf, isRing, withDependants } from '../../src/builder/site';
 import { blankPlot, STARTS } from '../../src/builder/starts';
 import type { Recipe } from '../../src/models/kit/recipe';
@@ -124,5 +124,51 @@ describe('a piece moved a step', () => {
     // (Seen from the road, right is −x.)
     expect(heights(1)).toEqual([3, 6, 0]);
     expect(heights(-1)).toEqual([0, 6, 3, 0]);
+  });
+});
+
+describe('a wall block as wide as its plot', () => {
+  it('stays as high and as deep as it was, however long the button is held', () => {
+    for (const { id, recipe } of STARTS) {
+      const i = recipe.pieces.findIndex((u) => u.p === 'block');
+      if (i < 0) continue;
+      for (const key of ['w', 'd']) {
+        const s = new BuilderSession(recipe);
+        s.select(i);
+        const was = settingsOf(recipe.pieces[i]!);
+        let widest = 0;
+        for (let k = 0; k < 30; k++) {
+          s.set(key, Math.floor(settingsOf(s.kept.pieces[i]!)[key] as number) + 1);
+          const now = settingsOf(s.kept.pieces[i]!);
+          expect(now[key] as number, `${id} ${key}, press ${k}`).toBeGreaterThanOrEqual(widest);
+          widest = now[key] as number;
+          expect({ ...now, [key]: 0 }, `${id} ${key}, press ${k}`).toEqual({ ...was, [key]: 0 });
+        }
+        expect(widest, `${id} ${key}`).toBe(key === 'w' ? recipe.w : recipe.d);
+        expect(s.said?.text).toMatch(/as big as this plot takes/);
+      }
+    }
+  });
+  it('is covered by its roof all the same', () => {
+    for (const roof of ['pitched', 'hipped', 'flat', 'cosy', 'battlements']) {
+      const s = new BuilderSession(blankPlot(16, 16));
+      for (const t of ['block', roof]) s.tap(t, FRONT);
+      s.select(1);
+      for (let k = 0; k < 10; k++) s.set('w', (settingsOf(s.kept.pieces[1]!).w as number) + 1);
+      const [wall, top] = [boxOf(s.kept.pieces[1]!), boxOf(s.kept.pieces[2]!)];
+      expect(wall.x1 - wall.x0, roof).toBe(16);
+      expect(
+        [top.x0 - wall.x0, wall.x1 - top.x1].every((v) => v < 0.1),
+        roof,
+      ).toBe(true);
+    }
+  });
+  it('“bigger” makes nothing smaller', () => {
+    const s = new BuilderSession(blankPlot(16, 16));
+    s.tap('block', FRONT);
+    s.set('w', 16);
+    const was = settingsOf(s.kept.pieces[1]!);
+    s.scale(1.12);
+    expect(settingsOf(s.kept.pieces[1]!)).toEqual(was);
   });
 });

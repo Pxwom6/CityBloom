@@ -3682,6 +3682,8 @@ export class Game {
     this.audio?.play('place');
     const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
+    // (Here, not at the button: one saved with Enter is a photo too.)
+    this.life.stickers.count('photos');
     return saved;
   }
 

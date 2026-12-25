@@ -3,7 +3,7 @@ import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
-import { routeBetween, type Leg } from './graph';
+import { routeBetween, type Leg, type RoadGraph } from './graph';
 
 export type VehicleKind = 'garbage' | 'fire' | 'police' | 'ambulance' | 'bus' | 'plough';
 
@@ -48,20 +48,55 @@ function speedOf(sim: Sim, kind: VehicleKind, segId: number): number {
   return segSpeed(sim, segId) * snowFactor(sim.state.net.segments.get(segId)?.snow) * PLOUGH_PACE;
 }
 
+/** Those sent out to a call. */
+const ON_CALL: ReadonlySet<VehicleKind> = new Set(['fire', 'police', 'ambulance']);
+
 export function route(
   sim: Sim,
   from: { seg: number; s: number },
   to: { seg: number; s: number },
+  kind?: VehicleKind,
 ): Leg[] | null {
   const costs = sim.congestedCosts();
-  return routeBetween(
-    sim.graph(),
-    sim.net,
-    from,
-    to,
-    (id) => segSpeed(sim, id),
-    (k) => costs[k]!,
-  );
+  const way = (backs: boolean) =>
+    routeBetween(
+      sim.graph(),
+      sim.net,
+      from,
+      to,
+      (id) => segSpeed(sim, id),
+      (k) => costs[k]!,
+      Infinity,
+      backs,
+    );
+  // To a place behind on the same one-way street engines, patrol cars and ambulances go round the block, and back
+  // up it, against the arrows, only where there is no way round. (Garbage trucks do as they always have, and so
+  // does everyone in a challenge from before City Life, whose runs were recorded so.)
+  const round = from.seg === to.seg && !!kind && ON_CALL.has(kind) && !sim.asRecorded;
+  return (round ? way(false) : null) ?? way(true);
+}
+
+/**
+ * The ends of the road a place is on, as graph nodes, each with the seconds between it and the place: those to
+ * leave by (`out`) or to come in by (`in`), which on a one-way road (M19) is one of the two.
+ */
+export function roadEnds(
+  sim: Sim,
+  g: RoadGraph,
+  at: { seg: number; s: number },
+  way: 'out' | 'in' | 'either',
+  speed = segSpeed(sim, at.seg),
+): { node: number; cost: number }[] {
+  const seg = sim.state.net.segments.get(at.seg);
+  if (!seg) return [];
+  const runs = way === 'either' ? 0 : (seg.oneway ?? 0) * (way === 'out' ? 1 : -1);
+  const a = g.index.get(seg.a);
+  const b = g.index.get(seg.b);
+  const ends: { node: number; cost: number }[] = [];
+  if (a !== undefined && runs !== 1) ends.push({ node: a, cost: at.s / speed });
+  if (b !== undefined && runs !== -1)
+    ends.push({ node: b, cost: (sim.net.curve(seg.id).length - at.s) / speed });
+  return ends;
 }
 
 /** Total length of a route in metres. */
@@ -129,7 +164,7 @@ export function despawnVehicle(sim: Sim, v: Vehicle): void {
 /** Send a vehicle on from where it is to a new destination (phase 'out'); false if there's no route. */
 export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number; s: number }): boolean {
   const at = currentPoint(sim, v);
-  const legs = at ? route(sim, at, to) : null;
+  const legs = at ? route(sim, at, to, v.kind) : null;
   if (!legs) return false;
   v.legs = legs;
   v.leg = 0;
@@ -144,7 +179,7 @@ export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number;
 export function sendHome(sim: Sim, v: Vehicle): void {
   const home = sim.state.civics.get(v.home);
   const at = currentPoint(sim, v);
-  const legs = home?.access && at ? route(sim, at, home.access) : null;
+  const legs = home?.access && at ? route(sim, at, home.access, v.kind) : null;
   if (!legs) {
     despawnVehicle(sim, v);
     return;

@@ -4,7 +4,7 @@ import { ZONE_I, ZONE_R } from '../../data/zones';
 import { rectsOverlap } from '../geom';
 import type { Sim } from '../sim';
 import { BState, footprint, type Building } from '../world/buildings';
-import { civicDef, civicOnline, civicVehicles } from '../world/civic';
+import { civicDef, civicOnline, civicVehicles, type Civic } from '../world/civic';
 import { attachmentOf } from './commute';
 import { Dijkstra } from './graph';
 import { usualSicknessRate } from './health';
@@ -15,7 +15,9 @@ import {
   despawnVehicle,
   driveTicks,
   registerVehicleKind,
+  roadEnds,
   route,
+  segSpeed,
   sendHome,
   spawnVehicle,
   type Vehicle,
@@ -34,10 +36,67 @@ export interface Incident {
 const dijkstra = new Dijkstra();
 
 /**
- * Send the nearest free vehicle of a service to a building: a Dijkstra outward from the building
- * finds the closest station (by travel time) that still has a vehicle at home. With `by`, only if it
- * would be there before that tick.
+ * Which of these stations is quickest to a place, by today's traffic and the way the roads run: a search back
+ * along them from the place, on until no junction is nearer than the best station found.
  */
+function soonest(sim: Sim, stations: readonly Civic[], to: { seg: number; s: number }): Civic | null {
+  const g = sim.graph();
+  let best: Civic | null = null;
+  let least = Infinity;
+  const offer = (c: Civic, cost: number) => {
+    if (cost < least || (cost === least && c.id < best!.id)) [best, least] = [c, cost];
+  };
+  const from = new Map<number, { c: Civic; cost: number }[]>();
+  const sameRoad: { c: Civic; cost: number }[] = [];
+  const oneway = sim.state.net.segments.get(to.seg)?.oneway ?? 0;
+  for (const c of stations) {
+    for (const { node, cost } of roadEnds(sim, g, c.access!, 'out')) {
+      const list = from.get(node);
+      if (list) list.push({ c, cost });
+      else from.set(node, [{ c, cost }]);
+    }
+    if (c.access!.seg !== to.seg) continue;
+    const ahead = to.s - c.access!.s;
+    const cost = Math.abs(ahead) / segSpeed(sim, to.seg);
+    if (ahead * oneway >= 0) offer(c, cost);
+    else sameRoad.push({ c, cost });
+  }
+  if (!from.size) return null;
+  const search = (g.hasOneWay ? dijkstra.runReverse : dijkstra.run).bind(dijkstra);
+  const visit = (node: number, cost: number) => {
+    if (cost >= least) return false;
+    for (const s of from.get(node) ?? []) offer(s.c, cost + s.cost);
+    return true;
+  };
+  search(g, roadEnds(sim, g, to, 'in'), Infinity, visit, sim.congestedCosts());
+  // (No way round to the start of a one-way road: up it against the arrows, sooner than nobody at all.)
+  if (!best) for (const s of sameRoad) offer(s.c, s.cost);
+  return best;
+}
+
+/**
+ * The station whose road's end is met first from the building's nearest junction, the lowest id among them: how
+ * the challenges from before City Life had it, blind to one-way roads and to how far along its road one stands.
+ */
+function firstMet(sim: Sim, stations: readonly Civic[], target: Building): Civic | null {
+  const g = sim.graph();
+  const att = attachmentOf(sim, g, target);
+  if (!att) return null;
+  const at = new Map<number, Civic>();
+  for (const c of stations)
+    for (const { node } of roadEnds(sim, g, c.access!, 'either')) {
+      const was = at.get(node);
+      if (!was || c.id < was.id) at.set(node, c);
+    }
+  let found: Civic | null = null;
+  dijkstra.run(g, [{ node: att.node, cost: 0 }], Infinity, (node) => {
+    found = at.get(node) ?? null;
+    return !found;
+  });
+  return found;
+}
+
+/** Send the nearest free vehicle of a service to a building; with `by`, only if it would be there before that tick. */
 export function dispatch(
   sim: Sim,
   service: ServiceKind,
@@ -49,40 +108,19 @@ export function dispatch(
   const s = sim.state;
   const target = s.buildings.get(targetId);
   if (!target) return null;
-  const g = sim.graph();
-  const att = attachmentOf(sim, g, target);
   const acc = sim.buildingAccess(target);
-  if (!att || !acc) return null;
-  const stations = new Map<number, number[]>();
+  if (!acc) return null;
+  const free: Civic[] = [];
   for (const c of s.civics.values()) {
     const def = civicDef(c);
     if (def.service?.kind !== service || def.service.vehicle !== vehicle || !c.access || !civicOnline(c))
       continue;
     const total = Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(def.dept))));
-    if (c.out >= total) continue;
-    const seg = s.net.segments.get(c.access.seg);
-    if (!seg) continue;
-    for (const n of [seg.a, seg.b]) {
-      const i = g.index.get(n);
-      if (i === undefined) continue;
-      const list = stations.get(i) ?? [];
-      if (!list.includes(c.id)) list.push(c.id);
-      stations.set(i, list);
-    }
+    if (c.out < total) free.push(c);
   }
-  if (!stations.size) return null;
-  let found = -1;
-  dijkstra.run(g, [{ node: att.node, cost: 0 }], Infinity, (node) => {
-    const list = stations.get(node);
-    if (list) {
-      found = Math.min(...list);
-      return false;
-    }
-    return true;
-  });
-  if (found < 0) return null;
-  const home = s.civics.get(found)!;
-  const legs = route(sim, home.access!, acc);
+  const home = lifeForbids(sim) ? firstMet(sim, free, target) : soonest(sim, free, acc);
+  if (!home) return null;
+  const legs = route(sim, home.access!, acc, vehicle);
   if (!legs || s.tick + driveTicks(sim, vehicle, legs) >= by) return null;
   const v = spawnVehicle(sim, vehicle, home.id, targetId, legs);
   v.ref = ref;

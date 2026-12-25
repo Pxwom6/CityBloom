@@ -129,7 +129,7 @@ export function dispatchPloughs(sim: Sim): void {
     );
     for (const cand of cands) {
       if (free <= 0) break;
-      const legs = route(sim, c.access!, { seg: cand.id, s: sim.net.curve(cand.id).length / 2 });
+      const legs = route(sim, c.access!, { seg: cand.id, s: sim.net.curve(cand.id).length / 2 }, 'plough');
       if (!legs) continue;
       spawnVehicle(sim, 'plough', c.id, cand.id, legs);
       taken.add(cand.id);

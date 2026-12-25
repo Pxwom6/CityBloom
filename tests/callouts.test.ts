@@ -4,7 +4,7 @@ import { SERVICES } from '../src/data/civic';
 import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
 import { dispatch, type Incident } from '../src/sim/systems/incidents';
-import { spawnVehicle, route, type Vehicle, type VehicleKind } from '../src/sim/systems/vehicles';
+import { driveTicks, spawnVehicle, route, type Vehicle, type VehicleKind } from '../src/sim/systems/vehicles';
 import { BState, type Building } from '../src/sim/world/buildings';
 import { connectPoint, newSim, placeAlong, road } from './helpers';
 
@@ -48,6 +48,38 @@ const join = (sim: Sim, at: Vec2, along: number) =>
     { x: at.x + along, z: at.z },
     { x: at.x + along, z: at.z - 90 },
   ]);
+
+describe('which station answers', () => {
+  it('is the nearest by road, however far along the street it stands and whichever was built first', () => {
+    const { sim, home } = farHomes('firestation');
+    const acc = sim.buildingAccess(home)!;
+    const seg = sim.state.net.segments.get(acc.seg)!;
+    const len = sim.net.curve(seg.id).length;
+    // Two more on the stretch before the home's, which end at the same junction: far from it, then near it.
+    const joint = acc.s < len / 2 ? seg.a : seg.b;
+    const before = [...sim.state.net.segments.values()].find(
+      (s) => s.id !== seg.id && (s.a === joint || s.b === joint),
+    );
+    expect(before ?? seg).toBeDefined();
+    const street = (before ?? seg).id;
+    const first = placeAlong(sim, 'firestation', street);
+    const second = placeAlong(sim, 'firestation', street);
+    const third = placeAlong(sim, 'firestation', street);
+    sim.advance(120);
+    for (const v of sim.state.vehicles.values()) sim.state.civics.get(v.home)!.out--;
+    sim.state.vehicles.clear();
+    const ticks = (id: number) =>
+      driveTicks(sim, 'fire', route(sim, sim.state.civics.get(id)!.access!, acc)!);
+    const near = [first, second, third].sort((a, b) => ticks(a) - ticks(b));
+    expect(ticks(near[2]!) - ticks(near[0]!)).toBeGreaterThan(10);
+    // Its engines go first, then the next one's.
+    const sent: number[] = [];
+    for (let v; (v = dispatch(sim, 'fire', 'fire', home.id));) sent.push(v.home);
+    const farthest = sent.map(ticks);
+    expect(farthest).toEqual([...farthest].sort((a, b) => a - b));
+    expect(sent[0]).toBe(near[0]);
+  });
+});
 
 describe('a road that changes under a service vehicle', () => {
   it('an engine drives on to the fire when a street joins the road before it, and the home is saved', () => {

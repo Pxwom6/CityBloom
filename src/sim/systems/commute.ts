@@ -12,6 +12,7 @@ import {
   FlowAccumulator,
   TripReservoir,
   applyVolumes,
+  byTheArrows,
   congestedEdgeCosts,
   legsThroughTree,
   shownRoute,
@@ -451,7 +452,7 @@ export class MatchRound {
       s.transit.load.set(line.depot, Math.round((load + 0.5 * (target - load)) * 1000) / 1000);
     });
     applyVolumes(sim, flows.next);
-    sim.tripSamples = this.trips.samples;
+    sim.tripSamples = byTheArrows(sim, this.g, this.trips.samples);
     sim.tripHomes = [];
     for (const id of new Set(sim.tripSamples.map((t) => t.from))) {
       const b = sim.state.buildings.get(id);
@@ -870,19 +871,7 @@ function crossTrip(
   const to = last ? accessOf(sim, b) : boats.pierAt(crossings[i]!, 0);
   const way = legsThroughTree(sim, g, dijkstra, from, legs[i]!.to, to);
   if (!way.length) return null;
-  const sample: TripSample = {
-    from: a.id,
-    to: b.id,
-    purpose,
-    legs: way,
-    weight: 1,
-    ferry: last ? 'off' : 'to',
-  };
-  if (g.hasOneWay && from && to && way.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = shownRoute(sim, g, to, from);
-    if (home?.length) sample.back = home;
-  }
-  return sample;
+  return { from: a.id, to: b.id, purpose, legs: way, weight: 1, ferry: last ? 'off' : 'to' };
 }
 
 /** A sampled trip from building `a` to building `b` (reached at node `u` of the current tree). */
@@ -895,16 +884,7 @@ function trip(
   purpose: 'work' | 'shop' | 'freight',
 ): TripSample | null {
   const legs = legsThroughTree(sim, g, dijkstra, accessOf(sim, a), u, accessOf(sim, b));
-  if (!legs.length) return null;
-  const sample: TripSample = { from: a.id, to: b.id, purpose, legs, weight: 1 };
-  // A route out along a one-way road (M19) can't simply be driven backwards to get home.
-  const from = accessOf(sim, b);
-  const to = accessOf(sim, a);
-  if (g.hasOneWay && from && to && legs.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = shownRoute(sim, g, from, to);
-    if (home?.length) sample.back = home;
-  }
-  return sample;
+  return legs.length ? { from: a.id, to: b.id, purpose, legs, weight: 1 } : null;
 }
 
 function distribute<T>(

@@ -561,16 +561,23 @@ export class Sim {
       footprintBlocked: (rect) => this.civicBlocks(rect),
       buildingMoved: (id, block, col) => this.buildingMoved(id, block, col),
       buildingLost: (id) => this.removeBuilding(id),
-      // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
-      // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
+      // Both halves of a road are whoever's the whole was (M31), as damaged, as snowed in and as busy: a road
+      // crossed isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid
+      // for), nor a jam cured (it was gone from the map at once, to creep back over a day).
       segmentSplit: (was, ...halves) => {
         const by = state.builtBy.get(was.id);
         const hours = state.roadDamage.get(was.id);
+        const cars = state.traffic.get(was.id);
         for (const half of halves) {
           if (by !== undefined) state.builtBy.set(half.id, by);
           if (lifeForbids(this)) continue;
           if (hours !== undefined) state.roadDamage.set(half.id, hours);
           if (was.snow !== undefined) half.snow = was.snow;
+          if (cars === undefined) continue;
+          state.traffic.set(half.id, cars);
+          // (Taken off the whole one here, so that an undo gives it back as it was.)
+          state.traffic.delete(was.id);
+          this.trafficDirty = true;
         }
       },
     });
@@ -803,6 +810,14 @@ export class Sim {
   congestionFactor(segId: number): number {
     const t0 = this.graph().segSeconds.get(segId) ?? 1;
     return t0 / congestedSeconds(t0, segVC(this, segId, hourShare(this.state.tick)));
+  }
+
+  /**
+   * Is this the town of a weekly challenge from before City Life, whose runs replay by the rules of then
+   * (`lifeForbids`)? For the systems that `scenario.ts` itself is built on.
+   */
+  get asRecorded(): boolean {
+    return !!lifeForbids(this);
   }
 
   /** Times the roads, their traffic or the snow on them changed, so routes know when their costs are old. */
@@ -2435,6 +2450,7 @@ export class Sim {
       for (const v of this.state.vehicles.values()) out.set(v.home, (out.get(v.home) ?? 0) + 1);
       for (const c of this.state.civics.values()) c.out = out.get(c.id) ?? 0;
     }
+    if (t.ids.traffic) this.trafficDirty = true;
     const ground = t.arrays.terrainDelta;
     if (ground?.length) {
       // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit

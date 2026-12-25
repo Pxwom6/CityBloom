@@ -3,7 +3,7 @@ import { CIVIC } from '../../data/civic';
 import { ROAD_TYPES } from '../../data/roads';
 import { NEIGHBOUR_KIND, REGION } from '../../data/region';
 import type { Sim } from '../sim';
-import { accessOf, type Building } from '../world/buildings';
+import { accessOf, BState, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
 import type { Origin, Slot } from './commute';
 import type { Crossings, Via } from './crossings';
@@ -229,7 +229,8 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
   }));
   entries.push({ node: hwNode, mode: 'road', share: 1 - rail, cost: approach, car });
   const p = pools(sim);
-  const live = (b: Building) => sim.state.buildings.get(b.id) === b;
+  // (One flattened since the round began is in the city still, as rubble: nobody commutes to that.)
+  const live = (b: Building) => b.state === BState.Active && sim.state.buildings.get(b.id) === b;
   let hwCars = 0;
 
   // --- Neighbours' workers into jobs still open, nearest the way in first. ---

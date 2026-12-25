@@ -909,7 +909,7 @@ function CivicInspector({ id }: { id: number }) {
             {d.garbage.storage > 0 && (
               <>
                 <dt>Landfill used</dt>
-                <dd class={d.garbage.stored >= d.garbage.storage ? 'neg' : ''}>
+                <dd class={Math.round((d.garbage.stored / d.garbage.storage) * 100) >= 100 ? 'neg' : ''}>
                   {Math.round((d.garbage.stored / d.garbage.storage) * 100)}%
                 </dd>
               </>

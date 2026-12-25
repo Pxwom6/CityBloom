@@ -158,7 +158,7 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean)
   if (cutOff * 2 >= dirty.length && overWater)
     return `Our trucks don’t go by boat. Build a landfill or a recycling centre on ${cutOff === dirty.length ? 'their' : 'that'} side of the water, or a bridge.`;
   if (cutOff * 2 >= dirty.length)
-    return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.`;
+    return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.${sim.graph().hasOneWay ? ' Where streets are one-way, a truck needs a way back too.' : ''}`;
   const trucks = open.reduce((n, c) => n + trucksFor(sim, c), 0);
   const out = open.reduce((n, c) => n + c.out, 0);
   if (out >= trucks * 0.9)

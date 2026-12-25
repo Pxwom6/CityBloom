@@ -56,10 +56,10 @@ export interface Cover {
 }
 
 /**
- * Where a name goes that would be under a card: beside it, on the nearer side with room, or else below it (`row`: under so
- * many others that stand there already). Null: it isn't in anybody's way.
+ * Where a name goes that would be under a card: beside it, on the nearer side with room, or else below it.
+ * Null: it isn't in anybody's way.
  */
-function clear(c: Cover, x: number, y: number, half: number, w: number, row: number) {
+function clear(c: Cover, x: number, y: number, half: number, w: number) {
   const { high, off } = NAME;
   if (y < c.top - off || y - high > c.bottom + off || x + half < c.left - off || x - half > c.right + off)
     return null;
@@ -67,9 +67,7 @@ function clear(c: Cover, x: number, y: number, half: number, w: number, row: num
   const right = c.right + off + half;
   const [near, far] = x - left < right - x ? [left, right] : [right, left];
   const at = [near, far].find((n) => n - half >= off && n + half <= w - off);
-  return at === undefined
-    ? { x, y: c.bottom + off + high + row * APART, below: true }
-    : { x: at, y, below: false };
+  return at === undefined ? { x, y: c.bottom + off + high, below: true } : { x: at, y, below: false };
 }
 
 /** Friends' names over the street and the city, as the page's own words (never as markup). */
@@ -119,7 +117,6 @@ export class Tags {
   ): void {
     const keep = new Set<number>();
     const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
-    this.below = 0;
     for (const want of [...wants].sort((a, b) => a.off - b.off)) {
       keep.add(want.id);
       const t = this.tag(want);
@@ -145,8 +142,18 @@ export class Tags {
       }
   }
 
-  /** So many names stand below the card, this time round. */
-  private below = 0;
+  /** From here down, the first place where a name isn't on another's. */
+  private free(t: Tag, x: number, y: number, half: number): number {
+    const others = [...this.tags.values()].filter(
+      (o) => o !== t && o.shown && Math.abs(o.shown.x - x) < half + o.wide / 2,
+    );
+    for (let k = 0; k <= others.length; k++) {
+      const on = others.find((o) => Math.abs(o.shown!.y - y) < NAME.high);
+      if (!on) break;
+      y = on.shown!.y + APART;
+    }
+    return y;
+  }
 
   private place(
     t: Tag,
@@ -207,10 +214,10 @@ export class Tags {
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
     // (A card is stepped round as one, side by side or in a row below it; then off any button.)
-    const off = under && !out ? clear(under, x, y, half, w, this.below) : null;
+    const off = under && !out ? clear(under, x, y, half, w) : null;
     if (off) {
       ({ x, y } = off);
-      if (off.below) this.below++;
+      if (off.below) y = this.free(t, x, y, half);
     }
     [x, y] = this.beside(x, y, half, w, h);
     t.shown = { x, y };

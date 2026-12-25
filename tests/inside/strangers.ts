@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { gather } from '../../src/inside/gather';
-import { FURNITURE } from '../../src/inside/pieces';
+import { FURNITURE, isPiece } from '../../src/inside/pieces';
 import { pretend, type Pretend } from '../../src/inside/pretend';
 import { readRoom } from '../../src/inside/recipe';
 import { openSite } from '../../src/inside/site';
@@ -28,8 +28,15 @@ export const plain = (o: object) => ({
   ...o,
 });
 
-/** The furniture there is before any zone's rooms bring their own (`gather` puts that with it). */
-export const SHARED: ReadonlySet<string> = new Set(FURNITURE.keys());
+/** The furniture everybody uses, off its own shelves; the rest came with some room. */
+export const SHARED: ReadonlySet<string> = new Set(
+  Object.values(
+    import.meta.glob<Record<string, unknown>>('../../src/models/kit/shelves/inside*.ts', { eager: true }),
+  )
+    .flatMap((shelf) => Object.values(shelf))
+    .filter(isPiece)
+    .map((p) => p.id),
+);
 
 /** Every setting of a piece at one end of what it may be, and then at the other. */
 export function leastAndMost(whose: string, ids: ReadonlySet<string>): void {

@@ -8,7 +8,8 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { PLAIN, sameLook, type Look } from '../look/look';
+import { myColour } from '../client/profile';
+import { myLook, PLAIN, sameLook, type Look } from '../look/look';
 import { Person } from '../look/person';
 import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
 import type { Blobs } from './blobs';
@@ -18,6 +19,12 @@ import { BODY, personParts, type PersonParts } from './toys';
 export { limbs, WAVE, type Limbs, type Stance } from './limbs';
 
 const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
+
+/** The player's own figure: what they have on, and their colour (`color`: the one the room gave them). */
+export const myself = (color?: number | null): { look: Look; shirt: string } => ({
+  look: myLook(),
+  shirt: myColour(color),
+});
 
 /** Somebody who plays: the one whose page it is, or a friend, in whatever they have on (`look/person.ts`). */
 export class Figure {

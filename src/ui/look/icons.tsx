@@ -52,3 +52,21 @@ export const IconMask = (p: P) => (
     <path d="M12 3.5 14.2 8.3l5.3.6-3.9 3.6 1 5.2L12 15.1l-4.6 2.6 1-5.2-3.9-3.6 5.3-.6zM5 21h14" />
   </svg>
 );
+
+// (As in `../icons`, drawn here again: the wardrobe comes by itself, without the city's whole set.)
+export const IconTick = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+export const IconUndo = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" />
+  </svg>
+);
+export const IconDice = (p: P) => (
+  <svg {...base} {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="4" />
+    <path d="M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01" stroke-width="2.6" />
+  </svg>
+);

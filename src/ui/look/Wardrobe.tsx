@@ -1,6 +1,5 @@
 import { render, type JSX } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { myColour } from '../../client/profile';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../../game';
 import {
   dyeOf,
@@ -30,9 +29,20 @@ import {
   TOPS,
   TRIMMED,
 } from '../../look/wardrobe';
-import { IconDice, IconTick, IconUndo } from '../icons';
 import { Dressing, type Shot } from './dressing';
-import { IconBackpack, IconFace, IconHair, IconHat, IconLegs, IconMask, IconShoe, IconTop } from './icons';
+import {
+  IconBackpack,
+  IconDice,
+  IconFace,
+  IconHair,
+  IconHat,
+  IconLegs,
+  IconMask,
+  IconShoe,
+  IconTick,
+  IconTop,
+  IconUndo,
+} from './icons';
 
 /**
  * The wardrobe: shelves down one side, the player turning round in the middle, what is on the shelf at the other.
@@ -128,7 +138,8 @@ const SHELVES: readonly ShelfDef[] = [
 ];
 
 /** Over everything, in the interface's own corner of the page; `done` once it has gone. */
-export function open(game: Game, done?: () => void): void {
+/** `mine`: the player's own colour (#rrggbb), which what has none of its own takes. */
+export function open(game: Game, mine: string, done?: () => void): void {
   const host = document.createElement('div');
   host.className = 'wr-host';
   document.getElementById('ui')!.append(host);
@@ -167,7 +178,7 @@ export function open(game: Game, done?: () => void): void {
   game.cover = shut;
   window.addEventListener('keydown', keys, true);
   window.addEventListener('keyup', keys, true);
-  render(<Wardrobe game={game} shut={shut} />, host);
+  render(<Wardrobe game={game} mine={mine} shut={shut} />, host);
 }
 
 const lastShelf: { id: Shelf } = { id: 'hats' };
@@ -176,8 +187,7 @@ const lastShelf: { id: Shelf } = { id: 'hats' };
 const shownAt = (id: Shelf, look: Look): Look =>
   id === 'hair' && (look.hat || look.suit) ? { ...look, hat: 0, suit: 0 } : look;
 
-function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
-  const mine = useMemo(() => myColour(game.mates?.line?.color), []);
+function Wardrobe({ game, mine, shut }: { game: Game; mine: string; shut: () => void }) {
   const [look, setLook] = useState(myLook);
   const [id, setId] = useState<Shelf>(lastShelf.id);
   const [trim, setTrim] = useState(false);

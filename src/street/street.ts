@@ -18,7 +18,6 @@ import { ROAD_TYPES } from '../data/roads';
 import { ZONED_DEFS } from '../data/buildings';
 import { CIVIC } from '../data/civic';
 import { fileName, shareOrDownload } from '../client/shareFile';
-import { myColour } from '../client/profile';
 import { accentOf, myLook } from '../look/look';
 import type { Speed } from '../sim/time';
 import { Blobs } from './blobs';
@@ -36,7 +35,7 @@ import { Lawn } from './lawn';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
 import { Pace, THIRTY } from './pace';
-import { Figure, Townsfolk, WAVE, type Coming } from './people';
+import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
@@ -145,8 +144,7 @@ export class Street implements StreetHost {
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
-    const look = myLook();
-    const shirt = myColour(game.mates.line?.color);
+    const { look, shirt } = myself(game.mates.line?.color);
     this.self = {
       ...{ x: at.x, y: 0, z: at.z, heading: 0, speed: 0, doing: 'stand', car: null, street: null },
       ...{ look, colours: { cap: accentOf(look, shirt), shirt } },
@@ -815,8 +813,7 @@ export class Street implements StreetHost {
   /** Something else on, out of the wardrobe: seen at once. */
   private change(): void {
     const { self, game, car } = this;
-    const look = myLook();
-    const shirt = myColour(game.mates.line?.color);
+    const { look, shirt } = myself(game.mates.line?.color);
     Object.assign(self, { look, colours: { cap: accentOf(look, shirt), shirt } });
     this.figure.wear(look, shirt);
     if (car && !this.hop) car.seat(this.figure);

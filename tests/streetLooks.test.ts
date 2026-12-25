@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { Skeleton, type Bone } from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanLook, LOOK } from '../relay/street';
 import { rgbOf, USUAL_PAINT } from '../src/inside/colours';
 import { RoomMaker } from '../src/inside/maker';
-import { ROOM_BODY, STREET_BODY, type Body } from '../src/look/body';
+import { JOINTS, ROOM_BODY, STREET_BODY, type Body } from '../src/look/body';
 import { dressed, type Dressed } from '../src/look/dressed';
 import {
   accentOf,
@@ -408,6 +409,23 @@ describe('a friend', () => {
 });
 
 describe('what it is made with', () => {
+  it('moves on its joints as three’s own skeleton would', () => {
+    const person = new Person({ ...PLAIN, hat: at('hat', 'whirl'), back: at('back', 'cape') }, MINE);
+    const { skeleton } = person.mesh;
+    const threes = new Skeleton(skeleton.joints as Bone[]);
+    person.lean(0.3);
+    person.joint('armL', 1.1, 0.2);
+    person.joint('legR', -0.7);
+    person.joint('head', 0.1, 0, 0.6);
+    person.moved({ speed: 4, air: true, time: 0.08 });
+    skeleton.update();
+    threes.update();
+    const table = skeleton.boneTexture.image.data as Float32Array;
+    expect(threes.boneMatrices!.length).toBe(JOINTS.length * 16);
+    threes.boneMatrices!.forEach((n, i) => expect(table[i], `number ${i}`).toBeCloseTo(n, 5));
+    person.dispose();
+  });
+
   it('puts a thing where a room’s own maker would, to the last corner', () => {
     const make = (m: RoomMaker | Sewing) => {
       const bit = () => m.part('#e4572e', (t) => t.push(0, 0, 0, 0.3, 0.1, 0, 0.1, 0.4, 0.2), { gloss: 0.7 });

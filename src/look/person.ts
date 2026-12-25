@@ -1,14 +1,16 @@
 import {
-  Bone,
   BufferAttribute,
   BufferGeometry,
-  DetachedBindMode,
+  DataTexture,
+  FloatType,
   Group,
+  Matrix4,
+  Mesh,
   MeshDepthMaterial,
   MeshLambertMaterial,
+  Object3D,
   RGBADepthPacking,
-  Skeleton,
-  SkinnedMesh,
+  RGBAFormat,
   Sphere,
   Vector3,
 } from 'three';
@@ -75,6 +77,52 @@ const materials = () =>
     depth: new MeshDepthMaterial({ depthPacking: RGBADepthPacking }),
   });
 
+/** A table of where each joint has gone, for the graphics chip: four spots of four numbers a joint, eight in a row. */
+class Joints {
+  /** (The renderer's: the frame it last asked for them in.) */
+  frame = -1;
+  private readonly table = new Float32Array(8 * 8 * 4);
+  readonly boneTexture = new DataTexture(this.table, 8, 8, RGBAFormat, FloatType);
+  /** Where each was made. None of them is turned there. */
+  private readonly from: readonly number[];
+
+  constructor(readonly joints: readonly Object3D[]) {
+    this.from = joints.flatMap((j) => j.matrixWorld.elements.slice(12, 15));
+    this.update();
+  }
+
+  update(): void {
+    const { table, from } = this;
+    this.joints.forEach((joint, n) => {
+      const e = joint.matrixWorld.elements;
+      const [x, y, z] = [from[n * 3]!, from[n * 3 + 1]!, from[n * 3 + 2]!];
+      const at = n * 16;
+      for (let i = 0; i < 12; i++) table[at + i] = e[i]!;
+      for (let r = 0; r < 3; r++)
+        table[at + 12 + r] = e[12 + r]! - (e[r]! * x + e[4 + r]! * y + e[8 + r]! * z);
+      table[at + 15] = 1;
+    });
+    this.boneTexture.needsUpdate = true;
+  }
+}
+
+/**
+ * A mesh on joints: as much of three's own `SkinnedMesh` as its renderer asks for. (Three's would be in what everybody
+ * fetches before the menu, for a street they may never go down to.)
+ */
+class Jointed extends Mesh<BufferGeometry, MeshLambertMaterial> {
+  readonly isSkinnedMesh = true;
+  readonly bindMatrix = new Matrix4();
+  readonly bindMatrixInverse = new Matrix4();
+  constructor(
+    shape: BufferGeometry,
+    material: MeshLambertMaterial,
+    readonly skeleton: Joints,
+  ) {
+    super(shape, material);
+  }
+}
+
 /** What the person does this frame, as far as their things care. */
 export interface Going {
   speed: number;
@@ -91,9 +139,9 @@ export class Person {
   readonly top: number;
   readonly crown: number;
   readonly triangles: number;
-  readonly mesh: SkinnedMesh;
-  private readonly bones: Record<Joint, Bone>;
-  private readonly root = new Bone();
+  readonly mesh: Jointed;
+  private readonly bones: Record<Joint, Object3D>;
+  private readonly root = new Object3D();
   private readonly wears: Pick<Dressed, 'wings' | 'tail' | 'spins'>;
   /** Kept between frames, so that a cape follows and doesn't jump. */
   private flown = 0;
@@ -112,10 +160,10 @@ export class Person {
     const shape = shapeOf(d);
     this.triangles = shape.attributes.position!.count / 3;
     shape.boundingSphere = new Sphere(new Vector3(0, d.top / 2, 0), Math.max(1.3, d.top / 2 + 0.5));
-    this.bones = {} as Record<Joint, Bone>;
+    this.bones = {} as Record<Joint, Object3D>;
     for (const j of JOINTS) {
       const [x, y, z] = d.pivots[j];
-      const b = new Bone();
+      const b = new Object3D();
       b.position.set(-z, y, x);
       this.bones[j] = b;
     }
@@ -133,13 +181,10 @@ export class Person {
     this.bones.spin.position.set(0, d.pivots.spin[1] - d.pivots.head[1], 0);
     this.root.updateMatrixWorld(true);
     const { colour, depth } = materials();
-    this.mesh = new SkinnedMesh(shape, colour);
     // (The joints move about the person's own feet, never the city's: numbers a city wide would make them tremble.)
-    this.mesh.bindMode = DetachedBindMode;
-    this.mesh.bind(new Skeleton(JOINTS.map((j) => this.bones[j])), this.mesh.matrix.identity());
+    this.mesh = new Jointed(shape, colour, new Joints(JOINTS.map((j) => this.bones[j])));
     this.mesh.castShadow = true;
     this.mesh.customDepthMaterial = depth;
-    this.mesh.boundingSphere = shape.boundingSphere.clone();
     this.group.add(this.mesh);
   }
 
@@ -202,6 +247,6 @@ export class Person {
   dispose(): void {
     this.group.removeFromParent();
     this.mesh.geometry.dispose();
-    this.mesh.skeleton.dispose();
+    this.mesh.skeleton.boneTexture.dispose();
   }
 }

@@ -99,7 +99,7 @@ export function useYou() {
             onPick={(color) => change({ ...profile, color })}
           />
         </div>
-        <button class="you-look" data-testid="friends-look" onClick={() => void openWardrobe(game)}>
+        <button class="mbtn you-look" data-testid="friends-look" onClick={() => void openWardrobe(game)}>
           <IconTop />
           Choose your look
         </button>

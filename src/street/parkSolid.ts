@@ -44,62 +44,81 @@ function letIn(pos: ArrayLike<number>): number[] {
   return out;
 }
 
+type P3 = readonly [x: number, y: number, z: number];
+
 function withSwept({ pos }: ModelData, turns: readonly Turn[], turning: Uint16Array): number[] {
   const out: number[] = [];
-  /** By what carries the rest: the ground below it, and its lowest. */
-  const swept = new Map<number, { low: number; at: P2[] }>();
-  const had = new Set<string>();
+  /** What each turn carries: the corners of its parts, and then where whatever it carries has got to. */
+  const on = new Map<number, P3[]>();
+  const put = (by: number, p: P3) => {
+    const list = on.get(by);
+    if (list) list.push(p);
+    else on.set(by, [p]);
+  };
+  const had = new Set<number>();
+  const cell = (v: number) => Math.round(v / FINE) + 1024;
   for (let t = 0; t * 9 < pos.length; t++) {
     const by = turning[t]!;
     if (!by) {
       for (let k = 0; k < 9; k++) out.push(pos[t * 9 + k]!);
       continue;
     }
-    for (let k = 0; k < 9; k += 3) {
-      const p = [pos[t * 9 + k]!, pos[t * 9 + k + 1]!, pos[t * 9 + k + 2]!];
-      const key = `${by}:${p.map((v) => Math.round(v / FINE)).join()}`;
+    for (let i = t * 9; i < t * 9 + 9; i += 3) {
+      const p: P3 = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+      const key = ((by * 2048 + cell(p[0])) * 2048 + cell(p[1])) * 2048 + cell(p[2]);
       if (had.has(key)) continue;
       had.add(key);
-      sweep(p, by, turns, swept);
+      put(by, p);
     }
   }
-  for (const { low, at } of swept.values()) wall(out, hull(at), low);
+  // A cup before the plate it stands on: what turns goes round once, and its carrier takes that round with it.
+  const chain = (by: number): number[] => {
+    const t = turns[by - 1];
+    return !t ? [] : t.on && t.on !== by ? [by, ...chain(t.on)] : [by];
+  };
+  const all = [...new Set([...on.keys()].flatMap(chain))].sort((a, b) => chain(b).length - chain(a).length);
+  for (const by of all) {
+    const t = turns[by - 1]!;
+    // (All upright: nothing changes its height, so the line round it says it all.)
+    const upright = chain(by).every((k) => Math.abs(turns[k - 1]!.axis[1]) > 0.999);
+    const carried = upright ? rim(on.get(by) ?? []) : (on.get(by) ?? []);
+    const most = t.swing === undefined ? Math.PI : Math.min(Math.PI, t.swing);
+    const gone: P3[] = [];
+    for (let k = 0; k <= ROUND; k++) {
+      const go = about(t, -most + (2 * most * k) / ROUND);
+      for (const p of carried) gone.push(go(p));
+    }
+    if (t.on && t.on !== by) for (const p of gone) put(t.on, p);
+    else {
+      const low = gone.filter((p) => p[1] <= HEAD);
+      if (low.length) wall(out, hull(low.map((p) => [p[0], p[2]])), Math.min(...low.map((p) => p[1])));
+    }
+  }
   return out;
 }
 
-function sweep(
-  p: number[],
-  by: number,
-  turns: readonly Turn[],
-  swept: Map<number, { low: number; at: P2[] }>,
-): void {
-  const t = turns[by - 1];
-  if (!t) return;
-  const most = t.swing === undefined ? Math.PI : Math.min(Math.PI, t.swing);
-  for (let k = 0; k <= ROUND; k++) {
-    const q = about(p, t, -most + (2 * most * k) / ROUND);
-    if (t.on && t.on !== by) {
-      sweep(q, t.on, turns, swept);
-      continue;
-    }
-    if (q[1]! > HEAD) continue;
-    const s = swept.get(by) ?? { low: Infinity, at: [] };
-    s.low = Math.min(s.low, q[1]!);
-    s.at.push([q[0]!, q[2]!]);
-    swept.set(by, s);
-  }
+/** Those of them that aren't over everybody's head, but for whatever lies within the line round the rest. */
+function rim(of: readonly P3[]): P3[] {
+  const under = of.filter((p) => p[1] <= HEAD);
+  const low = under.reduce((y, p) => Math.min(y, p[1]), HEAD);
+  const line = hull(under.map((p) => [p[0], p[2]]));
+  return line.length ? line.map(([x, z]) => [x, low, z]) : under;
 }
 
-function about(p: readonly number[], t: Turn, a: number): number[] {
+/** Where a turn takes a point as it goes so far round. */
+function about(t: Turn, a: number): (p: P3) => P3 {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const [x, y, z] = t.axis;
-  const [u, v, w] = [p[0]! - t.at[0], p[1]! - t.at[1], p[2]! - t.at[2]];
-  const d = (x * u + y * v + z * w) * (1 - c);
-  return [
-    u * c + (y * w - z * v) * s + x * d + t.at[0],
-    v * c + (z * u - x * w) * s + y * d + t.at[1],
-    w * c + (x * v - y * u) * s + z * d + t.at[2],
-  ];
+  const [ax, ay, az] = t.at;
+  return (p) => {
+    const [u, v, w] = [p[0] - ax, p[1] - ay, p[2] - az];
+    const d = (x * u + y * v + z * w) * (1 - c);
+    return [
+      u * c + (y * w - z * v) * s + x * d + ax,
+      v * c + (z * u - x * w) * s + y * d + ay,
+      w * c + (x * v - y * u) * s + z * d + az,
+    ];
+  };
 }
 
 /** The line round all of these, as a string pulled tight. */

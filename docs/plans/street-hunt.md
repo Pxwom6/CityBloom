@@ -97,6 +97,15 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - The zoo, built by thumb: the gate, four pens, the keeper, the snack stall; each from the street by day, in rain and at night, and "Walk" over
   each pen sets you down on a street, never inside.
 
+## What a solid park costs
+
+A ride's shape is worked out once, as somebody comes within ten metres of it (one a frame further off). The teacups took 107 ms
+of a busy Mac at that moment, the dodgems 45 and the carousel 31: every corner of a cup was taken round with the cup, and each
+of those places round with the plate. A cup goes round once now, and its outline round with the plate (`withSwept` in
+`src/street/parkSolid.ts`): 3, 5 and 14 ms, and the same walls to the centimetre. The big wheel, 17 ms, is the dearest left.
+In a park, on foot, the page's own work a frame is what it was before the park was solid (9.9 and 9.2 ms in the middle, with its
+processor held back four times, on a Mac with a load of 30: the difference is noise).
+
 ## Still to play
 
 A real iPhone. Of the park and the zoo: snow, a friend in them, no money, a road through them, save and load, and WebKit by hand.

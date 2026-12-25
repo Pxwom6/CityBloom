@@ -21,7 +21,7 @@ import {
   v,
   type P2,
 } from '../../../../inside/shapes';
-import { appears, disc, flat, matt, mouse, satin, shiny, smile, splat, TAU } from './_towers';
+import { appears, around, disc, flat, matt, mouse, satin, shiny, smile, splat, TAU } from './_towers';
 
 /** The milk carton: a dairy's head office, chaired by the only one there who knows how it is made. */
 
@@ -392,6 +392,137 @@ export const pour = piece({
     });
     m.solidRound(0, z, r, h);
     m.place([-r - 0.65, 0, z - 0.75], 'watch', 'stand', -140);
+  },
+});
+
+/** A biscuit as big as a dustbin lid, on a string over the milk. Everybody knows what happens next. */
+export const dunk = piece({
+  id: 'in_c202_2_dunk',
+  name: 'Biscuit on a string',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    r: size('How big', 0.42, 0.25, 0.7, 0.02),
+    y: size('How high', 2.55, 1.5, 3.2, 0.05),
+    top: size('The ceiling', 3.75, 2.6, 4.6, 0.05),
+    down: size('How far down', 1.4, 0.5, 2.4, 0.05),
+  },
+  build(o, m) {
+    const { r, y, top, down } = o;
+    const chips = [
+      [0.1, 0.55],
+      [-0.5, 0.35],
+      [0.5, 0.2],
+      [-0.15, 0.05],
+      [0.3, -0.35],
+      [-0.45, -0.3],
+      [-0.05, -0.65],
+      [0.62, -0.2],
+    ] as const;
+    const biscuit = (bitten: boolean) => {
+      // (Three bites from the corner that went in first.)
+      const bites = [
+        [-0.72, -0.62, 0.42],
+        [-0.12, -0.95, 0.4],
+        [-0.98, -0.02, 0.34],
+      ] as const;
+      const edge = round(40, r, 0, y).map(([a, b]): P2 => {
+        if (!bitten) return p(a, b);
+        let [x, h] = [a / r, (b - y) / r];
+        for (const [bx, by, br] of bites) {
+          const [dx, dy] = [x - bx, h - by];
+          const d = Math.sqrt(dx * dx + dy * dy);
+          // (Pushed in towards the middle until it is out of the bite.)
+          for (let k = 0, q = d; q < br && k < 30; k++) {
+            x *= 0.96;
+            h *= 0.96;
+            const [ex, ey] = [x - bx, h - by];
+            q = Math.sqrt(ex * ex + ey * ey);
+          }
+        }
+        return p(x * r, y + h * r);
+      });
+      m.part('waffle', (t) => board(t, edge, -0.06, 0.12, 0.03), { gloss: 0.1 });
+      m.part('choc', (t) => {
+        for (const [a, b] of chips)
+          if (
+            !bitten ||
+            bites.every(([bx, by, br]) => (a - bx) * (a - bx) + (b - by) * (b - by) > br * br * 1.5)
+          )
+            for (const s of [-1, 1]) ball(t, a * r, y + b * r, s * 0.055, r * 0.1, 0.8, 7, 4);
+      });
+      m.part('ink', (t) => pipe(t, [v(0, y + r * 0.9, 0), v(0, y + r + 0.14, 0)], 0.018, 4), satin);
+    };
+    m.part('tomato', (t) => pipe(t, [v(-0.09, top - 0.16, 0), v(0.09, top - 0.16, 0)], 0.15, 14), shiny);
+    m.part('ink', (t) => pipe(t, [v(0, top, 0), v(0, top - 0.16, 0)], 0.03, 5), satin);
+    m.toy(
+      {
+        name: 'biscuit on a string',
+        kind: 'once',
+        secs: 7,
+        sound: 'whirr',
+        then: [
+          ['splash', 0.75],
+          ['bubbles', 1.3],
+          ['splash', 2.5, 4],
+          ['parp', 4.1, 3],
+          ['giggle', 4.9],
+        ],
+        says: [
+          'One second too long and it’s soup.',
+          'Dunk it. DUNK it.',
+          'Who’s in there? Who had some?',
+          'It goes in whole. It never comes out whole.',
+        ],
+      },
+      () => {
+        m.cue({ after: 0.15, lasts: 2.3 }, () =>
+          m.move({ k: 'open', way: [0, -down, 0] }, () => {
+            m.far(() =>
+              m.part(
+                'ink',
+                (t) => pipe(t, [v(0, y + r + 0.12, 0), v(0, y + r + 0.12 + down * 1.02, 0)], 0.012, 4),
+                satin,
+              ),
+            );
+            m.vanish([0, y, 0], () => biscuit(false), { after: 1.3, flat: true });
+            m.appear([0, y, 0], () => biscuit(true), { after: 1.3, flat: true });
+            m.appear(
+              [0, y - r, 0],
+              () => {
+                m.part('milk', (t) => ball(t, -0.02, y - r * 0.45, 0, r * 0.5, 0.34, 10, 5), { gloss: 0.9 });
+                for (let i = 0; i < 4; i++)
+                  m.move({ k: 'ride', way: [0, -down * 0.8, 0], every: 0.8, phase: i / 4 }, () =>
+                    m.part('milk', (t) => ball(t, -0.12 + i * 0.09, y - r * 0.7, 0, 0.034, 1.4, 6, 4), {
+                      gloss: 0.9,
+                      casts: false,
+                    }),
+                  );
+              },
+              { after: 2.3, lasts: 2.4 },
+            );
+          }),
+        );
+        // Up it goes, everywhere.
+        const at = y - down + r * 0.6;
+        for (const [after, n] of [
+          [0.62, 12],
+          [2.4, 7],
+        ] as const)
+          around(n, (c, s, i) =>
+            m.passes(
+              [c * (0.75 + 0.2 * (i % 3)), -at * 0.6, s * (0.75 + 0.2 * (i % 2))],
+              () =>
+                m.part('milk', (t) => ball(t, c * 0.25, at, s * 0.25, 0.05 + 0.018 * (i % 3), 1.2, 7, 4), {
+                  gloss: 0.9,
+                  casts: false,
+                }),
+              { after, lasts: 0.85 + 0.1 * (i % 3), up: 1.1 },
+            ),
+          );
+      },
+    );
   },
 });
 
@@ -789,6 +920,7 @@ const room: RoomRecipe = {
     { p: 'in_c202_2_wave', wall: ['back', 0], o: { w: 10.3, h: 0.85 } },
     { p: 'in_c202_2_wave', wall: ['left', 0], o: { w: 7.5, h: 0.85 } },
     { p: 'in_c202_2_pour', wall: ['back', 2.9] },
+    { p: 'in_c202_2_dunk', at: [-2.45, 0, 1.95], deg: -8 },
     { p: 'in_c202_2_founders', wall: ['back', -1.5, 2.35], o: { s: 0.42, apart: 1.15 } },
     { p: 'in_rug', at: [1.1, 0, 0.55], o: { w: 5.6, d: 3.4, kind: 'plain', a: 'navy', b: 'snow' } },
     { p: 'in_c202_2_table', at: [0.7, 0, 0.75], o: { w: 3.3, skin: 'larch' } },

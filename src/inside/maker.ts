@@ -357,6 +357,21 @@ export class RoomMaker {
     this.mover = before;
   }
 
+  /**
+   * What is made inside is seen only on its way: `after` so many seconds of its toy it sets off along `way`, `up` in
+   * an arch between if it is thrown, and is gone when it gets there, `lasts` seconds later.
+   */
+  passes(way: V3, make: () => void, turn: { after?: number; lasts: number; up?: number }): void {
+    const { up, ...when } = turn;
+    this.cue(when, () =>
+      this.move({ k: 'show', at: [0, 0, 0], flat: true }, () =>
+        this.move({ k: 'ride', way, every: when.lasts, phase: 0 }, () =>
+          up ? this.move({ k: 'bob', way: [0, up, 0], every: when.lasts }, make) : make(),
+        ),
+      ),
+    );
+  }
+
   /** What is made inside answers a tap. */
   toy(
     o: Partial<Omit<Toy, 'box' | 'boxes' | 'id'>> & { name: string; says?: string[] },

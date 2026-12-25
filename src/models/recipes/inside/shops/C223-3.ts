@@ -8,6 +8,7 @@ import {
   facing,
   lathe,
   p,
+  pipe,
   round,
   sin,
   v,
@@ -414,6 +415,109 @@ export const mole = piece({
   },
 });
 
+/** The tuning fork. He told them not to. Everything in the building sings, and the lights stop to listen. */
+export const fork = piece({
+  id: 'in_c223_3_fork',
+  name: 'Tuning fork as high as a door',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { h: size('How tall', 1.9, 1, 2.6, 0.05), far: size('How far it is heard', 4.2, 1, 5, 0.1) },
+  build(o, m) {
+    const { h, far } = o;
+    m.part('plum', (t) => {
+      drum(t, 0, 0, 0, 0.16, 0.42, 18, 0.05);
+      drum(t, 0, 0, 0.16, 0.3, 0.26, 16, 0.05);
+    });
+    const TUNE = [0, 4, 7, 12, 7, 11, 14, 19];
+    const CS = ['aqua', 'flamingo', 'periwinkle', 'sunflower'];
+    m.toy(
+      {
+        name: 'tuning fork',
+        kind: 'once',
+        secs: 9,
+        sound: 'gong',
+        hush: 0.94,
+        then: TUNE.map((n, i): ['chime', number, number] => ['chime', 0.9 + i * 0.62, n]),
+        says: [
+          'Don’t. Touch. The… oh.',
+          'Sssh. They’re doing the second verse.',
+          'That’s the lights off and the choir on.',
+          'It’s an A. It’s a very big A.',
+        ],
+      },
+      () => {
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.3, 0], by: 0.035, every: 0.09 }, () => {
+          m.part(
+            'chrome',
+            (t) => {
+              const w = h * 0.13;
+              pipe(t, [v(0, 0.24, 0), v(0, h * 0.42, 0)], 0.055, 10);
+              pipe(
+                t,
+                [
+                  v(-w, h, 0),
+                  v(-w, h * 0.62, 0),
+                  v(-w * 0.8, h * 0.5, 0),
+                  v(-w * 0.3, h * 0.43, 0),
+                  v(w * 0.3, h * 0.43, 0),
+                  v(w * 0.8, h * 0.5, 0),
+                  v(w, h * 0.62, 0),
+                  v(w, h, 0),
+                ],
+                0.062,
+                10,
+              );
+            },
+            shiny,
+          );
+        });
+        m.far(() => {
+          // Rings go out over the carpet, one for every note, and little lights go up out of them.
+          TUNE.forEach((_, i) => {
+            const c = CS[i % 4]!;
+            const r = 0.6 + (far * (i + 1)) / TUNE.length;
+            m.cue({ after: 0.9 + i * 0.62, lasts: 1.9 }, () => {
+              m.move({ k: 'show', at: [0, 0.03, 0] }, () => {
+                m.part(
+                  c,
+                  (t) => {
+                    const n = 40;
+                    for (let k = 0; k < n; k++) {
+                      const q = (e: number, w: number): V3 => [
+                        cos(((k + e) / n) * TAU) * w,
+                        0.035,
+                        sin(((k + e) / n) * TAU) * w,
+                      ];
+                      // (Only as far as the floor goes.)
+                      if (q(0.5, r)[2] > -2.35 && Math.abs(q(0.5, r)[0] + 0.95) < 5)
+                        facing(t, [q(0, r - 0.07), q(1, r - 0.07), q(1, r), q(0, r)], [0, 1, 0]);
+                    }
+                  },
+                  { ...lit, crease: 0 },
+                );
+              });
+            });
+            around(5, (x, z, k) => {
+              if (z * r < -2.2) return;
+              m.passes(
+                [0, 2.6, 0],
+                () => m.part(c, (t) => shard(t, x * r, z * r, 0.24, 0.045, 0, 0, k), { ...lit, crease: 0 }),
+                { after: 0.9 + i * 0.62 + k * 0.07, lasts: 2.2 },
+              );
+            });
+            if (i % 2) return;
+            m.cue({ after: 0.9 + i * 0.62 }, () =>
+              m.lamp([cos(i * 1.3) * r * 0.7, 1.1, sin(i * 1.3) * r * 0.5 + 0.4], c, 1.5, 4.5),
+            );
+          });
+        });
+      },
+    );
+    m.solidRound(0, 0, 0.4, h);
+  },
+});
+
 /** The filing cabinet has gone up in the world, on the slant. */
 export const files = piece({
   id: 'in_c223_3_files',
@@ -609,6 +713,7 @@ const room: RoomRecipe = {
       o: { h: 0.9, n: 5, note: 12, skin: 'flamingo', two: 'blush' },
     },
     { p: 'in_c223_3_desk', at: [-3.3, 0, -0.9], deg: 14, o: { note: 7 } },
+    { p: 'in_c223_3_fork', at: [0.95, 0, -1.15], o: { far: 3.4 } },
     { p: 'in_c223_3_mole', at: [2.6, 0, -0.6], deg: -14 },
     { p: 'in_c223_3_files', at: [-3.6, 0, 1.95], deg: 18 },
     { p: 'in_desk', at: [4.15, 0, 0.75], deg: 24, o: { skin: 'birch', seat: 'lagoon' } },

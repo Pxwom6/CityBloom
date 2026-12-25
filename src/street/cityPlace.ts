@@ -259,6 +259,7 @@ export class CityPlace implements Place {
       if (far < STIR + 3) put();
       else this.waiting.push(put);
     }
+    for (const pos of park.laid) this.lay(pos);
     // (In a hedge, too.)
     for (const pos of park.edge) this.holders.push({ standing: this.lay(pos), far: HEDGE });
     // (Built just now, and not drawn yet: soon again.)

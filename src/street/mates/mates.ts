@@ -1,5 +1,6 @@
 import { Group } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
+import { RoomClock } from './roomClock';
 import { begun, GAME, looks, player } from '../../../relay/streetGame';
 import {
   roomKey,
@@ -86,8 +87,7 @@ export class Mates {
   private readonly tags: Tags;
   private readonly marks = new GameMarks();
   private blobs: Blobs | null = null;
-  /** The room's clock less this page's (ms). */
-  private clock = -Infinity;
+  private clock = new RoomClock();
   private down = false;
   private was: Street | null = null;
   /** Where this player is held till the off. */
@@ -227,7 +227,7 @@ export class Mates {
       this.company?.dropped();
       this.called = null;
       this.game = null;
-      this.clock = -Infinity;
+      this.clock = new RoomClock();
       this.teller.fresh();
       this.g.notify();
       return;
@@ -676,7 +676,7 @@ export class Mates {
 
   /** The room's clock now (ms). */
   now(): number {
-    return performance.now() + this.clock;
+    return this.clock.at(performance.now());
   }
 
   get me() {
@@ -745,9 +745,7 @@ export class Mates {
   }
 
   private told(said: StreetGame | null, room: number, at: number): void {
-    // (The quickest word there has been is nearest the truth; a clock that jumped is a new room's.)
-    const off = room - at;
-    this.clock = Math.abs(off - this.clock) > 5000 ? off : Math.max(this.clock, off);
+    this.clock.hear(room, at);
     this.become(said && begun(said, this.now()));
   }
 

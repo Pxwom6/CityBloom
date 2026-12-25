@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StreetMsg, StreetSample } from '../relay/street';
 import { STREET_LIMITS } from '../relay/street';
+import { RoomClock } from '../src/street/mates/roomClock';
 import { PACE, Teller, type Watcher } from '../src/street/mates/teller';
 import { ahead, fromSample, toSample, Track, type Pose } from '../src/street/mates/track';
 import { course, Field, grid, type Roads } from '../src/street/mates/course';
@@ -225,5 +226,31 @@ describe('a race’s course', () => {
       expect(on).toBeLessThan(0);
       for (const q of spots.slice(i + 1)) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(3);
     }
+  });
+});
+
+describe('the room’s clock', () => {
+  it('is told by its quickest word, and one held up for ten seconds doesn’t put it back', () => {
+    const c = new RoomClock();
+    const room = 900_000;
+    for (const [t, late] of [
+      [0, 300],
+      [1000, 80],
+      [2000, 400],
+    ] as const)
+      c.hear(room + t, t + late);
+    expect(c.at(5000)).toBe(room + 4920);
+    // The line drops; what was said meanwhile comes all at once.
+    for (const t of [4000, 9000, 13_000]) c.hear(room + t, 14_000);
+    expect(c.at(20_000)).toBe(room + 19_920);
+    c.hear(room + 15_000, 15_200);
+    expect(c.at(20_000)).toBe(room + 19_920);
+    // Another room's: far ahead at once, far behind once it has said so twice.
+    c.hear(room + 90_000, 16_000);
+    expect(c.at(16_000)).toBe(room + 90_000);
+    c.hear(5000, 17_000);
+    expect(c.at(17_000)).toBe(room + 91_000);
+    c.hear(9000, 21_000);
+    expect(c.at(21_000)).toBe(9000);
   });
 });

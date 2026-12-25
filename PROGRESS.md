@@ -18,12 +18,16 @@ play, war, buses and trains, the brushes with goals and advice, and drawing.
 ferries go round pumps), so this round needs a protocol of its own when it goes in: 13, or 14 if Step Inside is there first.
 It isn't raised yet.
 **Merged so far, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
-pieces, panels, the page and its worker; and the second looks at online play, war, buses and trains, and the brushes with
-goals and advice. **Under way:** the builder on screen, what is drawn, photo mode to offline. **Not run yet:** the whole
-browser round and the balance and bench runs.
+pieces, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
+trains, the brushes with goals and advice, and what is drawn. **Under way:** the builder on screen. **Not run yet:** the
+whole browser round and the balance and bench runs.
 **Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
 a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just
-before the junction; with nobody living in the city the Election tab still says who would win.
+before the junction; with nobody living in the city the Election tab still says who would win; a beach under flood water
+is drawn packed and counts its visitors, and a marina cut off from the road earns on (each a rule of the sim, for a later
+week); a beach closed for dirty water is drawn full after its save is opened again; planes may clip steep rock within 60 m
+of an airport's fence in the desert. `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
+scenarios.
 
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).

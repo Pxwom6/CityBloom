@@ -4361,3 +4361,25 @@ Each fault is in `docs/plans/swarm-finds/`.
   steeper than a real one, better than through the rock.
 - *A landmark of 8 or 16 m in the game's own look is the plaza made smaller, without benches at 8 m.*
 - *A building site with no room on its lot for gravel or steel does without them.*
+
+**The tutorial, photos and playing offline**
+
+- *The first-city tutorial waits wherever the city isn't the player's own to learn in*: a lesson's town, a visit, a
+  scenario, a challenge and a match already hold what its steps ask for, so it was played through unseen; Settings and
+  the pause menu don't offer it there, and the tips it held back come.
+- *A card that holds time gives it back to the open menu, not to the city*: a card passed in the menu used to set the
+  city running under the word Paused.
+- *Lessons and scenarios kept for offline play carry a fingerprint of what is in them*: an update fetches again only
+  those the player had opened and that changed, so nobody plays an old town in a new version or downloads what they
+  never opened.
+- *Photo mode hides the other players' cursors, names and outlines*: they are not part of the city, and a photo is of
+  the city.
+- *Tutorial and lesson cards wait while photo mode is open*: they can't be seen there, and one that stops time or
+  moves the camera spoils the shot.
+- *The owner area always comes from the network*: it isn't kept offline, and the offline copy answered for it with the
+  game.
+- *The first-city tutorial waits in a friend's room too, by whose city it is and not by who is host now*: a friend's
+  town is as far on as they built it, and a guest who becomes host would have had it played through; whoever opened
+  their own city to friends keeps the tutorial.
+- *Photo mode leaves out 'Keep the city running' in a shared city*: a room's city runs at the room's speed, so the
+  switch did nothing.

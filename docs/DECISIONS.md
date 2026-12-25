@@ -4004,3 +4004,26 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *A curve's bend snaps to the angles and the grid the line showed, never to roads near it*.
 - *The pen is lifted when the road it stands on goes, whoever took it*.
 - *Roads snap only to roads, and railways to railways*.
+
+**Roads, looked at again**
+
+- A road that joins the same street twice within 3 m joins it once: two junctions that close left a scrap of street
+  between them. Not in weekly challenges before week 56.
+- A free-hand loop that comes back to within snapping reach of its start closes on it, once it has been well away from
+  it; Alt turns this off, as it does all snapping.
+- A roundabout is a junction for a railway even where only one street runs through it, so track can't cross it.
+
+**Shores and undo, looked at again**
+
+- *The pump tool keeps to the mouse's side of the road in a weekly challenge from before week 56*: the sim keeps its
+  old rule there (all of a pump on dry land), so turning it to the water only got it refused.
+- *A river pump over the water is under a flood when the water is over its deck*, as a pier is; challenges before week
+  56 keep the river bed's height.
+- *A road let go in the water is still refused, but says to stop at the shore or go right across*: somebody a few
+  metres past the shore did not want a bridge.
+- *What a friend has put on the ground since an edit is known by newer ids and by a list of older ones* (brought back
+  by an undo, widened, moved): newer ids alone missed what came back with its old number.
+- *A seaport or naval yard keeps its rule (on land but for its quay) and its refusal gives the distance*, about as
+  many metres back from the shore as the building is deep.
+- *The fuzzer accepts an undo that differs only by who is out driving*, except after building or moving something,
+  since vehicles now drive on by the new way.

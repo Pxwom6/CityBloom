@@ -45,9 +45,9 @@ export class Presses {
   }
 
   /**
-   * The last press was none (the first of two fingers that pinch, and only that one is told of here): what
-   * is pressed next is a first press, wherever it lands. A park put down right after a pinch, on the spot
-   * where the pinch began, wasn't built.
+   * The last press was none (the first of two fingers that pinch, and only that one is told of here; a touch the
+   * browser took for a scroll; a click taken back with the other button): what is pressed next is a first press,
+   * wherever it lands. A park put down right after a pinch, on the spot where the pinch began, wasn't built.
    */
   forget(): void {
     this.last = null;

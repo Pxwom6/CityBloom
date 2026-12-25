@@ -3,10 +3,10 @@ import { JUNCTION } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { ZONE_C } from '../data/zones';
-import type { Curve } from '../sim/geom';
+import { angleOf, type Curve, type Vec2 } from '../sim/geom';
 import type { Leg } from '../sim/systems/graph';
-import { ZEBRA } from './roadMesh';
-import { ROAD_STYLES, tramOffset } from './roadStyle';
+import { runsOn, standsBack, ZEBRA } from './roadMesh';
+import { ROAD_STYLES, tramOffset, type RoadStyle } from './roadStyle';
 
 /**
  * Where the visible traffic drives (the polish round): the line a vehicle keeps to along a road, and
@@ -27,6 +27,44 @@ export interface Point {
   x: number;
   y: number;
   z: number;
+}
+
+/** How far from the middle of a roundabout, `outer` to its kerb, a road's own kerbs meet that. */
+export const ringBack = (outer: number, style: RoadStyle): number =>
+  Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2));
+
+/** How far from the middle of a junction each of its roads would stop, given the room: none where one runs on. */
+export function standBack(world: ClientWorld, node: number): Map<number, number> {
+  const { net } = world;
+  const segs = net.segmentsAt(node).filter((s) => world.netState.segments.has(s));
+  const ring = world.netState.nodes.get(node)?.roundabout;
+  if (ring) {
+    const outer = ring + JUNCTION.ringWidth / 2;
+    return new Map(segs.map((s) => [s, ringBack(outer, ROAD_STYLES[net.segment(s).type])]));
+  }
+  const arms = segs
+    .map((s) => {
+      const { type } = net.segment(s);
+      return { s, type, ang: angleOf(net.directionAt(s, node)), half: ROAD_STYLES[type].totalHalf };
+    })
+    .sort((a, b) => a.ang - b.ang);
+  const types = arms.map((a) => a.type);
+  if (arms.length < 2 || types.every(isRail) || runsOn(types, arms[1]!.ang - arms[0]!.ang)) return new Map();
+  const far = standsBack(arms);
+  return new Map(arms.map((a, i) => [a.s, far[i]!]));
+}
+
+/**
+ * How far from the middle of `node` its road `seg` does stop, `back` being how far each there would. One too
+ * short for that has whatever the junction at its other end leaves it.
+ */
+export function stopsAt(world: ClientWorld, seg: number, node: number, back: Map<number, number>): number {
+  const { length } = world.net.curve(seg);
+  const want = back.get(seg)!;
+  if (want <= length * 0.45) return want;
+  const s = world.net.segment(seg);
+  const other = standBack(world, s.a === node ? s.b : s.a).get(seg) ?? 0;
+  return Math.max(length * 0.45, Math.min(want, length * 0.9 - other));
 }
 
 export type HeightOn = (seg: number, s: number, x: number, z: number) => number;
@@ -291,7 +329,8 @@ export class RoadShape {
       info.reach.set(seg, stop);
       info.stop.set(seg, Math.min(stop, most));
       info.clear.set(seg, Math.min(clear, most));
-      info.foot.set(seg, Math.min(foot, most));
+      // (At the end of its kerbs at least, where a short road's are past that.)
+      info.foot.set(seg, Math.min(foot, Math.max(most, (info.edge.get(seg) ?? 0) - 0.2)));
       if (foot > most) info.tight.add(seg);
     };
     const kind = this.world.junctionKind(id);
@@ -308,6 +347,9 @@ export class RoadShape {
       for (const s of roads) set(s, rail + 2.4, rail + 1);
       return info;
     }
+    // How far each road stands back from the middle, as the junction is drawn (render/roads.ts).
+    const back = standBack(this.world, id);
+    for (const s of back.keys()) info.edge.set(s, stopsAt(this.world, s, id, back));
     if (roads.length === 2 && this.laneOn(roads[0]!, OUTER) === this.laneOn(roads[1]!, OUTER)) return info;
     if (roads.length < 3 || kind === 'none') {
       info.kind = 'merge';
@@ -315,28 +357,13 @@ export class RoadShape {
       return info;
     }
     info.kind = 'plain';
-    // How far each road stands back from the middle, as the junction is drawn (render/roads.ts).
-    const ang = (s: number) => {
-      const d = net.directionAt(s, id);
-      return Math.atan2(d.z, d.x);
-    };
-    const list = roads.map((s) => ({ s, a: ang(s), st: ROAD_STYLES[net.segment(s).type] }));
-    list.sort((p, q) => p.a - q.a);
-    const widest = Math.max(...list.map((q) => q.st.totalHalf));
     const zebra = this.zebra(roads);
-    list.forEach((q, i) => {
-      const next = list[(i + 1) % list.length]!;
-      const prev = list[(i - 1 + list.length) % list.length]!;
-      const gap = Math.min((next.a - q.a + TWO_PI) % TWO_PI, (q.a - prev.a + TWO_PI) % TWO_PI) || Math.PI;
-      const trim = Math.min(
-        widest * 3,
-        Math.max(widest, widest / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
-      );
+    for (const [s, trim] of back) {
       const over = trim + ZEBRA.from;
-      info.edge.set(q.s, trim);
-      if (zebra && q.st.town) set(q.s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
-      else set(q.s, trim + 1.6, trim, trim - 0.2);
-    });
+      if (zebra && ROAD_STYLES[net.segment(s).type].town)
+        set(s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
+      else set(s, trim + 1.6, trim, trim - 0.2);
+    }
     return info;
   }
 
@@ -511,10 +538,29 @@ export class RoadShape {
       j.cut = Math.min(limA, Math.max(0.5, arm - along));
       j.lead = Math.min(limB, Math.max(0.5, arm - after));
     }
-    const p = this.at(a, lenA - j.cut, offA);
-    const q = this.at(b, j.lead, offB);
-    const xs: number[] = [];
-    curveBetween(xs, p, q, 14);
+    const way = (): number[] => {
+      const xs: number[] = [];
+      curveBetween(xs, this.at(a, lenA - j.cut, offA), this.at(b, j.lead, offB), 14);
+      return xs;
+    };
+    let xs = way();
+    // Round the outside of a sharp bend the lanes' lines meet far out on the grass: there the wheel is turned
+    // sooner, by as much as keeps the whole width of a car or a bus inside the kerb.
+    const n = this.world.netState.nodes.get(j.node);
+    if (n && cross < 0 && this.world.net.segmentsAt(n.id).length === 2) {
+      const width = (l: Leg) => ROAD_TYPES[this.world.netState.segments.get(l.seg)!.type].width;
+      const kerb = Math.min(width(a), width(b)) / 2 - 1.2;
+      const past = () =>
+        xs.some(
+          (x, i) => i % 2 === 0 && Math.hypot(x - n.x, xs[i + 1]! - n.z) > kerb && beyond(x, xs[i + 1]!),
+        );
+      const beyond = (x: number, z: number) => (x - n.x) * (p0.hx - q0.hx) + (z - n.z) * (p0.hz - q0.hz) > 0;
+      for (let k = 0; k < 30 && past(); k++) {
+        j.cut = Math.min(limA, j.cut + 1);
+        j.lead = Math.min(limB, j.lead + 1);
+        xs = way();
+      }
+    }
     this.lay(j, xs);
   }
 
@@ -544,17 +590,12 @@ export class RoadShape {
     // Travel goes to smaller angles. A road so near the one it came by is the whole way round.
     let gap = (((angA - angB) % TWO_PI) + TWO_PI) % TWO_PI;
     if (gap < 0.3) gap += TWO_PI;
-    const ease = Math.min(gap * 0.4, r >= 10 ? 5.5 / r : 0.6);
+    const ease = Math.min(gap * 0.4, ringEase(r));
     const a0 = angA - ease;
     const span = gap - 2 * ease;
     const p = this.at(a, lenA - j.cut, offA);
     const q = this.at(b, j.lead, offB);
-    const on = (ang: number) => ({
-      x: cx + Math.cos(ang) * r,
-      z: cz + Math.sin(ang) * r,
-      hx: Math.sin(ang),
-      hz: -Math.cos(ang),
-    });
+    const on = (ang: number) => onRing(cx, cz, r, ang);
     const inn: number[] = [];
     curveBetween(inn, p, on(a0), 9);
     const mid: number[] = [];
@@ -676,6 +717,49 @@ function bezier(
     const w3 = t * t * t;
     out.push(w0 * ax + w1 * bx + w2 * cx + w3 * dx, w0 * az + w1 * bz + w2 * cz + w3 * dz);
   }
+}
+
+/** A place on a roundabout's ring, and the way traffic goes there. */
+const onRing = (cx: number, cz: number, r: number, ang: number) => ({
+  x: cx + Math.cos(ang) * r,
+  z: cz + Math.sin(ang) * r,
+  hx: Math.sin(ang),
+  hz: -Math.cos(ang),
+});
+
+/** How far round the ring (radians) a vehicle is on it, or leaves it, from the middle of the road it takes. */
+const ringEase = (r: number) => (r >= 10 ? 5.5 / r : 0.6);
+
+/**
+ * The lines a tram takes over a roundabout (`RoadShape.round`), to lay its track along: round the ring, and on
+ * to it and off it at each road with track. `offset` is how far that road's track is from its middle.
+ */
+export function ringTracks(
+  centre: Vec2,
+  r: number,
+  arms: { p: Vec2; dir: Vec2; offset: number }[],
+): Vec2[][] {
+  const n = Math.ceil((TWO_PI * r) / 2);
+  const ring = Array.from({ length: n + 1 }, (_, k) => onRing(centre.x, centre.z, r, (TWO_PI * k) / n));
+  const ways = arms.flatMap(({ p, dir, offset }) => {
+    const ang = Math.atan2(p.z - centre.z, p.x - centre.x);
+    const [onto, off]: number[][] = [[], []];
+    const end = (side: number) => ({
+      x: p.x - dir.z * offset * side,
+      z: p.z + dir.x * offset * side,
+      hx: dir.x * side,
+      hz: dir.z * side,
+    });
+    curveBetween(onto!, end(-1), onRing(centre.x, centre.z, r, ang - ringEase(r)), 9);
+    curveBetween(off!, onRing(centre.x, centre.z, r, ang + ringEase(r)), end(1), 9);
+    return [onto!, off!];
+  });
+  return [
+    ring,
+    ...ways.map((xs) =>
+      Array.from({ length: xs.length / 2 }, (_, k) => ({ x: xs[k * 2]!, z: xs[k * 2 + 1]! })),
+    ),
+  ];
 }
 
 /** A smooth curve from `p` on its way to `q` on its way: through where the two lines meet, if they do. */

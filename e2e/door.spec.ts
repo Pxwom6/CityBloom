@@ -199,19 +199,27 @@ test.describe('on a laptop', () => {
       .toBeGreaterThan(r.you.z + 1.1);
     await page.keyboard.up('KeyW');
     await page.keyboard.press('Space');
-    // Back down the room and out of the door: with the key still held they walk on, away from it.
-    await expect(async () => {
-      if (!(await page.getByTestId('inside').count())) return;
-      const { you } = (await room(page))!;
-      const aside = you.x - r.you.x;
-      // (A jog is 3.7 m a second: held as long as it takes to be before the door, and then out by it.)
-      if (Math.abs(aside) > 0.3)
-        await page.keyboard.press(aside > 0 ? 'KeyD' : 'KeyA', { delay: Math.abs(aside) * 200 });
-      else await page.keyboard.press('KeyS', { delay: 220 });
-      await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 100 });
-    }).toPass({ timeout: 60_000 });
-    await outside(page, d);
-
+    // A click on the doormat takes them back to it, round the furniture; and out of the door by a key that stays held:
+    // in the street they walk on, away from it.
+    const { mat } = (await room(page))!;
+    await page.mouse.click(mat.x, mat.y);
+    await expect
+      .poll(
+        async () => Math.hypot((await room(page))!.you.x - r.you.x, (await room(page))!.you.z - r.you.z),
+        {
+          timeout: 30_000,
+        },
+      )
+      .toBeLessThan(0.4);
+    await page.keyboard.down('KeyS');
+    await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(async () => (await now(page))!.speed, { timeout: 30_000 }).toBeGreaterThan(1);
+    const off = async () => {
+      const at = (await now(page))!;
+      return (at.x - d.x) * Math.cos(d.out) + (at.z - d.z) * Math.sin(d.out);
+    };
+    await expect.poll(off, { timeout: 30_000 }).toBeGreaterThan(2.2);
+    await page.keyboard.up('KeyS');
     // Escape is a way out as well, and the next one goes up to the city.
     await page.evaluate((d) => window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1), d);
     await page.keyboard.down('KeyW');
@@ -220,7 +228,7 @@ test.describe('on a laptop', () => {
       .toBe('Go in')
       .finally(() => page.keyboard.up('KeyW'));
     await page.getByTestId('street-offer').click();
-    await expect(page.getByTestId('inside')).toHaveCount(1, { timeout: 60_000 });
+    await inside(page);
     await page.keyboard.press('Escape');
     await outside(page, d);
     await page.keyboard.press('Escape');

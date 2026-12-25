@@ -55,6 +55,8 @@ export interface RoomState {
   doors: number;
   hour: number;
   you: { x: number; z: number; y: number; face: number };
+  /** Just inside the door: where on the canvas. */
+  mat: { x: number; y: number };
   toys: { name: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
@@ -555,6 +557,8 @@ export class RoomStage {
       const p = this.over(h) ?? [0, 0];
       return { x: Math.round(p[0]), y: Math.round(p[1]) };
     };
+    const start = opened?.ground.start;
+    const mat = (start && view?.toScreen(start.x, 0, start.z)) ?? [0, 0];
     return {
       phase: this.phase,
       design: site?.design ?? '',
@@ -566,6 +570,7 @@ export class RoomStage {
       you: walker
         ? { x: walker.x, z: walker.z, y: walker.y, face: faceOf(walker.heading) }
         : { x: 0, z: 0, y: 0, face: 0 },
+      mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
       toys: (opened?.built.toys ?? []).map((t, i) => {
         const { min, max } = t.box;
         const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [

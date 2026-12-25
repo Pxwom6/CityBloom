@@ -14,7 +14,7 @@ import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, sendOrSay, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
@@ -219,7 +219,7 @@ export function BudgetPanel() {
                   valueText={`${v}%`}
                   testid={`funding-${d.id}`}
                   onInput={(pct) => {
-                    void game.dispatch({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
+                    void sendOrSay(game, { type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
                   }}
                 />
                 <span class="val">{v}%</span>

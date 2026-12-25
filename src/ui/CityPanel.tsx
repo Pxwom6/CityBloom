@@ -11,7 +11,7 @@ import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
 import { isPhone, type Game } from '../game';
-import { useGameUpdates } from './hooks';
+import { sendOrSay, useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
@@ -193,7 +193,7 @@ export function CityPanel() {
                       disabled={locked}
                       data-testid={`policy-${p.id}`}
                       onChange={(e) =>
-                        void game.dispatch({
+                        void sendOrSay(game, {
                           type: 'setPolicy',
                           id: p.id,
                           on: (e.target as HTMLInputElement).checked,

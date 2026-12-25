@@ -22,7 +22,7 @@ import { TARGETS, reportHead } from './raidWords';
 import { ON_FOOT, incomingLine, laneHours, routeShut } from './sendView';
 import { warHours } from './warView';
 import { damageLine, objectiveName } from './warWords';
-import { formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { formatNumber, sendOrSay, useGameUpdates, useOneOrder } from './hooks';
 
 /** The top bar's warning: a raid on its way (with a countdown), or a battle on now. */
 export function RaidChip() {
@@ -638,7 +638,7 @@ export function SendForce() {
                   <button
                     class="btn"
                     data-testid={`recall-${e.id}`}
-                    onClick={() => void game.dispatch({ type: 'recallForce', expedition: e.id })}
+                    onClick={() => void sendOrSay(game, { type: 'recallForce', expedition: e.id })}
                   >
                     Call back
                   </button>

@@ -3,6 +3,7 @@ import { useContext, useEffect, useReducer, useRef, useState } from 'preact/hook
 import { Asker } from '../client/asker';
 import { OneOrder } from '../client/oneOrder';
 import type { Game } from '../game';
+import type { Command, CommandResult } from '../sim/commands';
 import type { Query } from '../sim/protocol';
 import { Redraws, answersPress } from './redraws';
 
@@ -81,6 +82,17 @@ export function useOneOrder(): OneOrder {
     () => game.presses.again(),
   );
   return ref.current;
+}
+
+/**
+ * Send a command from a control that shows by itself what became of it (a tick, a slider), and say why when it is
+ * refused: a guest whom the host hadn't let change the rules saw the tick jump back without a word.
+ */
+export function sendOrSay(game: Game, cmd: Command): Promise<CommandResult> {
+  return game.dispatch(cmd).then((r) => {
+    if (!r.ok) game.toast(r.reason, 'bad');
+    return r;
+  });
 }
 
 export function formatMoney(v: number): string {

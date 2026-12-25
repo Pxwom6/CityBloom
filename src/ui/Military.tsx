@@ -10,7 +10,7 @@ import { PERSONALITY, UNIT, UNIT_CLASSES, WAR, type UnitKind } from '../data/war
 import type { MilitaryDetails } from '../sim/protocol';
 import type { WarSummary } from '../sim/systems/war';
 import { plural } from '../sim/words';
-import { formatMoney, formatNumber, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, formatNumber, sendOrSay, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
 import { markMore } from './layout';
 import { IconWarRoom } from './icons';
@@ -707,7 +707,7 @@ function Economy({ w }: { w: WarSummary }) {
             label="Defence funding"
             testid="war-funding"
             title="Scales the defence budget: readiness and how fast units train"
-            onInput={(pct) => void game.dispatch({ type: 'setFunding', dept: 'defence', pct })}
+            onInput={(pct) => void sendOrSay(game, { type: 'setFunding', dept: 'defence', pct })}
           />{' '}
           {w.funding}%
         </dd>

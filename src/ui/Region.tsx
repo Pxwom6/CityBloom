@@ -16,7 +16,7 @@ import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
-import { formatMoney, formatNumber, useAsked, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, sendOrSay, useAsked, useGameUpdates } from './hooks';
 import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
@@ -380,7 +380,7 @@ function NeighbourCard({ n }: { n: N }) {
                   class="btn small"
                   data-testid={`remote-deal-${n.id}-${d.direction}-${d.resource}-end`}
                   onClick={() =>
-                    void game.dispatch({
+                    void sendOrSay(game, {
                       type: 'setDeal',
                       neighbour: n.id,
                       resource: d.resource,

@@ -118,12 +118,23 @@ function Mood({ value }: { value: number }) {
 function BulldozeButton(props: {
   name: string;
   refund: number;
-  onConfirm: () => void;
+  target: Extract<Command, { type: 'bulldoze' }>['target'] & { id: number };
   /** Civic buildings can be moved instead (M14). */
   onMove?: () => void;
   moveFee?: number;
 }) {
+  const game = useGame();
+  const order = useOneOrder();
   const [asking, setAsking] = useState(false);
+  // It closes once the thing is gone, and says why where it stays: a guest whom the host hadn't let clear things
+  // away saw the card go, and the building stand.
+  const clear = () =>
+    game.act({ type: 'bulldoze', target: props.target }).then((r) => {
+      if (!r.ok) return void game.toast(r.reason, 'bad');
+      game.audio?.play('bulldoze');
+      const { kind, id } = props.target;
+      if (game.selected?.kind === kind && game.selected.id === id) game.select(null);
+    });
   const refund = props.refund > 0 ? `refund $${props.refund.toLocaleString('en-US')}` : 'no refund';
   if (!asking)
     return (
@@ -161,7 +172,12 @@ function BulldozeButton(props: {
         >
           Keep it
         </button>
-        <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>
+        <button
+          class="btn danger"
+          data-testid="bulldoze-yes"
+          disabled={order.busy}
+          onClick={() => order.send(clear)}
+        >
           <IconBulldozer />
           <span>Bulldoze</span>
         </button>
@@ -265,14 +281,7 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        onConfirm={() =>
-          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
-            if (r.ok) {
-              game.audio?.play('bulldoze');
-              game.select(null);
-            } else game.toast(r.reason, 'bad');
-          })
-        }
+        target={{ kind: 'stop', id }}
       />
     </aside>
   );
@@ -1171,10 +1180,7 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          onConfirm={() => {
-            void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
-            game.select(null);
-          }}
+          target={{ kind: 'civic', id: d.id }}
         />
       )}
     </aside>
@@ -1491,15 +1497,7 @@ function BuildingInspector({ id }: { id: number }) {
         </section>
       )}
       <MakeItMine what={{ building: d.id }} />
-      <BulldozeButton
-        key={d.id}
-        name={d.name}
-        refund={0}
-        onConfirm={() => {
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
-          game.select(null);
-        }}
-      />
+      <BulldozeButton key={d.id} name={d.name} refund={0} target={{ kind: 'building', id: d.id }} />
     </aside>
   );
 }

@@ -456,6 +456,10 @@ describe.skipIf(!lifeReady('water'))('ferries', () => {
     sim.civicStatusChanged(b);
     expect(ferries(sim)).toHaveLength(0);
     expect(sim.civicDetails(b)!.transit!.why).toMatch(/water has gone down/);
+    // (The one that works doesn't ask for a second: there is one, and it will be back.)
+    expect(sim.civicDetails(a)!.transit!.why).toMatch(
+      /pier across the water is being repaired or under water/,
+    );
     expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(true);
     sim.state.civics.get(b)!.flooded = false;
     sim.civicStatusChanged(b);

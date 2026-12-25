@@ -500,6 +500,21 @@ export function checkPlacement(
   res.access = findAccess(sim, { x, z, angle, side, def: defId });
   if (!res.access)
     return { ...res, reason: def.track === 'rail' ? 'Must face a railway' : 'Must face a road' };
+  // Trains call at its platform, or its siding: not at the foot of a viaduct, far below them.
+  const track =
+    def.track === 'rail'
+      ? res.access
+      : def.railFreight
+        ? railSiding(sim, { x, z, angle, side, def: defId })
+        : null;
+  if (track && !lifeForbids(sim)) {
+    const p = sim.net.curve(track.seg).pointAt(track.s);
+    if (sim.roadHeightAt(track.seg, track.s, p.x, p.z) > res.y + 3)
+      return {
+        ...res,
+        reason: 'The railway is up on a viaduct here: build where the track is on the ground',
+      };
+  }
   // A tram depot's trams leave along the tracked road it faces (M20).
   if (def.tram && !sim.net.segment(res.access.seg).tram)
     return { ...res, reason: 'Must face a road with tram track' };

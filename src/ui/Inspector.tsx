@@ -209,6 +209,7 @@ function StopInspector({ id }: { id: number }) {
   const line = w.lines.find((l) => l.mode === mode && l.stops.includes(id));
   const depot = line ? w.civics.get(line.depot) : undefined;
   const vehicles = tram ? 'trams' : 'buses';
+  const closed = w.disasters.damaged.includes(stop.seg) || w.disasters.flooded.includes(stop.seg);
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -225,9 +226,11 @@ function StopInspector({ id }: { id: number }) {
       </header>
       {!line && (
         <div class="warn" data-testid="stop-unserved">
-          {tram
-            ? 'No trams call here: it needs a tram depot on connected track and at least one more tram stop.'
-            : 'No buses call here: it needs a bus depot whose buses can reach it and at least one more stop.'}
+          {closed
+            ? `No ${vehicles} call here until its street is mended and dry.`
+            : tram
+              ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
+              : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
         </div>
       )}
       {line && (

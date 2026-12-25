@@ -153,7 +153,14 @@ import { MatchRound } from './systems/commute';
 import { advise } from './systems/advisors';
 import { thoughts } from './systems/thoughts';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from './world/bridge';
-import { computeLines, emptyTransit, placeStop, relocateStops, type BusLine } from './systems/transit';
+import {
+  computeLines,
+  emptyTransit,
+  noLineWhy,
+  placeStop,
+  relocateStops,
+  type BusLine,
+} from './systems/transit';
 import { congestedEdgeCosts, congestedSeconds, hourShare, segVC, type TripSample } from './systems/traffic';
 import { GROWTH, HAPPINESS, TRANSIT } from '../data/balance';
 import { ZONE_I, ZONE_R } from '../data/zones';
@@ -336,7 +343,7 @@ import {
   festivalsSummary,
   setFestival,
 } from './systems/festivals';
-import { ferryPiers, ferryTrouble } from './systems/ferries';
+import { ferryPiers } from './systems/ferries';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
@@ -1190,7 +1197,7 @@ export class Sim {
    * The network as built, ignoring temporary closures (damaged or flooded roads): whether a place is
    * linked to the highway at all. Routing uses `graph()`, which leaves closed roads out.
    */
-  private fullGraph(): RoadGraph {
+  fullGraph(): RoadGraph {
     if (!this.blockedSegments().size) {
       const g = this.graph();
       this.fullHighwayComponent = this.highwayComponent;
@@ -3343,22 +3350,6 @@ export class Sim {
     );
     const key = line?.depot ?? c.id;
     const min = (sec: number) => Math.round(sec / 6) / 10;
-    let why: string | null = null;
-    if (!line) {
-      const stops = [...this.state.transit.stops.values()].filter(
-        (s) => !!s.tram === (mode === 'tram'),
-      ).length;
-      why =
-        mode === 'train'
-          ? 'Build another station on track connected to this one to start a train line.'
-          : mode === 'ferry'
-            ? ferryTrouble(this, c)
-            : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
-              ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
-              : stops < 2
-                ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
-                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
-    }
     return {
       mode,
       stops: line?.stops.length ?? 0,
@@ -3370,7 +3361,7 @@ export class Sim {
       full: (this.state.transit.load.get(key) ?? 1) < 0.95,
       here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
       crossing: line ? this.crossingOf(line) : null,
-      why,
+      why: line ? null : noLineWhy(this, c, mode),
     };
   }
 

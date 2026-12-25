@@ -1,13 +1,14 @@
-import { RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
+import { JUNCTION, RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
 import { ROAD_TYPES } from '../../data/roads';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
-import { civicBuses, civicDef, civicOnline } from '../world/civic';
-import { routeBetween, type Leg } from './graph';
+import { civicBuses, civicDef, civicOnline, type Civic } from '../world/civic';
+import { RoadGraph, routeBetween, type Leg } from './graph';
 import { DMath, formatInt } from '../dmath';
 import { FERRY } from '../../data/waterLife';
 import type { Vec2 } from '../geom';
-import { ferryLines } from './ferries';
+import { ferryLines, ferryTrouble } from './ferries';
+import { lifeForbids } from './scenario';
 
 /**
  * Buses (DESIGN §3.8): the player places a depot and stops; each stop is served by the depot it
@@ -89,13 +90,41 @@ function snapToRoad(
   return hit ? { seg: hit.seg, s: hit.s, x: hit.x, z: hit.z } : null;
 }
 
+type StopAt = Pick<BusStop, 'seg' | 's' | 'x' | 'z'>;
+
+/**
+ * A stop's place slid along its road, clear of the mouths of the streets, the railway or the roundabout at either
+ * end of it: its shelter stood across a side street, between a level crossing's barriers or on the island's grass.
+ */
+function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
+  if (lifeForbids(sim)) return at;
+  const seg = sim.net.segment(at.seg);
+  const curve = sim.net.curve(at.seg);
+  // (Half a tram's platform, or a shelter and its sign, and a step more.)
+  const own = tram ? 9 : 4;
+  const taken = (id: number) => {
+    const ring = sim.net.node(id).roundabout;
+    if (ring) return ring + JUNCTION.ringWidth / 2 + ROAD_TYPES.street.sidewalk + own;
+    const others = sim.net.segmentsAt(id).filter((x) => x !== at.seg);
+    return others.length < 2 ? 0 : Math.max(...others.map((x) => sim.net.halfWidth(x))) + own;
+  };
+  const from = taken(seg.a);
+  const to = curve.length - taken(seg.b);
+  // (Between two so near each other that there's no room, as far from both as it can be.)
+  const s = from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at.s));
+  if (Math.abs(s - at.s) < 0.5) return at;
+  const p = curve.pointAt(s);
+  return { seg: at.seg, s, x: p.x, z: p.z };
+}
+
 export function placeStop(sim: Sim, x: number, z: number, dryRun: boolean, tram = false): CommandResult {
   const s = sim.state;
-  const at = snapToRoad(sim, x, z, tram);
-  if (!at)
+  const hit = snapToRoad(sim, x, z, tram);
+  if (!hit)
     return fail(tram ? 'Tram stops go on a road with tram track' : 'Bus stops go beside a road', {
       at: { x, z },
     });
+  const at = clearOfJunctions(sim, hit, tram);
   if (tram && !sim.isUnlocked(TRAM.unlockPopulation))
     return fail(`Trams unlock at ${formatInt(TRAM.unlockPopulation)} residents`, { at });
   // A tram stop can stand beside a bus stop (people change there), not beside another tram stop.
@@ -134,11 +163,10 @@ export function relocateStops(sim: Sim): boolean {
   let changed = false;
   for (const st of [...sim.state.transit.stops.values()].sort((a, b) => a.id - b.id)) {
     const seg = sim.state.net.segments.get(st.seg);
-    if (seg && (!st.tram || seg.tram)) {
-      const p = sim.net.curve(st.seg).project({ x: st.x, z: st.z });
-      if (p.d < 1) continue;
-    }
-    const at = snapToRoad(sim, st.x, st.z, !!st.tram);
+    const stays = seg && (!st.tram || seg.tram) && sim.net.curve(st.seg).project({ x: st.x, z: st.z }).d < 1;
+    const hit = stays ? st : snapToRoad(sim, st.x, st.z, !!st.tram);
+    const at = hit && clearOfJunctions(sim, hit, !!st.tram);
+    if (at === st) continue;
     if (!at) sim.state.transit.stops.delete(st.id);
     else Object.assign(st, at);
     changed = true;
@@ -155,8 +183,10 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
   if (!seg) return 0;
   const len = sim.net.curve(l.seg).length;
   const free = g.segSeconds.get(l.seg) ?? len / (ROAD_TYPES[seg.type].speed / 3.6);
-  // The congested/free ratio of this segment, from any of its edges.
-  const ia = g.index.get(seg.a)!;
+  // The congested/free ratio of this segment, from the edge leaving `a`. (On a street one-way from b to a that
+  // one can't be driven: it costs Infinity, busy or not, and the whole line's times came to NaN. A challenge
+  // from before City Life keeps them.)
+  const ia = g.index.get(seg.oneway === -1 && !lifeForbids(sim) ? seg.b : seg.a)!;
   let ratio = 1;
   for (let k = g.start[ia]!; k < g.start[ia + 1]!; k++)
     if (g.seg[k] === l.seg) {
@@ -164,6 +194,14 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
       break;
     }
   return (Math.abs(l.s1 - l.s0) / Math.max(1e-6, len)) * free * (1 + (ratio - 1) * share);
+}
+
+/**
+ * Roads and track a disaster has closed: nothing calls there until they are mended (a route leaves them out in
+ * its middle, but starts and ends where it is told to). A challenge from before City Life was run without this.
+ */
+export function closedTo(sim: Sim): ReadonlySet<number> {
+  return lifeForbids(sim) ? new Set() : sim.blockedSegments();
 }
 
 /** Every bus, tram (M20), train (M20) and ferry (City Life) line. A pure function of the network, depots, stops, funding and traffic. */
@@ -178,36 +216,60 @@ export function computeLines(sim: Sim): BusLine[] {
 function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   const s = sim.state;
   const tram = mode === 'tram';
+  const closed = closedTo(sim);
   const depots = [...s.civics.values()]
     .filter((c) => (tram ? civicDef(c).tram : civicDef(c).transit) && c.access && civicOnline(c))
     // Trams leave the depot along the tracked road it faces.
     .filter((c) => !tram || !!s.net.segments.get(c.access!.seg)?.tram)
+    .filter((c) => !closed.has(c.access!.seg))
     .sort((a, b) => a.id - b.id);
-  const stops = [...s.transit.stops.values()].filter((st) => !!st.tram === tram).sort((a, b) => a.id - b.id);
+  const stops = [...s.transit.stops.values()]
+    .filter((st) => !!st.tram === tram && !closed.has(st.seg))
+    .sort((a, b) => a.id - b.id);
   if (!depots.length || stops.length < 2) return [];
   const g = tram ? sim.tramGraph() : sim.graph();
   const peak = sim.peakCosts();
   const share = tram ? TRAM.trafficShare : 1;
   const secs = (l: Leg) => legSeconds(sim, l, peak, share);
   const speed = (id: number) => (ROAD_TYPES[sim.net.segment(id).type].speed / 3.6) * 0.999;
+  // (A challenge from before City Life keeps the lines its runs were recorded with.)
+  const asRecorded = !!lifeForbids(sim);
   // Buses pick their way round the rush-hour traffic; trams follow the track.
+  const cost = tram ? undefined : (k: number) => peak[k]!;
   const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
-    tram ? routeBetween(g, sim.net, a, b, speed) : routeBetween(g, sim.net, a, b, speed, (k) => peak[k]!);
+    routeBetween(g, sim.net, a, b, speed, cost, Infinity, asRecorded);
   // Assign stops to depots by drive time.
-  const byDepot = new Map<number, { stop: BusStop; t: number }[]>();
+  const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
   for (const st of stops) {
-    let best: { depot: number; t: number } | null = null;
+    const at = { seg: st.seg, s: st.s };
+    const reach: { id: number; t: number }[] = [];
     for (const d of depots) {
-      const legs = route(d.access!, { seg: st.seg, s: st.s });
+      const legs = route(d.access!, at);
       if (!legs) continue;
-      const t = legs.reduce((sum, l) => sum + secs(l), 0);
-      if (!best || t < best.t) best = { depot: d.id, t };
+      // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
+      // couldn't be closed, and one such stop ended the whole line.
+      if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
+      reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
     }
-    if (!best) continue;
-    const list = byDepot.get(best.depot) ?? [];
-    list.push({ stop: st, t: best.t });
-    byDepot.set(best.depot, list);
+    if (!reach.length) continue;
+    reach.sort((a, b) => a.t - b.t || a.id - b.id);
+    const list = byDepot.get(reach[0]!.id) ?? [];
+    list.push({ stop: st, depots: reach });
+    byDepot.set(reach[0]!.id, list);
   }
+  // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
+  // built beside a stop took it off the line that called there. (The newest first: the old line stays as it was.)
+  if (!asRecorded)
+    for (const d of [...depots].reverse()) {
+      const own = byDepot.get(d.id);
+      if (own?.length !== 1) continue;
+      const next = own[0]!.depots.find((x) => x.id !== d.id && byDepot.has(x.id));
+      if (!next) continue;
+      byDepot.delete(d.id);
+      const list = byDepot.get(next.id)!;
+      list.push(own[0]!);
+      list.sort((a, b) => a.stop.id - b.stop.id);
+    }
   const dwell = tram ? TRAM.dwell : TRANSIT.dwell;
   const lines: BusLine[] = [];
   for (const d of depots) {
@@ -286,8 +348,10 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
 export function trainLines(sim: Sim): BusLine[] {
   const s = sim.state;
   const rg = sim.railGraph();
+  const closed = closedTo(sim);
   const stations = [...s.civics.values()]
     .filter((c) => civicDef(c).rail && c.access && civicOnline(c) && s.net.segments.has(c.access.seg))
+    .filter((c) => !closed.has(c.access!.seg))
     .sort((a, b) => a.id - b.id);
   if (stations.length < 2) return [];
   const groups = new Map<number, typeof stations>();
@@ -363,6 +427,38 @@ export function trainLines(sim: Sim): BusLine[] {
   return out;
 }
 
+/** Does a station share its track with another, were nothing on it damaged or under water? */
+function stationOnTrack(sim: Sim, c: Civic): boolean {
+  const g = sim.blockedSegments().size ? new RoadGraph(sim.net, undefined, 'rail') : sim.railGraph();
+  const track = (x: Civic) => {
+    const seg = x.access && sim.state.net.segments.get(x.access.seg);
+    return seg ? g.componentOfNode(seg.a) : -1;
+  };
+  const own = track(c);
+  return (
+    own >= 0 && [...sim.state.civics.values()].some((x) => x !== c && civicDef(x).rail && track(x) === own)
+  );
+}
+
+/** Why a depot, a station or a pier has no line, for its inspector and the transport advisor. */
+export function noLineWhy(sim: Sim, c: Civic, mode: TransitMode): string | null {
+  if (mode === 'ferry') return ferryTrouble(sim, c);
+  const vehicles = { bus: 'buses', tram: 'trams', train: 'trains' }[mode];
+  if (c.access && closedTo(sim).has(c.access.seg))
+    return `The ${mode === 'train' ? 'track beside it' : 'road in front'} is closed: no ${vehicles} run until it is mended and dry.`;
+  if (!civicOnline(c)) return `No ${vehicles} run until it is repaired and the water has gone down.`;
+  if (mode === 'train')
+    return stationOnTrack(sim, c)
+      ? 'The next station or the track to it is being repaired or under water: trains run again once it is mended and dry.'
+      : 'Build another station on track connected to this one to start a train line.';
+  const tram = mode === 'tram';
+  if (tram && !(c.access && sim.state.net.segments.get(c.access.seg)?.tram))
+    return 'The road in front has no tram track: lay track on it (Roads → Tram track).';
+  if ([...sim.state.transit.stops.values()].filter((s) => !!s.tram === tram).length < 2)
+    return `Place at least two ${mode} stops on ${tram ? 'tram track' : 'roads'} this depot can reach to start a line.`;
+  return `No ${mode} stops this depot can reach${tram ? ' along the track' : ''}${sim.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer). It needs two of its own to run a line.`;
+}
+
 /** How much further than to a bus stop people walk, and the seconds a ride's comfort is worth to them. */
 const WALK_FACTOR: Record<TransitMode, number> = {
   bus: 1,
@@ -383,12 +479,23 @@ export function stopsNearNodes(
   lines: BusLine[],
 ): Map<number, { line: number; stop: number; walk: number }[]> {
   const g = sim.graph();
+  // (The roads as built: a street closed for repairs can still be walked. Its nodes are the same.)
+  const parts = lifeForbids(sim) ? null : sim.fullGraph();
   const out = new Map<number, { line: number; stop: number; walk: number }[]>();
   lines.forEach((line, li) => {
     // People walk further to a train or a tram (M20), or a ferry.
     const reach = TRANSIT.walkRadius * WALK_FACTOR[line.mode];
     line.stopPos.forEach((st, si) => {
+      // Nobody walks over the sea: only along the roads the stop's own street is joined to. (A station stands
+      // on its railway, which says nothing about the streets round it.)
+      const id = line.stops[si]!;
+      const seg =
+        line.mode === 'train'
+          ? undefined
+          : (sim.state.transit.stops.get(id)?.seg ?? sim.state.civics.get(id)?.access?.seg);
+      const on = seg === undefined || !parts ? -1 : parts.componentOfNode(sim.net.segment(seg).a);
       for (let n = 0; n < g.size; n++) {
+        if (on >= 0 && parts!.component[n] !== on) continue;
         const node = sim.state.net.nodes.get(g.ids[n]!)!;
         const d = DMath.hypot(node.x - st.x, node.z - st.z);
         if (d > reach) continue;

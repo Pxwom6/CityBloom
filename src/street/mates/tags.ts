@@ -33,14 +33,6 @@ interface Tag {
   side: -1 | 1;
 }
 
-/** Where on the screen something stands that a name keeps off (px). */
-export interface Kept {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
 /** How high a name is, and how far it keeps from a button (px). */
 const TALL = 27;
 const GAP = 4;
@@ -52,13 +44,40 @@ const EDGE = { x: 58, top: 74, foot: 46 };
 const LOWEST = 0.5;
 const APART = 31;
 const EMOTE_MS = 3200;
+/** A name is so high, and keeps so far from a card (px). */
+const NAME = { high: 28, off: 8 };
+
+/** Something on the screen that a name would be hidden by: a card, a button (px of the picture). */
+export interface Cover {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where a name goes that would be under a card: beside it, on the nearer side with room, or else below it (`row`: under so
+ * many others that stand there already). Null: it isn't in anybody's way.
+ */
+function clear(c: Cover, x: number, y: number, half: number, w: number, row: number) {
+  const { high, off } = NAME;
+  if (y < c.top - off || y - high > c.bottom + off || x + half < c.left - off || x - half > c.right + off)
+    return null;
+  const left = c.left - off - half;
+  const right = c.right + off + half;
+  const [near, far] = x - left < right - x ? [left, right] : [right, left];
+  const at = [near, far].find((n) => n - half >= off && n + half <= w - off);
+  return at === undefined
+    ? { x, y: c.bottom + off + high + row * APART, below: true }
+    : { x: at, y, below: false };
+}
 
 /** Friends' names over the street and the city, as the page's own words (never as markup). */
 export class Tags {
   private readonly layer: HTMLDivElement;
   private readonly tags = new Map<number, Tag>();
   /** The buttons and cards over the street: no name under any of them. */
-  around: readonly Kept[] = [];
+  around: readonly Cover[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const host = canvas.parentElement ?? document.body;
@@ -89,9 +108,18 @@ export class Tags {
     return t;
   }
 
-  update(wants: readonly TagWants[], camera: PerspectiveCamera, w: number, h: number, now: number): void {
+  /** `under`: a card, which names in the picture step out from beside. */
+  update(
+    wants: readonly TagWants[],
+    camera: PerspectiveCamera,
+    w: number,
+    h: number,
+    now: number,
+    under: Cover | null = null,
+  ): void {
     const keep = new Set<number>();
     const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
+    this.below = 0;
     for (const want of [...wants].sort((a, b) => a.off - b.off)) {
       keep.add(want.id);
       const t = this.tag(want);
@@ -104,7 +132,7 @@ export class Tags {
         t.el.style.setProperty('--player', want.colour);
         t.wide = 0;
       }
-      this.place(t, want, camera, w, h, taken);
+      this.place(t, want, camera, w, h, taken, under);
       if (t.emote && now > t.emote.until) {
         t.emote.el.remove();
         t.emote = null;
@@ -117,6 +145,9 @@ export class Tags {
       }
   }
 
+  /** So many names stand below the card, this time round. */
+  private below = 0;
+
   private place(
     t: Tag,
     want: TagWants,
@@ -124,6 +155,7 @@ export class Tags {
     w: number,
     h: number,
     taken: Record<-1 | 1, number[]>,
+    under: Cover | null,
   ): void {
     v.set(want.x, want.y, want.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > -0.3;
@@ -174,6 +206,12 @@ export class Tags {
     el.dataset.edge = out ? '1' : '';
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
+    // (A card is stepped round as one, side by side or in a row below it; then off any button.)
+    const off = under && !out ? clear(under, x, y, half, w, this.below) : null;
+    if (off) {
+      ({ x, y } = off);
+      if (off.below) this.below++;
+    }
     [x, y] = this.beside(x, y, half, w, h);
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;

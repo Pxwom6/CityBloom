@@ -35,7 +35,7 @@ import { course, Field, grid, type Facing, type Roads } from './course';
 import { GameMarks } from './finish';
 import { makeRoom, type Shape } from './apart';
 import { Balloon, Friend } from './friend';
-import { Tags, type TagWants } from './tags';
+import { Tags, type TagWants, type Cover } from './tags';
 import { Teller, type Watcher } from './teller';
 import { toSample } from './track';
 
@@ -71,6 +71,9 @@ const ASPHALT = 0.2;
 /** What stands over the street: no friend's name lies under any of it. */
 const OVER =
   '.street-view button, .street-view .jobs-line, .mates-line, .mates-chip, .mates-card, .mates-panel';
+
+/** A card that asks or tells the player something: names step round it as one. */
+const CARD = '.mates-card, .seat-home';
 
 const NOWHERE: Standing = { left: 0, warm: null, astray: null };
 
@@ -560,26 +563,24 @@ export class Mates {
   private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
   private named: TagWants[] = [];
-  private keptAt = 0;
   /** Once the camera stands where it will: the names over them. */
   names(): void {
     const { canvas, camera } = this.g.renderer;
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
     const now = performance.now();
-    if (this.named.length && now > this.keptAt) {
-      this.keptAt = now + 250;
-      const at = canvas.getBoundingClientRect();
-      this.tags.around = [...document.querySelectorAll(OVER)].map((e) => {
-        const r = e.getBoundingClientRect();
-        return {
-          ...{ left: r.left - at.left, right: r.right - at.left },
-          ...{ top: r.top - at.top, bottom: r.bottom - at.top },
-        };
-      });
+    if (this.named.length && now - this.looked > 200) {
+      this.looked = now;
+      const of = canvas.getBoundingClientRect();
+      const on = (list: string) => [...document.querySelectorAll(list)].map((e) => coverOf(e, of));
+      this.tags.around = on(OVER);
+      this.card = on(CARD)[0] ?? null;
     }
-    this.tags.update(this.named, camera, w, h, now);
+    this.tags.update(this.named, camera, w, h, now, this.card);
   }
+  /** The card that is up, and when the page was last looked over for it and for what else names keep off. */
+  private card: Cover | null = null;
+  private looked = 0;
 
   /** Those who are up over the city, each a balloon where they look. */
   private above(others: readonly StreetPerson[], tags: TagWants[], dt: number, still: boolean): void {
@@ -1168,6 +1169,12 @@ export class Mates {
     this.g.renderer.lampsToo.delete(this.lit);
     this.group.removeFromParent();
   }
+}
+
+/** Where in the picture (`of`) something of the page's stands. */
+function coverOf(e: Element, of: DOMRect): Cover {
+  const r = e.getBoundingClientRect();
+  return { left: r.left - of.left, top: r.top - of.top, right: r.right - of.left, bottom: r.bottom - of.top };
 }
 
 const NO_DOOR = { x: 0, y: 0, z: 0, heading: 0 };

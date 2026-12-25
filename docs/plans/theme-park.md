@@ -359,6 +359,12 @@ player a round: none alone, 5 with somebody in the city who doesn't ride, 15 whe
 coaster says nothing of their map meanwhile, so four who ride send the room 26,200 messages an hour with everything else,
 against 45,600 when the same four only look at the map.
 
+**Whoever sits beside a player** is drawn for that player's eyes only: leaning a little ahead, or they would be out of
+sight, and their near arm goes up straighter than the other. The player's own eyes sit a hand further to their own side
+and look a touch outwards (`src/seat/eyes.ts`). The middle half of the picture belongs to the track, whatever a
+friend has on: a test dresses one in every hat, costume and back the wardrobe has, and measures. Only a brim wider than a
+straw hat's leans in less. On the map, friends' names step out from under a card: beside it, or else below it.
+
 ### Next: the other rides, sat in
 
 The seat works for them with little more than a camera. Every ride but the slide moves by rows of the table of what turns

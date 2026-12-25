@@ -2,9 +2,12 @@ import type { Box } from './layout';
 
 /** The bars, whose room is never the map's. */
 const BARS = '.topbar, .match-bar';
+/** The panels and menus that open over the map. */
+const SHEETS = 'aside.panel, .phone-sheet, .maps-menu, .topbar-panels.open, .rci-pop, .weather-pop';
 /** What stands over the map: a hint, a question or the guide's arrow keeps off it. */
 const STANDS =
-  '.guide, .toast, .legend, aside.panel, .phone-sheet, .maps-menu, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .sticker-note, .subbar, .phone-bar, .toolbar, .road-done-row .btn, .run-viewer, .visit-banner, .viewer-bar';
+  SHEETS +
+  ', .guide, .toast, .legend, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .sticker-note, .subbar, .phone-bar, .toolbar, .road-done-row .btn, .run-viewer, .visit-banner, .viewer-bar';
 
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
@@ -15,6 +18,12 @@ const onShow = (el: Element) => {
   return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
 };
 const all = (s: string) => [...document.querySelectorAll<HTMLElement>(`#ui :is(${s})`)].filter(onShow);
+
+/** Which panels and menus are open, and where they stand: the same words while nothing of that changes. */
+export const openSheets = (): string =>
+  all(SHEETS)
+    .map((el) => Object.values(boxOf(el)).map(Math.round).join())
+    .join(' ');
 
 /** How far a phone's own parts reach in from its sides (px): the camera's island and the home bar. (main.css) */
 export function insets(): Box {

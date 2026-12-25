@@ -56,10 +56,11 @@ export class Presses {
 
   /**
    * Is what is being done now the second click of a double click (or a later one of a burst)? What a
-   * first click brought out isn't put away by it, and an order isn't sent twice.
+   * first click brought out isn't put away by it, and an order isn't sent twice. `at`: when the click was
+   * made (its `timeStamp`), for what can't be taken back: a page slow to get to it would call it stale.
    */
-  again(): boolean {
-    return this.repeat && !!this.last && this.now() - this.last.at < FRESH_MS;
+  again(at = this.now()): boolean {
+    return this.repeat && !!this.last && at - this.last.at < FRESH_MS;
   }
 
   /**

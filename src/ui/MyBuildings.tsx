@@ -397,7 +397,9 @@ export function MyBuildingsPanel() {
                       <button
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
-                        onClick={() => {
+                        onClick={(e) => {
+                          // (It stands where Delete was: a double tap on that only asks.)
+                          if (game.presses.again(e.timeStamp)) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}

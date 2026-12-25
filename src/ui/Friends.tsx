@@ -8,6 +8,7 @@ import { useRef, useState } from 'preact/hooks';
 import { useGame, useGameUpdates } from './hooks';
 import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
 import { prefersReducedMotion } from '../client/settings';
+import { touchScreen } from '../client/touchWords';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import type { LineState } from '../net/session';
 import {
@@ -607,7 +608,7 @@ export function RoomPanel() {
           >
             Point the others at a spot
           </button>
-          <span class="muted">or Shift+G over the map</span>
+          {!touchScreen() && <span class="muted">or Shift+G over the map</span>}
         </div>
         <Reactions game={game} />
         <Chat />

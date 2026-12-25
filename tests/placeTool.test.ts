@@ -111,6 +111,15 @@ describe('moving a building', () => {
     expect(seen.foot).toBeNull();
     expect(seen.toasts).toHaveLength(1);
   });
+
+  it('tells a finger what to do next, and a mouse by the words beside it', () => {
+    for (const pointerType of ['touch', 'mouse']) {
+      const { tool, game, seen } = rig();
+      Object.assign(game, { pointerType });
+      tool.startMove(1, 'wind');
+      expect(seen.toasts).toEqual(pointerType === 'touch' ? ['Tap where the wind turbines should go'] : []);
+    }
+  });
 });
 
 describe('another building picked from the row while one is being moved', () => {

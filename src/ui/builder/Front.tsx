@@ -67,7 +67,8 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
                       <button
                         class="bld-delete"
                         data-testid="builder-delete-yes"
-                        onClick={() => void remove(w)}
+                        // (It stands where the bin was: a double tap on that only asks.)
+                        onClick={(e) => !game.presses.again(e.timeStamp) && void remove(w)}
                       >
                         Delete it
                       </button>

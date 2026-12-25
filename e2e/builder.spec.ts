@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blackShare, closeContextsAfterEach, newContext, settled, watchErrors } from './helpers';
 import { answerTap, fingers, holdForSpot, insets, phone, phoneProblems, type Orient } from './phone';
 import { findSpot, frames, screen } from './ui';
@@ -230,6 +230,37 @@ for (const orient of ['portrait', 'landscape'] as Orient[])
       await tap('builder-tile-cup');
       expect((await pieces(page)).at(-1)).toBe('giant_cup');
       await fine('open again');
+
+      // − or + held steps on, and stops where it is as the finger lifts.
+      const middle = async (what: Locator) => {
+        await what.scrollIntoViewIfNeeded();
+        const r = (await what.boundingBox())!;
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      const recipe = async () => JSON.stringify((await builder(page))!.recipe);
+      await tap('builder-size');
+      const more = page.locator('[data-testid^="builder-set-"][data-testid$="-more"]:enabled').first();
+      const held = await recipe();
+      const lifted = page.evaluate(
+        () =>
+          new Promise<string>((done) =>
+            addEventListener('pointerup', () => done(JSON.stringify(window.__game!.getBuilder()!.recipe)), {
+              capture: true,
+              once: true,
+            }),
+          ),
+      );
+      await f.hold(await middle(more), 900);
+      expect(await lifted, 'held, it steps').not.toBe(held);
+      await page.waitForTimeout(600);
+      expect(await recipe(), 'no step more as it is let go').toBe(await lifted);
+
+      // On the first page, a double tap on its bin asks, and no more than that.
+      await tap('builder-back');
+      await f.tap(await middle(page.locator('[data-testid^="builder-delete-"]').first()), 2);
+      await expect(page.getByTestId('builder-delete-yes')).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('builder-delete-yes')).toBeVisible();
       errs.check();
     });
   });

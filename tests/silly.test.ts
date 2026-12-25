@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { sillyNotice, sillyNow, sillyReport, untilWords } from '../src/client/sillyWords';
 import { CIVIC } from '../src/data/civic';
 import { SILLY, SILLY_KINDS, type SillyKind } from '../src/data/silly';
-import { GRID_CELL, GRID_RES } from '../src/data/world';
+import { GRID_CELL, GRID_RES, MAP_SIZE } from '../src/data/world';
 import { checkInvariants } from '../src/sim/invariants';
 import { Rng } from '../src/sim/rng';
 import { decodeSave } from '../src/sim/saveBytes';
@@ -468,6 +468,30 @@ describe('what the saucer takes for houses, and where it leaves a shed', () => {
     expect(homes).toBeGreaterThan(12);
   });
 
+  it('puts the shed down on the map, never on the highway outside it', () => {
+    let off = 0;
+    for (let k = 0; k < 24; k++) {
+      const sim = copy(inland);
+      // (Its dice go by its id: this many throws, for two of them to be the highway's road.)
+      sim.state.nextId += k;
+      for (const c of [...sim.state.civics.values()]) if (c.def === 'park_small') sim.removeCivic(c.id);
+      // (Over the houses by the way in from the highway, which begins outside the map.)
+      const hw = sim.state.net.nodes.get(sim.state.highway.connect)!;
+      loose(sim, 'ufo', { x: hw.x, z: hw.z });
+      off += [...sim.state.net.segments.keys()].filter((id) => {
+        const c = sim.net.curve(id);
+        return c.pointAt(c.length / 2).x < 0 && c.project(hw).d < SILLY.ufo.reach;
+      }).length;
+      play(sim);
+      for (const m of sim.state.silly!.marks) {
+        expect(Math.min(m.x, m.z), m.k).toBeGreaterThanOrEqual(0);
+        expect(Math.max(m.x, m.z), m.k).toBeLessThanOrEqual(MAP_SIZE);
+      }
+      const { marks: kept } = Sim.fromSave(JSON.parse(JSON.stringify(sim.save()))).state.silly!;
+      expect(kept).toEqual(sim.state.silly!.marks);
+    }
+    expect(off).toBeGreaterThan(0);
+  });
 });
 
 describe('saved, undone, forbidden', () => {

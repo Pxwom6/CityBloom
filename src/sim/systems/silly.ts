@@ -610,10 +610,13 @@ function setDownAt(sim: Sim, l: Loot, d: Disaster): (Vec2 & { id: number }) | nu
     const c = parks[rng.int(parks.length)]!;
     return { x: c.x, z: c.z, id: 0 };
   }
-  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach);
+  // (The highway's own road begins off the map: a shed out there was never seen, and no save would keep it.)
+  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach)
+    .map(({ seg }) => sim.net.curve(seg))
+    .map((curve) => curve.pointAt(curve.length / 2))
+    .filter(spot);
   if (!roads.length) return { x: d.x, z: d.z, id: 0 };
-  const curve = sim.net.curve(roads[rng.int(roads.length)]!.seg);
-  return { ...curve.pointAt(curve.length / 2), id: 0 };
+  return { ...roads[rng.int(roads.length)]!, id: 0 };
 }
 
 function setDown(sim: Sim, d: Disaster, l: Loot): void {

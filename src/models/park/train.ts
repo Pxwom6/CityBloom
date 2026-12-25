@@ -1,10 +1,9 @@
-import type { Colour } from '../kit/colours';
-import { linear } from '../kit/colours';
+import { colourOf, linear, type Colour } from '../kit/colours';
 import { nearer } from '../kit/drawing';
 import { box, cap, softRect, type Tris, type V3 } from '../kit/geometry';
 import { ball, folk, put, rod, SHIRTS, solid } from '../kit/parkToys';
 import { Maker, type KitPart } from '../kit/piece';
-import { colourOf, finish } from '../kit/recipe';
+import { finish } from '../kit/finish';
 import { sin } from '../maths';
 import { TRI_FAR, TRI_NEAR } from '../baked';
 import type { Role } from '../roles';

@@ -131,6 +131,9 @@ export function fileOf(id: string, modules: Modules): string | null {
 const NOT_FIRST =
   /[\\/]src[\\/](sim[\\/](sim|commandCheck|save|runReplay|park[\\/](plan|ring|track|crowd|repair|parkUndo))\.ts|data[\\/]park\.ts|(street|inside|seat|builder|models[\\/](kit[\\/]shelves|recipes|park))[\\/])/;
 
+/** All of the kit's pieces, 240 KB: a part wanted a small sum from beside them, and fetched the lot, three times now. */
+const KIT = /[\\/]models[\\/]kit[\\/](pieces|shelves[\\/](?!inside)\w+)\.ts$/;
+
 /** What the page's files have of that. */
 export function tooEarly(chunks: ReadonlyMap<string, Chunk>): string[] {
   const page = [...chunks.values()].find((c) => c.isEntry && c.fileName.includes('main'));
@@ -163,6 +166,12 @@ export function late(): Plugin {
       const early = tooEarly(chunks);
       if (early.length)
         this.error(`${early.join(', ')}: in the first download, where nothing needs it (see src/late)`);
+      // The kit's pieces are for the builder alone: whoever builds with them. (The workers have files of their own.)
+      for (const [name, files] of Object.entries(parts))
+        for (const f of name === 'builder' ? [] : files)
+          for (const [id, m] of Object.entries(chunks.get(f)?.modules ?? {}))
+            if (m.renderedLength && KIT.test(id))
+              this.error(`The part "${name}" brings in the kit (${id}, in ${f}): what does it want of it?`);
       const inside = [...chunks.values()].find((c) => partOf(c) === 'inside');
       const rooms: Record<string, string[]> = {};
       for (const c of chunks.values()) {

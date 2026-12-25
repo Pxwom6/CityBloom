@@ -5,6 +5,7 @@ import { fromCode } from '../../builder/code';
 import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../builder/room';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
+import { letterKey } from '../../client/keys';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
 import { useGame } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
@@ -162,13 +163,14 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       if (e.code === 'Escape') return (void studio.back(), done());
       if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
-      if (cmd && e.code === 'KeyZ') {
+      const letter = cmd ? letterKey(e) : null;
+      if (letter === 'KeyZ') {
         if (e.shiftKey) z.redo();
         else z.undo();
         return done();
       }
-      if (cmd && e.code === 'KeyY') return (z.redo(), done());
-      if (cmd && e.code === 'KeyD') return (void z.copy(), done());
+      if (letter === 'KeyY') return (z.redo(), done());
+      if (letter === 'KeyD') return (void z.copy(), done());
       if (cmd || e.altKey) return;
       const eye = studio.view?.eye() ?? [0, -1];
       const arrows: Record<string, [number, number]> = {

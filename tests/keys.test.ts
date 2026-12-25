@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { focusRing, nameKeys, typingIn } from '../src/client/keys';
+import { focusRing, letterKey, nameKeys, typingIn } from '../src/client/keys';
 
 describe('a field that a name is changed in', () => {
   const press = (key: string) => {
@@ -87,5 +87,20 @@ describe('typing or a shortcut', () => {
     expect(press({ tagName: 'CANVAS' }, 'M')).toBe(false);
     expect(press({ tagName: 'BUTTON' }, 'M')).toBe(false);
     expect(press(null, 'M')).toBe(false);
+  });
+});
+
+describe('a shortcut with Ctrl or Cmd', () => {
+  const key = (code: string, k: string) => letterKey({ code, key: k } as KeyboardEvent);
+  it('goes by the letter on the key, in the city and in the builder alike', () => {
+    expect(key('KeyZ', 'z')).toBe('KeyZ');
+    // With Shift, or caps lock.
+    expect(key('KeyZ', 'Z')).toBe('KeyZ');
+    // A German keyboard, then a Dvorak one's copy.
+    expect(key('KeyY', 'z')).toBe('KeyZ');
+    expect(key('KeyH', 'd')).toBe('KeyD');
+    // Not a Latin letter, or no letter: its place.
+    expect(key('KeyZ', 'я')).toBe('KeyZ');
+    expect(key('Escape', 'Escape')).toBe('Escape');
   });
 });

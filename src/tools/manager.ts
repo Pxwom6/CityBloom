@@ -16,7 +16,7 @@ import { PingTool } from './pingTool';
 import { CleanTool } from './cleanTool';
 import { BeachTool } from './beachTool';
 import { BreadTool } from './breadTool';
-import { typingIn } from '../client/keys';
+import { letterKey, typingIn } from '../client/keys';
 
 export type ToolId =
   | 'select'
@@ -666,10 +666,9 @@ export class ToolManager {
       if (!e.repeat) this.escape();
       return;
     }
-    // Undo: ⌘Z / Ctrl+Z or U; redo: ⇧⌘Z / Ctrl+Shift+Z, Ctrl+Y or Shift+U (M14). Z and Y are the letters on
-    // the keys: a German keyboard has them the other way round, and its Ctrl+Z was the redo.
+    // Undo: ⌘Z / Ctrl+Z or U; redo: ⇧⌘Z / Ctrl+Shift+Z, Ctrl+Y or Shift+U (M14).
     const mod = modDown(e);
-    const key = mod && /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code;
+    const key = mod ? letterKey(e) : e.code;
     if ((key === 'KeyZ' && mod && e.shiftKey) || (key === 'KeyY' && mod) || (key === 'KeyU' && e.shiftKey)) {
       e.preventDefault();
       void this.game.redo();

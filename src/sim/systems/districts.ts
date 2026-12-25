@@ -75,10 +75,12 @@ export function createDistrict(sim: Sim, name: string, dryRun: boolean): Command
   let id = 1;
   while (s.districts.has(id)) id++;
   if (dryRun) return ok(0, { info: { id } });
-  // Colours go round the palette in the order districts were made (the lowest slot not in use).
-  const used = new Set([...s.districts.values()].map((d) => d.color));
-  let color = 0;
-  while (used.has(color) && color < DISTRICT.colors - 1) color++;
+  // Colours go round the palette in the order districts were made: the slot the fewest wear, the lowest of them.
+  const all = [...s.districts.values()];
+  const worn = Array.from({ length: DISTRICT.colors }, (_, k) => all.filter((d) => d.color === k).length);
+  let color = worn.indexOf(Math.min(...worn));
+  // (A challenge from before City Life gives the last of them to every one past the palette's end.)
+  if (worn[color]! > 0 && lifeForbids(sim)) color = DISTRICT.colors - 1;
   s.districts.set(id, { id, name: n, color, policies: [] });
   sim.districtsChanged();
   return ok(0, { created: [id] });
@@ -101,6 +103,22 @@ export function paintDistrict(
   for (const k of cells) s.districtCells[k] = district;
   sim.districtsChanged();
   return ok(0, { info: { cells: cells.length } });
+}
+
+/** Would this stroke change where some district's own policies or colours hold? */
+export function movesDistrictRules(
+  sim: Sim,
+  district: number,
+  area: { points: Vec2[]; radius: number },
+): boolean {
+  const s = sim.state;
+  const ruled = new Set<number>();
+  for (const d of s.districts.values()) if (d.policies.length || d.paint !== undefined) ruled.add(d.id);
+  if (!ruled.size) return false;
+  return cellsNearPath(area.points, area.radius).some((k) => {
+    const was = s.districtCells[k]!;
+    return was !== district && (ruled.has(district) || ruled.has(was));
+  });
 }
 
 export function renameDistrict(sim: Sim, district: number, name: string, dryRun: boolean): CommandResult {
@@ -241,11 +259,13 @@ export function districtFigures(sim: Sim): Map<number, DistrictFigures> {
     if (b.state !== BState.Active) continue;
     const f = get(districtAt(cells, b.x, b.z));
     f.buildings++;
+    // (Not from the middle of a matching round, when every works stands empty.)
+    const { pop, seekers } = sim.figures(b);
     if (b.zone === ZONE_R) {
-      f.population += b.pop;
-      f.workers += b.seekers;
-      f.hsum += b.happiness * b.pop;
-    } else f.jobs += b.pop;
+      f.population += pop;
+      f.workers += seekers;
+      f.hsum += b.happiness * pop;
+    } else f.jobs += pop;
   }
   const res = new Map<number, DistrictFigures>();
   for (const [id, f] of [...out].sort((a, b) => a[0] - b[0]))

@@ -11,7 +11,7 @@ import { CIVIC } from '../../src/data/civic';
 import { battleLayout } from '../../src/sim/battle/layout';
 import { BATTLE_VERSION, type BattleInput } from '../../src/sim/battle/types';
 import type { AwayResult } from '../../src/sim/systems/expeditions';
-import { scoreHomeBattle } from '../../src/sim/systems/diplomacy';
+import { scoreHomeBattle, termsRefusal } from '../../src/sim/systems/diplomacy';
 import type { BattleReport } from '../../src/sim/systems/raids';
 import { regionReport, type Neighbour } from '../../src/sim/systems/region';
 import { militaryDetails } from '../../src/sim/systems/war';
@@ -374,6 +374,44 @@ describe('M36: treaties, pacts and allies', () => {
     expect(dip(sim).log.some((e) => e.text.includes('broke'))).toBe(true);
   });
 
+  it('a pact of friendship turns back the raid that is on its way, and the city’s own force', () => {
+    const { sim } = warTown();
+    const n = rivals(sim)[0]!;
+    disarm(sim);
+    n.rival!.personality = 'honourable';
+    for (const term of [
+      { k: 'nonAggression', months: 24 },
+      { k: 'alliance' },
+      { k: 'defensivePact' },
+    ] satisfies Term[]) {
+      const w = sim.state.war!;
+      if (w.diplomacy) w.diplomacy.pacts = [];
+      n.rival!.relation = 80;
+      ok(sim, { type: 'cheat', cheat: 'raidIn', hours: 12, neighbour: n.id });
+      expect(w.incoming?.map((r) => r.from)).toEqual([n.id]);
+      const sent = ok(sim, {
+        type: 'sendForce',
+        units: [...w.units.keys()],
+        to: n.id,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      }).created![0]!;
+      const force = () => w.expeditions?.find((e) => e.id === sent);
+      force()!.arrive += 12 * H; // (still on the road when the answer comes)
+      ok(sim, { type: 'propose', neighbour: n.id, terms: [term] });
+      sim.advance(3 * H);
+      expect(dip(sim).pacts.map((p) => p.term.k)).toEqual([term.k]);
+      expect(w.incoming ?? [], term.k).toHaveLength(0);
+      expect(force()?.state ?? 'back', term.k).toBe('back');
+      // Nobody comes, and the pact holds.
+      sim.advance(M);
+      expect(w.battle).toBeUndefined();
+      expect(w.reports ?? []).toHaveLength(0);
+      expect(force()).toBeUndefined();
+    }
+  });
+
   it('computer neighbours weigh terms by character: a mercantile one won’t take an embargo', () => {
     const { sim } = warTown();
     const n = rivals(sim)[0]!;
@@ -388,6 +426,122 @@ describe('M36: treaties, pacts and allies', () => {
     ok(sim, { type: 'propose', neighbour: n.id, terms: [{ k: 'alliance' }] });
     sim.advance(3 * H);
     expect(dip(sim).pacts.some((p) => p.term.k === 'alliance')).toBe(false);
+  });
+});
+
+/** A new war city with no town yet, and a neighbour fond of it. */
+function fondCity(): { sim: Sim; n: Neighbour } {
+  const sim = newSim({ rivals: true, disasters: false });
+  disarm(sim);
+  const n = rivals(sim)[0]!;
+  n.rival!.personality = 'cautious';
+  n.rival!.relation = 80;
+  return { sim, n };
+}
+
+describe('a computer neighbour gives nothing away in peace', () => {
+  /** Its answer to these terms: the log's last word. */
+  const answer = (sim: Sim, n: Neighbour, terms: Term[]) => {
+    ok(sim, { type: 'propose', neighbour: n.id, terms });
+    sim.advance(3 * H);
+    return dip(sim).log.at(-1)!.text;
+  };
+
+  it('no money and no land for the asking, and it likes the city no more for having asked', () => {
+    const { sim, n } = fondCity();
+    for (const terms of [
+      [{ k: 'reparations', payer: 'them', amount: 500 }],
+      [{ k: 'tribute', payer: 'them', amount: 200, months: 12 }],
+      [{ k: 'occupy', side: 'them', district: 1 }],
+    ] satisfies Term[][]) {
+      expect(answer(sim, n, terms)).toMatch(
+        /turns down the city’s proposal: in peace it gives up money or land only to win back what it has lost$/,
+      );
+      expect(sim.state.economy.month.reparationsIn ?? 0).toBe(0);
+      expect(dip(sim).pacts).toHaveLength(0);
+      expect(n.rival!.relation).toBeLessThanOrEqual(80);
+    }
+    // A little from the city doesn't make up for more from the neighbour.
+    answer(sim, n, [
+      { k: 'reparations', payer: 'us', amount: 100 },
+      { k: 'tribute', payer: 'them', amount: 200, months: 12 },
+    ]);
+    expect(dip(sim).pacts).toHaveLength(0);
+    // Asked for with a pact it would sign, it offers the pact alone.
+    answer(sim, n, [
+      { k: 'nonAggression', months: 24 },
+      { k: 'reparations', payer: 'them', amount: 500 },
+    ]);
+    expect(dip(sim).proposals.find((p) => p.from === 'them')?.terms).toEqual([
+      { k: 'nonAggression', months: 24 },
+    ]);
+  });
+
+  it('it still pays to win back a quarter, for its freedom, or for a war it is losing to end', () => {
+    const { sim, n } = fondCity();
+    ok(sim, {
+      type: 'cheat',
+      cheat: 'proposal',
+      neighbour: n.id,
+      terms: [{ k: 'occupy', side: 'them', district: 1 }],
+    });
+    ok(sim, { type: 'answerProposal', proposal: dip(sim).proposals[0]!.id, accept: true });
+    expect(
+      answer(sim, n, [
+        { k: 'release', side: 'them', district: 1 },
+        { k: 'reparations', payer: 'them', amount: 2_000 },
+      ]),
+    ).toMatch(/^A treaty signed/);
+    n.rival!.vassal = { since: sim.state.tick };
+    expect(
+      answer(sim, n, [{ k: 'independence' }, { k: 'reparations', payer: 'them', amount: 3_000 }]),
+    ).toMatch(/^A treaty signed/);
+    ok(sim, { type: 'declareWar', neighbour: n.id, scale: 'war', reason: '' });
+    sim.advance(DIPLOMACY.warningHours * H + 60);
+    dip(sim).wars[0]!.score = 40;
+    // (Not in the war either: it wants the fighting stopped for its money.)
+    expect(answer(sim, n, [{ k: 'reparations', payer: 'them', amount: 500 }])).not.toMatch(/signed/);
+    expect(answer(sim, n, [{ k: 'peace' }, { k: 'reparations', payer: 'them', amount: 4_000 }])).toMatch(
+      /^A treaty signed/,
+    );
+    const paid = [...sim.state.economy.history.map((h) => h.lines), sim.state.economy.month];
+    expect(paid.reduce((a, l) => a + (l.reparationsIn ?? 0), 0)).toBe(9_000);
+  });
+});
+
+describe('an enemy that gives up while the city’s offer of peace waits', () => {
+  it('takes the winner’s terms, not the old offer', () => {
+    const { sim, n } = fondCity();
+    ok(sim, { type: 'declareWar', neighbour: n.id, scale: 'war', reason: '' });
+    sim.advance(DIPLOMACY.warningHours * H + 60);
+    const war = dip(sim).wars.find((w) => w.with === n.id)!;
+    war.score = 50;
+    const terms = (amount: number): Term[] => [{ k: 'peace' }, { k: 'reparations', payer: 'them', amount }];
+    ok(sim, { type: 'propose', neighbour: n.id, terms: terms(2_000) });
+    expect(dip(sim).proposals).toHaveLength(1);
+    war.score = -DIPLOMACY.score.capitulate;
+    sim.advance(H);
+    expect(war.capitulated?.by).toBe('them');
+    ok(sim, { type: 'propose', neighbour: n.id, terms: terms(9_000) });
+    sim.advance(3 * H);
+    expect(dip(sim).wars).not.toContain(war);
+    const paid = [...sim.state.economy.history.map((h) => h.lines), sim.state.economy.month];
+    expect(paid.reduce((a, l) => a + (l.reparationsIn ?? 0), 0)).toBe(9_000);
+  });
+});
+
+describe('a treaty names each district once', () => {
+  it('to occupy or to hand back: two quarters are two, and one twice over is refused', () => {
+    const { sim, n } = fondCity();
+    const occupy = (district: number): Term => ({ k: 'occupy', side: 'them', district });
+    const release = (district: number): Term => ({ k: 'release', side: 'them', district });
+    expect(termsRefusal(sim, n.id, [occupy(1), occupy(2), occupy(1)])).toBe('That district is listed twice');
+    const terms = [occupy(1), occupy(2)];
+    ok(sim, { type: 'cheat', cheat: 'proposal', neighbour: n.id, terms });
+    ok(sim, { type: 'answerProposal', proposal: dip(sim).proposals[0]!.id, accept: true });
+    expect(dip(sim).pacts.map((p) => p.term)).toEqual(terms);
+    expect(termsRefusal(sim, n.id, [release(1), release(1)])).toBe('That district is listed twice');
+    expect(termsRefusal(sim, n.id, [release(1), release(2), occupy(3)])).toBeNull();
   });
 });
 
@@ -721,6 +875,59 @@ describe('M36 review: the rules hold at their edges', () => {
         .slice(-3)
         .every((v) => v === 0),
     ).toBe(true);
+  });
+
+  it('friends’ cities taking towns’ places end the raid and the strikes between them, war declared or not', () => {
+    const { sim } = warTown();
+    disarm(sim);
+    const [n, m] = rivals(sim);
+    const w = sim.state.war!;
+    const send = (unit: number, to: number) =>
+      ok(sim, {
+        type: 'sendForce',
+        units: [unit],
+        to,
+        route: 'highway',
+        target: 'military',
+        stance: 'bold',
+      }).created![0]!;
+    const [a, b] = [...w.units.keys()];
+    const stateOf = (id: number) => w.expeditions?.find((e) => e.id === id)?.state;
+    // A squad is fighting in one town, another is on the road to the next, and raiders are on their way here.
+    const first = send(a!, n!.id);
+    for (let t = 0; t < 2 * M && stateOf(first) !== 'fighting'; t++) sim.step();
+    const second = send(b!, m!.id);
+    ok(sim, { type: 'cheat', cheat: 'rival', neighbour: n!.id, forces: 25, defences: 5 });
+    ok(sim, { type: 'cheat', cheat: 'raidIn', neighbour: n!.id, hours: 6 });
+    expect([stateOf(first), stateOf(second), w.incoming?.length]).toEqual(['fighting', 'out', 1]);
+
+    // A region without war: friends stand where the towns stood.
+    const none = { power: 0, water: 0, garbage: 0 };
+    const city = (slot: number, name: string) => ({
+      slot,
+      name,
+      mayor: name,
+      color: slot,
+      population: 4_000,
+      kind: 'suburb' as const,
+      offers: { buy: { ...none }, sell: { ...none } },
+      workers: 0,
+      jobs: 0,
+      shoppers: 0,
+      online: true,
+    });
+    ok(sim, {
+      type: 'regionUpdate',
+      update: { cities: [city(2, 'Samton'), city(3, 'Tamton')], contracts: [], project: null },
+    });
+    expect([n!.name, m!.name]).toEqual(['Samton', 'Tamton']);
+    expect(w.incoming).toBeUndefined();
+    expect([stateOf(first), stateOf(second)]).toEqual(['back', 'back']);
+    const battles = w.reports?.length ?? 0;
+    sim.advance(2 * M);
+    expect(w.reports?.length ?? 0).toBe(battles);
+    expect(w.expeditions ?? []).toHaveLength(0);
+    expect([...w.units.values()].every((u) => u.away === undefined)).toBe(true);
   });
 
   it('a raid that finds nothing to strike scores nothing', () => {

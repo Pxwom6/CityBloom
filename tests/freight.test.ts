@@ -3,6 +3,7 @@ import { Sim } from '../src/sim/sim';
 import { freightHubs } from '../src/sim/systems/specialisations';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { connectPoint, newSim, placeAlong, road } from './helpers';
+import { railSiding } from '../src/sim/world/civic';
 import { freightTown } from './freightTown';
 
 describe('rail freight (M20)', () => {
@@ -45,6 +46,16 @@ describe('rail freight (M20)', () => {
     const control = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())));
     const term = t.railway();
     expect(freightHubs(sim)).toBe(1);
+    // (None ships from a siding, or over a regional link, that is closed for repairs.)
+    const siding = railSiding(sim, sim.state.civics.get(term)!)!.seg;
+    for (const seg of [siding, sim.state.railway!.segment]) {
+      sim.state.roadDamage.set(seg, 12);
+      sim.roadsBlockedChanged();
+      expect(freightHubs(sim)).toBe(0);
+      sim.state.roadDamage.delete(seg);
+      sim.roadsBlockedChanged();
+      expect(freightHubs(sim)).toBe(1);
+    }
     // Trucks to and from the region (the highway link) and along the avenue through town.
     const trucks = (s: Sim) => s.state.traffic.get(s.state.highway.segment) ?? 0;
     const corridor = (s: Sim) => s.state.traffic.get(t.corridor) ?? 0;

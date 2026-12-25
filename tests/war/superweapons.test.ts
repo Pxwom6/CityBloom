@@ -245,6 +245,31 @@ describe('M37 superweapon buildings', () => {
     void w;
   });
 
+  it('the blackout tower stands down when a pact is signed in the hour it charges', () => {
+    const { sim, rival } = withBuilding('blackouttower', ['intel1', 'intel2', 'intel3', 'intel4']);
+    ok(sim, { type: 'useBlackout', neighbour: rival.id });
+    ok(sim, {
+      type: 'cheat',
+      cheat: 'proposal',
+      neighbour: rival.id,
+      terms: [{ k: 'nonAggression', months: 24 }],
+    });
+    const d = sim.state.war!.diplomacy!;
+    ok(sim, { type: 'answerProposal', proposal: d.proposals[0]!.id, accept: true });
+    const relation = rival.rival!.relation;
+    sim.advance(2 * H);
+    expect(rivalBlackedOut(sim, rival)).toBe(false);
+    expect(rival.rival!.relation).toBe(relation);
+    expect(d.log.at(-1)!.text).toBe(`The blackout tower stands down: ${rival.name} may no longer be struck`);
+    // Its charge is kept: it may be aimed again, and the city's word is asked about first.
+    expect(refusal(sim, { type: 'useBlackout', neighbour: rival.id })).toMatch(
+      /^That breaks your non-aggression pact/,
+    );
+    ok(sim, { type: 'useBlackout', neighbour: rival.id, breakPact: true });
+    sim.advance(2 * H);
+    expect(rivalBlackedOut(sim, rival)).toBe(true);
+  });
+
   it('a blacked-out neighbour sends no raids, even at war with a city it outguns', () => {
     const raidsFrom = (blackout: boolean) => {
       const { sim, rival } = supersTown();

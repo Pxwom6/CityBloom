@@ -216,7 +216,7 @@ function stand() {
       controller: {
         // A screen pixel is a metre of ground.
         screenToGround: (x: number, y: number) => ({ x, z: y }),
-        current: { distance: 500 },
+        current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
         endDrag() {},
@@ -347,6 +347,29 @@ function stand() {
       held = 0;
       fire(event('pointerup', x1, y1, 0, canvas, 'touch'), true);
     },
+    /** A finger drawn from one spot to another, and taken by the browser there. */
+    taken(x0: number, y0: number, x1: number, y1: number) {
+      held = 1;
+      fire(event('pointerdown', x0, y0, 0, canvas, 'touch'), true);
+      now += 60;
+      fire(event('pointermove', x1, y1, -1, canvas, 'touch'), true);
+      held = 0;
+      fire(event('pointercancel', x1, y1, 0, canvas, 'touch'), true);
+    },
+    /** Two fingers down on the map, the first at the spot given, and up again. */
+    pinch(x: number, y: number) {
+      const second = (type: string) => ({
+        ...event(type, x + 60, y, 0, canvas, 'touch'),
+        isPrimary: false,
+        pointerId: 2,
+      });
+      fire(event('pointerdown', x, y, 0, canvas, 'touch'), true);
+      fire(second('pointerdown'), true);
+      now += 80;
+      fire(second('pointerup'), true);
+      fire(event('pointerup', x, y, 0, canvas, 'touch'), true);
+      now += 1;
+    },
     /** A click on a button or a card of the interface: `act` is its handler. */
     press(x: number, y: number, act: () => void = () => {}, pointerType = 'mouse') {
       held = 1;
@@ -431,6 +454,29 @@ describe('a double click on something that closes', () => {
     hand.wait(220);
     hand.click(312, 908, 'touch');
     expect(tools.road.drawing).toBe(false);
+  });
+});
+
+describe('a pinch', () => {
+  it('is no first click: what is pressed where it began, right after it, is meant', () => {
+    const { tools, hand, sent } = stand();
+    tools.use('bulldoze');
+    hand.pinch(500, 500);
+    expect(sent, 'nor does it clear anything').toHaveLength(0);
+    hand.wait(60);
+    hand.click(500, 500);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('nor is it the second of a double click', () => {
+    const { tools, hand, sent } = stand();
+    tools.use('bulldoze');
+    hand.click(500, 500);
+    hand.wait(60);
+    hand.pinch(500, 500);
+    hand.wait(60);
+    hand.click(500, 500);
+    expect(sent).toHaveLength(2);
   });
 });
 
@@ -617,6 +663,106 @@ describe('both mouse buttons at once', () => {
   });
 });
 
+describe('the map moved under a mouse that stays where it is', () => {
+  /** The camera goes east by `by` metres. */
+  const pan = ({ g, tools }: ReturnType<typeof stand>, by: number) => {
+    const view = g.renderer.controller;
+    const was = view.screenToGround;
+    view.screenToGround = (x: number, y: number) => ({ ...was(x, y), x: was(x, y).x + by });
+    view.current = { ...view.current, x: view.current.x + by };
+    tools.follow();
+  };
+  const drawn = (tools: ToolManager) => {
+    const cmd = (tools.road as unknown as { currentCommand(): Command | null }).currentCommand();
+    return cmd?.type === 'buildRoad' ? cmd.points.at(-1) : null;
+  };
+
+  it('the road drawn reaches to where the pointer now is, as a click would build it', async () => {
+    const s = stand();
+    const { tools, hand, sent } = s;
+    tools.use('road');
+    const from = { x: c.x + 500, z: c.z - 400 };
+    hand.move(from.x, from.z);
+    hand.click(from.x, from.z);
+    hand.wait(1000);
+    hand.move(from.x + 130, from.z);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 130, z: from.z });
+    pan(s, 174);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 304, z: from.z });
+    hand.click(from.x + 130, from.z);
+    await flush();
+    const road = sent.find((x) => x.type === 'buildRoad');
+    expect(road?.type === 'buildRoad' && road.points.at(-1)).toMatchObject({ x: from.x + 304, z: from.z });
+  });
+
+  it('and the grid switched on with G is shown before the click', () => {
+    const { tools, hand } = stand();
+    tools.use('road');
+    const from = { x: 8 * 100, z: 8 * 60 };
+    hand.click(from.x, from.z);
+    hand.wait(1000);
+    hand.move(from.x + 61, from.z + 27);
+    expect(drawn(tools)).toMatchObject({ x: from.x + 61, z: from.z + 27 });
+    hand.key('KeyG');
+    expect(drawn(tools)).toMatchObject({ x: from.x + 64, z: from.z + 24 });
+  });
+
+  it('nothing is said of a finger, of a mouse off the map, or while a card asks', () => {
+    const s = stand();
+    const { g, tools, hand } = s;
+    tools.use('road');
+    let told = 0;
+    tools.road.pointerMove = () => void told++;
+    hand.click(500, 700, 'touch');
+    pan(s, 50);
+    expect(told, 'a finger that has gone').toBe(0);
+    hand.move(500, 700);
+    told = 0;
+    tools.follow();
+    expect(told, 'nothing moved').toBe(0);
+    pan(s, 50);
+    expect(told).toBe(1);
+    g.question = {} as ToolQuestion;
+    pan(s, 50);
+    g.question = null;
+    expect(told, 'a question stands where it was asked').toBe(1);
+  });
+});
+
+describe('a finger the browser takes away in the middle of a drag', () => {
+  it('leaves nothing half drawn: the next drag is a road of its own', async () => {
+    /** What the tool asks of a road drawn by touch, after a drag that was taken away or none. */
+    const asked = async (mode: 'straight' | 'free', taken: boolean) => {
+      const { g, tools, hand } = stand();
+      g.pointerType = 'touch';
+      tools.use('road');
+      tools.road.setMode(mode);
+      if (taken) {
+        hand.taken(500, 700, 580, 700);
+        expect(tools.road.drawing, mode).toBe(false);
+        hand.wait(1000);
+      }
+      hand.draw(620, 760, 720, 760);
+      await flush();
+      return g.question?.text;
+    };
+    for (const mode of ['straight', 'free'] as const) {
+      const alone = await asked(mode, false);
+      expect(alone, mode).toMatch(/^This road costs \$[\d,]+\.$/);
+      expect(await asked(mode, true), mode).toBe(alone);
+    }
+  });
+
+  it('a chain’s start from an earlier tap stays', () => {
+    const { tools, hand } = stand();
+    tools.use('road');
+    hand.click(500, 700, 'touch');
+    hand.wait(1000);
+    hand.taken(560, 700, 640, 700);
+    expect(tools.road.drawing).toBe(true);
+  });
+});
+
 describe('undo while drawing roads click by click', () => {
   const click = async (h: ReturnType<typeof stand>['hand'], x: number, z: number) => {
     h.wait(600);
@@ -629,7 +775,7 @@ describe('undo while drawing roads click by click', () => {
     [...sent].reverse().find((x) => x.type === 'buildRoad') as Extract<Command, { type: 'buildRoad' }>;
   const undo = (tools: ToolManager) => {
     expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
-    tools.road.undone();
+    tools.road.gone();
   };
 
   it('the pen goes back to where the road was drawn from, one road at a time', async () => {

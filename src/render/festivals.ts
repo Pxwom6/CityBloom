@@ -281,19 +281,21 @@ export class FestivalEffects {
   private keyOf(now: FestivalNow): string {
     const civic = this.world.civics.get(now.civic);
     const snow = this.world.stats.weather.snow > 0.35;
-    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${civic?.look ?? ''}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
+    // (Its park may be moved in the middle of it, too.)
+    const at = civic && `${civic.x},${civic.z},${buildingYaw(civic)}`;
+    return `${now.id}:${now.size}:${now.civic}:${now.from}:${civic?.def}:${civic?.look ?? ''}:${at}:${this.world.roadsVersion}:${this.world.terrainVersion}:${this.quality.crowd}:${snow}`;
   }
 
   /** The streets closed now, the fair's and the match's together. */
   private shut(): void {
     const mine = this.fair?.site.street?.seg;
     const theirs = this.match.street;
-    const want = [mine, theirs].filter((s): s is number => s !== undefined && s !== null);
-    if (want.length === this.streets.size && want.every((s) => this.streets.has(s))) {
+    const want = new Set([mine, theirs].filter((s): s is number => s !== undefined && s !== null));
+    if (want.size === this.streets.size && [...want].every((s) => this.streets.has(s))) {
       this.guests = this.match.guests ?? this.fair?.guests ?? null;
       return;
     }
-    this.streets = want.length ? new Set(want) : NO_STREETS;
+    this.streets = want.size ? want : NO_STREETS;
     this.stats.closed = this.streets.size;
     this.moved = true;
     this.guests = this.match.guests ?? this.fair?.guests ?? null;

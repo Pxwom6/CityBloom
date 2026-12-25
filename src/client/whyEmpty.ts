@@ -11,8 +11,8 @@ export interface WhyEmpty {
   why: Factor[];
   /** The ones a player can still do something about (for "Would help"). */
   open: Factor[];
-  /** Things are good enough again: people are on their way back. */
-  returning: boolean;
+  /** Things are good enough again: people are on their way back, or too late to be. */
+  better: string | null;
   /** What happens if nobody comes. */
   ruin: string;
 }
@@ -33,12 +33,16 @@ export function whyEmpty(d: BuildingDetails, town: UtilityStats): WhyEmpty {
     const u = UTILITY.find(([re]) => re.test(f.label))?.[1];
     return !!u && town[u].unserved === 0 && town[u].supply > town[u].demand;
   };
+  const ruin = calendarSpan(GROWTH.abandonAt + GROWTH.abandonedDecayHours - d.distress);
   return {
     why: bad.map((f) => (past(f) ? { ...f, label: `${f.label} when they left` } : f)),
     open: bad.filter((f) => !past(f)),
-    returning: d.connected && d.happiness >= GROWTH.reoccupyHappiness,
-    ruin: `Left empty it falls into ruin in about ${calendarSpan(
-      GROWTH.abandonAt + GROWTH.abandonedDecayHours - d.distress,
-    )}, and something new can grow here.`,
+    better:
+      d.empty && d.empty.back !== null
+        ? `Things are better here now: people should move back within about ${calendarSpan(d.empty.back)}.`
+        : d.empty?.tooLate
+          ? `Things are better here now, but it has stood empty too long for anyone to move back. It falls into ruin in about ${ruin}, and something new can grow here.`
+          : null,
+    ruin: `Left empty it falls into ruin in about ${ruin}, and something new can grow here.`,
   };
 }

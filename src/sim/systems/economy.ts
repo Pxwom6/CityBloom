@@ -26,7 +26,7 @@ import { BRIDGE } from '../world/bridge';
 import { HOURS_PER_DAY } from '../time';
 import { BState, type Building } from '../world/buildings';
 import { districtAt, districtFigures } from './districts';
-import { civicDef, civicUpkeep } from '../world/civic';
+import { civicDef, civicOnline, civicUpkeep } from '../world/civic';
 import type { DistrictReport } from '../protocol';
 import { formatInt } from '../dmath';
 import { bondRates, forcesUpkeep } from './war';
@@ -160,7 +160,7 @@ export function districtReports(sim: Sim): DistrictReport[] {
   for (const b of s.buildings.values()) {
     if (b.state !== BState.Active && !(b.state === BState.Construction && b.pop > 0)) continue;
     const d = districtAt(s.districtCells, b.x, b.z);
-    taxes.set(d, (taxes.get(d) ?? 0) + buildingTax(sim, b));
+    taxes.set(d, (taxes.get(d) ?? 0) + buildingTax(sim, b, sim.figures(b)));
   }
   const upkeep = new Map<number, number>();
   const scale = sim.upkeepScale();
@@ -188,12 +188,12 @@ export function taxPayers(sim: Sim): Record<ZoneKey, [number, number, number]> {
   for (const b of sim.state.buildings.values()) {
     if (b.state !== BState.Active && !(b.state === BState.Construction && b.pop > 0)) continue;
     const z = ZONE_KEY[b.zone];
-    if (z && b.pop > 0) out[z][b.wealth]!++;
+    if (z && sim.figures(b).pop > 0) out[z][b.wealth]!++;
   }
   return out;
 }
 
-/** `staff`: what counts as each business's staff and custom (as it stands, unless for the page: `Sim.staffed`). */
+/** `staff`: what counts as each business's staff and custom (as it stands, unless for the page: `Sim.figures`). */
 export function monthlyRates(
   sim: Sim,
   staff: (b: Building) => Pick<Building, 'pop' | 'shop'> = (b) => b,
@@ -217,9 +217,9 @@ export function monthlyRates(
     if (at.pop <= 0) continue;
     add(`tax${z}${b.wealth}`, buildingTax(sim, b, at));
     if (districtPeople) {
-      everyone += b.pop;
+      everyone += at.pop;
       const d = districtAt(s.districtCells, b.x, b.z);
-      if (d) districtPeople.set(d, (districtPeople.get(d) ?? 0) + b.pop);
+      if (d) districtPeople.set(d, (districtPeople.get(d) ?? 0) + at.pop);
     }
   }
   let roadUpkeep = 0;
@@ -267,6 +267,31 @@ export function monthlyRates(
     // The war economy (M38): dividends from stakes, allies' loan instalments and aid sent.
     if (s.war.economy) for (const [k, v] of Object.entries(warEconomyRates(sim, out))) add(k, v);
   }
+  return out;
+}
+
+/**
+ * What the recycling centres earn a month (a month is a day, and this one or the last has shown it). It is booked
+ * as each truck unloads, so it is no part of `monthlyRates`, which `economyHour` books: it would be paid twice.
+ */
+function recyclingIncome(sim: Sim): number {
+  let n = 0;
+  for (const c of sim.state.civics.values()) {
+    const each = civicDef(c).garbage?.revenuePerUnit;
+    if (each && c.collection && civicOnline(c))
+      n += each * Math.max(c.collection.last.units, c.collection.today.units);
+  }
+  return n;
+}
+
+/**
+ * The monthly rates as the player is told them (top bar, budget, advisor): with what a matching round is busy
+ * placing as it was before (`Sim.figures`), and with what the recycling centres earn.
+ */
+export function shownRates(sim: Sim): Record<string, number> {
+  const out = monthlyRates(sim, sim.figures);
+  const sorted = recyclingIncome(sim);
+  if (sorted) out.trade = (out.trade ?? 0) + sorted;
   return out;
 }
 

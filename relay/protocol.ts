@@ -52,8 +52,11 @@ import { MATCH } from '../src/data/match';
  * city or a district, and `layBread` and `lightsOut`, for a giant duck or a flying saucer that comes to it: a page on
  * 10 can play none of these and would come to another town. So a room keeps to 11; a region takes 5 to 11 (an older
  * page visiting a city sees the game's own look, as it was built).
+ * 12: the bug swarm's fixes (`docs/plans/swarm-finds/`). No new message, but rules of the sim changed (where a road, a
+ * pump or a pier may stand, how buses, deals, raids and undo go), and a page on 11 would come to another town with
+ * the same commands. So a room keeps to 12; a region takes 5 to 12.
  */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -110,11 +113,15 @@ export const MODEL_LIMITS = {
   roomCharsPerMinute: 12_000_000,
   /** An ask nobody answers, or a transfer that stops, is forgotten after this long (ms). */
   staleMs: 30_000,
+  /** Asked again by a player still waiting for it after this long (ms), the others are asked again too. */
+  repeatMs: 5_000,
 } as const;
 /** A model's hash (M46): the first 16 hex digits of its SHA-256. */
 const MODEL_HASH = /^[0-9a-f]{16}$/;
 export const MAX_NAME = 20;
 export const MAX_CHAT = 280;
+/** The highest spending limit a host may set in a shared city (M31). */
+export const MAX_SPEND_LIMIT = 1e9;
 /** An issue of the town's paper through a room (City Life), in characters: a full page is about 4,000. */
 export const MAX_PAPER = 12_000;
 /** A tool's name with what it builds (`Presence.tool`). */
@@ -478,6 +485,8 @@ export type ErrorCode =
   | 'gone'
   /** The room shut for good: a peer-to-peer host's browser left (F10). */
   | 'closed'
+  /** The same player came in from somewhere else: another tab has their place now. */
+  | 'replaced'
   /** The room has written all it may today (F8). */
   | 'limit';
 
@@ -823,7 +832,7 @@ export function parseClientMsg(raw: string): ClientMsg | null {
         out.perms = [...new Set(m.perms as Permission[])];
       }
       if (m.spendLimit !== undefined) {
-        if (m.spendLimit !== null && !isInt(m.spendLimit, 0, 1e9)) return null;
+        if (m.spendLimit !== null && !isInt(m.spendLimit, 0, MAX_SPEND_LIMIT)) return null;
         out.spendLimit = m.spendLimit as number | null;
       }
       if (m.customBuildings !== undefined) {
@@ -1194,6 +1203,12 @@ export function cleanModelPart(m: Record<string, unknown>): ModelPartMsg | null 
 
 /** How far the pacer may move time in one message (30 game minutes). */
 export const MAX_CLOCK_STEP = 30 * 60;
+
+/**
+ * Commands a second a room takes of a player, and a burst (F8). A page keeps a shade under both and sends what is
+ * over as the room will take it (`RoomSession.command`): a brush dragged briskly asks for more than this.
+ */
+export const COMMAND_RATE = { rate: 10, burst: 50 } as const;
 
 /** The region project: what it costs all told, and the power it gives its contributors (MW). */
 export const REGION_PROJECT = { name: 'Sunfield Commons', goal: 600_000, power: 1_600 };

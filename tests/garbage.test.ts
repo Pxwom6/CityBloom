@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
-import { GARBAGE } from '../src/data/civic';
+import { CIVIC, GARBAGE } from '../src/data/civic';
 import { MODULE } from '../src/data/modules';
 import { garbageRate, trucksFor } from '../src/sim/systems/garbage';
 import { civicUpkeep, roadsidePose, type Civic } from '../src/sim/world/civic';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
-import { buildTown, newSim, road, serveTown } from './helpers';
+import { buildTown, newSim, placeAlong, road, serveTown } from './helpers';
 
 const landfillOf = (sim: Sim) => [...sim.state.civics.values()].find((c) => c.def === 'landfill')!;
 
@@ -138,5 +138,74 @@ describe('garbage in the early game (playtest fixes)', () => {
     // Trucks follow garbage funding like the rest of the fleet.
     sim.dispatch({ type: 'setFunding', dept: 'garbage', pct: 50 });
     expect(trucksFor(sim, lf)).toBeLessThan(8);
+  });
+
+  it('a full landfill takes no more than a neighbour’s deal clears, and nothing is lost at its gate', () => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_DAY * 6);
+    const lf = landfillOf(sim);
+    const storage = 150_000;
+    lf.stored = storage - 500;
+    const ind = sim.state.region.neighbours.find((n) => n.kind === 'industrial')!;
+    const deal = sim.dispatch({
+      type: 'setDeal',
+      neighbour: ind.id,
+      resource: 'garbage',
+      direction: 'buy',
+      amount: 24,
+    });
+    expect(deal.ok).toBe(true);
+    /** What the landfill holds and its trucks have on board. */
+    const taken = () => {
+      let n = lf.stored;
+      for (const v of sim.state.vehicles.values()) if (v.kind === 'garbage') n += v.load;
+      return n;
+    };
+    const days = 6;
+    let picked = 0;
+    let last = taken();
+    for (let t = 0; t < days * TICKS_PER_DAY; t++) {
+      sim.step();
+      const now = taken();
+      // (What goes down goes to the neighbour, a unit an hour.)
+      expect(last - now, 'units gone in a tick').toBeLessThanOrEqual(1 + 1e-6);
+      picked += Math.max(0, now - last);
+      last = now;
+    }
+    expect(picked).toBeGreaterThan(400);
+    expect(picked).toBeLessThan(500 + 24 * days + 1);
+    expect(lf.stored).toBeLessThanOrEqual(storage);
+    const piles = [...sim.state.buildings.values()].filter((b) => b.garbage >= GARBAGE.visible);
+    expect(piles.length, 'the town sees that it is full').toBeGreaterThan(10);
+  });
+
+  it('a plant with extra trucks does its day’s work and no more', () => {
+    const sim = newSim();
+    const { streets } = buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_DAY * 4);
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: landfillOf(sim).id } });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 500_000 });
+    const plant = sim.state.civics.get(placeAlong(sim, 'recycling', streets[0]!))!;
+    const garbage = CIVIC.get('recycling')!.garbage as { process: number };
+    const was = garbage.process;
+    try {
+      // (A small town makes less than a real one can do.)
+      garbage.process = 300;
+      for (const b of sim.state.buildings.values()) if (b.pop > 0) b.garbage = 100;
+      for (let day = 0; day < 2; day++) {
+        let most = 0;
+        for (let t = 0; t < TICKS_PER_DAY; t++) {
+          sim.step();
+          most = Math.max(most, plant.processedToday);
+        }
+        expect(most).toBeLessThanOrEqual(300 + 1e-6);
+        expect(most).toBeGreaterThan(280);
+      }
+    } finally {
+      garbage.process = was;
+    }
   });
 });

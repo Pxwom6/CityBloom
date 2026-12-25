@@ -13,6 +13,7 @@
  * (never in the page alone); wrong keys are limited per address. Without a key set, the owner area
  * says it isn't set up yet, and reports are still taken.
  */
+import { homeOf } from './limits';
 import { REPORT_CAPS } from './reports';
 import type { GroupStatus, ReportDesk } from './reportDesk';
 
@@ -49,6 +50,7 @@ export async function reportsHttp(
   now: number,
 ): Promise<HttpReply | null> {
   const { method, path } = req;
+  const home = homeOf(req.address);
   if (path === '/report') {
     if (method !== 'POST') return reply(405, { error: 'POST a report' });
     const length = Number(req.header('content-length') ?? 0);
@@ -61,11 +63,11 @@ export async function reportsHttp(
     } catch {
       return reply(400, { error: 'Not JSON' });
     }
-    const r = desk.add(raw, req.address, now);
+    const r = desk.add(raw, home, now);
     return r.ok ? reply(202, { ok: true }) : reply(r.status, { error: r.why });
   }
   if (!path.startsWith('/owner/')) return null;
-  const who = desk.owner(bearer(req), ownerKey, req.address, now);
+  const who = desk.owner(bearer(req), ownerKey, home, now);
   if (path === '/owner/status' && method === 'GET')
     return reply(200, { setUp: who !== 'unset', ok: who === 'ok', busy: who === 'busy' });
   if (who === 'unset') return reply(503, { error: NOT_SET_UP });

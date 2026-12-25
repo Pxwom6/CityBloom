@@ -12,6 +12,7 @@ import {
   FlowAccumulator,
   TripReservoir,
   applyVolumes,
+  byTheArrows,
   congestedEdgeCosts,
   legsThroughTree,
   shownRoute,
@@ -63,6 +64,12 @@ export interface Origin {
   shoppers: number;
 }
 
+/** What a round works out for a home and for a business: all of it is cleared as one begins. */
+export type RoundFigures = Pick<
+  Building,
+  'pop' | 'seekers' | 'employed' | 'commute' | 'shop' | 'toRegion' | 'fromRegion'
+>;
+
 /**
  * Nearest-first matching of workers to jobs and shoppers to shops over the road graph, and the
  * resulting traffic: from each origin (a junction homes attach to, in turn), a Dijkstra over
@@ -83,8 +90,8 @@ export class MatchRound {
   private readonly jobsAt = new Map<number, Slot[]>();
   private readonly shopsAt = new Map<number, Slot[]>();
   private readonly origins = new Map<number, Origin>();
-  /** What each business had when the round began, before its places were cleared (for the page: `Sim.staffed`). */
-  readonly before = new Map<number, Pick<Building, 'pop' | 'shop'>>();
+  /** What each home and business had when the round began, before it was cleared (`Sim.figures`). */
+  readonly before = new Map<number, RoundFigures>();
   private readonly order: number[];
   private readonly startAt: number;
   private readonly customers = new Map<number, number>();
@@ -118,6 +125,10 @@ export class MatchRound {
     for (const b of s.buildings.values()) {
       if (b.state !== BState.Active) continue;
       const att = attachmentOf(sim, g, b);
+      if (b.pop > 0) {
+        const { pop, seekers, employed, commute, shop, toRegion, fromRegion } = b;
+        this.before.set(b.id, { pop, seekers, employed, commute, shop, toRegion, fromRegion });
+      }
       if (b.zone === ZONE_R) {
         b.employed = 0;
         b.commute = 0;
@@ -133,7 +144,6 @@ export class MatchRound {
         o.workers += workers;
         o.shoppers += shoppers;
       } else if (b.zone === ZONE_C || b.zone === ZONE_I) {
-        if (b.pop > 0) this.before.set(b.id, { pop: b.pop, shop: b.shop });
         b.pop = 0;
         b.fromRegion = 0;
         if (b.zone === ZONE_C) b.shop = 0;
@@ -442,7 +452,7 @@ export class MatchRound {
       s.transit.load.set(line.depot, Math.round((load + 0.5 * (target - load)) * 1000) / 1000);
     });
     applyVolumes(sim, flows.next);
-    sim.tripSamples = this.trips.samples;
+    sim.tripSamples = byTheArrows(sim, this.g, this.trips.samples);
     sim.tripHomes = [];
     for (const id of new Set(sim.tripSamples.map((t) => t.from))) {
       const b = sim.state.buildings.get(id);
@@ -861,19 +871,7 @@ function crossTrip(
   const to = last ? accessOf(sim, b) : boats.pierAt(crossings[i]!, 0);
   const way = legsThroughTree(sim, g, dijkstra, from, legs[i]!.to, to);
   if (!way.length) return null;
-  const sample: TripSample = {
-    from: a.id,
-    to: b.id,
-    purpose,
-    legs: way,
-    weight: 1,
-    ferry: last ? 'off' : 'to',
-  };
-  if (g.hasOneWay && from && to && way.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = shownRoute(sim, g, to, from);
-    if (home?.length) sample.back = home;
-  }
-  return sample;
+  return { from: a.id, to: b.id, purpose, legs: way, weight: 1, ferry: last ? 'off' : 'to' };
 }
 
 /** A sampled trip from building `a` to building `b` (reached at node `u` of the current tree). */
@@ -886,16 +884,7 @@ function trip(
   purpose: 'work' | 'shop' | 'freight',
 ): TripSample | null {
   const legs = legsThroughTree(sim, g, dijkstra, accessOf(sim, a), u, accessOf(sim, b));
-  if (!legs.length) return null;
-  const sample: TripSample = { from: a.id, to: b.id, purpose, legs, weight: 1 };
-  // A route out along a one-way road (M19) can't simply be driven backwards to get home.
-  const from = accessOf(sim, b);
-  const to = accessOf(sim, a);
-  if (g.hasOneWay && from && to && legs.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
-    const home = shownRoute(sim, g, from, to);
-    if (home?.length) sample.back = home;
-  }
-  return sample;
+  return legs.length ? { from: a.id, to: b.id, purpose, legs, weight: 1 } : null;
 }
 
 function distribute<T>(

@@ -1,6 +1,7 @@
 import type { Sim } from '../src/sim/sim';
 import type { Vec2 } from '../src/sim/geom';
 import { SHORE_HEIGHT } from '../src/data/world';
+import { deadEnds } from '../src/sim/world/civic';
 import { connectPoint, placeAlong, road, roadsidePose } from './helpers';
 import { CIVIC } from '../src/data/civic';
 import { DMath } from '../src/sim/dmath';
@@ -22,6 +23,11 @@ export function placeOnShore(sim: Sim, def: string, at: Vec2, reach = 260): numb
   const spots: { d: number; pose: ReturnType<typeof roadsidePose> }[] = [];
   for (const seg of sim.state.net.segments.values()) {
     const curve = sim.net.curve(seg.id);
+    // (Works on a bank go on where a street ends at the water, too.)
+    for (const { pose } of d.bank ? deadEnds(sim.net, seg.id, d.d) : []) {
+      const far = DMath.hypot(pose.x - at.x, pose.z - at.z);
+      if (far < reach) spots.push({ d: far, pose });
+    }
     for (let s = 4; s < curve.length; s += 4)
       for (const side of [1, -1] as const) {
         const pose = roadsidePose(sim, seg.id, s, side, d.d);

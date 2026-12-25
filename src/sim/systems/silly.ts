@@ -1,5 +1,6 @@
-import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
+import { SILLY, SILLY_KINDS, duckFull, isSilly, type SillyKind } from '../../data/silly';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+import { ZONE_R } from '../../data/zones';
 import { fail, ok, type CommandResult } from '../commands';
 import { DMath } from '../dmath';
 import { pointInRect, type Vec2 } from '../geom';
@@ -283,7 +284,8 @@ export function layBread(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
   const duck = s.disasters.find((d) => d.kind === 'duck');
   const { cost, most } = SILLY.bread;
   if (!silly || (!duck && silly.coming?.kind !== 'duck')) return fail('There is no duck about to eat it');
-  if (duck && ['settle', 'up'].includes(duck.visit!.act)) return fail('It has eaten its fill');
+  if (duck && (['settle', 'up'].includes(duck.visit!.act) || duckFull(duck, s.tick)))
+    return fail('It has eaten its fill');
   if ((silly.bread?.length ?? 0) >= most) return fail('That is all the bread the bakers have today', { at });
   if (at.x < 20 || at.z < 20 || at.x > MAP_SIZE - 20 || at.z > MAP_SIZE - 20)
     return fail('Outside city limits', { at });
@@ -419,7 +421,7 @@ function wishList(sim: Sim, at: Vec2): Loot[] {
     if (p) out.push({ what, x: round1(p.x), z: round1(p.z), id });
   };
   const near = buildingsNear(sim, at.x, at.z, reach).filter((b) => b.state === BState.Active && !b.fire);
-  const houses = near.filter((b) => b.density === 0 && !b.flooded);
+  const houses = near.filter((b) => b.zone === ZONE_R && b.density === 0 && !b.flooded);
   const pick = <T>(list: T[]): T | undefined =>
     list.length ? list.splice(rng.int(list.length), 1)[0] : undefined;
   add('trees', pick(woods(sim, at, reach)));
@@ -608,10 +610,13 @@ function setDownAt(sim: Sim, l: Loot, d: Disaster): (Vec2 & { id: number }) | nu
     const c = parks[rng.int(parks.length)]!;
     return { x: c.x, z: c.z, id: 0 };
   }
-  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach);
+  // (The highway's own road begins off the map: a shed out there was never seen, and no save would keep it.)
+  const roads = segmentsNear(sim, d.x, d.z, SILLY.ufo.reach)
+    .map(({ seg }) => sim.net.curve(seg))
+    .map((curve) => curve.pointAt(curve.length / 2))
+    .filter(spot);
   if (!roads.length) return { x: d.x, z: d.z, id: 0 };
-  const curve = sim.net.curve(roads[rng.int(roads.length)]!.seg);
-  return { ...curve.pointAt(curve.length / 2), id: 0 };
+  return { ...roads[rng.int(roads.length)]!, id: 0 };
 }
 
 function setDown(sim: Sim, d: Disaster, l: Loot): void {
@@ -750,6 +755,7 @@ function duckArrives(sim: Sim, c: Vec2): Visit {
   const t = sim.state.tick;
   const wet = nearestWater(sim, c, 30);
   const at = wet ?? landing(sim, c);
+  if (wet) onlyOne(sim, 'duck', at);
   return {
     act: wet ? 'rise' : 'fall',
     from: t,
@@ -777,14 +783,14 @@ const nearestOf = <T extends Vec2>(list: readonly T[], at: Vec2): T | null => {
  */
 function walkOn(sim: Sim, d: Disaster, at: Vec2): void {
   const v = d.visit!;
-  const full = !!v.meals && sim.state.tick - d.start > SILLY.duck.most;
-  const bread = full ? null : nearestOf(sim.state.silly?.bread ?? [], at);
+  const bread = duckFull(d, sim.state.tick) ? null : nearestOf(sim.state.silly?.bread ?? [], at);
   delete v.bread;
   if (!bread && v.meals) {
     const water = nearestWater(sim, at, Infinity);
     if (!water || v.chute) {
       // Nowhere to swim: a gust takes its parachute. It leaves something to remember it by.
       const [x, z] = v.way.length > 2 ? [v.way[2]!, v.way[3]!] : [at.x, at.z];
+      onlyOne(sim, 'egg', { x, z });
       mark(sim, { k: 'egg', x, z, a: 0, r: 4 }, SILLY.duck.floatMonths);
       return act(sim, v, 'up', SILLY.duck.up, [at.x, at.z]);
     }
@@ -827,13 +833,15 @@ function duckNext(sim: Sim, d: Disaster, v: Visit): void {
   if (v.act === 'rise') return walkOn(sim, d, at);
   if (v.act === 'walk') {
     const home = !v.bread && (v.meals ?? 0) > 0;
-    if (home)
+    if (home) {
+      onlyOne(sim, 'duck', at);
       return act(sim, v, 'settle', settle, [
         at.x,
         at.z,
         at.x + DMath.cos(at.a) * 9,
         at.z + DMath.sin(at.a) * 9,
       ]);
+    }
     const bread = v.bread ? nearestOf(s.silly?.bread ?? [], at) : null;
     const to = bread ??
       nearestOf(parksNear(sim, at, 200), at) ?? { x: at.x + DMath.cos(at.a), z: at.z + DMath.sin(at.a) };
@@ -905,6 +913,18 @@ function mark(sim: Sim, m: Omit<SillyMark, 'from' | 'until'>, months: number): v
     const k = marks.findIndex((o) => o.k === 'foot' || o.k === 'puddle');
     marks.splice(Math.max(0, k), 1);
   }
+  sim.disastersChanged();
+}
+
+/**
+ * One duck to a spot, and one egg: the last one still afloat where this one comes up or settles is this one (a duck
+ * always swims at the water nearest the park, and two there were drawn as one with two heads).
+ */
+function onlyOne(sim: Sim, k: 'duck' | 'egg', at: Vec2): void {
+  const silly = sim.state.silly!;
+  const kept = silly.marks.filter((m) => m.k !== k || DMath.hypot(m.x - at.x, m.z - at.z) > SILLY.duck.apart);
+  if (kept.length === silly.marks.length) return;
+  silly.marks = kept;
   sim.disastersChanged();
 }
 

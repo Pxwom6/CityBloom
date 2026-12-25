@@ -120,9 +120,11 @@ export async function planMatch(
   const why = inviteProblem(inv);
   if (why || !inv) throw new Error(why?.replace('a room', 'a match') ?? 'That isn’t a match’s invite');
   const kind = codeKind(inv.code);
-  // This tab's place in that match, else one this browser had in a tab closed since.
+  // This tab's place in that match, else one this browser had in a tab closed since (never one another tab is at).
   const again =
-    session && parseInvite(session.invite)?.code === inv.code
+    session &&
+    parseInvite(session.invite)?.code === inv.code &&
+    (await places.back('match', inv.code, session.slot))
       ? session
       : await places.claim<MatchSession>('match', inv.code);
   // A peer-to-peer host back for a rematch: the region is opened again from its record, in this page.

@@ -63,6 +63,26 @@ export class TokenBucket {
   }
 }
 
+/**
+ * An address as the desks' limits count it, so that one home counts once. On IPv6 a home has a whole block of
+ * addresses to itself, and the block stands for them all: the 56 bits a provider commonly gives a home.
+ * (Neighbours who are given less share the count, as homes behind one IPv4 address do.) An IPv4 address stays
+ * as it is.
+ */
+export function homeOf(address: string): string {
+  const v4 = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(address);
+  if (v4) return v4[1]!;
+  if (!address.includes(':')) return address;
+  // "::" stands for as many zeros as make eight groups.
+  const [start = [], end = []] = address
+    .split('%')[0]!
+    .split('::')
+    .map((part) => part.split(':').filter(Boolean));
+  const zeros = Array<string>(Math.max(0, 8 - start.length - end.length)).fill('0');
+  const [a, b, c, d] = [...start, ...zeros, ...end].map((group) => parseInt(group, 16));
+  return [a, b, c, d! >> 8].map((n) => (n ?? 0).toString(16)).join(':');
+}
+
 export const DAY_MS = 86_400_000;
 
 /** Rows written on one UTC day, kept in a room's or region's own record across restarts. */

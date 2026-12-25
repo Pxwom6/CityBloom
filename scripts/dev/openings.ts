@@ -22,7 +22,7 @@ import { Sim } from '../../src/sim/sim';
 import type { Difficulty } from '../../src/sim/state';
 import { TICKS_PER_HOUR } from '../../src/sim/time';
 import { pumpWouldGive } from '../../src/sim/systems/utilities';
-import { roadsidePose } from '../../src/sim/world/civic';
+import { deadEnds, roadsidePose } from '../../src/sim/world/civic';
 
 const args = process.argv.slice(2);
 const opt = (n: string, d: string) => {
@@ -195,6 +195,9 @@ class Opening {
     if (def === 'pump') return this.pump();
     for (const id of segs) {
       if (!this.sim.state.net.segments.has(id)) continue;
+      // (A river pump goes on where the street ends at the river.)
+      for (const { pose } of d.bank ? deadEnds(this.sim.net, id, d.d) : [])
+        if (this.go({ type: 'placeBuilding', def, ...pose }).ok) return true;
       const len = this.sim.net.curve(id).length;
       // From a far end in, for shops and homes want the avenue: what is dirty at the end where the work is.
       const spots: number[] = [];

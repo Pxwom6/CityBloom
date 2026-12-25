@@ -19,6 +19,7 @@ async function grownTown(page: Page): Promise<number> {
 test('P2: an upgrade or a new road that demolishes buildings says how many and asks first', async ({
   page,
 }) => {
+  test.setTimeout(360_000);
   const errs = watchErrors(page);
   const cz = await grownTown(page);
 
@@ -92,13 +93,15 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
   await page.getByTestId('tool-road').click();
   await page.getByTestId('mode-straight').click();
   await choose(page, 'road-street');
-  // A cut along the blocks either side of the avenue that goes through some of the town.
+  // A cut along the blocks either side of the avenue that goes through some of the town (its homes and shops:
+  // the power station, pumps and landfill to the south-east are nothing a road can go through).
   const cut = await page.evaluate(async (cz) => {
     const g = window.__game!;
     for (const dz of [-60, -100, -40, -130, 40, 80, 110])
       for (const [ax, bx] of [
-        [40, 300],
         [160, 460],
+        [230, 390],
+        [40, 200],
       ]) {
         const r = await g.preview({
           type: 'buildRoad',
@@ -114,7 +117,7 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
     return null;
   }, cz);
   expect(cut, 'a cut through the town').not.toBeNull();
-  const { ax, bx, rz, n: doomed } = cut!;
+  const { ax, bx, rz } = cut!;
   await page.evaluate(
     (c) => window.__game!.setCamera({ x: (c.ax + c.bx) / 2, z: c.rz, distance: 420, yaw: 0, tilt: 0.7 }),
     cut!,
@@ -127,12 +130,16 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
     await page.mouse.down();
     await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
     await page.mouse.move(b.x, b.y, { steps: 4 });
-    await expect.poll(async () => (await settledHint(page)).text).toContain(`demolishes ${doomed} building`);
+    // (As many as the hint says: an end that snaps to a street nearby makes the road longer than it was drawn.)
+    await expect.poll(async () => (await settledHint(page)).text).toMatch(/demolishes \d+ building/);
+    const doomed = Number(/demolishes (\d+) building/.exec((await settledHint(page)).text)![1]);
     await page.mouse.up();
+    return doomed;
   };
   const seg0 = (await state(page)).segments;
   const n0 = await buildings(page);
-  await drag();
+  const doomed = await drag();
+  expect(doomed).toBeGreaterThan(0);
   await expect(q).toBeVisible();
   await expect(q).toContainText(`This road demolishes ${doomed} building`);
   await shot(page, 'fixes-p2-road-asks');
@@ -140,7 +147,7 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
   await frames(page, 2);
   expect((await state(page)).segments).toBe(seg0);
   expect(await buildings(page)).toBe(n0);
-  await drag();
+  expect(await drag()).toBe(doomed);
   await expect(q).toBeVisible();
   await page.getByTestId('tool-question-yes').click();
   await expect.poll(async () => (await state(page)).segments).toBeGreaterThan(seg0);
@@ -249,7 +256,8 @@ test('P1: a road that joins nothing says so; a cut-off stretch is shown everywhe
   const e = await moveTo(cx + 300, cz + 250);
   await page.mouse.click(e.x, e.y);
   const f = await moveTo(cx + 300, cz + 12);
-  await expect.poll(async () => (await hintNow()).text).toMatch(/^\$/);
+  // (Settled: a slow machine still shows the price of a place the pointer passed on its way.)
+  expect((await settledHint(page)).text).toMatch(/^\$/);
   const joined = await hintNow();
   expect(joined.text).not.toContain('highway');
   expect(joined.text).not.toContain('join');

@@ -31,6 +31,7 @@ import {
   type Speed,
   playerColor,
   MAX_CLOCK_STEP,
+  COMMAND_RATE,
 } from './protocol';
 import { may, roomRefusal, setPerms, type SharedRules } from '../src/sim/rules';
 import { MATCH } from '../src/data/match';
@@ -128,13 +129,14 @@ export interface RoomLimits {
 
 /**
  * Online defaults. An honest game sends about 8 messages a second at most (progress 1, clock 2,
- * presence 4, the odd command); a four-player eight-hour day writes well under a tenth of the budget.
+ * presence 4, the odd command), and up to `COMMAND_RATE` more while a brush is dragged; a four-player
+ * eight-hour day writes well under a tenth of the budget.
  */
 export const ROOM_LIMITS: RoomLimits = {
   rate: 20,
   burst: 80,
-  cmdRate: 8,
-  cmdBurst: 40,
+  cmdRate: COMMAND_RATE.rate,
+  cmdBurst: COMMAND_RATE.burst,
   ctlRate: 2,
   ctlBurst: 10,
   dailyRows: 5000,
@@ -150,6 +152,9 @@ interface Player {
   secret: string;
   tick: number;
   visible: boolean;
+  /** When they were last heard from (ms, the room's clock), and whether that's too long ago (`SILENT`). */
+  heard: number;
+  silent: boolean;
   joining: boolean;
   /**
    * Until when the city waits for this player catching up after a snapshot (ms, the room's clock; 0:
@@ -198,6 +203,14 @@ const CAUGHT_UP = 120;
 export const JOIN_HOLD = 30_000;
 /** How long to wait for the pacer's snapshot before falling back to the stored one (ms). */
 const SETTLE_WAIT = 8_000;
+/**
+ * While the city runs, every page says where it is every second or two. One not heard from for this long (ms) has
+ * a lid shut on it or a phone asleep, whatever its connection says: nobody waits for it till it speaks again.
+ * Longer than a page is ever held up by a big city's save.
+ */
+const SILENT = 10_000;
+/** How long a room waits for its host to be back with the city it was never sent whole (ms). */
+const HOST_BACK = 20_000;
 /** Checksums kept for comparing (game hours). */
 const KEEP_SUMS = 48;
 /** Save the room's clock at most this often while it runs (ms); always on pause and when all leave. */
@@ -216,6 +229,9 @@ const SEQ_BLOCK = 256;
 /** Past the day's budget, the record is still saved as the room empties, but at most this often. */
 const OVER_BUDGET_SAVE = 10 * 60_000;
 const SLOW_DOWN = 'Slow down a little';
+const NO_CITY = 'This room has no city yet: ask the host to open it';
+const CITY_LOST =
+  'The page closed before your city reached this room: open the city again and make a new room';
 /** Take a snapshot this often while the city runs (ms), so a returning player catches up quickly. */
 export const SNAPSHOT_EVERY = 10 * 60_000;
 
@@ -237,6 +253,8 @@ export class Room {
   private nextPlayer = 1;
   private seq = -1;
   allowed = 0;
+  /** Since when the city runs (ms, the room's clock): while it's paused, nobody has anything to say. */
+  private movingSince = 0;
   private events: Stamped[] = [];
   private kicked = new Set<number>();
   /** The one snapshot arriving in parts (F8: a script can't fill memory with half-sent ones). */
@@ -291,10 +309,21 @@ export class Room {
     if (meta) this.restore(meta);
   }
 
-  /** Does the room hold a city yet? */
+  /** Has the room been made? */
   get exists(): boolean {
     return this.players.size > 0;
   }
+
+  /**
+   * Is its first city still on the way up from the host? Its code is on the host's screen by then, so friends may
+   * be in already. Nothing is ordered until it is here: the city says which event comes first, and at what tick.
+   */
+  private get cityComing(): boolean {
+    return this.snapshotSeq === null && this.seq === -1;
+  }
+
+  /** When the host's line dropped with the city on its way (ms). */
+  private hostLeft = -Infinity;
 
   get online(): number {
     let n = 0;
@@ -331,7 +360,15 @@ export class Room {
       muted: meta.info.muted ?? [],
     };
     for (const p of meta.players)
-      this.players.set(p.id, { ...p, visible: false, joining: false, holdUntil: 0, conn: null });
+      this.players.set(p.id, {
+        ...p,
+        visible: false,
+        heard: 0,
+        silent: false,
+        joining: false,
+        holdUntil: 0,
+        conn: null,
+      });
     this.nextPlayer = meta.nextPlayer;
     this.allowed = this.savedAllowed = meta.allowed;
     this.kicked = new Set(meta.kicked);
@@ -382,6 +419,7 @@ export class Room {
     if (!p) return conn.close(4000, 'gone');
     p.conn = conn;
     p.visible = true;
+    p.heard = this.env.now();
     this.conns.set(conn, this.connState(player));
     this.choosePacer();
   }
@@ -545,6 +583,7 @@ export class Room {
     p.conn = null;
     this.waiting.delete(p.id);
     if (this.incoming?.from === p.id) this.incoming = null;
+    if (p.host) this.hostLeft = this.env.now();
     this.forgetModels(p.id);
     this.choosePacer();
     this.broadcastPlayers();
@@ -570,11 +609,34 @@ export class Room {
     const msg = parseClientMsg(raw);
     if (!msg) return this.reject(conn, 'bad-message', 'A message the room could not read');
     this.checkStall(now);
+    this.checkHost(now);
     this.checkHolds(now);
+    if (!this.conns.has(conn)) return;
     if (msg.t === 'hello') return this.hello(conn, msg);
     const p = st.player ? this.players.get(st.player) : null;
     if (!p) return this.reject(conn, 'bad-message', 'Say hello first');
+    this.checkSilent(p, now);
     this.handle(p, st, msg, now);
+  }
+
+  /**
+   * Somebody spoke: is anyone else holding the city up who hasn't for a while? Its connection may stay open for
+   * minutes after a lid is shut. (Asked as the others speak, so a room with nobody in it can sleep.)
+   */
+  private checkSilent(speaker: Player, now: number): void {
+    speaker.heard = now;
+    let changed = speaker.silent;
+    speaker.silent = false;
+    if (this.info.speed > 0 && !this.cityComing)
+      for (const p of this.players.values()) {
+        if (!p.conn || p.silent || p.joining || !p.visible) continue;
+        if (now - Math.max(p.heard, this.movingSince) < SILENT) continue;
+        if (p.id !== this.info.pacer && p.tick >= this.allowed) continue;
+        p.silent = changed = true;
+      }
+    if (!changed) return;
+    this.choosePacer();
+    this.broadcastPlayers();
   }
 
   private reject(conn: Conn, code: Extract<RoomMsg, { t: 'error' }>['code'], text: string): void {
@@ -614,9 +676,13 @@ export class Room {
         if (p.conn && p.conn !== conn) {
           const old = p.conn;
           this.conns.delete(old);
+          // (Said for a tab still there: it would take a bare close for a dropped line, come back, and put this one out.)
+          old.send({ t: 'error', code: 'replaced', text: 'You’re in this room from another tab' });
           old.close(4001, 'replaced');
         }
         p.conn = conn;
+        p.heard = this.env.now();
+        p.silent = false;
         delete p.copy;
         p.name = m.name;
         p.color = this.colourFor(m.color, p);
@@ -625,6 +691,7 @@ export class Room {
         // Caught up from the events the room holds: those after the stored snapshot, less any lost
         // with an earlier incarnation of the room (F8), whose numbers this player may have seen.
         const seq = m.rejoin.seq;
+        if (p.host && this.cityComing && seq < -1) return this.cityLost(conn);
         const from = this.snapshotSeq ?? (this.events[0]?.seq ?? this.seq + 1) - 1;
         const lost = this.lost.some(([after, upTo]) => seq > after && seq <= upTo);
         const missed = this.events.filter((e) => e.seq > seq);
@@ -636,7 +703,12 @@ export class Room {
           this.timeMoved(this.env.now());
         }
         const behind = ran > this.allowed || missed.some((e) => e.tick < ran);
-        if (seq >= from && seq <= this.seq && !lost && !behind && !this.waiting.has(p.id)) {
+        if (p.host && this.cityComing) {
+          // The line dropped with their city on its way: they send it again, whole.
+          this.incoming = null;
+          p.joining = true;
+          conn.send(this.welcome(p, 'upload'));
+        } else if (seq >= from && seq <= this.seq && !lost && !behind && !this.waiting.has(p.id)) {
           p.joining = false;
           conn.send(this.welcome(p, 'events'));
           conn.send({ t: 'ev', list: missed, allow: this.allowed });
@@ -688,6 +760,8 @@ export class Room {
       secret: makeSecret(),
       tick: this.allowed,
       visible: true,
+      heard: this.env.now(),
+      silent: false,
       joining: false,
       holdUntil: 0,
       conn,
@@ -716,6 +790,11 @@ export class Room {
           p.conn?.send({ t: 'refused', ref: m.ref, reason: dailyLimitText('room') });
           return;
         }
+        if (this.cityComing) {
+          const reason = 'The city is still on its way to the room: try again in a moment';
+          p.conn?.send({ t: 'refused', ref: m.ref, reason });
+          return;
+        }
         // Every field checked, and only a clean copy ordered (F7): a malformed command would throw
         // or hang in every player's game. Cheats and page-only commands never come from players.
         const checked = checkCommand(m.cmd);
@@ -732,7 +811,7 @@ export class Room {
         return;
       }
       case 'clock': {
-        if (p.id !== this.info.pacer) return;
+        if (p.id !== this.info.pacer || this.cityComing) return;
         if (m.allow <= this.allowed || m.allow > this.allowed + MAX_CLOCK_STEP) return;
         this.allowed = m.allow;
         this.restored = false;
@@ -815,7 +894,8 @@ export class Room {
         else if (m.customBuildings === false) r.customBuildings = false;
         if (JSON.stringify(r) === before) return;
         // Every game applies the same rules at the same tick: the sim checks what the room can't.
-        this.order({ kind: 'rules', rules: JSON.parse(JSON.stringify(r)) as SharedRules });
+        // (Set before the city is up, they follow it: `snapPart`.)
+        if (!this.cityComing) this.orderRules();
         this.broadcastRoom();
         this.saveMeta();
         return;
@@ -883,6 +963,7 @@ export class Room {
 
   setSpeed(speed: Speed): void {
     if (this.info.speed === speed) return;
+    if (this.info.speed === 0) this.movingSince = this.env.now();
     this.info.speed = speed;
     this.broadcastRoom();
     if (speed === 0) this.saveMeta();
@@ -930,6 +1011,10 @@ export class Room {
     this.saveMeta();
   }
 
+  private orderRules(): void {
+    this.order({ kind: 'rules', rules: JSON.parse(JSON.stringify(this.info.rules)) as SharedRules });
+  }
+
   /** Stamp an event at the frontier and send it to everyone in step. */
   private order(ev: Stamped['ev']): Stamped {
     // Its number goes on record before anyone sees it (F8), a block at a time.
@@ -969,6 +1054,11 @@ export class Room {
       }
     }
     if (w) {
+      // Asked again, and nobody has begun to answer: whoever has it may have been busy, or not had it yet.
+      if (w.waiting.has(player) && w.from === null && now - w.at > MODEL_LIMITS.repeatMs) {
+        w.at = now;
+        this.broadcast({ t: 'mneed', from: player, hash }, player);
+      }
       w.waiting.add(player);
       return;
     }
@@ -1030,7 +1120,7 @@ export class Room {
       online: !!p.conn,
       host: p.host,
       tick: p.tick,
-      visible: p.visible,
+      visible: p.visible && !p.silent,
       joining: p.joining,
       // Catching up with its city loaded, and waited for (M49).
       ...(p.joining && p.holdUntil > now && !this.waiting.has(p.id) ? { catchUp: true } : {}),
@@ -1047,14 +1137,17 @@ export class Room {
 
   /**
    * The pacer: the host while their game is in front, else the first player whose game is, else
-   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time.
+   * anyone online and in step. Background tabs are slowed by the browser, so they don't keep time, and one
+   * that has gone silent least of all.
    */
   private choosePacer(): void {
     const ready = [...this.players.values()].filter((p) => p.conn && !p.joining).sort((a, b) => a.id - b.id);
+    const awake = ready.filter((p) => !p.silent);
     const pick =
-      ready.find((p) => p.host && p.visible) ??
-      ready.find((p) => p.visible) ??
-      ready.find((p) => p.host) ??
+      awake.find((p) => p.host && p.visible) ??
+      awake.find((p) => p.visible) ??
+      awake.find((p) => p.host) ??
+      awake[0] ??
       ready[0];
     const id = pick?.id ?? 0;
     if (id !== this.info.pacer) {
@@ -1073,8 +1166,10 @@ export class Room {
    */
   private askSettle(reason: 'snapshot' | 'autosave'): boolean {
     const taker = this.info.pacer;
-    if (!taker || this.budget.over(this.env.now())) return false;
-    if (this.settleAsked && this.settleAsked.taker === taker) return true;
+    if (!taker || this.cityComing || this.budget.over(this.env.now())) return false;
+    // One at a time, unless it was never answered: a line may drop with the city on its way up it.
+    const asked = this.settleAsked;
+    if (asked?.taker === taker && this.env.now() - asked.at < SETTLE_WAIT) return true;
     const e = this.order({ kind: 'settle', taker, reason });
     this.setSettle({ seq: e.seq, taker, at: this.env.now() });
     this.lastSnapshot = this.env.now();
@@ -1103,12 +1198,35 @@ export class Room {
     }
   }
 
+  /** Friends waiting for a city whose host has gone and not come back are told so, not left waiting. */
+  private checkHost(now: number): void {
+    if (!this.waiting.size || !this.cityComing || !this.hostGone(now)) return;
+    for (const id of [...this.waiting.keys()]) {
+      const conn = this.players.get(id)?.conn;
+      if (conn) this.reject(conn, 'gone', NO_CITY);
+    }
+  }
+
+  /** The host's page was opened afresh with the city on its way: it has none to send again, and nobody waits for it. */
+  private cityLost(conn: Conn): void {
+    this.reject(conn, 'gone', CITY_LOST);
+    this.hostLeft = -Infinity;
+    this.checkHost(this.env.now());
+  }
+
+  private hostGone(now: number): boolean {
+    const host = [...this.players.values()].find((p) => p.host);
+    return !host?.conn && now - this.hostLeft > HOST_BACK;
+  }
+
   /** Get a player the city: a fresh snapshot from the pacer if anyone's playing, else the stored one. */
   private serveSnapshot(p: Player, reason: 'join' | 'resync'): void {
     this.waiting.set(p.id, reason);
+    // (The first is on its way up, or its host will be back in a moment to send it: `snapPart` serves those waiting.)
+    if (this.cityComing && !this.hostGone(this.env.now())) return;
     if (this.info.pacer && this.info.pacer !== p.id && this.askSettle('snapshot')) return;
     const stored = this.snapshotSeq === null ? null : this.store.loadSnapshot();
-    if (!stored) return this.reject(p.conn!, 'gone', 'This room has no city yet: ask the host to open it');
+    if (!stored) return this.reject(p.conn!, 'gone', NO_CITY);
     this.sendSnapshot(p, stored, reason);
   }
 
@@ -1139,7 +1257,7 @@ export class Room {
   }
 
   private snapPart(p: Player, m: Extract<ClientMsg, { t: 'snap' }>): void {
-    const upload = p.host && this.seq === -1 && this.snapshotSeq === null;
+    const upload = p.host && this.cityComing;
     const asked = this.settleAsked && this.settleAsked.taker === p.id && m.meta.seq === this.settleAsked.seq;
     if (!upload && !asked) return;
     // One snapshot in flight (F8): a new one from the player the room waits on replaces the last,
@@ -1182,15 +1300,16 @@ export class Room {
       p.conn?.send({ t: 'ev', list: [], allow: this.allowed });
       this.choosePacer();
       this.broadcastRoom();
-      this.broadcastPlayers();
-    } else {
-      this.setSettle(null);
-      for (const [id, reason] of [...this.waiting]) {
-        const w = this.players.get(id);
-        if (w) this.sendSnapshot(w, snap, reason);
-      }
-      this.broadcastPlayers();
+    } else this.setSettle(null);
+    for (const [id, reason] of [...this.waiting]) {
+      const w = this.players.get(id);
+      if (w) this.sendSnapshot(w, snap, reason);
     }
+    this.broadcastPlayers();
+    // What the host allowed while the city was on its way.
+    const { perms, spendLimit, customBuildings } = this.info.rules;
+    if (upload && (Object.keys(perms).length || spendLimit !== null || customBuildings === false))
+      this.orderRules();
     if (keep) this.saveMeta();
   }
 

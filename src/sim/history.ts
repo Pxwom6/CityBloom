@@ -1,5 +1,6 @@
 import { canonicalStringify, decodeValue, encodeValue } from './serialize';
 import type { SimState } from './state';
+import { roadHalfWidth, type RoadTypeId } from '../data/roads';
 import { GRID_RES } from '../data/world';
 
 /**
@@ -122,7 +123,7 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
 const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
 
 /** Other values a command can change (restored where untouched). */
-const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint'] as const;
+const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'mapSet'] as const;
 type ValueKey = (typeof VALUES)[number];
 
 function containerOf(s: SimState, c: Container): Map<number, unknown> {
@@ -149,6 +150,11 @@ function valueOf(s: SimState, k: ValueKey): unknown {
   if (k === 'load') return s.transit.load;
   // (A city as built has no such key.)
   if (k === 'paint') return s.paint ?? null;
+  // What the map editor sets beside the ground: where the highway and railway come in, and the climate.
+  if (k === 'mapSet') {
+    const { map } = s;
+    return map ? { highwayZ: map.highwayZ, railZ: map.railZ, climate: map.climate } : null;
+  }
   return s[k];
 }
 
@@ -156,7 +162,10 @@ function setValue(s: SimState, k: ValueKey, v: unknown): void {
   if (k === 'riders') s.transit.riders = v as SimState['transit']['riders'];
   else if (k === 'load') s.transit.load = v as SimState['transit']['load'];
   else if (k === 'paint' && v === null) delete s.paint;
-  else (s as unknown as Record<string, unknown>)[k] = v;
+  else if (k === 'mapSet') {
+    Object.assign(s.map!, v as object);
+    s.weather.climate = s.map!.climate;
+  } else (s as unknown as Record<string, unknown>)[k] = v;
 }
 
 /** A container a city without it (war off) reads as empty. */
@@ -179,11 +188,10 @@ export const EDITOR_SCOPE: Scope = {
   containers: [],
   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
 };
+/** Its entries and climate, which every capture has (`VALUES`). */
+export const MAP_SET_SCOPE: Scope = { containers: [], arrays: [] };
 /** Districts (M21): their records and the painted cells. */
-export const DISTRICT_SCOPE: Scope = {
-  containers: ['districts', 'builtBy'],
-  arrays: ['districtCells'],
-};
+export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
 /** The beach (City Life): its painted cells, and the trees that stood on them. */
 export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
 
@@ -278,6 +286,13 @@ export interface Edit {
   orders: { c: Container; b: number[]; a: number[] }[];
   /** Zoning strokes merge into one edit. */
   stroke?: number;
+  /** The next id when it was last done or undone: what has that one or a later one was built since (`groundTaken`). */
+  since?: number;
+  /**
+   * Roads and civic buildings with older ids that other players have put on the ground since all the same: widened,
+   * moved, or brought back by an undo or a redo of their own.
+   */
+  back?: number[];
 }
 
 /** One player's undo and redo stacks (newest last). */
@@ -347,11 +362,40 @@ export function diff(pre: Capture, post: Capture): Omit<Edit, 'label' | 'tick'> 
   return { changes, treasury: post.treasury - pre.treasury, ledger, newLines, orders };
 }
 
-/** Fold a later edit into an earlier one (a zoning stroke painted over several commands). */
-export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>): void {
+/** An entity's JSON with some of its fields as they were (`b`) or as they came to be (`a`). */
+function withFields(json: string, fields: Change[], side: 'b' | 'a'): string {
+  const o = dec(json) as Record<string, unknown>;
+  for (const { f, i, [side]: v } of fields)
+    if (i !== undefined) (o[f!] as Uint8Array)[i] = v as number;
+    else if (v === null) delete o[f!];
+    else o[f!] = dec(v as string);
+  return full(snap(o));
+}
+
+/**
+ * Fold a later edit into an earlier one (a zoning stroke painted over several commands). What the stroke changed
+ * and then took away is taken away as it was before the stroke, and what it made and then changed is made as it came
+ * to be: a tram stop that hopped from road to road as the track went, and went with the last of it, was looked for
+ * where it had been, and the stroke couldn't be undone. (`asRecorded`: as `applyEdit`'s.)
+ */
+export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>, asRecorded = false): void {
   const key = (ch: Change) => `${ch.c}|${ch.id ?? ''}|${ch.f ?? ''}|${ch.i ?? ''}`;
-  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
+  const entity = (ch: Change) => `${ch.c}|${ch.id}`;
+  const made = new Map<string, Change>();
+  for (const ch of into.changes)
+    if (ch.id !== undefined && ch.f === undefined && typeof ch.a === 'string') made.set(entity(ch), ch);
+  const changes: Change[] = [];
   for (const ch of later.changes) {
+    const mine = asRecorded || ch.id === undefined ? undefined : made.get(entity(ch));
+    if (mine && ch.f !== undefined) mine.a = withFields(mine.a as string, [ch], 'a');
+    else if (!asRecorded && ch.id !== undefined && ch.f === undefined && typeof ch.b === 'string') {
+      const was = into.changes.filter((x) => x.f !== undefined && entity(x) === entity(ch));
+      if (was.length) into.changes = into.changes.filter((x) => !was.includes(x));
+      changes.push(was.length ? { ...ch, b: withFields(ch.b, was, 'b') } : ch);
+    } else changes.push(ch);
+  }
+  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
+  for (const ch of changes) {
     const n = at.get(key(ch));
     if (n === undefined) {
       at.set(key(ch), into.changes.length);
@@ -367,6 +411,25 @@ export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>): void {
   into.treasury += later.treasury;
   for (const [k, d] of Object.entries(later.ledger)) into.ledger[k] = (into.ledger[k] ?? 0) + d;
   for (const k of later.newLines) if (!into.newLines.includes(k)) into.newLines.push(k);
+}
+
+/** What each of a container's entities an undo or a redo changes comes to: null for one that goes. */
+export function outcome<T>(
+  now: ReadonlyMap<number, T>,
+  edit: Edit,
+  dir: 'undo' | 'redo',
+  c: Container,
+): Map<number, T | null> {
+  const side = dir === 'undo' ? 'b' : 'a';
+  const fields = new Map<number, Change[]>();
+  const out = new Map<number, T | null>();
+  for (const ch of edit.changes) {
+    if (ch.c !== c) continue;
+    if (ch.f === undefined) out.set(ch.id!, ch[side] === null ? null : (dec(ch[side] as string) as T));
+    else if (now.has(ch.id!)) fields.set(ch.id!, [...(fields.get(ch.id!) ?? []), ch]);
+  }
+  for (const [id, list] of fields) out.set(id, dec(withFields(full(snap(now.get(id))), list, side)) as T);
+  return out;
 }
 
 /** What applying an edit changed, so the sim can re-index and tell the client. */
@@ -386,6 +449,8 @@ const REASONS: Partial<Record<string, string>> = {
   terrainDelta: 'the ground there has been reshaped since',
   units: 'a unit there has been lost or moved since',
   orders: 'the training there has ended since',
+  districts: 'that district has changed since',
+  districtCells: 'that district has been painted since',
 };
 
 function structural(c: string, f?: string): boolean {
@@ -402,7 +467,65 @@ function sameStructure(c: Container, cur: unknown, recorded: string): boolean {
   const r = dec(recorded) as Record<string, unknown>;
   const o = cur as Record<string, unknown>;
   const fields = s === true ? [...new Set([...Object.keys(o), ...Object.keys(r)])] : s === false ? [] : s;
-  return fields.every((f) => enc(o[f]) === enc(r[f]));
+  return fields.every((f) => passing(c, f) || enc(o[f]) === enc(r[f]));
+}
+
+/** What the weather does to a road, not the player: a road built in the snow can be undone once it has melted. */
+const passing = (c: string, f?: string): boolean => c === 'segments' && f === 'snow';
+
+/**
+ * Why an edit whose own things are as it left them can't be applied all the same: something it takes away is leant on
+ * by what stays, what it brings back leans on something gone, or homes have grown beside a road whose width it changes.
+ * With one player the newest edit is always undone first, and the first two can't happen; in a shared city each has a
+ * history of their own, and a friend's road stood on a corner that went with an undo (nothing could be drawn or
+ * reckoned after that, on any machine).
+ */
+function leftHanging(
+  s: SimState,
+  order: Change[],
+  want: (ch: Change) => Change['a'],
+  next: (ch: Change) => Change['a'],
+): string | null {
+  /** What each road, corner and stop the edit makes or takes away comes to in the end. */
+  const after = { nodes: new Map<number, unknown>(), segments: new Map<number, unknown>(), stops: new Map() };
+  const moved = new Set<number>();
+  for (const ch of order) {
+    if (ch.c === 'buildings') moved.add(ch.id!);
+    if (ch.f !== undefined || !(ch.c in after)) continue;
+    const v = next(ch);
+    after[ch.c as keyof typeof after].set(ch.id!, v === null ? null : dec(v as string));
+  }
+  const stands = (c: 'nodes' | 'segments', id: number) =>
+    after[c].has(id) ? after[c].get(id) !== null : s.net[c].has(id);
+  const footless = (g: { a: number; b: number }) => !stands('nodes', g.a) || !stands('nodes', g.b);
+  if ([...after.nodes.values()].some((n) => n === null))
+    for (const g of s.net.segments.values()) if (!after.segments.has(g.id) && footless(g)) return 'segments';
+  for (const g of after.segments.values())
+    if (g && footless(g as { a: number; b: number })) return 'segments';
+  for (const st of after.stops.values())
+    if (st && !stands('segments', (st as { seg: number }).seg)) return 'segments';
+  for (const ch of order) {
+    if (ch.c !== 'segments' || ch.f !== 'type') continue;
+    const g = s.net.segments.get(ch.id!)!;
+    if (roadHalfWidth(g.type) === roadHalfWidth(dec(next(ch) as string) as RoadTypeId)) continue;
+    for (const b of [g.left, g.right])
+      for (const id of s.net.blocks.get(b)?.bld ?? []) if (id && !moved.has(id)) return 'blocks';
+  }
+  // A district's number goes to the next one made: it must be the same one still that comes or goes, and with none
+  // of its ground left behind, or somebody else's is born holding it.
+  for (const ch of order) {
+    if (ch.c !== 'districts' || ch.f !== undefined) continue;
+    const cur = s.districts.get(ch.id!);
+    const was = want(ch);
+    if (was === null ? cur !== undefined : !cur || enc(cur) !== enc(dec(was as string))) return 'districts';
+    if (next(ch) !== null) continue;
+    let left = 0;
+    for (const v of s.districtCells) if (v === ch.id) left++;
+    for (const x of order)
+      if (x.c === 'districtCells' && want(x) === ch.id && s.districtCells[x.i!] === ch.id) left--;
+    if (left) return 'districtCells';
+  }
+  return null;
 }
 
 /**
@@ -432,7 +555,7 @@ export function applyEdit(
 
   // 1. Check: every structural change must find things as the edit left them.
   for (const ch of order) {
-    if (!structural(ch.c, ch.f)) continue;
+    if (!structural(ch.c, ch.f) || passing(ch.c, ch.f)) continue;
     const want = from(ch);
     if (ch.c in ARRAYS) {
       if (arrayOf(s, ch.c as ArrayKey)[ch.i!] !== want) return { ok: false, reason: REASONS[ch.c]! };
@@ -448,16 +571,39 @@ export function applyEdit(
     if (cur === undefined) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
     const v = (cur as Record<string, unknown>)[ch.f];
     const now = ch.i !== undefined ? (v as ArrayLike<number>)[ch.i] : v === undefined ? null : enc(v);
+    // Zoning under a home that has grown since is left alone (below): the undo left it, and the redo finds it so.
+    if (c === 'blocks' && ch.f === 'zone' && !asRecorded && now === to(ch)) {
+      const b = cur as { bld: Int32Array };
+      if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) continue;
+    }
     if (now !== want) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+    // A lot the edit makes unfit to build on has a home of its own by now.
+    if (c === 'blocks' && ch.f === 'valid' && !to(ch) && !asRecorded) {
+      const b = cur as { bld: Int32Array };
+      if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) return { ok: false, reason: REASONS.blocks! };
+    }
   }
+  const hanging = asRecorded ? null : leftHanging(s, order, from, to);
+  if (hanging) return { ok: false, reason: REASONS[hanging]! };
+
+  /** The districts there will be: ground isn't given back to one that has gone since. */
+  const districts = new Set(s.districts.keys());
+  for (const ch of order)
+    if (ch.c === 'districts' && ch.f === undefined)
+      if (to(ch) === null) districts.delete(ch.id!);
+      else districts.add(ch.id!);
 
   // 2. Apply.
   const touched: Touched = { ids: {}, arrays: {}, values: new Set() };
   const touch = (c: Container, id: number) => (touched.ids[c] ??= new Set()).add(id);
   for (const ch of order) {
     const want = from(ch);
-    const next = to(ch);
+    let next = to(ch);
     if (ch.c in ARRAYS) {
+      if (ch.c === 'districtCells' && next && !districts.has(next as number) && !asRecorded) {
+        if (dir === 'redo') continue;
+        next = 0;
+      }
       if (ch.c === 'beach') s.beach ??= new Uint8Array(NO_BEACH);
       const arr = arrayOf(s, ch.c as ArrayKey);
       if (arr[ch.i!] !== want) continue; // trees regrown or cleared since: leave them
@@ -483,13 +629,17 @@ export function applyEdit(
     const cur = map.get(ch.id!);
     if (ch.f === undefined) {
       if (next === null) {
+        // What a redo takes away is what its undo brings back, as it is by now: the edit's own copy is from the
+        // first time, and a stadium bulldozed again months later came back at its groundworks.
+        if (dir === 'redo' && !asRecorded) ch.b = cur === undefined ? null : full(snap(cur));
         if (cur !== undefined) map.delete(ch.id!);
       } else if (cur === undefined || structural(c) || enc(cur) === want) {
         const v = dec(next as string);
-        // A unit brought back with a force that has since come home is home too.
+        // A unit brought back with a force that has since come home is home too, and one whose force set off for
+        // home without it: nothing else would ever call it back.
         if (c === 'units') {
           const u = v as { away?: number };
-          if (u.away !== undefined && !s.war?.expeditions?.some((e) => e.id === u.away)) delete u.away;
+          if (!s.war?.expeditions?.some((e) => e.id === u.away && e.units.includes(ch.id!))) delete u.away;
         }
         map.set(ch.id!, v);
       } else continue;

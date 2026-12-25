@@ -13,7 +13,7 @@
  * lost; a city's save for visitors is kept at most every ten minutes; and the region stops writing
  * at a daily row budget and says when it may be forgotten (`expiresAt`).
  */
-import type { RegionReport } from '../src/sim/systems/region';
+import type { DealWent, RegionReport } from '../src/sim/systems/region';
 import { DEAL_RESOURCES, NEIGHBOUR_KINDS } from '../src/data/region';
 import {
   PEACE_RULES,
@@ -839,6 +839,14 @@ const GIFT_ID = /^[\w.-]{1,40}$/;
 const FRIEND_SCALES: readonly FriendScale[] = ['skirmish', 'war', 'total'];
 const BATTLE_OUTCOMES: readonly BattleOutcome[] = ['raided', 'repelled', 'withdrew'];
 
+/** A deal's figure in a city's report: with whom, what of, which way, and how much. */
+const dealFigure = (d: Record<string, unknown> | null): boolean =>
+  !!d &&
+  finite(d.slot, 1, 64) &&
+  DEAL_RESOURCES.includes(d.resource as never) &&
+  (d.direction === 'buy' || d.direction === 'sell') &&
+  finite(d.amount, 0, 1e7);
+
 /** A city's report, checked for shape and bounds (the cities are friends', but a bug shouldn't spread). */
 function cleanReport(r: unknown): RegionReport | null {
   if (!r || typeof r !== 'object') return null;
@@ -850,14 +858,11 @@ function cleanReport(r: unknown): RegionReport | null {
   for (const dir of ['buy', 'sell'])
     for (const res of DEAL_RESOURCES) if (!finite(offers[dir]?.[res], 0, 1e7)) return null;
   if (!Array.isArray(o.deals) || o.deals.length > 24) return null;
-  for (const d of o.deals as Record<string, unknown>[])
-    if (
-      !finite(d.slot, 1, 64) ||
-      !DEAL_RESOURCES.includes(d.resource as never) ||
-      (d.direction !== 'buy' && d.direction !== 'sell') ||
-      !finite(d.amount, 0, 1e7)
-    )
-      return null;
+  if (!o.deals.every(dealFigure)) return null;
+  // What went through its deals last hour (theirs with it too): optional, but checked when there.
+  const went = o.went as Record<string, unknown>[] | undefined;
+  if (went !== undefined && !(Array.isArray(went) && went.length <= 48 && went.every(dealFigure)))
+    return null;
   // War (M37): optional, but checked when there.
   if (o.tiers !== undefined && !cleanTiers(o.tiers)) return null;
   if (o.counter !== undefined && !wholeIn(o.counter, 0, 1000)) return null;
@@ -901,6 +906,17 @@ function cleanReport(r: unknown): RegionReport | null {
     jobs: o.jobs as number,
     shoppers: o.shoppers as number,
     deals: (o.deals as RegionReport['deals']).map((d) => ({ ...d })),
+    ...(went
+      ? {
+          went: (went as unknown as DealWent[]).map((d) => ({
+            slot: d.slot,
+            resource: d.resource,
+            direction: d.direction,
+            amount: d.amount,
+            ...(d.own === true ? { own: true as const } : {}),
+          })),
+        }
+      : {}),
     projectBuilt: o.projectBuilt === true,
     ...(o.shield === 'new' || o.shield === 'neutral' ? { shield: o.shield } : {}),
     // War (M37): research tiers, counter-intelligence, a coast, the war clock.
@@ -1425,12 +1441,8 @@ export class RegionRoom {
     this.sweep(this.env.now());
     if (!st?.slot) return;
     if (!this.online(st.slot)) this.incoming.delete(st.slot);
-    // A quick match (M43): a host whose page has gone keeps the part a while (a reload, a dropped
-    // connection), then it passes on; the clock may have something to do.
-    if (this.meta?.match && !this.online(st.slot)) {
-      if ((this.meta.host ?? 1) === st.slot) this.meta.match.hostAway = this.env.now();
-      this.advanceMatch(this.env.now());
-    }
+    // A quick match (M43): its host may have gone, and the clock may have something to do.
+    if (this.meta?.match && !this.online(st.slot)) this.advanceMatch(this.env.now());
     // (Woken by its leaving: what it played since the record was written is put down first.)
     const left = this.slept.has(st.slot) && this.meta?.cities.find((c) => c.slot === st.slot);
     if (left && left.fair) {
@@ -2394,6 +2406,8 @@ export class RegionRoom {
     if (m.v >= LIVE_PROTOCOL) this.liveWelcome(conn, city);
     // Proposals for it to answer and treaties it hasn't applied, oldest first.
     for (const msg of friends?.after ?? []) conn.send(msg);
+    // A match with nobody to host it has been waiting for someone to come (M43).
+    if (this.meta.match) this.advanceMatch(now);
     this.broadcast();
   }
 
@@ -2444,13 +2458,7 @@ export class RegionRoom {
     if (!m) return;
     const online = (slot: number) => this.online(slot);
     let changed = false;
-    // The host is back, or has been away past the grace: the part passes on.
-    const host = this.meta!.host ?? 1;
-    if (m.hostAway !== undefined && online(host)) delete m.hostAway;
-    if (m.hostAway !== undefined && now - m.hostAway >= MATCH.hostGraceMs) {
-      delete m.hostAway;
-      this.handOver(host);
-    }
+    this.mindHost(now);
     if (autoStartDue(m, online, now)) {
       startMatch(m, now, online);
       changed = true;
@@ -2500,9 +2508,9 @@ export class RegionRoom {
               ? (m.lobbyAt ?? now) + MATCH.rematchWaitMs
               : undefined;
     const graceDue = m.hostAway !== undefined ? m.hostAway + MATCH.hostGraceMs : undefined;
-    const due =
-      phaseDue === undefined ? graceDue : graceDue === undefined ? phaseDue : Math.min(phaseDue, graceDue);
-    if (due === undefined) {
+    // (A moment already past is waiting for somebody to come, not for the clock.)
+    const due = Math.min(...[phaseDue, graceDue].map((at) => (at !== undefined && at > now ? at : Infinity)));
+    if (due === Infinity) {
       this.matchTimerOff?.();
       this.matchTimerOff = null;
       return;
@@ -2521,16 +2529,39 @@ export class RegionRoom {
     for (const c of this.conns.keys()) c.send(msg);
   }
 
-  /** The host (online) has gone or left the match: the next city still in it, here, takes over. */
+  /**
+   * An online host whose page has gone keeps the part a while (a reload, a dropped connection), then it
+   * passes on; that of one who left the match passes on at once. With nobody here to take it, the first to
+   * come does. (Since when it's been away is written down: a room asleep meanwhile would start again.)
+   */
+  private mindHost(now: number): void {
+    const meta = this.meta!;
+    const m = meta.match!;
+    if (meta.kind === 'p2p') return;
+    const host = meta.host ?? 1;
+    const left = !meta.cities.some((c) => c.slot === host) || !!m.players.find((p) => p.slot === host)?.left;
+    if (!left && this.online(host)) {
+      if (m.hostAway === undefined) return;
+      delete m.hostAway;
+      this.changed(host);
+    } else if (!left && m.hostAway === undefined) {
+      m.hostAway = now;
+      this.changed(host);
+    } else if (left || now - m.hostAway! >= MATCH.hostGraceMs) this.handOver(host);
+  }
+
+  /** The host (online) has gone or left the match: the next city here takes over, one still playing first. */
   private handOver(gone: number): void {
     const meta = this.meta!;
     const m = meta.match!;
     if ((meta.host ?? 1) !== gone || meta.kind === 'p2p') return;
+    const player = (slot: number) => m.players.find((p) => p.slot === slot);
     const next = meta.cities
-      .filter((c) => c.slot !== gone && this.online(c.slot) && !m.players.find((p) => p.slot === c.slot)?.out)
-      .sort((a, b) => a.slot - b.slot)[0];
+      .filter((c) => c.slot !== gone && this.online(c.slot) && !player(c.slot)?.left)
+      .sort((a, b) => Number(!!player(a.slot)?.out) - Number(!!player(b.slot)?.out) || a.slot - b.slot)[0];
     if (!next) return;
     meta.host = next.slot;
+    delete m.hostAway;
     for (const [c, s] of this.conns)
       c.send({
         t: 'notice',
@@ -2635,10 +2666,10 @@ export class RegionRoom {
       }
       case 'mleave': {
         const p = match.players.find((x) => x.slot === slot);
-        if (!p || p.out) return;
-        // (After the result, out means only that a rematch won't wait for it: the result stands.)
+        if (!p || p.left) return;
+        // (After the result it means only that a rematch won't wait for it: the result stands.)
         if (match.phase === 'lobby') this.dropCity(slot);
-        else p.out = true;
+        else p.out = p.left = true;
         this.toAll({ t: 'notice', text: `${city.name} left the match` });
         this.handOver(slot);
         this.changed(slot);

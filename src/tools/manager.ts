@@ -37,6 +37,8 @@ export type ToolId =
 /** A finger held this long without moving is a long press (M49), within this many px. */
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_SLOP = 6;
+/** How long a finger is held still before a 'hold' brush starts work under it (`Tool.brush`): a pinch's second finger is down by then. */
+export const BRUSH_HOLD_MS = 200;
 
 /** Tools that build roads or buildings: the city limit is drawn stronger while one is out (P21). */
 const LIMIT_TOOLS = new Set<ToolId>(['road', 'zone', 'place']);
@@ -86,6 +88,14 @@ export class ToolManager {
    * with nothing held.
    */
   private leftDown: number | null = null;
+  /** A finger's press on a brush, kept from it until it is known to be no pinch (`Tool.brush`). */
+  private early: { tool: Tool; p: ToolPointer; timer: ReturnType<typeof setTimeout> | undefined } | null =
+    null;
+
+  /** The last word of a mouse or a hovering pen over the map; null once it has left, or for a finger. */
+  private hover: PointerEvent | null = null;
+  /** Where the camera was when the tool last heard where the pointer is (`follow`). */
+  private readonly view = { x: 0, z: 0, distance: 0, yaw: 0, tilt: 0 };
 
   constructor(private game: Game) {
     this.select = new SelectTool(game);
@@ -119,18 +129,25 @@ export class ToolManager {
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
-    // A touch the browser takes over (a scroll, a system gesture) is no press, and no click.
+    // A touch the browser takes over (a scroll, a system gesture) is no press, and no click. What the tool
+    // had begun with it goes: no release will come, and the next drag stretched the road half drawn (and a brush
+    // held still went on painting, and spending, with nothing on the screen).
     window.addEventListener('pointercancel', (e) => {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
-      if (this.leftDown === e.pointerId) this.leftDown = null;
+      if (this.leftDown === e.pointerId) {
+        this.leftDown = null;
+        this.dropEarly();
+        this.active.pointerCancel?.();
+      }
       if (this.photoDown?.id === e.pointerId) this.photoDown = null;
       if (!this.pressed.size) this.pinch = false;
     });
     canvas.addEventListener('pointerleave', (e) => {
       // A finger lifting isn't the cursor leaving (M49): what a long press showed stays to be read.
       if (e.pointerType === 'touch') return;
+      this.hover = null;
       this.game.setHint(null);
       this.game.renderer.ghost.showBrush(null, 1);
     });
@@ -307,6 +324,7 @@ export class ToolManager {
     }
     this.pressed.add(e.pointerId);
     this.endLong();
+    this.dropEarly();
     // A pop-up over the city goes when the map is pressed.
     this.game.openPopup(null);
     // The second click of a double click on a card or a panel's × that has gone: no press on the map
@@ -317,6 +335,7 @@ export class ToolManager {
       // A second finger: the first one's press is a pinch, not a click.
       if (!this.pinch) {
         this.pinch = true;
+        this.game.presses.forget();
         this.clickDown = null;
         this.leftDown = null;
         this.photoDown = null;
@@ -368,7 +387,24 @@ export class ToolManager {
         };
       return;
     }
-    this.active.pointerDown({ ...this.pointer(e), again });
+    const p = { ...this.pointer(e), again };
+    if (this.active.brush && e.pointerType === 'touch') {
+      const hold = this.active.brush === 'hold';
+      const timer = hold ? setTimeout(() => this.pressEarly(), BRUSH_HOLD_MS) : undefined;
+      this.early = { tool: this.active, p, timer };
+    } else this.active.pointerDown(p);
+  }
+
+  /** The brush has the press that was kept from it: it is no pinch. */
+  private pressEarly(): void {
+    const e = this.early;
+    this.dropEarly();
+    if (e && e.tool === this.active) e.tool.pointerDown(e.p);
+  }
+
+  private dropEarly(): void {
+    clearTimeout(this.early?.timer);
+    this.early = null;
   }
 
   /**
@@ -397,10 +433,46 @@ export class ToolManager {
       // moves take half a second to arrive mustn't turn into one.
       if (d > LONG_PRESS_SLOP) this.endLong();
     }
-    if (e.isPrimary) this.game.pointerAt(e.clientX, e.clientY);
+    if (e.isPrimary) {
+      this.hover = e.pointerType === 'touch' ? null : e;
+      this.game.pointerAt(e.clientX, e.clientY);
+    }
     if (this.game.photo || !e.isPrimary || this.pinch) return;
     if (this.game.renderer.controller.isDragging && !this.active.usesLeftDrag) return;
+    const first = this.early?.p;
+    if (first) {
+      if (Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) <= clickSlop(first.type)) return;
+      this.pressEarly();
+    }
     this.active.pointerMove(this.pointer(e));
+  }
+
+  /**
+   * Each frame: when the map has moved under a mouse that stays where it is (a swipe, the keys, a zoom), the
+   * tool in hand hears where the pointer is now, as of a move. The browser says nothing, and a road's ghost
+   * and price slid away with the map while a click built to where the pointer had come to be.
+   */
+  follow(): void {
+    const { x, z, distance, yaw, tilt } = this.game.renderer.controller.current;
+    const v = this.view;
+    const still =
+      Math.abs(x - v.x) < 0.05 &&
+      Math.abs(z - v.z) < 0.05 &&
+      Math.abs(distance - v.distance) < 0.05 &&
+      Math.abs(yaw - v.yaw) < 1e-4 &&
+      Math.abs(tilt - v.tilt) < 1e-4;
+    if (still) return;
+    Object.assign(v, { x, z, distance, yaw, tilt });
+    this.nudge();
+  }
+
+  /** Tell the tool in hand again where the mouse is on the map, as if it had moved. */
+  nudge(): void {
+    const g = this.game;
+    if (!this.hover || this.active === this.select) return;
+    if (g.photo || g.screen || g.modal || g.question || this.pinch) return;
+    if (g.renderer.controller.isDragging && !this.active.usesLeftDrag) return;
+    this.active.pointerMove(this.pointer(this.hover));
   }
 
   /** Forget a pending long press (of this pointer, or any). */
@@ -508,6 +580,7 @@ export class ToolManager {
       else c.tool.pointerMove(up);
       return;
     }
+    this.pressEarly();
     this.active.pointerUp(up);
   }
 

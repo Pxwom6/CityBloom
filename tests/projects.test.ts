@@ -95,6 +95,17 @@ describe('big projects (M17)', () => {
     expect(projectBlocked(sb, CIVIC.get('launchsite')!)).toBeNull();
   });
 
+  it('say in a sentence what is missing, a building the city hasn’t got too', () => {
+    const sim = newSim({ seed: 'proj' });
+    const why = (def: string) => projectBlocked(sim, CIVIC.get(def)!);
+    expect(why('convention')).toBe('Needs 20,000 residents (0 so far)');
+    sim.state.unlockAll = true;
+    sim.state.totals.eduWorkforce = [1, 1];
+    expect(why('convention')).toBe('Needs a hotel (not yet)');
+    expect(why('launchsite')).toBe('Needs a research park (not yet)');
+    expect(projectRequirements(sim, CIVIC.get('convention')!)[1]!.label).toBe('The city runs a hotel');
+  });
+
   it('are built stage by stage, paying for each as it starts, and open when the last is done', () => {
     const { sim, seg } = projectTown();
     grown(sim, 41_000);
@@ -154,6 +165,56 @@ describe('big projects (M17)', () => {
     before = sim.state.treasury;
     expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true, cost: -270_000 });
     expect(sim.state.treasury - before).toBe(270_000);
+  });
+
+  it('bulldozed again after an undo, come back as they were then, not as they were the first time', () => {
+    const { sim, seg } = projectTown();
+    grown(sim, 41_000);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000_000 });
+    const id = placeAlong(sim, 'stadium', seg);
+    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    for (let m = 0; m < 4; m++) nextMonth(sim);
+    const site = JSON.stringify(sim.state.civics.get(id));
+    expect(sim.state.civics.get(id)).toMatchObject({ cost: 1_080_000, build: { stage: 1 } });
+    const money = sim.state.treasury;
+    // Redone by mistake, and taken back at once.
+    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true, cost: -270_000 });
+    expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true, cost: 270_000 });
+    expect(JSON.stringify(sim.state.civics.get(id))).toBe(site);
+    expect(sim.state.treasury).toBe(money);
+  });
+
+  it('make no money from going round the undo and redo of a finished one bulldozed', () => {
+    const { sim, seg } = projectTown();
+    grown(sim, 41_000);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000_000 });
+    const id = placeAlong(sim, 'stadium', seg);
+    for (let m = 0; m < 24 && sim.state.civics.get(id)!.build; m++) nextMonth(sim);
+    expect(sim.state.civics.get(id)!.build).toBeUndefined();
+    const go = (type: 'undo' | 'redo') => {
+      const before = sim.state.treasury;
+      const dry = sim.preview({ type });
+      const r = sim.dispatch({ type });
+      expect(r).toMatchObject({ ok: true });
+      expect(dry).toMatchObject({ ok: true, cost: (r as { cost: number }).cost });
+      expect(before - sim.state.treasury).toBe((r as { cost: number }).cost);
+    };
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } })).toMatchObject({
+      cost: -400_000,
+    });
+    go('undo');
+    go('undo');
+    const start = sim.state.treasury;
+    for (let round = 0; round < 2; round++) {
+      go('redo');
+      go('redo');
+      go('undo');
+      // A site at its first stage was bulldozed, and that is what comes back.
+      expect(sim.state.civics.get(id)).toMatchObject({ cost: 380_000, build: { stage: 0 } });
+      go('undo');
+      expect(sim.state.treasury).toBe(start);
+    }
   });
 
   it('wait when the city cannot pay for the next stage, and carry on once it can', () => {

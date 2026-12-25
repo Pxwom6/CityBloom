@@ -160,7 +160,7 @@ export const RIVAL_TARGET: Record<string, BattleTarget> = {
 };
 
 /** Computer neighbours' towns: grown from their seed by the balance mayor, at most this big. */
-export const TOWN = { cap: 8_000, testCap: 1_500, version: 1 } as const;
+export const TOWN = { cap: 8_000, testCap: 1_500, step: 1_000, version: 1 } as const;
 
 /**
  * Battles, version 3 (M37): research's modifiers, as a battle accepts them. A domain's units take

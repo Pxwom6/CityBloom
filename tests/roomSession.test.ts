@@ -91,10 +91,14 @@ function wire(room: () => Room, state: { lag: number; eat: boolean; closed?: () 
         const t = JSON.stringify(m);
         setTimeout(() => open && link.onmessage?.(t), state.lag);
       },
+      // (What was said just before is heard first, as on a real socket.)
       close: () => {
         if (!open) return;
-        open = false;
-        setTimeout(() => link.onclose?.('closed'), state.lag);
+        setTimeout(() => {
+          if (!open) return;
+          open = false;
+          link.onclose?.('closed');
+        }, state.lag);
       },
     };
     // The network goes: the room hears the socket close, and so does the page.
@@ -149,6 +153,156 @@ beforeEach(() => {
 afterEach(() => {
   for (const s of running.splice(0)) s.leave();
   vi.useRealTimers();
+});
+
+describe('one player in two tabs', () => {
+  it('the tab they came in from last has the place, and the other says so and stops', async () => {
+    const { room, all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const other = new RoomSession(
+      new StubDriver(),
+      wire(() => room, { lag: 5, eat: false }),
+      { name: 'Sam', color: 1, rejoin: sam.session.credentials! },
+    );
+    running.push(other);
+    let states = 0;
+    other.onChange = () => states++;
+    void other.start();
+    await later(30_000);
+    expect(other.state).toBe('playing');
+    expect(sam.session.state).toBe('closed');
+    expect(sam.session.error).toMatch(/another tab/);
+    // Neither puts the other out again.
+    expect(sam.texts().filter((t) => t === 'Reconnecting…')).toHaveLength(0);
+    expect(room.info.pacer).toBe(1);
+    expect(states).toBeLessThan(20);
+  });
+
+  it('a line that was given up for dead doesn’t put out the player who is back on a new one', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    // Sam's page gives the line up; the room hasn't noticed, and says goodbye to it as Sam comes back.
+    (sam.session as unknown as { dropped(why: string): void }).dropped('nothing came down it any more');
+    await later(3000);
+    expect(sam.session.state).toBe('playing');
+    expect(sam.texts()).toEqual(expect.arrayContaining(['Reconnecting…', 'Back in the room']));
+  });
+});
+
+describe('a lid shut on a friend’s laptop', () => {
+  /** The page says nothing more, and its connection stays open. */
+  const asleep = (p: { net: { eat: boolean } }, on: boolean) => (p.net.eat = on);
+
+  it('stops the city for a few seconds, not for good: the next player keeps time till they’re back', async () => {
+    const { room, all } = await players([{}, {}, {}]);
+    const [ada, sam, kit] = all;
+    ada!.session.setSpeed(1);
+    await later(3000);
+    expect(room.info.pacer).toBe(1);
+    asleep(ada!, true);
+    const at = sam!.driver.tick;
+    await later(5000);
+    // (No sooner than a page might be held up by a long save.)
+    expect(room.info.pacer).toBe(1);
+    await later(15_000);
+    expect(room.info.pacer).toBe(2);
+    expect(sam!.driver.tick).toBeGreaterThan(at + 50);
+    expect(kit!.driver.tick).toBeGreaterThan(at + 50);
+    expect([sam!.session.waitingFor, kit!.session.waitingFor]).toEqual([null, null]);
+    // The lid opens: the host keeps time again.
+    asleep(ada!, false);
+    await later(3000);
+    expect(room.info.pacer).toBe(1);
+    const back = sam!.driver.tick;
+    await later(3000);
+    expect(sam!.driver.tick).toBeGreaterThan(back);
+  });
+
+  it('nor when it’s a guest’s, and nobody who only waits is taken for asleep', async () => {
+    const { room, all } = await players([{}, {}, {}]);
+    const [ada, sam, kit] = all;
+    ada!.session.setSpeed(1);
+    await later(3000);
+    asleep(kit!, true);
+    const at = ada!.driver.tick;
+    await later(9000);
+    expect(ada!.session.waitingFor).toBe('Kit');
+    await later(9000);
+    expect(ada!.driver.tick).toBeGreaterThan(at + 50);
+    expect(ada!.session.waitingFor).toBeNull();
+    expect(room.info.pacer).toBe(1);
+    const shown = (id: number) => ada!.session.players.find((p) => p.id === id)!.visible;
+    expect([1, 2, 3].map(shown)).toEqual([true, true, false]);
+    asleep(kit!, false);
+    await later(1500);
+    expect([1, 2, 3].map(shown)).toEqual([true, true, true]);
+    expect(sam!.session.state).toBe('playing');
+  });
+
+  it('nobody is taken for asleep because the city was paused for a while', async () => {
+    const { room, all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    ada!.session.setSpeed(0);
+    await later(10 * 60_000);
+    sam!.session.setSpeed(1);
+    await later(200);
+    expect(room.info.pacer).toBe(1);
+    expect(sam!.session.players.map((p) => p.visible)).toEqual([true, true]);
+  });
+});
+
+describe('a spending limit', () => {
+  it('as big as the host likes is the most a room takes, and they stay in their room', async () => {
+    const { room, all } = await players([{}, {}]);
+    const host = all[0]!.session;
+    for (const [limit, held] of [
+      [5000, 5000],
+      [10_000_000_000, 1_000_000_000],
+      [Number.MAX_VALUE, 1_000_000_000],
+      [null, null],
+    ] as const) {
+      host.setSpendLimit(limit);
+      await later(500);
+      expect([host.state, room.info.rules.spendLimit]).toEqual(['playing', held]);
+    }
+  });
+});
+
+describe('a brush dragged briskly', () => {
+  it('paints all it passes over, however fast it goes, and the player stays in the room', async () => {
+    const { all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const answers: unknown[] = [];
+    // Fourteen seconds of the smallest brush at thirty strokes a second, its hand on show all the while.
+    for (let k = 0; k < 420; k++) {
+      void sam.session.command(ROAD).then((r) => answers.push(r));
+      if (k % 7 === 0) sam.session.sendPresence({ at: [k, 0], tool: 'zone' });
+      await later(33);
+    }
+    expect(sam.session.state).toBe('playing');
+    await later(40_000);
+    expect(answers).toHaveLength(420);
+    expect(new Set(answers.map((a) => JSON.stringify(a)))).toEqual(new Set(['{"ok":true,"cost":0}']));
+    expect(sam.session.state).toBe('playing');
+  });
+
+  it('strokes still to go when the line drops are answered with the rest, and none goes late', async () => {
+    const { room, all } = await players([{}, {}]);
+    const sam = all[1]!;
+    const answers: { ok: boolean }[] = [];
+    for (let k = 0; k < 100; k++) void sam.session.command(ROAD).then((r) => answers.push(r));
+    await later(20);
+    sam.net.closed!();
+    await later(3000);
+    expect(sam.session.state).toBe('playing');
+    expect(answers).toHaveLength(100);
+    const done = answers.filter((a) => a.ok).length;
+    expect(done).toBeGreaterThan(30);
+    expect(done).toBeLessThan(60);
+    const before = room.received;
+    await later(500);
+    expect(room.received - before).toBeLessThan(8);
+  });
 });
 
 describe('what was sent as the line dropped', () => {
@@ -357,7 +511,8 @@ describe('sharing a city', () => {
     await later(50);
     expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
-    // (Asked for, so it needed no new protocol; City Life, then the builder, paints and a duck have raised it since.)
-    expect(PROTOCOL_VERSION).toBe(11);
+    // (Asked for, so it needed no new protocol; City Life, the builder, paints and a duck, then the bug swarm's rules
+    // have raised it since.)
+    expect(PROTOCOL_VERSION).toBe(12);
   });
 });

@@ -2,8 +2,8 @@
  * The town newspaper (City Life, feature 2; docs/plans/city-life-parts.md): at each month's close the page
  * ranks what happened (`paperNews.ts`) and writes an issue from the templates in `src/data/paperStories.ts`,
  * with a picture of the place, the weather, letters from residents and small ads. The last `PAPER.issues`
- * of each city stay on this device (`paperStore.ts`), under the city's own name for itself (`PageCity.id`),
- * so nothing of the paper is in the save, and nothing of it is sent to anyone.
+ * of each city stay on this device (`paperStore.ts`), under the city's own name for itself (`PageCity.id`):
+ * only the month in hand is in the save (`keptLog.ts`), and nothing of the paper is sent to anyone.
  *
  * The writing itself (`paperDesk.ts`) and all its words come after the city is open (`WORDS`). A month that
  * closes before they are here waits for them with its log, and its issue is written when they come.
@@ -16,7 +16,8 @@ import { MASTHEADS, PAPER, type StoryKind } from '../data/paper';
 import type { SaveMeta } from '../sim/save';
 import type { CityStats, FrameDiff } from '../sim/protocol';
 import { dateOf } from '../sim/time';
-import type { LifePart } from './cityLife';
+import type { LifeMeta, LifePart } from './cityLife';
+import { keepLog, takeUpLog } from './keptLog';
 import { MonthLog, knownOf, type Known, type Place } from './monthLog';
 import type { MonthNews } from './paperNews';
 import { WORDS } from './paperType';
@@ -233,7 +234,7 @@ export class Paper implements LifePart {
   }
 
   /** The player's city has opened: its papers so far, but for any from a later time than it is now. */
-  begin(_meta: SaveMeta | null = null, practice = false): void {
+  begin(meta: SaveMeta | null = null, practice = false): void {
     const { world, city } = this.game;
     this.turn++;
     this.keeps = !practice;
@@ -247,6 +248,8 @@ export class Paper implements LifePart {
     this.city = city.id;
     this.known = knownOf(world);
     this.log = new MonthLog(world.stats, this.known);
+    // (Opened again part way through a month: what happened before is news of it still.)
+    takeUpLog(this.log, meta?.life?.paper);
     this.lastLog = null;
     const turn = this.turn;
     if (practice) return;
@@ -266,6 +269,13 @@ export class Paper implements LifePart {
       .then(() => {
         if (turn === this.turn) this.room.ask();
       });
+  }
+
+  /** What goes in the save beside the city: the month in hand. (The issues are kept on the device.) */
+  save(meta: LifeMeta): void {
+    if (!this.log || !this.keeps) return;
+    const month = dateOf(this.game.world.stats.tick).totalMonths;
+    meta.life = { ...meta.life, paper: keepLog(this.log, month) };
   }
 
   frame(diff: FrameDiff): void {

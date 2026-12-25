@@ -53,11 +53,8 @@ describe('M40: the zone tool says why closed ground stays unpainted', () => {
       setHint() {},
       notify() {},
       world: {
-        net: {
-          nearestSegment: (p: { x: number; z: number }, r: number, filter?: (id: number) => boolean) =>
-            sim.net.nearestSegment(p, r, filter),
-        },
-        // (The zone tool reads the roads too: it paints a stroke's front row along the kerb; phase 6 end.)
+        // (The zone tool reads the roads and their plots too: it zones what it covers down to the kerb.)
+        net: sim.net,
         netState: sim.state.net,
       },
     } as unknown as Game;

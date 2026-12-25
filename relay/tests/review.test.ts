@@ -165,6 +165,10 @@ describe('F7: a bad command never reaches the city', () => {
     const l = await listen(await loopTo(room)());
     l.link.send(hello('Ada', true));
     await until(() => l.got.some((m) => m.t === 'welcome'), 5000, 'the welcome');
+    // (With its city: before that a room orders nothing at all.)
+    const meta = { id: 'up', tick: 0, seq: -1, eventHash: 0, parts: 1, cityName: 'Badford', population: 0 };
+    l.link.send(JSON.stringify({ t: 'snap', meta, part: 0, data: 'AAAA' }));
+    await until(() => !!store.snapshot, 5000, 'the city');
     const before = store.events.length;
     const bad: unknown[] = [
       { type: 'buildRoad', road: 'street', points: 5 },

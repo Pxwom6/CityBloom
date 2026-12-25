@@ -328,7 +328,7 @@ export const SCENARIOS: ScenarioDef[] = [
       'Kingsmere’s old market, its shops on the avenue and homes up the side streets, sits on the only ' +
       'road from the highway to the works and the new estates beyond, and every lorry to and from the ' +
       'works squeezes through it. The council has marked out Old Market as a district. Get the busiest ' +
-      'road in Old Market under 2,000 vehicles a day for two months running, and keep 4,500 residents.',
+      'road in Old Market under 1,900 vehicles a day for two months running, and keep 4,500 residents.',
     save: 'market.citybloom',
     months: 12,
     stars: [
@@ -342,9 +342,11 @@ export const SCENARIOS: ScenarioDef[] = [
       {
         measure: 'districtTraffic',
         district: 1,
-        max: 2_000,
+        // (A back road and the ban bring it to about 1,730. The back road alone dips to 1,950 for a month or two
+        // when homes burn down, and won one try in seven at 2,000.)
+        max: 1_900,
         hold: 2,
-        label: 'Busiest road in Old Market under 2,000 vehicles a day, 2 months running',
+        label: 'Busiest road in Old Market under 1,900 vehicles a day, 2 months running',
       },
       { measure: 'population', min: 4_500, label: '4,500 residents or more' },
     ],

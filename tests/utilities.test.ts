@@ -1,3 +1,4 @@
+import { deadEnds } from '../src/sim/world/civic';
 import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { BState } from '../src/sim/world/buildings';
@@ -226,20 +227,13 @@ describe('utilities', () => {
         break;
       }
     expect(wx).toBeGreaterThan(0);
-    let seg = -1;
-    for (const dx of [70, 80, 90, 60, 100]) {
-      const cand = [
-        { x: wx - dx, z: 900 },
-        { x: wx - dx, z: 1100 },
-      ];
-      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: cand });
-      if (r.ok) {
-        seg = r.created![0]!;
-        break;
-      }
-    }
-    expect(seg).toBeGreaterThan(0);
-    placeAlong(sim, 'outflow', seg);
+    // A street down to the bank, the outflow straight on where it ends with its pipe in the river, and a pump beside it.
+    const seg = road(sim, [
+      { x: wx - 140, z: 1000 },
+      { x: wx - 8, z: 1000 },
+    ]).created![0]!;
+    const { pose } = deadEnds(sim.net, seg, CIVIC.get('outflow')!.d).find((e) => e.end === 1)!;
+    expect(sim.dispatch({ type: 'placeBuilding', def: 'outflow', ...pose })).toMatchObject({ ok: true });
     const pump = placeAlong(sim, 'pump', seg);
     const p = sim.state.civics.get(pump)!;
     const before = sim.groundPollutionAt(p.x, p.z);

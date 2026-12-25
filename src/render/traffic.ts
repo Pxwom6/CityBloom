@@ -12,7 +12,7 @@ import type { ClientWorld } from '../client/world';
 import type { PersonId } from '../client/peopleWho';
 import { TRAFFIC } from '../data/balance';
 import { hourOfDay } from '../sim/time';
-import type { TripSample } from '../sim/systems/traffic';
+import { againstArrows, type TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { uploadInstances } from './geom';
@@ -89,6 +89,9 @@ const SIZE: Record<ModelName, { half: number; axle: number }> = {
   van: { half: 2.4, axle: 1.5 },
   truck: { half: 4, axle: 2.7 },
 };
+
+/** A car heading for a road that is closed turns off this far (m) before the end of the one before. */
+const TURN_OFF = 25;
 
 /** A visible car, van or lorry on one of the trips the sim sampled. */
 export class Car extends Mover {
@@ -223,6 +226,37 @@ export class TrafficRenderer {
     return Math.max(0, m);
   }
 
+  /** Roads shut by an earthquake's damage or under water: barriers stand across both their ends. */
+  private shut: ReadonlySet<number> = new Set();
+  private shutVersion = -1;
+
+  /**
+   * The part of a trip's way that can be driven today, or none of it. The trips are as they were when the sim
+   * last worked them out, and theirs is the way from door to door: those who live or work on a road that is shut
+   * walk to the open one, and nobody drives against the arrows of a road made one-way since.
+   */
+  private asRoadsAre(legs: Leg[]): Leg[] {
+    const { segments } = this.world.netState;
+    let [from, to] = [0, legs.length];
+    while (from < to && this.shut.has(legs[from]!.seg)) from++;
+    while (to > from && this.shut.has(legs[to - 1]!.seg)) to--;
+    const way = to - from < legs.length ? legs.slice(from, to) : legs;
+    return way.every((l) => segments.has(l.seg) && !this.shut.has(l.seg)) && !againstArrows(segments, way)
+      ? way
+      : [];
+  }
+
+  /** Is a car on a road that was shut under it, or turned round, or about to drive into one? */
+  private stranded(c: Car): boolean {
+    const { segments } = this.world.netState;
+    const last = c.join || c.len - c.t < TURN_OFF ? c.leg + 1 : c.leg;
+    for (let i = c.leg; i <= last && i < c.legs.length; i++) {
+      const l = c.legs[i]!;
+      if (this.shut.has(l.seg) || (l.s1 - l.s0) * (segments.get(l.seg)?.oneway ?? 0) < 0) return true;
+    }
+    return false;
+  }
+
   private spawn(hour: number): void {
     const trips = this.world.trips;
     if (!trips.length) return;
@@ -250,8 +284,8 @@ export class TrafficRenderer {
           ? 'hatch'
           : 'van';
     const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
-    let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
-    if (!this.world.netState.segments.has(legs[0]!.seg)) return;
+    let legs = this.asRoadsAre(back ? (trip.back ?? reversed(trip.legs)) : trip.legs);
+    if (!legs.length) return;
     const closed = this.flow.closedStreets;
     // (Driving to a festival or a match, they get out where its street is closed.)
     if (closed.size && trip.purpose === 'event') {
@@ -294,6 +328,11 @@ export class TrafficRenderer {
     if (this.worn !== lookVersion()) this.repaint();
     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
     this.lastTick = displayTick;
+    if (this.shutVersion !== this.world.disastersVersion) {
+      this.shutVersion = this.world.disastersVersion;
+      const { damaged, flooded } = this.world.disasters;
+      this.shut = new Set([...damaged, ...flooded]);
+    }
     const hour = hourOfDay(displayTick);
     const share = TRAFFIC.profile[Math.floor(hour)] ?? 0.5;
     // How many should be out: proportional to the day's trips at this hour, capped.
@@ -317,8 +356,8 @@ export class TrafficRenderer {
     for (let k = 0; k < alive.length; k++) {
       const c = alive[k]!;
       if (c.gone) continue;
-      // A tank is coming: whoever is in its way leaves the road.
-      if (this.clearance(c.x, c.z) < 1) c.leaving = true;
+      // A tank is coming: whoever is in its way leaves the road. So does one whose road has been closed.
+      if (this.clearance(c.x, c.z) < 1 || this.stranded(c)) c.leaving = true;
       alive[kept++] = c;
       const i = this.counts.get(c.model) ?? 0;
       if (i >= 512) continue;

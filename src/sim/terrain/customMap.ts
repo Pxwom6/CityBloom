@@ -343,9 +343,11 @@ export function validMap(m: unknown): m is MapData {
     typeof o.seed === 'string' &&
     MAP_PRESETS.some((p) => p.id === o.preset) &&
     typeof o.climate === 'string' &&
-    o.climate in CLIMATES &&
+    // (Not `in`: every object has a `constructor`, and no city could open in that climate.)
+    Object.hasOwn(CLIMATES, o.climate) &&
     o.heights instanceof Int16Array &&
     o.heights.length === HEIGHT_RES * HEIGHT_RES &&
+    unpackHeights(o.heights).every((h) => h >= MAP_MIN_HEIGHT && h <= MAP_MAX_HEIGHT) &&
     [o.trees, o.ore, o.oil].every((a) => a instanceof Uint8Array && a.length === n) &&
     typeof o.highwayZ === 'number' &&
     Number.isFinite(o.highwayZ) &&

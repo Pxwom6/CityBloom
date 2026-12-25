@@ -10,9 +10,20 @@ import {
   roadHalfWidth,
   type RoadTypeId,
 } from '../../data/roads';
-import { MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+import { HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { JUNCTION } from '../../data/balance';
-import { Curve, angleDiff, angleOf, curveCrossings, dist, mid, splitBezier, v2, type Vec2 } from '../geom';
+import {
+  Curve,
+  angleDiff,
+  angleOf,
+  bezierPoint,
+  curveCrossings,
+  dist,
+  mid,
+  splitBezier,
+  v2,
+  type Vec2,
+} from '../geom';
 import type { Terrain } from '../terrain/terrain';
 import type { Network } from './network';
 import { BRIDGE, deckAt, deckProfile, rampLengthAt } from './bridge';
@@ -67,6 +78,11 @@ export interface RoadPlan {
   splits: { seg: number; s: number; x: number; z: number }[];
   /** Graded profile of each piece on dry land (null where it crosses water on a bridge). M13. */
   profiles: (GradeProfile | null)[];
+  /**
+   * Pieces that keep their graded heights as a deck (M13): those on a viaduct, and one that a viaduct runs on into,
+   * where the ground between them isn't filled up to the road.
+   */
+  decked: boolean[];
   /** The cut and fill that lays it into the ground; its cost is included in `cost`. */
   earth: EarthPlan | null;
   /** New pieces are one-way, in the direction they were drawn (M19). */
@@ -108,6 +124,61 @@ function resolveAnchor(net: Network, p: Vec2): Endpoint {
   return { kind: 'new', x: p.x, z: p.z };
 }
 
+/** Where a road crossing segment `sid` at arc length `s` meets it: in its middle, or at its end where that is close. */
+function meetingPoint(net: Network, sid: number, s: number): Endpoint {
+  const seg = net.segment(sid);
+  const other = net.curve(sid);
+  if (s < 3) return { kind: 'node', id: seg.a, x: net.node(seg.a).x, z: net.node(seg.a).z };
+  if (s > other.length - 3) return { kind: 'node', id: seg.b, x: net.node(seg.b).x, z: net.node(seg.b).z };
+  const pt = other.pointAt(s);
+  return { kind: 'split', seg: sid, s, x: pt.x, z: pt.z };
+}
+
+/** Does an end join this segment? */
+function endsOn(net: Network, e: Endpoint, sid: number): boolean {
+  if (e.kind === 'split') return e.seg === sid;
+  return e.kind === 'node' && (net.segment(sid).a === e.id || net.segment(sid).b === e.id);
+}
+
+/** Do two segments make one road: end to end, and straight on (within 25°) where they meet? */
+function runsOn(net: Network, one: number, two: number): boolean {
+  const [s, t] = [net.segment(one), net.segment(two)];
+  if (roadClass(s.type) !== roadClass(t.type)) return false;
+  const n = s.a === t.a || s.a === t.b ? s.a : s.b === t.a || s.b === t.b ? s.b : null;
+  if (n === null) return false;
+  return angleDiff(angleOf(net.directionAt(one, n)), angleOf(net.directionAt(two, n))) > 155 * DEG;
+}
+
+/**
+ * Two lengths of one road and nothing else: a joint a long road was laid with, or what a crossing since bulldozed
+ * left behind. No junction to a player (a roundabout is one, of two roads even), so a railway may cross a road at
+ * one, and a road a railway (M20). `segs` are the roads that make it, if not all that meet there.
+ */
+function plainJoint(net: Network, n: number, segs: number[] = net.segmentsAt(n)): boolean {
+  const crossable = (t: RoadTypeId) => t === 'rail' || levelCrossing(t);
+  return (
+    !net.node(n).roundabout &&
+    segs.length === 2 &&
+    segs.every((sid) => crossable(net.segment(sid).type)) &&
+    runsOn(net, segs[0]!, segs[1]!)
+  );
+}
+
+/**
+ * Does a road that passes over or under the roads `passed` go by junction `n` too, joining nothing there? A highway
+ * goes by local junctions (M19), but the regional highway's end is for joining.
+ */
+function goesBy(net: Network, type: RoadTypeId, n: number, passed: number[]): boolean {
+  const at = net.segmentsAt(n);
+  if (at.some((sid) => net.segment(sid).type === 'highway')) return false;
+  if (gradeSeparated(type) && at.some((sid) => roadClass(net.segment(sid).type) === 'local')) return true;
+  return at.length > 0 && at.every((sid) => passed.some((o) => o === sid || runsOn(net, o, sid)));
+}
+
+/** How far from its middle a roundabout's pavement ends, and the least road beyond that an arm of it needs (m). */
+const ringEdge = (radius: number): number => radius + JUNCTION.ringWidth / 2 + ROAD_TYPES.street.sidewalk;
+const RING_ROOM = 14;
+
 const epPos = (e: Endpoint): Vec2 => ({ x: e.x, z: e.z });
 
 function sameEndpoint(a: Endpoint, b: Endpoint): boolean {
@@ -130,6 +201,97 @@ function subdivide(a: Vec2, c: Vec2, b: Vec2, curve: Curve, cuts: number[]): [Ve
   }
   out.push(cur);
   return out;
+}
+
+type Piece = [Vec2, Vec2, Vec2];
+
+/**
+ * A road is made of pieces: a long one is cut up, a free-hand one is drawn as a chain of them. Where such a joint
+ * lands less than a shortest piece from a road it crosses (or the end of one in its way), the stub between them
+ * would get the whole road refused, or within 2 m hide the crossing from the pieces on both sides. So a cut there
+ * is left out, as the crossing cuts the road anyway, and a joint of a chain moves onto the crossing. Returns the
+ * pieces and what the end of each joins, where that is settled here.
+ */
+function settleJoints(
+  net: Network,
+  terrain: Terrain,
+  type: RoadTypeId,
+  chain: Piece[],
+  cutsOf: (curve: Curve) => number[],
+): { pieces: Piece[]; ends: (Endpoint | undefined)[] } {
+  const near = ROAD_RULES.minLength;
+  /** What the road along `curve` crosses or touches within `near` of `s`: a meeting on the level, or a road it only passes. */
+  const metNear = (curve: Curve, s: number, cut = false) => {
+    const met: { off: number; ep: Endpoint }[] = [];
+    const passed: number[] = [];
+    const box = curve.bbox(2);
+    for (const sid of net.segHash.query(box))
+      for (const x of curveCrossings(curve, net.curve(sid))) {
+        if (Math.abs(x.sa - s) >= near) continue;
+        if (separation(net, terrain, type, sid, x, curve)) passed.push(sid);
+        else met.push({ off: x.sa - s, ep: meetingPoint(net, sid, x.sb) });
+      }
+    for (const n of net.nodesIn(box)) {
+      const pr = curve.project(n);
+      const room = cut && n.roundabout ? ringEdge(n.roundabout) + RING_ROOM : near;
+      if (pr.d > ROAD_RULES.nodeOnPath || Math.abs(pr.s - s) >= room) continue;
+      if (goesBy(net, type, n.id, passed)) continue;
+      met.push({ off: pr.s - s, ep: { kind: 'node', id: n.id, x: n.x, z: n.z } });
+    }
+    return { met, passed };
+  };
+  /** What a joint at `p` joins by itself: never a road it is only passing over or under. */
+  const anchorAt = (p: Vec2, passed: number[]): Endpoint => {
+    const e = resolveAnchor(net, p);
+    const by =
+      e.kind === 'node' ? goesBy(net, type, e.id, passed) : e.kind === 'split' && passed.includes(e.seg);
+    return by ? { kind: 'new', x: p.x, z: p.z } : e;
+  };
+  const pieces: Piece[] = [];
+  const ends: (Endpoint | undefined)[] = [];
+  let next = chain[0]!;
+  for (let i = 0; i < chain.length; i++) {
+    let piece = next;
+    let end: Endpoint | undefined;
+    if (i + 1 < chain.length) {
+      next = chain[i + 1]!;
+      const [before, after] = [new Curve(...piece), new Curve(...next)];
+      const [m, n] = [metNear(before, before.length), metNear(after, 0)];
+      end = anchorAt(piece[2], [...m.passed, ...n.passed]);
+      const to = [...m.met, ...n.met].sort((p, q) => Math.abs(p.off) - Math.abs(q.off))[0];
+      if (end.kind === 'new' && to) {
+        if (to.off < 0) {
+          const h = splitBezier(...piece, before.tAt(before.length + to.off));
+          piece = h.left;
+          next = stretch([next[2], next[1], next[0]], h.left[2], -to.off).reverse() as Piece;
+        } else {
+          const h = splitBezier(...next, after.tAt(to.off));
+          piece = stretch(piece, h.right[0], to.off);
+          next = h.right;
+        }
+        end = to.ep;
+      }
+    }
+    const curve = new Curve(...piece);
+    const cuts: number[] = [];
+    for (const s of cutsOf(curve)) {
+      const { met, passed } = metNear(curve, s, true);
+      const joins = anchorAt(curve.pointAt(s), passed);
+      if (joins.kind === 'new' && met.length) continue;
+      cuts.push(s);
+      ends.push(joins);
+    }
+    pieces.push(...subdivide(...piece, curve, cuts));
+    ends.push(end);
+  }
+  return { pieces, ends };
+}
+
+/** A piece carried on past its end to `to`, `by` metres further along the road, in the shape it had. */
+function stretch([a, c, b]: Piece, to: Vec2, by: number): Piece {
+  // The old curve's point that becomes the new one's middle.
+  const m = bezierPoint(a, c, b, Math.min(1, 0.5 + by / (4 * dist(c, b) || 1)));
+  return [a, v2(2 * m.x - (a.x + to.x) / 2, 2 * m.z - (a.z + to.z) / 2), to];
 }
 
 /** Where a road too long for one segment is cut: into equal pieces. */
@@ -207,7 +369,7 @@ export function planRoad(
   asItWas = false,
 ): RoadPlan {
   const long: Curve[] = [];
-  const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, (c) => {
+  const plan = planCut(net, terrain, type, points, treasury, sandbox, keep, asItWas, (c) => {
     if (c.length > ROAD_RULES.maxSegmentLength) long.push(c);
     return evenCuts(c.length);
   });
@@ -216,7 +378,7 @@ export function planRoad(
   const dry = long.map((c) => dryCuts(c, terrain, ramps));
   if (dry.every((cuts) => !cuts)) return plan;
   let k = 0;
-  return planCut(net, terrain, type, points, treasury, sandbox, keep, (c) =>
+  return planCut(net, terrain, type, points, treasury, sandbox, keep, asItWas, (c) =>
     c.length > ROAD_RULES.maxSegmentLength ? (dry[k++] ?? evenCuts(c.length)) : [],
   );
 }
@@ -229,6 +391,7 @@ function planCut(
   treasury: number,
   sandbox: boolean,
   keep: ((pieces: PlanPiece[]) => (x: number, z: number) => boolean) | undefined,
+  asItWas: boolean,
   /** Where along a piece that is too long for one segment it is cut (m). */
   cutsOf: (curve: Curve) => number[],
 ): RoadPlan {
@@ -241,6 +404,7 @@ function planCut(
     pieces: [],
     splits: [],
     profiles: [],
+    decked: [],
     earth: null,
   };
   const rt = ROAD_TYPES[type];
@@ -249,7 +413,7 @@ function planCut(
   if (!raw) return fail(plan, 'Invalid road path');
 
   // 1. Curvature and auto-splitting of long pieces.
-  const pieces: [Vec2, Vec2, Vec2][] = [];
+  let pieces: Piece[] = [];
   for (const [a, c, b] of raw) {
     const curve = new Curve(a, c, b);
     if (curve.length < 0.5) continue;
@@ -262,15 +426,26 @@ function planCut(
           : 'Curve is too tight',
         c,
       );
-    pieces.push(...subdivide(a, c, b, curve, cutsOf(curve)));
+    if (asItWas) pieces.push(...subdivide(a, c, b, curve, cutsOf(curve)));
+    else pieces.push([a, c, b]);
   }
   if (!pieces.length) return fail(plan, 'Road is too short');
+  let ends: (Endpoint | undefined)[] = [];
+  if (!asItWas) ({ pieces, ends } = settleJoints(net, terrain, type, pieces, cutsOf));
   const rawLength = pieces.reduce((sum, p) => sum + new Curve(p[0], p[1], p[2]).length, 0);
   if (rawLength < ROAD_RULES.minLength) return fail(plan, 'Road is too short', pieces[0]![2]);
 
-  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points.
-  const anchors: Endpoint[] = [resolveAnchor(net, pieces[0]![0])];
-  for (const p of pieces) anchors.push(resolveAnchor(net, p[2]));
+  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points. A road that joins
+  // another twice within 3 m (a ring come round to where it left a street) joins it once, as it would there now.
+  const joined: Extract<Endpoint, { kind: 'split' }>[] = [];
+  const once = (e: Endpoint): Endpoint => {
+    if (asItWas || e.kind !== 'split') return e;
+    const same = joined.find((o) => o.seg === e.seg && Math.abs(o.s - e.s) < 3);
+    if (!same) joined.push(e);
+    return same ?? e;
+  };
+  const anchors: Endpoint[] = [once(resolveAnchor(net, pieces[0]![0]))];
+  pieces.forEach((p, i) => anchors.push(once(ends[i] ?? resolveAnchor(net, p[2]))));
   const resolved: { a: Vec2; c: Vec2; b: Vec2; ea: Endpoint; eb: Endpoint }[] = pieces.map((p, i) => {
     const ea = anchors[i]!;
     const eb = anchors[i + 1]!;
@@ -291,7 +466,10 @@ function planCut(
   const curves = resolved.map((r) => new Curve(r.a, r.c, r.b));
   for (let i = 0; i < curves.length; i++) {
     for (let j = i + 2; j < curves.length; j++) {
-      const x = curveCrossings(curves[i]!, curves[j]!);
+      // (One that comes round to where it began only meets itself there.)
+      const [start, end] = [resolved[i]!.ea, resolved[j]!.eb];
+      const ring = !asItWas && sameEndpoint(start, end);
+      const x = curveCrossings(curves[i]!, curves[j]!).filter((q) => !ring || dist(q, epPos(start)) > 0.6);
       if (x.length) return fail(plan, 'Road crosses itself', x[0]);
     }
   }
@@ -309,10 +487,21 @@ function planCut(
     const box = curve.bbox(2);
     const cuts: { s: number; ep: Endpoint }[] = [];
     const over: Crossing[] = [];
+    /** Is it cut at `s` already, or for the same junction a little to one side (where it crosses the next arm)? */
+    const isCut = (s: number, ep: Endpoint) =>
+      cuts.some(
+        (c) =>
+          Math.abs(c.s - s) < 1 ||
+          (!asItWas && c.ep.kind === 'node' && ep.kind === 'node' && c.ep.id === ep.id),
+      );
+    /** Has the road's end nearest `s` joined segment `sid` there already? */
+    const metThere = (s: number, sid: number) =>
+      (s < 2 && (asItWas || endsOn(net, r.ea, sid))) ||
+      (s > curve.length - 2 && (asItWas || endsOn(net, r.eb, sid)));
     for (const sid of net.segHash.query(box)) {
       const other = net.curve(sid);
       for (const x of curveCrossings(curve, other)) {
-        if (x.sa < 2 || x.sa > curve.length - 2) continue;
+        if (metThere(x.sa, sid)) continue;
         const seg = net.segment(sid);
         // Grade separation (M19): the city highway and the regional highway pass over or under what
         // they cross, and anything passes under a viaduct high enough.
@@ -323,25 +512,20 @@ function planCut(
           continue;
         }
         if (ROAD_TYPES[seg.type].buildable === false)
-          return fail(plan, "Can't cross the regional highway", x);
-        let ep: Endpoint;
-        if (x.sb < 3) ep = { kind: 'node', id: seg.a, x: net.node(seg.a).x, z: net.node(seg.a).z };
-        else if (x.sb > other.length - 3)
-          ep = { kind: 'node', id: seg.b, x: net.node(seg.b).x, z: net.node(seg.b).z };
-        else {
-          const pt = other.pointAt(x.sb);
-          ep = { kind: 'split', seg: sid, s: x.sb, x: pt.x, z: pt.z };
-        }
+          return fail(plan, `Can't cross the regional ${isRail(seg.type) ? 'railway' : 'highway'}`, x);
+        const ep = once(meetingPoint(net, sid, x.sb));
         // A level crossing (M20) is mid-road, never at a junction.
-        if (isRail(type) !== isRail(seg.type) && ep.kind === 'node')
+        if (isRail(type) !== isRail(seg.type) && ep.kind === 'node' && (asItWas || !plainJoint(net, ep.id)))
           return fail(plan, 'A railway crosses roads away from their junctions', x);
         // Crossing angle.
         const ta = curve.tangentAt(x.sa);
         const tb = other.tangentAt(x.sb);
         const ang = angleDiff(angleOf(ta), angleOf(tb));
-        if (Math.min(ang, Math.PI - ang) < ROAD_RULES.minAngleDeg * DEG)
+        // (Railways cross as they branch: at a shallow angle, never a square one.)
+        const rails = !asItWas && isRail(type) && isRail(seg.type);
+        if (Math.min(ang, Math.PI - ang) < (rails ? ROAD_RULES.mergeAngleDeg : ROAD_RULES.minAngleDeg) * DEG)
           return fail(plan, 'Roads cross at too shallow an angle', x);
-        if (!cuts.some((c) => Math.abs(c.s - x.sa) < 1)) cuts.push({ s: x.sa, ep });
+        if (!isCut(x.sa, ep)) cuts.push({ s: x.sa, ep });
       }
     }
     // Road ends and junctions lying on the new road join it (closing a grid along the dead ends of
@@ -356,8 +540,15 @@ function planCut(
         net.segmentsAt(n.id).some((sid) => roadClass(net.segment(sid).type) === 'local')
       )
         continue;
+      // So does any road at a joint of one it passes over or under: a long highway has them, unseen.
+      const passed = over.map((o) => o.seg);
+      if (!asItWas && passed.length && goesBy(net, type, n.id, passed)) continue;
       // Railways and roads never join where one ends on the other (M20).
-      if (net.segmentsAt(n.id).some((sid) => isRail(net.segment(sid).type) !== isRail(type)))
+      const there = net.segmentsAt(n.id);
+      if (
+        there.some((sid) => isRail(net.segment(sid).type) !== isRail(type)) &&
+        (asItWas || !plainJoint(net, n.id))
+      )
         return fail(
           plan,
           isRail(type)
@@ -365,8 +556,8 @@ function planCut(
             : "Roads can't end on a railway",
           v2(n.x, n.z),
         );
-      if (!cuts.some((c) => Math.abs(c.s - pr.s) < 1))
-        cuts.push({ s: pr.s, ep: { kind: 'node', id: n.id, x: n.x, z: n.z } });
+      const ep: Endpoint = { kind: 'node', id: n.id, x: n.x, z: n.z };
+      if (!isCut(pr.s, ep)) cuts.push({ s: pr.s, ep });
     }
     cuts.sort((p, q) => p.s - q.s);
     for (const c of cuts) addSplit(c.ep);
@@ -391,7 +582,7 @@ function planCut(
       const piece: PlanPiece = { a: pa, c: cc, b: pb, ea, eb, length: len };
       // Crossings on this stretch, measured from its start (a Bézier split keeps its shape).
       const mine = over
-        .filter((o) => o.s > bounds[k]! && o.s < bounds[k + 1]!)
+        .filter((o) => (o.s > bounds[k]! || k === 0) && (o.s < bounds[k + 1]! || k === subs.length - 1))
         .map((o) => ({ ...o, s: o.s - bounds[k]! }));
       if (mine.length) piece.crossings = mine;
       finalPieces.push(piece);
@@ -423,9 +614,13 @@ function planCut(
             ? [net.segment(e.seg).type]
             : [];
       if (!existing.length || existing.every((t) => isRail(t) === isRail(type))) continue;
-      const road = isRail(type) ? existing[0]! : type;
+      const road = isRail(type) ? existing.find((t) => !isRail(t))! : type;
+      const through = newEnds.get(endKeyOf(e)) === 2;
       const crossing =
-        e.kind === 'split' && existing.length === 1 && newEnds.get(endKeyOf(e)) === 2 && levelCrossing(road);
+        levelCrossing(road) &&
+        (e.kind === 'split'
+          ? through
+          : !asItWas && e.kind === 'node' && (through ? plainJoint(net, e.id) : lostArm(net, e.id, type, p)));
       if (!crossing)
         return fail(
           plan,
@@ -458,16 +653,31 @@ function planCut(
           epPos(e),
         );
     }
-  // A viaduct can only be joined where it's back on the ground (M13; no grade separation yet).
+  // A viaduct or a bridge can only be joined where it's back on the ground (M13; no grade separation yet): not on
+  // its ramps, nor at a joint of its own up on the deck.
+  const upInTheAir = (sid: number, s: number, at: Vec2): RoadPlan | null => {
+    const ground = terrain.heightAt(at.x, at.z);
+    const { deck } = net.segment(sid);
+    if ((!deck && asItWas) || surfaceAt(net, terrain, sid, s, ground) <= ground + 1) return null;
+    return fail(
+      plan,
+      `Roads can't meet on a ${deck ? 'viaduct' : 'bridge'}: join it where it's back on the ground`,
+      v2(at.x, at.z),
+    );
+  };
   for (const sp of plan.splits) {
-    const deck = net.segment(sp.seg).deck;
-    if (deck && profileAt({ step: GRADING.step, h: deck }, sp.s) > terrain.heightAt(sp.x, sp.z) + 1)
-      return fail(
-        plan,
-        "Roads can't meet on a viaduct: join it where it's back on the ground",
-        v2(sp.x, sp.z),
-      );
+    const no = upInTheAir(sp.seg, sp.s, sp);
+    if (no) return no;
   }
+  if (!asItWas)
+    for (const p of finalPieces)
+      for (const e of [p.ea, p.eb]) {
+        if (e.kind !== 'node') continue;
+        for (const sid of net.segmentsAt(e.id)) {
+          const no = upInTheAir(sid, net.segment(sid).a === e.id ? 0 : net.curve(sid).length, e);
+          if (no) return no;
+        }
+      }
 
   // 4. Validation.
   const hwNew = roadHalfWidth(type);
@@ -485,14 +695,21 @@ function planCut(
     chainId[i] = joined ? chainId[i - 1]! : i;
     chainOff[i] = joined ? chainOff[i - 1]! + prev.length : 0;
   });
-  const limitsFor = (i: number): GradeLimit[] => {
-    const out: GradeLimit[] = [];
+  const passesFor = (i: number): Crossing[] => {
+    const out: Crossing[] = [];
     finalPieces.forEach((q, j) => {
       if (chainId[j] !== chainId[i]) return;
       for (const c of q.crossings ?? [])
         out.push(j === i ? c : { ...c, s: c.s + chainOff[j]! - chainOff[i]! });
     });
     return out;
+  };
+  const heightAt = (x: number, z: number) => terrain.heightAt(x, z);
+  /** Does the stroke run on into piece `i` across water? Its bridge starts on the ground as it is. */
+  const bridgeOn = (i: number, from: number): boolean => {
+    const q = finalPieces[i];
+    if (asItWas || !q || chainId[i] !== chainId[from]) return false;
+    return !!deckProfile(new Curve(q.a, q.c, q.b, 4), heightAt, rt.maxGrade);
   };
   for (let pi = 0; pi < finalPieces.length; pi++) {
     const p = finalPieces[pi]!;
@@ -508,10 +725,11 @@ function planCut(
     const reach = JUNCTION.maxRadius + JUNCTION.ringWidth + hwNew + 8;
     for (const n of net.nodesIn(pc.bbox(reach))) {
       if (!n.roundabout) continue;
-      const outer = n.roundabout + JUNCTION.ringWidth / 2 + ROAD_TYPES.street.sidewalk;
+      const outer = ringEdge(n.roundabout);
       const joins = (p.ea.kind === 'node' && p.ea.id === n.id) || (p.eb.kind === 'node' && p.eb.id === n.id);
       if (joins) {
-        if (p.length < outer + 14) return fail(plan, 'Too short to meet the roundabout', mid(p.a, p.b));
+        if (p.length < outer + RING_ROOM)
+          return fail(plan, 'Too short to meet the roundabout', mid(p.a, p.b));
       } else if (pc.project(n).d < outer + hwNew)
         return fail(plan, 'A roundabout is in the way', v2(n.x, n.z));
     }
@@ -535,6 +753,16 @@ function planCut(
     if (deck) {
       // Across water: a bridge with ramps; the land either side is checked the old way (M6).
       const at = firstWet(curve, terrain);
+      // (Let go a little past the shore, it was told what a bridge needs. A piece of a longer road may end there.)
+      const drowned = [points[0]!, points[points.length - 1]!].some(
+        (q) => terrain.heightAt(q.x, q.z) < SHORE_HEIGHT,
+      );
+      if (drowned)
+        return fail(
+          plan,
+          'It ends in the water: stop at the shore, or go right across to the other side',
+          at,
+        );
       if (type === 'dirt') return fail(plan, "Dirt roads can't cross water: use a street or wider", at);
       if (deck.longestSpan > BRIDGE.maxSpan)
         return fail(plan, `Too far for a bridge (${BRIDGE.maxSpan} m at most)`, at);
@@ -556,7 +784,8 @@ function planCut(
       const win = Math.max(1, Math.round(ROAD_RULES.gradeWindow / 4));
       for (let i = 0; i + win < heights.length; i++) {
         const run = curve.cum[i + win]! - curve.cum[i]!;
-        if (run > 0 && Math.abs(heights[i + win]! - heights[i]!) / run > rt.maxGrade)
+        // (With the slack an upgrade has: the ramps of most types climb at just their limit, and round past it.)
+        if (run > 0 && Math.abs(heights[i + win]! - heights[i]!) / run > rt.maxGrade * (asItWas ? 1 : 1.02))
           return fail(
             plan,
             'Too steep beside the bridge: bring it in over flatter banks',
@@ -567,18 +796,19 @@ function planCut(
       continue;
     }
     // On dry land: a graded profile, cut and filled (M13). Ends that join an existing road, or an
-    // earlier piece of this one, are pinned to its height; a new dead end is free.
-    const pin = (e: Endpoint): number | null => {
-      if (e.kind === 'new') return endHeights.get(endKey(e)) ?? null;
+    // earlier piece of this one, are pinned to its height, and those that run on into a bridge to the ground it
+    // starts from; a new dead end is free.
+    const pin = (e: Endpoint, beside: number): number | null => {
+      if (e.kind === 'new' && !bridgeOn(beside, pi)) return endHeights.get(endKey(e)) ?? null;
       return terrain.heightAt(e.x, e.z);
     };
     const prof = gradeProfile(
       curve,
       (x, z) => terrain.heightAt(x, z),
       type,
-      pin(p.ea),
-      pin(p.eb),
-      limitsFor(pi),
+      pin(p.ea, pi - 1),
+      pin(p.eb, pi + 1),
+      passesFor(pi),
       joins,
     );
     const pointAt = (i: number) => curve.pointAt(prof.s[i]!);
@@ -614,6 +844,22 @@ function planCut(
     if (!endHeights.has(endKey(p.ea))) endHeights.set(endKey(p.ea), prof.h[0]!);
     plan.profiles.push(prof);
   }
+
+  /** Is piece `i` up on a viaduct within a height sample of its start (or its end)? */
+  const raisedBy = (i: number, end: boolean): boolean => {
+    const raised = plan.profiles[i]?.raised;
+    // (One more than its length: the last two may stand all but on each other.)
+    const n = HEIGHT_STEP / GRADING.step + 2;
+    return !!raised && (end ? raised.slice(-n) : raised.slice(0, n)).includes(1);
+  };
+  plan.decked = plan.profiles.map(
+    (prof, i) =>
+      !!prof &&
+      (prof.raisedLength > 0 ||
+        (!asItWas &&
+          ((chainId[i - 1] === chainId[i] && raisedBy(i - 1, true)) ||
+            (chainId[i + 1] === chainId[i] && raisedBy(i + 1, false))))),
+  );
 
   // Angles at every endpoint, counting existing roads, split halves and new pieces.
   const endpointDirs = new Map<
@@ -670,7 +916,9 @@ function planCut(
         if (isRail(type) && isRail(types[j]!) && d > 25 * DEG && d < 155 * DEG)
           return fail(
             plan,
-            'A railway can’t turn a corner: curve it round, or branch off at a shallow angle',
+            v.dirs.length > 1 && v.newDirs.length > 1
+              ? 'Railways cross each other only at a shallow angle (25° at most)'
+              : 'A railway can’t turn a corner: curve it round, or branch off at a shallow angle',
             v.pos,
           );
         if (d < minAng) {
@@ -690,35 +938,69 @@ function planCut(
 
   // Clearance from unconnected roads (existing and other new pieces).
   const pieceCurves = finalPieces.map((p) => new Curve(p.a, p.c, p.b, 2));
+  // A second road between two junctions of one: near its ends it may come close, and a short one is all ends, so
+  // its middle has to stand clear.
+  if (!asItWas)
+    finalPieces.forEach((p, i) => {
+      const middle = pieceCurves[i]!.pointAt(p.length / 2);
+      for (const sid of net.segHash.queryPoint(middle.x, middle.z, hwNew + 16))
+        if (
+          plan.ok &&
+          endsOn(net, p.ea, sid) &&
+          endsOn(net, p.eb, sid) &&
+          !merging(type, net.segment(sid).type) &&
+          net.curve(sid).project(middle).d < hwNew + net.halfWidth(sid)
+        )
+          fail(plan, 'Too close to another road', middle);
+    });
+  if (!plan.ok) return plan;
   for (let i = 0; i < finalPieces.length; i++) {
     const p = finalPieces[i]!;
     const curve = pieceCurves[i]!;
     const skipA = skipAt.get(keyOf(p.ea)) ?? 0;
     const skipB = skipAt.get(keyOf(p.eb)) ?? 0;
+    // The roads already there may come close only at a real junction: a joint of the stroke itself is none, and
+    // the junction beyond it is as near on this side of it.
+    const own = asItWas ? [i] : finalPieces.map((_, j) => j).filter((j) => chainId[j] === chainId[i]);
+    const before = asItWas ? 0 : chainOff[i]!;
+    const whole = asItWas ? curve.length : own.reduce((n, j) => n + pieceCurves[j]!.length, 0);
+    const from = finalPieces[own[0]!]!.ea;
+    const to = finalPieces[own[own.length - 1]!]!.eb;
+    const clearA = skipAt.get(keyOf(from)) ?? 0;
+    const clearB = skipAt.get(keyOf(to)) ?? 0;
     const splitSegs = new Set(plan.splits.map((s) => s.seg));
     // A ramp slipping off the city highway runs close beside it for a while (M19).
     const mergesAt = (e: Endpoint): Set<number> => {
       const segs = e.kind === 'node' ? net.segmentsAt(e.id) : e.kind === 'split' ? [e.seg] : [];
       return new Set(segs.filter((sid) => merging(type, net.segment(sid).type)));
     };
-    const mergeA = mergesAt(p.ea);
-    const mergeB = mergesAt(p.eb);
+    // Roads passed over or under just past a joint are as near on this side of it.
+    const passes = asItWas ? (p.crossings ?? []) : passesFor(i);
+    const mergeA = mergesAt(from);
+    const mergeB = mergesAt(to);
     for (let k = 0; k < curve.xs.length; k++) {
       const s = curve.cum[k]!;
-      if (s < skipA || s > curve.length - skipB) continue;
       const pt = v2(curve.xs[k]!, curve.zs[k]!);
-      for (const sid of net.segHash.queryPoint(pt.x, pt.z, hwNew + 16 + ROAD_RULES.clearance)) {
+      const along = before + s;
+      const clear = along >= clearA && along <= whole - clearB;
+      for (const sid of clear ? net.segHash.queryPoint(pt.x, pt.z, hwNew + 16 + ROAD_RULES.clearance) : []) {
         const need = hwNew + net.halfWidth(sid) + ROAD_RULES.clearance;
         const d = net.curve(sid).project(pt).d;
         if (d < need) {
           // Samples near a crossing with this segment are expected to be close.
           if (splitSegs.has(sid) && d < 0.5) continue;
-          // So are those passing over or under it (M19), and a ramp beside the road it merges with.
-          if (p.crossings?.some((o) => o.seg === sid && Math.abs(s - o.s) < o.skip)) continue;
-          if ((mergeA.has(sid) && s < 200) || (mergeB.has(sid) && s > curve.length - 200)) continue;
+          // So are those passing over or under it, or the road it runs on into (M19), and a ramp beside the road it merges with.
+          if (
+            passes.some(
+              (o) => Math.abs(s - o.s) < o.skip && (o.seg === sid || (!asItWas && runsOn(net, o.seg, sid))),
+            )
+          )
+            continue;
+          if ((mergeA.has(sid) && along < 200) || (mergeB.has(sid) && along > whole - 200)) continue;
           return fail(plan, 'Too close to another road', pt);
         }
       }
+      if (s < skipA || s > curve.length - skipB) continue;
       for (let j = 0; j < finalPieces.length; j++) {
         if (j === i) continue;
         const q = finalPieces[j]!;
@@ -744,10 +1026,11 @@ function planCut(
         curve: new Curve(p.a, p.c, p.b, 4),
         type,
         prof,
-        joined: [p.ea.kind !== 'new', p.eb.kind !== 'new'],
+        // (The ground past a joint with a bridge is the bridge's own.)
+        joined: [p.ea.kind !== 'new' || bridgeOn(i - 1, i), p.eb.kind !== 'new' || bridgeOn(i + 1, i)],
       });
   });
-  plan.earth = planEarthworks(terrain, net, earthPieces, keep?.(finalPieces));
+  plan.earth = planEarthworks(terrain, net, earthPieces, keep?.(finalPieces), undefined, asItWas);
   plan.cost =
     Math.round(
       plan.length * rt.costPerMetre + plan.bridgeLength * rt.costPerMetre * (BRIDGE.costFactor - 1),
@@ -853,7 +1136,7 @@ export function applyRoadPlan(
     if (plan.oneway || ROAD_TYPES[plan.type].oneWay) seg.oneway = 1;
     // A viaduct over dry ground keeps its graded heights (M13).
     const prof = plan.profiles[i];
-    if (prof && prof.raisedLength > 0) seg.deck = Array.from(prof.h, (h) => Math.round(h * 100) / 100);
+    if (prof && plan.decked[i]) seg.deck = Array.from(prof.h, (h) => Math.round(h * 100) / 100);
     result.segments.push(seg.id);
   });
   const earthBox = earthworks?.() ?? null;
@@ -890,8 +1173,31 @@ function firstWet(curve: Curve, terrain: Terrain): Vec2 {
   return v2(curve.xs[0]!, curve.zs[0]!);
 }
 
+/** Is junction `n` a level crossing with one arm bulldozed, and `p` that arm again, straight on from the other? */
+function lostArm(net: Network, n: number, type: RoadTypeId, p: PlanPiece): boolean {
+  const at = net.segmentsAt(n);
+  const mine = at.filter((sid) => isRail(net.segment(sid).type) === isRail(type));
+  const others = at.filter((sid) => !mine.includes(sid));
+  if (mine.length !== 1 || !plainJoint(net, n, others)) return false;
+  const end = p.ea.kind === 'node' && p.ea.id === n ? p.a : p.b;
+  const to = v2(p.c.x - end.x, p.c.z - end.z);
+  return angleDiff(angleOf(to), angleOf(net.directionAt(mine[0]!, n))) > 155 * DEG;
+}
+
 function articled(name: string): string {
   return /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
+}
+
+/** The height of a road that is there, over `ground`: its viaduct deck, its bridge over water, or the ground itself. */
+function surfaceAt(net: Network, terrain: Terrain, sid: number, s: number, ground: number): number {
+  const seg = net.segment(sid);
+  if (seg.deck) return profileAt({ step: GRADING.step, h: seg.deck }, s);
+  const bridge = deckProfile(
+    net.curve(sid),
+    (px, pz) => terrain.heightAt(px, pz),
+    ROAD_TYPES[seg.type].maxGrade,
+  );
+  return bridge ? Math.max(ground, deckAt(bridge, s)) : ground;
 }
 
 /**
@@ -910,15 +1216,7 @@ function separation(
   const seg = net.segment(sid);
   const other = net.curve(sid);
   const ground = terrain.heightAt(x.x, x.z);
-  // The other road's surface there: its viaduct deck, its bridge over water, or the ground.
-  const bridge = seg.deck
-    ? null
-    : deckProfile(other, (px, pz) => terrain.heightAt(px, pz), ROAD_TYPES[seg.type].maxGrade);
-  const surface = seg.deck
-    ? profileAt({ step: GRADING.step, h: seg.deck }, x.sb)
-    : bridge
-      ? Math.max(ground, deckAt(bridge, x.sb))
-      : ground;
+  const surface = surfaceAt(net, terrain, sid, x.sb, ground);
   const under = surface - Math.max(ground, SHORE_HEIGHT) >= GRADE_SEP.clearance;
   if (!under) {
     // Railways (M20) cross streets, avenues and dirt roads on the level and other railways at a

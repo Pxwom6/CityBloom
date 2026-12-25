@@ -87,7 +87,8 @@ export class LoopLines {
       this.loops.push(loop);
       const from = same ?? old.find((o) => o.depot === l.depot);
       if (from) old.splice(old.indexOf(from), 1);
-      for (const m of from?.movers ?? this.lost.get(l.depot) ?? []) this.move(m, loop);
+      for (const m of from?.movers ?? this.lost.get(l.depot) ?? [])
+        if (!this.keep(m, loop)) this.move(m, loop);
       this.lost.delete(l.depot);
     }
     for (const o of old) {
@@ -141,10 +142,42 @@ export class LoopLines {
     // They keep up with the traffic, no more: the pace is the road's, the top speed their own.
     m.pace = 1.1;
     m.loop = true;
+    this.fit(m, loop);
+    return m;
+  }
+
+  private fit(m: Mover, loop: Loop): void {
+    m.legs = loop.legs;
     m.joins = loop.joins;
     m.dwells = loop.dwells;
     m.short = loop.short;
-    return m;
+  }
+
+  /**
+   * A vehicle whose own bit of the line is as it was stays as it is there, halfway round a corner or standing at
+   * its stop: most of what is built in a city is nowhere near it.
+   */
+  private keep(m: Mover, loop: Loop): boolean {
+    if (m.gone) return false;
+    const n = loop.legs.length;
+    const is = (i: number, l: Leg) => {
+      const k = loop.legs[i % n]!;
+      return k.seg === l.seg && k.s0 === l.s0 && k.s1 === l.s1;
+    };
+    const here = m.legs[m.leg]!;
+    const next = m.legs[(m.leg + 1) % m.legs.length]!;
+    for (let k = 0; k < n; k++) {
+      // (From where it was round the line, in case it runs along here twice.)
+      const i = (m.leg + k) % n;
+      if (!is(i, here) || (m.join && !is(i + 1, next))) continue;
+      this.fit(m, loop);
+      m.leg = i;
+      if (!this.flow.carryOn(m)) return false;
+      if (!m.join) m.t = Math.max(m.start, Math.min(m.end, m.t));
+      loop.movers.push(m);
+      return true;
+    }
+    return false;
   }
 
   /** Put a vehicle of a line that has changed on to it as it now runs, near where it is. */

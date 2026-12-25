@@ -41,6 +41,15 @@ export class Presses {
 
   /** A key was pressed: what follows is no part of a double click. */
   key(): void {
+    this.forget();
+  }
+
+  /**
+   * The last press was none (the first of two fingers that pinch, and only that one is told of here): what
+   * is pressed next is a first press, wherever it lands. A park put down right after a pinch, on the spot
+   * where the pinch began, wasn't built.
+   */
+  forget(): void {
     this.last = null;
     this.repeat = false;
   }

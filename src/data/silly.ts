@@ -6,6 +6,20 @@
  */
 export type SillyKind = 'ufo' | 'duck';
 export const SILLY_KINDS: readonly SillyKind[] = ['ufo', 'duck'];
+/**
+ * Has the duck had its fill? It has eaten, and been here for `SILLY.duck.most` ticks: then no bread will turn it from
+ * the water. In the middle of a meal, asked as things will be when that is eaten.
+ */
+export function duckFull(
+  d: { start: number; visit?: { act: string; until: number; meals?: number } },
+  tick: number,
+): boolean {
+  const v = d.visit;
+  if (!v) return false;
+  const eating = v.act === 'eat';
+  return (eating || !!v.meals) && (eating ? v.until : tick) - d.start > SILLY.duck.most;
+}
+
 export const isSilly = (kind: unknown): kind is SillyKind => kind === 'ufo' || kind === 'duck';
 
 export const SILLY = {
@@ -90,6 +104,8 @@ export const SILLY = {
     /** Months its footprints last, and it floats on the water (or its egg stands in the park). */
     printMonths: 5,
     floatMonths: 4,
+    /** Two of them never float (nor two eggs stand) nearer to each other than this. */
+    apart: 60,
   },
 
   /** Bread: a plaza of stalls put up for a duck. */

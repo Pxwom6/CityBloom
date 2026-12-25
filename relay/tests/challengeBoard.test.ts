@@ -105,6 +105,48 @@ describe('M44 the weekly challenge board', () => {
     expect(rows.map((r) => r.run)).toEqual([true, true, false]);
   });
 
+  it('gives the places of dropped and removed scores to new ones once a week is full', async () => {
+    const b = await boardAt({ perWeek: 4 });
+    const post = (name: string, points: number, k: string) =>
+      b.post(score({ name, score: points }), k, T) as { ok: boolean; id: number };
+    const dropped = [post('Kit', 9000, 'p1'), post('Sam', 8000, 'p2')];
+    b.setStatus(post('Lou', 7000, 'p3').id, 'remove');
+    post('Ada', 3000, 'p4');
+    for (const [k, d] of dropped.entries()) b.verdict({ id: d.id, ok: false }, `no${k}`, T);
+    expect(b.board(46, null).rows.map((r) => r.name)).toEqual(['Ada']);
+    // Each makes room, the removed one last, before anything on the board does.
+    expect(post('Bo', 100, 'p5').ok).toBe(true);
+    expect(post('Cy', 200, 'p6').ok).toBe(true);
+    expect(b.ownerRows(46).map((r) => r.name)).toEqual(['Lou', 'Ada', 'Cy', 'Bo']);
+    expect(post('Di', 300, 'p7').ok).toBe(true);
+    // Full of scores that are on the board: a new one has to beat the lowest.
+    expect(post('Ed', 100, 'p8')).toMatchObject({ ok: false, why: 'Not in this week’s top 500' });
+    expect(post('Fi', 150, 'p9').ok).toBe(true);
+    expect(b.board(46, null).rows.map((r) => r.name)).toEqual(['Ada', 'Di', 'Cy', 'Fi']);
+  });
+
+  it('keeps what the owner took off the board off it, until they put it back', async () => {
+    const b = await boardAt();
+    const mine = score({ player: 'theplayer1', name: 'Rude Name', score: 5000 });
+    const { id } = b.post(mine, 'm1', T) as { id: number };
+    b.setStatus(id, 'remove');
+    for (const [k, points] of [5000, 6000].entries())
+      expect(b.post({ ...mine, score: points }, `m${k + 2}`, T + (k + 1) * BOARD_LIMITS.scoreEvery)).toEqual({
+        ok: false,
+        status: 403,
+        why: 'Your score was taken off the board this week',
+      });
+    expect(b.ownerRows(46)).toMatchObject([{ id, score: 5000, status: 'removed' }]);
+    b.setStatus(id, 'restore');
+    const later = T + 3 * BOARD_LIMITS.scoreEvery;
+    expect(b.post({ ...mine, score: 6000 }, 'm4', later)).toMatchObject({ ok: true, best: true });
+    // One a page found didn't replay may be posted again, to be checked again.
+    b.verdict({ id: b.board(46, null).rows[0]!.id, ok: false }, 'v1', later);
+    const again = later + BOARD_LIMITS.scoreEvery;
+    expect(b.post({ ...mine, score: 6000 }, 'm5', again)).toMatchObject({ ok: true, best: true });
+    expect(b.board(46, null).total).toBe(1);
+  });
+
   it('shows a group’s board among everyone’s', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Kit', score: 4000 }), 'g1', T);
@@ -141,6 +183,58 @@ describe('M44 the weekly challenge board', () => {
     expect(last.ok).toBe(false);
   });
 
+  it('gives every run a number of its own, so a verdict on one is never taken for another’s', async () => {
+    const b = await boardAt();
+    const me = score({ player: 'meplayer2', score: 2000 });
+    const first = b.post(me, 'n1', T) as { id: number };
+    b.verdict({ id: first.id, ok: true }, 'v1', T);
+    // A better score is a new run: to be checked by the pages that checked the old one too.
+    const better = b.post({ ...me, score: 2500 }, 'n2', T + BOARD_LIMITS.scoreEvery) as { id: number };
+    const other = b.post(score(), 'n3', T + BOARD_LIMITS.scoreEvery) as { id: number };
+    expect(new Set([first.id, better.id, other.id]).size).toBe(3);
+    expect(b.board(46, null).rows.find((r) => r.id === better.id)).toMatchObject({ checked: false });
+    expect(b.verdict({ id: first.id, ok: false }, 'v2', T)).toMatchObject({ ok: false });
+    expect(b.run(first.id)).toBeNull();
+    expect(b.verdict({ id: better.id, ok: true }, 'v1', T)).toEqual({ ok: true, status: 'checked' });
+    // Once a quiet fortnight has emptied the board, the numbers don't start again.
+    expect(b.sweep(weekStart(48))).toBe(false);
+    const later = b.post(score({ week: 48 }), 'n4', weekStart(48) + 1000) as { id: number };
+    expect(later.id).toBeGreaterThan(other.id);
+  });
+
+  it('counts an address’s verdict on a run once, also after the board has been put away', async () => {
+    const db = await nodeSql(':memory:');
+    const first = new ChallengeBoard(db.sql, T);
+    const { id } = first.post(score(), 'j1', T) as { id: number };
+    first.verdict({ id, ok: true }, '10.0.0.1', T);
+    // The same store, a new object: as Cloudflare does when nobody has asked for a minute or two.
+    const again = new ChallengeBoard(db.sql, T + 120_000);
+    again.verdict({ id, ok: true }, '10.0.0.1', T + 120_000);
+    expect(again.ownerRows(46)[0]).toMatchObject({ status: 'checked', checks: 1 });
+    again.verdict({ id, ok: true }, '10.0.0.2', T + 120_000);
+    expect(again.ownerRows(46)[0]).toMatchObject({ checks: 2 });
+    // It keeps no address, nor enough to tell one from, and nothing once the week has gone.
+    const kept = () => db.sql.exec<{ k: string; v: string }>('SELECT k, v FROM kv').toArray();
+    const judges = kept().find((r) => r.k === `judges:${id}`)!.v;
+    expect(judges).toMatch(/^[0-9a-f]{4} [0-9a-f]{4}$/);
+    again.sweep(weekStart(48));
+    expect(kept().map((r) => r.k)).toEqual(['budget']);
+  });
+
+  it('writes nothing down for one more page that agrees with enough others', async () => {
+    const db = await nodeSql(':memory:');
+    const b = new ChallengeBoard(db.sql, T);
+    const { id } = b.post(score(), 'k0', T) as { id: number };
+    for (const v of ['k1', 'k2']) b.verdict({ id, ok: true }, v, T);
+    const rows = db.written();
+    for (let k = 0; k < 50; k++)
+      expect(b.verdict({ id, ok: true }, `more${k}`, T)).toEqual({ ok: true, status: 'checked' });
+    expect(db.written()).toBe(rows);
+    // One that doesn't agree is: the owner is to look.
+    expect(b.verdict({ id, ok: false }, 'k3', T)).toEqual({ ok: true, status: 'disputed' });
+    expect(b.board(46, null).rows[0]).toMatchObject({ id, checked: false });
+  });
+
   it('turns over at the week’s change: last week’s results stay, older go; a late run within the hour', async () => {
     const b = await boardAt();
     b.post(score({ name: 'Old' }), 'r1', T);
@@ -157,6 +251,22 @@ describe('M44 the weekly challenge board', () => {
     b.post(score({ week: 48, name: 'Newer' }), 'r5', weekStart(48) + 1000);
     expect(b.board(46, null).total).toBe(0);
     expect(b.board(47, null).total).toBe(1);
+  });
+
+  it('leaves a week’s challenge as it is once it has scores, which were played on it', async () => {
+    const b = await boardAt();
+    const pin = { ...challengeFor(46), name: 'The owner’s special', months: 24 };
+    expect(b.setPin(46, pin)).toEqual({ ok: true });
+    expect(b.post(score({ end: 20_000 }), 'q1', T)).toMatchObject({ ok: true });
+    const stays = { ok: false, why: expect.stringContaining('has scores already') as string };
+    expect(b.setPin(46, { ...pin, months: 12 })).toEqual(stays);
+    expect(b.setPin(46, null)).toEqual(stays);
+    expect(b.challenge(46)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
+    // (The same one again is no change, and next week has no scores.)
+    expect(b.setPin(46, b.pin(46))).toEqual({ ok: true });
+    expect(b.setPin(47, { ...pin, week: 47 })).toEqual({ ok: true });
+    expect(b.setPin(47, null)).toEqual({ ok: true });
+    expect(b.pin(47)).toBeNull();
   });
 
   it('serves the board over HTTP, and the owner’s area only with the key', async () => {
@@ -214,19 +324,19 @@ describe('M44 the weekly challenge board', () => {
       why: 'That name can’t go on the board: choose another',
     });
     // A pin replaces the week's challenge (checked as any challenge is).
-    const pin = { ...challengeFor(46), name: 'The owner’s special', months: 24 };
+    const pin = { ...challengeFor(47), name: 'The owner’s special', months: 24 };
     expect(
       await challengeHttp(
-        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 46, def: pin } }),
+        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 47, def: pin } }),
         b,
         KEY,
         T,
       ),
     ).toMatchObject({ status: 200 });
-    expect(b.challenge(46)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
+    expect(b.challenge(47)).toMatchObject({ name: 'The owner’s special', months: 24, pinned: true });
     expect(
       await challengeHttp(
-        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 46, def: { name: 'broken' } } }),
+        req('POST', '/owner/challenge/pin', { key: KEY, body: { week: 47, def: { name: 'broken' } } }),
         b,
         KEY,
         T,

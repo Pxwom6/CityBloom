@@ -272,6 +272,8 @@ export function shownRoute(
     to,
     (seg) => segSpeed(sim, seg),
     (k) => (stands(sim, g, k) ? g.cost[k]! : Infinity),
+    Infinity,
+    false,
   );
 }
 
@@ -317,6 +319,36 @@ export function legsThroughTree(
   }
   if (to && sim.state.net.segments.has(to.seg)) push({ seg: to.seg, s0: endOf(to.seg, dest), s1: to.s });
   return legs.filter((l) => Math.abs(l.s1 - l.s0) >= 0.5);
+}
+
+/** Does a way run against the arrows of a one-way road (M19)? */
+export function againstArrows(
+  segments: ReadonlyMap<number, { oneway?: 1 | -1 }>,
+  legs: readonly Leg[],
+): boolean {
+  return legs.some((l) => (l.s1 - l.s0) * (segments.get(l.seg)?.oneway ?? 0) < 0);
+}
+
+/**
+ * The trips shown, by the arrows, in a city with one-way roads (M19): a route out along one can't be driven
+ * backwards to get home, and the tree a trip is read off joins its first and last street by their nearer end,
+ * whichever way they run. Worked out for the few that are kept; one with no way there at all is not shown.
+ */
+export function byTheArrows(sim: Sim, g: RoadGraph, trips: TripSample[]): TripSample[] {
+  if (!g.hasOneWay) return trips;
+  const { segments } = sim.state.net;
+  return trips.flatMap((t) => {
+    if (t.foot || !t.legs.some((l) => segments.get(l.seg)?.oneway)) return [t];
+    const [first, last] = [t.legs[0]!, t.legs[t.legs.length - 1]!];
+    const [from, to] = [
+      { seg: first.seg, s: first.s0 },
+      { seg: last.seg, s: last.s1 },
+    ];
+    const legs = againstArrows(segments, t.legs) ? shownRoute(sim, g, from, to) : t.legs;
+    if (!legs?.length) return [];
+    const back = shownRoute(sim, g, to, from);
+    return [{ ...t, legs, ...(back?.length ? { back } : {}) }];
+  });
 }
 
 /** Weighted reservoir of trip samples (A-Res), drawn from the traffic RNG stream. */

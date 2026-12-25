@@ -11,15 +11,19 @@ import type { Tool, ToolPointer } from './tool';
  */
 export class DistrictTool implements Tool {
   readonly id = 'district';
-  readonly usesLeftDrag = true;
   readonly brush = 'drag';
   district: number | 'new' = 'new';
   radius = 48;
   private painting = false;
   private last: Vec2 | null = null;
   private stroke = 0;
-  private busy = false;
+  /** The stroke whose refusal has been shown. */
+  private told = 0;
   private readonly path: DragPath;
+  /** A new district on its way: the drag so far, painted when it has its number. */
+  private waiting: Vec2[] | null = null;
+  /** The district this tool made last, and the page's count of changes to them then: it may not have heard of it yet. */
+  private made = { id: 0, version: 0 };
 
   constructor(private game: Game) {
     this.path = new DragPath(
@@ -28,10 +32,21 @@ export class DistrictTool implements Tool {
     );
   }
 
-  activate(): void {
+  /** While a district's colours are being chosen, a drag moves the map to look at them. */
+  get usesLeftDrag(): boolean {
+    return !this.game.districts.painting;
+  }
+
+  /** Has the district in hand gone: undone, or dissolved by a friend? */
+  private get gone(): boolean {
+    const { district: d, made } = this;
     const w = this.game.world;
-    if (this.district !== 'new' && this.district !== 0 && !w.districts.has(this.district))
-      this.district = 'new';
+    if (typeof d !== 'number' || d === 0 || w.districts.has(d)) return false;
+    return d !== made.id || w.districtsVersion > made.version;
+  }
+
+  activate(): void {
+    if (this.gone) this.district = 'new';
     this.game.districts.selected = typeof this.district === 'number' ? this.district : 0;
     // The panel comes with the tool, for names, figures and policies.
     if (this.game.panel !== 'districts') this.game.openPanel('districts');
@@ -76,44 +91,73 @@ export class DistrictTool implements Tool {
 
   /** Paint along a line, in one command. */
   private paint(points: Vec2[]): number {
-    if (this.district === 'new') return 0;
-    void this.game.dispatch({
-      type: 'paintDistrict',
-      district: this.district,
-      area: { kind: 'brush', points, radius: this.radius },
-      stroke: this.stroke,
-    });
+    const { district, stroke } = this;
+    if (district === 'new') return 0;
+    void this.game
+      .dispatch({
+        type: 'paintDistrict',
+        district,
+        area: { kind: 'brush', points, radius: this.radius },
+        stroke,
+      })
+      .then((r) => {
+        // (Going over what is painted already is no mistake.) A drag paints every few metres: say it once.
+        if (r.ok || r.reason === 'Already part of this district' || r.reason === 'No district here') return;
+        if (this.told === stroke) return;
+        this.told = stroke;
+        this.game.audio?.play('error');
+        this.game.toast(r.reason, 'bad', 3000);
+      });
     return 1;
   }
 
   pointerDown(p: ToolPointer): void {
-    if (p.button !== 0 || !p.ground || this.busy) return;
+    if (p.button !== 0 || !p.ground || this.waiting || this.game.districts.painting) return;
     this.path.end();
+    if (this.gone) this.pick('new');
     const at = { x: p.ground.x, z: p.ground.z };
     this.stroke = nextStroke();
     this.last = at;
     this.painting = true;
-    if (this.district === 'new') {
-      // A new district takes the name the map already gives this place.
-      this.busy = true;
-      const name = this.defaultName(at);
-      void this.game.dispatch({ type: 'createDistrict', name }).then((r) => {
-        this.busy = false;
-        if (!r.ok) {
-          this.painting = false;
-          this.game.toast(r.reason, 'bad');
-          return;
-        }
-        this.pick(r.created![0]!);
-        this.game.toast(`New district: ${name}. Rename it in the Districts panel.`, 'ok', 3000);
-        this.path.start(at);
-      });
-    } else this.path.start(at);
+    if (this.district === 'new') void this.create(at);
+    else this.path.start(at);
     this.game.audio?.play('zone');
+  }
+
+  /** A new district, which takes the name the map already gives this place. */
+  private async create(at: Vec2): Promise<void> {
+    const { game } = this;
+    const line = (this.waiting = [at]);
+    const name = this.defaultName(at);
+    const r = await game.dispatch({ type: 'createDistrict', name });
+    this.waiting = null;
+    if (!r.ok) {
+      this.painting = false;
+      game.toast(r.reason, 'bad');
+      return;
+    }
+    const id = r.created![0]!;
+    this.made = { id, version: game.world.districtsVersion };
+    this.pick(id);
+    // (A weekly challenge numbers its districts, and nobody renames them there.)
+    game.toast(
+      game.challengeDef ? 'New district made' : `New district: ${name}. Rename it in the Districts panel.`,
+      'ok',
+      3000,
+    );
+    // What was drawn while it was on its way, and no further if the finger has lifted since.
+    this.path.start(at);
+    for (const q of line.slice(1)) this.path.to(q);
+    if (!this.painting) this.path.end();
   }
 
   pointerMove(p: ToolPointer): void {
     const w = this.game.world;
+    if (this.game.districts.painting) {
+      this.game.renderer.ghost.showBrush(null, 1);
+      this.game.setHint(null);
+      return;
+    }
     const d = typeof this.district === 'number' ? w.districts.get(this.district) : undefined;
     this.game.renderer.ghost.showBrush(
       p.ground,
@@ -125,17 +169,18 @@ export class DistrictTool implements Tool {
         ? 'Erase districts'
         : d
           ? `Paint ${d.name}`
-          : `New district${p.ground ? `: ${this.defaultName(p.ground)}` : ''}`;
+          : `New district${p.ground && !this.game.challengeDef ? `: ${this.defaultName(p.ground)}` : ''}`;
     this.game.setHint({
       x: p.clientX,
       y: p.clientY,
       text: `${what} · brush ${this.radius} m ([ ])`,
       tone: 'info',
     });
-    if (!this.painting || !p.ground || !this.last || this.busy) return;
+    if (!this.painting || !p.ground || !this.last) return;
     if (Math.hypot(p.ground.x - this.last.x, p.ground.z - this.last.z) < this.radius / 3) return;
     this.last = { x: p.ground.x, z: p.ground.z };
-    this.path.to(this.last);
+    if (this.waiting) this.waiting.push(this.last);
+    else this.path.to(this.last);
   }
 
   pointerUp(): void {

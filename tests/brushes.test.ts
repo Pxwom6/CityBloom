@@ -301,6 +301,75 @@ describe('a finger’s stroke with the terrain tool', () => {
   });
 });
 
+describe('a district that has gone', () => {
+  it('undone, the brush starts a new one with the next stroke, as its hint says', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('district');
+    await p.drag([x, z + 40], [x + 100, z + 40]);
+    expect(sim.state.districts.size).toBe(1);
+    const cells = painted(sim);
+    p.g.dispatch({ type: 'undo' });
+    p.g.dispatch({ type: 'undo' });
+    expect(sim.state.districts.size).toBe(0);
+    await p.drag([x, z + 40], [x + 100, z + 40]);
+    expect(sim.state.districts.size).toBe(1);
+    // All of it: what was drawn while the city was making it as well.
+    expect(painted(sim)).toBe(cells);
+    // The same district, a stroke later.
+    await p.drag([x, z + 200], [x + 100, z + 200]);
+    expect(sim.state.districts.size).toBe(1);
+    expect(painted(sim)).toBeGreaterThan(cells);
+  });
+
+  it('a stroke the city won’t have says why, once', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('district');
+    await p.drag([x, z + 40], [x + 100, z + 40]);
+    p.seen.toasts.length = 0;
+    const real = p.g.dispatch;
+    p.g.dispatch = (cmd: Command) =>
+      cmd.type === 'paintDistrict'
+        ? Promise.resolve({ ok: false, reason: 'Ada doesn’t let you do that' })
+        : real(cmd);
+    await p.drag([x, z + 200], [x + 200, z + 200]);
+    expect(p.seen.toasts).toEqual(['Ada doesn’t let you do that']);
+  });
+
+  it('in a weekly challenge, which numbers its districts, no name is promised', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.g.challengeDef = {};
+    p.use('district');
+    p.fire('pointermove', x, z + 40, { pointer: 'mouse' });
+    expect(p.seen.hint?.text).toMatch(/^New district · /);
+    await p.drag([x, z + 40], [x + 100, z + 40]);
+    expect(p.seen.toasts).toEqual(['New district made']);
+  });
+});
+
+describe('while a district’s colours are chosen', () => {
+  it('a drag moves the map: it paints nothing', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim);
+    p.use('district');
+    await p.drag([x, z + 40], [x + 100, z + 40]);
+    const cells = painted(sim);
+    const camera = p.g.renderer.controller;
+    expect(camera.leftDragPans).toBe(false);
+    p.g.districts.painting = 1;
+    p.tools.dragging();
+    expect(camera.leftDragPans).toBe(true);
+    await p.drag([x, z + 200], [x + 100, z + 200]);
+    await p.drag([x, z + 200], [x + 100, z + 200], 'touch');
+    expect(painted(sim)).toBe(cells);
+    p.g.districts.painting = 0;
+    p.tools.dragging();
+    expect(camera.leftDragPans).toBe(false);
+  });
+});
+
 describe('a brush in a shared city', () => {
   /** Up one street and down the next, close by the kerb, without letting go: the smallest brush at a brisk hand's pace. */
   const paint = async (shared: boolean) => {

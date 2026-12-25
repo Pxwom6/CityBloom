@@ -108,8 +108,9 @@ function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
     const others = sim.net.segmentsAt(id).filter((x) => x !== at.seg);
     return others.length < 2 ? 0 : Math.max(...others.map((x) => sim.net.halfWidth(x))) + own;
   };
-  const from = taken(seg.a);
-  const to = curve.length - taken(seg.b);
+  // (Off a roundabout a short street may be all taken, and more: its end is as far as a stop can go.)
+  const from = Math.min(curve.length, taken(seg.a));
+  const to = Math.max(0, curve.length - taken(seg.b));
   // (Between two so near each other that there's no room, as far from both as it can be.)
   const s = from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at.s));
   if (Math.abs(s - at.s) < 0.5) return at;

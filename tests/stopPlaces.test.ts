@@ -90,6 +90,15 @@ describe('where a bus or tram stop stands', () => {
     }
   });
 
+  it('nor past the end of a short street off a big roundabout', () => {
+    const { sim, at, stop } = town();
+    const id = stop(385);
+    expect(sim.dispatch({ type: 'roundabout', at: at(337, 0), radius: 40 })).toMatchObject({ ok: true });
+    const st = sim.state.transit.stops.get(id)!;
+    expect(st.s).toBeGreaterThanOrEqual(0);
+    expect(st.s).toBeLessThanOrEqual(sim.net.curve(st.seg).length);
+  });
+
   it('(a challenge from before week 56 puts it where its runs did)', () => {
     const { sim, at, stop, x } = town();
     road(sim, [at(100, -100), at(100, 100)]);

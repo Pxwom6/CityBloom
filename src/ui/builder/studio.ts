@@ -271,6 +271,7 @@ export class Studio {
   /** The canvas's size, and the part of it nothing covers (CSS px). */
   place(w: number, h: number, free: Rect): void {
     const first = !this.framed;
+    const turned = this.size.w < this.size.h !== w < h;
     this.size = { w, h };
     this.rect = free;
     this.view?.resize(w, h, free);
@@ -278,6 +279,8 @@ export class Studio {
       this.framed = true;
       this.view.frame(this.session.recipe.pieces, { yaw: 0.5, tilt: 0.4 }, true);
     }
+    // A phone was turned: what filled the screen one way runs off its sides the other way.
+    else if (turned) this.frame();
   }
   get free(): Rect {
     return this.rect;

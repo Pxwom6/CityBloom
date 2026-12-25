@@ -213,7 +213,7 @@ export class WheelCarrier implements Carrier {
     const alone = Math.max(0, this.of(seat)?.alone ?? 0);
     const k = alone * alone * (3 - 2 * alone);
     const across = seat % 2 ? Math.PI : 0;
-    return { faces: across + wrap(this.side * outwardOf(t) - across) * k, side: POT.side * (1 - k) };
+    return { faces: across + wrap(this.side * outwardOf(t) - across) * k, side: POT.side };
   }
 
   private pot(row: number): Pot {
@@ -331,7 +331,8 @@ export class WheelRide implements Ridden {
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const high = Math.min(1, this.high(s) / 14);
     sounds.air(high);
-    sounds.tune(from, to, 1 - 0.75 * high);
+    // (From its very first note.)
+    sounds.tune(from || -1e-3, to, 1 - 0.75 * high);
     const { out, goes } = this.carrier.of(s.seat)!.hangs;
     // The bar creaks where the pot turns back.
     const far = Math.abs(out);

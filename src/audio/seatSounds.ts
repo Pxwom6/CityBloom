@@ -1,4 +1,4 @@
-import { notesIn } from './fairTune';
+import { notesIn, type FairNote } from './fairTune';
 import { Kit, line } from './streetKit';
 import { noise } from './synth';
 
@@ -96,6 +96,16 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   },
 };
 
+/** One note of the organ. */
+export function pipe(k: Kit, at: number, n: FairNote, loud: number): void {
+  const gain = (n.of === 'tune' ? 0.03 : n.of === 'bass' ? 0.03 : 0.011) * loud;
+  const type = n.of === 'bass' ? 'sine' : 'triangle';
+  k.tone(at, { f: n.f, type, gain, a: 0.015, hold: n.long * 0.55, d: 0.16 });
+  // (A second pipe, a hair sharp, as an old organ has.)
+  if (n.of === 'tune')
+    k.tone(at, { f: n.f * 2.006, gain: gain * 0.35, a: 0.02, hold: n.long * 0.5, d: 0.14 });
+}
+
 export class SeatSounds {
   private wheels: { rumble: BiquadFilterNode; loud: GainNode; wind: GainNode; air: BiquadFilterNode } | null =
     null;
@@ -136,14 +146,9 @@ export class SeatSounds {
     const notes = notesIn(from, to);
     const b = notes.length ? this.bus() : null;
     if (!b) return;
+    // (Every note as long after its moment as the next, however far apart the pictures are: a waltz limps otherwise.)
     this.with(b, 0, (k) => {
-      for (const n of notes) {
-        const gain = (n.of === 'tune' ? 0.075 : n.of === 'bass' ? 0.07 : 0.026) * loud;
-        k.tone(0, { f: n.f, type: n.of === 'bass' ? 'sine' : 'triangle', gain, a: 0.015, hold: n.long * 0.55, d: 0.16 }); // prettier-ignore
-        // (A second pipe, a hair sharp, as an old organ has.)
-        if (n.of === 'tune')
-          k.tone(0, { f: n.f * 2.006, gain: gain * 0.35, a: 0.02, hold: n.long * 0.5, d: 0.14 });
-      }
+      for (const { note, late } of notes) pipe(k, Math.max(0, 0.06 - late), note, loud);
     });
   }
 

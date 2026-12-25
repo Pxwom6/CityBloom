@@ -54,10 +54,13 @@ export const FAIR_NOTES: readonly FairNote[] = TUNE.flatMap((bar, i): FairNote[]
 });
 export const FAIR_LONG = TUNE.length * 3 * BEAT;
 
-/** The notes that begin after `from` and up to `to` (seconds of the ride). */
-export function notesIn(from: number, to: number): FairNote[] {
+/** The notes that begin after `from` and up to `to` (seconds of the ride), and how long before `to` each of them does. */
+export function notesIn(from: number, to: number): { note: FairNote; late: number }[] {
   // (A leap is no tune.)
   if (!(to > from) || to - from > 1) return [];
-  const [a, b] = [from % FAIR_LONG, (from % FAIR_LONG) + (to - from)];
-  return FAIR_NOTES.filter((n) => (n.at > a && n.at <= b) || (n.at + FAIR_LONG > a && n.at + FAIR_LONG <= b));
+  const at = to % FAIR_LONG;
+  return FAIR_NOTES.flatMap((note) => {
+    const late = (at - note.at + FAIR_LONG) % FAIR_LONG;
+    return late < to - from ? [{ note, late }] : [];
+  });
 }

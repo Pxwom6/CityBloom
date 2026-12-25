@@ -1,5 +1,6 @@
 import { Box3, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
+import { FAIR_LONG, FAIR_NOTES, notesIn } from '../../src/audio/fairTune';
 import { dressed } from '../../src/client/parkModels';
 import type { ClientWorld } from '../../src/client/world';
 import { PLAIN } from '../../src/look/look';
@@ -85,6 +86,33 @@ describe('once round', () => {
     const w = new Way([{ to: 0.1, pace: 1, ease: 3 }]);
     expect(w.at(w.seconds)).toBeCloseTo(0.1, 9);
     expect(w.at(w.seconds / 2)).toBeCloseTo(0.05, 9);
+  });
+});
+
+describe('the organ at its foot', () => {
+  it('plays every note once, in time, whatever the pictures do; and none at a leap', () => {
+    for (const dt of [1 / 60, 1 / 13]) {
+      const heard: { at: number; f: number }[] = [];
+      let t = 0;
+      for (; t < FAIR_LONG * 2.4; t += dt)
+        for (const { note, late } of notesIn(t || -1e-3, t + dt))
+          heard.push({ at: t + dt - late, f: note.f });
+      const due = [0, 1, 2].flatMap((k) => FAIR_NOTES.filter((n) => n.at + k * FAIR_LONG <= t));
+      expect(heard).toHaveLength(due.length);
+      for (const h of heard) expect(FAIR_NOTES.some((n) => n.f === h.f && Math.abs((h.at % FAIR_LONG) - n.at) < 1e-6 || Math.abs((h.at % FAIR_LONG) - FAIR_LONG) < 1e-6)).toBe(true); // prettier-ignore
+    }
+    expect(notesIn(3, 9)).toEqual([]);
+    expect(notesIn(9, 3)).toEqual([]);
+  });
+
+  it('is a waltz: three beats to every bar, and it ends on the note it is in', () => {
+    const bar = FAIR_LONG / 16;
+    const tune = FAIR_NOTES.filter((n) => n.of === 'tune');
+    expect(tune.reduce((s, n) => s + n.long, 0)).toBeCloseTo(FAIR_LONG, 6);
+    for (let i = 0; i < 16; i++) expect(FAIR_NOTES.some((n) => n.of === 'bass' && Math.abs(n.at - i * bar) < 1e-9)).toBe(true); // prettier-ignore
+    const bass = FAIR_NOTES.filter((n) => n.of === 'bass');
+    const octaves = Math.log2(tune.at(-1)!.f / bass.at(-1)!.f);
+    expect(octaves).toBeCloseTo(Math.round(octaves), 9);
   });
 });
 

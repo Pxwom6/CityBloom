@@ -122,6 +122,21 @@ describe('moving a building', () => {
   });
 });
 
+describe('what is being moved', () => {
+  it('is called what it is called everywhere else', async () => {
+    const { c, tool, seen, mouse, settle } = rig();
+    for (const [def, name] of [
+      ['militaryhq', 'military HQ'],
+      ['clinic', 'clinic'],
+    ] as const) {
+      tool.startMove(1, def);
+      tool.pointerMove(mouse(c.x + 200, c.z - 30));
+      expect(seen.hint!.text).toBe(`Move the ${name} · Esc to leave it`);
+      await settle();
+    }
+  });
+});
+
 describe('another building picked from the row while one is being moved', () => {
   it('is a new one, and the one that was in hand stays where it is', async () => {
     const { sim, c, tool, seen, mouse, settle } = rig();

@@ -5,6 +5,7 @@ import { MILESTONES } from '../data/progression';
 import { POLICIES, policyCost } from '../data/policies';
 import { milestoneBlurb } from '../data/lands';
 import { unlocksAt } from '../data/unlocks';
+import { nameKeys } from '../client/keys';
 import { isOpen, opensAt } from '../client/opensAt';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
@@ -72,7 +73,8 @@ export function CityPanel() {
         setTab={setTab}
         testid="city-tab"
       />
-      <div class="advisors-list">
+      {/* (Keyed by tab, as the war room's: each opens at its top, not where the last was scrolled to.) */}
+      <div key={tab} class="advisors-list">
         {tab === 'progress' && (
           <>
             {mayRename(game) && (
@@ -85,10 +87,7 @@ export function CityPanel() {
                   autoComplete="off"
                   defaultValue={st.cityName}
                   data-testid="city-rename"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    e.stopPropagation();
-                  }}
+                  onKeyDown={(e) => nameKeys(e, st.cityName)}
                   onBlur={(e) => {
                     const box = e.target as HTMLInputElement;
                     const name = box.value.trim();

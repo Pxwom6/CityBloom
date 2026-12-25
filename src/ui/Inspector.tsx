@@ -6,12 +6,13 @@ import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
-import type { Command } from '../sim/commands';
+import type { BulldozeTarget, Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
 import { StadiumSeason, guestWords } from './Festivals';
+import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
@@ -142,7 +143,7 @@ function BulldozeButton(props: {
   return (
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
-        Bulldoze the {props.name.toLowerCase()}?{' '}
+        Bulldoze the {nameInSentence(props.name)}?{' '}
         {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}Undo (
         {modKey('Z')}) brings it back.
       </p>
@@ -162,6 +163,14 @@ function BulldozeButton(props: {
       </div>
     </footer>
   );
+}
+
+/** Bulldoze what the card is about. The card goes at once, and a refusal says why. */
+export function clearAway(game: Game, target: BulldozeTarget): void {
+  game.select(null);
+  void game.order({ type: 'bulldoze', target }).then((r) => {
+    if (r.ok) game.audio?.play('bulldoze');
+  });
 }
 
 /** Details of the selected building: who lives or works there, its mood and why. */
@@ -258,14 +267,8 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        onConfirm={() =>
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
-            if (r.ok) {
-              game.audio?.play('bulldoze');
-              game.select(null);
-            } else game.toast(r.reason, 'bad');
-          })
-        }
+        key={id}
+        onConfirm={() => clearAway(game, { kind: 'stop', id })}
       />
     </aside>
   );
@@ -1057,7 +1060,9 @@ function CivicInspector({ id }: { id: number }) {
                 <dt>Onto ships</dt>
                 <dd data-testid="port-loads">
                   {formatNumber(d.port.loads)} truckloads/day off the highway
-                  {d.port.loads > 0 ? ` · ${Math.max(1, Math.round(d.port.loads / 120))} ships a day` : ''}
+                  {d.port.loads > 0
+                    ? ` · ${plural(Math.max(1, Math.round(d.port.loads / 120)), 'ship')} a day`
+                    : ''}
                 </dd>
               </>
             )}
@@ -1114,10 +1119,7 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          onConfirm={() => {
-            void game.order({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
-            game.select(null);
-          }}
+          onConfirm={() => clearAway(game, { kind: 'civic', id: d.id })}
         />
       )}
     </aside>
@@ -1451,10 +1453,7 @@ function BuildingInspector({ id }: { id: number }) {
         key={d.id}
         name={d.name}
         refund={0}
-        onConfirm={() => {
-          void game.order({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
-          game.select(null);
-        }}
+        onConfirm={() => clearAway(game, { kind: 'building', id: d.id })}
       />
     </aside>
   );

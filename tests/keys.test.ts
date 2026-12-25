@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { focusRing, typingIn } from '../src/client/keys';
+import { focusRing, letterKey, nameKeys, typingIn } from '../src/client/keys';
+
+describe('a field that a name is changed in', () => {
+  const press = (key: string) => {
+    const box = { value: 'Oops', left: false, blur: () => (box.left = true) };
+    let passed = true;
+    nameKeys({ key, target: box, stopPropagation: () => (passed = false) } as never, 'Old Quarter');
+    return { name: box.value, left: box.left, passed };
+  };
+  it('Escape puts the old name back, Enter keeps the new one, and nothing typed is a shortcut', () => {
+    expect(press('Escape')).toEqual({ name: 'Old Quarter', left: true, passed: false });
+    expect(press('Enter')).toEqual({ name: 'Oops', left: true, passed: false });
+    expect(press('m')).toEqual({ name: 'Oops', left: false, passed: false });
+  });
+});
 
 /** Shortcuts and typing: a ticked box doesn't swallow the game's shortcuts (M35 e2e). */
 describe('typing or a shortcut', () => {
@@ -73,5 +87,20 @@ describe('typing or a shortcut', () => {
     expect(press({ tagName: 'CANVAS' }, 'M')).toBe(false);
     expect(press({ tagName: 'BUTTON' }, 'M')).toBe(false);
     expect(press(null, 'M')).toBe(false);
+  });
+});
+
+describe('a shortcut with Ctrl or Cmd', () => {
+  const key = (code: string, k: string) => letterKey({ code, key: k } as KeyboardEvent);
+  it('goes by the letter on the key, in the city and in the builder alike', () => {
+    expect(key('KeyZ', 'z')).toBe('KeyZ');
+    // With Shift, or caps lock.
+    expect(key('KeyZ', 'Z')).toBe('KeyZ');
+    // A German keyboard, then a Dvorak one's copy.
+    expect(key('KeyY', 'z')).toBe('KeyZ');
+    expect(key('KeyH', 'd')).toBe('KeyD');
+    // Not a Latin letter, or no letter: its place.
+    expect(key('KeyZ', 'я')).toBe('KeyZ');
+    expect(key('Escape', 'Escape')).toBe('Escape');
   });
 });

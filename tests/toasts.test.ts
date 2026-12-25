@@ -31,3 +31,39 @@ describe('passing messages', () => {
     expect(shown()).toEqual(['b', 'c', 'd', 'e']);
   });
 });
+
+/** News from the city: what is told twice at once is one notice, but two pieces of news are two. */
+describe('news of a blackout tower', () => {
+  it('says what came of it, a few seconds after saying it was charging', async () => {
+    const { Game } = await import('../src/game');
+    const said: string[] = [];
+    const g = Object.create(Game.prototype) as GameClass;
+    Object.assign(g, {
+      notifications: [],
+      noticeId: 1,
+      lastAlert: new Map(),
+      world: {
+        civics: new Map(),
+        buildings: new Map(),
+        disasters: { active: [] },
+        stats: { tick: 0 },
+      },
+      audio: null,
+      toast: (text: string) => said.push(text),
+      notify: () => {},
+    });
+    const hear = (kind: string, info: object) =>
+      (g as unknown as { onEvents(e: object[]): void }).onEvents([{ kind, id: 7, info }]);
+    hear('blackoutCharging', { to: 'Calhaven' });
+    hear('blackoutCharging', { to: 'Calhaven' });
+    hear('blackoutRefused', { to: 'Calhaven', reason: 'it is under a treaty' });
+    expect(said).toEqual([
+      'The blackout tower is charging at Calhaven: an hour to go.',
+      'The region turned the blackout at Calhaven away: it is under a treaty. The tower stands ready.',
+    ]);
+    expect(g.notifications.map((n) => [n.tone, n.count])).toEqual([
+      ['bad', 1],
+      ['info', 2],
+    ]);
+  });
+});

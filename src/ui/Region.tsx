@@ -29,7 +29,7 @@ import { copyText } from '../client/copyText';
  * commuters, shoppers and visitors coming and going. Opened from the top bar (Shift+N).
  */
 
-const UNIT: Record<DealResource, string> = { power: 'MW', water: 'units', garbage: 'a day' };
+const UNIT = { power: 'MW', garbage: 'a day' };
 const WHAT: Record<DealResource, string> = { power: 'power', water: 'water', garbage: 'garbage processing' };
 const SIDE: Record<string, string> = {
   north: 'north, up the highway',
@@ -38,7 +38,7 @@ const SIDE: Record<string, string> = {
 };
 
 const amount = (res: DealResource, n: number) =>
-  res === 'garbage' ? `${formatNumber(n)} a day` : `${formatNumber(n)} ${UNIT[res]}`;
+  res === 'water' ? plural(Math.round(n), 'unit') : `${formatNumber(n)} ${UNIT[res]}`;
 
 /** A small line chart of a neighbour's last two years. */
 function Trend({ values }: { values: number[] }) {
@@ -56,33 +56,30 @@ function Trend({ values }: { values: number[] }) {
 }
 
 /** Power or water: what you make and use yourself, then what you buy and sell. */
-function UtilityLine(props: { res: 'power' | 'water'; b: UtilityBalance }) {
+export function UtilityLine(props: { res: 'power' | 'water'; b: UtilityBalance }) {
   const { res, b } = props;
-  const unit = UNIT[res];
-  const short = b.use - b.make;
-  const uncovered = short - b.bought;
+  // (Whole numbers, as they read: a fraction over was "0 MW short".)
+  const [make, use, bought] = [b.make, b.use, b.bought].map(Math.round) as [number, number, number];
+  const short = use - make;
+  const uncovered = short - bought;
   const verdict =
     short <= 0 ? (
-      <span class="pos">
-        {formatNumber(-short)} {unit} to spare.
-      </span>
+      <span class="pos">{amount(res, make - use)} to spare.</span>
     ) : uncovered <= 0 ? (
-      <span class="pos">
-        {formatNumber(short)} {unit} short, covered by what you buy.
-      </span>
+      <span class="pos">{amount(res, short)} short, covered by what you buy.</span>
     ) : (
       <span class="neg">
-        {formatNumber(short)} {unit} short
-        {b.bought > 0 ? `, ${formatNumber(uncovered)} ${unit} of it still uncovered` : ''}.
+        {amount(res, short)} short
+        {bought > 0 ? `, ${amount(res, uncovered)} of it still uncovered` : ''}.
       </span>
     );
   return (
     <SupplyRow id={res} label={res === 'power' ? 'Power' : 'Water'}>
-      You make {formatNumber(b.make)} {unit} and use {formatNumber(b.use)} {unit}: {verdict}
+      You make {amount(res, make)} and use {amount(res, use)}: {verdict}
       {(b.bought > 0 || b.sold > 0) && (
         <>
           {' '}
-          Bought {formatNumber(b.bought)} {unit}, sold {formatNumber(b.sold)} {unit}.
+          Bought {amount(res, b.bought)}, sold {amount(res, b.sold)}.
         </>
       )}
     </SupplyRow>
@@ -353,9 +350,9 @@ function NeighbourCard({ n }: { n: N }) {
       {n.rival && <RivalLine rival={n.rival} id={n.id} />}
       {f && (f.in > 0 || f.out > 0 || f.shop > 0) && (
         <p class="region-flow" data-testid={`neighbour-${n.id}-flow`}>
-          {f.in > 0 && <>{formatNumber(f.in)} of its people work here. </>}
-          {f.out > 0 && <>{formatNumber(f.out)} of yours work there. </>}
-          {f.shop > 0 && <>{formatNumber(f.shop)} shop here each day.</>}
+          {f.in > 0 && <>{plural(f.in, 'of its people works', 'of its people work')} here. </>}
+          {f.out > 0 && <>{plural(f.out, 'of yours works', 'of yours work')} there. </>}
+          {f.shop > 0 && <>{plural(f.shop, 'shops', 'shop')} here each day.</>}
         </p>
       )}
       {game.world.stats.region.deals
@@ -434,10 +431,12 @@ export function RegionPanel() {
             <p class="region-summary" data-testid="region-summary">
               {r.flows ? (
                 <>
-                  {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
-                  {formatNumber(r.flows.commutersOut)} of your residents work out of town
+                  {plural(r.flows.commutersIn, 'person drives', 'people drive')} in from the neighbours to
+                  work here, and{' '}
+                  {plural(r.flows.commutersOut, 'of your residents works', 'of your residents work')} out of
+                  town
                   {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
-                  {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
+                  {r.flows.shoppersIn > 0 && <>{plural(r.flows.shoppersIn, 'comes', 'come')} in to shop. </>}
                   {!!arrivals?.length && <>Visitors today: {arrivals.join(', ')}.</>}
                 </>
               ) : (

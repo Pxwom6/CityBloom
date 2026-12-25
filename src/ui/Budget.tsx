@@ -100,7 +100,8 @@ export function BudgetPanel() {
   const rows = keys.map((k) => [k, b.month[k] ?? 0, b.projection[k]] as [string, number, number | undefined]);
   const income = rows.filter((r) => (r[2] ?? r[1]) > 0 || (r[2] === undefined && r[1] > 0));
   const expense = rows.filter((r) => !income.includes(r));
-  const net = Object.values(b.projection).reduce((s, v) => s + v, 0);
+  // The top bar's own figure: the lines below, each rounded, came to a dollar or two more or less.
+  const net = game.world.stats.netMonthly;
   const term = game.world.stats.election?.term;
   const council = term && !term.won ? formatMonth(term.until) : null;
   return (

@@ -2799,8 +2799,9 @@ export class Game {
         );
       else if (e.kind === 'blackout') {
         this.audio?.play('powerDown');
+        // (News of its own: an hour is six seconds, and the charging had only just been said.)
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           e.info?.friend
             ? `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: its power plants falter and its radars give it no warning.`
             : `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: no raids or spies from it, and its guns are half-blind.`,
@@ -2808,7 +2809,7 @@ export class Game {
         );
       } else if (e.kind === 'blackoutRefused')
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           `The region turned the blackout at ${String(e.info?.to)} away${e.info?.reason ? `: ${String(e.info.reason)}` : ''}. The tower stands ready.`,
           'bad',
         );
@@ -3714,6 +3715,7 @@ export class Game {
     this.audio?.play('place');
     const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
+    this.life.stickers.count('photos');
     return saved;
   }
 

@@ -74,6 +74,16 @@ own `StreetDesk`: somebody walks, sits, dances, jumps, and touches a toy every t
 The street itself sends what it did (2 together: 14,100 an hour before and after), so two friends who go inside cost less than
 half of what they cost on the pavement. The caps are the street's.
 
+**The first download** is what it was: 1,608 KB before the menu, 2,252 KB with what is kept for offline play.
+
+## Weak spots, and what could come next
+
+- **Nobody has tried it on two real iPhones.** Playwright's phones (Chromium and WebKit) did all of it by touch.
+- **The dance tune is each phone's own**: two phones side by side don't play it in time.
+- **A chair right behind a toy** is hard to tap: the toy answers. Its button, once one stands by it, always works.
+- **A visitor's copy of the city is as old as their visit**: in a building that has been rebuilt since, they are "indoors" to
+  whoever's city it is, and the two don't meet.
+
 ## Where it is
 
 | File | What |
@@ -85,6 +95,7 @@ half of what they cost on the pavement. The caps are the street's.
 | `src/street/mates/mates.ts` | where friends are, calls, going in after one, a page put away |
 | `src/ui/inside/stage.ts` | the room's frame: friends, seats, waves, dancing |
 | `src/ui/street/MatesInRoom.tsx` | the button and panel in a room |
+| `src/street/placeName.ts`, `inThe.ts` | what a place is called, alone and in a sentence |
 
 Pictures: `scripts/dev/matesinside.mjs` (its head says how). Tests: `relay/tests/streetRooms.test.ts`,
-`tests/inside/company.test.ts`, `e2e/mates-inside.spec.ts` (Chromium and WebKit).
+`tests/inside/company.test.ts`, `tests/inThe.test.ts`, `e2e/mates-inside.spec.ts` (Chromium and WebKit: a shared city, and a visit).

@@ -1,6 +1,13 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { clickMain, closeContextsAfterEach, newContext, watchErrors } from './helpers';
+import {
+  buildTownViaApi,
+  clickMain,
+  closeContextsAfterEach,
+  newContext,
+  openGame,
+  watchErrors,
+} from './helpers';
 import { insets, ownersPhone, phoneProblems } from './phone';
 
 /**
@@ -255,6 +262,58 @@ test('two friends meet in a room, play with its toys, dance, and one leaves', as
   // The city, whose clock stands still, has heard nothing of all this.
   const speed = (await ada.evaluate(() => window.__game!.getNet()))!.speed;
   if (speed === 0) expect(await ada.evaluate(() => window.__game!.hash())).toBe(before);
+  a.check();
+  b.check();
+});
+
+test('a visitor in a friend’s city meets whose it is in a room of it', async ({ browser }) => {
+  test.setTimeout(600_000);
+  const a = await player(browser, 'Ada', 0);
+  const ada = a.page;
+  await openGame(ada, '&seed=port&preset=river&name=Adaville');
+  await buildTownViaApi(ada);
+  await ada.evaluate(() => window.__game!.advance(4320));
+  await ada.keyboard.press('Shift+N');
+  await ada.getByTestId('region-start').click();
+  const region = () => ada.evaluate(() => window.__game!.getRegion());
+  await expect.poll(async () => (await region())?.state, { timeout: 120_000 }).toBe('in');
+  await ada.evaluate(() => window.__game!.regionReportNow());
+  await ada.keyboard.press('Shift+N');
+  const { invite, slot } = (await region())!;
+
+  const b = await player(browser, 'Sam', 3);
+  const sam = b.page;
+  await sam.goto(`./?visit=${invite}&city=${slot}`);
+  await sam.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  const hashes = [ada, sam].map((p) => p.evaluate(() => window.__game!.hash()));
+  const [hers, his] = await Promise.all(hashes);
+  await sam.getByTestId('visit-walk').tap();
+  await expect.poll(async () => (await now(sam))?.phase, { timeout: 240_000 }).toBe('on');
+  const id = await sam.evaluate(() => window.__game!.getBuildings().find((b) => b.state === 1)!.id);
+  await sam.evaluate((id) => window.__game!.goInside({ building: id }, 0), id);
+  await inside(sam);
+
+  // Ada is told he is about, and goes after him: from the street, by the list.
+  await expect(ada.getByTestId('mates-guest')).toContainText('Sam', { timeout: 60_000 });
+  await sam.getByTestId('inside-mates').tap();
+  await sam.getByTestId('inside-call').tap();
+  await ada.getByTestId('mates-call-go').tap();
+  await inside(ada);
+  for (const [me, them] of [
+    [ada, sam],
+    [sam, ada],
+  ] as const) {
+    await expect.poll(async () => (await mate(me))?.state ?? null, { timeout: 60_000 }).toBe('in');
+    await expect.poll(() => off(me, them), { timeout: 30_000 }).toBeLessThan(0.2);
+  }
+  await ada.getByTestId('inside-wave').tap();
+  await expect.poll(async () => (await mate(sam))!.waving, { intervals: [60] }).toBe(true);
+
+  // He goes home: she sees him out, and neither city is any different.
+  await sam.goto('about:blank');
+  await expect.poll(async () => await mate(ada), { timeout: 60_000 }).toBeNull();
+  expect(await ada.evaluate(() => window.__game!.hash())).toBe(hers);
+  expect(his).toBeTruthy();
   a.check();
   b.check();
 });

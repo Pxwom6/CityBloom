@@ -547,6 +547,159 @@ export const chart = piece({
   },
 });
 
+/** The trampoline. What goes up must come down. It doesn't say in what order. */
+export const tramp = piece({
+  id: 'in_militarylab_tramp',
+  name: 'Trampoline, with a pig',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('blue'), r: size('How wide', 1.05, 0.8, 1.5, 0.05) },
+  build(o, m) {
+    m.part(o.skin, (t) => hoop(t, 0, 0.42, 0, o.r, 0.08, 26, 7), shiny);
+    m.part(
+      'ink',
+      (t) => {
+        const n = 24;
+        facing(
+          t,
+          Array.from({ length: n }, (_, i) => v(cos((i / n) * TAU) * o.r, 0.41, sin((i / n) * TAU) * o.r)),
+          [0, 1, 0],
+        );
+      },
+      half,
+    );
+    m.part(
+      'chrome',
+      (t) => {
+        for (let i = 0; i < 6; i++) {
+          const [c, q] = [cos((i / 6) * TAU) * o.r, sin((i / 6) * TAU) * o.r];
+          rod(t, v(c, 0.4, q), v(c * 1.05, 0, q * 1.05), 0.04, 6);
+        }
+      },
+      shiny,
+    );
+    m.solidRound(0, 0, o.r + 0.05, 0.5);
+    // Round, both of them, which helps.
+    const beast = (c: string, belly: string, pig: boolean) => {
+      m.part(
+        c,
+        (t) => {
+          ball(t, 0, 0.42, 0, 0.36, 1, 14, 9);
+          for (const q of [-1, 1]) {
+            ball(t, q * 0.16, 0.08, -0.04, 0.09, 0.9, 7, 4);
+            pipe(t, [v(q * 0.3, 0.5, -0.05), v(q * 0.5, 0.74, -0.08)], [0.075, 0.06], 6);
+            lathe(t, [p(0.1, 0.7), p(0, pig ? 0.88 : 0.96)], 6, q * 0.19, -0.02);
+          }
+          if (!pig)
+            pipe(
+              t,
+              bend([0, 0.3, 0.32], [0.1, 0.3, 0.7], [0.05, 0.75, 0.6], 5),
+              [0.05, 0.05, 0.045, 0.04, 0.035, 0.02],
+              5,
+            );
+        },
+        { gloss: 0.15 },
+      );
+      m.part(
+        belly,
+        (t) => {
+          if (pig) pipe(t, [v(0, 0.46, -0.3), v(0, 0.46, -0.45)], 0.1, 12);
+          else ball(t, 0, 0.38, -0.27, 0.13, 0.8, 9, 5);
+        },
+        { gloss: 0.2 },
+      );
+      m.part(
+        'ink',
+        (t) => {
+          for (const q of [-1, 1]) {
+            ball(t, q * 0.12, 0.58, -0.31, 0.034, 1.2, 6, 4);
+            if (pig) ball(t, q * 0.036, 0.46, -0.455, 0.017, 1.3, 5, 3);
+            else hoop(t, q * 0.12, 0.58, -0.35, 0.085, 0.015, 12, 4);
+          }
+          if (!pig) ball(t, 0, 0.45, -0.4, 0.026, 0.8, 5, 3);
+        },
+        shiny,
+      );
+    };
+    const oink = () => beast('blush', 'rose', true);
+    const cat = () => beast('ginger', 'cream', false);
+    const y = 0.42;
+    // Three goes, each higher than the last; and then nobody for a bit.
+    const GOES = [
+      [0.1, 0.7, 0.9],
+      [0.8, 0.95, 1.7],
+      [1.75, 1.2, 2.6],
+    ] as const;
+    const gone = 3.0;
+    const back = 6.1;
+    m.toy(
+      {
+        name: 'pig on a trampoline',
+        kind: 'once',
+        secs: 11.6,
+        sound: 'boing',
+        then: [
+          ['oink', 0.3, 2],
+          ['boing', 0.8, 2],
+          ['boing', 1.75, 4],
+          ['boing', gone, 9],
+          ['whee', gone + 0.1],
+          ['whee', back - 0.9, -5],
+          ['boing', back, -2],
+          ['meow', back + 0.4],
+          ['whee', back + 1.5, -3],
+          ['thump', back + 2.4],
+          ['oink', back + 2.9, -2],
+        ],
+        says: [
+          'Higher! HIGHER! …Not that high.',
+          'He’ll be down in a minute. …Whose cat is that?',
+          'We don’t know where the cat goes. The cat won’t say.',
+          'Result: boing. Tick.',
+        ],
+      },
+      () => {
+        m.vanish([0, y, 0], () => m.at({ at: [0, y, 0] }, oink), {
+          after: 0.1,
+          lasts: back + 2.4 + 0.02 - 0.1,
+          flat: true,
+        });
+        m.far(() => {
+          for (const [after, lasts, up] of GOES)
+            m.passes([0, 0, 0], () => m.at({ at: [0, y, 0] }, oink), { after, lasts, up });
+          m.passes([0, 7, 0], () => m.at({ at: [0, y, 0] }, oink), { after: gone, lasts: 0.55 });
+          // A shadow, getting bigger. Everybody has seen this film.
+          for (const [q, r] of [0.3, 0.5, 0.75].entries())
+            m.appear(
+              [0, 0.425 + q * 0.004, 0],
+              () => m.part('slate', (t) => disc(t, 0, 0.425 + q * 0.004, 0, r, 18), flat),
+              {
+                after: back - 1.2 + q * 0.4,
+                lasts: 1.2 - q * 0.4,
+                flat: true,
+              },
+            );
+          m.passes([0, -7, 0], () => m.at({ at: [0, y + 7, 0] }, cat), {
+            after: back - 0.5,
+            lasts: 0.5,
+          });
+          m.passes([1.75, -y, 0.1], () => m.at({ at: [0, y, 0] }, cat), {
+            after: back,
+            lasts: 0.9,
+            up: 1.5,
+          });
+          m.appear([1.75, 0, 0.1], () => m.at({ at: [1.75, 0, 0.1], deg: -20 }, cat), {
+            after: back + 0.88,
+            flat: true,
+          });
+          m.passes([0, -7, 0], () => m.at({ at: [0, y + 7, 0] }, oink), { after: back + 1.85, lasts: 0.55 });
+        });
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'militarylab',
@@ -575,6 +728,7 @@ const room: RoomRecipe = {
     { p: 'in_militarylab_chart', wall: ['back', -1.0, 2.45], o: { w: 2.6 } },
     { p: 'in_militarylab_helmets', at: [-3.2, 0, 0.7], deg: 12 },
     { p: 'in_militarylab_jack', at: [-0.9, 0, -1.2], deg: 14 },
+    { p: 'in_militarylab_tramp', at: [0.75, 0, -1.75], deg: 8 },
     { p: 'in_beanbag', at: [4.9, 0, -0.9], o: { skin: 'sunflower' } },
     { p: 'in_beanbag', at: [4.6, 0, 0.6], o: { skin: 'blue' } },
     { p: 'in_toys_lantern', at: [2.2, 0, 1.2], o: { drop: 0, skin: 'teal', power: 2.1, s: 1.5 } },

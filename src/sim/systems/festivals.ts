@@ -85,7 +85,7 @@ export interface FestivalChoice {
 export interface FestivalNow {
   id: FestivalId;
   size: Exclude<FestivalSize, 'none'>;
-  /** Where: the park's id, and its spot (kept, should it be bulldozed in the middle of things). */
+  /** Where: the park's id, and its spot as it opened (kept, should it be bulldozed in the middle of things: `placeOf`). */
   civic: number;
   x: number;
   z: number;
@@ -322,12 +322,17 @@ export function festivalWeather(sim: Sim, id: FestivalId): number {
   return 1 - (1 - FESTIVAL_DAY.wet) * w.strength;
 }
 
+/** The spot it is on: its park's, wherever that has been moved to, or where that was. */
+const placeOf = (sim: Sim, now: FestivalNow): { x: number; z: number } =>
+  sim.state.civics.get(now.civic) ?? now;
+
 function closeFestival(sim: Sim, f: Festivals, now: FestivalNow, why: string | null): void {
   delete f.now;
+  const { x, z } = placeOf(sim, now);
   const { mood, reach } = showOf(now);
   const { hours, share } = FESTIVAL_DAY.glow;
   const t = sim.state.tick;
-  f.glow = { x: now.x, z: now.z, mood: mood * share, reach, from: t, until: t + hours * TICKS_PER_HOUR };
+  f.glow = { x, z, mood: mood * share, reach, from: t, until: t + hours * TICKS_PER_HOUR };
   // (Over anyway by the time its park went: it was held.)
   if (why && sim.state.tick < now.until)
     sim.events.push({ kind: 'festivalOff', id: now.civic, info: { festival: now.id, why } });
@@ -387,7 +392,8 @@ export function festivalMood(sim: Sim, b: Building): number {
   const now = festivalNow(sim);
   if (now) {
     const show = showOf(now);
-    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
+    const at = placeOf(sim, now);
+    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - at.x, b.z - at.z) / show.reach);
   }
   const g = sim.state.festivals?.glow;
   const t = sim.state.tick;
@@ -420,8 +426,9 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
   const soon = now ?? (f.now && sim.state.tick < f.now.from ? f.now : null);
   // (In every frame: places to the tenth of a metre are near enough to draw by.)
   const near = (v: number) => Math.round(v * 10) / 10;
+  const at = soon && placeOf(sim, soon);
   return {
-    now: soon ? { ...soon, x: near(soon.x), z: near(soon.z) } : null,
+    now: soon && at ? { ...soon, x: near(at.x), z: near(at.z) } : null,
     next,
     match: matchSummary(f),
   };

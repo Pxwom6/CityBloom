@@ -7,7 +7,7 @@ import { readRecipe, type Recipe } from '../../src/models/kit/recipe';
 import { coasterModel } from '../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../src/models/park/looks';
 import { readyRing } from '../../src/sim/park/ring';
-import { rideSolid } from '../../src/street/parkSolid';
+import { rideSolid, wayOut } from '../../src/street/parkSolid';
 import { SolidPlace, Standing } from '../../src/street/place';
 import { Solid } from '../../src/street/solid';
 import { Walker } from '../../src/street/walker';
@@ -53,6 +53,36 @@ describe('on foot in the theme park', () => {
       }
       // (Its middle is within its walls: they were stopped, or went round.)
       expect(Math.min(...near)).toBeGreaterThan(0.5);
+    });
+
+  for (const r of recipes.filter((r) => !['park-gate', 'park-bench', 'park-queue'].includes(r.id)))
+    it(`${r.id}: whoever it is built over stands beside it, and can walk away`, () => {
+      const here = new Standing(rideSolid(model(r)), NOWHERE);
+      const place = new SolidPlace([new Standing(field, NOWHERE), here]);
+      for (const [x, z] of [
+        [0, 0],
+        [0.6, 0.4],
+        [-1.5, 1],
+        [2.5, -2],
+        [-4, -3],
+      ] as const) {
+        const w = new Walker();
+        expect(w.put(place, x, z, 1)).toBe(true);
+        const out = wayOut(here, w.x, w.y, w.z);
+        if (out) expect(w.put(place, out.x, out.z, 3)).toBe(true);
+        expect(wayOut(here, w.x, w.y, w.z)).toBeNull();
+        const from = { x: w.x, z: w.z };
+        // (Some way or other, by the stick alone.)
+        const most = Array.from({ length: 24 }, (_, k) => {
+          const a = (k / 24) * Math.PI * 2;
+          const t = new Walker();
+          t.put(place, from.x, from.z, 1);
+          for (let i = 0; i < 270; i++)
+            t.step(place, { x: Math.cos(a), z: Math.sin(a), jump: false }, 1 / 60);
+          return Math.hypot(t.x - from.x, t.z - from.z);
+        });
+        expect(Math.max(...most), `from ${x}, ${z}`).toBeGreaterThan(15);
+      }
     });
 
   it('the gate: in and out again between its towers, and not through them', () => {

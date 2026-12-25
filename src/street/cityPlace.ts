@@ -8,7 +8,7 @@ import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { Door } from '../models/kit/doors';
 import { doorsAt, type Stood, type StreetDoor } from './doors';
-import { rideSolid } from './parkSolid';
+import { rideSolid, wayOut } from './parkSolid';
 import { Standing, type Place } from './place';
 import { Solid, type Post, type Wall } from './solid';
 
@@ -196,13 +196,35 @@ export class CityPlace implements Place {
     }
   }
 
+  /** The theme park's things near by, and whether anybody has looked yet if one of them was built over them. */
+  private rides: Standing[] = [];
+  private looked = true;
+
+  /** Out of a ride or stall that was built over them: where to; null, as good as always: nothing shuts them in. */
+  outOf(at: { x: number; y: number; z: number }): { x: number; z: number } | null {
+    if (this.looked || this.waiting.length) return null;
+    this.looked = true;
+    for (const s of this.rides) {
+      const out = wayOut(s, at.x, at.y, at.z);
+      if (out) return out;
+    }
+    return null;
+  }
+
   private gatherPark(x: number, z: number): void {
+    this.rides = [];
+    this.looked = true;
     const park = this.city.park?.();
     if (!park) return;
+    this.looked = false;
     for (const t of park.things) {
       const far = Math.hypot(t.x - x, t.z - z) - t.reach;
       if (far > NEAR) continue;
-      const put = () => void this.parts.push(new Standing(rideSolid(t.model, t.gate), t));
+      const put = () => {
+        const s = new Standing(rideSolid(t.model, t.gate), t);
+        this.parts.push(s);
+        this.rides.push(s);
+      };
       if (far < STIR + 3) put();
       else this.waiting.push(put);
     }

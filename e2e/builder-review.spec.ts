@@ -165,6 +165,33 @@ test.describe('upright, by a quick finger', () => {
   });
 });
 
+test('a step held goes on until it is let go, and no further', async ({ page }) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-tile-block').click();
+  await page.getByTestId('builder-size').click();
+  const more = await middle(page, 'builder-set-h-more');
+  await page.evaluate(() => {
+    const w = window as unknown as { letGo?: string };
+    document
+      .querySelector('[data-testid="builder-set-h-more"]')!
+      .addEventListener('pointerup', () => (w.letGo = JSON.stringify(window.__game!.getBuilder()!.recipe)));
+  });
+  const before = JSON.stringify((await builder(page)).recipe);
+  await page.mouse.move(more.x, more.y);
+  await page.mouse.down();
+  await expect.poll(async () => JSON.stringify((await builder(page)).recipe)).not.toBe(before);
+  await page.mouse.up();
+  await frames(page, 2);
+  const held = JSON.stringify((await builder(page)).recipe);
+  expect(held).toBe(await page.evaluate(() => (window as unknown as { letGo?: string }).letGo));
+  // Pressed, it is one step again.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(async () => JSON.stringify((await builder(page)).recipe)).not.toBe(held);
+  errs.check();
+});
+
 test('Escape while a piece is dragged puts it back, and leaves the rest as it is', async ({ page }) => {
   const errs = watchErrors(page);
   const n = await shop(page, false);

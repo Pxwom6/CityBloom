@@ -85,12 +85,16 @@ function Hold(p: {
   const timer = useRef(0);
   const go = useRef(p.go);
   go.current = p.go;
+  /** It went on while it was held: the click that comes as it is let go is no step more. */
+  const went = useRef(false);
   const stop = () => clearTimeout(timer.current);
   useEffect(() => stop, []);
   const start = () => {
     stop();
+    went.current = false;
     let wait = 360;
     const again = () => {
+      went.current = true;
       go.current();
       wait = Math.max(70, wait * 0.6);
       timer.current = window.setTimeout(again, wait);
@@ -108,7 +112,11 @@ function Hold(p: {
       onPointerLeave={stop}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => p.go()}
+      onKeyDown={() => (went.current = false)}
+      onClick={() => {
+        if (went.current) went.current = false;
+        else p.go();
+      }}
     >
       {p.children}
     </button>

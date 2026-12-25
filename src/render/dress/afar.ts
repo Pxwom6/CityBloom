@@ -89,10 +89,12 @@ export function simpler(at: readonly number[], off: number): number[] {
 
 /**
  * The least a string is thick in the picture, of the picture's height: a pixel and three quarters on a phone held
- * sideways, and less of a larger screen, where a pixel is less to see. And the most it is thickened to (m, half).
+ * sideways, and less of a larger screen, where a pixel is less to see. And the most it is thickened to (m, half). By day, when nothing shines, it is so
+ * much thicker again: what a light does at night a broad band of colour has to do.
  */
 const least = (height: number): number => 0.0045 * Math.sqrt(390 / Math.max(300, height));
 const THICKEST = 0.85;
+const BY_DAY = 1.8;
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 aFrom;
@@ -128,9 +130,11 @@ vec3 at = aFrom.xyz;
   float len = length(aRun.xyz);
   float off = distance(aFrom.xyz + 0.5 * aRun.xyz, cameraPosition);
   // Half the least it may be thick there.
-  float thin = uLeast * off / projectionMatrix[1][1];
+  float day = 1.0 - min(1.0, vLook.w) * uNight;
+  float bold = mix(1.0, ${BY_DAY.toFixed(1)}, day);
+  float thin = uLeast * off / projectionMatrix[1][1] * bold;
   bool string = vLook.z < 1.5;
-  float thick = string ? max(aRun.w, min(thin, ${THICKEST})) : max(aRun.w, min(1.6 * thin, 1.6 * aRun.w));
+  float thick = string ? max(aRun.w, min(thin, ${THICKEST} * bold)) : max(aRun.w, min(1.5 * thin, 1.9 * aRun.w));
   vLook.y = max(0.0, log2(5.0 * thick / max(vLook.x, 1e-3)));
   float wide = thick * (1.0 + 2.4 * min(1.0, vLook.w) * uNight);
   vCols.w = wide;
@@ -185,9 +189,15 @@ vec4 hung(float k, float px) {
     vec2 q = max(vec2(u, abs(vSpan.y)) - vec2(half_ - r, 0.0), 0.0);
     d = length(q) - r;
   } else {
-    // A flag: as wide as it may be at the string, and a point below.
+    // A flag: as wide as it may be at the string, and a point below; from further off a block of colour on a pale
+    // ribbon, which shows on a roof of any colour.
     float up = clamp((vSpan.y + r) / (2.0 * r), 0.0, 1.0);
-    d = max(u - 0.47 * apart * (0.12 + 0.88 * up), abs(vSpan.y) - r);
+    float block = min(1.0, vLook.y);
+    d = max(u - 0.47 * apart * mix(0.12 + 0.88 * up, 0.88, block), abs(vSpan.y) - r);
+    float ribbon = block * (1.0 - smoothstep(-0.6 * px, 0.6 * px, abs(vSpan.y) - r)) *
+      step(0.0, vSpan.x) * step(vSpan.x, vSpan.w);
+    float on = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
+    return vec4(mix(vec3(0.9, 0.84, 0.7), colourOf(i), on), max(on, ribbon));
   }
   return vec4(colourOf(i), 1.0 - smoothstep(-0.6 * px, 0.6 * px, d));
 }`;
@@ -290,7 +300,7 @@ export class FarLights {
         .replace('#include <normal_fragment_maps>', '')
         .replace(
           '#include <emissivemap_fragment>',
-          'totalEmissiveRadiance += thing.rgb * vLook.w * uNight * 1.6;',
+          'totalEmissiveRadiance += thing.rgb * (vLook.w * uNight * 1.6 + 0.12 * (1.0 - uNight));',
         )
         .replace('#include <premultiplied_alpha_fragment>', FRAG_END);
     };

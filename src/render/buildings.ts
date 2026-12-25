@@ -14,7 +14,7 @@ import type { ClientWorld } from '../client/world';
 import type { DressId } from '../data/dress';
 import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
-import { assets } from './assets/registry';
+import { assets, type DressedLook } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
 import { DRESSING } from './dress';
 import type { FarLights, FarUniforms } from './dress/afar';
@@ -448,7 +448,9 @@ export class BuildingRenderer {
         if (away < r.nearEnd + 200) void m.packed;
         if (away > r.nearStart - 200 && away < r.skyEnd + 200) void m.far;
         if (away > r.skyStart - 200) void m.sky;
-        if (dress) assets.dress(b.def, b.w, b.d, this.look(b), dress);
+        if (!dress) return;
+        assets.dressAfar(b.def, b.w, b.d, this.look(b), dress);
+        if (away < r.nearEnd + 200) assets.dress(b.def, b.w, b.d, this.look(b), dress);
       },
       done: (ids) => {
         this.chunks.hurry = true;
@@ -513,15 +515,15 @@ export class BuildingRenderer {
       reach: Math.hypot(b.w, b.d) * (CELL / 2) + 2,
       row0: this.rows.get(id),
       foot: this.world.buildingFoot(b),
-      dress: this.dress(b),
+      dress: this.wears(b) && (() => assets.dress(...this.wears(b)!)),
     };
   }
 
   /** What it is dressed up with, if it is: nobody hangs lights on an empty house, or one on fire. */
-  private dress(b: BuildingData): ModelData | null {
+  private wears(b: BuildingData): DressedLook | null {
     const set = this.paintwork.dressOf(b);
     if (!set || b.state === STATE_ABANDONED || b.state === STATE_RUBBLE || b.fire > 0) return null;
-    return assets.dress(b.def, b.w, b.d, this.look(b), set);
+    return [b.def, b.w, b.d, this.look(b), set];
   }
 
   /** Keep the construction cells up to date with a building that appeared, changed or went. */
@@ -590,7 +592,7 @@ export class BuildingRenderer {
 
   /** Keep what a building wears as it is seen from afar up to date. */
   private light(id: number, b: BuildingData): void {
-    const worn = b.state !== STATE_CONSTRUCTION && !!this.dress(b)?.afar?.length;
+    const worn = b.state !== STATE_CONSTRUCTION && !!this.records(b)?.length;
     if (worn && !this.farLights) {
       this.farLights = new DRESSING.here!.FarLights(this.farUniforms, (id) => this.farItem(id));
       this.group.add(this.farLights.group);
@@ -598,9 +600,14 @@ export class BuildingRenderer {
     this.farLights?.set(id, worn ? b : null);
   }
 
+  private records(b: BuildingData): Float32Array | null {
+    const worn = this.wears(b);
+    return worn && assets.dressAfar(...worn);
+  }
+
   private farItem(id: number): ReturnType<ConstructorParameters<typeof FarLights>[1]> {
     const b = this.world.buildings.get(id);
-    const records = b && this.dress(b)?.afar;
+    const records = b && this.records(b);
     if (!records) return null;
     return { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), height: this.heights.get(id) ?? 0, records };
   }

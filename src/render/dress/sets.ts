@@ -195,19 +195,24 @@ function strung(lines: readonly Line[], most: number): Line[] {
   return [...some(lines, Math.max(left, most / 3), (l) => l.kind === 'eave'), ...ridges];
 }
 
-/** The cord a string hangs on, stretch by stretch. */
+/** The cord a string hangs on: straight as long as it runs along one wall and bends no more than a hand's width. */
 function wire(t: Trim, l: Line, col: Color, w = 0.05): void {
-  for (let k = 0; k * 2 < l.out.length; k++) {
-    const [a, b] = [l.at.slice(k * 3, k * 3 + 3), l.at.slice(k * 3 + 3, k * 3 + 6)];
-    if (l.kind === 'ridge') {
-      a[1]! += 0.03;
-      b[1]! += 0.03;
-      // (Lying down it is seen whole; and a wide one would stand off the roof's slopes.)
-      ridgeCord(t, a, b, col, w * 0.6);
-    } else {
-      const [ox, oz] = [l.out[k * 2]!, l.out[k * 2 + 1]!];
-      const off = (p: number[]) => [p[0]! + ox * 0.03, p[1]! - 0.01, p[2]! + oz * 0.03];
-      cord(t, off(a), off(b), ox, oz, col, w);
+  const { at, out } = l;
+  for (let k = 0, to; k * 2 < out.length; k = to) {
+    const [ox, oz] = [out[k * 2]!, out[k * 2 + 1]!];
+    for (to = k + 1; out[to * 2] === ox && out[to * 2 + 1] === oz; to++);
+    const run = simpler(at.slice(k * 3, to * 3 + 3), 0.06);
+    for (let i = 0; i + 5 < run.length; i += 3) {
+      const [a, b] = [run.slice(i, i + 3), run.slice(i + 3, i + 6)];
+      if (l.kind === 'ridge') {
+        a[1]! += 0.03;
+        b[1]! += 0.03;
+        // (Lying down it is seen whole; and a wide one would stand off the roof's slopes.)
+        ridgeCord(t, a, b, col, w * 0.6);
+      } else {
+        const off = (p: number[]) => [p[0]! + ox * 0.03, p[1]! - 0.01, p[2]! + oz * 0.03];
+        cord(t, off(a), off(b), ox, oz, col, w);
+      }
     }
   }
 }
@@ -237,7 +242,7 @@ interface Mark {
 }
 
 /** The most things on a building's strings together (a tower's stand further apart). */
-const STRUNG = 50;
+const STRUNG = 42;
 /** How far apart things are along a building's lines: `step`, or further where there would be too many. */
 const spread = (lines: readonly Line[], step: number): number =>
   Math.max(step, lines.reduce((d, l) => d + l.length, 0) / STRUNG);
@@ -298,7 +303,7 @@ const SETS: Record<DressId, (j: Job) => void> = {
     const cols = BULBS[look % BULBS.length]!;
     const lines = strung(h.lines, j.string * AFAR.winter.share);
     for (const l of lines) wire(t, l, INK.wire);
-    strings(j, lines, cols, BULB, 0.8, 0.2);
+    strings(j, lines, cols, BULB, 0.95, 0.21);
     const door = knocker(h);
     if (bare(door)) wreath(t, onDoor(door, Math.min(door.h * 0.68, 1.75)), Math.min(0.42, door.w * 0.4));
     const by = besides(door);
@@ -545,18 +550,19 @@ const AFAR: Record<
     apart: number;
   }
 > = {
-  winter: { share: 1, cols: BULBS, kind: KIND.lights, glow: 1.3, thick: 0.2, apart: 4 },
+  winter: { share: 1, cols: BULBS, kind: KIND.lights, glow: 1.1, thick: 0.2, apart: 4 },
   spooky: { share: 0.6, cols: [SPOOK], kind: KIND.lights, glow: 1.3, thick: 0.2, apart: 5.5 },
-  blossom: { share: 0.62, cols: FLOWERS, kind: KIND.lights, glow: 0.3, thick: 0.22, apart: 3.8 },
-  fete: { share: 1, cols: PENNANTS, kind: KIND.flags, glow: 0.4, thick: 0.28, apart: 2.2 },
+  blossom: { share: 0.62, cols: FLOWERS, kind: KIND.lights, glow: 0.6, thick: 0.22, apart: 3.8 },
+  fete: { share: 1, cols: PENNANTS, kind: KIND.flags, glow: 0.6, thick: 0.28, apart: 2.2 },
   lanterns: { share: 0.8, cols: PAPER, kind: KIND.lights, glow: 1.2, thick: 0.32, apart: 5.9 },
 };
 // (Every colour has its place in the one table from the start, whichever town is dressed first.)
 for (const list of [...Object.values(AFAR).flatMap((a) => a.cols), SNOW, FIR, GOLD, PUMPKIN, WATER, HAY])
   paletteOf(list);
 
-/** The most records one copy of a design has for its strings: a curly gable's many corners are smoothed over. */
-const RUNS = 9;
+/** The most records one copy of a design has for its strings: a curly gable's many corners are smoothed over (m). */
+const RUNS = 16;
+const SMOOTH = [0.35, 0.8];
 
 /** What stands for one copy's strings from afar (`afar.ts`). */
 function runs(to: number[], h: Hooks, set: DressId, look: number, string: number): void {
@@ -573,8 +579,8 @@ function runs(to: number[], h: Hooks, set: DressId, look: number, string: number
       const o = Math.max(0, Math.floor(i / 3) - 1) * 2 + (i % 3 === 2 ? 1 : 0);
       return v + 0.1 * l.out[o]!;
     });
-    let some = simpler(at, 0.35);
-    for (let off = 0.7; some.length / 3 - 1 > left && off < 6; off *= 2) some = simpler(at, off);
+    let some = simpler(at, SMOOTH[0]!);
+    if (some.length / 3 - 1 > Math.min(left, 6)) some = simpler(at, SMOOTH[1]!);
     for (let i = 0; i + 5 < some.length && left > 0; i += 3) {
       const [x, y, z] = [some[i]!, some[i + 1]!, some[i + 2]!];
       to.push(x, y, z, code, some[i + 3]! - x, some[i + 4]! - y, some[i + 5]! - z, thick * k);
@@ -583,17 +589,13 @@ function runs(to: number[], h: Hooks, set: DressId, look: number, string: number
   }
 }
 
-/** Nothing to draw: from further off its records stand for it. */
-const NOTHING = new Trim().build();
-
 /**
- * What a hand-made look wears in a set: a model of its own, to be drawn with the building's close up, and the
- * records that stand for it from further off. `look`: which of its design's looks it is.
+ * What a hand-made look wears in a set: a model of its own, to be drawn with the building's close up.
+ * `look`: which of its design's looks it is.
  */
-export function dressing(...of: Parameters<typeof trimmed>): ModelData {
-  const { near, afar } = trimmed(...of);
-  return Object.assign(near.build(), { distant: true, far: NOTHING, sky: NOTHING, afar });
-}
+export const dressing = (...of: Parameters<typeof trimmed>): ModelData => trimmed(...of).near.build();
+/** … and what stands for it from further off (`afar.ts`). */
+export const fromAfar = (...of: Parameters<typeof trimmed>): Float32Array => trimmed(...of).afar;
 
 /** The same before it is a model (what the tests go over, thing by thing). */
 export function trimmed(

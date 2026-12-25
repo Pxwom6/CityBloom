@@ -5,7 +5,7 @@ import { makeDesign } from '../../src/models/kit/design';
 import type { ModelData } from '../../src/render/assets/builder';
 import { buildHandModel } from '../../src/render/assets/handmade';
 import { RECORD, stand } from '../../src/render/dress/afar';
-import { dressing } from '../../src/render/dress/sets';
+import { dressing, fromAfar } from '../../src/render/dress/sets';
 import { appendModel, Arrays, casterVertices } from '../../src/render/modelMerge';
 
 /**
@@ -65,12 +65,13 @@ export function dressedUp(designs: BakedModel[]): string[] {
   return designs.flatMap((m) =>
     DRESSES.map(({ id }, k) => {
       const one = { x: 0, z: 0, mirror: k % 2 === 1, joinPos: false, joinNeg: false };
-      const near = dressing(m, [one], m.id.startsWith('R') ? 'homes' : 'shops', id, k);
+      const of = [m, [one], m.id.startsWith('R') ? 'homes' : 'shops', id, k] as const;
+      const near = dressing(...of);
       let h = 0x811c9dc5;
       const out = new Arrays(false);
       appendModel(out, near, 100, 10, 200, Math.PI / 2, false, undefined, 1);
       const g = out.geometry();
-      const records = near.afar!;
+      const records = fromAfar(...of);
       const afar = new Float32Array(records.length);
       stand(afar, 0, { x: 100, y: 10, z: 200, yaw: Math.PI / 2, height: 0, records });
       for (const v of [...g.getAttribute('position').array, ...afar])

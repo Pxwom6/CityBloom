@@ -152,7 +152,7 @@ describe('what dressing up costs', () => {
           const { near, afar } = trimmed(m, alone(false), useOf(m.def), set, look);
           const faces = near.triangles;
           const records = afar.length / RECORD;
-          if (faces > DRESS_MOST || faces < 12 || records < 1 || records > 12)
+          if (faces > DRESS_MOST || faces < 12 || records < 1 || records > 19)
             over.push(`${id} ${set} ${look}: ${faces}, ${records}`);
         }
     expect(over).toEqual([]);

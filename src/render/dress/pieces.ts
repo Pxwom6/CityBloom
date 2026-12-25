@@ -275,7 +275,7 @@ export function ridgeCord(t: Trim, a: readonly number[], b: readonly number[], c
 
 export function wreath(t: Trim, f: Place, r: number): void {
   t.thing('wreath', () => {
-    const n = 8;
+    const n = 6;
     const ring = round(n);
     for (let i = 0; i < n; i++) {
       const [[c, s], [d, e]] = [ring[i]!, ring[(i + 1) % n]!];

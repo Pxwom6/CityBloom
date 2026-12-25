@@ -187,10 +187,12 @@ const openDoors = async (page, at, most) => {
         [at.x + Math.cos(a) * r, at.z + Math.sin(a) * r],
       );
       await wait(page, 300);
+      let tries = 0;
       for (const d of await doorsNear(page)) {
         const kind = d.kind === 'civic' ? 'town' : d.kind;
         const key = `${d.from.x.toFixed()},${d.from.z.toFixed()}`;
         if (out.length >= most || seen.has(key) || (kinds.get(kind) ?? 0) >= 3) continue;
+        if (tries++ >= 5) break;
         seen.add(key);
         if (!(await stand(page, d))) continue;
         kinds.set(kind, (kinds.get(kind) ?? 0) + 1);

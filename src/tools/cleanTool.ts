@@ -1,15 +1,16 @@
 import { FALLOUT } from '../data/atom';
 import type { Game } from '../game';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { cleanupHint } from '../ui/atomView';
-import type { Tool, ToolPointer } from './tool';
+import { cleanupHint, moneyWords } from '../ui/atomView';
+import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 /**
  * Send a clean-up crew onto fallout (M40 step 11): the radiation map shows where the ground is closed,
  * a ring shows how far a crew reaches (`FALLOUT.cleanup.radius`) and its price, and a click hires the
  * crew. The sim decides (`cleanFallout`): a spot that is clean enough, three crews already out, a crew
  * working there or a short treasury is refused in its own words, shown where the pointer is. The tool
- * stays out after a crew is sent, for the next one, until Escape, a right click or the bar's Done.
+ * stays out after a crew is sent, for the next one, until Escape, a right click or the bar's Done. By
+ * touch, where nothing hovers, a tap shows the ring and a card asks with the price first.
  */
 export class CleanTool implements Tool {
   readonly id = 'cleanup';
@@ -21,6 +22,8 @@ export class CleanTool implements Tool {
   private epoch = 0;
   /** The map that was out before the tool opened the radiation map, to put back; undefined: the tool didn't change it. */
   private restore: OverlayMap | null | undefined;
+  /** By touch: the question a tap put. */
+  private asked: ToolQuestion | null = null;
 
   constructor(private game: Game) {}
 
@@ -39,6 +42,7 @@ export class CleanTool implements Tool {
     // must the answer to a click made just before the tool was put down.
     this.seq++;
     this.epoch++;
+    this.dropQuestion();
     this.game.renderer.ghost.showBrush(null, 1);
     this.game.setHint(null);
     if (this.restore !== undefined && this.game.overlay.active === 'radiation')
@@ -48,6 +52,14 @@ export class CleanTool implements Tool {
 
   cancel(): boolean {
     return false;
+  }
+
+  private dropQuestion(): void {
+    if (this.asked && this.game.question === this.asked) {
+      this.game.question = null;
+      this.game.notify();
+    }
+    this.asked = null;
   }
 
   pointerMove(p: ToolPointer): void {
@@ -63,6 +75,38 @@ export class CleanTool implements Tool {
         text: r.ok ? cleanupHint(r.cost, !!r.info?.relief) : r.reason,
         tone: r.ok ? 'ok' : 'bad',
       });
+    });
+  }
+
+  tap(p: ToolPointer): void {
+    this.dropQuestion();
+    this.pointer = { x: p.clientX, y: p.clientY };
+    if (!p.ground) return;
+    const seq = ++this.seq;
+    const at = { x: p.ground.x, z: p.ground.z };
+    void this.game.client.preview({ type: 'cleanFallout', x: at.x, z: at.z }).then((r) => {
+      if (seq !== this.seq) return;
+      const ghost = this.game.renderer.ghost;
+      ghost.showBrush(at, FALLOUT.cleanup.radius, r.ok ? '#e8b43a' : '#d2493b');
+      this.game.setHint(r.ok ? null : { ...this.pointer, text: r.reason, tone: 'bad' });
+      if (!r.ok) return;
+      const q: ToolQuestion = {
+        ...this.pointer,
+        text: `A clean-up crew here costs ${moneyWords(r.cost)}.`,
+        yes: 'Send it',
+        no: 'Cancel',
+        about: [at],
+        onYes: () => {
+          this.asked = null;
+          this.pointerDown(p);
+        },
+        onNo: () => {
+          this.asked = null;
+          ghost.showBrush(null, 1);
+        },
+      };
+      this.asked = q;
+      this.game.ask(q);
     });
   }
 

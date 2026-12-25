@@ -3,7 +3,7 @@ import { OneOrder, ORDER_REST_MS } from '../src/client/oneOrder';
 import { DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP, DOUBLE_TAP_SLOP, Presses } from '../src/client/presses';
 import { saveFromScreen } from '../src/client/saveOnce';
 import type { Game } from '../src/game';
-import type { Command } from '../src/sim/commands';
+import type { Command, CommandResult } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
 import { ToolManager } from '../src/tools/manager';
 import type { ToolQuestion } from '../src/tools/tool';
@@ -233,9 +233,9 @@ function stand() {
       },
     },
     world: { net: sim.net, netState: sim.state.net, heightAt: () => 5, buildings: new Map(), stats: {} },
-    overlay: { active: null },
+    overlay: { active: null as string | null },
     client: {
-      preview: (cmd: Command) => Promise.resolve(sim.preview(cmd)),
+      preview: (cmd: Command): Promise<CommandResult> => Promise.resolve(sim.preview(cmd)),
     },
     dispatch: (cmd: Command) => {
       sent.push(cmd);
@@ -856,6 +856,36 @@ describe('a question goes with its tool', () => {
     tools.use('select');
     await flush();
     expect(g.question).toBeNull();
+  });
+
+  it('by touch, a clean-up crew’s price; a mouse, whose hint has said it, sends the crew', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    g.client.preview = () => Promise.resolve({ ok: true, cost: 350_000 });
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.sent).toEqual([]);
+    expect(g.question?.text).toBe('A clean-up crew here costs $350,000.');
+    g.answer(false);
+    expect(g.sent).toEqual([]);
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    expect(g.sent).toEqual([{ type: 'cleanFallout', x: c.x + 300, z: c.z - 300 }]);
+    // Put down with the question up: it goes with the tool.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.question).not.toBeNull();
+    tools.use('select');
+    expect(g.question).toBeNull();
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300);
+    expect(g.sent).toHaveLength(2);
   });
 });
 

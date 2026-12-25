@@ -175,6 +175,20 @@ describe('roads beside the water', () => {
     expect(h(602)).toBeGreaterThanOrEqual(SHORE_HEIGHT);
   });
 
+  it('one let go a little past the shore is told so, not what a bridge needs', () => {
+    const sim = cityOn((x) => (x > 600 && x < 900 ? -3 : 3));
+    for (const road of ['street', 'dirt'] as const) {
+      expect(why(lay(sim, road, at(480, 600), at(620, 600)))).toMatch(
+        /^It ends in the water: stop at the shore/,
+      );
+      expect(why(lay(sim, road, at(620, 600), at(480, 600)))).toMatch(/^It ends in the water/);
+    }
+    // Right across, it is a bridge's own trouble again.
+    expect(why(lay(sim, 'street', at(560, 600), at(1000, 600)))).toMatch(
+      /^(Too far for a bridge|A bridge needs)/,
+    );
+  });
+
   it('a road that stands there already keeps out of the water when the ground beside it is cut', () => {
     // A steep bank, a dirt road at its foot and a wide street dug in above it.
     const sim = cityOn((x) => (x > 600 ? -1 : 14 + Math.max(0, 590 - x) * 0.12));

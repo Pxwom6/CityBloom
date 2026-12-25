@@ -41,7 +41,15 @@ export class StreetBox {
       if ('up' in w) this.last.delete(w.from);
       else this.last.set(w.from, w.w || !was || !('s' in was) || !was.w ? w : { ...w, w: was.w });
     }
-    this.ear?.(w, at);
+    // (A fault in drawing the street is reported, as any is, and costs nobody the city: a room's words are all heard in
+    // one place, and one that throws there is the end of the connection.)
+    try {
+      this.ear?.(w, at);
+    } catch (e) {
+      setTimeout(() => {
+        throw e;
+      });
+    }
     if (this.last.size || this.game) this.onNews?.();
   }
 

@@ -158,7 +158,7 @@ export const turntable = piece({
                   c: s > 0 ? 'slate' : 'ginger',
                   belly: 'snow',
                   muzzle: 'snow',
-                  ear: 'cat',
+                  ear: 'floppy',
                   sit: true,
                   arms: 'front',
                   body: () => {

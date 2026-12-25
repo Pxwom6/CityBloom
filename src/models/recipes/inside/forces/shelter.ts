@@ -22,6 +22,9 @@ import {
 
 /** Under the toadstool: a burrow for a rainy day, with jam for a rainy year, and the worms next door. */
 
+/** How wide a round shelf is, `q` of the way from its middle to its top. */
+const bulge = (q: number): number => Math.sqrt(Math.max(0.05, 1 - q * q));
+
 /** The rim of the toadstool's cap, along the top of a wall: red, with spots, and its gills behind. */
 export const rim = piece({
   id: 'in_shelter_rim',
@@ -523,7 +526,7 @@ export const jam = piece({
         );
         pipe(t, q, 0.075, 6);
         for (const y of [0.42, 0.92, 1.42, 1.9]) {
-          const k = Math.sqrt(Math.max(0.05, 1 - ((y - top / 2 - 0.1) / 1.15) ** 2)) * r;
+          const k = bulge((y - top / 2 - 0.1) / 1.15) * r;
           bx(t, 0, y - 0.05, -0.22, k * 2, 0.05, 0.36, 0.01);
         }
       },
@@ -540,7 +543,7 @@ export const jam = piece({
       },
       () => {
         for (const [j, y] of [0.42, 0.92, 1.42].entries()) {
-          const k = Math.sqrt(Math.max(0.05, 1 - ((y + 0.15 - top / 2 - 0.1) / 1.15) ** 2)) * r - 0.12;
+          const k = bulge((y + 0.15 - top / 2 - 0.1) / 1.15) * r - 0.12;
           const n = Math.floor((k * 2) / 0.3);
           for (let i = 0; i < n; i++) {
             const x = (i + 0.5 - n / 2) * 0.3;

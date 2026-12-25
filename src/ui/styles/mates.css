@@ -89,8 +89,9 @@
 }
 .mates-chip {
   position: absolute;
-  top: var(--in-top);
-  left: calc(var(--in-left) + 6.5rem);
+  /* (After "Jobs", which measures where that is: `JobView`.) */
+  top: calc(var(--in-top) + var(--mates-down, 0px));
+  left: var(--mates-left, calc(var(--in-left) + 6.5rem));
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -109,7 +110,7 @@
 }
 /* (Where there are keys "City" says which one it is, and is longer.) */
 .street-view:not([data-touch]) ~ .mates-over .mates-chip {
-  left: calc(var(--in-left) + 9.2rem);
+  left: var(--mates-left, calc(var(--in-left) + 9.2rem));
 }
 .mates-chip svg {
   width: 1.5rem;

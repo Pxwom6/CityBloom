@@ -150,6 +150,7 @@ import {
 import { railTerminals } from './systems/rail';
 import { SpatialHash } from './world/spatial';
 import { groundTaken } from './world/groundTaken';
+import { gateSpot } from './park/parkUndo';
 import { samplesBox, seatHeight } from './world/earthworks';
 import { computeTotals, emptyTotals } from './systems/totals';
 import { emptyDemand, updateDemand } from './systems/demand';
@@ -2383,6 +2384,9 @@ export class Sim {
         tick: this.state.tick,
         ...d,
         ...(stroke !== undefined ? { stroke } : {}),
+        ...(this.state.park && pre.scope.arrays.includes('parkPaths')
+          ? { park: gateSpot(this.state.park) }
+          : {}),
       });
       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
     }

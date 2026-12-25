@@ -317,6 +317,8 @@ export interface Edit {
    * moved, or brought back by an undo or a redo of their own.
    */
   back?: number[];
+  /** What was done in a theme park: which one, by where its gate stands (`parkTaken`). */
+  park?: string;
 }
 
 /** One player's undo and redo stacks (newest last). */

@@ -12,6 +12,7 @@ import {
   parkUnder,
   passageOf,
   squaresOf,
+  standing,
   whyNot,
   type ParkLayout,
   type ParkThing,
@@ -20,6 +21,12 @@ import {
 const CHANGED = 'the park has changed there since';
 const BUILT = 'something else has been built there since';
 const THERE = 'the theme park is there now';
+
+/** Which park this is, for as long as it stands: ids are given out again once their maker is undone. */
+export const gateSpot = (park: Pick<ParkLayout, 'things'>): string => {
+  const { x, z, angle } = gateOf(park)!.at!;
+  return `${x},${z},${angle}`;
+};
 
 /**
  * Why an undo or a redo can't be, for the theme park's sake (`groundTaken` asks). With one player the newest edit is
@@ -37,10 +44,12 @@ export function parkTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string | 
   for (const [id, t] of rides)
     if (t) things.set(id, t);
     else things.delete(id);
-  const [is, was] = [gateOf({ things }), gateOf(park)];
-  // The park goes, or there is none for this to be about, or it is another one, with its field elsewhere.
-  if (!is) return was ? null : CHANGED;
-  if (was && (was.id !== is.id || (!rides.has(is.id) && is.id >= (edit.since ?? Infinity)))) return CHANGED;
+  // (One that goes with its gate, or comes back with it, is `applyEdit`'s to look at.)
+  const was = gateOf(park);
+  if (was && rides.get(was.id) === null) return null;
+  // There is none for this to be about, or it is another one, with its field elsewhere.
+  if (park ? gateSpot(park) !== edit.park : !gateOf({ things })) return CHANGED;
+  const is = gateOf({ things })!;
 
   const land = park ? park.land.slice() : new Uint8Array(LAND_SIZE);
   const [come, gone] = [[] as number[], new Set<number>()];
@@ -60,6 +69,14 @@ export function parkTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string | 
       const under = t.kind === 'coaster' ? [...passageOf(t).keys()] : squaresOf(boxOf(t));
       if (under.some((k) => gone.has(landOf(k)))) return CHANGED;
     }
+
+  const stays = standing({
+    things: new Map([...things].filter(([id]) => !rides.has(id))),
+    land,
+    paths: land,
+  });
+  for (const c of mine)
+    if (c.c === 'parkPaths' && c[to] && !park?.paths[c.i!] && stays.has(c.i!)) return CHANGED;
 
   // What comes back, or goes back to where it stood, finds room there.
   const after: ParkLayout = { things, land, paths: park?.paths ?? new Uint8Array(0) };

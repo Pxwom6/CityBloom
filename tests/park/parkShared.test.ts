@@ -6,7 +6,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Command, CommandResult } from '../../src/sim/commands';
 import { checkInvariants } from '../../src/sim/invariants';
-import { frameOf, landAt, landKey, LAND_M, snapTo, toWorld, whyNot } from '../../src/sim/park/plan';
+import {
+  boxOf,
+  frameOf,
+  landAt,
+  landKey,
+  LAND_M,
+  snapTo,
+  squaresOf,
+  toWorld,
+  whyNot,
+} from '../../src/sim/park/plan';
 import type { SharedRules } from '../../src/sim/rules';
 import type { Vec2 } from '../../src/sim/geom';
 import type { Sim } from '../../src/sim/sim';
@@ -124,6 +134,21 @@ describe('its field and its rides', () => {
     did(sim, 2, { type: 'undo' });
     did(sim, 1, { type: 'undo' });
     expect(sim.state.park!.land[more]).toBe(0);
+  });
+
+  it('a path comes back beside what a friend has set down there, never under it', () => {
+    const sim = shared();
+    gate(sim, 1);
+    // A path across the lawn, taken up again by Ada; Sam's carousel goes there.
+    const at = spot(sim);
+    const under = squaresOf(boxOf({ kind: 'carousel', ...at }));
+    did(sim, 1, { type: 'paintPath', on: true, squares: under });
+    did(sim, 1, { type: 'paintPath', on: false, squares: under });
+    carousel(sim, 2, at);
+    refused(sim, () => undo(sim, 1), /the park has changed there since/);
+    did(sim, 2, { type: 'undo' });
+    did(sim, 1, { type: 'undo' });
+    expect(under.every((k) => sim.state.park!.paths[k])).toBe(true);
   });
 
   it('two carousels never stand in one another', () => {

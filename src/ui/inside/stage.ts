@@ -127,6 +127,8 @@ export class RoomStage {
   private greeted = new Set<string>();
   private turns = new Map<string, number>();
   private saidUntil = 0;
+  /** Sounds still to come of toys that are on, by the view's clock. */
+  private due: { toy: number; at: number; sound: RoomSound; note: number }[] = [];
   /** Out through the door: not until they have come away from it once. */
   private away = false;
   private readonly calm = prefersReducedMotion();
@@ -241,6 +243,7 @@ export class RoomStage {
     }
     this.on.clear();
     this.greeted.clear();
+    this.due = [];
     this.away = false;
     if (this.phase === 'coming') this.phase = 'open';
     this.show();
@@ -346,6 +349,7 @@ export class RoomStage {
     this.view.setPeople([...this.crowd!.shown, you]);
     this.view.follow(w.x, w.z);
     this.view.draw(now);
+    this.ring();
     if (this.said && now > this.saidUntil) {
       this.said = null;
       this.notify();
@@ -477,10 +481,23 @@ export class RoomStage {
     if (p) this.greet(p);
   }
 
+  /** What is due to be heard by now, of toys that are still on. */
+  private ring(): void {
+    if (!this.due.length) return;
+    const { time, toys } = this.view!;
+    const now = this.due.filter((d) => d.at <= time);
+    if (now.length) this.due = this.due.filter((d) => d.at > time);
+    for (const d of now) if (toys[d.toy]?.on) this.sound(d.sound, d.note);
+  }
+
   private use(i: number, aloud = true): void {
     const toy = this.opened!.built.toys[i]!;
     const on = this.view!.press(i);
     this.sound(toy.sound, toy.note);
+    this.due = this.due.filter((d) => d.toy !== i);
+    if (on)
+      for (const [sound, after, note = 0] of toy.then ?? [])
+        this.due.push({ toy: i, at: this.view!.time + after, sound, note });
     if (toy.says.length && (on || toy.kind === 'once') && aloud)
       this.say({ toy: i }, '', this.next(`toy:${toy.name}`, toy.says));
     else if (aloud) this.notify();
@@ -559,7 +576,7 @@ export class RoomStage {
           : `${site.house!.people[0]!.first} ${family}`;
       return n ? who : `${who}: nobody in just now`;
     }
-    if (n || openAt(site, site.when.hour)) return site.where ?? '';
+    if (site.guests.some((g) => g.as !== 'night') || openAt(site, site.when.hour)) return site.where ?? '';
     return 'Closed for the night. The door was open.';
   }
 

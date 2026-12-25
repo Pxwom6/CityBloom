@@ -14,6 +14,8 @@ export const ROOM_SOUNDS = [
   'slide',
   'pop',
   'boing',
+  'crash',
+  'tick',
   // Creatures.
   'meow',
   'woof',
@@ -22,7 +24,14 @@ export const ROOM_SOUNDS = [
   'cluck',
   'moo',
   'honk',
+  'oink',
+  'baa',
+  'neigh',
   'splash',
+  // People.
+  'snore',
+  'giggle',
+  'parp',
   // The kitchen.
   'water',
   'glug',

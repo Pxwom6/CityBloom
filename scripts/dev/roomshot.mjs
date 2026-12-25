@@ -1,8 +1,10 @@
 /**
  * Photographs rooms without the game around them, in a few seconds and without a build:
  *   node scripts/dev/roomshot.mjs <out.jpg> R001 C011-2 … [--hours 15,21] [--seeds 1,2] [--phone] [--across 2]
- *     [--season winter] [--weather rain] [--high 0.7] [--yaw 0.22] [--tilt 0.62] [--near 1] [--empty] [--dressed] [--tap]
- * Several rooms, hours or households make one sheet, room by room; `--phone` is an iPhone held sideways. A design with
+ *     [--season winter] [--weather rain] [--high 0.7] [--yaw 0.22] [--tilt 0.62] [--near 1] [--empty] [--dressed]
+ *     [--tap | --tap=bell,till] [--after 1.2]
+ * Several rooms, hours or households make one sheet, room by room; `--phone` is an iPhone held sideways. `--tap`:
+ * everything has been tapped, or only the toys with those words in their names, `--after` so many seconds ago. A design with
  * no room of its own is shown as it is dressed; `--dressed` shows that for one that has. It prints what each is made of.
  *   node scripts/dev/roomshot.mjs <out.jpg> --furniture seats,in_bed,_mine [--across 6] [--apart 2.4x2.6]
  * shows furniture in rows: whole shelves, or pieces by name.
@@ -18,6 +20,7 @@ const opt = {};
 const ids = [];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith('--')) ids.push(rest[i]);
+  else if (rest[i].startsWith('--tap=')) opt.tap = rest[i].slice(6);
   else if (['--phone', '--empty', '--dressed', '--tap'].includes(rest[i])) opt[rest[i].slice(2)] = true;
   else opt[rest[i].slice(2)] = rest[++i];
 }
@@ -106,9 +109,18 @@ if (opt.furniture) {
             // (Everything in use: the toys on, and a second or so for doors to open.)
             if (o.tap) {
               s.draw(4);
-              for (const t of s.view.toys) [t.on, t.until] = [true, Infinity];
+              const of = o.tap === true ? [''] : o.tap.split(',');
+              s.view.room.toys.forEach((t, i) => {
+                if (
+                  !of.some((w) => t.name.includes(w)) ||
+                  (t.kind !== 'once' && s.view.toys[i].on && o.tap === true)
+                )
+                  return;
+                s.view.press(i);
+                s.view.toys[i].until = Infinity;
+              });
             }
-            return { ...made, ...s.draw(o.tap ? 70 : 8) };
+            return { ...made, ...s.draw(o.tap ? Math.round(Number(o.after ?? 1.2) * 60) : 8) };
           },
           [id, when, Number(seed), opt],
         );

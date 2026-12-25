@@ -1,6 +1,6 @@
 import { blocked, floorUnder, spotKey, WALKER, type RoomGround } from './ground';
 import { personKey } from '../client/peopleWho';
-import { mealtimeAt, placeAll, type Guest, type InRoom } from './who';
+import { mealtimeAt, placeAll, spotsOf, type Guest, type InRoom } from './who';
 
 /**
  * The people of a room as its hours go by. Nobody appears or vanishes: whoever comes home comes in by the door,
@@ -89,10 +89,17 @@ interface One {
   /** On the way: the points left, and where they will be (null: gone). */
   way: [number, number, number][];
   then: InRoom | null;
+  /** Seconds they have stood where they are, if they are on a round. */
+  stood?: number;
 }
+
+/** How long whoever is on their round stands in one place (s). */
+const ROUND = 6;
 
 export class Crowd {
   private all: One[] = [];
+  /** Where a round goes by: worked out once, for whoever is first on one. */
+  private round: ReturnType<typeof spotsOf> | null = null;
 
   constructor(
     private readonly ground: RoomGround,
@@ -167,11 +174,26 @@ export class Crowd {
     o.now.pose = 'stand';
   }
 
+  /** A night guard, or whoever is mopping: a while in one place, then on to the next. */
+  private goRound(o: One, dt: number): void {
+    const { guest } = o.now;
+    if (guest.as !== 'night' || guest.asleep || this.calm) return;
+    o.stood = (o.stood ?? 0) + dt;
+    if (o.stood < ROUND) return;
+    o.stood = 0;
+    this.round ??= spotsOf(this.ground, o.now.key.length + 11);
+    const next = this.round.next(this.shown);
+    if (next) this.send(o, { ...o.now, at: next.at, face: next.face, pose: 'stand', walk: 0 });
+  }
+
   /** `dt` seconds on. */
   step(dt: number): void {
     const gone = new Set<One>();
     for (const o of this.all) {
-      if (!o.way.length) continue;
+      if (!o.way.length) {
+        this.goRound(o, dt);
+        continue;
+      }
       let go = PACE * dt;
       const { now } = o;
       while (go > 0 && o.way.length) {

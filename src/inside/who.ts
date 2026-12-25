@@ -11,7 +11,7 @@ import type { Shown } from './view';
 export interface Guest {
   person: Person;
   /** Why they are here, and so where they'd be. */
-  as: 'home' | 'work' | 'shop' | 'pupil' | 'teacher' | 'patient' | 'visit';
+  as: 'home' | 'work' | 'shop' | 'pupil' | 'teacher' | 'patient' | 'visit' | 'night';
   asleep?: boolean;
   /** What they do, under their name ("baker"). */
   role?: string;
@@ -32,7 +32,11 @@ const LIKES: Record<Guest['as'], readonly PlaceFor[]> = {
   teacher: ['teach', 'work', 'desk', 'serve'],
   patient: ['rest', 'sleep', 'watch', 'eat'],
   visit: ['watch', 'rest', 'play', 'eat', 'shop'],
+  // (On their round: wherever there is floor.)
+  night: [],
 };
+/** Where somebody who was only going to finish this one thing has nodded off. */
+const NODS: readonly PlaceFor[] = ['desk', 'work', 'rest', 'serve', 'learn', 'eat', 'watch'];
 
 export const mealtimeAt = (hour: number): boolean =>
   (hour >= 6.5 && hour < 9) || (hour >= 12 && hour < 13.5) || (hour >= 17.5 && hour < 20);
@@ -42,11 +46,12 @@ export function placeAll(g: RoomGround, guests: readonly Guest[], hour: number, 
   const free = new Map(g.places.map((p, i) => [i, p]));
   const out: InRoom[] = [];
   const mealtime = mealtimeAt(hour);
-  const spare = spots(g, roll);
+  const spare = spotsOf(g, roll);
   guests.forEach((guest, n) => {
     const p = guest.person;
     let likes = [...LIKES[guest.as]];
-    if (guest.asleep) likes = p.age < 3 ? ['baby', 'sleep', 'rest'] : ['sleep', 'rest'];
+    if (guest.as === 'night') likes = guest.asleep ? [...NODS] : [];
+    else if (guest.asleep) likes = p.age < 3 ? ['baby', 'sleep', 'rest'] : ['sleep', 'rest'];
     else if (guest.as === 'home') {
       if (p.age < 3) likes = ['baby', 'play', 'rest'];
       else if (!mealtime)
@@ -59,17 +64,17 @@ export function placeAll(g: RoomGround, guests: readonly Guest[], hour: number, 
     }
     let found: [number, Place] | null = null;
     for (const use of likes) {
-      const of = [...free].filter(([, q]) => q.use === use);
+      const of = [...free].filter(([, q]) => q.use === use && (guest.as !== 'night' || q.pose === 'sit'));
       if (!of.length) continue;
       found = of[Math.floor(speck(roll + n * 3, use.length) * of.length)]!;
       break;
     }
     const key = personKey(p.id);
-    const build = { face: p.face, age: p.age, wear: guest.wear };
+    const build = { face: p.face, age: p.age, wear: guest.wear, ...(guest.asleep ? { asleep: true } : {}) };
     if (found) {
       free.delete(found[0]);
       const q = found[1];
-      const pose: Pose = guest.asleep && q.pose === 'sit' ? 'sit' : q.pose;
+      const pose: Pose = guest.asleep && q.pose === 'sit' ? 'doze' : q.pose;
       out.push({ key, build, guest, at: q.at, face: q.face, pose });
       return;
     }
@@ -79,8 +84,12 @@ export function placeAll(g: RoomGround, guests: readonly Guest[], hour: number, 
   return out;
 }
 
+export interface Spot {
+  at: [number, number, number];
+  face: number;
+}
 /** Bare floor to stand on, away from the door, from everybody else, and from where somebody would sit. */
-function spots(g: RoomGround, roll: number) {
+export function spotsOf(g: RoomGround, roll: number) {
   const { spots: all } = reach(g);
   const [dx, dz] = [g.door.x, g.door.z];
   const good = all.filter(([x, z, y]) => {
@@ -89,7 +98,7 @@ function spots(g: RoomGround, roll: number) {
   });
   let n = 0;
   return {
-    next(taken: readonly Shown[]): { at: [number, number, number]; face: number } | null {
+    next(taken: readonly Shown[]): Spot | null {
       for (let k = 0; k < 40 && good.length; k++) {
         const [x, z, y] = good[Math.floor(speck(roll + n++, 77) * good.length)]!;
         if (taken.some((t) => (t.at[0] - x) ** 2 + (t.at[2] - z) ** 2 < 0.7)) continue;

@@ -19,8 +19,10 @@ export interface Build {
   wear?: Wear;
   /** The player: their own cap, colours and rucksack, as in the street. */
   outfit?: Outfit;
+  /** Their eyes are shut. */
+  asleep?: boolean;
 }
-export type Wear = 'apron' | 'overalls' | 'fire' | 'chef' | 'coat' | 'gown' | 'none';
+export type Wear = 'apron' | 'overalls' | 'fire' | 'chef' | 'coat' | 'gown' | 'guard' | 'cleaner' | 'none';
 
 /** Which joint each part of them hangs on. */
 export const JOINTS = ['body', 'head', 'armL', 'armR', 'legL', 'legR'] as const;
@@ -52,17 +54,25 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
   const hair = hexName(mine?.hair ?? FACE.hair[f.hair] ?? FACE.hair[GREY]!);
   const shirt = hexName(mine?.shirt ?? FACE.shirt[f.shirt] ?? FACE.shirt[0]!);
   const cut = FACE.cut[f.cut] ?? 'short';
-  const hat = mine ? 'cap' : b.wear === 'fire' || b.wear === 'chef' ? 'none' : (FACE.hat[f.hat] ?? 'none');
+  const own = FACE.hat[f.hat] ?? 'none';
+  const hat = mine ? 'cap' : /^(fire|chef|guard|cleaner)$/.test(b.wear ?? '') ? 'none' : own;
   const wear = b.wear ?? 'none';
   const trousers =
     mine?.trousers ??
-    (wear === 'fire' ? '#8a3a2c' : ['#3c4a63', '#54606e', '#6b5442', '#3f5a52'][(f.shirt + f.cut) % 4]!);
+    (wear === 'fire'
+      ? '#8a3a2c'
+      : wear === 'guard'
+        ? '#2f3b5e'
+        : ['#3c4a63', '#54606e', '#6b5442', '#3f5a52'][(f.shirt + f.cut) % 4]!);
   const joint = (name: (typeof JOINTS)[number], make: (m: RoomMaker) => void) => {
     const m = new RoomMaker();
     make(m);
     for (const part of m.parts) out.push({ joint: JOINTS.indexOf(name), part });
   };
-  const top = wear === 'fire' ? '#d8492f' : wear === 'chef' ? '#fbfaf4' : wear === 'coat' ? '#f6f8fa' : shirt;
+  const tops: Partial<Record<Wear, string>> = {
+    ...{ fire: '#d8492f', chef: '#fbfaf4', coat: '#f6f8fa', guard: '#4f6aa6', cleaner: '#f3d36b' },
+  };
+  const top = tops[wear] ?? shirt;
   joint('body', (m) => {
     // A peg: narrow at the shoulders, wide at the hips.
     m.part(top, (t) => peg(t, [p(0.205, 0.4), p(0.225, 0.5), p(0.215, 0.75), p(0.18, 0.95), p(0.1, 1.03)]), {
@@ -83,6 +93,14 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
       });
     }
     if (wear === 'fire') m.part('#ffe14d', (t) => peg(t, [p(0.229, 0.56), p(0.232, 0.6), p(0.228, 0.64)]));
+    if (wear === 'cleaner') {
+      m.part('#7fc4b8', (t) => peg(t, [p(0.236, 0.42), p(0.236, 0.52), p(0.226, 0.76), p(0.2, 0.86)]));
+      m.part('#5fa598', (t) => soft(t, -0.1, 0.1, 0.5, 0.62, -0.225, -0.185, 0.02));
+    }
+    if (wear === 'guard') {
+      m.part('#ffd24a', (t) => soft(t, 0.05, 0.12, 0.76, 0.84, -0.205, -0.15, 0.015), { gloss: 1 });
+      m.part('#23283a', (t) => peg(t, [p(0.226, 0.48), p(0.23, 0.5), p(0.228, 0.55)]), { gloss: 0.6 });
+    }
     if (wear === 'coat') m.part('#8fb6d9', (t) => soft(t, 0.05, 0.13, 0.72, 0.8, -0.225, -0.18, 0.01));
     if (wear === 'gown')
       m.part('#3a4668', (t) => peg(t, [p(0.2, 0.2), p(0.245, 0.24), p(0.235, 0.6), p(0.19, 0.96)]));
@@ -113,6 +131,7 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
         { gloss: 0.25 },
       );
       m.part(skin, (t) => ball(t, x + s * 0.03, y - 0.31, -0.012, 0.06, 1.1, 8, 4), { gloss: 0.3 });
+      if (s < 0) carried(m, wear, [x + s * 0.03, y - 0.31, -0.012]);
     });
     joint(s > 0 ? 'legL' : 'legR', (m) => {
       const x = s * 0.1;
@@ -137,21 +156,38 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
       },
       { gloss: 0.32 },
     );
-    // Eyes, wide awake, and a smile.
-    m.part(
-      '#2b2622',
-      (t) => {
-        for (const s of [1, -1]) ball(t, s * 0.085, y + 0.035, -0.222, 0.027, 1.35, 7, 4);
-      },
-      { gloss: 1 },
-    );
-    m.part(
-      '#ffffff',
-      (t) => {
-        for (const s of [1, -1]) ball(t, s * 0.085 + 0.009, y + 0.05, -0.246, 0.0085, 1, 5, 3);
-      },
-      { glow: 0.5 },
-    );
+    // Eyes, wide awake (or shut), and a smile.
+    if (b.asleep)
+      m.part('#2b2622', (t) => {
+        for (const s of [1, -1])
+          pipe(
+            t,
+            bend(
+              [s * 0.085 + 0.036, y + 0.035, -0.234],
+              [s * 0.085, y - 0.008, -0.247],
+              [s * 0.085 - 0.036, y + 0.035, -0.234],
+              4,
+            ),
+            0.009,
+            4,
+          );
+      });
+    else {
+      m.part(
+        '#2b2622',
+        (t) => {
+          for (const s of [1, -1]) ball(t, s * 0.085, y + 0.035, -0.222, 0.027, 1.35, 7, 4);
+        },
+        { gloss: 1 },
+      );
+      m.part(
+        '#ffffff',
+        (t) => {
+          for (const s of [1, -1]) ball(t, s * 0.085 + 0.009, y + 0.05, -0.246, 0.0085, 1, 5, 3);
+        },
+        { glow: 0.5 },
+      );
+    }
     m.part('#8d3f38', (t) =>
       pipe(
         t,
@@ -184,7 +220,8 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
         { gloss: 0.8 },
       );
     }
-    hairOn(m, age < 1 ? 'bald' : cut, hair, y, hat !== 'none' || wear === 'fire' || wear === 'chef');
+    const covered = hat !== 'none' || ['fire', 'chef', 'guard', 'cleaner'].includes(wear);
+    hairOn(m, age < 1 ? 'bald' : cut, hair, y, covered);
     if (hat === 'cap') {
       const cap = mine?.cap ?? 'one';
       m.part(
@@ -222,6 +259,26 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
         { gloss: 0.6 },
       );
     }
+    if (wear === 'guard') {
+      // A peaked cap, a size too large, with the badge polished.
+      m.part(
+        '#2f3b5e',
+        (t) => {
+          dome(t, 0, y + 0.08, 0.01, 0.262, 0.13, 14, 3);
+          peg(t, [p(0.262, y + 0.12), p(0.315, y + 0.2), p(0.31, y + 0.225), p(0.2, y + 0.245)]);
+        },
+        { gloss: 0.4 },
+      );
+      m.part('#1d2336', (t) => soft(t, -0.15, 0.15, y + 0.075, y + 0.1, -0.36, -0.18, 0.012), { gloss: 1 });
+      m.part('#ffd24a', (t) => ball(t, 0, y + 0.16, -0.262, 0.035, 1, 7, 4), { gloss: 1 });
+    }
+    if (wear === 'cleaner') {
+      // A headscarf, tied in front.
+      m.part('#ef6f5b', (t) => {
+        dome(t, 0, y + 0.06, 0.012, 0.27, 0.2, 14, 4);
+        for (const s of [1, -1]) ball(t, s * 0.06, y + 0.255, -0.12, 0.045, 0.75, 7, 4);
+      });
+    }
     if (wear === 'chef')
       m.part('#ffffff', (t) => {
         peg(t, [p(0.21, y + 0.1), p(0.21, y + 0.26)]);
@@ -229,6 +286,51 @@ export function figureParts(b: Build): { joint: number; part: Part }[] {
       });
   });
   return out;
+}
+
+/**
+ * What they carry in their right hand (`at`: where that hand is with the arm hanging down), made for an arm held out
+ * in front of them, as `holding` has it: a guard's torch, a cleaner's mop.
+ */
+function carried(m: RoomMaker, wear: Wear, at: V3): void {
+  if (wear === 'guard')
+    m.at({ at, lean: HELD.guard }, () => {
+      m.part(
+        '#23283a',
+        (t) => pipe(t, [v(0, 0, 0.1), v(0, 0, -0.14), v(0, 0, -0.2)], [0.032, 0.032, 0.055], 8),
+        { gloss: 1 },
+      );
+      m.part('#fff2c4', (t) => ball(t, 0, 0, -0.2, 0.05, 1, 8, 4), { glow: 1 });
+    });
+  if (wear === 'cleaner')
+    m.at({ at, lean: HELD.cleaner }, () => {
+      m.part('#d9a25f', (t) => pipe(t, [v(0, 0.42, 0.02), v(0, -0.62, -0.06)], 0.018, 6));
+      m.part('#eef2f4', (t) => {
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          const [c, s] = [Math.cos(a), Math.sin(a)];
+          pipe(
+            t,
+            [v(0, -0.6, -0.06), v(c * 0.09, -0.66, -0.06 + s * 0.09), v(c * 0.13, -0.735, -0.06 + s * 0.13)],
+            0.03,
+            5,
+          );
+        }
+      });
+    });
+}
+/** Degrees their right arm is held forwards while they carry it. */
+const HELD: Partial<Record<Wear, number>> = { guard: 62, cleaner: 48 };
+/** Whoever carries something holds that arm out, whatever else they do: mopping to and fro, or shining about. */
+export function holding(h: Held, wear: Wear | undefined, t: number, own: number, calm = false): void {
+  const deg = wear && HELD[wear];
+  if (!deg) return;
+  const s = calm ? 0 : 1;
+  const a = (deg * Math.PI) / 180;
+  h.turns[3] =
+    wear === 'cleaner'
+      ? [a + Math.sin(t * 3.4 + own) * 0.16 * s, -0.05]
+      : [a + Math.sin(t * 0.9 + own) * 0.1 * s, Math.sin(t * 0.6 + own) * 0.12 * s - 0.05];
 }
 
 /** A round body: [radius, height] going up. */
@@ -404,6 +506,18 @@ export function poseAt(
       p(look * 0.07 - 0.02, look * 0.07),
       p(0.75 + breath * 4, 0.06),
       p(0.75 + breath * 4, -0.06),
+      p(1.42, 0.08),
+      p(1.42, -0.08),
+    ];
+  } else if (pose === 'doze') {
+    // Head down on their arms, and slowly up and down with every breath.
+    const deep = Math.sin(t * 1.25 + own) * 0.03 * s;
+    still.up = -0.44;
+    still.turns = [
+      p(-0.42 + deep, 0),
+      p(-0.52 + deep, 0.16),
+      p(1.55, -0.25),
+      p(1.55, 0.25),
       p(1.42, 0.08),
       p(1.42, -0.08),
     ];

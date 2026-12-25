@@ -8,11 +8,14 @@ import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
 import { dress } from '../../src/inside/dress';
 import { openSite } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
+import { onWall, wallAt } from '../../src/inside/plan';
+import { change, insideOut, spread } from './roomLooks';
 
 /**
  * Is a room fit to be opened? What a test asks of every one of them, and `roomcheck.ts` tells whoever is making one:
- * it is read without a word lost, it isn't too rich, nothing stands in anything else or through a wall, the door is
- * clear, and everything that answers a tap can be walked to. `own`: its recipe, or null for a dressed one.
+ * it is read without a word lost, it isn't too rich, nothing stands in anything else, through a wall or inside out, the
+ * door is clear, and everything that answers a tap can be walked to, is where a finger looks for it, and does something
+ * you can see. `own`: its recipe, or null for a dressed one.
  */
 export interface RoomReport {
   id: string;
@@ -59,6 +62,10 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     for (const t of b.toys)
       if (!(ROOM_SOUNDS as readonly string[]).includes(t.sound))
         say(`${t.name} makes no known sound: ${t.sound}`);
+    for (const t of b.toys)
+      for (const [sound, after] of t.then ?? [])
+        if (!(ROOM_SOUNDS as readonly string[]).includes(sound) || (t.kind === 'once' && after >= t.secs))
+          say(`${t.name}: its "${sound}" after ${after} s is never heard`);
     for (const p of b.parts) {
       const c = p.c.replace(/[+-]+$/, '');
       if (!isPot(c) && !isHue(c) && !/^#[0-9a-f]{6}$/i.test(c)) say(`${name(p.of)} has no colour ${p.c}`);
@@ -70,6 +77,25 @@ export function checkRoom(id: string, own: unknown): RoomReport {
       for (const k of NEEDS[m.k] ?? [])
         if (![(m as unknown as Record<string, unknown>)[k]].flat().every(Number.isFinite))
           say(`${name(p.of)}: a "${m.k}" with no ${k}, so that it isn't drawn`);
+    }
+
+    // (Its shapes and its toys are the same whoever lives there: once is enough.)
+    if (seed === 1) {
+      for (const [p, n] of insideOut(b.parts))
+        say(`${name(p.of)}: ${n} triangles in ${p.c} are inside out, and you see through them`);
+      b.toys.forEach((t, i) => {
+        const { moved, lit } = change(b, i);
+        if (moved < 0.03 && lit < 0.15) say(`${t.name}: nothing to be seen happens when it is tapped`);
+        if (!Number.isFinite(t.box.min[0])) return void say(`${t.name} has nowhere for a finger`);
+        const { all, lump } = spread(b, i);
+        if (all > 2.6 && all > lump * 1.7)
+          say(
+            `${t.name} takes every tap in ${all.toFixed(1)} m, though it is ${lump.toFixed(1)} m wide: what is far off goes in m.far()`,
+          );
+      });
+      for (const c of s.cast)
+        if (Math.hypot(c.at[0] - g.start.x, c.at[2] - g.start.z) < 0.55)
+          say(`somebody ${c.pose === 'stand' ? 'stands' : 'is'} in the way of the door`);
     }
 
     // Through a wall, or the floor. (What hangs in a window may lie a little in it.)
@@ -108,9 +134,19 @@ export function checkRoom(id: string, own: unknown): RoomReport {
           say(`${name(p.of)} and ${name(q.of)} stand ${by.toFixed(2)} m in one another`);
       }
 
-    // The doormat is at the door. (On the front wall, `along` is towards +x: it is easily turned round.)
+    // A doormat is at a door. (On the front wall, `along` is towards +x: it is easily turned round.)
+    const doors = s.recipe.openings
+      .filter((o) => o.kind !== 'window')
+      .map((o) => onWall(b.walls[wallAt(b.walls, o.wall)]!, o.along ?? 0));
+    const at = ([x, z]: readonly [number, number], u: readonly number[]) =>
+      Math.hypot(u[0]! - x, u[2]! - z) < 1;
     for (const u of s.recipe.pieces)
-      if ('p' in u && u.p === 'in_doormat' && u.at && Math.hypot(u.at[0] - g.door.x, u.at[2] - g.door.z) > 1)
+      if (
+        'p' in u &&
+        u.p === 'in_doormat' &&
+        u.at &&
+        ![[g.door.x, g.door.z] as const, ...doors].some((d) => at(d, u.at!))
+      )
         say(`the doormat isn't at the door, which is at x ${g.door.x.toFixed(1)}`);
 
     // The way in, and to everything.

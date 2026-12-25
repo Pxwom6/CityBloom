@@ -1,5 +1,7 @@
 import type { InPiece } from './furniture';
 import * as civic from '../models/kit/shelves/insideCivic';
+import * as folk from '../models/kit/shelves/insideFolk';
+import * as frames from '../models/kit/shelves/insideFrames';
 import * as goods from '../models/kit/shelves/insideGoods';
 import * as home from '../models/kit/shelves/insideHome';
 import * as shop from '../models/kit/shelves/insideShop';
@@ -23,4 +25,4 @@ export function furnish(shelf: object): void {
   }
 }
 
-for (const shelf of [home, goods, shop, work, civic]) furnish(shelf);
+for (const shelf of [home, goods, shop, work, civic, folk, frames]) furnish(shelf);

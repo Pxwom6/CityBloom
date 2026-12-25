@@ -5,6 +5,7 @@ import { FURNITURE } from './pieces';
 import type { InPiece } from './furniture';
 import {
   RoomMaker,
+  type Cue,
   type Lamp,
   type Mover,
   type Part,
@@ -296,6 +297,7 @@ export interface Built {
   parts: Part[];
   movers: Mover[];
   toys: Toy[];
+  cues: Cue[];
   lamps: Lamp[];
   places: Place[];
   solids: Solid[];
@@ -405,6 +407,7 @@ export function buildRoom(r: RoomRecipe, o: BuildOptions = {}): Built {
     parts: m.parts,
     movers: m.movers,
     toys: m.toys,
+    cues: m.cues,
     lamps: m.lamps,
     places: m.places,
     solids: m.solids,

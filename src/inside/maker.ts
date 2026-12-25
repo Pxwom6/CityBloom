@@ -23,6 +23,8 @@ export type Motion =
   | { k: 'hand'; axis: V3; at: V3; of: 'hour' | 'minute' }
   /** Opened by a tap: turned (`by` radians about `axis`), or shifted along `way`, while its toy is on. */
   | { k: 'open'; axis?: V3; at?: V3; by?: number; way?: V3; time?: number }
+  /** There only in its turn: it grows out of `at` when that comes and shrinks back into it (`flat`: in a blink). */
+  | { k: 'show'; at: V3; flat?: boolean }
   /** A wall, which folds down to its foot; or what hangs on it (`hung`: over which spot), which goes with it. */
   | { k: 'wall'; wall: number; hung?: [number, number] }
   /** Stands as it is: only what glows in it changes. */
@@ -36,7 +38,21 @@ export interface Mover {
   toy: number;
   /** It moves only while its toy is on, or (`false`) whatever it is. */
   waits: boolean;
+  /** Its own turn, if it isn't simply its toy's: a number in the room's `cues`. */
+  cue?: number;
 }
+
+/**
+ * When something of a toy has its turn: `after` so many seconds of the toy's being on, for `lasts` seconds (or to the
+ * end); `off`: the other way about, whenever that isn't so.
+ */
+export interface Cue {
+  toy: number;
+  after?: number;
+  lasts?: number;
+  off?: boolean;
+}
+export type Turn = Omit<Cue, 'toy'>;
 
 export interface Part {
   /** A pot, or a colour, with `+` or `-` for lighter or darker. */
@@ -55,6 +71,9 @@ export interface Part {
   casts: boolean;
   /** Which of the recipe's pieces it is of, −1 for the walls and the floor. */
   of: number;
+  /** The toy it is of, or -1; and whether it is out of a finger's way (`far`). */
+  toy: number;
+  far?: boolean;
 }
 
 export interface Lamp {
@@ -64,6 +83,8 @@ export interface Lamp {
   /** How far its light goes (m). */
   reach: number;
   toy: number;
+  /** As a mover's: lit later than its toy, or while that is off. */
+  cue?: number;
 }
 
 /** What a tap on something does. */
@@ -86,9 +107,13 @@ export interface Toy {
   tread?: boolean;
   /** Semitones its sound is up (or, below 0, down): a row of them plays a tune. */
   note?: number;
+  /** What is heard after that, while it is still on: which sound, after how many seconds, how many semitones up. */
+  then?: [sound: RoomSound, after: number, note?: number][];
+  /** How far the room's other lights go out while it is on: 0 not at all, 1 altogether. */
+  hush?: number;
 }
 
-export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'dance' | 'float';
+export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'dance' | 'float' | 'doze';
 /** Who a place is for. */
 export const PLACE_FOR = [
   'rest',
@@ -142,6 +167,8 @@ export interface PartOptions {
   /** Faces meeting at more than this many degrees keep their edge (50; 0: every face flat). */
   crease?: number;
   casts?: boolean;
+  /** It is of its toy, but no place to put a finger: a cork by the far wall. */
+  far?: boolean;
 }
 
 /** Rotation (three columns) and shift. */
@@ -172,6 +199,7 @@ export class RoomMaker {
   readonly parts: Part[] = [];
   readonly movers: Mover[] = [{ m: { k: 'still' }, on: -1, toy: -1, waits: false }];
   readonly toys: Toy[] = [];
+  readonly cues: Cue[] = [];
   readonly lamps: Lamp[] = [];
   readonly places: Place[] = [];
   readonly solids: Solid[] = [];
@@ -181,6 +209,8 @@ export class RoomMaker {
   private flipped = false;
   private mover = 0;
   private toyNow = -1;
+  private cueNow: number | undefined;
+  private afar = false;
   /** The piece being made: its number, for the names of its toys. */
   piece = -1;
   /** How high the walls are, for what reaches the ceiling. */
@@ -252,7 +282,8 @@ export class RoomMaker {
       }
     const crease = o.crease ?? 52;
     const toy = this.toys[this.toyNow];
-    if (toy)
+    const far = !!o.far || this.afar;
+    if (toy && !far)
       for (let i = 0; i < out.length; i += 3)
         for (let a = 0; a < 3; a++) {
           toy.box.min[a] = Math.min(toy.box.min[a]!, out[i + a]!);
@@ -260,7 +291,8 @@ export class RoomMaker {
         }
     let mover = this.mover;
     // What glows while a toy is on needs a mover of its toy's, to be told by.
-    if (o.glow && this.toyNow >= 0 && this.movers[mover]!.toy !== this.toyNow)
+    const of = this.movers[mover]!;
+    if (o.glow && this.toyNow >= 0 && (of.toy !== this.toyNow || of.cue !== this.cueNow))
       mover = this.addMover({ k: 'still' }, false);
     this.parts.push({
       c,
@@ -272,11 +304,16 @@ export class RoomMaker {
       mover,
       casts: o.casts ?? !(o.glow || o.clear),
       of: this.piece,
+      toy: this.toyNow,
+      ...(far ? { far } : {}),
     });
   }
 
   private addMover(m: Motion, waits: boolean): number {
-    this.movers.push({ m, on: this.mover === 0 ? -1 : this.mover, toy: this.toyNow, waits });
+    this.movers.push({
+      ...{ m, on: this.mover === 0 ? -1 : this.mover, toy: this.toyNow, waits },
+      ...(this.cueNow === undefined ? {} : { cue: this.cueNow }),
+    });
     return this.movers.length - 1;
   }
 
@@ -299,7 +336,7 @@ export class RoomMaker {
 
   /** What is made inside answers a tap. */
   toy(o: Partial<Omit<Toy, 'box' | 'id'>> & { name: string; says?: string[] }, make: () => void): void {
-    const before = this.toyNow;
+    const before = [this.toyNow, this.cueNow] as const;
     this.toys.push({
       id: `${this.piece}.${this.toys.length}`,
       name: o.name,
@@ -312,15 +349,52 @@ export class RoomMaker {
       ...(o.dusk ? { dusk: true } : {}),
       ...(o.tread ? { tread: true } : {}),
       ...(o.note ? { note: o.note } : {}),
+      ...(o.then ? { then: o.then } : {}),
+      ...(o.hush ? { hush: o.hush } : {}),
     });
     this.toyNow = this.toys.length - 1;
+    this.cueNow = undefined;
     make();
-    this.toyNow = before;
+    [this.toyNow, this.cueNow] = before;
   }
 
-  /** A light. Inside a toy, it is on while the toy is. */
+  /**
+   * What is made inside has a turn of its own while its toy is on: it moves, glows and lights up `after` so many
+   * seconds, or for as long as it `lasts`; or (`off`) only while the toy isn't on. (One turn inside another is the
+   * inner one's; outside a toy there is nothing to wait for.)
+   */
+  cue(turn: Turn, make: () => void): void {
+    if (this.toyNow < 0) return make();
+    const before = this.cueNow;
+    this.cueNow = this.cues.length;
+    this.cues.push({ toy: this.toyNow, ...turn });
+    make();
+    this.cueNow = before;
+  }
+  /** What is made inside isn't there until its toy is on (or until its turn): it grows out of `at`. */
+  appear(at: V3, make: () => void, turn: Omit<Turn, 'off'> & { flat?: boolean } = {}): void {
+    const { flat, ...when } = turn;
+    this.cue(when, () => this.move({ k: 'show', at, ...(flat ? { flat } : {}) }, make));
+  }
+  /** What is made inside is there until its toy is on (or until its turn), and is gone while that lasts, into `at`. */
+  vanish(at: V3, make: () => void, turn: Omit<Turn, 'off'> & { flat?: boolean } = {}): void {
+    const { flat, ...when } = turn;
+    this.cue({ ...when, off: true }, () => this.move({ k: 'show', at, ...(flat ? { flat } : {}) }, make));
+  }
+  /** What is made inside is of its toy, but no place for a finger: the cork that lands across the room. */
+  far(make: () => void): void {
+    const before = this.afar;
+    this.afar = true;
+    make();
+    this.afar = before;
+  }
+
+  /** A light. Inside a toy, it is on while the toy is; in a turn of its own (`cue`), when that comes. */
   lamp(at: V3, c: string, power = 1, reach = 5): void {
-    this.lamps.push({ at: this.spot(at), c, power, reach, toy: this.toyNow });
+    this.lamps.push({
+      ...{ at: this.spot(at), c, power, reach, toy: this.toyNow },
+      ...(this.cueNow === undefined ? {} : { cue: this.cueNow }),
+    });
   }
 
   /** Somewhere for a person: `face` in the piece's own degrees (0: the way the piece faces). */

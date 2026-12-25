@@ -3259,6 +3259,8 @@ export class Game {
    * straight after a save (or the city's opening).
    */
   saveOnHide(now = performance.now()): Promise<boolean> {
+    // (A map being edited is no city: its draft, if anything on it has changed.)
+    if (this.editor?.dirty) return this.editor.save(true);
     if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
     if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
     this.hideSaves++;

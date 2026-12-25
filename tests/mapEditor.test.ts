@@ -308,4 +308,44 @@ describe('the map editor’s page', () => {
     await vi.advanceTimersByTimeAsync(8000);
     expect(ed.check!.ok).toBe(false);
   });
+
+  it('keeps a draft while the player goes on painting, not only once they stop', async () => {
+    const { paint, kept } = page();
+    const hill = (n: number) => 200 + n * 130;
+    const flat = 6;
+    for (let n = 0; n < 12; n++) {
+      paint('raise', hill(n), 1500, 60);
+      await vi.advanceTimersByTimeAsync(3000);
+      // Whatever is more than a few seconds old would be there if the tab were closed now.
+      for (let old = 0; old <= n - 2; old++)
+        expect(await kept(hill(old), 1500), `hill ${old}`).toBeGreaterThan(flat);
+    }
+  });
+
+  it('keeps what was painted while a draft was being written for the next one', async () => {
+    const { ed, paint, kept } = page();
+    paint('raise', 500, 1500);
+    const saving = ed.save(true);
+    // The map has gone to be written, and it isn't kept yet.
+    for (let k = 0; k < 50; k++) await Promise.resolve();
+    paint('raise', 900, 1500);
+    await vi.advanceTimersByTimeAsync(10);
+    await saving;
+    expect(await kept(500, 1500)).toBeGreaterThan(6);
+    expect(ed.dirty).toBe(true);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await kept(900, 1500)).toBeGreaterThan(6);
+    expect(ed.dirty).toBe(false);
+  });
+
+  it('is saved as the page is put away', async () => {
+    const { g, paint, kept } = page();
+    paint('raise', 500, 1500);
+    const saving = g.saveOnHide();
+    await vi.advanceTimersByTimeAsync(10);
+    await saving;
+    expect(await kept(500, 1500)).toBeGreaterThan(6);
+    // Nothing more to keep, and it's no city to autosave.
+    expect(await g.saveOnHide()).toBe(false);
+  });
 });

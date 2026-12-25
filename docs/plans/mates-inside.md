@@ -86,6 +86,41 @@ half of what they cost on the pavement. The caps are the street's.
 
 **The first download** is what it was: 1,608 KB before the menu, 2,252 KB with what is kept for offline play.
 
+## In time
+
+`matesinside.mjs … --only beat` has two pages dance for 45 s, each on a line of its own to the relay (so long there and back, in
+order, with jitter) and with its own clock set wrong, and asks each when it plays which beat:
+
+| Lines there and back (ms) | Clocks out by | The same beat, apart: middle, worst | Its notes at the loudspeaker |
+| --- | --- | --- | --- |
+| 10 and 10 | right | 1.5 ms, 7 ms | 1.5 ms |
+| 10 and 90 | 0 and +0.7 s | 2.4 ms, 23 ms | 2.3 ms |
+| 60 and 140 | −0.4 s and +3 s | 11.5 ms, 38 ms | 11.4 ms |
+
+(The worst are of the first seconds, before a page has measured its line.)
+
+## What a full room costs a phone
+
+`npx tsx scripts/dev/roomfriends.ts`: a page at the phone's quality, 844 x 390, in the Mansard store with three townspeople, and
+made-up friends in all sorts of clothes walking round and round in it. A room holds eight players, so seven friends are the most.
+The processor is slowed four times. *Work* is all that the page's own thread does, a frame.
+
+| Friends | Work, before | Work, now | Triangles, both passes | Scripts' memory | The card's memory |
+| --- | --- | --- | --- | --- | --- |
+| none | 1.7 ms | 1.5 ms | 94,000 | 27.1 MB | 37.7 MB |
+| 2 | – | – | 118,000 | +1 MB | +0.5 MB |
+| 4 | – | – | 142,000 | +2 MB | +1.1 MB |
+| 7, walking | 3.0 ms | 2.3 ms | 174,000 | +2.5 MB | +1.9 MB |
+| 7, dancing | 2.3 ms | 2.4 ms | 175,000 | +2.6 MB | +2 MB |
+
+(With two and four the work is about what it is with seven. Before and now: the middle of three runs of each, turn about, on a Mac with other work on, which moves a run by a third. On a
+quieter one it was 1.4 ms alone and 1.9 with seven.) Sixty frames a second throughout. It was the names over their heads that
+cost, not the friends: each time one moves the browser goes over its page again, for two friends as for seven. So a name's place
+and its looks are two elements now, a style is set only when it changes, and names move at half the frames; and everybody's
+joints are worked out without leaving anything for the page to clear up (`src/inside/stance.ts`). The names' own share went from
+0.65 ms a frame to 0.26. **A full room still costs about half as much again as an empty one**, under a millisecond of the
+sixteen a frame has.
+
 ## Weak spots, and what could come next
 
 - **Nobody has tried it on two real iPhones.** Playwright's phones (Chromium and WebKit) did all of it by touch.
@@ -103,6 +138,7 @@ half of what they cost on the pavement. The caps are the street's.
 | `src/inside/company.ts` | the friends in a room: in, about, out, faded, and whose toys go |
 | `src/inside/roomTeller.ts`, `toybox.ts` | what is said of a room and when; the toys' counts |
 | `src/inside/disco.ts` | the dance floor and the mirror ball |
+| `src/net/roomClock.ts` | what time it is in the room, for the beat |
 | `src/street/mates/mates.ts` | where friends are, calls, going in after one, a page put away |
 | `src/ui/inside/stage.ts` | the room's frame: friends, seats, waves, dancing |
 | `src/ui/street/MatesInRoom.tsx` | the button and panel in a room |

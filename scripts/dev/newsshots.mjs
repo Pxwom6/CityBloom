@@ -10,27 +10,8 @@ const flag = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
-const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'public/news';
-const only = flag('only', 'walk,inside,jobs,look,zoo').split(',');
-const PORT = Number(flag('port', '4512'));
-mkdirSync(out, { recursive: true });
-const args = ['vite', 'preview', '--outDir', flag('dist', 'dist-test'), '--host', '127.0.0.1'];
-const server = spawn('npx', [...args, '--port', `${PORT}`, '--strictPort'], {
-  stdio: 'ignore',
-  detached: true,
-});
-process.on('exit', () => {
-  try {
-    process.kill(-server.pid);
-  } catch {
-    /* gone */
-  }
-});
-for (let k = 0; k < 60; k++) {
-  if (await fetch(`http://127.0.0.1:${PORT}/`).catch(() => null)) break;
-  await new Promise((r) => setTimeout(r, 300));
-}
-const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+/** The browser, the page's address, and where the pictures go. */
+let [browser, base, out] = [null, '', 'public/news'];
 
 /** A city on show at `hour`, with nothing of the interface over it. */
 async function city(file, hour) {
@@ -45,7 +26,7 @@ async function city(file, hour) {
       }),
     ),
   );
-  await page.goto(`http://127.0.0.1:${PORT}/`);
+  await page.goto(base);
   await clickMain(page, 'main-load', { timeout: 120_000 });
   await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(file)]);
   await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
@@ -61,8 +42,12 @@ async function city(file, hour) {
   }, hour);
   return page;
 }
+/** Nothing of the interface over it, nor any street's name. */
 const bare = (page) =>
-  page.addStyleTag({ content: '#ui > *, .street, .ins-over, .ins > *:not(canvas) { visibility: hidden }' });
+  page.addStyleTag({
+    content:
+      '#ui *, #ui ~ *, .street-names, .road-names { visibility: hidden } #ui .ins, #ui .ins-canvas, #ui .ins-canvas canvas { visibility: visible }',
+  });
 const down = async (page, at, heading) => {
   await page.evaluate(async (s) => {
     const g = window.__game;
@@ -75,10 +60,10 @@ const down = async (page, at, heading) => {
   if (at && heading !== undefined)
     await page.evaluate(([a, h]) => window.__game.street.put(a.x, a.z, h), [at, heading]);
 };
-const keep = async (page, name) => {
+const keep = async (page, name, quality = 46) => {
   await page.waitForTimeout(700);
   const path = `${out}/${name}.jpg`;
-  await page.screenshot({ path, type: 'jpeg', quality: 58, scale: 'device' });
+  await page.screenshot({ path, type: 'jpeg', quality, scale: 'device' });
   console.log(name, `${Math.round(statSync(path).size / 1000)} kB`);
 };
 
@@ -104,7 +89,14 @@ const SCENES = {
     console.log('in a', id);
     await page.waitForFunction(() => window.__game.getInside()?.phase === 'open', null, { timeout: 60_000 });
     await bare(page);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1000);
+    // Nearer: the room fills the picture.
+    await page.mouse.move(240, 190);
+    for (let k = 0; k < 5; k++) {
+      await page.mouse.wheel(0, -160);
+      await page.waitForTimeout(120);
+    }
+    await page.waitForTimeout(700);
     await keep(page, 'inside');
     await page.close();
   },
@@ -115,7 +107,7 @@ const SCENES = {
     await page.waitForTimeout(2500);
     await bare(page);
     await page.evaluate(() => window.__game.street.pilot(true));
-    await page.waitForTimeout(3500);
+    await page.waitForTimeout(1800);
     await keep(page, 'jobs');
     await page.close();
   },
@@ -125,41 +117,77 @@ const SCENES = {
     await page.evaluate(() => {
       const s = window.__game.street;
       const list = [...s.look().list];
-      list[12] = 5;
+      // (`SLOTS` in src/look/look.ts, `SUITS` in wardrobe.ts: the dinosaur, with no hat and no bag.)
+      [list[4], list[13], list[15]] = [0, 0, 2];
       s.look(list);
+      const me = s.now();
+      s.put(me.x - 6, me.z, me.heading);
     });
     await bare(page);
-    // Round to their face.
-    await page.mouse.move(120, 160);
-    await page.mouse.down();
-    await page.mouse.move(420, 150, { steps: 8 });
-    await page.mouse.up();
-    await page.keyboard.down('KeyH');
-    await page.waitForTimeout(400);
+    // Round to their face, and a wave.
+    await page.keyboard.down('KeyE');
+    await page.waitForTimeout(1450);
+    await page.keyboard.up('KeyE');
+    await page.keyboard.press('KeyV');
+    await page.waitForTimeout(500);
     await keep(page, 'look');
     await page.close();
   },
   async zoo() {
     const page = await city(flag('zoo', 'zoo.citybloom'), 11);
     const at = await page.evaluate(async () => {
-      const gate = (await window.__game.getCivics()).find((c) => c.def === 'zoogate');
-      return { x: gate.x, z: gate.z };
+      const all = (await window.__game.getCivics()).filter((c) => c.def.startsWith('zoo'));
+      const gate = all.find((c) => c.def === 'zoogate');
+      const mid = (k) => all.reduce((sum, c) => sum + c[k], 0) / all.length;
+      return { x: (gate.x + mid('x')) / 2, z: (gate.z + mid('z')) / 2 };
     });
     await page.evaluate(
-      ({ x, z }) => window.__game.setCamera({ x, z, distance: 150, yaw: 0.6, tilt: 0.1 }),
+      ({ x, z }) => window.__game.setCamera({ x, z, distance: 100, yaw: 3.9, tilt: 0.25 }),
       at,
     );
+    await page.evaluate(() => window.__game.showGroup('icons', false));
     await bare(page);
     await page.waitForTimeout(1500);
-    await keep(page, 'zoo');
+    await keep(page, 'zoo', 32);
     await page.close();
   },
 };
-let bad = 0;
-for (const name of only)
-  await SCENES[name]().catch((e) => {
-    bad++;
-    console.log(name, 'did not come out:', String(e).split('\n')[0]);
+/** Take these pictures with a browser of the caller's, from a test build served at `at`. */
+export async function shoot(b, at, names, folder) {
+  [browser, base, out] = [b, at, folder];
+  mkdirSync(out, { recursive: true });
+  let bad = 0;
+  for (const name of names)
+    await SCENES[name]().catch((e) => {
+      bad++;
+      console.log(name, 'did not come out:', String(e).split('\n')[0]);
+    });
+  return bad;
+}
+
+if (process.argv[1]?.endsWith('newsshots.mjs')) {
+  const folder = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : out;
+  const only = flag('only', 'walk,inside,jobs,look,zoo').split(',');
+  const PORT = Number(flag('port', '4512'));
+  const args = ['vite', 'preview', '--outDir', flag('dist', 'dist-test'), '--host', '127.0.0.1'];
+  const server = spawn('npx', [...args, '--port', `${PORT}`, '--strictPort'], {
+    stdio: 'ignore',
+    detached: true,
   });
-await browser.close();
-process.exit(bad ? 1 : 0);
+  process.on('exit', () => {
+    try {
+      process.kill(-server.pid);
+    } catch {
+      /* gone */
+    }
+  });
+  for (let k = 0; k < 60; k++) {
+    if (await fetch(`http://127.0.0.1:${PORT}/`).catch(() => null)) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const own = await chromium.launch({ args: ['--use-angle=metal'] });
+
+  const bad = await shoot(own, `http://127.0.0.1:${PORT}/`, only, folder);
+  await own.close();
+  process.exit(bad ? 1 : 0);
+}

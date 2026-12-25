@@ -21,7 +21,7 @@ import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
-import { useGameUpdates } from './hooks';
+import { useGameUpdates, useOwnPress } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
 import { modelOfWork } from '../client/ownWork';
 import type { Work } from '../client/works';
@@ -79,6 +79,7 @@ export function MyBuildingsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const ownPress = useOwnPress(deleting);
   const fileInput = useRef<HTMLInputElement>(null);
   // A picture's address is let go when it's replaced or the card closes.
   useEffect(() => {
@@ -300,7 +301,7 @@ export function MyBuildingsPanel() {
           {list.length > 0 && <h3 class="buildings-from">From 3D files</h3>}
           {shown && !importing && <PreviewBox model={shown} look={look} setLook={setLook} />}
           {list.length > 0 && (
-            <ul class="buildings-list" data-testid="buildings-list">
+            <ul class="buildings-list" data-testid="buildings-list" onClickCapture={ownPress}>
               {list.map((m) => (
                 <li key={m.hash} class={`buildings-row ${shown?.hash === m.hash ? 'active' : ''}`}>
                   <button
@@ -398,8 +399,6 @@ export function MyBuildingsPanel() {
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
                         onClick={() => {
-                          // (The second press of a double click on Delete, which stood here, is no yes.)
-                          if (game.presses.again()) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}

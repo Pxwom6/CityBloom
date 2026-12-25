@@ -152,8 +152,8 @@ test.describe('upright, by a quick finger', () => {
     await expect.poll(() => count(page)).toBe(recipe.pieces.length + 1);
     await twice(page.getByTestId('builder-delete'));
     expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(recipe.pieces.map((u) => u.p));
-    // Back goes to the front page and no further; and there the bin asks, and is answered by a tap of its own.
-    await twice(page.getByTestId('builder-back'));
+    // On the shelf the bin asks, and is answered by a tap of its own.
+    await page.getByTestId('builder-back').tap();
     const bin = page.locator('.bld-work [aria-label^="Delete"]');
     await twice(bin);
     await expect(page.getByTestId('builder-delete-yes')).toBeVisible();

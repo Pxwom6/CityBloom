@@ -3,6 +3,7 @@ import { blankPlot, STARTS } from '../../builder/starts';
 import { surprise } from '../../builder/surprise';
 import type { Work } from '../../client/works';
 import type { CustomTarget } from '../../models/customCheck';
+import { useOwnPress } from '../hooks';
 import { IconBack, IconDice, IconTrash } from '../icons';
 import { Coach } from './Coach';
 import { PasteCode } from './Code';
@@ -29,14 +30,13 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
       on = false;
     };
   }, []);
+  const ownPress = useOwnPress(deleting);
   const works = game.works.list();
   const copy = async (w: Work) => {
     await game.works.keep({ ...w, id: game.works.newId(), name: w.name, at: Date.now() });
     again((n) => n + 1);
   };
   const remove = async (w: Work) => {
-    // (The second press of a double click on the bin, where this button stands now, is no yes.)
-    if (game.presses.again()) return;
     setDeleting(null);
     await game.works.remove(w.id);
     const made = w.made ?? w.hash;
@@ -53,7 +53,7 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
         <h2>Build your own</h2>
       </header>
       {studio.lesson && <Coach />}
-      <div class="bld-front-body">
+      <div class="bld-front-body" onClickCapture={ownPress}>
         {works.length > 0 && (
           <section>
             <h3>Yours</h3>

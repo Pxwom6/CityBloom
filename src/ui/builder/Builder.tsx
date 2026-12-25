@@ -6,7 +6,7 @@ import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../builde
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
-import { useGame } from '../hooks';
+import { useGame, useOwnPress } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
 import { Coach } from './Coach';
 import { Looking } from './Code';
@@ -32,23 +32,6 @@ import { Studio, type PanelId } from './studio';
 import { Tray } from './Tray';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
-
-/**
- * What a first click brings out isn't for the second of a double click: a card of the front page opened its building
- * and put on it the piece that came up under the finger, and Delete, on an upright phone, had Surprise come up there.
- * For the clicks on what shows `now`.
- */
-function useOwnPress(now: unknown): (e: Event) => void {
-  const game = useGame();
-  const seen = useRef({ now, fresh: false });
-  if (seen.current.now !== now) seen.current = { now, fresh: false };
-  return (e) => {
-    if (!game.presses.again()) seen.current.fresh = true;
-    if (seen.current.fresh) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-}
 
 /** The builder, over the whole screen: its front page, or a building on its plot with the tray of pieces. */
 export function BuilderScreen() {
@@ -97,14 +80,8 @@ export function BuilderScreen() {
     };
   }, [studio]);
   const leave = () => game.closeScreen();
-  const ownPress = useOwnPress(!!studio.session);
   return (
-    <div
-      class="bld"
-      data-testid="builder"
-      data-night={!!studio.session && studio.night}
-      onClickCapture={ownPress}
-    >
+    <div class="bld" data-testid="builder" data-night={!!studio.session && studio.night}>
       {studio.session ? <Desk studio={studio} leave={leave} /> : <Front studio={studio} leave={leave} />}
     </div>
   );
@@ -215,6 +192,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [studio]);
 
+  const ownPress = useOwnPress(s);
   const { panel } = studio;
   const pull = (up: boolean) => {
     studio.roomy = up;
@@ -222,7 +200,14 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     studio.notify();
   };
   return (
-    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0} data-looking={studio.looking}>
+    <div
+      class="bld-desk"
+      ref={root}
+      data-shape="tall"
+      data-hand={s.i >= 0}
+      data-looking={studio.looking}
+      onClickCapture={ownPress}
+    >
       <canvas
         ref={canvas}
         class="bld-canvas"

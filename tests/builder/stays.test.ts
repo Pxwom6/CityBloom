@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TILES } from '../../src/builder/catalogue';
+import { onNewPlot } from '../../src/builder/change';
 import { isBody } from '../../src/builder/place';
 import type { Eye } from '../../src/builder/place';
 import { BuilderSession } from '../../src/builder/session';
@@ -127,6 +128,31 @@ describe('a piece moved a step', () => {
     // (Seen from the road, right is −x.)
     expect(heights(1)).toEqual([3, 6, 0]);
     expect(heights(-1)).toEqual([0, 6, 3, 0]);
+  });
+});
+
+describe('a building brought to a smaller plot', () => {
+  /** What is in the air, or on no wall. */
+  const loose = (r: Recipe) =>
+    r.pieces.flatMap((u, k) => {
+      if (!k || hostOf(r.pieces, k) >= 0) return [];
+      return pieceOf(u).sits === 'wall' || boxOf(u).y0 > 0.3 ? [`${k} ${u.p} at ${u.at.join()}`] : [];
+    });
+  it('comes storey by storey, each with its own windows and what stands on it', async () => {
+    const s = new BuilderSession(blankPlot(24, 24));
+    for (const t of ['block', 'block', 'block']) s.tap(t, FRONT);
+    for (const k of [1, 2, 3]) {
+      s.select(k);
+      s.tap('window', FRONT);
+      s.fill();
+    }
+    s.tap('pitched', FRONT);
+    expect(loose(s.kept)).toEqual([]);
+    expect(loose(onNewPlot(s.kept, 8, 8))).toEqual([]);
+    // The castle's keep and towers, and the city's department store.
+    expect(loose(onNewPlot(STARTS.find((x) => x.id === 'castle')!.recipe, 8, 8))).toEqual([]);
+    const { default: store } = await import('../../src/models/recipes/C103');
+    expect(loose(onNewPlot(store, 16, 16))).toEqual([]);
   });
 });
 

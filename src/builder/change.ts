@@ -407,18 +407,22 @@ export function moveIn(
   uses: readonly Use[],
   i: number,
   next: Use,
-  /** Another plot: what is over its edge comes in with the rest. */
+  /** Another plot: what is over its edge comes in with the rest, and gets no smaller till its own turn comes. */
   fresh = false,
 ): Use[] {
   const to = change(uses, i, next);
   const all = withDependants(uses, [i]);
-  const tidy = (list: Use[]) => list.map((u, k) => (all.has(k) && !onPlot(u, r) ? keepIn(r, u) : u));
+  const tidy = (list: Use[]) =>
+    fresh ? list : list.map((u, k) => (all.has(k) && !onPlot(u, r) ? keepIn(r, u) : u));
   // (What hangs on a wall stays on it.)
   if (pieceOf(next).sits === 'wall') return tidy(to);
-  const [dx, dz] = inTogether(
+  const by = inTogether(
     r,
     to.filter((_, k) => all.has(k) && (k === i || fresh || onPlot(uses[k]!, r))),
   );
+  // (But not past the other edge for the sake of what is on it.)
+  const back = backInside(boxOf(moved(next, by[0], 0, by[1])), r, pastOf(next)) ?? [0, 0];
+  const [dx, dz] = [by[0] + back[0], by[1] + back[1]];
   return tidy(dx || dz ? change(uses, i, moved(next, dx, 0, dz)) : to);
 }
 

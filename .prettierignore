@@ -15,4 +15,3 @@ bench-results
 .cache
 tests/fixtures/builder
 docs/plans/swarm-finds
-docs/plans/swarm-wip

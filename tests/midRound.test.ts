@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { BuildingDetails } from '../src/sim/protocol';
+import type { BuildingDetails, DistrictReport } from '../src/sim/protocol';
 import type { Sim } from '../src/sim/sim';
 import type { Advice } from '../src/sim/systems/advisors';
-import type { DistrictReport } from '../src/sim/systems/economy';
 import type { HomeFacts } from '../src/sim/systems/homeFacts';
 import type { Thought } from '../src/sim/systems/thoughts';
 import { HOURLY_AT, MATCH_SLICES, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';

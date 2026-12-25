@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial } from 'three';
 import {
   FINE_M,
   FINE_SIZE,
@@ -11,6 +11,7 @@ import {
   landAt,
   landOf,
   passageOf,
+  siteOf,
   spin,
   standing,
   toWorld,
@@ -52,11 +53,16 @@ const POLES = { high: 6.6, tie: 5.4, sag: 1.5, flags: 9, size: 1.15 } as const;
 const MOST = 140;
 
 /** Lambert with the season on what is green, snow on what faces up, and the grey of a dull day: as the ground has. */
-export function outdoors(weather: WeatherUniforms, cloth = false): MeshLambertMaterial {
+export function outdoors(
+  weather: WeatherUniforms,
+  /** 0 by day … 1 at night: whatever isn't green then has the park's lamps on it. */
+  lamps: { value: number },
+  cloth = false,
+): MeshLambertMaterial {
   const mat = new MeshLambertMaterial({ vertexColors: true, ...(cloth ? { side: DoubleSide } : {}) });
   mat.onBeforeCompile = (sh) => {
     const { uSnow, uGrade, uSeason } = weather;
-    Object.assign(sh.uniforms, { uSnow, uGrade, uSeason });
+    Object.assign(sh.uniforms, { uSnow, uGrade, uSeason, uLamps: lamps });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vLevel;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLevel = normal.y;');
@@ -68,6 +74,7 @@ export function outdoors(weather: WeatherUniforms, cloth = false): MeshLambertMa
         uniform float uSnow;
         uniform vec2 uGrade;
         uniform vec4 uSeason;
+        uniform float uLamps;
         ${SEASON_GLSL}
         ${GRADE_GLSL}`,
       )
@@ -78,6 +85,11 @@ export function outdoors(weather: WeatherUniforms, cloth = false): MeshLambertMa
         diffuseColor.rgb = mix(diffuseColor.rgb, seasonGrass(diffuseColor.rgb), green * 0.7);
         diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOUR}, smoothstep(0.1, 0.8, uSnow) * smoothstep(0.55, 0.85, vLevel) * 0.92);
         diffuseColor.rgb = weatherGrade(diffuseColor.rgb);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.8, 0.52) * mix(${cloth ? '0.34, 0.34' : '0.3, 0.05'}, green) * uLamps;`,
       );
   };
   mat.customProgramCacheKey = () => `park-outdoors${cloth ? '-cloth' : ''}`;
@@ -150,6 +162,8 @@ export interface Trim {
   solid: GeoBuffer;
   /** Flags, seen from both sides. */
   cloth: GeoBuffer;
+  /** The lamps on their strings. */
+  lamps: GeoBuffer;
 }
 
 /** Hedges along the fence, flags over it, and flowers and little trees by the paths: wherever there is nothing else. */
@@ -224,6 +238,7 @@ export function dress(
         b1.z,
         FLAGS[(i + n) % FLAGS.length]!,
       );
+      if (i) gem(out.lamps, a, 0.2, FLAGS[(i * 2) % FLAGS.length]!);
       out.cloth.quad(
         [a.x, a.y, a.z],
         [b.x, b.y, b.z],
@@ -256,6 +271,84 @@ interface P3 {
   x: number;
   y: number;
   z: number;
+}
+
+/** A lamp: eight faces are round enough at its size. */
+export function gem(out: GeoBuffer, p: P3, r: number, c: Color): void {
+  const ring = [
+    [r, 0],
+    [0, r],
+    [-r, 0],
+    [0, -r],
+  ] as const;
+  for (let i = 0; i < 4; i++) {
+    const [a, b] = [ring[i]!, ring[(i + 1) % 4]!];
+    out.tri(p.x + b[0], p.y, p.z + b[1], p.x + a[0], p.y, p.z + a[1], p.x, p.y + r, p.z, c);
+    out.tri(p.x + a[0], p.y, p.z + a[1], p.x + b[0], p.y, p.z + b[1], p.x, p.y - r, p.z, c);
+  }
+}
+
+/** Light on the ground after dark: butter-coloured by the gate and the stalls, and a colour of its own round every ride. */
+const POOLS = {
+  warm: '#ffc873',
+  rides: ['#ff8a6b', '#7fc4ff', '#ff9cd2', '#8fe0b0', '#c9a2ff'],
+  sides: 14,
+  most: 90,
+};
+
+/** Pools of light, bright in the middle and gone at the rim, laid on the ground. */
+export function pools(
+  park: ParkLayout,
+  f: ParkFrame,
+  height: (x: number, z: number) => number,
+): BufferGeometry | null {
+  const spots: { u: number; v: number; r: number; c: Color; k: number }[] = [];
+  const warm = new Color(POOLS.warm);
+  for (const t of park.things.values()) {
+    if (t.kind === 'coaster') {
+      const { track } = coasterOf(t.ring!);
+      const step = Math.ceil(track.n / Math.max(4, track.length / 24));
+      for (let i = 0; i < track.n; i += step) {
+        const p = spin(t, track.at[i * 3]!, track.at[i * 3 + 2]!);
+        spots.push({ u: p.x, v: p.z, r: 11, c: new Color(POOLS.rides[t.id % 5]!), k: 0.5 });
+      }
+      continue;
+    }
+    const [w, d] = siteOf(t);
+    const ride = t.kind !== 'gate' && w >= 12 && d >= 12;
+    const c = ride ? new Color(POOLS.rides[t.id % 5]!) : warm;
+    spots.push({ u: t.u, v: t.v, r: ride ? Math.max(w, d) * 0.95 : 9, c, k: ride ? 0.85 : 0.7 });
+  }
+  for (let k = 0; k < FINE_SIZE; k++) {
+    const [a, b] = fineAt(k);
+    if (park.paths[k] && a % 3 === 0 && b % 3 === 0) spots.push({ u: (a + 0.5) * FINE_M, v: (b + 0.5) * FINE_M, r: 8, c: warm, k: 0.4 }); // prettier-ignore
+  }
+  if (!spots.length) return null;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const point = (s: (typeof spots)[number], i: number, k: number, bright: number) => {
+    const a = (i / POOLS.sides) * Math.PI * 2;
+    const p = toWorld(f, s.u + Math.cos(a) * s.r * k, s.v + Math.sin(a) * s.r * k);
+    pos.push(p.x, Math.max(0, height(p.x, p.z)) + 0.42, p.z);
+    col.push(s.c.r * bright, s.c.g * bright, s.c.b * bright);
+  };
+  for (const s of spots.slice(0, POOLS.most))
+    for (let i = 0; i < POOLS.sides; i++) {
+      // (Its middle, a ring half way out, and nothing at the rim.)
+      point(s, 0, 0, s.k);
+      point(s, i + 1, 0.5, s.k * 0.45);
+      point(s, i, 0.5, s.k * 0.45);
+      point(s, i, 0.5, s.k * 0.45);
+      point(s, i + 1, 0.5, s.k * 0.45);
+      point(s, i, 1, 0);
+      point(s, i, 1, 0);
+      point(s, i + 1, 0.5, s.k * 0.45);
+      point(s, i + 1, 1, 0);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return g;
 }
 
 /** A clipped hedge from p to q, its shoulders cut off so it looks soft. */

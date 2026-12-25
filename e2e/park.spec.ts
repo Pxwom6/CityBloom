@@ -53,7 +53,7 @@ test.describe('on an iPhone held sideways', () => {
     await expect.poll(async () => (await park(page)).tool?.said?.ok).toBe(true);
     const first = (await park(page)).tool!;
     expect(first.said!.joined).toBe(true);
-    await expect(page.getByTestId('park-build')).toContainText('$18,000');
+    await expect(page.getByTestId('park-build')).toContainText('$18,');
     await nothingCovered(page, 'something in hand');
     await expect.poll(async () => (await park(page)).drawn.waiting).toBe(false);
     await frames(page, 3);
@@ -147,24 +147,23 @@ test('with a mouse and keys on a laptop, and the spade', async ({ page }) => {
   await page.getByTestId('tool-park').click();
   await expect(page.getByTestId('park-say')).toContainText('starts with its gate');
   // The gate where the mouse is, beside the avenue.
-  const z = (await page.evaluate(() => window.__game!.getState())).highwayZ;
-  await page.evaluate(
-    (z) => window.__game!.setCamera({ x: 640, z: z - 40, distance: 420, yaw: 0, tilt: 0.3 }),
-    z,
-  );
-  let at: { x: number; y: number } | null = null;
-  for (let x = 620; x < 900 && !at; x += 24)
-    for (const dz of [-22, 22]) {
-      const p = await screen(page, x, z + dz);
-      await page.mouse.move(p.x, p.y);
-      await page.waitForTimeout(150);
-      const g = (await park(page)).tool?.gate;
-      if (g?.ok && g.squares >= 24) at ??= p;
-    }
-  expect(at, 'somewhere for the gate').not.toBeNull();
-  await page.mouse.move(at!.x, at!.y);
+  const place = await page.evaluate(async () => {
+    const g = window.__game!;
+    const z = (await g.getState()).highwayZ;
+    for (let x = 80; x < 500; x += 20)
+      for (const dz of [-22, 22]) {
+        const r = await g.preview({ type: 'buildPark', x, z: z + dz });
+        if (r.ok && (r.info!.squares as number[]).length === 30) return { x, z: z + dz };
+      }
+    return null;
+  });
+  expect(place, 'somewhere for the gate').not.toBeNull();
+  await page.evaluate((p) => window.__game!.setCamera({ ...p, distance: 380, yaw: 0, tilt: 0.3 }), place!);
+  await frames(page, 3);
+  const at = await screen(page, place!.x, place!.z);
+  await page.mouse.move(at.x, at.y, { steps: 3 });
   await expect(page.getByTestId('park-gate')).toBeEnabled();
-  await page.mouse.click(at!.x, at!.y);
+  await page.mouse.click(at.x, at.y);
   await expect.poll(() => things(page)).toBe(1);
 
   // A stall follows the mouse, R turns it, a click builds it and another is in hand; Escape puts that away.

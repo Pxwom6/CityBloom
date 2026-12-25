@@ -9,6 +9,7 @@ import {
   READY_COASTERS,
   type CoasterLookId,
 } from '../data/park';
+import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
 import { comers, funOf, gladToPay } from '../sim/park/crowd';
 import { coasterOf, gateOf, infoOf, nameOf, rectOf, frameOf, type ParkThing } from '../sim/park/plan';
@@ -193,6 +194,9 @@ function GateRow({ hands }: { hands: ParkHands }) {
   );
 }
 
+/** How what is in hand is moved: by a finger, or by the mouse it follows. */
+const WHERE = () => (touchScreen() ? 'Drag it where you like.' : 'Click where you like it.');
+
 /** With something in hand: put it back, turn it, build it. */
 function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
   const order = useOneOrder();
@@ -217,13 +221,13 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
       <p class="park-say" data-testid="park-say">
         <b>{name}</b>{' '}
         {!said || same
-          ? 'Drag it where you like.'
+          ? WHERE()
           : said.ok
             ? !said.joined
               ? 'No path can get here, so guests won’t either.'
               : said.cut.length
                 ? `It would cut off ${theOne(game.world.park!.things.get(said.cut[0]!)!)}.`
-                : 'Drag it where you like.'
+                : WHERE()
             : `${said.why}.`}
       </p>
       <button class="btn park-turn" data-testid="park-turn" aria-label="Turn it" onClick={() => hands.turn()}>

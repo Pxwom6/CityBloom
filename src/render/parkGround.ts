@@ -1,4 +1,12 @@
-import { Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial } from 'three';
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  Color,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  type MeshLambertMaterial,
+} from 'three';
 import type { ClientWorld } from '../client/world';
 import {
   FINE_M,
@@ -14,7 +22,7 @@ import {
 } from '../sim/park/plan';
 import { Drape, PAINT, type Pt } from './drape';
 import { GeoBuffer, mergeChunks } from './geoBuffer';
-import { dress, layBed, mowLawn, outdoors } from './parkTrim';
+import { dress, gem, layBed, mowLawn, outdoors, pools } from './parkTrim';
 import type { WeatherUniforms } from './weather';
 
 /** Two tiles, turn about, and the light edge round them. */
@@ -34,8 +42,11 @@ const LAMPS = ['#ff5a6e', '#ffd23f', '#3fc6a8', '#5aa9ff', '#c58bff'].map((h) =>
 const STEP = 4;
 const HIGH = 1.25;
 
-type Part = 'lawn' | 'beds' | 'paths' | 'fence' | 'lamps' | 'trim' | 'cloth';
-const PARTS: readonly Part[] = ['lawn', 'beds', 'paths', 'fence', 'lamps', 'trim', 'cloth'];
+type Part = 'lawn' | 'beds' | 'paths' | 'fence' | 'lamps' | 'strings' | 'trim' | 'cloth';
+const PARTS: readonly Part[] = ['lawn', 'beds', 'paths', 'fence', 'lamps', 'strings', 'trim', 'cloth'];
+/** What shines: seen from as far as the fence is, and in no shadow. */
+const LIT: ReadonlySet<Part> = new Set(['lamps', 'strings']);
+const FINE: ReadonlySet<Part> = new Set(['fence', 'lamps', 'strings', 'cloth']);
 /** Farther off than this the fence, its lamps and the flags are finer than a pixel (m). */
 const SEEN = 1100;
 
@@ -46,6 +57,18 @@ export class ParkGround {
   private readonly cloth: MeshLambertMaterial;
   private lampMat = new MeshBasicMaterial({ vertexColors: true });
   private readonly meshes = new Map<Part, Mesh>();
+  private readonly dark = { value: 0 };
+  /** Light on the ground round the rides and along the paths, after dark. */
+  private readonly glow = new Mesh(
+    new BufferGeometry(),
+    new MeshBasicMaterial({
+      vertexColors: true,
+      blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  private near = true;
   /** Triangles, for the tests' numbers. */
   triangles = 0;
 
@@ -54,8 +77,11 @@ export class ParkGround {
     weather: WeatherUniforms,
   ) {
     this.group.name = 'park-ground';
-    this.mat = outdoors(weather);
-    this.cloth = outdoors(weather, true);
+    this.mat = outdoors(weather, this.dark);
+    this.cloth = outdoors(weather, this.dark, true);
+    this.glow.name = 'park-glow';
+    this.glow.renderOrder = 2;
+    this.group.add(this.glow);
   }
 
   private put(which: Part, buf: GeoBuffer): void {
@@ -67,9 +93,9 @@ export class ParkGround {
       this.meshes.delete(which);
     }
     if (!buf.n) return;
-    const mat = which === 'lamps' ? this.lampMat : which === 'cloth' ? this.cloth : this.mat;
+    const mat = LIT.has(which) ? this.lampMat : which === 'cloth' ? this.cloth : this.mat;
     const mesh = new Mesh(mergeChunks([buf.trimmed()]), mat);
-    mesh.receiveShadow = which !== 'lamps';
+    mesh.receiveShadow = !LIT.has(which);
     mesh.castShadow = which === 'fence' || which === 'trim' || which === 'cloth';
     mesh.name = `park-${which}`;
     this.triangles += buf.n / 3;
@@ -79,22 +105,23 @@ export class ParkGround {
 
   /** What is worth drawing from so far away; and a data map colours the ground itself. */
   show(away: number, mapOn: boolean): void {
+    this.near = away < SEEN && !mapOn;
     for (const [which, mesh] of this.meshes)
-      mesh.visible =
-        which === 'lawn'
-          ? !mapOn
-          : which === 'fence' || which === 'lamps' || which === 'cloth'
-            ? away < SEEN
-            : true;
+      mesh.visible = which === 'lawn' ? !mapOn : FINE.has(which) ? away < SEEN : true;
   }
 
   /** By day the lamps are painted balls, after dark they shine. */
   light(night: number): void {
-    this.lampMat.color.setScalar(0.8 + night * 1.2);
+    this.lampMat.color.setScalar(0.8 + night * 1.6);
+    this.dark.value = night;
+    this.glow.material.color.setScalar(night * 0.75);
+    this.glow.visible = night > 0.03 && this.near;
   }
 
   clear(): void {
     for (const w of PARTS) this.put(w, new GeoBuffer(1));
+    this.glow.geometry.dispose();
+    this.glow.geometry = new BufferGeometry();
   }
 
   /** The lawn, over the whole field. */
@@ -110,10 +137,14 @@ export class ParkGround {
     const lay = new Drape(beds, this.world.ground);
     for (const t of park.things.values()) if (t.kind === 'coaster') layBed(lay, f, t);
     this.put('beds', beds);
-    const [solid, cloth] = [new GeoBuffer(8192), new GeoBuffer(2048)];
-    dress({ solid, cloth }, park, f, (x, z) => this.world.ground.h(x, z));
+    const [solid, cloth, lamps] = [new GeoBuffer(8192), new GeoBuffer(2048), new GeoBuffer(2048)];
+    const height = (x: number, z: number) => this.world.ground.h(x, z);
+    dress({ solid, cloth, lamps }, park, f, height);
     this.put('trim', solid);
     this.put('cloth', cloth);
+    this.put('strings', lamps);
+    this.glow.geometry.dispose();
+    this.glow.geometry = pools(park, f, height) ?? new BufferGeometry();
   }
 
   drawPaths(park: ParkLayout, f: ParkFrame): void {
@@ -190,7 +221,7 @@ export class ParkGround {
         if (!seen.has(key)) {
           seen.add(key);
           box(buf, p.x, p.y - 0.3, p.z, 0.13, HIGH + 0.3, f.angle, POST);
-          ball(lamps, p.x, p.y + HIGH + 0.16, p.z, 0.21, LAMPS[n++ % LAMPS.length]!);
+          gem(lamps, { x: p.x, y: p.y + HIGH + 0.16, z: p.z }, 0.21, LAMPS[n++ % LAMPS.length]!);
         }
         if (was) for (const h of [0.45, 0.95]) rail(buf, was, p, h);
         was = p;
@@ -235,21 +266,6 @@ function rail(
   out.quad(at(q, 1, 0), at(p, 1, 0), at(p, 1, 0.2), at(q, 1, 0.2), RAIL, false);
   out.quad(at(p, -1, 0), at(q, -1, 0), at(q, -1, 0.2), at(p, -1, 0.2), RAIL, false);
   out.quad(at(p, 1, 0.2), at(q, 1, 0.2), at(q, -1, 0.2), at(p, -1, 0.2), RAIL);
-}
-
-/** A lamp: eight faces are round enough at its size. */
-function ball(out: GeoBuffer, x: number, y: number, z: number, r: number, c: Color) {
-  const ring = [
-    [r, 0],
-    [0, r],
-    [-r, 0],
-    [0, -r],
-  ] as const;
-  for (let i = 0; i < 4; i++) {
-    const [a, b] = [ring[i]!, ring[(i + 1) % 4]!];
-    out.tri(x + b[0], y, z + b[1], x + a[0], y, z + a[1], x, y + r, z, c);
-    out.tri(x + a[0], y, z + a[1], x + b[0], y, z + b[1], x, y - r, z, c);
-  }
 }
 
 /** Squares lit up on the ground under a tool: where a path would go, or the field grow. */

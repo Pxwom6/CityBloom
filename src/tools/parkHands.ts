@@ -298,6 +298,8 @@ export class ParkHands {
     const spot = bestSpot(park, what, at);
     if (!spot) return this.makeRoom(w, what, seq);
     this.hand = { wish: w, moving: null, what, spot };
+    // (The mouse is on the row still: its hint waits until it is over the map.)
+    this.pointer = null;
     this.shown();
     if (this.byTouch) this.bringIn();
   }

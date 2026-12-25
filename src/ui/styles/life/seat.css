@@ -259,6 +259,15 @@
   min-width: 12.5rem;
   max-width: 17rem;
 }
+.seat-calls {
+  padding: 0.35rem var(--space-3);
+  border-radius: var(--radius-md);
+  background: #ffe9a8;
+}
+.seat-calls b {
+  font-size: 1.35em;
+  font-variant-numeric: tabular-nums;
+}
 .seat-words h2,
 .seat-words p {
   margin: 0;

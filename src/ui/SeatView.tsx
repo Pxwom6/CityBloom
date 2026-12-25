@@ -109,8 +109,8 @@ function Waits({ seat: s }: { seat: ParkSeat }) {
 }
 
 /** A friend hopped in, or got off. */
-function Said({ seat: { said } }: { seat: ParkSeat }) {
-  if (!said || performance.now() - said.at > SAYS) return null;
+function Said({ seat: { said, phase } }: { seat: ParkSeat }) {
+  if (!said || phase === 'home' || performance.now() - said.at > SAYS) return null;
   return (
     <p class="seat-said" key={said.at} data-testid="seat-said" role="status">
       {said.text}
@@ -296,7 +296,7 @@ function Keys({ seat: s }: { seat: ParkSeat }) {
 
 /** Back in the station: the photo from the way down, once more, or out. */
 function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
-  const { photo } = s;
+  const { photo, calls } = s;
   const top = Math.round(s.ride.top * 3.6);
   const long = Math.round(s.brave);
   const words =
@@ -318,9 +318,16 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       )}
       <div class="seat-words">
         <h2>{s.name}</h2>
-        <p>
-          <b>{top} km/h</b> at its fastest. {words}
-        </p>
+        {calls ? (
+          <p class="seat-calls" data-testid="seat-calls" role="status">
+            {names(calls.names)} {calls.names.length > 1 ? 'want' : 'wants'} to go again!{' '}
+            <b>{Math.max(1, Math.ceil(calls.ms / 1000))}</b>
+          </p>
+        ) : (
+          <p>
+            <b>{top} km/h</b> at its fastest. {words}
+          </p>
+        )}
         <button class="seat-btn seat-again" data-testid="seat-again" onClick={() => s.again()}>
           {s.mates.length
             ? `Again with ${names(s.mates.map((o) => s.game.mates.here!.name(o.id)))}!`

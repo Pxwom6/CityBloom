@@ -1,10 +1,11 @@
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { COASTER_LOOKS } from '../models/park/looks';
 import { ParkTrain } from '../render/parkTrain';
-import { placeAt } from '../sim/park/track';
+import { along, placeAt, spotAt } from '../sim/park/track';
 import { coasterOf, frameOf, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
 import { Crew, type Sitter } from './crew';
+import { LEAD } from './moments';
 import { GONE, TIMES, type Rider } from './together';
 
 /** Puts what is made in a coaster's own metres where that stands in the city. */
@@ -44,6 +45,13 @@ export class Riders {
     this.group.name = 'riders';
   }
 
+  /** Where a friend's head is in the city, and how many of their train come before them; null: not on show. */
+  spot(id: number): { x: number; y: number; z: number; nth: number } | null {
+    const w = this.where.get(id);
+    return w ? { x: w.at.x, y: w.at.y, z: w.at.z, nth: w.nth } : null;
+  }
+  private readonly where = new Map<number, { at: Vector3; nth: number }>();
+
   /** The coasters whose own train is away. */
   readonly busy = new Set<number>();
 
@@ -61,6 +69,7 @@ export class Riders {
     const f = frameOf(park);
     const seen = new Set<string>();
     this.busy.clear();
+    this.where.clear();
     if (park && f)
       for (const [key, list] of this.sorted(all, mine)) {
         const o = list[0]!;
@@ -94,6 +103,12 @@ export class Riders {
         shown.train.update(s, dt, now / 1000);
         // (A clock in milliseconds since 1970 is too large a number to turn an arm by.)
         shown.crew.show(list, track, s, dt, (now / 1000) % 1000);
+        // (One place for the names of all of them, over the first car: in it they sit too close for a name each.)
+        shown.root.updateMatrixWorld();
+        const over = new Vector3(...spotAt(track, along(track, s + LEAD)).at);
+        over.y += 2.1;
+        shown.root.localToWorld(over);
+        list.forEach((o, nth) => this.where.set(o.id, { at: over, nth }));
       }
     for (const [key, t] of this.trains) if (!seen.has(key)) this.away(key, t);
   }

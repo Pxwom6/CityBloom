@@ -70,7 +70,7 @@ export class Crew {
 
   /**
    * Everybody where they sit, the train's middle `s` metres along. `mine`: the player's own seat, if this is their train;
-   * whoever is beside them leans a little forward, so that they are in sight.
+   * whoever is beside them leans forward and in, so that they are in sight.
    */
   show(all: readonly Sitter[], track: Track, s: number, dt: number, time: number, mine = -1): void {
     const seats = [mine, ...all.map((o) => o.seat)];
@@ -93,8 +93,9 @@ export class Crew {
       m.across = Number.isNaN(m.across) ? to : m.across + (to - m.across) * k;
       m.up += ((o.hands ? 1 : 0) - m.up) * k;
       m.wave = Math.max(0, m.wave - dt);
-      const ahead = mine >= 0 && rowOf(mine) === row ? 0.3 : 0;
-      sitIn(m.p, track, s, { row, across: m.across, up: m.up, time, wave: m.wave, ahead });
+      const beside = mine >= 0 && rowOf(mine) === row;
+      const across = m.across * (beside ? 0.85 : 1);
+      sitIn(m.p, track, s, { row, across, up: m.up, time, wave: m.wave, ahead: beside ? 0.5 : 0 });
     }
     for (const [id, m] of this.people)
       if (!seen.has(id)) {

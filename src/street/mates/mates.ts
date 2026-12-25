@@ -482,6 +482,8 @@ export class Mates {
     const tags: TagWants[] = [];
     this.named = g.photo ? [] : tags;
     const doors = new Map<string, number>();
+    // (Whoever sits in the train with them needs no name over the hat.)
+    const beside = new Set(this.sits?.ride.here().map((o) => o.id));
     for (const [id, f] of this.friends) {
       const last = f.track.last;
       const far =
@@ -493,7 +495,16 @@ export class Mates {
       const seen = !f.inside && !f.away;
       if (!seen && there >= 0) strangers.splice(there, 1);
       else if (seen && there < 0) strangers.push(f.stranger);
-      if (this.hides(id)) continue;
+      if (this.hides(id) || beside.has(id)) continue;
+      const rides = this.riders.spot(id);
+      if (rides) {
+        const { x, y, z, nth } = rides;
+        const off = near ? Math.hypot(x - s.self.x, z - s.self.z) : 0;
+        const note = nth || off ? null : this.roomWords(id);
+        const by = { edge: near, dim: off > 260, off, up: nth * STACK };
+        tags.push({ id, name: this.name(id), colour: this.colour(id), x, y, z, note, ...by });
+        continue;
+      }
       const off = near ? Math.hypot(at.x - s.self.x, at.z - s.self.z) : 0;
       const room = this.roomWords(id);
       // (Several behind one door: their names one over the other.)

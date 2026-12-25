@@ -261,6 +261,8 @@ export class Together {
 
   private look(): void {
     const is = new Set(this.here().map((o) => o.id));
+    // (Whoever is beside them out there is one of them till the end, however late the one page or the other is home.)
+    if (this.state === GONE) for (const id of is) this.crew.add(id);
     for (const id of is) if (!this.here_.has(id)) this.news(id, true);
     for (const id of this.here_) if (!is.has(id)) this.news(id, false);
     this.here_ = is;

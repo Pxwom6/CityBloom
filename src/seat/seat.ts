@@ -17,12 +17,12 @@ import type { Speed } from '../sim/time';
 import { beside, stationsOf } from '../street/coasters';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
-import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
+import { acrossOf, ASIDE, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';
 import { stand } from './riders';
-import { Together } from './together';
+import { Together, WAITS } from './together';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
 const TIMES = { in: 1.7, sit: 1.5, out: 1.3 };
@@ -40,6 +40,10 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 const SHADE = { phone: 45, else: 170 };
 /** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
 const PHOTO = { ahead: 2.9, up: 2.4, side: 2.6, fov: 40 };
+/** And with somebody in the car beside them: more from the front, on their own side, or one would hide the other. */
+const BOTH = { ahead: 3.9, up: 2.5, side: 1.5, fov: 42 };
+/** With somebody beside them they sit back a little and see a little wider, towards them (m, degrees, radians). */
+const BESIDE = { back: 0.15, wider: 8, to: 0.1 };
 
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
@@ -102,6 +106,8 @@ export class ParkSeat {
   /** Where across their car they sit (m), and a look over at whoever has just sat down beside them (s left). */
   private across = 0;
   private glance = 0;
+  /** When this page last drew a moment of the ride (page clock, ms). */
+  private last = 0;
   private readonly sounds: SeatSounds;
   private readonly level = new Level();
   private readonly high: number;
@@ -302,6 +308,7 @@ export class ParkSeat {
         this.phase = 'on';
         this.rounds++;
         this.t = this.sitters.length ? Math.max(0, now - together.at) / 1000 : 0;
+        this.last = performance.now();
         sounds.play('bell');
         game.drawNow();
       }
@@ -323,7 +330,7 @@ export class ParkSeat {
     // Over to whoever has just sat down beside them, and back.
     if (this.glance > 0 && !h.held && this.phase !== 'on') {
       this.glance -= dt;
-      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -1.15 : 1.15) : 0;
+      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -0.6 : 0.6) : 0;
       h.yaw += (to - h.yaw) * (1 - Math.exp(-dt * 5));
     } else if (!h.held && (h.let += dt) > 0.9) {
       const k = Math.exp(-dt / 0.35);
@@ -337,8 +344,12 @@ export class ParkSeat {
 
   /** Where they are a moment later (s into the round): alone by this page's own time, with friends by the time they share. */
   private on(dt: number): number {
+    const was = this.last;
+    this.last = performance.now();
     if (!this.sitters.length) return this.t + dt;
     const { together } = this;
+    // (A slow page's long frames count whole: nobody else's train waits for it.)
+    dt = Math.max(dt, (this.last - was) / 1000);
     const off = (together.now() - together.at) / 1000 - (this.t + dt);
     if (Math.abs(off) > CATCH.far) return Math.max(0, this.t + dt + off);
     return this.t + dt * (1 + Math.min(CATCH.quicker, Math.max(CATCH.slower, off / CATCH.over)));
@@ -385,6 +396,14 @@ export class ParkSeat {
   get waitsFor(): string[] {
     const { here } = this.game.mates;
     return here ? this.together.waitsFor(this.together.now()).map((o) => here.name(o.id)) : [];
+  }
+  /** Friends who sit there again while this one looks at the photo, and how long the train waits (ms). */
+  get calls(): { names: string[]; ms: number } | null {
+    const { together, game } = this;
+    const all = this.phase === 'home' ? together.here().filter((o) => o.state === WAITS) : [];
+    if (!all.length) return null;
+    const ms = Math.max(...all.map((o) => o.at)) - together.now();
+    return { names: all.map((o) => game.mates.here!.name(o.id)), ms };
   }
   /** "Go!": now, with whoever is in it. */
   go(): void {
@@ -446,6 +465,7 @@ export class ParkSeat {
     const brave = this.handsUp;
     this.pose(brave);
     this.posing = true;
+    this.crew.show(this.sitters, this.track, this.s, 0, this.clock || 1);
     this.hands.group.visible = false;
     me.group.visible = true;
     const pic = takePicture(game.renderer);
@@ -507,7 +527,9 @@ export class ParkSeat {
   /** Out of the front seat, the way they look. */
   private seat(cam: PerspectiveCamera, front: number, dt: number): void {
     const { track, head, game } = this;
-    const p = spotAt(track, front);
+    // (0: nobody beside them; 1: somebody is, and has their half of the seat.)
+    const both = Math.min(1, Math.abs(this.across) / ASIDE);
+    const p = spotAt(track, along(track, front - BESIDE.back * both));
     const calm = game.lessMotion;
     const high = rowOf(this.together.seat) ? HIGH : this.high;
     EYE.set(...p.at).addScaledVector(UP.set(...p.up), high);
@@ -543,27 +565,29 @@ export class ParkSeat {
     LOOK.negate();
     this.hands.pose(this.up, calm ? 0 : this.clock, cam.aspect * 0.8, AT);
     // Their head: round about the way up, then up or down.
-    LOOK.applyQuaternion(TURN.setFromAxisAngle(UP, -head.yaw));
+    LOOK.applyQuaternion(TURN.setFromAxisAngle(UP, -head.yaw + Math.sign(this.across) * BESIDE.to * both));
     SIDE.applyQuaternion(TURN);
     LOOK.applyQuaternion(TURN.setFromAxisAngle(SIDE, head.pitch));
     UP.applyQuaternion(TURN);
     cam.position.copy(EYE);
     this.out(cam, LOOK, UP);
     const fast = calm ? 0 : Math.min(1, this.speed / 24) * FOV.fast;
-    cam.fov = (cam.aspect > 1 ? FOV.wide : FOV.tall) + fast;
+    cam.fov = (cam.aspect > 1 ? FOV.wide + BESIDE.wider * both : FOV.tall) + fast;
   }
 
   /** From a pole beside the track, back at whoever comes down it. */
   private photographer(cam: PerspectiveCamera): void {
     const { track } = this;
-    const at = along(track, this.s + LEAD);
+    const { across } = this;
+    const from = across ? BOTH : PHOTO;
+    const at = along(track, this.s + LEAD - rowOf(this.together.seat) * TRAIN.gap);
     const p = spotAt(track, at);
-    const q = spotAt(track, at + PHOTO.ahead);
-    EYE.set(...q.at).addScaledVector(UP.set(...q.up), PHOTO.up);
+    const q = spotAt(track, at + from.ahead);
+    EYE.set(...q.at).addScaledVector(UP.set(...q.up), from.up);
     SIDE.set(...q.way)
       .cross(UP)
       .normalize();
-    EYE.addScaledVector(SIDE, PHOTO.side);
+    EYE.addScaledVector(SIDE, across < 0 ? -from.side : from.side);
     LOOK.set(...p.at)
       .addScaledVector(UP.set(...p.up), 1.35)
       .sub(EYE)
@@ -572,7 +596,7 @@ export class ParkSeat {
     UP.set(p.up[0] * 0.35, 0.65 + p.up[1] * 0.35, p.up[2] * 0.35);
     cam.position.copy(EYE);
     this.out(cam, LOOK, UP);
-    cam.fov = PHOTO.fov;
+    cam.fov = from.fov;
   }
 
   /** From the coaster's own metres into the city's. */

@@ -36,6 +36,8 @@ interface Mate {
   joined: string[];
   sent: number;
   got: number;
+  /** Its page is so far behind (ms): home later than the others are. */
+  late?: number;
   /** Frames stopped: a phone that hangs. */
   hung?: boolean;
 }
@@ -98,7 +100,7 @@ function park(mates: { lag?: number | (() => number); skew?: number }[], lose = 
       if (!seat || m.hung) continue;
       const now = clock.now() + m.skew;
       seat.frame(now);
-      if (seat.state === GONE && now >= seat.at + ROUND) seat.back();
+      if (seat.state === GONE && now >= seat.at + ROUND + (m.late ?? 0)) seat.back();
     }
   };
   return {
@@ -226,6 +228,16 @@ describe('riding together', () => {
     expect([sam.state, kit.state]).toEqual([BACK, BACK]);
     expect([ids(sam), ids(kit)]).toEqual([[2], [1]]);
     expect(p.of(1).joined).toEqual(['+2']);
+  });
+
+  it('a page a second behind is home a second later: nobody hops in or off for that', () => {
+    const p = park([{ lag: 20 }, { lag: 90 }, {}]);
+    p.of(2).late = 1500;
+    p.of(3).late = 700;
+    const all = [1, 2, 3].map((id) => p.sit(id));
+    p.run(ROUND + 14_000);
+    expect(all.map((t) => t.state)).toEqual([BACK, BACK, BACK]);
+    for (const m of p.all) expect(m.joined.sort(), `${m.id}`).toEqual([1, 2, 3].filter((i) => i !== m.id).map((i) => `+${i}`)); // prettier-ignore
   });
 
   it('a friend says yes while it is on its way round: they wait for it, and go together once he says so too', () => {

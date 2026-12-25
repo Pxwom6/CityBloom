@@ -36,6 +36,7 @@ import {
   exportSave,
   newSlotId,
   openSave,
+  slotInfo,
   writeAutosave,
   writeChallenge,
   writeSlot,
@@ -139,6 +140,7 @@ import {
   gamesOwn,
   inFriendsRoom,
   isAutosave,
+  isTheTry,
   newCity,
   ownCopy,
   type PageCity,
@@ -3304,10 +3306,12 @@ export class Game {
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
-      if (slot === AUTO) {
+      // (Not over the player's own try, by a friend's they went on with, say.)
+      if (slot === CHALLENGE && !isTheTry(this.city, await slotInfo(CHALLENGE))) slot = AUTO;
+      if (slot === AUTO)
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
-        this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      if (auto) this.city = { ...this.city, wrote: info.savedAt };
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       this.quitUnsaved = false;

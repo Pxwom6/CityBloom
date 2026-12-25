@@ -18,7 +18,8 @@
  * Saves from before it have none: opened, they get one that stays the same (`openedCity`), and an old
  * autosave nobody can put a name to is always set aside, never written over by another city.
  *
- * (A weekly challenge's city keeps its own slot, `challenge`; lessons, visits and match cities none.)
+ * (A weekly challenge's city keeps its own slot, `challenge`, as long as it's the try there or one begun since:
+ * `isTheTry`; lessons, visits and match cities none.)
  */
 import type { SaveMeta } from '../sim/save';
 import type { SlotInfo } from './saves';
@@ -43,6 +44,8 @@ export interface PageCity {
   opened: string | null;
   /** The autosave this page last wrote, likewise. */
   wrote: string | null;
+  /** It came from a friend's room, which the player has left. */
+  friends?: true;
 }
 
 const newId = (): string =>
@@ -78,7 +81,8 @@ export const roomCity = (code: string): PageCity => ({
 export const inFriendsRoom = (c: PageCity): boolean => isRoom(c.id);
 
 /** The friend's room is left: from here on it's a city of the player's own. */
-export const ownCopy = (c: PageCity, tick: number): PageCity => (isRoom(c.id) ? newCity(tick) : c);
+export const ownCopy = (c: PageCity, tick: number): PageCity =>
+  isRoom(c.id) ? { ...newCity(tick), friends: true } : c;
 
 /** The city in a save opened from `slot`. */
 export function openedCity(slot: string, meta: Pick<SaveMeta, 'city' | 'tick' | 'savedAt'>): PageCity {
@@ -98,6 +102,15 @@ function holds(me: PageCity, rec: SlotInfo): boolean {
   if (rec.city === undefined) return me.opened === rec.savedAt;
   return rec.city === me.id && (rec.tick <= me.start || rec.savedAt === me.wrote);
 }
+
+/**
+ * Is this challenge city the player's try, which saves itself in the challenge's own slot, where `there` is? One
+ * begun on this page is (the last try makes way for it), and the one that is there already. Any other goes with
+ * the other autosaves: a friend's played on after leaving their room, or last week's opened from a save, wrote
+ * over the try the player was in the middle of.
+ */
+export const isTheTry = (me: PageCity, there: SlotInfo | undefined): boolean =>
+  (me.opened === null && !me.friends) || (!!there && holds(me, there));
 
 /** The name an autosave is set aside under: its city's, or one of its own when it's from before they had any. */
 const nameOf = (rec: SlotInfo): string => rec.city ?? `old${(Date.parse(rec.savedAt) || 0).toString(36)}`;

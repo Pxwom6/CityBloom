@@ -436,6 +436,49 @@ describe('a friend’s room and the player’s own autosave', () => {
     await guest.away();
     expect((await saves.listSlots()).map((s) => s.slot)).toEqual(['auto-room7KQ2MX']);
   });
+
+  it('nor does it go over the player’s own try once they have left the room and play it on alone', async () => {
+    /** Saves this city as a challenge's, week 4's unless it says so. */
+    const challenge = (p: Awaited<ReturnType<typeof page>>, week = 3) => {
+      const { g } = p;
+      g.world.options.challenge = { id: `week-${week}`, week } as never;
+      g.world.stats.scenario = { id: `week-${week}` } as never;
+      const pack = g.client.savePacked.bind(g.client);
+      g.client.savePacked = (add) => pack({ ...add, challenge: { week, done: false } });
+      return p;
+    };
+    const mine = challenge(await page('Challenge town', { pop: 11 }));
+    await mine.away();
+    await mine.away();
+    const guest = challenge(await page('Challenge town', { pop: 700 }));
+    Object.assign(guest.g, { net: { leave: () => undefined }, roomModels: { detach: () => undefined } });
+    Object.assign(guest.g.client, { setSpeed: () => undefined });
+    guest.g.city = auto.roomCity('7KQ2MX');
+    guest.g.leaveRoom();
+    await guest.away();
+    await guest.away();
+    const both = ['Autosave | Challenge town | 700', 'Challenge, week 4 | Challenge town | 11'];
+    expect((await list()).sort()).toEqual(both);
+    // Their own try goes on where it was, and so does the friend's.
+    await challenge(await page('', { slot: 'challenge' })).away();
+    await challenge(await page('', { slot: 'auto' })).away();
+    expect((await list()).sort()).toEqual(both);
+    // Last week's town, kept by hand and opened again, leaves this week's try alone too.
+    await saves.writeSlot('s1', await guest.g.client.savePacked({ city: 'c-last' }), 'Last week’s');
+    const last = challenge(await page('', { slot: 's1' }), 2);
+    await last.away(10, 50);
+    expect((await list()).sort()).toEqual([
+      'Autosave | Challenge town | 750',
+      'Autosave: Challenge town | Challenge town | 700',
+      both[1],
+      'Last week’s | Challenge town | 700',
+    ]);
+    // A new try is the one kept there from now on.
+    await challenge(await page('Challenge town', { pop: 2 })).away();
+    expect((await list()).filter((s) => s.startsWith('Challenge,'))).toEqual([
+      'Challenge, week 4 | Challenge town | 2',
+    ]);
+  });
 });
 
 describe('a city shared from this browser', () => {

@@ -174,9 +174,11 @@ m.toy({ name: 'pie', kind: 'once', secs: 8, sound: 'chime', then: [['pop', 1], [
 
 `then` is what is heard later, each with a note if you like; `hush` puts the rest of the room's lamps down (1 is dark). A
 lamp made inside a cue is lit only then. A lamp of a toy with `off: true` in its cue goes out instead. The best ones have three
-beats: something starts, something goes wrong, and somebody small turns out to be behind it. A toy that moves nothing
-hops when it is tapped, so that every tap is answered. A finger finds a toy by its *things*, a box for each, so a wide toy
-doesn't swallow what stands between its parts.
+beats: something starts, something goes wrong, and somebody small turns out to be behind it. A toy that moves less
+than 11 cm, or lights up no more than the glint in an eye, hops when it is tapped (14 to 26 cm), so that every tap is
+answered where it can be seen from a phone. A finger is on what it really touches (`src/inside/touch.ts`: the swing, not
+whoever sits on it), unless something small stands close by; round that it finds a toy by its *things*, a box for each, so
+a wide toy doesn't swallow what stands between its parts. `coins(m)` (`insideGoods.ts`) is a till's change, all at once.
 
 **Which way out.** `lathe` turns a closed outline the right way out by itself; for a shape bent by hand (`warp`, a mirror
 image) wrap it in `outward(t, (q) => …)`. `roomcheck` finds what is inside out.

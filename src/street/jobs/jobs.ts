@@ -200,6 +200,12 @@ export class Jobs implements StreetPart {
     this.host.game.drawNow();
   }
 
+  /** Friends want them for a race: the job, its card or the list makes way. */
+  called(): void {
+    this.listOpen = false;
+    if (this.job || this.card) this.giveUp();
+  }
+
   /** The card is put away, and the street is as it was. */
   dismiss(): void {
     this.clear();

@@ -20,10 +20,12 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
 | Your own last vehicle, left in the lane, stood in front of the next one for ever while you were near it: job after job ended there (v34-coast, four in a row) | `street.ts` | medium |
 | Rain and snow were heard in the street and never seen: the city's drops are dozens of metres apart down there | `weather.ts`, `renderer.ts` | medium |
+| Whoever had a job on when a friend's race began raced behind the job's bar and by its arrows; the job makes way now | `mates.ts`, `jobs.ts`, `parts.ts` | medium |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
 Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
-`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window).
+`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
+that Jobs isn't covered by the friends' button and that a race ends a job.
 
 ## Seen, not mended
 
@@ -36,7 +38,10 @@ Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.tes
 
 - Every job to its end: taxi, deliveries, fire, robber, in Ashton, Town20k and v34-coast (one to three rounds each, not ten yet); hopping out in the middle
   and calling another car; the road cleared from under the wheels.
-- Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass).
+- Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass), or
+  set alight; a night and a snowfall while inside.
+- Through a door in the middle of a job: it waits. Up to the city: the job is dropped without a word, by design.
+- Two friends: driving and walking, a race called with a job on, one who closes the page in the middle of it.
 - A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.
 - Turning the phone, putting it away with Go held; notices stay out of the street.
 - Rain, snow, a storm and the night by eye. A car driven at the river (it turns along the bank), a motorboat out and back up to the city.
@@ -44,5 +49,4 @@ Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.tes
 
 ## Still to play
 
-Bridges and tunnels; a building burning with you in it; going up in
-the middle of a job; a village of one street; WebKit; a friend leaving in the middle; twenty minutes on end.
+Bridges and tunnels; a village of one street; WebKit; twenty minutes on end.

@@ -124,6 +124,13 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
       await p.getByTestId('mates-chip').boundingBox(),
     ];
     expect(chip!.x).toBeGreaterThanOrEqual(city!.x + city!.width);
+    // (Nor does it lie over the Jobs button beside that one.)
+    const jobs = (await p.getByTestId('jobs-open').boundingBox())!;
+    const on = await p.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-testid]')?.getAttribute('data-testid'),
+      [jobs.x + jobs.width / 2, jobs.y + jobs.height / 2],
+    );
+    expect(on).toBe('jobs-open');
   }
 
   // A walk is followed, a wave seen, a car driven.
@@ -147,7 +154,13 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await expect(ada.locator('.mate-emote')).toHaveText('🎉');
   await expect(sam.getByTestId('mates-panel')).toHaveCount(0);
 
-  // A race: Sam asks by touch, Ada is in, 3, 2, 1, and the same result on both pages.
+  // A race: Sam asks by touch, Ada is in, 3, 2, 1, and the same result on both pages. (The job she was on is over.)
+  const atWork = () => ada.evaluate(() => window.__game!.street.jobs()?.kind ?? null);
+  await ada.evaluate(() => {
+    const { street } = window.__game!;
+    return (['taxi', 'delivery', 'fire', 'chase'] as const).some((k) => street.takeJob(k));
+  });
+  expect(await atWork()).not.toBeNull();
   await sam.getByTestId('mates-chip').tap();
   await sam.getByTestId('mates-race').tap();
   await ada.getByTestId('mates-join').click();
@@ -155,6 +168,7 @@ test('two friends meet in the street, wave, honk, race and play hide and seek', 
   await expect(sam.getByTestId('mates-start')).toBeEnabled();
   await sam.getByTestId('mates-start').tap();
   await expect.poll(async () => (await game(ada))!.phase).toBe('ready');
+  await expect.poll(atWork).toBeNull();
   // Both at the wheel and held on the grid: a foot on the pedal moves nobody.
   await expect.poll(async () => (await mates(ada))!.held).toBe(true);
   expect((await now(ada))!.car).not.toBeNull();

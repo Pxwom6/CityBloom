@@ -538,6 +538,8 @@ export class Mates {
     this.counted = -1;
     // (It begins in the street, for whoever is still indoors too.)
     if (g.phase === 'ready') s.indoors.drop();
+    // (Nor does anybody race by the arrows of the job they were on.)
+    if (g.phase === 'ready') for (const p of s.parts) p.called?.();
     if (g.phase === 'ready' && g.kind === 'race') {
       // On the grid, at the wheel: whoever is on foot is given a car in their colour, so that nobody runs for it.
       const slot = grid(

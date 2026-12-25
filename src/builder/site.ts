@@ -202,7 +202,11 @@ export function hostOf(uses: readonly Use[], i: number): number {
         Math.max(0, Math.min(t.x1, b.x1) - Math.max(t.x0, b.x0)) *
         Math.max(0, Math.min(t.z1, b.z1) - Math.max(t.z0, b.z0));
       if (over <= 0.02) continue;
-      const off = dy + 0.4 * (1 - Math.min(1, over / Math.max(0.01, (b.x1 - b.x0) * (b.z1 - b.z0))));
+      // (A roof is on its walls, though the cornice round their top is as high, and wider.)
+      const off =
+        dy +
+        0.4 * (1 - Math.min(1, over / Math.max(0.01, (b.x1 - b.x0) * (b.z1 - b.z0)))) +
+        (isRing(v) ? 1 : 0);
       if (off < least) [least, best] = [off, k];
     }
     if (f.slopes.length) {

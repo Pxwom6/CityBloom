@@ -213,3 +213,20 @@ describe('a tower', () => {
     expect(tooMuch(s.kept, buildRecipe(s.kept))).toBeNull();
   });
 });
+
+describe('a cornice between the walls and their roof', () => {
+  it('comes down without the roof, which stays on the walls', () => {
+    const s = new BuilderSession(blankPlot(16, 16));
+    for (const t of ['block', 'cornice', 'pitched']) s.tap(t, FRONT);
+    const at = (p: string) => s.kept.pieces.findIndex((u) => u.p === p);
+    expect(hostOf(s.kept.pieces, at('house_roof'))).toBe(at('block'));
+    const roof = s.kept.pieces[at('house_roof')]!.at;
+    s.lift(at('band'));
+    s.carry({ from: [0, 1, -60], dir: [0, 0, 1] }, FRONT, 0.3);
+    s.drop();
+    expect(s.kept.pieces[at('band')]!.at[1]).toBeLessThan(2.5);
+    expect(s.kept.pieces[at('house_roof')]!.at).toEqual(roof);
+    s.remove();
+    expect(s.kept.pieces.map((u) => u.p)).toEqual(['ground', 'block', 'house_roof']);
+  });
+});

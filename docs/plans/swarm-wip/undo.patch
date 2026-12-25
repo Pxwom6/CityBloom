@@ -1,0 +1,1511 @@
+From b2f73e0799d5ce46b695afe050d3d7893654267b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:01:36 +0000
+Subject: [PATCH 01/10] A page that catches up over an undone street and the
+ next one keeps the new one's corners
+
+Undo gives its numbers back, so the next street's corners get the undone one's, and a frame that covers both (a
+friend joining, a line quiet for some seconds, a run being watched) says that a corner is new and gone. The page
+took the gone ones away last: roads with no corner to stand on, and the rest of that frame, its buildings too, was
+lost until the page was reloaded. They go first now, as roads, lots and buildings do.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/client/world.ts        | 12 +++++++-----
+ tests/historyLater.test.ts | 27 +++++++++++++++++++++++++++
+ 2 files changed, 34 insertions(+), 5 deletions(-)
+
+diff --git a/src/client/world.ts b/src/client/world.ts
+index 89bf1296..01d35aca 100644
+--- a/src/client/world.ts
++++ b/src/client/world.ts
+@@ -558,6 +558,13 @@ export class ClientWorld {
+       ch.nodes.add(sg.a);
+       ch.nodes.add(sg.b);
+     }
++    // (Gone before the new ones come: an undo gives its numbers back, so a page catching up over an undone street and
++    // the next one drawn is told of one corner's end and another's start under the same number.)
++    for (const id of d.removedNodes) {
++      st.nodes.delete(id);
++      net.adj.delete(id);
++      ch.nodes.add(id);
++    }
+     for (const n of d.nodes) {
+       st.nodes.set(n.id, { ...n });
+       if (!net.adj.has(n.id)) net.adj.set(n.id, []);
+@@ -609,11 +616,6 @@ export class ClientWorld {
+         ch.blocks.add(bid);
+       }
+     }
+-    for (const id of d.removedNodes) {
+-      st.nodes.delete(id);
+-      net.adj.delete(id);
+-      ch.nodes.add(id);
+-    }
+     if (ch.segments.size || ch.nodes.size) this.roadsVersion++;
+     for (const l of this.netListeners) l(ch);
+     this.emit('net');
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index d86bdf83..59b095e3 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -3,6 +3,7 @@
+  * back must have something to stand on. Otherwise it is refused, and says why.
+  */
+ import { beforeAll, describe, expect, it } from 'vitest';
++import { ClientWorld } from '../src/client/world';
+ import type { Command } from '../src/sim/commands';
+ import { pointRectDistance } from '../src/sim/geom';
+ import { checkInvariants } from '../src/sim/invariants';
+@@ -96,6 +97,32 @@ describe('two players’ undos in a shared city', () => {
+   });
+ });
+ 
++describe('a page that catches up', () => {
++  it('keeps the corners of a street drawn after one was undone, which have the same numbers', () => {
++    const sim = newSim({ sandbox: true });
++    const c = connectPoint(sim);
++    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
++    road(sim, [at(0, 0), at(300, 0)]);
++    road(sim, [at(100, -90), at(100, 90)]);
++    const page = new ClientWorld(sim.snapshot());
++    sim.collectFrame();
++    // A friend's line is quiet over both, and the park beside them.
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    road(sim, [at(180, -90), at(180, 90)]);
++    placeAlong(sim, 'park_small', segAt(sim, at(180, 60)));
++    const frame = sim.collectFrame();
++    expect(frame.net!.removedNodes.some((id) => frame.net!.nodes.some((n) => n.id === id))).toBe(true);
++    page.applyFrame(frame);
++    const fresh = new ClientWorld(sim.snapshot());
++    const sorted = <T>(m: Map<number, T>) => [...m].sort((a, b) => a[0] - b[0]);
++    expect(sorted(page.netState.nodes)).toEqual(sorted(fresh.netState.nodes));
++    expect(sorted(page.net.adj)).toEqual(sorted(fresh.net.adj));
++    expect([...page.civics.keys()]).toEqual([...fresh.civics.keys()]);
++    for (const n of page.netState.nodes.keys()) expect(page.junctionKind(n)).toBe(fresh.junctionKind(n));
++    expect(page.roadIslands().list).toEqual(fresh.roadIslands().list);
++  });
++});
++
+ describe('homes that have grown since', () => {
+   let grown: SaveFile;
+   beforeAll(() => {
+-- 
+2.43.0
+
+
+From 3d4ba3c93c0481dda0194cb943079f4a5d8e8526 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:06:27 +0000
+Subject: [PATCH 02/10] A bulldozing done again and undone brings back what it
+ took, for what it paid
+
+The undo list kept the building as it was the first time it was bulldozed. Redone by mistake months later and undone
+at once, a stadium came back at its groundworks and a landfill empty; and a finished stadium could be taken back to
+before it was placed, redone as a $380,000 site, bulldozed again for a finished one's refund and undone into the
+finished one, for as much money as anybody had the patience for. A redo now writes down what it takes away, and what
+it really paid for it. The weekly challenges before week 56 keep the old way, as their runs were recorded.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts     |  3 +++
+ src/sim/sim.ts         | 13 ++++++++---
+ tests/projects.test.ts | 50 ++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 63 insertions(+), 3 deletions(-)
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index 0a18a464..9ef69c91 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -530,6 +530,9 @@ export function applyEdit(
+     const cur = map.get(ch.id!);
+     if (ch.f === undefined) {
+       if (next === null) {
++        // What a redo takes away is what its undo brings back, as it is by now: the edit's own copy is from the
++        // first time, and a stadium bulldozed again months later came back at its groundworks.
++        if (dir === 'redo' && !asRecorded) ch.b = cur === undefined ? null : full(snap(cur));
+         if (cur !== undefined) map.delete(ch.id!);
+       } else if (cur === undefined || structural(c) || enc(cur) === want) {
+         const v = dec(next as string);
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index d5b7c509..a1e6fe13 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -2266,6 +2266,11 @@ export class Sim {
+     from.pop();
+     (dir === 'undo' ? h.redo : h.undo).push(edit);
+     if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
++    // The undo of a bulldozing done again takes back what it paid this time.
++    if (back && dir === 'redo') {
++      edit.treasury += back;
++      edit.ledger.refunds = (edit.ledger.refunds ?? 0) + back;
++    }
+     // A building taken away by an undone placement (or a redone bulldozing) leaves as a bulldozed one does: the
+     // edit knows nothing of the trucks it has sent out since, or of the units a base has trained.
+     if (!lifeForbids(this))
+@@ -2281,7 +2286,9 @@ export class Sim {
+   /**
+    * What the city has put into the buildings this undo or redo takes away since the edit was made (a big project's
+    * later stages, M17: the edit knows only of the first), and what of it comes back: all of it when a placement is
+-   * undone, as its price does, and the bulldozer's share when a bulldozing is done again.
++   * undone, as its price does, and the bulldozer's share when a bulldozing is done again. (Less than nothing for one
++   * bulldozed finished, taken back to before it was placed and redone as a site: it was paid for as finished, and
++   * going round again and again made money.)
+    */
+   private paidSince(edit: Edit, dir: 'undo' | 'redo'): number {
+     let back = 0;
+@@ -2293,8 +2300,8 @@ export class Sim {
+       // (The atom bomb's two buildings pay nothing back, M40.)
+       if (!c || civicDef(c).refundShare === 0) continue;
+       const then = (JSON.parse(was) as Civic).cost;
+-      if (!(c.cost > then)) continue;
+-      back += dir === 'undo' ? c.cost - then : civicRefund(c) - civicRefund({ ...c, cost: then });
++      if (dir === 'redo') back += civicRefund(c) - civicRefund({ ...c, cost: then });
++      else if (c.cost > then) back += c.cost - then;
+     }
+     return back;
+   }
+diff --git a/tests/projects.test.ts b/tests/projects.test.ts
+index 0b35f60f..0b7a92a3 100644
+--- a/tests/projects.test.ts
++++ b/tests/projects.test.ts
+@@ -156,6 +156,56 @@ describe('big projects (M17)', () => {
+     expect(sim.state.treasury - before).toBe(270_000);
+   });
+ 
++  it('bulldozed again after an undo, come back as they were then, not as they were the first time', () => {
++    const { sim, seg } = projectTown();
++    grown(sim, 41_000);
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000_000 });
++    const id = placeAlong(sim, 'stadium', seg);
++    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    for (let m = 0; m < 4; m++) nextMonth(sim);
++    const site = JSON.stringify(sim.state.civics.get(id));
++    expect(sim.state.civics.get(id)).toMatchObject({ cost: 1_080_000, build: { stage: 1 } });
++    const money = sim.state.treasury;
++    // Redone by mistake, and taken back at once.
++    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true, cost: -270_000 });
++    expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true, cost: 270_000 });
++    expect(JSON.stringify(sim.state.civics.get(id))).toBe(site);
++    expect(sim.state.treasury).toBe(money);
++  });
++
++  it('make no money from going round the undo and redo of a finished one bulldozed', () => {
++    const { sim, seg } = projectTown();
++    grown(sim, 41_000);
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000_000 });
++    const id = placeAlong(sim, 'stadium', seg);
++    for (let m = 0; m < 24 && sim.state.civics.get(id)!.build; m++) nextMonth(sim);
++    expect(sim.state.civics.get(id)!.build).toBeUndefined();
++    const go = (type: 'undo' | 'redo') => {
++      const before = sim.state.treasury;
++      const dry = sim.preview({ type });
++      const r = sim.dispatch({ type });
++      expect(r).toMatchObject({ ok: true });
++      expect(dry).toMatchObject({ ok: true, cost: (r as { cost: number }).cost });
++      expect(before - sim.state.treasury).toBe((r as { cost: number }).cost);
++    };
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } })).toMatchObject({
++      cost: -400_000,
++    });
++    go('undo');
++    go('undo');
++    const start = sim.state.treasury;
++    for (let round = 0; round < 2; round++) {
++      go('redo');
++      go('redo');
++      go('undo');
++      // A site at its first stage was bulldozed, and that is what comes back.
++      expect(sim.state.civics.get(id)).toMatchObject({ cost: 380_000, build: { stage: 0 } });
++      go('undo');
++      expect(sim.state.treasury).toBe(start);
++    }
++  });
++
+   it('wait when the city cannot pay for the next stage, and carry on once it can', () => {
+     const { sim, seg } = projectTown();
+     grown(sim, 41_000);
+-- 
+2.43.0
+
+
+From b67c146be9088fa59d3aeff8ca38e05d7a3f16b8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:06:58 +0000
+Subject: [PATCH 03/10] Redo asks whether there is money for it, as doing it
+ the first time did
+
+A hospital taken back, the money spent or a loan repaid with it, and Redo built it all the same: the treasury went
+below nothing without a word, and the bankruptcy clock ran. It is refused now, and works once there is money. An undo
+still takes back a refund however little is left, so a mistake can be put right in a city in debt.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             |  5 +++++
+ tests/historyLater.test.ts | 27 +++++++++++++++++++++++++++
+ 2 files changed, 32 insertions(+)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index a1e6fe13..06cb37cf 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -2256,6 +2256,11 @@ export class Sim {
+     if (!edit) return fail(dir === 'undo' ? 'Nothing to undo' : 'Nothing to redo');
+     const back = this.paidSince(edit, dir);
+     const cost = (dir === 'undo' ? edit.treasury : -edit.treasury) - back;
++    // Doing it again costs what it costs, and needs the money as the first time did. (An undo only takes back what
++    // the action gave, however little is left: a mistake can be put right in a city in debt.)
++    const { treasury, options } = this.state;
++    if (dir === 'redo' && cost > 0 && cost > treasury && !options.sandbox && !lifeForbids(this))
++      return fail(`Can't redo the ${edit.label}: not enough money`, { info: { label: edit.label } });
+     if (dryRun) return ok(cost, { info: { label: edit.label } });
+     // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
+     const held = atomUndoRefusal(this, edit, dir);
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index 59b095e3..e320a15c 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -4,6 +4,7 @@
+  */
+ import { beforeAll, describe, expect, it } from 'vitest';
+ import { ClientWorld } from '../src/client/world';
++import { CIVIC } from '../src/data/civic';
+ import type { Command } from '../src/sim/commands';
+ import { pointRectDistance } from '../src/sim/geom';
+ import { checkInvariants } from '../src/sim/invariants';
+@@ -123,6 +124,32 @@ describe('a page that catches up', () => {
+   });
+ });
+ 
++describe('money spent since', () => {
++  it('keeps a redo from building what the city can no longer pay for, until it can', () => {
++    const sim = newSim();
++    const c = connectPoint(sim);
++    road(sim, [c, { x: c.x + 300, z: c.z }], 'avenue');
++    const built = placeAlong(sim, 'clinic', segAt(sim, { x: c.x + 150, z: c.z }));
++    const price = CIVIC.get('clinic')!.cost;
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    // The money goes on something else in the meantime.
++    const had = sim.state.treasury;
++    sim.state.treasury = price - 1_000;
++    const no = { ok: false, reason: "Can't redo the clinic: not enough money" };
++    expect(sim.preview({ type: 'redo' })).toMatchObject(no);
++    expect(sim.dispatch({ type: 'redo' })).toMatchObject(no);
++    expect(sim.state.treasury).toBe(price - 1_000);
++    sim.state.treasury = had;
++    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
++    expect(sim.state.civics.has(built)).toBe(true);
++    // An undo that takes back a refund always may: the mistake can be put right in a city in debt.
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: built } }).ok).toBe(true);
++    sim.state.treasury = -500;
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    expect(sim.state.civics.has(built)).toBe(true);
++  });
++});
++
+ describe('homes that have grown since', () => {
+   let grown: SaveFile;
+   beforeAll(() => {
+-- 
+2.43.0
+
+
+From d71fa87c23c2d954a653637253f83884b750e843 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:15:14 +0000
+Subject: [PATCH 04/10] In a shared city, undo leaves a friend's district and
+ its ground alone
+
+A district gives its number up when it goes, and the next one made takes it. One player's undo went by the number
+alone: it took away a district the friend had made since, or poured the old one's ground into it; and a new district
+undone after a friend had painted it left that ground marked, for whichever was made next to be born with. Undo and
+redo now ask that it is the same district still and that nobody else's paint is on it, and say so when not, and
+ground is given back to no district that has gone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts      | 38 +++++++++++++++--
+ tests/districts.test.ts | 90 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 125 insertions(+), 3 deletions(-)
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index 9ef69c91..14700505 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -387,6 +387,8 @@ const REASONS: Partial<Record<string, string>> = {
+   terrainDelta: 'the ground there has been reshaped since',
+   units: 'a unit there has been lost or moved since',
+   orders: 'the training there has ended since',
++  districts: 'that district has changed since',
++  districtCells: 'that district has been painted since',
+ };
+ 
+ function structural(c: string, f?: string): boolean {
+@@ -416,7 +418,12 @@ const passing = (c: string, f?: string): boolean => c === 'segments' && f === 's
+  * history of their own, and a friend's road stood on a corner that went with an undo (nothing could be drawn or
+  * reckoned after that, on any machine).
+  */
+-function leftHanging(s: SimState, order: Change[], next: (ch: Change) => Change['a']): string | null {
++function leftHanging(
++  s: SimState,
++  order: Change[],
++  want: (ch: Change) => Change['a'],
++  next: (ch: Change) => Change['a'],
++): string | null {
+   /** What each road, corner and stop the edit makes or takes away comes to in the end. */
+   const after = { nodes: new Map<number, unknown>(), segments: new Map<number, unknown>(), stops: new Map() };
+   const moved = new Set<number>();
+@@ -442,6 +449,20 @@ function leftHanging(s: SimState, order: Change[], next: (ch: Change) => Change[
+     for (const b of [g.left, g.right])
+       for (const id of s.net.blocks.get(b)?.bld ?? []) if (id && !moved.has(id)) return 'blocks';
+   }
++  // A district's number goes to the next one made: it must be the same one still that comes or goes, and with none
++  // of its ground left behind, or somebody else's is born holding it.
++  for (const ch of order) {
++    if (ch.c !== 'districts' || ch.f !== undefined) continue;
++    const cur = s.districts.get(ch.id!);
++    const was = want(ch);
++    if (was === null ? cur !== undefined : !cur || enc(cur) !== enc(dec(was as string))) return 'districts';
++    if (next(ch) !== null) continue;
++    let left = 0;
++    for (const v of s.districtCells) if (v === ch.id) left++;
++    for (const x of order)
++      if (x.c === 'districtCells' && want(x) === ch.id && s.districtCells[x.i!] === ch.id) left--;
++    if (left) return 'districtCells';
++  }
+   return null;
+ }
+ 
+@@ -495,16 +516,27 @@ export function applyEdit(
+       if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) return { ok: false, reason: REASONS.blocks! };
+     }
+   }
+-  const hanging = asRecorded ? null : leftHanging(s, order, to);
++  const hanging = asRecorded ? null : leftHanging(s, order, from, to);
+   if (hanging) return { ok: false, reason: REASONS[hanging]! };
+ 
++  /** The districts there will be: ground isn't given back to one that has gone since. */
++  const districts = new Set(s.districts.keys());
++  for (const ch of order)
++    if (ch.c === 'districts' && ch.f === undefined)
++      if (to(ch) === null) districts.delete(ch.id!);
++      else districts.add(ch.id!);
++
+   // 2. Apply.
+   const touched: Touched = { ids: {}, arrays: {}, values: new Set() };
+   const touch = (c: Container, id: number) => (touched.ids[c] ??= new Set()).add(id);
+   for (const ch of order) {
+     const want = from(ch);
+-    const next = to(ch);
++    let next = to(ch);
+     if (ch.c in ARRAYS) {
++      if (ch.c === 'districtCells' && next && !districts.has(next as number) && !asRecorded) {
++        if (dir === 'redo') continue;
++        next = 0;
++      }
+       if (ch.c === 'beach') s.beach ??= new Uint8Array(NO_BEACH);
+       const arr = arrayOf(s, ch.c as ArrayKey);
+       if (arr[ch.i!] !== want) continue; // trees regrown or cleared since: leave them
+diff --git a/tests/districts.test.ts b/tests/districts.test.ts
+index 98b23820..7f34401b 100644
+--- a/tests/districts.test.ts
++++ b/tests/districts.test.ts
+@@ -6,6 +6,96 @@ import { districtAt, districtFigures } from '../src/sim/systems/districts';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+ import { buildTown, connectPoint, newSim } from './helpers';
+ 
++/** A city two are playing (1 and 2), each with an undo of their own. */
++function shared() {
++  const sim = newSim({ seed: 'dist' });
++  const c = connectPoint(sim);
++  sim.shared = true;
++  let stroke = 0;
++  return {
++    sim,
++    make: (by: number, name: string) => sim.dispatch({ type: 'createDistrict', name }, by),
++    brush: (by: number, district: number, dx: number) =>
++      sim.dispatch(
++        {
++          type: 'paintDistrict',
++          district,
++          area: { kind: 'brush', points: [{ x: c.x + dx, z: c.z }], radius: 40 },
++          stroke: ++stroke,
++        },
++        by,
++      ),
++    undo: (by: number) => sim.dispatch({ type: 'undo' }, by),
++    redo: (by: number) => sim.dispatch({ type: 'redo' }, by),
++    cells: (id: number) => sim.state.districtCells.reduce((n, v) => n + (v === id ? 1 : 0), 0),
++    names: () => [...sim.state.districts.values()].map((d) => d.name),
++  };
++}
++
++describe('undoing districts in a shared city', () => {
++  it('leaves a district a friend has painted, until they take their paint back', () => {
++    const { sim, make, brush, undo, cells, names } = shared();
++    make(1, 'Harbour');
++    brush(1, 1, 60);
++    brush(2, 1, 400);
++    expect(undo(1).ok).toBe(true);
++    expect(undo(1)).toMatchObject({
++      ok: false,
++      reason: "Can't undo the new district: that district has been painted since",
++    });
++    expect(names()).toEqual(['Harbour']);
++    expect(undo(2).ok).toBe(true);
++    expect(undo(1).ok).toBe(true);
++    expect(sim.state.districts.size).toBe(0);
++    expect(cells(1)).toBe(0);
++  });
++
++  it('never takes away, or pours old ground into, the district that has its number now', () => {
++    const { sim, make, brush, undo, cells, names } = shared();
++    make(1, 'Old Town');
++    brush(1, 1, 60);
++    // The friend dissolves it and makes one of their own, painted elsewhere.
++    expect(sim.dispatch({ type: 'removeDistrict', district: 1 }, 2).ok).toBe(true);
++    expect(make(2, 'Docks')).toMatchObject({ ok: true, created: [1] });
++    brush(2, 1, 400);
++    const docks = cells(1);
++    undo(1);
++    expect(undo(1)).toMatchObject({
++      ok: false,
++      reason: expect.stringMatching(/that district has changed since$/),
++    });
++    expect(names()).toEqual(['Docks']);
++    expect(cells(1)).toBe(docks);
++
++    // And the other way about: dissolved by the first, whose undo would give its ground to the friend's.
++    const two = shared();
++    two.make(1, 'Old Town');
++    two.brush(1, 1, 60);
++    expect(two.sim.dispatch({ type: 'removeDistrict', district: 1 }, 1).ok).toBe(true);
++    two.make(2, 'Docks');
++    two.brush(2, 1, 400);
++    expect(two.undo(1)).toMatchObject({ ok: false });
++    expect(two.names()).toEqual(['Docks']);
++    expect(two.cells(1)).toBe(docks);
++  });
++
++  it('gives ground back to no district that has gone since', () => {
++    const { sim, make, brush, undo, redo, cells } = shared();
++    make(2, 'Docks');
++    brush(2, 1, 60);
++    make(1, 'Old Town');
++    brush(1, 2, 60);
++    expect(sim.dispatch({ type: 'removeDistrict', district: 1 }, 2).ok).toBe(true);
++    expect(undo(1).ok).toBe(true);
++    expect([cells(1), cells(2)]).toEqual([0, 0]);
++    expect(undo(1).ok).toBe(true);
++    expect(redo(1).ok).toBe(true);
++    expect(sim.dispatch({ type: 'removeDistrict', district: 2 }, 2).ok).toBe(true);
++    redo(1);
++    expect([cells(1), cells(2)]).toEqual([0, 0]);
++  });
++});
++
+ describe('districts (M21)', () => {
+   it('are named, painted with a brush, erased, renamed and removed, and a drag is one undo step', () => {
+     const sim = newSim({ seed: 'dist' });
+-- 
+2.43.0
+
+
+From 6a57f4ffd395098bb4e7f3f174b5c46d0f281ec6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:19:26 +0000
+Subject: [PATCH 05/10] A new district no longer takes a road's place in the
+ list of who built what
+
+Roads and buildings share one count and districts have their own, from 1 up, but both went into the same list. A guest
+who made eight districts had the road numbered 8 down as theirs: the inspector named the wrong player, and the host's
+rule that guests may not bulldoze others' work no longer kept it. Nobody asks who made a district, so it isn't kept.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts      |  5 +----
+ src/sim/sim.ts          | 13 +++++--------
+ tests/districts.test.ts | 18 ++++++++++++++++++
+ 3 files changed, 24 insertions(+), 12 deletions(-)
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index 14700505..2c0e2072 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -181,10 +181,7 @@ export const EDITOR_SCOPE: Scope = {
+   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
+ };
+ /** Districts (M21): their records and the painted cells. */
+-export const DISTRICT_SCOPE: Scope = {
+-  containers: ['districts', 'builtBy'],
+-  arrays: ['districtCells'],
+-};
++export const DISTRICT_SCOPE: Scope = { containers: ['districts'], arrays: ['districtCells'] };
+ /** The beach (City Life): its painted cells, and the trees that stood on them. */
+ export const BEACH_SCOPE: Scope = { containers: [], arrays: ['beach', 'trees'] };
+ 
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 06cb37cf..0fa2b3d1 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -1532,7 +1532,10 @@ export class Sim {
+     }
+     const pre = scope ? capture(this.state, scope) : null;
+     const result = this.apply(cmd, false);
+-    if (result.ok && by && this.shared) for (const id of result.created ?? []) this.state.builtBy.set(id, by);
++    // (Districts are numbered on their own from 1, as the first roads were: a guest who made eight had the road
++    // numbered 8 down as theirs, to bulldoze.)
++    if (result.ok && by && this.shared && cmd.type !== 'createDistrict')
++      for (const id of result.created ?? []) this.state.builtBy.set(id, by);
+     if (result.ok) {
+       this.log.push({
+         tick: this.state.tick,
+@@ -1548,13 +1551,7 @@ export class Sim {
+   private forgetBuilders(): void {
+     const s = this.state;
+     for (const id of s.builtBy.keys())
+-      if (
+-        !s.net.segments.has(id) &&
+-        !s.net.nodes.has(id) &&
+-        !s.civics.has(id) &&
+-        !s.transit.stops.has(id) &&
+-        !s.districts.has(id)
+-      )
++      if (!s.net.segments.has(id) && !s.net.nodes.has(id) && !s.civics.has(id) && !s.transit.stops.has(id))
+         s.builtBy.delete(id);
+   }
+ 
+diff --git a/tests/districts.test.ts b/tests/districts.test.ts
+index 7f34401b..0cc0636d 100644
+--- a/tests/districts.test.ts
++++ b/tests/districts.test.ts
+@@ -1,6 +1,7 @@
+ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
++import { DISTRICT } from '../src/data/balance';
+ import { Sim } from '../src/sim/sim';
+ import { districtAt, districtFigures } from '../src/sim/systems/districts';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+@@ -96,6 +97,23 @@ describe('undoing districts in a shared city', () => {
+   });
+ });
+ 
++describe('who built what in a shared city', () => {
++  it('is not muddled by districts, which have numbers of their own', () => {
++    const { sim, make } = shared();
++    const c = connectPoint(sim);
++    const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [c, { x: c.x + 200, z: c.z }] }, 1);
++    const seg = r.ok ? r.created![0]! : 0;
++    expect(seg).toBeLessThan(DISTRICT.limit);
++    for (let k = 1; k <= seg; k++) expect(make(2, `Quarter ${k}`).ok).toBe(true);
++    expect(sim.state.builtBy.get(seg)).toBe(1);
++    // Nor does a district keep a road that has gone on the list.
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }, 1).ok).toBe(true);
++    sim.advance(TICKS_PER_MONTH);
++    expect(sim.state.districts.has(seg)).toBe(true);
++    expect(sim.state.builtBy.has(seg)).toBe(false);
++  });
++});
++
+ describe('districts (M21)', () => {
+   it('are named, painted with a brush, erased, renamed and removed, and a drag is one undo step', () => {
+     const sim = newSim({ seed: 'dist' });
+-- 
+2.43.0
+
+
+From 0596e27a5e652759a28dc7f5281eb7696943cb2c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:24:08 +0000
+Subject: [PATCH 06/10] Units brought back with their base by an undo are no
+ longer away for good
+
+A base bulldozed while its units were out fighting, and undone once the battle was over: the force had set off for
+home without them by then, so nothing ever called them home. They took up room and upkeep and could be neither sent
+nor used. They are at their base now, and a city saved with some stuck gets them back as it opens. The fuzzer asks
+that a force lists every unit that says it is away with it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ scripts/dev/fuzz.ts            |  2 +-
+ src/sim/history.ts             |  5 +--
+ src/sim/save.ts                |  8 +++++
+ tests/war/battleSafety.test.ts | 59 ++++++++++++++++++++++++++++------
+ 4 files changed, 61 insertions(+), 13 deletions(-)
+
+diff --git a/scripts/dev/fuzz.ts b/scripts/dev/fuzz.ts
+index bd8917a9..e1dfe3c6 100644
+--- a/scripts/dev/fuzz.ts
++++ b/scripts/dev/fuzz.ts
+@@ -190,7 +190,7 @@ export function checkLinks(sim: Sim): void {
+   if (w) {
+     for (const u of w.units.values()) {
+       if (!s.civics.has(u.base)) bad(`unit ${u.id} has no base ${u.base}`);
+-      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away))
++      if (u.away !== undefined && !w.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id)))
+         bad(`unit ${u.id} away with a force gone: ${u.away}`);
+       if (!(u.hp > 0 && u.hp <= 1)) bad(`unit ${u.id} hp ${u.hp}`);
+     }
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index 2c0e2072..f38e2eab 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -565,10 +565,11 @@ export function applyEdit(
+         if (cur !== undefined) map.delete(ch.id!);
+       } else if (cur === undefined || structural(c) || enc(cur) === want) {
+         const v = dec(next as string);
+-        // A unit brought back with a force that has since come home is home too.
++        // A unit brought back with a force that has since come home is home too, and one whose force set off for
++        // home without it: nothing else would ever call it back.
+         if (c === 'units') {
+           const u = v as { away?: number };
+-          if (u.away !== undefined && !s.war?.expeditions?.some((e) => e.id === u.away)) delete u.away;
++          if (!s.war?.expeditions?.some((e) => e.id === u.away && e.units.includes(ch.id!))) delete u.away;
+         }
+         map.set(ch.id!, v);
+       } else continue;
+diff --git a/src/sim/save.ts b/src/sim/save.ts
+index 83bcb375..189551c6 100644
+--- a/src/sim/save.ts
++++ b/src/sim/save.ts
+@@ -416,6 +416,14 @@ function repairState(state: SimState): void {
+     if (shore) state.shore = shore;
+     else delete state.shore;
+   }
++  // A unit brought back by an undo after its force had fought without it was away for good, with no force to come
++  // home with. (Undo sees to it now; this is for the cities that have one.)
++  for (const u of state.war?.units.values() ?? [])
++    if (
++      u.away !== undefined &&
++      !state.war!.expeditions?.some((e) => e.id === u.away && e.units.includes(u.id))
++    )
++      delete u.away;
+   repairSilly(state);
+   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
+   repairPaints(state);
+diff --git a/tests/war/battleSafety.test.ts b/tests/war/battleSafety.test.ts
+index 4a60bea4..f721c385 100644
+--- a/tests/war/battleSafety.test.ts
++++ b/tests/war/battleSafety.test.ts
+@@ -8,6 +8,7 @@ import { BATTLE_TAKEN, travelHours } from '../../src/sim/systems/raids';
+ import { FIGHT_TIMEOUT_HOURS, SKIRMISH } from '../../src/data/battle';
+ import { BState } from '../../src/sim/world/buildings';
+ import { ZONE_R } from '../../src/data/zones';
++import type { SaveFile } from '../../src/sim/save';
+ import { buildTown, newSim, placeAlong, serveTown } from '../helpers';
+ 
+ /**
+@@ -16,6 +17,17 @@ import { buildTown, newSim, placeAlong, serveTown } from '../helpers';
+  * away; undo can't bring back what a battle took.
+  */
+ 
++/** A building along the first of these streets with room for it. */
++function placeAnywhere(sim: Sim, def: string, streets = [...sim.state.net.segments.keys()]): number {
++  for (const seg of streets)
++    try {
++      return placeAlong(sim, def, seg);
++    } catch {
++      /* next street */
++    }
++  throw new Error(`no room for ${def}`);
++}
++
+ /** A war town with an HQ, barracks, a bunker and three squads at home. */
+ function warTown(): { sim: Sim; barracks: number } {
+   const sim = newSim({ rivals: true, disasters: false });
+@@ -23,16 +35,7 @@ function warTown(): { sim: Sim; barracks: number } {
+   serveTown(sim);
+   sim.advance(2 * TICKS_PER_MONTH);
+   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+-  const segs = [...streets].reverse();
+-  const place = (def: string) => {
+-    for (const seg of segs)
+-      try {
+-        return placeAlong(sim, def, seg);
+-      } catch {
+-        /* next street */
+-      }
+-    throw new Error(`no room for ${def}`);
+-  };
++  const place = (def: string) => placeAnywhere(sim, def, [...streets].reverse());
+   place('militaryhq');
+   const barracks = place('barracks');
+   place('bunker');
+@@ -234,6 +237,42 @@ describe('forces away (M35 review)', () => {
+     expect(sim.state.war!.units.has(unit)).toBe(false);
+   });
+ 
++  it('a unit brought back after its force has fought without it is at its base, not away for good', () => {
++    const { sim, barracks } = warTown();
++    const w = sim.state.war!;
++    // One of the three is based elsewhere, so the force goes on without the others.
++    const other = placeAnywhere(sim, 'barracks');
++    w.units.get([...w.units.keys()][0]!)!.base = other;
++    const { id, units } = send(sim);
++    for (let t = 0; t < 24 * TICKS_PER_HOUR && w.expeditions![0]!.state !== 'fighting'; t++) sim.step();
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: barracks } }).ok).toBe(true);
++    expect(w.units.size).toBe(1);
++    const report = sim.dispatch({
++      type: 'battleReport',
++      expedition: id,
++      result: {
++        outcome: 'raided',
++        units: [{ id: units[0]!, hp: 0.9, out: false }],
++        theirLost: 0,
++        theirStrength: 1,
++        defencesLost: 0,
++        destroyed: 1,
++        damaged: 1,
++        objectives: { aimed: 1, down: 1 },
++        hash: 'x',
++      },
++    });
++    expect(report.ok, report.ok ? '' : report.reason).toBe(true);
++    expect(w.expeditions![0]!.units).toEqual([units[0]!]);
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    // The one that fought is on its way; the two that came back with their base are at it.
++    expect(units.map((u) => w.units.get(u)!.away)).toEqual([id, undefined, undefined]);
++    // A city saved with one stuck away is put right as it is opened.
++    w.units.get(units[1]!)!.away = id;
++    const opened = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('w', true))) as SaveFile);
++    expect(units.map((u) => opened.state.war!.units.get(u)!.away)).toEqual([id, undefined, undefined]);
++  });
++
+   it('travel times go to the half hour', () => {
+     expect(travelHours('air', 'west', [])).toBe(1.5);
+     expect(travelHours('rail', 'west', [{ kind: 'infantry' }, { kind: 'transport' }])).toBe(3.5);
+-- 
+2.43.0
+
+
+From 0facbaa508a9973f73426fce623e759fea61963d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:28:32 +0000
+Subject: [PATCH 07/10] A fire station whose move is undone and done again
+ keeps all its engines
+
+An engine that came home between the undo and the redo was counted out for good: the station had one fewer to send,
+after a save as well, and its panel showed nothing wrong. What is out is counted afresh from what is on the road.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             |  7 +++++++
+ tests/historyLater.test.ts | 34 +++++++++++++++++++++++++++++++++-
+ 2 files changed, 40 insertions(+), 1 deletion(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 0fa2b3d1..e61ad039 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -2369,6 +2369,13 @@ export class Sim {
+       this.transitChanged();
+     }
+     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
++    // How many each building has out is how many there are: an engine that came home between a move's undo and its
++    // redo was counted out for good, and the station had one fewer to send.
++    if ((t.ids.vehicles || t.ids.civics) && !lifeForbids(this)) {
++      const out = new Map<number, number>();
++      for (const v of this.state.vehicles.values()) out.set(v.home, (out.get(v.home) ?? 0) + 1);
++      for (const c of this.state.civics.values()) c.out = out.get(c.id) ?? 0;
++    }
+     const ground = t.arrays.terrainDelta;
+     if (ground?.length) {
+       // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index e320a15c..577fe042 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -11,9 +11,10 @@ import { checkInvariants } from '../src/sim/invariants';
+ import type { SaveFile } from '../src/sim/save';
+ import { Sim } from '../src/sim/sim';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
++import { spawnVehicle } from '../src/sim/systems/vehicles';
+ import { civicRect } from '../src/sim/world/civic';
+ import { footprint } from '../src/sim/world/buildings';
+-import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
++import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
+ 
+ const segAt = (sim: Sim, p: { x: number; z: number }) => sim.net.nearestSegment(p, 3)!.seg;
+ const clear = (id: number): Command => ({ type: 'bulldoze', target: { kind: 'segment', id } });
+@@ -219,6 +220,37 @@ describe('homes that have grown since', () => {
+   });
+ });
+ 
++describe('engines on the road', () => {
++  it('are counted as they are when a station’s move is done again after one has come home', () => {
++    const sim = newSim({ sandbox: true });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    const c = connectPoint(sim);
++    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
++    const main = road(sim, [at(0, 0), at(700, 0)]).created![0]!;
++    const apart = road(sim, [at(100, 300), at(400, 300)]).created![0]!;
++    const station = placeAlong(sim, 'firestation', main);
++    const engines = () => [...sim.state.vehicles.values()].filter((v) => v.home === station);
++    for (const s of [500, 650])
++      spawnVehicle(sim, 'fire', station, 0, [{ seg: main, s0: s, s1: 0 }]).phase = 'back';
++    const out = () => sim.state.civics.get(station)!.out;
++    expect(out()).toBe(2);
++    // Moved to a road joined to nothing, neither can get home.
++    const { d } = CIVIC.get('firestation')!;
++    const pose = roadsidePose(sim, apart, 100, 1, d);
++    expect(sim.dispatch({ type: 'moveBuilding', id: station, ...pose })).toMatchObject({ ok: true });
++    expect([out(), engines().length]).toEqual([0, 0]);
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    expect([out(), engines().length]).toEqual([2, 2]);
++    for (let t = 0; t < 600 && engines().length > 1; t++) sim.step();
++    expect([out(), engines().length]).toEqual([1, 1]);
++    expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
++    expect([out(), engines().length]).toEqual([0, 0]);
++    // And back again, with the one that was still out and not the one that was home.
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    expect([out(), engines().length]).toEqual([1, 1]);
++  });
++});
++
+ describe('the weather on a road', () => {
+   it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
+     for (const [then, now] of [
+-- 
+2.43.0
+
+
+From 622223e02ead4ccb945ac0e0677286895e2aac5f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:36:24 +0000
+Subject: [PATCH 08/10] Tram track taken up in one drag past a stop can be
+ undone
+
+As each piece of track went, the stop beside the crossing moved to the next, and it went with the last. The drag is
+one undo step, which held both what had changed about the stop and that it was gone; the undo looked for a changed
+stop, found none, and refused itself and every step before it. What a stroke changes and then takes away is now
+taken away as it was before the stroke. Challenges before week 56 keep their strokes as they were recorded.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts         | 35 ++++++++++++++++++++++++++++++++---
+ src/sim/sim.ts             |  2 +-
+ tests/historyLater.test.ts | 37 +++++++++++++++++++++++++++++++++++++
+ 3 files changed, 70 insertions(+), 4 deletions(-)
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index f38e2eab..36cdedbb 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -345,11 +345,40 @@ export function diff(pre: Capture, post: Capture): Omit<Edit, 'label' | 'tick'>
+   return { changes, treasury: post.treasury - pre.treasury, ledger, newLines, orders };
+ }
+ 
+-/** Fold a later edit into an earlier one (a zoning stroke painted over several commands). */
+-export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>): void {
++/** An entity's JSON with some of its fields as they were (`b`) or as they came to be (`a`). */
++function withFields(json: string, fields: Change[], side: 'b' | 'a'): string {
++  const o = dec(json) as Record<string, unknown>;
++  for (const { f, i, [side]: v } of fields)
++    if (i !== undefined) (o[f!] as Uint8Array)[i] = v as number;
++    else if (v === null) delete o[f!];
++    else o[f!] = dec(v as string);
++  return full(snap(o));
++}
++
++/**
++ * Fold a later edit into an earlier one (a zoning stroke painted over several commands). What the stroke changed
++ * and then took away is taken away as it was before the stroke, and what it made and then changed is made as it came
++ * to be: a tram stop that hopped from road to road as the track went, and went with the last of it, was looked for
++ * where it had been, and the stroke couldn't be undone. (`asRecorded`: as `applyEdit`'s.)
++ */
++export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>, asRecorded = false): void {
+   const key = (ch: Change) => `${ch.c}|${ch.id ?? ''}|${ch.f ?? ''}|${ch.i ?? ''}`;
+-  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
++  const entity = (ch: Change) => `${ch.c}|${ch.id}`;
++  const made = new Map<string, Change>();
++  for (const ch of into.changes)
++    if (ch.id !== undefined && ch.f === undefined && typeof ch.a === 'string') made.set(entity(ch), ch);
++  const changes: Change[] = [];
+   for (const ch of later.changes) {
++    const mine = asRecorded || ch.id === undefined ? undefined : made.get(entity(ch));
++    if (mine && ch.f !== undefined) mine.a = withFields(mine.a as string, [ch], 'a');
++    else if (!asRecorded && ch.id !== undefined && ch.f === undefined && typeof ch.b === 'string') {
++      const was = into.changes.filter((x) => x.f !== undefined && entity(x) === entity(ch));
++      if (was.length) into.changes = into.changes.filter((x) => !was.includes(x));
++      changes.push(was.length ? { ...ch, b: withFields(ch.b, was, 'b') } : ch);
++    } else changes.push(ch);
++  }
++  const at = new Map(into.changes.map((ch, n) => [key(ch), n]));
++  for (const ch of changes) {
+     const n = at.get(key(ch));
+     if (n === undefined) {
+       at.set(key(ch), into.changes.length);
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index e61ad039..6ab89f3c 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -2233,7 +2233,7 @@ export class Sim {
+       cmd.type === 'editMap'
+         ? cmd.stroke
+         : undefined;
+-    if (stroke !== undefined && top?.stroke === stroke) merge(top, d);
++    if (stroke !== undefined && top?.stroke === stroke) merge(top, d, !!lifeForbids(this));
+     else {
+       h.undo.push({
+         label: this.undoLabel(cmd),
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index 577fe042..e22d121a 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -251,6 +251,43 @@ describe('engines on the road', () => {
+   });
+ });
+ 
++describe('one stroke that changes a thing and then takes it away', () => {
++  /** An avenue with a street across it, both tracked, and a tram stop a few metres from where they cross. */
++  const tracks = () => {
++    const sim = newSim({ sandbox: true });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    const c = connectPoint(sim);
++    road(sim, [c, { x: c.x + 300, z: c.z }], 'avenue');
++    road(sim, [
++      { x: c.x + 150, z: c.z - 100 },
++      { x: c.x + 150, z: c.z + 100 },
++    ]);
++    const segs = [...sim.state.net.segments.values()]
++      .filter((s) => s.type === 'avenue' || s.type === 'street')
++      .map((s) => s.id);
++    const lay = (seg: number, on: boolean, stroke: number) =>
++      expect(sim.dispatch({ type: 'setTram', seg, on, stroke }).ok).toBe(true);
++    for (const seg of segs) lay(seg, true, 1);
++    return { sim, segs, lay, stop: { x: c.x + 140, z: c.z } };
++  };
++
++  it('is undone as one: tram track taken up over a crossing with a stop beside it', () => {
++    const { sim, segs, lay, stop } = tracks();
++    expect(sim.dispatch({ type: 'placeStop', ...stop, tram: true }).ok).toBe(true);
++    const before = sim.hash();
++    // The stop goes to the next piece of track as each is taken up, and then there is none.
++    const seg = [...sim.state.transit.stops.values()][0]!.seg;
++    for (const s of [seg, ...segs.filter((x) => x !== seg)]) lay(s, false, 2);
++    expect(sim.state.transit.stops.size).toBe(0);
++    const after = sim.hash();
++    expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true });
++    expect(sim.hash()).toBe(before);
++    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
++    expect(sim.hash()).toBe(after);
++    checkInvariants(sim);
++  });
++});
++
+ describe('the weather on a road', () => {
+   it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
+     for (const [then, now] of [
+-- 
+2.43.0
+
+
+From 90f533ee41f904633976a2be58d9bf2c88156505 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:38:21 +0000
+Subject: [PATCH 09/10] Zoning undone after a home has grown on it can be done
+ again
+
+Undo leaves the zoning under a home that has grown since, and Redo then found those lots zoned already and refused
+the whole stroke, though nothing had changed in between. A lot that has a home of its own and the zone the redo would
+give it is no reason to refuse.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts         |  5 +++++
+ tests/historyLater.test.ts | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 36 insertions(+)
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index 36cdedbb..f782240c 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -535,6 +535,11 @@ export function applyEdit(
+     if (cur === undefined) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+     const v = (cur as Record<string, unknown>)[ch.f];
+     const now = ch.i !== undefined ? (v as ArrayLike<number>)[ch.i] : v === undefined ? null : enc(v);
++    // Zoning under a home that has grown since is left alone (below): the undo left it, and the redo finds it so.
++    if (c === 'blocks' && ch.f === 'zone' && !asRecorded && now === to(ch)) {
++      const b = cur as { bld: Int32Array };
++      if (b.bld[ch.i!] && !lotsInEdit.has(`${ch.id}:${ch.i}`)) continue;
++    }
+     if (now !== want) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+     // A lot the edit makes unfit to build on has a home of its own by now.
+     if (c === 'blocks' && ch.f === 'valid' && !to(ch) && !asRecorded) {
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index e22d121a..b93f9673 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -288,6 +288,37 @@ describe('one stroke that changes a thing and then takes it away', () => {
+   });
+ });
+ 
++describe('zoning undone after a home has grown on it', () => {
++  it('can be done again at once, the home keeping its lot all along', () => {
++    const sim = newSim({ sandbox: true });
++    buildTown(sim, { zone: false });
++    serveTown(sim);
++    sim.advance(600);
++    const c = connectPoint(sim);
++    const points = [
++      { x: c.x + 20, z: c.z - 100 },
++      { x: c.x + 470, z: c.z - 100 },
++    ];
++    expect(sim.dispatch({ type: 'zone', zone: 'R', area: { kind: 'brush', points, radius: 60 } }).ok).toBe(
++      true,
++    );
++    const zoned = () =>
++      [...sim.state.net.blocks.values()].reduce((n, b) => n + b.zone.reduce((m, z) => m + (z ? 1 : 0), 0), 0);
++    const all = zoned();
++    for (let k = 0; k < 600 && !sim.state.buildings.size; k++) sim.step();
++    expect(sim.state.buildings.size).toBeGreaterThan(0);
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    const under = zoned();
++    expect(under).toBeGreaterThan(0);
++    expect(under).toBeLessThan(all);
++    expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
++    expect(zoned()).toBe(all);
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    expect(zoned()).toBe(under);
++    checkInvariants(sim);
++  });
++});
++
+ describe('the weather on a road', () => {
+   it('doesn’t keep it from being undone: laid in snow, undone once it has melted, and the other way about', () => {
+     for (const [then, now] of [
+-- 
+2.43.0
+
+
+From 8b54bfaefc8d931fe7d916ea96effad856ca68dd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:40:42 +0000
+Subject: [PATCH 10/10] In a shared city, undo brings nothing back on top of
+ what a friend has built
+
+One player clears a street, the other lays one across the empty ground, the first presses Undo: two streets crossed
+with no junction, one's lots on the other's. An avenue made narrower was widened again into the school put beside it
+since, and the clock tower or the stadium came back beside the new one. Undo and redo now look at the ground first,
+at what has been built or moved there since, and say why not. One player alone never meets it: what is newer than an
+edit has always been undone before it.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/history.ts           |  21 ++++++
+ src/sim/sim.ts               |  29 +++++++-
+ src/sim/world/groundTaken.ts | 127 +++++++++++++++++++++++++++++++++++
+ src/sim/world/network.ts     |   5 ++
+ tests/historyLater.test.ts   | 124 +++++++++++++++++++++++++++++++++-
+ 5 files changed, 303 insertions(+), 3 deletions(-)
+ create mode 100644 src/sim/world/groundTaken.ts
+
+diff --git a/src/sim/history.ts b/src/sim/history.ts
+index f782240c..caf469ca 100644
+--- a/src/sim/history.ts
++++ b/src/sim/history.ts
+@@ -276,6 +276,8 @@ export interface Edit {
+   orders: { c: Container; b: number[]; a: number[] }[];
+   /** Zoning strokes merge into one edit. */
+   stroke?: number;
++  /** The next id when it was last done or undone: what has that one or a later one was built since (`groundTaken`). */
++  since?: number;
+ }
+ 
+ /** One player's undo and redo stacks (newest last). */
+@@ -396,6 +398,25 @@ export function merge(into: Edit, later: Omit<Edit, 'label' | 'tick'>, asRecorde
+   for (const k of later.newLines) if (!into.newLines.includes(k)) into.newLines.push(k);
+ }
+ 
++/** What each of a container's entities an undo or a redo changes comes to: null for one that goes. */
++export function outcome<T>(
++  now: ReadonlyMap<number, T>,
++  edit: Edit,
++  dir: 'undo' | 'redo',
++  c: Container,
++): Map<number, T | null> {
++  const side = dir === 'undo' ? 'b' : 'a';
++  const fields = new Map<number, Change[]>();
++  const out = new Map<number, T | null>();
++  for (const ch of edit.changes) {
++    if (ch.c !== c) continue;
++    if (ch.f === undefined) out.set(ch.id!, ch[side] === null ? null : (dec(ch[side] as string) as T));
++    else if (now.has(ch.id!)) fields.set(ch.id!, [...(fields.get(ch.id!) ?? []), ch]);
++  }
++  for (const [id, list] of fields) out.set(id, dec(withFields(full(snap(now.get(id))), list, side)) as T);
++  return out;
++}
++
+ /** What applying an edit changed, so the sim can re-index and tell the client. */
+ export interface Touched {
+   ids: Partial<Record<Container, Set<number>>>;
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 6ab89f3c..efd74ef0 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -142,6 +142,7 @@ import {
+ } from './systems/region';
+ import { railTerminals } from './systems/rail';
+ import { SpatialHash } from './world/spatial';
++import { groundTaken } from './world/groundTaken';
+ import { samplesBox, seatHeight } from './world/earthworks';
+ import { computeTotals, emptyTotals } from './systems/totals';
+ import { emptyDemand, updateDemand } from './systems/demand';
+@@ -2243,9 +2244,29 @@ export class Sim {
+       });
+       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
+     }
++    this.builtFrom(h.undo[h.undo.length - 1]!);
+     h.redo = [];
+   }
+ 
++  /** The civic buildings other players have moved since an edit was made (a move gives no new id). */
++  private movedSince(edit: Edit): Set<number> {
++    const out = new Set<number>();
++    for (const [player, h] of this.histories)
++      if (player !== this.actor)
++        for (const e of h.undo)
++          if (e.tick >= edit.tick)
++            for (const ch of e.changes) if (ch.c === 'civics' && ch.f === 'x') out.add(ch.id!);
++    return out;
++  }
++
++  /** This edit is of now: what is built from here on is new to it, as it is to every edit whose ids are given back. */
++  private builtFrom(edit: Edit): void {
++    const { nextId } = this.state;
++    edit.since = nextId;
++    for (const h of this.histories.values())
++      for (const e of [...h.undo, ...h.redo]) if ((e.since ?? 0) > nextId) e.since = nextId;
++  }
++
+   private undoRedo(dir: 'undo' | 'redo', dryRun: boolean): CommandResult {
+     const h = this.historyOf(this.actor);
+     const from = dir === 'undo' ? h.undo : h.redo;
+@@ -2259,8 +2280,11 @@ export class Sim {
+     if (dir === 'redo' && cost > 0 && cost > treasury && !options.sandbox && !lifeForbids(this))
+       return fail(`Can't redo the ${edit.label}: not enough money`, { info: { label: edit.label } });
+     if (dryRun) return ok(cost, { info: { label: edit.label } });
+-    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule).
+-    const held = atomUndoRefusal(this, edit, dir);
++    // The race's buildings, and a base keeping a superweapon, can't be undone away (the bulldozer's rule), and
++    // nothing comes back on top of what a friend has built since.
++    const held =
++      atomUndoRefusal(this, edit, dir) ??
++      (lifeForbids(this) ? null : groundTaken(this, edit, dir, this.movedSince(edit)));
+     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
+     this.syncRng();
+     const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
+@@ -2282,6 +2306,7 @@ export class Sim {
+           this.vehiclesDirty = true;
+         }
+     this.afterEdit(r.touched);
++    this.builtFrom(edit);
+     return ok(cost, { info: { label: edit.label } });
+   }
+ 
+diff --git a/src/sim/world/groundTaken.ts b/src/sim/world/groundTaken.ts
+new file mode 100644
+index 00000000..08ad838a
+--- /dev/null
++++ b/src/sim/world/groundTaken.ts
+@@ -0,0 +1,127 @@
++import { ROAD_RULES } from '../../data/roads';
++import { CELL, ROWS } from '../../data/zones';
++import { DMath } from '../dmath';
++import { pointRectDistance, rectsOverlap } from '../geom';
++import { outcome, type Edit } from '../history';
++import type { Sim } from '../sim';
++import { civicDef, civicRect, lowerName, type Civic } from './civic';
++import { keyBlock, keyIdx, Network, type RoadSegment } from './network';
++import type { Box } from './spatial';
++
++const BUILT = 'something else has been built there since';
++/** How far along two roads that meet they run clear of each other, for each metre of their widths. */
++const APART = 1 / DMath.sin((ROAD_RULES.minAngleDeg * Math.PI) / 180);
++
++/**
++ * Why an undo or a redo can't bring back a road, a wider road or a building: something else stands on the ground by
++ * now. One player's edits are undone newest first, and this never comes up; in a shared city a friend may have laid a
++ * street across the one cleared, with a junction nowhere and both streets' lots one on top of the other, put a school
++ * beside an avenue since narrowed, or built the city's one stadium elsewhere. (Homes on lots that were there are
++ * `applyEdit`'s own to find.)
++ */
++export function groundTaken(
++  sim: Sim,
++  edit: Edit,
++  dir: 'undo' | 'redo',
++  /** Civic buildings friends have moved since. */
++  moved: ReadonlySet<number>,
++): string | null {
++  const s = sim.state;
++  const segments = outcome(s.net.segments, edit, dir, 'segments');
++  const civics = outcome(s.civics, edit, dir, 'civics');
++  const nodes = outcome(s.net.nodes, edit, dir, 'nodes');
++  const corner = (id: number) => (nodes.has(id) ? nodes.get(id) : s.net.nodes.get(id));
++  // (One whose corner a friend has cleared is `applyEdit`'s to refuse.)
++  const roads = [...segments.values()].filter(
++    (g): g is RoadSegment =>
++      !!g && s.net.segments.get(g.id)?.type !== g.type && !!corner(g.a) && !!corner(g.b),
++  );
++  const comers = [...civics.values()].filter((c): c is Civic => {
++    const now = c && s.civics.get(c.id);
++    return !!c && !(now && now.x === c.x && now.z === c.z && now.angle === c.angle);
++  });
++  if (!roads.length && !comers.length) return null;
++
++  const others = [...s.civics.values()].filter((c) => !civics.has(c.id));
++  for (const c of comers)
++    if (civicDef(c).unique && others.some((o) => o.def === c.def))
++      return `the city has another ${lowerName(civicDef(c).name)} now`;
++
++  // Only what is new is asked about: a road may run across a building's grounds that were there before it.
++  const first = edit.since ?? Infinity;
++  const built = others.filter((c) => c.id >= first || moved.has(c.id));
++
++  // What comes back, and the roads built since around it, as a network of their own.
++  const blocks = outcome(s.net.blocks, edit, dir, 'blocks');
++  const near = new Network({ nodes: new Map(), segments: new Map(), blocks: new Map() }, null, null);
++  const add = (g: RoadSegment) => {
++    for (const id of [g.a, g.b]) near.st.nodes.set(id, corner(id)!);
++    near.st.segments.set(g.id, g);
++    near.indexSegment(g);
++    for (const id of [g.left, g.right]) {
++      const b = blocks.get(id) ?? s.net.blocks.get(id);
++      if (!b) continue;
++      near.st.blocks.set(id, b);
++      near.indexBlock(b);
++    }
++  };
++  for (const g of roads) add(g);
++  const reach = 2 * (ROWS + 1) * CELL;
++  const boxes: Box[] = roads.map((g) => near.curve(g.id).bbox(near.halfWidth(g.id) + reach));
++  for (const c of comers) {
++    const r = DMath.hypot(civicDef(c).w, civicDef(c).d) / 2 + reach;
++    boxes.push({ minX: c.x - r, minZ: c.z - r, maxX: c.x + r, maxZ: c.z + r });
++  }
++  const since = new Set<number>();
++  for (const box of boxes)
++    for (const id of sim.net.segHash.query(box)) if (id >= first && !segments.has(id)) since.add(id);
++  for (const id of since) add(s.net.segments.get(id)!);
++
++  /** Does a road's surface run over a building's site? */
++  const covers = (seg: number, c: { x: number; z: number; angle: number; def: string }) => {
++    const { xs, zs } = near.curve(seg);
++    const rect = civicRect(c, 1);
++    for (let i = 0; i < xs.length; i++)
++      if (pointRectDistance({ x: xs[i]!, z: zs[i]! }, rect) < near.halfWidth(seg)) return true;
++    return false;
++  };
++  /** Do two roads run over each other, away from a corner they share? */
++  const clash = (g: number, o: number) => {
++    const wide = near.halfWidth(g) + near.halfWidth(o);
++    const [p, q, curve, other] = [near.segment(g), near.segment(o), near.curve(g), near.curve(o)];
++    if (p.deck || q.deck) return false;
++    const from = p.a === q.a || p.a === q.b ? wide * APART : 0;
++    const to = curve.length - (p.b === q.a || p.b === q.b ? wide * APART : 0);
++    for (let i = 0; i < curve.xs.length; i++)
++      if (curve.cum[i]! >= from && curve.cum[i]! <= to)
++        if (other.project({ x: curve.xs[i]!, z: curve.zs[i]! }).d < wide - 0.5) return true;
++    return false;
++  };
++  for (const g of roads) {
++    for (const o of since) if (clash(g.id, o)) return BUILT;
++    for (const c of built) if (covers(g.id, c)) return BUILT;
++  }
++  for (const c of comers) {
++    for (const o of since) if (covers(o, c)) return BUILT;
++    for (const o of built) if (rectsOverlap(civicRect(c, 1), civicRect(o))) return BUILT;
++  }
++
++  // Lots: those that come back under a road, a building or other lots built since, and those under what comes back.
++  for (const b of near.st.blocks.values()) {
++    const back = !since.has(b.seg);
++    for (let i = 0; i < b.cols * ROWS; i++) {
++      if (!b.valid[i]) continue;
++      const rect = near.cellRect(b.id, i);
++      for (const g of near.segHash.queryPoint(rect.x, rect.z, CELL))
++        if (since.has(g) === back && near.cellOnRoad(b.id, i, g)) return BUILT;
++      for (const c of back ? built : comers) if (rectsOverlap(rect, civicRect(c, 1))) return BUILT;
++      if (back) continue;
++      for (const k of near.cellHash.queryPoint(rect.x, rect.z, CELL * 1.5)) {
++        const o = near.st.blocks.get(keyBlock(k))!;
++        if (since.has(o.seg) || !o.valid[keyIdx(k)]) continue;
++        if (rectsOverlap(rect, near.cellRect(o.id, keyIdx(k)))) return BUILT;
++      }
++    }
++  }
++  return null;
++}
+diff --git a/src/sim/world/network.ts b/src/sim/world/network.ts
+index 22794062..6ef902da 100644
+--- a/src/sim/world/network.ts
++++ b/src/sim/world/network.ts
+@@ -718,6 +718,11 @@ export class Network {
+     return false;
+   }
+ 
++  /** Does this road's surface cover a corner or the middle of that cell? */
++  cellOnRoad(blockId: number, idx: number, seg: number): boolean {
++    return this.onRoad(this.cellPoints(blockId, idx), this.curve(seg), this.halfWidth(seg));
++  }
++
+   /**
+    * Buildings standing on a lot that a road along `curve`, `hw` wide each side, would cover (P2):
+    * the lots `cellStaticValid` would then refuse, so building the road removes exactly these.
+diff --git a/tests/historyLater.test.ts b/tests/historyLater.test.ts
+index b93f9673..d801469c 100644
+--- a/tests/historyLater.test.ts
++++ b/tests/historyLater.test.ts
+@@ -14,7 +14,16 @@ import { TICKS_PER_MONTH } from '../src/sim/time';
+ import { spawnVehicle } from '../src/sim/systems/vehicles';
+ import { civicRect } from '../src/sim/world/civic';
+ import { footprint } from '../src/sim/world/buildings';
+-import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
++import {
++  buildTown,
++  connectPoint,
++  newSim,
++  overlappingValidCells,
++  placeAlong,
++  road,
++  roadsidePose,
++  serveTown,
++} from './helpers';
+ 
+ const segAt = (sim: Sim, p: { x: number; z: number }) => sim.net.nearestSegment(p, 3)!.seg;
+ const clear = (id: number): Command => ({ type: 'bulldoze', target: { kind: 'segment', id } });
+@@ -99,6 +108,119 @@ describe('two players’ undos in a shared city', () => {
+   });
+ });
+ 
++describe('what a friend has built since', () => {
++  const taken = { ok: false, reason: expect.stringMatching(/: something else has been built there since$/) };
++  /** An avenue two are playing beside, with a street of player 1's across it. */
++  const town = () => {
++    const sim = newSim({ sandbox: true });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    const c = connectPoint(sim);
++    const at = (dx: number, dz: number) => ({ x: c.x + dx, z: c.z + dz });
++    road(sim, [at(0, 0), at(400, 0)], 'avenue');
++    sim.setHistoryState([]);
++    sim.shared = true;
++    const street = (by: number, a: [number, number], b: [number, number]) => {
++      const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [at(...a), at(...b)] }, by);
++      expect(r.ok, r.ok ? '' : r.reason).toBe(true);
++    };
++    street(1, [150, 0], [150, 170]);
++    const seg = () => segAt(sim, at(150, 100));
++    const undo = (by: number) => sim.dispatch({ type: 'undo' }, by);
++    return { sim, at, street, seg, undo };
++  };
++  /** That building beside a road, wherever there is room from `from` on. */
++  const beside = (sim: Sim, def: string, seg: number, by: number, from = 20, sides: (1 | -1)[] = [1, -1]) => {
++    const { length } = sim.net.curve(seg);
++    for (let s = from; s < length - 10; s += 4)
++      for (const side of sides) {
++        const pose = roadsidePose(sim, seg, s, side, CIVIC.get(def)!.d);
++        const r = sim.dispatch({ type: 'placeBuilding', def, ...pose }, by);
++        if (r.ok) return r.created![0]!;
++      }
++    throw new Error(`no room for ${def}`);
++  };
++
++  it('is not crossed, or covered, by a street brought back', () => {
++    for (const [a, b] of [
++      [
++        [80, 90],
++        [230, 90],
++      ],
++      // The very same street drawn again, and one beside it whose lots are where the old one's were.
++      [
++        [150, 0],
++        [150, 170],
++      ],
++      [
++        [185, 0],
++        [185, 170],
++      ],
++    ] as [number, number][][]) {
++      const { sim, street, seg, undo } = town();
++      expect(sim.dispatch(clear(seg()), 1).ok).toBe(true);
++      street(2, a!, b!);
++      expect(undo(1), `${a} to ${b}`).toMatchObject(taken);
++      expect(overlappingValidCells(sim)).toBe(0);
++      goesOn(sim);
++      // The friend's gone again, back it comes.
++      expect(undo(2).ok).toBe(true);
++      expect(undo(1)).toMatchObject({ ok: true });
++      expect(overlappingValidCells(sim)).toBe(0);
++      goesOn(sim);
++    }
++  });
++
++  it('is no reason to refuse where it is out of the way', () => {
++    const { sim, at, street, seg, undo } = town();
++    expect(sim.dispatch(clear(seg()), 1).ok).toBe(true);
++    street(2, [240, 60], [240, 230]);
++    beside(sim, 'primary', segAt(sim, at(240, 100)), 2, 60, [1]);
++    const r = undo(1);
++    expect(r.ok, r.ok ? '' : r.reason).toBe(true);
++    expect(overlappingValidCells(sim)).toBe(0);
++    goesOn(sim);
++  });
++
++  it('keeps an avenue made narrower from being widened into it, and a street’s lots from under it', () => {
++    const one = town();
++    const wide = segAt(one.sim, one.at(300, 0));
++    expect(one.sim.dispatch({ type: 'upgradeRoad', seg: wide, road: 'dirt' }, 1).ok).toBe(true);
++    const school = beside(one.sim, 'primary', wide, 2);
++    expect(one.undo(1)).toMatchObject(taken);
++    expect(one.sim.net.segment(wide).type).toBe('dirt');
++    goesOn(one.sim);
++
++    // One moved there is as much in the way as a new one.
++    const pose = roadsidePose(one.sim, wide, 120, 1, CIVIC.get('primary')!.d);
++    expect(one.sim.dispatch({ type: 'moveBuilding', id: school, ...pose }, 2).ok).toBe(true);
++    one.sim.historyOf(1).undo.at(-1)!.since = one.sim.state.nextId;
++    expect(one.undo(1)).toMatchObject(taken);
++
++    // On the ground the street's lots had, though not on the street itself.
++    const two = town();
++    expect(two.sim.dispatch(clear(two.seg()), 1).ok).toBe(true);
++    const site = beside(two.sim, 'primary', segAt(two.sim, two.at(300, 0)), 2, 24, [-1]);
++    const { x } = two.sim.state.civics.get(site)!;
++    expect(Math.abs(x - two.at(150, 0).x)).toBeLessThan(60);
++    expect(two.undo(1)).toMatchObject(taken);
++    goesOn(two.sim);
++  });
++
++  it('may be the one there can be of its kind', () => {
++    const { sim, at, seg, undo } = town();
++    const tower = beside(sim, 'clocktower', seg(), 1);
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: tower } }, 1).ok).toBe(true);
++    const theirs = beside(sim, 'clocktower', segAt(sim, at(300, 0)), 2);
++    expect(undo(1)).toMatchObject({
++      ok: false,
++      reason: "Can't undo the bulldozing: the city has another clock tower now",
++    });
++    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: theirs } }, 2).ok).toBe(true);
++    expect(undo(1)).toMatchObject({ ok: true });
++    goesOn(sim);
++  });
++});
++
+ describe('a page that catches up', () => {
+   it('keeps the corners of a street drawn after one was undone, which have the same numbers', () => {
+     const sim = newSim({ sandbox: true });
+-- 
+2.43.0
+

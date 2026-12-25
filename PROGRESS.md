@@ -1,5 +1,15 @@
 # PROGRESS
 
+## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
+31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
+Merged: shores and ships, undo, road building, war, rooms, the weekly board and desks, regions and the match.
+**Not merged yet:** the other fixers' work, saved as patches on commit bde04b42 in `docs/plans/swarm-wip/`
+(`<part>.patch` is commits, for `git am`; `<part>-unfinished.diff` was still being worked on). Each needs a
+review, a merge and its tests; then delete the folder.
+**Not run yet on the merged code:** the whole unit suite, any e2e spec, the cross-browser test, bench and balance.
+`relay/tests/lifeRoom.test.ts` failed on the busy machine, with the changes and without: run it alone.
+Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
+
 ## Owner key (`OWNER_KEY`): set
 The owner added the `OWNER_KEY` repository secret (27 November 2026). The deploy workflow passes it to the
 Worker as a Worker secret on each push to `main`, so the owner area (problem reports from M41, the weekly

@@ -1,0 +1,1061 @@
+diff --git a/src/render/traffic.ts b/src/render/traffic.ts
+index b050fb37..1a29e110 100644
+--- a/src/render/traffic.ts
++++ b/src/render/traffic.ts
+@@ -12,7 +12,7 @@ import type { ClientWorld } from '../client/world';
+ import type { PersonId } from '../client/peopleWho';
+ import { TRAFFIC } from '../data/balance';
+ import { hourOfDay } from '../sim/time';
+-import type { TripSample } from '../sim/systems/traffic';
++import { againstArrows, type TripSample } from '../sim/systems/traffic';
+ import type { Leg } from '../sim/systems/graph';
+ import { ModelBuilder, type ModelData } from './assets/builder';
+ import { uploadInstances } from './geom';
+@@ -90,6 +90,9 @@ const SIZE: Record<ModelName, { half: number; axle: number }> = {
+   truck: { half: 4, axle: 2.7 },
+ };
+ 
++/** A car heading for a road that is closed turns off this far (m) before the end of the one before. */
++const TURN_OFF = 25;
++
+ /** A visible car, van or lorry on one of the trips the sim sampled. */
+ export class Car extends Mover {
+   /** Which resident is at the wheel, if one is (`TrafficRenderer.who`). */
+@@ -223,6 +226,37 @@ export class TrafficRenderer {
+     return Math.max(0, m);
+   }
+ 
++  /** Roads shut by an earthquake's damage or under water: barriers stand across both their ends. */
++  private shut: ReadonlySet<number> = new Set();
++  private shutVersion = -1;
++
++  /**
++   * The part of a trip's way that can be driven today, or none of it. The trips are as they were when the sim
++   * last worked them out, and theirs is the way from door to door: those who live or work on a road that is shut
++   * walk to the open one, and nobody drives against the arrows of a road made one-way since.
++   */
++  private asRoadsAre(legs: Leg[]): Leg[] {
++    const { segments } = this.world.netState;
++    let [from, to] = [0, legs.length];
++    while (from < to && this.shut.has(legs[from]!.seg)) from++;
++    while (to > from && this.shut.has(legs[to - 1]!.seg)) to--;
++    const way = to - from < legs.length ? legs.slice(from, to) : legs;
++    return way.every((l) => segments.has(l.seg) && !this.shut.has(l.seg)) && !againstArrows(segments, way)
++      ? way
++      : [];
++  }
++
++  /** Is a car on a road that was shut under it, or turned round, or about to drive into one? */
++  private stranded(c: Car): boolean {
++    const { segments } = this.world.netState;
++    const last = c.join || c.len - c.t < TURN_OFF ? c.leg + 1 : c.leg;
++    for (let i = c.leg; i <= last && i < c.legs.length; i++) {
++      const l = c.legs[i]!;
++      if (this.shut.has(l.seg) || (l.s1 - l.s0) * (segments.get(l.seg)?.oneway ?? 0) < 0) return true;
++    }
++    return false;
++  }
++
+   private spawn(hour: number): void {
+     const trips = this.world.trips;
+     if (!trips.length) return;
+@@ -250,8 +284,8 @@ export class TrafficRenderer {
+           ? 'hatch'
+           : 'van';
+     const paint = freight ? TRUCK_PAINT : (carPaints() ?? PAINT);
+-    let legs = back ? (trip.back ?? reversed(trip.legs)) : trip.legs;
+-    if (!this.world.netState.segments.has(legs[0]!.seg)) return;
++    let legs = this.asRoadsAre(back ? (trip.back ?? reversed(trip.legs)) : trip.legs);
++    if (!legs.length) return;
+     const closed = this.flow.closedStreets;
+     // (Driving to a festival or a match, they get out where its street is closed.)
+     if (closed.size && trip.purpose === 'event') {
+@@ -294,6 +328,11 @@ export class TrafficRenderer {
+     if (this.worn !== lookVersion()) this.repaint();
+     const dt = this.lastTick < 0 ? 0 : Math.max(0, Math.min(30, displayTick - this.lastTick));
+     this.lastTick = displayTick;
++    if (this.shutVersion !== this.world.disastersVersion) {
++      this.shutVersion = this.world.disastersVersion;
++      const { damaged, flooded } = this.world.disasters;
++      this.shut = new Set([...damaged, ...flooded]);
++    }
+     const hour = hourOfDay(displayTick);
+     const share = TRAFFIC.profile[Math.floor(hour)] ?? 0.5;
+     // How many should be out: proportional to the day's trips at this hour, capped.
+@@ -317,8 +356,8 @@ export class TrafficRenderer {
+     for (let k = 0; k < alive.length; k++) {
+       const c = alive[k]!;
+       if (c.gone) continue;
+-      // A tank is coming: whoever is in its way leaves the road.
+-      if (this.clearance(c.x, c.z) < 1) c.leaving = true;
++      // A tank is coming: whoever is in its way leaves the road. So does one whose road has been closed.
++      if (this.clearance(c.x, c.z) < 1 || this.stranded(c)) c.leaving = true;
+       alive[kept++] = c;
+       const i = this.counts.get(c.model) ?? 0;
+       if (i >= 512) continue;
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index c23380fb..d7ad5e42 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -551,16 +551,23 @@ export class Sim {
+       footprintBlocked: (rect) => this.civicBlocks(rect),
+       buildingMoved: (id, block, col) => this.buildingMoved(id, block, col),
+       buildingLost: (id) => this.removeBuilding(id),
+-      // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
+-      // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
++      // Both halves of a road are whoever's the whole was (M31), as damaged, as snowed in and as busy: a road
++      // crossed isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid
++      // for), nor a jam cured (it was gone from the map at once, to creep back over a day).
+       segmentSplit: (was, ...halves) => {
+         const by = state.builtBy.get(was.id);
+         const hours = state.roadDamage.get(was.id);
++        const cars = state.traffic.get(was.id);
+         for (const half of halves) {
+           if (by !== undefined) state.builtBy.set(half.id, by);
+           if (lifeForbids(this)) continue;
+           if (hours !== undefined) state.roadDamage.set(half.id, hours);
+           if (was.snow !== undefined) half.snow = was.snow;
++          if (cars === undefined) continue;
++          state.traffic.set(half.id, cars);
++          // (Taken off the whole one here, so that an undo gives it back as it was.)
++          state.traffic.delete(was.id);
++          this.trafficDirty = true;
+         }
+       },
+     });
+@@ -803,6 +810,14 @@ export class Sim {
+    * of changes. (They were kept the hour out through a new road, a new round of traffic or a snow plough: a city
+    * opened in the middle of one worked them out again, and sent its fire engines another way.)
+    */
++  /**
++   * Is this the town of a weekly challenge from before City Life, whose runs replay by the rules of then
++   * (`lifeForbids`)? For the systems that `scenario.ts` itself is built on.
++   */
++  get asRecorded(): boolean {
++    return !!lifeForbids(this);
++  }
++
+   congestedCosts(): Float64Array {
+     const g = this.graph();
+     const hour = Math.floor(this.state.tick / TICKS_PER_HOUR);
+@@ -2365,6 +2380,7 @@ export class Sim {
+       this.transitChanged();
+     }
+     if (t.ids.vehicles || t.ids.incidents) this.vehiclesDirty = true;
++    if (t.ids.traffic) this.trafficDirty = true;
+     const ground = t.arrays.terrainDelta;
+     if (ground?.length) {
+       // What has been built there since stands on the ground as it is now, not in it or above it. (What the edit
+diff --git a/src/sim/systems/commute.ts b/src/sim/systems/commute.ts
+index 8ce3a61e..8fb0b64e 100644
+--- a/src/sim/systems/commute.ts
++++ b/src/sim/systems/commute.ts
+@@ -12,6 +12,7 @@ import {
+   FlowAccumulator,
+   TripReservoir,
+   applyVolumes,
++  byTheArrows,
+   congestedEdgeCosts,
+   legsThroughTree,
+   shownRoute,
+@@ -442,7 +443,7 @@ export class MatchRound {
+       s.transit.load.set(line.depot, Math.round((load + 0.5 * (target - load)) * 1000) / 1000);
+     });
+     applyVolumes(sim, flows.next);
+-    sim.tripSamples = this.trips.samples;
++    sim.tripSamples = byTheArrows(sim, this.g, this.trips.samples);
+     sim.tripHomes = [];
+     for (const id of new Set(sim.tripSamples.map((t) => t.from))) {
+       const b = sim.state.buildings.get(id);
+@@ -861,19 +862,7 @@ function crossTrip(
+   const to = last ? accessOf(sim, b) : boats.pierAt(crossings[i]!, 0);
+   const way = legsThroughTree(sim, g, dijkstra, from, legs[i]!.to, to);
+   if (!way.length) return null;
+-  const sample: TripSample = {
+-    from: a.id,
+-    to: b.id,
+-    purpose,
+-    legs: way,
+-    weight: 1,
+-    ferry: last ? 'off' : 'to',
+-  };
+-  if (g.hasOneWay && from && to && way.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
+-    const home = shownRoute(sim, g, to, from);
+-    if (home?.length) sample.back = home;
+-  }
+-  return sample;
++  return { from: a.id, to: b.id, purpose, legs: way, weight: 1, ferry: last ? 'off' : 'to' };
+ }
+ 
+ /** A sampled trip from building `a` to building `b` (reached at node `u` of the current tree). */
+@@ -886,16 +875,7 @@ function trip(
+   purpose: 'work' | 'shop' | 'freight',
+ ): TripSample | null {
+   const legs = legsThroughTree(sim, g, dijkstra, accessOf(sim, a), u, accessOf(sim, b));
+-  if (!legs.length) return null;
+-  const sample: TripSample = { from: a.id, to: b.id, purpose, legs, weight: 1 };
+-  // A route out along a one-way road (M19) can't simply be driven backwards to get home.
+-  const from = accessOf(sim, b);
+-  const to = accessOf(sim, a);
+-  if (g.hasOneWay && from && to && legs.some((l) => sim.state.net.segments.get(l.seg)?.oneway)) {
+-    const home = shownRoute(sim, g, from, to);
+-    if (home?.length) sample.back = home;
+-  }
+-  return sample;
++  return legs.length ? { from: a.id, to: b.id, purpose, legs, weight: 1 } : null;
+ }
+ 
+ function distribute<T>(
+diff --git a/src/sim/systems/garbage.ts b/src/sim/systems/garbage.ts
+index 172dfa7b..19f5c261 100644
+--- a/src/sim/systems/garbage.ts
++++ b/src/sim/systems/garbage.ts
+@@ -6,9 +6,11 @@ import { BState, type Building } from '../world/buildings';
+ import { civicDef, civicOnline, civicTrucks, type Civic, type CollectionDay } from '../world/civic';
+ import { accrue } from './economy';
+ import { attachmentOf } from './commute';
+-import { Dijkstra } from './graph';
++import { Dijkstra, type RoadGraph } from './graph';
++import { lifeForbids } from './scenario';
+ import {
+   registerVehicleKind,
++  roadEnds,
+   route,
+   sendHome,
+   spawnVehicle,
+@@ -59,12 +61,50 @@ export function rollCollectionDay(c: Civic): void {
+   c.collection = { today: emptyDay(), last: c.collection?.today ?? emptyDay() };
+ }
+ 
+-/** A site that takes no more: a landfill with no room, a plant that has done its day’s work. */
+-export function garbageFull(c: Civic): boolean {
++/** The room a site has left: a landfill's for good, a plant's until midnight. */
++function roomLeft(c: Civic): number {
+   const g = civicDef(c).garbage!;
+-  if (g.storage !== undefined) return c.stored >= g.storage;
+-  if (g.process !== undefined) return c.processedToday >= g.process;
+-  return false;
++  if (g.storage !== undefined) return g.storage - c.stored;
++  if (g.process !== undefined) return g.process - c.processedToday;
++  return Infinity;
++}
++
++/** A site that takes no more: a landfill with no room worth a trip, a plant that has done its day’s work. */
++export function garbageFull(c: Civic): boolean {
++  return roomLeft(c) < GARBAGE.pickupMin;
++}
++
++/**
++ * The room at a site for more than its trucks have on board already. They pick up no more than that: what a
++ * neighbour's deal clears in a day had sent every truck out for a full load, and the rest was gone at the gate
++ * of a full landfill. (No limit in the challenges from before City Life, whose runs were recorded so.)
++ */
++function roomForMore(sim: Sim, c: Civic): number {
++  if (lifeForbids(sim)) return Infinity;
++  let room = roomLeft(c);
++  for (const v of sim.state.vehicles.values()) if (v.home === c.id && v.kind === 'garbage') room -= v.load;
++  return room;
++}
++
++/**
++ * Can a truck drive home from a place, once there? Where there are one-way roads (M19) it may not, and was gone
++ * from the road with its load as it set off back.
++ */
++function wayHome(sim: Sim, g: RoadGraph, c: Civic): (from: { seg: number; s: number }) => boolean {
++  if (!g.hasOneWay || lifeForbids(sim)) return () => true;
++  const back = new Set<number>();
++  dijkstra.runReverse(
++    g,
++    roadEnds(sim, g, c.access!, 'in'),
++    Infinity,
++    (u) => {
++      back.add(u);
++      return true;
++    },
++    g.cost,
++  );
++  return (from) =>
++    from.seg === c.access!.seg || roadEnds(sim, g, from, 'out').some(({ node }) => back.has(node));
+ }
+ 
+ /** Hourly: each facility sends free trucks to the fullest reachable buildings. */
+@@ -85,7 +125,12 @@ export function dispatchGarbage(sim: Sim): void {
+   }
+   for (const c of facilities) {
+     let free = trucksFor(sim, c) - c.out;
+-    if (free <= 0 || garbageFull(c)) continue;
++    if (free <= 0 || roomLeft(c) <= 0) continue;
++    // Less what the trucks on their way to a first pile are there to fetch.
++    let room = roomForMore(sim, c);
++    for (const v of s.vehicles.values())
++      if (v.home === c.id && v.kind === 'garbage' && v.phase === 'out' && !v.load)
++        room -= s.buildings.get(v.target)?.garbage ?? 0;
+     const seg = s.net.segments.get(c.access!.seg);
+     if (!seg) continue;
+     const node = g.index.get(c.access!.s < sim.net.curve(seg.id).length / 2 ? seg.a : seg.b);
+@@ -102,15 +147,18 @@ export function dispatchGarbage(sim: Sim): void {
+       if (cost === undefined) continue;
+       cands.push({ b, cost });
+     }
++    if (!cands.length) continue;
+     cands.sort((a, b) => b.b.garbage - a.b.garbage || a.cost - b.cost || a.b.id - b.b.id);
++    const returns = wayHome(sim, g, c);
+     for (const cand of cands) {
+-      if (free <= 0) break;
++      if (free <= 0 || room < GARBAGE.pickupMin) break;
+       if (targeted.has(cand.b.id)) continue;
+       const acc = sim.buildingAccess(cand.b);
+-      if (!acc) continue;
++      if (!acc || !returns(acc)) continue;
+       const legs = route(sim, c.access!, acc);
+       if (!legs) continue;
+       spawnVehicle(sim, 'garbage', c.id, cand.b.id, legs);
++      room -= cand.b.garbage;
+       targeted.add(cand.b.id);
+       // Neighbours the truck will also serve aren't targeted separately this round.
+       for (const id of sim.bldHash.queryPoint(cand.b.x, cand.b.z, GARBAGE.pickupRadius)) targeted.add(id);
+@@ -131,6 +179,7 @@ function nextStop(sim: Sim, v: Vehicle): boolean {
+   if (!home || !here) return false;
+   const cap = civicDef(home).garbage!.truckCapacity;
+   if (v.load >= cap * GARBAGE.round.full || v.stops + 1 >= GARBAGE.round.stops) return false;
++  if (roomForMore(sim, home) < GARBAGE.pickupMin) return false;
+   const taken = new Set<number>();
+   for (const o of s.vehicles.values()) if (o.kind === 'garbage' && o.id !== v.id) taken.add(o.target);
+   const near = sim.bldHash
+@@ -139,8 +188,10 @@ function nextStop(sim: Sim, v: Vehicle): boolean {
+     .filter((b) => b && b.garbage >= GARBAGE.pickupMin && !taken.has(b.id))
+     .map((b) => ({ b, d: DMath.hypot(b.x - here.x, b.z - here.z) }))
+     .sort((a, b) => a.d - b.d || a.b.id - b.b.id);
++  const oneWay = sim.graph().hasOneWay && !lifeForbids(sim);
+   for (const { b } of near.slice(0, 4)) {
+     const acc = sim.buildingAccess(b);
++    if (oneWay && acc && home.access && !route(sim, acc, home.access)) continue; // (no way home from there)
+     if (acc && driveOn(sim, v, b.id, acc)) {
+       v.stops++;
+       return true;
+@@ -165,9 +216,10 @@ export function garbageCovered(sim: Sim): Set<number> {
+       reach.add(u);
+       return true;
+     });
++    const returns = wayHome(sim, g, c);
+     for (const b of s.buildings.values()) {
+       const att = attachmentOf(sim, g, b);
+-      if (att && reach.has(att.node)) covered.add(b.id);
++      if (att && reach.has(att.node) && returns(sim.buildingAccess(b)!)) covered.add(b.id);
+     }
+   }
+   return covered;
+@@ -177,7 +229,9 @@ registerVehicleKind('garbage', {
+   arrive(sim, v) {
+     const s = sim.state;
+     const home = s.civics.get(v.home);
+-    const cap = home ? civicDef(home).garbage!.truckCapacity : 0;
++    const cap = home
++      ? Math.min(civicDef(home).garbage!.truckCapacity, v.load + Math.max(0, roomForMore(sim, home)))
++      : 0;
+     const target = s.buildings.get(v.target);
+     const near = target ? sim.bldHash.queryPoint(target.x, target.z, GARBAGE.pickupRadius) : [];
+     const list = near
+diff --git a/src/sim/systems/graph.ts b/src/sim/systems/graph.ts
+index 3b7590e9..6e4347ce 100644
+--- a/src/sim/systems/graph.ts
++++ b/src/sim/systems/graph.ts
+@@ -405,9 +405,12 @@ export function routeBetween(
+   segSpeed: (seg: number) => number,
+   edgeCost?: (k: number) => number,
+   maxCost = Infinity,
++  /** To somewhere behind on the one-way road they are on, go round and come in again, where there is a way. */
++  goRound = false,
+ ): Leg[] | null {
+-  if (from.seg === to.seg) return [{ seg: from.seg, s0: from.s, s1: to.s }];
+   const sa = net.segment(from.seg);
++  const straight = from.seg === to.seg ? [{ seg: from.seg, s0: from.s, s1: to.s }] : null;
++  if (straight && !(goRound && sa.oneway && (to.s - from.s) * sa.oneway < 0)) return straight;
+   const ta = net.segment(to.seg);
+   const lenA = net.curve(from.seg).length;
+   const lenB = net.curve(to.seg).length;
+@@ -459,7 +462,7 @@ export function routeBetween(
+       }
+     }
+   }
+-  if (bestNode < 0) return null;
++  if (bestNode < 0) return straight;
+   // Walk back to a source node.
+   const edges: number[] = [];
+   let cur = bestNode;
+diff --git a/src/sim/systems/incidents.ts b/src/sim/systems/incidents.ts
+index 4841f699..f49bd46d 100644
+--- a/src/sim/systems/incidents.ts
++++ b/src/sim/systems/incidents.ts
+@@ -4,7 +4,7 @@ import { ZONE_I, ZONE_R } from '../../data/zones';
+ import { rectsOverlap } from '../geom';
+ import type { Sim } from '../sim';
+ import { BState, footprint, type Building } from '../world/buildings';
+-import { civicDef, civicOnline, civicVehicles } from '../world/civic';
++import { civicDef, civicOnline, civicVehicles, type Civic } from '../world/civic';
+ import { attachmentOf } from './commute';
+ import { Dijkstra } from './graph';
+ import { usualSicknessRate } from './health';
+@@ -15,7 +15,9 @@ import {
+   despawnVehicle,
+   driveTicks,
+   registerVehicleKind,
++  roadEnds,
+   route,
++  segSpeed,
+   sendHome,
+   spawnVehicle,
+   type Vehicle,
+@@ -34,10 +36,67 @@ export interface Incident {
+ const dijkstra = new Dijkstra();
+ 
+ /**
+- * Send the nearest free vehicle of a service to a building: a Dijkstra outward from the building
+- * finds the closest station (by travel time) that still has a vehicle at home. With `by`, only if it
+- * would be there before that tick.
++ * Which of these stations is quickest to a place, by today's traffic and the way the roads run: a search back
++ * along them from the place, on until no junction is nearer than the best station found.
+  */
++function soonest(sim: Sim, stations: readonly Civic[], to: { seg: number; s: number }): Civic | null {
++  const g = sim.graph();
++  let best: Civic | null = null;
++  let least = Infinity;
++  const offer = (c: Civic, cost: number) => {
++    if (cost < least || (cost === least && c.id < best!.id)) [best, least] = [c, cost];
++  };
++  const from = new Map<number, { c: Civic; cost: number }[]>();
++  const sameRoad: { c: Civic; cost: number }[] = [];
++  const oneway = sim.state.net.segments.get(to.seg)?.oneway ?? 0;
++  for (const c of stations) {
++    for (const { node, cost } of roadEnds(sim, g, c.access!, 'out')) {
++      const list = from.get(node);
++      if (list) list.push({ c, cost });
++      else from.set(node, [{ c, cost }]);
++    }
++    if (c.access!.seg !== to.seg) continue;
++    const ahead = to.s - c.access!.s;
++    const cost = Math.abs(ahead) / segSpeed(sim, to.seg);
++    if (ahead * oneway >= 0) offer(c, cost);
++    else sameRoad.push({ c, cost });
++  }
++  if (!from.size) return null;
++  const search = (g.hasOneWay ? dijkstra.runReverse : dijkstra.run).bind(dijkstra);
++  const visit = (node: number, cost: number) => {
++    if (cost >= least) return false;
++    for (const s of from.get(node) ?? []) offer(s.c, cost + s.cost);
++    return true;
++  };
++  search(g, roadEnds(sim, g, to, 'in'), Infinity, visit, sim.congestedCosts());
++  // (No way round to the start of a one-way road: up it against the arrows, sooner than nobody at all.)
++  if (!best) for (const s of sameRoad) offer(s.c, s.cost);
++  return best;
++}
++
++/**
++ * The station whose road's end is met first from the building's nearest junction, the lowest id among them: how
++ * the challenges from before City Life had it, blind to one-way roads and to how far along its road one stands.
++ */
++function firstMet(sim: Sim, stations: readonly Civic[], target: Building): Civic | null {
++  const g = sim.graph();
++  const att = attachmentOf(sim, g, target);
++  if (!att) return null;
++  const at = new Map<number, Civic>();
++  for (const c of stations)
++    for (const { node } of roadEnds(sim, g, c.access!, 'either')) {
++      const was = at.get(node);
++      if (!was || c.id < was.id) at.set(node, c);
++    }
++  let found: Civic | null = null;
++  dijkstra.run(g, [{ node: att.node, cost: 0 }], Infinity, (node) => {
++    found = at.get(node) ?? null;
++    return !found;
++  });
++  return found;
++}
++
++/** Send the nearest free vehicle of a service to a building; with `by`, only if it would be there before that tick. */
+ export function dispatch(
+   sim: Sim,
+   service: ServiceKind,
+@@ -49,39 +108,18 @@ export function dispatch(
+   const s = sim.state;
+   const target = s.buildings.get(targetId);
+   if (!target) return null;
+-  const g = sim.graph();
+-  const att = attachmentOf(sim, g, target);
+   const acc = sim.buildingAccess(target);
+-  if (!att || !acc) return null;
+-  const stations = new Map<number, number[]>();
++  if (!acc) return null;
++  const free: Civic[] = [];
+   for (const c of s.civics.values()) {
+     const def = civicDef(c);
+     if (def.service?.kind !== service || def.service.vehicle !== vehicle || !c.access || !civicOnline(c))
+       continue;
+     const total = Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(def.dept))));
+-    if (c.out >= total) continue;
+-    const seg = s.net.segments.get(c.access.seg);
+-    if (!seg) continue;
+-    for (const n of [seg.a, seg.b]) {
+-      const i = g.index.get(n);
+-      if (i === undefined) continue;
+-      const list = stations.get(i) ?? [];
+-      if (!list.includes(c.id)) list.push(c.id);
+-      stations.set(i, list);
+-    }
++    if (c.out < total) free.push(c);
+   }
+-  if (!stations.size) return null;
+-  let found = -1;
+-  dijkstra.run(g, [{ node: att.node, cost: 0 }], Infinity, (node) => {
+-    const list = stations.get(node);
+-    if (list) {
+-      found = Math.min(...list);
+-      return false;
+-    }
+-    return true;
+-  });
+-  if (found < 0) return null;
+-  const home = s.civics.get(found)!;
++  const home = lifeForbids(sim) ? firstMet(sim, free, target) : soonest(sim, free, acc);
++  if (!home) return null;
+   const legs = route(sim, home.access!, acc);
+   if (!legs || s.tick + driveTicks(sim, vehicle, legs) >= by) return null;
+   const v = spawnVehicle(sim, vehicle, home.id, targetId, legs);
+diff --git a/src/sim/systems/regionFlows.ts b/src/sim/systems/regionFlows.ts
+index 9675711d..a619aafc 100644
+--- a/src/sim/systems/regionFlows.ts
++++ b/src/sim/systems/regionFlows.ts
+@@ -3,7 +3,7 @@ import { CIVIC } from '../../data/civic';
+ import { ROAD_TYPES } from '../../data/roads';
+ import { NEIGHBOUR_KIND, REGION } from '../../data/region';
+ import type { Sim } from '../sim';
+-import { accessOf, type Building } from '../world/buildings';
++import { accessOf, BState, type Building } from '../world/buildings';
+ import { civicOnline } from '../world/civic';
+ import type { Origin, Slot } from './commute';
+ import type { Crossings, Via } from './crossings';
+@@ -229,7 +229,8 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
+   }));
+   entries.push({ node: hwNode, mode: 'road', share: 1 - rail, cost: approach, car });
+   const p = pools(sim);
+-  const live = (b: Building) => sim.state.buildings.get(b.id) === b;
++  // (One flattened since the round began is in the city still, as rubble: nobody commutes to that.)
++  const live = (b: Building) => b.state === BState.Active && sim.state.buildings.get(b.id) === b;
+   let hwCars = 0;
+ 
+   // --- Neighbours' workers into jobs still open, nearest the way in first. ---
+diff --git a/src/sim/systems/services.ts b/src/sim/systems/services.ts
+index 0db47e10..468f764b 100644
+--- a/src/sim/systems/services.ts
++++ b/src/sim/systems/services.ts
+@@ -7,6 +7,8 @@ import { BState, type Building } from '../world/buildings';
+ import { civicDef, civicCapacity, civicOnline, findAccess, type Civic } from '../world/civic';
+ import { attachmentOf } from './commute';
+ import { Dijkstra, type RoadGraph } from './graph';
++import { lifeForbids } from './scenario';
++import { roadEnds } from './vehicles';
+ 
+ const dijkstra = new Dijkstra();
+ 
+@@ -31,23 +33,31 @@ export interface Coverage {
+   kinds: Record<ServiceKind, Map<number, Float32Array>>;
+ }
+ 
+-/** Node index a civic building starts from, and the seconds to reach it. */
+-export function civicStart(
++/**
++ * Which way people and vehicles go between a service and those it serves: engines, patrol cars and ambulances
++ * out from it, pupils and those off to the park in to it. It matters where there are one-way roads (M19), whose
++ * arrows had been passed over: the block before a station read as covered, two kilometres' drive from it.
++ */
++type Way = 'out' | 'in' | 'either';
++function wayOf(sim: Sim, g: RoadGraph, kind: ServiceKind): Way {
++  if (!g.hasOneWay || lifeForbids(sim)) return 'either';
++  return kind === 'education' || kind === 'park' ? 'in' : 'out';
++}
++
++/** The junctions within `range` seconds of a civic building by road, nearest first, going that way. */
++function reachFrom(
+   sim: Sim,
+   g: RoadGraph,
+-  c: { access: { seg: number; s: number } | null },
+-): { node: number; cost: number }[] {
+-  if (!c.access) return [];
+-  const seg = sim.state.net.segments.get(c.access.seg);
+-  if (!seg) return [];
+-  const len = sim.net.curve(seg.id).length;
+-  const v = ROAD_TYPES[seg.type].speed / 3.6;
+-  const a = g.index.get(seg.a);
+-  const b = g.index.get(seg.b);
+-  const out: { node: number; cost: number }[] = [];
+-  if (a !== undefined) out.push({ node: a, cost: c.access.s / v });
+-  if (b !== undefined) out.push({ node: b, cost: (len - c.access.s) / v });
+-  return out;
++  at: { seg: number; s: number },
++  way: Way,
++  range: number,
++  visit: (node: number, t: number) => boolean,
++): void {
++  const seg = sim.state.net.segments.get(at.seg);
++  if (!seg) return;
++  const ends = roadEnds(sim, g, at, way, ROAD_TYPES[seg.type].speed / 3.6);
++  if (way === 'in') dijkstra.runReverse(g, ends, range, visit, g.cost);
++  else dijkstra.run(g, ends, range, visit);
+ }
+ 
+ function samplesFor(len: number): number {
+@@ -72,7 +82,8 @@ export function stationCoverage(
+   const range = svc.range * (0.85 + 0.15 * eff);
+   const value = Math.min(1, eff);
+   const times = new Map<number, number>();
+-  dijkstra.run(g, civicStart(sim, g, c), range, (node, t) => {
++  const way = wayOf(sim, g, svc.kind);
++  reachFrom(sim, g, c.access, way, range, (node, t) => {
+     times.set(node, t);
+     return true;
+   });
+@@ -83,15 +94,17 @@ export function stationCoverage(
+     if (!seg || !ROAD_TYPES[seg.type].access) continue;
+     const len = sim.net.curve(id).length;
+     const v = ROAD_TYPES[seg.type].speed / 3.6;
+-    const ta = times.get(g.index.get(seg.a) ?? -1) ?? Infinity;
+-    const tb = times.get(g.index.get(seg.b) ?? -1) ?? Infinity;
++    // Along a one-way road only as it runs: `runs` is 1 where that is from a to b on the way there.
++    const runs = way === 'either' ? 0 : (seg.oneway ?? 0) * (way === 'out' ? 1 : -1);
++    const ta = runs === -1 ? Infinity : (times.get(g.index.get(seg.a) ?? -1) ?? Infinity);
++    const tb = runs === 1 ? Infinity : (times.get(g.index.get(seg.b) ?? -1) ?? Infinity);
+     const own = id === c.access.seg ? c.access.s : -1;
+     const n = samplesFor(len);
+     let arr = into.get(id);
+     for (let i = 0; i < n; i++) {
+       const s = (len * i) / (n - 1);
+       let t = Math.min(ta + s / v, tb + (len - s) / v);
+-      if (own >= 0) t = Math.min(t, Math.abs(s - own) / v);
++      if (own >= 0 && (s - own) * runs >= 0) t = Math.min(t, Math.abs(s - own) / v);
+       if (t >= range) continue;
+       const cv = coverageAt(t, range, value);
+       if (!arr) {
+@@ -158,6 +171,22 @@ export function applyServiceLoads(sim: Sim, cov: Coverage): void {
+     list.push(b);
+     byNode.set(att.node, list);
+   }
++  // (With one-way roads a home joins them at the end its street runs to, or is come to by the other.)
++  const joined = new Map<Way, Map<number, Building[]>>([['either', byNode]]);
++  const joinedBy = (way: Way): Map<number, Building[]> => {
++    let at = joined.get(way);
++    if (at) return at;
++    joined.set(way, (at = new Map()));
++    for (const b of homes) {
++      const ends = roadEnds(sim, g, sim.buildingAccess(b)!, way === 'in' ? 'out' : 'in');
++      if (!ends.length) continue;
++      const { node } = ends.reduce((n, e) => (e.cost < n.cost ? e : n));
++      const list = at.get(node);
++      if (list) list.push(b);
++      else at.set(node, [b]);
++    }
++    return at;
++  };
+   // Seats per school level and hospital beds, each filled nearest-first from its building.
+   const want = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>()];
+   const got = [new Map<number, number>(), new Map<number, number>(), new Map<number, number>()];
+@@ -174,7 +203,9 @@ export function applyServiceLoads(sim: Sim, cov: Coverage): void {
+     const total = civicCapacity(c) * Math.min(1.25, sim.fundingEff(def.dept));
+     const [need, have] =
+       svc.kind === 'health' ? [sick, beds] : [want[(svc.level ?? 1) - 1]!, got[(svc.level ?? 1) - 1]!];
+-    const used = fill(sim, g, c, svc.range, total, byNode, need, have);
++    const way = wayOf(sim, g, svc.kind);
++    const beside = way === 'either' ? [] : alongside(sim, c.access, way, svc.range, homes);
++    const used = fill(sim, g, c, way, svc.range, total, joinedBy(way), beside, need, have);
+     sim.schoolUse.set(c.id, Math.round(used));
+   }
+   // Homes' school places (education coverage scaled by the seats they got) and hospital beds.
+@@ -225,29 +256,69 @@ export function applyCoverageFields(sim: Sim, cov: Coverage): void {
+   }
+ }
+ 
++/**
++ * Homes on a civic building's own one-way road with no junction between them on the way (their children walk
++ * straight along it), and the seconds that takes, nearest first. None on a road that runs both ways, whose
++ * homes are found by its ends.
++ */
++function alongside(
++  sim: Sim,
++  at: Civic['access'],
++  way: Way,
++  range: number,
++  homes: readonly Building[],
++): { b: Building; t: number }[] {
++  const seg = at && sim.state.net.segments.get(at.seg);
++  if (!seg?.oneway) return [];
++  const runs = seg.oneway * (way === 'out' ? 1 : -1);
++  const v = ROAD_TYPES[seg.type].speed / 3.6;
++  const out: { b: Building; t: number }[] = [];
++  for (const b of homes) {
++    const acc = sim.buildingAccess(b)!;
++    const ahead = (acc.s - at!.s) * runs;
++    if (acc.seg === seg.id && ahead >= 0 && ahead / v <= range) out.push({ b, t: ahead / v });
++  }
++  return out.sort((x, y) => x.t - y.t || x.b.id - y.b.id);
++}
++
+ /** Fill `need` from one building's capacity, nearest homes first; returns the capacity used. */
+ function fill(
+   sim: Sim,
+   g: RoadGraph,
+   c: Civic,
++  way: Way,
+   range: number,
+   capacity: number,
+   byNode: Map<number, Building[]>,
++  beside: { b: Building; t: number }[],
+   need: Map<number, number>,
+   have: Map<number, number>,
+ ): number {
+   let left = capacity;
+-  dijkstra.run(g, civicStart(sim, g, c), range, (node) => {
+-    for (const b of byNode.get(node) ?? []) {
+-      const want = (need.get(b.id) ?? 0) - (have.get(b.id) ?? 0);
+-      if (want <= 0) continue;
+-      const take = Math.min(want, left);
+-      have.set(b.id, (have.get(b.id) ?? 0) + take);
+-      left -= take;
+-      if (left <= 0) return false;
+-    }
++  /** Gives a home its places; false once there are none left. */
++  const serve = (b: Building): boolean => {
++    const want = (need.get(b.id) ?? 0) - (have.get(b.id) ?? 0);
++    if (want <= 0) return true;
++    const take = Math.min(want, left);
++    have.set(b.id, (have.get(b.id) ?? 0) + take);
++    left -= take;
++    return left > 0;
++  };
++  let next = 0;
++  const upTo = (t: number): boolean => {
++    while (next < beside.length && beside[next]!.t <= t) if (!serve(beside[next++]!.b)) return false;
+     return true;
+-  });
++  };
++  if (c.access)
++    reachFrom(
++      sim,
++      g,
++      c.access,
++      way,
++      range,
++      (node, t) => upTo(t) && (byNode.get(node) ?? []).every((b) => serve(b)),
++    );
++  if (left > 0) upTo(range);
+   return capacity - left;
+ }
+ 
+diff --git a/src/sim/systems/traffic.ts b/src/sim/systems/traffic.ts
+index d67b77e7..623d6c6c 100644
+--- a/src/sim/systems/traffic.ts
++++ b/src/sim/systems/traffic.ts
+@@ -272,6 +272,8 @@ export function shownRoute(
+     to,
+     (seg) => segSpeed(sim, seg),
+     (k) => (stands(sim, g, k) ? g.cost[k]! : Infinity),
++    Infinity,
++    true,
+   );
+ }
+ 
+@@ -319,6 +321,36 @@ export function legsThroughTree(
+   return legs.filter((l) => Math.abs(l.s1 - l.s0) >= 0.5);
+ }
+ 
++/** Does a way run against the arrows of a one-way road (M19)? */
++export function againstArrows(
++  segments: ReadonlyMap<number, { oneway?: 1 | -1 }>,
++  legs: readonly Leg[],
++): boolean {
++  return legs.some((l) => (l.s1 - l.s0) * (segments.get(l.seg)?.oneway ?? 0) < 0);
++}
++
++/**
++ * The trips shown, by the arrows, in a city with one-way roads (M19): a route out along one can't be driven
++ * backwards to get home, and the tree a trip is read off joins its first and last street by their nearer end,
++ * whichever way they run. Worked out for the few that are kept; one with no way there at all is not shown.
++ */
++export function byTheArrows(sim: Sim, g: RoadGraph, trips: TripSample[]): TripSample[] {
++  if (!g.hasOneWay) return trips;
++  const { segments } = sim.state.net;
++  return trips.flatMap((t) => {
++    if (t.foot || !t.legs.some((l) => segments.get(l.seg)?.oneway)) return [t];
++    const [first, last] = [t.legs[0]!, t.legs[t.legs.length - 1]!];
++    const [from, to] = [
++      { seg: first.seg, s: first.s0 },
++      { seg: last.seg, s: last.s1 },
++    ];
++    const legs = againstArrows(segments, t.legs) ? shownRoute(sim, g, from, to) : t.legs;
++    if (!legs?.length) return [];
++    const back = shownRoute(sim, g, to, from);
++    return [{ ...t, legs, ...(back?.length ? { back } : {}) }];
++  });
++}
++
+ /** Weighted reservoir of trip samples (A-Res), drawn from the traffic RNG stream. */
+ export class TripReservoir {
+   private items: { key: number; sample: TripSample }[] = [];
+diff --git a/src/sim/systems/vehicles.ts b/src/sim/systems/vehicles.ts
+index 1de6981a..f38d3d2e 100644
+--- a/src/sim/systems/vehicles.ts
++++ b/src/sim/systems/vehicles.ts
+@@ -3,7 +3,7 @@ import { ROAD_TYPES, isRail } from '../../data/roads';
+ import { VEHICLE_SPEED_SCALE } from '../../data/civic';
+ import type { Curve } from '../geom';
+ import type { Sim } from '../sim';
+-import { routeBetween, type Leg } from './graph';
++import { routeBetween, type Leg, type RoadGraph } from './graph';
+ 
+ export type VehicleKind = 'garbage' | 'fire' | 'police' | 'ambulance' | 'bus' | 'plough';
+ 
+@@ -61,9 +61,35 @@ export function route(
+     to,
+     (id) => segSpeed(sim, id),
+     (k) => costs[k]!,
++    Infinity,
++    // (In the challenges from before City Life they drove straight there, against the arrows.)
++    !sim.asRecorded,
+   );
+ }
+ 
++/**
++ * The ends of the road a place is on, as graph nodes, each with the seconds between it and the place: those to
++ * leave by (`out`) or to come in by (`in`), which on a one-way road (M19) is one of the two.
++ */
++export function roadEnds(
++  sim: Sim,
++  g: RoadGraph,
++  at: { seg: number; s: number },
++  way: 'out' | 'in' | 'either',
++  speed = segSpeed(sim, at.seg),
++): { node: number; cost: number }[] {
++  const seg = sim.state.net.segments.get(at.seg);
++  if (!seg) return [];
++  const runs = way === 'either' ? 0 : (seg.oneway ?? 0) * (way === 'out' ? 1 : -1);
++  const a = g.index.get(seg.a);
++  const b = g.index.get(seg.b);
++  const ends: { node: number; cost: number }[] = [];
++  if (a !== undefined && runs !== 1) ends.push({ node: a, cost: at.s / speed });
++  if (b !== undefined && runs !== -1)
++    ends.push({ node: b, cost: (sim.net.curve(seg.id).length - at.s) / speed });
++  return ends;
++}
++
+ /** Total length of a route in metres. */
+ export function routeLength(legs: Leg[]): number {
+   return legs.reduce((s, l) => s + Math.abs(l.s1 - l.s0), 0);
+diff --git a/src/ui/Inspector.tsx b/src/ui/Inspector.tsx
+index 6a111454..36b93a73 100644
+--- a/src/ui/Inspector.tsx
++++ b/src/ui/Inspector.tsx
+@@ -905,7 +905,7 @@ function CivicInspector({ id }: { id: number }) {
+             {d.garbage.storage > 0 && (
+               <>
+                 <dt>Landfill used</dt>
+-                <dd class={d.garbage.stored >= d.garbage.storage ? 'neg' : ''}>
++                <dd class={Math.round((d.garbage.stored / d.garbage.storage) * 100) >= 100 ? 'neg' : ''}>
+                   {Math.round((d.garbage.stored / d.garbage.storage) * 100)}%
+                 </dd>
+               </>
+diff --git a/tests/callouts.test.ts b/tests/callouts.test.ts
+index a24a071e..2c5d11e1 100644
+--- a/tests/callouts.test.ts
++++ b/tests/callouts.test.ts
+@@ -164,3 +164,48 @@ describe('a road that changes under a service vehicle', () => {
+     expect(engine.phase).toBe('back');
+   });
+ });
++
++/**
++ * A long block with one-way streets round it, east along the south side, homes along the first stretch of
++ * that side, and whatever a test builds on the second. `at` is the ring's south-west corner.
++ */
++function ring(): { sim: Sim; at: Vec2; build: (def: string, along: number) => number; homes: () => Building[] } {
++  const sim = newSim({ disasters: false });
++  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
++  const c = connectPoint(sim);
++  const at = { x: c.x + 60, z: c.z };
++  const [link] = road(sim, [c, at], 'avenue').created!;
++  const corners = [at, { x: at.x + 600, z: at.z }, { x: at.x + 600, z: at.z - 120 }, { x: at.x, z: at.z - 120 }];
++  corners.forEach((p, i) => {
++    const points = [p, corners[(i + 1) % 4]!];
++    const r = sim.dispatch({ type: 'buildRoad', road: 'street', points, oneway: true });
++    expect(r.ok).toBe(true);
++  });
++  /** South of the south side, as near `along` it as there is room. */
++  const build = (def: string, along: number): number => {
++    const { seg, s } = sim.net.nearestSegment({ x: at.x + along, z: at.z }, 5)!;
++    const south = sim.net.curve(seg).tangentAt(s).x > 0 ? 1 : -1;
++    for (const side of [south, -south] as const) {
++      const pose = roadsidePose(sim, seg, s, side as 1 | -1, CIVIC.get(def)!.d);
++      if (pose.z < at.z) continue;
++      const r = sim.dispatch({ type: 'placeBuilding', def, ...pose });
++      if (r.ok) return r.created![0]!;
++    }
++    throw new Error(`no room for ${def} at ${along}`);
++  };
++  for (const [k, u] of ['wind', 'wind', 'pump', 'septic'].entries()) build(u, 40 + 32 * k);
++  const homes = [
++    { x: at.x + 190, z: at.z + 20 },
++    { x: at.x + 300, z: at.z + 20 },
++  ];
++  sim.dispatch({ type: 'zone', zone: 'R', area: { kind: 'brush', points: homes, radius: 22 } });
++  void link;
++  return {
++    sim,
++    at,
++    build,
++    homes: () =>
++      [...sim.state.buildings.values()].filter((b) => b.state === BState.Active && b.pop > 0),
++  };
++}
+diff --git a/tests/garbage.test.ts b/tests/garbage.test.ts
+index d6f4682b..4a731302 100644
+--- a/tests/garbage.test.ts
++++ b/tests/garbage.test.ts
+@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+ import { Sim } from '../src/sim/sim';
+-import { GARBAGE } from '../src/data/civic';
++import { CIVIC, GARBAGE } from '../src/data/civic';
+ import { MODULE } from '../src/data/modules';
+ import { garbageRate, trucksFor } from '../src/sim/systems/garbage';
+ import { civicUpkeep, roadsidePose, type Civic } from '../src/sim/world/civic';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
+-import { buildTown, newSim, road, serveTown } from './helpers';
++import { buildTown, newSim, placeAlong, road, serveTown } from './helpers';
+ 
+ const landfillOf = (sim: Sim) => [...sim.state.civics.values()].find((c) => c.def === 'landfill')!;
+ 
+@@ -139,4 +139,73 @@ describe('garbage in the early game (playtest fixes)', () => {
+     sim.dispatch({ type: 'setFunding', dept: 'garbage', pct: 50 });
+     expect(trucksFor(sim, lf)).toBeLessThan(8);
+   });
++
++  it('a full landfill takes no more than a neighbour’s deal clears, and nothing is lost at its gate', () => {
++    const sim = newSim();
++    buildTown(sim);
++    serveTown(sim);
++    sim.advance(TICKS_PER_DAY * 6);
++    const lf = landfillOf(sim);
++    const storage = 150_000;
++    lf.stored = storage - 500;
++    const ind = sim.state.region.neighbours.find((n) => n.kind === 'industrial')!;
++    const deal = sim.dispatch({
++      type: 'setDeal',
++      neighbour: ind.id,
++      resource: 'garbage',
++      direction: 'buy',
++      amount: 24,
++    });
++    expect(deal.ok).toBe(true);
++    /** What the landfill holds and its trucks have on board. */
++    const taken = () => {
++      let n = lf.stored;
++      for (const v of sim.state.vehicles.values()) if (v.kind === 'garbage') n += v.load;
++      return n;
++    };
++    const days = 6;
++    let picked = 0;
++    let last = taken();
++    for (let t = 0; t < days * TICKS_PER_DAY; t++) {
++      sim.step();
++      const now = taken();
++      // (What goes down goes to the neighbour, a unit an hour.)
++      expect(last - now, 'units gone in a tick').toBeLessThanOrEqual(1 + 1e-6);
++      picked += Math.max(0, now - last);
++      last = now;
++    }
++    expect(picked).toBeGreaterThan(400);
++    expect(picked).toBeLessThan(500 + 24 * days + 1);
++    expect(lf.stored).toBeLessThanOrEqual(storage);
++    const piles = [...sim.state.buildings.values()].filter((b) => b.garbage >= GARBAGE.visible);
++    expect(piles.length, 'the town sees that it is full').toBeGreaterThan(10);
++  });
++
++  it('a plant with extra trucks does its day’s work and no more', () => {
++    const sim = newSim();
++    const { streets } = buildTown(sim);
++    serveTown(sim);
++    sim.advance(TICKS_PER_DAY * 4);
++    sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: landfillOf(sim).id } });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 500_000 });
++    const plant = sim.state.civics.get(placeAlong(sim, 'recycling', streets[0]!))!;
++    const garbage = CIVIC.get('recycling')!.garbage as { process: number };
++    const was = garbage.process;
++    try {
++      // (A small town makes less than a real one can do.)
++      garbage.process = 300;
++      for (const b of sim.state.buildings.values()) if (b.pop > 0) b.garbage = 100;
++      for (let day = 0; day < 2; day++) {
++        let most = 0;
++        for (let t = 0; t < TICKS_PER_DAY; t++) {
++          sim.step();
++          most = Math.max(most, plant.processedToday);
++        }
++        expect(most).toBeLessThanOrEqual(300 + 1e-6);
++        expect(most).toBeGreaterThan(280);
++      }
++    } finally {
++      garbage.process = was;
++    }
++  });
+ });
+diff --git a/tests/traffic.test.ts b/tests/traffic.test.ts
+index ffdc369c..f2c1ce65 100644
+--- a/tests/traffic.test.ts
++++ b/tests/traffic.test.ts
+@@ -234,6 +234,46 @@ describe('traffic', () => {
+     expect(sim.state.transit.stops.has(id2)).toBe(false);
+   });
+ 
++  it('a street joined to a jammed road doesn’t cure the jam, nor does taking it back', () => {
++    const sim = openSave('public/scenarios/gridlock.citybloom');
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
++    const cars = (id: number) => sim.state.traffic.get(id) ?? 0;
++    const roads = () => new Set(sim.state.net.segments.keys());
++    const busy = [...sim.state.net.segments.values()]
++      .filter((s) => s.id !== sim.state.highway.segment && sim.net.curve(s.id).length > 60)
++      .sort((a, b) => cars(b.id) - cars(a.id));
++    /** A street built off the middle of a road, and the two halves it leaves. */
++    const cut = (id: number): number[] => {
++      const was = roads();
++      const { type, name } = sim.state.net.segments.get(id)!;
++      const c = sim.net.curve(id);
++      const p = c.pointAt(c.length / 2);
++      const t = c.tangentAt(c.length / 2);
++      for (const side of [45, -45]) {
++        const to = { x: p.x - t.z * side, z: p.z + t.x * side };
++        if (!sim.dispatch({ type: 'buildRoad', road: 'street', points: [p, to] }).ok) continue;
++        const made = [...sim.state.net.segments.values()].filter((s) => !was.has(s.id));
++        return made.filter((s) => s.type === type && s.name === name).map((s) => s.id);
++      }
++      return [];
++    };
++    let halves: number[] = [];
++    const then = new Map(sim.state.traffic);
++    const jam = busy.find((s) => (halves = cut(s.id)).length === 2)!;
++    const before = then.get(jam.id)!;
++    expect(before).toBeGreaterThan(1000);
++    expect(halves.map(cars)).toEqual([before, before]);
++    expect(sim.state.traffic.has(jam.id)).toBe(false);
++    expect(sim.collectFrame().traffic, 'the page hears of it').toBeDefined();
++    sim.advance(6 * TICKS_PER_HOUR);
++    for (const id of halves) expect(cars(id)).toBeGreaterThan(before * 0.8);
++    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
++    expect(cars(jam.id)).toBe(before);
++    expect(sim.collectFrame().traffic).toBeDefined();
++    for (const id of halves) expect(sim.state.traffic.has(id)).toBe(false);
++  }, 60_000);
++
+   it('saves keep the traffic exactly', () => {
+     const sim = Sim.create({ seed: 'citybloom', preset: 'river' });
+     sim.testMode = true;

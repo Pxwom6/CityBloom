@@ -1,0 +1,25 @@
+diff --git a/tests/ferryMaps.ts b/tests/ferryMaps.ts
+index 04943e95..20617b9c 100644
+--- a/tests/ferryMaps.ts
++++ b/tests/ferryMaps.ts
+@@ -5,6 +5,12 @@ import { Rng, seedFromString } from '../src/sim/rng';
+ import { Sim } from '../src/sim/sim';
+ import type { FerryWay } from '../src/sim/systems/ferries';
+ 
++/**
++ * Bridges (by sea and try) that were refused, wrongly, when the seas were pinned, and can be built since: left
++ * out, so that the boats go round the same bridges as they did then.
++ */
++const REFUSED_THEN = new Set(['highlands m1 577', 'islands m1 1125']);
++
+ /**
+  * A busy sea to find ways over: a map with piers scattered along its shores, bridges here and there between
+  * them, and on odd seeds a marina or two to go round.
+@@ -25,6 +31,7 @@ export function ferryMap(preset: MapPreset, seed: string, piers: number, bridges
+     if (b.x < 80 || b.z < 80 || b.x > MAP_SIZE - 80 || b.z > MAP_SIZE - 80) continue;
+     if (wet(a.x, a.z) || wet(b.x, b.z) || !wet(at(0.5).x, at(0.5).z)) continue;
+     const road = (['street', 'avenue', 'highway', 'rail'] as const)[rng.int(4)]!;
++    if (REFUSED_THEN.has(`${preset} ${seed} ${tries}`)) continue;
+     if (sim.dispatch({ type: 'buildRoad', road, points: [a, b] }).ok) built++;
+   }
+   scatterPiers(sim, piers, `${seed}:${piers}`);

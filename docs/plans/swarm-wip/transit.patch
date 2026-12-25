@@ -1,0 +1,2077 @@
+From 204cd1e468a5aedf7f07420b203e41cc80c312ee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:02:35 +0000
+Subject: [PATCH 01/13] Buses keep their riders when a street is made one-way
+ against the way it was drawn
+
+The second click of the One-way tool turned a bus line's times into NaN: "every NaN min", and nobody rode
+it again. The street's jam was read from the edge leaving its first end, which costs Infinity when that is
+the wrong way along it. Weekly challenges from before week 56 keep the old times, as their runs did.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/transit.ts |   7 ++-
+ tests/busLines.test.ts     | 103 +++++++++++++++++++++++++++++++++++++
+ 2 files changed, 108 insertions(+), 2 deletions(-)
+ create mode 100644 tests/busLines.test.ts
+
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index a70876c1..e36f232b 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -8,6 +8,7 @@ import { DMath, formatInt } from '../dmath';
+ import { FERRY } from '../../data/waterLife';
+ import type { Vec2 } from '../geom';
+ import { ferryLines } from './ferries';
++import { lifeForbids } from './scenario';
+ 
+ /**
+  * Buses (DESIGN §3.8): the player places a depot and stops; each stop is served by the depot it
+@@ -155,8 +156,10 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
+   if (!seg) return 0;
+   const len = sim.net.curve(l.seg).length;
+   const free = g.segSeconds.get(l.seg) ?? len / (ROAD_TYPES[seg.type].speed / 3.6);
+-  // The congested/free ratio of this segment, from any of its edges.
+-  const ia = g.index.get(seg.a)!;
++  // The congested/free ratio of this segment, from the edge leaving `a`. (On a street one-way from b to a that
++  // one can't be driven: it costs Infinity, busy or not, and the whole line's times came to NaN. A challenge
++  // from before City Life keeps them.)
++  const ia = g.index.get(seg.oneway === -1 && !lifeForbids(sim) ? seg.b : seg.a)!;
+   let ratio = 1;
+   for (let k = g.start[ia]!; k < g.start[ia + 1]!; k++)
+     if (g.seg[k] === l.seg) {
+diff --git a/tests/busLines.test.ts b/tests/busLines.test.ts
+new file mode 100644
+index 00000000..25297f75
+--- /dev/null
++++ b/tests/busLines.test.ts
+@@ -0,0 +1,103 @@
++import { describe, expect, it } from 'vitest';
++import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
++import type { Sim } from '../src/sim/sim';
++import type { BusLine } from '../src/sim/systems/transit';
++import { TICKS_PER_MONTH } from '../src/sim/time';
++import { connectPoint, newSim, placeAlong, road } from './helpers';
++import { twoDistricts } from './trafficTown';
++
++/**
++ * Two blocks of streets by the highway: an avenue east, three streets north off it and one along their far
++ * ends. `at` finds the road through a place, so that a test can say which it means.
++ */
++function blocks() {
++  const sim = newSim();
++  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
++  const c = connectPoint(sim);
++  const line = (x0: number, z0: number, x1: number, z1: number, type: 'street' | 'avenue' = 'street') =>
++    road(
++      sim,
++      [
++        { x: c.x + x0, z: c.z + z0 },
++        { x: c.x + x1, z: c.z + z1 },
++      ],
++      type,
++    );
++  line(0, 0, 440, 0, 'avenue');
++  for (const x of [80, 240, 400]) line(x, 0, x, -150);
++  line(80, -150, 400, -150);
++  const at = (x: number, z: number) => sim.net.nearestSegment({ x: c.x + x, z: c.z + z }, 6)!.seg;
++  const stop = (x: number, z: number): number => {
++    const r = sim.dispatch({ type: 'placeStop', x: c.x + x, z: c.z + z });
++    if (!r.ok) throw new Error(r.reason);
++    return r.created![0]!;
++  };
++  /** One way along the road through (x, z), towards (tx, tz). */
++  const oneWay = (x: number, z: number, tx: number, tz: number) => {
++    const seg = at(x, z);
++    const b = sim.state.net.nodes.get(sim.state.net.segments.get(seg)!.b)!;
++    const a = sim.state.net.nodes.get(sim.state.net.segments.get(seg)!.a)!;
++    const d = (n: { x: number; z: number }) => Math.hypot(n.x - c.x - tx, n.z - c.z - tz);
++    const r = sim.dispatch({ type: 'setOneWay', seg, dir: d(b) < d(a) ? 1 : -1 });
++    if (!r.ok) throw new Error(r.reason);
++    return seg;
++  };
++  return { sim, c, at, stop, oneWay, line };
++}
++
++const buses = (sim: Sim): BusLine[] => sim.lines().filter((l) => l.mode === 'bus');
++
++/** The city plays a weekly challenge from before week 56: its runs were recorded by the rules of then. */
++function inOldChallenge(sim: Sim): void {
++  const def = challengeFor(LANDS_WEEK - 1);
++  sim.state.options.challenge = def;
++  sim.state.scenario = { id: def.id, start: 0, status: 'playing', stars: 0, end: -1, reason: '', held: [] };
++  sim.transitChanged();
++}
++
++describe('bus lines on one-way streets', () => {
++  it('run to a timetable whichever way the street runs', () => {
++    for (const dir of [1, -1] as const) {
++      const { sim, at, stop } = blocks();
++      placeAlong(sim, 'busdepot', at(80, -75));
++      stop(160, 0);
++      stop(320, -150);
++      const seg = at(160, 0);
++      expect(sim.dispatch({ type: 'setOneWay', seg, dir }).ok).toBe(true);
++      const [line] = buses(sim);
++      expect(line!.legs.some((l) => l.seg === seg)).toBe(true);
++      expect(line!.loopTime, `one way ${dir}`).toBeGreaterThan(30);
++      expect(line!.headway).toBeGreaterThan(5);
++      expect(line!.capacityPerHour).toBeGreaterThan(0);
++    }
++  });
++
++  it('keep their riders when a street on the way is made one-way', () => {
++    const sim = newSim();
++    const t = twoDistricts(sim, 'street');
++    t.bypass();
++    t.buses();
++    sim.advance(3 * TICKS_PER_MONTH);
++    const riders = () => [...sim.state.transit.riders.values()].reduce((a, b) => a + b, 0);
++    expect(riders()).toBeGreaterThan(300);
++    const way = sim.lines()[0]!.legs.find((l) => l.seg === t.link)!;
++    const seg = sim.state.net.segments.get(t.link)!;
++    // (Drawn from west to east: -1 is against the way it was drawn.)
++    expect(seg.oneway).toBeUndefined();
++    expect(way).toBeDefined();
++    expect(sim.dispatch({ type: 'setOneWay', seg: t.link, dir: -1 }).ok).toBe(true);
++    sim.advance(TICKS_PER_MONTH);
++    expect(riders()).toBeGreaterThan(150);
++  });
++
++  it('(a challenge from before week 56 keeps the times its runs were recorded with)', () => {
++    const { sim, at, stop } = blocks();
++    placeAlong(sim, 'busdepot', at(80, -75));
++    stop(160, 0);
++    stop(320, -150);
++    sim.dispatch({ type: 'setOneWay', seg: at(160, 0), dir: -1 });
++    inOldChallenge(sim);
++    expect(buses(sim)[0]!.loopTime).toBeNaN();
++  });
++});
+-- 
+2.43.0
+
+
+From 3e4dfe371bd3bcefe914496497238693ab03de75 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:04:34 +0000
+Subject: [PATCH 02/13] One stop with no way back no longer stops every bus and
+ tram in town
+
+A side street made one-way outward left its stop reachable but with no way home, and the whole line was
+dropped: the depot said it could reach no stops at all. Such a stop is now left out, as one that can't be
+reached is, and the rest are served. The depot's and the stop's cards name the way back. Weekly challenges
+from before week 56 keep the lines their runs had.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             |  2 +-
+ src/sim/systems/transit.ts | 11 +++++++--
+ src/ui/Inspector.tsx       |  4 ++--
+ tests/busLines.test.ts     | 49 ++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 61 insertions(+), 5 deletions(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index d5b7c509..0a0a079d 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -3348,7 +3348,7 @@ export class Sim {
+               ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
+               : stops < 2
+                 ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
+-                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''} (another depot may be nearer).`;
++                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''}${this.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer).`;
+     }
+     return {
+       mode,
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index e36f232b..f0e6f892 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -196,15 +196,22 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
+   // Buses pick their way round the rush-hour traffic; trams follow the track.
+   const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
+     tram ? routeBetween(g, sim.net, a, b, speed) : routeBetween(g, sim.net, a, b, speed, (k) => peak[k]!);
++  // (A challenge from before City Life keeps the lines its runs were recorded with.)
++  const asRecorded = !!lifeForbids(sim);
+   // Assign stops to depots by drive time.
+   const byDepot = new Map<number, { stop: BusStop; t: number }[]>();
+   for (const st of stops) {
+     let best: { depot: number; t: number } | null = null;
+     for (const d of depots) {
+-      const legs = route(d.access!, { seg: st.seg, s: st.s });
++      const at = { seg: st.seg, s: st.s };
++      const legs = route(d.access!, at);
+       if (!legs) continue;
+       const t = legs.reduce((sum, l) => sum + secs(l), 0);
+-      if (!best || t < best.t) best = { depot: d.id, t };
++      if (best && t >= best.t) continue;
++      // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
++      // couldn't be closed, and one such stop ended the whole line.
++      if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
++      best = { depot: d.id, t };
+     }
+     if (!best) continue;
+     const list = byDepot.get(best.depot) ?? [];
+diff --git a/src/ui/Inspector.tsx b/src/ui/Inspector.tsx
+index 6a111454..329d8d3d 100644
+--- a/src/ui/Inspector.tsx
++++ b/src/ui/Inspector.tsx
+@@ -226,8 +226,8 @@ function StopInspector({ id }: { id: number }) {
+       {!line && (
+         <div class="warn" data-testid="stop-unserved">
+           {tram
+-            ? 'No trams call here: it needs a tram depot on connected track and at least one more tram stop.'
+-            : 'No buses call here: it needs a bus depot whose buses can reach it and at least one more stop.'}
++            ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
++            : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
+         </div>
+       )}
+       {line && (
+diff --git a/tests/busLines.test.ts b/tests/busLines.test.ts
+index 25297f75..2192536f 100644
+--- a/tests/busLines.test.ts
++++ b/tests/busLines.test.ts
+@@ -100,4 +100,53 @@ describe('bus lines on one-way streets', () => {
+     inOldChallenge(sim);
+     expect(buses(sim)[0]!.loopTime).toBeNaN();
+   });
++
++  it('leave out a stop with no way back from it, and serve the rest', () => {
++    const { sim, at, stop, line, oneWay } = blocks();
++    line(240, -150, 240, -260);
++    const depot = placeAlong(sim, 'busdepot', at(80, -75));
++    const near = [stop(160, 0), stop(320, -150)];
++    const far = stop(240, -220);
++    expect(buses(sim)[0]!.stops).toHaveLength(3);
++    // Up the dead end is allowed; back down it is not.
++    oneWay(240, -220, 240, -260);
++    const [left] = buses(sim);
++    expect(left!.stops.slice().sort((a, b) => a - b)).toEqual(near);
++    expect(left!.stops).not.toContain(far);
++    expect(sim.civicDetails(depot)!.transit!.why).toBeNull();
++    // With only that one and another left there is no line, and the depot's card says what is wrong.
++    sim.dispatch({ type: 'bulldoze', target: { kind: 'stop', id: near[1]! } });
++    expect(buses(sim)).toEqual([]);
++    expect(sim.civicDetails(depot)!.transit!.why).toMatch(/come back from/);
++    sim.dispatch({ type: 'undo' });
++    inOldChallenge(sim);
++    expect(buses(sim), 'as a run from before week 56 was played').toEqual([]);
++  });
++
++  it('(and so do trams along their track)', () => {
++    const { sim, at, line, oneWay } = blocks();
++    line(240, -150, 240, -260);
++    for (const [x, z] of [
++      [160, 0],
++      [230, 0],
++      [240, -75],
++      [240, -220],
++    ] as const)
++      expect(sim.dispatch({ type: 'setTram', seg: at(x, z), on: true }).ok).toBe(true);
++    placeAlong(sim, 'tramdepot', at(160, 0));
++    const c = connectPoint(sim);
++    const stops = [
++      [120, 0],
++      [240, -90],
++      [240, -230],
++    ].map(([x, z]) => {
++      const r = sim.dispatch({ type: 'placeStop', x: c.x + x!, z: c.z + z!, tram: true });
++      if (!r.ok) throw new Error(r.reason);
++      return r.created![0]!;
++    });
++    const trams = () => sim.lines().filter((l) => l.mode === 'tram');
++    expect(trams()[0]!.stops).toHaveLength(3);
++    oneWay(240, -220, 240, -260);
++    expect(trams()[0]!.stops).toEqual(stops.slice(0, 2));
++  });
+ });
+-- 
+2.43.0
+
+
+From 3023d18faf9b96791a1b41008800bb5c38e0da7a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:06:31 +0000
+Subject: [PATCH 03/13] A second bus or tram depot never takes the line away
+ from a stop
+
+Each stop goes to the depot that reaches it soonest, and a depot with one stop runs nothing: a second depot
+built beside a far stop took it off the first one's line, and with two stops in town ended the service. A
+depot left with one stop now leaves it to the next soonest depot that has any; depots with two or more keep
+theirs. Weekly challenges from before week 56 keep the old split.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             |  2 +-
+ src/sim/systems/transit.ts | 32 ++++++++++++++++--------
+ tests/busLines.test.ts     | 51 ++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 74 insertions(+), 11 deletions(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 0a0a079d..470895d3 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -3348,7 +3348,7 @@ export class Sim {
+               ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
+               : stops < 2
+                 ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
+-                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''}${this.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer).`;
++                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''}${this.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer). It needs two of its own to run a line.`;
+     }
+     return {
+       mode,
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index f0e6f892..a54fb33d 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -199,25 +199,37 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
+   // (A challenge from before City Life keeps the lines its runs were recorded with.)
+   const asRecorded = !!lifeForbids(sim);
+   // Assign stops to depots by drive time.
+-  const byDepot = new Map<number, { stop: BusStop; t: number }[]>();
++  const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
+   for (const st of stops) {
+-    let best: { depot: number; t: number } | null = null;
++    const at = { seg: st.seg, s: st.s };
++    const reach: { id: number; t: number }[] = [];
+     for (const d of depots) {
+-      const at = { seg: st.seg, s: st.s };
+       const legs = route(d.access!, at);
+       if (!legs) continue;
+-      const t = legs.reduce((sum, l) => sum + secs(l), 0);
+-      if (best && t >= best.t) continue;
+       // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
+       // couldn't be closed, and one such stop ended the whole line.
+       if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
+-      best = { depot: d.id, t };
++      reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
+     }
+-    if (!best) continue;
+-    const list = byDepot.get(best.depot) ?? [];
+-    list.push({ stop: st, t: best.t });
+-    byDepot.set(best.depot, list);
++    if (!reach.length) continue;
++    reach.sort((a, b) => a.t - b.t || a.id - b.id);
++    const list = byDepot.get(reach[0]!.id) ?? [];
++    list.push({ stop: st, depots: reach });
++    byDepot.set(reach[0]!.id, list);
+   }
++  // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
++  // built beside a stop took it off the line that called there. (The newest first: the old line stays as it was.)
++  if (!asRecorded)
++    for (const d of [...depots].reverse()) {
++      const own = byDepot.get(d.id);
++      if (own?.length !== 1) continue;
++      const next = own[0]!.depots.find((x) => x.id !== d.id && byDepot.has(x.id));
++      if (!next) continue;
++      byDepot.delete(d.id);
++      const list = byDepot.get(next.id)!;
++      list.push(own[0]!);
++      list.sort((a, b) => a.stop.id - b.stop.id);
++    }
+   const dwell = tram ? TRAM.dwell : TRANSIT.dwell;
+   const lines: BusLine[] = [];
+   for (const d of depots) {
+diff --git a/tests/busLines.test.ts b/tests/busLines.test.ts
+index 2192536f..cfbcc456 100644
+--- a/tests/busLines.test.ts
++++ b/tests/busLines.test.ts
+@@ -150,3 +150,54 @@ describe('bus lines on one-way streets', () => {
+     expect(trams()[0]!.stops).toEqual(stops.slice(0, 2));
+   });
+ });
++
++describe('two bus depots', () => {
++  /** One depot by the highway and its stops, then a second at the far end of town. */
++  const town = (at: [number, number][]) => {
++    const b = blocks();
++    const first = placeAlong(b.sim, 'busdepot', b.at(80, -75));
++    const stops = at.map(([x, z]) => b.stop(x, z));
++    const before = buses(b.sim);
++    expect(before.map((l) => l.depot)).toEqual([first]);
++    const second = placeAlong(b.sim, 'busdepot', b.at(400, -75));
++    return { ...b, first, second, stops, before };
++  };
++  const served = (sim: Sim) =>
++    buses(sim)
++      .flatMap((l) => l.stops)
++      .sort((a, b) => a - b);
++
++  it('a second one beside the only far stop leaves the line as it was', () => {
++    for (const at of [
++      [
++        [30, 0],
++        [400, -30],
++      ],
++      [
++        [30, 0],
++        [130, 0],
++        [400, -30],
++      ],
++    ] as [number, number][][]) {
++      const { sim, first, second, stops, before } = town(at);
++      expect(served(sim)).toEqual(stops);
++      expect(sim.civicDetails(second)!.transit!.why).toMatch(/two of its own/);
++      expect(buses(sim)[0]).toMatchObject({ depot: first, stops: before[0]!.stops });
++      inOldChallenge(sim);
++      expect(served(sim)).toHaveLength(at.length - 1 > 1 ? at.length - 1 : 0);
++    }
++  });
++
++  it('(and runs its own line once it has two stops of its own)', () => {
++    const { sim, first, second, stops } = town([
++      [30, 0],
++      [130, 0],
++      [400, -30],
++      [340, -150],
++    ]);
++    const lines = buses(sim);
++    expect(lines.map((l) => l.depot)).toEqual([first, second]);
++    expect(lines[0]!.stops).toEqual(expect.arrayContaining(stops.slice(0, 2)));
++    expect(lines[1]!.stops).toEqual(expect.arrayContaining(stops.slice(2)));
++  });
++});
+-- 
+2.43.0
+
+
+From 18f794bda68c5390d9e992925ffb796313893297 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:07:54 +0000
+Subject: [PATCH 04/13] Buses and trams never drive back up a one-way street
+
+Between two stops on one street the way was always straight there, whichever way the street runs: buses came
+up it against the arrows from the second to the first, and the line's times counted the short cut. Now they
+go round the block, or leave out a stop with no way round. Service vehicles still back up to a door behind
+them (a recorded town's crews did). Weekly challenges from before week 56 keep the lines their runs had.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/graph.ts   |  8 ++++++--
+ src/sim/systems/transit.ts |  7 ++++---
+ tests/busLines.test.ts     | 42 ++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 52 insertions(+), 5 deletions(-)
+
+diff --git a/src/sim/systems/graph.ts b/src/sim/systems/graph.ts
+index 3b7590e9..6d4859e4 100644
+--- a/src/sim/systems/graph.ts
++++ b/src/sim/systems/graph.ts
+@@ -392,7 +392,8 @@ export interface Leg {
+ 
+ /**
+  * Shortest route (by travel time) between two points on the road network, as legs.
+- * `edgeCost(k)` defaults to free-flow seconds; `segSpeed(seg)` gives m/s for partial legs.
++ * `edgeCost(k)` defaults to free-flow seconds; `segSpeed(seg)` gives m/s for partial legs. `backs`: it may
++ * back up a one-way street to a place behind it there, as service vehicles do; buses and trams go round the block.
+  */
+ export function routeBetween(
+   g: RoadGraph,
+@@ -405,8 +406,11 @@ export function routeBetween(
+   segSpeed: (seg: number) => number,
+   edgeCost?: (k: number) => number,
+   maxCost = Infinity,
++  backs = true,
+ ): Leg[] | null {
+-  if (from.seg === to.seg) return [{ seg: from.seg, s0: from.s, s1: to.s }];
++  // (Behind it on a one-way street is round the block: out at its end and in again at its start. Not for a metre.)
++  if (from.seg === to.seg && (backs || (to.s - from.s) * (net.segment(from.seg).oneway ?? 0) > -1))
++    return [{ seg: from.seg, s0: from.s, s1: to.s }];
+   const sa = net.segment(from.seg);
+   const ta = net.segment(to.seg);
+   const lenA = net.curve(from.seg).length;
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index a54fb33d..39d4e0b3 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -193,11 +193,12 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
+   const share = tram ? TRAM.trafficShare : 1;
+   const secs = (l: Leg) => legSeconds(sim, l, peak, share);
+   const speed = (id: number) => (ROAD_TYPES[sim.net.segment(id).type].speed / 3.6) * 0.999;
+-  // Buses pick their way round the rush-hour traffic; trams follow the track.
+-  const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
+-    tram ? routeBetween(g, sim.net, a, b, speed) : routeBetween(g, sim.net, a, b, speed, (k) => peak[k]!);
+   // (A challenge from before City Life keeps the lines its runs were recorded with.)
+   const asRecorded = !!lifeForbids(sim);
++  // Buses pick their way round the rush-hour traffic; trams follow the track.
++  const cost = tram ? undefined : (k: number) => peak[k]!;
++  const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
++    routeBetween(g, sim.net, a, b, speed, cost, Infinity, asRecorded);
+   // Assign stops to depots by drive time.
+   const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
+   for (const st of stops) {
+diff --git a/tests/busLines.test.ts b/tests/busLines.test.ts
+index cfbcc456..5677e108 100644
+--- a/tests/busLines.test.ts
++++ b/tests/busLines.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, it } from 'vitest';
+ import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
+ import type { Sim } from '../src/sim/sim';
++import { routeBetween, type Leg } from '../src/sim/systems/graph';
+ import type { BusLine } from '../src/sim/systems/transit';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+ import { connectPoint, newSim, placeAlong, road } from './helpers';
+@@ -48,6 +49,12 @@ function blocks() {
+ 
+ const buses = (sim: Sim): BusLine[] => sim.lines().filter((l) => l.mode === 'bus');
+ 
++/** The junction a leg starts (0) or ends (1) at. */
++function endOf(sim: Sim, l: Leg, end: 0 | 1): number {
++  const s = sim.state.net.segments.get(l.seg)!;
++  return (end ? l.s1 : l.s0) < 1 ? s.a : s.b;
++}
++
+ /** The city plays a weekly challenge from before week 56: its runs were recorded by the rules of then. */
+ function inOldChallenge(sim: Sim): void {
+   const def = challengeFor(LANDS_WEEK - 1);
+@@ -101,6 +108,41 @@ describe('bus lines on one-way streets', () => {
+     expect(buses(sim)[0]!.loopTime).toBeNaN();
+   });
+ 
++  it('go round the block to a stop they have passed, never back up the street', () => {
++    const { sim, at, stop, oneWay } = blocks();
++    placeAlong(sim, 'busdepot', at(80, -75));
++    stop(240, -30);
++    stop(240, -110);
++    const seg = oneWay(240, -75, 240, -150);
++    const way = sim.state.net.segments.get(seg)!.oneway!;
++    const against = () => buses(sim)[0]!.legs.filter((l) => l.seg === seg && (l.s1 - l.s0) * way < 0);
++    expect(buses(sim)[0]!.stops).toHaveLength(2);
++    expect(against()).toEqual([]);
++    // Turned round, the nearest is the first on the way still, or the bus goes round for it.
++    oneWay(240, -75, 240, 0);
++    expect(buses(sim)[0]!.stops).toHaveLength(2);
++    expect(buses(sim)[0]!.legs.filter((l) => l.seg === seg && (l.s1 - l.s0) * -way < 0)).toEqual([]);
++    // The way there is the street along the arrow, or the streets round the block, each on from the last.
++    const drive = (s0: number, s1: number) =>
++      routeBetween(
++        sim.graph(),
++        sim.net,
++        { seg, s: s0 },
++        { seg, s: s1 },
++        () => 10,
++        undefined,
++        Infinity,
++        false,
++      )!;
++    const [up, down] = way > 0 ? [100, 40] : [40, 100];
++    expect(drive(up, down)).toEqual([{ seg, s0: up, s1: down }]);
++    const round = drive(down, up);
++    expect(round.length).toBeGreaterThan(3);
++    expect([round[0]!.s0, round.at(-1)!.s1]).toEqual([down, up]);
++    expect(round.filter((l) => l.seg === seg && (l.s1 - l.s0) * -way < 0)).toEqual([]);
++    round.reduce((a, b) => (expect(endOf(sim, a, 1)).toBe(endOf(sim, b, 0)), b));
++  });
++
+   it('leave out a stop with no way back from it, and serve the rest', () => {
+     const { sim, at, stop, line, oneWay } = blocks();
+     line(240, -150, 240, -260);
+-- 
+2.43.0
+
+
+From b91367387a92d6d8dd2988edbead8908aad20520 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:10:37 +0000
+Subject: [PATCH 05/13] Buses, trams, trains and rail freight wait while a
+ disaster has closed their street or track
+
+A closed street was left out of the middle of a route but not of its ends, so vehicles went on calling at
+stops, stations and sidings on broken or flooded roads, and drove through the closure to do it. Now nothing
+calls there until it is mended: the line runs without that stop, and the cards of the stop, the depot and the
+station say why. Weekly challenges from before week 56 keep the old lines.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             | 29 ++++++++++-----------------
+ src/sim/systems/rail.ts    |  5 ++++-
+ src/sim/systems/transit.ts | 35 +++++++++++++++++++++++++++++---
+ src/ui/Inspector.tsx       |  9 ++++++---
+ tests/busLines.test.ts     | 41 ++++++++++++++++++++++++++++++++++++++
+ tests/freight.test.ts      | 11 ++++++++++
+ tests/trains.test.ts       | 31 ++++++++++++++++++++++++++++
+ 7 files changed, 135 insertions(+), 26 deletions(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 470895d3..12979a56 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -152,7 +152,14 @@ import { MatchRound } from './systems/commute';
+ import { advise } from './systems/advisors';
+ import { thoughts } from './systems/thoughts';
+ import { deckAt, deckProfile, viaductDeck, type DeckProfile } from './world/bridge';
+-import { computeLines, emptyTransit, placeStop, relocateStops, type BusLine } from './systems/transit';
++import {
++  computeLines,
++  emptyTransit,
++  noLineWhy,
++  placeStop,
++  relocateStops,
++  type BusLine,
++} from './systems/transit';
+ import { congestedEdgeCosts, congestedSeconds, hourShare, segVC, type TripSample } from './systems/traffic';
+ import { GROWTH, HAPPINESS, TRANSIT } from '../data/balance';
+ import { ZONE_I, ZONE_R } from '../data/zones';
+@@ -335,7 +342,7 @@ import {
+   festivalsSummary,
+   setFestival,
+ } from './systems/festivals';
+-import { ferryPiers, ferryTrouble } from './systems/ferries';
++import { ferryPiers } from './systems/ferries';
+ import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+ import { setClub } from './systems/season';
+ import { homeFacts } from './systems/homeFacts';
+@@ -3334,22 +3341,6 @@ export class Sim {
+     );
+     const key = line?.depot ?? c.id;
+     const min = (sec: number) => Math.round(sec / 6) / 10;
+-    let why: string | null = null;
+-    if (!line) {
+-      const stops = [...this.state.transit.stops.values()].filter(
+-        (s) => !!s.tram === (mode === 'tram'),
+-      ).length;
+-      why =
+-        mode === 'train'
+-          ? 'Build another station on track connected to this one to start a train line.'
+-          : mode === 'ferry'
+-            ? ferryTrouble(this, c)
+-            : mode === 'tram' && !(c.access && this.state.net.segments.get(c.access.seg)?.tram)
+-              ? 'The road in front has no tram track: lay track on it (Roads → Tram track).'
+-              : stops < 2
+-                ? `Place at least two ${mode} stops on ${mode === 'tram' ? 'tram track' : 'roads'} this depot can reach to start a line.`
+-                : `No ${mode} stops this depot can reach${mode === 'tram' ? ' along the track' : ''}${this.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer). It needs two of its own to run a line.`;
+-    }
+     return {
+       mode,
+       stops: line?.stops.length ?? 0,
+@@ -3361,7 +3352,7 @@ export class Sim {
+       full: (this.state.transit.load.get(key) ?? 1) < 0.95,
+       here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
+       crossing: line ? this.crossingOf(line) : null,
+-      why,
++      why: line ? null : noLineWhy(this, c, mode),
+     };
+   }
+ 
+diff --git a/src/sim/systems/rail.ts b/src/sim/systems/rail.ts
+index 035738ed..43fbb440 100644
+--- a/src/sim/systems/rail.ts
++++ b/src/sim/systems/rail.ts
+@@ -1,6 +1,7 @@
+ import { CIVIC } from '../../data/civic';
+ import type { Sim } from '../sim';
+ import { civicOnline, railSiding, type Civic } from '../world/civic';
++import { closedTo } from './transit';
+ 
+ /**
+  * Rail freight (M20). A rail freight terminal faces a road for its trucks and has a railway along
+@@ -8,11 +9,13 @@ import { civicOnline, railSiding, type Civic } from '../world/civic';
+  * terminal takes goods off trucks and onto trains.
+  */
+ 
+-/** Is this track linked to the regional railway? */
++/** Is this track linked to the regional railway, and open? */
+ export function linkedToRegion(sim: Sim, segId: number): boolean {
+   const r = sim.state.railway;
+   const seg = sim.state.net.segments.get(segId);
+   if (!r || !seg) return false;
++  const closed = closedTo(sim);
++  if (closed.has(segId) || closed.has(r.segment)) return false;
+   const g = sim.railGraph();
+   const comp = g.componentOfNode(seg.a);
+   return comp >= 0 && comp === g.componentOfNode(r.connect);
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index 39d4e0b3..96219b71 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -2,12 +2,12 @@ import { RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
+ import { ROAD_TYPES } from '../../data/roads';
+ import { fail, ok, type CommandResult } from '../commands';
+ import type { Sim } from '../sim';
+-import { civicBuses, civicDef, civicOnline } from '../world/civic';
++import { civicBuses, civicDef, civicOnline, type Civic } from '../world/civic';
+ import { routeBetween, type Leg } from './graph';
+ import { DMath, formatInt } from '../dmath';
+ import { FERRY } from '../../data/waterLife';
+ import type { Vec2 } from '../geom';
+-import { ferryLines } from './ferries';
++import { ferryLines, ferryTrouble } from './ferries';
+ import { lifeForbids } from './scenario';
+ 
+ /**
+@@ -169,6 +169,14 @@ function legSeconds(sim: Sim, l: Leg, peak: Float64Array, share = 1): number {
+   return (Math.abs(l.s1 - l.s0) / Math.max(1e-6, len)) * free * (1 + (ratio - 1) * share);
+ }
+ 
++/**
++ * Roads and track a disaster has closed: nothing calls there until they are mended (a route leaves them out in
++ * its middle, but starts and ends where it is told to). A challenge from before City Life was run without this.
++ */
++export function closedTo(sim: Sim): ReadonlySet<number> {
++  return lifeForbids(sim) ? new Set() : sim.blockedSegments();
++}
++
+ /** Every bus, tram (M20), train (M20) and ferry (City Life) line. A pure function of the network, depots, stops, funding and traffic. */
+ export function computeLines(sim: Sim): BusLine[] {
+   return [...loopLines(sim, 'bus'), ...loopLines(sim, 'tram'), ...trainLines(sim), ...ferryLines(sim)];
+@@ -181,12 +189,16 @@ export function computeLines(sim: Sim): BusLine[] {
+ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
+   const s = sim.state;
+   const tram = mode === 'tram';
++  const closed = closedTo(sim);
+   const depots = [...s.civics.values()]
+     .filter((c) => (tram ? civicDef(c).tram : civicDef(c).transit) && c.access && civicOnline(c))
+     // Trams leave the depot along the tracked road it faces.
+     .filter((c) => !tram || !!s.net.segments.get(c.access!.seg)?.tram)
++    .filter((c) => !closed.has(c.access!.seg))
++    .sort((a, b) => a.id - b.id);
++  const stops = [...s.transit.stops.values()]
++    .filter((st) => !!st.tram === tram && !closed.has(st.seg))
+     .sort((a, b) => a.id - b.id);
+-  const stops = [...s.transit.stops.values()].filter((st) => !!st.tram === tram).sort((a, b) => a.id - b.id);
+   if (!depots.length || stops.length < 2) return [];
+   const g = tram ? sim.tramGraph() : sim.graph();
+   const peak = sim.peakCosts();
+@@ -309,8 +321,10 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
+ export function trainLines(sim: Sim): BusLine[] {
+   const s = sim.state;
+   const rg = sim.railGraph();
++  const closed = closedTo(sim);
+   const stations = [...s.civics.values()]
+     .filter((c) => civicDef(c).rail && c.access && civicOnline(c) && s.net.segments.has(c.access.seg))
++    .filter((c) => !closed.has(c.access!.seg))
+     .sort((a, b) => a.id - b.id);
+   if (stations.length < 2) return [];
+   const groups = new Map<number, typeof stations>();
+@@ -386,6 +400,21 @@ export function trainLines(sim: Sim): BusLine[] {
+   return out;
+ }
+ 
++/** Why a depot, a station or a pier has no line, for its inspector. */
++export function noLineWhy(sim: Sim, c: Civic, mode: TransitMode): string | null {
++  if (mode === 'ferry') return ferryTrouble(sim, c);
++  const vehicles = { bus: 'buses', tram: 'trams', train: 'trains' }[mode];
++  if (c.access && closedTo(sim).has(c.access.seg))
++    return `The ${mode === 'train' ? 'track beside it' : 'road in front'} is closed: no ${vehicles} run until it is mended and dry.`;
++  if (mode === 'train') return 'Build another station on track connected to this one to start a train line.';
++  const tram = mode === 'tram';
++  if (tram && !(c.access && sim.state.net.segments.get(c.access.seg)?.tram))
++    return 'The road in front has no tram track: lay track on it (Roads → Tram track).';
++  if ([...sim.state.transit.stops.values()].filter((s) => !!s.tram === tram).length < 2)
++    return `Place at least two ${mode} stops on ${tram ? 'tram track' : 'roads'} this depot can reach to start a line.`;
++  return `No ${mode} stops this depot can reach${tram ? ' along the track' : ''}${sim.graph().hasOneWay ? ' and come back from' : ''} (another depot may be nearer). It needs two of its own to run a line.`;
++}
++
+ /** How much further than to a bus stop people walk, and the seconds a ride's comfort is worth to them. */
+ const WALK_FACTOR: Record<TransitMode, number> = {
+   bus: 1,
+diff --git a/src/ui/Inspector.tsx b/src/ui/Inspector.tsx
+index 329d8d3d..1ea0430e 100644
+--- a/src/ui/Inspector.tsx
++++ b/src/ui/Inspector.tsx
+@@ -209,6 +209,7 @@ function StopInspector({ id }: { id: number }) {
+   const line = w.lines.find((l) => l.mode === mode && l.stops.includes(id));
+   const depot = line ? w.civics.get(line.depot) : undefined;
+   const vehicles = tram ? 'trams' : 'buses';
++  const closed = w.disasters.damaged.includes(stop.seg) || w.disasters.flooded.includes(stop.seg);
+   return (
+     <aside class="inspector panel" data-testid="inspector">
+       <header>
+@@ -225,9 +226,11 @@ function StopInspector({ id }: { id: number }) {
+       </header>
+       {!line && (
+         <div class="warn" data-testid="stop-unserved">
+-          {tram
+-            ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
+-            : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
++          {closed
++            ? `No ${vehicles} call here until its street is mended and dry.`
++            : tram
++              ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
++              : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
+         </div>
+       )}
+       {line && (
+diff --git a/tests/busLines.test.ts b/tests/busLines.test.ts
+index 5677e108..f1f9507a 100644
+--- a/tests/busLines.test.ts
++++ b/tests/busLines.test.ts
+@@ -193,6 +193,47 @@ describe('bus lines on one-way streets', () => {
+   });
+ });
+ 
++describe('streets a disaster has closed', () => {
++  /** Break the street under a place for some hours, as a quake does. */
++  const close = (sim: Sim, seg: number, hours: number) => {
++    if (hours) sim.state.roadDamage.set(seg, hours);
++    else sim.state.roadDamage.delete(seg);
++    sim.roadsBlockedChanged();
++  };
++
++  it('have no buses on them: the line runs without their stops until they are mended', () => {
++    const { sim, at, stop } = blocks();
++    const depot = placeAlong(sim, 'busdepot', at(80, -75));
++    const stops = [stop(160, 0), stop(320, -150), stop(400, -75)];
++    const before = buses(sim)[0]!.stops;
++    close(sim, at(400, -75), 12);
++    const [line] = buses(sim);
++    expect(line!.stops.slice().sort((a, b) => a - b)).toEqual(stops.slice(0, 2));
++    expect(line!.legs.some((l) => l.seg === at(400, -75))).toBe(false);
++    close(sim, at(400, -75), 0);
++    expect(buses(sim)[0]!.stops).toEqual(before);
++    // The street in front of the depot: no bus gets out, and its card says so.
++    close(sim, at(80, -75), 12);
++    expect(buses(sim)).toEqual([]);
++    expect(sim.civicDetails(depot)!.transit!.why).toMatch(/closed/);
++    inOldChallenge(sim);
++    expect(buses(sim), 'as a run from before week 56 was played').toHaveLength(1);
++  });
++
++  it('(nor trams, with the track in them)', () => {
++    const { sim, at } = blocks();
++    const c = connectPoint(sim);
++    for (const x of [40, 160]) sim.dispatch({ type: 'setTram', seg: at(x, 0), on: true });
++    placeAlong(sim, 'tramdepot', at(160, 0));
++    for (const x of [30, 120, 190])
++      expect(sim.dispatch({ type: 'placeStop', x: c.x + x, z: c.z, tram: true }).ok).toBe(true);
++    const trams = () => sim.lines().filter((l) => l.mode === 'tram');
++    expect(trams()[0]!.stops).toHaveLength(3);
++    close(sim, at(40, 0), 12);
++    expect(trams()[0]!.stops).toHaveLength(2);
++  });
++});
++
+ describe('two bus depots', () => {
+   /** One depot by the highway and its stops, then a second at the far end of town. */
+   const town = (at: [number, number][]) => {
+diff --git a/tests/freight.test.ts b/tests/freight.test.ts
+index c9418413..47869062 100644
+--- a/tests/freight.test.ts
++++ b/tests/freight.test.ts
+@@ -3,6 +3,7 @@ import { Sim } from '../src/sim/sim';
+ import { freightHubs } from '../src/sim/systems/specialisations';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+ import { connectPoint, newSim, placeAlong, road } from './helpers';
++import { railSiding } from '../src/sim/world/civic';
+ import { freightTown } from './freightTown';
+ 
+ describe('rail freight (M20)', () => {
+@@ -45,6 +46,16 @@ describe('rail freight (M20)', () => {
+     const control = Sim.fromSave(JSON.parse(JSON.stringify(sim.save())));
+     const term = t.railway();
+     expect(freightHubs(sim)).toBe(1);
++    // (None ships from a siding, or over a regional link, that is closed for repairs.)
++    const siding = railSiding(sim, sim.state.civics.get(term)!)!.seg;
++    for (const seg of [siding, sim.state.railway!.segment]) {
++      sim.state.roadDamage.set(seg, 12);
++      sim.roadsBlockedChanged();
++      expect(freightHubs(sim)).toBe(0);
++      sim.state.roadDamage.delete(seg);
++      sim.roadsBlockedChanged();
++      expect(freightHubs(sim)).toBe(1);
++    }
+     // Trucks to and from the region (the highway link) and along the avenue through town.
+     const trucks = (s: Sim) => s.state.traffic.get(s.state.highway.segment) ?? 0;
+     const corridor = (s: Sim) => s.state.traffic.get(t.corridor) ?? 0;
+diff --git a/tests/trains.test.ts b/tests/trains.test.ts
+index 9ecdcf43..ed92b2bc 100644
+--- a/tests/trains.test.ts
++++ b/tests/trains.test.ts
+@@ -84,6 +84,37 @@ describe('trains (M20)', () => {
+     void track;
+   });
+ 
++  it('no train calls on track that is closed for repairs, at its ends or between them', () => {
++    const sim = newSim({ seed: 'tr2' });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
++    const c = connectPoint(sim);
++    const at = (x: number) => ({ x: c.x + x, z: c.z + 160 });
++    for (const x of [60, 340, 620]) road(sim, [at(x), at(x + 280)], 'rail');
++    const segAt = (x: number) => sim.net.nearestSegment(at(x), 4)!.seg;
++    const [a, mid, b] = [200, 480, 760].map((x) => placeAlong(sim, 'station', segAt(x)));
++    const called = () =>
++      sim
++        .lines()
++        .filter((l) => l.mode === 'train')
++        .map((l) => l.stops.slice().sort((p, q) => p - q));
++    expect(called()).toEqual([[a, mid, b]]);
++    const close = (x: number | null) => {
++      sim.state.roadDamage.clear();
++      if (x !== null) sim.state.roadDamage.set(segAt(x), 12);
++      sim.roadsBlockedChanged();
++    };
++    // The last station's own track: the line ends at the one before it.
++    close(760);
++    expect(called()).toEqual([[a, mid]]);
++    expect(sim.civicDetails(b!)!.transit!.why).toMatch(/closed/);
++    // The middle one's: neither side has anywhere to go.
++    close(480);
++    expect(called()).toEqual([]);
++    close(null);
++    expect(called()).toEqual([[a, mid, b]]);
++  });
++
+   it('a train line beside a jammed link takes commuters out of their cars', () => {
+     // Homes west, jobs east, and one dirt road between them (the M6 jam town).
+     const sim = newSim({ seed: 'rail' });
+-- 
+2.43.0
+
+
+From a9a893d32d12907f3f6d7d819120a1e065c95d60 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:11:31 +0000
+Subject: [PATCH 06/13] Bus and tram stops are drawn in a city that had none
+ when it opened
+
+The shelters are one instanced mesh, and three.js works out where such a mesh is once, on the first frame
+that asks: with no stops yet that was nowhere, and every stop built after it was left out of the picture.
+Where they stand is worked out again whenever the stops change.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/render/transit.ts    |  3 +++
+ tests/stopsDrawn.test.ts | 43 ++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 46 insertions(+)
+ create mode 100644 tests/stopsDrawn.test.ts
+
+diff --git a/src/render/transit.ts b/src/render/transit.ts
+index 025051ad..60c81930 100644
+--- a/src/render/transit.ts
++++ b/src/render/transit.ts
+@@ -189,6 +189,9 @@ export class TransitRenderer {
+     this.stops.instanceMatrix.needsUpdate = true;
+     this.tramStops.count = j;
+     this.tramStops.instanceMatrix.needsUpdate = true;
++    // Where they stand now: three.js works that out once, and a city with no stops yet had none in view ever after.
++    this.stops.computeBoundingSphere();
++    this.tramStops.computeBoundingSphere();
+   }
+ 
+   /** The looks as the buses were painted (the sticker book, City Life). */
+diff --git a/tests/stopsDrawn.test.ts b/tests/stopsDrawn.test.ts
+new file mode 100644
+index 00000000..45fc1a93
+--- /dev/null
++++ b/tests/stopsDrawn.test.ts
+@@ -0,0 +1,43 @@
++import { Frustum, Matrix4, OrthographicCamera, type InstancedMesh } from 'three';
++import { describe, expect, it } from 'vitest';
++import { ClientWorld } from '../src/client/world';
++import { TransitRenderer } from '../src/render/transit';
++import { connectPoint, newSim, road } from './helpers';
++
++describe('bus and tram stops on the street', () => {
++  it('are drawn in a city that had none when it opened, wherever the next one goes', () => {
++    const sim = newSim();
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
++    const c = connectPoint(sim);
++    const street = road(sim, [c, { x: c.x + 400, z: c.z }]).created!;
++    for (const seg of street) sim.dispatch({ type: 'setTram', seg, on: true });
++    const world = new ClientWorld(sim.snapshot());
++    const transit = new TransitRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
++    const mesh = (name: string) => transit.group.getObjectByName(name) as InstancedMesh;
++    /** Would a camera over (x, z) that sees 60 m of street draw it? As three.js asks before every frame. */
++    const seen = (name: string, x: number): boolean => {
++      const cam = new OrthographicCamera(-30, 30, 30, -30, 1, 2000);
++      cam.position.set(c.x + x, 1000, c.z);
++      cam.lookAt(c.x + x, 0, c.z);
++      cam.updateMatrixWorld();
++      cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
++      const m = new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
++      return new Frustum().setFromProjectionMatrix(m).intersectsObject(mesh(name));
++    };
++    const draw = () => {
++      world.applyFrame(sim.collectFrame());
++      transit.update(sim.tick);
++    };
++    draw();
++    for (const name of ['bus-stops', 'tram-stops']) expect(seen(name, 60)).toBe(false);
++    for (const x of [60, 340]) {
++      for (const tram of [false, true])
++        expect(sim.dispatch({ type: 'placeStop', x: c.x + x, z: c.z, ...(tram ? { tram } : {}) }).ok).toBe(
++          true,
++        );
++      draw();
++      for (const name of ['bus-stops', 'tram-stops']) expect(seen(name, x), `${name} at ${x}`).toBe(true);
++    }
++  });
++});
+-- 
+2.43.0
+
+
+From 2db5d5d999b8509b2668a846aa0a7a3d08b195c4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:23:11 +0000
+Subject: [PATCH 07/13] A ferry pier is promised boats only where boats will
+ come
+
+The hint asked whether another pier was on the same water, never how far: on the islands up to half the
+sites it called "boats will join this road to the highway" were too far for any line, and the pier then
+blamed land that wasn't there. The hint now asks the search the lines are found with, and says when the
+other piers are too far. The pier's own card does too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/ferries.ts | 112 ++++++++++++++++++++-----------------
+ src/tools/placeTool.ts     |   1 +
+ tests/ferryWays.test.ts    |  34 ++++++++++-
+ tests/placeTool.test.ts    |   1 +
+ 4 files changed, 95 insertions(+), 53 deletions(-)
+
+diff --git a/src/sim/systems/ferries.ts b/src/sim/systems/ferries.ts
+index 0d9530ea..77a4673c 100644
+--- a/src/sim/systems/ferries.ts
++++ b/src/sim/systems/ferries.ts
+@@ -1,5 +1,5 @@
+ import { FERRY } from '../../data/waterLife';
+-import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../../data/world';
++import { HEIGHT_RES, HEIGHT_STEP } from '../../data/world';
+ import { DMath } from '../dmath';
+ import type { Vec2 } from '../geom';
+ import type { Sim } from '../sim';
+@@ -82,6 +82,8 @@ const STEP = Int32Array.from([0, 40, 26, 18, 13, 11, 10, 10]);
+ const SLANT = STEP.map((c) => Math.round((c * 7) / 5));
+ /** One sample's step in open water, the unit distances are read back in. */
+ const OPEN = STEP[CLEAR + 1]!;
++/** The longest a way between two piers may be: `FERRY.maxLeg` of open water. */
++const LIMIT = Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN);
+ /** Costs are whole numbers under `BUCKETS`, so the queue is a ring of buckets. */
+ const BUCKETS = 512;
+ 
+@@ -284,7 +286,7 @@ const RUN = 9;
+ /** One step, in the order they are looked at: west, east, north, south, then the corners between them. */
+ const STEPS = [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1] as const;
+ /** The samples waiting at each cost: a chain through `next` and `prev` from its `head`. */
+-const head = new Int32Array(Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN) + BUCKETS + 1).fill(-1);
++const head = new Int32Array(LIMIT + BUCKETS + 1).fill(-1);
+ const next = new Int32Array(SIZE);
+ const prev = new Int32Array(SIZE);
+ /** Samples a straight run goes at most: its cost stays inside `BUCKETS` of where it set off. */
+@@ -710,7 +712,6 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
+     if (s) stands.push(s);
+   }
+   const n = stands.length;
+-  const limit = Math.round((FERRY.maxLeg / HEIGHT_STEP) * OPEN);
+   // From each pier to every later one: how far.
+   const far = new Float64Array(n * n).fill(Infinity);
+   const spans = draw(sea, stands);
+@@ -719,7 +720,7 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
+       spans,
+       stands[a]!.node,
+       stands.slice(a + 1).map((s) => s.node),
+-      limit,
++      LIMIT,
+     );
+     for (let b = a + 1; b < n; b++) {
+       const c = cost[stands[b]!.node]!;
+@@ -729,8 +730,8 @@ function findWays(sim: Sim, piers: { civic: Civic; landing: Vec2 }[], sea: Sea):
+   /** The samples passed from one pier to another: found for the pairs a line goes between, from the first of the two. */
+   const passed = (a: number, b: number): number[] | null => {
+     const [p, q] = [stands[Math.min(a, b)]!.node, stands[Math.max(a, b)]!.node];
+-    spread(spans, p, [q], limit);
+-    const w = trace(spans, p, q, limit);
++    spread(spans, p, [q], LIMIT);
++    const w = trace(spans, p, q, LIMIT);
+     return w && a > b ? w.reverse() : w;
+   };
+   const out: FerryWay[] = [];
+@@ -883,72 +884,79 @@ export function ferryTrouble(sim: Sim, c: Civic): string | null {
+   const others = ferryPiers(sim).filter((p) => p.civic.id !== c.id);
+   if (!others.length) return 'It needs somewhere to go: build a second pier across the water.';
+   if (!pierLanding(sim, c)) return 'The water in front of it is too shallow for a boat.';
++  if (pierReach(sim, c, c.id)?.far.length)
++    return 'The other piers on this water are too far away for a ferry: build one on the way.';
+   return 'No other pier can be reached from here: land, shallows or a low bridge is in the way.';
+ }
+ 
+ /**
+  * Would a pier here join others, and how many? Told while it is being placed. `opens`: its boats would be what
+- * joins roads to the highway, the one it faces itself (`here`) or one that another pier faces (`there`).
++ * joins roads to the highway, the one it faces itself (`here`) or one that another pier faces (`there`). `far`:
++ * there are others on this water, and all of them further than boats go.
+  */
+ export function pierWouldJoin(
+   sim: Sim,
+   site: Site,
+   road: number | null,
+   moving?: number,
+-): { joins: number; opens?: 'here' | 'there' } {
+-  const landing = pierLanding(sim, site);
+-  const piers = ferryPiers(sim).filter((p) => p.civic.id !== moving);
+-  if (!landing || !piers.length) return { joins: 0 };
+-  const water = sameWater(sim, landing);
++): { joins: number; opens?: 'here' | 'there'; far?: true } {
++  const reach = pierReach(sim, site, moving);
++  if (!reach) return { joins: 0 };
++  const joins = reach.near.length;
++  if (!joins) return reach.far.length ? { joins, far: true } : { joins };
+   const linked = (seg: number | null | undefined) => seg != null && sim.isSegmentConnected(seg);
+-  let joins = 0;
+-  let there = false;
+-  let apart = false;
+-  for (const p of piers) {
+-    if (!water[nodeAt(p.landing.x, p.landing.z)]) continue;
+-    joins++;
+-    if (linked(p.civic.access?.seg)) there = true;
+-    else apart = true;
+-  }
++  const there = reach.near.some((c) => linked(c.access?.seg));
++  const apart = reach.near.some((c) => !linked(c.access?.seg));
+   if (linked(road)) return apart ? { joins, opens: 'there' } : { joins };
+   return there ? { joins, opens: 'here' } : { joins };
+ }
+ 
+-const flood = new WeakMap<Sim, { edits: number; at: number; water: Uint8Array }>();
+-
+-/** The samples of deep water joined to a point's (bridges aside): kept while the ghost stays on one water. */
+-function sameWater(sim: Sim, p: Vec2): Uint8Array {
+-  const start = nodeAt(p.x, p.z);
+-  const had = flood.get(sim);
+-  if (had && had.edits === sim.terrainEdits && had.water[start]) return had.water;
+-  const h = sim.terrain.heights;
++/**
++ * The piers boats from one at `site` would sail to (`near`), by the search their lines are found with, and those
++ * on the same water that are too far for one (`far`); null where no boat could lie. `id`: the pier that stands
++ * there, or is being moved there, which isn't one of the others.
++ */
++function pierReach(sim: Sim, site: Site, id?: number): { near: Civic[]; far: Civic[] } | null {
++  const landing = pierLanding(sim, site);
++  if (!landing) return null;
++  const others = ferryPiers(sim).filter((p) => p.civic.id !== id);
++  if (!others.length) return { near: [], far: [] };
++  const here = { ...site, id: id ?? -1 } as Civic;
++  const sea = survey(sim, [...inTheWater(sim).filter((c) => c.id !== id), here], bridges(sim));
++  const from = standOf(sim, sea.clear, here, landing);
++  if (!from) return { near: [], far: [] };
++  const stands: Stand[] = [];
++  for (const p of others) {
++    const s = standOf(sim, sea.clear, p.civic, p.landing);
++    if (s) stands.push(s);
++  }
++  const spans = draw(sea, [from, ...stands]);
++  spread(
++    spans,
++    from.node,
++    stands.map((s) => s.node),
++    LIMIT,
++  );
++  const near = stands.filter((s) => cost[s.node]! < FAR).map((s) => s.civic);
++  if (near.length) return { near, far: [] };
++  const water = sameWater(sea, spans, from.node);
++  return { near, far: stands.filter((s) => water[s.node]).map((s) => s.civic) };
++}
++
++/** Every sample a boat could get to from `start`, however long it took. */
++function sameWater(sea: Sea, spans: readonly Span[], start: number): Uint8Array {
+   const water = new Uint8Array(SIZE);
+-  const list: number[] = [];
+-  // (The landing lies between samples: any of those round it will do.)
+-  const i0 = Math.max(0, Math.min(N - 1, Math.floor(p.x / HEIGHT_STEP)));
+-  const j0 = Math.max(0, Math.min(N - 1, Math.floor(p.z / HEIGHT_STEP)));
+-  const add = (i: number, j: number) => {
+-    if (i < 0 || j < 0 || i >= N || j >= N) return;
+-    const n = j * N + i;
+-    if (water[n] || h[n]! > SHORE_HEIGHT - 0.5) return;
++  const list = [start];
++  water[start] = 1;
++  const add = (n: number) => {
++    if (water[n] || !sea.clear[n]) return;
+     water[n] = 1;
+-    if (h[n]! <= FERRY.depth) list.push(n);
++    list.push(n);
+   };
+-  for (const [i, j] of [
+-    [i0, j0],
+-    [i0 + 1, j0],
+-    [i0, j0 + 1],
+-    [i0 + 1, j0 + 1],
+-  ] as const)
+-    add(i, j);
+   for (let k = 0; k < list.length; k++) {
+-    const i = list[k]! % N;
+-    const j = (list[k]! - i) / N;
+-    add(i - 1, j);
+-    add(i + 1, j);
+-    add(i, j - 1);
+-    add(i, j + 1);
++    const n = list[k]!;
++    for (const d of [-1, 1, -N, N]) add(n + d);
++    for (const s of spans) if (s.from === n) add(s.to);
+   }
+-  flood.set(sim, { edits: sim.terrainEdits, at: start, water });
+   return water;
+ }
+diff --git a/src/tools/placeTool.ts b/src/tools/placeTool.ts
+index c6ba1d79..e7159aeb 100644
+--- a/src/tools/placeTool.ts
++++ b/src/tools/placeTool.ts
+@@ -23,6 +23,7 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
+     const opens = res.info?.opens as 'here' | 'there' | undefined;
+     if (opens === 'here') return ' · boats will join this road to the highway: homes can grow here';
+     if (opens === 'there') return ' · boats will join the roads across the water to the highway';
++    if (res.info?.far) return ' · too far for a ferry from the other piers: build one on the way first';
+     if (joins && cutOff) return ' · no pier on this water has a road to the highway yet';
+     return joins
+       ? ' · on the same water as another pier'
+diff --git a/tests/ferryWays.test.ts b/tests/ferryWays.test.ts
+index b65d22ac..df757e9b 100644
+--- a/tests/ferryWays.test.ts
++++ b/tests/ferryWays.test.ts
+@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { lifeReady } from '../src/data/cityLife';
+ import type { MapPreset } from '../src/data/world';
+-import { ferryWays } from '../src/sim/systems/ferries';
++import { ferryTrouble, ferryWays, pierWouldJoin } from '../src/sim/systems/ferries';
+ import { ferryMap, waysHash } from './ferryMaps';
+ 
+ /**
+@@ -24,3 +24,35 @@ describe.skipIf(!lifeReady('water'))('the ways boats go', () => {
+     }
+   });
+ });
++
++describe.skipIf(!lifeReady('water'))('a pier being placed', () => {
++  it('is promised boats only where they will come, and told when the others are too far', () => {
++    let near = 0;
++    let far = 0;
++    for (const [preset, seed] of [
++      ['islands', 'w1'],
++      ['islands', 'w3'],
++      ['lakes', 'w1'],
++      ['lakes', 'w5'],
++    ] as const) {
++      const sim = ferryMap(preset, seed, 3, 4);
++      const piers = [...sim.state.civics.values()].filter((c) => c.def === 'ferrypier');
++      const all = ferryWays(sim).flatMap((w) => w.piers.map((c) => c.id));
++      for (const c of piers) {
++        // As the ghost of it is asked, before it stands.
++        sim.state.civics.delete(c.id);
++        const said = pierWouldJoin(sim, c, null);
++        sim.state.civics.set(c.id, c);
++        expect(said.joins > 0, `${preset} ${seed}: pier ${c.id}`).toBe(all.includes(c.id));
++        if (said.joins) near++;
++        // (Its own card says the same once it does.)
++        if (said.far) {
++          far++;
++          expect(ferryTrouble(sim, c)).toMatch(/too far away/);
++        }
++      }
++    }
++    expect(near).toBeGreaterThan(4);
++    expect(far).toBeGreaterThan(0);
++  });
++});
+diff --git a/tests/placeTool.test.ts b/tests/placeTool.test.ts
+index ccfdc58b..7ef587d0 100644
+--- a/tests/placeTool.test.ts
++++ b/tests/placeTool.test.ts
+@@ -301,6 +301,7 @@ describe('a ferry pier in hand', () => {
+   it('says where its boats would go, and which roads they would join to the highway', () => {
+     expect(givesHere({ info: {} })).toBe('');
+     expect(givesHere({ info: { joins: 0 } })).toMatch(/build a second/);
++    expect(givesHere({ info: { joins: 0, far: true } }, true)).toMatch(/too far for a ferry/);
+     expect(givesHere({ info: { joins: 1 } })).toMatch(/same water as another pier/);
+     expect(givesHere({ info: { joins: 1, opens: 'here' } }, true)).toMatch(/homes can grow here/);
+     expect(givesHere({ info: { joins: 1, opens: 'there' } })).toMatch(/across the water to the highway/);
+-- 
+2.43.0
+
+
+From 9aca8e5ff20ef94575c86f06cfd10d6734cd931d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:26:35 +0000
+Subject: [PATCH 08/13] A pier or a station waiting for its partner to be
+ mended says so
+
+With one of two piers damaged or flooded the other's card said to build a second across the water, and a
+station said the same of the next one: $10,000 for what would be back within days. Both now say what they
+wait for, and the transport advisor gives a station's and a tram depot's own reason.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/advisors.ts |  5 ++---
+ src/sim/systems/ferries.ts  |  2 ++
+ src/sim/systems/transit.ts  | 23 ++++++++++++++++++++---
+ tests/trains.test.ts        | 13 +++++++++++++
+ tests/waterLife.test.ts     |  4 ++++
+ 5 files changed, 41 insertions(+), 6 deletions(-)
+
+diff --git a/src/sim/systems/advisors.ts b/src/sim/systems/advisors.ts
+index 96d80774..9b6432a6 100644
+--- a/src/sim/systems/advisors.ts
++++ b/src/sim/systems/advisors.ts
+@@ -23,6 +23,7 @@ import { junctionKind, junctionVC, segVC } from './traffic';
+ import { monthlyRates } from './economy';
+ import { ferryAdvice } from './ferryAdvice';
+ import { ferryTrouble } from './ferries';
++import { noLineWhy } from './transit';
+ import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
+ import { ELECTIONS } from '../../data/elections';
+ import { CIVIC } from '../../data/civic';
+@@ -824,9 +825,7 @@ export function advise(sim: Sim): Advice[] {
+       advisor: 'transport',
+       severity: 1,
+       title: d.rail ? 'A station with no trains' : 'A tram depot with no line',
+-      text: d.rail
+-        ? 'Trains run between two or more stations on connected track. Build another station along this railway.'
+-        : 'Its trams need the road in front to have tram track, and at least two tram stops on track they can reach.',
++      text: noLineWhy(sim, c, d.rail ? 'train' : 'tram')!,
+       at: { x: c.x, z: c.z },
+     });
+     break;
+diff --git a/src/sim/systems/ferries.ts b/src/sim/systems/ferries.ts
+index 77a4673c..243622a8 100644
+--- a/src/sim/systems/ferries.ts
++++ b/src/sim/systems/ferries.ts
+@@ -881,6 +881,8 @@ export function ferryLines(sim: Sim): BusLine[] {
+ export function ferryTrouble(sim: Sim, c: Civic): string | null {
+   if (ferryWays(sim).some((w) => w.piers.some((p) => p.id === c.id))) return null;
+   if (!civicOnline(c)) return 'No boats call until it is repaired and the water has gone down.';
++  if (ferryWays(sim, true).some((w) => w.piers.some((p) => p.id === c.id)))
++    return 'The pier across the water is being repaired or under water: boats sail again once it is mended and dry.';
+   const others = ferryPiers(sim).filter((p) => p.civic.id !== c.id);
+   if (!others.length) return 'It needs somewhere to go: build a second pier across the water.';
+   if (!pierLanding(sim, c)) return 'The water in front of it is too shallow for a boat.';
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index 96219b71..e910b16c 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -3,7 +3,7 @@ import { ROAD_TYPES } from '../../data/roads';
+ import { fail, ok, type CommandResult } from '../commands';
+ import type { Sim } from '../sim';
+ import { civicBuses, civicDef, civicOnline, type Civic } from '../world/civic';
+-import { routeBetween, type Leg } from './graph';
++import { RoadGraph, routeBetween, type Leg } from './graph';
+ import { DMath, formatInt } from '../dmath';
+ import { FERRY } from '../../data/waterLife';
+ import type { Vec2 } from '../geom';
+@@ -400,13 +400,30 @@ export function trainLines(sim: Sim): BusLine[] {
+   return out;
+ }
+ 
+-/** Why a depot, a station or a pier has no line, for its inspector. */
++/** Does a station share its track with another, were nothing on it damaged or under water? */
++function stationOnTrack(sim: Sim, c: Civic): boolean {
++  const g = sim.blockedSegments().size ? new RoadGraph(sim.net, undefined, 'rail') : sim.railGraph();
++  const track = (x: Civic) => {
++    const seg = x.access && sim.state.net.segments.get(x.access.seg);
++    return seg ? g.componentOfNode(seg.a) : -1;
++  };
++  const own = track(c);
++  return (
++    own >= 0 && [...sim.state.civics.values()].some((x) => x !== c && civicDef(x).rail && track(x) === own)
++  );
++}
++
++/** Why a depot, a station or a pier has no line, for its inspector and the transport advisor. */
+ export function noLineWhy(sim: Sim, c: Civic, mode: TransitMode): string | null {
+   if (mode === 'ferry') return ferryTrouble(sim, c);
+   const vehicles = { bus: 'buses', tram: 'trams', train: 'trains' }[mode];
+   if (c.access && closedTo(sim).has(c.access.seg))
+     return `The ${mode === 'train' ? 'track beside it' : 'road in front'} is closed: no ${vehicles} run until it is mended and dry.`;
+-  if (mode === 'train') return 'Build another station on track connected to this one to start a train line.';
++  if (!civicOnline(c)) return `No ${vehicles} run until it is repaired and the water has gone down.`;
++  if (mode === 'train')
++    return stationOnTrack(sim, c)
++      ? 'The next station or the track to it is being repaired or under water: trains run again once it is mended and dry.'
++      : 'Build another station on track connected to this one to start a train line.';
+   const tram = mode === 'tram';
+   if (tram && !(c.access && sim.state.net.segments.get(c.access.seg)?.tram))
+     return 'The road in front has no tram track: lay track on it (Roads → Tram track).';
+diff --git a/tests/trains.test.ts b/tests/trains.test.ts
+index ed92b2bc..013e713c 100644
+--- a/tests/trains.test.ts
++++ b/tests/trains.test.ts
+@@ -111,8 +111,21 @@ describe('trains (M20)', () => {
+     // The middle one's: neither side has anywhere to go.
+     close(480);
+     expect(called()).toEqual([]);
++    const why = (id: number) => sim.civicDetails(id)!.transit!.why;
++    expect(why(a!)).toMatch(/run again once it is mended/);
+     close(null);
+     expect(called()).toEqual([[a, mid, b]]);
++    // Two of the three damaged: the last one waits for them, and nobody is told to build another.
++    for (const id of [mid!, b!]) {
++      sim.state.civics.get(id)!.damage = 48;
++      sim.civicStatusChanged(id);
++    }
++    expect(called()).toEqual([]);
++    expect(why(a!)).toMatch(/run again once it is mended/);
++    expect(why(b!)).toMatch(/until it is repaired/);
++    expect(advise(sim).find((x) => x.title === 'A station with no trains')!.text).toBe(why(a!));
++    for (const id of [mid!, b!]) sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
++    expect(why(a!)).toMatch(/Build another station/);
+   });
+ 
+   it('a train line beside a jammed link takes commuters out of their cars', () => {
+diff --git a/tests/waterLife.test.ts b/tests/waterLife.test.ts
+index 7894d179..7ef35ae0 100644
+--- a/tests/waterLife.test.ts
++++ b/tests/waterLife.test.ts
+@@ -456,6 +456,10 @@ describe.skipIf(!lifeReady('water'))('ferries', () => {
+     sim.civicStatusChanged(b);
+     expect(ferries(sim)).toHaveLength(0);
+     expect(sim.civicDetails(b)!.transit!.why).toMatch(/water has gone down/);
++    // (The one that works doesn't ask for a second: there is one, and it will be back.)
++    expect(sim.civicDetails(a)!.transit!.why).toMatch(
++      /pier across the water is being repaired or under water/,
++    );
+     expect(advise(sim).some((x) => x.title === 'A pier with no ferry')).toBe(true);
+     sim.state.civics.get(b)!.flooded = false;
+     sim.civicStatusChanged(b);
+-- 
+2.43.0
+
+
+From 5a8decd5fc41cfe8365eac91df782f2590c8ffe8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:30:29 +0000
+Subject: [PATCH 09/13] Nobody walks over the sea to a ferry
+
+A stop served every junction within a straight line of it, so across a narrow strait people who lived and
+worked on one island "walked" over the water to the pier on the other and sailed back. People now walk to a
+stop or a pier only from the roads its own street is joined to. Weekly challenges from before week 56 count
+as their runs did.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/sim.ts             |  2 +-
+ src/sim/systems/transit.ts | 11 +++++++++++
+ tests/ferryJoin.test.ts    | 28 ++++++++++++++++++++++++++++
+ 3 files changed, 40 insertions(+), 1 deletion(-)
+
+diff --git a/src/sim/sim.ts b/src/sim/sim.ts
+index 12979a56..c0591af7 100644
+--- a/src/sim/sim.ts
++++ b/src/sim/sim.ts
+@@ -1196,7 +1196,7 @@ export class Sim {
+    * The network as built, ignoring temporary closures (damaged or flooded roads): whether a place is
+    * linked to the highway at all. Routing uses `graph()`, which leaves closed roads out.
+    */
+-  private fullGraph(): RoadGraph {
++  fullGraph(): RoadGraph {
+     if (!this.blockedSegments().size) {
+       const g = this.graph();
+       this.fullHighwayComponent = this.highwayComponent;
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index e910b16c..8b35b21a 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -452,12 +452,23 @@ export function stopsNearNodes(
+   lines: BusLine[],
+ ): Map<number, { line: number; stop: number; walk: number }[]> {
+   const g = sim.graph();
++  // (The roads as built: a street closed for repairs can still be walked. Its nodes are the same.)
++  const parts = lifeForbids(sim) ? null : sim.fullGraph();
+   const out = new Map<number, { line: number; stop: number; walk: number }[]>();
+   lines.forEach((line, li) => {
+     // People walk further to a train or a tram (M20), or a ferry.
+     const reach = TRANSIT.walkRadius * WALK_FACTOR[line.mode];
+     line.stopPos.forEach((st, si) => {
++      // Nobody walks over the sea: only along the roads the stop's own street is joined to. (A station stands
++      // on its railway, which says nothing about the streets round it.)
++      const id = line.stops[si]!;
++      const seg =
++        line.mode === 'train'
++          ? undefined
++          : (sim.state.transit.stops.get(id)?.seg ?? sim.state.civics.get(id)?.access?.seg);
++      const on = seg === undefined || !parts ? -1 : parts.componentOfNode(sim.net.segment(seg).a);
+       for (let n = 0; n < g.size; n++) {
++        if (on >= 0 && parts!.component[n] !== on) continue;
+         const node = sim.state.net.nodes.get(g.ids[n]!)!;
+         const d = DMath.hypot(node.x - st.x, node.z - st.z);
+         if (d > reach) continue;
+diff --git a/tests/ferryJoin.test.ts b/tests/ferryJoin.test.ts
+index 66a7280c..eeecf481 100644
+--- a/tests/ferryJoin.test.ts
++++ b/tests/ferryJoin.test.ts
+@@ -7,6 +7,7 @@ import { Sim } from '../src/sim/sim';
+ import { advise } from '../src/sim/systems/advisors';
+ import { ferryRoom } from '../src/sim/systems/crossings';
+ import { ferryLines } from '../src/sim/systems/ferries';
++import { stopsNearNodes } from '../src/sim/systems/transit';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+ import { BState } from '../src/sim/world/buildings';
+ import { buildPier, placeOnRoads } from '../src/sim/ai/isles';
+@@ -133,6 +134,33 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
+     for (const t of grown.tripSamples) for (const l of t.legs) expect(l.seg).toBeGreaterThan(0);
+   });
+ 
++  it('nobody walks over the sea to the pier on the other side, however narrow the strait', () => {
++    const sim = Sim.create({ seed: 'isle1', preset: 'islands', disasters: false });
++    sim.testMode = true;
++    const t = ferryTown(sim);
++    const lines = sim.lines();
++    const li = lines.findIndex((l) => l.mode === 'ferry');
++    const line = lines[li]!;
++    const [a, b] = line.stopPos as [{ x: number; z: number }, { x: number; z: number }];
++    expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(320);
++    const g = sim.graph();
++    const isle = new Set(
++      t.isle.flatMap((id) => [sim.net.segment(id).a, sim.net.segment(id).b]).map((n) => g.index.get(n)),
++    );
++    /** Junctions over there, and here, that each pier is a walk from. */
++    const near = [
++      [0, 0],
++      [0, 0],
++    ];
++    for (const [n, list] of stopsNearNodes(sim, lines))
++      for (const x of list) if (x.line === li) near[x.stop]![isle.has(n) ? 0 : 1]!++;
++    const over = line.stops.indexOf(t.piers[1]);
++    expect(near[over]![0]).toBeGreaterThan(0);
++    expect(near[over]![1]).toBe(0);
++    expect(near[1 - over]![1]).toBeGreaterThan(0);
++    expect(near[1 - over]![0]).toBe(0);
++  });
++
+   it('plays on the same from a save, and in two players’ cities', () => {
+     const a = copy(grown);
+     const b = copy(grown);
+-- 
+2.43.0
+
+
+From b2112e2eb6de20a5caa020dd1672e77ff3a9bb27 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:37:36 +0000
+Subject: [PATCH 10/13] Trains stop on the rails where the track ends just past
+ the platform
+
+A train stood with its middle at the station's, and is longer than half a station: at a terminus its nose
+stuck out nine metres over bare grass. It now stands that much further back where the track ends there.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/render/railVehicles.ts | 19 ++++++++++-
+ tests/trainEnds.test.ts    | 70 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 88 insertions(+), 1 deletion(-)
+ create mode 100644 tests/trainEnds.test.ts
+
+diff --git a/src/render/railVehicles.ts b/src/render/railVehicles.ts
+index b325cf98..29906d33 100644
+--- a/src/render/railVehicles.ts
++++ b/src/render/railVehicles.ts
+@@ -1,6 +1,7 @@
+ import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4 } from 'three';
+ import type { ClientWorld } from '../client/world';
+ import { VEHICLE_SPEED_SCALE } from '../data/civic';
++import { isRail } from '../data/roads';
+ import type { Leg } from '../sim/systems/graph';
+ import { ModelBuilder, type ModelData } from './assets/builder';
+ import { REGIONAL_RAIL_CURVE, REGIONAL_RAIL_DX } from './roads';
+@@ -535,6 +536,19 @@ export class RailVehicleRenderer {
+     return into.x.length >= 2 ? into : null;
+   }
+ 
++  /** Metres of rail past the start (0) or the end (1) of a leg, where nothing carries on from there; else Infinity. */
++  private railPast(l: Leg, end: 0 | 1): number {
++    const w = this.world;
++    const seg = w.netState.segments.get(l.seg)!;
++    const on = l.s1 >= l.s0 === !!end;
++    const more = w.net
++      .segmentsAt(on ? seg.b : seg.a)
++      .some((id) => id !== l.seg && isRail(w.netState.segments.get(id)!.type));
++    if (more) return Infinity;
++    const s = end ? l.s1 : l.s0;
++    return on ? w.net.curve(l.seg).length - s : s;
++  }
++
+   private rebuild(tick: number): void {
+     const w = this.world;
+     const lines = w.lines.filter((l) => l.mode === 'train');
+@@ -555,7 +569,10 @@ export class RailVehicleRenderer {
+       if (!centre) continue;
+       const len = consistLength(TRAIN);
+       const k = centre.length / Math.max(1, legLength(l.legs));
+-      const at = l.stopDist.map((d) => Math.min(centre.length, d * k));
++      // Where the rails end just past the last platform, a train stands far enough back to be on them.
++      const first = Math.max(0, len / 2 - this.railPast(l.legs[0]!, 0));
++      const last = Math.max(0, len / 2 - this.railPast(l.legs[l.legs.length - 1]!, 1));
++      const at = l.stopDist.map((d) => Math.max(first, Math.min(centre.length - last, d * k)));
+       const fwd = extended(offsetPath(centre, RAIL_TRACK_OFFSET), len / 2);
+       const bwd = extended(offsetPath(reversed(centre), RAIL_TRACK_OFFSET), len / 2);
+       const L = centre.length;
+diff --git a/tests/trainEnds.test.ts b/tests/trainEnds.test.ts
+new file mode 100644
+index 00000000..e8ffe33c
+--- /dev/null
++++ b/tests/trainEnds.test.ts
+@@ -0,0 +1,70 @@
++import { describe, expect, it } from 'vitest';
++import { ClientWorld } from '../src/client/world';
++import { CIVIC } from '../src/data/civic';
++import { RailVehicleRenderer } from '../src/render/railVehicles';
++import { roadsidePose } from '../src/sim/world/civic';
++import { connectPoint, newSim, road } from './helpers';
++
++describe('trains at the ends of the line', () => {
++  /** How far a train's nose goes past x = 100 and x = 480, and how near it gets, with a station at each. */
++  const reach = (rails: [number, number][]) => {
++    const sim = newSim({ seed: 'goods' });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
++    const c = connectPoint(sim);
++    const z = c.z - 150;
++    for (const [a, b] of rails)
++      road(
++        sim,
++        [
++          { x: c.x + a, z },
++          { x: c.x + b, z },
++        ],
++        'rail',
++      );
++    // As near each end as the place tool puts one: half its own width.
++    const def = CIVIC.get('station')!;
++    for (const x of [100 + def.w / 2, 480 - def.w / 2]) {
++      const hit = sim.net.nearestSegment({ x: c.x + x, z }, 3)!;
++      const ok = ([1, -1] as const).some(
++        (side) =>
++          sim.dispatch({
++            type: 'placeBuilding',
++            def: 'station',
++            ...roadsidePose(sim.net, hit.seg, hit.s, side, def.d),
++          }).ok,
++      );
++      expect(ok).toBe(true);
++    }
++    expect(sim.lines().filter((l) => l.mode === 'train')).toHaveLength(1);
++    const world = new ClientWorld(sim.snapshot());
++    world.applyFrame(sim.collectFrame());
++    const trains = new RailVehicleRenderer(world, (seg, s, x, z) => world.roadHeight(seg, s, x, z));
++    let [west, east] = [Infinity, -Infinity];
++    for (let t = 0; t < 1500; t++) {
++      trains.update(sim.tick + t);
++      for (const f of trains.fronts) {
++        west = Math.min(west, f.x - c.x);
++        east = Math.max(east, f.x - c.x);
++      }
++    }
++    return { west: 100 - west, east: east - 480 };
++  };
++
++  it('stop with their noses on the rails where the track ends just past the platform', () => {
++    const { west, east } = reach([[100, 480]]);
++    for (const past of [west, east]) {
++      expect(past).toBeLessThan(0.5);
++      expect(past).toBeGreaterThan(-6);
++    }
++  });
++
++  it('(and stand by the middle of the platform where it goes on)', () => {
++    const { west, east } = reach([
++      [100, 480],
++      [480, 600],
++    ]);
++    expect(west).toBeLessThan(0.5);
++    expect(east).toBeGreaterThan(5);
++  });
++});
+-- 
+2.43.0
+
+
+From 40f2a50652d154b2326a8d9146b2ca825c16c6c9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:39:33 +0000
+Subject: [PATCH 11/13] A third pier always makes more room on the ferry
+
+Over a strait under 160 m one boat is back within three minutes; with a third pier two boats shared a longer
+way round and came less often than that one had, though the advisor had said more would sail. A line of
+three piers or more now runs at least as often as a boat between its two nearest would.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/ferries.ts |  8 +++++++-
+ tests/ferryJoin.test.ts    | 31 ++++++++++++++++++++++++++++++-
+ 2 files changed, 37 insertions(+), 2 deletions(-)
+
+diff --git a/src/sim/systems/ferries.ts b/src/sim/systems/ferries.ts
+index 243622a8..bd188795 100644
+--- a/src/sim/systems/ferries.ts
++++ b/src/sim/systems/ferries.ts
+@@ -855,7 +855,13 @@ export function ferryLines(sim: Sim): BusLine[] {
+     );
+     // (More piers, more places to load at once: a third or a fourth makes room for more boats.)
+     const apart = (FERRY.minHeadway * 2) / way.piers.length;
+-    const boats = Math.max(1, Math.min(funded, Math.floor(loopTime / apart)));
++    // (Over a narrow strait one boat is back sooner than that, and a third pier would have had everyone wait
++    // longer for two: they come at least as often as that one did.)
++    let back: number = FERRY.minHeadway;
++    for (let k = 1; k < way.dist.length; k++)
++      back = Math.min(back, 2 * (2 * FERRY.dwell + ferrySeconds(way.dist[k]! - way.dist[k - 1]!)));
++    const wanted = way.piers.length > 2 && back < FERRY.minHeadway ? Math.ceil(loopTime / back) : 1;
++    const boats = Math.max(1, Math.min(funded, Math.max(wanted, Math.floor(loopTime / apart))));
+     out.push({
+       mode: 'ferry',
+       shuttle: true,
+diff --git a/tests/ferryJoin.test.ts b/tests/ferryJoin.test.ts
+index eeecf481..0de0aab2 100644
+--- a/tests/ferryJoin.test.ts
++++ b/tests/ferryJoin.test.ts
+@@ -10,7 +10,7 @@ import { ferryLines } from '../src/sim/systems/ferries';
+ import { stopsNearNodes } from '../src/sim/systems/transit';
+ import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+ import { BState } from '../src/sim/world/buildings';
+-import { buildPier, placeOnRoads } from '../src/sim/ai/isles';
++import { buildPier, landPieces, pierSites, placeOnRoads, type PierSite } from '../src/sim/ai/isles';
+ import { militaryDetails } from '../src/sim/systems/war';
+ import { ferryTown, type FerryTown } from './ferryTown';
+ import { placeAlong } from './helpers';
+@@ -224,6 +224,35 @@ describe.skipIf(!lifeReady('water'))('an island only a ferry reaches', () => {
+     expect(advice(sim, /ferry is full/)).toBeUndefined();
+   });
+ 
++  it('a third pier never leaves less room on the boats, over the narrowest strait there is', () => {
++    const sim = Sim.create({ seed: 'b', preset: 'islands', disasters: false });
++    sim.testMode = true;
++    const t = ferryTown(sim);
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 9_000_000 });
++    const [line] = ferryLines(sim);
++    expect(line!.stopDist.at(-1)).toBeLessThan(200);
++    const room = ferryRoom(line!);
++    const away = (s: PierSite) =>
++      Math.min(...t.sites.map((k) => Math.hypot(k.mid.x - s.mid.x, k.mid.z - s.mid.z)));
++    const sites = pierSites(sim, landPieces(sim))
++      .filter((s) => t.sites.some((k) => k.piece === s.piece) && away(s) > 70 && away(s) < 420)
++      .sort((a, b) => away(a) - away(b));
++    let tried = 0;
++    for (let i = 0; i < sites.length && tried < 8; i += Math.ceil(sites.length / 24)) {
++      const p = buildPier(sim, sites[i]!, sites[i]!.piece === t.sites[0].piece ? t.home : t.isle);
++      if (!p) continue;
++      const now = ferryLines(sim).find((l) => l.stops.includes(p.pier));
++      if (now?.stops.length === 3) {
++        tried++;
++        expect(ferryRoom(now).people, `${Math.round(away(sites[i]!))} m off`).toBeGreaterThan(room.people);
++        expect(ferryRoom(now).vans).toBeGreaterThan(room.vans);
++      }
++      sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: p.pier } });
++      for (const id of p.segs) sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } });
++    }
++    expect(tried).toBeGreaterThan(3);
++  });
++
+   it('is cut off when its pier goes: a warning, and it empties as if a bridge were gone; mended, it fills again', () => {
+     const sim = copy(grown);
+     const [here, there] = town.piers;
+-- 
+2.43.0
+
+
+From fd0dd2b087e21cf43c8ab146252b589376afa411 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:56:44 +0000
+Subject: [PATCH 12/13] A bus or tram stop never stands across a side street,
+ on a level crossing or on a roundabout's island
+
+A stop went exactly where the click fell, and stayed there when a street, a railway or a roundabout was
+built through it. It now slides along its road until its shelter or platform is clear of whatever meets the
+road there, when it is placed and when the roads change. Weekly challenges from before week 56 keep theirs
+where their runs put them.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/systems/transit.ts | 43 ++++++++++++++----
+ tests/stopPlaces.test.ts   | 91 ++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 126 insertions(+), 8 deletions(-)
+ create mode 100644 tests/stopPlaces.test.ts
+
+diff --git a/src/sim/systems/transit.ts b/src/sim/systems/transit.ts
+index 8b35b21a..bd0abfc7 100644
+--- a/src/sim/systems/transit.ts
++++ b/src/sim/systems/transit.ts
+@@ -1,4 +1,4 @@
+-import { RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
++import { JUNCTION, RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
+ import { ROAD_TYPES } from '../../data/roads';
+ import { fail, ok, type CommandResult } from '../commands';
+ import type { Sim } from '../sim';
+@@ -90,13 +90,41 @@ function snapToRoad(
+   return hit ? { seg: hit.seg, s: hit.s, x: hit.x, z: hit.z } : null;
+ }
+ 
++type StopAt = Pick<BusStop, 'seg' | 's' | 'x' | 'z'>;
++
++/**
++ * A stop's place slid along its road, clear of the mouths of the streets, the railway or the roundabout at either
++ * end of it: its shelter stood across a side street, between a level crossing's barriers or on the island's grass.
++ */
++function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
++  if (lifeForbids(sim)) return at;
++  const seg = sim.net.segment(at.seg);
++  const curve = sim.net.curve(at.seg);
++  // (Half a tram's platform, or a shelter and its sign, and a step more.)
++  const own = tram ? 9 : 4;
++  const taken = (id: number) => {
++    const ring = sim.net.node(id).roundabout;
++    if (ring) return ring + JUNCTION.ringWidth / 2 + ROAD_TYPES.street.sidewalk + own;
++    const others = sim.net.segmentsAt(id).filter((x) => x !== at.seg);
++    return others.length < 2 ? 0 : Math.max(...others.map((x) => sim.net.halfWidth(x))) + own;
++  };
++  const from = taken(seg.a);
++  const to = curve.length - taken(seg.b);
++  // (Between two so near each other that there's no room, as far from both as it can be.)
++  const s = from > to ? (from + to) / 2 : Math.max(from, Math.min(to, at.s));
++  if (Math.abs(s - at.s) < 0.5) return at;
++  const p = curve.pointAt(s);
++  return { seg: at.seg, s, x: p.x, z: p.z };
++}
++
+ export function placeStop(sim: Sim, x: number, z: number, dryRun: boolean, tram = false): CommandResult {
+   const s = sim.state;
+-  const at = snapToRoad(sim, x, z, tram);
+-  if (!at)
++  const hit = snapToRoad(sim, x, z, tram);
++  if (!hit)
+     return fail(tram ? 'Tram stops go on a road with tram track' : 'Bus stops go beside a road', {
+       at: { x, z },
+     });
++  const at = clearOfJunctions(sim, hit, tram);
+   if (tram && !sim.isUnlocked(TRAM.unlockPopulation))
+     return fail(`Trams unlock at ${formatInt(TRAM.unlockPopulation)} residents`, { at });
+   // A tram stop can stand beside a bus stop (people change there), not beside another tram stop.
+@@ -135,11 +163,10 @@ export function relocateStops(sim: Sim): boolean {
+   let changed = false;
+   for (const st of [...sim.state.transit.stops.values()].sort((a, b) => a.id - b.id)) {
+     const seg = sim.state.net.segments.get(st.seg);
+-    if (seg && (!st.tram || seg.tram)) {
+-      const p = sim.net.curve(st.seg).project({ x: st.x, z: st.z });
+-      if (p.d < 1) continue;
+-    }
+-    const at = snapToRoad(sim, st.x, st.z, !!st.tram);
++    const stays = seg && (!st.tram || seg.tram) && sim.net.curve(st.seg).project({ x: st.x, z: st.z }).d < 1;
++    const hit = stays ? st : snapToRoad(sim, st.x, st.z, !!st.tram);
++    const at = hit && clearOfJunctions(sim, hit, !!st.tram);
++    if (at === st) continue;
+     if (!at) sim.state.transit.stops.delete(st.id);
+     else Object.assign(st, at);
+     changed = true;
+diff --git a/tests/stopPlaces.test.ts b/tests/stopPlaces.test.ts
+new file mode 100644
+index 00000000..da42e13a
+--- /dev/null
++++ b/tests/stopPlaces.test.ts
+@@ -0,0 +1,91 @@
++import { describe, expect, it } from 'vitest';
++import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
++import { connectPoint, newSim, road } from './helpers';
++
++describe('where a bus or tram stop stands', () => {
++  const town = () => {
++    const sim = newSim({ seed: 'goods' });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 3_000_000 });
++    const c = connectPoint(sim);
++    const at = (x: number, z: number) => ({ x: c.x + x, z: c.z + z });
++    road(sim, [c, at(390, 0)]);
++    sim.dispatch({
++      type: 'setTram',
++      seg: sim.net.nearestSegment(at(200, 0), 3)!.seg,
++      on: true,
++    });
++    const stop = (x: number, tram = true) => {
++      const r = sim.dispatch({ type: 'placeStop', ...at(x, 0), tram });
++      if (!r.ok) throw new Error(r.reason);
++      return r.created![0]!;
++    };
++    /** Metres along the street from the highway's end. */
++    const x = (id: number) => sim.state.transit.stops.get(id)!.x - c.x;
++    return { sim, at, stop, x };
++  };
++
++  it('is clear of a side street, a level crossing and a roundabout built there later', () => {
++    const { sim, at, stop, x } = town();
++    const [side, rails, ring, far] = [100, 180, 260, 330].map((p) => stop(p)) as [
++      number,
++      number,
++      number,
++      number,
++    ];
++    expect([side, rails, ring, far].map(x)).toEqual([100, 180, 260, 330]);
++    const before = sim.hash();
++    road(sim, [at(100, -100), at(100, 100)]);
++    // The platform (seven metres either way) is past the side street's kerb.
++    expect(Math.abs(x(side) - 100)).toBeGreaterThan(12);
++    expect(Math.abs(x(side) - 100)).toBeLessThan(25);
++    road(sim, [at(180, -150), at(180, 150)], 'rail');
++    expect(Math.abs(x(rails) - 180)).toBeGreaterThan(12);
++    const r = sim.dispatch({ type: 'roundabout', at: at(260, 0) });
++    if (!r.ok) throw new Error(r.reason);
++    const node = [...sim.state.net.nodes.values()].find((n) => n.roundabout)!;
++    expect(Math.abs(x(ring) - 260)).toBeGreaterThan(node.roundabout! + 7);
++    expect(x(far)).toBe(330);
++    // Each still stands on its street, and undo puts them back.
++    for (const st of sim.state.transit.stops.values())
++      expect(sim.net.curve(st.seg).project(st)).toMatchObject({ d: expect.closeTo(0, 3) });
++    for (let k = 0; k < 3; k++) sim.dispatch({ type: 'undo' });
++    expect(sim.hash()).toBe(before);
++  });
++
++  it('and of one that is there already: it slides along to where there is room', () => {
++    const { sim, at, stop, x } = town();
++    road(sim, [at(100, -100), at(100, 100)]);
++    const bus = stop(102, false);
++    expect(x(bus)).toBeGreaterThan(108);
++    expect(x(bus)).toBeLessThan(120);
++    // The hint shows it there before it is paid for.
++    expect(sim.preview({ type: 'placeStop', ...at(101, 0), tram: true }).info).toMatchObject({
++      x: expect.closeTo(at(100, 0).x + 14, -1),
++    });
++    // Changing something else on the road leaves it where it is.
++    const was = { ...sim.state.transit.stops.get(bus)! };
++    road(sim, [at(300, 0), at(300, 100)]);
++    expect(sim.state.transit.stops.get(bus)).toMatchObject({
++      x: expect.closeTo(was.x, 6),
++      z: expect.closeTo(was.z, 6),
++    });
++  });
++
++  it('(a challenge from before week 56 puts it where its runs did)', () => {
++    const { sim, at, stop, x } = town();
++    road(sim, [at(100, -100), at(100, 100)]);
++    const def = challengeFor(LANDS_WEEK - 1);
++    sim.state.options.challenge = def;
++    sim.state.scenario = {
++      id: def.id,
++      start: 0,
++      status: 'playing',
++      stars: 0,
++      end: -1,
++      reason: '',
++      held: [],
++    };
++    expect(x(stop(102))).toBeCloseTo(102, 6);
++  });
++});
+-- 
+2.43.0
+
+
+From e1322b58d89787602b143eaa1eb7fd855ce19754 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:56:44 +0000
+Subject: [PATCH 13/13] A station or a rail freight terminal can't be built at
+ the foot of a viaduct
+
+Only the distance on the map was asked, so in a valley a station stood nine metres under the rails and its
+trains stopped in mid-air. It is refused there now, with the reason; a hillside level with the rails still
+does. Weekly challenges from before week 56 take what their runs did.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017WFNKDwmvztELmEiT2PvXZ
+---
+ src/sim/world/civic.ts | 15 +++++++++++++++
+ tests/trains.test.ts   | 43 +++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 57 insertions(+), 1 deletion(-)
+
+diff --git a/src/sim/world/civic.ts b/src/sim/world/civic.ts
+index d1f709ef..063af0f3 100644
+--- a/src/sim/world/civic.ts
++++ b/src/sim/world/civic.ts
+@@ -491,6 +491,21 @@ export function checkPlacement(
+   res.access = findAccess(sim, { x, z, angle, side, def: defId });
+   if (!res.access)
+     return { ...res, reason: def.track === 'rail' ? 'Must face a railway' : 'Must face a road' };
++  // Trains call at its platform, or its siding: not at the foot of a viaduct, far below them.
++  const track =
++    def.track === 'rail'
++      ? res.access
++      : def.railFreight
++        ? railSiding(sim, { x, z, angle, side, def: defId })
++        : null;
++  if (track && !lifeForbids(sim)) {
++    const p = sim.net.curve(track.seg).pointAt(track.s);
++    if (sim.roadHeightAt(track.seg, track.s, p.x, p.z) > res.y + 3)
++      return {
++        ...res,
++        reason: 'The railway is up on a viaduct here: build where the track is on the ground',
++      };
++  }
+   // A tram depot's trams leave along the tracked road it faces (M20).
+   if (def.tram && !sim.net.segment(res.access.seg).tram)
+     return { ...res, reason: 'Must face a road with tram track' };
+diff --git a/tests/trains.test.ts b/tests/trains.test.ts
+index 013e713c..140d986e 100644
+--- a/tests/trains.test.ts
++++ b/tests/trains.test.ts
+@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
+ import { decodeSave } from '../src/client/saves';
+ import { Sim } from '../src/sim/sim';
+ import { RAIL } from '../src/data/balance';
++import { CIVIC } from '../src/data/civic';
+ import { CHRONICLE_SERIES, monthFigures } from '../src/sim/systems/chronicle';
+ import { TICKS_PER_MONTH } from '../src/sim/time';
+-import { connectPoint, newSim, placeAlong, road } from './helpers';
++import { connectPoint, newSim, placeAlong, road, roadsidePose } from './helpers';
+ import { trainCorridor } from './railTown';
+ import { advise } from '../src/sim/systems/advisors';
+ import { twoDistricts } from './trafficTown';
+@@ -128,6 +129,46 @@ describe('trains (M20)', () => {
+     expect(why(a!)).toMatch(/Build another station/);
+   });
+ 
++  it('a station goes up where the track is on the ground, not at the foot of a viaduct', () => {
++    const sim = newSim({ seed: 'hill', preset: 'highlands' });
++    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
++    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
++    // Across a valley: more than half of it is up on a viaduct.
++    const track = road(
++      sim,
++      [
++        { x: 960, z: 300 },
++        { x: 1340, z: 300 },
++      ],
++      'rail',
++    ).created!;
++    const { w, d } = CIVIC.get('station')!;
++    let ground = 0;
++    let high = 0;
++    for (const seg of track) {
++      const curve = sim.net.curve(seg);
++      for (let s = 24; s < curve.length - 24; s += 8)
++        for (const side of [1, -1] as const) {
++          const pose = roadsidePose(sim, seg, s, side, d);
++          const r = sim.preview({ type: 'placeBuilding', def: 'station', ...pose });
++          if (!r.ok) {
++            if (/viaduct/.test(r.reason)) high++;
++            continue;
++          }
++          // Its floor is as high as the highest ground under it, and the rails are at its platform.
++          let floor = -Infinity;
++          for (const u of [-1, 0, 1])
++            for (const v of [-1, 0, 1])
++              floor = Math.max(floor, sim.terrain.heightAt(pose.x + (u * w) / 2, pose.z + (v * d) / 2));
++          const p = curve.pointAt(s);
++          expect(sim.roadHeightAt(seg, s, p.x, p.z) - floor, `${s} m along`).toBeLessThan(3.1);
++          ground++;
++        }
++    }
++    expect(high).toBeGreaterThan(3);
++    expect(ground).toBeGreaterThan(0);
++  });
++
+   it('a train line beside a jammed link takes commuters out of their cars', () => {
+     // Homes west, jobs east, and one dirt road between them (the M6 jam town).
+     const sim = newSim({ seed: 'rail' });
+-- 
+2.43.0
+

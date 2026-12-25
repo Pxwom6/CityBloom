@@ -428,13 +428,13 @@ export function wayTo(p: ParkLayout, t: ParkThing, reached = reachedPaths(p)): n
 
 /**
  * The paths as they are once `t` stands where it does (which may be where it stood): gone from under it, one laid to its
- * door, and a way round for whatever could be reached before and can't be now. How many squares are new, and whether
- * people can get to it.
+ * door, and a way round for whatever could be reached before and can't be now. How many squares are new, whether
+ * people can get to it, and what they can't get to any more.
  */
 export function pathsWith(
   p: ParkLayout,
   t: ParkThing,
-): { paths: Uint8Array; laid: number[]; joined: boolean } {
+): { paths: Uint8Array; laid: number[]; joined: boolean; cut: number[] } {
   const paths = p.paths.slice();
   const things = new Map(p.things);
   things.set(t.id, t);
@@ -454,15 +454,17 @@ export function pathsWith(
     return isJoined(o, now);
   };
   const joined = infoOf(t)?.what === 'bit' || join(t);
+  const cut: number[] = [];
   for (const o of [...p.things.values()].sort((a, b) => a.id - b.id))
-    if (o.id !== t.id && o.kind !== 'gate' && infoOf(o)?.what !== 'bit' && isJoined(o, was)) join(o);
-  return { paths, laid: [...laid].filter((k) => !p.paths[k]).sort((a, b) => a - b), joined };
+    if (o.id !== t.id && o.kind !== 'gate' && infoOf(o)?.what !== 'bit' && isJoined(o, was) && !join(o))
+      cut.push(o.id);
+  return { paths, laid: [...laid].filter((k) => !p.paths[k]).sort((a, b) => a - b), joined, cut };
 }
 
-/** The path a new park begins with: two squares wide, from the gate to the middle of its field. */
+/** The path a new park begins with: two squares wide, from the gate far enough in to leave the back for a coaster. */
 export function firstPath(land: Uint8Array): number[] {
   const out: number[] = [];
-  for (let b = 1; b < 13; b++)
+  for (let b = 1; b < 9; b++)
     for (const a of [-1, 0]) {
       const k = fineKey(a, b);
       if (land[landOf(k)] !== 1) return out;

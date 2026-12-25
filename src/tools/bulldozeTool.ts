@@ -1,8 +1,13 @@
-import type { BulldozeTarget } from '../sim/commands';
+import type { BulldozeTarget, Command } from '../sim/commands';
 import type { Game } from '../game';
 import type { Vec2 } from '../sim/geom';
 import { along, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 import { CIVIC } from '../data/civic';
+
+/** What there is to clear: a road, a building, a stop, or something in the theme park. */
+type Target = BulldozeTarget | { kind: 'park'; id: number };
+const clearing = (t: Target): Command =>
+  t.kind === 'park' ? { type: 'removeRide', id: t.id } : { type: 'bulldoze', target: t };
 
 /** Click a building, civic building or road to demolish it. Hovering shows what would go. */
 export class BulldozeTool implements Tool {
@@ -44,11 +49,12 @@ export class BulldozeTool implements Tool {
     return true;
   }
 
-  private pick(p: ToolPointer): BulldozeTarget | null {
+  private pick(p: ToolPointer): Target | null {
     // A finger just beside a small building still means it (a mouse points exactly).
     const r = this.game.renderer;
     const hitB = p.type === 'touch' ? r.pickNear(p.clientX, p.clientY) : r.pick(p.clientX, p.clientY);
     if (hitB?.kind === 'civic' || hitB?.kind === 'building') return { kind: hitB.kind, id: hitB.id };
+    if (hitB?.kind === 'park') return { kind: 'park', id: hitB.id };
     if (!p.ground) return null;
     const stop = this.game.world.stopAt(p.ground.x, p.ground.z, 8);
     if (stop) return { kind: 'stop', id: stop.id };
@@ -58,11 +64,12 @@ export class BulldozeTool implements Tool {
     return { kind: 'segment', id: hit.seg };
   }
 
-  private describe(t: BulldozeTarget, refund: number, buildings: number): string {
+  private describe(t: Target, refund: number, buildings: number): string {
     const money = refund > 0 ? ` · refund $${refund.toLocaleString('en-US')}` : '';
     if (t.kind === 'segment')
       return `Bulldoze road${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
     if (t.kind === 'stop') return `Remove bus stop${money}`;
+    if (t.kind === 'park') return `Take away ${this.nameOf(t)}${money}`;
     if (t.kind === 'civic')
       return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}${this.cutsOff(t.id) ? ' · cuts off the place its boats go to' : ''}`;
     return 'Bulldoze building';
@@ -85,7 +92,7 @@ export class BulldozeTool implements Tool {
     return !others.includes(mine) && others.some((s) => s !== null && s !== mine);
   }
 
-  private highlight(t: BulldozeTarget | null): void {
+  private highlight(t: Target | null): void {
     const g = this.game.renderer.ghost;
     const net = this.game.world.net;
     g.highlightSegment(
@@ -102,7 +109,7 @@ export class BulldozeTool implements Tool {
     } else if (t?.kind === 'stop') {
       const st = this.game.world.stops.get(t.id);
       g.showSelection(st ? { x: st.x, z: st.z, hw: 4, hd: 4, angle: 0 } : null);
-    } else g.showSelection(null);
+    } else g.showSelection((t?.kind === 'park' && this.game.tools.park.hands?.about(t.id)?.rect) || null);
   }
 
   pointerMove(p: ToolPointer): void {
@@ -116,7 +123,7 @@ export class BulldozeTool implements Tool {
       this.highlight(t);
       if (t) {
         const seq = ++this.seq;
-        void this.game.client.preview({ type: 'bulldoze', target: t }).then((r) => {
+        void this.game.client.preview(clearing(t)).then((r) => {
           if (seq !== this.seq) return;
           this.hoverInfo = r.ok
             ? this.describe(t, -r.cost, ((r.info?.buildings as number[]) ?? []).length)
@@ -144,8 +151,8 @@ export class BulldozeTool implements Tool {
     if (t) this.clear(t);
   }
 
-  private clear(t: BulldozeTarget): void {
-    void this.game.dispatch({ type: 'bulldoze', target: t }).then((r) => {
+  private clear(t: Target): void {
+    void this.game.dispatch(clearing(t)).then((r) => {
       if (r.ok) this.game.audio?.play('bulldoze');
       this.hover = null;
       this.highlight(null);
@@ -158,8 +165,12 @@ export class BulldozeTool implements Tool {
   }
 
   /** Where the thing is, for its question to stand beside. */
-  private spots(t: BulldozeTarget): Vec2[] {
+  private spots(t: Target): Vec2[] {
     const w = this.game.world;
+    if (t.kind === 'park') {
+      const p = this.game.tools.park.hands?.about(t.id);
+      return p ? footprint(p.rect) : [];
+    }
     if (t.kind === 'segment') return along(w.net.curve(t.id));
     if (t.kind === 'building') {
       const b = w.buildings.get(t.id);
@@ -175,7 +186,8 @@ export class BulldozeTool implements Tool {
   }
 
   /** What a question calls the thing a tap is on. */
-  private nameOf(t: BulldozeTarget): string {
+  private nameOf(t: Target): string {
+    if (t.kind === 'park') return this.game.tools.park.hands?.about(t.id)?.name ?? 'this';
     if (t.kind === 'segment') return 'this road';
     if (t.kind === 'stop') return 'this stop';
     if (t.kind === 'civic')
@@ -200,7 +212,7 @@ export class BulldozeTool implements Tool {
       this.game.setHint({ ...at, text: 'Bulldozer — click a road or building', tone: 'info' });
       return;
     }
-    void this.game.client.preview({ type: 'bulldoze', target: t }).then((r) => {
+    void this.game.client.preview(clearing(t)).then((r) => {
       if (seq !== this.seq || this.game.tools.activeId !== 'bulldoze') return;
       if (!r.ok) {
         this.game.setHint({ ...at, text: r.reason, tone: 'info' });

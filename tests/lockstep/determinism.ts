@@ -23,7 +23,7 @@ import { runMatchSection } from './matchSection';
 import { runChallengeSection } from './challengeSection';
 import { runLooksSection } from './looksSection';
 import { runPaintSection } from './paintSection';
-import { runParkSection } from '../park/parkSection';
+import { runParkSection, runParkTown } from '../park/parkSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
 
 export interface DeterminismResult {
@@ -770,7 +770,7 @@ export function runDeterminism(
   // City Life, in towns of its own, last.
   const life = runLifeSection(note);
   const paints = runPaintSection(note);
-  const park = runParkSection();
+  const park = [...runParkSection(), ...runParkTown(note)];
   return {
     months: hashes,
     population: sim.state.totals.population,

@@ -14,6 +14,7 @@ import {
   landAt,
   landOf,
   passageOf,
+  pathsWith,
   reachedPaths,
   siteOf,
   squaresOf,
@@ -84,45 +85,69 @@ function fromPaths(p: ParkLayout, free: Uint8Array): Uint16Array {
   return out;
 }
 
+/** Places looked at closely, the likeliest first, before the first is taken as it is. */
+const CLOSELY = 12;
+
 /** The best place for a thing near `at` (the park's own metres), or null where there is no room for it. */
 export function bestSpot(p: ParkLayout, t: ToPlace, at: { x: number; z: number }, but = -1): Spot | null {
+  const coaster = t.kind === 'coaster';
   const [w, d] = siteOf(t);
-  const free = freeSquares(p, but, t.kind === 'coaster' ? 40 : (infoOf(t)?.top ?? 8));
+  const free = freeSquares(p, but, coaster ? 40 : (infoOf(t)?.top ?? 8));
   const away = fromPaths(p, free);
   // Sums over the squares, so that a whole site is asked about at once.
-  const sum = new Int32Array((FINE + 1) * (FINE + 1));
+  const N = FINE + 1;
+  const sum = new Int32Array(N * N);
   for (let b = 0; b < FINE; b++)
     for (let a = 0; a < FINE; a++)
-      sum[(b + 1) * (FINE + 1) + a + 1] =
-        free[b * FINE + a]! + sum[b * (FINE + 1) + a + 1]! + sum[(b + 1) * (FINE + 1) + a]! - sum[b * (FINE + 1) + a]!; // prettier-ignore
+      sum[(b + 1) * N + a + 1] = free[b * FINE + a]! + sum[b * N + a + 1]! + sum[(b + 1) * N + a]! - sum[b * N + a]!; // prettier-ignore
   const room = (a: number, b: number, nw: number, nd: number) =>
-    sum[(b + nd) * (FINE + 1) + a + nw]! - sum[b * (FINE + 1) + a + nw]! - sum[(b + nd) * (FINE + 1) + a]! + sum[b * (FINE + 1) + a]!; // prettier-ignore
-  let best: Spot | null = null;
-  let least = Infinity;
+    sum[(b + nd) * N + a + nw]! - sum[b * N + a + nw]! - sum[(b + nd) * N + a]! + sum[b * N + a]!;
+  const all: { spot: Spot; cost: number }[] = [];
+  // Its front to the gate where that does, a coaster above all: its station is what one sees first.
+  const aside = coaster ? 30 : 0.4;
   for (const turn of TURNS) {
     const [nw, nd] = (turn % 2 ? [d, w] : [w, d]).map((m) => Math.round(m / FINE_M)) as [number, number];
     for (let b = 0; b + nd <= FINE; b++)
       for (let a = 0; a + nw <= FINE; a++) {
         if (room(a, b, nw, nd) !== nw * nd) continue;
         const spot = { u: (a - FINE / 2 + nw / 2) * FINE_M, v: (b + nd / 2) * FINE_M, turn };
-        const near = Math.hypot(spot.u - at.x, spot.v - at.z) + turn * 0.4;
-        if (near >= least) continue;
-        const door = t.kind === 'coaster' ? 0 : Math.min(...doors({ ...t, ...spot }).slice(0, 2).map((k) => (k < 0 ? 999 : p.paths[k] ? 0 : away[k]!))); // prettier-ignore
-        const cost = near + door * FINE_M * FAR_DOOR;
-        if (cost < least) [least, best] = [cost, spot];
+        all.push({ spot, cost: Math.hypot(spot.u - at.x, spot.v - at.z) + turn * aside });
       }
   }
-  if (best || t.kind !== 'coaster') return best;
-  // A coaster may go over what stands there already, where it is high enough: looked for in bigger steps.
-  for (const turn of TURNS)
-    for (let k = 0; k < FINE_SIZE; k++) {
-      const [a, b] = fineAt(k);
-      if (a % 2 || b % 2 || !p.land[landOf(k)]) continue;
-      const spot = { u: a * FINE_M, v: b * FINE_M, turn };
-      const near = Math.hypot(spot.u - at.x, spot.v - at.z) + turn;
-      if (near < least && !whyNot(p, { ...t, ...spot }, but)) [least, best] = [near, spot];
+  if (!coaster)
+    for (const o of all) {
+      const near = doors({ ...t, ...o.spot }).slice(0, 2);
+      const door = Math.min(...near.map((k) => (k < 0 ? 999 : p.paths[k] ? 0 : away[k]!)));
+      o.cost += door * FINE_M * FAR_DOOR;
     }
-  return best;
+  // A coaster may go over what stands there already, where it is high enough: looked for in bigger steps.
+  if (!all.length && coaster)
+    for (const turn of TURNS)
+      for (let k = 0; k < FINE_SIZE; k++) {
+        const [a, b] = fineAt(k);
+        if (a % 2 || b % 2 || !p.land[landOf(k)]) continue;
+        const spot = { u: a * FINE_M, v: b * FINE_M, turn };
+        if (!whyNot(p, { ...t, ...spot }, but))
+          all.push({ spot, cost: Math.hypot(spot.u - at.x, spot.v - at.z) + turn * aside });
+      }
+  all.sort((x, y) => x.cost - y.cost);
+  // The first that people can get to, and that takes nothing from them.
+  for (const { spot } of spread(all).slice(0, CLOSELY)) {
+    if (whyNot(p, { ...t, ...spot }, but)) continue;
+    const way = pathsWith(p, { ...t, ...spot, id: but } as ParkThing);
+    if (way.joined && !way.cut.length) return spot;
+  }
+  return all[0]?.spot ?? null;
+}
+
+/** The likeliest, then others well away from those already in the list, so that a look at a few sees the whole park. */
+function spread<T extends { spot: Spot }>(all: T[]): T[] {
+  const out: T[] = [];
+  for (const o of all) {
+    if (out.length >= CLOSELY) break;
+    if (out.every((q) => q.spot.turn !== o.spot.turn || Math.hypot(q.spot.u - o.spot.u, q.spot.v - o.spot.v) >= 8)) out.push(o); // prettier-ignore
+  }
+  return out;
 }
 
 /** Places for something there is no room for yet, with the squares of field each would want: the fewest first. */

@@ -1,4 +1,14 @@
-import { READY_COASTERS } from '../../src/data/park';
+import { READY_COASTERS, type ParkKind } from '../../src/data/park';
+import type { Command } from '../../src/sim/commands';
+import { checkInvariants } from '../../src/sim/invariants';
+import { fineKey, landKey, snapTo } from '../../src/sim/park/plan';
+import type { SaveFile } from '../../src/sim/save';
+import { Sim } from '../../src/sim/sim';
+import { checksum } from '../../src/sim/sync';
+import type { CoasterWish } from '../../src/sim/systems/themePark';
+import { TICKS_PER_MONTH } from '../../src/sim/time';
+import { buildTown } from '../helpers';
+import type { Note } from '../lockstep/lifeSection';
 import { readyRing, ringFromLine, type P2 } from '../../src/sim/park/ring';
 import { placeAt, type Track, type Ride } from '../../src/sim/park/track';
 import { DMath } from '../../src/sim/dmath';
@@ -50,5 +60,87 @@ export function runParkSection(): string[] {
       c.ring ? `${shape} ${hashOf(c.coaster.track, c.coaster.ride)} ${JSON.stringify(c.ring)}` : c.say,
     );
   }
+  return out;
+}
+
+/**
+ * A park in a town, by the same commands in every browser: its gate, a bigger field, a coaster, rides and stalls, paths,
+ * a price, undo and redo, two months of guests, and the save played on to the same city.
+ */
+export function runParkTown(note: Note): string[] {
+  const sim = Sim.create({ seed: 'park-xb', preset: 'river', disasters: false });
+  sim.testMode = true;
+  const out: string[] = [];
+  const go = (cmd: Command) => {
+    const r = sim.dispatch(cmd);
+    note(cmd, r);
+    out.push(`${cmd.type} ${r.ok ? r.cost : r.reason} ${checksum(sim)}`);
+    return r;
+  };
+  sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
+  buildTown(sim, { length: 520, streets: 3 });
+  sim.advance(TICKS_PER_MONTH);
+  // The first place by a road that has room for a whole field, whatever the ground is like there.
+  let gate: { x: number; z: number } | null = null;
+  for (const id of [...sim.state.net.segments.keys()].sort((a, b) => a - b)) {
+    if (gate) break;
+    const c = sim.net.curve(id);
+    for (let s = 20; s < c.length - 20 && !gate; s += 20) {
+      const [p, t] = [c.pointAt(s), c.tangentAt(s)];
+      for (const side of [1, -1]) {
+        const at = { x: p.x + t.z * side * 14, z: p.z - t.x * side * 14 };
+        const r = sim.preview({ type: 'buildPark', ...at });
+        if (r.ok && (r.info!.squares as number[]).length === 30) gate ??= at;
+      }
+    }
+  }
+  if (!gate) return ['no room for a park'];
+  go({ type: 'placeRide', kind: 'wheel', u: 0, v: 20, turn: 0 });
+  go({ type: 'buildPark', ...gate });
+  const wider: number[] = [];
+  for (let j = 0; j < 8; j++) for (let i = -5; i < 5; i++) wider.push(landKey(i, j));
+  go({ type: 'paintPark', on: true, squares: wider, stroke: 1 });
+  go({ type: 'paintPark', on: false, squares: [landKey(-5, 7), landKey(-4, 7)], stroke: 2 });
+  /** On the first square of the grid that takes it. */
+  const put = (kind: ParkKind | 'coaster', wish?: CoasterWish): number => {
+    const ready = READY_COASTERS.find((r) => r.id === wish?.ready);
+    for (let v = 12; v < 130; v += 4)
+      for (let u = -80; u <= 80; u += 4) {
+        const at = snapTo({ kind, turn: 0, w: ready?.w, d: ready?.d }, u, v);
+        const cmd: Command = { type: 'placeRide', kind, u: at.x, v: at.z, turn: 0, ...(wish ? { coaster: wish } : {}) }; // prettier-ignore
+        const dry = sim.preview(cmd);
+        if (!dry.ok || !dry.info!.joined) continue;
+        const r = go(cmd);
+        return r.ok ? r.created![0]! : 0;
+      }
+    out.push(`nowhere for ${kind}`);
+    return 0;
+  };
+  const grub = put('coaster', { ready: 'caterpillar' });
+  const ship = put('ship');
+  put('carousel');
+  put('popcorn');
+  put('bench');
+  go({ type: 'paintPath', on: true, squares: [fineKey(2, 3), fineKey(3, 3), fineKey(4, 3)], stroke: 3 });
+  go({ type: 'paintPath', on: false, squares: [fineKey(4, 3)], stroke: 4 });
+  go({ type: 'setPark', price: 9, name: 3 });
+  go({ type: 'setCoaster', id: grub, rev: 0, look: 'dipper', called: [2, 5] });
+  go({ type: 'setCoaster', id: grub, rev: 0, look: 'noodle' });
+  const t = sim.state.park!.things.get(ship);
+  if (t) go({ type: 'moveRide', id: ship, u: t.u, v: t.v, turn: 2 });
+  go({ type: 'removeRide', id: ship });
+  go({ type: 'undo' });
+  go({ type: 'undo' });
+  go({ type: 'redo' });
+  sim.advance(TICKS_PER_MONTH);
+  checkInvariants(sim);
+  const { now } = sim.state.park!;
+  out.push(`${now.guests} ${now.tickets} ${now.stalls} ${now.fun} ${sim.hash()}`);
+  const again = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('Park', true))) as SaveFile);
+  sim.advance(TICKS_PER_MONTH);
+  again.advance(TICKS_PER_MONTH);
+  checkInvariants(sim);
+  out.push(sim.hash(), again.hash());
   return out;
 }

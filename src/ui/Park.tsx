@@ -216,9 +216,11 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
         {!said || same
           ? 'Drag it where you like.'
           : said.ok
-            ? said.joined
-              ? 'Drag it where you like.'
-              : 'No path can get here: guests won’t either.'
+            ? !said.joined
+              ? 'No path can get here, so guests won’t either.'
+              : said.cut.length
+                ? `It would cut off ${theOne(game.world.park!.things.get(said.cut[0]!)!)}.`
+                : 'Drag it where you like.'
             : `${said.why}.`}
       </p>
       <button class="btn park-turn" data-testid="park-turn" aria-label="Turn it" onClick={() => hands.turn()}>
@@ -247,6 +249,9 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
 }
 
 const called = (t: ParkThing): string => (t.kind === 'coaster' ? coasterName(t.called ?? [0, 0]) : nameOf(t));
+/** … in a sentence. */
+const theOne = (t: ParkThing): string =>
+  t.kind === 'coaster' ? called(t) : `the ${called(t).toLowerCase()}`;
 
 // ---------------------------------------------------------------- cards
 
@@ -355,9 +360,9 @@ function ParkItself({ game, gate, report }: { game: Game; gate: ParkThing; repor
       />
       <dl>
         <dt>On a fine day</dt>
-        <dd data-testid="park-would">
-          {would.guests.toLocaleString('en-US')} guests · {money(takes)} a month
-        </dd>
+        <dd data-testid="park-would">{would.guests.toLocaleString('en-US')} guests</dd>
+        <dt>They bring</dt>
+        <dd data-testid="park-takes">{money(takes)} a month</dd>
         <dt>It costs</dt>
         <dd>{money(report?.upkeep ?? 0)} a month</dd>
         <dt>From out of town</dt>
@@ -366,10 +371,8 @@ function ParkItself({ game, gate, report }: { game: Game; gate: ParkThing; repor
       {lone.length > 0 && (
         <div class="warn" data-testid="park-lone">
           No path goes to{' '}
-          {lone.length === 1
-            ? `the ${called(game.world.park!.things.get(lone[0]!.id)!)}`
-            : `${lone.length} of them`}
-          . Draw one with Paths.
+          {lone.length === 1 ? theOne(game.world.park!.things.get(lone[0]!.id)!) : `${lone.length} of them`}.
+          Draw one with Paths.
         </div>
       )}
       <footer class="park-feet">

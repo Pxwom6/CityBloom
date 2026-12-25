@@ -1,5 +1,8 @@
+import { touchScreen } from '../client/touchWords';
 import { bestSpot, fieldBox, gateOffers, roomier, type Spot, type ToPlace } from '../client/parkPlaces';
 import {
+  COASTER_FIRST,
+  COASTER_LAST,
   PARK,
   PARK_NAMES,
   PARK_THING,
@@ -10,15 +13,17 @@ import {
 import type { Game } from '../game';
 import type { ParkPicture } from '../render/parkPicture';
 import type { Command, CommandResult } from '../sim/commands';
-import type { Vec2 } from '../sim/geom';
+import type { ORect, Vec2 } from '../sim/geom';
 import {
   boxOf,
   brushOf,
   frameOf,
   gateOf,
   lineOf,
+  nameOf,
   passageOf,
   pathFits,
+  rectOf,
   siteOf,
   snapTo,
   squaresOf,
@@ -55,12 +60,16 @@ interface Said {
   cost: number;
   way: number[];
   joined: boolean;
+  /** What people couldn't get to any more. */
+  cut: number[];
 }
 
 const OK = '#5fdc93';
 const BAD = '#ff5f6b';
 const WAY = '#ffe08a';
 const GROW = '#8be07c';
+/** The park is looked at from rather higher than a street: over the houses across the road. */
+const TILT = 0.32;
 /** A finger that presses this near a thing in hand has hold of it (m). */
 const GRAB = 8;
 
@@ -112,6 +121,10 @@ export class ParkHands {
   private get out(): boolean {
     return this.game.tools.activeId === 'park';
   }
+  /** Is it played with a finger? (A phone's first tap may be on the row, before the map has felt one.) */
+  private get byTouch(): boolean {
+    return this.game.pointerType === 'touch' || touchScreen();
+  }
   private get picture(): ParkPicture | null {
     return this.game.renderer.life.park.picture;
   }
@@ -123,7 +136,7 @@ export class ParkHands {
     window.addEventListener('pointerdown', this.onPress, true);
     this.game.renderer.ghost.showSelection(null);
     if (!this.game.world.park) {
-      if (this.game.pointerType === 'touch') void this.offerGate();
+      if (this.byTouch) void this.offerGate();
       return;
     }
     this.game.tools.dragging();
@@ -172,7 +185,7 @@ export class ParkHands {
       z: mid.z,
       distance: Math.max(190, wide * 1.55),
       yaw: Math.PI - f.angle,
-      tilt: 0,
+      tilt: TILT,
     });
   }
 
@@ -189,6 +202,20 @@ export class ParkHands {
   setOn(on: boolean): void {
     this.on = on;
     this.game.drawNow();
+  }
+
+  /** What a thing is called in a question, and its site (for the clearing tool). */
+  about(id: number): { name: string; rect: ORect } | null {
+    const f = this.frame;
+    const t = this.game.world.park?.things.get(id);
+    if (!f || !t) return null;
+    const name =
+      t.kind === 'gate'
+        ? 'the whole theme park'
+        : t.kind === 'coaster'
+          ? `${COASTER_FIRST[t.called?.[0] ?? 0]} ${COASTER_LAST[t.called?.[1] ?? 0]}`
+          : `the ${nameOf(t).toLowerCase()}`;
+    return { name, rect: rectOf(f, t) };
   }
 
   /** A spot of the park's on the screen (tests). */
@@ -235,11 +262,15 @@ export class ParkHands {
     this.game.select(null);
     const what = this.whatIs(w);
     const seq = ++this.seq;
-    const spot = bestSpot(park, what, this.looking());
+    const b = fieldBox(park);
+    // (A coaster goes at the back, where it hides nothing.)
+    const at =
+      what.kind === 'coaster' ? { x: (b.u0 + b.u1) / 2, z: b.v1 - siteOf(what)[1] / 2 } : this.looking();
+    const spot = bestSpot(park, what, at);
     if (!spot) return this.makeRoom(w, what, seq);
     this.hand = { wish: w, moving: null, what, spot };
     this.shown();
-    if (this.game.pointerType === 'touch') this.bringIn();
+    if (this.byTouch) this.bringIn();
   }
 
   /** No room for it: the field is made big enough, if the player likes. */
@@ -304,7 +335,7 @@ export class ParkHands {
       spot: { u: t.u, v: t.v, turn: t.turn },
     };
     this.shown();
-    if (this.game.pointerType === 'touch') this.bringIn();
+    if (this.byTouch) this.bringIn();
   }
 
   letGo(): void {
@@ -411,6 +442,7 @@ export class ParkHands {
       cost: r.ok ? r.cost : 0,
       way: (r.info?.way as number[]) ?? [],
       joined: r.info?.joined !== false,
+      cut: (r.info?.cut as number[]) ?? [],
     };
     this.mark();
     this.hint();
@@ -440,14 +472,14 @@ export class ParkHands {
     if (!r.ok) {
       if (hand.moving !== null && r.reason === 'It is already here') return this.letGo();
       game.audio?.play('error');
-      if (game.pointerType === 'touch') game.toast(r.reason, 'bad', 3500);
+      if (this.byTouch) game.toast(r.reason, 'bad', 3500);
       return;
     }
     game.audio?.play('place');
     const joined = r.info?.joined !== false;
     if (hand.moving === null) game.toast(joined ? `${name} is open` : `${name} is built, but no path goes to it: draw one`, joined ? 'ok' : 'info', 3000); // prettier-ignore
     // A mouse goes on with another of the same (a bench, a stall); a finger puts it down.
-    if (game.pointerType === 'touch' || hand.moving !== null || hand.wish?.kind === 'coaster') this.letGo();
+    if (this.byTouch || hand.moving !== null || hand.wish?.kind === 'coaster') this.letGo();
     else {
       this.said = null;
       this.shown();
@@ -470,7 +502,7 @@ export class ParkHands {
       const f = this.gate?.at;
       if (f) {
         const mid = toWorld(f, 0, 30);
-        c.setPose({ x: mid.x, z: mid.z, distance: 300, yaw: Math.PI - f.angle, tilt: 0 });
+        c.setPose({ x: mid.x, z: mid.z, distance: 260, yaw: Math.PI - f.angle, tilt: TILT });
       }
       return;
     }

@@ -119,6 +119,7 @@
 }
 #ui[data-phone] .subbar.park-hand > .park-say {
   flex: 1 1 0;
+  max-width: none;
 }
 #ui[data-phone][data-orient='landscape'] .subbar.park-hand {
   width: min(100%, 36rem);

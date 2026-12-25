@@ -492,7 +492,13 @@ export function placeRide(
   if (flat.why) return fail(flat.why, { at });
   const way = pathsWith(park, t);
   const cost = t.cost + (flat.pad?.cost ?? 0) + way.laid.length * PARK.path;
-  const say = { way: way.laid, joined: way.joined, fun: t.fun ?? info!.fun, earth: flat.pad?.cost ?? 0 };
+  const say = {
+    way: way.laid,
+    joined: way.joined,
+    cut: way.cut,
+    fun: t.fun ?? info!.fun,
+    earth: flat.pad?.cost ?? 0,
+  };
   if (poor(sim, cost)) return fail('Not enough money', { at, info: say });
   if (dryRun) return ok(cost, { info: say });
   t.id = s.nextId++;
@@ -530,7 +536,7 @@ export function moveRide(
   if (flat.why) return fail(flat.why, { at });
   const way = pathsWith(park, to);
   const cost = (flat.pad?.cost ?? 0) + way.laid.length * PARK.path;
-  const say = { way: way.laid, joined: way.joined, earth: flat.pad?.cost ?? 0 };
+  const say = { way: way.laid, joined: way.joined, cut: way.cut, earth: flat.pad?.cost ?? 0 };
   if (poor(sim, cost)) return fail('Not enough money', { at, info: say });
   if (dryRun) return ok(cost, { info: say });
   place(sim, f, to, way);

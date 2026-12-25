@@ -32,7 +32,7 @@ function make(job: ParkJob) {
       w: job.w,
       d: job.d,
     });
-  const { recipe } = readRecipe(JSON.parse(JSON.stringify(recipes.get(job.kind))));
+  const { recipe } = readRecipe(JSON.parse(JSON.stringify(recipes.get(`park-${job.kind}`))));
   if (!recipe) throw new Error(`no recipe for ${job.kind}`);
   return makeDesign(recipe, { kind: 'civic', def: job.kind, design: 1 });
 }

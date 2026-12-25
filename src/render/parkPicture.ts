@@ -93,7 +93,10 @@ export class ParkPicture {
     this.marks = new ParkMarks(world);
     this.folk = new ParkFolk(world, this.cost.folk);
     this.group.add(this.chunks.group, this.ground.group, this.folk.crowd.group, this.marks.group);
-    this.models.onCame = () => (this.version = -1);
+    this.models.onCame = () => {
+      this.version = -1;
+      if (this.held) this.hold(this.held);
+    };
   }
 
   set quality(q: Quality) {
@@ -296,9 +299,11 @@ export class ParkPicture {
   // ---------------------------------------------------------------- in hand
 
   private hand: { key: string; mesh: Mesh; row: number } | null = null;
+  private held: InHand | null = null;
 
   /** Something in hand, where it would stand; or null, put away. */
   hold(t: InHand | null): void {
+    this.held = t;
     const f = frameOf(this.world.park);
     const model = t && this.models.get(t);
     const key = t && model ? ParkModels.key(t) : '';

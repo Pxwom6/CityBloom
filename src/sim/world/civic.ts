@@ -355,6 +355,21 @@ export function civicSeat(sim: Sim, c: Civic): number {
   return dry >= SHORE_HEIGHT ? dry : (pierRoad(sim, c) ?? c.y);
 }
 
+/** Is there water anywhere under a building (or, for one with a quay at its back, under its front half)? */
+function wetWithin(sim: Sim, r: ORect, quay: number): boolean {
+  const [c, s] = [DMath.cos(r.angle), DMath.sin(r.angle)];
+  const steps = (half: number) => Math.max(1, Math.ceil(half / GRID_CELL));
+  const [nu, nv] = [steps(r.hw), steps(r.hd)];
+  for (let j = -nv; j <= nv; j++) {
+    if (quay && j * quay >= 0) continue;
+    for (let i = -nu; i <= nu; i++) {
+      const [u, v] = [(i / nu) * r.hw, (j / nv) * r.hd];
+      if (sim.terrain.heightAt(r.x + u * c - v * s, r.z + u * s + v * c) < SHORE_HEIGHT) return true;
+    }
+  }
+  return false;
+}
+
 export interface PlacementCheck {
   ok: boolean;
   reason?: string;
@@ -436,6 +451,9 @@ export function checkPlacement(
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
+  // (Nine points of an airport are 150 m apart, and a river ran through between them. A quay's half may be wet.)
+  if (!pier && !bank && !lifeForbids(sim) && wetWithin(sim, rect, quay))
+    return { ...res, reason: "Can't build on water" };
   // (All of it over the water: it stands as high as the road it starts from.)
   if (from !== null && lo > hi) lo = hi = from;
   if (hi - lo > GRADING.padMax * (def.seaport || def.waterfront ? 2 : 1))

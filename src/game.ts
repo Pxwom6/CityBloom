@@ -2212,12 +2212,15 @@ export class Game {
     return closes;
   }
 
-  /** Where the finger that picked something on the map came down (a phone moves it clear of its card). */
-  private picked: { x: number; z: number } | null = null;
+  /**
+   * What a finger picked on the map and where it came down (a phone moves it clear of its card), and whether the
+   * card is up.
+   */
+  private picked: { sel: Selection; x: number; z: number; up: boolean } | null = null;
 
   /** Inspect what a finger picked, `at` that spot of ground (null: nothing there). */
   selectByTouch(sel: Selection | null, at: { x: number; z: number } | null): void {
-    this.picked = sel && at;
+    this.picked = sel && at && { sel, x: at.x, z: at.z, up: false };
     this.select(sel, at);
   }
 
@@ -2225,14 +2228,31 @@ export class Game {
    * On a phone the inspector is a sheet over the lower half (or the right) of the screen, and what was
    * tapped there was under it, its outline with it. Once the sheet is up, the view eases just far enough
    * to bring the spot out (not for a car or a walker, which move on; not under a finger already
-   * moving the map).
+   * moving the map). False while the card isn't up yet: it waits for what the city says of the building, which a big
+   * city can take longer than a frame over, and is asked for again.
    */
-  clearOfSheet(): void {
+  clearOfSheet(): boolean {
+    if (!this.picked) return true;
+    if (!document.querySelector('#ui aside.inspector')) return false;
+    this.picked.up = true;
+    this.bringOut();
+    return true;
+  }
+
+  /** The finger that was held on the map has left it: what it picked comes out from under its card now. */
+  fingerLifted(): void {
+    if (this.picked?.up) this.bringOut();
+  }
+
+  private bringOut(): void {
     const at = this.picked;
-    this.picked = null;
     const sel = this.selected;
     const c = this.renderer.controller;
+    // (A finger held on a building brings its card up while it is still there: `fingerLifted` asks again.)
+    if (at && c.fingers === 1 && !c.isDragging) return;
+    this.picked = null;
     if (!at || !sel || !isPhone() || sel.kind === 'car' || sel.kind === 'walker') return;
+    if (sel.kind !== at.sel.kind || ('id' in sel && 'id' in at.sel && sel.id !== at.sel.id)) return;
     const sheet = document.querySelector<HTMLElement>('#ui aside.inspector');
     if (!sheet || c.isDragging || c.fingers) return;
     const thing =

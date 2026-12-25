@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clickMain, openGame, tabKey, watchErrors } from './helpers';
-import { nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
+import { fingers, nothingCovered, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, pressAgain, settings } from './ui';
 
 /**
@@ -277,26 +277,38 @@ for (const [key, name] of PHONES)
         // What was tapped low on the screen comes out from under its card.
         await page.evaluate(() => window.__game!.setCamera('city'));
         await page.waitForTimeout(600);
-        const low = await buildingAt(
-          page,
+        const lowDown =
           orient === 'portrait'
             ? { x0: 0.1, x1: 0.9, y0: 0.62, y1: 0.85 }
-            : { x0: 0.6, x1: 0.92, y0: 0.3, y1: 0.9 },
-        );
+            : { x0: 0.6, x1: 0.92, y0: 0.3, y1: 0.9 };
+        const low = await buildingAt(page, lowDown);
         await page.touchscreen.tap(low.at.x, low.at.y);
         await expect(page.getByTestId('inspector')).toBeVisible();
-        const seen = () =>
+        const under = (b: { x: number; z: number }) =>
           page.evaluate(
             ([x, z]) => {
               const s = window.__game!.worldToScreen(x!, z!);
               return document.elementFromPoint(s.x, s.y)?.tagName;
             },
-            [low.x, low.z],
+            [b.x, b.z],
           );
         await expect
-          .poll(seen, { timeout: 10_000, message: 'the building tapped is in sight' })
+          .poll(() => under(low), { timeout: 10_000, message: 'the building tapped is in sight' })
           .toBe('CANVAS');
         await shot(page, `${tag}-low-building`);
+        await page.getByTestId('inspector').getByLabel('Close').tap();
+        await expect(page.getByTestId('inspector')).toHaveCount(0);
+
+        // And what was held there, its card up before the finger left: once it has.
+        await page.evaluate(() => window.__game!.setCamera('city'));
+        await page.waitForTimeout(600);
+        const held = await buildingAt(page, lowDown);
+        const f = await fingers(page);
+        await f.hold(held.at, 900);
+        await expect(page.getByTestId('inspector')).toBeVisible();
+        await expect
+          .poll(() => under(held), { timeout: 10_000, message: 'the building held is in sight' })
+          .toBe('CANVAS');
         await page.getByTestId('inspector').getByLabel('Close').tap();
 
         // A data map's key: beside a tool's options, and with a sheet open.

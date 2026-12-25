@@ -4409,5 +4409,10 @@ Each fault is in `docs/plans/swarm-finds/`.
   half*, when the page is that late in hearing of it: a building taken up was put straight down again, and the budget
   opened and went. (A panel the first click put away may still come back after one and a half: panels are also opened by
   the game itself, and that must not be held up.)
+- *What was tapped comes out from under its card however late the card is*: the card waits for the city's answer, and the
+  view was asked to move once, a frame after the tap. In a big city the answer came later and the building stayed hidden.
+- *A building held with a finger comes out from under its card when the finger lifts*: the card comes up while the finger
+  is still there, the view mustn't move under it, and it was never asked again, so the building stayed hidden. Not after a
+  pinch, which has put the view where the player wants it.
 - *A tutorial card that has just folded by itself doesn't open at a tap for 0.8 s*, as long as one that has just come lets
   a finger through: the tap was for Hide.

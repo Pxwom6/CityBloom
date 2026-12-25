@@ -177,11 +177,14 @@ export function clearAway(game: Game, target: BulldozeTarget): void {
 export function Inspector() {
   const game = useGameUpdates(200);
   const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
-  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
-  // from under it.
+  // Once the sheet is up, and the finger off the map, a phone's view moves what was tapped out from under it.
   useEffect(() => {
     if (!shown) return;
-    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    let frame = 0;
+    const look = () => {
+      frame = requestAnimationFrame(() => game.clearOfSheet() || look());
+    };
+    look();
     return () => cancelAnimationFrame(frame);
   }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;

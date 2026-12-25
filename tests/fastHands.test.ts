@@ -272,6 +272,12 @@ function stand() {
     pointerAt() {},
     toast() {},
     select() {},
+    selectByTouch() {},
+    /** How often it heard that a finger held on the map has left it. */
+    lifted: 0,
+    fingerLifted() {
+      g.lifted++;
+    },
     openPanel(p: string | null) {
       g.panel = g.panel === p ? null : p;
     },
@@ -384,6 +390,11 @@ function stand() {
       fire(event('pointerdown', x, y, 0, canvas, pointerType), true);
       vi.advanceTimersByTime(LONG_PRESS_MS);
       now += LONG_PRESS_MS;
+    },
+    /** And let go. */
+    release(x: number, y: number, pointerType: string) {
+      held = 0;
+      fire(event('pointerup', x, y, 0, canvas, pointerType), true);
     },
     /** The browser takes the press over. */
     cancel(x: number, y: number, pointerType: string) {
@@ -538,6 +549,22 @@ describe('a press that came to nothing is no first click', () => {
     hand.wait(200);
     hand.click(500, 500);
     expect(sent).toHaveLength(1);
+  });
+
+  it('a finger held on the map is heard to lift, so that what it picked can come out from under its card', () => {
+    const { hand, g } = stand();
+    vi.useFakeTimers();
+    try {
+      hand.hold(500, 500, 'touch');
+      expect(g.lifted).toBe(0);
+      hand.release(500, 500, 'touch');
+      expect(g.lifted).toBe(1);
+      hand.wait(1000);
+      hand.pinch(500, 500);
+      expect(g.lifted, 'not after a pinch').toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a pen held down till the browser takes it leaves its next tap a tap', () => {

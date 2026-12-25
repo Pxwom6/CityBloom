@@ -544,6 +544,8 @@ export class ToolManager {
     if (this.held === e.pointerId) {
       this.held = null;
       this.pressed.delete(e.pointerId);
+      // (Not after a pinch: the player has put the view where they want it.)
+      if (!this.pinch) this.game.fingerLifted();
       if (!this.pressed.size) this.pinch = false;
       return;
     }

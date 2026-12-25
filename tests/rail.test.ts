@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GRADE_SEP, ROAD_TYPES, isRail } from '../src/data/roads';
+import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
 import { junctionKind } from '../src/sim/systems/traffic';
 import { profileAt } from '../src/sim/world/grading';
@@ -144,6 +145,21 @@ describe('railways in the network (M20)', () => {
     expect(
       long.preview({ type: 'buildRoad', road: 'rail', points: [there(600, -150), there(600, 90)] }),
     ).toMatchObject({ ok: false });
+  });
+
+  it('don’t run through a roundabout, not even one on a street with nothing else at it', () => {
+    const { sim, at } = town('goods');
+    road(sim, [at(0, 0), at(390, 0)]);
+    expect(sim.dispatch({ type: 'roundabout', at: at(200, 0), radius: 14 })).toMatchObject({ ok: true });
+    const through: Command = { type: 'buildRoad', road: 'rail', points: [at(200, -150), at(200, 150)] };
+    expect(sim.preview(through)).toMatchObject({
+      ok: false,
+      reason: 'A railway crosses roads away from their junctions',
+    });
+    // With the ring taken out it is a plain joint in a street, and a railway may cross there.
+    const ring = [...sim.state.net.nodes.values()].find((n) => n.roundabout)!;
+    sim.dispatch({ type: 'removeRoundabout', node: ring.id });
+    expect(sim.preview(through)).toMatchObject({ ok: true });
   });
 
   it('cross each other at a shallow angle, as they branch, and say so at any other', () => {

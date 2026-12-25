@@ -948,14 +948,15 @@ export class Game {
         });
     }
     const here = this.here;
-    // (Down in the street the others hear of this player another way: `StreetMates`. Their pointer goes.)
-    if (this.street && here.last !== 'down') {
+    // (Down in the street, or on a coaster, the others hear of this player another way: `StreetMates`. Their pointer goes.)
+    const down = this.street ?? this.seat;
+    if (down && here.last !== 'down') {
       s.sendPresence({ at: null, tool: 'select' });
       here.last = 'down';
     }
     const active = this.tools.activeId;
     const tool = active === 'place' ? `place:${this.tools.place.def}` : active;
-    if (now - here.sentAt > 250 && !this.street) {
+    if (now - here.sentAt > 250 && !down) {
       const ghost = active === 'select' ? null : this.toolGhost(now);
       const g = r.controller.goal;
       const camDue = now - here.camAt > 600;
@@ -3639,7 +3640,7 @@ export class Game {
     if (this.seat || this.sittingDown || !this.canGoDown) return false;
     this.sittingDown = true;
     try {
-      const part = await SEAT.load();
+      const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
       if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
       if (!this.street) this.onlyTheView();
       this.seat = new part.ParkSeat(this, id);

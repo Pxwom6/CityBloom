@@ -26,6 +26,8 @@ export class RoomClock {
   /** What is added to this page's time now, and when that was last looked at. */
   private on = 0;
   private looked = -Infinity;
+  /** How often the room has said what time it is. */
+  heard = 0;
 
   /** `wall`: this device's own time (ms), at `performance.now()` = `at`. */
   constructor(private readonly wall = (at: number) => Date.now() - performance.now() + at) {}
@@ -35,6 +37,7 @@ export class RoomClock {
     if (typeof room !== 'number' || !(room >= 0 && room <= LAST)) return;
     if (this.anew) this.best = [-Infinity, -Infinity];
     this.anew = false;
+    this.heard++;
     if (at - this.since > WINDOW) {
       this.best = [-Infinity, this.best[0]];
       this.since = at;

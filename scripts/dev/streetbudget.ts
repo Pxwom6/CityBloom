@@ -1,11 +1,13 @@
 /**
  * What friends down in the street cost the room's line (docs/plans/street-mates.md, "Network"): players who walk, drive
  * and stand about for an hour of a clock that is only numbers, through the page's own `Teller` and the room's own
- * `StreetDesk`; and the same of players who are in rooms (docs/plans/mates-inside.md).
+ * `StreetDesk`; and the same of players who are in rooms (docs/plans/mates-inside.md), and of players who ride a coaster
+ * all hour, together or with nobody beside them (docs/plans/theme-park.md, "Riding together").
  * Usage: npx tsx scripts/dev/streetbudget.ts [minutes]
  */
 import { StreetDesk, type RoomToys, type StreetNews, type StreetSample } from '../../relay/street';
 import { RoomTeller } from '../../src/inside/roomTeller';
+import { BACK, GONE, riderOf, Together } from '../../src/seat/together';
 import { Teller, type Watcher } from '../../src/street/mates/teller';
 import type { Pose } from '../../src/street/mates/track';
 
@@ -179,6 +181,71 @@ function indoors(rooms: number[]) {
   };
 }
 
+/** `riders` on one coaster, round after round, hands up at every drop; `above`: that many look on from the map. */
+function coaster(riders: number, above: number) {
+  let now = 1_700_000_000_000;
+  const said = { messages: 0, bytes: 0 };
+  const heard = { messages: 0, bytes: 0 };
+  const n = riders + above;
+  const last = new Map<number, StreetNews>();
+  const tell = (m: StreetNews) => {
+    heard.messages++;
+    heard.bytes += JSON.stringify(m).length;
+    if (m.t === 'st' && 'from' in m) last.set(m.from, m);
+  };
+  const desk = new StreetDesk({ now: () => now }, () =>
+    Array.from({ length: n }, (_, k) => ({ id: k + 1, send: tell })),
+  );
+  const ROUND = 40_000;
+  const all = Array.from({ length: riders }, (_, k) => {
+    const you = k + 1;
+    const others = n - 1;
+    return new Together(1, ROUND, () => ({
+      ...{ you, others, sure: true },
+      riders: () =>
+        [...last.values()].flatMap((m) =>
+          m.t === 'st' && 's' in m && m.from !== you && m.k ? [riderOf(m.from, m.k)] : [],
+        ),
+      now: () => now,
+      tell: (ride) => {
+        const s: StreetSample = [Math.round(now % 1e9), 15_000, 100, 15_000, 0, 0, 6];
+        const m = { t: 'st', s, k: ride } as const;
+        said.messages++;
+        said.bytes += JSON.stringify(m).length;
+        desk.message(you, m);
+      },
+    }));
+  });
+  let rounds = 0;
+  for (let t = 0; t < minutes * 60_000; t += 33) {
+    now += 33;
+    for (const o of all) {
+      o.frame(now);
+      const into = now - o.at;
+      if (o.state === GONE) {
+        // Three drops a round, a second and a half each.
+        o.hands = [12_000, 20_000, 29_000].some((d) => into > d && into < d + 1500);
+        if (into >= ROUND) {
+          o.back();
+          rounds++;
+        }
+      } else if (o.state === BACK && into > ROUND + 4000 + rnd() * 3000) o.again(now);
+    }
+  }
+  const hours = minutes / 60;
+  const rides = said.messages / hours;
+  const anyway = (CLOCK + riders * ANYWAY.below + above * ANYWAY.above) * 3600;
+  return {
+    'riding, above': `${riders}, ${above}`,
+    'rounds/h each': Math.round(rounds / riders / hours),
+    'words a round, each': (said.messages / Math.max(1, rounds)).toFixed(1),
+    'in/h coaster': Math.round(rides),
+    'in/h with the rest': Math.round(rides + anyway),
+    'the same, up on the map': Math.round((CLOCK + n * ANYWAY.above) * 3600),
+    'kB/h to each': Math.round(heard.bytes / 1000 / hours / n),
+  };
+}
+
 console.table([
   ...[2, 4, 8].map((n) => run(n, 0, 20)),
   ...[2, 4, 8].map((n) => run(n, 0, 900)),
@@ -189,6 +256,7 @@ console.table([
   run(4, 0, 20, 'drive'),
 ]);
 console.table([[1], [1, 1], [1, 1, 1, 1], [2], [4], [8], [2, 1, 1]].map(indoors));
+console.table([coaster(1, 0), coaster(1, 1), coaster(2, 0), coaster(4, 0), coaster(8, 0), coaster(4, 4)]);
 console.log(
   `All the same city’s time awake: ${(DAY.seconds / 3600).toFixed(1)} h a day free, whatever is said in it.`,
 );

@@ -105,7 +105,7 @@ test.describe('P6: narrow windows keep the toolbar and the top bar', () => {
       const errs = watchErrors(page);
       await page.setViewportSize({ width: w, height: h });
       await openGame(page);
-      await expect(page.getByTestId('toolbar').locator('button:visible')).toHaveCount(23);
+      await expect(page.getByTestId('toolbar').locator('button:visible')).toHaveCount(24);
       await expectBarsReachable(page);
       await shot(page, `fix-layout-p6-${w}x${h}`);
 

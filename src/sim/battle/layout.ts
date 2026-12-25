@@ -166,7 +166,8 @@ function shieldAt(f: StrengthFactors, x: number, z: number): number {
 /** A city building as a battle sees it. */
 function civicCand(c: Civic, f: StrengthFactors): Cand | null {
   const def = CIVIC.get(c.def);
-  if (!def) return null;
+  // (No side would ever fire at a zoo.)
+  if (!def || def.zoo) return null;
   const m = def.military;
   let tags = TAG.civic;
   if (def.category === 'military') tags |= TAG.military;

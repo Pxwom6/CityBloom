@@ -14,6 +14,7 @@ import { TerrainTool } from './terrainTool';
 import { MapTool } from './mapTool';
 import { PingTool } from './pingTool';
 import { CleanTool } from './cleanTool';
+import { WalkTool } from './walkTool';
 import { BeachTool } from './beachTool';
 import { BreadTool } from './breadTool';
 import { ParkTool } from './parkTool';
@@ -32,6 +33,7 @@ export type ToolId =
   | 'map'
   | 'ping'
   | 'cleanup'
+  | 'walk'
   | 'beach'
   | 'bread'
   | 'park';
@@ -65,6 +67,8 @@ export class ToolManager {
   readonly ping: PingTool;
   /** Clean-up crews on the fallout map (M40). */
   readonly cleanup: CleanTool;
+  /** Down into the street, where the map is clicked (Step Inside). */
+  readonly walk: WalkTool;
   /** The beach brush (City Life). */
   readonly beach: BeachTool;
   /** Bread for a giant duck. */
@@ -104,6 +108,7 @@ export class ToolManager {
     this.map = new MapTool(game);
     this.ping = new PingTool(game);
     this.cleanup = new CleanTool(game);
+    this.walk = new WalkTool(game);
     this.beach = new BeachTool(game);
     this.bread = new BreadTool(game);
     this.park = new ParkTool(game);
@@ -204,7 +209,10 @@ export class ToolManager {
     return (
       (this.row === 'place' && this.place.category === category) ||
       (category === 'transit' && this.activeId === 'stop') ||
-      (category === 'parks' && (this.activeId === 'beach' || this.activeId === 'park'))
+      (category === 'parks' &&
+        (this.activeId === 'beach' ||
+          this.activeId === 'park' ||
+          (this.row === 'place' && this.place.category === 'zoo')))
     );
   }
 
@@ -559,6 +567,8 @@ export class ToolManager {
     if (typingIn(e)) return;
     // Menus handle their own keys.
     if (this.game.screen) return;
+    // Down in the street the keys are the street's (`src/ui/street/StreetView.tsx`).
+    if (this.game.street) return;
     if (this.game.photo) {
       if (this.photoKey(e)) e.preventDefault();
       return;
@@ -623,7 +633,9 @@ export class ToolManager {
         this.use('bulldoze');
         break;
       case 'KeyI':
-        this.use(this.active === this.district ? 'select' : 'district');
+        // Shift+I: step inside.
+        if (e.shiftKey) this.use(this.active === this.walk ? 'select' : 'walk');
+        else this.use(this.active === this.district ? 'select' : 'district');
         break;
       case 'KeyH':
         this.use('select');

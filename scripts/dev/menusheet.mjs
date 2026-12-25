@@ -33,6 +33,7 @@ const SCREENS = {
   match: ['main-multiplayer', 'main-match'],
   buildings: ['main-create', 'main-buildings'],
   maps: ['main-create', 'main-editor'],
+  friendmap: ['main-create', 'main-friendmap'],
   challenge: '?screen=challenge',
   settings: ['main-settings'],
   report: ['main-report'],

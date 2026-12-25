@@ -27,7 +27,10 @@ import type { SimDriver } from './driver';
 import { TokenBucket } from '../../relay/limits';
 import { permsOf, setPerms, type Permission } from '../sim/rules';
 import { MATCH } from '../data/match';
+import { KeepUp } from './keepUp';
 import type { Link } from './link';
+import type { StreetMsg } from '../../relay/street';
+import { StreetBox } from './streetLine';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
 export type SessionState = 'connecting' | 'joining' | 'playing' | 'reconnecting' | 'closed';
@@ -93,9 +96,12 @@ export interface NetNotice {
   from?: number;
 }
 
-/** How many game ticks the pacer lets the city run ahead of the slowest player (3 s of play). */
+/**
+ * How many game ticks the pacer lets the city run ahead of the furthest player: four seconds of play, at any
+ * speed. (Whoever is slower than that player is late on their own: `KeepUp`, `relay/late.ts`.)
+ */
 export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER_SECOND): number {
-  return Math.max(48, tps[speed]! * 3);
+  return tps[speed]! * 4;
 }
 
 /**
@@ -107,6 +113,11 @@ export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER
  * being in step (`CAUGHT_UP`, 120), so a held joiner always gets there.
  */
 export const CATCH_UP_LEAD = 60;
+
+/** How a player's connection is, in the players' list; `behind`: their game is late. */
+export type LineState = 'good' | 'slow' | 'behind' | 'lost';
+/** What makes it one or the other (ms; `behind` in seconds of play). */
+const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 1.5, late: 4 } as const;
 
 export function waitedFor(p: PlayerInfo): boolean {
   return p.online && p.visible && (!p.joining || !!p.catchUp);
@@ -151,7 +162,18 @@ export class RoomSession {
   /** The snapshot this game's city came from (`SnapshotMeta.seq`; -2: none, it made the room). */
   private copy = -2;
   private lastStatus = { tick: -1, at: 0, visible: true };
+  /** The line to the room: when it was last heard, a question out on it, and how long the last answer took (ms). */
+  private heardAt = 0;
+  private askedAt = 0;
+  private trip: number | null = null;
   private clockAcc = 0;
+  /**
+   * How far this game, keeping time, has asked the room to let the city go. The room's answer to the last word
+   * can be on its way still when the next is due (a slow line): reckoned from the answer, the time between was
+   * lost, and the whole city ran a quarter slow.
+   */
+  private clockAt = 0;
+  private keepUp = new KeepUp();
   private lastClock = 0;
   private lastAllowAt = 0;
   private timers: ReturnType<typeof setInterval>[] = [];
@@ -167,6 +189,8 @@ export class RoomSession {
 
   /** Where the others are and what they're doing (M31), with when it was heard (ms). */
   readonly presence = new Map<number, Presence & { heard: number }>();
+  /** Friends down in the street (Step Inside). */
+  readonly street = new StreetBox();
   onPing: ((from: number, at: [number, number]) => void) | null = null;
   /** A quick reaction from another player, by its place in `MATCH.emotes`. */
   onCheer: ((from: number, e: number) => void) | null = null;
@@ -210,9 +234,14 @@ export class RoomSession {
     const p = new Promise<void>((resolve, reject) => (this.started = { resolve, reject }));
     void this.open(!!this.opts.rejoin);
     // A second between progress reports and half a second between clock moves: well inside the
-    // three-second lead, and few enough messages for an online room's free plan (M33).
+    // four-second lead, and few enough messages for an online room's free plan (M33).
     this.timers.push(setInterval(() => this.statusTick(), this.opts.statusEvery ?? 1000));
     this.timers.push(setInterval(() => this.clockTick(), this.opts.clockEvery ?? 500));
+    this.timers.push(setInterval(() => this.askLine(), LINE.askEvery));
+    if (typeof window !== 'undefined') {
+      window.addEventListener?.('online', this.woken);
+      window.document?.addEventListener?.('visibilitychange', this.woken);
+    }
     return p;
   }
 
@@ -222,6 +251,39 @@ export class RoomSession {
 
   get isHost(): boolean {
     return !!this.me?.host;
+  }
+
+  /** Ask the room for a word back, to know how long the way there and back is. (It answers in its sleep.) */
+  private askLine(): void {
+    if (!this.link || this.state !== 'playing' || this.askedAt || !(this.opts.visible?.() ?? true)) return;
+    this.askedAt = this.now();
+    this.link.send('ping');
+  }
+
+  /**
+   * How a player's connection is, for the players' list: this one's own by how long the room takes to answer
+   * and how long it has been silent, the others' by how far their game is behind the city.
+   */
+  lineOf(p: PlayerInfo): LineState | null {
+    if (!p.online || this.state === 'closed') return null;
+    const tps = this.pacedAt;
+    if (p.id === this.you) {
+      if (this.state !== 'playing' && this.state !== 'joining') return 'lost';
+      const quiet = this.now() - this.heardAt;
+      // (A city standing still says nothing by itself; one that runs, twice a second.)
+      const silent = tps > 0 || (this.askedAt && this.trip !== null) ? quiet : 0;
+      if (silent > LINE.lost) return 'lost';
+      if (silent > LINE.quiet || (this.trip ?? 0) > LINE.slow) return 'slow';
+    }
+    const left = tps > 0 && !p.joining ? this.keepUp.left(p.id) : 0;
+    return left > LINE.late ? 'behind' : left > LINE.behind ? 'slow' : 'good';
+  }
+
+  /** How far this game is behind the city (seconds of play at the speed it goes), once that is worth saying. */
+  get late(): number {
+    if (this.state !== 'playing' || !this.room) return 0;
+    const s = (this.allowed - this.driver.tick) / (this.pacedAt || this.tps[1]!);
+    return s > LINE.late ? Math.round(s) : 0;
   }
 
   get isPacer(): boolean {
@@ -244,6 +306,7 @@ export class RoomSession {
       link.onmessage = (t) => {
         this.received.messages++;
         this.received.bytes += t.length;
+        this.heardAt = this.now();
         if (t === 'pong') return;
         let m: RoomMsg;
         try {
@@ -254,6 +317,11 @@ export class RoomSession {
         this.chain = this.chain
           .then(() => this.receive(m))
           .catch((err: unknown) => this.fail(err instanceof Error ? err.message : String(err)));
+      };
+      link.onpong = () => {
+        this.heardAt = this.now();
+        if (this.askedAt) this.trip = this.now() - this.askedAt;
+        this.askedAt = 0;
       };
       // After any messages still being handled (an error comes just before its close).
       link.onclose = (why) => {
@@ -287,6 +355,9 @@ export class RoomSession {
 
   private dropped(why: string): void {
     this.link = null;
+    this.street.hear({ t: 'gone' });
+    this.askedAt = 0;
+    this.clockAt = 0;
     if (this.state === 'closed') return;
     for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;
     if (!this.you) return this.fail(`The connection closed: ${why}`);
@@ -294,10 +365,27 @@ export class RoomSession {
     this.state = 'reconnecting';
     this.changed();
     const wait = Math.min(15_000, 500 * 2 ** this.retry++);
-    setTimeout(() => {
+    this.tryAgain = setTimeout(() => {
+      this.tryAgain = null;
       if (this.state === 'reconnecting') void this.open(true);
     }, wait);
   }
+
+  /** The next try to get back into the room, while one is waited for. */
+  private tryAgain: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Back on the page, or on a network: the next try is made now. (The tries of a page out of sight come ever
+   * further apart, and its player sat looking at "Reconnecting…" for what was left of the last wait.)
+   */
+  wake(): void {
+    if (this.state !== 'reconnecting' || !this.tryAgain || !(this.opts.visible?.() ?? true)) return;
+    clearTimeout(this.tryAgain);
+    this.tryAgain = null;
+    this.retry = 0;
+    void this.open(true);
+  }
+  private readonly woken = (): void => this.wake();
 
   private fail(text: string): void {
     if (this.state === 'closed') return;
@@ -329,6 +417,10 @@ export class RoomSession {
   }
 
   private stopTimers(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener?.('online', this.woken);
+      window.document?.removeEventListener?.('visibilitychange', this.woken);
+    }
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
   }
@@ -414,8 +506,15 @@ export class RoomSession {
         // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
         // fallen out of step the moment it was back in it.
         this.sums = [];
-        // What was sent before may be in this copy, and then no event of it will follow.
-        for (const w of this.pending.values()) {
+        // What was sent before may be in this copy, and then no event of it will follow. (What the room had
+        // ordered by then is, however it went: `inCopy`, for whoever shows it by the city itself.)
+        for (const [ref, w] of [...this.pending]) {
+          if (w.ordered && w.seq !== undefined && w.seq <= snap.seq) {
+            this.pending.delete(ref);
+            const reason = `Your game was caught up with the others ${NO_ANSWER}`;
+            w.resolve({ ok: false, reason, info: { inCopy: true } });
+            continue;
+          }
           w.ordered = false;
           w.copied = this.now();
         }
@@ -458,6 +557,10 @@ export class RoomSession {
       case 'cheer':
         this.onCheer?.(m.from, m.e);
         return;
+      case 'st':
+      case 'sg':
+        this.street.hear(m);
+        return;
       case 'mneed':
         this.onModelNeed?.(m.from, m.hash);
         return;
@@ -471,9 +574,18 @@ export class RoomSession {
         this.onPaperNeed?.(m.from, m.since);
         return;
       case 'ticks':
-        for (const [id, tick] of m.ticks) {
+        for (const [id, tick, back] of m.ticks) {
           const p = this.players.find((x) => x.id === id);
-          if (p) p.tick = tick;
+          if (!p) continue;
+          p.tick = tick;
+          this.keepUp.note(
+            id,
+            tick,
+            back ?? null,
+            Math.max(this.allowed, this.clockAt),
+            this.pacedAt,
+            this.now(),
+          );
         }
         return;
       case 'room':
@@ -575,6 +687,8 @@ export class RoomSession {
     const tick = this.driver.tick;
     const visible = this.opts.visible?.() ?? true;
     const now = this.now();
+    const back = Math.max(0, this.allowed - tick);
+    this.keepUp.note(this.you, tick, back, Math.max(this.allowed, this.clockAt), this.pacedAt, now);
     const quiet = tick === this.lastStatus.tick && visible === this.lastStatus.visible && !this.sums.length;
     // Who the city waits for, also while it stands still waiting for them (M49: a held joiner).
     this.updateWaiting(now);
@@ -604,61 +718,72 @@ export class RoomSession {
     }
     this.lastStatus = { tick, at: now, visible };
     const sums = this.sums.splice(0);
-    this.send({ t: 'status', tick, visible, copy: this.copy, ...(sums.length ? { sums } : {}) });
+    this.send({ t: 'status', tick, visible, copy: this.copy, back, ...(sums.length ? { sums } : {}) });
   }
 
-  /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */
+  /** The pacer moves time on, at the room's speed, never more than a lead ahead of the furthest player. */
   private clockTick(): void {
     const now = this.now();
     const room = this.room;
     if (!room || !this.isPacer || room.speed === 0 || this.state !== 'playing' || !this.link) {
       this.lastClock = now;
       this.clockAcc = 0;
+      this.clockAt = 0;
       return;
     }
-    this.clockAcc += ((now - this.lastClock) / 1000) * this.tps[room.speed]!;
+    const waited = this.players.filter((p) => p.id === this.you || waitedFor(p));
+    const pace = this.keepUp.pace(waited.filter((p) => !p.joining).map((p) => p.id));
+    this.clockAcc += ((now - this.lastClock) / 1000) * this.tps[room.speed]! * pace;
     this.lastClock = now;
     const n = Math.floor(this.clockAcc);
     if (n < 1) return;
-    let slowest = this.driver.tick;
+    let furthest = this.driver.tick;
     let catching = Infinity;
-    for (const p of this.players) {
-      // Not waited for: games in a background tab (the browser slows them right down), and players
-      // catching up once the room's hold for them is over (M49); they catch up when they come back.
-      if (!waitedFor(p) || p.id === this.you) continue;
-      slowest = Math.min(slowest, p.tick);
+    // Not waited for: games in a background tab (the browser slows them right down), and players
+    // catching up once the room's hold for them is over (M49); they catch up when they come back.
+    for (const p of waited) {
+      if (p.id === this.you) continue;
       // A player catching up is waited for closer, so they come within the room's in-step reach.
       if (p.joining) catching = Math.min(catching, p.tick);
+      else furthest = Math.max(furthest, Math.min(p.tick, this.allowed));
     }
     const lead = leadTicks(room.speed, this.tps);
+    const from = Math.max(this.allowed, this.clockAt);
     const target = Math.min(
-      this.allowed + n,
-      slowest + lead,
+      from + n,
+      furthest + lead,
       catching + Math.min(lead, CATCH_UP_LEAD),
       this.allowed + MAX_CLOCK_STEP,
     );
-    if (target <= this.allowed) {
+    if (target <= from) {
       // Waiting: don't bank the time, or the city would race to catch up afterwards.
       this.clockAcc = Math.min(this.clockAcc, 2);
       return;
     }
-    this.clockAcc -= target - this.allowed;
-    this.allowed = target;
+    this.clockAcc -= target - from;
+    this.clockAt = target;
     this.lastAllowAt = now;
     this.send({ t: 'clock', allow: target });
+  }
+
+  /** The ticks a second the room's speed asks for. */
+  private get pacedAt(): number {
+    return this.tps[this.room?.speed ?? 0]!;
   }
 
   private updateWaiting(now: number): void {
     const speed = this.room?.speed ?? 0;
     let who: string | null = null;
     if (speed > 0 && this.state === 'playing' && now - this.lastAllowAt > 1500) {
+      // Only a player catching up is waited for (M49).
       let slow: PlayerInfo | null = null;
       for (const p of this.players)
-        if (waitedFor(p) && p.id !== this.you && (!slow || p.tick < slow.tick)) slow = p;
-      const lead = leadTicks(speed, this.tps);
-      // A player catching up is waited for closer (M49).
-      const reach = slow?.joining ? Math.min(lead, CATCH_UP_LEAD) : lead;
+        if (waitedFor(p) && p.joining && p.id !== this.you && (!slow || p.tick < slow.tick)) slow = p;
+      const reach = Math.min(leadTicks(speed, this.tps), CATCH_UP_LEAD);
       if (slow && slow.tick < this.allowed - reach / 2) who = slow.name;
+      // Or the word of whoever keeps the time.
+      const keeper = this.players.find((p) => p.id === this.room!.pacer);
+      if (!who && keeper && keeper.id !== this.you && now - this.lastAllowAt > 4000) who = keeper.name;
     }
     if (who !== this.waitingFor) {
       this.waitingFor = who;
@@ -670,16 +795,25 @@ export class RoomSession {
 
   /** Send a command for the room to order; resolves with the sim's result once applied here. */
   command(cmd: Command): Promise<CommandResult> {
+    return this.order(cmd).answer;
+  }
+
+  /** The same, with the number it goes under (`Stamped.ev.ref`; 0: there was no line to send it on). */
+  order(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
     if (!this.link || this.state === 'closed')
-      return Promise.resolve({
-        ok: false,
-        reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
-      });
+      return {
+        ref: 0,
+        answer: Promise.resolve({
+          ok: false,
+          reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
+        }),
+      };
     const ref = this.nextRef++;
-    return new Promise((resolve) => {
+    const answer = new Promise<CommandResult>((resolve) => {
       this.pending.set(ref, { resolve, ordered: false });
       this.send({ t: 'cmd', ref, cmd: cmd as unknown as { type: string } });
     });
+    return { ref, answer };
   }
 
   /** Tell the others where this player is and what they're doing (the caller keeps it sparing). */
@@ -689,6 +823,11 @@ export class RoomSession {
 
   ping(at: [number, number]): void {
     this.send({ t: 'ping', at });
+  }
+
+  /** Down in the street: where this player is, and the games there (`src/street/mates` keeps it sparing). */
+  sendStreet(m: StreetMsg): void {
+    if (this.state === 'playing') this.send(m);
   }
 
   setSpeed(speed: Speed): void {

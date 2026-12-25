@@ -6,17 +6,10 @@ export type RngState = [number, number, number, number];
 
 /** Hash a string into four 32-bit seeds (cyrb128). */
 export function seedFromString(str: string): RngState {
-  let h1 = 1779033703,
-    h2 = 3144134277,
-    h3 = 1013904242,
-    h4 = 2773480762;
-  for (let i = 0; i < str.length; i++) {
-    const k = str.charCodeAt(i);
-    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
-    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
-    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
-    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
-  }
+  const sealed = str.charCodeAt(6) === 61 || str.charCodeAt(8) === 61 ? SEALED.exec(str) : null;
+  let [h1, h2, h3, h4] = sealed
+    ? absorb(unhex(sealed[sealed[1] === 'terrain' ? 2 : 3]!), str, sealed[0].length)
+    : absorb(START, str, 0);
   h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
   h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
   h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
@@ -27,6 +20,36 @@ export function seedFromString(str: string): RngState {
   h4 ^= h1;
   return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
 }
+
+const START: RngState = [1779033703, 3144134277, 1013904242, 2773480762];
+
+/** The hash's first half: a string's characters from `from` on, taken in one at a time. */
+function absorb([h1, h2, h3, h4]: RngState, str: string, from: number): RngState {
+  for (let i = from; i < str.length; i++) {
+    const k = str.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
+}
+
+/**
+ * A map's seed with its words taken out (maps shared with a code, docs/plans/map-codes.md). The land
+ * generator only ever hashes a seed, always after `terrain:` or `noise:` and mostly before more text, so
+ * what the hash has come to after those two gives the same land to the bit and doesn't say what was typed.
+ * `=` and 64 hex digits; the map editor's own field takes 24 characters, so nobody types one by chance.
+ */
+export function sealSeed(seed: string): string {
+  if (isSealed(seed)) return seed;
+  return `=${hex(absorb(START, `terrain:${seed}`, 0))}${hex(absorb(START, `noise:${seed}`, 0))}`;
+}
+export const isSealed = (seed: string): boolean => /^=[0-9a-f]{64}$/.test(seed);
+
+const SEALED = /^(terrain|noise):=([0-9a-f]{32})([0-9a-f]{32})/;
+const hex = (s: RngState): string => s.map((v) => v.toString(16).padStart(8, '0')).join('');
+const unhex = (s: string): RngState => [0, 8, 16, 24].map((i) => parseInt(s.slice(i, i + 8), 16)) as RngState;
 
 export class Rng {
   private a: number;

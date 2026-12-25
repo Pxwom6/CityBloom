@@ -2,17 +2,17 @@ import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Screen } from '../game';
 import { useGame, useGameUpdates } from './hooks';
-import { IconBook, IconBuild, IconChat, IconTerrain, IconTrophy } from './icons';
+import { IconBook, IconBuild, IconChat, IconHouse, IconTerrain, IconTrophy } from './icons';
 import { OnItsWay, useLater } from './Later';
 import { BigCityCard, useSlots } from './menus/common';
 import { LoadScreen, SaveScreen } from './menus/Saves';
 import { MainMenu, onMenuPop } from './menus/MainMenu';
 import { NewGame } from './menus/NewCity';
 import { MenuScreen, type Tint } from './menus/kit';
-import { IconFriends, IconStopwatch } from './menus/playIcons';
+import { IconFriends, IconStopwatch, IconTicket } from './menus/playIcons';
 import { SettingsScreen } from './menus/Settings';
 import { IconBug } from './menus/SettingsIcons';
-import { BUILDER, SCREENS } from './parts';
+import { BUILDER, INSIDE, SCREENS } from './parts';
 
 export { Segmented, Check } from './menus/common';
 export { menuSubFromHistory } from './menus/MainMenu';
@@ -28,6 +28,20 @@ const LATER_SCREENS: Partial<
 > = {
   scenarios: { title: 'Scenarios', tint: 'blue', size: 'l', icon: IconTrophy, of: (s) => s.ScenarioScreen },
   maps: { title: 'Map editor', tint: 'orange', size: 'l', icon: IconTerrain, of: (s) => s.MapsScreen },
+  shareMap: {
+    title: 'Share this map',
+    tint: 'orange',
+    size: 'l',
+    icon: IconTicket,
+    of: (s) => s.ShareMapScreen,
+  },
+  friendMap: {
+    title: 'Play a friend’s map',
+    tint: 'orange',
+    size: 'l',
+    icon: IconTicket,
+    of: (s) => s.FriendMapScreen,
+  },
   friends: { title: 'Play with friends', tint: 'violet', icon: IconFriends, of: friendsWithLatest },
   report: { title: 'Report a problem', tint: 'red', size: 's', icon: IconBug, of: (s) => s.ReportScreen },
   submit: { title: 'Send it in', tint: 'green', icon: IconChat, of: (s) => s.SubmitScreen },
@@ -99,6 +113,24 @@ function BuilderHere() {
   );
 }
 
+/** Inside a building: the room fills the screen. */
+function InsideHere() {
+  const game = useGame();
+  const here = useLater(INSIDE);
+  if (here) return <here.RoomScreen />;
+  return (
+    <MenuScreen
+      icon={IconHouse}
+      tint="orange"
+      title="Knock, knock…"
+      testid="inside-waiting"
+      back={() => game.closeScreen()}
+    >
+      <OnItsWay part={INSIDE} />
+    </MenuScreen>
+  );
+}
+
 /** Main menu, new-game screen, pause menu (a city's: `Pause`), save/load screens and settings. */
 export function Shell({ Pause }: { Pause?: ComponentType }) {
   const game = useGameUpdates(100);
@@ -129,6 +161,7 @@ export function Shell({ Pause }: { Pause?: ComponentType }) {
       {screen === 'settings' && <SettingsScreen />}
       {LATER_SCREENS[screen] && <LaterScreen key={screen} screen={screen} />}
       {screen === 'builder' && <BuilderHere />}
+      {screen === 'inside' && <InsideHere />}
       <BigCityCard />
     </div>
   );

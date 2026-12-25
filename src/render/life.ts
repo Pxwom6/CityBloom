@@ -13,6 +13,7 @@ import type { LodMaterials, LodRange } from './lodChunks';
 import { ParkShow } from './parkShow';
 import { WATER_QUALITY, WaterLifeRenderer } from './waterLife';
 import type { WeatherLook, WeatherUniforms } from './weather';
+import { ZooShow } from './zooShow';
 
 /** What a frame is drawn with. */
 export interface LifeFrame {
@@ -38,6 +39,7 @@ export class LifeRenderer {
   readonly water: WaterLifeRenderer;
   /** The theme park. */
   readonly park: ParkShow;
+  readonly zoo: ZooShow;
 
   constructor(
     world: ClientWorld,
@@ -49,18 +51,21 @@ export class LifeRenderer {
     this.festivals = new FestivalShow(world, calm);
     this.water = new WaterLifeRenderer(world, weather);
     this.park = new ParkShow(world, buildings.materials, buildings.range, weather);
-    this.group.add(this.festivals.group, this.water.group, this.park.group);
+    this.zoo = new ZooShow(world, calm);
+    this.group.add(this.festivals.group, this.water.group, this.zoo.group, this.park.group);
   }
 
   setQuality(q: Quality): void {
     this.festivals.setQuality(q);
     this.water.quality = WATER_QUALITY[q];
     this.park.setQuality(q);
+    this.zoo.setQuality(q);
   }
 
   update(f: LifeFrame): void {
     if (lifeReady('festivals')) this.festivals.update(f);
     if (lifeReady('water')) this.water.update(f);
     this.park.update(f);
+    this.zoo.update(f);
   }
 }

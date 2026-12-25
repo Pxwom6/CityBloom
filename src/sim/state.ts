@@ -20,6 +20,7 @@ import type { Crater, Disaster } from './systems/disasters';
 import type { TourismState } from './systems/specialisations';
 import { TERRAIN_VERSION } from './terrain/generate';
 import type { District } from './systems/districts';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import type { WeatherState } from './systems/weather';
 import type { Fallout } from './systems/fallout';
@@ -27,6 +28,7 @@ import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
+import type { ZooState } from './systems/zoo';
 import type { ShoreState } from './systems/waterLeisure';
 import type { Silly } from './systems/silly';
 import type { ParkState } from './systems/themePark';
@@ -207,6 +209,8 @@ export interface SimState {
   beach?: Uint8Array;
   /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
   shore?: ShoreState;
+  /** The zoo as it was at the last hour (`systems/zoo.ts`); a city without a zoo gate has no such key. */
+  zoo?: ZooState;
   /**
    * The flying saucer and the giant duck (docs/plans/silly-disasters.md): one on its way, and what they left.
    * Made when the first is seen; any other city has no such key.
@@ -219,4 +223,6 @@ export interface SimState {
   park?: ParkState;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
+  /** What the whole city is dressed up with (`setDress`, src/data/dress.ts); no key: nothing. */
+  dress?: DressChoice;
 }

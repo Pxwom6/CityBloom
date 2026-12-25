@@ -1,9 +1,17 @@
+import type { DressChoice, DressId } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS } from './tutorial';
 import type { PeopleReport } from './people';
 import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
-import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
+import {
+  festivalsView,
+  waterView,
+  zooView,
+  type FestivalsView,
+  type WaterView,
+  type ZooView,
+} from './lifeView';
 import { sillyView, type SillyView } from './sillyView';
 import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
@@ -42,8 +50,11 @@ import {
 } from 'three';
 import { CIVIC, type CivicDef } from '../data/civic';
 import { roadsidePose } from '../sim/world/civic';
+import { keyBlock, keyIdx } from '../sim/world/network';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { BuilderState, Game } from '../game';
+import type { RoomState } from '../ui/inside/stage';
+import type { When } from '../inside/sky';
 import type { Recipe } from '../models/kit/recipe';
 import { BUILDER } from '../ui/parts';
 import type { ClientWorld } from './world';
@@ -63,7 +74,7 @@ import type { SavesKept } from './keepSaves';
 import type { Chronicle } from '../sim/systems/chronicle';
 import type { SupplyBalance } from '../sim/systems/utilities';
 import type { PhotoState } from '../game';
-import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
 import type { Turn } from '../models/baked';
 import { probeTurns } from './turnProbe';
@@ -74,6 +85,7 @@ import type { AmbientMix } from '../audio/mix';
 import type { Stamped } from '../sim/lockstep';
 import { listSlots, readSlot, type SlotInfo } from './saves';
 import type { DesignsState } from './designs';
+import { streetTests } from '../street/testStreet';
 import { designs, loadWarModels, warModelsAsked } from './models';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
@@ -220,6 +232,15 @@ export interface TestApi {
   drawRecipes(recipes: Recipe[], width: number, height: number): Promise<string[]>;
   /** The builder's building, the piece in hand and where each is on the screen (null: it isn't open on one). */
   getBuilder(): BuilderState | null;
+  /** Go into a building, by a door (`{building}`, `{civic}`), or into a design's room with made-up people. */
+  goInside(
+    on: { building: number } | { civic: number } | { design: string; seed?: number; when?: Partial<When> },
+    n?: number,
+  ): void;
+  /** Out of it. */
+  comeOut(): void;
+  /** The room the player is in (null: they are outside). */
+  getInside(): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -393,6 +414,7 @@ export interface TestApi {
   getPark(): Promise<ParkView>;
   /** Where a spot of the park (its own metres) is on the screen. */
   parkToScreen(u: number, v: number): { x: number; y: number } | null;
+  getZoo(): ZooView;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
   /**
@@ -597,8 +619,25 @@ export interface TestApi {
   };
   /** Try a paint on this page, as its card does (null: as built; nothing: stop trying). */
   tryPaint(paint?: PaintId | null, district?: number): void;
+  /** The same for what the city is dressed up with (src/data/dress.ts), and the set of the season now. */
+  getDress(): {
+    city: DressChoice | null;
+    trial: { dress: DressChoice | null; district?: number } | null;
+    season: DressId;
+    busy: boolean;
+    worn: Record<string, number>;
+  };
+  tryDress(dress?: DressChoice | null, district?: number): void;
   getDistricts(): {
-    list: { id: number; name: string; color: number; policies: string[]; paint?: string; cells: number }[];
+    list: {
+      id: number;
+      name: string;
+      color: number;
+      policies: string[];
+      paint?: string;
+      dress?: string;
+      cells: number;
+    }[];
     selected: number;
   };
   /** Trams and trains as last drawn (M20): the front of each. */
@@ -637,6 +676,7 @@ export interface TestApi {
   /** Render-side building list (id, position, state). */
   getBuildings(): {
     id: number;
+    def: string;
     x: number;
     z: number;
     state: number;
@@ -665,6 +705,8 @@ export interface TestApi {
   setCamera(preset: CameraPresetName | Partial<CameraPose>): void;
   getCamera(): CameraPose;
   hash(): Promise<string>;
+  /** The land this page has (maps shared with a code): its ground, woods, ore, oil and water, and the scenery past its edges. */
+  landHash(): string;
   setSpeed(speed: 0 | 1 | 2 | 3): void;
   /** Every frame's interval (from one animation frame to the next) and work (the game's own frame), in ms, over `ms`. */
   recordFrames(ms: number): Promise<{ interval: number[]; work: number[] }>;
@@ -679,6 +721,8 @@ export interface TestApi {
   };
   /** Resolves after n rendered frames (lets screenshots settle). */
   waitFrames(n: number): Promise<void>;
+  /** Down in the street (Step Inside): its tours, its state and its tests' ways in. */
+  street: ReturnType<typeof streetTests>;
   /** The kit's buildings: how many are made, kept on the device, drawn with, and waited for. */
   getDesigns(): DesignsState;
   errors: string[];
@@ -839,6 +883,27 @@ export interface TestApi {
   getDisasters(): DisasterData;
   /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
   getSilly(): SillyView;
+  /**
+   * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road and its
+   * kind, a zone, a building, a stop, the trees and the lie of the land; the time on show; and where the mates'
+   * cursors are drawn.
+   */
+  onShow(
+    x: number,
+    z: number,
+  ): {
+    road: boolean;
+    kind: string;
+    zone: number;
+    building: boolean;
+    stop: boolean;
+    trees: number;
+    height: number;
+    speed: number;
+    time: number;
+    purse: number;
+    mates: number[];
+  };
   /** What a click at this screen position would select. */
   pickAt(x: number, y: number): { kind: string; id: number } | null;
   /** Change player settings (as the menu does); returns the tilt-shift frame count. */
@@ -1049,6 +1114,28 @@ declare global {
   }
 }
 
+/** `?room=<design>&hour=&season=&weather=&snow=&high=&roomSeed=`: a design's room, with made-up people in it. */
+export function roomFromAddress(game: Game, params: URLSearchParams): void {
+  const design = params.get('room');
+  if (!design) return;
+  const n = (key: string) => (params.has(key) ? Number(params.get(key)) : undefined);
+  const high = n('high');
+  game.goInside({
+    pretend: {
+      design,
+      seed: n('roomSeed'),
+      high,
+      when: {
+        hour: n('hour') ?? 11,
+        season: (params.get('season') ?? 'summer') as When['season'],
+        weather: (params.get('weather') ?? 'clear') as When['weather'],
+        snow: n('snow'),
+        high,
+      },
+    },
+  });
+}
+
 export function installTestApi(game: Game): TestApi {
   /** Where a dev-gallery building sits: on the highest ground under its footprint, as the sim seats lots. */
   const seat = (x: number, z: number, W: number, D: number): number => {
@@ -1104,6 +1191,7 @@ export function installTestApi(game: Game): TestApi {
   const shared = { checksums: [] as [number, string][], applied: 0, late: 0, listening: false };
   const api: TestApi = {
     ready: true,
+    street: streetTests(game),
     getNet: () => {
       const mp = game.net;
       if (!mp) return null;
@@ -1167,6 +1255,14 @@ export function installTestApi(game: Game): TestApi {
       return out;
     },
     getBuilder: () => game.builderProbe?.() ?? null,
+    goInside: (on, n) =>
+      game.goInside(
+        'design' in on
+          ? { pretend: { ...on, when: { hour: 11, season: 'summer', weather: 'clear', ...on.when } } }
+          : { door: on, n },
+      ),
+    comeOut: () => game.comeOut(),
+    getInside: () => game.insideProbe?.() ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -1443,6 +1539,7 @@ export function installTestApi(game: Game): TestApi {
     getWaterLife: () => waterView(game),
     getPark: () => parkView(game),
     parkToScreen: (u, v) => parkOnScreen(game, u, v),
+    getZoo: () => zooView(game),
     getAtom: () => {
       const st = game.world.stats;
       const a = st.war?.atom ?? null;
@@ -1850,6 +1947,21 @@ export function installTestApi(game: Game): TestApi {
       }
       return { city: w.paint, trial: work.trial, busy: work.busy, worn };
     },
+    getDress: () => {
+      const w = game.world;
+      const work = game.renderer.buildings.paintwork;
+      const worn: Record<string, number> = {};
+      for (const b of w.buildings.values()) {
+        const k = work.dressOf(b) ?? 'none';
+        worn[k] = (worn[k] ?? 0) + 1;
+      }
+      return { city: w.dress, trial: work.dressTrial, season: work.season, busy: work.busy, worn };
+    },
+    tryDress: (dress, district) => {
+      const work = game.renderer.buildings.paintwork;
+      work.dressTrial =
+        dress === undefined ? null : { dress, ...(district === undefined ? {} : { district }) };
+    },
     tryPaint: (paint, district) => {
       const work = game.renderer.buildings.paintwork;
       work.trial = paint === undefined ? null : { paint, ...(district === undefined ? {} : { district }) };
@@ -1868,6 +1980,43 @@ export function installTestApi(game: Game): TestApi {
       };
     },
     findCivic: (def) => [...game.world.civics.values()].find((c) => c.def === def)?.id ?? null,
+    onShow: (x, z) => {
+      const w = game.world;
+      const ahead = game.renderer.aheadRoads?.group.children ?? [];
+      const road =
+        !!w.net.nearestSegment({ x, z }, 2) ||
+        ahead.some((m) => {
+          const g = (m as Mesh).geometry;
+          g.computeBoundingBox();
+          const b = g.boundingBox!;
+          return x >= b.min.x - 1 && x <= b.max.x + 1 && z >= b.min.z - 1 && z <= b.max.z + 1;
+        });
+      let zone = -1;
+      let near = 36;
+      for (const key of w.net.cellsNearPath([{ x, z }], 6)) {
+        const b = w.netState.blocks.get(keyBlock(key));
+        const c = w.net.cellCenter(keyBlock(key), keyIdx(key));
+        const d = (c.x - x) ** 2 + (c.z - z) ** 2;
+        if (b && d < near) [zone, near] = [b.zone[keyIdx(key)]!, d];
+      }
+      const seg = w.net.nearestSegment({ x, z }, 2);
+      const of = seg ? w.net.segment(seg.seg) : null;
+      return {
+        road,
+        kind: of ? `${of.type}${of.oneway ? ' one way' : ''}` : '',
+        zone,
+        stop: [...w.stops.values()].some((st) => Math.hypot(st.x - x, st.z - z) < 8),
+        trees: w.trees[Math.floor(z / GRID_CELL) * GRID_RES + Math.floor(x / GRID_CELL)] ?? 0,
+        height: w.heightAt(x, z),
+        building: [...w.civics.values()].some((c) => Math.hypot(c.x - x, c.z - z) < 3),
+        speed: game.speed,
+        time: w.displayTick,
+        purse: w.stats.treasury - (game.ahead?.spent ?? 0),
+        mates: game.renderer.presence.group.children
+          .filter((m) => m.visible && (m as Mesh).isMesh)
+          .flatMap((m) => [m.position.x, m.position.z]),
+      };
+    },
     getCivics: () =>
       [...game.world.civics.values()].map((c) => ({
         id: c.id,
@@ -1901,6 +2050,7 @@ export function installTestApi(game: Game): TestApi {
     getBuildings: () =>
       [...game.world.buildings.values()].map((b) => ({
         id: b.id,
+        def: b.def,
         x: b.x,
         z: b.z,
         state: b.state,
@@ -1922,6 +2072,15 @@ export function installTestApi(game: Game): TestApi {
       return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
     },
     hash: () => game.client.query<string>({ type: 'hash' }),
+    landHash: () => {
+      const w = game.world;
+      const past = [-300, 700, 2400].flatMap((x) => [-200, 900, 2300].map((z) => w.gen.height(x, z)));
+      let h = 0x811c9dc5;
+      for (const a of [w.heights, w.trees, w.ore, w.oil, w.groundwater, Float32Array.from(past)])
+        for (const b of new Uint8Array(a.buffer, a.byteOffset, a.byteLength))
+          h = Math.imul(h ^ b, 0x01000193);
+      return (h >>> 0).toString(16).padStart(8, '0');
+    },
     setSpeed: (s) => game.setSpeed(s),
     getPerf: () => ({
       tickMsAvg: game.perf.tickMsAvg,
@@ -1988,10 +2147,14 @@ export function installTestApi(game: Game): TestApi {
           geometries++;
           const arrays = [...Object.values(g.attributes), ...(g.index ? [g.index] : [])];
           for (const a of arrays) {
-            const arr = (a as { array?: { byteLength?: number } }).array;
-            const n = arr?.byteLength ?? 0;
-            cpu += n;
-            gpu += n;
+            // (What is interleaved is one buffer. And a block's arrays are let go once they are on the graphics
+            // chip (`releaseAfterUpload`): what is there is reckoned from how many there were.)
+            const { data } = a as { data?: { array: Float32Array; count: number; stride: number } };
+            if (data && seen.has(data)) continue;
+            if (data) seen.add(data);
+            const { array, count } = data ?? (a as BufferAttribute);
+            cpu += array.byteLength;
+            gpu += count * (data?.stride ?? (a as BufferAttribute).itemSize) * array.BYTES_PER_ELEMENT;
           }
           const im = mesh.instanceMatrix?.array;
           if (im && !seen.has(im)) {
@@ -2035,7 +2198,8 @@ export function installTestApi(game: Game): TestApi {
     },
     groupShown: (name) => game.renderer.scene.children.find((c) => c.name === name)?.visible ?? null,
     showGroup: (name, visible) => {
-      const o = game.renderer.scene.children.find((c) => c.name === name);
+      const { scene } = game.renderer;
+      const o = scene.children.find((c) => c.name === name) ?? scene.getObjectByName(name);
       if (o) o.visible = visible;
     },
     setTone: (mapping, exposure) => {
@@ -2659,7 +2823,7 @@ export function installTestApi(game: Game): TestApi {
     },
     getAudio: () => ({
       running: game.audio?.running ?? false,
-      played: { ...game.audio?.played },
+      played: { ...game.audio?.played } as Record<string, number>,
       ambient: game.audio?.ambient ?? null,
     }),
   };

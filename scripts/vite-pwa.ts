@@ -7,7 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import type { HtmlTagDescriptor, Plugin, ResolvedConfig } from 'vite';
 import { homeScreenHead, LAUNCH_SCREENS, launchFile, launchPicture } from './homeScreen';
@@ -43,13 +43,51 @@ export const EXTRAS = [
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
   // The theme park and the worker that makes its models: a city without one never needs them.
   /^assets\/(late-park|park|parkWorker)-[\w-]+\.(js|css)$/,
+  // Down in the street, on foot and at the wheel, its sounds and the friends there: the same.
+  /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
+  // The rooms inside the buildings, and the furniture: from the first door somebody opens.
+  /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
+  // What buildings are dressed up with: only a town that is, or somebody choosing.
+  /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];
 
-/** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */
-export function firstDownload(out: string, files: string[]): number {
-  let total = 0;
+/** One of the bundle's files, and those it needs or may ask for. */
+export interface BuiltFile {
+  fileName: string;
+  isEntry: boolean;
+  imports: readonly string[];
+  dynamicImports: readonly string[];
+}
+
+/**
+ * The bundle's files that belong to the extras: those of that name, and whatever only they need. (What two of them
+ * share, the street and the rooms behind its doors say, the bundler puts in a file of its own and names as it likes.)
+ */
+export function extrasOf(files: readonly BuiltFile[]): Set<string> {
+  const extra = new Set(files.map((f) => f.fileName).filter((f) => EXTRAS.some((re) => re.test(f))));
+  const by = new Map<string, string[]>();
   for (const f of files)
-    if (!EXTRAS.some((re) => re.test(f))) total += gzipSync(readFileSync(join(out, f)), { level: 9 }).length;
+    for (const to of [...f.imports, ...f.dynamicImports]) by.set(to, [...(by.get(to) ?? []), f.fileName]);
+  for (let more = true; more;) {
+    more = false;
+    for (const f of files) {
+      const users = by.get(f.fileName);
+      if (f.isEntry || !users || extra.has(f.fileName) || !users.every((u) => extra.has(u))) continue;
+      extra.add(f.fileName);
+      more = true;
+    }
+  }
+  return extra;
+}
+
+/** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */
+export function firstDownload(
+  out: string,
+  files: string[],
+  extra = (f: string) => EXTRAS.some((re) => re.test(f)),
+): number {
+  let total = 0;
+  for (const f of files) if (!extra(f)) total += gzipSync(readFileSync(join(out, f)), { level: 9 }).length;
   return total;
 }
 
@@ -72,6 +110,7 @@ export interface PwaOptions {
 
 export function pwa(opts: PwaOptions = {}): Plugin {
   let config: ResolvedConfig;
+  let shared = new Set<string>();
   return {
     name: 'citybloom-pwa',
     apply: 'build',
@@ -93,8 +132,14 @@ export function pwa(opts: PwaOptions = {}): Plugin {
       ];
       return { html, tags };
     },
+    generateBundle(_, bundle) {
+      shared = extrasOf(Object.values(bundle).filter((c) => c.type === 'chunk'));
+    },
     closeBundle() {
       const out = resolve(config.root, config.build.outDir);
+      // (The build failed: its own reason is the one to read, not that there are no files.)
+      if (!existsSync(join(out, 'index.html'))) return;
+      const extra = (f: string) => shared.has(f) || EXTRAS.some((re) => re.test(f));
       mkdirSync(join(out, 'icons'), { recursive: true });
       for (const [w, h, ratio] of LAUNCH_SCREENS)
         writeFileSync(join(out, launchFile(w, h, ratio)), launchPicture(w * ratio, h * ratio));
@@ -102,7 +147,7 @@ export function pwa(opts: PwaOptions = {}): Plugin {
         .filter((f) => !SKIP.some((re) => re.test(f)))
         .sort();
       // The boot screen says what the first visit costs (M49), before the version is hashed.
-      const bytes = firstDownload(out, files);
+      const bytes = firstDownload(out, files, extra);
       const index = join(out, 'index.html');
       writeFileSync(index, readFileSync(index, 'utf8').replaceAll('__FIRST_DOWNLOAD__', sizeText(bytes)));
       const hash = createHash('sha256');
@@ -110,8 +155,8 @@ export function pwa(opts: PwaOptions = {}): Plugin {
       const version = hash.digest('hex').slice(0, 12);
       const sw = readFileSync(resolve(config.root, 'src/pwa/sw.js'), 'utf8')
         .replace("'__VERSION__'", JSON.stringify(version))
-        .replace('__FILES__', JSON.stringify(files.filter((f) => !EXTRAS.some((re) => re.test(f)))))
-        .replace('__EXTRAS__', JSON.stringify(files.filter((f) => EXTRAS.some((re) => re.test(f)))));
+        .replace('__FILES__', JSON.stringify(files.filter((f) => !extra(f))))
+        .replace('__EXTRAS__', JSON.stringify(files.filter(extra)));
       writeFileSync(join(out, 'sw.js'), sw);
       config.logger.info(
         `sw.js: version ${version}, ${files.length} files kept for offline play (a first visit ${sizeText(bytes)})`,

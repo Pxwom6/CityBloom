@@ -305,8 +305,10 @@ export class VehicleRenderer {
       const m = s.m;
       const i = this.counts.get(s.kind) ?? 0;
       if (m.gone || i >= MAX) continue;
-      this.meshes.get(s.kind)!.setMatrixAt(i, pose(this.m, m, 0.25));
-      this.counts.set(s.kind, i + 1);
+      if (!this.flow.near?.(m, s.kind)) {
+        this.meshes.get(s.kind)!.setMatrixAt(i, pose(this.m, m, 0.25));
+        this.counts.set(s.kind, i + 1);
+      }
       this.lights.add(m, m.half, m.half, 0.75, s.kind === 'police' ? 0.9 : 1.05);
       if (!s.seen) continue;
       const at = s.at;

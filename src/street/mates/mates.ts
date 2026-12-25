@@ -1,0 +1,774 @@
+import { Group } from 'three';
+import type { GameKind, StreetGame } from '../../../relay/streetGame';
+import { GAME, looks, player } from '../../../relay/streetGame';
+import type { StreetLook, StreetMsg } from '../../../relay/street';
+import { PLAYER_COLORS } from '../../../relay/protocol';
+import { MATCH } from '../../data/match';
+import { isRail, ROAD_TYPES } from '../../data/roads';
+import type { Game } from '../../game';
+import { isPlain, listOf } from '../../look/look';
+import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
+import { Blobs } from '../blobs';
+import { Around, slide, type Moved } from '../body';
+import { OwnCar } from '../cars';
+import { landing, streetAt } from '../landing';
+import type { Street } from '../street';
+import { course, Field, grid, type Facing, type Roads } from './course';
+import { GameMarks } from './finish';
+import { makeRoom, type Shape } from './apart';
+import { Balloon, Friend } from './friend';
+import { Tags, type TagWants } from './tags';
+import { Teller, type Watcher } from './teller';
+
+/** A race's two lengths (m by road). */
+export const RACES = { short: 450, long: 1100 } as const;
+/** Home: this near the line (m). */
+const HOME = 9;
+/** Whoever joins from further off than this is brought beside whoever asked (m). */
+const BESIDE = 30;
+
+/** How it stands with me in a game, for the few words over the street. */
+export interface Standing {
+  /** Metres still to go (a race). */
+  left: number;
+  /** Hide and seek: how near the nearest one hiding is, for whoever looks, near the end. */
+  warm: 'cold' | 'warm' | 'hot' | null;
+  /** Too far off to be playing, and for how much longer (ms). */
+  astray: number | null;
+}
+
+/** As far as the street's own floors are sure to be gathered round the player (m). */
+const NEAR_FLOOR = 24;
+/** A road lies this much over its line (m): `roadStyle.ts`. */
+const ASPHALT = 0.2;
+
+const NOWHERE: Standing = { left: 0, warm: null, astray: null };
+
+/**
+ * Friends down in the street of the city that is open, as this page shows them, and what it tells them of this player.
+ * It is there while there is a line to them and somebody is down; it draws from above and from below, and plays this
+ * player's part in the games. Nothing here is a command: the city never hears of it.
+ */
+export class Mates {
+  readonly friends = new Map<number, Friend>();
+  readonly teller = new Teller();
+  /** The game there is, as the room last told it. */
+  game: StreetGame | null = null;
+  standing: Standing = NOWHERE;
+  /** The panel of friends is open (over the street). */
+  open = false;
+  private readonly group = new Group();
+  private readonly balloons = new Map<number, Balloon>();
+  private readonly tags: Tags;
+  private readonly marks = new GameMarks();
+  private blobs: Blobs | null = null;
+  /** The room's clock less this page's (ms). */
+  private clock = -Infinity;
+  private down = false;
+  private was: Street | null = null;
+  /** Where this player is held till the off. */
+  private held: Facing | null = null;
+  private field: { key: string; field: Field } | null = null;
+  private marked = '';
+  private wayAt = 0;
+  private wayBy = 0;
+  private asked = { due: 0, done: 0, off: 0 };
+  private others = new Set<number>();
+  private comings = 0;
+  private counted = -1;
+  private readonly lit = (l: Parameters<Friend['light']>[0]) => {
+    for (const f of this.friends.values()) f.light(l, this.g.renderer.calm.soft);
+  };
+
+  constructor(
+    readonly g: Game,
+    readonly line: StreetLine,
+  ) {
+    const r = g.renderer;
+    this.group.name = 'street-mates';
+    this.group.add(this.marks.group);
+    r.scene.add(this.group);
+    r.lampsToo.add(this.lit);
+    this.tags = new Tags(r.canvas);
+    line.box.listen((w, at) => this.hear(w, at));
+  }
+
+  // ------------------------------------------------------------------ who is there
+
+  /** Everybody else there, with what this page knows of each. */
+  people(): (StreetPerson & {
+    down: boolean;
+    hidden: boolean;
+    inside: boolean;
+    where: string | null;
+    away: number | null;
+  })[] {
+    const me = this.g.street?.self;
+    return this.line.others().map((p) => {
+      const f = this.friends.get(p.id);
+      const at = f?.at;
+      return {
+        ...{ id: p.id, name: p.name, color: p.color, ...(p.owner ? { owner: true as const } : {}) },
+        down: !!at,
+        hidden: this.hides(p.id),
+        inside: !!f?.inside && !this.hides(p.id),
+        where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
+        away: at && me && !this.hides(p.id) ? Math.hypot(at.x - me.x, at.z - me.z) : null,
+      };
+    });
+  }
+
+  name(id: number): string {
+    return id === this.line.you ? 'You' : (this.line.others().find((p) => p.id === id)?.name ?? 'Somebody');
+  }
+
+  colour(id: number): string {
+    const c = id === this.line.you ? this.line.color : this.line.others().find((p) => p.id === id)?.color;
+    return PLAYER_COLORS[c ?? 0] ?? '#2f7fd0';
+  }
+
+  /** Is this one hiding from me? Then nothing on the page gives them away. */
+  private hides(id: number): boolean {
+    const g = this.game;
+    if (g?.kind !== 'hide' || (g.phase !== 'go' && g.phase !== 'ready')) return false;
+    const me = player(g, this.line.you);
+    const it = player(g, id);
+    return !!me && looks(g, me) && it?.state === 'in' && id !== g.seeker;
+  }
+
+  /** Is anybody of them down in the street? */
+  get anyDown(): boolean {
+    return this.friends.size > 0;
+  }
+
+  private hear(w: StreetWord, at: number): void {
+    if (w.t === 'gone') {
+      for (const f of this.friends.values()) this.drop(f);
+      this.friends.clear();
+      this.game = null;
+      this.clock = -Infinity;
+      this.teller.fresh();
+      this.g.notify();
+      return;
+    }
+    if (w.t === 'cheer') return void this.cheered(w.from, w.e);
+    if (w.t === 'notice') return void this.g.street?.say(w.text);
+    if (w.t === 'sg') return this.told(w.game, w.now, at);
+    if ('slow' in w) return void (this.teller.slow = true);
+    if (w.from === this.line.you) return;
+    let f = this.friends.get(w.from);
+    if ('up' in w) {
+      if (!f) return;
+      this.friends.delete(w.from);
+      this.drop(f);
+      return this.g.drawNow();
+    }
+    if (!f) {
+      f = new Friend(w.from, this.colour(w.from));
+      this.friends.set(w.from, f);
+      this.group.add(f.group);
+      this.g.drawNow();
+    }
+    const did = f.hear(w, at);
+    if (did) this.sound(did, f);
+  }
+
+  private drop(f: Friend): void {
+    const { strangers } = this.g.renderer.traffic.flow;
+    const i = strangers.indexOf(f.stranger);
+    if (i >= 0) strangers.splice(i, 1);
+    f.dispose();
+  }
+
+  /** What a friend does is heard from where they are: nearer is louder. */
+  private sound(what: 'horn' | 'wave', f: Friend): void {
+    const { street } = this.g;
+    const p = f.track.last;
+    if (!street || !p) return;
+    const at = { x: p.x, z: p.z };
+    if (what === 'horn') street.sounds.horn(f.car?.model ?? 'hatch', at);
+    else street.sounds.play('wave', { at });
+  }
+
+  /** The bells of a game: a count, the off, somebody found. */
+  private ring(what: 'tick' | 'go' | 'found' | 'won'): void {
+    const sounds = this.g.street?.sounds;
+    if (!sounds) return;
+    if (what === 'tick') sounds.play('countTick');
+    else if (what === 'go') sounds.play('countGo');
+    else if (what === 'found') sounds.play('hail');
+    else sounds.play('wellDone');
+  }
+
+  /** One of the set reactions, from a friend or from this player: over whoever sent it. False: they aren't on show. */
+  cheered(id: number, e: number): boolean {
+    const what = MATCH.emotes[e];
+    if (!what) return false;
+    if (id === this.line.you) {
+      if (!this.g.street) return false;
+      this.g.street.say(what);
+      return true;
+    }
+    if (!this.friends.has(id) && !this.balloons.has(id)) return false;
+    return this.tags.emote(id, what, performance.now());
+  }
+
+  cheer(e: number): void {
+    if (this.line.cheer(e)) this.cheered(this.line.you, e);
+  }
+
+  // ------------------------------------------------------------------ a frame
+
+  /** After the player has moved and before the city is drawn; `dt` in seconds. */
+  frame(dt: number): void {
+    const { g, line } = this;
+    const now = performance.now();
+    const r = g.renderer;
+    const s = g.street;
+    if (s !== this.was) this.changeOver(s);
+    const others = line.others();
+    const ids = new Set(others.map((p) => p.id));
+    for (const id of ids) if (!this.others.has(id)) this.teller.fresh();
+    if (line.comings !== this.comings) this.teller.fresh();
+    this.comings = line.comings;
+    this.others = ids;
+    this.say(s, now);
+
+    const near = !!s && s.phase !== 'up';
+    const cam = r.camera.position;
+    const still = g.lessMotion;
+    if (this.blobs) {
+      // (A phone goes over to shadows of the sun's when it has the time for them: `Street.shift`.)
+      this.blobs.mesh.visible = !r.lighting.sun.castShadow;
+      this.blobs.begin();
+    }
+    const { strangers } = r.traffic.flow;
+    const tags: TagWants[] = [];
+    this.named = g.photo ? [] : tags;
+    for (const [id, f] of this.friends) {
+      const last = f.track.last;
+      const far =
+        near && s.phase === 'on' ? null : last && Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z);
+      f.show(now, dt, far, still, this.blobs);
+      const { at } = f;
+      if (!at) continue;
+      const there = strangers.indexOf(f.stranger);
+      if (f.inside && there >= 0) strangers.splice(there, 1);
+      else if (!f.inside && there < 0) strangers.push(f.stranger);
+      if (this.hides(id)) continue;
+      const off = near ? Math.hypot(at.x - s.self.x, at.z - s.self.z) : 0;
+      tags.push({
+        ...{ id, name: this.name(id), colour: this.colour(id), x: at.x, y: at.y + f.tall, z: at.z },
+        ...{ note: f.inside ? 'indoors' : near && off > 14 ? metres(off) : null },
+        ...{ edge: near, dim: off > 260, off },
+      });
+    }
+    this.blobs?.end();
+    if (s?.phase === 'on' && !s.indoors.busy && !this.held) this.room(s, dt);
+    if (near) this.above(others, tags, dt, still);
+    else this.clearBalloons();
+    this.play(s, now, dt);
+  }
+
+  /** Two friends in one place: this player makes room, as the other does on their own page, but never into a wall. */
+  private room(s: Street, dt: number): void {
+    const { car, walker } = s;
+    const me = car?.body ?? walker;
+    const size = car ? car.body.size : { half: 0.4, wide: 0.4 };
+    const there: Shape[] = [];
+    for (const [id, f] of this.friends)
+      if (f.at && !f.inside && Math.abs(f.at.y - me.y) < 2)
+        there.push({ ...f.stranger, id, drives: !!f.car });
+    const { x, z, heading } = me;
+    const go = makeRoom({ id: this.line.you, x, z, heading, ...size, drives: !!car }, there, dt);
+    if (!go) return;
+    this.around.gather(s.place, x, z, size.wide + 1, me.y + 0.5, me.y + 1.4);
+    slide(this.around, me, go.x, go.z, size.wide, this.moved);
+    me.x = this.moved.x;
+    me.z = this.moved.z;
+  }
+  private readonly around = new Around();
+  private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
+
+  private named: TagWants[] = [];
+  /** Once the camera stands where it will: the names over them. */
+  names(): void {
+    const { canvas, camera } = this.g.renderer;
+    const w = canvas.clientWidth || innerWidth;
+    const h = canvas.clientHeight || innerHeight;
+    this.tags.update(this.named, camera, w, h, performance.now());
+  }
+
+  /** Those who are up over the city, each a balloon where they look. */
+  private above(others: readonly StreetPerson[], tags: TagWants[], dt: number, still: boolean): void {
+    const seen = new Set<number>();
+    for (const p of others) {
+      if (this.friends.has(p.id)) continue;
+      const eye = this.line.eye(p.id);
+      let b = this.balloons.get(p.id);
+      if (!eye) continue;
+      if (!b) {
+        b = new Balloon(this.colour(p.id));
+        this.balloons.set(p.id, b);
+        this.group.add(b.group);
+      }
+      seen.add(p.id);
+      const ground = Math.max(0, this.g.world.ground.h(eye.x, eye.z));
+      b.show(eye.x, eye.z, ground, eye.far, dt, still);
+      const { x, z } = b.group.position;
+      tags.push({
+        ...{ id: p.id, name: p.name, colour: this.colour(p.id), x, y: b.name, z },
+        ...{ note: 'up above', edge: false, dim: true, off: Infinity },
+      });
+    }
+    for (const [id, b] of this.balloons)
+      if (!seen.has(id)) {
+        b.dispose();
+        this.balloons.delete(id);
+      }
+  }
+
+  private clearBalloons(): void {
+    for (const b of this.balloons.values()) b.dispose();
+    this.balloons.clear();
+  }
+
+  /** The player went down, or came back up. */
+  private changeOver(s: Street | null): void {
+    this.was = s;
+    this.open = false;
+    this.held = null;
+    if (this.blobs) {
+      this.blobs.mesh.removeFromParent();
+      this.blobs.dispose();
+      this.blobs = null;
+    }
+    if (!s) return;
+    this.teller.fresh();
+    if (!this.g.settings.shadows) {
+      this.blobs = new Blobs();
+      this.group.add(this.blobs.mesh);
+    }
+  }
+
+  /** Where this player is, when that is news to somebody. */
+  private say(s: Street | null, now: number): void {
+    const { line } = this;
+    const here = !!s && s.phase !== 'up' && !!line.you;
+    if (!here) {
+      if (this.down && line.you) line.send({ t: 'st', up: true });
+      this.down = false;
+      return;
+    }
+    const others = line.others();
+    const watching: Watcher[] = [];
+    for (const p of others) {
+      const f = this.friends.get(p.id);
+      if (f?.at) watching.push({ x: f.at.x, z: f.at.z, reach: 0 });
+      else {
+        const eye = line.eye(p.id);
+        if (eye) watching.push({ x: eye.x, z: eye.z, reach: eye.far * 0.6 });
+        // (A region says nothing of where its own player looks: as from a good way off.)
+        else if (line.kind !== 'room') watching.push({ x: s.self.x, z: s.self.z + 200, reach: 0 });
+      }
+    }
+    const { car, colours, look: on } = s.self;
+    const look: StreetLook = {
+      ...{ cap: colours.cap, car: car && [car.model, car.colour] },
+      ...(isPlain(on) ? {} : { l: listOf(on) }),
+    };
+    const m = this.teller.next(s.self, look, others.length ? watching : null, now);
+    if (!m) return;
+    this.down = true;
+    line.send(m);
+  }
+
+  /** The horn: with the next word. */
+  honk(): void {
+    this.teller.beep();
+  }
+
+  // ------------------------------------------------------------------ getting about
+
+  /** Down beside a friend, from above; or across town to them. */
+  async goTo(id: number): Promise<void> {
+    const p = this.friends.get(id)?.track.last;
+    if (!p || this.hides(id)) return;
+    this.open = false;
+    const { g } = this;
+    if (!g.street && !(await g.goDown({ x: p.x, z: p.z }))) return;
+    const s = g.street as Street | null;
+    const now = this.friends.get(id)?.track.last ?? p;
+    if (!s) return;
+    // On the pavement near them, looking their way; or right beside them where that is another floor (a bridge, a hill).
+    const l = landing(g.world, now.x, now.z, g.renderer.controller.goal.yaw);
+    const same = Math.hypot(l.x - now.x, l.z - now.z) < 25 && Math.abs(l.y - now.y) < 1.5;
+    const near = same ? l : { x: now.x - Math.cos(now.heading) * 2, z: now.z - Math.sin(now.heading) * 2 };
+    this.put(s, { ...near, heading: Math.atan2(now.z - near.z, now.x - near.x) }, now.y + 1.2);
+  }
+
+  /** "Over here!": the others' maps show where. */
+  call(): void {
+    const s = this.g.street;
+    if (!s || !this.g.net) return;
+    this.g.net.session.ping([Math.round(s.self.x), Math.round(s.self.z)]);
+    s.say('Over here!');
+    this.open = false;
+  }
+
+  /** Set the player down there, on foot or in what they drive: on the highest floor under `up` (m). */
+  put(s: Street, at: Facing, up: number): void {
+    s.place.look(at.x, at.z);
+    if (s.car) {
+      s.car.body.put(s.place, at.x, at.z, up, at.heading);
+      s.view.set({ ...s.car.body, speed: 0 }, true);
+    } else {
+      s.walker.put(s.place, at.x, at.z, up, at.heading);
+      s.view.set(s.walker, false);
+    }
+  }
+
+  // ------------------------------------------------------------------ the games
+
+  private get roads(): Roads {
+    return { net: this.g.world.net, state: this.g.world.netState };
+  }
+
+  /** The room's clock now (ms). */
+  now(): number {
+    return performance.now() + this.clock;
+  }
+
+  get me() {
+    return player(this.game, this.line.you);
+  }
+
+  /** Are they in a round of hide and seek? (Nobody goes indoors then: they would never be found.) */
+  get hiding(): boolean {
+    const { game: g } = this;
+    return g?.kind === 'hide' && g.phase !== 'over' && this.me?.state === 'in';
+  }
+
+  /** Ask the others for a game from here. Null, or why not. */
+  ask(kind: GameKind, long = false): string | null {
+    const s = this.g.street;
+    if (!s || !this.line.you) return 'You’re not connected just now.';
+    if (!this.line.others().length) return 'Nobody else is here yet.';
+    if (this.game && this.game.phase !== 'over') return 'There’s a game on already.';
+    const { self } = s;
+    const at: [number, number, number, number] = [self.x, self.y, self.z, self.heading];
+    this.tell(s);
+    if (kind === 'hide') this.line.send({ t: 'sg', a: 'make', kind, at });
+    else {
+      const c = course(this.roads, self, long ? RACES.long : RACES.short, Math.random());
+      if (!c) return 'A race needs a street here and somewhere to go.';
+      const y = Math.max(0, this.g.world.ground.h(c.from.x, c.from.z));
+      this.line.send({
+        ...{ t: 'sg', a: 'make', kind, at: [c.from.x, y, c.from.z, c.from.heading] },
+        ...{ to: [c.to.x, c.to.z], len: c.length },
+      });
+    }
+    this.open = false;
+    return null;
+  }
+
+  act(a: 'join' | 'leave' | 'start' | 'again'): void {
+    const { game: g } = this;
+    if (!g) return;
+    if (a === 'leave' && !this.me) return this.dismiss();
+    const s = this.g.street;
+    if (a === 'join' && !s) {
+      // Down beside whoever asked first; the room is told once they are there.
+      void this.g.goDown({ x: g.at[0], z: g.at[2] }).then((ok) => ok && (this.joining = g.id));
+      return;
+    }
+    if (s) this.tell(s);
+    this.line.send({ t: 'sg', a });
+    if (a === 'leave') this.held = null;
+  }
+  private joining = 0;
+
+  /** A result, or an invitation not wanted, is put away on this page. */
+  dismiss(): void {
+    this.waved = this.game?.id ?? 0;
+    this.g.drawNow();
+  }
+  private waved = 0;
+  get dismissed(): boolean {
+    return !!this.game && this.waved === this.game.id;
+  }
+
+  /** The room must know where this player is before it hears what they ask. */
+  private tell(s: Street): void {
+    this.teller.fresh();
+    this.say(s, performance.now());
+  }
+
+  private told(g: StreetGame | null, room: number, at: number): void {
+    // (The quickest word there has been is nearest the truth; a clock that jumped is a new room's.)
+    const off = room - at;
+    this.clock = Math.abs(off - this.clock) > 5000 ? off : Math.max(this.clock, off);
+    const was = this.game;
+    this.game = g;
+    const s = this.g.street;
+    const me = this.me;
+    if (g && me && s && s.phase !== 'up') {
+      if (g.id !== was?.id || !player(was, me.id)) this.asked.done = 0;
+      if (was?.id !== g.id || was.phase !== g.phase) this.phase(s, g);
+      if (was && was.id === g.id)
+        for (const p of g.players) {
+          const before = player(was, p.id);
+          if (before?.state === 'in' && p.state === 'found') {
+            this.ring('found');
+            s.say(this.foundWords(p.id, p.by ?? 0));
+          }
+        }
+    }
+    if (!g || g.phase !== 'ready') this.held = null;
+    this.g.notify();
+    this.g.drawNow();
+  }
+
+  private foundWords(id: number, by: number): string {
+    const you = this.line.you;
+    if (!by) return id === you ? 'Too far away: you’re found' : `${this.name(id)} went too far`;
+    if (id === you) return `${this.name(by)} found you! Help look`;
+    return by === you ? `You found ${this.name(id)}!` : `${this.name(by)} found ${this.name(id)}`;
+  }
+
+  /** The game goes from one thing to the next. */
+  private phase(s: Street, g: StreetGame): void {
+    const you = this.line.you;
+    this.counted = -1;
+    // (It begins in the street, for whoever is still indoors too.)
+    if (g.phase === 'ready') s.indoors.drop();
+    if (g.phase === 'ready' && g.kind === 'race') {
+      // On the grid, at the wheel: whoever is on foot is given a car in their colour, so that nobody runs for it.
+      const slot = grid(
+        this.roads,
+        face(g),
+        Math.max(
+          0,
+          g.players.findIndex((p) => p.id === you),
+        ),
+      );
+      if (!s.car) s.board(new OwnCar('hatch', this.colour(you)), false);
+      this.put(s, slot, this.land(slot) + 2);
+      this.held = slot;
+    } else if (g.phase === 'ready') {
+      const start = face(g);
+      const off = Math.hypot(s.self.x - start.x, s.self.z - start.z);
+      this.bring = you === g.seeker || off > BESIDE;
+      this.beside(s, g);
+    } else if (g.phase === 'go') {
+      this.ring('go');
+      s.say(
+        g.kind === 'race' ? 'Go!' : you === g.seeker ? 'Ready or not, here you come!' : 'They’re coming!',
+      );
+    } else if (g.phase === 'over') this.ring('won');
+  }
+
+  /** Hide and seek starts on foot, everybody beside whoever counts: first out of the car, and then over there. */
+  private beside(s: Street, g: StreetGame): void {
+    if (s.car) return s.controls.press('act');
+    if (!this.bring) return;
+    this.bring = false;
+    const seeks = this.line.you === g.seeker;
+    const a = this.line.you * 2.4;
+    const off = seeks ? 0 : 2.5;
+    const at = { x: g.at[0] + Math.cos(a) * off, z: g.at[2] + Math.sin(a) * off, heading: g.at[3] };
+    this.put(s, at, g.at[1] + 1.2);
+    const { x, z, heading } = s.walker;
+    if (seeks) this.held = { x, z, heading };
+  }
+  private bring = false;
+
+  /** This player's part in the game, and what it puts in the street. */
+  private play(s: Street | null, now: number, dt: number): void {
+    const { game: g, asked } = this;
+    this.standing = NOWHERE;
+    const down = s && s.phase !== 'up' ? s : null;
+    if (this.joining && down?.phase === 'on') {
+      if (g?.id === this.joining && g.phase === 'gather') this.act('join');
+      this.joining = 0;
+    }
+    this.mark(g, !!down);
+    this.marks.frame(dt, down?.self ?? this.g.renderer.camera.position, GAME.area);
+    if (!g) return;
+    const room = this.now();
+    // Nothing heard though it is time (a room without a timer, or one that slept): it is asked to look.
+    if (room > g.until + 1200 && now - asked.due > 2500) {
+      asked.due = now;
+      this.line.send({ t: 'sg', a: 'due' });
+    }
+    const me = this.me;
+    if (!down || !me) return;
+    if (g.phase === 'ready' || g.phase === 'go') {
+      const left = Math.ceil((g.until - room) / 1000);
+      if (left !== this.counted && left > 0 && left <= (g.phase === 'ready' ? 3 : 5)) this.ring('tick');
+      this.counted = left;
+    }
+    if (g.phase === 'ready') return this.hold(down, g);
+    if (g.phase !== 'go') return;
+    if (g.kind === 'race') this.race(down, g, room, now);
+    else this.seek(down, g, room);
+  }
+
+  /** Till the off they stand where they were put. */
+  private hold(s: Street, g: StreetGame): void {
+    if (g.kind === 'hide') this.beside(s, g);
+    const at = this.held;
+    if (!at) return;
+    s.controls.stick.x = s.controls.stick.y = 0;
+    if (s.car && g.kind === 'race') {
+      // (Put there anew each time: a car that is only held thinks it is stuck, and backs out of it at the off.)
+      const b = s.car.body;
+      b.put(s.place, at.x, at.z, b.y + 1, at.heading);
+    } else if (!s.car) Object.assign(s.walker, { x: at.x, z: at.z, vx: 0, vz: 0 });
+  }
+
+  private race(s: Street, g: StreetGame, room: number, now: number): void {
+    const to = { x: g.to![0], z: g.to![1] };
+    const f = this.fieldTo(to);
+    const crow = Math.hypot(s.self.x - to.x, s.self.z - to.z);
+    this.standing = { ...NOWHERE, left: Math.max(0, f.toGo(s.self) ?? crow) };
+    if (this.me?.state !== 'in') return this.marks.way([]);
+    if (crow < HOME) {
+      if (now - this.asked.done > 1500) {
+        const first = !this.asked.done;
+        if (first) this.asked.off = room - g.began;
+        this.asked.done = now;
+        this.tell(s);
+        this.line.send({ t: 'sg', a: 'done', ms: Math.max(0, Math.round(this.asked.off)) });
+        if (first) {
+          this.ring('won');
+          s.say('You’re home!');
+        }
+      }
+      return this.marks.way([]);
+    }
+    if (now - this.wayAt < 250) return;
+    this.wayAt = now;
+    // The arrows stay where they lie on the road as one drives over them: the first is at a whole step from the end.
+    const gap = 11;
+    const first = this.standing.left % gap;
+    const way = f.way(s.self, 95, gap, first < 5 ? first + gap : first);
+    this.marks.way(way.map((p) => ({ ...p, y: this.surface(p) })));
+    this.wayBy = way.length;
+  }
+
+  private seek(s: Street, g: StreetGame, room: number): void {
+    // On foot, all of them: a car is no place to hide and no way to look.
+    if (s.car) s.controls.press('act');
+    const me = this.me!;
+    let warm: Standing['warm'] = null;
+    if (looks(g, me) && g.until - room < 75_000) {
+      let near = Infinity;
+      for (const p of g.players) {
+        if (p.state !== 'in' || p.id === g.seeker) continue;
+        const at = this.friends.get(p.id)?.at;
+        if (at) near = Math.min(near, Math.hypot(at.x - s.self.x, at.z - s.self.z));
+      }
+      if (near < Infinity) warm = near < 14 ? 'hot' : near < 38 ? 'warm' : 'cold';
+    }
+    const astray = me.astray === undefined ? null : Math.max(0, me.astray + GAME.astray - room);
+    this.standing = { left: 0, warm, astray };
+  }
+
+  /** Tests and pictures: `m` metres short of the finish, by road, facing it. */
+  short(m: number): boolean {
+    const s = this.g.street;
+    const to = this.game?.to;
+    if (!s || !to) return false;
+    const way = this.fieldTo({ x: to[0], z: to[1] }).way(s.self, 1e5, 2);
+    const at = way[way.length - 1 - Math.round(m / 2)];
+    if (at) this.put(s, at, this.g.world.roadHeight(at.seg, at.s, at.x, at.z) + 1.2);
+    return !!at;
+  }
+
+  private land(p: { x: number; z: number }): number {
+    return Math.max(0, this.g.world.ground.h(p.x, p.z));
+  }
+
+  /** How high a road's own surface is drawn there. */
+  private surface(p: { x: number; z: number; seg: number; s: number }): number {
+    return this.g.world.roadHeight(p.seg, p.s, p.x, p.z) + ASPHALT;
+  }
+
+  private fieldTo(to: { x: number; z: number }): Field {
+    const key = `${to.x}/${to.z}/${this.g.world.roadsVersion}`;
+    if (this.field?.key !== key) this.field = { key, field: new Field(this.roads, to) };
+    return this.field.field;
+  }
+
+  /** The finish and the edge of the hiding place, while there is such a game and somebody down to see them. */
+  private mark(g: StreetGame | null, down: boolean): void {
+    const on = g && down && g.phase !== 'over' && (g.kind === 'race' || !!this.me);
+    const key = on ? `${g.id}/${g.kind}` : '';
+    if (key === this.marked) return;
+    this.marked = key;
+    if (!on) return this.marks.clear();
+    if (g.kind === 'hide') return this.marks.area(g.at[0], g.at[1], g.at[2], GAME.area);
+    const { world } = this.g;
+    const to = { x: g.to![0], z: g.to![1] };
+    const hit = world.net.nearestSegment(to, 20, (id) => !isRail(world.netState.segments.get(id)!.type));
+    if (!hit) return this.marks.finish({ ...to, y: Math.max(0, world.ground.h(to.x, to.z)), heading: 0 }, 9);
+    const t = world.net.curve(hit.seg).tangentAt(hit.s);
+    this.marks.finish(
+      {
+        ...{ x: hit.x, z: hit.z, y: this.surface(hit) },
+        heading: Math.atan2(t.z, t.x),
+      },
+      ROAD_TYPES[world.netState.segments.get(hit.seg)!.type].width,
+    );
+  }
+
+  /** For tests and tools. */
+  report() {
+    const g = this.game;
+    return {
+      ...{ kind: this.line.kind, you: this.line.you, sent: this.teller.count, open: this.open },
+      ...{ held: !!this.held, standing: this.standing, arrows: this.wayBy, tags: this.tags.shown() },
+      others: this.people(),
+      friends: [...this.friends].map(([id, f]) => ({
+        // The floor this page has under them (null: too far off to know), to hold their height against.
+        floor: f.at && this.floorUnder(f.at),
+        ...{ id, at: f.at && { ...f.at }, scale: f.scale, car: f.car?.model ?? null, heard: f.heard },
+        look: listOf(f.look),
+        last: f.track.last && { ...f.track.last },
+      })),
+      balloons: [...this.balloons.keys()],
+      game: g && { ...g, left: Math.round(g.until - this.now()) },
+    };
+  }
+
+  private floorUnder(p: { x: number; y: number; z: number }): number | null {
+    const s = this.g.street;
+    if (!s || Math.hypot(p.x - s.self.x, p.z - s.self.z) > NEAR_FLOOR) return null;
+    return s.place.floor(p.x, p.z, p.y + 0.7);
+  }
+
+  dispose(): void {
+    if (this.down && this.line.you) this.line.send({ t: 'st', up: true } satisfies StreetMsg);
+    this.line.box.listen(null);
+    for (const f of this.friends.values()) this.drop(f);
+    this.friends.clear();
+    this.clearBalloons();
+    if (this.blobs) {
+      this.blobs.mesh.removeFromParent();
+      this.blobs.dispose();
+    }
+    this.tags.dispose();
+    this.marks.dispose();
+    this.g.renderer.lampsToo.delete(this.lit);
+    this.group.removeFromParent();
+  }
+}
+
+const face = (g: StreetGame): Facing => ({ x: g.at[0], z: g.at[2], heading: g.at[3] });
+
+/** "120 m", "1.4 km". */
+export const metres = (m: number): string =>
+  m < 995
+    ? `${Math.max(1, Math.round(m / (m < 100 ? 1 : 10)) * (m < 100 ? 1 : 10))} m`
+    : `${(m / 1000).toFixed(1)} km`;

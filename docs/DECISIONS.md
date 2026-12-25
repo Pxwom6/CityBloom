@@ -3690,6 +3690,18 @@ All of it, with what each batch taught, is in `docs/plans/new-buildings.md`. The
   0.0002, 1,500 times a graphics chip's, and that is a centimetre at the end of a long sail. On a chip the limit is still 4 mm.
 - *And it holds the sun*: shadows creep between two pictures, further the slower the machine.
 
+## Dressing up (buildings for the seasons and festivals)
+
+All of it, with the reasons, is in `docs/plans/dress-up.md`. The ones that bind later work:
+
+- *Places to hang things are read off the made building*, not written into its recipe: nothing to download, and a new
+  design is dressed without anybody doing anything.
+- *Homes, shops, offices and works only*, as with paints, and never an empty, burning, burnt or unfinished one.
+- *The lights are steady*: no clock for each bulb, and nothing that flashes.
+- *What is up must show from 200 to 600 m by day and by night*, or a player presses a card and thinks nothing happened:
+  strings go along the ridges too, and from afar they are strips that never get thinner than a pixel or two
+  (`src/render/dress/afar.ts`), with a halo after dark and a ribbon of the set's colour by day.
+
 ## Paints (colours for a city or a district)
 
 All of it, with the reasons, is in `docs/plans/paints.md`. The ones that bind later work:
@@ -3745,3 +3757,30 @@ All of it, with the reasons, is in `docs/plans/silly-disasters.md`. The ones tha
 - *Where a visitor is at any tick is worked out, not kept*: the simulation and every page have it at the same spot.
 - *Bread is a few stalls the duck eats, not a building*: a plaza that stayed would be cheaper than a real one.
 - *Their two stickers aren't on the Silly page*, which is full at six, and count for none of the real disasters'.
+
+## Maps shared with a code
+- *A short code the relay keeps the map under, not the map as text*: a real map packs to 50 to 70 KB, far too long to paste.
+- *A map lives 60 days on the relay and the maker is told the date*; whoever keeps it has it for good. Looking at one doesn't
+  lengthen its life, which would cost a row written at every look.
+- *At most 100 new maps a day from everybody*, so the shelf can't fill the free plan however hard it is pushed.
+- *The maker's words never travel*: not the map's name, nor the seed they typed, which goes hashed part way (sealed), so that
+  the scenery past the edge stays the same. A program could still guess a short word from it; nobody reads one by looking.
+- *The same land always has the same code*: pressing Share twice, or passing a map on, costs nothing.
+- *Only a map that can be played can be shared*, so nobody is sent one they can't use.
+- *A map the owner takes down can't be shared again.*
+- *Play founds a city at once from a link or Create*; from the new-city screen it goes back there with the rest as it was.
+
+## A shared city that feels like one's own
+
+All of it, with the measurements, is in `docs/plans/net-smooth.md`. The ones that bind later work:
+
+- *What a player does in a shared city is on show at once, but only in the page's picture* (`src/client/ahead.ts`): the sim
+  hears of it when the room has ordered it, as ever. A new thing to build is shown by a case of its own there, or waits as before.
+- *No second sim runs ahead*: twice the memory on a phone, for growth nobody waits for.
+- *What a player changes, takes away, moves, digs or undoes shows at the press as well* (part two): tried on a piece of the city by the
+  game's own rules in the worker (`src/sim/foresee.ts`), never in the city.
+- *The city goes at the pace of the best machine in it* (part two; it was the slowest): one that can't keep up is late on its own, sees
+  what the others build at once all the same, and is sent the city afresh when it is a minute late and gaining nothing (`relay/late.ts`).
+- *A late machine doesn't keep the time*, host or not, while there is a level one in front.
+- *A game that fell behind runs quicker until it is level*, and goes straight to the tick of anything a player did.
+- *A page back from a pocket gives a dead line four seconds*, not twenty: its player is looking at it.

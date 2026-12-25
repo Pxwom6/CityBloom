@@ -1,6 +1,7 @@
-// Dev (paints): choosing a paint, as a player sees it: on a laptop, and on the owner's phone upright and sideways.
+// Dev (paints, dressing up): choosing a paint, or what to dress up in (`--dress winter`), as a player sees it: on a laptop, and on the owner's phone upright and sideways.
 // Usage: node scripts/dev/paintuishot.mjs <outDir> --save city.citybloom [--dist dist-test] [--port 4501]
-//          [--only laptop,side,up] [--paint seaside] [--district]
+//          [--url http://127.0.0.1:4230/] [--only laptop,side,up] [--paint seaside | --dress winter --hour 21.5]
+//          [--district]
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +16,9 @@ const flag = (name, d) => {
 const out = argv[0];
 const save = flag('save', 'Saves/Ashton.citybloom');
 const paint = flag('paint', 'seaside');
+const dress = flag('dress', '');
 const PORT = Number(flag('port', '4501'));
+const url = flag('url', `http://127.0.0.1:${PORT}/`);
 const only = flag('only', 'laptop,side,up').split(',');
 mkdirSync(out, { recursive: true });
 const SIZES = {
@@ -31,26 +34,28 @@ const SIZES = {
     phone: true,
   },
 };
-const server = spawn(
-  'npx',
-  [
-    'vite',
-    'preview',
-    '--outDir',
-    flag('dist', 'dist-test'),
-    '--port',
-    `${PORT}`,
-    '--strictPort',
-    '--host',
-    '127.0.0.1',
-  ],
-  { stdio: 'ignore', detached: true },
-);
+const server = argv.includes('--url')
+  ? null
+  : spawn(
+      'npx',
+      [
+        'vite',
+        'preview',
+        '--outDir',
+        flag('dist', 'dist-test'),
+        '--port',
+        `${PORT}`,
+        '--strictPort',
+        '--host',
+        '127.0.0.1',
+      ],
+      { stdio: 'ignore', detached: true },
+    );
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 try {
   for (let t = 0; t < 120; t++) {
     if (
-      await fetch(`http://127.0.0.1:${PORT}/`).then(
+      await fetch(url).then(
         (r) => r.ok,
         () => false,
       )
@@ -83,7 +88,7 @@ try {
       !!phone,
     );
     const press = (id) => (phone ? page.getByTestId(id).tap() : page.getByTestId(id).click());
-    await page.goto(`http://127.0.0.1:${PORT}/`);
+    await page.goto(url);
     await clickMain(page, 'main-load', { tap: !!phone });
     await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(save)]);
     await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
@@ -108,6 +113,25 @@ try {
     };
     await page.evaluate(() => window.__game.openPanel('city'));
     await press('city-tab-paint');
+    if (dress) {
+      await press('wear-dress');
+      await page.waitForFunction(() => document.querySelectorAll('.paint-picture > img').length > 5, null, {
+        timeout: 60_000,
+      });
+      await shoot('dress-cards');
+      await page.evaluate((h) => window.__game.setHour(h), Number(flag('hour', '21.5')));
+      await press(`dress-${dress}`);
+      await page.waitForFunction(
+        (d) => window.__game.getDress().worn[d] > 0 && !window.__game.getDress().busy,
+        dress,
+        {
+          timeout: 60_000,
+        },
+      );
+      await shoot('dress-trying');
+      await context.close();
+      continue;
+    }
     await page.waitForFunction(() => document.querySelectorAll('.paint-picture img').length > 8, null, {
       timeout: 60_000,
     });
@@ -141,5 +165,5 @@ try {
   }
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  if (server) process.kill(-server.pid);
 }

@@ -21,6 +21,7 @@ import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
 import { ParkButton, ParkOptions, parkMay } from './ParkButton';
+import { ZooButton, ZooOptions, zooHere } from './ZooButton';
 import { UNIT } from '../data/war';
 import { TRAM } from '../data/balance';
 import { POLICY, type PolicyId } from '../data/policies';
@@ -55,6 +56,7 @@ import {
   IconStraight,
   IconRedo,
   IconCamera,
+  IconWalk,
   IconCrane,
   IconUndo,
   IconZone,
@@ -592,7 +594,8 @@ export function Toolbar() {
           />
         </div>
       )}
-      {(row === 'place' || row === 'stop') && (
+      {row === 'place' && tools.place.category === 'zoo' && <ZooOptions />}
+      {(row === 'stop' || (row === 'place' && tools.place.category !== 'zoo')) && (
         <div class="subbar panel" data-testid="place-options">
           {row === 'place' && tools.place.category === 'landmark' && <BuildYourOwn />}
           {CIVIC_DEFS.filter(
@@ -650,6 +653,7 @@ export function Toolbar() {
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
           {row === 'place' && tools.place.category === 'parks' && parkMay(game) && <ParkButton />}
+          {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
       {mapsOpen && <MapsMenu onClose={closePopup} />}
@@ -802,6 +806,20 @@ export function Toolbar() {
             <IconRedo />
           </ToolButton>
           <ToolButton
+            id="tool-walk"
+            active={active === 'walk'}
+            onClick={() => tools.toggle('walk')}
+            tip={{
+              title: 'Step inside',
+              lines: [
+                'Go down into your city: walk its streets, hop into a car and drive. Click where to start.',
+              ],
+              key: 'Shift+I',
+            }}
+          >
+            <IconWalk />
+          </ToolButton>
+          <ToolButton
             id="tool-photo"
             active={false}
             onClick={() => game.enterPhoto()}
@@ -913,7 +931,10 @@ function PhoneBar() {
         id="tool-more"
         active={open === 'more' || more}
         onClick={() => game.togglePopup('tools')}
-        tip={{ title: 'More', lines: ['Districts, terrain, disasters, photo mode and redo.'] }}
+        tip={{
+          title: 'More',
+          lines: ['Walk about the city, districts, terrain, disasters, photo mode and redo.'],
+        }}
       >
         <IconMore />
         <span class="phone-label">More</span>
@@ -959,6 +980,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
           </ToolButton>
         ))}
         {parkMay(game) && <ParkButton sheet={props.close} />}
+        {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );
   const use = (id: ToolId) => {
@@ -1012,6 +1034,15 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
       >
         <IconRedo />
         <span class="phone-label">Redo</span>
+      </ToolButton>
+      <ToolButton
+        id="tool-walk"
+        active={active === 'walk'}
+        onClick={() => use('walk')}
+        tip={{ title: 'Step inside', lines: ['Go down into your city, on foot or at the wheel.'] }}
+      >
+        <IconWalk />
+        <span class="phone-label">Walk</span>
       </ToolButton>
       <ToolButton
         id="tool-photo"

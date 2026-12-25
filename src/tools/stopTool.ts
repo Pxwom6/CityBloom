@@ -154,7 +154,7 @@ export class StopTool implements Tool {
   }
 
   private place(at: Vec2, tram: boolean, touch: boolean): void {
-    void this.game.dispatch({ type: 'placeStop', x: at.x, z: at.z, tram }).then((r) => {
+    void this.game.act({ type: 'placeStop', x: at.x, z: at.z, tram }).then((r) => {
       if (r.ok) {
         this.game.audio?.play('build');
         this.game.toast(tram ? 'Tram stop placed' : 'Bus stop placed', 'ok', 1500);

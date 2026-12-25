@@ -542,6 +542,11 @@ ${GRADE_GLSL}`,
     this.group.add(mesh);
   }
 
+  /** The triangles a road (`s` and its id) or a junction (`n` and its id) is drawn with: the street view stands on them. */
+  shapeOf(key: string): Float32Array | undefined {
+    return this.elements.get(key)?.geo.pos;
+  }
+
   /** Is (x, z) on a road corridor, or a roundabout? Used to keep trees off roads. */
   onRoad(x: number, z: number, margin = 1): boolean {
     for (const g of this.rings.values()) if (Math.hypot(x - g.x, z - g.z) <= g.r + margin) return true;

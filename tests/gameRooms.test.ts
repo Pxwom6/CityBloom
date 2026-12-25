@@ -6,6 +6,7 @@ import { attach, type Hub } from '../src/net/p2p';
 import type { Game as GameClass } from '../src/game';
 import type { Command, CommandResult } from '../src/sim/commands';
 import { giftWords } from '../src/client/regionWords';
+import { Glide } from '../src/render/glide';
 
 /**
  * The game's part in regions and rooms (December 2026), on a page with no picture: leaving a region
@@ -69,6 +70,7 @@ function game(match: { active: boolean } = { active: false }) {
     friends: sink,
     atomRegion: sink,
     replays: sink,
+    mates: { use: () => undefined },
     match: { ...sink, ...match, kind: 'online', invite: '', closed: () => false },
     world: { stats: { cityName: 'Samford', war: null } },
     client: { command },
@@ -177,10 +179,12 @@ describe('what was open for a friend or a room', () => {
     const cam = [100, 200, 300, 0, 0.5];
     const presence = new Map([[2, { at: null, tool: 'select', cam, heard: performance.now() }]]);
     const poses: { x: number }[] = [];
+    const lines: unknown[] = [];
     const session = { state: 'playing', you: 1, isHost: false, players: [friend], presence, gone: true };
     Object.assign(g, {
       net: { session, invite: 'A7KQ2M', leave: () => undefined, host: null },
       following: 2,
+      theirView: new Glide(650),
       followMoves: 0,
       roomKept: performance.now(),
       here: { at: null, sentAt: Infinity, camAt: 0, last: '' },
@@ -193,6 +197,7 @@ describe('what was open for a friend or a room', () => {
       },
       life: { stickers: null },
       roomModels: { detach: () => undefined },
+      mates: { use: (line: unknown) => lines.push(line) },
       city: { id: 'c', slot: 'auto' },
       panel: 'room',
       panelBefore: null,
@@ -201,7 +206,7 @@ describe('what was open for a friend or a room', () => {
     Object.assign(g.client, { setSpeed: () => undefined });
     const frame = () =>
       (g as unknown as { presenceFrame(now: number): void }).presenceFrame(performance.now());
-    return { g, session, friend, presence, poses, frame };
+    return { g, session, friend, presence, poses, lines, frame };
   }
 
   it('a friend who has left is no longer followed; one whose phone blinked still is', () => {
@@ -224,8 +229,10 @@ describe('what was open for a friend or a room', () => {
   });
 
   it('the room’s panel closes with the room, and nobody there is followed any more', () => {
-    const { g } = inRoom();
+    const { g, lines } = inRoom();
     g.leaveRoom(false);
+    // (Nor looked for down in the street.)
+    expect(lines).toEqual([null]);
     expect(g.panel).toBeNull();
     expect(g.following).toBe(0);
   });

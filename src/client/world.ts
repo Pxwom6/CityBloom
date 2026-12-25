@@ -1,3 +1,4 @@
+import { STAND_IN } from '../sim/ahead';
 import { TerrainGen, sampleHeights } from '../sim/terrain/generate';
 import type {
   BuildingData,
@@ -24,6 +25,7 @@ import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
 import type { LandKind } from '../data/lands';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
@@ -49,6 +51,9 @@ export interface NetChanges {
  */
 /** A railway segment type (M20). */
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
+
+/** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
+export { STAND_IN };
 
 export class ClientWorld {
   readonly options: GameOptions;
@@ -207,11 +212,14 @@ export class ClientWorld {
     this.districts = new Map(d.list.map((x) => [x.id, x]));
     this.districtCells = d.cells;
     this.paint = d.paint ?? null;
+    this.dress = d.dress ?? null;
     this.districtsVersion++;
   }
 
   /** The paint the whole city wears (src/data/paints.ts), or null: as built. */
   paint: PaintId | null = null;
+  /** What the whole city is dressed up with (src/data/dress.ts), or null: nothing. */
+  dress: DressChoice | null = null;
 
   /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;
@@ -474,6 +482,7 @@ export class ClientWorld {
   /** The city building at a spot, or (`share` under 1) only where its middle is: a clock tower's square isn't tall. */
   civicAt(x: number, z: number, share = 1): CivicData | null {
     for (const id of this.civHash.queryPoint(x, z, 0)) {
+      if (id >= STAND_IN) continue;
       const c = this.civics.get(id)!;
       const d = CIVIC.get(c.def);
       if (!d) continue;

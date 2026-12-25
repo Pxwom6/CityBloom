@@ -35,9 +35,9 @@ export class AudioEngine {
   private sfx: GainNode | null = null;
   private amb: GainNode | null = null;
   private bed: AmbientBed | null = null;
-  private last = new Map<SoundName, number>();
+  private last = new Map<string, number>();
   /** Sounds actually scheduled, by name (tests and the debug panel read this). */
-  readonly played: Partial<Record<SoundName, number>> = {};
+  readonly played: Partial<Record<string, number>> = {};
 
   constructor(private settings: Settings) {
     for (const type of STARTS)
@@ -94,6 +94,16 @@ export class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
+  private hushed: SoundName | null = null;
+  /**
+   * This sound was heard as the player acted (a shared city, `ahead.ts`): whoever is about to play it now that
+   * the answer has come needn't.
+   */
+  heard(name: SoundName): void {
+    this.hushed = name;
+    setTimeout(() => (this.hushed = null));
+  }
+
   /** Apply volume settings (squared, so the sliders feel even). */
   apply(s: Settings): void {
     this.settings = s;
@@ -105,6 +115,10 @@ export class AudioEngine {
   }
 
   play(name: SoundName): void {
+    if (this.hushed === name) {
+      this.hushed = null;
+      return;
+    }
     const ctx = this.ctx;
     if (!ctx || !this.sfx || ctx.state !== 'running' || this.settings.muted) return;
     const now = ctx.currentTime;
@@ -115,10 +129,37 @@ export class AudioEngine {
     this.played[name] = (this.played[name] ?? 0) + 1;
   }
 
+  /** The ways out of the effects and of the ambience, for sounds made elsewhere (the street's); null while there is nothing to hear. */
+  bus(): { ctx: AudioContext; out: AudioNode; amb: AudioNode } | null {
+    const { ctx, sfx, amb } = this;
+    return ctx && sfx && amb && ctx.state === 'running' && !this.settings.muted
+      ? { ctx, out: sfx, amb }
+      : null;
+  }
+
+  /** A sound kept with whatever makes it (a room's toys), not among the game's own. */
+  playThis(
+    name: string,
+    make: (ctx: BaseAudioContext, out: AudioNode, t: number, v: number) => number,
+  ): boolean {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfx || ctx.state !== 'running' || this.settings.muted) return false;
+    const now = ctx.currentTime;
+    if (now - (this.last.get(name) ?? -1e9) < 0.05) return false;
+    this.last.set(name, now);
+    make(ctx, this.sfx, now + 0.01, Math.random());
+    this.played[name] = (this.played[name] ?? 0) + 1;
+    return true;
+  }
+
+  /** Down in the street its own sounds take some of what is round about: given it all, this says what is left. */
+  share: ((mix: AmbientMix) => AmbientMix) | null = null;
+
   /** Follow the view; call a few times a second. */
   update(scene: AmbientScene): void {
     if (!this.bed || !this.running) return;
-    this.bed.setMix(ambientMix(scene));
+    const mix = ambientMix(scene);
+    this.bed.setMix(this.share ? this.share(mix) : mix);
     this.bed.tick();
   }
 

@@ -50,6 +50,7 @@ export const CHOICE_WORDS: Readonly<Record<string, string>> = {
   convention: 'Halls for trade fairs: business visitors all year.',
   motorway: 'Four fast lanes with no junctions: join it with ramps.',
   rail: 'Two tracks for trains, on gentle slopes and wide bends.',
+  zoosnacks: 'Ice cream and hot chips. Visitors spend more: one stall for every four enclosures.',
 };
 
 /** The most a card's line may hold: two lines of it on a phone. */

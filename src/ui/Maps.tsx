@@ -20,6 +20,8 @@ import { randomSeed } from './menus/common';
 import { FLAT_PRESET, drawOwnMaps, editorSource, flatSource, ownMapPicture } from './menus/mapPictures';
 import { CardAsk, IconExport, savedAgo, useFileDrop, useFocusAfterDelete } from './menus/Saves';
 import { goTo } from '../client/goTo';
+import { openFriendMap, openShareMap } from '../client/mapDoor';
+import { IconTicket } from './menus/playIcons';
 
 /** The land the cards show, as on the new-city screen (the one picked is shown with the player's code). */
 const CARD_SEED = 'postcard';
@@ -159,6 +161,15 @@ export function MapsScreen() {
           <div class="mrow">
             <h3>Your maps</h3>
             <button
+              class="mbtn quiet small"
+              data-testid="maps-friend"
+              title="Type the code they sent you"
+              onClick={() => openFriendMap(game)}
+            >
+              <IconTicket />
+              <span>Play a friend’s map</span>
+            </button>
+            <button
               class={`mbtn quiet small ${over ? 'over' : ''}`}
               data-testid="maps-import"
               title="Open a .citymap file, or drop one anywhere here"
@@ -223,6 +234,15 @@ export function MapsScreen() {
                             onClick={() => open({ editor: m.id })}
                           >
                             Edit
+                          </button>
+                          <button
+                            class="mbtn give"
+                            data-testid={`maps-share-${m.id}`}
+                            title="Share this map: a short code for a friend to type"
+                            aria-label={`Share ${m.name}`}
+                            onClick={() => openShareMap(game, m.id)}
+                          >
+                            <span>Share</span>
                           </button>
                           <span class="savecard-tools">
                             <button

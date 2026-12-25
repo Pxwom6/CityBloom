@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket as NodeSocket } from 'ws';
 import { startRelay } from '../relay/local';
 import { Signal, type SignalPeer } from '../relay/signal';
-import { ANSWER_MS, QUIET_MS, dataChannelLink, webSocketLink } from '../src/net/link';
+import { ANSWER_MS, BACK_MS, QUIET_MS, dataChannelLink, webSocketLink } from '../src/net/link';
 import { P2PHost } from '../src/net/p2pHost';
 
 /**
@@ -129,6 +129,59 @@ describe('a socket nothing comes down any more', () => {
       await pass(5_000);
     }
     expect(lost).toEqual([]);
+  });
+
+  describe('on a page just come back from being out of sight', () => {
+    /** A page's window and document, and its coming back. */
+    const page = () => {
+      const on = new Map<string, () => void>();
+      const listen = {
+        addEventListener: (k: string, f: () => void) => on.set(k, f),
+        removeEventListener: (k: string) => on.delete(k),
+      };
+      const doc = { hidden: false, ...listen };
+      vi.stubGlobal('document', doc);
+      vi.stubGlobal('window', { document: doc, ...listen });
+      return {
+        on,
+        hide: () => ((doc.hidden = true), on.get('visibilitychange')!()),
+        back: () => ((doc.hidden = false), on.get('visibilitychange')!()),
+      };
+    };
+
+    it('is asked at once, and given up within a few seconds', async () => {
+      const p = page();
+      const { ws, lost } = await opened();
+      p.hide();
+      await pass(8_000);
+      expect(ws.sent).toEqual([]);
+      p.back();
+      expect(ws.sent).toEqual(['ping']);
+      await pass(BACK_MS - 100);
+      expect(lost).toEqual([]);
+      await pass(200);
+      expect(lost).toHaveLength(1);
+      expect(p.on.size).toBe(0);
+    });
+
+    it('is kept when it answers, or while a city is on its way up', async () => {
+      const p = page();
+      FakeSocket.server = (s) => (t) => t === 'ping' && s.hear('pong');
+      const { ws, link, lost } = await opened();
+      let answers = 0;
+      link.onpong = () => answers++;
+      p.hide();
+      p.back();
+      await pass(BACK_MS * 2);
+      expect([answers, lost]).toEqual([1, []]);
+      FakeSocket.server = null;
+      const slow = await opened();
+      slow.ws.bufferedAmount = 2_000_000;
+      p.back();
+      await pass(BACK_MS + 100);
+      expect(slow.lost).toEqual([]);
+      expect(ws.sent.length).toBeGreaterThan(0);
+    });
   });
 
   it('is left alone once it is closed from here', async () => {

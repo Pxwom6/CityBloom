@@ -48,6 +48,8 @@ export interface ChunkItem {
   row0?: number;
   /** How far down its lot's base goes to reach the ground all round (m, negative; `appendModel`). */
   foot?: number;
+  /** What it is dressed up with (`src/render/dress`), drawn in the same mesh close up, and made when that is. */
+  dress?: (() => ModelData | null) | null;
 }
 
 export interface LodMaterials {
@@ -73,6 +75,18 @@ interface Chunk {
   cz: number;
   r: number;
   bounds: boolean;
+}
+
+/** A chunk's mesh being put together: its buildings, how many are in, and what they make so far. */
+interface Job {
+  k: number;
+  c: Chunk;
+  level: number;
+  list: [ChunkItem, ModelData][];
+  at: number;
+  arr: Arrays;
+  /** The rows of what turns in it, held while it is being put together: a building may go meanwhile. */
+  rows: number[];
 }
 
 /** Build a level's mesh this far before it is needed, so it is there when the fade begins. */
@@ -149,6 +163,12 @@ export class LodChunks {
   behind = 0;
   private staleAt = -Infinity;
   private turn = 0;
+  /**
+   * Down in the street (`src/street/`), where a pause shows: a chunk that isn't missing from the picture is put
+   * together a few buildings a frame, for this long (ms), the nearest first. 0: each in one go.
+   */
+  slice = 0;
+  private job: Job | null = null;
 
   constructor(
     private name: string,
@@ -239,7 +259,35 @@ export class LodChunks {
 
   /** Build a chunk's mesh. False: it has nothing at this level, and took no time. */
   private rebuild(k: number, c: Chunk, level: number, now: number): boolean {
-    this.drop(c);
+    if (this.job?.c === c) this.letGo();
+    const job = this.begin(k, c, level, now);
+    if (!job) {
+      this.drop(c);
+      return false;
+    }
+    for (const next of job.list) this.put(job, next);
+    return this.finish(job);
+  }
+
+  /** Go on with the chunk being put together a slice at a time; the old mesh stands until the new one is done. */
+  private work(): void {
+    const job = this.job!;
+    const end = performance.now() + this.slice;
+    do {
+      const next = job.list[job.at++];
+      if (!next) {
+        // (Its buildings may have gone meanwhile, and the chunk with them.)
+        if (this.chunks[job.level]!.get(job.k) !== job.c) return this.letGo();
+        this.job = null;
+        this.finish(job);
+        return;
+      }
+      this.put(job, next);
+    } while (performance.now() < end);
+  }
+
+  /** What a chunk's mesh is to be made of, and room for it. Null: it has nothing at this level. */
+  private begin(k: number, c: Chunk, level: number, now: number): Job | null {
     c.dirty = false;
     c.at = now;
     // Sized beforehand (M49): the arrays are made once at their final size, nothing grows or is copied.
@@ -251,33 +299,39 @@ export class LodChunks {
       if (!it) continue;
       const m = versionOf(it.model, level);
       if (!m) continue;
-      list.push([it, m]);
-      const cv = casterVertices(m);
-      casters += cv;
-      rest += m.pos.length / 3 - cv;
+      const trim = level === NEAR ? it.dress?.() : null;
+      for (const made of trim ? [m, trim] : [m]) {
+        list.push([it, made]);
+        const cv = casterVertices(made);
+        casters += cv;
+        rest += made.pos.length / 3 - cv;
+      }
     }
-    if (!list.length) return false;
-    const arr = new Arrays(false, true, { casters, rest });
+    if (!list.length) return null;
     const turning = this.materials.turning;
-    for (const [it, m] of list)
-      appendModel(
-        arr,
-        m,
-        it.x,
-        it.y,
-        it.z,
-        it.yaw,
-        it.look,
-        undefined,
-        it.seed,
-        it.foot,
-        turning ? it.row0 : undefined,
-      );
+    const rows = turning ? list.flatMap(([it, m]) => (it.row0 && m.turning ? [it.row0] : [])) : [];
+    for (const r of rows) turning!.table.hold(r);
+    return { k, c, level, list, at: 0, arr: new Arrays(false, true, { casters, rest }), rows };
+  }
+
+  /** One more building into it. */
+  private put({ arr }: Job, [it, m]: [ChunkItem, ModelData]): void {
+    const row = this.materials.turning ? it.row0 : undefined;
+    appendModel(arr, m, it.x, it.y, it.z, it.yaw, it.look, undefined, it.seed, it.foot, row);
+  }
+
+  /** The one being put together a slice at a time is let go unfinished. */
+  private letGo(): void {
+    if (this.job) for (const r of this.job.rows) this.materials.turning!.table.drop(r);
+    this.job = null;
+  }
+
+  private finish({ k, c, level, arr, rows }: Job): boolean {
+    const { turning } = this.materials;
+    this.drop(c);
+    if (rows.length && arr.turns) c.rows = rows;
+    else for (const r of rows) turning!.table.drop(r);
     if (!arr.total) return false;
-    if (turning && arr.turns) {
-      c.rows = list.flatMap(([it, m]) => (it.row0 && m.turning ? [it.row0] : []));
-      for (const r of c.rows) turning.table.hold(r);
-    }
     // The chunk's own sphere (every building's lot and height) bounds its mesh: no pass over it.
     if (!c.bounds) this.measure(c);
     const geometry = arr.geometry(new Sphere(new Vector3(c.cx, c.cy, c.cz), c.r + 1));
@@ -314,6 +368,17 @@ export class LodChunks {
     this.behind = 0;
     const every = this.hurry ? 0 : this.staleEvery;
     const rest = (l: number) => (this.hurry ? (l === SKY ? 500 : 0) : GAP[l]! * this.gapScale);
+    // In slices: the nearest of those whose turn it is, once the last is done.
+    const sliced = this.slice > 0 && !all;
+    if (this.job) {
+      if (sliced) this.work();
+      else {
+        this.job.c.dirty = true;
+        this.letGo();
+      }
+    }
+    let nearest = Infinity;
+    let turn: [number, Chunk, number] | null = null;
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
     const first = this.turn++ % 4;
@@ -348,7 +413,12 @@ export class LodChunks {
           // stale (a building in it changed), wanted soon, or out of the picture: in turn, a chunk a frame.
           const seen = need && (!view || view.sees(c.cx, c.cy, c.cz, c.r));
           if (seen && !c.mesh && l !== PLAIN) this.rebuild(k, c, l, now);
-          else if (
+          else if (sliced && (need || soon)) {
+            if (!this.job && dMin < nearest && (!c.mesh || now - c.at >= rest(l))) {
+              nearest = dMin;
+              turn = [k, c, l];
+            }
+          } else if (
             (need || soon) &&
             budget > 0 &&
             (all || (c.mesh ? now - c.at >= rest(l) && now - this.staleAt >= every : seen || unseen > 0))
@@ -382,6 +452,10 @@ export class LodChunks {
           c.mesh.customDepthMaterial = wear.depth[whole ? PLAIN : l];
         }
       }
+    }
+    if (turn && !this.job) {
+      this.job = this.begin(...turn, now);
+      if (!this.job) this.drop(turn[1]);
     }
   }
 

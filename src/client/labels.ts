@@ -59,7 +59,7 @@ export class StreetLabels {
 
   update(): void {
     // Photo mode hides them at once rather than on the next refresh.
-    const display = this.game.photo ? 'none' : '';
+    const display = this.game.photo || this.game.street ? 'none' : '';
     if (this.root.style.display !== display) this.root.style.display = display;
     const now = performance.now();
     const eye = this.game.renderer.camera;
@@ -69,6 +69,7 @@ export class StreetLabels {
     const show =
       this.enabled &&
       !this.game.photo &&
+      !this.game.street &&
       this.game.overlay.active === null &&
       controller.current.distance < SHOW_BELOW;
     if (!show) {
@@ -122,7 +123,8 @@ export class StreetLabels {
     this.view.height = this.rect.height;
     const near: { s: Spot; d: number }[] = [];
     for (const seg of w.netState.segments.values()) {
-      if (seg.type === 'highway' || seg.type === 'ramp') continue;
+      // (One still on its way to the others has no name yet.)
+      if (seg.type === 'highway' || seg.type === 'ramp' || !seg.name) continue;
       const c = w.net.curve(seg.id);
       if (c.length <= 30) continue;
       const name = this.game.names.street(seg.id);

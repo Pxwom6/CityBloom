@@ -1,5 +1,6 @@
 /** Panels that come after the city is open (`PANELS` in `src/ui/parts.tsx`). */
 import '../ui/styles/life/stickers.css';
+import '../ui/styles/life/zoo.css';
 import '../ui/styles/paints.css';
 
 export { DistrictsPanel } from '../ui/Districts';
@@ -10,3 +11,4 @@ export { PaintTab } from '../ui/Paints';
 export { RegionPanel } from '../ui/Region';
 export { BookLink, StickersPanel } from '../ui/Stickers';
 export { TimelapseCard } from '../ui/Timelapse';
+export { ZooOptions, ZooSection } from '../ui/Zoo';

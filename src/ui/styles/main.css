@@ -358,7 +358,7 @@ body {
 }
 /*
  * A window narrower than the toolbar's buttons (data-bars, set from the width in scaled rem): the
- * main toolbar wraps onto two rows, 12 buttons and 11, and everything that sits above it moves up.
+ * main toolbar wraps onto two rows, 12 or 13 buttons each, and everything that sits above it moves up.
  * Without the max-width the wrapped box would fill the whole window around the icons.
  */
 #ui[data-bars='compact'] {
@@ -367,7 +367,11 @@ body {
 #ui[data-bars='compact'] .toolbar-main {
   flex-wrap: wrap;
   justify-content: center;
-  max-width: min(38rem, calc(100vw - 2 * var(--space-3)));
+  max-width: min(41rem, calc(100vw - 2 * var(--space-3)));
+}
+/* A hair narrower each while the row only just fits its 24 (25 with war on). */
+#ui[data-bars='tight'] .toolbar-main .tool-btn {
+  min-width: 2.6rem;
 }
 .tool-btn {
   appearance: none;
@@ -3643,6 +3647,44 @@ body {
 }
 .room-players .name {
   flex: 1;
+}
+/* How a player's connection is: three bars and a word. */
+.line-sign {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.line-sign .bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+.line-sign i {
+  width: 4px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.line-sign i:nth-child(2) {
+  height: 9px;
+}
+.line-sign i:nth-child(3) {
+  height: 13px;
+}
+.line-sign i.on {
+  opacity: 1;
+}
+.line-sign.good i.on {
+  background: var(--color-positive);
+}
+.line-sign.slow,
+.line-sign.behind,
+.line-sign.lost {
+  color: var(--color-text);
+  font-weight: 600;
 }
 .room-host {
   display: flex;
@@ -7037,6 +7079,9 @@ body {
 }
 .inspector-mine {
   padding: 0 var(--space-4) var(--space-2);
+}
+.inspector-inside {
+  padding: var(--space-1) var(--space-4) var(--space-2);
 }
 .buildings-import {
   display: flex;

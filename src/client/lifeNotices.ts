@@ -111,6 +111,17 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     toast: true,
     at: spot(i),
   }),
+  /** The zoo. The event's id is its gate. */
+  zooOpened: () => ({
+    text: 'The zoo is open! There is already a queue, and somebody has dropped an ice cream.',
+    tone: 'ok',
+    toast: true,
+  }),
+  zooFull: () => ({
+    text: 'All twelve animals live at your zoo now. The keepers have hung up bunting.',
+    tone: 'ok',
+    toast: true,
+  }),
   /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
   flashFlood: (i) => ({
     text: `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,

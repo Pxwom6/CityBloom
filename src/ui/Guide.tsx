@@ -57,7 +57,7 @@ export function shownTarget(testid: string): Element | null {
     if (more?.getBoundingClientRect().width) return more;
   }
   if (document.getElementById('ui')?.dataset.phone === undefined) return el;
-  const MORE = ['tool-district', 'tool-terrain', 'tool-disasters', 'tool-photo', 'tool-redo'];
+  const MORE = ['tool-district', 'tool-terrain', 'tool-disasters', 'tool-walk', 'tool-photo', 'tool-redo'];
   const via = MORE.includes(testid) ? 'tool-more' : testid.startsWith('tool-') ? 'tool-build' : null;
   return via ? document.querySelector(`[data-testid="${via}"]`) : el;
 }

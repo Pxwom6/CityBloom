@@ -146,7 +146,7 @@ export class BeachTool implements Tool {
     // (Nothing there to change: the drag has gone off the sand, which is no mistake.)
     if (!this.take(points).length) return;
     const held = this.held;
-    void this.game.dispatch(this.command(points)).then((r) => {
+    void this.game.act(this.command(points)).then((r) => {
       if (r.ok) {
         this.spent += r.cost;
         this.laid += (r.info?.cells as number) ?? 0;
@@ -304,7 +304,7 @@ export class BeachTool implements Tool {
       about: path,
       onYes: () => {
         this.asked = null;
-        void this.game.dispatch(cmd).then((r) => {
+        void this.game.act(cmd).then((r) => {
           this.game.audio?.play(r.ok ? 'zone' : 'error');
           if (r.ok) {
             this.spent = r.cost;

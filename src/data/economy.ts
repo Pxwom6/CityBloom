@@ -206,6 +206,7 @@ export const LEDGER_LABELS: Record<string, string> = {
   moorings: 'Marina moorings',
   park: 'Theme park tickets and stalls',
   parkCare: 'Theme park upkeep',
+  zoo: 'Zoo tickets',
   bread: 'Bread for a giant duck',
   lightsOut: 'Shops shut with the lights out',
 };

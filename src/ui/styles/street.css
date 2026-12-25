@@ -1,0 +1,318 @@
+/* Down in the street (src/ui/street): the picture to its edges, and a few big things for the thumbs. */
+.street-view {
+  --in-left: max(var(--space-3), env(safe-area-inset-left));
+  --in-right: max(var(--space-3), env(safe-area-inset-right));
+  --in-top: max(var(--space-3), env(safe-area-inset-top));
+  --in-foot: max(var(--space-3), calc(env(safe-area-inset-bottom) + 0.35rem));
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panel);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.street-view * {
+  touch-action: none;
+}
+.street-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: grab;
+  outline: none;
+}
+.street-pad:active {
+  cursor: grabbing;
+}
+.street-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  background: rgba(24, 34, 46, 0.18);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+.street-stick[data-on] {
+  opacity: 1;
+  transition-duration: 40ms;
+}
+.street-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--color-surface-strong);
+  box-shadow: 0 2px 8px rgba(20, 30, 40, 0.35);
+}
+.street-up,
+.street-big {
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+.street-up svg,
+.street-big svg {
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: none;
+}
+.street-up {
+  position: absolute;
+  top: var(--in-top);
+  left: var(--in-left);
+  min-height: 48px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+}
+.street-up:active,
+.street-big[data-on] {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
+}
+.street-view kbd {
+  font: 600 var(--font-size-xs) var(--font-mono);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+.street-small {
+  position: absolute;
+  top: var(--in-top);
+  right: var(--in-right);
+  display: flex;
+  gap: var(--space-2);
+}
+.street-big {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+}
+.street-big.small {
+  padding: 0 0.7rem;
+}
+.street-big.act {
+  min-height: 52px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: #ffd257;
+}
+.street-big.go {
+  width: 84px;
+  height: 84px;
+  background: #58b86c;
+  color: #fff;
+}
+.street-big.brake {
+  width: 68px;
+  height: 68px;
+  background: #e2685a;
+  color: #fff;
+}
+.street-big.go svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.street-big.brake svg {
+  width: 2rem;
+  height: 2rem;
+}
+.street-buttons {
+  position: absolute;
+  right: calc(var(--in-right) + 0.4rem);
+  bottom: calc(var(--in-foot) + 0.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.street-pedals {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+.street-view[data-hand='left'] .street-buttons {
+  right: auto;
+  left: calc(var(--in-left) + 0.4rem);
+  align-items: flex-start;
+}
+.street-view[data-hand='left'] .street-pedals {
+  flex-direction: row-reverse;
+}
+.street-sign {
+  position: absolute;
+  top: calc(var(--in-top) + 0.2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.35rem 1rem;
+  border: 2px solid #fff;
+  outline: 3px solid #1f5fa8;
+  border-radius: 8px;
+  background: #1f5fa8;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  pointer-events: none;
+  animation: street-sign 4.1s ease-out forwards;
+}
+@keyframes street-sign {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -0.6rem);
+  }
+  7%,
+  86% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.street-card-back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--in-top) var(--in-right) var(--in-foot) var(--in-left);
+  background: rgba(18, 24, 33, 0.28);
+  pointer-events: auto;
+}
+.street-card {
+  width: min(24rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  text-align: center;
+  touch-action: pan-y;
+}
+.street-card p {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--font-size-md);
+}
+.street-art {
+  display: block;
+  width: min(17rem, 100%);
+  margin: 0 auto;
+}
+.street-card-foot {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.street-card-foot .btn {
+  min-height: 44px;
+}
+/* What the street's parts show (src/street/parts.ts): under the sign, between the two top corners. */
+.street-parts {
+  position: absolute;
+  top: calc(var(--in-top) + 3.2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.street-said {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  max-width: 70vw;
+  padding: 0.4rem 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  text-align: center;
+  pointer-events: none;
+  animation: street-sign 2.6s ease-out forwards;
+}
+.street-big.offer {
+  background: #7fd0ff;
+}
+.street-big.offer span {
+  max-width: 13rem;
+  line-height: 1.15;
+}
+/* What it is: the name of whatever is behind the door. */
+.street-big.offer small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+/* A photo taken: a frame round the view for a moment, no flash. */
+.street-flash {
+  position: absolute;
+  inset: 0;
+  border: 14px solid #fff;
+  pointer-events: none;
+  animation: street-flash 0.38s ease-out forwards;
+}
+@keyframes street-flash {
+  to {
+    opacity: 0;
+  }
+}
+@media (max-height: 25rem) {
+  .street-art {
+    width: 12.5rem;
+  }
+}
+@media (hover: hover) {
+  .street-up:hover,
+  .street-big:hover {
+    filter: brightness(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-sign {
+    animation-name: street-sign-still;
+  }
+  @keyframes street-sign-still {
+    0%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

@@ -33,9 +33,16 @@ const CROSS_WAIT = 240;
 /** Ticks a walker takes to be indoors once a battle reaches its street. */
 const GO_IN = 8;
 
-const SHIRTS = ['#c94c4c', '#3f6fb5', '#e8c547', '#4f9a6a', '#e07b39', '#8e5bb5', '#f2f2ef', '#2b2d31'].map(
-  (h) => new Color(h),
-);
+export const SHIRTS = [
+  '#c94c4c',
+  '#3f6fb5',
+  '#e8c547',
+  '#4f9a6a',
+  '#e07b39',
+  '#8e5bb5',
+  '#f2f2ef',
+  '#2b2d31',
+].map((h) => new Color(h));
 
 export interface Walker {
   id: number;

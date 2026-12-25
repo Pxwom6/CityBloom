@@ -1,0 +1,77 @@
+import type { Stranger } from '../src/render/roadFlow';
+import { ToyCar } from '../src/street/car';
+import { CityPlace } from '../src/street/cityPlace';
+import { Follow, type CityMap } from '../src/street/jobs/cityMap';
+import { Pilot } from '../src/street/jobs/pilot';
+import { queued, room } from '../src/street/jobs/queue';
+import type { Me, Stop } from '../src/street/jobs/types';
+import type { StreetTown } from './streetTown';
+
+/** The street's own car in a real town, among its own traffic, at the hands of a plain driver (`Pilot`). */
+export const DT = 1 / 30;
+const SEDAN = { half: 2.2, wide: 0.88, axle: 1.35 };
+
+export class Driver {
+  readonly place: CityPlace;
+  readonly car = new ToyCar(SEDAN);
+  readonly stranger: Stranger = { x: 0, z: 0, heading: 0, ...SEDAN };
+  readonly pilot = new Pilot();
+  follow: Follow | null = null;
+  to: Stop | null = null;
+  private off = 0;
+
+  constructor(
+    readonly town: StreetTown,
+    readonly map: CityMap,
+    at: { x: number; z: number; heading: number },
+  ) {
+    this.place = new CityPlace(town.city);
+    this.place.look(at.x, at.z);
+    this.car.put(this.place, at.x, at.z, town.world.ground.h(at.x, at.z) + 3, at.heading);
+    town.flow.strangers.push(this.stranger);
+  }
+
+  get me(): Me {
+    const { x, z, heading, v, bumped, rough } = this.car;
+    return {
+      x,
+      z,
+      heading,
+      speed: v,
+      driving: true,
+      bump: bumped,
+      rough,
+      held: queued(this.car, this.town.flow.movers),
+    };
+  }
+
+  /** How far it is to the tail of whatever is ahead in the way (m). */
+  clear(left = 0): number {
+    return room(this.car, this.town.flow.movers, left);
+  }
+
+  /** A thirtieth of a second towards `to`, by the arrows. */
+  step(to: Stop | null, follow?: Follow | null): void {
+    const { car, map, town } = this;
+    if (follow) this.follow = follow;
+    else if (to && (to !== this.to || this.off > 1)) {
+      const way = map.route(car, to);
+      this.follow = way && new Follow(way);
+      this.off = 0;
+    }
+    this.to = to;
+    town.step(8 * DT);
+    this.place.look(car.x, car.z);
+    this.follow?.move(car.x, car.z);
+    this.off = this.follow && this.follow.off > 14 ? this.off + DT : 0;
+    const ask = this.follow
+      ? this.pilot.drive(car, this.follow, to, DT, (left) => this.clear(left))
+      : { go: 0, brake: 1, steer: 0 };
+    car.step(this.place, ask, DT, (x, z) => town.roads.onRoad(x, z, 0.5));
+    Object.assign(this.stranger, { x: car.x, z: car.z, heading: car.heading });
+  }
+
+  done(): void {
+    this.town.flow.strangers.length = 0;
+  }
+}

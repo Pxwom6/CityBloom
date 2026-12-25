@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { isDress, type DressId } from '../../data/dress';
 import { isPaint, type PaintId } from '../../data/paints';
 import type { MapPreset } from '../../data/world';
 import { presetSource } from '../../client/mapModel';
@@ -7,10 +8,11 @@ import { ToyBox, type ToySceneId } from '../../render/toyScenes';
 import { mapPicture } from './MapStage';
 
 /**
- * A card's picture: a toy scene (`toy:race`), a map as the new-city screen's cards show it (`card:river`), or an
- * everyday street in a paint (`paint:seaside`).
+ * A card's picture: a toy scene (`toy:race`), a map as the new-city screen's cards show it (`card:river`), an
+ * everyday street in a paint (`paint:seaside`), or a corner of one dressed up (`dress:winter`).
  */
-export type CardKey = `toy:${ToySceneId}` | `card:${MapPreset}` | `paint:${PaintId | 'built'}`;
+export type CardKey =
+  `toy:${ToySceneId}` | `card:${MapPreset}` | `paint:${PaintId | 'built'}` | `dress:${DressId | 'none'}`;
 
 /** The land the maps' cards show, the new-city screen's. */
 const CARD_SEED = 'postcard';
@@ -52,6 +54,11 @@ export function useCardPictures(keys: readonly CardKey[]): (k: CardKey) => strin
         } else if (k.startsWith('paint:')) {
           toys ??= new ToyBox();
           const drawn = toys.picture('street', 320, 200, isPaint(id) ? id : null);
+          if (!drawn) return void (timer = window.setTimeout(next, 120));
+          kept.set(k, drawn);
+        } else if (k.startsWith('dress:')) {
+          toys ??= new ToyBox();
+          const drawn = toys.picture('corner', 320, 200, null, isDress(id) ? id : null);
           if (!drawn) return void (timer = window.setTimeout(next, 120));
           kept.set(k, drawn);
         } else {

@@ -1,0 +1,560 @@
+/*
+ * Inside a building: the room fills the screen (docs/plans/inside.md). Nothing lies under a phone's island or its
+ * home bar, every press is 44 px or more, and all but the way out keeps to the edges.
+ */
+.ins {
+  --ins-ink: #24303c;
+  --ins-soft: #4e5a66;
+  --ins-paper: #fffdf8;
+  --in-top: max(var(--space-2), env(safe-area-inset-top));
+  --in-left: max(var(--space-2), var(--safe-left, env(safe-area-inset-left)));
+  --in-right: max(var(--space-2), var(--safe-right, env(safe-area-inset-right)));
+  --in-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  outline: none;
+  color: var(--ins-ink);
+  transition: opacity 0.24s ease;
+  font-size: var(--font-size-sm);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ins button {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ins button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ins h2,
+.ins p {
+  margin: 0;
+}
+.ins-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+/* (Nothing between the street and the room that would dim the one before the other is there.) */
+.shell:has(> .ins) {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* The room comes up over the street in one soft change, and goes the same way: what is round it has the hour's own
+   colour, so that nothing is ever suddenly bright. */
+.ins-back {
+  position: absolute;
+  inset: 0;
+  background: var(--ins-back, #efe9dc);
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.ins[data-drawn] .ins-back,
+.ins[data-drawn][data-phase='open'] .ins-canvas {
+  opacity: 1;
+}
+.ins[data-phase='bells'] .ins-back {
+  background: #101a2a;
+  opacity: 0.42;
+}
+.ins[data-gone] {
+  opacity: 0;
+  pointer-events: none;
+}
+.ins[data-calm],
+.ins[data-calm] .ins-back,
+.ins[data-calm] .ins-canvas {
+  transition: none;
+}
+.ins-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ins-canvas:active {
+  cursor: grabbing;
+}
+
+/* ——— The top: the way out, whose room it is, next door ——— */
+.ins-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--in-top) var(--in-right) 0 var(--in-left);
+  pointer-events: none;
+}
+.ins-top button {
+  pointer-events: auto;
+}
+.ins .ins-out,
+.ins .ins-next {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 46px;
+  padding: 0 1rem 0 0.7rem;
+  border-radius: 23px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+.ins-out svg {
+  width: 22px;
+  height: 22px;
+}
+.ins .ins-next {
+  flex-direction: column;
+  gap: 0;
+  justify-content: center;
+  align-items: center;
+  padding: 0 1rem;
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.ins .ins-help {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+.ins-next small {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-normal, 400);
+  color: var(--ins-soft);
+}
+.ins-plate {
+  min-width: 0;
+  min-height: 46px;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.2rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.9);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(20, 30, 40, 0.18));
+}
+.ins-plate h2 {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ins-plate p {
+  font-size: var(--font-size-xs);
+  line-height: 1.25;
+  color: var(--ins-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ins-gap {
+  flex: 1;
+  min-width: 0;
+}
+/* A phone held upright: whose room it is goes in a row of its own, under the buttons. */
+@media (max-width: 520px) {
+  .ins-top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .ins-top::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .ins-plate {
+    order: 2;
+    max-width: 100%;
+  }
+}
+/* The room is framed in what nothing covers. */
+.ins-free {
+  pointer-events: none;
+  margin: var(--space-1) var(--in-right) var(--in-bottom) var(--in-left);
+}
+
+/* ——— Names, and what is said ——— */
+.ins-over {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ins-name {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: rgba(255, 253, 248, 0.86);
+  font-size: 11.5px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.35;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  will-change: transform;
+}
+.ins-said {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(17rem, 60vw);
+  padding: 0.45rem 0.75rem 0.5rem;
+  border-radius: 14px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.3;
+  pointer-events: none;
+}
+.ins-said b {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--ins-soft);
+}
+.ins-said::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--tail, 0px) - 7px);
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-radius: 3px;
+  transform: rotate(45deg) scale(0.8);
+  z-index: -1;
+}
+
+/* ——— The foot: the stick, how to walk, what is in reach ——— */
+.ins-stick {
+  position: absolute;
+  left: calc(var(--in-left) + 14px);
+  bottom: calc(var(--in-bottom) + 10px);
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.3);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 253, 248, 0.75),
+    0 1px 5px rgba(20, 30, 40, 0.22);
+  pointer-events: none;
+  opacity: 0.8;
+}
+.ins[data-side='right'] .ins-stick {
+  left: auto;
+  right: calc(var(--in-right) + 14px);
+}
+.ins-stick span {
+  position: absolute;
+  left: 26px;
+  top: 26px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-md);
+}
+.ins-stick[data-held] {
+  opacity: 1;
+}
+/* What is in reach and the jump: where the street has its big buttons, under the other thumb. */
+.ins-hands {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--in-right) + 0.4rem);
+  bottom: calc(var(--in-bottom) + 0.6rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.ins[data-side='right'] .ins-hands {
+  right: auto;
+  left: calc(var(--in-left) + 0.4rem);
+  align-items: flex-start;
+}
+.ins .ins-act,
+.ins .ins-jump {
+  pointer-events: auto;
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font-family: var(--font-display);
+}
+.ins .ins-act {
+  max-width: 14rem;
+  min-height: 52px;
+  padding: 0.3rem 1.2rem;
+  border-radius: 26px;
+  background: #ffd257;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.15;
+}
+.ins .ins-jump {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #58b86c;
+  color: #fff;
+}
+.ins-jump svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.ins-act:active,
+.ins-jump:active {
+  transform: translateY(2px) scale(0.97);
+}
+/* How to walk: over the stick, clear of the buttons under the other thumb. */
+.ins-foot {
+  position: absolute;
+  z-index: 2;
+  left: var(--in-left);
+  right: var(--in-right);
+  bottom: calc(var(--in-bottom) + 6px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.ins[data-touch] .ins-foot {
+  bottom: calc(var(--in-bottom) + 168px);
+}
+.ins-foot button {
+  pointer-events: auto;
+}
+.ins-how {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(27rem, 100%);
+  padding: 0.35rem 0.4rem 0.35rem 0.9rem;
+  border-radius: 16px;
+  background: rgba(36, 48, 60, 0.86);
+  color: #fff;
+  line-height: 1.35;
+}
+.ins:not([data-touch]) .ins-how {
+  align-self: center;
+  max-width: none;
+  padding: 0.5rem 0.9rem;
+}
+/* A phone held sideways has room to spare beside the room, and none in front of it. */
+@media (max-height: 480px) and (min-width: 600px) {
+  /* (And the buttons are in its corners: the back wall comes up between them.) */
+  .ins-free {
+    margin-top: -34px;
+  }
+  .ins[data-touch] .ins-foot {
+    justify-content: flex-start;
+    bottom: calc(var(--in-bottom) + 116px);
+  }
+  .ins[data-touch][data-side='right'] .ins-foot {
+    justify-content: flex-end;
+  }
+  .ins[data-touch] .ins-how {
+    flex-direction: column;
+    align-items: stretch;
+    width: 164px;
+    padding: 0.6rem;
+    font-size: var(--font-size-xs);
+  }
+}
+.ins .ins-how button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-weight: var(--font-weight-bold);
+}
+.ins kbd {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.35em;
+  margin: 0 1px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ins-ink);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.ins-act kbd {
+  margin-left: 0.5rem;
+}
+
+/* ——— Nobody comes to the door ——— */
+.ins-wait,
+.ins-shut {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  max-width: min(24rem, calc(100% - 2rem));
+  width: max-content;
+  padding: 0.9rem 1.4rem;
+  border-radius: 20px;
+  transform: translate(-50%, -50%);
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+.ins-wait {
+  pointer-events: none;
+  opacity: 0;
+  animation: ins-wait 0.3s ease 0.45s forwards;
+}
+@keyframes ins-wait {
+  to {
+    opacity: 1;
+  }
+}
+.ins-shut p {
+  margin: 0 0 0.8rem;
+}
+.ins .ins-shut button {
+  min-height: 46px;
+  padding: 0 1.3rem;
+  border-radius: 23px;
+  background: #ffd257;
+  font-weight: var(--font-weight-bold);
+}
+
+/* ——— The bells by the front door of a block of flats ——— */
+.ins-bells {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(var(--in-top) + 56px);
+  bottom: calc(var(--in-bottom) + 6px);
+  width: min(42rem, calc(100% - var(--in-left) - var(--in-right)));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+.ins .ins-bells h2 {
+  align-self: center;
+  margin-bottom: -10px;
+  padding: 0.25rem 1.1rem;
+  z-index: 1;
+  border-radius: 14px;
+  background: #ffd257;
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+}
+.ins-bells ul {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.5rem;
+  min-height: 0;
+  margin: 0;
+  padding: 1.2rem 0.8rem 0.8rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  list-style: none;
+  border-radius: 20px;
+  background: var(--ins-paper);
+  box-shadow: var(--shadow-lg);
+}
+.ins .ins-bells button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 54px;
+  padding: 0.3rem 0.7rem 0.3rem 0.4rem;
+  border-radius: 14px;
+  background: #ece7da;
+  text-align: left;
+}
+.ins-bells i {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: #4b586a;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+  color: #fff;
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: var(--font-weight-bold);
+}
+.ins-bells button[data-in='up'] i {
+  background: #ffd257;
+  color: var(--ins-ink);
+}
+.ins-bells button[data-in='bed'] i {
+  background: #5d6fb3;
+}
+.ins-bells b {
+  display: block;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ins-bells small {
+  font-size: var(--font-size-xs);
+  color: var(--ins-soft);
+}
+.ins-bells button:active {
+  transform: translateY(1px) scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins,
+  .ins-back,
+  .ins-canvas,
+  .ins-name {
+    transition: none;
+  }
+}

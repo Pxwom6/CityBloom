@@ -9,6 +9,7 @@ import { OwnerApi, groupForClaude, type Usage } from './api';
 import { localDay } from './time';
 import { OwnerChallenge } from './OwnerChallenge';
 import { OwnerSubmissions } from './OwnerSubmissions';
+import { OwnerMaps } from './OwnerMaps';
 import type { GroupStatus, GroupView, ItemFull } from '../../relay/reportDesk';
 
 const KEY = 'citybloom.ownerKey';
@@ -341,7 +342,7 @@ export function OwnerApp(props: { base: string | null }) {
   );
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [section, setSection] = useState<'reports' | 'challenge' | 'submissions'>('reports');
+  const [section, setSection] = useState<'reports' | 'challenge' | 'submissions' | 'maps'>('reports');
   const api = props.base ? new OwnerApi(props.base, key) : null;
   const check = async (k: string, remember = !!localStorageKey()) => {
     if (!props.base) return;
@@ -417,6 +418,7 @@ export function OwnerApp(props: { base: string | null }) {
                 ['reports', 'Problem reports'],
                 ['challenge', 'Weekly challenge'],
                 ['submissions', 'Submissions'],
+                ['maps', 'Maps'],
               ] as const
             ).map(([t, label]) => (
               <button
@@ -434,6 +436,7 @@ export function OwnerApp(props: { base: string | null }) {
           {section === 'reports' && <Reports api={api} note={note} />}
           {section === 'challenge' && <OwnerChallenge api={api} note={note} />}
           {section === 'submissions' && <OwnerSubmissions api={api} note={note} />}
+          {section === 'maps' && <OwnerMaps api={api} note={note} />}
         </main>
       )}
       {toast && (

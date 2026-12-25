@@ -1,7 +1,11 @@
 import { STARTS } from '../../src/builder/starts';
+import { DRESSES } from '../../src/data/dress';
+import type { BakedModel } from '../../src/models/baked';
 import { makeDesign } from '../../src/models/kit/design';
 import type { ModelData } from '../../src/render/assets/builder';
 import { buildHandModel } from '../../src/render/assets/handmade';
+import { RECORD, stand } from '../../src/render/dress/afar';
+import { dressing, fromAfar } from '../../src/render/dress/sets';
 import { appendModel, Arrays, casterVertices } from '../../src/render/modelMerge';
 
 /**
@@ -52,3 +56,30 @@ export function blocksOfBuildings(blocks: number): { looks: number; bad: number;
 }
 (globalThis as unknown as { blocksOfBuildings: typeof blocksOfBuildings }).blocksOfBuildings =
   blocksOfBuildings;
+
+/**
+ * What designs are dressed up with: how many faces close up, how many records from afar, and a hash of where they are,
+ * to the millimetre, as they are drawn (a hook found or a bulb hung differently in one browser would tell).
+ */
+export function dressedUp(designs: BakedModel[]): string[] {
+  return designs.flatMap((m) =>
+    DRESSES.map(({ id }, k) => {
+      const one = { x: 0, z: 0, mirror: k % 2 === 1, joinPos: false, joinNeg: false };
+      const of = [m, [one], m.id.startsWith('R') ? 'homes' : 'shops', id, k] as const;
+      const near = dressing(...of);
+      let h = 0x811c9dc5;
+      const out = new Arrays(false);
+      appendModel(out, near, 100, 10, 200, Math.PI / 2, false, undefined, 1);
+      const g = out.geometry();
+      const records = fromAfar(...of);
+      const afar = new Float32Array(records.length);
+      stand(afar, 0, { x: 100, y: 10, z: 200, yaw: Math.PI / 2, height: 0, records });
+      for (const v of [...g.getAttribute('position').array, ...afar])
+        h = Math.imul(h ^ Math.round(v * 1000), 0x01000193);
+      for (const v of g.getAttribute('paint').array) h = Math.imul(h ^ v, 0x01000193);
+      const count = `${near.pos.length / 9}/${afar.length / RECORD}`;
+      return `${m.id} ${id} ${count} ${(h >>> 0).toString(16)}`;
+    }),
+  );
+}
+Object.assign(globalThis, { dressedUp });

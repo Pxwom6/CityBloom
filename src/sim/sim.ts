@@ -52,7 +52,7 @@ import type {
   ElectionSummary,
 } from './protocol';
 import { checkInvariants } from './invariants';
-import { Network, type ZoneBlock } from './world/network';
+import { Network, type RoadSegment, type ZoneBlock } from './world/network';
 import {
   BEACH_SCOPE,
   PARK_SCOPE,
@@ -120,6 +120,7 @@ import {
   renameDistrict,
   setDistrictPolicy,
   setPaint,
+  setDress,
 } from './systems/districts';
 import {
   initialWeather,
@@ -353,6 +354,7 @@ import {
 import { parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
+import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -509,7 +511,10 @@ export type SimEvent = {
     | 'beachDirty'
     | 'beachClean'
     // The theme park's first guests.
-    | 'parkOpened';
+    | 'parkOpened'
+    // The zoo: its first day open, and the day it has every kind of animal there is.
+    | 'zooOpened'
+    | 'zooFull';
   id: number;
   /** Extra details for the notification (disaster reports, destroyed buildings). */
   info?: Record<string, number | string>;
@@ -572,6 +577,7 @@ export class Sim {
       // Both halves of a road are whoever's the whole was (M31), and as damaged and as snowed in: a road crossed
       // isn't a road mended (a dirt track over a cracked avenue opened it at once, its repairs never paid for).
       segmentSplit: (was, ...halves) => {
+        this.onSplit?.(was, ...halves);
         const by = state.builtBy.get(was.id);
         const hours = state.roadDamage.get(was.id);
         for (const half of halves) {
@@ -584,6 +590,24 @@ export class Sim {
     });
     for (const b of state.buildings.values()) this.indexBuilding(b);
     for (const c of state.civics.values()) this.indexCivic(c);
+  }
+
+  /**
+   * A sim of a piece of a city (net-smooth, `foresee.ts`): `state` and `terrain` are copies, never the city's
+   * own. What a player has just done is tried on it, to be shown before the room has ordered it.
+   */
+  static ofPiece(state: SimState, terrain: Terrain): Sim {
+    return new Sim(state, terrain);
+  }
+
+  /** Told of every road cut in two. Not part of the city. */
+  onSplit: ((was: RoadSegment, first: RoadSegment, second: RoadSegment) => void) | null = null;
+
+  /** What has come of a piece of a city, without what only a whole one has: its lines, traffic and forces. */
+  pieceFrame(stats: CityStats): FrameDiff {
+    this.vehiclesDirty = this.trafficDirty = this.transitDirty = false;
+    this.disastersDirty = this.warDirty = false;
+    return this.collectFrame(stats);
   }
 
   /**
@@ -1758,6 +1782,8 @@ export class Sim {
         }
         return ok(0);
       }
+      case 'zooPen':
+        return setZooPen(this, cmd, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -2059,6 +2085,8 @@ export class Sim {
         return setDistrictPolicy(this, cmd.district, cmd.policy, cmd.on, dryRun);
       case 'setPaint':
         return setPaint(this, cmd.paint, cmd.district, dryRun);
+      case 'setDress':
+        return setDress(this, cmd.dress, cmd.district, dryRun);
       case 'moveBuilding':
         return moveCivic(this, cmd.id, cmd.x, cmd.z, cmd.angle, cmd.side, dryRun);
       case 'setDisasters':
@@ -2176,6 +2204,7 @@ export class Sim {
       case 'removeDistrict':
       case 'setDistrictPolicy':
       case 'setPaint':
+      case 'setDress':
         return DISTRICT_SCOPE;
       case 'paintBeach':
         return BEACH_SCOPE;
@@ -2201,6 +2230,7 @@ export class Sim {
       case 'moveBuilding':
       case 'buildRailLink':
       case 'setLook':
+      case 'zooPen':
         return FULL_SCOPE;
       default:
         return null;
@@ -2253,6 +2283,8 @@ export class Sim {
         return 'district policy';
       case 'setPaint':
         return 'paint';
+      case 'setDress':
+        return 'dressing up';
       case 'upgradeRoad':
         return 'road change';
       case 'setOneWay':
@@ -2268,6 +2300,8 @@ export class Sim {
         return 'move';
       case 'setLook':
         return 'look';
+      case 'zooPen':
+        return cmd.animal ? 'new animal' : 'new name';
       default:
         return cmd.type;
     }
@@ -2432,7 +2466,8 @@ export class Sim {
       if (this.state.park) parkSettles(this);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
-    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint')) this.districtsChanged();
+    if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint') || t.values.has('dress'))
+      this.districtsChanged();
     if (t.arrays.beach?.length) this.beachChanged();
     if (t.ids.rides || t.arrays.parkLand?.length || t.arrays.parkPaths?.length)
       this.parkChanged(!!t.arrays.parkLand?.length);
@@ -2615,6 +2650,7 @@ export class Sim {
         if (s.festivals) run('festivals', () => festivalsHour(this));
         if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
         if (s.park) run('park', () => parkHour(this));
+        if (s.zoo || zooPieces(s).length) run('zoo', () => zooHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2741,6 +2777,7 @@ export class Sim {
       war: this.warStats(),
       festivals: festivalsSummary(this),
       park: this.state.park ? { ...this.state.park.now } : null,
+      zoo: this.state.zoo ? { ...this.state.zoo } : null,
     };
   }
 
@@ -2909,6 +2946,7 @@ export class Sim {
       list: [...this.state.districts.values()].map((d) => ({ ...d, policies: [...d.policies] })),
       cells: this.state.districtCells.slice(),
       ...(this.state.paint ? { paint: this.state.paint } : {}),
+      ...(this.state.dress ? { dress: this.state.dress } : {}),
     };
   }
 
@@ -2964,7 +3002,8 @@ export class Sim {
       y: c.y,
       angle: c.angle,
       side: c.side,
-      access: !!c.access,
+      // (A piece of the zoo is reached through its gate.)
+      access: !!c.access || (!!d.zoo && d.zoo.part !== 'gate'),
       fill: d.garbage?.storage ? c.stored / d.garbage.storage : 0,
       out: c.out,
       variant: c.variant,
@@ -2973,6 +3012,7 @@ export class Sim {
       modules: [...c.modules],
       stage: c.build?.stage,
       ...(c.look ? { look: c.look } : {}),
+      ...(d.zoo?.part === 'pen' ? { star: starOf(c) } : {}),
     };
   }
 
@@ -3051,8 +3091,8 @@ export class Sim {
     this.warDirty = this.beachDirty = this.parkDirty = true;
   }
 
-  collectFrame(): FrameDiff {
-    const frame: FrameDiff = { tick: this.state.tick, stats: this.stats(true) };
+  collectFrame(stats = this.stats(true)): FrameDiff {
+    const frame: FrameDiff = { tick: this.state.tick, stats };
     if (this.dirtyTrees.size) {
       const idx = [...this.dirtyTrees].sort((a, b) => a - b);
       frame.trees = { idx, val: idx.map((i) => this.state.trees[i]!) };
@@ -3351,6 +3391,7 @@ export class Sim {
       service: d.service ? this.serviceDetails(c) : null,
       transit: d.transit || d.tram || d.rail || d.ferry ? this.transitDetails(c) : null,
       leisure: leisureDetails(this, c),
+      zoo: zooDetails(this, c),
       railFreight: d.railFreight
         ? { linked: railTerminals(this).some((t) => t.id === c.id), trucks: this.railFreight.get(c.id) ?? 0 }
         : null,
@@ -3604,7 +3645,7 @@ export class Sim {
   }
 }
 
-function blockData(b: ZoneBlock): BlockData {
+export function blockData(b: ZoneBlock): BlockData {
   return {
     id: b.id,
     seg: b.seg,

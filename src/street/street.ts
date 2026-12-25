@@ -36,7 +36,7 @@ import { Lawn } from './lawn';
 import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
-import { Pace, THIRTY } from './pace';
+import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
@@ -195,7 +195,9 @@ export class Street implements StreetHost {
       lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
     });
 
-    this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0) : null;
+    this.pace = phone
+      ? new Pace(Math.max(0, lastGear - 1), streetFps(GEARS[0]!, game.settings) <= 30 ? THIRTY : 0)
+      : null;
     this.shift();
 
     const car = at.car === undefined ? undefined : r.traffic.car(at.car);
@@ -229,7 +231,7 @@ export class Street implements StreetHost {
 
   /** The most frames a second worth drawing here (0: all the screen offers). */
   get fps(): number {
-    return this.pace?.now.fps ?? 0;
+    return streetFps(this.pace?.now ?? null, this.game.settings);
   }
 
   /** The browser's Back, Escape and the button that is always there: up to the city. */

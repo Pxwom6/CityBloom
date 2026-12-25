@@ -1,3 +1,5 @@
+import { frameCap } from '../client/frameCap';
+
 /** How sharp the picture is (pixels to a CSS pixel), how often it is drawn and whether things throw shadows, from the finest down. */
 export interface Gear {
   fps: number;
@@ -17,6 +19,15 @@ export const GEARS: readonly Gear[] = [
 /** The first of them at thirty frames a second: where somebody who saves battery starts. */
 export const THIRTY = GEARS.findIndex((g) => g.fps === 30);
 
+/**
+ * The most frames a second to draw in the street (0: all the screen offers): what the gear says, and never more than
+ * the player allows the city.
+ */
+export function streetFps(gear: Gear | null, o: { fpsCap: number; batterySaver: boolean }): number {
+  const allowed = frameCap({ ...o, still: false });
+  return gear && allowed ? Math.min(gear.fps, allowed) : (gear?.fps ?? allowed);
+}
+
 /** Frames looked at before deciding, and the share of them that may come late. */
 const LOOK = 75;
 const LATE = 0.22;
@@ -33,7 +44,7 @@ export class Pace {
 
   constructor(
     public gear: number,
-    /** The first gear allowed (a player who saves battery starts at thirty). */
+    /** The first gear allowed (a player who saves battery, or wants thirty frames a second, starts there). */
     readonly first = 0,
   ) {
     this.gear = Math.max(first, Math.min(GEARS.length - 1, gear));

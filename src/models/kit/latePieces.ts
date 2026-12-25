@@ -62,8 +62,8 @@ const LATER: Readonly<Record<string, () => Promise<object>>> = {
 export function bringPieces(ids: Iterable<string>): Promise<void> | null {
   const from = new Set<string>();
   for (const id of ids) {
-    const shelf = id.split('_')[0]!;
-    if (!kit.has(id) && Object.hasOwn(LATER, shelf)) from.add(shelf);
+    const shelf = /^([a-z]+)_/.exec(id)?.[1];
+    if (shelf && !kit.has(id) && Object.hasOwn(LATER, shelf)) from.add(shelf);
   }
   if (!from.size) return null;
   return Promise.all([...from].map((shelf) => LATER[shelf]!())).then((shelves) => {

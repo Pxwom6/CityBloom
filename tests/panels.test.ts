@@ -1,6 +1,7 @@
 import { h, render, type ComponentType } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Game } from '../src/game';
+import { shareOrDownload } from '../src/client/shareFile';
+import { Game } from '../src/game';
 import { BudgetPanel } from '../src/ui/Budget';
 import { CityPanel } from '../src/ui/CityPanel';
 import { TimeChart, compactMoney } from '../src/ui/charts';
@@ -8,6 +9,8 @@ import { GameContext, formatMoney } from '../src/ui/hooks';
 import { Inspector, clearAway } from '../src/ui/Inspector';
 import { UtilityLine } from '../src/ui/Region';
 import { miniPage, type MiniNode } from './miniPage';
+
+vi.mock('../src/client/shareFile', () => ({ shareOrDownload: vi.fn(() => Promise.resolve('downloaded')) }));
 
 /** What the panels say and do, drawn without a browser. */
 let page: MiniNode;
@@ -187,5 +190,25 @@ describe('a guest in a friend’s city', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(g.sent).toHaveLength(1);
     expect(g.said).toEqual([reason]);
+  });
+});
+
+describe('photo mode', () => {
+  it('counts a photo for the sticker book however it was saved', async () => {
+    const count = vi.fn();
+    const { g } = city({
+      photo: { scale: 1 },
+      renderer: { capture: () => ({ width: 640, height: 400, blob: Promise.resolve({ size: 9000 }) }) },
+      world: { stats: { tick: 0, cityName: 'Ashton' } },
+      setPhoto: () => undefined,
+      life: { stickers: { count } },
+    });
+    // (Enter saves one this way, and so does the button.)
+    const save = () => Game.prototype.savePhoto.call(g as unknown as Game);
+    await save();
+    expect(count.mock.calls).toEqual([['photos']]);
+    vi.mocked(shareOrDownload).mockResolvedValueOnce('cancelled');
+    await save();
+    expect(count).toHaveBeenCalledTimes(1);
   });
 });

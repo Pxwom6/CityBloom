@@ -3,14 +3,21 @@ import { CIVIC, type CivicCategory, type CivicDef } from '../data/civic';
 import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
-import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
+import { pointInRect, rectsOverlap, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { backsOnWater, deadEnds, roadEndPose, roadsidePose } from '../sim/world/civic';
+import {
+  backsOnWater,
+  civicRect,
+  deadEnds,
+  hasItsWater,
+  roadEndPose,
+  roadsidePose,
+} from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
-/** How near a road's end the pointer is for a river pump to go on past it, into the water there (m along the road). */
+/** How near a road's end the pointer is for a pump or a pier to go on past it, into the water there (m along the road). */
 const END_REACH = 40;
 
 /**
@@ -367,9 +374,8 @@ export class PlaceTool implements Tool {
     const side: 1 | -1 = (p.x - hit.x) * left.x + (p.z - hit.z) * left.z >= 0 ? 1 : -1;
     const s = Math.max(def.w / 2, Math.min(curve.length - def.w / 2, hit.s));
     const beside = (at: 1 | -1) => roadsidePose(net, hit.seg, curve.length > def.w ? s : hit.s, at, def.d);
-    this.pose =
-      (def.bank && !this.oldBanks && this.bankPose(hit, def.d, [beside(side), beside(-side as 1 | -1)])) ||
-      beside(side);
+    const shore = def.waterfront === 'pier' || (def.bank && !this.oldBanks);
+    this.pose = (shore && this.shorePose(hit, beside(side), beside(-side as 1 | -1))) || beside(side);
   }
 
   /**
@@ -382,23 +388,37 @@ export class PlaceTool implements Tool {
   }
 
   /**
-   * The river pump and the sewage outflow go in with their backs in the water, the only way round they work: of the
-   * two sides of the road, or straight on where it ends at the shore, whichever has the water (the side the pointer is
-   * on first). Null if none has.
+   * The river pump, the sewage outflow and the piers go in with their backs in the water, the only way round they
+   * work: beside the road (`here`, the side the pointer is on, or `across` it), or straight on where it ends at the
+   * shore, whichever has the water. Null if none has.
    */
-  private bankPose(
+  private shorePose(
     hit: { seg: number; s: number },
-    deep: number,
-    sides: NonNullable<PlaceTool['pose']>[],
+    here: NonNullable<PlaceTool['pose']>,
+    across: NonNullable<PlaceTool['pose']>,
   ): PlaceTool['pose'] {
     const { net } = this.game.world;
+    const def = CIVIC.get(this.def)!;
     const past = (end: 0 | 1) => (end ? net.curve(hit.seg).length - hit.s : hit.s);
-    const ends = deadEnds(net, hit.seg, deep)
-      .filter((e) => past(e.end) < END_REACH)
+    // (Not where something stands already: with a pier at the end of the street, a pump pointed at beside the street
+    // was drawn over the pier, and "Overlaps another building" was all it said.)
+    const ends = deadEnds(net, hit.seg, def.d)
+      .filter((e) => past(e.end) < END_REACH && this.free(e.pose))
       .map((e) => e.pose);
-    const wet = (at: NonNullable<PlaceTool['pose']>) =>
-      backsOnWater((x, z) => this.game.world.heightAt(x, z), { ...at, def: this.def });
-    return [...sides, ...ends].find(wet) ?? null;
+    // (A pier is pointed at the end of its street: "Too far from the water: run a road down to the shore", it said
+    // there, of a road that did. One in water too shallow for it stays there too, to say so.)
+    const poses = def.bank ? [here, across, ...ends] : [here, ...ends, across];
+    const h = (x: number, z: number) => this.game.world.heightAt(x, z);
+    const by = (has: typeof hasItsWater) => poses.find((at) => has(h, { ...at, def: this.def }));
+    return by(hasItsWater) ?? by(backsOnWater) ?? null;
+  }
+
+  /** Is there no city building in the way at a pose (but the one being moved)? */
+  private free(at: NonNullable<PlaceTool['pose']>): boolean {
+    const lot = civicRect({ ...at, def: this.def }, 0.5);
+    for (const c of this.game.world.civics.values())
+      if (c.id !== this.moving && rectsOverlap(lot, civicRect(c))) return false;
+    return true;
   }
 
   /**

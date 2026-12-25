@@ -50,6 +50,41 @@ describe('the drawn ground', () => {
   });
 });
 
+describe('the edge of the map', () => {
+  /** What hangs at the city limit under a mesh's edge along the map's north side: each piece's top, foot and light. */
+  function skirts(mesh: Mesh): { x: number; top: number; foot: number; lit: number }[] {
+    const pos = mesh.geometry.getAttribute('position');
+    const nor = mesh.geometry.getAttribute('normal');
+    const idx = mesh.geometry.getIndex()!;
+    const out: { x: number; top: number; foot: number; lit: number }[] = [];
+    for (let k = 0; k < idx.count; k += 3) {
+      const v = [0, 1, 2].map((d) => idx.getX(k + d));
+      if (v.some((i) => pos.getZ(i) !== 0)) continue;
+      const ys = v.map((i) => pos.getY(i));
+      const lit = Math.min(...v.map((i) => Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i))));
+      const x = Math.min(...v.map((i) => pos.getX(i)));
+      out.push({ x, top: Math.max(...ys), foot: Math.min(...ys), lit });
+    }
+    return out;
+  }
+
+  it('is closed where the ground beyond it lies higher or lower, and as light as the hillside', () => {
+    // (An island over the limit, a shore of it drawn finer beyond; and a cliff 12 m high on a coast.)
+    for (const [seed, preset, at] of [
+      ['s1', 'islands', 1545],
+      ['a', 'coast', 1361],
+    ] as const) {
+      const w = worldOf(newSim({ seed, preset }));
+      const t = new TerrainRenderer(w);
+      const scenery = skirts(t.group.getObjectByName('terrain-scenery') as Mesh);
+      expect(scenery.length).toBeGreaterThan(200);
+      for (const s of scenery) expect(s.lit, `${preset}: the skirt at x ${s.x}`).toBeCloseTo(1, 3);
+      const over = scenery.filter((s) => s.x <= at && at < s.x + 32);
+      expect(Math.min(...over.map((s) => s.foot)), preset).toBeLessThan(w.heightAt(at, 0));
+    }
+  });
+});
+
 describe('the islands’ shore beyond the map', () => {
   const w = worldOf(newSim({ seed: 'sandy1', preset: 'islands' }));
   const g = w.ground;

@@ -99,9 +99,9 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
       for (const [ax, bx] of [
         [40, 300],
         [160, 460],
-        // (Shorter, clear of the power station and the landfill: no road goes through those.)
-        [160, 330],
-        [260, 460],
+        // (Shorter, from inside a block to a street: no road goes through the power station or the landfill.)
+        [160, 312],
+        [260, 408],
       ]) {
         const r = await g.preview({
           type: 'buildRoad',

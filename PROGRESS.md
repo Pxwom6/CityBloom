@@ -12,7 +12,7 @@ play, war, buses and trains, the brushes with goals and advice, and drawing.
   `bulldozeTool.ts`;
 - `relay/room.ts`: a room stays awake between two parts of its first city (`staysUp`); nothing in the messages;
 - `src/net`: `session.ts` (`copyGone`), `regionLink.ts` (what a friend's deal brings), `multiplayer.ts` (`roomSlot`);
-- `src/render/roadFlow.ts`: nothing so far; `roadShape.ts`, `footways.ts`, `roadMesh.ts` and `roads.ts` a good deal.
+- `src/render/roadFlow.ts`: a few lines of `resettle` (only cars end their trip there); `roadShape.ts`, `footways.ts`, `roadMesh.ts` and `roads.ts` a good deal.
 
 **Rules of the sim have changed** (a goal's train and tram riders; a computer neighbour pays only to end a war it is losing;
 ferries go round pumps), so this round needs a protocol of its own when it goes in: 13, or 14 if Step Inside is there first.

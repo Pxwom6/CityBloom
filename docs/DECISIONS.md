@@ -4160,8 +4160,7 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *"In care" counts only the sick who have a bed.*
 - *A car with a roundabout's island built over it is taken off the road*, as one whose road is rebuilt under it is: the
   nearest place on the ring is seven metres away.
-- *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
-  stand half way round.
+- *A base's units go out in turn by the clock, a few to each place.*
 - *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.
 
 ### The bug swarm, second round (from 25 December 2026)
@@ -4348,3 +4347,17 @@ Each fault is in `docs/plans/swarm-finds/`.
   shortcut had Ctrl+Z redoing on a German keyboard.
 - *What a panel's button is refused is said by `Game.order`, the inspector's Bulldoze included (`clearAway`)*: in a
   shared city the picture may have said it already, and one message is enough.
+
+**What is drawn**
+
+- *Only cars end their trip where the road ahead has gone; a truck, engine or ambulance at its work stays until the
+  sim says it is done*: it stands at the very end of its way, and read as a car with nowhere left to go.
+- *A unit given another turn at its base shrinks away and grows where it is now*, as one going into a battle does: a
+  unit joining or leaving a full base changes whose turn it is.
+- *A plane or ship on its way as its port closes finishes its round, and the next comes at the start of one*; a port
+  seen for the first time, or after a leap of the clock, has them out at once, and a seaport's first ship is there
+  with its first loads.
+- *Planes climb and come in up to 110 m higher where a hill is in the way*, all of it reached 220 m past the fence:
+  steeper than a real one, better than through the rock.
+- *A landmark of 8 or 16 m in the game's own look is the plaza made smaller, without benches at 8 m.*
+- *A building site with no room on its lot for gravel or steel does without them.*

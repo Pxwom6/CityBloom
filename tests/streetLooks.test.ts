@@ -36,6 +36,7 @@ import {
   HATS,
   LEGS,
   SHOES,
+  SKINS,
   SUITS,
   TOPS,
 } from '../src/look/wardrobe';
@@ -126,6 +127,20 @@ describe('a look', () => {
     // The duck is yellow, whatever the last hat was dyed.
     expect(put({ ...PLAIN, hatDye: 8 }, 'hat', at('hat', 'duck')).hatDye).toBe(0);
     expect(put({ ...PLAIN, hatDye: 8 }, 'hat', at('hat', 'beanie')).hatDye).toBe(8);
+  });
+
+  it('has hair that shows on every skin, until they choose its colour themselves', () => {
+    const deep = put(PLAIN, 'skin', 9);
+    expect(HAIR_NAMES[deep.hairDye]).toBe('Black');
+    expect(put(deep, 'skin', 2)).toEqual({ ...PLAIN, skin: 2 });
+    const ginger = put(PLAIN, 'hairDye', 4);
+    expect(put(ginger, 'skin', 9).hairDye).toBe(4);
+    // How bright a colour is, 0 to 255: the two are told apart on each of the twelve.
+    const bright = (c: string) => shaded(c).reduce((sum, v, i) => sum + v * [0.3, 0.59, 0.11][i]!, 0);
+    for (let n = 0; n < 12; n++) {
+      const l = put(PLAIN, 'skin', n);
+      expect(bright(SKINS[n]!) - bright(HAIR_DYES[l.hairDye]!), `skin ${n}`).toBeGreaterThan(9);
+    }
   });
 
   it('has a name for every thing and every colour', () => {

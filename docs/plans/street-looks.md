@@ -73,6 +73,7 @@ column is reckoned from the plain ten beside it: the same frame but for their cl
 - **Numbers, not names, in a look.** Short to send, nothing to read, and an older page can't be broken by a new hat.
 - **The dice never touch the skin**, and leave the hair be about half the time: they change what one wears more than
   who one is.
+- **Hair is black on the deeper skins until its colour is chosen**: the usual brown could hardly be seen there.
 - **Townspeople keep their own looks**: a friend should be the odd one out.
 - **A thing comes in its own colour** (the duck is yellow) until another is picked; what has none takes the player's
   room colour, so two friends in the same jumper still differ. The name tag's colour differs whatever they wear.

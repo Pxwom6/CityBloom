@@ -130,10 +130,14 @@ const OWN_DYE: Partial<Record<Slot, { dye: Slot; of: readonly (readonly [string,
   suit: { dye: 'suitDye', of: SUITS },
 };
 
+/** The hair's colour until they choose one, by their skin: brown, or black where brown would hardly be seen. */
+const usualHair = (skin: number): number => (skin >= 6 && skin <= 11 ? 0 : PLAIN.hairDye);
+
 /** The look with `n` in its slot `s`, and what goes with that. `before`: what a costume took off them. */
 export function put(look: Look, s: Slot, n: number, before: Look | null = null): Look {
   const next: Record<Slot, number> = { ...look, [s]: n };
   if (UNDER.has(s)) next.suit = 0;
+  if (s === 'skin' && look.hairDye === usualHair(look.skin)) next.hairDye = usualHair(n);
   // (One that has a colour of its own comes in it: the duck is yellow until they say otherwise.)
   const own = OWN_DYE[s];
   if (own && look[s] !== n && comesDyed(own.of[n]![0])) next[own.dye] = 0;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CIVIC } from '../src/data/civic';
+import { buildCivicModel } from '../src/render/assets/civicModels';
 import { Sim } from '../src/sim/sim';
 import { NO_CUSTOM, roomRefusal, type SharedRules } from '../src/sim/rules';
 import { SAVE_VERSION } from '../src/sim/save';
@@ -112,5 +113,21 @@ describe('M46 players’ own models in the sim', () => {
     const back = Sim.fromSave(save);
     expect(back.state.civics.get(a)!.look).toBe(HASH);
     expect(back.state.civics.get(b)!.look).toBeUndefined();
+  });
+});
+
+describe('a landmark in the game’s own look', () => {
+  it('keeps its trees, planters and benches on its lot, however small', () => {
+    for (const id of ['landmark1', 'landmark2', 'landmark3', 'landmark4', 'plaza']) {
+      const def = CIVIC.get(id)!;
+      const { pos } = buildCivicModel(def, 0);
+      let [x, z] = [0, 0];
+      for (let i = 0; i < pos.length; i += 3) {
+        x = Math.max(x, Math.abs(pos[i]!));
+        z = Math.max(z, Math.abs(pos[i + 2]!));
+      }
+      expect(x, `${id} across`).toBeLessThanOrEqual(def.w / 2);
+      expect(z, `${id} deep`).toBeLessThanOrEqual(def.d / 2);
+    }
   });
 });

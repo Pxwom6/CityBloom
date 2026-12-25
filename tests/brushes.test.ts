@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROOM_LIMITS } from '../relay/room';
 import { Presses } from '../src/client/presses';
 import type { Game } from '../src/game';
 import { checkCommand } from '../src/sim/commandCheck';
@@ -297,5 +298,83 @@ describe('a finger’s stroke with the terrain tool', () => {
     const cmd = p.seen.sent[0] as Extract<Command, { type: 'terraform' }>;
     expect(cmd.points.length).toBeLessThanOrEqual(STROKE_MOST);
     expect(checkCommand(cmd)).not.toHaveProperty('problem');
+  });
+});
+
+describe('a brush in a shared city', () => {
+  /** Up one street and down the next, close by the kerb, without letting go: the smallest brush at a brisk hand's pace. */
+  const paint = async (shared: boolean) => {
+    const { sim, x, z } = street();
+    const p = page(sim, shared);
+    p.use('zone');
+    p.tools.zone.radius = 8;
+    // The room's own count of what this player sends (`Room.message`, `Room.handle`).
+    let [left, least, at] = [ROOM_LIMITS.cmdBurst, ROOM_LIMITS.cmdBurst, performance.now()];
+    const real = p.g.dispatch;
+    p.g.dispatch = (cmd: Command) => {
+      expect(checkCommand(cmd)).not.toHaveProperty('problem');
+      const now = performance.now();
+      left = Math.min(ROOM_LIMITS.cmdBurst, left + ((now - at) / 1000) * ROOM_LIMITS.cmdRate) - 1;
+      at = now;
+      least = Math.min(least, left);
+      return real(cmd);
+    };
+    p.fire('pointerdown', x, z + 14, { pointer: 'mouse' });
+    for (let d = 0; d <= 1400; d += 1.7) {
+      const k = Math.min(3, Math.floor(d / 350));
+      const along = d - k * 350;
+      p.fire('pointermove', x + (k % 2 ? 350 - along : along), z + k * 80 + 14, { pointer: 'mouse' });
+      await p.wait(17);
+    }
+    p.fire('pointerup', x, z + 3 * 80 + 14, { pointer: 'mouse' });
+    await p.wait(1000);
+    return { plots: zoned(sim), least, sent: p.seen.sent.length };
+  };
+
+  it('paints all it paints alone, in few enough commands for the room', async () => {
+    const alone = await paint(false);
+    const shared = await paint(true);
+    expect(alone.plots).toBeGreaterThan(300);
+    expect(shared.plots).toBe(alone.plots);
+    // (Refused past nothing, and out of the room at a full burst past it.)
+    expect(alone.least, 'too many, were the room to hear it').toBeLessThan(0);
+    expect(shared.least).toBeGreaterThan(ROOM_LIMITS.cmdBurst / 2);
+    expect(shared.sent).toBeLessThan(alone.sent / 3);
+  });
+
+  it('sends what is drawn a moment later though the hand has stopped, and the rest as it lifts', async () => {
+    const { sim, x, z } = street();
+    const p = page(sim, true);
+    p.use('zone');
+    p.fire('pointerdown', x + 50, z + 14, { pointer: 'mouse' });
+    p.fire('pointermove', x + 90, z + 14, { pointer: 'mouse' });
+    p.fire('pointermove', x + 130, z + 14, { pointer: 'mouse' });
+    const dab = zoned(sim);
+    await p.wait(1000);
+    const drawn = zoned(sim);
+    expect(drawn).toBeGreaterThan(dab);
+    p.fire('pointermove', x + 170, z + 14, { pointer: 'mouse' });
+    p.fire('pointermove', x + 210, z + 14, { pointer: 'mouse' });
+    p.fire('pointerup', x + 210, z + 14, { pointer: 'mouse' });
+    await p.wait(0);
+    expect(zoned(sim)).toBeGreaterThan(drawn);
+    const n = p.seen.sent.length;
+    await p.wait(1000);
+    expect(p.seen.sent).toHaveLength(n);
+    // One stroke, one step to undo.
+    sim.dispatch({ type: 'undo' });
+    expect(zoned(sim)).toBe(0);
+  });
+
+  it('works the ground no faster than the room takes it', async () => {
+    const { sim, x, z } = street();
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 50_000_000 });
+    const p = page(sim, true);
+    p.use('terrain');
+    p.tools.terrain.radius = 16;
+    await p.drag([x + 300, z + 500], [x + 1000, z + 500], 'mouse', 100);
+    const s = 7;
+    expect(p.seen.sent.length).toBeGreaterThan(s * 2);
+    expect(p.seen.sent.length).toBeLessThan(s * 6);
   });
 });

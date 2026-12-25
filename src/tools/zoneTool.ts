@@ -4,7 +4,7 @@ import { dist, type Vec2 } from '../sim/geom';
 import { keyBlock, keyIdx, type Network, type ZoneBlock } from '../sim/world/network';
 import type { Game } from '../game';
 import type { CommandResult } from '../sim/commands';
-import { STROKE_MOST, nextStroke } from './strokes';
+import { DragPath, STROKE_MOST, nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
 
 const BRUSH_COLOURS: Record<ZoneLetter | 'none', string> = {
@@ -109,12 +109,18 @@ export class ZoneTool implements Tool {
   private painting = false;
   private last: Vec2 | null = null;
   private stroke = 0;
+  private readonly path: DragPath;
   /** The columns of cells whose front this stroke has painted (`kerbLines`). */
   private kerbs = new Set<number>();
   /** The stroke whose refusal has been shown (a drag paints every few metres: say it once). */
   private told = 0;
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    this.path = new DragPath(
+      () => !!game.net,
+      (points) => this.paint(points),
+    );
+  }
 
   activate(): void {
     this.game.renderer.zones.setGridVisible(true);
@@ -123,7 +129,7 @@ export class ZoneTool implements Tool {
   }
 
   deactivate(): void {
-    this.painting = false;
+    this.stop();
     this.game.renderer.zones.setGridVisible(false);
     this.game.renderer.zones.group.visible = !this.game.overlay.active;
     this.game.renderer.ghost.showBrush(null, 1);
@@ -132,18 +138,24 @@ export class ZoneTool implements Tool {
 
   cancel(): boolean {
     const was = this.painting;
-    this.painting = false;
+    this.stop();
     return was;
   }
 
-  /** Paint along a line, with the cells between it and the kerb (`kerbLines`). */
-  private paint(points: Vec2[]): void {
+  private stop(): void {
+    this.painting = false;
+    this.path.end();
+  }
+
+  /** Paint along a line, with the cells between it and the kerb (`kerbLines`). Returns the commands that took. */
+  private paint(points: Vec2[]): number {
     const { zone, stroke } = this;
     const send = (line: Vec2[], radius: number) =>
       this.game.dispatch({ type: 'zone', zone, area: { kind: 'brush', points: line, radius }, stroke });
     void send(points, this.radius).then((r) => this.report(r, stroke));
     const kerbs = kerbLines(this.game.world.net, points, this.radius, zone, this.kerbs);
     for (const line of kerbs) void send(line, THIN);
+    return 1 + kerbs.length;
   }
 
   /**
@@ -171,11 +183,12 @@ export class ZoneTool implements Tool {
           .then((r) => this.report(r, 0));
       return;
     }
+    this.path.end();
     this.painting = true;
     this.kerbs.clear();
     this.stroke = nextStroke();
     this.last = { x: p.ground.x, z: p.ground.z };
-    this.paint([this.last]);
+    this.path.start(this.last);
     this.game.audio?.play('zone');
   }
 
@@ -194,13 +207,12 @@ export class ZoneTool implements Tool {
     });
     if (!this.painting || !p.ground || !this.last) return;
     if (Math.hypot(p.ground.x - this.last.x, p.ground.z - this.last.z) < this.radius / 3) return;
-    const next = { x: p.ground.x, z: p.ground.z };
-    this.paint([this.last, next]);
-    this.last = next;
+    this.last = { x: p.ground.x, z: p.ground.z };
+    this.path.to(this.last);
   }
 
   pointerUp(p?: ToolPointer): void {
-    this.painting = false;
+    this.stop();
     // A finger that has lifted is nowhere: its brush and what it said go with it.
     if (p?.type !== 'touch') return;
     this.game.renderer.ghost.showBrush(null, 1);
@@ -209,10 +221,11 @@ export class ZoneTool implements Tool {
 
   /** The press was taken over (a pinch, a system gesture): no further. */
   pointerCancel(): void {
-    this.painting = false;
+    this.stop();
   }
 
   key(e: KeyboardEvent): boolean {
+    this.path.flush();
     if (e.code === 'BracketLeft') this.radius = Math.max(8, this.radius - 8);
     else if (e.code === 'BracketRight') this.radius = Math.min(96, this.radius + 8);
     else return false;
@@ -221,6 +234,7 @@ export class ZoneTool implements Tool {
   }
 
   setZone(z: ZoneLetter | 'none'): void {
+    this.path.flush();
     this.zone = z;
     this.game.notify();
   }

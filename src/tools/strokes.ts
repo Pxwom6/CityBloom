@@ -22,3 +22,67 @@ export function thinned(path: Vec2[]): Vec2[] {
   if (path.length <= STROKE_MOST) return path;
   return path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
 }
+
+/**
+ * How long a brush waits in a shared city for each command it sent (ms): five a second. The room takes ten of a player
+ * (`COMMAND_RATE`) and the page keeps the rest until it will: a small brush dragged briskly sent thirty, so a long
+ * drag went on being painted half a minute after the hand had stopped, and all else the player did waited behind it.
+ */
+export const ROOM_GAP_MS = 200;
+
+/**
+ * A drag's points on their way to the city. Alone each step goes as it is drawn; in a shared city the steps are gathered
+ * and go a few times a second, many to a command.
+ */
+export class DragPath {
+  /** Not sent yet, from the last point that was (so that the next line starts there). */
+  private points: Vec2[] = [];
+  private due = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+
+  /** `send` paints along a line (a dab, for a single point) and says how many commands it took. */
+  constructor(
+    private shared: () => boolean,
+    private send: (points: Vec2[]) => number,
+  ) {}
+
+  /** The drag begins: a dab where it does. */
+  start(at: Vec2): void {
+    this.end();
+    this.points = [at];
+    this.go();
+  }
+
+  /** On to here, in a line from the last point. */
+  to(at: Vec2): void {
+    this.points.push(at);
+    const wait = this.shared() ? this.due - performance.now() : 0;
+    if (wait <= 0 || this.points.length >= STROKE_MOST) this.go();
+    else this.timer ??= setTimeout(() => this.go(), wait);
+  }
+
+  /** What is gathered goes now: the brush changes, or the drag is over. */
+  flush(): void {
+    if (this.points.length > 1) this.go();
+  }
+
+  end(): void {
+    this.flush();
+    this.drop();
+  }
+
+  /** The city won't have it: what is gathered is forgotten. */
+  drop(): void {
+    this.points = [];
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private go(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    const line = this.points;
+    this.points = line.slice(-1);
+    this.due = performance.now() + this.send(line) * ROOM_GAP_MS;
+  }
+}

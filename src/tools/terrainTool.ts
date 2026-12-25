@@ -3,7 +3,7 @@ import { SHORE_HEIGHT } from '../data/world';
 import type { Command, CommandResult } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
-import { nextStroke, thinned } from './strokes';
+import { ROOM_GAP_MS, nextStroke, thinned } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 const COLOUR: Record<TerraformMode, string> = {
@@ -112,12 +112,16 @@ export class TerrainTool implements Tool {
   private apply(points: Vec2[]): void {
     if (this.busy) return;
     this.busy = true;
+    const sent = performance.now();
     void this.game.dispatch(this.command(points)).then((r: CommandResult) => {
-      this.busy = false;
+      const now = performance.now();
+      // (A room that answers at once still takes only so many passes a second.)
+      const wait = this.game.net ? sent + ROOM_GAP_MS - now : 0;
+      if (wait > 0) setTimeout(() => (this.busy = false), wait);
+      else this.busy = false;
       if (r.ok) {
         this.spent += r.cost;
         this.note = null;
-        const now = performance.now();
         if (now - this.lastSound > 260) {
           this.game.audio?.play('earth');
           this.lastSound = now;

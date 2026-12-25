@@ -1,7 +1,7 @@
 import type { Vec2 } from '../sim/geom';
 import type { Game } from '../game';
 import { districtColour } from '../client/districtView';
-import { nextStroke } from './strokes';
+import { DragPath, nextStroke } from './strokes';
 import type { Tool, ToolPointer } from './tool';
 
 /**
@@ -19,8 +19,14 @@ export class DistrictTool implements Tool {
   private last: Vec2 | null = null;
   private stroke = 0;
   private busy = false;
+  private readonly path: DragPath;
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    this.path = new DragPath(
+      () => !!game.net,
+      (points) => this.paint(points),
+    );
+  }
 
   activate(): void {
     const w = this.game.world;
@@ -34,15 +40,20 @@ export class DistrictTool implements Tool {
   deactivate(): void {
     // The panel goes with the tool, so it doesn't cover the map for the next one.
     this.game.closePanel('districts');
-    this.painting = false;
+    this.stop();
     this.game.renderer.ghost.showBrush(null, 1);
     this.game.setHint(null);
   }
 
   cancel(): boolean {
     const was = this.painting;
-    this.painting = false;
+    this.stop();
     return was;
+  }
+
+  private stop(): void {
+    this.painting = false;
+    this.path.end();
   }
 
   /** The neighbourhood's name, numbered if a district already has it ("Southmead 2"). */
@@ -57,23 +68,27 @@ export class DistrictTool implements Tool {
 
   /** Pick the district to paint (0 erases, 'new' starts one with the next stroke). */
   pick(d: number | 'new'): void {
+    this.path.flush();
     this.district = d;
     this.game.districts.selected = typeof d === 'number' ? d : 0;
     this.game.notify();
   }
 
-  private paint(points: Vec2[]): void {
-    if (this.district === 'new') return;
+  /** Paint along a line, in one command. */
+  private paint(points: Vec2[]): number {
+    if (this.district === 'new') return 0;
     void this.game.dispatch({
       type: 'paintDistrict',
       district: this.district,
       area: { kind: 'brush', points, radius: this.radius },
       stroke: this.stroke,
     });
+    return 1;
   }
 
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0 || !p.ground || this.busy) return;
+    this.path.end();
     const at = { x: p.ground.x, z: p.ground.z };
     this.stroke = nextStroke();
     this.last = at;
@@ -91,9 +106,9 @@ export class DistrictTool implements Tool {
         }
         this.pick(r.created![0]!);
         this.game.toast(`New district: ${name}. Rename it in the Districts panel.`, 'ok', 3000);
-        this.paint([at]);
+        this.path.start(at);
       });
-    } else this.paint([at]);
+    } else this.path.start(at);
     this.game.audio?.play('zone');
   }
 
@@ -119,21 +134,21 @@ export class DistrictTool implements Tool {
     });
     if (!this.painting || !p.ground || !this.last || this.busy) return;
     if (Math.hypot(p.ground.x - this.last.x, p.ground.z - this.last.z) < this.radius / 3) return;
-    const next = { x: p.ground.x, z: p.ground.z };
-    this.paint([this.last, next]);
-    this.last = next;
+    this.last = { x: p.ground.x, z: p.ground.z };
+    this.path.to(this.last);
   }
 
   pointerUp(): void {
-    this.painting = false;
+    this.stop();
   }
 
   /** The press was taken over (a pinch, a system gesture): no further. */
   pointerCancel(): void {
-    this.painting = false;
+    this.stop();
   }
 
   key(e: KeyboardEvent): boolean {
+    this.path.flush();
     if (e.code === 'BracketLeft') this.radius = Math.max(16, this.radius - 16);
     else if (e.code === 'BracketRight') this.radius = Math.min(192, this.radius + 16);
     else return false;

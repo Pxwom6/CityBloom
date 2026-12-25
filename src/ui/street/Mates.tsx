@@ -435,7 +435,7 @@ function RideCard({ mates: m }: P) {
   // (By the station the button there says the same.)
   if (m.g.street?.offer?.label === `Ride with ${ride.name}`) return null;
   return (
-    <div class="mates-card panel" data-testid="mates-ride" role="status">
+    <div class="mates-card mates-ride panel" data-testid="mates-ride" role="status">
       <h3>
         <Dot mates={m} id={ride.id} /> {ride.name} is on {ride.where}
       </h3>

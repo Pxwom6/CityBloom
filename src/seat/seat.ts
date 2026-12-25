@@ -17,7 +17,8 @@ import type { Speed } from '../sim/time';
 import { beside, stationsOf } from '../street/coasters';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
-import { acrossOf, ASIDE, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
+import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
+import { eyesOf, FOV, outwards, square, viewOf, type Eyes } from './eyes';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';
@@ -28,12 +29,8 @@ import { Together, WAITS } from './together';
 const TIMES = { in: 1.7, sit: 1.5, out: 1.3 };
 /** Their page runs a little quicker or slower until it is where the others' trains are; further off (s), it is there at once. */
 const CATCH = { far: 2.5, over: 1.2, slower: -0.15, quicker: 0.3 };
-/** Behind the front row there is no big head to look over (m). */
-const HIGH = 1.85;
 /** How long a word about a friend stands (ms). */
 export const SAYS = 2600;
-/** The view (degrees, upright), and how much wider it gets flat out. */
-const FOV = { wide: 62, tall: 80, fast: 11 };
 /** How far they may turn their head: to the sides and behind, up and down (radians). */
 const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 /** How far shadows reach from here (m). */
@@ -44,8 +41,6 @@ const PHOTO = { ahead: 2.9, up: 2.4, side: 2.6, fov: 40 };
 const BOTH = { ahead: 3.6, up: 2.5, side: 1.6, fov: 36 };
 /** From behind others: over the front of the train, with them in it too. */
 const BEHIND = { ahead: 5.5, up: 3.1, side: 2.2, fov: 36 };
-/** With somebody beside them they sit back a little and see a little wider, towards them (m, degrees, radians). */
-const BESIDE = { back: 0.12, wider: 8, to: 0.03 };
 
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
@@ -108,6 +103,10 @@ export class ParkSeat {
   /** Where across their car they sit (m), and a look over at whoever has just sat down beside them (s left). */
   private across = 0;
   private glance = 0;
+  /** What they see out of. */
+  private readonly eyes: Eyes = {
+    ...{ at: new Vector3(), look: new Vector3(), up: new Vector3(), side: new Vector3() },
+  };
   /** When this page last drew a moment of the ride (page clock, ms). */
   private last = 0;
   private readonly sounds: SeatSounds;
@@ -498,18 +497,16 @@ export class ParkSeat {
   private readonly eye = { place: (dt: number, c: CameraController) => this.aim(dt, c) };
 
   private aim(dt: number, c: CameraController): void {
-    const { track, game } = this;
+    const { game } = this;
     const cam = c.camera;
     cam.near = 0.12;
     cam.far = 14000;
-    const row = rowOf(this.together.seat);
-    const front = along(track, this.s + LEAD + FRONT.back - row * TRAIN.gap);
     if (this.phase === 'out') {
       cam.position.copy(this.home.camera.position);
       cam.quaternion.copy(this.home.camera.quaternion);
       cam.fov = this.home.camera.fov;
     } else if (this.posing) this.photographer(cam);
-    else this.seat(cam, front, dt);
+    else this.seat(cam, dt);
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -527,54 +524,37 @@ export class ParkSeat {
   }
 
   /** Out of the front seat, the way they look. */
-  private seat(cam: PerspectiveCamera, front: number, dt: number): void {
-    const { track, head, game } = this;
-    // (0: nobody beside them; 1: somebody is, and has their half of the seat.)
-    const both = Math.min(1, Math.abs(this.across) / ASIDE);
-    const p = spotAt(track, along(track, front - BESIDE.back * both));
+  private seat(cam: PerspectiveCamera, dt: number): void {
+    const { track, head, game, across, eyes: e } = this;
     const calm = game.lessMotion;
-    const high = rowOf(this.together.seat) ? HIGH : this.high;
-    EYE.set(...p.at).addScaledVector(UP.set(...p.up), high);
-    EYE.addScaledVector(
-      SIDE.set(...p.way)
-        .cross(UP)
-        .normalize(),
-      this.across,
-    );
+    eyesOf(track, this.s, rowOf(this.together.seat), across, this.high, e);
     if (calm) {
+      const p = spotAt(track, along(track, this.s + LEAD));
       this.level.step(p.way, p.up, dt);
       const { yaw, pitch } = this.level;
-      LOOK.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
-      UP.set(0, 1, 0);
-    } else {
-      const q = spotAt(track, front + FRONT.ahead);
-      LOOK.set(...q.at).addScaledVector(SIDE.set(...q.up), high * 0.75);
-      LOOK.addScaledVector(SIDE.cross(UP.set(...q.way)).normalize(), -this.across);
-      LOOK.sub(EYE).normalize();
-      UP.set(...p.up);
+      e.look.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
+      e.up.set(0, 1, 0);
+      square(e);
+    } else if (!game.renderer.calm.soft) {
       // The rails under the wheels: more of a tremble the faster it goes.
-      if (!game.renderer.calm.soft) {
-        this.shook += dt * 34;
-        const much = Math.min(1, this.speed / 24) ** 2 * 0.016;
-        EYE.y += Math.sin(this.shook * 1.7) * much;
-        EYE.x += Math.sin(this.shook * 2.3) * much * 0.7;
-      }
+      this.shook += dt * 34;
+      const much = Math.min(1, this.speed / 24) ** 2 * 0.016;
+      e.at.y += Math.sin(this.shook * 1.7) * much;
+      e.at.x += Math.sin(this.shook * 2.3) * much * 0.7;
     }
-    SIDE.crossVectors(LOOK, UP).normalize();
-    UP.crossVectors(SIDE, LOOK);
+    const { at, look, up, side } = e;
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
-    AT.makeBasis(SIDE, UP, LOOK.negate()).setPosition(EYE);
-    LOOK.negate();
+    AT.makeBasis(side, up, look.negate()).setPosition(at);
+    look.negate();
     this.hands.pose(this.up, calm ? 0 : this.clock, cam.aspect * 0.8, AT);
     // Their head: round about the way up, then up or down.
-    LOOK.applyQuaternion(TURN.setFromAxisAngle(UP, -head.yaw + Math.sign(this.across) * BESIDE.to * both));
-    SIDE.applyQuaternion(TURN);
-    LOOK.applyQuaternion(TURN.setFromAxisAngle(SIDE, head.pitch));
-    UP.applyQuaternion(TURN);
-    cam.position.copy(EYE);
-    this.out(cam, LOOK, UP);
-    const fast = calm ? 0 : Math.min(1, this.speed / 24) * FOV.fast;
-    cam.fov = (cam.aspect > 1 ? FOV.wide + BESIDE.wider * both : FOV.tall) + fast;
+    look.applyQuaternion(TURN.setFromAxisAngle(up, -head.yaw - outwards(across)));
+    side.applyQuaternion(TURN);
+    look.applyQuaternion(TURN.setFromAxisAngle(side, head.pitch));
+    up.applyQuaternion(TURN);
+    cam.position.copy(at);
+    this.out(cam, look, up);
+    cam.fov = viewOf(cam.aspect, across) + (calm ? 0 : Math.min(1, this.speed / 24) * FOV.fast);
   }
 
   /** From a pole beside the track, back at whoever comes down it. */

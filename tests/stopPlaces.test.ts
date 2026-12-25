@@ -72,6 +72,24 @@ describe('where a bus or tram stop stands', () => {
     });
   });
 
+  it('and one an older version left on a corner moves with the first road built, which can be undone and redone', () => {
+    const { sim, at, stop, x } = town();
+    const id = stop(200, false);
+    road(sim, [at(100, -100), at(100, 100)]);
+    const corner = sim.net.nearestSegment(at(100, 0), 3)!;
+    Object.assign(sim.state.transit.stops.get(id)!, corner);
+    const was = sim.state.transit.stops.get(id)!.x - at(0, 0).x;
+    road(sim, [at(300, 0), at(300, 100)]);
+    const now = x(id);
+    expect(Math.abs(now - 100)).toBeGreaterThan(8);
+    for (let k = 0; k < 2; k++) {
+      expect(sim.dispatch({ type: 'undo' })).toMatchObject({ ok: true });
+      expect(x(id)).toBe(was);
+      expect(sim.dispatch({ type: 'redo' })).toMatchObject({ ok: true });
+      expect(x(id)).toBe(now);
+    }
+  });
+
   it('(a challenge from before week 56 puts it where its runs did)', () => {
     const { sim, at, stop, x } = town();
     road(sim, [at(100, -100), at(100, 100)]);

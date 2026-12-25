@@ -158,14 +158,17 @@ export function removeStop(sim: Sim, id: number, dryRun: boolean, refundShare = 
   return ok(-refund, { info: { refund } });
 }
 
-/** After the road network changes, stops follow their road (tram stops, its track) or go if it's gone. */
-export function relocateStops(sim: Sim): boolean {
+/**
+ * After the road network changes, stops follow their road (tram stops, its track) or go if it's gone. `putBack`: an
+ * undo or a redo has just put them where they were, and there they stay, or it couldn't be taken back in its turn.
+ */
+export function relocateStops(sim: Sim, putBack = false): boolean {
   let changed = false;
   for (const st of [...sim.state.transit.stops.values()].sort((a, b) => a.id - b.id)) {
     const seg = sim.state.net.segments.get(st.seg);
     const stays = seg && (!st.tram || seg.tram) && sim.net.curve(st.seg).project({ x: st.x, z: st.z }).d < 1;
     const hit = stays ? st : snapToRoad(sim, st.x, st.z, !!st.tram);
-    const at = hit && clearOfJunctions(sim, hit, !!st.tram);
+    const at = hit && (putBack ? hit : clearOfJunctions(sim, hit, !!st.tram));
     if (at === st) continue;
     if (!at) sim.state.transit.stops.delete(st.id);
     else Object.assign(st, at);

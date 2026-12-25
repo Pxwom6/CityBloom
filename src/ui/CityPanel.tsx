@@ -80,7 +80,8 @@ export function CityPanel() {
           </button>
         ))}
       </nav>
-      <div class="advisors-list">
+      {/* (Keyed by tab, as the war room's: each opens at its top, not where the last was scrolled to.) */}
+      <div key={tab} class="advisors-list">
         {tab === 'progress' && (
           <>
             {mayRename(game) && (

@@ -164,7 +164,7 @@ describe('the inspector', () => {
   });
 });
 
-describe('a guest in a friend’s city', () => {
+describe('the City panel', () => {
   const reason = 'The host hasn’t let you set policies';
   const stats = {
     milestone: 5,
@@ -175,12 +175,28 @@ describe('a guest in a friend’s city', () => {
     cityName: 'Ours',
     achievements: {},
   };
+  const panel = {
+    panel: 'city',
+    match: { active: false },
+    world: { stats, options: {}, districts: new Map() },
+  };
 
-  it('is told why a policy won’t be set', async () => {
-    const { g, draw } = city(
-      { panel: 'city', match: { active: false }, world: { stats, options: {}, districts: new Map() } },
-      { ok: false, reason },
-    );
+  it('opens each tab at its top, however far down the last was read', async () => {
+    const { draw } = city(panel);
+    await draw(CityPanel);
+    const list = () => all(page, (n) => n.attributes.some((a) => a.value === 'advisors-list'))[0]!;
+    page.find('city-tab-policies')!.click();
+    await draw(CityPanel);
+    Object.assign(list(), { scrollTop: 79 });
+    await draw(CityPanel);
+    expect(list()).toMatchObject({ scrollTop: 79 });
+    page.find('city-tab-achievements')!.click();
+    await draw(CityPanel);
+    expect(list()).not.toMatchObject({ scrollTop: 79 });
+  });
+
+  it('tells a guest in a friend’s city why a policy won’t be set', async () => {
+    const { g, draw } = city(panel, { ok: false, reason });
     await draw(CityPanel);
     page.find('city-tab-policies')!.click();
     await draw(CityPanel);

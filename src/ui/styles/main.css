@@ -6259,7 +6259,7 @@ body {
   padding: var(--space-2) var(--space-3);
 }
 /* Every press is at least 44 px. */
-#ui[data-phone] :is(.btn, select, [role='tab'], .segmented button, summary) {
+#ui[data-phone] :is(.btn, select, [role='tab'], .segmented button, summary, .district-row) {
   min-height: 44px;
 }
 #ui[data-phone] .btn.icon {

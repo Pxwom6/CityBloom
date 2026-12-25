@@ -111,14 +111,18 @@ What's new, a lesson, six stickers), and three hunts for faults: in the street, 
 What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, live since pull
 request #32); saves stay at 35.
 - **Tested in parts:** the named unit tests near each part, the war, peace and life goldens, the challenge's replays, the
-  relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only. The
-  coordinator ran everything on fd6743a4: 141 of 143 browser sets and 12,838 unit tests; the eleven that failed went back to the parts they came from.
+  relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only.
+  Everything was run once on fd6743a4: 141 of 143 browser sets and 12,838 unit tests passed; the eleven faults went back to
+  the parts they came from.
 - **The first download is 1,606 KB** (f264c639), 23 KB more than with the swarm alone (1,583); it was 1,677 before `light-feet`
   made the rooms, the park's sums and most of the kit come when they are wanted. The first door is 135 KB, each after it some 9.
-- **Still to come, on the last commit:** the whole unit suite, all browser sets, WebKit, bench, balance and the phone's memory.
+- **A page of an iPhone's size and quality**, on an iMac (`docs/plans/light-feet.md`): down in the street a town of 20,000 takes
+  409 MB, in a room 492, and up again after ten trips 396; the budget is 700. A city of 100,000 takes 745 above and 824 in a room, more than that.
+- **The final round** on the last commit (the whole unit suite, all browser sets, WebKit, cross-browser, the live relay tests, bench,
+  balance, the phone's memory): under way; its numbers go here and into the pull request.
 - Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
-  steps, one hops up it; two friends' pages dance and ride to the room's clock, 40 ms apart at the most
-  where it was measured.
+  steps, one hops up it; two friends' pages dance to the room's clock, 40 ms apart at the most where it was measured; in the
+  front seat of a coaster such a page drew a frame every 25 ms and not every 17, on a busy Mac: to be looked at on a real phone.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
   mobile data; a toy two friends share; a coaster with two friends on it; a door held upright; the wardrobe with the notch.
 

@@ -179,7 +179,8 @@ export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number;
 export function sendHome(sim: Sim, v: Vehicle): void {
   const home = sim.state.civics.get(v.home);
   const at = currentPoint(sim, v);
-  const legs = home?.access && at ? route(sim, at, home.access, v.kind) : null;
+  const legs =
+    home?.access && at ? (route(sim, at, home.access, v.kind) ?? backOut(sim, v, home.access)) : null;
   if (!legs) {
     despawnVehicle(sim, v);
     return;
@@ -189,6 +190,27 @@ export function sendHome(sim: Sim, v: Vehicle): void {
   v.t = 0;
   v.phase = 'back';
   sim.markVehiclesDirty();
+}
+
+/**
+ * The way home from the end of one-way streets that lead nowhere: back out as it came, against the arrows, as far
+ * as the first junction with a way home from it. (Engines and patrol cars had vanished at the door they were
+ * called to.) Null where it didn't set out from home, or in a challenge from before City Life.
+ */
+function backOut(sim: Sim, v: Vehicle, home: { seg: number; s: number }): Leg[] | null {
+  const at = currentPoint(sim, v);
+  if (!at || sim.asRecorded || !v.legs.every((l) => sim.state.net.segments.has(l.seg))) return null;
+  const out: Leg[] = [];
+  for (let i = Math.min(v.leg, v.legs.length - 1), s = at.s; i >= 0; i--) {
+    const l = v.legs[i]!;
+    out.push({ seg: l.seg, s0: s, s1: l.s0 });
+    const before = v.legs[i - 1];
+    if (!before) return l.seg === home.seg && Math.abs(l.s0 - home.s) < 1 ? out : null;
+    s = before.s1;
+    const on = route(sim, { seg: before.seg, s }, home, v.kind);
+    if (on) return [...out, ...on];
+  }
+  return null;
 }
 
 function currentPoint(sim: Sim, v: Vehicle): { seg: number; s: number } | null {

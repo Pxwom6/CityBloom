@@ -7,7 +7,7 @@ import { advise } from '../src/sim/systems/advisors';
 import { garbageCovered } from '../src/sim/systems/garbage';
 import { callAmbulance, dispatch, type Incident } from '../src/sim/systems/incidents';
 import { computeCoverage, coverageOnSegment } from '../src/sim/systems/services';
-import type { Vehicle } from '../src/sim/systems/vehicles';
+import { route, sendHome, spawnVehicle, type Vehicle } from '../src/sim/systems/vehicles';
 import { roadsidePose, type Civic } from '../src/sim/world/civic';
 import { BState, type Building } from '../src/sim/world/buildings';
 import { connectPoint, newSim, road } from './helpers';
@@ -216,5 +216,52 @@ describe('on one-way streets', () => {
     expect(sim.dispatch({ type: 'setOneWay', seg: spur, dir: 0 }).ok).toBe(true);
     sim.advance(36 * 60);
     expect(landfill!.stored).toBeGreaterThan(100);
+  });
+
+  it('an engine called down a one-way street that leads nowhere backs out of it and drives home', () => {
+    const play = (week?: number) => {
+      const { sim, at, build, grow } = ring();
+      const station = build('firestation', 300);
+      const [home] = grow();
+      const spur = sim.dispatch({
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: at.x + 600, z: at.z },
+          { x: at.x + 760, z: at.z },
+        ],
+        oneway: true,
+      });
+      if (!spur.ok) throw new Error(spur.reason);
+      const seg = sim.net.nearestSegment({ x: at.x + 700, z: at.z }, 5)!.seg;
+      if (week) asWeek(sim, week);
+      const v = spawnVehicle(
+        sim,
+        'fire',
+        station.id,
+        home!.id,
+        route(sim, station.access!, { seg, s: 140 }, 'fire')!,
+      );
+      expect(byTheArrows(sim, v)).toBe(true);
+      const end = v.legs[v.legs.length - 1]!;
+      expect(end).toMatchObject({ seg, s1: 140 });
+      v.leg = v.legs.length - 1;
+      v.t = Math.abs(end.s1 - end.s0);
+      sendHome(sim, v);
+      return { sim, v, station, end };
+    };
+    const { sim, v, station, end } = play();
+    expect(sim.state.vehicles.has(v.id), 'still on the road').toBe(true);
+    expect(v.phase).toBe('back');
+    expect(v.legs[0]).toEqual({ seg: end.seg, s0: end.s1, s1: end.s0 });
+    // Only out of the dead end is it against the arrows; the rest is by them.
+    expect(byTheArrows(sim, { ...v, legs: v.legs.slice(1) })).toBe(true);
+    expect(v.legs[v.legs.length - 1]!.seg).toBe(station.access!.seg);
+    expect(station.out).toBe(1);
+    for (let t = 0; t < 1440 && sim.state.vehicles.has(v.id); t++) sim.advance(1);
+    expect(station.out).toBe(0);
+    // (A challenge from before City Life plays as it was recorded.)
+    const old = play(LANDS_WEEK - 1);
+    expect(old.sim.state.vehicles.has(old.v.id)).toBe(false);
   });
 });

@@ -6,8 +6,12 @@ Merged: shores and ships, undo, road building and the road planner, the road too
 weekly board and desks, regions and the match, saves and the map editor, homes and shops, part of the streets.
 **Being worked on** (25 December): the rest of the streets, the brushes, goals and diaries, weather and visitors, the
 advisors, what is drawn; and a second agent's review of everything merged.
-**Not run yet on the merged code:** the whole unit suite, any e2e spec, the cross-browser test, bench and balance.
-`relay/tests/lifeRoom.test.ts` failed on the busy machine, with the changes and without: run it alone.
+**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed). The save format
+stays 35, the builder's lists of pieces and every challenge week are as they were on `main`.
+**Whole unit suite** at `d52671ab`: seven tests failed. Six are mended since (both recorded cities play as they did
+again). The seventh, Market Town won by its bypass alone, now happens on one roll of the dice in eight, against none in
+eight before: to be measured again once all is merged. **Still to run on the final code:** the unit suite again, the
+browser tests, the cross-browser test, bench and balance.
 Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
 
 ## Owner key (`OWNER_KEY`): set

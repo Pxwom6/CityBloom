@@ -19,6 +19,8 @@ export function stand(root: Group, f: ParkFrame, t: ParkThing): void {
 const IN = 1.2;
 /** Further off than this nobody could tell who is in it (m). */
 const FAR = 900;
+/** Nearer than this, the pots of a wheel are far enough from each other for a name each (m). */
+const APART = 45;
 /** At most so many trains with friends in them. */
 const MOST = 3;
 
@@ -106,12 +108,14 @@ export class Riders {
         shown.root.updateMatrixWorld();
         const over = new Map<string, number>();
         for (const q of list) {
-          const at = shown.root.localToWorld(shown.ride.over(q.seat, new Vector3()));
+          // (From far off a wheel is one small thing: a name for each pot of it would lie on the next.)
+          const seat = Math.hypot(at.x - eye.x, at.z - eye.z) > APART ? list[0]!.seat : q.seat;
+          const head = shown.root.localToWorld(shown.ride.over(seat, new Vector3()));
           // (Those in one place have their names one over the other.)
-          const place = `${at.x}/${at.y}/${at.z}`;
+          const place = `${head.x}/${head.y}/${head.z}`;
           const nth = over.get(place) ?? 0;
           over.set(place, nth + 1);
-          this.where.set(q.id, { at, nth });
+          this.where.set(q.id, { at: head, nth });
         }
       }
     for (const [key, t] of this.trains) if (!seen.has(key)) this.away(key, t);

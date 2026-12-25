@@ -83,15 +83,23 @@ export const WHEEL_PHOTO = WHEEL.starts(WHEEL_TOP) + 2.4;
 
 /** Seconds in which somebody who has a pot to themselves slides half way round its bench, */
 const SLIDES = 5.5;
-/** … and when they are half way: over the top, at the foot, at the top once more (for the photo), and as they come in. */
-const SLID = [WHEEL.when(0.5), WHEEL.when(1), WHEEL_PHOTO, WHEEL.seconds - SLIDES / 2 - 0.5];
+/**
+ * … and when they are half way: over the top, at the foot, at the top once more (for the photo, those who are up there
+ * then), and as they come in. The pots after the first, each an eighth of a turn behind it, a little later each time.
+ */
+const LAST = WHEEL.seconds - SLIDES / 2 - 0.5;
+const SLID = [0, 1, 2, 3, 4].map((row) => {
+  const late = row / 8;
+  const top = row ? Math.min(LAST - SLIDES, WHEEL.when(1.5 + late)) : WHEEL_PHOTO;
+  return [WHEEL.when(0.5 + late), WHEEL.when(1 + late), top, LAST];
+});
 /**
  * Which way they look then (radians, 0: the way the pot rises; a quarter turn on: to the side the photo is taken from):
  * outwards, up the one side of the wheel and down the other. The bench goes all the way round for that.
  */
-export function outwardOf(t: number): number {
+export function outwardOf(t: number, row = 0): number {
   let a = 0;
-  for (const at of SLID) {
+  for (const at of SLID[row]!) {
     const u = Math.min(1, Math.max(0, (t - at) / SLIDES + 0.5));
     a += Math.PI * u * u * (3 - 2 * u);
   }

@@ -1,19 +1,21 @@
-import { Box3, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
+import { Box3, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FAIR_LONG, FAIR_NOTES, notesIn } from '../../src/audio/fairTune';
 import { dressed } from '../../src/client/parkModels';
 import type { ClientWorld } from '../../src/client/world';
 import { PLAIN } from '../../src/look/look';
+import type { Person } from '../../src/look/person';
 import { makeDesign } from '../../src/models/kit/design';
 import '../../src/models/kit/parkPieces';
 import { readRecipe } from '../../src/models/kit/recipe';
 import recipe from '../../src/models/recipes/park/wheel';
 import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
+import { seated } from '../../src/seat/sit';
 import { Riders, type Seen } from '../../src/seat/riders';
 import { FAR_OUT, Pendulum } from '../../src/seat/rides/pendulum';
 import { outwardOf, Way, WHEEL, WHEEL_PHOTO, WHEEL_TOP } from '../../src/seat/rides/way';
-import { WheelCarrier } from '../../src/seat/rides/wheel';
+import { WheelCarrier, WheelRide } from '../../src/seat/rides/wheel';
 import { BACK, GONE, WAITS } from '../../src/seat/together';
 import type { ParkThing } from '../../src/sim/park/plan';
 
@@ -66,19 +68,23 @@ describe('once round', () => {
 
   it('has whoever is alone look out of the wheel, up the one side and down the other, and at the camera for the photo', () => {
     const dt = 1 / 60;
-    let was = 0;
-    for (let t = 0; t <= WHEEL.seconds; t += dt) {
-      const a = outwardOf(t);
-      // No quicker than a head turns by itself.
-      expect((a - was) / dt).toBeLessThan(0.95);
-      expect(a).toBeGreaterThanOrEqual(was - 1e-9);
-      was = a;
-      // Well up either side of it, they look the way that pot is from the middle.
-      const out = Math.sin((WHEEL.at(t) % 1) * Math.PI * 2);
-      if (Math.abs(out) > 0.55 && t < WHEEL.seconds - 7)
-        expect(Math.cos(a) * out, `${t}`).toBeGreaterThan(0.5);
+    for (let row = 0; row < 5; row++) {
+      let was = 0;
+      for (let t = 0; t <= WHEEL.seconds; t += dt) {
+        const a = outwardOf(t, row);
+        // No quicker than a head turns by itself.
+        expect((a - was) / dt).toBeLessThan(0.95);
+        expect(a).toBeGreaterThanOrEqual(was - 1e-9);
+        was = a;
+        // Well up either side of it, they look the way their pot is from the middle.
+        const at = WHEEL.at(t) - row / 8;
+        const out = Math.sin(at * Math.PI * 2);
+        // (The pots behind the first are round the top again just before all of them come in.)
+        if (at > 0 && Math.abs(out) > 0.55 && t < WHEEL.seconds - (row ? 12 : 7))
+          expect(Math.cos(a) * out, `${row} ${t}`).toBeGreaterThan(0.5);
+      }
+      expect(Math.cos(was)).toBeCloseTo(1, 6);
     }
-    expect(Math.cos(was)).toBeCloseTo(1, 6);
     expect(Math.sin(outwardOf(WHEEL_PHOTO))).toBeCloseTo(1, 6);
   });
 
@@ -227,6 +233,31 @@ describe('the sunflower wheel with people in it', () => {
     w.dispose();
   });
 
+  it('and both of them look at the camera for the photo, from whichever side of the wheel it is taken', () => {
+    for (const z of [100, -100]) {
+      const r = new WheelRide(thing, drawn().picture, { x: 0, z });
+      const all = [sitter(3, 1), sitter(4, 2)];
+      const me = seated(PLAIN, '#d8433b');
+      const s = { seat: 0, mates: all, up: 0, handsUp: false, clock: 3, speed: 0, calm: false, soft: false };
+      r.place({ all, t: WHEEL_PHOTO, dt: 0.1, time: 3, mine: 0, eyes: true, out: true });
+      r.pose(me, s, false);
+      r.carrier.show({ all, t: WHEEL_PHOTO, dt: 0, time: 3, mine: 0, out: true });
+      const [cam, look, up] = [new PerspectiveCamera(), new Vector3(), new Vector3()];
+      r.photographer(s, cam, look, up);
+      // (The town is behind them.)
+      expect(Math.sign(look.z)).toBe(Math.sign(z));
+      const him = (r.carrier as unknown as { people: { known: Map<number, { p: Person }> } }).people.known.get(3)!.p; // prettier-ignore
+      for (const p of [me, him]) {
+        const { head } = (p as unknown as { bones: Record<string, Object3D> }).bones;
+        const m = new Matrix4().multiplyMatrices(p.group.matrix, head!.matrixWorld);
+        const from = new Vector3().setFromMatrixPosition(m);
+        const way = new Vector3(1, 0, 0).transformDirection(m);
+        expect(way.dot(cam.position.clone().sub(from).normalize())).toBeGreaterThan(0.75);
+      }
+      r.dispose();
+    }
+  });
+
   it('everybody sits inside their pot, two and two and face to face', () => {
     const w = new WheelCarrier(thing, drawn().picture);
     const all = Array.from({ length: 10 }, (_, i) => sitter(i + 2, i));
@@ -265,7 +296,8 @@ describe('the wheel with friends on it, for whoever watches', () => {
   const seen = (id: number, seat: number, state: number, at: number): Seen => ({
     ...{ id, seat, state, at, hands: false, coaster: 7, look: PLAIN, shirt: '#d8433b' },
   });
-  const eye = { x: 0, z: 0 };
+  const eye = { x: 0, z: 30 };
+  type Spot = NonNullable<ReturnType<Riders['spot']>>;
 
   it('is one wheel, however many moments they got on at; and it is the park’s again once they are off', () => {
     const { picture, by } = drawn();
@@ -275,10 +307,15 @@ describe('the wheel with friends on it, for whoever watches', () => {
     expect([...r.busy]).toEqual([7]);
     expect(by.size).toBe(1);
     // It is as far round as the first of them is, and those in one pot have their names in one place.
-    const [a, b, c] = [r.spot(2)!, r.spot(3)!, r.spot(4)!];
+    const names = () => [2, 3, 4].map((id) => r.spot(id)!);
+    const [a, b, c] = names() as [Spot, Spot, Spot];
     expect([a.nth, b.nth, c.nth]).toEqual([0, 1, 0]);
     expect(a.y).toBeCloseTo(b.y, 6);
     expect(Math.abs(a.y - c.y)).toBeGreaterThan(0.5);
+    // (From far off, all of them over the one pot.)
+    r.frame([seen(2, 0, GONE, 0), seen(3, 1, GONE, 9000), seen(4, 2, WAITS, 99_000)], 15_100, 0.1, { x: 0, z: -90 }, null); // prettier-ignore
+    expect(names().map((o) => o.nth)).toEqual([0, 1, 2]);
+    expect(names()[2]!.y).toBeCloseTo(names()[0]!.y, 6);
     // The player gets on: it is theirs to draw.
     r.frame([seen(2, 0, GONE, 0)], 15_100, 0.1, eye, { coaster: 7, with: new Set([2]) });
     expect(r.group.children).toHaveLength(0);

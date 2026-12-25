@@ -3,6 +3,7 @@ import type { GameKind, StreetGame } from '../../../relay/streetGame';
 import { GAME, looks, player } from '../../../relay/streetGame';
 import {
   roomKey,
+  type RideSpot,
   type RoomSpot,
   type StreetLook,
   type StreetMsg,
@@ -14,7 +15,11 @@ import { MATCH } from '../../data/match';
 import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
 import type { Company, Party } from '../../inside/company';
-import { accentOf, isPlain, listOf, myLook } from '../../look/look';
+import { coasterName } from '../../data/park';
+import { Riders, type Seen } from '../../seat/riders';
+import { BACK, riderOf, type Aboard, type Rider, type Together } from '../../seat/together';
+import { coasterOf } from '../../sim/park/plan';
+import { accentOf, isPlain, listOf, myLook, PLAIN } from '../../look/look';
 import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
 import { Blobs } from '../blobs';
 import { Around, slide, type Moved } from '../body';
@@ -96,6 +101,11 @@ export class Mates {
   private others = new Set<number>();
   /** The room this player is in, while they are in one: it says where they are, and hears who else is in there. */
   private company: Company | null = null;
+  /** The coaster this player sits on, while they do: it says where they are, and hears who else is on it. */
+  private sits: { at: Facing & { y: number }; ride: Together; heard: number } | null = null;
+  private readonly riders: Riders;
+  /** Whose invitation onto a coaster was turned down, until they are off it. */
+  private readonly passed = new Set<number>();
   /** Somebody calls: who, and since when (page clock, ms). */
   called: { id: number; at: number } | null = null;
   private calls = 0;
@@ -118,6 +128,9 @@ export class Mates {
     r.scene.add(this.group);
     r.lampsToo.add(this.lit);
     this.tags = new Tags(r.canvas);
+    this.riders = new Riders(g.world);
+    this.group.add(this.riders.group);
+    r.life.park.busy = this.riders.busy;
     line.box.listen((w, at) => this.hear(w, at));
     document.addEventListener('visibilitychange', this.seen);
     window.addEventListener('pagehide', this.unseen);
@@ -172,6 +185,8 @@ export class Mates {
   /** "in the chocolate works"; null: they aren't in anywhere. */
   private roomWords(id: number): string | null {
     const r = this.roomOf(id);
+    const ride = this.rideOf(id);
+    if (ride) return `on ${this.coaster(ride[0])}`;
     if (!r) return this.friends.get(id)?.inside && !this.hides(id) ? 'indoors' : null;
     const key = roomKey(r)!;
     // (Asked for every frame, for the name over the door.)
@@ -180,6 +195,111 @@ export class Mates {
     return this.words.get(id)!.words;
   }
   private readonly words = new Map<number, { key: string; words: string }>();
+
+  // ------------------------------------------------------------------ on a coaster
+
+  /** The coaster a friend sits on, and in which seat; null: they aren't on one (or nobody may tell). */
+  private rideOf(id: number): RideSpot | null {
+    const f = this.friends.get(id);
+    const k = f?.said?.m.k;
+    return (k && !f.away && !this.hides(id) && this.g.world.park?.things.get(k[0])?.ring && k) || null;
+  }
+  private coaster(id: number): string {
+    return coasterName(this.g.world.park?.things.get(id)?.called ?? [0, 0]);
+  }
+  /** What a friend has on, for whoever draws them somewhere else than in the street. */
+  wearing(id: number): Pick<Seen, 'look' | 'shirt'> {
+    return { look: this.friends.get(id)?.look ?? PLAIN, shirt: this.colour(id) };
+  }
+
+  /** What a seat asks of the line to the others (`Together`). */
+  readonly aboard: Aboard = this.seatLine();
+  private seatLine(): Aboard {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const mates = this;
+    const riders = (coaster: number): Rider[] =>
+      [...this.friends.keys()].flatMap((id) => {
+        const k = this.rideOf(id);
+        return k?.[0] === coaster ? [riderOf(id, k)] : [];
+      });
+    return {
+      get you() {
+        return mates.sits ? mates.line.you : 0;
+      },
+      get others() {
+        return mates.line.others().length;
+      },
+      get sure() {
+        return !!mates.sits && mates.line.box.clock.heard > mates.sits.heard;
+      },
+      riders,
+      now: () => this.line.box.clock.now(),
+      tell: (k, look) => {
+        const { sits } = this;
+        if (!sits) return;
+        const s = toSample({ ...sits.at, speed: 0, doing: 'inside' }, performance.now());
+        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k });
+      },
+    };
+  }
+
+  /** The player sat down on a coaster, whose station is `at`; null: they are off it. */
+  sit(at: null): void;
+  sit(at: Facing & { y: number }, ride: Together): void;
+  sit(at: (Facing & { y: number }) | null, ride?: Together): void {
+    if (!at || !ride) {
+      if (!this.sits) return;
+      this.sits = null;
+      this.teller.fresh();
+      return;
+    }
+    this.sits = { at, ride, heard: this.line.box.clock.heard };
+    // (Any word about a game is answered with what time it is there: the train goes by that.)
+    if (this.line.you && this.line.others().length) this.line.send({ t: 'sg', a: 'due' });
+  }
+
+  /** A friend to ride with, who is in the station or on the way round: for the card that asks. */
+  get ride(): { id: number; coaster: number; name: string; where: string } | null {
+    if (this.g.seat) return null;
+    const now = this.line.box.clock.now();
+    for (const id of this.friends.keys()) {
+      const k = this.rideOf(id);
+      if (!k) this.passed.delete(id);
+      else if (!this.passed.has(id) && this.catches(k, now))
+        return { id, coaster: k[0], name: this.name(id), where: this.coaster(k[0]) };
+    }
+    return null;
+  }
+  /** A friend on this one, for its own button. */
+  rider(coaster: number): string | null {
+    const id = [...this.friends.keys()].find((f) => this.rideOf(f)?.[0] === coaster);
+    return id === undefined ? null : this.name(id);
+  }
+  /** Is there still time to sit down for the next one with them? (Long back, they are only looking at their photo.) */
+  private catches(k: RideSpot, now: number): boolean {
+    const t = this.g.world.park!.things.get(k[0])!;
+    const { ride } = coasterOf(t.ring!);
+    return !ride.stops && (k[3] !== BACK || now < k[2] + ride.seconds * 1000 + 15_000);
+  }
+  passOn(id: number): void {
+    this.passed.add(id);
+    this.g.notify();
+  }
+
+  /** The trains with friends in them, but for the one this player is in. */
+  private trains(dt: number): void {
+    const { g, sits } = this;
+    const all = [...this.friends.keys()].flatMap((id): Seen[] => {
+      const k = this.rideOf(id);
+      return k ? [{ ...riderOf(id, k), coaster: k[0], ...this.wearing(id) }] : [];
+    });
+    if (!all.length && !this.riders.busy.size) return;
+    const mine = sits && {
+      coaster: sits.ride.coaster,
+      with: new Set(sits.ride.here().map((o) => o.id)),
+    };
+    this.riders.frame(all, this.line.box.clock.now(), dt, g.renderer.camera.position, mine);
+  }
 
   /** Is this one in the room that this player is in? */
   withMe(id: number): boolean {
@@ -342,10 +462,12 @@ export class Mates {
     if (line.comings !== this.comings || [...ids].some((id) => !this.others.has(id))) {
       this.teller.fresh();
       this.company?.teller.fresh();
+      this.sits?.ride.fresh();
     }
     this.comings = line.comings;
     this.others = ids;
     this.say(s, now);
+    this.trains(dt);
     if (this.after) this.goAfter(s, now);
 
     const near = !!s && s.phase !== 'up';
@@ -475,8 +597,8 @@ export class Mates {
   /** Where this player is, when that is news to somebody. */
   private say(s: Street | null, now: number): void {
     const { line } = this;
-    // (In a room, the room says it.)
-    if (this.company) return;
+    // (In a room, the room says it; on a coaster, the seat.)
+    if (this.company || this.sits) return;
     const here = !!s && s.phase !== 'up' && !!line.you;
     if (!here) {
       if (this.down && line.you) line.send({ t: 'st', up: true });
@@ -557,6 +679,7 @@ export class Mates {
     this.asleep = false;
     this.teller.fresh();
     this.company?.teller.fresh();
+    this.sits?.ride.fresh();
   };
   private readonly unseen = () => {
     if (this.asleep) return;
@@ -564,6 +687,9 @@ export class Mates {
     if (!this.down || !this.line.you || !this.line.others().length) return;
     const s = this.g.street;
     if (this.company) this.company.away(now);
+    // (An empty seat, for as long as nobody looks at it.)
+    else if (this.sits)
+      this.tellAll({ t: 'st', s: toSample({ ...this.sits.at, speed: 0, doing: 'away' }, now) });
     else if (s) this.tellAll({ t: 'st', s: toSample({ ...s.self, speed: 0, doing: 'away' }, now) });
     this.asleep = true;
   };
@@ -584,6 +710,8 @@ export class Mates {
     const { g } = this;
     // (With them already.)
     if (this.withMe(id)) return g.notify();
+    const ride = this.rideOf(id);
+    if (ride && !g.seat) return void (await g.rideCoaster(ride[0]));
     g.street?.indoors.drop();
     // (A room gone into by its building's card: nobody stands at its door out there.)
     if (g.screen === 'inside') await g.insideLeave?.();
@@ -990,6 +1118,7 @@ export class Mates {
       this.blobs.dispose();
     }
     this.tags.dispose();
+    this.riders.dispose();
     this.marks.dispose();
     this.g.renderer.lampsToo.delete(this.lit);
     this.group.removeFromParent();

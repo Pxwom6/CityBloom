@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import type { ParkHands } from '../tools/parkHands';
 import type { ParkStats } from '../render/parkPicture';
 import { frameOf, spin, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
-import { stationsOf } from '../street/coasters';
+import { beside, stationsOf } from '../street/coasters';
 import type { ParkReport } from '../sim/systems/themePark';
 
 /** The theme park for tests and pictures (`getPark` in the test API). */
@@ -45,7 +45,20 @@ export interface ParkView {
     photoAt: number;
     /** Where their head is turned, beside straight ahead (radians). */
     head: number;
+    /** Their seat, who else is in the train, and when it goes (ms; null: it isn't waiting). */
+    seat: number;
+    mates: { id: number; seat: number; hands: boolean }[];
+    leavesIn: number | null;
+    /** When it left, and what time it is, by the clock the friends share (ms). */
+    left: number;
+    now: number;
   } | null;
+  /** A friend there is a train to catch with. */
+  ride: { id: number; coaster: number } | null;
+  /** Coasters whose trains friends are in, as this page draws them. */
+  riding: number[];
+  /** What the park's own trains go by (s). */
+  clock: number | null;
   /** The middle of its field in the world, and the way from the gate into it (a camera's yaw). */
   mid: { x: number; z: number; yaw: number; open: number } | null;
 }
@@ -71,12 +84,14 @@ export async function parkView(game: Game): Promise<ParkView> {
     },
     drawn: { ...game.renderer.life.park.stats },
     gateway: f && gatewayOf(f),
-    stations: stationsOf(game.world).map(({ id, a, b }) => {
-      const [dx, dz] = [b.x - a.x, b.z - a.z];
-      const l = Math.hypot(dx, dz) || 1;
-      return { id, x: (a.x + b.x) / 2 - (dz / l) * 5, z: (a.z + b.z) / 2 + (dx / l) * 5 };
+    stations: stationsOf(game.world).map((s) => {
+      const { x, z } = beside(s);
+      return { id: s.id, x, z };
     }),
     seat: seatView(game),
+    ride: rideView(game),
+    riding: [...game.renderer.life.park.busy],
+    clock: game.renderer.life.park.clock?.() ?? null,
     mid: f && { ...toWorld(f, 0, 40), yaw: Math.PI - f.angle, open: h?.openWay ?? 0 },
   };
 }
@@ -86,12 +101,19 @@ function gatewayOf(f: ParkFrame): NonNullable<ParkView['gateway']> {
   return { out, heading: Math.atan2(within.z - out.z, within.x - out.x), through: 14 };
 }
 
+function rideView({ mates }: Game): ParkView['ride'] {
+  const r = mates.here?.ride;
+  return r ? { id: r.id, coaster: r.coaster } : null;
+}
+
 function seatView({ seat }: Game): ParkView['seat'] {
   if (!seat) return null;
-  const { phase, t, ride, kmh, handsUp, photo, moments } = seat;
+  const { phase, t, ride, kmh, handsUp, photo, moments, together } = seat;
   return {
     ...{ phase, t, kmh, seconds: ride.seconds, hands: handsUp },
     ...{ photo: !!photo, drops: moments.drops.length, photoAt: seat.photoAt, head: seat.head.yaw },
+    ...{ seat: together.seat, left: together.at, now: together.now(), leavesIn: seat.leavesIn },
+    mates: seat.mates.map((o) => ({ id: o.id, seat: o.seat, hands: o.hands })),
   };
 }
 

@@ -138,6 +138,54 @@
   color: var(--color-text-inverse);
   font-size: var(--font-size-sm);
 }
+/* The train waits for a friend: for whom, how long, and a way not to. */
+.seat-waits {
+  position: absolute;
+  top: var(--in-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.seat-waits p {
+  margin: 0;
+  padding: 0.55rem var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-dark);
+  color: var(--color-text-inverse);
+  font-family: var(--font-display);
+  white-space: nowrap;
+}
+.seat-waits b {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: var(--space-1);
+  color: #ffd257;
+  font-size: 1.25em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.seat-go {
+  padding: 0 var(--space-4);
+  background: #7fd08a;
+}
+.seat-said {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--in-foot) + 1.4rem);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.45rem var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  animation: seat-name 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
 .seat-flash {
   position: absolute;
   inset: 0;
@@ -233,9 +281,13 @@
   font-size: var(--font-size-lg);
 }
 @media (orientation: portrait) and (max-width: 640px) {
-  /* (Over the big button, not on it.) */
-  .seat-hint {
+  /* (Over the big button, not on it; and under the way out, not beside it.) */
+  .seat-hint,
+  .seat-said {
     bottom: calc(var(--in-foot) + 6.4rem);
+  }
+  .seat-waits {
+    top: calc(var(--in-top) + 3.9rem);
   }
   .seat-home {
     flex-direction: column;

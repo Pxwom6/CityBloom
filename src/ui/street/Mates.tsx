@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { GAME, least, looks, player, playing, standings, type StreetGame } from '../../../relay/streetGame';
+import { SEAT } from '../../client/seatPart';
 import { MATCH } from '../../data/match';
 import { metres, RACES, type Mates } from '../../street/mates/mates';
 import { useGameUpdates } from '../hooks';
@@ -105,7 +106,7 @@ export function MatesDown({ mates: m }: P) {
       ) : g && !m.dismissed && g.phase !== 'ready' && g.phase !== 'go' ? (
         <GameCard mates={m} g={g} />
       ) : (
-        !inGame && <CallCard mates={m} />
+        !inGame && (m.call ? <CallCard mates={m} /> : <RideCard mates={m} />)
       )}
     </div>
   );
@@ -427,6 +428,33 @@ function Panel({ mates: m }: P) {
   );
 }
 
+/** A friend is on a coaster, in its station or on the way round: the next train waits for whoever says yes. */
+function RideCard({ mates: m }: P) {
+  const { ride } = m;
+  if (!ride || !m.g.canGoDown) return null;
+  return (
+    <div class="mates-card panel" data-testid="mates-ride" role="status">
+      <h3>
+        <Dot mates={m} id={ride.id} /> {ride.name} is on {ride.where}
+      </h3>
+      <div class="mates-acts">
+        <button type="button" class="btn" data-testid="mates-ride-no" onClick={() => m.passOn(ride.id)}>
+          Not now
+        </button>
+        <button
+          type="button"
+          class="btn active"
+          data-testid="mates-ride-go"
+          onPointerEnter={() => void SEAT.load()}
+          onClick={() => void m.g.rideCoaster(ride.coaster)}
+        >
+          Ride with {ride.name}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Up in the city: a friend asks for a game down there, or is looking round this player's city. */
 export function MatesUp({ mates: m }: P) {
   const game = useGameUpdates(400);
@@ -435,6 +463,7 @@ export function MatesUp({ mates: m }: P) {
   const g = m.game;
   if (g?.phase === 'gather' && !m.dismissed && !player(g, m.line.you)) return <Invitation mates={m} g={g} />;
   if (m.call) return <CallCard mates={m} />;
+  if (m.ride) return <RideCard mates={m} />;
   const guest = m.line.kind === 'region' && m.people().find((p) => p.down);
   if (!guest || put === guest.id) return null;
   return (

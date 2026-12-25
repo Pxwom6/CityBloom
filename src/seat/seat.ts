@@ -4,24 +4,34 @@ import { fileName, shareOrDownload } from '../client/shareFile';
 import { myColour } from '../client/profile';
 import type { Game } from '../game';
 import { myLook } from '../look/look';
-import { Person } from '../look/person';
+import type { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
 import { coasterName } from '../data/park';
 import { COASTER_LOOKS } from '../models/park/looks';
 import type { CameraController } from '../render/camera';
-import { byLamps, carMatrix, FRONT, ParkTrain } from '../render/parkTrain';
+import { FRONT, ParkTrain } from '../render/parkTrain';
 import { STAND_IN } from '../sim/ahead';
-import { along, placeAt, spotAt, type Ride, type Track } from '../sim/park/track';
-import { coasterOf, frameOf, toWorld, type ParkThing } from '../sim/park/plan';
+import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/park/track';
+import { coasterOf, frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
+import { beside, stationsOf } from '../street/coasters';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
+import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';
+import { stand } from './riders';
+import { Together } from './together';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
 const TIMES = { in: 1.7, sit: 1.5, out: 1.3 };
+/** Their page runs a little quicker or slower until it is where the others' trains are; further off (s), it is there at once. */
+const CATCH = { far: 2.5, over: 1.2, slower: -0.15, quicker: 0.3 };
+/** Behind the front row there is no big head to look over (m). */
+const HIGH = 1.85;
+/** How long a word about a friend stands (ms). */
+export const SAYS = 2600;
 /** The view (degrees, upright), and how much wider it gets flat out. */
 const FOV = { wide: 62, tall: 80, fast: 11 };
 /** How far they may turn their head: to the sides and behind, up and down (radians). */
@@ -53,11 +63,11 @@ const UP = new Vector3();
 const SIDE = new Vector3();
 const AT = new Matrix4();
 const TURN = new Quaternion();
-const PLACE = new Matrix4();
 
 /**
- * The front seat of a coaster (docs/plans/theme-park.md): the player's own train goes round in place of the one there,
- * on their own clock, so that it sets out the moment they sit down whatever the city is doing. The city's camera is
+ * A seat on a coaster (docs/plans/theme-park.md): the player's own train goes round in place of the one there, on their
+ * own clock, so that it sets out the moment they sit down whatever the city is doing. With friends in it, it is the
+ * train of all of them, and its clock is the one they share (`Together`). The city's camera is
  * theirs meanwhile, as it is down in the street, and goes back to where it came from: the map, or the street.
  */
 export class ParkSeat {
@@ -78,11 +88,20 @@ export class ParkSeat {
   flash = -Infinity;
   /** Rounds they have been on. */
   rounds = 0;
+  /** Who else is in it, and when it goes. */
+  readonly together: Together;
+  /** The last thing there was to say of a friend: that they hopped in, or got off. */
+  said: { text: string; at: number } | null = null;
 
   private readonly root = new Group();
   private readonly train: ParkTrain;
   private readonly hands: Hands;
   private readonly me: Person;
+  private readonly crew = new Crew();
+  private sitters: Sitter[] = [];
+  /** Where across their car they sit (m), and a look over at whoever has just sat down beside them (s left). */
+  private across = 0;
+  private glance = 0;
   private readonly sounds: SeatSounds;
   private readonly level = new Level();
   private readonly high: number;
@@ -94,7 +113,6 @@ export class ParkSeat {
   private readonly speedWas: Speed;
   private readonly stood: string;
   private seen = -1;
-  private waited = 0;
   private s = 0;
   private links = 0;
   private up = 0;
@@ -110,7 +128,6 @@ export class ParkSeat {
   ) {
     const { world, renderer: r } = game;
     const t = world.park!.things.get(id)!;
-    const f = frameOf(world.park)!;
     const { track, ride } = coasterOf(t.ring!);
     this.track = track;
     this.ride = ride;
@@ -119,21 +136,26 @@ export class ParkSeat {
     this.stood = where(t);
     const look = COASTER_LOOKS[t.look ?? 'noodle']!.train;
     this.high = FRONT.up[look];
-    this.train = new ParkTrain(track, ride, look, false, true);
+    this.train = new ParkTrain(track, ride, look, false, 1);
     const mine = myLook();
     const shirt = myColour(game.mates.line?.color);
     this.hands = new Hands(shirt, SKINS[mine.skin]!);
-    this.me = new Person(mine, shirt);
-    this.me.group.matrixAutoUpdate = false;
+    this.me = seated(mine, shirt);
     this.me.group.visible = false;
-    this.root.add(this.train.group, this.hands.group, this.me.group);
-    const at = toWorld(f, t.u, t.v);
-    this.root.position.set(at.x, t.y, at.z);
-    this.root.rotation.y = -f.angle - (t.turn * Math.PI) / 2;
+    this.root.add(this.train.group, this.hands.group, this.me.group, this.crew.group);
+    stand(this.root, frameOf(world.park)!, t);
     this.root.name = 'seat';
     r.scene.add(this.root);
     r.life.park.ridden = id;
     this.sounds = new SeatSounds(() => game.audio?.bus() ?? null);
+    this.together = new Together(
+      id,
+      ride.seconds * 1000,
+      () => game.mates.here?.aboard ?? null,
+      (who, came) => this.company(who, came),
+      ((game.lessMotion ? 0 : TIMES.in) + TIMES.sit) * 1000,
+    );
+    this.board();
 
     const c = r.controller;
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
@@ -156,6 +178,16 @@ export class ParkSeat {
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : TIMES.in, true);
     c.eye = this.eye;
   }
+
+  /** The others in the city hear where they sit (once the part that tells them is here). */
+  private board(): void {
+    const { world, mates } = this.game;
+    const by = !this.told && mates.here && stationsOf(world).find((s) => s.id === this.id);
+    if (!by) return;
+    this.told = true;
+    mates.here!.sit({ ...beside(by), y: world.park!.things.get(this.id)!.y }, this.together);
+  }
+  private told = false;
 
   /** The train's top speed as they know it (km/h). */
   get kmh(): number {
@@ -199,7 +231,8 @@ export class ParkSeat {
   again(): void {
     if (this.phase !== 'home') return;
     this.phase = 'sit';
-    this.t = this.waited = this.brave = 0;
+    this.t = this.brave = 0;
+    this.together.again(this.together.now());
     this.forget();
     this.place(0);
     this.sounds.play('bar');
@@ -212,6 +245,8 @@ export class ParkSeat {
     this.phase = 'out';
     this.sounds.stop();
     this.handsUp = false;
+    // (The others see an empty seat from here on.)
+    this.game.mates.here?.sit(null);
     const { camera } = this.game.renderer.controller;
     this.glide = new Glide(camera, this.game.lessMotion ? 0 : TIMES.out, false);
     this.game.drawNow();
@@ -231,7 +266,7 @@ export class ParkSeat {
 
   setHands(up: boolean): void {
     if (this.handsUp === up) return;
-    this.handsUp = up;
+    this.handsUp = this.together.hands = up;
     if (!up) this.sounds.play('bar');
     this.game.drawNow();
   }
@@ -259,15 +294,22 @@ export class ParkSeat {
       }
     }
     this.clock += dt;
-    if (this.phase === 'sit' && (this.waited += dt) > TIMES.sit) {
-      this.phase = 'on';
-      this.rounds++;
-      sounds.play('bell');
-      game.drawNow();
+    const { together } = this;
+    if (this.phase !== 'out') {
+      this.board();
+      const now = together.now();
+      if (together.frame(now, this.phase === 'sit')) {
+        this.phase = 'on';
+        this.rounds++;
+        this.t = this.sitters.length ? Math.max(0, now - together.at) / 1000 : 0;
+        sounds.play('bell');
+        game.drawNow();
+      }
+      this.gather(dt);
     }
     if (this.phase === 'on') {
       const was = this.s;
-      this.t = this.still ?? this.t + dt;
+      this.t = this.still ?? this.on(dt);
       if (this.t >= ride.seconds) return this.arrive();
       this.speed = speedAt(track, ride, this.t);
       this.place(dt);
@@ -278,7 +320,12 @@ export class ParkSeat {
     } else if (this.phase !== 'out') this.place(dt);
     // They look ahead again by themselves, a moment after the finger is gone.
     const h = this.head;
-    if (!h.held && (h.let += dt) > 0.9) {
+    // Over to whoever has just sat down beside them, and back.
+    if (this.glance > 0 && !h.held && this.phase !== 'on') {
+      this.glance -= dt;
+      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -1.15 : 1.15) : 0;
+      h.yaw += (to - h.yaw) * (1 - Math.exp(-dt * 5));
+    } else if (!h.held && (h.let += dt) > 0.9) {
       const k = Math.exp(-dt / 0.35);
       h.yaw *= k;
       h.pitch *= k;
@@ -288,9 +335,67 @@ export class ParkSeat {
   /** Dev pictures: stopped at this many seconds into the round. */
   still: number | null = null;
 
+  /** Where they are a moment later (s into the round): alone by this page's own time, with friends by the time they share. */
+  private on(dt: number): number {
+    if (!this.sitters.length) return this.t + dt;
+    const { together } = this;
+    const off = (together.now() - together.at) / 1000 - (this.t + dt);
+    if (Math.abs(off) > CATCH.far) return Math.max(0, this.t + dt + off);
+    return this.t + dt * (1 + Math.min(CATCH.quicker, Math.max(CATCH.slower, off / CATCH.over)));
+  }
+
+  /** Friends in the train, each where they sit; and the player's own place beside them. */
+  private gather(dt: number): void {
+    const { together, train, game } = this;
+    const { here } = game.mates;
+    this.sitters = here ? together.here().map((o) => ({ ...o, ...here.wearing(o.id) })) : [];
+    const { seat } = together;
+    const row = rowOf(seat);
+    // (Out on the track a car stays empty once whoever was in it has got off.)
+    const rows = Math.max(Crew.rows(this.sitters), row + 1);
+    if (this.phase === 'on' ? rows > train.kept : rows !== train.kept) train.keep(rows);
+    const to = acrossOf(
+      seat,
+      this.sitters.some((o) => rowOf(o.seat) === row),
+    );
+    this.across += (to - this.across) * (dt ? 1 - Math.exp(-dt * 5) : 1);
+  }
+
+  /** A friend sat down in the train, or is gone from it. */
+  private company(id: number, came: boolean): void {
+    const { game, together } = this;
+    if (this.phase === 'out') return;
+    const name = game.mates.here?.name(id) ?? 'A friend';
+    this.said = { text: `${name} ${came ? 'hopped in!' : 'got off'}`, at: performance.now() };
+    if (came) this.sounds.play('bar');
+    const seat = together.here().find((o) => o.id === id)?.seat;
+    if (came && seat !== undefined && rowOf(seat) === rowOf(together.seat) && !game.lessMotion)
+      this.glance = 1.5;
+    game.drawNow();
+  }
+
+  /** The others in it, and how long till it goes (ms; null: it isn't waiting). */
+  get mates(): readonly Sitter[] {
+    return this.sitters;
+  }
+  get leavesIn(): number | null {
+    return this.phase === 'in' || this.phase === 'sit' ? this.together.leavesIn(this.together.now()) : null;
+  }
+  /** Friends it waits for: on their way round, or back and not sure if they will go again. */
+  get waitsFor(): string[] {
+    const { here } = this.game.mates;
+    return here ? this.together.waitsFor(this.together.now()).map((o) => here.name(o.id)) : [];
+  }
+  /** "Go!": now, with whoever is in it. */
+  go(): void {
+    this.together.go(this.together.now());
+    this.game.drawNow();
+  }
+
   /** Back in the station. */
   private arrive(): void {
     this.phase = 'home';
+    this.together.back();
     this.t = 0;
     this.speed = 0;
     this.handsUp = false;
@@ -305,6 +410,7 @@ export class ParkSeat {
     const { track, train, ride } = this;
     this.s = placeAt(track, ride, this.t);
     train.update(this.s, dt, this.clock);
+    this.crew.show(this.sitters, track, this.s, dt, this.clock, this.together.seat);
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
@@ -349,7 +455,8 @@ export class ParkSeat {
     this.flash = performance.now();
     this.sounds.play('snap');
     game.drawNow();
-    const line = `${this.kmh} km/h${brave ? ' · hands up!' : ''}`;
+    const all = this.sitters.filter((o) => o.hands).length + (brave ? 1 : 0);
+    const line = `${this.kmh} km/h${all > 1 ? ` · ${all} pairs of hands up!` : all ? ' · hands up!' : ''}`;
     const card = printed(pic, { name: this.name, line }, me.mine);
     void asFile(card).then((blob) => {
       if (!blob || this.gone) return;
@@ -358,22 +465,11 @@ export class ParkSeat {
     });
   }
 
-  /** The player sat in the middle of the front car, for the picture. */
+  /** The player in their own seat, for the picture. */
   private pose(brave: boolean): void {
-    const { me } = this;
-    me.joint('legL', 1.5);
-    me.joint('legR', 1.5);
-    // (Right up and a little apart, or they are over their own face.)
-    const arm = brave ? 3 : 1.0;
-    me.joint('armL', arm, brave ? 0.34 : 0);
-    me.joint('armR', arm, brave ? -0.34 : 0);
-    me.glow(byLamps.value * 0.8);
-    me.moved({ speed: 3, air: false, sit: true, time: this.clock || 1 });
-    carMatrix(this.track, along(this.track, this.s + LEAD), AT);
-    // (A person faces +x, a car −z; their hips on its seat.)
-    AT.multiply(PLACE.makeRotationY(Math.PI / 2).setPosition(0, 0.06, 0.34));
-    me.group.matrix.copy(AT);
-    me.group.matrixWorldNeedsUpdate = true;
+    const row = rowOf(this.together.seat);
+    const at = { row, across: this.across, up: brave ? 1 : 0, time: this.clock || 1 };
+    sitIn(this.me, this.track, this.s, at);
   }
 
   /** `CameraController.eye`: the city's camera, for as long as they are on it. */
@@ -384,7 +480,8 @@ export class ParkSeat {
     const cam = c.camera;
     cam.near = 0.12;
     cam.far = 14000;
-    const front = along(track, this.s + LEAD + FRONT.back);
+    const row = rowOf(this.together.seat);
+    const front = along(track, this.s + LEAD + FRONT.back - row * TRAIN.gap);
     if (this.phase === 'out') {
       cam.position.copy(this.home.camera.position);
       cam.quaternion.copy(this.home.camera.quaternion);
@@ -412,7 +509,14 @@ export class ParkSeat {
     const { track, head, game } = this;
     const p = spotAt(track, front);
     const calm = game.lessMotion;
-    EYE.set(...p.at).addScaledVector(UP.set(...p.up), this.high);
+    const high = rowOf(this.together.seat) ? HIGH : this.high;
+    EYE.set(...p.at).addScaledVector(UP.set(...p.up), high);
+    EYE.addScaledVector(
+      SIDE.set(...p.way)
+        .cross(UP)
+        .normalize(),
+      this.across,
+    );
     if (calm) {
       this.level.step(p.way, p.up, dt);
       const { yaw, pitch } = this.level;
@@ -420,8 +524,10 @@ export class ParkSeat {
       UP.set(0, 1, 0);
     } else {
       const q = spotAt(track, front + FRONT.ahead);
-      LOOK.set(...q.at).addScaledVector(SIDE.set(...q.up), this.high * 0.75);
+      LOOK.set(...q.at).addScaledVector(SIDE.set(...q.up), high * 0.75);
+      LOOK.addScaledVector(SIDE.cross(UP.set(...q.way)).normalize(), -this.across);
       LOOK.sub(EYE).normalize();
+      UP.set(...p.up);
       // The rails under the wheels: more of a tremble the faster it goes.
       if (!game.renderer.calm.soft) {
         this.shook += dt * 34;
@@ -503,6 +609,8 @@ export class ParkSeat {
       if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
     }
     r.life.park.ridden = null;
+    game.mates.here?.sit(null);
+    this.crew.dispose();
     this.train.dispose();
     this.hands.dispose();
     this.me.dispose();

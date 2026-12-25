@@ -463,6 +463,12 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
   );
 }
 
+/** With a friend, if one is on it: the next train waits for whoever says yes. */
+const rideWords = (game: Game, id: number): string => {
+  const who = game.mates.here?.rider(id);
+  return who ? `Ride with ${who}` : 'Ride it!';
+};
+
 const called = (t: ParkThing): string => (t.kind === 'coaster' ? coasterName(t.called ?? [0, 0]) : nameOf(t));
 /** … in a sentence. */
 const theOne = (t: ParkThing): string =>
@@ -640,7 +646,7 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
           onPointerEnter={() => void SEAT.load()}
           onClick={() => void game.rideCoaster(t.id)}
         >
-          Ride it!
+          {rideWords(game, t.id)}
         </button>
       )}
       <dl>

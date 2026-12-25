@@ -23,12 +23,16 @@ export class RoomClock {
   private on = 0;
   private looked = -Infinity;
 
+  /** How often the room has said what time it is. */
+  heard = 0;
+
   /** `wall`: this device's own time (ms), at `performance.now()` = `at`. */
   constructor(private readonly wall = (at: number) => Date.now() - performance.now() + at) {}
 
   /** The room said it was `room` (its own ms), and that was heard at `at` (page clock). */
   hear(room: unknown, at: number): void {
     if (typeof room !== 'number' || !Number.isFinite(room)) return;
+    this.heard++;
     if (at - this.since > WINDOW) {
       this.best = [-Infinity, this.best[0]];
       this.since = at;

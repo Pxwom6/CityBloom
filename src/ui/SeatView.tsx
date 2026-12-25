@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../client/keys';
-import type { ParkSeat } from '../seat/seat';
+import { SAYS, type ParkSeat } from '../seat/seat';
 import { useGameUpdates } from './hooks';
 
 /** Radians the head turns for each px a thumb or a mouse goes. */
@@ -66,12 +66,55 @@ export function SeatView() {
       )}
       {phase === 'on' && <Speed seat={s} />}
       {phase === 'sit' && <p class="seat-name">{s.name}</p>}
+      <Waits seat={s} />
+      <Said seat={s} />
       {s.riding && <HandsUp seat={s} touch={touch} />}
-      {s.riding && s.rounds < 2 && s.t < 6 && (
+      {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
         <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
       )}
       {phase === 'home' && <Home seat={s} touch={touch} />}
     </div>
+  );
+}
+
+/** "Sam", "Sam and Kit", "Sam, Kit and Ada". */
+const names = (all: readonly string[]): string =>
+  all.length < 2 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+
+/** The train stands there for a friend: till when, for whom, and "Go!" for whoever won't wait. */
+function Waits({ seat: s }: { seat: ParkSeat }) {
+  const ms = s.leavesIn;
+  const { here } = s.game.mates;
+  if (ms === null || !here || !here.aboard.others || (ms < 1400 && !s.mates.length)) return null;
+  const left = Math.max(1, Math.ceil(ms / 1000));
+  const { waitsFor: who } = s;
+  const beside = s.mates.map((o) => here.name(o.id));
+  const line = who.length
+    ? `Waiting for ${names(who)}`
+    : beside.length
+      ? `With ${names(beside)}`
+      : 'Room for a friend';
+  return (
+    <div class="seat-waits" data-testid="seat-waits" role="status">
+      <p>
+        {line} <b data-testid="seat-left">{left}</b>
+      </p>
+      {ms > 1400 && (
+        <button type="button" class="seat-btn seat-go" data-testid="seat-go" onClick={() => s.go()}>
+          Go!
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A friend hopped in, or got off. */
+function Said({ seat: { said } }: { seat: ParkSeat }) {
+  if (!said || performance.now() - said.at > SAYS) return null;
+  return (
+    <p class="seat-said" key={said.at} data-testid="seat-said" role="status">
+      {said.text}
+    </p>
   );
 }
 
@@ -279,7 +322,9 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
           <b>{top} km/h</b> at its fastest. {words}
         </p>
         <button class="seat-btn seat-again" data-testid="seat-again" onClick={() => s.again()}>
-          Again!
+          {s.mates.length
+            ? `Again with ${names(s.mates.map((o) => s.game.mates.here!.name(o.id)))}!`
+            : 'Again!'}
         </button>
         {photo && (
           <button class="seat-btn" data-testid="seat-keep" onClick={() => void s.keep()}>

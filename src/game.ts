@@ -3641,7 +3641,7 @@ export class Game {
     if (this.seat || this.sittingDown || !this.canGoDown) return false;
     this.sittingDown = true;
     try {
-      const part = await SEAT.load();
+      const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
       if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
       if (!this.street) this.onlyTheView();
       this.seat = new part.ParkSeat(this, id);

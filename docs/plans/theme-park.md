@@ -242,8 +242,11 @@ keeping what scored best without wobbling.
 - **Tricks that can't go on a stretch are grey, and say why when tapped;** where none can, the row says so instead of six grey cards.
 - **Bent from its card (*Bend it*), a coaster keeps its place, name and tickets,** and costs or pays back only the difference. If a
   friend changes it meanwhile, theirs stands and the bending is let go.
-- **Not made of what is planned above:** adding a corner or losing one by hand, the two arrows for a metre taller or lower, and
-  the camera that comes down beside a stretch.
+- **A pulled coaster always runs when it is let go.** Four pulls in ten broke it at first, with a riddle in words of how to put it
+  right. Now it takes the least off that makes it run again, or makes one dot of two that are together, or goes as far as it can.
+- **One more dot** is a card among the tricks of a stretch; dropping a dot on its neighbour loses it.
+- **Not made of what is planned above:** the two arrows for a metre taller or lower, and the camera that comes down beside a
+  stretch.
 
 ### What it costs to draw
 

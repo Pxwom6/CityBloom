@@ -5,7 +5,9 @@ import { BuilderSession } from '../../src/builder/session';
 import { boxOf, pieceOf, settingsOf, type Ray } from '../../src/builder/shapes';
 import { hostOf, isRing, withDependants } from '../../src/builder/site';
 import { blankPlot, STARTS } from '../../src/builder/starts';
-import type { Recipe } from '../../src/models/kit/recipe';
+import { readText, recipeText } from '../../src/builder/text';
+import { buildRecipe, type Recipe } from '../../src/models/kit/recipe';
+import { tooMuch } from '../../src/models/kit/theirs';
 
 /**
  * What a player presses or drags leaves a building whole: a roof on its walls, nothing in the air, nothing gone the
@@ -186,5 +188,28 @@ describe('another floor on a shop', () => {
     s.floor(1);
     expect(s.kept.pieces[2]!.at).toEqual([0, 0.1, -8]);
     expect(hostOf(s.kept.pieces, 2)).toBe(1);
+  });
+});
+
+describe('a tower', () => {
+  it('is all there when it is opened again, and in a friend’s city, however many are put on top', () => {
+    for (const tile of ['block', 'office']) {
+      const s = new BuilderSession(blankPlot(24, 24));
+      let refused = 0;
+      for (let k = 0; k < 60; k++) if (!s.tap(tile, FRONT)) refused++;
+      expect(refused, tile).toBeGreaterThan(0);
+      expect(s.said?.text, tile).toBe('That is as tall as it goes');
+      const r = s.kept;
+      expect(readText(recipeText(r)).recipe!.pieces.length, tile).toBe(r.pieces.length);
+      expect(tooMuch(r, buildRecipe(r)), tile).toBeNull();
+    }
+  });
+  it('stops there with “up” as well', () => {
+    const s = new BuilderSession(blankPlot(24, 24));
+    s.tap('office', FRONT);
+    for (let k = 0; k < 25; k++) s.repeat('up', 1);
+    expect(s.kept.pieces[1]!.up?.[0] ?? 1).toBeGreaterThan(4);
+    expect(s.said?.text).toBe('That is as tall as it goes');
+    expect(tooMuch(s.kept, buildRecipe(s.kept))).toBeNull();
   });
 });

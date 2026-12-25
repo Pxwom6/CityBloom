@@ -1,6 +1,7 @@
 import { RECIPE_LIMITS, type Recipe, type Use } from '../models/kit/recipe';
 import { plotRoom } from '../models/plotRoom';
-import { shapeOf } from './shapes';
+import { REACH } from '../models/kit/theirs';
+import { boxOf, shapeOf } from './shapes';
 
 /** The building being made: every step of it, for undo and redo, and how much room is left. */
 
@@ -85,4 +86,14 @@ export function meterOf(r: Recipe): Meter {
 export function hasRoom(r: Recipe, before: Recipe): boolean {
   const m = meterOf(r);
   return m.full <= 1 || m.full <= meterOf(before).full;
+}
+
+/**
+ * Is it no taller than a building may be? Of a taller one the top would be gone the next time it is opened, and a
+ * friend's page would not make it. (One that is over it already may be changed, but not get taller still.)
+ */
+export function lowEnough(r: Recipe, before: Recipe): boolean {
+  const foot = (q: Recipe) => q.pieces.reduce((m, u) => Math.max(m, u.at[1]), RECIPE_LIMITS.height);
+  const top = (q: Recipe) => q.pieces.reduce((m, u) => Math.max(m, boxOf(u).y1), REACH.high);
+  return foot(r) <= foot(before) && top(r) <= top(before);
 }

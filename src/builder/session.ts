@@ -19,7 +19,7 @@ import {
   turnPiece,
   type Changed,
 } from './change';
-import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
+import { hasRoom, History, lowEnough, meterOf, type Meter, type Step } from './doc';
 import { carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
@@ -103,6 +103,11 @@ export class BuilderSession {
     const next = same ? was : { ...was, pieces };
     if (!same && !hasRoom(next, was)) {
       this.say('The plot is full: take something away first');
+      this.tell();
+      return false;
+    }
+    if (!same && !lowEnough(next, was)) {
+      this.say('That is as tall as it goes');
       this.tell();
       return false;
     }

@@ -22,7 +22,8 @@ const DAY = { messages: 100_000 * 20, seconds: 13_000 / 0.128 };
 let seed = 7;
 const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 
-/** Somebody about town: a while on foot, a while at the wheel, a while standing and looking. */
+/** Somebody about town: a while on foot, a while at the wheel, a while standing and looking; or never but the one. */
+type Kind = 'run' | 'drive';
 class About {
   readonly p: Pose;
   private left = 0;
@@ -31,6 +32,7 @@ class About {
   constructor(
     private readonly at: { x: number; z: number },
     private readonly roam: number,
+    private readonly only?: Kind,
   ) {
     this.p = {
       x: at.x + rnd() * 40,
@@ -46,8 +48,8 @@ class About {
     if ((this.left -= dt) < 0) {
       this.left = 3 + rnd() * 9;
       const r = rnd();
-      p.doing = r < 0.2 ? 'stand' : r < 0.6 ? 'run' : 'drive';
-      this.want = r < 0.2 ? 0 : r < 0.6 ? 3 + rnd() * 2.6 : 9 + rnd() * 12;
+      p.doing = this.only ?? (r < 0.2 ? 'stand' : r < 0.6 ? 'run' : 'drive');
+      this.want = p.doing === 'stand' ? 0 : p.doing === 'run' ? 3 + rnd() * 2.6 : 9 + rnd() * 12;
     }
     if (rnd() < dt * 0.8) this.bend = (rnd() - 0.5) * (p.doing === 'drive' ? 0.9 : 2.4);
     const home = Math.atan2(this.at.z - p.z, this.at.x - p.x);
@@ -60,12 +62,12 @@ class About {
   }
 }
 
-function run(down: number, above: number, apart: number) {
+function run(down: number, above: number, apart: number, only?: Kind) {
   let now = 1_000_000;
   const said = { messages: 0, bytes: 0 };
   const heard = { messages: 0, bytes: 0 };
   const n = down + above;
-  const walkers = Array.from({ length: down }, (_, k) => new About({ x: k * apart, z: 0 }, 70));
+  const walkers = Array.from({ length: down }, (_, k) => new About({ x: k * apart, z: 0 }, 70, only));
   const tellers = walkers.map(() => new Teller());
   const last = new Map<number, StreetSample>();
   const tell = (m: StreetNews) => {
@@ -99,6 +101,7 @@ function run(down: number, above: number, apart: number) {
   const street = said.messages / hours;
   return {
     'down, above': `${down}, ${above}`,
+    doing: only ?? 'this and that',
     apart: `${apart} m`,
     'each, a second': (street / 3600 / down).toFixed(2),
     'in/h street': Math.round(street),
@@ -248,6 +251,9 @@ console.table([
   ...[2, 4, 8].map((n) => run(n, 0, 900)),
   run(1, 1, 20),
   run(2, 6, 20),
+  // (The most there is: nobody ever stands still.)
+  run(4, 0, 20, 'run'),
+  run(4, 0, 20, 'drive'),
 ]);
 console.table([[1], [1, 1], [1, 1, 1, 1], [2], [4], [8], [2, 1, 1]].map(indoors));
 console.table([coaster(1, 0), coaster(1, 1), coaster(2, 0), coaster(4, 0), coaster(8, 0), coaster(4, 4)]);

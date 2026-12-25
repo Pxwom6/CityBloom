@@ -176,7 +176,8 @@ export function gameAct(
   switch (m.a) {
     case 'join':
       if (me || g.phase !== 'gather' || playing(g).length >= GAME.most) return g;
-      return { ...g, players: [...g.players.filter((p) => p.id !== who), { id: who, state: 'in' }] };
+      // (Whoever left before it began was never in it: a list that kept them could be made any length.)
+      return { ...g, players: [...playing(g), { id: who, state: 'in' }] };
     case 'leave':
       return me ? gameTick(change(g, who, { state: 'out' }), now, room) : g;
     case 'start':

@@ -38,6 +38,7 @@ export class StreetBox {
     if (w.t === 'sg') this.clock.hear(w.now, at);
     else if (w.t === 'st' && 's' in w && w.at !== undefined) this.clock.hear(w.at, at);
     if (w.t === 'gone') {
+      this.clock.dropped();
       this.last.clear();
       this.game = null;
     } else if (w.t === 'sg') this.game = w.game ? { m: w, at } : null;
@@ -46,7 +47,15 @@ export class StreetBox {
       if ('up' in w) this.last.delete(w.from);
       else this.last.set(w.from, w.w || !was || !('s' in was) || !was.w ? w : { ...w, w: was.w });
     }
-    this.ear?.(w, at);
+    // (A fault in drawing the street is reported, as any is, and costs nobody the city: a room's words are all heard in
+    // one place, and one that throws there is the end of the connection.)
+    try {
+      this.ear?.(w, at);
+    } catch (e) {
+      setTimeout(() => {
+        throw e;
+      });
+    }
     if (this.last.size || this.game) this.onNews?.();
   }
 

@@ -370,7 +370,6 @@ const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>([
   'battleResolve',
   'battleLive',
   'spyMission',
-  'answerProposal',
   'answerOffer',
 ]);
 

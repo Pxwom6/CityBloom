@@ -228,7 +228,7 @@ export class RoomView {
   private halos: Points | null = null;
   private cast: Shown[] = [];
   /** Whose bodies are made, and in what. */
-  private drawn: ({ key: string } & Pick<Build, 'wear' | 'age' | 'asleep' | 'outfit'>)[] = [];
+  private drawn: ({ key: string } & Pick<Build, 'wear' | 'age' | 'outfit' | 'asleep'>)[] = [];
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
@@ -655,16 +655,12 @@ export class RoomView {
     // (The player's own things, and each friend's, are the same ones until they change.)
     const same = (p: Shown, i: number) => {
       const [was, b] = [drawn[i]!, p.build];
-      const body = b.wear === was.wear && b.age === was.age && b.asleep === was.asleep;
-      return p.key === was.key && body && b.outfit === was.outfit;
+      const eyes = !!b.asleep === !!was.asleep;
+      return p.key === was.key && b.wear === was.wear && b.age === was.age && b.outfit === was.outfit && eyes;
     };
     if ((list.length === drawn.length && list.every(same)) || !this.room) return;
     this.drawn = list.map(({ key, build: b }) => ({
-      key,
-      wear: b.wear,
-      age: b.age,
-      asleep: b.asleep,
-      outfit: b.outfit,
+      ...{ key, wear: b.wear, age: b.age, outfit: b.outfit, asleep: b.asleep },
     }));
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.loseYou();
@@ -722,10 +718,10 @@ export class RoomView {
     if (!crowd) return;
     for (let i = 0; i < this.cast.length; i++) {
       const p = this.cast[i]!;
-      const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
       const own = ownOf(p.key);
+      const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
       const held = poseAt(p.pose, time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
-      holding(held, p.build.wear, time, own, this.calm);
+      holding(held, p.build.wear, this.time, own, this.calm);
       if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
       const gone = 1 - (p.seen ?? 1);
       const first = i * JOINTS.length;

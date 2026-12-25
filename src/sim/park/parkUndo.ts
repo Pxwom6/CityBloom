@@ -6,6 +6,7 @@ import { cityThere, parkHere } from '../systems/themePark';
 import { civicRect, type Civic } from '../world/civic';
 import {
   boxOf,
+  FINE_SIZE,
   gateOf,
   landOf,
   LAND_SIZE,
@@ -70,16 +71,15 @@ export function parkTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string | 
       if (under.some((k) => gone.has(landOf(k)))) return CHANGED;
     }
 
-  const stays = standing({
-    things: new Map([...things].filter(([id]) => !rides.has(id))),
-    land,
-    paths: land,
-  });
+  // Every path there will be, a friend's as well, lies on the grass with nothing set down on it.
+  const paths = park ? park.paths.slice() : new Uint8Array(FINE_SIZE);
   for (const c of mine)
-    if (c.c === 'parkPaths' && c[to] && !park?.paths[c.i!] && stays.has(c.i!)) return CHANGED;
+    if (c.c === 'parkPaths' && paths[c.i!] === (dir === 'undo' ? c.a : c.b)) paths[c.i!] = c[to] as number;
+  const set = standing({ things, land, paths });
+  if (paths.some((on, k) => !!on && (!land[landOf(k)] || set.has(k)))) return CHANGED;
 
   // What comes back, or goes back to where it stood, finds room there.
-  const after: ParkLayout = { things, land, paths: park?.paths ?? new Uint8Array(0) };
+  const after: ParkLayout = { things, land, paths };
   const coasters = [...things.values()].filter((t) => t.kind === 'coaster').length;
   for (const t of rides.values()) {
     if (!t || t.kind === 'gate') continue;

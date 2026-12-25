@@ -65,6 +65,7 @@ import {
   EDITOR_SCOPE,
   MAP_SET_SCOPE,
   applyEdit,
+  bare,
   capture,
   diff,
   merge,
@@ -118,6 +119,7 @@ import {
   districtAt,
   emptyDistrictCells,
   movesDistrictRules,
+  ruledDistricts,
   paintDistrict,
   removeDistrict,
   renameDistrict,
@@ -1601,16 +1603,7 @@ export class Sim {
       const dry = this.apply(cmd, true);
       if (!dry.ok) return dry;
       this.syncRng();
-      const why = simRefusal(this.rules, by, cmd, {
-        builder: (id) => this.state.builtBy.get(id),
-        within: (id) => {
-          const { park } = this.state;
-          return cmd.type === 'removeRide' && gateOf(park)?.id === id ? [...park!.things.keys()] : [id];
-        },
-        road: (seg) => this.state.net.segments.get(seg)?.type,
-        movesRules: () => cmd.type === 'paintDistrict' && movesDistrictRules(this, cmd.district, cmd.area),
-        cost: dry.cost,
-      });
+      const why = this.hostSays(cmd, by, dry.cost);
       if (why) return fail(why);
     }
     const scope = this.state.economy.bankrupt ? null : this.undoScope(cmd);
@@ -1621,6 +1614,7 @@ export class Sim {
       if (!dry.ok) return dry;
       this.syncRng();
     }
+    if (this.shared && cmd.type !== 'undo' && cmd.type !== 'redo') this.keepIds();
     const pre = scope ? capture(this.state, scope) : null;
     const out = scope?.containers.includes('segments') && !lifeForbids(this) ? underway(this) : null;
     const result = this.apply(cmd, false);
@@ -1640,6 +1634,45 @@ export class Sim {
       if (out) driveOnAsBuilt(this, out);
     }
     return result;
+  }
+
+  /**
+   * Why the host's rules turn a command away, or null. Doing something again is doing it: a redo is held to them
+   * as the command itself is (taking back what one did while one might is always allowed).
+   */
+  private hostSays(cmd: Command, by: number, cost: number): string | null {
+    const again = cmd.type === 'redo' ? this.historyOf(by).redo.at(-1) : undefined;
+    for (const c of [cmd, ...(again?.did ?? [])]) {
+      const why = simRefusal(this.rules, by, c, {
+        builder: (id) => this.state.builtBy.get(id),
+        within: (id) => {
+          const { park } = this.state;
+          return c.type === 'removeRide' && gateOf(park)?.id === id ? [...park!.things.keys()] : [id];
+        },
+        road: (seg) => this.state.net.segments.get(seg)?.type,
+        movesRules: () => {
+          if (c.type !== 'paintDistrict') return false;
+          if (!again) return movesDistrictRules(this, c.district, c.area);
+          const ruled = ruledDistricts(this);
+          return again.changes.some(
+            (ch) => ch.c === 'districtCells' && (ruled.has(ch.a as number) || ruled.has(ch.b as number)),
+          );
+        },
+        cost,
+      });
+      if (why) return why;
+    }
+    return null;
+  }
+
+  /**
+   * What a friend has undone and may yet do again keeps its ids: given to somebody else's kiosk meanwhile, a ride's
+   * were two things' once it was back, whoever built one was on record as the builder of both, and might clear the other.
+   */
+  private keepIds(): void {
+    for (const [player, h] of this.histories)
+      if (player !== this.actor)
+        for (const { ids = 0 } of h.redo) if (ids > this.state.nextId) this.state.nextId = ids;
   }
 
   /** Who made what is gone again needn't be known: in a shared city the list only ever grew. */
@@ -2402,8 +2435,12 @@ export class Sim {
       cmd.type === 'editMap'
         ? cmd.stroke
         : undefined;
-    if (stroke !== undefined && top?.stroke === stroke) merge(top, d, !!lifeForbids(this));
-    else {
+    const did = this.shared ? bare(cmd) : null;
+    if (stroke !== undefined && top?.stroke === stroke) {
+      merge(top, d, !!lifeForbids(this));
+      const said = JSON.stringify(did);
+      if (did && !top.did?.some((c) => JSON.stringify(c) === said)) (top.did ??= []).push(did);
+    } else {
       h.undo.push({
         label: this.undoLabel(cmd),
         tick: this.state.tick,
@@ -2412,6 +2449,7 @@ export class Sim {
         ...(this.state.park && pre.scope.arrays.includes('parkPaths')
           ? { park: gateSpot(this.state.park) }
           : {}),
+        ...(did ? { did: [did] } : {}),
       });
       if (h.undo.length > HISTORY_LIMIT) h.undo.shift();
     }
@@ -2463,10 +2501,12 @@ export class Sim {
     if (held) return fail(`Can't ${dir} the ${edit.label}: ${held}`, { info: { label: edit.label } });
     this.syncRng();
     const out = lifeForbids(this) ? null : underway(this);
+    const ids = this.state.nextId;
     const r = applyEdit(this.state, edit, dir, !!lifeForbids(this));
     if (!r.ok) return fail(`Can't ${dir} the ${edit.label}: ${r.reason}`, { info: { label: edit.label } });
     from.pop();
     (dir === 'undo' ? h.redo : h.undo).push(edit);
+    if (this.shared && dir === 'undo') edit.ids = ids;
     if (back) this.earn(back, dir === 'undo' ? 'projects' : 'refunds');
     // The undo of a bulldozing done again takes back what it paid this time.
     if (back && dir === 'redo') {

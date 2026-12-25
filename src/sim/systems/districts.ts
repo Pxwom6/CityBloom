@@ -108,6 +108,14 @@ export function paintDistrict(
   return ok(0, { info: { cells: cells.length } });
 }
 
+/** The districts with policies, colours or decorations of their own. */
+export function ruledDistricts(sim: Sim): Set<number> {
+  const ruled = new Set<number>();
+  for (const d of sim.state.districts.values())
+    if (d.policies.length || d.paint !== undefined || d.dress !== undefined) ruled.add(d.id);
+  return ruled;
+}
+
 /** Would this stroke change where some district's own policies, colours or decorations hold? */
 export function movesDistrictRules(
   sim: Sim,
@@ -115,9 +123,7 @@ export function movesDistrictRules(
   area: { points: Vec2[]; radius: number },
 ): boolean {
   const s = sim.state;
-  const ruled = new Set<number>();
-  for (const d of s.districts.values())
-    if (d.policies.length || d.paint !== undefined || d.dress !== undefined) ruled.add(d.id);
+  const ruled = ruledDistricts(sim);
   if (!ruled.size) return false;
   return cellsNearPath(area.points, area.radius).some((k) => {
     const was = s.districtCells[k]!;

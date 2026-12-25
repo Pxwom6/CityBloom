@@ -269,3 +269,27 @@ describe('a door dragged up its wall', () => {
     }
   });
 });
+
+describe('a button that changes nothing', () => {
+  it('is no step: “redo” is still there', () => {
+    const s = new BuilderSession(blankPlot(16, 16));
+    s.tap('block', FRONT);
+    s.tap('pitched', FRONT);
+    s.undo();
+    s.select(1);
+    s.middle();
+    s.set('w', settingsOf(s.kept.pieces[1]!).w!);
+    s.pot('wall', 'cream');
+    s.pot('wall', 'cream');
+    s.undo();
+    s.undo();
+    expect(s.kept.pieces).toHaveLength(1);
+    s.redo();
+    s.redo();
+    expect(s.canRedo).toBe(false);
+    s.undo();
+    s.select(1);
+    s.middle();
+    expect(s.canRedo).toBe(true);
+  });
+});

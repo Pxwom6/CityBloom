@@ -2,6 +2,7 @@ import { RECIPE_LIMITS, type Recipe, type Use } from '../models/kit/recipe';
 import { plotRoom } from '../models/plotRoom';
 import { REACH } from '../models/kit/theirs';
 import { boxOf, shapeOf } from './shapes';
+import { recipeText } from './text';
 
 /** The building being made: every step of it, for undo and redo, and how much room is left. */
 
@@ -29,7 +30,8 @@ export class History {
 
   /** A new state. Steps with the same `tag` running on from one another (a held +, a slider) count as one. */
   push(to: Step, tag = ''): void {
-    if (to.recipe === this.now.recipe) {
+    // (The very same building again isn't a step: “undo” would seem to do nothing, and “redo” be gone for it.)
+    if (to.recipe === this.now.recipe || recipeText(to.recipe) === recipeText(this.now.recipe)) {
       this.now = to;
       return;
     }

@@ -5,6 +5,7 @@ import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
+import { roadEndPose } from '../src/sim/world/civic';
 import { civicOutput } from '../src/sim/systems/utilities';
 import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
 import { PlaceTool, givesHere } from '../src/tools/placeTool';
@@ -446,6 +447,26 @@ describe('a river pump in hand', () => {
     tool.pointerMove(mouse(shore - 160, c.z + 22));
     await settle();
     expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+  });
+
+  it('isn’t held out over the pier that stands at the end of the street', async () => {
+    let shore = 0;
+    const sim = newSim({ seed: 'd', preset: 'river', sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const { c, tool, seen, mouse, settle } = rig(sim, (sim, c) => {
+      shore = c.x;
+      while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+      const seg = road(sim, [c, { x: shore - 6, z: c.z }], 'street').created!.at(-1)!;
+      const end = roadEndPose(sim.net, seg, 1, CIVIC.get('ferrypier')!.d);
+      expect(sim.dispatch({ type: 'placeBuilding', def: 'ferrypier', ...end }).ok).toBe(true);
+    });
+    tool.setDef('riverpump');
+    // It stays where the mouse is, and says what it wants.
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 30, c.z + dz));
+      await settle();
+      expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+    }
   });
 
   it('stays on the mouse’s side of the road in a weekly challenge that keeps the old rule', async () => {

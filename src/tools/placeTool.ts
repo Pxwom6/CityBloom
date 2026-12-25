@@ -3,9 +3,16 @@ import { CIVIC, type CivicCategory, type CivicDef } from '../data/civic';
 import { civicOn } from '../data/lands';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
-import { pointInRect, type ORect, type Vec2 } from '../sim/geom';
+import { pointInRect, rectsOverlap, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
-import { backsOnWater, deadEnds, hasItsWater, roadEndPose, roadsidePose } from '../sim/world/civic';
+import {
+  backsOnWater,
+  civicRect,
+  deadEnds,
+  hasItsWater,
+  roadEndPose,
+  roadsidePose,
+} from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
@@ -393,8 +400,10 @@ export class PlaceTool implements Tool {
     const { net } = this.game.world;
     const def = CIVIC.get(this.def)!;
     const past = (end: 0 | 1) => (end ? net.curve(hit.seg).length - hit.s : hit.s);
+    // (Not where something stands already: with a pier at the end of the street, a pump pointed at beside the street
+    // was drawn over the pier, and "Overlaps another building" was all it said.)
     const ends = deadEnds(net, hit.seg, def.d)
-      .filter((e) => past(e.end) < END_REACH)
+      .filter((e) => past(e.end) < END_REACH && this.free(e.pose))
       .map((e) => e.pose);
     // (A pier is pointed at the end of its street: "Too far from the water: run a road down to the shore", it said
     // there, of a road that did. One in water too shallow for it stays there too, to say so.)
@@ -402,6 +411,14 @@ export class PlaceTool implements Tool {
     const h = (x: number, z: number) => this.game.world.heightAt(x, z);
     const by = (has: typeof hasItsWater) => poses.find((at) => has(h, { ...at, def: this.def }));
     return by(hasItsWater) ?? by(backsOnWater) ?? null;
+  }
+
+  /** Is there no city building in the way at a pose (but the one being moved)? */
+  private free(at: NonNullable<PlaceTool['pose']>): boolean {
+    const lot = civicRect({ ...at, def: this.def }, 0.5);
+    for (const c of this.game.world.civics.values())
+      if (c.id !== this.moving && rectsOverlap(lot, civicRect(c))) return false;
+    return true;
   }
 
   /**

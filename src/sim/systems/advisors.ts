@@ -191,6 +191,9 @@ function waterBetween(sim: Sim, on: ReadonlySet<number>): boolean {
   return false;
 }
 
+/** How long people stay in homes no road or boat joins to the highway. */
+const HOMES_CUT_OFF = ` Homes there empty after about ${calendarSpan(GROWTH.abandonAt / 2)}.`;
+
 /**
  * What to do about roads that can't reach the highway: a road to it, or, where they are by the water, a ferry
  * (City Life). With a pier there already, why no boat joins them.
@@ -204,7 +207,7 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
   const lived = [...sim.state.buildings.values()].some(
     (b) => b.pop > 0 && b.zone === ZONE_R && on.has(sim.state.net.blocks.get(b.block)?.seg ?? 0),
   );
-  const empty = lived ? ` Homes there empty after about ${calendarSpan(GROWTH.abandonAt / 2)}.` : '';
+  const empty = lived ? HOMES_CUT_OFF : '';
   if (pier) {
     const why = ferryTrouble(sim, pier);
     return why
@@ -701,7 +704,9 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'transport',
       severity: 3,
       title: 'No road to the highway',
-      text: 'Nothing can grow until a road links the town to the regional highway.',
+      text: `Nothing can grow until a road links the town to the regional highway.${
+        [...s.buildings.values()].some((b) => b.pop > 0 && b.zone === ZONE_R) ? HOMES_CUT_OFF : ''
+      }`,
       at: (() => {
         const n = s.net.nodes.get(s.highway.connect);
         return n ? { x: n.x, z: n.z } : undefined;

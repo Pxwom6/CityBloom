@@ -65,6 +65,8 @@ export class OwnCar {
   );
   /** The mirrors, with whoever drives in them (`mirrors.ts`). */
   private glasses: Mesh | null = null;
+  /** Its windows. */
+  private readonly panes: Mesh;
   /** Metres its wheels have rolled. */
   private rolled = 0;
   /** Seconds since it dropped out of the sky (`call`): it bounces on its springs. */
@@ -89,7 +91,8 @@ export class OwnCar {
       return o;
     };
     mesh(this.shell, this.plain, this.tilt);
-    mesh(p.glass, this.glass, this.tilt).renderOrder = 4;
+    this.panes = mesh(p.glass, this.glass, this.tilt);
+    this.panes.renderOrder = 4;
     p.axles.forEach((x, k) => {
       for (const s of [1, -1]) {
         const hub = new Group();
@@ -140,6 +143,8 @@ export class OwnCar {
     this.tilt.add(who.group);
     who.set(x, y, z, facing, { gone: 0, speed: 0, sit: true, legs, wave: -1, time: 0 });
     if (this.fit) this.fit.who = who;
+    // (Whoever is followed from inside looks out through the open: lit up, the windows were a fog over it all.)
+    this.panes.visible = !this.view || this.view.back > this.body.size.half;
     const shape = mirrorsOf(this.model, who.colours.cap);
     this.unhang();
     if (shape) {
@@ -219,6 +224,7 @@ export class OwnCar {
   /** Whoever drove it has got out: its lamps go out. */
   leave(): void {
     this.fit?.off();
+    this.panes.visible = true;
     this.unhang();
     this.beam.visible = false;
   }

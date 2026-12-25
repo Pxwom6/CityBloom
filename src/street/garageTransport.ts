@@ -274,7 +274,31 @@ export const tram: Recipe = {
       b.inside(() => {
         b.block([3.86, 1.52, -0.9], [4.24, 1.68, 0.9], TRIM, 0.05);
         b.rod([3.92, 1.66, -0.3], [3.86, 1.92, -0.3], 0.035, '#c9a13b', 5, 0.05);
-        b.block([2.72, 1.5, -0.3], [2.9, 2.2, 0.3], SEAT, 0.06);
+        b.block([2.72, 1.5, -0.24], [2.88, 2.02, 0.24], SEAT, 0.06);
+        // Overhead, since whoever drives it is seen from inside: a pale ceiling, two rows of lamps, and loops to hold on to.
+        b.lights(LAMP.ceiling, () => b.slab([-4.4, 3.12, -1.08], [3.5, 3.16, 1.08], '#f3e9d0'));
+        for (const s of [1, -1]) {
+          b.lights(LAMP.sign, () =>
+            b.slab([-4, 3.08, s * 0.4 - 0.07], [3.2, 3.13, s * 0.4 + 0.07], '#fff0c9'),
+          );
+          b.rod([-3.9, 2.94, s * 0.86], [3.1, 2.94, s * 0.86], 0.022, '#e0b545', 5);
+          for (let x = 0.7; x < 3; x += 0.62) {
+            b.slab([x - 0.02, 2.72, s * 0.86 - 0.012], [x + 0.02, 2.95, s * 0.86 + 0.012], TRIM);
+            b.at([x, 2.63, s * 0.86], () =>
+              b.lathe(
+                [
+                  [0.075, -0.014],
+                  [0.1, -0.014],
+                  [0.1, 0.014],
+                  [0.075, 0.014],
+                ],
+                9,
+                '#d8433b',
+                true,
+              ),
+            );
+          }
+        }
       });
       // The bell on its brow.
       b.at(

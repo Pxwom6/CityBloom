@@ -29,6 +29,8 @@ export function glowAt(
   out[LAMP.sign] = 0.25 + 0.75 * dark;
   out[LAMP.inside] = 0.1 + 0.9 * dark;
   out[LAMP.window] = 0.55 * dark;
+  // (Seen from below, by whoever rides in it: with only the ground to light it, it was mud.)
+  out[LAMP.ceiling] = 0.42 - 0.27 * dark;
   // One and then the other; softened, both of them glowing up and down.
   const beat = call === null ? 0 : soft ? 0.55 + 0.35 * Math.sin(call * 3) : (call * 3.1) % 1 < 0.5 ? 1 : 0;
   out[LAMP.blueA] = call === null ? 0 : beat * 2.2;

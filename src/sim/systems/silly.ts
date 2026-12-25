@@ -1,5 +1,6 @@
 import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
+import { ZONE_R } from '../../data/zones';
 import { fail, ok, type CommandResult } from '../commands';
 import { DMath } from '../dmath';
 import { pointInRect, type Vec2 } from '../geom';
@@ -419,7 +420,7 @@ function wishList(sim: Sim, at: Vec2): Loot[] {
     if (p) out.push({ what, x: round1(p.x), z: round1(p.z), id });
   };
   const near = buildingsNear(sim, at.x, at.z, reach).filter((b) => b.state === BState.Active && !b.fire);
-  const houses = near.filter((b) => b.density === 0 && !b.flooded);
+  const houses = near.filter((b) => b.zone === ZONE_R && b.density === 0 && !b.flooded);
   const pick = <T>(list: T[]): T | undefined =>
     list.length ? list.splice(rng.int(list.length), 1)[0] : undefined;
   add('trees', pick(woods(sim, at, reach)));

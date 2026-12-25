@@ -400,6 +400,25 @@ describe('where the duck swims', () => {
   });
 });
 
+describe('what the saucer takes for houses, and where it leaves a shed', () => {
+  it('only homes are houses, with a family to wave', () => {
+    let homes = 0;
+    for (let k = 0; k < 12; k++) {
+      const sim = copy(inland);
+      sim.advance(k);
+      loose(sim, 'ufo');
+      while (!sim.state.disasters.length) sim.step();
+      for (const l of sim.state.disasters[0]!.visit!.wants!) {
+        if (!['house', 'shed', 'gone'].includes(l.what)) continue;
+        expect(sim.state.buildings.get(l.id)!.zone, l.what).toBe(1);
+        homes++;
+      }
+    }
+    expect(homes).toBeGreaterThan(12);
+  });
+
+});
+
 describe('saved, undone, forbidden', () => {
   it.each(SILLY_KINDS)(
     'a %s saved in the middle of anything it does goes on to the very same end',
@@ -548,6 +567,10 @@ describe('what is said of them', () => {
       expect(report.text).toMatch(kind === 'ufo' ? /crop circle/ : /swim/);
       expect(sillyNow(sim.disasterData(), sim.state.tick, place, 120)).toBeNull();
     }
+    const trod = (house: number) =>
+      sillyNotice({ kind: 'squashed', id: 1, info: { house } }, [], address)!.text;
+    expect(trod(1)).toMatch(/trod on a house/);
+    expect(trod(0)).toMatch(/trod on a building/);
     expect(sillyReport({ kind: 'flood' })).toBeNull();
     expect(sillyReport({ kind: 'ufo', taken: 0, dark: 1, x: 1, z: 1 })!.text).toMatch(
       /found nothing to look at/,

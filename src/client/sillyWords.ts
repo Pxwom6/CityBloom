@@ -202,7 +202,7 @@ export function sillyNotice(
   if (e.kind === 'squashed')
     return {
       key: 'squashed',
-      text: 'The duck trod on a house. Everybody had stepped outside to look.',
+      text: `The duck trod on a ${i.house ? 'house' : 'building'}. Everybody had stepped outside to look.`,
       tone: 'bad',
       toast: false,
     };

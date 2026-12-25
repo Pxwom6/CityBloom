@@ -296,7 +296,9 @@ export function toRubble(
   b.progress = 0;
   sim.state.burning = sim.state.burning.filter((x) => x !== b.id);
   sim.markBuildingDirty(b.id);
-  sim.events.push({ kind: why, id: b.id });
+  // (Whether it was a house, for the notice to say so.)
+  const info = why === 'squashed' ? { info: { house: b.zone === ZONE_R && !b.density ? 1 : 0 } } : {};
+  sim.events.push({ kind: why, id: b.id, ...info });
 }
 
 registerVehicleKind('fire', {

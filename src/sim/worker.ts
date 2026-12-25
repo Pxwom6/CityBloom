@@ -46,6 +46,10 @@ const BULK_FRAME_MS = 400;
 const BULK_BEHIND = 240;
 const BULK_SECONDS = 8;
 let bulk = false;
+/** A shared city: seconds of play this machine is behind; over so many, the page hears of it this often (ms). */
+let late = 0;
+const LATE_SECONDS = 1.5;
+const LATE_FRAME_MS = 150;
 let lastFrameAt = 0;
 /** A paused city on its own tells the page this often (ms) unless asked something (M49). */
 const IDLE_FRAME_MS = 1000;
@@ -177,7 +181,10 @@ function runShared(elapsed: number): void {
   if (ls.behind === 0 && ls.pending) ls.run(0);
   const tps = SPEED_TICKS_PER_SECOND[speed];
   bulk = ls.behind > Math.max(BULK_BEHIND, tps * BULK_SECONDS);
-  const budget = bulk ? BULK_BUDGET_MS : SHARED_BUDGET_MS;
+  // A slow machine gives the city nearly all of its time as soon as it is late, and tells the page less often:
+  // nobody waits for it any more, so it had better keep up.
+  late = tps > 0 ? ls.behind / tps : 0;
+  const budget = bulk || late > LATE_SECONDS ? BULK_BUDGET_MS : SHARED_BUDGET_MS;
   const n = pace.turn(elapsed, tps, ls.behind, ls.ordered);
   let ran = 0;
   while (ran < n && ls.behind > 0 && performance.now() - t0 < budget) {
@@ -323,10 +330,9 @@ function step(): void {
   // Far behind, the page hears every BULK_FRAME_MS; the frame then carries everything since. A
   // paused city on its own (M49) tells the page only after a message or every IDLE_FRAME_MS: its
   // frames were empty, but each one woke the page's interface (a phone's battery).
+  const every = bulk ? BULK_FRAME_MS : lockstep && late > LATE_SECONDS ? LATE_FRAME_MS : 0;
   const tell =
-    lockstep || match
-      ? !bulk || now - lastFrameAt >= BULK_FRAME_MS
-      : speed > 0 || wake || now - lastFrameAt >= IDLE_FRAME_MS;
+    lockstep || match ? now - lastFrameAt >= every : speed > 0 || wake || now - lastFrameAt >= IDLE_FRAME_MS;
   if (sim && tell) {
     lastFrameAt = now;
     wake = false;
@@ -586,7 +592,7 @@ function handle(msg: MainToWorker): void {
       if (msg.cmd) ahead.add(msg.ref, msg.cmd, player);
       else ahead.done(msg.ref);
       // On show now, not at the loop's next turn.
-      if (!bulk) flush();
+      flush();
       break;
     case 'query':
       if (!sim) return;

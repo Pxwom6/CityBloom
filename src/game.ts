@@ -777,6 +777,8 @@ export class Game {
       const told = this.sightedEarly.delete(key);
       // (Undone at the press: the road tool's pen is put where the city now has it.)
       if (r.ok && told && cmd.type === 'undo') this.tools.road.undone();
+      // (Its answer is in the fresh copy of the city this game was sent: what stands there now is what came of it.)
+      if (!r.ok && r.info?.inCopy) return;
       if (!r.ok && (told || (wasShown && (cmd.type === 'placeBuilding' || cmd.type === 'bulldoze')))) {
         if (told) this.audio?.play('error');
         this.toast(`${AFTER_ALL[cmd.type] ?? 'Taken back'}: ${r.reason}`, 'bad', 4000);

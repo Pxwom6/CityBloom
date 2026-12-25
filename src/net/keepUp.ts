@@ -1,8 +1,9 @@
 /**
- * Can everybody's machine keep up with a shared city? (net-smooth) Each page says how far it has come and
- * how much it has been allowed and not run yet; the player keeping time slows the city, gently, to what the
- * slowest of them manages. The city used to run on until that game was seconds behind and then stop and
- * start with it, and whatever its player did was ordered seconds into their future.
+ * How fast can the machines of a shared city go? (net-smooth) Each page says how far it has come and how much it
+ * has been allowed and not run yet. The player keeping time lets the city go as fast as the best of them manages:
+ * where none can keep up it slows, gently (it used to run on until they were all seconds behind, and then stop
+ * and start with them); while one can, the others are late on their own, and nobody is slowed for them (the room
+ * brings them level again: `relay/late.ts`).
  *
  * A game that is merely behind (a phone put away, a line that stopped for a moment) makes up for it faster
  * than the city runs, and nobody is held up for it; nor for a long line, on which a game has little left to
@@ -81,11 +82,11 @@ export class KeepUp {
     } else is.pace = Math.min(1, is.pace + dt * KEEP_UP.back);
   }
 
-  /** The share of the speed chosen the city goes at for these games. */
+  /** The share of the speed chosen the city goes at with these games in it: what the best of them manages. */
   pace(ids: Iterable<number>): number {
-    let p = 1;
-    for (const id of ids) p = Math.min(p, this.seen.get(id)?.pace ?? 1);
-    return p;
+    let p = 0;
+    for (const id of ids) p = Math.max(p, this.seen.get(id)?.pace ?? 1);
+    return p || 1;
   }
 
   /** How much a game had left to run when last heard of (s). */

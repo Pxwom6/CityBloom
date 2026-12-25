@@ -419,6 +419,7 @@ function stateLine(game: Game): string | null {
   if (s.state === 'connecting') return 'Connecting…';
   if (s.state === 'joining') return 'Catching up…';
   if (s.waitingFor) return `Waiting for ${s.waitingFor}…`;
+  if (s.late) return `Catching up (${s.late} s behind)…`;
   return null;
 }
 
@@ -429,6 +430,11 @@ const LINES: Record<LineState, { word: string; full: number; say: string }> = {
     word: 'slow',
     full: 1,
     say: 'connection is slow: what they do takes a moment longer to reach everyone',
+  },
+  behind: {
+    word: 'behind',
+    full: 1,
+    say: 'game is behind the others’ and catching up: the machine is busy, and what they do shows late there',
   },
   lost: { word: 'lost', full: 0, say: 'connection is lost: trying again' },
 };
@@ -837,8 +843,12 @@ export function Troubleshooting() {
           the city as it stands and it carries on a moment later; nothing is lost.
         </li>
         <li>
-          <strong>“Waiting for …”?</strong> Someone’s computer is falling behind; the city waits a few seconds
-          for them. A game in a background tab isn’t waited for.
+          <strong>“Waiting for …”?</strong> Someone has just come in and is being brought up to date; the city
+          waits a moment for them.
+        </li>
+        <li>
+          <strong>“Behind”?</strong> That player’s device can’t keep up just now. Nobody else is slowed down
+          for it: their game catches up by itself, sooner if the city is paused or goes slower.
         </li>
       </ul>
     </details>

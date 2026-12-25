@@ -75,18 +75,51 @@ describe('a shared city on real lines (net-smooth)', () => {
       p.s.leave();
     });
 
-  it('it never runs further ahead of a player than four seconds of play', async () => {
+  it('it never runs further ahead of everybody than four seconds of play', async () => {
     const p = pacer(() => 60, [{ tick: 0 }]);
+    // (This machine has stopped too.)
+    p.driver.stamped = () => 0;
     void p.s.start();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(leadTicks(1)).toBe(32);
+    expect(clocks(p.said).at(-1)).toBe(32);
+    p.s.leave();
+  });
+
+  it('a machine that can’t keep up is late on its own: the city goes on at its speed, and says so', async () => {
+    const p = pacer(() => 60, [{ tick: 0 }]);
+    void p.s.start();
+    await vi.advanceTimersByTimeAsync(100);
+    let tick = 0;
+    for (let s = 0; s < 60; s++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      const far = clocks(p.said).at(-1) ?? 0;
+      // Five ticks a second of the eight asked for.
+      tick = Math.min(far, tick + 5);
+      p.hear({ t: 'ticks', ticks: [[2, tick, far - tick]] });
+    }
+    await vi.advanceTimersByTimeAsync(10);
+    expect(clocks(p.said).at(-1)!).toBeGreaterThan(8 * 58);
+    expect(p.s.waitingFor).toBeNull();
+    expect(p.s.lineOf(p.mates[0]!)).toBe('behind');
+    p.s.leave();
+  });
+
+  it('but one coming in is waited for, a while', async () => {
+    const p = pacer(() => 60, [{ tick: 0, joining: true, catchUp: true }]);
+    void p.s.start();
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(clocks(p.said).at(-1)).toBe(32);
     expect(p.s.waitingFor).toBe('P2');
     p.s.leave();
   });
 
-  it('goes at the pace of a machine that can’t keep up, long before it has to wait for it', async () => {
+  it('where no machine can keep up the city goes at the pace of the best of them', async () => {
     const p = pacer(() => 60, [{ tick: 0 }]);
+    // (This one manages three ticks a second.)
+    let heard = 0;
+    p.driver.stamped = (_e, allow) => (heard = allow);
+    setInterval(() => (p.driver.tick = Math.min(heard, p.driver.tick + 3)), 1000);
     void p.s.start();
     await vi.advanceTimersByTimeAsync(100);
     let tick = 0;

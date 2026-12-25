@@ -83,6 +83,22 @@ export function useOneOrder(): OneOrder {
   return ref.current;
 }
 
+/**
+ * What a first click brings out isn't for the second of a double click: a card of the builder's front page opened its
+ * building and put on it the piece that came up under the finger. For the clicks (`onClickCapture`) on what is there
+ * while `now` stays the same. (Not for a way back: two quick ones are two steps, and nothing is lost.)
+ */
+export function useOwnPress(now: unknown): (e: Event) => void {
+  const game = useGame();
+  const shown = useRef({ now, at: performance.now() });
+  if (shown.current.now !== now) shown.current = { now, at: performance.now() };
+  return (e) => {
+    if (!game.presses.notFor(shown.current.at)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+}
+
 export function formatMoney(v: number): string {
   // (Rounded first: a small cost's first few cents of the month read as minus nothing.)
   const n = Math.round(v);

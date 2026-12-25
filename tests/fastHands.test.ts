@@ -81,6 +81,26 @@ describe('what a double click is', () => {
     p.key();
     expect(p.again()).toBe(false);
   });
+
+  it('is not for what came on show after its first press, however late the page hears of it', () => {
+    let now = 0;
+    const p = new Presses(() => now);
+    p.press(mouse(5, 5, 1000), true);
+    now = 1010;
+    expect(p.notFor(400), 'the first click, on what was there').toBe(false);
+    // Its answer took two seconds to draw; the second press came down meanwhile.
+    p.press(mouse(5, 5, 1200), true);
+    now = 3200;
+    expect(p.notFor(3100)).toBe(true);
+    // Both came down before the page heard either: the first is still for what was there.
+    expect(p.notFor(400)).toBe(false);
+    // The next press, a moment later, is for what is there now; so is a click no press made.
+    now = 9000;
+    expect(p.notFor(3100)).toBe(false);
+    p.press(mouse(5, 5, 9100), true);
+    now = 9110;
+    expect(p.notFor(3100)).toBe(false);
+  });
 });
 
 describe('an order and its answer', () => {

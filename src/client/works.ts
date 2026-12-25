@@ -59,10 +59,19 @@ export class Works {
   onUnkept: ((w: Work, why: unknown) => void) | null = null;
   /** The last one written wasn't kept: it is here only until the page closes. */
   unkept = false;
+  /** They have been read off the device: `list` has them all. */
+  here = false;
 
   /** They are read off the device when somebody first asks. */
   get ready(): Promise<void> {
-    return (this.coming ??= this.loadAll().catch(() => undefined));
+    return (this.coming ??= this.loadAll()
+      .catch(() => undefined)
+      .then(() => void (this.here = true)));
+  }
+
+  /** Read again: another tab of the game may have gone on with them. (One deleted there is here till this one goes.) */
+  again(): Promise<void> {
+    return this.coming ? this.coming.then(() => this.loadAll()).catch(() => undefined) : this.ready;
   }
 
   private async loadAll(): Promise<void> {
@@ -71,7 +80,8 @@ export class Works {
       .catch((): unknown[] => []);
     for (const raw of all) {
       const w = readWork(raw);
-      if (w) this.works.set(w.id, w);
+      const had = w && this.works.get(w.id);
+      if (w && (!had || had.at < w.at)) this.works.set(w.id, w);
     }
     // The last changes, if the page went before they were in the database.
     const now = this.unfinished();

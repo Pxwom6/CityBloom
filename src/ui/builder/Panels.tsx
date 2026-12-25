@@ -114,6 +114,7 @@ function Hold(p: {
       onPointerLeave={stop}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={() => (ran.current = false)}
       onClick={() => {
         if (!ran.current) p.go();
         ran.current = false;

@@ -22,7 +22,7 @@ import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { NO_CUSTOM } from '../sim/rules';
 import { nameKeys } from '../client/keys';
-import { useGameUpdates } from './hooks';
+import { useGameUpdates, useOwnPress } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
 import { modelOfWork } from '../client/ownWork';
 import type { Work } from '../client/works';
@@ -80,6 +80,7 @@ export function MyBuildingsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const ownPress = useOwnPress(deleting);
   const fileInput = useRef<HTMLInputElement>(null);
   // A picture's address is let go when it's replaced or the card closes.
   useEffect(() => {
@@ -301,7 +302,7 @@ export function MyBuildingsPanel() {
           {list.length > 0 && <h3 class="buildings-from">From 3D files</h3>}
           {shown && !importing && <PreviewBox model={shown} look={look} setLook={setLook} />}
           {list.length > 0 && (
-            <ul class="buildings-list" data-testid="buildings-list">
+            <ul class="buildings-list" data-testid="buildings-list" onClickCapture={ownPress}>
               {list.map((m) => (
                 <li key={m.hash} class={`buildings-row ${shown?.hash === m.hash ? 'active' : ''}`}>
                   <button
@@ -445,7 +446,7 @@ export function MyBuildingsPanel() {
 function WorksShelf({ off }: { off: boolean }) {
   const game = useGameUpdates(300);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => void game.works.ready.then(() => game.notify()), []);
+  useEffect(() => void game.works.again().then(() => game.notify()), []);
   const works = game.works.list();
   if (!works.length) return null;
   const place = async (w: Work) => {
@@ -700,13 +701,13 @@ export function LookChooser(props: { civicId: number; def: string }) {
           <option value="">The game's own</option>
           {options.map((m) => (
             <option key={m.hash} value={m.hash} disabled={off}>
-              {m.mine ? m.name : `${m.name} (a friend's)`}
+              {m.mine ? m.name : `${m.name} (${m.stood ? 'an earlier one' : 'a friend’s'})`}
             </option>
           ))}
           {c.look && !wearing && <option value={c.look}>A friend's model (not here yet)</option>}
         </select>
       </label>
-      {hidden && wearing && !wearing.mine && (
+      {hidden && wearing && !wearing.mine && !wearing.stood && (
         <p class="muted">Friends' buildings are hidden in My buildings: it shows as the game's own.</p>
       )}
     </div>

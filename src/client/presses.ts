@@ -19,6 +19,8 @@ export const DOUBLE_CLICK_SLOP = 6;
 export const DOUBLE_TAP_SLOP = 24;
 /** A press is acted on (its click) while it is this fresh (ms); after that a click came from elsewhere. */
 const FRESH_MS = 1500;
+/** And when a whole building had to be drawn before it was heard. */
+const LATE_MS = 6000;
 
 export class Presses {
   private last: { x: number; y: number; at: number } | null = null;
@@ -26,6 +28,8 @@ export class Presses {
   private repeat = false;
   /** Where the run of presses began, if that was on the interface. */
   private began: { x: number; y: number } | null = null;
+  /** And when (by the events' clock, the page's own). */
+  private beganAt = 0;
 
   constructor(private now: () => number = () => performance.now()) {}
 
@@ -35,7 +39,10 @@ export class Presses {
     const slop = e.pointerType === 'mouse' ? DOUBLE_CLICK_SLOP : DOUBLE_TAP_SLOP;
     this.repeat =
       !!p && e.timeStamp - p.at <= DOUBLE_CLICK_MS && Math.hypot(e.clientX - p.x, e.clientY - p.y) <= slop;
-    if (!this.repeat) this.began = ui ? { x: e.clientX, y: e.clientY } : null;
+    if (!this.repeat) {
+      this.began = ui ? { x: e.clientX, y: e.clientY } : null;
+      this.beganAt = e.timeStamp;
+    }
     this.last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
   }
 
@@ -61,6 +68,14 @@ export class Presses {
    */
   again(at = this.now()): boolean {
     return this.repeat && !!this.last && at - this.last.at < FRESH_MS;
+  }
+
+  /**
+   * Is this click a double click's, on something that came on show (`shown`) only after its first press? That was
+   * for what stood there before. (It may be heard late: what the first brought out can take seconds to draw.)
+   */
+  notFor(shown: number): boolean {
+    return this.repeat && shown > this.beganAt && !!this.last && this.now() - this.last.at < LATE_MS;
   }
 
   /**

@@ -172,6 +172,20 @@ export class Studio {
     return true;
   }
 
+  /** One off the shelf, to go on with. */
+  carryOn(w: Work, civic: number | null = null): void {
+    if (this.resume(w, civic)) void this.lookAgain();
+  }
+
+  /** (Opened, or the page in sight again.) It may have been gone on with in another tab, and not be as it was here. */
+  async lookAgain(): Promise<void> {
+    await this.game.works.again();
+    const w = this.work && this.game.works.get(this.work.id);
+    if (this.session && w && w.at > this.work!.at && this.resume(w, this.civic))
+      this.tell('You changed it in another tab. This is how it is now');
+    this.notify();
+  }
+
   private set(r: Recipe): void {
     const s = new BuilderSession(r);
     this.session = s;
@@ -438,8 +452,13 @@ export class Studio {
     if (s.tap(tile, this.view?.eye() ?? [0, -1])) this.play('place');
     else this.play('error');
   }
+  /** When the panel on show was opened. */
+  private opened = 0;
   open(panel: PanelId | null): void {
+    // (The second press of a double click doesn't put away what the first brought out.)
+    if (panel && this.panel === panel && this.game.presses.notFor(this.opened)) return;
     this.panel = this.panel === panel ? null : panel;
+    this.opened = performance.now();
     this.notify();
   }
   setAllLike(on: boolean): void {
@@ -512,8 +531,12 @@ export class Studio {
     const text = recipeText(s.kept);
     if (text === w.text) return;
     if (s.empty && !w.text) return;
-    this.work = { ...w, text, at: Date.now(), hash: null };
-    this.game.works.jot(this.work);
+    this.write({ ...w, text, hash: null });
+  }
+  /** (Later than the one before it, always: by that it is known for the newer when the page is opened again.) */
+  private write(w: Work): void {
+    this.work = { ...w, at: Math.max(Date.now(), w.at + 1) };
+    if (w.text) this.game.works.jot(this.work);
     clearTimeout(this.keepTimer);
     this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
   }
@@ -532,10 +555,7 @@ export class Studio {
 
   rename(name: string): void {
     if (!this.work) return;
-    this.work = { ...this.work, name };
-    if (this.work.text) this.game.works.jot(this.work);
-    clearTimeout(this.keepTimer);
-    this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
+    this.write({ ...this.work, name });
     this.notify();
   }
   aim(target: CustomTarget): void {
@@ -547,7 +567,7 @@ export class Studio {
       this.session.plot(site.w, site.d);
       this.frame();
     } else {
-      this.keepSoon();
+      this.write(this.work);
       this.notify();
     }
   }

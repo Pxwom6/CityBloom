@@ -57,10 +57,15 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
   if (c.look) {
     const m = game.customModel(c.look, c.def) ? game.buildings.get(c.look) : undefined;
     if (!m?.kit) return null;
-    // One of the player's own that is still on the shelf is opened itself.
+    // One of the player's own that is still on the shelf is opened itself. (The shelf is read when it is first asked
+    // for: until it is here, nobody can say, and a copy opened meanwhile would stand on it beside the first.)
+    if (!game.works.here) {
+      void game.works.ready.then(() => game.notify());
+      return null;
+    }
     const work = game.works.list().find((w) => w.made === m.hash || w.hash === m.hash);
     if (work) return { work: work.id, ...back };
-    return { text: textOf(m), name: m.mine ? m.name : def.name, target: m.target, ...back };
+    return { text: textOf(m), name: m.mine || m.stood ? m.name : def.name, target: m.target, ...back };
   }
   const m = handmade.civic(def.id, c.variant % 4);
   const at = m && designs.recipeAt(m);

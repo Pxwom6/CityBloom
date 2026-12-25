@@ -256,6 +256,8 @@ export function streetTests(game: Game) {
       const s = game.street;
       if (!s) return false;
       s.place.look(x, z);
+      // (What was on offer where they stood isn't here; what is, the street finds in a moment.)
+      s.offer = null;
       if (s.car) {
         const ok = s.car.body.put(s.place, x, z, up, heading);
         s.view.set({ ...s.car.body, speed: 0 }, true);

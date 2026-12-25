@@ -59,10 +59,14 @@ export class Works {
   onUnkept: ((w: Work, why: unknown) => void) | null = null;
   /** The last one written wasn't kept: it is here only until the page closes. */
   unkept = false;
+  /** They have been read off the device: `list` has them all. */
+  here = false;
 
   /** They are read off the device when somebody first asks. */
   get ready(): Promise<void> {
-    return (this.coming ??= this.loadAll().catch(() => undefined));
+    return (this.coming ??= this.loadAll()
+      .catch(() => undefined)
+      .then(() => void (this.here = true)));
   }
 
   private async loadAll(): Promise<void> {

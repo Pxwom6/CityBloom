@@ -122,4 +122,17 @@ describe('a building of the player’s own that stands in the city', () => {
     again.put(it);
     expect(again.drawn(it)).toBe(true);
   });
+
+  it('opens itself when the city is opened again, not a copy, though the shelf is read a moment later', async () => {
+    const p = page();
+    const it = await cafe(p);
+    await left(p);
+    const next = page();
+    next.put(it);
+    await next.game.buildings.ready;
+    const first = mineOf(next.game, { civic: 1 });
+    await next.game.works.ready;
+    const work = next.game.works.list()[0]!.id;
+    expect([first, mineOf(next.game, { civic: 1 })]).toEqual([null, { work, civic: 1 }]);
+  });
 });

@@ -57,6 +57,7 @@ function rig(
     toast: (t: string) => void seen.toasts.push(t),
     notify: () => undefined,
     dispatch: async (cmd: Command) => sim.dispatch(cmd),
+    act: async (cmd: Command) => sim.dispatch(cmd),
   };
   const tool = new PlaceTool(game as unknown as Game);
   /** A mouse at a spot on the ground, ten metres to a pixel's width of screen. */

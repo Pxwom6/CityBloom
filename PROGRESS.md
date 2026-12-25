@@ -32,6 +32,21 @@ week); a beach closed for dirty water is drawn full after its save is opened aga
 of an airport's fence in the desert. `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
 scenarios. The same building of one's own open in two windows both in sight: the last change wins.
 
+**For the owner to try on the iPhone in Safari** (nothing here ran in Safari):
+1. One hand holds the phone, its thumb resting on the tools; paint zones, tap a road and pinch with the other.
+2. Hold a finger on the money or the weather for three seconds, read it, let go: nothing opens, and the next tap works.
+3. Double-tap in the builder (Delete, the bin, a start's card, Keep it, Size): it does what one tap does. Hold − or + on
+   a size and let go: it stops there. Press Add floor quickly: the top stays in sight.
+4. In the builder sideways, open a building and turn the phone upright: all of it is in view. Throw the tray up by its
+   grip and tap the grip at once: it goes down.
+5. Double-tap Overwrite on an old save, and the bin on one of your buildings: each only asks.
+6. Tap a building, Move, tap where it should go, and pinch while the question is up: the question stays.
+7. Settings, the biggest interface size, upright: the tools' names are whole, and the budget's and City's tabs slide.
+8. Type a city's or a district's name held sideways: the field stays in sight, and the game fills the screen after Done.
+9. Open Control Centre or take a call in the middle of a brush stroke, then come back: one finger paints or moves the
+   map as before.
+10. From the first round: pinch with a zoning brush in hand, and draw a road round in a loop with a finger.
+
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
 **Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The

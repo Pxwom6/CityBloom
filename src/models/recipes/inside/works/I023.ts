@@ -918,14 +918,16 @@ export const dive = piece({
         // The lamp on its pole goes round.
         m.part('ink', (t) => rod(t, v(0, 0.8, 0.24), v(0, 1.45, 0.24), 0.02, 5));
         m.part('tomato', (t) => ball(t, 0, 1.52, 0.24, 0.1, 1, 12, 7), { ...shiny, glow: 1 });
-        m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0.24], rate: 0.75 }, () =>
-          m.part(
-            'tomato',
-            (t) => {
-              for (const s of SIDES)
-                facing2(t, [v(0, 1.52, 0.24), v(s * 1.5, 1.72, 0.0), v(s * 1.5, 1.32, 0.48)]);
-            },
-            { clear: true, glow: 0.8, casts: false },
+        m.appear([0, 1.52, 0.24], () =>
+          m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0.24], rate: 0.75 }, () =>
+            m.part(
+              'tomato',
+              (t) => {
+                for (const s of SIDES)
+                  facing2(t, [v(0, 1.52, 0.24), v(s * 1.5, 1.72, 0.0), v(s * 1.5, 1.32, 0.48)]);
+              },
+              { clear: true, glow: 0.8, casts: false },
+            ),
           ),
         );
         m.lamp([0, 1.6, -0.5], 'tomato', 3, 8);

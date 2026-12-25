@@ -16,7 +16,7 @@ type Turned = Partial<Record<(typeof JOINTS)[number], readonly [forwards: number
 
 /**
  * One of the town's own, their feet at 0, facing −z. `held` turns arms, legs and head (degrees); `moves` sets one of
- * those joints going, about itself.
+ * those joints going, about itself. `colour`: another colour for each of theirs (a statue).
  */
 export function person(
   m: RoomMaker,
@@ -24,6 +24,7 @@ export function person(
   held: Turned = {},
   moves: Partial<Record<(typeof JOINTS)[number], (at: V3) => Motion>> = {},
   waits?: boolean,
+  colour: (c: string) => string = (c) => c,
 ): void {
   const parts = figureParts(build);
   JOINTS.forEach((name, j) => {
@@ -34,7 +35,7 @@ export function person(
         m.at({ at: [-at[0], -at[1], -at[2]] }, () => {
           for (const { joint, part: q } of parts)
             if (joint === j)
-              m.part(q.c, (t) => t.push(...q.t), { gloss: q.gloss, glow: q.glow, casts: q.casts });
+              m.part(colour(q.c), (t) => t.push(...q.t), { gloss: q.gloss, glow: q.glow, casts: q.casts });
         }),
       );
     const how = moves[name];
@@ -287,7 +288,7 @@ const SORTS: Record<string, Sort> = {
   cat: { c: 'ginger', belly: 'cream', ear: 'cat', muzzle: 'cream', nose: 'rose', tail: 'long', fat: 0.95 },
   fox: { c: 'rust', belly: 'snow', ear: 'cat', inner: 'ink', muzzle: 'snow', tail: 'long', feet: 'ink' },
   dog: { c: 'crust', belly: 'cream', ear: 'floppy', muzzle: 'cream', tail: 'long' },
-  mouse: { c: 'fog', belly: 'snow', ear: 'round', nose: 'rose', tail: 'long', fat: 0.9 },
+  mouse: { c: 'mist', belly: 'snow', ear: 'round', nose: 'rose', tail: 'long', fat: 0.9 },
   pig: { c: 'blush', belly: 'icing', ear: 'small', muzzle: 'rose', nose: 'coral', fat: 1.2 },
 };
 

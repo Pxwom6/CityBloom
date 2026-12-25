@@ -7,6 +7,7 @@ import { composeIssue } from '../src/client/paperDesk';
 import { gatherNews, type Known, type MonthLog, type NewsItem } from '../src/client/paperNews';
 import { ClientWorld } from '../src/client/world';
 import { CIVIC } from '../src/data/civic';
+import type { WeatherKind } from '../src/data/climate';
 import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
 import type { SaveMeta } from '../src/sim/save';
@@ -297,5 +298,19 @@ describe('what a paper says of itself and of the sky', () => {
     const again = await page.issue(month, [small, first, small]);
     expect(again!.style).toBe('broadsheet');
     expect(kinds(again)).not.toContain('paper');
+  });
+
+  it('a wet month is one of mostly rain, as its weather box has it', () => {
+    const page = new Newsroom(openSave('public/demo.citybloom'));
+    const { sky } = page.log;
+    const wet = (rain: number, other: WeatherKind) => {
+      sky.clear();
+      sky.set('rain', rain).set(other, 100 - rain);
+      return page.news().some((n) => n.kind === 'weather' && n.tags?.includes('rain'));
+    };
+    expect(wet(42, 'clear')).toBe(false);
+    expect(wet(48, 'cloudy')).toBe(false);
+    expect(wet(52, 'storm')).toBe(false);
+    expect(wet(60, 'clear')).toBe(true);
   });
 });

@@ -153,7 +153,7 @@ export interface MonthNews {
   /** The month that closed (months since the city was founded), and the tick now. */
   month: number;
   tick: number;
-  /** The issue this is for, 1 for the city's first, and what the last one was called. */
+  /** The issue this is for, 1 for the city's first, and how the last one was set. */
   no: number;
   before: {
     style: string;
@@ -666,7 +666,9 @@ function fromEvents(m: MonthNews, add: Add): void {
     add('weather', 29, degrees, { tags: ['heat'] });
   if (share('fog') >= 0.3) add('weather', 20, degrees, { tags: ['fog'], span: 90 });
   if (climate === 'arid' && share('rain') >= 0.12) add('weather', 27, degrees, { tags: ['downpour'] });
-  else if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });
+  // (Most of the month, and what the weather box says of it: a wet month stood beside "Mostly clear".)
+  else if (share('rain') > 0.5 && mainWeather(log) === 'rain')
+    add('weather', 17, degrees, { tags: ['rain'] });
 
   // War. Nobody is hurt in the {paper}: things are broken, and mended.
   for (const e of log.of('battleEnded')) {

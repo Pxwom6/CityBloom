@@ -30,6 +30,11 @@
   touch-action: pan-y;
   border-radius: var(--radius-lg, 16px);
   pointer-events: none;
+  z-index: 3;
+}
+/* (With several friends it reaches down to the button of what is in reach, which waits meanwhile.) */
+.ins:has(.ins-mates .mates-panel) .ins-act {
+  visibility: hidden;
 }
 .ins-mates > .panel {
   position: relative;

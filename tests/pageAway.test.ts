@@ -85,12 +85,13 @@ describe('a page out of sight', () => {
     c.alone = true;
     page.wait();
     vi.advanceTimersByTime(AWAY_SAVE_MS * 10);
-    expect(c).toMatchObject({ worker: 0, chosen: 3, autosaves: 2 });
+    // (Saved as it stands: what it did since the last autosave would go with a page the browser closes.)
+    expect(c).toMatchObject({ worker: 0, chosen: 3, autosaves: 2, hides: 2 });
     page.show(AWAY_SAVE_MS * 12);
     expect(c).toMatchObject({ worker: 3, said: ['Your city waited while you were away.'] });
     // With the page on show it goes on.
     page.wait();
-    expect(c.worker).toBe(3);
+    expect(c).toMatchObject({ worker: 3, hides: 2 });
   });
 
   it('keeps to the others’ time if the city was shared while its page was away', () => {

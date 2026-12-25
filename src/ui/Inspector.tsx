@@ -12,6 +12,7 @@ import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
 import { StadiumSeason, guestWords } from './Festivals';
+import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
@@ -142,7 +143,7 @@ function BulldozeButton(props: {
   return (
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
-        Bulldoze the {props.name.toLowerCase()}?{' '}
+        Bulldoze the {nameInSentence(props.name)}?{' '}
         {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}Undo (
         {modKey('Z')}) brings it back.
       </p>

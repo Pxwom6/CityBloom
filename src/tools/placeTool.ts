@@ -8,6 +8,7 @@ import type { OverlayMap } from '../sim/systems/overlays';
 import { backsOnWater, deadEnds, roadEndPose, roadsidePose } from '../sim/world/civic';
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
+import { nameInSentence } from '../ui/warWords';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
 
 /** How near a road's end the pointer is for a river pump to go on past it, into the water there (m along the road). */
@@ -288,9 +289,9 @@ export class PlaceTool implements Tool {
     const clearing = replaces(res) && ` · ${replaces(res)}`;
     if (this.moving !== null) {
       const text = !res
-        ? `Move the ${def.name.toLowerCase()} · Esc to leave it`
+        ? `Move the ${nameInSentence(def.name)} · Esc to leave it`
         : res.ok
-          ? `Move the ${def.name.toLowerCase()} here · $${res.cost.toLocaleString('en-US')}${givesHere(res, this.cutOff())}${clearing}`
+          ? `Move the ${nameInSentence(def.name)} here · $${res.cost.toLocaleString('en-US')}${givesHere(res, this.cutOff())}${clearing}`
           : res.reason;
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
@@ -533,7 +534,7 @@ export class PlaceTool implements Tool {
       const cost = /[^s]s$/.test(this.nameOf()) ? 'cost' : 'costs';
       const text =
         cmd.type === 'moveBuilding'
-          ? `Moving the ${def.name.toLowerCase()} here costs ${money(r.cost)}${clearing}.`
+          ? `Moving the ${nameInSentence(def.name)} here costs ${money(r.cost)}${clearing}.`
           : stages
             ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost + levelling(r))} now, ${money(stages.reduce((a, s) => a + s.cost, levelling(r)))} in all${clearing && `,${clearing}`}.`
             : `${this.nameOf()} here ${cost} ${money(r.cost)}${clearing}.`;

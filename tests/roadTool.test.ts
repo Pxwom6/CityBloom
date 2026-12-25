@@ -23,7 +23,12 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
   sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
   const c = connectPoint(sim);
   const world = new ClientWorld(sim.snapshot());
-  const mirror = () => world.applyFrame(structuredClone(sim.collectFrame()));
+  // (As `Game` does with each frame.)
+  const mirror = () => {
+    const diff = structuredClone(sim.collectFrame());
+    world.applyFrame(diff);
+    if (diff.net?.removedSegments.length) tool.gone();
+  };
   const seen = {
     hint: null as ToolHint | null,
     ghost: null as Ghost | null,
@@ -51,6 +56,8 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
   const g = {
     world,
     net: null as object | null,
+    /** What else the room ordered before the page heard of a command. */
+    meanwhile: null as (() => void) | null,
     renderer: {
       controller: { current: { distance: o.distance ?? 400 } },
       ghost: {
@@ -82,6 +89,7 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
       seen.sent.push(sent);
       if (g.net) await new Promise<void>((on) => held.push(on));
       const res = sim.dispatch(sent);
+      g.meanwhile?.();
       seen.answers.push(res);
       mirror();
       return res;
@@ -223,7 +231,6 @@ describe('drawing on in a shared city before the room has answered', () => {
     expect(r.streets()).toEqual(['100,100 200,100', '200,100 200,200']);
     // An Undo takes the pen back along it, as ever.
     await r.change((sim) => sim.dispatch({ type: 'undo' }));
-    r.tool.undone();
     await r.hand.move([300, 100]);
     expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(B));
   });
@@ -351,6 +358,61 @@ describe('a free-form road drawn up to a street', () => {
     expect(past.at(-1)).toEqual(end);
     expect(past.slice(0, -1)).toEqual(path(past.length - 1));
     expect(past.length).toBeGreaterThanOrEqual(18);
+  });
+});
+
+describe('the road the pen stands on goes', () => {
+  const [A, B, C]: Spot[] = [
+    [100, 100],
+    [200, 100],
+    [200, 200],
+  ];
+  const clear = (sim: Sim) => {
+    const id = [...sim.state.net.segments.values()].filter((s) => s.type === 'street').at(-1)!.id;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id } }).ok).toBe(true);
+  };
+
+  it('with a redo, or cleared by a friend: the pen is lifted, and the next click starts afresh', async () => {
+    for (const who of ['redo', 'friend'] as const) {
+      const r = rig();
+      await r.change((sim) => road(sim, [r.spot(A), r.spot(B)]));
+      if (who === 'redo') {
+        await r.change(clear);
+        await r.change((sim) => sim.dispatch({ type: 'undo' }));
+      }
+      await r.hand.click(B);
+      expect(r.tool.drawing).toBe(true);
+      await r.change(who === 'friend' ? clear : (sim) => sim.dispatch({ type: 'redo' }));
+      expect(r.streets(), who).toEqual([]);
+      expect(r.tool.drawing, who).toBe(false);
+      await r.hand.click(C);
+      expect(r.streets(), who).toEqual([]);
+    }
+  });
+
+  it('the same when the road and its Undo come together, as a shared city may send them', async () => {
+    const r = rig();
+    r.g.net = {};
+    await r.hand.click(A);
+    await r.hand.click(B);
+    r.g.meanwhile = () => r.sim.dispatch({ type: 'undo' });
+    await r.answer();
+    expect(r.streets()).toEqual([]);
+    await r.hand.move(C);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(A));
+  });
+
+  it('a chain goes back to its last road that stands; roads that only change leave it alone', async () => {
+    const r = rig();
+    for (const p of [A, B, C]) await r.hand.click(p);
+    await r.change(clear);
+    await r.hand.move([300, 100]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(B));
+    // A street joined on to the middle of the last one makes two pieces of it.
+    await r.change((sim) => road(sim, [r.spot([150, 100]), r.spot([150, 220])]));
+    expect(r.streets()).toHaveLength(3);
+    await r.hand.move([300, 110]);
+    expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot(B));
   });
 });
 

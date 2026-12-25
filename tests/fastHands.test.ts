@@ -731,7 +731,7 @@ describe('undo while drawing roads click by click', () => {
     [...sent].reverse().find((x) => x.type === 'buildRoad') as Extract<Command, { type: 'buildRoad' }>;
   const undo = (tools: ToolManager) => {
     expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
-    tools.road.undone();
+    tools.road.gone();
   };
 
   it('the pen goes back to where the road was drawn from, one road at a time', async () => {

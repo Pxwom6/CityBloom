@@ -906,6 +906,8 @@ export class RoadTool implements Tool {
           const seg = link.segs.find((id) => netState.segments.has(id));
           const curve = seg === undefined ? null : net.curve(seg);
           link.on = curve && curve.pointAt(curve.length / 2);
+          // (Taken back already: in a shared city an Undo can come in the same breath.)
+          if (!curve) this.gone();
         }
       }
     } else {
@@ -923,15 +925,15 @@ export class RoadTool implements Tool {
   }
 
   /**
-   * An undo took something back. If that was the last road of the chain, the pen goes back to where the
-   * road was drawn from: it stayed at the end of a road that wasn't there any more, and the next click
-   * built a loose piece out in the open. A pen left on any other road that has gone is lifted.
+   * Roads have gone: an undo or a redo, or somebody else in the city. If the last road of the chain is one,
+   * the pen goes back to where it was drawn from: it stayed at the end of a road that wasn't there any
+   * more, and the next click built a loose piece out in the open. A pen left on any other is lifted.
    */
-  undone(): void {
+  gone(): void {
     const { net, netState } = this.game.world;
     let at = this.start;
     for (let l = this.links.at(-1); l; l = this.links.at(-1)) {
-      // (One still on its way was sent after the undo: it stands.)
+      // (One still on its way isn't one of them.)
       if (!l.segs || l.segs.some((id) => netState.segments.has(id))) break;
       if (l.on && net.nearestSegment(l.on, 1.5)) break;
       this.links.pop();

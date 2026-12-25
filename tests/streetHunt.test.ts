@@ -7,6 +7,7 @@ import { landing } from '../src/street/landing';
 import { SolidPlace, Standing, type Place } from '../src/street/place';
 import { FOLLOW, Shoulder } from '../src/street/shoulder';
 import { Solid, type Post } from '../src/street/solid';
+import { Walker } from '../src/street/walker';
 import { worldOf } from './drawn';
 import { connectPoint, newSim, road } from './helpers';
 
@@ -116,6 +117,50 @@ describe('a car with its back to a wall', () => {
     const v = against(12);
     expect(v.y).toBeLessThan(3.4);
     expect(v.tip).toBeCloseTo(FOLLOW.car.pitch, 3);
+  });
+});
+
+describe('low things on foot', () => {
+  /** A box as the renderer has it: triangles. */
+  const box = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number): number[] => {
+    const q = (...c: [number, number, number][]) => [c[0]!, c[1]!, c[2]!, c[0]!, c[2]!, c[3]!].flat();
+    return [
+      ...q([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0]),
+      ...q([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]),
+      ...q([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]),
+      ...q([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1]),
+      ...q([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]),
+    ];
+  };
+  const among = (...pos: number[][]) =>
+    new SolidPlace(
+      [
+        new Standing(new Solid([...box(-20, 20, -20, 20, -1, 0), ...pos.flat()]), {
+          ...{ x: 0, y: 0, z: 0, yaw: 0 },
+        }),
+      ],
+      [],
+    );
+  const walk = (place: Place, from: number, seconds = 2) => {
+    const w = new Walker();
+    w.put(place, from, 0, 0.5, 0);
+    for (let t = 0; t < seconds; t += 1 / 60) w.step(place, { x: 1, z: 0, jump: false }, 1 / 60);
+    return w;
+  };
+  it('a planter stops them at its rim, not with their feet in it', () => {
+    // (`streetProps.ts`: a stone box half a metre high, and a hedge a hand's breadth in.)
+    const place = among(box(-0.45, 0.45, -0.8, 0.8, 0, 0.5), box(-0.33, 0.33, -0.66, 0.66, 0.5, 1));
+    const w = walk(place, -3);
+    expect(w.x).toBeLessThan(-0.45 - 0.2);
+    expect(w.x).toBeGreaterThan(-0.45 - 0.4);
+    expect(w.y).toBeCloseTo(0, 2);
+  });
+  it('steps with room on them are climbed as ever, along a wall and up to a door', () => {
+    const stairs = [0, 1, 2].map((k) => box(k * 0.4, 1.6, -1, 1, 0, 0.3 * (k + 1)));
+    const place = among(...stairs, box(-3, 3, 0.32, 0.6, 0, 3), box(1.6, 2, -1, 1, 0, 3));
+    const w = walk(place, -2);
+    expect(w.y).toBeCloseTo(0.9, 2);
+    expect(w.x).toBeCloseTo(1.3, 1);
   });
 });
 

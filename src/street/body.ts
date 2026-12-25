@@ -30,6 +30,31 @@ export class Around {
     return this;
   }
 
+  /**
+   * Of what `gather` found, what ends below `step` is stepped on to, and no wall. But the rim of a planter, with the
+   * hedge right behind it, has no room for anybody on top: there they stop before it, not with their feet in it.
+   */
+  stepOver(x: number, z: number, step: number, r: number): this {
+    const { walls } = this;
+    this.low.length = 0;
+    let n = 0;
+    for (const w of walls)
+      if (w.y1 > step) walls[n++] = w;
+      else this.low.push(w);
+    walls.length = n;
+    if (!n) return this;
+    for (const w of this.low) {
+      const d = Math.sqrt(toWall(w, x, z));
+      if (d > r * 2 || d < 1e-4) continue;
+      const [ox, oz] = [near.x + ((near.x - x) / d) * TOE, near.z + ((near.z - z) / d) * TOE];
+      let room = r * SQUEEZE;
+      for (let k = 0; k < n; k++) room = Math.min(room, Math.sqrt(toWall(walls[k]!, ox, oz)));
+      if (room < r * SQUEEZE) walls.push(w);
+    }
+    return this;
+  }
+  private readonly low: Wall[] = [];
+
   /** How far (x, z) is from the nearest of it, up to `most`. */
   clearance(x: number, z: number, most = Infinity): number {
     let d = most;
@@ -46,6 +71,8 @@ export class Around {
 }
 
 const near = { x: 0, z: 0 };
+/** So far on to a step whoever climbs it stands at the least (m). */
+const TOE = 0.15;
 
 /** How far (x, z) is from a wall, squared; `near` is the point of it nearest. */
 function toWall(w: Wall, x: number, z: number): number {

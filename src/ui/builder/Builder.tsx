@@ -57,7 +57,9 @@ export function BuilderScreen() {
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
         if (w) studio.resume(w, on.civic ?? null);
+        void studio.catchUp();
       });
+    else void studio.catchUp();
     // (Learn's lesson goes on as it opens, and as it closes.)
     studio.notify();
     return () => {
@@ -68,15 +70,19 @@ export function BuilderScreen() {
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {
     const away = () => {
-      if (document.visibilityState !== 'hidden') return;
+      if (document.visibilityState !== 'hidden') return void studio.catchUp();
       studio.letGo();
       void studio.keepNow();
     };
+    const back = () => void studio.catchUp();
     document.addEventListener('visibilitychange', away);
     window.addEventListener('pagehide', away);
+    // (Two windows side by side are both in sight.)
+    window.addEventListener('focus', back);
     return () => {
       document.removeEventListener('visibilitychange', away);
       window.removeEventListener('pagehide', away);
+      window.removeEventListener('focus', back);
     };
   }, [studio]);
   const leave = () => game.closeScreen();

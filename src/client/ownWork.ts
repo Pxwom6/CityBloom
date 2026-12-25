@@ -31,7 +31,7 @@ export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | nu
     return null;
   }
   await game.works.keep({ ...now, made: m.hash, ...(now.text === w.text ? { hash: m.hash } : {}) });
-  const others = game.works.list().some((o) => o.id !== w.id && o.made === before);
+  const others = game.works.list().some((o) => o.made === before);
   if (before && before !== m.hash && !others)
     await game.buildings.remove(before, game.looksInCity().includes(before));
   return m;

@@ -445,7 +445,7 @@ export function MyBuildingsPanel() {
 function WorksShelf({ off }: { off: boolean }) {
   const game = useGameUpdates(300);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => void game.works.ready.then(() => game.notify()), []);
+  useEffect(() => void game.works.again().then(() => game.notify()), []);
   const works = game.works.list();
   if (!works.length) return null;
   const place = async (w: Work) => {

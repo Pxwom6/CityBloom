@@ -172,6 +172,21 @@ export class Studio {
     return true;
   }
 
+  /**
+   * Another tab may have been at the shelf meanwhile: it is read again, and a building in hand that was changed there,
+   * and not here, is on its plot as it is now.
+   */
+  async catchUp(): Promise<void> {
+    await this.game.works.again();
+    const { work: w, session: s } = this;
+    const now = w && this.game.works.get(w.id);
+    if (now && s && !s.carrying && now.at > w.at) {
+      if (now.text === w.text) this.work = now;
+      else if (this.resume(now, this.civic)) this.tell('Here it is as you left it in the other tab');
+    }
+    this.notify();
+  }
+
   private set(r: Recipe): void {
     const s = new BuilderSession(r);
     this.session = s;
@@ -510,7 +525,7 @@ export class Studio {
 
   rename(name: string): void {
     if (!this.work) return;
-    this.work = { ...this.work, name };
+    this.work = { ...this.work, name, at: Date.now() };
     if (this.work.text) this.game.works.jot(this.work);
     clearTimeout(this.keepTimer);
     this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);

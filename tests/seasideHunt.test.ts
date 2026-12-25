@@ -183,6 +183,48 @@ describe('smoke that leaves one end of a beach for the other', () => {
   });
 });
 
+describe('a fire and a flood', () => {
+  it('nothing burns on under the water, or catches fire there', () => {
+    const play = (week?: number) => {
+      const sim = newSim({ seed: 'b', preset: 'lakes', disasters: false });
+      const { shore } = lakeTown(sim);
+      sim.advance(TICKS_PER_MONTH * 2);
+      const home = [...sim.state.buildings.values()]
+        .filter((b) => b.state === BState.Active)
+        .sort((a, b) => sim.terrain.heightAt(a.x, a.z) - sim.terrain.heightAt(b.x, b.z))[0]!;
+      if (week) {
+        const def = challengeFor(week);
+        sim.state.options = { ...sim.state.options, challenge: def };
+        sim.state.scenario = {
+          id: def.id,
+          start: 0,
+          status: 'playing',
+          stars: 0,
+          end: -1,
+          reason: '',
+          held: [],
+        };
+      }
+      // (Nobody comes to put it out.)
+      for (const x of sim.state.civics.values()) if (x.def === 'firestation') x.damage = 1000;
+      expect(startDisaster(sim, 'flood', shore, { size: 9, quick: true }).ok).toBe(true);
+      sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id });
+      expect(home.fire).toBeGreaterThan(0);
+      let burnt = 0;
+      for (let t = 0; t < 5 * TICKS_PER_HOUR && home.state === BState.Active; t++) {
+        sim.advance(1);
+        if (home.flooded && home.fire > 0) burnt++;
+      }
+      expect(home.flooded).toBeGreaterThan(0);
+      sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id });
+      return { burnt, fire: home.fire, listed: sim.state.burning.includes(home.id) };
+    };
+    expect(play()).toEqual({ burnt: 0, fire: 0, listed: false });
+    // (In a challenge from before City Life it burns on, as its runs were recorded.)
+    expect(play(LANDS_WEEK - 1).burnt).toBeGreaterThan(30);
+  });
+});
+
 describe('ferries tied up for a storm', () => {
   it('stay in port when the ground is moved on the other side of the map', () => {
     const sim = newSim({ seed: 'd', disasters: false });

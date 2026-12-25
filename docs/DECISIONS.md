@@ -4405,7 +4405,9 @@ Each fault is in `docs/plans/swarm-finds/`.
 
 - *Whether a finger tapped or held goes by the events' own times, not by when the page got to them*: after half a second's
   freeze a quick tap showed a button's title and pressed nothing.
-- *The second click of a double click on a tool or a choice does nothing for six seconds, not one and a half*, when the
-  page is that late in hearing of it: a building taken up was put straight down again.
+- *The second click of a double click on a tool, a choice or a panel's button does nothing for six seconds, not one and a
+  half*, when the page is that late in hearing of it: a building taken up was put straight down again, and the budget
+  opened and went. (A panel the first click put away may still come back after one and a half: panels are also opened by
+  the game itself, and that must not be held up.)
 - *A tutorial card that has just folded by itself doesn't open at a tap for 0.8 s*, as long as one that has just come lets
   a finger through: the tap was for Hide.

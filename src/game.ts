@@ -2101,7 +2101,10 @@ export class Game {
    */
   openPanel(p: Game['panel']): void {
     const was = this.panel;
-    if (p && this.presses.again() && (p === was || p === this.panelBefore)) return;
+    // The second press of a double click: it doesn't put away what the first brought out, however late a busy page
+    // hears of it, nor bring back what the first put away.
+    if (p && p === was && this.presses.second()) return;
+    if (p && p === this.panelBefore && this.presses.again()) return;
     this.setPanel(was === p ? null : p);
   }
 

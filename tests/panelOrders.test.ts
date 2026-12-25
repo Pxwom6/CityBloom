@@ -1,5 +1,6 @@
 import { h, render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Presses } from '../src/client/presses';
 import { DEFAULT_SETTINGS } from '../src/client/settings';
 import { ClientWorld } from '../src/client/world';
 import { Game } from '../src/game';
@@ -59,5 +60,49 @@ describe('what a panel’s button asks for and doesn’t get', () => {
     g.toast(`Still there: ${reason}`, 'bad');
     await g.order(bulldoze);
     expect(g.toasts).toHaveLength(1);
+  });
+});
+
+/** Double-clicked by habit, a panel's button opened it and put it away again on a page slow to draw what it opened. */
+describe('a panel’s button, double-clicked', () => {
+  function bar() {
+    let now = 1000;
+    const g = Object.create(Game.prototype) as Game;
+    Object.assign(g, {
+      panel: null,
+      panelBefore: null,
+      presses: new Presses(() => now),
+      setHint: () => undefined,
+      oneSheet: () => undefined,
+      drawNow: () => undefined,
+    });
+    /** Pressed `after` ms from the last press, and heard of `late` ms after that. */
+    let made = now;
+    const press = (p: Game['panel'], after: number, late = 0) => {
+      made += after;
+      g.presses.press({ clientX: 700, clientY: 20, timeStamp: made, pointerType: 'mouse' }, true);
+      now = made + late;
+      g.openPanel(p);
+      return g.panel;
+    };
+    return { press };
+  }
+
+  it.each([0, 1000, 4000])('stays open, heard of %i ms late', (late) => {
+    const { press } = bar();
+    expect(press('budget', 1000, late)).toBe('budget');
+    expect(press('budget', 200, late)).toBe('budget');
+    // Pressed again a moment later, that is meant.
+    expect(press('budget', 1000, late)).toBe(null);
+  });
+
+  it('nor does its second press bring back what the first put away', () => {
+    const { press } = bar();
+    press('budget', 1000);
+    expect(press('budget', 1000)).toBe(null);
+    expect(press('budget', 200)).toBe(null);
+    expect(press('budget', 1000)).toBe('budget');
+    // From one panel straight to another is never held up.
+    expect(press('history', 1000)).toBe('history');
   });
 });

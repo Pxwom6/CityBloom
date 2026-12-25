@@ -20,20 +20,22 @@ end a war it is losing; ferries go round pumps). Step Inside was built as 13 too
 `roomSession`).
 **All thirteen parts are merged, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
 pieces and on screen, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
-trains, the brushes with goals and advice, and what is drawn. 
+trains, the brushes with goals and advice, and what is drawn.
 
-**Checked:** the whole unit suite on e5b0f463, all thirteen parts (8,190 passed, 1 skipped, 1 failed: `roomWords`, which
-names the protocol, put right since); the relay's live tests (26); ten careful 12-year cities (g1 to g10) end exactly as
+**Checked:** the whole unit suite on the last change to the game, d22fd6a1 (8,203 passed, 1 skipped; `m36Golden` ran past
+its three minutes beside the browser tests and passed on its own); types and lint; the relay's live tests (26); ten careful 12-year cities (g1 to g10) end exactly as
 they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the bench is as on
 `main` (105,094 residents, 0.85 ms a tick here and 0.99 there); the first download is 1,590 KB gzipped, 1,583 on `main`.
 The cross-browser test passes in Chromium, the one engine here (WebKit and Firefox: `xbrowser.yml`, or the Mac).
-**Browser round, under way in the VM** (56 files on 1a5b17bc, drawn in software, three times the usual limits; what failed
-is run again on the newest build). Faults it found, all mended and seen to pass there: a quick tap taken for a hold, a double
-tap that put its tool, menu or panel away again, Hide opening the tutorial's card (1a5b17bc, d926348c, 29d2bcd5), and on a
-phone a building low on the screen that stayed under its own card when the city was slow to answer, or when it was held rather
-than tapped (`Game.clearOfSheet`, `fingerLifted`; on `main` too). Tests that raced a slow page now wait for the thing itself:
-`m14-controls`, `first-hour`, `fix-layout` P14, `m21-districts`, `owner-phone`, `life-water`. Two only run out of time here, as
-they do on `main`: `life-isles` (`ferryisle.ts` gives the same 24 months on both) and `fix-advice` P15 (the same power figures).
+**Browser round, done in the VM** (56 files, drawn in software, three times the usual limits; each test that failed was run
+again on the newest build). Every test has passed but two, which only run out of time here, as they do on `main`: `life-isles`'
+first (`ferryisle.ts` gives the same 24 months on both) and `fix-advice` P15 (the same power figures). Faults it found, all
+mended: a quick tap taken for a hold, a double tap that put its tool, menu or panel away again, Hide opening the tutorial's
+card (1a5b17bc, d926348c, 29d2bcd5), and on a phone a building low on the screen that stayed under its own card when the city
+was slow to answer, or when it was held rather than tapped (`Game.clearOfSheet`, `fingerLifted`; on `main` too). Tests that
+raced a slow page now wait for the thing itself: `m14-controls`, `first-hour`, `fix-layout` P14, `m21-districts`,
+`owner-phone`, `life-water`, `life-paper`, `fix-friends`; `m42-tutorial`'s cards are looked at in a city of the player's own,
+as the first-city tutorial now waits in the lessons' towns.
 **For the Mac:** the specs with several players or a running shared city (`m30-rooms`, `m31`, `m32`,
 `m35-friends`, `m37-friends`, `m39-*`, `m40-friends`, `m43-match`, `m44-challenge`, `life-*` with friends), which this VM is
 too slow for, and the whole round in WebKit.
@@ -44,7 +46,10 @@ before the junction; with nobody living in the city the Election tab still says 
 is drawn packed and counts its visitors, and a marina cut off from the road earns on (each a rule of the sim, for a later
 week); a beach closed for dirty water is drawn full after its save is opened again; planes may clip steep rock within 60 m
 of an airport's fence in the desert. `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
-scenarios. The same building of one's own open in two windows both in sight: the last change wins.
+scenarios. The same building of one's own open in two windows both in sight: the last change wins. On a slow device a tick
+box for a district's rule or the room's lock may flick back until the city answers, and a double tap on a card's Bulldoze may
+clear the building at once (undo brings it back). A host who closes the tab and opens their invite within a moment may be
+taken for a stranger while the old page lets go; the menu offers the way back.
 
 **For the owner to try on the iPhone in Safari** (nothing here ran in Safari):
 1. One hand holds the phone, its thumb resting on the tools; paint zones, tap a road and pinch with the other.
@@ -60,6 +65,7 @@ scenarios. The same building of one's own open in two windows both in sight: the
 9. Open Control Centre or take a call in the middle of a brush stroke, then come back: one finger paints or moves the
    map as before.
 10. From the first round: pinch with a zoning brush in hand, and draw a road round in a loop with a finger.
+11. In a big city, tap a building low on the screen, then hold a finger on another one there: each slides out above its card.
 
 ## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).

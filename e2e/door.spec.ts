@@ -55,8 +55,12 @@ async function before(page: Page, wanted: (d: Door) => boolean): Promise<Door> {
   throw new Error('no door to be walked to');
 }
 
-/** The room is there, drawn, and its colours reached the screen. */
+/** Behind the door: one of the bells rung where there are several, and the room there, drawn, in its colours. */
 async function inside(page: Page): Promise<NonNullable<Awaited<ReturnType<typeof room>>>> {
+  const here = page.getByTestId('inside');
+  await expect(here).toHaveAttribute('data-phase', /bells|open/, { timeout: 60_000 });
+  if ((await here.getAttribute('data-phase')) === 'bells')
+    await page.getByTestId('inside-bells').getByRole('button').first().click();
   await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
   await expect
     .poll(async () => (await room(page))?.view.frames ?? 0, { timeout: 60_000 })
@@ -82,7 +86,7 @@ test.describe('on a phone held sideways', () => {
   const phone = ownersPhone('landscape');
   test.use({ ...phone.use, serviceWorkers: 'block' });
 
-  test('up to a door by thumb, in, a toy, and out by the door; a block of flats has bells', async ({
+  test('up to a door by thumb, in, a toy, and out by Back and by the door', async ({
     page,
   }) => {
     test.setTimeout(420_000);
@@ -115,9 +119,6 @@ test.describe('on a phone held sideways', () => {
 
     // In, with the thumb still down: they walk on into the room with it, and the street waits.
     await offer.tap();
-    const bell = page.getByTestId('inside-bells').getByRole('button').first();
-    await expect(page.getByTestId('inside')).toHaveCount(1, { timeout: 60_000 });
-    if ((await page.getByTestId('inside').getAttribute('data-phase')) === 'bells') await bell.tap();
     const r = await inside(page);
     expect((await now(page))!.indoors).toBe('in');
     expect((await now(page))!.doing).toBe('inside');
@@ -150,13 +151,6 @@ test.describe('on a phone held sideways', () => {
     await outside(page, d);
     // And in again, and out by walking back through the door.
     await page.getByTestId('street-offer').tap();
-    if (
-      await bell
-        .waitFor({ timeout: 4_000 })
-        .then(() => true)
-        .catch(() => false)
-    )
-      await bell.tap();
     const again = await inside(page);
     await send('touchStart', [thumb]);
     await send('touchMove', [{ ...thumb, y: thumb.y - 40 }]);
@@ -173,7 +167,7 @@ test.describe('on a phone held sideways', () => {
 test.describe('on a laptop', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('up to a door by keys, in with G, about, out by the door with the key still held, and the job waits', async ({
+  test('up to a door by keys, in with G, about, and out by the door with the key still held', async ({
     page,
   }) => {
     test.setTimeout(420_000);
@@ -189,8 +183,6 @@ test.describe('on a laptop', () => {
       .toBe('Go in')
       .finally(() => page.keyboard.up('KeyW'));
     await page.keyboard.press('KeyG');
-    await expect(page.getByTestId('inside')).toHaveCount(1, { timeout: 60_000 });
-    if (await page.getByTestId('inside-bells').count()) await page.keyboard.press('Enter');
     const r = await inside(page);
     // The way in is away from the door, whichever way the room lies.
     await page.keyboard.down('KeyW');

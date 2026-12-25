@@ -132,7 +132,7 @@ export function dispatchGarbage(sim: Sim): void {
       if (targeted.has(cand.b.id)) continue;
       const acc = sim.buildingAccess(cand.b);
       if (!acc) continue;
-      const legs = route(sim, c.access!, acc);
+      const legs = route(sim, c.access!, acc, 'garbage');
       if (!legs) continue;
       spawnVehicle(sim, 'garbage', c.id, cand.b.id, legs);
       room -= cand.b.garbage;

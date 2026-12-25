@@ -48,20 +48,32 @@ function speedOf(sim: Sim, kind: VehicleKind, segId: number): number {
   return segSpeed(sim, segId) * snowFactor(sim.state.net.segments.get(segId)?.snow) * PLOUGH_PACE;
 }
 
+/** Those sent out to a call. */
+const ON_CALL: ReadonlySet<VehicleKind> = new Set(['fire', 'police', 'ambulance']);
+
 export function route(
   sim: Sim,
   from: { seg: number; s: number },
   to: { seg: number; s: number },
+  kind?: VehicleKind,
 ): Leg[] | null {
   const costs = sim.congestedCosts();
-  return routeBetween(
-    sim.graph(),
-    sim.net,
-    from,
-    to,
-    (id) => segSpeed(sim, id),
-    (k) => costs[k]!,
-  );
+  const way = (backs: boolean) =>
+    routeBetween(
+      sim.graph(),
+      sim.net,
+      from,
+      to,
+      (id) => segSpeed(sim, id),
+      (k) => costs[k]!,
+      Infinity,
+      backs,
+    );
+  // To a place behind on the same one-way street engines, patrol cars and ambulances go round the block, and back
+  // up it, against the arrows, only where there is no way round. (Garbage trucks do as they always have, and so
+  // does everyone in a challenge from before City Life, whose runs were recorded so.)
+  const round = from.seg === to.seg && !!kind && ON_CALL.has(kind) && !sim.asRecorded;
+  return (round ? way(false) : null) ?? way(true);
 }
 
 /**
@@ -152,7 +164,7 @@ export function despawnVehicle(sim: Sim, v: Vehicle): void {
 /** Send a vehicle on from where it is to a new destination (phase 'out'); false if there's no route. */
 export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number; s: number }): boolean {
   const at = currentPoint(sim, v);
-  const legs = at ? route(sim, at, to) : null;
+  const legs = at ? route(sim, at, to, v.kind) : null;
   if (!legs) return false;
   v.legs = legs;
   v.leg = 0;
@@ -167,7 +179,7 @@ export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number;
 export function sendHome(sim: Sim, v: Vehicle): void {
   const home = sim.state.civics.get(v.home);
   const at = currentPoint(sim, v);
-  const legs = home?.access && at ? route(sim, at, home.access) : null;
+  const legs = home?.access && at ? route(sim, at, home.access, v.kind) : null;
   if (!legs) {
     despawnVehicle(sim, v);
     return;

@@ -811,6 +811,14 @@ export class Sim {
     return t0 / congestedSeconds(t0, segVC(this, segId, hourShare(this.state.tick)));
   }
 
+  /**
+   * Is this the town of a weekly challenge from before City Life, whose runs replay by the rules of then
+   * (`lifeForbids`)? For the systems that `scenario.ts` itself is built on.
+   */
+  get asRecorded(): boolean {
+    return !!lifeForbids(this);
+  }
+
   /** Times the roads, their traffic or the snow on them changed, so routes know when their costs are old. */
   private costEdits = 0;
 

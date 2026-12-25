@@ -393,7 +393,7 @@ export interface Leg {
 /**
  * Shortest route (by travel time) between two points on the road network, as legs.
  * `edgeCost(k)` defaults to free-flow seconds; `segSpeed(seg)` gives m/s for partial legs. `backs`: it may
- * back up a one-way street to a place behind it there, as service vehicles do; buses and trams go round the block.
+ * back up a one-way street to a place behind it there; without, it goes round the block or not at all.
  */
 export function routeBetween(
   g: RoadGraph,

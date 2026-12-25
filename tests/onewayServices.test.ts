@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
-import { CIVIC } from '../src/data/civic';
+import { CIVIC, SERVICES } from '../src/data/civic';
 import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
+import { callAmbulance, dispatch, type Incident } from '../src/sim/systems/incidents';
 import { computeCoverage, coverageOnSegment } from '../src/sim/systems/services';
+import type { Vehicle } from '../src/sim/systems/vehicles';
 import { roadsidePose, type Civic } from '../src/sim/world/civic';
 import { BState, type Building } from '../src/sim/world/buildings';
 import { connectPoint, newSim, road } from './helpers';
@@ -66,6 +68,12 @@ function ring(): {
   return { sim, at, build, grow };
 }
 
+/** Does it drive by the arrows all the way? */
+const byTheArrows = (sim: Sim, v: Vehicle) =>
+  v.legs.every((l) => (l.s1 - l.s0) * (sim.state.net.segments.get(l.seg)!.oneway ?? 0) >= 0);
+
+const metres = (v: Vehicle) => v.legs.reduce((n, l) => n + Math.abs(l.s1 - l.s0), 0);
+
 /** The town of a weekly challenge from before City Life, or of the week it came. */
 const asWeek = (sim: Sim, week: number) => {
   const def = challengeFor(week);
@@ -74,6 +82,63 @@ const asWeek = (sim: Sim, week: number) => {
 };
 
 describe('on one-way streets', () => {
+  it('the ambulance comes from the clinic up the road, not from the one just past the home', () => {
+    const { sim, build, grow } = ring();
+    // (The older of the two, which went by its lower number.)
+    const past = build('clinic', 330);
+    const up = build('clinic', 140);
+    const home = grow()[0]!;
+    const call = (): Vehicle | undefined => {
+      const inc: Incident = {
+        id: sim.state.nextId++,
+        kind: 'emergency',
+        building: home.id,
+        deadline: sim.tick + SERVICES.emergencyWindow,
+        responder: 0,
+      };
+      sim.state.incidents.set(inc.id, inc);
+      callAmbulance(sim, inc);
+      return sim.state.vehicles.get(inc.responder);
+    };
+    const v = call()!;
+    expect(v.home).toBe(up.id);
+    expect(metres(v)).toBeLessThan(200);
+    expect(byTheArrows(sim, v)).toBe(true);
+    // In a challenge from before City Life they go as its runs were recorded: by the old way of choosing.
+    asWeek(sim, LANDS_WEEK - 1);
+    up.out = 0;
+    expect(dispatch(sim, 'health', 'ambulance', home.id)!.home).toBe(past.id);
+    asWeek(sim, LANDS_WEEK);
+    past.out = 0;
+    expect(dispatch(sim, 'health', 'ambulance', home.id)!.home).toBe(up.id);
+  });
+
+  it('an engine called to a home behind its station goes round the block, not up the street against the arrows', () => {
+    const { sim, build, grow } = ring();
+    const station = build('firestation', 230);
+    const homes = grow();
+    const street = station.access!.seg;
+    const behind = homes.find((b) => {
+      const a = sim.buildingAccess(b)!;
+      return a.seg === street && (station.access!.s - a.s) * sim.state.net.segments.get(street)!.oneway! > 20;
+    })!;
+    sim.dispatch({ type: 'cheat', cheat: 'ignite', id: behind.id });
+    const engine = [...sim.state.vehicles.values()].find((v) => v.target === behind.id)!;
+    expect(byTheArrows(sim, engine)).toBe(true);
+    expect(metres(engine)).toBeGreaterThan(1000);
+    // With no way round there is nothing for it.
+    const back = [...sim.state.net.segments.values()].find((s) => {
+      const m = sim.net.curve(s.id).pointAt(sim.net.curve(s.id).length / 2);
+      return s.oneway && Math.abs(m.x - (connectPoint(sim).x + 660)) < 2;
+    })!;
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: back.id } }).ok).toBe(true);
+    sim.state.vehicles.clear();
+    station.out = 0;
+    const up = dispatch(sim, 'fire', 'fire', behind.id)!;
+    expect(up.legs).toHaveLength(1);
+    expect(metres(up)).toBeLessThan(200);
+  });
+
   it('the coverage map shows how far the engine drives, and the block before a school has its places there', () => {
     const { sim, at, build, grow } = ring();
     build('firestation', 340);

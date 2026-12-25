@@ -174,6 +174,20 @@ export class Studio {
     return true;
   }
 
+  /** One off the shelf, to go on with. */
+  carryOn(w: Work, civic: number | null = null): void {
+    if (this.resume(w, civic)) void this.lookAgain();
+  }
+
+  /** (Opened, or the page in sight again.) It may have been gone on with in another tab, and not be as it was here. */
+  async lookAgain(): Promise<void> {
+    await this.game.works.again();
+    const w = this.work && this.game.works.get(this.work.id);
+    if (this.session && w && w.at > this.work!.at && this.resume(w, this.civic))
+      this.tell('You changed it in another tab. This is how it is now');
+    this.notify();
+  }
+
   private set(r: Recipe): void {
     const s = new BuilderSession(r);
     this.session = s;

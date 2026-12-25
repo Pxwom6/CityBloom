@@ -69,13 +69,19 @@ export class Works {
       .then(() => void (this.here = true)));
   }
 
+  /** Read again: another tab of the game may have gone on with them. (One deleted there is here till this one goes.) */
+  again(): Promise<void> {
+    return this.coming ? this.coming.then(() => this.loadAll()).catch(() => undefined) : this.ready;
+  }
+
   private async loadAll(): Promise<void> {
     const all = await this.kept
       .use((db) => inStore(db, 'works', 'readonly', (s) => s.getAll() as IDBRequest<unknown[]>))
       .catch((): unknown[] => []);
     for (const raw of all) {
       const w = readWork(raw);
-      if (w) this.works.set(w.id, w);
+      const had = w && this.works.get(w.id);
+      if (w && (!had || had.at < w.at)) this.works.set(w.id, w);
     }
     // The last changes, if the page went before they were in the database.
     const now = this.unfinished();

@@ -23,7 +23,7 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
   const [, again] = useState(0);
   useEffect(() => {
     let on = true;
-    void game.works.ready.then(() => on && again((n) => n + 1));
+    void game.works.again().then(() => on && again((n) => n + 1));
     void startPictures.make().then((p) => on && setPictures(p));
     return () => {
       on = false;
@@ -58,7 +58,7 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
             <div class="bld-cards" data-testid="builder-works">
               {works.map((w) => (
                 <div class="bld-card bld-work" key={w.id}>
-                  <button data-testid={`builder-work-${w.id}`} onClick={() => studio.resume(w)}>
+                  <button data-testid={`builder-work-${w.id}`} onClick={() => studio.carryOn(w)}>
                     {w.picture ? <img src={w.picture} alt="" /> : <span class="bld-nopic" />}
                     <b>{w.name}</b>
                   </button>

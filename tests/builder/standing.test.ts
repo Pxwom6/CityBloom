@@ -147,6 +147,34 @@ describe('a building’s own part of the shelf', () => {
     expect(next.game.works.list().map((w) => w.name)).toEqual(['Rose Cottage']);
   });
 
+  it('is as it was left in another tab, on the shelf and open: what was done there isn’t written over', async () => {
+    const [one, two] = [page(), page()];
+    await cafe(one);
+    const { id } = one.studio.work!;
+    await two.game.works.ready;
+    two.studio.carryOn(two.game.works.get(id)!);
+    two.studio.session!.tap('duck', [0, -1]);
+    const { text } = two.studio.work!;
+    // The first tab comes back into sight with the building open; and later with the shelf of them.
+    await one.studio.lookAgain();
+    expect([one.studio.work!.text, one.studio.note?.text]).toEqual([
+      text,
+      'You changed it in another tab. This is how it is now',
+    ]);
+    await left(one);
+    two.studio.session!.tap('tree', [0, -1]);
+    await left(two);
+    await one.game.works.again();
+    expect(one.game.works.get(id)!.text).toBe(two.game.works.get(id)!.text);
+    expect(one.game.works.get(id)!.text).not.toBe(text);
+    // Nobody was there meanwhile: nothing is said, and undo is as it was.
+    expect(one.studio.resume(one.game.works.get(id)!)).toBe(true);
+    one.studio.session!.tap('tree', [0, -1]);
+    one.studio.note = null;
+    await one.studio.lookAgain();
+    expect([one.studio.note, one.studio.session!.canUndo]).toEqual([null, true]);
+  });
+
   it('is for a plot of its size, also when the plot is undone', async () => {
     const p = page();
     p.studio.begin(STARTS.find((s) => s.id === 'cafe')!.recipe, 'Corner café', null);

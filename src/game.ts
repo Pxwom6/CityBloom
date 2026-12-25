@@ -2888,7 +2888,13 @@ export class Game {
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
-          if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // (One played with friends has no run of its own, and never goes on the board.)
+          const score = sc?.challenge?.score;
+          if (score !== undefined)
+            void this.client
+              .challengeRun()
+              .catch(() => true)
+              .then((run) => run && keepBest(ch.week, score));
           // Kept as it ended, so the score can still be posted another day.
           if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
@@ -3104,7 +3110,7 @@ export class Game {
     let reply: PostReply;
     try {
       const run = await this.client.challengeRun();
-      if (!run) reply = fail('This city has no run to post');
+      if (!run) reply = fail('Played with friends, this try’s score can’t go on the board');
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());

@@ -60,6 +60,10 @@ export class MiniNode {
     }
     return null;
   }
+  focus() {}
+  closest() {
+    return null;
+  }
   click() {
     this.fire('click');
   }

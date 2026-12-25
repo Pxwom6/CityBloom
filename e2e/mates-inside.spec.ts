@@ -310,10 +310,10 @@ test('a visitor in a friend’s city meets whose it is in a room of it', async (
   await expect.poll(async () => (await mate(sam))!.waving, { intervals: [60] }).toBe(true);
 
   // He goes home: she sees him out, and neither city is any different.
-  await sam.goto('about:blank');
+  expect(await sam.evaluate(() => window.__game!.hash())).toBe(his);
+  b.check();
+  await sam.close();
   await expect.poll(async () => await mate(ada), { timeout: 60_000 }).toBeNull();
   expect(await ada.evaluate(() => window.__game!.hash())).toBe(hers);
-  expect(his).toBeTruthy();
   a.check();
-  b.check();
 });

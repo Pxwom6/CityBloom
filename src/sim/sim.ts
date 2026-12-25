@@ -175,7 +175,6 @@ import {
   civicRect,
   civicRefund,
   civicUpkeep,
-  civicVehicles,
   findAccess,
   moveCivic,
   placeCivic,
@@ -237,7 +236,7 @@ import {
   stationCoverage,
   type Coverage,
 } from './systems/services';
-import { engineAt, ignite, incidentsHour, incidentsTick } from './systems/incidents';
+import { crewed, engineAt, ignite, incidentsHour, incidentsTick, unpaid } from './systems/incidents';
 import { layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
@@ -363,6 +362,7 @@ import {
   economyHour,
   fundingPct,
   monthlyRates,
+  shownRates,
   taxPayers,
   repayLoan,
   setFunding,
@@ -2851,13 +2851,13 @@ export class Sim {
 
   /** Projected net income per month at current rates (whole dollars). */
   projectedNet(shown = false): number {
-    const r = monthlyRates(this, shown ? this.figures : undefined);
+    const r = shown ? shownRates(this) : monthlyRates(this);
     return Math.round(Object.values(r).reduce((a, b) => a + b, 0));
   }
 
   budget(): BudgetReport {
     const e = this.state.economy;
-    const rates = monthlyRates(this, this.figures);
+    const rates = shownRates(this);
     return {
       treasury: this.state.treasury,
       bigCity: Math.round(this.bigCityScale() * 100) / 100,
@@ -3551,17 +3551,20 @@ export class Sim {
     const eff = Math.min(1.25, this.fundingEff(d.dept));
     const mine = new Map<number, Float32Array>();
     stationCoverage(this, this.graph(), c, mine);
+    // (Half of the best it can do as it is funded: below half funding no building had half cover, and a
+    // station that answered everybody "covered" nobody.)
+    const half = Math.min(1, eff) / 2;
     let reach = 0;
     for (const b of this.state.buildings.values()) {
       if (b.state !== BState.Active) continue;
       const acc = this.buildingAccess(b);
       if (!acc) continue;
       const arr = mine.get(acc.seg);
-      if (arr && sampleAt(arr, acc.s, this.net.curve(acc.seg).length) >= 0.5) reach++;
+      if (half > 0 && arr && sampleAt(arr, acc.s, this.net.curve(acc.seg).length) >= half) reach++;
     }
     return {
       kind: svc.kind,
-      vehicles: Math.max(0, Math.round(civicVehicles(c) * eff)),
+      vehicles: crewed(this, c),
       out: [...this.state.vehicles.values()].filter((v) => v.home === c.id).length,
       reach,
       seats: Math.round(civicCapacity(c) * eff),
@@ -3625,6 +3628,7 @@ export class Sim {
       air: Math.round(fieldAt(this.state.airPollution, b.x, b.z) * 100) / 100,
       fire: b.fire,
       engine: b.fire > 0 && engineAt(this).has(b.id),
+      noCrews: b.fire > 0 && unpaid(this, 'fire'),
     };
   }
 }

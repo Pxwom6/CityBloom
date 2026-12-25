@@ -4,14 +4,18 @@ import { decodeSave } from '../src/client/saves';
 import { UTILITY_USE } from '../src/data/civic';
 import { CLIMATES, WEATHER } from '../src/data/climate';
 import { NEIGHBOUR_KIND, REGION, type DealResource } from '../src/data/region';
+import { ROAD_TYPES } from '../src/data/roads';
+import { GRID_CELL, GRID_RES } from '../src/data/world';
 import { ZONE_R, ZONE_C } from '../src/data/zones';
 import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
+import { computeOverlay } from '../src/sim/systems/overlays';
 import { capacity } from '../src/sim/systems/region';
 import { civicOutput, powerOutlook, supplyBalance, winterOutlook } from '../src/sim/systems/utilities';
 import { weatherUse } from '../src/sim/systems/weather';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
+import { leftOver } from '../src/ui/Region';
 import { buildTown, newSim, placeAlong, serveTown } from './helpers';
 
 /** A grown town on coal and pumps (two months), for the deals to work on. */
@@ -332,6 +336,25 @@ describe('the Region panel shows supply and demand (P20)', () => {
     expect(supplyBalance(sim).garbage.room).toBe(500);
   });
 
+  it('garbage: a town that has no landfill is not told that its landfill is full', () => {
+    const sim = newSim({ seed: 'region' });
+    buildTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const left = () => {
+      const g = supplyBalance(sim).garbage;
+      return leftOver(g, g.made - g.process).text;
+    };
+    expect(left()).toMatch(/^The other [\d,]+ a day has nowhere to go: there is no working landfill\.$/);
+    const { civics } = serveTown(sim);
+    const fill = civics.map((id) => sim.state.civics.get(id)!).find((c) => c.def === 'landfill')!;
+    expect(left()).toMatch(/a day goes to landfill, which has room for about /);
+    fill.stored = sim.civicDetails(fill.id)!.garbage!.storage;
+    expect(left()).toMatch(/a day goes to landfill, which is full\.$/);
+    // Closed for repairs, it takes nothing either.
+    fill.damage = 20;
+    expect(left()).toMatch(/no working landfill/);
+  });
+
   it('the ledger line is last month’s imports and exports, and absent before a month has closed', () => {
     const fresh = newSim({ seed: 'region' });
     expect(supplyBalance(fresh).ledger).toBeNull();
@@ -426,5 +449,39 @@ describe('the Region panel shows supply and demand (P20)', () => {
       expect(winterOutlook(sim)).toBeNull();
       expect(supplyBalance(sim).winter).toBeNull();
     });
+  });
+
+  it('a city lit by its share of the region’s great work is told so, by the forecast and the power map', () => {
+    const { sim, civics } = town();
+    const share = 2_000;
+    const project = { total: 6e5, goal: 6e5, funded: true, host: false, built: true, power: share };
+    const update = { cities: [], contracts: [], project };
+    expect(sim.dispatch({ type: 'regionUpdate', update }).ok).toBe(true);
+    // Its own plant is gone: the share alone lights the town, by the highway.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: civics[0]! } }).ok).toBe(true);
+    while (winterOutlook(sim)!.months !== 2) sim.advance(TICKS_PER_HOUR * 6);
+    expect(sim.state.utilityStats.power.supply).toBe(share);
+    expect(sim.state.utilityStats.power.unserved).toBe(0);
+    // (It was told that it would have 0 MW, and to build more power before next month.)
+    const o = supplyBalance(sim).winter!;
+    expect(o.have).toBe(share);
+    expect(o.have).toBeGreaterThan(o.need * 1.05);
+    expect(advise(sim).map((a) => a.title)).not.toContain('Winter will need more power');
+    // And the map marked every street of it "No supply".
+    const streets = [...sim.state.net.segments.values()].filter((s) => ROAD_TYPES[s.type].access);
+    expect(streets.length).toBeGreaterThan(5);
+    const supplied = () => {
+      const { values } = computeOverlay(sim, 'power');
+      return streets.filter((s) => {
+        const c = sim.net.curve(s.id);
+        const p = c.pointAt(c.length / 2);
+        return values[Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL)] === 1;
+      }).length;
+    };
+    expect(supplied()).toBe(streets.length);
+    // Not finished, it gives nothing, and neither says that it does.
+    sim.dispatch({ type: 'regionUpdate', update: { ...update, project: { ...project, built: false } } });
+    expect(powerOutlook(sim, 0).have).toBe(0);
+    expect(supplied()).toBe(0);
   });
 });

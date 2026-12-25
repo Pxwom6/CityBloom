@@ -79,6 +79,27 @@ describe('service coverage', () => {
     expect(after).toBeLessThan(before * 0.8);
   });
 
+  it('the buildings a station covers do not vanish as its funding goes under a half', () => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    const station = [...sim.state.civics.values()].find((c) => c.def === 'firestation')!;
+    const covers = (pct: number) => {
+      expect(sim.dispatch({ type: 'setFunding', dept: 'fire', pct }).ok).toBe(true);
+      return sim.civicDetails(station.id)!.service!.reach;
+    };
+    const full = covers(100);
+    expect(full).toBeGreaterThan(20);
+    // (It read 49 at 50 % and 0 at 45 %, with an engine still answering.) Less money, a little less far.
+    const [half, less, least] = [covers(50), covers(45), covers(5)];
+    expect(half).toBeLessThanOrEqual(full);
+    expect(less).toBeLessThanOrEqual(half);
+    expect(less).toBeGreaterThan(half * 0.9);
+    expect(least).toBeGreaterThan(half * 0.6);
+    expect(covers(0)).toBe(0);
+  });
+
   it('a school fills its seats with the nearest children first', () => {
     const sim = newSim();
     buildTown(sim);

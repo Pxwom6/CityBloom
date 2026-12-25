@@ -35,6 +35,19 @@ export interface Incident {
 
 const dijkstra = new Dijkstra();
 
+/** How many engines, patrol cars or ambulances a station can crew on what its department is paid. */
+export function crewed(sim: Sim, c: Civic): number {
+  return Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(civicDef(c).dept))));
+}
+
+/** Are there stations of this kind, and too little money to crew a single vehicle at any of them? */
+export function unpaid(sim: Sim, vehicle: VehicleKind): boolean {
+  const stations = [...sim.state.civics.values()].filter(
+    (c) => civicDef(c).service?.vehicle === vehicle && civicOnline(c),
+  );
+  return stations.length > 0 && stations.every((c) => crewed(sim, c) === 0);
+}
+
 /**
  * Which of these stations is quickest to a place, by today's traffic and the way the roads run: a search back
  * along them from the place, on until no junction is nearer than the best station found.
@@ -115,8 +128,7 @@ export function dispatch(
     const def = civicDef(c);
     if (def.service?.kind !== service || def.service.vehicle !== vehicle || !c.access || !civicOnline(c))
       continue;
-    const total = Math.max(0, Math.round(civicVehicles(c) * Math.min(1.25, sim.fundingEff(def.dept))));
-    if (c.out < total) free.push(c);
+    if (c.out < crewed(sim, c)) free.push(c);
   }
   const home = lifeForbids(sim) ? firstMet(sim, free, target) : soonest(sim, free, acc);
   if (!home) return null;

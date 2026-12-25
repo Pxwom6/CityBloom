@@ -367,12 +367,24 @@ async function times(i, city) {
     const row = { dist: dists[i], city, rate };
     const show = (r) => `${f(r.ms / 1000, 2)} s (still for ${f(r.still, 0)} ms)`;
     for (const which of ['first', 'next']) {
+      if (on('profile')) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+        await cdp.send('Profiler.start');
+      }
       row[`${which}Down`] = await timed(
         page,
         'void window.__game.street.goDown(arg)',
         "window.__game.street.now()?.phase === 'on'",
         spot.cross,
       );
+      if (on('profile')) {
+        const { profile } = await cdp.send('Profiler.stop');
+        console.log(
+          `\n${dists[i]} ${city}, down the ${which} time, ${rate} times slower (all of it as one frame)`,
+        );
+        costs(profile, dists[i], 1);
+      }
       await wait(page, 1500);
       if (which === 'first') {
         await slow(cdp, 1);
@@ -566,7 +578,20 @@ async function work(i, city, into) {
       return { calls: s.calls, triangles: s.triangles, cars: s.cars, walkers: s.walkers };
     });
     await slow(cdp, 1);
-    if (shots) await page.screenshot({ path: `${shots}/${dists[i]}-${city}-${name}.png` });
+    if (on('groups')) {
+      const all = await page.evaluate(() => window.__game.memoryBreakdown());
+      const sum = (k) => all.reduce((n, g) => n + g.objects[k], 0);
+      console.log(
+        `${dists[i]} ${city} ${name}: ${sum(0)} objects in the scene, ${sum(1)} placed anew each frame: ` +
+          all
+            .filter((g) => g.objects[0] > 2)
+            .sort((a, b) => b.objects[1] - a.objects[1])
+            .map((g) => `${g.name} ${g.objects[1]}/${g.objects[0]}`)
+            .join(', '),
+      );
+    }
+    const short = (path) => path.split('/').pop();
+    if (shots) await page.screenshot({ path: `${shots}/${short(dists[i])}-${short(city)}-${name}.png` });
     const key = `${dists[i]}|${city}|${name}`;
     const row = (into[key] ??= { work: [], interval: [], stats: [] });
     row.work.push(...r.work);

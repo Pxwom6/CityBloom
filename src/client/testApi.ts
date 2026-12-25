@@ -911,7 +911,14 @@ export interface TestApi {
    * Bytes the page keeps for each top-level scene object (M49): geometry arrays still held on the CPU
    * (each geometry once), and what they and the textures take on the GPU; total in MB.
    */
-  memoryBreakdown(): { name: string; cpu: number; gpu: number; geometries: number }[];
+  /** (`objects`: things three.js goes through each frame, and those of them whose place it works out anew each time.) */
+  memoryBreakdown(): {
+    name: string;
+    cpu: number;
+    gpu: number;
+    geometries: number;
+    objects: [all: number, moving: number];
+  }[];
   /**
    * Triangles and draw calls each top-level scene object costs in the colour pass and in the
    * shadow pass of one frame drawn now (phase 3; dev and benchmarks).
@@ -2132,7 +2139,10 @@ export function installTestApi(game: Game): TestApi {
         let cpu = 0;
         let gpu = 0;
         let geometries = 0;
+        const objects: [number, number] = [0, 0];
         o.traverse((m) => {
+          objects[0]++;
+          if (m.matrixAutoUpdate) objects[1]++;
           const mesh = m as Mesh & { instanceMatrix?: { array: ArrayLike<number> & { byteLength: number } } };
           const g = mesh.geometry;
           if (!g || seen.has(g)) return;
@@ -2161,6 +2171,7 @@ export function installTestApi(game: Game): TestApi {
           cpu: Math.round((cpu / MB) * 10) / 10,
           gpu: Math.round((gpu / MB) * 10) / 10,
           geometries,
+          objects,
         };
       });
     },

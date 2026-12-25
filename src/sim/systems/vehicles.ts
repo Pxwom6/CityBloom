@@ -294,6 +294,25 @@ function goalOf(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
   return b ? sim.buildingAccess(b) : null;
 }
 
+/**
+ * A vehicle has come to a junction, and the next road on its way has been closed since it set out (a flood, an
+ * earthquake): it looks for another way. Where there is none it goes on through, as it always has.
+ */
+function goRound(sim: Sim, v: Vehicle): boolean {
+  const next = v.legs[v.leg];
+  if (!next || v.leg >= v.legs.length - 1 || !sim.blockedSegments().has(next.seg) || sim.asRecorded)
+    return false;
+  const { seg, s1 } = v.legs[v.leg - 1]!;
+  const to = v.phase === 'out' ? goalOf(sim, v) : sim.state.civics.get(v.home)?.access;
+  const legs = to ? route(sim, { seg, s: s1 }, to, v.kind) : null;
+  if (!legs) return false;
+  v.legs = legs;
+  v.leg = 0;
+  v.t = 0;
+  sim.markVehiclesDirty();
+  return true;
+}
+
 /** Move every vehicle one tick along its legs. */
 export function stepVehicles(sim: Sim): void {
   for (const v of [...sim.state.vehicles.values()]) {
@@ -322,7 +341,7 @@ export function stepVehicles(sim: Sim): void {
       handlers.get(v.kind)?.passed?.(sim, v, l.seg);
       v.leg++;
       v.t = 0;
-      if (budget <= 0) {
+      if (goRound(sim, v) || budget <= 0) {
         budget = -1;
         break;
       }

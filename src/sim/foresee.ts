@@ -141,6 +141,7 @@ function where(city: Sim, cmd: Command): Box[] {
     case 'moveBuilding':
       return [...building(cmd.id), around(cmd, REACH * 1.5)];
     case 'setLook':
+    case 'zooPen':
       return building(cmd.civic);
     case 'placeStop':
       return [around(cmd, REACH)];

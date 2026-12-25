@@ -3,9 +3,13 @@
  * guest may change, whose district keeps its ground, and what an undo may take away.
  */
 import { describe, expect, it } from 'vitest';
+import { ClientWorld } from '../src/client/world';
+import { STAND_IN, speaksOfAhead } from '../src/sim/ahead';
+import { AheadFrames } from '../src/sim/aheadFrames';
 import type { Command } from '../src/sim/commands';
 import { checkInvariants } from '../src/sim/invariants';
 import { roomRefusal, type SharedRules } from '../src/sim/rules';
+import { partHashes } from '../src/sim/sync';
 import { addPiece, placeGate, zooTurn } from './zooTown';
 import { connectPoint, newSim, road } from './helpers';
 
@@ -63,6 +67,43 @@ describe('dressing up', () => {
       expect(paint(d, x)).toMatchObject({ ok: false, reason: expect.stringMatching(/own rules hold/) });
     expect(sim.dispatch({ type: 'setDress', district: 1, dress: null }, 1).ok).toBe(true);
     expect(paint(0, 0).ok).toBe(true);
+  });
+});
+
+describe('on show at the press, before the room has answered', () => {
+  it('other animals, a star’s name and the lights along the roofs; the city itself is as it was', () => {
+    const sim = park();
+    placeGate(sim);
+    const pen = addPiece(sim, 'zoo_lion');
+    share(sim);
+    const page = new ClientWorld(sim.snapshot());
+    sim.collectFrame();
+    const errors: unknown[] = [];
+    const frames = new AheadFrames((e) => errors.push(e));
+    const cmds: Command[] = [
+      { type: 'zooPen', civic: pen, animal: 'panda' },
+      { type: 'zooPen', civic: pen, name: 'Biscuit' },
+      { type: 'setDress', dress: 'winter' },
+    ];
+    const was = JSON.stringify(partHashes(sim));
+    cmds.forEach((cmd, k) => frames.add(k + 1, cmd, 1));
+    page.applyFrame(structuredClone(frames.lay(sim, sim.collectFrame())));
+    expect(errors).toEqual([]);
+    const seen = () => [page.civics.get(pen)!.def, page.civics.get(pen)!.star, page.dress];
+    expect(seen()).toEqual(['zoo_panda', 'Biscuit', 'winter']);
+    expect(JSON.stringify(partHashes(sim))).toBe(was);
+    // The room's word comes: the city's own takes its place, and nothing changes on the page.
+    cmds.forEach((cmd, k) => {
+      expect(sim.dispatch(cmd, 1).ok).toBe(true);
+      frames.done(k + 1);
+    });
+    page.applyFrame(structuredClone(frames.lay(sim, sim.collectFrame())));
+    expect(seen()).toEqual(['zoo_panda', 'Biscuit', 'winter']);
+  });
+
+  it('an enclosure that is itself only on its way isn’t spoken of to the room', () => {
+    expect(speaksOfAhead({ type: 'zooPen', civic: STAND_IN + 3, animal: 'panda' })).toBe(true);
+    expect(speaksOfAhead({ type: 'zooPen', civic: 3, animal: 'panda' })).toBe(false);
   });
 });
 

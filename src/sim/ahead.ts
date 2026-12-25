@@ -24,6 +24,8 @@ const FORESEEN: ReadonlySet<Command['type']> = new Set<Command['type']>([
   'renameDistrict',
   'removeDistrict',
   'setPaint',
+  'setDress',
+  'zooPen',
   'paintBeach',
   'undo',
   'redo',

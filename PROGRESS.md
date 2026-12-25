@@ -83,97 +83,89 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
+## New buildings (December 2026)
+Every building made again, colours for a city or a district, a builder of your own, wheels that turn, and two silly
+disasters. Branch `new-buildings`, on top of City Life; one pull request into `main`, which the owner merges. Plans, with
+the reasons and the pictures' places: `docs/plans/new-buildings.md`, `paints.md`, `builder.md`, `silly-disasters.md`; what a
+playtester found, `playtest-new.md`. Save version still 35 (new things in a save are keys that are absent until used);
+protocol 11, so everybody in a shared city needs this version.
+
+- [x] The kit: a building is a recipe of pieces; the player's device makes the model once and keeps it (`docs/plans/new-buildings.md`)
+- [x] All 318 city buildings and annexes and the 21 war buildings again, 55 of them twice, and four more everyday ones: 343
+- [x] An ordinary street stays ordinary: characters every few streets, a showpiece to a neighbourhood, the same for everybody
+- [x] Paints: eight sets of colours for the city or a district, tried on before they are kept
+- [x] The builder: pieces that snap, by touch first; Make it mine; codes and links to friends; friends see what stands; a lesson
+- [x] What turns: 62 of the city's buildings, by power, wind or the hour; still in a power cut, heads into the wind
+- [x] The flying saucer and the giant duck, each with something a mayor can do about it
+- [x] Reviewed (hostile recipes, buildings lost at a save, a full device) and played by fresh eyes on a phone: 13 faults
+  mended, two small ones open
+- [x] The first two mends of a bug swarm: a weekly challenge played over two visits was thrown off the board, and the saucer
+  tripped when the house it was after had been cleared
+
+- [x] Two faults the last tests led to: the view hopped every three hours of the game, when the timelapse took its picture
+  (since M45; the camera is given back just as it was now), and in a paused city a paint crept over the town at the pace of
+  a still scene
+
+**Tests** (the round on c3f6c25b; what came after it has tests of its own, which pass on ab9caa03):
+- Types and lint clean. Unit, 7,618 tests on ac419151: 7,589 pass on the iMac with five suites on it at once, and 28 ran into
+  their time limits there; the 19 files they are in pass on the MacBook on ab9caa03 (826 tests).
+- Cross-browser: Chromium, WebKit and Firefox pass on GitHub, on 4301d28e.
+- Browser, 124 sets: on the GPU 123 pass, all but `m15-publish`, which is made for a page without one and passes there.
+- Browser, in software: 94 of 124 pass on the iMac Pro, an old and busy Intel Mac, where a page draws a frame a second or
+  less. 17 of the other 30 were tried again in software on the MacBook: 14 pass now (turning
+  once it was made fair to a page without a chip), five of the six tests in `paints` do and the last is still to be
+  finished on a quiet Mac, and two fail the same way on `main`: the challenge's
+  Monday roll-over (`m44-challenge`) and a building picked up by a double tap, sideways (`owner-phone`). The other 13, twelve
+  of them for two players or more and `fix-layout`, were not tried again in software.
+- Playthroughs on 2e1688ae, on the GPU: City Life's first part (`life-finale`) and all three of phase 5's (`phase5-finale`) pass.
+
+**The first download:** 1,558 KB before the main menu, gzipped (1,706 with City Life; `download.mjs`).
+
+**What it costs a phone** (`main` and this branch one after the other, a busy Mac; the table is in `playtest-new.md`): about
+a tenth more triangles, as many draw calls, no more memory, and less of it in the 110,000 city. Putting a block of the city
+together again when a building in it changes costs more: about 22 ms of work a second there, 13 before, on a slowed processor.
+
+**Known and left:**
+- The same building open in the builder in two tabs: the last one saved wins.
+- The Garden Expo opens over its plot's limit in the builder.
+- A friend's building that takes over 15 s to make isn't tried again that session.
+- A tab left open across an update may change some buildings' looks until it is reloaded.
+- A tall building can hide the duck or the saucer. The new-sticker note covers part of a sideways phone for five seconds.
+- Small details pop at about 260 m on phones, and Neon Night hides the windows of a few towers by day.
+- Windows stay lit in a power cut, as they always have.
+- `docs/plans/swarm-finds/` holds a bug swarm's other claims, area by area: **claims, not yet checked**, and none of them
+  counted as mended here.
+
+**What comes next:** check the swarm's claims and mend what is real; shared cities that feel less delayed; then Step
+Inside, walking and driving in your own city. Smaller: the playtest's open ideas (a building's own name in its card,
+more designs for the commonest lots), dressing up for the seasons, sending a built building in.
+
 ## City Life (December 2026)
-The next content update, six features the owner picked. Branch `city-life`, on top of the polish update; one pull request
-into `main`, which the owner merges. The brief is `docs/plans/city-life.md`, how the work was split
-`docs/plans/city-life-parts.md`, reasons in `docs/DECISIONS.md`, "City Life". Save version 35, protocol 10.
+Merged in pull request #29 (24 December 2026). The brief is `docs/plans/city-life.md`, how the work was split
+`docs/plans/city-life-parts.md`, reasons in `docs/DECISIONS.md`, "City Life". Its last round, tests, frame times and balance
+as they stood at the merge: `git show 98f6c90b:PROGRESS.md`.
 
 - [x] 1 Residents with names: meet anyone in the street or at home; follow six, each with a diary
 - [x] 2 The town newspaper: an issue a month of what really happened, with a picture, to share
 - [x] 3 Festivals and match days: six celebrations to choose, a club with a season of its own
 - [x] 4 Life on the water: ferries, a beach to paint, a marina, a fishing pier, boats
-- [x] 5 The sticker book: 69 drawn stickers on 12 pages, and 21 looks they unlock
+- [x] 5 The sticker book: 69 drawn stickers on 12 pages (71 with the duck's and the saucer's), and 21 looks they unlock
 - [x] 6 Two new lands: Islands and Desert (a well by the highway, flash floods), a tropical and an arid climate
-- [x] Joined up: the paper, the diaries, the stickers and the tips speak of each other; a Learn lesson, "City life"
-- [x] Friends, the weekly challenge, speed, balance and phones checked as a whole; the code read by somebody new; played
-  by fresh eyes on a phone
-- [x] Played by fresh eyes on a laptop too (about 30 faults, all fixed but five small ones)
-- [x] An island joined only by a ferry grows: people and vans cross, as many as the boats have room for
-- [x] A city can be renamed (the City panel); there had never been a way
+- [x] Three hunts for what stops a city, loses a save or freezes a page (the fuzzer is `scripts/dev/fuzz.ts`)
 
-**Challenges:** runs recorded on the live build replay. Weeks before 56 (1 February 2027) are played without City Life;
-from then the new lands join in.
-
-**The last round** (23 and 24 December: seven agents, then a second reading by somebody new):
-- [x] The owner's phone: what is built is put down, a lit choice pressed again too; a held button says what a building does;
-  sliders with − and +; smaller cards; nothing under the island; a real picture on the Home Screen
-- [x] Safari itself (a simulated iPhone, WebKit): pages left behind no longer pile up, sound starts, taps land where they
-  are made after the phone is turned
-- [x] With mates: one paper a room, the host's looks for everybody, cheers, a way back to a room the phone threw away
-- [x] The new lands played seven times from nothing; piers go on where a street ends, the ferry and the oil well come early
-- [x] A smaller first download; 13 of the 15 small faults left over; homes emptied in the dark fill again
-- [x] The second reading: seven faults, all real, all fixed (`tests/lifeReviewTwo.test.ts`)
-- [x] **A freeze, in the live game too:** a street built, split or bulldozed in the four ticks while people are matched to
-  work could stop the city for a month or more, unable to save (411 of 1,350 tries made to hit it; now none, and the other
-  939 come out as they did, to the hash)
-- [x] **Three hunts for faults of that kind**, most of them in the live game too, each with a test that fails without
-  its fix (24 December):
-  - The simulation: a fuzzer (`scripts/dev/fuzz.ts`) gives fifty towns random commands of every kind at random moments
-    (about 92,000 so far; the last 17,000 clean). A plough whose depot is cut off, and a road taken up in the middle of a
-    round under a heavy-traffic ban, stopped a city. Undo gave a road's old ids out again, paid back only the first
-    stage of a big project, and left a house burning for ever
-  - Saves and rooms: "Saved" is said once the browser has really kept it. Two copies of a city no longer come apart over
-    noise, routes, plough depots and a disaster's comeback. An online room that slept through a pause stamped what
-    everybody did next behind their games, so that nothing happened; a region that slept lost treaty terms and most
-    of its fair clock
-  - Pages: a city that stops says so, with a way back; a frame or a panel that can't be drawn no longer takes the rest with
-    it; dead connections are noticed within 40 seconds; the problem icons no longer fill the graphics chip
-
-**Performance** (the live version and this one back to back, the owner's Mac; ms):
-
-| | live | City Life |
-| --- | --- | --- |
-| 100,000 sim, month 6, average tick (two runs) | 0.247, 0.240 | 0.247, 0.269 |
-| Worst tick | 14.5, 15.5 | 15.5, 15.5 |
-| The same with the three hunts in, beside City Life without them (24 December, a busy Mac) | 0.300, 0.277 | 0.271, 0.261 |
-| High: overview / city / street (22 December) | 8.2 / 13.3 / 11.3 | 8.2 / 12.8 / 11.0 |
-| Phone: overview / city / street (22 December) | 3.45 / 2.7 / 1.7 | 3.15 / 2.6 / 1.7 |
-| 20,000 town's memory on a phone (budget 700 MB) | 447 MB | 437 MB, 507 with everything in it |
-| Before the main menu, gzipped | 1,844 KB | 1,706 KB, then 142 before a city and 163 behind it |
-
-A 100,000 city with everything in it: 0.716 ms a tick (0.681 without), worst 6.34. What a scene adds at High (budget
-0.5) and on Phone: beach 0.24 and 0.08, New Year 0.19 and 0.07, cup final 0.18 and 0.12, street fair 0.18 and 0.08, a
-match 0.13 and 0.19. **Over budget:** a match and a final on Phone cost more than a third of High; finding the ways of 16
-or more piers took up to 33 ms (15 wanted), and the quicker search was not shown to meet it.
-
-**Balance** (careful mayor, 20 years, seed `balance`): River 55,317 residents, $1.24M, 72 % (59,592 and $1.14M on the live
-version); Islands 21,904, $1.56M, 80 %; Desert 38,881, $1.20M, 78 %. One river city says little: the three hunts' fixes moved
-twelve of them by -14 to +15 %, and by -1.1 % on average (give or take 2.3). All six festivals held big cost a 23,000 town
-about $3,200 a month of its $115,000.
-
-**Tests on the finished code:** the owner's Mac, 24 December 2026, with the three hunts in.
-- Unit: 3,141 tests in 335 files pass, 1 skipped.
-- Browser, on the GPU: 121 of 121 sets (376 tests), at the first try. In software, before the hunts, a spread of 21 sets
-  (the Mac was busy with seven other jobs): 18 pass at once. Festivals passes run again as it was. The seaside's test
-  now waits for the bathers to be gone from the picture and taps again if a slow page took a tap for a press; the
-  newspaper's longest test has ten minutes instead of five. Both then pass whole.
-- The relay's timing tests: 26 of 26 (one raced the clock on a busy Mac: it takes the next match now).
-- City Life's playthrough (`life-finale`), all three parts: a laptop and a phone both ways up.
-- Cross-browser: Chromium and WebKit give Node's hash on the Mac, and Firefox on GitHub.
-- WebKit, Safari's engine: a city that stops and its way back, the first hour, autosaves, the lobby, and an online race with
-  its rematches. Tests that send fingers through Chromium's own tools can't run there.
-- The weekly challenge's weeks 56 to 107: 52 of 52 won, 52 of 52 replayed to the same hash.
+**Challenges:** weeks before 56 (1 February 2027) are played without City Life; from then the new lands join in.
 
 **Known and left:**
-- If this is merged on or after Monday 11 January 2027, raise `SERVICES.emergencyChallengeWeek` first (see below).
+- The next pull request too: merged on or after Monday 11 January 2027, `SERVICES.emergencyChallengeWeek` must be raised first (see below).
+- Over budget: a match and a cup final on Phone cost more than a third of High; finding the ways of 16 or more piers took up
+  to 33 ms (15 wanted), and the quicker search was not shown to meet it.
 - The highway town on Tough in the desert is slow to start; building a clinic and a fire station when asked evens it out.
 - A renamed city's battle reports keep the founding name. A crime the police miss is never gone back to.
 - War models aren't fetched again on a page where their download failed. A shared city's autosave made in the middle of a
   round of matching can be a few hundred dollars out. Somebody joining at the very moment a room restarts is told to try again.
 - A page hidden for an hour and then come back to has only been tested in Node.
 - By mouse in WebKit the island spec ends at 991 residents, where it wants 1,000: read as the spec's margin.
-- The owner has played it on an iPhone; what came after that was tried only in the simulator. Not tried anywhere: Safari
-  with its bars hidden and several tabs open, then turned; a timelapse in a private tab.
+- Not tried anywhere: Safari with its bars hidden and several tabs open, then turned; a timelapse in a private tab.
 
 ## Fit and finish (the polish update, December 2026)
 The owner asked for "a massive polish update: see what seems odd/glitchy and fix them", with the map picker and every
@@ -265,6 +257,11 @@ Layout:
   on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
+- New buildings: build something in the builder with the real keyboard up (its name, a friend's code); put a second finger
+  down in the middle of a drag; let the phone sleep with the builder open and come back: the building is there and drawn.
+- Save one photo in photo mode: the share sheet should open, with Save Image in it.
+- Does the phone feel slower or warmer than before? Towns have about a tenth more triangles.
+- Set the duck and the saucer loose (the disasters menu): Watch it, Put out bread, Lights out, held both ways.
 - Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn
   the map; a deliberate twist does. Flick the map: it glides and settles (too far, too short? `TOUCH.glide`).
 - Pinch and double-tap on the bottom bar, the top bar and an open panel: the page doesn't zoom. Tap a text field

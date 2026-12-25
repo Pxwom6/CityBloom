@@ -10,6 +10,7 @@ import {
   Mesh,
   NearestFilter,
   NeutralToneMapping,
+  GreaterDepth,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -35,6 +36,8 @@ import {
   BACK_VERT,
   DEPTH_FRAG,
   DEPTH_VERT,
+  LOST_FRAG,
+  LOST_VERT,
   HALO_FRAG,
   HALO_VERT,
   LAMPS,
@@ -195,6 +198,9 @@ export class RoomView {
   private crowd: Body | null = null;
   private meshes: (Mesh | Points)[] = [];
   private crowdMesh: Mesh | null = null;
+  /** The player's head and shoulders, seen only where something tall hides them. */
+  private lost: Mesh | null = null;
+  private readonly lostMaterial: ShaderMaterial;
   private halos: Points | null = null;
   private cast: Shown[] = [];
   private castKey = '';
@@ -294,6 +300,14 @@ export class RoomView {
         fragmentShader: DEPTH_FRAG,
         uniforms: { uMoves: { value: null } },
       });
+    this.lostMaterial = new ShaderMaterial({
+      vertexShader: LOST_VERT,
+      fragmentShader: LOST_FRAG,
+      uniforms: { uMoves: { value: null } },
+      transparent: true,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+    });
     this.depth = deep();
     this.peopleDepth = deep();
     this.paneMaterial = new ShaderMaterial({
@@ -405,6 +419,7 @@ export class RoomView {
     this.crowd?.dispose();
     this.body = this.glass = this.crowd = null;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
+    this.loseYou();
     this.crowdMesh = this.halos = null;
     this.cast = [];
     this.castKey = '';
@@ -614,6 +629,7 @@ export class RoomView {
     if (key === this.castKey || !this.room) return;
     this.castKey = key;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
+    this.loseYou();
     this.crowd?.dispose();
     this.crowd = this.crowdMesh = null;
     if (!list.length) return;
@@ -633,6 +649,33 @@ export class RoomView {
     mesh.frustumCulled = false;
     this.crowdMesh = mesh;
     this.scene.add(mesh);
+    this.findYou(list);
+  }
+
+  private findYou(list: readonly Shown[]): void {
+    const me = list.findIndex((p) => p.key === 'you');
+    if (me < 0) return;
+    const parts = figureParts(list[me]!.build).filter((f) => f.joint < 2);
+    const on = parts.map((f) => me * JOINTS.length + f.joint);
+    const body = new Body(
+      parts.map((f) => f.part),
+      (_, i) => on[i]!,
+      0,
+      this.room!.paint,
+    );
+    // (It moves by the crowd's own table.)
+    body.texture.dispose();
+    this.lostMaterial.uniforms.uMoves!.value = this.crowd!.texture;
+    this.lost = new Mesh(body.geometry, this.lostMaterial);
+    this.lost.frustumCulled = false;
+    this.lost.renderOrder = 4;
+    this.scene.add(this.lost);
+  }
+  private loseYou(): void {
+    if (!this.lost) return;
+    this.scene.remove(this.lost);
+    this.lost.geometry.dispose();
+    this.lost = null;
   }
 
   /** Whoever the player is moves every frame: the list is the same one, its places changed. */
@@ -921,7 +964,15 @@ export class RoomView {
   private empty(): void {
     this.clearRoom();
     this.go = new Goings();
-    for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth, this.paneMaterial])
+    for (const m of [
+      this.solid,
+      this.clear,
+      this.people,
+      this.depth,
+      this.peopleDepth,
+      this.paneMaterial,
+      this.lostMaterial,
+    ])
       if (m.uniforms.uMoves) m.uniforms.uMoves.value = null;
     this.shade.dispose();
     for (const l of [this.key, this.sun]) {
@@ -934,7 +985,7 @@ export class RoomView {
   dispose(): void {
     this.empty();
     for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth]) m.dispose();
-    for (const m of [this.paneMaterial, this.backMaterial, this.haloMaterial]) m.dispose();
+    for (const m of [this.paneMaterial, this.backMaterial, this.haloMaterial, this.lostMaterial]) m.dispose();
     this.back.geometry.dispose();
     this.renderer.dispose();
     if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();

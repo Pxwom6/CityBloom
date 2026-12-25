@@ -1,6 +1,6 @@
 // Dev: every room walked through by touch, as on a phone held sideways, and what doesn't answer:
 //   npx vite build --mode test --base /CityBloom/ --outDir dist-walk && node scripts/dev/roomwalk.mjs [--rooms R001,C212]
-//     [--part 1/3] [--hour 11] [--dist dist-walk] [--port 4480] [--webkit] [--slow 4] [--out report.json] [--shots dir]
+//     [--part 1/3] [--pages 3] [--hour 11] [--look] [--dist dist-walk] [--port 4480] [--webkit] [--slow 4] [--out report.json] [--shots dir]
 // In each room: how long the door takes (`--slow`: on a processor so many times slower), a walk in from the mat, and a
 // finger on every toy (one of a name): does it answer to its own name, is there something to be seen, and to be heard.
 import { chromium, webkit } from '@playwright/test';
@@ -33,7 +33,8 @@ const browser = await (safari
     }));
 const found = [];
 const report = [];
-try {
+let next = 0;
+const walk = async () => {
   const context = await browser.newContext({
     viewport: { width: 844, height: 390 },
     deviceScaleFactor: 2,
@@ -80,11 +81,16 @@ try {
           }),
         ),
       );
-    window.__differ = (a, b) => {
-      let n = 0;
-      for (let i = 0; i < a.length; i += 4)
-        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 36) n++;
-      return n;
+    // Dots that changed: in all, and in the forty pixels round a spot.
+    window.__differ = (a, b, x, y) => {
+      let [n, near] = [0, 0];
+      for (let i = 0; i < a.length; i += 4) {
+        if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) <= 36)
+          continue;
+        n++;
+        if (Math.abs(((i / 4) % 211) * 4 - x) < 44 && Math.abs(Math.floor(i / 844) * 4 - y) < 44) near++;
+      }
+      return [n, near];
     };
   });
   for (let k = 0; ; k++)
@@ -105,7 +111,7 @@ try {
   }
   const now = () => page.evaluate(() => window.__game.getInside());
   let first = true;
-  for (const design of rooms) {
+  for (let design; (design = rooms[next++]);) {
     const say = (text) => (found.push(`${design}: ${text}`), console.log(`${design}: ${text}`));
     try {
       const ms = await page.evaluate(
@@ -163,27 +169,39 @@ try {
               [x, y],
             );
             if (!clear) continue;
-            const before = await page.evaluate(async () => {
-              const g = window.__game.getInside();
-              const [a, heard] = [await window.__snap(), window.__heard];
-              await new Promise((r) => setTimeout(r, 260));
-              const b = await window.__snap();
-              window.__was = b;
-              return { on: g.toys.map((t) => t.on), said: g.said, heard, still: window.__differ(a, b) };
-            });
+            const before = await page.evaluate(
+              async ([x, y]) => {
+                const g = window.__game.getInside();
+                const [a, heard] = [await window.__snap(), window.__heard];
+                await new Promise((r) => setTimeout(r, 170));
+                const b = await window.__snap();
+                window.__was = b;
+                return {
+                  on: g.toys.map((t) => t.on),
+                  said: g.said,
+                  heard,
+                  still: window.__differ(a, b, x, y),
+                };
+              },
+              [x, y],
+            );
             await page.touchscreen.tap(x, y);
-            const after = await page.evaluate(async () => {
-              await new Promise((r) => setTimeout(r, 260));
-              const b = await window.__snap();
-              let most = window.__differ(window.__was, b);
-              const g = window.__game.getInside();
-              const heard = window.__heard;
-              for (const wait of [450, 700]) {
-                await new Promise((r) => setTimeout(r, wait));
-                most = Math.max(most, window.__differ(window.__was, await window.__snap()));
-              }
-              return { on: g.toys.map((t) => t.on), said: g.said, heard, most };
-            });
+            const after = await page.evaluate(
+              async ([x, y]) => {
+                await new Promise((r) => setTimeout(r, 200));
+                const b = await window.__snap();
+                let most = window.__differ(window.__was, b, x, y);
+                const g = window.__game.getInside();
+                const heard = window.__heard;
+                for (const wait of [350, 450]) {
+                  await new Promise((r) => setTimeout(r, wait));
+                  const more = window.__differ(window.__was, await window.__snap(), x, y);
+                  most = most.map((n, k) => Math.max(n, more[k]));
+                }
+                return { on: g.toys.map((t) => t.on), said: g.said, heard, most };
+              },
+              [x, y],
+            );
             // (Another may just have come to its own end.)
             const turned = after.on.map((on, k) => (on !== before.on[k] ? k : -1)).filter((k) => k >= 0);
             if (turned.some((k) => mine.includes(k))) {
@@ -201,8 +219,11 @@ try {
               `no finger finds “${toy.name}” (${[...others].join(', ') || 'off the screen'})${toy.reached ? '' : ', nor can it be walked to'}`,
             );
           else {
-            if (answer.seen <= answer.still * 1.25 + 6)
-              say(`“${toy.name}” shows little: ${answer.seen} dots of 20678, ${answer.still} without it`);
+            const [seen, still] = [answer.seen, answer.still];
+            if (seen.every((n, k) => n <= still[k] * 1.25 + (k ? 5 : 12)))
+              say(
+                `“${toy.name}” shows little: ${seen[0]} dots of 20678 (${still[0]} without it), ${seen[1]} close by (${still[1]})`,
+              );
             if (!answer.heard) say(`“${toy.name}” is not heard`);
           }
         }
@@ -220,6 +241,34 @@ try {
           await touch('touchMove', at.x + 3, at.y - 50);
           await page.waitForTimeout(700);
           await touch('touchEnd');
+          // Round about and close up: is a wall ever between the player and the picture?
+          if (rest.includes('--look'))
+            for (let k = 0; k < 4; k++) {
+              await touch('touchStart', 520, 210);
+              for (let q = 1; q <= 8; q++) await touch('touchMove', 520 + q * 28, 210);
+              await touch('touchEnd');
+              if (k === 1)
+                await page.evaluate(() => {
+                  const c = document.querySelector('[data-testid="inside-canvas"] canvas');
+                  for (let q = 0; q < 12; q++)
+                    c.dispatchEvent(
+                      new WheelEvent('wheel', {
+                        deltaY: -120,
+                        bubbles: true,
+                        cancelable: true,
+                        clientX: 420,
+                        clientY: 200,
+                      }),
+                    );
+                });
+              await page.waitForTimeout(700);
+              await page.screenshot({
+                path: `${shots}/${design}-turn${k}.jpg`,
+                type: 'jpeg',
+                quality: 78,
+                scale: 'css',
+              });
+            }
           await cdp.detach();
           delete line.cdp;
           const { you } = await now();
@@ -249,6 +298,9 @@ try {
       await page.waitForTimeout(500);
     }
   }
+};
+try {
+  await Promise.all(Array.from({ length: Number(opt('pages', 1)) }, walk));
   const t = report.map((r) => r.ms).sort((a, b) => a - b);
   console.log(
     `${report.length} rooms; opening: median ${t[t.length >> 1]} ms, slowest ${t.at(-1)} ms; ${found.length} found`,

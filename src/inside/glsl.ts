@@ -170,6 +170,28 @@ void main() {
 }`;
 export const DEPTH_FRAG = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
 
+/**
+ * The player's head and shoulders behind something tall (a boat, a tank): a pale shape in dots. It is drawn where what
+ * hides it is more than an arm's length in front of it, so never through a chair they stand at, nor through themselves.
+ */
+export const LOST_VERT = /* glsl */ `
+${MOVED}
+varying vec3 vCol;
+void main() {
+  fetchMove();
+  vec4 at = viewMatrix * vec4(movedTo(position), 1.0);
+  gl_Position = projectionMatrix * at;
+  vec4 nearer = projectionMatrix * vec4(at.xy, min(at.z + 0.8, -0.35), 1.0);
+  gl_Position.z = nearer.z / nearer.w * gl_Position.w;
+  vCol = mix(aColor.rgb, vec3(1.0), 0.45);
+}`;
+export const LOST_FRAG = /* glsl */ `
+varying vec3 vCol;
+void main() {
+  if (mod(floor(gl_FragCoord.x * 0.5) + floor(gl_FragCoord.y * 0.5), 2.0) > 0.5) discard;
+  gl_FragColor = vec4(vCol, 1.0);
+}`;
+
 /** What is on the other side of the glass: painted, not built. Nearer things slide past further ones as you move. */
 export const PANE_VERT = /* glsl */ `
 ${MOVED}

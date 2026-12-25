@@ -84,6 +84,8 @@ try {
       await until(() => window.__game.getPark().then((p) => p.tool?.said));
     }
     const n = (await park()).things.length;
+    // (Upright the button comes up where the card just was: a press sooner than this is a double tap's second.)
+    await page.waitForTimeout(450);
     await page.getByTestId('park-build').click();
     await until((k) => window.__game.getPark().then((p) => p.things.length > k), n);
     // (A mouse has another of the same in hand by then.)

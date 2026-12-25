@@ -6,10 +6,11 @@ import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicTrucks, type Civic, type CollectionDay } from '../world/civic';
 import { accrue } from './economy';
 import { attachmentOf } from './commute';
-import { Dijkstra } from './graph';
+import { Dijkstra, type RoadGraph } from './graph';
 import { lifeForbids } from './scenario';
 import {
   registerVehicleKind,
+  roadEnds,
   route,
   sendHome,
   spawnVehicle,
@@ -85,6 +86,27 @@ function roomForMore(sim: Sim, c: Civic): number {
   return room;
 }
 
+/**
+ * Can a truck drive home from a place, once there? Where there are one-way roads (M19) it may not, and was gone
+ * from the road with its load as it set off back.
+ */
+function wayHome(sim: Sim, g: RoadGraph, c: Civic): (from: { seg: number; s: number }) => boolean {
+  if (!g.hasOneWay || lifeForbids(sim)) return () => true;
+  const back = new Set<number>();
+  dijkstra.runReverse(
+    g,
+    roadEnds(sim, g, c.access!, 'in'),
+    Infinity,
+    (u) => {
+      back.add(u);
+      return true;
+    },
+    g.cost,
+  );
+  return (from) =>
+    from.seg === c.access!.seg || roadEnds(sim, g, from, 'out').some(({ node }) => back.has(node));
+}
+
 /** Hourly: each facility sends free trucks to the fullest reachable buildings. */
 export function dispatchGarbage(sim: Sim): void {
   const s = sim.state;
@@ -127,11 +149,12 @@ export function dispatchGarbage(sim: Sim): void {
     }
     if (!cands.length) continue;
     cands.sort((a, b) => b.b.garbage - a.b.garbage || a.cost - b.cost || a.b.id - b.b.id);
+    const returns = wayHome(sim, g, c);
     for (const cand of cands) {
       if (free <= 0 || room < GARBAGE.pickupMin) break;
       if (targeted.has(cand.b.id)) continue;
       const acc = sim.buildingAccess(cand.b);
-      if (!acc) continue;
+      if (!acc || !returns(acc)) continue;
       const legs = route(sim, c.access!, acc, 'garbage');
       if (!legs) continue;
       spawnVehicle(sim, 'garbage', c.id, cand.b.id, legs);
@@ -165,8 +188,10 @@ function nextStop(sim: Sim, v: Vehicle): boolean {
     .filter((b) => b && b.garbage >= GARBAGE.pickupMin && !taken.has(b.id))
     .map((b) => ({ b, d: DMath.hypot(b.x - here.x, b.z - here.z) }))
     .sort((a, b) => a.d - b.d || a.b.id - b.b.id);
+  const oneWay = sim.graph().hasOneWay && !lifeForbids(sim);
   for (const { b } of near.slice(0, 4)) {
     const acc = sim.buildingAccess(b);
+    if (oneWay && acc && home.access && !route(sim, acc, home.access, 'garbage')) continue; // (no way home from there)
     if (acc && driveOn(sim, v, b.id, acc)) {
       v.stops++;
       return true;
@@ -191,9 +216,10 @@ export function garbageCovered(sim: Sim): Set<number> {
       reach.add(u);
       return true;
     });
+    const returns = wayHome(sim, g, c);
     for (const b of s.buildings.values()) {
       const att = attachmentOf(sim, g, b);
-      if (att && reach.has(att.node)) covered.add(b.id);
+      if (att && reach.has(att.node) && returns(sim.buildingAccess(b)!)) covered.add(b.id);
     }
   }
   return covered;

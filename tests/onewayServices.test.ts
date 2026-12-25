@@ -3,6 +3,8 @@ import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { CIVIC, SERVICES } from '../src/data/civic';
 import type { Vec2 } from '../src/sim/geom';
 import type { Sim } from '../src/sim/sim';
+import { advise } from '../src/sim/systems/advisors';
+import { garbageCovered } from '../src/sim/systems/garbage';
 import { callAmbulance, dispatch, type Incident } from '../src/sim/systems/incidents';
 import { computeCoverage, coverageOnSegment } from '../src/sim/systems/services';
 import type { Vehicle } from '../src/sim/systems/vehicles';
@@ -168,5 +170,45 @@ describe('on one-way streets', () => {
     sim.advance(120);
     expect(near.covFire).toBeGreaterThan(0.8);
     for (const b of homes) if (b.pop > 0) expect(b.seat1).toBe(1);
+  });
+
+  it('no garbage truck sets out where it has no way home, and the advisor says so', () => {
+    const { sim, at, grow } = ring();
+    // A street that only leads away from the landfill.
+    const r = sim.dispatch({
+      type: 'buildRoad',
+      road: 'street',
+      points: [
+        { x: at.x - 30, z: at.z + 200 },
+        { x: at.x - 30, z: at.z },
+      ],
+      oneway: true,
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const spur = r.created![0]!;
+    let landfill: Civic | undefined;
+    for (let s = 60; s < 150 && !landfill; s += 6)
+      for (const side of [1, -1] as const) {
+        const pose = roadsidePose(sim.net, spur, s, side, CIVIC.get('landfill')!.d);
+        const made = sim.dispatch({ type: 'placeBuilding', def: 'landfill', ...pose });
+        if (made.ok) landfill = sim.state.civics.get(made.created![0]!);
+        if (made.ok) break;
+      }
+    expect(landfill).toBeDefined();
+    const homes = grow(520);
+    expect(homes.length).toBeGreaterThan(5);
+    for (const b of homes) b.garbage = 60;
+    const waiting = () => homes.reduce((n, b) => n + b.garbage, 0);
+    const was = waiting();
+    sim.advance(6 * 60);
+    expect(waiting(), 'nothing vanishes').toBeGreaterThanOrEqual(was);
+    expect(garbageCovered(sim).size).toBe(0);
+    const says = () => advise(sim).find((a) => /garbage/i.test(a.title))?.text;
+    expect(says()).toMatch(/can’t reach them/);
+    expect(says()).toMatch(/one-way/);
+    // Both ways, they come and fetch it (a long way round).
+    expect(sim.dispatch({ type: 'setOneWay', seg: spur, dir: 0 }).ok).toBe(true);
+    sim.advance(36 * 60);
+    expect(landfill!.stored).toBeGreaterThan(100);
   });
 });

@@ -6054,6 +6054,12 @@ body {
     )
   );
 }
+/* The Districts sheet comes with its brush, which wants the map: upright it keeps low while the tool is in hand (the
+   figures and policies that came with a district's first stroke left 20 px of map to go on painting on). */
+#ui[data-phone][data-orient='portrait']:has(.subbar[data-testid='district-options'])
+  aside.districts:not(:has(.paints)) {
+  max-height: calc(var(--vh) * 30);
+}
 #ui[data-phone][data-orient='landscape'] aside.panel {
   top: calc(var(--topbar-height) + var(--scoreboard) + var(--space-2) + env(safe-area-inset-top));
   left: auto;

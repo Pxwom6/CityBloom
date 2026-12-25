@@ -10,6 +10,7 @@ import { BRUSH_HOLD_MS, ToolManager, type ToolId } from '../src/tools/manager';
 import { STROKE_MOST } from '../src/tools/strokes';
 import type { ToolHint, ToolQuestion } from '../src/tools/tool';
 import { connectPoint, newSim, road } from './helpers';
+import { sandyRun } from './lockstep/waterSection';
 
 /**
  * The brushes (zones, districts, the ground, the beach, the map editor's) through the real tools and their manager, by
@@ -367,6 +368,43 @@ describe('while a district’s colours are chosen', () => {
     p.g.districts.painting = 0;
     p.tools.dragging();
     expect(camera.leftDragPans).toBe(false);
+  });
+});
+
+describe('the beach brush with a mouse', () => {
+  const shore = () => {
+    const sim = newSim({ seed: 'port', preset: 'coast' });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+    const run = sandyRun(sim);
+    return { sim, run };
+  };
+  const sand = (sim: Sim) => [...(sim.state.beach ?? [])].filter(Boolean).length;
+
+  it('lays sand along a drag that begins on sand already laid', async () => {
+    const { sim, run } = shore();
+    const p = page(sim);
+    p.use('beach');
+    const [a, b] = [run[0]!, run[run.length - 1]!];
+    await p.drag([a.x, a.z], [a.x, a.z]);
+    const was = sand(sim);
+    expect(was).toBeGreaterThan(0);
+    p.seen.toasts.length = 0;
+    await p.drag([a.x, a.z], [b.x, b.z]);
+    expect(sand(sim)).toBeGreaterThan(was);
+    expect(p.seen.toasts).toHaveLength(1);
+    expect(p.seen.toasts[0]).toMatch(/^Beach laid: /);
+  });
+
+  it('says why when the whole drag laid nothing', async () => {
+    const { sim, run } = shore();
+    const p = page(sim);
+    p.use('beach');
+    const a = run[0]!;
+    await p.drag([a.x, a.z], [a.x, a.z]);
+    p.seen.toasts.length = 0;
+    await p.drag([a.x, a.z], [a.x, a.z]);
+    expect(p.seen.toasts).toEqual(['Already a beach']);
   });
 });
 

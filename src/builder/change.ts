@@ -12,6 +12,7 @@ import {
   restAt,
   roofOf,
   scaled,
+  settle,
   STOREY,
   storeysOf,
   useOf,
@@ -96,6 +97,8 @@ const AS_TALL = new Set<Fit>(['sheet', 'pier']);
 export function change(uses: readonly Use[], i: number, next: Use): Use[] {
   const host = uses.map((_, k) => hostOf(uses, k));
   const out = [...uses];
+  /** What stands on something of another shape now. */
+  const loose = new Set<number>();
   const visit = (k: number, to: Use) => {
     const was = uses[k]!;
     out[k] = to;
@@ -142,6 +145,7 @@ export function change(uses: readonly Use[], i: number, next: Use): Use[] {
     const [oldTop, newTop] = [roofOf(then), roofOf(to)];
     const lift = (oldTop && newTop ? newTop.y - oldTop.y : newBox.y1 - oldBox.y1) || 0;
     for (const j of on) {
+      loose.add(j);
       const u = rigid(j);
       visit(
         j,
@@ -154,10 +158,8 @@ export function change(uses: readonly Use[], i: number, next: Use): Use[] {
     }
   };
   visit(i, next);
-  // What stands on a slope that moved under it is set down again.
-  if (out.some((u, k) => u !== uses[k]))
-    return out.map((u, k) => (k !== i && u !== uses[k] && pieceOf(u).sits === 'slope' ? reseat(out, k) : u));
-  return out;
+  // What stands on a slope that changed under it is set down again.
+  return out.map((u, k) => (loose.has(k) && pieceOf(u).sits === 'slope' ? reseat(out, k) : u));
 }
 
 function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: typeof before): Use {
@@ -633,7 +635,7 @@ export function nudge(
     if (pieceOf(u).sits !== 'ground' || u.at[1] > 0.3) {
       const alone = withDependants(uses, [i]);
       if (!isRing(u) && fitOf(u) !== 'cap' && fitOf(u) !== 'roundcap' && !isBody(u))
-        next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+        next = settle(uses, u, next, (k) => alone.has(k));
     }
   }
   return { pieces: moveIn(r, uses, i, next), i };
@@ -654,7 +656,7 @@ export function toMiddle(r: Recipe, i: number): Changed {
     next = moved(u, (b.x0 + b.x1) / 2 - u.at[0], 0, (b.z0 + b.z1) / 2 - u.at[2]);
     if (h >= 0 && !isBody(u) && !isRing(u) && !/cap$/.test(fitOf(u) ?? '')) {
       const alone = withDependants(uses, [i]);
-      next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+      next = settle(uses, u, next, (k) => alone.has(k));
     }
   }
   return { pieces: moveIn(r, uses, i, next), i };

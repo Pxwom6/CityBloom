@@ -114,8 +114,20 @@ export function hungOn(uses: readonly Use[], w: Wall, skip?: (i: number) => bool
 }
 
 /** The top a point stands on, looking down from `y`: its height, or the ground's. */
-export function floorAt(uses: readonly Use[], x: number, z: number, skip?: (i: number) => boolean): number {
-  const h = drop(uses, x, z, (i) => !!skip?.(i) || hangs(uses[i]!) || pieceOf(uses[i]!).shelf === 'garden');
+export function floorAt(
+  uses: readonly Use[],
+  x: number,
+  z: number,
+  skip?: (i: number) => boolean,
+  y?: number,
+): number {
+  const h = drop(
+    uses,
+    x,
+    z,
+    (i) => !!skip?.(i) || hangs(uses[i]!) || pieceOf(uses[i]!).shelf === 'garden',
+    y,
+  );
   return h ? h.at[1] : 0;
 }
 

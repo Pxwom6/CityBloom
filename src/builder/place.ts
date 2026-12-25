@@ -26,6 +26,7 @@ import {
   drop,
   facesOf,
   facing,
+  hitUse,
   onWall,
   pieceOf,
   settingsOf,
@@ -820,27 +821,73 @@ export function reseat(uses: readonly Use[], k: number): Use {
   return { ...u, at: [u.at[0], restAt(uses, u, (i) => i === k), u.at[2]] };
 }
 
-/** How high a piece stands at its place: on a flat top, or sunk in a slope so that no gap shows under it. */
-export function restAt(uses: readonly Use[], u: Use, skip?: (i: number) => boolean): number {
+/**
+ * How high a piece stands at its place: on a flat top, or sunk in a slope so that no gap shows under it. `below`: what
+ * is higher than that is over it, not under it.
+ */
+export function restAt(uses: readonly Use[], u: Use, skip?: (i: number) => boolean, below?: number): number {
   const [x, , z] = u.at;
   const solid = (i: number) =>
     !!skip?.(i) || pieceOf(uses[i]!).sits === 'wall' || pieceOf(uses[i]!).shelf === 'garden';
-  if (u.p === 'dormer') return Math.max(0, snap(floorAt(uses, x, z, solid) - 0.05));
+  if (u.p === 'dormer') return Math.max(0, snap(floorAt(uses, x, z, solid, below) - 0.05));
   const b = boxOf(u);
   // Its foot, not its brim: half of what it covers.
   const [hx, hz] = [Math.min(1.2, ((b.x1 - b.x0) / 2) * 0.6), Math.min(1.2, ((b.z1 - b.z0) / 2) * 0.6)];
-  const here = floorAt(uses, x, z, solid);
+  const here = floorAt(uses, x, z, solid, below);
   const round_ = [
     [x - hx, z - hz],
     [x + hx, z - hz],
     [x - hx, z + hz],
     [x + hx, z + hz],
-  ].map(([a, c]) => floorAt(uses, a!, c!, solid));
+  ].map(([a, c]) => floorAt(uses, a!, c!, solid, below));
   const least = Math.min(here, ...round_);
   // Half over an edge: it stands on what its middle is on. On a slope: at the lowest corner of its foot.
   const y = here - least > 2.2 ? here : least;
   return snap(y < 0.13 ? 0 : y);
 }
+
+/** Is a spot in the middle of something solid: covered on every side of it, and above? */
+function within(u: Use, x: number, y: number, z: number): boolean {
+  const b = boxOf(u);
+  if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || y < b.y0 || y > b.y1) return false;
+  return (
+    [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+      [0, 1, 0],
+    ] as const
+  ).every(([dx, dy, dz]) => {
+    const h = hitUse(u, { from: [x + dx * 400, y + dy * 400, z + dz * 400], dir: [-dx, -dy, -dz] });
+    return !!h && h.t < 400;
+  });
+}
+
+/**
+ * A piece that has gone a step to one side, as high as it stands there: on what it stood on, as deep in it as it was,
+ * or down on what is under it now, or up on what it has met. (What is over it is no floor: a column under a dome went
+ * to the top of it, and a storey of a tower on to its roof.)
+ */
+export function settle(uses: readonly Use[], was: Use, to: Use, skip: (i: number) => boolean): Use {
+  const [x, y, z] = to.at;
+  const set = (h: number): Use => ({ ...to, at: [x, Math.max(0, snap(h)), z] });
+  const met = uses.some(
+    (v, k) =>
+      !skip(k) &&
+      pieceOf(v).sits !== 'wall' &&
+      pieceOf(v).shelf !== 'garden' &&
+      within(v, x, y + 0.3, z) &&
+      !within(v, was.at[0], y + 0.3, was.at[2]),
+  );
+  if (met) return set(restAt(uses, to, skip));
+  const [from, under] = [restAt(uses, was, skip, y + HEAD), restAt(uses, to, skip, y + HEAD)];
+  // (What stood on nothing, a part of a design set in among others, stays as high as it was.)
+  if (Math.abs(from - y) > 1) return to;
+  return set(Math.abs(under - from) < 1 ? y + under - from : under);
+}
+/** A roof's slope under a wide thing may be this much higher than its foot (m). */
+const HEAD = 2.4;
 
 /** Round a body: at its foot, between two storeys, or under its roof. */
 function roundBody(uses: readonly Use[], given: Use, prefer: number): Use | null {

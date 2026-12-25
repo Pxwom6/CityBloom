@@ -7,6 +7,8 @@ import { startDisaster } from '../src/sim/systems/disasters';
 import { monthlyRates } from '../src/sim/systems/economy';
 import { shoreValue, waterHour, waterVisitors, type WaterReport } from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
+import { ClientWorld } from '../src/client/world';
+import { PortRenderer } from '../src/render/ports';
 import { drawnWater } from './drawnWater';
 import { newSim } from './helpers';
 import { sandyRun } from './lockstep/waterSection';
@@ -176,5 +178,79 @@ describe('ferries tied up for a storm', () => {
     boats().forEach((b, k) => {
       expect(Math.hypot(b.x - lay[k]!.x, b.z - lay[k]!.z), `boat ${k}`).toBeLessThan(1);
     });
+  });
+});
+
+describe('planes and ships of a port that closes', () => {
+  /** An airport or a seaport by itself, on a day with work for all its planes or ships. */
+  const port = (def: 'airport' | 'seaport') => {
+    const world = new ClientWorld(newSim().snapshot());
+    world.heightAt = () => -9;
+    const c = {
+      ...{ id: 7, def, x: 1000, z: 1000, y: 2, angle: 0, side: 1 as const, access: true, fill: 0 },
+    };
+    world.civics.set(7, { ...c, out: 0, variant: 0, damage: 0, flooded: false, modules: [] });
+    const busy = (yes: boolean) =>
+      Object.assign(world.stats, {
+        region: {
+          shipLoads: yes ? 400 : 0,
+          flows: { visitors: { air: yes ? 2_000 : 0, rail: 0, road: 0, sea: 0 } },
+        },
+      });
+    busy(true);
+    const ports = new PortRenderer(world);
+    /** Runs the clock, and gives the longest hop in a frame of anything drawn before and after it, and vanishings. */
+    const play = (from: number, ticks: number) => {
+      let gone = 0;
+      let landed = 0;
+      let most = 0;
+      let was = ports.shown.map((s) => ({ ...s }));
+      for (let t = from; t < from + ticks; t++) {
+        ports.update(t);
+        const now = ports.shown.map((s) => ({ ...s }));
+        const near = (a: { x: number; z: number }, all: { x: number; z: number }[]) =>
+          Math.min(...all.map((b) => Math.hypot(a.x - b.x, a.z - b.z)));
+        // (Out at the end of its way it is a speck, far off: that is where it may go, and come.)
+        const far = (p: { x: number; z: number }) => Math.hypot(p.x - 1000, p.z - 1000) > 1_100;
+        gone += was.filter((a) => !far(a) && near(a, now) > 30).length;
+        landed += now.filter((a) => !far(a) && near(a, was) > 30).length;
+        most = Math.max(most, now.length);
+        was = now;
+      }
+      return { gone, landed, most };
+    };
+    return { world, ports, busy, play, c: world.civics.get(7)! };
+  };
+
+  it('finish the way they are on, and no more set out for it', () => {
+    for (const def of ['airport', 'seaport'] as const)
+      for (const why of ['damage', 'flooded', 'access', 'a quiet day'] as const)
+        for (const at of [100, 420, 900]) {
+          const p = port(def);
+          p.play(0, at);
+          expect(p.ports.shown.length, `${def} at ${at}`).toBeGreaterThan(0);
+          if (why === 'damage') p.c.damage = 40;
+          else if (why === 'flooded') p.c.flooded = true;
+          else if (why === 'access') p.c.access = false;
+          else p.busy(false);
+          expect(p.play(at, 1_440).gone, `${def}, ${why} at ${at}`).toBe(0);
+          const after = p.play(at + 1_440, 1_440);
+          // (A sleepy airport has a plane a day all the same.)
+          expect(after.most, `${def}, ${why} at ${at}`).toBe(
+            why === 'a quiet day' && def === 'airport' ? 1 : 0,
+          );
+          // Open again, they come in from afar.
+          Object.assign(p.c, { damage: 0, flooded: false, access: true });
+          p.busy(true);
+          const back = p.play(at + 2_880, 2 * 1_440);
+          expect(back.most).toBeGreaterThan(1);
+          expect(back.landed).toBe(0);
+        }
+  });
+
+  it('are none at a port that is closed as the city is opened', () => {
+    const p = port('airport');
+    p.c.damage = 30;
+    expect(p.play(5_000, 200).most).toBe(0);
   });
 });

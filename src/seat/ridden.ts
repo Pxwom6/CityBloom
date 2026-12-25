@@ -79,6 +79,8 @@ export interface Ridden {
   /** How far round their head is by itself (radians to the right), and how wide they see (degrees, upright). */
   turned(s: Sat, aspect: number): number;
   view(s: Sat, aspect: number): number;
+  /** How much further out than ever their right arm goes up (m): somebody's face is there. */
+  past?(s: Sat, aspect: number): number;
   /** How far round to whoever has just sat down in this seat (radians to the right); 0: they can't be seen from here. */
   towards(seat: number, s: Sat): number;
 

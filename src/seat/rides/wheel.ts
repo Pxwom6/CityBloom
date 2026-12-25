@@ -322,7 +322,7 @@ export class WheelRide implements Ridden {
   }
   /** Opposite somebody they look past them, at the view; held upright there is only room for one of the two at a time. */
   turned(_: Sat, aspect: number): number {
-    return this.near * (aspect > 1 ? 0.06 : 0.2);
+    return this.near * (aspect > 1 ? 0.06 : 0.27);
   }
   private with(s: Sat): boolean {
     return s.mates.some((o) => rowOf(o.seat) === rowOf(s.seat));
@@ -330,8 +330,11 @@ export class WheelRide implements Ridden {
   view(_: Sat, aspect: number): number {
     return (aspect > 1 ? 64 : 82) + this.near * 4;
   }
+  past(_: Sat, aspect: number): number {
+    return this.near * (aspect > 1 ? 0.36 : 0.42);
+  }
   towards(seat: number, s: Sat): number {
-    return rowOf(seat) === rowOf(s.seat) ? 0.5 : 0;
+    return rowOf(seat) === rowOf(s.seat) ? 0.3 : 0;
   }
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {

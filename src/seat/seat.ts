@@ -475,7 +475,7 @@ export class ParkSeat implements Sat {
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
     AT.makeBasis(side, up, look.negate()).setPosition(at);
     look.negate();
-    this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT);
+    this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
     // Their head: round about the way up, then up or down.
     look.applyQuaternion(TURN.setFromAxisAngle(up, -head.yaw - on.turned(this, cam.aspect)));
     side.applyQuaternion(TURN);

@@ -11,7 +11,7 @@ import { aloft, coloured, type Coloured } from './train';
  * A flower pot of the sunflower wheel as somebody sits in it (docs/plans/theme-park.md, "The other rides, sat in"): the
  * wheel's own (`park_wheel`) are made to be seen from the path. This one has a floor, a round bench with a cushion, a
  * little table to hold on to, a lantern, and petals for a roof, high enough for a top hat. Its middle is the bar it hangs
- * from; that bar lies along z.
+ * from; what it hangs by lies along z.
  */
 
 /** Where its people sit (m from the bar it hangs from): how far out, to the side, and the floor under their feet. */
@@ -85,8 +85,11 @@ export function potShape(nth: number): Coloured {
     ),
   );
   m.part('pot_post', 'accent', (t) => {
-    for (const s of [-1, 1]) rod(t, [0, -0.94, s * 0.95], [0, 0.6, s * 0.95], 0.055, 6);
-    rod(t, [0, 0, -1.2], [0, 0, 1.2], 0.07, 8);
+    for (const s of [-1, 1]) {
+      rod(t, [0, -0.94, s * 0.95], [0, 0.6, s * 0.95], 0.055, 6);
+      // (It hangs by a stub on either side: a bar all the way across would be before everybody's eyes.)
+      rod(t, [0, 0, s * 0.9], [0, 0, s * 1.2], 0.08, 8);
+    }
   });
   // The roof is a flower looking down: a green cup, and petals round it.
   m.part('pot_roof', 'accent', (t) =>

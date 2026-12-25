@@ -68,8 +68,11 @@ export const ROOM_TOYS = { most: 16, touches: 60_000 } as const;
  * track, and what time it is.
  */
 export type RideSpot = [coaster: number, seat: number, at: number, state: number, hands: number];
-/** Seats in a train, and how far from now it may leave or have left (ms) for a word of it to be believed. */
-export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000 } as const;
+/**
+ * Seats in a train, and how far from now it may leave or have left (ms) for a word of it to be believed. (One that has
+ * gone hasn't left later than now, but for how far out a page's clock may be: others wait for it to come round.)
+ */
+export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as const;
 
 /**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
@@ -403,7 +406,8 @@ export class StreetDesk {
     const was = me.down;
     const { r } = m;
     // (A train that leaves in an hour, or left last week, is no train: they are only somewhere inside then.)
-    const k = m.k && m.k[2] < now + RIDES.ahead && m.k[2] > now - RIDES.ago ? m.k : undefined;
+    const till = now + (m.k?.[3] ? RIDES.slip : RIDES.ahead);
+    const k = m.k && m.k[2] < till && m.k[2] > now - RIDES.ago ? m.k : undefined;
     const c = m.c ?? was?.c ?? 0;
     me.down = {
       ...{ s: m.s, x: m.s[1] / 100, y: m.s[2] / 100, z: m.s[3] / 100, c },

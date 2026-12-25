@@ -363,6 +363,47 @@ describe('riding together', () => {
     expect(new Set(seats).size).toBe(seats.length);
   });
 
+  it('a liar can’t have them wait for a train that hasn’t left yet', () => {
+    for (const [ahead, state] of [
+      ...[0, 4000, 6000, 60_000, 290_000].flatMap((ms) => [[ms, GONE] as const, [ms, BACK] as const]),
+      [290_000, WAITS] as const,
+    ]) {
+      const p = park([{}, {}]);
+      const say = () => {
+        const k = [5, 0, p.clock.now() + ahead, state, 0];
+        p.say(p.of(1), { t: 'st', s: [0, 0, 0, 0, 0, 0, INSIDE], k });
+      };
+      say();
+      p.run(300);
+      const sam = p.sit(2);
+      const from = p.clock.now();
+      while (sam.state === WAITS && p.clock.now() - from < 400_000) {
+        say();
+        p.run(400);
+      }
+      // (As long as for somebody who really is on the way round, and no longer.)
+      const most = ROUND + TIMES.back + RIDES.slip + 1000;
+      expect(p.clock.now() - from, `${ahead} ms from now, ${state}`).toBeLessThan(most);
+    }
+  });
+
+  it('a liar can’t hurry a train along that is on its way', () => {
+    const p = park([{}, {}, {}]);
+    const [sam, kit] = [p.sit(2), p.sit(3)];
+    p.run(9000);
+    expect([sam.state, kit.state]).toEqual([GONE, GONE]);
+    const left = sam.at;
+    for (let i = 1; i < 60 && sam.state === GONE; i++) {
+      p.say(p.of(1), {
+        t: 'st',
+        s: [0, 0, 0, 0, 0, 0, INSIDE],
+        k: [5, 4, Math.round(sam.at) - 2900, GONE, 0],
+      });
+      p.run(300);
+    }
+    expect(left - sam.at).toBeLessThanOrEqual(TIMES.same);
+  });
+
   it('two who sit down in the same breath have a seat each', () => {
     const p = park([{ lag: 200 }, { lag: 200 }, { lag: 90 }]);
     const all = [p.sit(1), p.sit(2), p.sit(3)];

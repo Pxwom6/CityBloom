@@ -401,6 +401,187 @@ export const rack = piece({
   },
 });
 
+/** Try your strength: a mallet, a tower of lamps, and a bell at the top that only the mouse has ever rung. */
+export const striker = piece({
+  id: 'in_r222_2_striker',
+  name: 'Try-your-strength tower',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { h: size('How high', 2.55, 1.6, 3.4, 0.05), skin: skin('navy') },
+  build(o, m) {
+    const { h } = o;
+    const n = 7;
+    const at = (i: number) => 0.5 + (i * (h - 0.95)) / (n - 1);
+    m.part(
+      o.skin,
+      (t) => {
+        soft(t, -0.42, 0.42, 0, 0.16, -0.62, 0.2, 0.04);
+        soft(t, -0.17, 0.17, 0.16, h - 0.28, 0, 0.12, 0.04);
+      },
+      satin,
+    );
+    m.part(
+      'snow',
+      (t) => {
+        soft(t, -0.06, 0.06, 0.2, h - 0.34, -0.012, 0.01, 0.005);
+        for (let i = 0; i < n; i++) for (const s of [-1, 1]) ball(t, s * 0.115, at(i), 0, 0.034, 1, 7, 4);
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'try your strength',
+        kind: 'once',
+        secs: 7,
+        sound: 'swish',
+        then: [
+          ['thump', 0.42],
+          ...Array.from({ length: n }, (_, i): ['tick', number, number] => ['tick', 0.52 + i * 0.13, i * 2]),
+          ['bell', 1.5, 5],
+          ['cheer', 1.75],
+          ['cluck', 3.6],
+        ],
+        says: [
+          'DING. You’re stronger than the wardrobe.',
+          'It’s not muscles. It’s how you hold the biscuit.',
+          'First prize: one chicken.',
+          'The mouse did it with one paw. He was on the telephone.',
+        ],
+      },
+      () => {
+        // The mallet, on its own two feet.
+        m.vanish([0.62, 0.1, -0.35], () => mallet(m, [-0.56, 0.02, -0.2], 0), {
+          after: 0,
+          flat: true,
+          lasts: 1.1,
+        });
+        m.appear(
+          [0, 0, 0],
+          () => {
+            m.cue({ after: 0.12, lasts: 0.95 }, () =>
+              m.move({ k: 'show', at: [0, 0, 0], flat: true }, () =>
+                m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.12, -1.25], by: 1.38 }, () =>
+                  m.at({ at: [0, 0.12, -1.25] }, () => mallet(m, [0, 0, 0], 0)),
+                ),
+              ),
+            );
+          },
+          { flat: true },
+        );
+        m.cue({ after: 0.42, lasts: 0.25 }, () =>
+          m.move({ k: 'open', way: [0, -0.05, 0] }, () =>
+            m.part('tomato', (t) => drum(t, 0, -0.38, 0.16, 0.25, 0.17, 16, 0.03), shiny),
+          ),
+        );
+        // The puck, and a lamp for every stone.
+        m.cue({ after: 0.42, lasts: 3.4 }, () =>
+          m.move({ k: 'open', way: [0, h - 0.72, 0] }, () =>
+            m.part('chrome', (t) => soft(t, -0.1, 0.1, 0.24, 0.33, -0.05, -0.015, 0.012), shiny),
+          ),
+        );
+        for (let i = 0; i < n; i++)
+          m.cue({ after: 0.52 + i * 0.13 }, () =>
+            m.move({ k: 'show', at: [0, at(i), 0], flat: true }, () =>
+              m.part(
+                ['leaf', 'leaf', 'sunflower', 'sunflower', 'marigold', 'tomato', 'tomato'][i]!,
+                (t) => {
+                  for (const s of [-1, 1]) ball(t, s * 0.115, at(i), -0.004, 0.044, 1, 8, 5);
+                },
+                lit,
+              ),
+            ),
+          );
+        m.cue({ after: 1.45 }, () => {
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [0, h, 0], by: 0.22, every: 0.16 }, () =>
+            m.part(
+              'gold',
+              (t) =>
+                lathe(
+                  t,
+                  [p(0.2, h - 0.26), p(0.17, h - 0.2), p(0.13, h - 0.06), p(0.05, h), p(0, h)],
+                  16,
+                  0,
+                  0.02,
+                ),
+              shiny,
+            ),
+          );
+          m.lamp([0, h - 0.3, -0.7], 'bulb', 2.2, 4);
+        });
+        for (let k = 0; k < 16; k++)
+          m.passes(
+            [cos(k * 0.72) * (0.5 + 0.12 * (k % 4)), -0.9, sin(k * 0.72) * 0.6 - 0.4],
+            () =>
+              m.part(
+                ['tomato', 'sunflower', 'lagoon', 'snow'][k % 4]!,
+                (t) => soft(t, -0.03, 0.03, h - 0.05, h + 0.01, -0.03, -0.015, 0.002),
+                {
+                  casts: false,
+                },
+              ),
+            { after: 1.5 + 0.04 * (k % 5), lasts: 1.4, up: 0.35 },
+          );
+        // First prize. She'd rather have been second.
+        m.appear(
+          [0.7, 0, -0.3],
+          () =>
+            m.move({ k: 'bob', way: [0, 0.05, 0], every: 0.5 }, () =>
+              m.at({ at: [0.7, 0, -0.3], deg: 18, scale: 1.25 }, () => {
+                m.part(
+                  'snow',
+                  (t) => {
+                    ball(t, 0, 0.2, 0, 0.17, 0.95, 11, 7);
+                    ball(t, 0, 0.4, -0.08, 0.09, 1.1, 9, 6);
+                    lathe(t, [p(0, 0.2), p(0.06, 0.24), p(0, 0.42)], 6, 0, 0.15);
+                  },
+                  { gloss: 0.1 },
+                );
+                m.part('tomato', (t) => {
+                  for (const k of [-0.03, 0.02, 0.07]) ball(t, 0, 0.51 - k * 0.2, -0.1 + k, 0.026, 1.2, 6, 4);
+                  ball(t, 0, 0.34, -0.165, 0.02, 1.4, 6, 4);
+                });
+                m.part('marigold', (t) => {
+                  lathe(t, [p(0, 0), p(0.02, 0), p(0.014, 0.08), p(0, 0.08)], 5, 0.06, 0);
+                  lathe(t, [p(0, 0), p(0.02, 0), p(0.014, 0.08), p(0, 0.08)], 5, -0.06, 0);
+                  ball(t, 0, 0.4, -0.17, 0.026, 0.6, 6, 3);
+                });
+                m.part(
+                  'ink',
+                  (t) => {
+                    for (const s of [-1, 1]) ball(t, s * 0.045, 0.43, -0.145, 0.013, 1.2, 5, 3);
+                  },
+                  shiny,
+                );
+                // Her rosette.
+                m.part('sunflower', (t) =>
+                  around(8, (c, s) => ball(t, c * 0.05 + 0.02, 0.24 + s * 0.05, -0.165, 0.022, 1, 5, 3)),
+                );
+                m.part('lagoon', (t) => ball(t, 0.02, 0.24, -0.18, 0.035, 0.9, 8, 4), shiny);
+              }),
+            ),
+          { after: 2.3 },
+        );
+      },
+    );
+    m.solid(-0.42, 0.42, -0.62, 0.2, h);
+  },
+});
+/** Its foot at `at`, standing on its head's end, `deg` round. */
+function mallet(m: RoomMaker, at: V3, deg: number): void {
+  m.at({ at, deg }, () => {
+    m.part('oak', (t) => pipe(t, [v(0, 0, 0), v(0, 0.95, 0)], 0.03, 7), satin);
+    m.part('tomato', (t) => pipe(t, [v(0, 0.86, -0.2), v(0, 0.86, 0.2)], 0.13, 12), shiny);
+    m.part(
+      'gold',
+      (t) => {
+        for (const z of [-0.17, 0.17]) pipe(t, [v(0, 0.86, z - 0.02), v(0, 0.86, z + 0.02)], 0.136, 12);
+      },
+      shiny,
+    );
+  });
+}
+
 /** A tiny cup of tea on a very large table, brought by a crane, with ceremony. */
 export const tea = piece({
   id: 'in_r222_2_tea',
@@ -667,6 +848,7 @@ const room: RoomRecipe = {
     { p: 'in_r222_2_lamp', at: [1.05, 0, 1.55], o: { h: 1.75 } },
     { p: 'in_r222_2_lamp', at: [-3.95, 0, 0.85], o: { h: 1.2 } },
     { p: 'in_counter', wall: ['left', -0.95], o: { w: 1.7, skin: 'two', has: 'both' } },
+    { p: 'in_r222_2_striker', at: [-3.1, 0, -1.72], deg: 26 },
     { nook: 'table', at: [2.35, 0, -1.75] },
     { p: 'in_pendant', at: [2.35, 0, -1.75], o: { kind: 'ball', drop: 1.4, skin: 'bulb', power: 1.1 } },
     { nook: 'bed', wall: ['right', 0.65] },

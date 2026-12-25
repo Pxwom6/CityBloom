@@ -371,6 +371,110 @@ export const janitor = piece({
   },
 });
 
+/** She serves. She has served since the 1950s, and she has never once waited for anybody to be ready. */
+export const server = piece({
+  id: 'in_r211_2_server',
+  name: 'Ball machine',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { n: count('Balls', 24, 6, 30), skin: skin('coral') },
+  build(o, m) {
+    const TUNE = [0, 2, 4, 5, 7, 9, 11, 12];
+    const gap = 0.2;
+    m.toy(
+      {
+        name: 'ball machine',
+        kind: 'once',
+        secs: 1 + o.n * gap + 2.2,
+        sound: 'whirr',
+        then: [
+          ...Array.from({ length: Math.min(16, o.n) }, (_, i): ['pop', number, number] => [
+            'pop',
+            0.7 + (i * (gap * o.n)) / Math.min(16, o.n),
+            TUNE[i % 8]! + (i > 7 ? 3 : 0),
+          ]),
+          ['parp', 1 + o.n * gap + 0.4, 4],
+        ],
+        says: [
+          'Pop. Pop. Pop. Pop. Popopopopop.',
+          'She’s warming up. That’s her warming up.',
+          'Fifteen–love. Thirty–love. Four hundred–love.',
+          'Mind the soup!',
+        ],
+      },
+      () => {
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.1, 0], by: 0.05, every: 0.2 }, () => {
+          m.part(
+            o.skin,
+            (t) => {
+              soft(t, -0.26, 0.26, 0.16, 0.72, -0.24, 0.24, 0.08);
+              pipe(t, [v(0, 0.56, -0.2), v(0, 0.72, -0.4), v(0, 0.8, -0.46)], [0.1, 0.09, 0.115], 11);
+            },
+            shiny,
+          );
+          m.part('ice', (t) => lathe(t, [p(0.16, 0.7), p(0.34, 1.02), p(0.36, 1.04)], 16), {
+            clear: true,
+            gloss: 1,
+            casts: false,
+          });
+          m.part(
+            'snow',
+            (t) => {
+              for (let i = 0; i < 9; i++)
+                ball(
+                  t,
+                  cos(i * 2.4) * 0.028 * (i + 1),
+                  0.82 + 0.012 * i,
+                  sin(i * 2.4) * 0.028 * (i + 1),
+                  0.06,
+                  1,
+                  7,
+                  5,
+                );
+              for (const s of [-1, 1]) ball(t, s * 0.11, 0.5, -0.24, 0.065, 1.1, 9, 5);
+            },
+            shiny,
+          );
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1]) ball(t, s * 0.1, 0.5, -0.295, 0.028, 1.2, 7, 4);
+              pipe(t, [v(-0.08, 0.34, -0.245), v(0, 0.3, -0.25), v(0.08, 0.34, -0.245)], 0.012, 5);
+              for (const x of [-0.2, 0.2])
+                for (const z of [-0.16, 0.16]) drum(t, x, z, 0, 0.17, 0.06, 9, 0.02);
+            },
+            shiny,
+          );
+        });
+        m.far(() => {
+          for (let i = 0; i < o.n; i++) {
+            // Every which way, but most of it over the table; each goes up, comes down, and goes up a bit again.
+            const a = -1.5708 + ((i * 0.618) % 1) * 2.6 - 1.3;
+            const far = 1.1 + 0.42 * ((i * 5) % 6);
+            const [dx, dz] = [cos(a) * far, sin(a) * far];
+            const c = ['neonyellow', 'snow', 'marigold'][i % 3]!;
+            const go = 0.7 + i * gap;
+            const up = 1.05 + 0.2 * (i % 4);
+            m.passes(
+              [dx, -0.74, dz],
+              () => m.part(c, (t) => ball(t, 0, 0.8, -0.46, 0.085, 1, 8, 5), { gloss: 1, casts: false }),
+              { after: go, lasts: 0.95, up },
+            );
+            m.passes(
+              [dx * 0.4, 0, dz * 0.4],
+              () =>
+                m.part(c, (t) => ball(t, dx, 0.06, dz - 0.46, 0.052, 1, 7, 5), { gloss: 1, casts: false }),
+              { after: go + 0.95, lasts: 0.55, up: 0.5 },
+            );
+          }
+        });
+      },
+    );
+    m.solid(-0.27, 0.27, -0.42, 0.26, 1);
+  },
+});
+
 /** The grill: three sausages and a pineapple ring, and somebody's eyebrow of smoke. */
 export const grill = piece({
   id: 'in_r211_2_grill',
@@ -593,6 +697,7 @@ const room: RoomRecipe = {
     { p: 'in_floor_lamp', wall: ['right', -2.35], o: { skin: 'three', kind: 'shade' } },
     { p: 'in_r211_2_herbs', wall: [3, 1.0], o: { w: 1.7, n: 3 } },
     { p: 'in_sofa', wall: [3, -1.05], o: { w: 2, skin: 'teal', pillow: 'three' } },
+    { p: 'in_r211_2_server', at: [-1.75, 0, 0.1], deg: -62 },
     { p: 'in_r211_2_grill', at: [3.35, 0, 1.7], deg: 40 },
     { p: 'in_counter', wall: [5, 0.05], o: { w: 1.8, skin: 'two', has: 'both' } },
     { p: 'in_r211_2_pigeon', at: [-3.0, 0, 1.75], deg: -30 },

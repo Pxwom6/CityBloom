@@ -318,7 +318,10 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
   }
   const wants = hands.wants;
   const standing = hands.hand!.rev !== undefined;
-  const tall = `${Math.round(facts.drop)} m drop`;
+  const drop = `${Math.round(facts.drop)} m drop`;
+  // (A small ring has no room for what makes a wild one wild.)
+  const tip =
+    own.line && own.mood === 'wild' && score < 5.5 ? 'draw it bigger for more' : 'pull a dot, tap the track';
   return (
     <div class="subbar panel park-row park-hand park-own" data-testid="park-options">
       <button
@@ -333,12 +336,17 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
         <b>{score.toFixed(1)}</b>
         {thrillWord(score)}
       </span>
-      <p class="park-say" data-testid="park-say">
-        <button class="park-name" data-testid="park-own-name" onClick={() => hands.rename()}>
-          {coasterName(own.called)}
-        </button>
-        {said && !said.ok && !wants.length ? `${said.why}.` : `${tall} · pull a dot, tap the track`}
-      </p>
+      <button
+        class="park-say park-name"
+        data-testid="park-own-name"
+        title="Another name"
+        onClick={() => hands.rename()}
+      >
+        <b>{coasterName(own.called)}</b>
+        <span data-testid="park-say">
+          {said && !said.ok && !wants.length ? `${said.why}.` : `${drop} · ${tip}`}
+        </span>
+      </button>
       {own.line && <Moods hands={hands} on={own.mood} />}
       {!standing && (
         <button class="btn park-turn" data-testid="park-again" onClick={() => hands.draw()}>

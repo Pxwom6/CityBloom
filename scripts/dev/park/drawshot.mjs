@@ -39,7 +39,6 @@ try {
   await page.evaluate(() =>
     window.__game.dispatch?.({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 }),
   );
-  const hour = opt('hour', '');
   const press = (id) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
   const park = () => page.evaluate(() => window.__game.getPark());
   const rest = async (n = 6) => {

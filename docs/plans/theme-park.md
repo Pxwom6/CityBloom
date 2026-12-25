@@ -1,9 +1,9 @@
 # The theme park
 
 The last part of the Step Inside update: the player lays out a rollercoaster, rides and stalls, sets the ticket price,
-and rides it from the front seat. Written on 24 December 2026, with the first step made: the coaster's track as pure
-sums, the rides as models, and three ready-made coasters. **Nothing of it is in the game yet.** What is made is in
-"What there is", what comes next in "The order".
+and rides it from the front seat. Written on 24 December 2026. **Made by 25 December: steps 1 and 2, and most of step 3**
+("The order"): a park with rides, stalls, paths, guests and prices can be built in any city, by touch or by mouse, and one
+can draw a coaster of one's own in it. The front seat is not in the game yet.
 
 **Who it is for:** somebody of about fourteen who plays with mates from school, mostly on an iPhone held sideways
 (844 × 390 points, two thumbs, a notch on one side and the home bar below). Two minutes from "ooh" to screaming down
@@ -185,6 +185,11 @@ The hourly sums are a few dozen multiplications.
 | `src/models/recipes/park/` | 14 recipes, 3 to 5 lines each |
 | `src/models/park/` | Colours; a coaster drawn along any track, steel or wooden; its three trains; the three looks |
 | `src/render/parkTrain.ts` | A train on its track, arms and all, and the front seat's camera |
+| `src/sim/park/plan.ts`, `src/sim/systems/themePark.ts` | The park in the city: field, paths, what stands where, who comes, what it earns |
+| `src/client/parkSketch.ts` | Between a finger's line and the order to build: the moods, the dots, the tricks and what each would do |
+| `src/client/parkPlaces.ts`, `openView.ts` | The best place for a thing just picked; the way to look so that no tower hides the park |
+| `src/tools/parkHands.ts`, `src/ui/Park.tsx` | The hands and the row |
+| `src/render/parkPicture.ts` and the `park*.ts` beside it | The park as it is drawn: a late part (`src/late/park.ts`), fetched when a city has a park or one is begun |
 | `tests/park/`, and the `park` section of the cross-browser test | |
 | `scripts/dev/parkshot.mjs` (rides), `coastershot.mjs`, `linesshot.mjs` (lines and what becomes of them), `parkscene.mjs` (a whole park, and its cost), `thumbsketch.mjs` (the three thumb steps), `scripts/dev/park/` | The pictures, in the game's own light, on port 4270 |
 
@@ -213,6 +218,32 @@ keeping what scored best without wobbling.
 - **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
   that looks at you whatever goes round it.
+
+### Decided while it went into the game (steps 2 and 3)
+
+- **A new park is a place at once:** a paved square inside the gate, a mown lawn, hedges, flags and bunting with lamps, flower
+  tubs along the paths. An empty lawn with a gate read as nothing at all from a phone's height.
+- **Coasters stand on a bed of pale gravel** with bold rails and pale legs: thin green rails on green grass were lost.
+- **What is picked from the row stands somewhere good at once** (`parkPlaces.ts`): near the gate and on a path, coasters at
+  the back. So *pick, Build* is a whole park; dragging is for those who care where.
+- **It says what a placement would cut off** ("It would cut off the Teacups") before it is paid for, and refuses only what
+  would leave the way in blocked.
+- **The camera turns so that no tower hides the park** when the park is opened, instead of making towers see-through.
+- **After dark a ride is seen by its own lamps** (every unlit face shines a little in its own colour) with pools of warm light on
+  the ground: a street lamp's cold light made toys grey.
+- **How high the sim says a ride is, is how high its model is,** held to that by a test (seven were wrong).
+- **Drawing goes in the same row as all the rest,** and not on a card at the right: sideways the row is where the thumb is
+  already, and the park keeps the whole width.
+- **One line, three moods, half a second.** The line is kept while the coaster is in hand, so *Wild* dresses the very same line
+  again, moved along with it if it has been dragged. Pulling a dot or adding a trick lets go of the line: from then on it is
+  the coaster that counts, and the moods go away.
+- **A drawn coaster steps aside by itself,** at most 24 m, when it lies on the way in or on a ride.
+- **Outside the fence it offers *Bigger park $…*,** exactly the squares it needs, and asks first if a building would have to go.
+- **Tricks that can't go on a stretch are grey, and say why when tapped;** where none can, the row says so instead of six grey cards.
+- **Bent from its card (*Bend it*), a coaster keeps its place, name and tickets,** and costs or pays back only the difference. If a
+  friend changes it meanwhile, theirs stands and the bending is let go.
+- **Not made of what is planned above:** adding a corner or losing one by hand, the two arrows for a metre taller or lower, and
+  the camera that comes down beside a stretch.
 
 ### What it costs to draw
 
@@ -249,11 +280,11 @@ or a city loads. While somebody bends one, only the rails and legs are drawn aga
 
 Each step ends playable and is worth keeping by itself.
 
-1. **The plan, the track, the models.** This step.
-2. **A park with rides** (the sim and the save first, then the page): the gate, painting the field, the fence, rides,
+1. **The plan, the track, the models.** Made.
+2. **A park with rides.** Made. (The sim and the save first, then the page): the gate, painting the field, the fence, rides,
    stalls and paths by touch, guests, the price, the ledger, undo, a shared city, old saves tested. Ready-made coasters
-   can be put down whole. The models come as a late part (`src/late`), fetched when a city has a park or one is begun.
-3. **Draw your own:** the line, the beads, the cards. The one to try with real people early: does a new player get a
+   can be put down whole. The models come as a late part (`src/late`), fetched when a city has a park or one is begun.)
+3. **Draw your own:** the line, the beads, the cards: made, except what is listed above. The one to try with real people early: does a new player get a
    coaster they like in two minutes, on their own phone, without being told?
 4. **The front seat:** the camera, sounds (the chain, the wheels, the wind, "wheee"), arms, the photo.
 5. **Queues and wobble people can see**, the paper's stories, festivals in the park, lights at night, a lesson in Learn.

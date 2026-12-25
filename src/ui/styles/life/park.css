@@ -157,25 +157,21 @@
   font-size: 1.25rem;
 }
 .park-name {
-  display: block;
+  display: grid;
+  align-content: center;
+  min-width: 6rem;
+  min-height: 3rem;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
-  font: var(--font-weight-bold) var(--font-size-md) / 1.2 var(--font-family);
+  font: var(--font-size-xs) / 1.25 var(--font-family);
   text-align: left;
   cursor: pointer;
 }
-#ui[data-phone] .park-name {
-  min-height: 28px;
-}
-.park-own .park-say {
-  min-width: 6rem;
-  font-size: var(--font-size-xs);
-}
-.park-own .park-name {
-  max-width: 100%;
+.park-name b {
   overflow: hidden;
+  font-size: var(--font-size-md);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

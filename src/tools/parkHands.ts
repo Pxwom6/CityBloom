@@ -97,6 +97,8 @@ const BEAD = 30;
 const TRACK_PX = 34;
 /** A press that moves less than this is a tap (px). */
 const STILL = 9;
+/** A drawn coaster is moved at most so far to where it fits (m). */
+const NUDGE = 24;
 /** Drawing: the camera looks down on the park as steeply as it goes. */
 const DOWN = 0.6;
 const siteWhat = (own: Own): InHand['what'] => ({
@@ -640,8 +642,25 @@ export class ParkHands {
   private takeOwn(d: Drawn): void {
     this.sketch = null;
     this.said = null;
-    this.hand = { wish: null, moving: null, what: siteWhat(d.own), spot: { ...d.at, turn: 0 }, own: d.own };
+    const what = siteWhat(d.own);
+    const spot = this.fitting(what, d.at);
+    const [du, dv] = [spot.u - d.at.u, spot.v - d.at.v];
+    const own = { ...d.own, line: d.own.line?.map(([x, z]) => [x + du, z + dv] as const) ?? null };
+    this.hand = { wish: null, moving: null, what, spot, own };
     this.shown();
+  }
+
+  /** Where it was drawn, or the nearest place that will have it: nobody has to shove it off the way in by themselves. */
+  private fitting(what: InHand['what'], at: { u: number; v: number }): Spot {
+    const park = this.game.world.park!;
+    const steps: [number, number][] = [];
+    for (let a = -NUDGE; a <= NUDGE; a += 4) for (let b = -NUDGE; b <= NUDGE; b += 4) steps.push([a, b]);
+    steps.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+    for (const [a, b] of steps) {
+      const spot = { u: at.u + a, v: at.v + b, turn: 0 as const };
+      if (spot.v >= 0 && !whyNot(park, { ...what, ...spot })) return spot;
+    }
+    return { ...at, turn: 0 };
   }
 
   /** Gentle, classic or wild: the same line dressed again, or the next one. */

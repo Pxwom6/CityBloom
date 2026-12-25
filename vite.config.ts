@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { fewerPieces, fileOf, late, roomName } from './scripts/vite-late';
+import { QUIET, fewerPieces, fileOf, late, roomName } from './scripts/vite-late';
 import { models } from './scripts/vite-models';
 import { pwa } from './scripts/vite-pwa';
 
@@ -51,6 +51,7 @@ export default defineConfig({
       // (What two parts share is a file of its own, never a corner of one of them: the rooms' part fetched all of the
       // builder for a helper of the bundler's that had ended up in there. `late` stops a build where one does.)
       experimental: { chunkOptimization: { mergeCommonChunks: true, avoidRedundantChunkLoads: false } },
+      treeshake: { moduleSideEffects: [{ test: QUIET, sideEffects: false }] },
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         owner: resolve(import.meta.dirname, 'owner.html'),

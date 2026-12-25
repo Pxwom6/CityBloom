@@ -4,7 +4,7 @@
  * booting are reported too (`where: 'boot'`); once the game is made, `attach` gives it the rest.
  */
 import { BUILD_ID, BUILD_TIME } from '../config';
-import { SAVE_VERSION } from '../sim/save';
+import { SAVE_VERSION } from '../sim/saveVersion';
 import { relayUrl } from '../net/multiplayer';
 import type { Game } from '../game';
 import type { ReportEnv, ReportWhere } from '../../relay/reports';

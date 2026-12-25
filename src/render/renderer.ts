@@ -57,6 +57,7 @@ import { BattleStreets, type Fighter } from './battleStreets';
 import type { AtomStats } from './atom';
 import type { WarPicture, WarPlaces } from './warPicture';
 import { LifeRenderer } from './life';
+import { PARK_PART } from './parkShow';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
 import { StreetLightRenderer } from './streetLights';
@@ -430,10 +431,12 @@ export class GameRenderer {
       this.onBuilding(x, z) ||
       this.world.civicAt(x, z) !== null ||
       this.life.park.bare(x, z);
-    world.on('park', () => {
+    const cut = () => {
       const at = this.life.park.cut();
       if (at) this.trees.again(at.x, at.z, at.reach);
-    });
+    };
+    world.on('park', cut);
+    PARK_PART.watch(cut);
     // Garden trees: a hand-made model's tree_spots, planted with the game's own seasonal trees.
     this.trees.lotTrees = (minX, minZ, maxX, maxZ) => {
       const out: Placement[] = [];

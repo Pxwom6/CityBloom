@@ -2,7 +2,7 @@ import type { Game } from '../game';
 import type { ParkHands } from '../tools/parkHands';
 import type { ParkStats } from '../render/parkPicture';
 import { frameOf, spin, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
-import { stationsOf } from '../street/coasters';
+import { stationsOf } from '../seat/stations';
 import type { ParkReport } from '../sim/systems/themePark';
 
 /** The theme park for tests and pictures (`getPark` in the test API). */

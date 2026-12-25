@@ -78,6 +78,10 @@ export const SCORE = {
 export const CHALLENGE_FUNDS = { normal: 60_000, budget: 45_000, disaster: 70_000 } as const;
 /** The months a challenge runs (whole game months). */
 export const CHALLENGE_MONTHS = 48;
+/** How a run is written down (`src/sim/runReplay.ts`). */
+export const RUN_VERSION = 1;
+/** Every challenge city's name: nothing a player types goes into a run others watch. */
+export const CHALLENGE_TOWN = 'Challenge town';
 export const SMALL_MAP = 650;
 
 const TEMPLATE_INFO: Record<ChallengeTemplate, { name: string; blurb: string }> = {

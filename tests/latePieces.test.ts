@@ -1,6 +1,6 @@
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fewerPieces, fileOf, filesOfPart, roomName } from '../scripts/vite-late';
+import { fewerPieces, fileOf, filesOfPart, roomName, tooEarly } from '../scripts/vite-late';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { bringPieces, PIECES as few } from '../src/models/kit/latePieces';
 import { bringPieces as noWait, PIECES } from '../src/models/kit/pieces';
@@ -80,6 +80,38 @@ describe('the built files', () => {
     for (const f of ['src/models/kit/shelves/insideHome.ts', 'src/inside/shapes.ts'])
       expect(of(f)).toBe('furniture');
     for (const f of ['src/inside/view.ts', 'src/models/kit/shelves/houses.ts']) expect(of(f)).toBeNull();
+    // (Whatever reaches them, the page calls neither.)
+    expect(of('src/sim/park/track.ts')).toBe('parkSums');
+    for (const f of ['src/sim/commandCheck.ts', 'src/data/park.ts']) expect(of(f)).toBeNull();
+  });
+
+  it('have nothing in the first download that only a later part runs; a file nothing is left of is nothing', () => {
+    const file = (
+      name: string,
+      modules: Record<string, number>,
+      imports: string[] = [],
+      isEntry = false,
+    ) => ({
+      ...{ type: 'chunk' as const, fileName: `assets/${name}.js`, code: '', isEntry, facadeModuleId: null },
+      imports: imports.map((f) => `assets/${f}.js`),
+      modules: Object.fromEntries(
+        Object.entries(modules).map(([id, renderedLength]) => [`/game/${id}`, { renderedLength }]),
+      ),
+    });
+    const early = (game: Record<string, number>, sums: string[] = []) =>
+      tooEarly(
+        new Map(
+          [
+            file('main', { 'src/main.ts': 9 }, ['game'], true),
+            file('game', { 'src/sim/sim.ts': 0, 'src/sim/park/frame.ts': 9, ...game }, sums),
+            file('parkSums', { 'src/sim/park/track.ts': 9 }),
+            file('late-park', { 'src/tools/parkHands.ts': 9 }, ['game', 'parkSums']),
+          ].map((c) => [c.fileName, c]),
+        ),
+      );
+    expect(early({})).toEqual([]);
+    expect(early({ 'src/street/street.ts': 9 })).toEqual(['/game/src/street/street.ts']);
+    expect(early({}, ['parkSums'])).toEqual(['/game/src/sim/park/track.ts']);
   });
 });
 

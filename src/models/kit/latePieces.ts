@@ -18,6 +18,8 @@ import * as utility from './shelves/utility';
 import * as works from './shelves/works';
 import * as walls from './walls';
 
+export { shelve };
+
 /**
  * The kit as the worker that makes a city's buildings has it (src/client/designWorker.ts): what most cities are made
  * of from the start, and three shelves that come with the first building that has something from them. A first visit

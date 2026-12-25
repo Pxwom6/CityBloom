@@ -23,11 +23,28 @@ interface Chunk {
   facadeModuleId: string | null;
   imports: string[];
   viteMetadata?: { importedCss?: Set<string> };
+  modules?: Record<string, { renderedLength: number }>;
 }
 
 /** Which part of `src/late/` this is, if it is one. */
 const partOf = ({ facadeModuleId: id }: Chunk): string | null =>
   id && basename(dirname(id)) === 'late' ? basename(id).replace(/\.tsx?$/, '') : null;
+
+/** A chunk's file, and all it can't run without: what it imports, and the styles. */
+function withImports(
+  chunks: ReadonlyMap<string, Chunk>,
+  start: Chunk,
+  into = new Set<string>(),
+): Set<string> {
+  if (into.has(start.fileName)) return into;
+  into.add(start.fileName);
+  for (const css of start.viteMetadata?.importedCss ?? []) into.add(css);
+  for (const i of start.imports) {
+    const next = chunks.get(i);
+    if (next) withImports(chunks, next, into);
+  }
+  return into;
+}
 
 /**
  * The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. `after`: a part
@@ -35,20 +52,9 @@ const partOf = ({ facadeModuleId: id }: Chunk): string | null =>
  */
 export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk, after?: Chunk): string[] {
   const has = new Set<string>();
-  const add = (into: Set<string>, c: Chunk) => {
-    if (into.has(c.fileName)) return;
-    into.add(c.fileName);
-    for (const css of c.viteMetadata?.importedCss ?? []) into.add(css);
-    for (const i of c.imports) {
-      const next = chunks.get(i);
-      if (next) add(into, next);
-    }
-  };
-  for (const c of chunks.values()) if (c.isEntry && c.fileName.includes('main')) add(has, c);
-  if (after) add(has, after);
-  const all = new Set<string>();
-  add(all, start);
-  return [...all].filter((f) => !has.has(f)).sort();
+  for (const c of chunks.values()) if (c.isEntry && c.fileName.includes('main')) withImports(chunks, c, has);
+  if (after) withImports(chunks, after, has);
+  return [...withImports(chunks, start)].filter((f) => !has.has(f)).sort();
 }
 
 /**
@@ -69,6 +75,15 @@ export function fewerPieces(): Plugin {
   };
 }
 
+/**
+ * The city's rules and figures, but for the few files that act when they are loaded (who drives a plough, a fire engine,
+ * a garbage truck; the list of a town's buildings put together; the paper's stories): one the page wants nothing of is
+ * left out of it whole. The bundler can't tell by itself that a list made at the top of a file (`DEPTS.map(…)`) is
+ * nothing to anybody else, and keeps the file for it. tests/firstDownload.test.ts looks that there are no more of them.
+ */
+export const QUIET =
+  /[\\/]src[\\/](sim[\\/](?!(serialize|worker|systems[\\/](ploughs|incidents|garbage))\.ts$)|data[\\/](?!(civic|paperStories)\.ts$))/;
+
 /** What is known of a module while the built files are made up (Rolldown's `ChunkingContext`). */
 interface Modules {
   getModuleInfo(id: string): { importedIds: readonly string[] } | null;
@@ -82,8 +97,13 @@ const closures = new WeakMap<Modules, { game: Set<string>; owner: Set<string> }>
  * - `game`: what the page needs before it is a page, but for what the owner's page has too (three.js among it: files of
  *   their own that stay as they are from one version of the game to the next, so a returning player has them).
  * - `furniture`: what every room is furnished from, beside the rooms' own part, so that a room needs nothing of that.
+ * - `parkSums`: how a theme park's rides and tracks are reckoned, for the parts that show, build and ride them. The
+ *   city's rules reach it and the page reaches those, so it would be in `game`, where nothing calls it (`NOT_FIRST`).
  */
 export function fileOf(id: string, modules: Modules): string | null {
+  if (/[\\/]sim[\\/](park[\\/](plan|ring|track|crowd|repair)|systems[\\/]themePark)\.ts$/.test(id))
+    return 'parkSums';
+  if (/[\\/](sim[\\/](commandCheck|save)|data[\\/]park)\.ts$/.test(id)) return null;
   if (/[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/.test(id))
     return 'furniture';
   if (!/\.[mc]?[jt]sx?$/.test(id) || /[\\/]src[\\/](owner[\\/])?main\.tsx?$/.test(id)) return null;
@@ -97,6 +117,24 @@ export function fileOf(id: string, modules: Modules): string | null {
     closures.set(modules, (of = { game: all('src/main.ts'), owner: all('src/owner/main.tsx') }));
   }
   return of.game.has(id) && !of.owner.has(id) ? 'game' : null;
+}
+
+/**
+ * What the page must never have before it is a page, whatever imports it: the sums of the theme park's rides, the check
+ * of what a friend's page orders (whoever hosts the room does that), and the parts that come later. Their code, that is:
+ * a file that is only named by one the page needs is nothing in the built game.
+ */
+const NOT_FIRST =
+  /[\\/]src[\\/](sim[\\/](sim|commandCheck|save|runReplay|park[\\/](plan|ring|track|crowd|repair|parkUndo))\.ts|data[\\/]park\.ts|(street|inside|seat|builder|models[\\/](kit[\\/]shelves|recipes|park))[\\/])/;
+
+/** What the page's files have of that. */
+export function tooEarly(chunks: ReadonlyMap<string, Chunk>): string[] {
+  const page = [...chunks.values()].find((c) => c.isEntry && c.fileName.includes('main'));
+  return [...(page ? withImports(chunks, page) : [])].flatMap((f) =>
+    Object.entries(chunks.get(f)?.modules ?? {})
+      .filter(([id, m]) => m.renderedLength && NOT_FIRST.test(id))
+      .map(([id]) => id),
+  );
 }
 
 export function late(): Plugin {
@@ -118,6 +156,9 @@ export function late(): Plugin {
         for (const f of files)
           if ((own.get(f) ?? name) !== name)
             this.error(`The part "${name}" brings in all of "${own.get(f)}": share what they share, no more`);
+      const early = tooEarly(chunks);
+      if (early.length)
+        this.error(`${early.join(', ')}: in the first download, where nothing needs it (see src/late)`);
       const inside = [...chunks.values()].find((c) => partOf(c) === 'inside');
       const rooms: Record<string, string[]> = {};
       for (const c of chunks.values()) {

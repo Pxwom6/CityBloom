@@ -70,9 +70,8 @@ import { fetchWhole } from './client/fetchWhole';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
-import { challengeOptions } from './data/challenges';
+import { challengeOptions, CHALLENGE_TOWN } from './data/challenges';
 import { placeOwn } from './ui/ownBuildings';
-import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
 const BACKDROP: Partial<GameOptions> = { seed: 'citybloom', preset: 'river' };

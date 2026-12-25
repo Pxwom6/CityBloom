@@ -7,8 +7,9 @@ import { readRecipe, type Recipe } from '../../src/models/kit/recipe';
 import { coasterModel } from '../../src/models/park/coaster';
 import { COASTER_LOOKS } from '../../src/models/park/looks';
 import { readyRing } from '../../src/sim/park/ring';
-import { outOfPen, rideSolid, wayOut } from '../../src/street/parkSolid';
+import { rideSolid } from '../../src/street/parkSolid';
 import { SolidPlace, Standing } from '../../src/street/place';
+import { ShutIn } from '../../src/street/shutIn';
 import { Solid } from '../../src/street/solid';
 import { solidOf } from '../../src/street/cityPlace';
 import { Walker } from '../../src/street/walker';
@@ -27,6 +28,19 @@ const model = (r: Recipe) =>
     makeDesign(readRecipe(JSON.parse(JSON.stringify(r))).recipe!, { kind: 'civic', def: r.id, design: 1 }),
   );
 const about = (solid: Solid) => new SolidPlace([new Standing(field, NOWHERE), new Standing(solid, NOWHERE)]);
+
+/** Where whoever is shut in by one of these is set down; null: nothing shuts them in. */
+function outOf(place: SolidPlace, holders: Standing[], w: Walker) {
+  const search = new ShutIn(
+    place,
+    holders.map((standing) => ({ standing })),
+    w,
+  );
+  if (search.look(Infinity)) return null;
+  const out = search.beside();
+  expect(out, 'a way out').not.toBeNull();
+  return out;
+}
 
 /** From (x, z) straight on for so long, by the stick alone: where they end up. */
 function walk(place: SolidPlace, x: number, z: number, way: number, seconds: number): Walker {
@@ -58,11 +72,11 @@ describe('on foot in the zoo', () => {
           const t = walk(place, w.x, w.z, a, 6);
           expect(pens.some((p) => p.reaches(t.x, t.z, 0))).toBe(true);
         }
-        const out = outOfPen(pens[0]!, pens, w.x, w.y, w.z);
+        const out = outOf(place, pens, w);
         expect(out).not.toBeNull();
         expect(w.put(place, out!.x, out!.z, w.y + 3)).toBe(true);
         expect(pens.some((p) => p.reaches(w.x, w.z, 0))).toBe(false);
-        expect(outOfPen(pens[0]!, pens, w.x, w.y, w.z)).toBeNull();
+        expect(outOf(place, pens, w)).toBeNull();
       }
     });
 });
@@ -102,9 +116,9 @@ describe('on foot in the theme park', () => {
       ] as const) {
         const w = new Walker();
         expect(w.put(place, x, z, 1)).toBe(true);
-        const out = wayOut(here, w.x, w.y, w.z);
+        const out = outOf(place, [here], w);
         if (out) expect(w.put(place, out.x, out.z, 3)).toBe(true);
-        expect(wayOut(here, w.x, w.y, w.z)).toBeNull();
+        expect(outOf(place, [here], w)).toBeNull();
         const from = { x: w.x, z: w.z };
         // (Some way or other, by the stick alone.)
         const most = Array.from({ length: 24 }, (_, k) => {

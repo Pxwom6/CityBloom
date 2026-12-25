@@ -322,7 +322,7 @@ export class Street implements StreetHost {
       const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
       const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
       const out = led ? null : place.outOf(walker);
-      if (out && walker.put(place, out.x, out.z, walker.y + 3))
+      if (out && walker.put(place, out.x, out.z, out.y + 0.3))
         this.say('Out of the way, something new stands here!');
       if (!led) walker.step(place, ask, dt);
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;

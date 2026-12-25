@@ -168,14 +168,16 @@
 
 /* Back in the station. */
 .seat-home {
+  /* In the middle by its margins, not moved there by half its own width: now and then (one run in three on a laptop) it
+     was painted half off the screen, as if its photo had not arrived. */
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  inset: var(--in-top) var(--in-right) var(--in-foot) var(--in-left);
+  margin: auto;
   display: flex;
   align-items: center;
   gap: var(--space-5);
   width: max-content;
+  height: max-content;
   max-width: calc(100% - var(--in-left) - var(--in-right));
   max-height: calc(100% - var(--in-top) - var(--in-foot));
   padding: var(--space-4) var(--space-5);
@@ -187,7 +189,7 @@
 }
 @keyframes seat-home {
   from {
-    transform: translate(-50%, -38%) scale(0.92);
+    transform: translateY(12%) scale(0.92);
     opacity: 0;
   }
 }

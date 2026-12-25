@@ -39,6 +39,9 @@ export type SeatPhase = 'in' | 'sit' | 'on' | 'home' | 'out';
 /** What was taken on the way down, to look at and to keep. */
 export interface SeatPhoto {
   url: string;
+  /** Its size (px), so that its card is as large as it will be before it has been read. */
+  w: number;
+  h: number;
   blob: Blob;
   /** Were their hands up? */
   brave: boolean;
@@ -350,7 +353,7 @@ export class ParkSeat {
     const card = printed(pic, { name: this.name, line }, me.mine);
     void asFile(card).then((blob) => {
       if (!blob || this.gone) return;
-      this.photo = { url: URL.createObjectURL(blob), blob, brave };
+      this.photo = { url: URL.createObjectURL(blob), w: card.width, h: card.height, blob, brave };
       game.drawNow();
     });
   }

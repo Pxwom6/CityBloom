@@ -62,6 +62,50 @@ async function skip(page: Page, t: number): Promise<void> {
   await page.evaluate(() => window.__game!.seatAt(null));
 }
 
+/** The card at the end is whole, and as far from the left as from the right (come to rest, with its photo in it). */
+async function wholeCard(page: Page): Promise<void> {
+  const card = page.getByTestId('seat-home');
+  const img = page.getByTestId('seat-photo');
+  await expect
+    .poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth))
+    .toBeGreaterThan(900);
+  await expect.poll(() => card.evaluate((c) => c.getAnimations().every((a) => a.playState === 'finished'))).toBe(true); // prettier-ignore
+  await expect(card).toBeInViewport({ ratio: 1 });
+  for (const id of ['seat-photo', 'seat-again', 'seat-off'])
+    await expect(page.getByTestId(id), id).toBeInViewport({ ratio: 1 });
+  const { left, right } = await card.evaluate((c) => {
+    const b = c.getBoundingClientRect();
+    return { left: b.left, right: innerWidth - b.right };
+  });
+  expect(Math.abs(left - right)).toBeLessThan(3);
+  // And painted there: once it stood half off a laptop's screen while the page had it in the middle. So the yellow of
+  // Again! is looked for in a picture, at both ends of where the button should be.
+  const box = (await page.getByTestId('seat-again').boundingBox())!;
+  const png = (await page.screenshot()).toString('base64');
+  const seen = await page.evaluate(
+    async ({ png, box }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const k = img.width / innerWidth;
+      return [0.12, 0.88].map(
+        (u) =>
+        [...ctx.getImageData(Math.round((box.x + box.width * u) * k), Math.round((box.y + box.height / 2) * k), 1, 1).data].slice(0, 3), // prettier-ignore
+      );
+    },
+    { png, box },
+  );
+  for (const [r, g, b] of seen) {
+    expect(r, `${seen}`).toBeGreaterThan(200);
+    expect(g, `${seen}`).toBeGreaterThan(160);
+    expect(b, `${seen}`).toBeLessThan(150);
+  }
+}
+
 test.describe('on an iPhone held sideways', () => {
   const held = ownersPhone('landscape');
   test.use(held.use);
@@ -113,6 +157,7 @@ test.describe('on an iPhone held sideways', () => {
     await expect(photo).toBeVisible();
     await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(900);
     await nothingCovered(page, 'back in the station');
+    await wholeCard(page);
 
     // Once more, and off in the middle of it: the map as it was.
     await page.getByTestId('seat-again').tap();
@@ -172,6 +217,15 @@ test('from the street, by keys: through the gate, along to the station, on, off 
   await page.keyboard.down('ArrowRight');
   await expect.poll(async () => (await seat(page))!.head).toBeGreaterThan(0.3);
   await page.keyboard.up('ArrowRight');
+  // Home with the photo, which is large on a wide screen: all of its card is on the screen, in the middle.
+  const { photoAt, seconds } = (await seat(page))!;
+  await skip(page, photoAt - 0.6);
+  await expect.poll(async () => (await seat(page))!.photo).toBe(true);
+  await skip(page, seconds - 1);
+  await expect.poll(() => phase(page)).toBe('home');
+  await wholeCard(page);
+  await page.getByTestId('seat-again').click();
+  await expect.poll(() => phase(page)).toBe('on');
   // Escape is off the ride, not up out of the street.
   await page.keyboard.press('Escape');
   await expect.poll(() => phase(page)).toBe(null);

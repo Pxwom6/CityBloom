@@ -264,7 +264,15 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
         : 'Next time with your hands up?';
   return (
     <div class="seat-home" data-testid="seat-home" role="dialog" aria-label={s.name}>
-      {photo && <img src={photo.url} alt="You, on the way down" data-testid="seat-photo" />}
+      {photo && (
+        <img
+          src={photo.url}
+          width={photo.w}
+          height={photo.h}
+          alt="You, on the way down"
+          data-testid="seat-photo"
+        />
+      )}
       <div class="seat-words">
         <h2>{s.name}</h2>
         <p>

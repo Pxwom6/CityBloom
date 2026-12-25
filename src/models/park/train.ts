@@ -148,7 +148,8 @@ function build(look: TrainLook, kind: CarKind, seed: number): KitPart[] {
       m.part(
         'nose',
         'accent',
-        tub([ring(0.9, 0.5, 0.2, -1.3), ring(1.5, 1.2, 0.62, -1.3), ring(1.58, 1.4, 1.0, -1.2)]),
+        // (Its top just under the trim's: level with it, the two flickered under the rider's own eyes.)
+        tub([ring(0.9, 0.5, 0.2, -1.3), ring(1.5, 1.2, 0.62, -1.3), ring(1.58, 1.4, 0.97, -1.2)]),
       );
       face(m, 0.86, -1.86, 0.95);
       nearer(m, 'chopstick', 'awning', (t) => {

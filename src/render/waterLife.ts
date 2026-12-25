@@ -175,7 +175,7 @@ export class WaterLifeRenderer {
   private readonly sand: SandMesh;
   private readonly wakes = new Wakes();
 
-  private runs: { run: FerryRun; key: string; line: number; way: GiveWay }[] = [];
+  private runs: { run: FerryRun; key: string; ground: number; line: number; way: GiveWay }[] = [];
   /** Container ships under way (set by the renderer, from the ports'): the ferries keep out of theirs. */
   ships: readonly Ship[] = [];
   private ferryTick = 0;
@@ -256,17 +256,25 @@ export class WaterLifeRenderer {
     if (this.transit === w.transitVersion) return;
     this.transit = w.transitVersion;
     const had = new Map(this.runs.map((r) => [r.key, r]));
-    const before = this.runs.map((r) => r.key).join();
+    const all = () => this.runs.map((r) => `${r.key}|${r.ground}`).join();
+    const before = all();
     this.runs = [];
     for (const l of w.lines) {
       if (l.mode !== 'ferry' || !l.path || l.path.length < 2) continue;
       const mid = l.path[l.path.length >> 1]!;
-      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}|${w.terrainVersion}`;
+      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}`;
       const was = had.get(key);
-      const run = was?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
-      if (run.legs.length) this.runs.push({ run, key, line: l.depot, way: was?.way ?? new GiveWay() });
+      const ground = w.terrainVersion;
+      const run =
+        was?.ground === ground
+          ? was.run
+          : new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
+      // (The ground has moved somewhere: the way is the same, and so are its boats' delays. Those tied up for a
+      // storm had put to sea in it because a street was laid on a hillside a mile off.)
+      const way = was && was.run.boats === run.boats ? was.way : new GiveWay();
+      if (run.legs.length) this.runs.push({ run, key, ground, line: l.depot, way });
     }
-    if (this.runs.map((r) => r.key).join() !== before) this.changes++;
+    if (all() !== before) this.changes++;
   }
 
   /** What floats off the shore's buildings, when one of them or the ground has changed. */

@@ -148,3 +148,33 @@ describe('a marina', () => {
     expect(monthlyRates(sim).moorings).toBeUndefined();
   });
 });
+
+describe('ferries tied up for a storm', () => {
+  it('stay in port when the ground is moved on the other side of the map', () => {
+    const sim = newSim({ seed: 'd', disasters: false });
+    const { piers, c } = riverTown(sim);
+    piers();
+    const w = drawnWater(sim, c, 600);
+    const boats = () => w.life.ferries.map((f) => ({ x: f.x, z: f.z, speed: f.speed }));
+    for (let i = 0; i < 40; i++) w.step(0.5);
+    expect(boats().length).toBeGreaterThan(0);
+    sky(sim, 'storm', 60);
+    // (Long enough for the slowest to come in, and the clock then stands anywhere in a round trip.)
+    for (let i = 0; i < 2000; i++) w.step(0.5);
+    const lay = boats();
+    expect(lay.every((b) => b.speed < 0.01)).toBe(true);
+    const was = w.world.terrainVersion;
+    const r = sim.dispatch({
+      type: 'terraform',
+      mode: 'raise',
+      points: [{ x: 1900, z: 1900 }],
+      radius: 40,
+    });
+    expect(r).toMatchObject({ ok: true });
+    for (let i = 0; i < 40; i++) w.step(0.5);
+    expect(w.world.terrainVersion).toBeGreaterThan(was);
+    boats().forEach((b, k) => {
+      expect(Math.hypot(b.x - lay[k]!.x, b.z - lay[k]!.z), `boat ${k}`).toBeLessThan(1);
+    });
+  });
+});

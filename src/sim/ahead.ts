@@ -37,7 +37,8 @@ const WORKER_IDS = 10_000_000;
 /** Each command waiting numbers its own from a place of its own, so what is shown of it keeps its ids. */
 const IDS_EACH = 10_000;
 const SLOTS = 1000;
-export const idsFor = (ref: number): number => WORKER_IDS + (ref % SLOTS) * IDS_EACH;
+export const idsFor = (ref: number): number =>
+  WORKER_IDS + ((Math.abs(ref) % SLOTS) + (ref < 0 ? SLOTS : 0)) * IDS_EACH;
 
 /** Does the command speak of something only on its way? The room would know nothing of it. */
 export function speaksOfAhead(cmd: Command): boolean {

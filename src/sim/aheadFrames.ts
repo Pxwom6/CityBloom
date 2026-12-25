@@ -7,7 +7,11 @@
  * What is laid over is kept by its ids, so the next frame puts the city's own back wherever the two differ:
  * when the room's word has come and the real thing is in the same frame, or when it said no. The sim is only
  * read here.
+ *
+ * On a machine that is late (`relay/late.ts`) the others' work is on its way for seconds, too: it is shown as
+ * well, as much of it as there is time for (`theirs`).
  */
+import { canForesee, speaksOfAhead } from './ahead';
 import type { Command, CommandResult } from './commands';
 import { foresee, meet, previewAfter, type Foreseen, type Part, type Waiting } from './foresee';
 import type { BlockData, FrameDiff, NetDiff, TransitData } from './protocol';
@@ -19,6 +23,9 @@ type Kind = (typeof KINDS)[number];
 
 /** More than this many at once isn't a player's doing: the first of them are shown. */
 const MOST = 24;
+/** What may be spent on the others' (ms each time it is worked out), and how many are shown whatever it takes. */
+const SPARE_MS = 40;
+const LEAST = 3;
 
 /** The same to look at? (Flat things of numbers and words, or arrays of them.) */
 function same(a: unknown, b: unknown): boolean {
@@ -38,13 +45,20 @@ function same(a: unknown, b: unknown): boolean {
 
 export class AheadFrames {
   private waiting: Waiting[] = [];
+  /** What the room has ordered and this city hasn't come to, in order: anybody's. */
+  private ordered: Waiting[] = [];
+  /** What one command takes to work out here (ms). */
+  private each = 0;
   /** What is laid over the city now, and over the page's picture since the last frame. */
   private on: Foreseen | null = null;
   private shown: Part | null = null;
   private stale = false;
   private by = 0;
 
-  constructor(private readonly onError: (err: unknown) => void = () => {}) {}
+  constructor(
+    private readonly onError: (err: unknown) => void = () => {},
+    private readonly now: () => number = () => 0,
+  ) {}
 
   /** A command sent to the room: from the next frame on it is on show. */
   add(ref: number, cmd: Command, by: number): void {
@@ -62,27 +76,55 @@ export class AheadFrames {
     this.stale = true;
   }
 
+  /**
+   * What the room has ordered that this machine, being late, hasn't come to: from the next frame on the first
+   * of it is on show. (A mate's undo waits for the city: their steps aren't kept here.) Empty: it isn't late.
+   */
+  theirs(list: readonly { seq: number; by: number; ref?: number; cmd: Command }[], me: number): void {
+    if (!list.length && !this.ordered.length) return;
+    this.by = me;
+    const room = Math.max(LEAST, Math.min(MOST, Math.floor(SPARE_MS / this.each)));
+    const next: Waiting[] = [];
+    for (const { seq, by, ref, cmd } of list) {
+      if (next.length >= room) break;
+      const mine = by === me && ref !== undefined;
+      if (!canForesee(cmd) || speaksOfAhead(cmd)) continue;
+      if (!mine && (cmd.type === 'undo' || cmd.type === 'redo')) continue;
+      next.push(mine ? { ref, cmd } : { ref: -1 - seq, cmd, by });
+    }
+    if (next.length === this.ordered.length && next.every((w, i) => w.ref === this.ordered[i]!.ref)) return;
+    this.ordered = next;
+    this.stale = true;
+  }
+
+  /** All that is on its way, in the order it will come to pass. */
+  private all(): Waiting[] {
+    if (!this.ordered.length) return this.waiting.slice(0, MOST);
+    const has = new Set(this.ordered.map((w) => w.ref));
+    return [...this.ordered, ...this.waiting.filter((w) => !has.has(w.ref))].slice(0, MOST);
+  }
+
   /** A fresh copy of the city, or no room any more: nobody will say of any of them. */
   drop(): void {
-    this.waiting = [];
+    this.waiting = this.ordered = [];
     this.stale = true;
   }
 
   /** Another city on the page: nothing of the last one is on show. */
   reset(): void {
-    this.waiting = [];
+    this.waiting = this.ordered = [];
     this.on = this.shown = null;
     this.stale = false;
   }
 
   get size(): number {
-    return this.waiting.length;
+    return this.waiting.length + this.ordered.length;
   }
 
   /** What the city says of a command, with those waiting done first where they are in its way. */
   preview(city: Sim, cmd: Command, by: number): CommandResult {
     const seen = new Set(this.on?.seen.map(([ref]) => ref));
-    const before = this.waiting.filter((w) => seen.has(w.ref));
+    const before = this.all().filter((w) => seen.has(w.ref));
     if (before.length && meet(city, before, cmd))
       try {
         return previewAfter(city, before, cmd, by);
@@ -94,11 +136,14 @@ export class AheadFrames {
 
   /** The city's next frame, with what is on its way laid over it. */
   lay(city: Sim, diff: FrameDiff): FrameDiff {
-    if (!this.waiting.length && !this.shown) return diff;
+    if (!this.size && !this.shown) return diff;
     if (this.stale || (this.on && this.touches(diff, this.on))) {
       this.on = null;
+      const all = this.all();
+      const t0 = this.now();
       try {
-        this.on = foresee(city, this.waiting.slice(0, MOST), this.by, diff.stats);
+        this.on = foresee(city, all, this.by, diff.stats);
+        if (all.length) this.each = this.each * 0.5 + ((this.now() - t0) / all.length) * 0.5;
       } catch (err) {
         this.onError(err);
       }
@@ -114,7 +159,7 @@ export class AheadFrames {
     }
     if (this.on) {
       const { seen, cost, undo } = this.on;
-      out.ahead = { seen, cost };
+      out.ahead = { seen: seen.filter(([ref]) => ref >= 0), cost };
       out.stats = { ...diff.stats, undoAvailable: undo !== null, undoLabel: undo };
     }
     return out;

@@ -323,6 +323,84 @@ describe('what I do is worked out on a piece of the city (net-smooth, part two)'
     expect(map(t.shown, true)).toEqual(map(t.plain, true));
   });
 
+  it('on a machine that is late the others’ work is on show too, and mine in its place among it', () => {
+    const t = town();
+    const c = connectPoint(t.sim);
+    const road: Command = {
+      type: 'buildRoad',
+      road: 'street',
+      points: [
+        { x: c.x + 130, z: c.z - 230 },
+        { x: c.x + 130, z: c.z + 190 },
+      ],
+    };
+    const [a, b] = streets(t.sim);
+    // Ordered by the room and not come to here: a mate's, then mine, then theirs over mine, and their undo.
+    const queue = [
+      { seq: 11, by: MATE, ref: 3, cmd: road },
+      { seq: 12, by: ME, ref: 7, cmd: { type: 'upgradeRoad', seg: a!.id, road: 'avenue' } as Command },
+      {
+        seq: 13,
+        by: MATE,
+        ref: 4,
+        cmd: { type: 'bulldoze', target: { kind: 'segment', id: b!.id } } as Command,
+      },
+    ];
+    t.frames.add(7, queue[1]!.cmd, ME);
+    const before = whole(t.sim);
+    t.frames.theirs(queue, ME);
+    // (Only my own are told of by their numbers.)
+    expect(t.frame().ahead?.seen.map(([ref]) => ref)).toEqual([7]);
+    expect(whole(t.sim)).toBe(before);
+    const ahead = map(t.shown);
+    expect(ahead).not.toEqual(map(t.plain));
+    // The city comes to them one by one: nothing on show changes any more.
+    while (queue.length) {
+      const e = queue.shift()!;
+      ok(t.sim.dispatch(e.cmd, e.by));
+      if (e.by === ME) t.frames.done(e.ref);
+      t.frames.theirs(queue, ME);
+      t.frame();
+      expect(map(t.shown)).toEqual(ahead);
+    }
+    expect(map(t.shown, true)).toEqual(map(t.plain, true));
+    // What a mate takes back is taken back when the city gets there: their steps are theirs.
+    t.frames.theirs([{ seq: 14, by: MATE, cmd: { type: 'undo' } }], ME);
+    t.frame();
+    expect(map(t.shown, true)).toEqual(map(t.plain, true));
+  });
+
+  it('a slow machine shows as much of the others’ work as it has time for', () => {
+    const t = town();
+    let clock = 0;
+    const frames = new AheadFrames(undefined, () => (clock += 60));
+    const c = connectPoint(t.sim);
+    const raise = (k: number): Command => ({
+      type: 'terraform',
+      mode: 'raise',
+      points: [{ x: c.x + 700 + k * 40, z: c.z + 300 }],
+      radius: 20,
+    });
+    const queue = Array.from({ length: 10 }, (_, k) => ({ seq: k, by: MATE, cmd: raise(k) }));
+    const raised = () => {
+      const w = new ClientWorld(t.sim.snapshot());
+      w.applyFrame(structuredClone(frames.lay(t.sim, t.sim.collectFrame())));
+      return queue.filter(
+        (_, k) =>
+          w.heightAt(c.x + 700 + k * 40, c.z + 300) >
+          t.sim.terrain.heightAt(c.x + 700 + k * 40, c.z + 300) + 0.1,
+      ).length;
+    };
+    frames.theirs(queue, ME);
+    expect(raised()).toBe(10);
+    // (That took it six milliseconds each: on to a machine that takes thirty.)
+    const slow = new AheadFrames(undefined, () => (clock += 600));
+    slow.theirs(queue, ME);
+    slow.lay(t.sim, t.sim.collectFrame());
+    slow.theirs(queue, ME);
+    expect(slow.size).toBe(3);
+  });
+
   it('refused, or lost on the way, it is as if it had never been', () => {
     const t = town();
     const c = connectPoint(t.sim);

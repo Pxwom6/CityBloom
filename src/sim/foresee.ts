@@ -36,6 +36,8 @@ const REACH = 130;
 export interface Waiting {
   ref: number;
   cmd: Command;
+  /** Whose it is, when it isn't the player's own (their machine is late: `AheadFrames.theirs`). */
+  by?: number;
 }
 
 /** What the city would be there: each thing as it would stand, or null where it would be gone. */
@@ -374,7 +376,7 @@ export function previewAfter(
   const { sim } = pieceFor(city, [...waiting.map((w) => w.cmd), cmd], by);
   for (const w of waiting) {
     sim.state.nextId = idsFor(w.ref);
-    sim.dispatch(w.cmd, by);
+    sim.dispatch(w.cmd, w.by ?? by);
   }
   return sim.preview(cmd, by);
 }
@@ -417,7 +419,7 @@ export function foresee(
   let cost = 0;
   for (const w of waiting) {
     sim.state.nextId = idsFor(w.ref);
-    const r = sim.dispatch(w.cmd, by);
+    const r = sim.dispatch(w.cmd, w.by ?? by);
     if (!r.ok) continue;
     seen.push([w.ref, r]);
     cost += r.cost;

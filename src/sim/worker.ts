@@ -48,6 +48,7 @@ const BULK_SECONDS = 8;
 let bulk = false;
 /** A shared city: seconds of play this machine is behind; over so many, the page hears of it this often (ms). */
 let late = 0;
+let wasLate = false;
 const LATE_SECONDS = 1.5;
 const LATE_FRAME_MS = 150;
 let lastFrameAt = 0;
@@ -124,7 +125,10 @@ let player = 0;
 let applied: Applied[] = [];
 let lastChecksum = 0;
 /** What this player has just done, laid over the frames until the room has answered (net-smooth). */
-const ahead = new AheadFrames((err) => post({ type: 'error', message: errorText(err) }));
+const ahead = new AheadFrames(
+  (err) => post({ type: 'error', message: errorText(err) }),
+  () => performance.now(),
+);
 /** The tick of the last frame the page was sent: it has heard the city's news up to there. */
 let toldTick = 0;
 
@@ -238,6 +242,11 @@ function flush(): void {
   // A quick match's city runs at the match speed between its start and its end (M43), whatever was chosen.
   const shown: Speed = match ? (now >= match.start && sim.tick < match.end ? 3 : 0) : speed;
   toldTick = Math.max(toldTick, sim.tick);
+  // (Late, what the others have done is on its way here as well.)
+  const upcoming = lockstep && (late > LATE_SECONDS || wasLate) ? lockstep.upcoming : [];
+  // (Until the last of it is here: what was on show doesn't go again for its last second.)
+  wasLate = upcoming.length > 0;
+  ahead.theirs(upcoming, player);
   post({ type: 'frame', diff: ahead.lay(sim, sim.collectFrame()), perf: { ...perf }, speed: shown });
   badFrames = 0;
 }

@@ -402,7 +402,7 @@ for (const ms of lines) {
       }
     }
     // And the road, with all that stands on it.
-    await guest.getByTestId('tool-bulldoze').click();
+    await choose('tool-bulldoze');
     await sleep(200 + ms);
     await guest.mouse.move(m.x + 3, m.y, { steps: 3 });
     await sleep(250);

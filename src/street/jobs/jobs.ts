@@ -2,6 +2,7 @@ import { h, type FunctionComponent } from 'preact';
 import { Color, Mesh, Vector3, type BufferGeometry } from 'three';
 import { wrap } from '../body';
 import type { OwnCar } from '../cars';
+import type { NearBuilding } from '../cityPlace';
 import type { MakePart, Offer, StreetHost, StreetPart } from '../parts';
 import { WAVE } from '../people';
 import type { Loop } from '../../audio/streetSounds';
@@ -432,6 +433,13 @@ export class Jobs implements StreetPart {
     hud.far = far;
     const yaw = this.host.game.street!.view.yaw;
     hud.arrow = far === null ? null : wrap(Math.atan2(z - me.z, x - me.x) - yaw);
+  }
+
+  /** The house that is on fire in this job is for the hose. */
+  shut(b: NearBuilding): string | null {
+    const { job } = this;
+    if (!(job instanceof Fire) || job.result || b.id !== job.to.id) return null;
+    return (job.to.kind === 'civic') === (b.kind === 'civic') ? 'Put the fire out first!' : null;
   }
 
   /** What the big button would do here. */

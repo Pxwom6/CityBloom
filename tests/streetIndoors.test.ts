@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Game } from '../src/game';
 import { BState } from '../src/sim/world/buildings';
-import { CityPlace } from '../src/street/cityPlace';
+import { noEntry } from '../src/client/entry';
+import { CityPlace, type NearBuilding } from '../src/street/cityPlace';
 import { Carry, Controls } from '../src/street/controls';
-import { doorBy, doorstep } from '../src/street/doors';
+import { doorBy, doorOf, doorstep } from '../src/street/doors';
 import { Indoors } from '../src/street/indoors';
 import { humOf, type Behind } from '../src/street/roomHum';
 import { Shoulder } from '../src/street/shoulder';
@@ -53,6 +54,7 @@ function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?:
     on: (what: string) => heard.push(what),
     say: (words: string) => said.push(words),
     nameOf: () => 'A house',
+    shut: (b: NearBuilding) => noEntry(s.game, doorOf(b)),
     rested: () => s.rests++,
     sounds: {
       play: (what: string) => heard.push(what),
@@ -201,6 +203,19 @@ describe('through a door', () => {
     it_.state = was;
     expect(t.indoors.phase).toBe('out');
     expect(t.said).toEqual([expect.stringMatching(/Nobody/)]);
+  });
+
+  it('nobody goes into a house on fire', () => {
+    const at = street();
+    const { b, door } = aDoor(at);
+    const home = town.world.buildings.get(b.id)!;
+    home.fire = 0.4;
+    at.indoors.enter(b, door);
+    home.fire = 0;
+    expect(at.indoors.phase).toBe('out');
+    expect(at.said.join()).toMatch(/warm/);
+    at.indoors.enter(b, door);
+    expect(at.indoors.phase).toBe('at');
   });
 
   it('it was pulled down meanwhile: they come out where its door was', () => {

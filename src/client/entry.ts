@@ -11,6 +11,10 @@ export function noDoor(game: Game, on: Door): boolean {
   return CIVIC.get(game.world.civics.get(on.civic)?.def ?? '')?.zoo?.part === 'pen';
 }
 
+/** Does it burn? (The city's own buildings don't.) */
+export const burns = (game: Game, on: Door): boolean =>
+  'building' in on && (game.world.buildings.get(on.building)?.fire ?? 0) > 0;
+
 /** Why nobody can go in, in a few words, or null: come in. */
 export function noEntry(game: Game, on: Door): string | null {
   if ('building' in on) {
@@ -18,6 +22,7 @@ export function noEntry(game: Game, on: Door): string | null {
     if (!b || b.state === BState.Rubble) return 'There’s nothing there to go into.';
     if (b.state === BState.Construction) return 'Still being built. Mind the wet paint.';
     if (b.state === BState.Abandoned) return 'Nobody’s home, and the door’s stuck.';
+    if (burns(game, on)) return 'Far too warm in there! Come back when the fire’s out.';
     return null;
   }
   const c = game.world.civics.get(on.civic);

@@ -2,7 +2,7 @@ import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
-import { noEntry, type Door } from '../../client/entry';
+import { burns, noEntry, type Door } from '../../client/entry';
 import { NOISES } from '../../inside/noises';
 import type { Pretend } from '../../inside/pretend';
 import { pretend } from '../../inside/pretend';
@@ -441,6 +441,13 @@ export class RoomStage {
   private time(): void {
     const { site, view } = this;
     if (!site || !view || 'pretend' in this.to) return;
+    if (this.phase === 'open' && 'door' in this.to && burns(this.game, this.to.door)) {
+      // (Nobody is ever hurt: they are out on the pavement before it is more than warm.)
+      const words = 'Phew, warm in there! Everybody’s out.';
+      if (this.game.street) this.game.street.say(words);
+      else this.game.toast(words);
+      return this.onOut();
+    }
     site.when = whenOf(this.game, site.when.high);
     view.setWhen(site.when);
     const { hour } = site.when;

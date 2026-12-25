@@ -1,7 +1,6 @@
 import { doorOf, doorstep, type StreetDoor } from './doors';
 import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
-import { noEntry } from '../client/entry';
 import { INSIDE } from '../ui/parts';
 import { humOf, type Behind } from './roomHum';
 import type { Followed } from './shoulder';
@@ -113,7 +112,7 @@ export class Indoors {
     const way = s.place.doors(b)[door];
     if (!way || this.busy || s.car || !s.live) return;
     const on = doorOf(b);
-    const no = noEntry(game, on);
+    const no = s.shut(b);
     if (no) {
       s.on('knock');
       return s.say(no);

@@ -11,6 +11,7 @@ import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
 import type { Car } from '../render/traffic';
+import { noEntry } from '../client/entry';
 import type { ClientWorld } from '../client/world';
 import { assets } from '../render/assets/registry';
 import type { BuildingRenderer } from '../render/buildings';
@@ -26,7 +27,7 @@ import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
-import { doorPart, type Stood } from './doors';
+import { doorOf, doorPart, type Stood } from './doors';
 import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
@@ -812,6 +813,11 @@ export class Street implements StreetHost {
 
   enter(b: NearBuilding, door: number): void {
     this.indoors.enter(b, door);
+  }
+
+  shut(b: NearBuilding): string | null {
+    const no = noEntry(this.game, doorOf(b));
+    return no ?? this.parts.reduce<string | null>((why, p) => why ?? p.shut?.(b) ?? null, null);
   }
 
   nameOf(b: NearBuilding): string {

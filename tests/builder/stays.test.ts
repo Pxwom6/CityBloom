@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TILES } from '../../src/builder/catalogue';
 import { isBody } from '../../src/builder/place';
 import type { Eye } from '../../src/builder/place';
 import { BuilderSession } from '../../src/builder/session';
@@ -377,5 +378,33 @@ describe('a floor on and off again', () => {
     expect(windows()).toEqual([...was, '-2, 7.2', '2, 7.2'].sort());
     s.floor(-1);
     expect(windows()).toEqual(was);
+  });
+});
+
+describe('a copy', () => {
+  /** What is under a piece's middle (or it stands on the grass, or hangs on a wall). */
+  const held = (r: Recipe, i: number) => {
+    const u = r.pieces[i]!;
+    if (pieceOf(u).sits === 'wall') return hostOf(r.pieces, i) >= 0;
+    return boxOf(u).y0 < 0.3 || hostOf(r.pieces, i) >= 0;
+  };
+  it('stands on something, or hangs on a wall, whatever it is a copy of', () => {
+    for (const [w, d] of [
+      [24, 24],
+      [16, 16],
+    ] as const)
+      for (const t of TILES) {
+        const s = new BuilderSession(blankPlot(w, d));
+        for (const own of ['block', 'pitched']) s.tap(own, FRONT);
+        if (!s.tap(t.id, FRONT)) continue;
+        const { i } = s;
+        if (!held(s.kept, i)) continue;
+        const was = s.kept.pieces.length;
+        if (!s.copy() || s.kept.pieces.length === was) continue;
+        expect(held(s.kept, s.i), `${t.id} on ${w} × ${d}`).toBe(true);
+        // A way in is at the ground, not over the roof.
+        if (pieceOf(s.kept.pieces[i]!).sits === 'wall' && s.kept.pieces[i]!.at[1] < 0.3)
+          expect(s.kept.pieces[s.i]!.at[1], `${t.id} on ${w} × ${d}`).toBeLessThan(0.3);
+      }
   });
 });

@@ -375,6 +375,29 @@ export function fitted(u: Use, w: Pick<OnWall, 'u0' | 'u1' | 'y0' | 'y1'>): Use 
   return q;
 }
 
+/** How far these must go to be on the plot, all of them together (an awning that can reach less far is no reason). */
+function inTogether(r: Pick<Recipe, 'w' | 'd'>, uses: readonly Use[]): [number, number] {
+  const room = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
+  for (const u of uses) {
+    if (keepIn(r, u).at === u.at) continue;
+    const b = boxOf(u);
+    const [hw, hd] = [r.w / 2 + pastOf(u), r.d / 2 + pastOf(u)];
+    room.x0 = Math.max(room.x0, -hw - b.x0);
+    room.x1 = Math.min(room.x1, hw - b.x1);
+    room.z0 = Math.max(room.z0, -hd - b.z0);
+    room.z1 = Math.min(room.z1, hd - b.z1);
+  }
+  const by = (lo: number, hi: number) =>
+    lo > hi + 1e-6
+      ? 0
+      : lo > 1e-6
+        ? Math.ceil(lo / SNAP - 1e-6) * SNAP
+        : hi < -1e-6
+          ? Math.floor(hi / SNAP + 1e-6) * SNAP
+          : 0;
+  return [by(room.x0, room.x1), by(room.z0, room.z1)];
+}
+
 /**
  * A piece put somewhere, and all that is on it with it. At the plot's edge they stop together: a roof reaches further
  * than its walls, and pushed back on to the plot by itself it stood askew on them, and was no longer theirs.
@@ -392,27 +415,10 @@ export function moveIn(
   const tidy = (list: Use[]) => list.map((u, k) => (all.has(k) && !onPlot(u, r) ? keepIn(r, u) : u));
   // (What hangs on a wall stays on it.)
   if (pieceOf(next).sits === 'wall') return tidy(to);
-  // How far they may go each way, all of them.
-  const room = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
-  for (const k of all) {
-    // Over the edge before, it is no reason to stop, nor is an awning that can reach less far.
-    if (k !== i && ((!fresh && !onPlot(uses[k]!, r)) || keepIn(r, to[k]!).at === to[k]!.at)) continue;
-    const b = boxOf(to[k]!);
-    const [hw, hd] = [r.w / 2 + pastOf(to[k]!), r.d / 2 + pastOf(to[k]!)];
-    room.x0 = Math.max(room.x0, -hw - b.x0);
-    room.x1 = Math.min(room.x1, hw - b.x1);
-    room.z0 = Math.max(room.z0, -hd - b.z0);
-    room.z1 = Math.min(room.z1, hd - b.z1);
-  }
-  const by = (lo: number, hi: number) =>
-    lo > hi + 1e-6
-      ? 0
-      : lo > 1e-6
-        ? Math.ceil(lo / SNAP - 1e-6) * SNAP
-        : hi < -1e-6
-          ? Math.floor(hi / SNAP + 1e-6) * SNAP
-          : 0;
-  const [dx, dz] = [by(room.x0, room.x1), by(room.z0, room.z1)];
+  const [dx, dz] = inTogether(
+    r,
+    to.filter((_, k) => all.has(k) && (k === i || fresh || onPlot(uses[k]!, r))),
+  );
   return tidy(dx || dz ? change(uses, i, moved(next, dx, 0, dz)) : to);
 }
 
@@ -420,27 +426,54 @@ export function moveIn(
 export const tidyIn = (r: Pick<Recipe, 'w' | 'd'>, uses: readonly Use[]): Use[] =>
   uses.map((u) => (onPlot(u, r) ? u : keepIn(r, u)));
 
-/** One more like it, beside it: in the next free bay of its wall, or next to it on the ground. */
+/** One more like it, beside it: in the next free bay of its wall, or next to it on the ground or the roof. */
 export function copy(r: Recipe, i: number): Changed {
   const uses = r.pieces;
   const u = uses[i]!;
+  const none = (say: string): Changed => ({ pieces: [...uses], i, say });
   if (pieceOf(u).sits === 'wall') {
     const spot = freeBay(uses, i);
     if (spot) return { pieces: [...uses, spot], i: uses.length };
     const w = wallOf(uses, i);
-    const step = shapeOf(u).box.x1 - shapeOf(u).box.x0 + 0.25;
+    const { box } = shapeOf(u);
+    const step = box.x1 - box.x0 + 0.25;
     const at = onWall(u);
     const mid = (at.u0 + at.u1) / 2;
-    const to = w && mid + step > w.u1 ? mid - step : mid + step;
-    const c = w ? hang(u, w, to, u.at[1]) : moved(u, 0.5, 0, 0);
+    const half = Math.min(step - 0.25, w ? w.u1 - w.u0 : 0) / 2;
+    const to = w && Math.min(w.u1 - half, Math.max(w.u0 + half, mid + step > w.u1 ? mid - step : mid + step));
+    // (As wide as its wall: there is no beside it.)
+    if (to !== null && Math.abs(to - mid) < 0.3) return none('There is no room for another on its walls');
+    const c = w ? hang(u, w, to!, u.at[1]) : moved(u, 0.5, 0, 0);
     return { pieces: [...uses, keepIn(r, c)], i: uses.length };
   }
+  const h = hostOf(uses, i);
+  if (h >= 0 && /cap$|^deck$/.test(fitOf(u) ?? '')) return none('Copy the walls: their roof comes along');
+  if (h >= 0 && isRing(u)) {
+    const [c, own] = [boxOf(uses[h]!), boxOf(u)];
+    for (const k of [1, -1, 2, -2, 3, -3]) {
+      const [y0, y1] = [own.y0 + k * STOREY, own.y1 + k * STOREY];
+      if (y0 < c.y0 || y1 > c.y1 + 0.05) continue;
+      if (uses.some((v) => isRing(v) && Math.abs(v.at[1] - u.at[1] - k * STOREY) < 0.3 && ringOf(v, u)))
+        continue;
+      return { pieces: [...uses, moved(u, 0, k * STOREY, 0)], i: uses.length };
+    }
+    return none('There is no room for another round it');
+  }
   const group = [...withDependants(uses, [i])].sort((a, b) => a - b);
+  const mine = (k: number) => group.includes(k);
   const b = boxOf(u);
   const [w, d] = [b.x1 - b.x0, b.z1 - b.z0];
-  const skip = (k: number) => isBase(uses[k]!, r) || (uses[k]!.p === 'ground' && u.p !== 'ground');
-  let best: [number, number] = [0.5, 0.5];
-  let least = Infinity;
+  const skip = (k: number) => k === h || isBase(uses[k]!, r) || (uses[k]!.p === 'ground' && u.p !== 'ground');
+  // What is on a roof stays on it if it can; past its edge it stands on what is under it there, never half over it.
+  const holds = (c: Use) => h < 0 || c.at[1] <= 0.3 || hostOf([...uses, c], uses.length) >= 0;
+  const stood = (c: Use): Use => {
+    if (h < 0) return c;
+    const q = isBody(u) ? c : settle(uses, u, c, mine);
+    if (!isBody(u) && holds(q)) return q;
+    return { ...c, at: [c.at[0], restAt(uses, c, mine), c.at[2]] };
+  };
+  let best: Use | null = null;
+  let least = 1000;
   for (const far of [1, 2, 3])
     for (const [dx, dz] of [
       [w + 0.25, 0],
@@ -448,16 +481,23 @@ export function copy(r: Recipe, i: number): Changed {
       [0, d + 0.25],
       [0, -d - 0.25],
     ] as const) {
-      const c = moved(u, dx * far, 0, dz * far);
-      const cost = (onPlot(c, r) ? 0 : 1000) + inTheWay(uses, boxOf(c), 0.02, skip) * 10 + far;
-      if (cost < least) [least, best] = [cost, [dx * far, dz * far]];
+      const c = stood(moved(u, dx * far, 0, dz * far));
+      if (!onPlot(c, r) || !holds(c)) continue;
+      const up = Math.abs(c.at[1] - u.at[1]);
+      const cost = inTheWay(uses, boxOf(c), 0.02, skip) * 10 + up * 4 + far;
+      if (cost < least) [least, best] = [cost, c];
     }
   // No room beside it: half across it, inside the plot, for the player to take from there.
-  if (least >= 1000) best = [b.x1 + 1 < r.w / 2 ? 1 : -1, 0];
-  const made = group.map((k) => moved(uses[k]!, best[0], 0, best[1]));
+  best ??= stood(moved(u, b.x1 + 1 < r.w / 2 ? 1 : -1, 0, 0));
+  const by = [0, 1, 2].map((k) => best!.at[k]! - u.at[k]!) as [number, number, number];
+  const beside = group.map((k) => moved(uses[k]!, ...by));
+  const [sx, sz] = inTogether(r, beside);
+  const made = beside.map((v) => moved(v, sx, 0, sz));
   const pieces = tidyIn(r, [...uses, ...made]);
   return { pieces, i: uses.length + group.indexOf(i) };
 }
+/** Do two of them go round the same body? */
+const ringOf = (a: Use, b: Use) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 0.3;
 
 function freeBay(uses: readonly Use[], i: number): Use | null {
   const u = uses[i]!;
@@ -480,8 +520,9 @@ function freeBay(uses: readonly Use[], i: number): Use | null {
     .filter((s) => free(w, s, u.at[1]))
     .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
   if (across.length) return hang(u, w, across[0]!, u.at[1]);
-  // This storey is full: straight up, or the next wall round.
-  for (const k of [1, 2, -1])
+  // This storey is full: straight up, or the next wall round. (A way in is of no use upstairs.)
+  const fit = fitOf(u);
+  for (const k of fit === 'foot' || fit === 'front' || fit === 'step' ? [] : [1, 2, -1])
     if (free(w, mid, u.at[1] + STOREY * k)) return hang(u, w, mid, u.at[1] + STOREY * k);
   for (let k = 1; k < 8; k++)
     for (const v of facesOf(uses[w.i]!).walls)

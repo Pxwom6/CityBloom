@@ -403,12 +403,13 @@ export class Studio {
     return s.sits(i) === 'wall';
   }
 
-  /** Take hold of the piece in hand where the finger is. */
+  /** Take hold of the piece in hand where the finger is. (It stays where it is until it is carried off.) */
   lift(x: number, y: number): boolean {
     const s = this.session!;
     if (!s.lift(s.i)) return false;
     const [ax, ay] = this.anchor();
     this.offset = [ax - x, ay - y];
+    this.draw();
     return true;
   }
   /** Take one from the tray: it hangs over the finger, to be seen. */
@@ -427,8 +428,8 @@ export class Studio {
     this.session.carry(v.ray(x + this.offset[0], y + this.offset[1]), v.eye(), pull);
   }
   drop(): void {
-    this.session?.drop();
-    this.play('place');
+    const down = this.session?.drop();
+    if (down) this.play('place');
   }
   cancel(): void {
     this.session?.cancel();
@@ -541,6 +542,7 @@ export class Studio {
     await this.game.works.keep(this.work);
   }
 
+  /** (As it will read when it is opened again: with nothing typed it still has a name.) */
   rename(name: string): void {
     if (!this.work) return;
     this.work = { ...this.work, name: cleanModelName(name), at: Date.now() };
@@ -557,11 +559,10 @@ export class Studio {
       this.session.plot(site.w, site.d);
       this.frame();
     } else {
+      this.aimAtPlot();
       this.keepSoon();
       this.notify();
-      this.aimAtPlot();
     }
-  /** (As it will read when it is opened again: with nothing typed it still has a name.) */
   }
 
   private making: Promise<StoredModel | null> | null = null;

@@ -176,11 +176,14 @@ export class BuilderSession {
     this.tell();
   }
 
-  /** Put down what is carried, where it is. */
-  drop(): void {
+  /** Put down what is carried, where it is. (False: nothing was in the air, or it was never carried off.) */
+  drop(): boolean {
     const { held, fresh } = this;
     this.grip = this.held = this.fresh = null;
-    if (!held) return this.tell();
+    if (!held) {
+      this.tell();
+      return false;
+    }
     const old = fresh ? roofUnder(held.pieces, held.i) : -1;
     if (old >= 0) {
       const roof = held.pieces[held.i]!;
@@ -188,6 +191,7 @@ export class BuilderSession {
       this.take(newRoof(without, old - (old > held.i ? 1 : 0), roof), '', true);
     } else this.take({ pieces: held.pieces, i: held.i }, '', true);
     this.history.rest();
+    return true;
   }
 
   /** Let go of it: it is where it was, or back in the tray. */

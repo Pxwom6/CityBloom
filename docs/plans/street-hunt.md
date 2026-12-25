@@ -11,6 +11,7 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | City, Jobs, its list, Done, Again, Stop, the friends' buttons and a room's Out, Next door and bells did nothing while the other thumb was down (a phone makes no click for a second finger) | `src/ui/taps.ts`, `StreetView.tsx`, `Room.tsx` | high |
 | Go or the brake held while hopping out (the fire job hops out by itself) stayed down: the next car drove off alone or would not go | `StreetView.tsx` | high |
 | Braking for a passenger's ring and holding the brake went straight into reverse: the stop never counted. The car now stands half a second first | `car.ts` | high |
+| On a bank steeper than about one in two (a bus: one in five) a vehicle sank into the ground, up to two metres, and stuck there; none could drive up one | `car.ts` | high |
 | With a wall behind the car the camera sat in its boot and nothing could be seen; it goes up over the roof and looks down | `shoulder.ts` | high |
 | A car shut in between porches was never set back on its road if its driver tried backing out as well | `car.ts` | medium |
 | Set down on a short street half a metre from a lamp post that filled the picture | `landing.ts` | medium |
@@ -19,7 +20,7 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
-Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in: each fails on the old code) and
+Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, a job's card and list in the short window).
 
 ## Seen, not mended

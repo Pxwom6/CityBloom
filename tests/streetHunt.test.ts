@@ -149,6 +149,38 @@ describe('a car shut in on every side', () => {
   });
 });
 
+describe('on a steep bank', () => {
+  /** Level, 14 m up in 20, level, and down again, with the crests a little rounded. */
+  const h = (x: number) => {
+    const up = (k: number) => 14 * (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k) * 0.35 + k * 0.65);
+    return up((x - 30) / 20) - up((x - 80) / 20);
+  };
+  /** As the city answers: under the land is nowhere. */
+  const hill: Place = {
+    floor: (x, _z, up) => (h(x) <= up ? h(x) : null),
+    walls: () => undefined,
+    posts: () => undefined,
+  };
+  it('a car, a fire engine and a bus go up and down it, and never into it', () => {
+    for (const [name, half, axle] of [
+      ['a car', 2.2, 1.35],
+      ['a fire engine', 4, 2.6],
+      ['a bus', 5.5, 3.4],
+    ] as const) {
+      const c = new ToyCar({ half, wide: 1, axle });
+      c.put(hill, 5, 0, 1, 0);
+      let deep = 0;
+      let t = 0;
+      for (; c.x < 125 && t < 30; t += 1 / 60) {
+        c.step(hill, { go: 1, brake: 0, steer: 0 }, 1 / 60, () => true);
+        deep = Math.max(deep, h(c.x) - c.y);
+      }
+      expect(c.x, `${name} is over it in half a minute`).toBeGreaterThanOrEqual(125);
+      expect(deep, `${name}, how deep in the ground`).toBeLessThan(0.4);
+    }
+  });
+});
+
 describe('the brake', () => {
   const place: Place = { floor: () => 0, walls: () => undefined, posts: () => undefined };
   const drive = (seconds: number, ask: Partial<Pedals>, car: ToyCar) => {

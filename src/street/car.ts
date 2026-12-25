@@ -48,6 +48,8 @@ export const DRIVE = {
    */
   beat: 0.5,
   crawl: 3,
+  /** As steep as a bank gets that it still stands on (so much up for one along). */
+  bank: 0.9,
   roll: { for: 0.75, v: 3.2, more: 0.4 },
   /** So near where it was (m) after so long with the pedal down (s) is getting nowhere, whatever it does there. */
   nowhere: { near: 1.6, after: 2.6 },
@@ -447,8 +449,9 @@ export class ToyCar {
   protected wet(place: Place, x: number, z: number, heading: number): boolean {
     const c = Math.cos(heading) * this.size.axle;
     const s = Math.sin(heading) * this.size.axle;
-    const up = this.y + DRIVE.step + 0.4;
     const nose = Math.sign(this.v) || 1;
+    // (Up a steep bank the ground ahead is as much higher as the car is tipped: that is no water.)
+    const up = this.y + DRIVE.step + 0.4 + Math.max(0, Math.tan(this.pitch) * this.size.axle * nose);
     return place.floor(x + c * nose, z + s * nose, up) === null;
   }
 
@@ -457,11 +460,20 @@ export class ToyCar {
     const c = Math.cos(this.heading);
     const s = Math.sin(this.heading);
     const { axle, wide } = this.size;
-    const under = (u: number, v: number) =>
-      place.floor(this.x + c * u - s * v, this.z + s * u + c * v, this.y + DRIVE.step + 0.2) ?? this.y;
+    // (On a steep bank one end stands higher than its middle, a long one's by metres: each wheel looks for the ground
+    // from where it hangs, or from a bank's height over that. With nothing under its middle it has sunk: up it comes.)
+    const up = this.y + DRIVE.step + 0.2;
+    const tip = Math.tan(this.pitch);
+    const lies = place.floor(this.x, this.z, up) ?? place.floor(this.x, this.z, up + 2) ?? this.y;
+    const under = (u: number, v: number) => {
+      const [x, z] = [this.x + c * u - s * v, this.z + s * u + c * v];
+      const from = up + Math.max(0, tip * u);
+      return place.floor(x, z, from) ?? place.floor(x, z, from + DRIVE.bank * axle) ?? Math.max(this.y, lies);
+    };
     const w = wide * 0.8;
     const [fl, fr, bl, br] = [under(axle, -w), under(axle, w), under(-axle, -w), under(-axle, w)];
-    const y = (fl + fr + bl + br) / 4;
+    // (Over a hump a long one rides on its belly, not in it.)
+    const y = Math.max((fl + fr + bl + br) / 4, lies - 0.12);
     // Down hill it follows the ground; off a kerb or an edge it drops, no faster than it would fall.
     this.y = y < this.y - 0.6 ? this.y - 0.22 : this.y + (y - this.y) * Math.max(ease, 0.35);
     this.pitch += (Math.atan2((fl + fr - bl - br) / 2, 2 * axle) - this.pitch) * ease;

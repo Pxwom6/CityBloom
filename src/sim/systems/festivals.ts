@@ -407,14 +407,10 @@ export function festivalMood(sim: Sim, b: Building): number {
   const t = sim.state.tick;
   if (now && t >= now.from) {
     const show = showOf(now);
-<<<<<<< HEAD
     // (Its hours over and the hour's turn not come yet, there is no glow to read: homes sulked in between.)
     const share = t < now.until ? 1 : FESTIVAL_DAY.glow.share;
-    return show.mood * share * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
-=======
     const at = placeOf(sim, now);
-    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - at.x, b.z - at.z) / show.reach);
->>>>>>> fix-drawing
+    return show.mood * share * Math.max(0, 1 - DMath.hypot(b.x - at.x, b.z - at.z) / show.reach);
   }
   const g = sim.state.festivals?.glow;
   if (!g || t >= g.until) return 0;

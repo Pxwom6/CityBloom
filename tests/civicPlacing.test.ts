@@ -59,3 +59,58 @@ describe('an airport by a river', () => {
     );
   });
 });
+
+describe('a building at the corner of a wide road and a narrow one', () => {
+  /** A boulevard, and how far from its middle line a building's middle stands on its north side. */
+  const boulevard = () => {
+    const sim = open('citybloom');
+    const c = connectPoint(sim);
+    const wide = road(sim, [c, { x: c.x + 480, z: c.z }], 'boulevard').created!;
+    const at = (def: string, dx: number) => ({
+      x: c.x + 240 + dx,
+      z: c.z - sim.net.halfWidth(wide[0]!) - CIVIC.get(def)!.d / 2 - 0.5,
+      angle: 0,
+      side: 1 as const,
+    });
+    const lane = () =>
+      road(
+        sim,
+        [
+          { x: c.x + 240, z: c.z },
+          { x: c.x + 240, z: c.z - 200 },
+        ],
+        'dirt',
+      );
+    const faces = (id: number) => sim.state.net.segments.get(sim.state.civics.get(id)!.access!.seg)!.type;
+    return { sim, at, lane, faces };
+  };
+
+  it('faces the wide one, whose kerb it stands on', () => {
+    const { sim, at, lane, faces } = boulevard();
+    lane();
+    for (const dx of [10.5, 11.5, 12.5, 14, 16]) {
+      const r = sim.dispatch({ type: 'placeBuilding', def: 'septic', ...at('septic', dx) });
+      expect(r, `${dx} m from the corner`).toMatchObject({ ok: true });
+      const id = (r as { created: number[] }).created[0]!;
+      expect(faces(id)).toBe('boulevard');
+      sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id } });
+    }
+  });
+
+  it('keeps it when a narrow road is laid along its side', () => {
+    const { sim, at, lane, faces } = boulevard();
+    const ids = [
+      ['wind', 13],
+      ['septic', -12.5],
+    ].map(([def, dx]) => {
+      const r = sim.dispatch({
+        type: 'placeBuilding',
+        def: def as string,
+        ...at(def as string, dx as number),
+      });
+      return (r as { created: number[] }).created[0]!;
+    });
+    lane();
+    expect(ids.map(faces)).toEqual(['boulevard', 'boulevard']);
+  });
+});

@@ -319,13 +319,18 @@ export function findAccess(
   const f = frontPoint(c);
   // Stations face their railway (M20); everything else faces a road.
   const rail = CIVIC.get(c.def)?.track === 'rail';
-  const hit = sim.net.nearestSegment(f, 24, (id) =>
-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access,
-  );
+  const faces = (id: number) =>
+    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
+  const reach = (id: number) => sim.net.halfWidth(id) + 4;
+  const hit = sim.net.nearestSegment(f, 24, faces);
   if (!hit) return null;
-  const reach = sim.net.halfWidth(hit.seg) + 4;
-  if (hit.d > (standing && !rail ? Math.max(reach, WIDEST_KERB) : reach)) return null;
-  return { seg: hit.seg, s: hit.s };
+  if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
+  // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)
+  const kerb = lifeForbids(sim)
+    ? null
+    : sim.net.nearestSegment(f, 24, (id) => faces(id) && sim.net.curve(id).project(f).d <= reach(id));
+  if (kerb) return { seg: kerb.seg, s: kerb.s };
+  return standing && !rail && hit.d <= WIDEST_KERB ? { seg: hit.seg, s: hit.s } : null;
 }
 
 /** How high the ground is where a pier meets its road (City Life), or null if no road there is on dry land. */

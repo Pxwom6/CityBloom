@@ -151,11 +151,13 @@ function runsOn(net: Network, one: number, two: number): boolean {
 
 /**
  * Two lengths of one road and nothing else: a joint a long road was laid with, or what a crossing since bulldozed
- * left behind. No junction to a player, so a railway may cross a road at one, and a road a railway (M20).
+ * left behind. No junction to a player (a roundabout is one, of two roads even), so a railway may cross a road at
+ * one, and a road a railway (M20). `segs` are the roads that make it, if not all that meet there.
  */
-function plainJoint(net: Network, segs: number[]): boolean {
+function plainJoint(net: Network, n: number, segs: number[] = net.segmentsAt(n)): boolean {
   const crossable = (t: RoadTypeId) => t === 'rail' || levelCrossing(t);
   return (
+    !net.node(n).roundabout &&
     segs.length === 2 &&
     segs.every((sid) => crossable(net.segment(sid).type)) &&
     runsOn(net, segs[0]!, segs[1]!)
@@ -433,9 +435,17 @@ function planCut(
   const rawLength = pieces.reduce((sum, p) => sum + new Curve(p[0], p[1], p[2]).length, 0);
   if (rawLength < ROAD_RULES.minLength) return fail(plan, 'Road is too short', pieces[0]![2]);
 
-  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points.
-  const anchors: Endpoint[] = [resolveAnchor(net, pieces[0]![0])];
-  pieces.forEach((p, i) => anchors.push(ends[i] ?? resolveAnchor(net, p[2])));
+  // 2. Resolve anchors (shared between consecutive pieces) to nodes, splits or new points. A road that joins
+  // another twice within 3 m (a ring come round to where it left a street) joins it once, as it would there now.
+  const joined: Extract<Endpoint, { kind: 'split' }>[] = [];
+  const once = (e: Endpoint): Endpoint => {
+    if (asItWas || e.kind !== 'split') return e;
+    const same = joined.find((o) => o.seg === e.seg && Math.abs(o.s - e.s) < 3);
+    if (!same) joined.push(e);
+    return same ?? e;
+  };
+  const anchors: Endpoint[] = [once(resolveAnchor(net, pieces[0]![0]))];
+  pieces.forEach((p, i) => anchors.push(once(ends[i] ?? resolveAnchor(net, p[2]))));
   const resolved: { a: Vec2; c: Vec2; b: Vec2; ea: Endpoint; eb: Endpoint }[] = pieces.map((p, i) => {
     const ea = anchors[i]!;
     const eb = anchors[i + 1]!;
@@ -485,13 +495,13 @@ function planCut(
           (!asItWas && c.ep.kind === 'node' && ep.kind === 'node' && c.ep.id === ep.id),
       );
     /** Has the road's end nearest `s` joined segment `sid` there already? */
-    const joined = (s: number, sid: number) =>
+    const metThere = (s: number, sid: number) =>
       (s < 2 && (asItWas || endsOn(net, r.ea, sid))) ||
       (s > curve.length - 2 && (asItWas || endsOn(net, r.eb, sid)));
     for (const sid of net.segHash.query(box)) {
       const other = net.curve(sid);
       for (const x of curveCrossings(curve, other)) {
-        if (joined(x.sa, sid)) continue;
+        if (metThere(x.sa, sid)) continue;
         const seg = net.segment(sid);
         // Grade separation (M19): the city highway and the regional highway pass over or under what
         // they cross, and anything passes under a viaduct high enough.
@@ -503,13 +513,9 @@ function planCut(
         }
         if (ROAD_TYPES[seg.type].buildable === false)
           return fail(plan, `Can't cross the regional ${isRail(seg.type) ? 'railway' : 'highway'}`, x);
-        const ep = meetingPoint(net, sid, x.sb);
+        const ep = once(meetingPoint(net, sid, x.sb));
         // A level crossing (M20) is mid-road, never at a junction.
-        if (
-          isRail(type) !== isRail(seg.type) &&
-          ep.kind === 'node' &&
-          (asItWas || !plainJoint(net, net.segmentsAt(ep.id)))
-        )
+        if (isRail(type) !== isRail(seg.type) && ep.kind === 'node' && (asItWas || !plainJoint(net, ep.id)))
           return fail(plan, 'A railway crosses roads away from their junctions', x);
         // Crossing angle.
         const ta = curve.tangentAt(x.sa);
@@ -541,7 +547,7 @@ function planCut(
       const there = net.segmentsAt(n.id);
       if (
         there.some((sid) => isRail(net.segment(sid).type) !== isRail(type)) &&
-        (asItWas || !plainJoint(net, there))
+        (asItWas || !plainJoint(net, n.id))
       )
         return fail(
           plan,
@@ -614,9 +620,7 @@ function planCut(
         levelCrossing(road) &&
         (e.kind === 'split'
           ? through
-          : !asItWas &&
-            e.kind === 'node' &&
-            (through ? plainJoint(net, net.segmentsAt(e.id)) : lostArm(net, e.id, type, p)));
+          : !asItWas && e.kind === 'node' && (through ? plainJoint(net, e.id) : lostArm(net, e.id, type, p)));
       if (!crossing)
         return fail(
           plan,
@@ -1164,7 +1168,7 @@ function lostArm(net: Network, n: number, type: RoadTypeId, p: PlanPiece): boole
   const at = net.segmentsAt(n);
   const mine = at.filter((sid) => isRail(net.segment(sid).type) === isRail(type));
   const others = at.filter((sid) => !mine.includes(sid));
-  if (mine.length !== 1 || !plainJoint(net, others)) return false;
+  if (mine.length !== 1 || !plainJoint(net, n, others)) return false;
   const end = p.ea.kind === 'node' && p.ea.id === n ? p.a : p.b;
   const to = v2(p.c.x - end.x, p.c.z - end.z);
   return angleDiff(angleOf(to), angleOf(net.directionAt(mine[0]!, n))) > 155 * DEG;

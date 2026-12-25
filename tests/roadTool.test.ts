@@ -131,9 +131,9 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
       tool.pointerDown(at(p));
       await settle();
     },
-    async release(p: Spot) {
-      tool.pointerMove(at(p));
-      tool.pointerUp(at(p));
+    async release(p: Spot, over?: Partial<ToolPointer>) {
+      tool.pointerMove(at(p, over));
+      tool.pointerUp(at(p, over));
       await settle();
     },
     async drag(...path: Spot[]) {
@@ -361,6 +361,59 @@ describe('a free-form road drawn up to a street', () => {
     expect(past.at(-1)).toEqual(end);
     expect(past.slice(0, -1)).toEqual(path(past.length - 1));
     expect(past.length).toBeGreaterThanOrEqual(18);
+  });
+});
+
+describe('a free-form road drawn round to where it began', () => {
+  /** A loop out from `x` on the highway's line and back, let go `dx`, `dz` from its start. */
+  const loop = (x: number, z: number, dx: number, dz: number): Spot[] => {
+    const path = Array.from({ length: 49 }, (_, k): Spot => {
+      const a = ((40 + (100 * k) / 48) * Math.PI) / 180;
+      const far = 120 * Math.sin((Math.PI * k) / 48);
+      return [x + far * Math.cos(a), z + far * Math.sin(a)];
+    });
+    return [...path.slice(0, -1), [x + dx, z + dz]];
+  };
+
+  it('closes there, however near its start the hand lets go', async () => {
+    for (const from of ['the middle of a street', 'open ground'])
+      for (const [dx, dz] of [
+        [0, 0],
+        [-7, 5],
+        [2, 0],
+        [6, -6],
+        [-1, -9],
+      ] as const) {
+        const what = `${dx}, ${dz} from its start, on ${from}`;
+        const r = rig({ mode: 'free' });
+        const z = from === 'open ground' ? 60 : 0;
+        if (!z)
+          await r.change((sim) =>
+            road(sim, [
+              { x: r.c.x, z: r.c.z },
+              { x: r.c.x + 300, z: r.c.z },
+            ]),
+          );
+        await r.hand.drag(...loop(150, z, dx, dz));
+        expect(r.seen.answers[0], what).toMatchObject({ ok: true });
+        const start = r.sim.net.nearestNode({ x: r.c.x + 150, z: r.c.z + z }, 1)!;
+        expect(r.sim.net.segmentsAt(start.id), what).toHaveLength(z ? 2 : 4);
+        for (const id of r.sim.state.net.segments.keys())
+          expect(r.sim.net.curve(id).length, what).toBeGreaterThan(20);
+      }
+  });
+
+  it('but not one that only bends back, nor with Alt held', async () => {
+    const r = rig({ mode: 'free' });
+    await r.hand.drag(...loop(150, 60, -30, 20));
+    expect(r.seen.sent[0]).toMatchObject({ type: 'buildRoad' });
+    const points = (cmd?: Command) => (cmd?.type === 'buildRoad' ? cmd.points : []);
+    expect(points(r.seen.sent[0]).at(-1)).toMatchObject(r.spot([120, 80]));
+    const path = loop(150, 60, 4, 0);
+    await r.hand.press(path[0]!);
+    for (const p of path.slice(1)) await r.hand.move(p, { alt: true });
+    await r.hand.release(path.at(-1)!, { alt: true });
+    expect(points(r.seen.sent[1]).at(-1)).toMatchObject(r.spot([154, 60]));
   });
 });
 

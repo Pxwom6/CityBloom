@@ -461,6 +461,31 @@ describe('free-hand rings', () => {
     road(sim, ring(1200, 700, 60));
   });
 
+  it('join the street they left once, not twice a step apart', () => {
+    const sim = plain();
+    road(sim, line(900, 700, 900, 1090));
+    // Out to one side of the street, round across it and back to within a few metres of where it left.
+    for (const type of ['street', 'avenue'] as const)
+      for (const aside of [-2.4, -0.9, -0.3, 0.01, 0.6, 1.7, 2.6]) {
+        const path = Array.from({ length: 41 }, (_, k) => {
+          const a = (2 * Math.PI * k) / 40;
+          return { x: 900 + Math.sin(a) * 60, z: 900 + (1 - Math.cos(a)) * 60 + (aside * k) / 40 };
+        });
+        const name = `${type}, ${aside} m aside`;
+        const points = fitFreeform(path);
+        const laid = road(sim, points, type).created!;
+        const start = sim.net.nearestNode({ x: 900, z: 900 }, 0.1)!;
+        expect(sim.net.segmentsAt(start.id), name).toHaveLength(4);
+        expect(unjoined(sim, laid), name).toEqual([]);
+        for (const id of sim.state.net.segments.keys())
+          expect(sim.net.curve(id).length, name).toBeGreaterThan(ROAD_RULES.minLength - 0.5);
+        sim.dispatch({ type: 'undo' });
+        // (A challenge from before week 56 keeps the two.)
+        const was = planRoad(sim.net, sim.terrain, type, points, 1e9, true, undefined, true);
+        if (was.ok) expect(was.splits.length, name).toBe(3);
+      }
+  });
+
   it('may not go on across themselves', () => {
     const sim = plain();
     expect(sim.preview({ type: 'buildRoad', road: 'street', points: ring(900, 900, 60, 1.4) })).toMatchObject(

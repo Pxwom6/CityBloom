@@ -19,6 +19,7 @@ const TINTS: Record<Under | 'leaf', string[]> = {
   leaf: ['#d98a2b', '#c65a2e', '#e2b13c', '#a8662f'],
   sand: ['#e8d6a4', '#dcc78f'],
   snow: ['#ffffff', '#eaf2f8'],
+  water: ['#d8eef8', '#b9deee'],
 };
 
 interface Bit {

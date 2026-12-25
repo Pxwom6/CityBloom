@@ -41,3 +41,18 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   twice behind the room before that fades away again.
 - What only the late parts share, the walker and the kit's pieces say, is a file the bundler names as it likes: a first
   visit doesn't fetch it (`extrasOf` in `scripts/vite-pwa.ts`).
+
+## The garage and the sounds, joined in
+
+- **Each job in its own vehicle** (`RIDES` in `src/street/jobs/vehicle.ts`): the garage's taxi, delivery van, fire engine and
+  police car. Only a delivery's load still goes on the roof; the other three show what they are by themselves, and the
+  blue lights go round while they are called out. In anything else (a bus in a field) a job's hat goes on its roof.
+- **Whoever drives is seen from the side, by day and by night**: the everyday van has windows round its cab, and after dark
+  the driver has a little light from the dashboard (`Figure.glow`) while the panes get clearer. A driverless toy is a
+  car park, not a street.
+- **A bus or a lorry fades where it is in the way**, not all of it (`seeThrough`): it is longer than what it hides.
+- **Friends may come in anything out of the garage** (`isCar`), with its own horn; a kind this page doesn't know is still a
+  plain car. A friend's tram is towed along the way its first car came: their page sends one place, not three.
+- **What a room sounds like is told from its furniture** (`src/street/roomHum.ts`), so that rooms made later have it too.
+- **Bends are looked for from marks on the road** (`guideFor`): measured from the bonnet they came nearer in jumps, and a car
+  left alone braked in jerks. Over 6.5 km of town the brakes come on 100 times now, not 192.

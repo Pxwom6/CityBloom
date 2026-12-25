@@ -83,7 +83,7 @@ export function RoomScreen() {
       // (The first of it is there: it comes up softly over the street, and then the city needn't be drawn.)
       el.style.setProperty('--ins-back', stage.tone);
       el.dataset.drawn = '';
-      on.entered?.();
+      on.entered?.(stage.behind);
       resting ||= window.setTimeout(() => !over_ && game.renderer.rest(true), FADE + 60);
     };
     game.insideProbe = () => stage.state();

@@ -8,7 +8,8 @@ import { garagePart } from './garagePart';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
 import type { StreetSelf } from './self';
-import type { Bus } from './sound';
+import { ear } from './ear';
+import type { Bus, StreetSound } from './sound';
 import type { StreetEvent } from './street';
 
 /**
@@ -22,6 +23,8 @@ export interface StreetPart {
   frame?(dt: number): void;
   /** Several times a second: something to do here, for the button over the thumb; null when there is nothing. */
   offer?(): Offer | null;
+  /** Instead of `frame`, while they are in a room and the street waits: what goes on by itself falls silent. */
+  indoors?(dt: number): void;
   /** Something happened to the player: a step, a horn, a bump (`StreetEvent`; `how` is how hard, or how many). */
   heard?(what: StreetEvent, how?: number): void;
   /** Drawn over the view, between the two top corners: keep it small, and under 44 px high on a phone. */
@@ -52,13 +55,17 @@ export interface StreetHost {
   readonly place: CityPlace;
   /** The car they are in; null on foot. */
   readonly car: OwnCar | null;
+  /** Are they on its brake, still rolling forward? */
+  readonly braking: boolean;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
   /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */
   swap(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
   inTheWay(body: Stranger & { y: number }): () => void;
-  /** Where to play a sound, or null (muted, or nothing touched yet). */
+  /** The street's sounds, by name: `sounds.play('coins')` (docs/plans/street-sounds.md). */
+  readonly sounds: StreetSound;
+  /** Where to play a sound of your own making, or null (muted, or nothing touched yet). */
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
@@ -69,4 +76,4 @@ export interface StreetHost {
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [garagePart, jobs, mates];
+export const PARTS: MakePart[] = [ear, garagePart, jobs, mates];

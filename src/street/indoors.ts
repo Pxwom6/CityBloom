@@ -3,6 +3,7 @@ import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
 import { noEntry } from '../client/entry';
 import { INSIDE } from '../ui/parts';
+import { humOf, type Behind } from './roomHum';
 import type { Followed } from './shoulder';
 import type { Street } from './street';
 import { WALK } from './walker';
@@ -121,15 +122,16 @@ export class Indoors {
     this.ask = () =>
       game.goInside({
         ...{ door: on, bells: true, controls: s.controls, name: s.nameOf(b) },
-        entered: () => this.entered(),
+        entered: (room) => this.entered(room),
         left: () => this.back(),
         heard: (what, how) => s.on(what, how, 'wood'),
       });
     game.drawNow();
   }
 
-  /** The first room is open: they are behind the door, and the street waits for them. */
-  private entered(): void {
+  /** A room is open: they are behind the door, and the street waits for them. (Or they have gone on to the next one.) */
+  private entered(room: Behind): void {
+    if (this.phase === 'at' || this.phase === 'in') this.s.sounds.room(humOf(room));
     if (this.phase !== 'at') return;
     this.phase = 'in';
     this.steps = null;
@@ -144,6 +146,7 @@ export class Indoors {
     if (this.phase === 'at') return this.over();
     if (this.phase !== 'in' || !door) return;
     s.rested();
+    s.sounds.room(null);
     place.look(door.x, door.z);
     const at = doorstep(place, door, WALK.r);
     const here = { x: door.x, y: at?.y ?? door.y, z: door.z, heading: door.out };
@@ -157,7 +160,7 @@ export class Indoors {
     if (this.eyes) this.lookOut(this.eyes);
     else view.set(walker, false);
     if (!this.steps) this.over();
-    s.on('door');
+    s.sounds.play('doorShut');
   }
 
   /** The camera over their shoulder, or, with the wall at its back, turned along it until there is room for it. */
@@ -186,6 +189,7 @@ export class Indoors {
 
   private over(): void {
     this.phase = 'out';
+    this.s.sounds.room(null);
     this.door = this.steps = this.ask = this.eyes = null;
     this.s.game.drawNow();
   }

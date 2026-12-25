@@ -5,6 +5,7 @@ import { CityPlace } from '../src/street/cityPlace';
 import { Carry, Controls } from '../src/street/controls';
 import { doorBy, doorstep } from '../src/street/doors';
 import { Indoors } from '../src/street/indoors';
+import { humOf, type Behind } from '../src/street/roomHum';
 import { Shoulder } from '../src/street/shoulder';
 import type { Street } from '../src/street/street';
 import { along, tour } from '../src/street/tour';
@@ -17,6 +18,9 @@ import { streetTown } from './streetTown';
 type Town = Awaited<ReturnType<typeof streetTown>>;
 let town: Town;
 beforeAll(async () => void (town = await streetTown('Saves/Ashton.citybloom')), 120_000);
+
+/** Somebody's home, of an evening. */
+const ROOM: Behind = { kind: 'R', pieces: ['in_fridge', 'in_fireplace'], people: 2, hour: 18 };
 
 /** Somebody in the street with a room behind every door that opens when it is told to. */
 function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?: boolean } = {}) {
@@ -50,6 +54,12 @@ function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?:
     say: (words: string) => said.push(words),
     nameOf: () => 'A house',
     rested: () => s.rests++,
+    sounds: {
+      play: (what: string) => heard.push(what),
+      room: (hum: readonly (readonly [string, number])[] | null) =>
+        (s.hum = hum?.map(([kind]) => kind) ?? null),
+    },
+    hum: null as string[] | null,
   };
   const indoors = new Indoors(s as unknown as Street, () => !o.slow);
   /** Frames of it, sixty to a second. */
@@ -77,6 +87,24 @@ function aDoor(at: ReturnType<typeof street>) {
   throw new Error('no door');
 }
 
+describe('what a room sounds like', () => {
+  const hum = (r: Partial<Behind>) => humOf({ ...ROOM, ...r }).map(([kind]) => kind);
+  it('is told from what is in it and who is there; an empty one is quiet, and never more than two at once', () => {
+    expect(hum({ kind: 'C', pieces: ['in_coffee_machine', 'in_table'], people: 5 })).toEqual([
+      'kitchen',
+      'chatter',
+    ]);
+    expect(hum({ kind: 'C', pieces: ['in_coffee_machine', 'in_table'], people: 0 })).toEqual([]);
+    expect(hum({ kind: 'civic', pieces: ['in_school_desk', 'in_school_desk'], people: 2 })).toEqual([
+      'school',
+    ]);
+    expect(hum({ pieces: ['in_fridge'], hour: 3 })).toEqual([]);
+    expect(
+      hum({ kind: 'C', pieces: ['in_arcade', 'in_coffee_machine', 'in_fireplace'], people: 9 }).length,
+    ).toBe(2);
+  });
+});
+
 describe('through a door', () => {
   it('to it, behind it, and out of the same one, facing away', () => {
     const t = street();
@@ -90,11 +118,14 @@ describe('through a door', () => {
     expect(Math.cos(t.walker.heading - way.out)).toBeLessThan(-0.99);
     expect(t.room()).toMatchObject({ door: { building: b.id }, bells: true });
     expect(t.indoors.away).toBe(true);
-    t.room()!.entered!();
+    t.room()!.entered!(ROOM);
     expect(t.indoors.phase).toBe('in');
+    // Somebody cooks, and the fire is lit; the street is heard through the walls, until they are out in it again.
+    expect(t.s.hum).toEqual(['kitchen', 'fire']);
 
     t.game.comeOut();
     expect(t.indoors.phase).toBe('leaving');
+    expect(t.s.hum).toBeNull();
     expect(t.s.rests).toBe(1);
     t.run(1);
     expect(t.indoors.phase).toBe('out');
@@ -105,7 +136,7 @@ describe('through a door', () => {
     // The camera has room behind them, or it would be in their hat, and looks away from the wall.
     expect(t.view.distance).toBeGreaterThan(2);
     expect(Math.cos(t.view.yaw - way.out)).toBeGreaterThan(0.3);
-    expect(t.heard).toEqual(['knock', 'door']);
+    expect(t.heard).toEqual(['knock', 'doorShut']);
   });
 
   it('nobody opens: they stand where they stood, and nothing had to rest', () => {
@@ -158,7 +189,7 @@ describe('through a door', () => {
     const { b, door, way } = aDoor(t);
     t.indoors.enter(b, door);
     t.run(1);
-    t.room()!.entered!();
+    t.room()!.entered!(ROOM);
     const it_ = town.world.buildings.get(b.id)!;
     town.world.buildings.delete(b.id);
     t.place.look(1e5, 1e5);
@@ -180,7 +211,7 @@ describe('through a door', () => {
     const { b, door } = aDoor(t);
     t.indoors.enter(b, door);
     t.run(1);
-    t.room()!.entered!();
+    t.room()!.entered!(ROOM);
     t.indoors.drop();
     expect(t.indoors.phase).toBe('out');
     expect(t.game.screen).toBeNull();
@@ -192,7 +223,7 @@ describe('through a door', () => {
     const { b, door, way } = aDoor(t);
     t.indoors.enter(b, door);
     t.run(1);
-    t.room()!.entered!();
+    t.room()!.entered!(ROOM);
     t.game.comeOut();
     expect(t.indoors.phase).toBe('out');
     expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeGreaterThan(0.5);

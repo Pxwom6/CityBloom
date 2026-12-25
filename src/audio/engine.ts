@@ -115,10 +115,12 @@ export class AudioEngine {
     this.played[name] = (this.played[name] ?? 0) + 1;
   }
 
-  /** The effects' own way out, for sounds that go on (a motor); null while there is nothing to hear. */
-  bus(): { ctx: AudioContext; out: AudioNode } | null {
-    const { ctx, sfx } = this;
-    return ctx && sfx && ctx.state === 'running' && !this.settings.muted ? { ctx, out: sfx } : null;
+  /** The ways out of the effects and of the ambience, for sounds made elsewhere (the street's); null while there is nothing to hear. */
+  bus(): { ctx: AudioContext; out: AudioNode; amb: AudioNode } | null {
+    const { ctx, sfx, amb } = this;
+    return ctx && sfx && amb && ctx.state === 'running' && !this.settings.muted
+      ? { ctx, out: sfx, amb }
+      : null;
   }
 
   /** A sound kept with whatever makes it (a room's toys), not among the game's own. */
@@ -136,10 +138,14 @@ export class AudioEngine {
     return true;
   }
 
+  /** Down in the street its own sounds take some of what is round about: given it all, this says what is left. */
+  share: ((mix: AmbientMix) => AmbientMix) | null = null;
+
   /** Follow the view; call a few times a second. */
   update(scene: AmbientScene): void {
     if (!this.bed || !this.running) return;
-    this.bed.setMix(ambientMix(scene));
+    const mix = ambientMix(scene);
+    this.bed.setMix(this.share ? this.share(mix) : mix);
     this.bed.tick();
   }
 

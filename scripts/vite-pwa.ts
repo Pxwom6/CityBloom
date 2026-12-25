@@ -41,8 +41,8 @@ export const EXTRAS = [
   /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
   // The builder, with every piece of the kit: somebody who never opens it never needs it.
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
-  // Down in the street, on foot and at the wheel, and the friends there: the same.
-  /^assets\/(late-)?(street|mates)-[\w-]+\.(js|css)$/,
+  // Down in the street, on foot and at the wheel, its sounds and the friends there: the same.
+  /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
   // The rooms inside the buildings, and the furniture: from the first door somebody opens.
   /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
 ];

@@ -4,6 +4,7 @@ import { wrap } from '../body';
 import type { OwnCar } from '../cars';
 import type { MakePart, Offer, StreetHost, StreetPart } from '../parts';
 import { WAVE } from '../people';
+import type { Loop } from '../../audio/streetSounds';
 import type { CarModel } from '../toys';
 import { JobView } from '../../ui/street/JobView';
 import { cityShape } from './front';
@@ -86,7 +87,6 @@ export class Jobs implements StreetPart {
   private readonly shapes: Partial<Record<'scooter' | 'sack', BufferGeometry>> = {};
   private turn: { to: P3; t: number } | null = null;
   private hissed = 0;
-  private siren = 0;
   private endedAt = { x: 0, z: 0 };
 
   constructor(readonly host: StreetHost) {
@@ -129,7 +129,33 @@ export class Jobs implements StreetPart {
   }
 
   private sound(name: JobSound, how = 0): void {
-    jobSound(this.host.sound(), name, how);
+    jobSound(this.host.sounds, this.host.sound(), name, how);
+  }
+
+  /** What goes on while it lasts: the siren on the way to a call, and the hose. */
+  private goesOn: Partial<Record<'siren' | 'hose', Loop>> = {};
+  private keepOn(name: 'siren' | 'hose', n: number | null): void {
+    const l = this.goesOn[name];
+    if (n !== null) (this.goesOn[name] ??= this.host.sounds.loop(name, { n })).set({ n });
+    else if (l) {
+      l.stop();
+      delete this.goesOn[name];
+    }
+  }
+
+  private hum(): void {
+    const { job, host } = this;
+    const called = !!host.car && !job?.result && (job instanceof Fire || job instanceof Chase);
+    this.keepOn('siren', called ? (job instanceof Chase ? 0.8 : 0.4) : null);
+    // (Water on the flames sounds fuller than water in the air.)
+    const wet = job instanceof Fire && !job.result && job.spraying;
+    this.keepOn('hose', wet ? (this.clock - this.hissed < 0.3 ? 1 : 0.6) : null);
+  }
+
+  /** Behind a door they hear no more of it; it is all there again when they come out. */
+  indoors(): void {
+    this.keepOn('siren', null);
+    this.keepOn('hose', null);
   }
 
   // Starting and stopping -----------------------------------------------------------------------------
@@ -369,6 +395,7 @@ export class Jobs implements StreetPart {
       } else if (this.live) offers.step(me, step);
       this.guide(me, step);
     }
+    this.hum();
     this.show(dt);
   }
 
@@ -432,7 +459,7 @@ export class Jobs implements StreetPart {
     for (const e of events)
       switch (e.what) {
         case 'start':
-          this.sound(job?.kind === 'fire' ? 'siren' : 'start');
+          this.sound('start');
           break;
         case 'say':
           host.say(e.words);
@@ -474,10 +501,8 @@ export class Jobs implements StreetPart {
           this.sound('aboard');
           break;
         case 'hiss':
-          if (this.clock - this.hissed > 0.13) {
-            this.hissed = this.clock;
-            this.sound('hiss');
-          }
+          // (The hose sounds the fuller for it: `hose`.)
+          this.hissed = this.clock;
           break;
         case 'cheer':
           this.sound('cheer');
@@ -519,10 +544,6 @@ export class Jobs implements StreetPart {
     this.jet = null;
     this.wet = -1;
     if (!(job instanceof Fire)) return;
-    if (!job.hosing && !job.result && (this.siren -= dt) < 0) {
-      this.siren = 5.5;
-      this.sound('siren');
-    }
     const street = host.game.street!;
     if (this.turn && !host.car) {
       const { to } = this.turn;
@@ -993,6 +1014,7 @@ export class Jobs implements StreetPart {
   }
 
   dispose(): void {
+    this.indoors();
     this.sendBack();
     this.dropHat();
     this.rider?.dispose();

@@ -222,7 +222,7 @@ async function askLock(el: HTMLElement): Promise<void> {
 }
 
 function Keys({ street: s, card, done }: { street: Street; card: boolean; done: () => void }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (typingIn(e) || e.metaKey || e.ctrlKey || e.altKey || s.game.screen) return;
       if (card) {

@@ -88,6 +88,13 @@ class Lane {
     return this.on(last, last.s);
   }
 
+  /** How far it is to the end of the road they are on (m). */
+  get left(): number {
+    const [leg] = this.legs;
+    const { length } = this.world.net.curve(leg!.seg);
+    return Math.max(0, (leg!.dir > 0 ? length - leg!.s : leg!.s) - this.short(leg!));
+  }
+
   /** How much of a road's end is as good as gone: where it runs off the map. */
   private short(leg: Leg): number {
     const { net, netState } = this.world;
@@ -201,7 +208,9 @@ export function guideFor(
   let top = Infinity;
   let was = ahead.at(0).way;
   const until = (v * v) / (2 * gently) + LOOK.every * 2;
-  for (let d = LOOK.every; d < until; d += LOOK.every) {
+  // (Looked at from marks on the road, not from so far ahead of the bonnet: a bend that comes nearer by jumps is braked
+  // for by jerks.)
+  for (let d = ahead.left % LOOK.every; d < until; d += LOOK.every) {
     const { way } = ahead.at(d);
     const bend = Math.abs(wrap(way - was)) / LOOK.every;
     was = way;

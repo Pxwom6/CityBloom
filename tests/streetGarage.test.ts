@@ -14,10 +14,10 @@ import {
   recipeOf,
   ROOF,
   VEHICLES,
-  voiceOf,
   wholeOf,
 } from '../src/street/garage';
 import { Figure } from '../src/street/people';
+import { voiceOf } from '../src/street/sound';
 
 const shapeOf = (g: BufferGeometry) => ({
   at: g.getAttribute('position').array as Float32Array,

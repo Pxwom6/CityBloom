@@ -77,14 +77,15 @@ One go is 40 to 100 seconds, ends on a small card (stars, coins, best so far) an
 - **Tools:** `npx tsx scripts/dev/streetjobs.ts <save> [seed] [rides]` drives rides and says how long each took of its
   par; `node scripts/dev/streetjobshot.mjs <out>` plays all four in a browser and takes pictures of each.
 
-## The sounds (`sound.ts`, `jobSound(bus, name, how)`)
+## The sounds (`sound.ts`, `jobSound(sounds, bus, name, how)`)
 
-Each has a small stand-in made of tones until better ones come; `how` is a count.
+Most are the street's own (`docs/plans/street-sounds.md`); `how` is a count.
 
 `start` a job is taken · `aboard` somebody or something is in · `ouch` a passenger is bumped · `coin` picked up or
 counted out (`how` climbs) · `throw` a parcel flies · `cheer` caught, or a fire out · `hurry` little time left · `boing`
-the scooter hops · `giggle` the robber is cheeky · `hiss` water on a flame (several a second) · `out` a flame goes
-pfft · `siren` nee-naw, twice, on the way to a fire · `done` the card, won · `away` the card, not won · `press` a button.
+the scooter hops · `giggle` the robber is cheeky · `out` a flame goes
+pfft · `done` the card, won · `away` the card, not won · `press` a button. The siren and the hose
+go on for as long as they should (`Jobs.hum`).
 
 ## Measured
 

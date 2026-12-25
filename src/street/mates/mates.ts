@@ -3,7 +3,6 @@ import type { GameKind, StreetGame } from '../../../relay/streetGame';
 import { GAME, looks, player } from '../../../relay/streetGame';
 import type { StreetMsg } from '../../../relay/street';
 import { PLAYER_COLORS } from '../../../relay/protocol';
-import { tone } from '../../audio/synth';
 import { MATCH } from '../../data/match';
 import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
@@ -182,36 +181,22 @@ export class Mates {
 
   /** What a friend does is heard from where they are: nearer is louder. */
   private sound(what: 'horn' | 'wave', f: Friend): void {
-    const bus = this.g.street?.sound();
-    const me = this.g.street?.self;
+    const { street } = this.g;
     const p = f.track.last;
-    if (!bus || !me || !p) return;
-    const loud = 1 / (1 + (Math.hypot(p.x - me.x, p.z - me.z) / 22) ** 2);
-    if (loud < 0.03) return;
-    const t = bus.ctx.currentTime;
-    if (what === 'horn')
-      for (const [k, hz] of [392, 494].entries())
-        tone(bus.ctx, bus.out, t + 0.01 * k, {
-          type: 'square',
-          f0: hz,
-          gain: 0.07 * loud,
-          dur: 0.24,
-          lp: 1500,
-        });
-    else tone(bus.ctx, bus.out, t, { type: 'sine', f0: 620, f1: 900, gain: 0.05 * loud, dur: 0.16 });
+    if (!street || !p) return;
+    const at = { x: p.x, z: p.z };
+    if (what === 'horn') street.sounds.horn(f.car?.model ?? 'hatch', at);
+    else street.sounds.play('wave', { at });
   }
 
   /** The bells of a game: a count, the off, somebody found. */
   private ring(what: 'tick' | 'go' | 'found' | 'won'): void {
-    const bus = this.g.street?.sound();
-    if (!bus) return;
-    const t = bus.ctx.currentTime;
-    const note = (hz: number, at: number, dur: number) =>
-      tone(bus.ctx, bus.out, t + at, { type: 'triangle', f0: hz, gain: 0.11, dur });
-    if (what === 'tick') note(523, 0, 0.16);
-    else if (what === 'go') note(1047, 0, 0.5);
-    else if (what === 'found') for (const [k, hz] of [784, 587].entries()) note(hz, k * 0.12, 0.2);
-    else for (const [k, hz] of [523, 659, 784, 1047].entries()) note(hz, k * 0.11, 0.26);
+    const sounds = this.g.street?.sounds;
+    if (!sounds) return;
+    if (what === 'tick') sounds.play('countTick');
+    else if (what === 'go') sounds.play('countGo');
+    else if (what === 'found') sounds.play('hail');
+    else sounds.play('wellDone');
   }
 
   /** One of the set reactions, from a friend or from this player: over whoever sent it. False: they aren't on show. */

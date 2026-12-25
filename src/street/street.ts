@@ -41,10 +41,11 @@ import { Figure, Townsfolk, WAVE, type Coming } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
-import { StreetSound, type Bus, type Under } from './sound';
 import { lookPast, lookPastNobody } from './seeThrough';
 import { FOLLOW, Shoulder } from './shoulder';
+import { pull, StreetSound, type Bus, type Under } from './sound';
 import { manyPainted, wholeCar, type CarModel } from './toys';
+import { underfoot } from './underfoot';
 import { WALK, Walker } from './walker';
 
 /** How far off a car may be to hop into (m): the button shows within the first, a press reaches to the second. */
@@ -129,7 +130,7 @@ export class Street implements StreetHost {
   private lookedFor = 0;
   /** When they last took a picture (page clock, ms): the view blinks. */
   flash = -Infinity;
-  private readonly sounds: StreetSound;
+  readonly sounds: StreetSound;
   private readonly puffs = new Puffs();
   private readonly lawn: Lawn;
   private readonly stones = new Stonework();
@@ -233,7 +234,10 @@ export class Street implements StreetHost {
   frame(dt: number): void {
     if (this.phase === 'up') return;
     // (They are in a room: all of it waits as they left it, and the others are told.)
-    if (this.indoors.phase === 'in') return this.record();
+    if (this.indoors.phase === 'in') {
+      for (const p of this.parts) p.indoors?.(dt);
+      return this.record();
+    }
     this.clock += dt;
     const { controls, walker, place } = this;
     if (this.indoors.away) controls.wait();
@@ -259,8 +263,7 @@ export class Street implements StreetHost {
       const ask = this.live ? controls.drive() : REST;
       this.braking = ask.brake > 0 && b.v > 0.5;
       b.step(place, ask, dt, (x, z) => roads.onRoad(x, z, 0.4));
-      // (Oars have no motor.)
-      this.sounds.motor(this.car.voice.engine ? b.v : null, ask.go > 0.1);
+      this.sounds.motor(b.v, pull(b, ask.go), this.car.model);
       const quick = Math.abs(b.v);
       if (b.rough && quick > 3 && (this.dust += dt * quick) > 1.6) {
         this.dust = 0;
@@ -298,7 +301,7 @@ export class Street implements StreetHost {
   }
 
   private side = 0;
-  private braking = false;
+  braking = false;
 
   on(what: StreetEvent, how?: number, under = this.under): void {
     this.sounds.play(what, how, under);
@@ -309,10 +312,8 @@ export class Street implements StreetHost {
   private underfoot(): Under {
     const { world, renderer } = this.game;
     const { x, y, z } = this.self;
-    if (y > world.ground.h(x, z) + 0.45 && world.ground.h(x, z) < 0.4) return 'wood';
-    if (renderer.weather.look.snow > 0.35) return 'snow';
-    if (renderer.roads.onRoad(x, z, 3)) return 'stone';
-    return y < 1.7 ? 'sand' : 'grass';
+    const { roads, weather } = renderer;
+    return underfoot(world, (a, b, margin) => roads.onRoad(a, b, margin), weather.look.snow, x, y, z);
   }
 
   /** What flies up from it: in autumn, leaves. */
@@ -567,7 +568,7 @@ export class Street implements StreetHost {
     this.scene.add(this.figure.group);
     this.car = null;
     car.leave();
-    this.sounds.motor(null, false);
+    this.sounds.motor(null, 0);
     this.left.push(car);
     while (this.left.length > KEPT) this.giveUp(this.left[0]!);
     game.renderer.traffic.flow.strangers.push(this.foot);

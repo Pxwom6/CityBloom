@@ -384,13 +384,6 @@ export const VEHICLES: Record<GarageKind, Vehicle> = {
 export const isGarageKind = (kind: string): kind is GarageKind =>
   (GARAGE_KINDS as readonly string[]).includes(kind);
 
-/** The four everyday ones have voices too. */
-export function voiceOf(kind: string): Voice {
-  if (isGarageKind(kind)) return VEHICLES[kind].voice;
-  if (kind === 'truck') return voice('hornBus', 1.1, 'engineBus');
-  return kind === 'van' ? voice('hornVan', 1, 'engineVan') : voice('hornCar', 1, 'engineCar');
-}
-
 /** The ones that come when a car is called, one after another: each time a surprise. */
 export const CALLED = [
   ...[

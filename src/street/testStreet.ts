@@ -140,6 +140,13 @@ export function streetTests(game: Game) {
         view: { yaw: s.view.yaw, pitch: s.view.pitch, distance: s.view.distance, share: s.view.share },
       };
     },
+    /** The street's sounds now, how often each was made, and the sixteen voices' limit; null up here. */
+    sounds() {
+      const all = game.street?.sounds.all;
+      return all ? { ...all.now, played: { ...all.played } } : null;
+    },
+    /** Every one of them rendered and measured (`streetCheck.ts`). */
+    checkSounds: async () => (await import('../audio/streetCheck')).checkStreetSounds(),
     /**
      * The doors within `reach` of the player that somebody could walk to from the pavement, the nearest first: whose,
      * where, the way out of each, and a spot `back` metres outside it.

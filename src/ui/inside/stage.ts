@@ -14,6 +14,7 @@ import { RoomView, type Rect, type Shown } from '../../inside/view';
 import { BODY, faceOf, RoomPlace, Stroll, walkerIn } from '../../inside/roomPlace';
 import { myOutfit } from '../../client/profile';
 import { Carry, Controls } from '../../street/controls';
+import type { Behind } from '../../street/roomHum';
 import type { Walker } from '../../street/walker';
 
 /**
@@ -38,8 +39,8 @@ export type RoomOpening = (
   controls?: Controls;
   /** What the building is called out there. */
   name?: string;
-  /** The first room is open. */
-  entered?: () => void;
+  /** A room is open, the first or the next one: what it is, for the ear. */
+  entered?: (room: Behind) => void;
   /** Their steps, and their jumps, are heard as in the street. */
   heard?: (what: 'step' | 'jump' | 'land', how: number) => void;
 };
@@ -176,6 +177,17 @@ export class RoomStage {
   }
   notify(): void {
     for (const fn of this.told) fn();
+  }
+
+  /** What sort of room it is, for whoever makes it sound like one. */
+  get behind(): Behind {
+    const { site, opened } = this;
+    return {
+      kind: site!.kind,
+      pieces: opened!.recipe.pieces.map((p) => ('p' in p ? p.p : p.nook)),
+      people: this.people.length,
+      hour: this.hour,
+    };
   }
 
   // ---- coming in

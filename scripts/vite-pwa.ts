@@ -45,6 +45,8 @@ export const EXTRAS = [
   /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
   // The rooms inside the buildings, and the furniture: from the first door somebody opens, a room at a time.
   /^assets\/((late-)?inside|room)-[\w-]+\.(js|css)$/,
+  // The kit's tanks and radars: the game's own buildings use none of them, only what players build.
+  /^assets\/war-[\w-]+\.js$/,
   // What buildings are dressed up with: only a town that is, or somebody choosing.
   /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];

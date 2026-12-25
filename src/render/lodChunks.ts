@@ -93,8 +93,11 @@ interface Job {
 const PREFETCH = 140;
 /** What is this far out of the picture (m) counts as in it: its shadow may reach in. */
 const BESIDE = 40;
-/** Drop a near mesh this far past where it is last drawn. */
-const EVICT = 700;
+/**
+ * Drop a near mesh this far past where it is last drawn (`keep`): soon on a phone, where a drive across a big city
+ * would otherwise leave every block it passed on the graphics chip. (Well past `PREFETCH`, or it would come and go.)
+ */
+export const KEEP = { phone: 220, else: 700 };
 /**
  * The least time (ms) between two builds of a chunk that is on show but stale (M49): a busy
  * city changes buildings every frame, and a skyline chunk holds a district, so it was built again
@@ -157,6 +160,8 @@ export class LodChunks {
    * busy city's changes cost a slow phone a few builds a second, not one every frame). 0: no limit.
    */
   staleEvery = 0;
+  /** How far past where they are last drawn near meshes are kept (m). */
+  keep = KEEP.else;
   /** The town is being painted (`Paintwork`): a stale chunk a frame, whatever `GAP` and `staleEvery` say. */
   hurry = false;
   /** Stale chunks on show that are waiting for their turn alone, as of the last frame. */
@@ -431,7 +436,7 @@ export class LodChunks {
             if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
           else if (need && c.mesh && now - c.at >= rest(l)) this.behind++;
-        } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
+        } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + this.keep) {
           this.drop(c);
           c.dirty = true;
         }

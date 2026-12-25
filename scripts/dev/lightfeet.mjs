@@ -1,7 +1,8 @@
 // What Step Inside costs a phone (docs/plans/light-feet.md): opens saved cities as the owner's phone would, held
 // sideways, on this Mac's graphics without a window, and measures over the city, in the street and behind doors.
 //   memory  the page's heap after a collection, its process (footprint) and what is on the graphics chip, over the
-//           city, down in the street, in a room, out, up, and after so many times round (--rounds 30)
+//           city, down in the street, in a room, out, up, and after so many times round (--rounds 30); --groups adds what of the scene grew,
+//           --about a drive all about town
 //   times   from the tap to the street and from the door to the room, the first time and the next, with the page's
 //           CPU so many times slower (--throttle 4,6), and the longest the page stood still on the way
 //   work    the game's own work a frame, draw calls and triangles: over the city by day and by night, in the busiest
@@ -216,9 +217,43 @@ async function held(page, cdp) {
 async function memory(i, city) {
   const { browser, page, cdp, has } = await open(i, city, false);
   const rows = [];
+  let was = new Map();
   const note = async (name) => {
     const r = { stage: name, ...(await held(page, cdp)) };
     rows.push(r);
+    if (on('groups')) {
+      // What of the scene has grown or shrunk since the last line, on the chip and as the page's own arrays (MB).
+      const now = new Map(
+        (await page.evaluate(() => window.__game.memoryBreakdown())).map((g) => [g.name, g]),
+      );
+      const none = { cpu: 0, gpu: 0, geometries: 0 };
+      const turn = (n) => (n > 0 ? '+' : '') + f(n);
+      const moved = [...new Set([...was.keys(), ...now.keys()])].flatMap((n) => {
+        const [a, b] = [was.get(n) ?? none, now.get(n) ?? none];
+        const big = Math.abs(b.gpu - a.gpu) > 0.2 || Math.abs(b.cpu - a.cpu) > 0.2;
+        return big ? [`${n} ${turn(b.gpu - a.gpu)}/${turn(b.cpu - a.cpu)} (${b.geometries})`] : [];
+      });
+      console.log(`    ${moved.join(', ')}`);
+      was = now;
+      const blocks = await page.evaluate(() => {
+        const by = {};
+        for (const g of ['buildings', 'civics'])
+          for (const m of window.__game.inspectGroup(g)) {
+            const level = /-(plain|near|far|sky)-/.exec(m.name)?.[1];
+            if (!level) continue;
+            const b = (by[level] ??= { n: 0, shown: 0, triangles: 0 });
+            b.n++;
+            b.shown += m.visible;
+            b.triangles += m.triangles;
+          }
+        return by;
+      });
+      console.log(
+        `    blocks held (on show), thousands of triangles: ${Object.entries(blocks)
+          .map(([l, b]) => `${l} ${b.n} (${b.shown}) ${f(b.triangles / 1e3, 0)}`)
+          .join(', ')}`,
+      );
+    }
     console.log(
       `  ${name.padEnd(26)} page ${f(r.page, 0).padStart(4)} MB, chip ${f(r.gpu, 0).padStart(4)} MB, together ${f(r.page + r.gpu, 0).padStart(4)}; ` +
         `heap ${f(r.heap)} + ${f(r.buffers)} MB, ${r.objects} things on the chip, ${r.nodes} nodes, ${r.listeners} listeners`,
@@ -234,6 +269,24 @@ async function memory(i, city) {
     await down(page, spot.cross);
     await wait(page, 4000);
     await note('in the street');
+    if (on('about')) {
+      // All round the middle of town, as far as a quarter of an hour's driving takes them.
+      const spots = [];
+      for (let r = 90; r <= 900; r += 90)
+        for (let k = 0; k < Math.round(r / 22); k++) spots.push([r, (k / Math.round(r / 22)) * 2 * Math.PI]);
+      for (const [r, a] of spots) {
+        await page.evaluate(
+          ([x, z]) => window.__game.street.put(x, z, 0),
+          [spot.cross.x + Math.cos(a) * r, spot.cross.z + Math.sin(a) * r],
+        );
+        await wait(page, 250);
+      }
+      await note('after going all about');
+      await wait(page, 30_000);
+      await note('half a minute later');
+      await page.evaluate((s) => window.__game.street.put(s.x, s.z, 0), spot.cross);
+      await wait(page, 2000);
+    }
     const doors = [];
     for (const d of await doorsNear(page)) {
       if (doors.length >= 6) break;

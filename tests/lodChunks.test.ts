@@ -1,7 +1,7 @@
 import { Frustum, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ModelData } from '../src/render/assets/builder';
-import { LodChunks, View, type LodRange } from '../src/render/lodChunks';
+import { KEEP, LodChunks, View, type LodRange } from '../src/render/lodChunks';
 
 /**
  * Which blocks of buildings are built when (src/render/lodChunks.ts): those in the picture at once, those beside
@@ -97,6 +97,38 @@ describe('the blocks of buildings', () => {
     chunks.slice = 0;
     for (let i = 0; i < 8; i++) chunks.update(eye, RANGE, false, view, 100_000 + i * 1000);
     expect(corners(chunks)).toEqual(corners(whole));
+  });
+
+  it('close up are let go behind somebody driving across town, on a phone soon; none on show ever is', () => {
+    const most = { phone: 0, else: 0 };
+    for (const on of ['phone', 'else'] as const) {
+      const at = new Map<number, { x: number; z: number }>();
+      for (let x = 0; x <= 2400; x += 32) at.set(at.size + 1, { x, z: 20 });
+      const mat = Array.from({ length: 4 }, () => new MeshBasicMaterial());
+      const chunks = new LodChunks(
+        'street',
+        [64, 64, 128, 256],
+        { colour: mat, depth: [undefined, ...mat.slice(1)] },
+        (id) => ({ ...at.get(id)!, y: 0, yaw: 0, model, look: false, seed: id, reach: 6 }),
+      );
+      chunks.keep = KEEP[on];
+      for (const [id, p] of at) chunks.set(id, p);
+      const near = () => chunks.group.children.filter((m) => m.name.includes('-near-'));
+      const range = { ...RANGE, nearStart: 73, nearEnd: 99 };
+      for (let x = 0; x <= 2400; x += 4) {
+        chunks.update(new Vector3(x, 3, 0), range, false, null, x * 40);
+        most[on] = Math.max(most[on], near().length);
+        // (99 m each way, of blocks of 64: three at the least.)
+        expect(near().filter((m) => m.visible).length).toBeGreaterThan(x < 200 || x > 2200 ? 1 : 2);
+      }
+      const { rebuilt } = chunks;
+      // There and back a little way: none is made again.
+      for (let k = 0; k < 40; k++)
+        chunks.update(new Vector3(2400 - (k % 2) * 120, 3, 0), range, false, null, 2e5 + k * 16);
+      expect(chunks.rebuilt).toBe(rebuilt);
+    }
+    expect(most.phone).toBeLessThan(most.else * 0.75);
+    expect(most.phone).toBeLessThanOrEqual(14);
   });
 
   it('are all built at once for a picture', () => {

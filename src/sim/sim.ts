@@ -2037,8 +2037,9 @@ export class Sim {
         if (!dryRun) this.state.options = { ...this.state.options, disasters: cmd.on };
         return ok(0);
       case 'regionUpdate': {
-        if (!dryRun) applyRegionUpdate(this, cmd.update);
-        return ok(0);
+        const parted = dryRun ? [] : applyRegionUpdate(this, cmd.update);
+        // (The page says whose deals ended with them.)
+        return ok(0, parted.length ? { info: { parted } } : {});
       }
       case 'contributeProject':
         return contributeProject(this, cmd, dryRun);

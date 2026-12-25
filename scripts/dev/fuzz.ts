@@ -211,7 +211,9 @@ export function checkLinks(sim: Sim): void {
     if (r && !(r.forces >= 0 && r.defences >= 0 && Number.isFinite(r.relation)))
       bad(`${n.name}: forces ${r.forces}, defences ${r.defences}, relation ${r.relation}`);
   }
-  for (const d of s.region.deals) if (!(d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
+  // (A friend's deal may bring nothing for a while: `RegionContract`.)
+  for (const d of s.region.deals)
+    if (!(d.remote ? d.amount >= 0 : d.amount > 0)) bad(`deal ${d.id} of ${d.amount}`);
 }
 
 /** No number in the state is NaN or infinite (a save would write null, and the city would open broken). */
@@ -980,6 +982,8 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         update: {
+          endDeals: true as const,
+          ...(r.chance(0.1) ? { fresh: true as const } : {}),
           cities: cities as never,
           contracts:
             friends.length && bool()

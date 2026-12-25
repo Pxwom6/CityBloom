@@ -36,8 +36,10 @@ export interface MatchPlayer {
   slot: number;
   /** Its city is founded on this round's seed. */
   ready: boolean;
-  /** It left the match (or was away when it was decided): it can't win, and is shown as left. */
+  /** Out of this round: it left, sat it out, or was away when it was decided. It can't win, and is shown as left. */
   out?: true;
+  /** Its player left the match for good: a rematch isn't theirs. (Anyone else who is out of a round is in the next.) */
+  left?: true;
   fig?: MatchFig;
   /** Its last report as the match ended: the tick it stopped at and its state hash. */
   final?: { tick: number; hash?: string };
@@ -100,7 +102,7 @@ export interface MatchView {
   endsIn?: number;
   endedBy?: MatchEnd;
   auto?: true;
-  players: { slot: number; ready: boolean; out?: true }[];
+  players: { slot: number; ready: boolean; out?: true; left?: true }[];
   result?: MatchResult;
 }
 
@@ -154,6 +156,7 @@ export function matchView(m: MatchState, now: number): MatchView {
       slot: p.slot,
       ready: p.ready,
       ...(p.out ? { out: true as const } : {}),
+      ...(p.left ? { left: true as const } : {}),
     })),
     ...(m.result ? { result: m.result } : {}),
   };
@@ -321,8 +324,8 @@ export function decideMatch(m: MatchState, cities: MatchCity[]): MatchResult {
 
 /**
  * A rematch (the host, once a match is over): the same settings (or the host's changes) on a new seed,
- * the next round. Cities that left or aren't here are dropped from the match; the others found their
- * new city and the countdown starts by itself once they all have.
+ * the next round. Cities that left or aren't here are dropped from the match; the others (one that sat the
+ * last round out too) found their new city and the countdown starts by itself once they all have.
  */
 export function rematch(
   m: MatchState,
@@ -330,7 +333,7 @@ export function rematch(
   online: (slot: number) => boolean,
   now = 0,
 ): number[] {
-  const dropped = m.players.filter((p) => p.out || !online(p.slot)).map((p) => p.slot);
+  const dropped = m.players.filter((p) => p.left || !online(p.slot)).map((p) => p.slot);
   m.settings = settings;
   m.round++;
   m.phase = 'lobby';

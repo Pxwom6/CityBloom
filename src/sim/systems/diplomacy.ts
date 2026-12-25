@@ -1961,8 +1961,12 @@ export function forgetNeighbour(sim: Sim, id: number): void {
   forgetEconomy(sim, id);
   for (const n of s.region.neighbours)
     if (n.rival?.allies?.includes(id)) n.rival.allies = n.rival.allies.filter((x) => x !== id);
-  const d = s.war?.diplomacy;
-  if (!d) return;
+  if (!s.war) return;
+  // Its raiders turn back and the city's own forces there come home, declared war or not.
+  stopFighting(sim, id);
+  for (const e of s.war.expeditions ?? []) if (e.to === id && e.state === 'fighting') turnBack(sim, e);
+  const d = s.war.diplomacy;
+  if (!d) return sim.warChanged();
   if (d.wars.some((w) => w.with === id)) endWar(sim, id);
   d.pacts = d.pacts.filter((p) => p.with !== id);
   d.proposals = d.proposals.filter((p) => p.with !== id);

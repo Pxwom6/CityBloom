@@ -19,9 +19,10 @@ Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's ba
 | In Safari's short window a job card's Done and Again were cut off, and the fourth job in the list | `street-jobs.css` | medium |
 | A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
 | Your own last vehicle, left in the lane, stood in front of the next one for ever while you were near it: job after job ended there (v34-coast, four in a row) | `street.ts` | medium |
+| Rain and snow were heard in the street and never seen: the city's drops are dozens of metres apart down there | `weather.ts`, `renderer.ts` | medium |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
-Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
+Tests: `tests/weatherLook.test.ts` (the box they fall in), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window).
 
 ## Seen, not mended
@@ -38,9 +39,10 @@ Tests: `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: 
 - Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass).
 - A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.
 - Turning the phone, putting it away with Go held; notices stay out of the street.
+- Rain, snow, a storm and the night by eye. A car driven at the river (it turns along the bank), a motorboat out and back up to the city.
 - A brand-new map with nothing on it (jobs say what they need), the river on foot, the edges of the map.
 
 ## Still to play
 
-Rain, snow and night by eye; a car into water and a boat; bridges and tunnels; a building burning with you in it; going up in
+Bridges and tunnels; a building burning with you in it; going up in
 the middle of a job; a village of one street; WebKit; a friend leaving in the middle; twenty minutes on end.

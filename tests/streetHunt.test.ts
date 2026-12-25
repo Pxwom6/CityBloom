@@ -166,6 +166,20 @@ describe('low things on foot', () => {
     expect(w.y).toBeCloseTo(0.9, 2);
     expect(w.x).toBeCloseTo(1.3, 1);
   });
+  it('a round one is stepped on to and over as well, and a high one is walked round', () => {
+    const stone = (r: number, tall: number): Place => ({
+      floor: (x, z, up) => (x * x + z * z < r * r && tall <= up ? tall : 0),
+      walls: () => undefined,
+      posts: (_x, _z, _r, lo, hi, each) => {
+        if (tall > lo && 0 < hi) each({ x: 0, z: 0, r, y0: 0, y1: tall });
+      },
+    });
+    const w = walk(stone(0.8, 0.3), -3, 0.55);
+    expect(w.y).toBeCloseTo(0.3, 2);
+    expect(Math.abs(w.x)).toBeLessThan(0.8);
+    expect(walk(stone(0.8, 0.3), -3).x).toBeGreaterThan(3);
+    expect(walk(stone(0.8, 1), -3).x).toBeLessThan(-0.8);
+  });
 });
 
 describe('a car shut in on every side', () => {

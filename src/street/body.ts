@@ -31,18 +31,22 @@ export class Around {
   }
 
   /**
-   * Of what `gather` found, what ends below `step` is stepped on to, and no wall. But the rim of a planter, with the
-   * hedge right behind it, has no room for anybody on top: there they stop before it, not with their feet in it.
+   * Of what `gather` found, what ends below `step` is stepped on to, and no wall, be it straight or round. But the rim
+   * of a planter, with the hedge right behind it, has no room for anybody on top: there they stop before it, not with
+   * their feet in it (`rims`: in a place that may have such things).
    */
-  stepOver(x: number, z: number, step: number, r: number): this {
-    const { walls } = this;
+  stepOver(x: number, z: number, step: number, r: number, rims = true): this {
+    const { walls, posts } = this;
     this.low.length = 0;
     let n = 0;
+    for (const p of posts) if (p.y1 > step) posts[n++] = p;
+    posts.length = n;
+    n = 0;
     for (const w of walls)
       if (w.y1 > step) walls[n++] = w;
       else this.low.push(w);
     walls.length = n;
-    if (!n) return this;
+    if (!n || !rims) return this;
     for (const w of this.low) {
       const d = Math.sqrt(toWall(w, x, z));
       if (d > r * 2 || d < 1e-4) continue;

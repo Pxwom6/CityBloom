@@ -169,6 +169,23 @@ describe('the player goes where they are sent', () => {
       }
     },
   );
+
+  it('and up a flight as steep as a ship’s, whose every tread has a higher one right behind it', () => {
+    const { ground } = open('R003-2', 11);
+    const w = walkerIn(ground);
+    // (To the little window, up on the boat.)
+    const way = wayTo(ground, [w.x, 0, w.z], [0.75, 0.9, 0.53], BODY.r)!;
+    const end = way.at(-1)!;
+    expect(end[1]).toBeGreaterThan(0.8);
+    const stroll = new Stroll([...way]);
+    for (let k = 0; k < 60 * 30; k++) {
+      const ask = stroll.ask(w, 1 / 60);
+      if (!ask) break;
+      w.step(new RoomPlace(ground), ask, 1 / 60);
+    }
+    expect(Math.hypot(w.x - end[0], w.z - end[2])).toBeLessThan(0.2);
+    expect(w.y).toBeCloseTo(end[1], 1);
+  });
 });
 
 describe('the sounds of a room', () => {

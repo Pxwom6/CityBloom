@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bent,
   fromLine,
+  landed,
   offer,
   ownOf,
   pulled,
@@ -8,6 +10,7 @@ import {
   settled,
   siteOfOwn,
   type Drawn,
+  type Landing,
 } from '../../src/client/parkSketch';
 import { READY_COASTERS } from '../../src/data/park';
 import { passageOf } from '../../src/sim/park/plan';
@@ -75,6 +78,44 @@ describe('a coaster pulled about', () => {
       for (const k of passageOf({ ...q.at, turn: 0, ring: q.own.ring }).keys()) into.add(k);
     const both = [...a].filter((k) => b.has(k)).length;
     expect(both / Math.max(a.size, b.size)).toBeGreaterThan(0.97);
+  });
+
+  it('runs after every pull that it ran before, wherever a thumb lets go', () => {
+    let seed = 5;
+    const rnd = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 2 ** 32;
+    const how = new Set<Landing>();
+    let broke = 0;
+    for (const shape of ['oval', 'eight', 'bean'] as const)
+      for (const mood of ['gentle', 'wild'] as const) {
+        const { own } = ok(fromLine(moved(drawn(shape, 0.6), 0, 90), mood));
+        for (let i = 0; i < 12; i++) {
+          const corner = Math.floor(rnd() * own.ring.corners.length);
+          const c = own.ring.corners[corner]!;
+          const now = pulled(own, corner, c.x + (rnd() - 0.5) * 34, c.z + (rnd() - 0.5) * 34);
+          if (now.coaster.say) broke++;
+          const after = landed(now, own, corner);
+          expect(after.own.coaster.say, `${shape} ${mood} ${i}`).toBeNull();
+          expect(readRing(after.own.ring)).toEqual(after.own.ring);
+          if (after.how === 'fine') expect(after.own).toBe(now);
+          if (after.how === 'one') expect(after.own.ring.corners.length).toBe(own.ring.corners.length - 1);
+          how.add(after.how);
+        }
+      }
+    // (Many of them would not have: that is what this is for.)
+    expect(broke).toBeGreaterThan(15);
+    expect([...how].sort()).toEqual(['far', 'fine', 'less', 'one']);
+  });
+
+  it('gets one more dot in the middle of a stretch, and still runs', () => {
+    const { own } = ok(fromLine(moved(drawn('oval'), 0, 90), 'classic'));
+    const more = own.ring.corners.map((_, run) => bent(own, run)).filter((o) => o !== null);
+    expect(more.length).toBeGreaterThan(own.ring.corners.length / 2);
+    const things = (o: typeof own) => o.ring.runs.flat().map((t) => JSON.stringify(t));
+    for (const o of more) {
+      expect(o.ring.corners).toHaveLength(own.ring.corners.length + 1);
+      expect(things(o)).toEqual(things(own));
+      expect(o.coaster.say).toBeNull();
+    }
   });
 
   it('knows which stretch a tap is on, and offers what goes there: nothing it offers is refused', () => {

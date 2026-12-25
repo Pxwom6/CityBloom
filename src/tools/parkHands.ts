@@ -2,7 +2,9 @@ import { touchScreen } from '../client/touchWords';
 import { Vector3 } from 'three';
 import { openYaw } from '../client/openView';
 import {
+  bent,
   fromLine,
+  landed,
   offer,
   ownOf,
   pulled,
@@ -10,6 +12,7 @@ import {
   settled as settle,
   siteOfOwn,
   type Drawn,
+  type Landing,
   type Own,
 } from '../client/parkSketch';
 import { START_R } from '../render/parkChalk';
@@ -101,6 +104,12 @@ const STILL = 9;
 const NUDGE = 24;
 /** Drawing: the camera looks down on the park as steeply as it goes. */
 const DOWN = 0.6;
+/** What is said when a dot is let go and that isn't simply where it stays. */
+const LANDED: Record<Exclude<Landing, 'fine'>, string> = {
+  one: 'Two dots made one',
+  less: 'Took a bit out, so that it all fits',
+  far: 'No further: the train couldn’t get round',
+};
 const siteWhat = (own: Own): InHand['what'] => ({
   kind: 'coaster',
   ring: own.ring,
@@ -154,6 +163,8 @@ export class ParkHands {
   private mood: Mood = 'classic';
   /** The corner a finger has hold of; and where the finger came down. */
   private bead = -1;
+  /** The coaster as it was when that corner was taken hold of. */
+  private before: Own | null = null;
   private pressed: { x: number; y: number; moved: boolean } | null = null;
   private pointer: ToolPointer | null = null;
   private seq = 0;
@@ -766,6 +777,19 @@ export class ParkHands {
     this.game.renderer.controller.setPose({ x: at.x, z: at.z, distance, yaw: this.openTo(f, b, distance, 0.12), tilt: 0.12 }); // prettier-ignore
   }
 
+  /** One more dot in the middle of the stretch that is picked. */
+  moreDots(): void {
+    const { hand } = this;
+    if (!hand?.own || hand.own.run === null) return;
+    const own = bent(hand.own, hand.own.run);
+    if (!own) return void this.game.toast('No room for another dot on this stretch', 'info', 3000);
+    this.game.audio?.play('place');
+    hand.own = own;
+    hand.what = siteWhat(own);
+    this.said = null;
+    this.shown();
+  }
+
   /** Another name for it. */
   rename(): void {
     const own = this.hand?.own;
@@ -925,8 +949,10 @@ export class ParkHands {
           const d = Math.hypot(s.x - e.clientX, s.y - e.clientY);
           if (d < near) [near, this.bead] = [d, i];
         });
-      if (this.bead >= 0) this.shown();
-      else if (this.trackAt(e.clientX, e.clientY) >= 0)
+      if (this.bead >= 0) {
+        this.before = hand.own;
+        this.shown();
+      } else if (this.trackAt(e.clientX, e.clientY) >= 0)
         this.grab = { x: hand.spot.u - p.x, z: hand.spot.v - p.z };
       this.game.tools.dragging();
       return;
@@ -1057,9 +1083,15 @@ export class ParkHands {
     const { hand, pressed } = this;
     this.pressed = null;
     if (this.bead >= 0) {
+      const [corner, was] = [this.bead, this.before];
       this.bead = -1;
       this.game.tools.dragging();
       if (!hand?.own) return;
+      if (was && hand.own !== was) {
+        const { own, how } = landed(hand.own, was, corner);
+        hand.own = own;
+        if (how !== 'fine') this.game.toast(LANDED[how], 'info', 3000);
+      }
       // (Where it stands already it keeps its middle; a new one takes no more room than it needs.)
       if (hand.rev === undefined) {
         const d = settle(hand.own, { u: hand.spot.u, v: hand.spot.v });

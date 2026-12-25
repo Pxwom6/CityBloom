@@ -1,6 +1,7 @@
 import type { CoasterLookId } from '../data/park';
 import { siteOfRing, snapTo } from '../sim/park/plan';
 import {
+  RING,
   readRing,
   readyRing,
   ringFromLine,
@@ -9,6 +10,7 @@ import {
   type Mood,
   type P2,
   type Ring,
+  type Thing,
   type Trick,
 } from '../sim/park/ring';
 
@@ -96,6 +98,128 @@ export function pulled(own: Own, corner: number, x: number, z: number): Own {
     corners: own.ring.corners.map((c, i) => (i === corner ? { ...c, x, z } : c)),
   });
   return ring ? { ...own, ring, coaster: readyRing(ring), line: null, run: null } : own;
+}
+
+const NEEDED = new Set<Thing['t']>(['station', 'lift']);
+/** The same ring with one thing on it smaller, larger or gone. */
+function* changes(ring: Ring): Generator<Ring> {
+  for (const [r, run] of ring.runs.entries())
+    for (const [i, t] of run.entries()) {
+      const other = (put: Thing[]): Ring => ({
+        ...ring,
+        runs: ring.runs.map((q, k) => (k === r ? [...q.slice(0, i), ...put, ...q.slice(i + 1)] : q)),
+      });
+      if ('h' in t)
+        for (const k of [0.88, 0.75, 0.6, 1.15]) yield other([{ ...t, h: Math.round(t.h * k * 10) / 10 }]);
+      if (t.t === 'lift')
+        for (const k of [0.85, 0.7, 1.15]) yield other([{ ...t, to: Math.round(t.to * k * 10) / 10 }]);
+      if (t.t === 'loop' && t.r > 5) yield other([{ ...t, r: t.r - 1 }]);
+      if (t.t === 'station') yield other([{ t: 'brakes' }, t]);
+      if (!NEEDED.has(t.t)) yield other([]);
+    }
+}
+
+/**
+ * A coaster that no longer runs since a corner of it was pulled, made to run again by changing as little on it as goes:
+ * one thing smaller or gone, and where that isn't enough, two or three. Null where it is the bend that is wrong.
+ */
+export function mended(own: Own): Own | null {
+  if (!own.coaster.say) return own;
+  let from = [own.ring];
+  for (let round = 0; round < 3; round++) {
+    let best: { ring: Ring; coaster: Coaster } | null = null;
+    const next: { ring: Ring; by: number }[] = [];
+    for (const old of from)
+      for (const it of changes(old)) {
+        const ring = readRing(it);
+        if (!ring) continue;
+        const coaster = readyRing(ring);
+        if (!coaster.say) {
+          if (!best || coaster.thrill.score > best.coaster.thrill.score) best = { ring, coaster };
+        } else next.push({ ring, by: coaster.problems.reduce((a, p) => a + p.by, 0) });
+      }
+    if (best) return { ...own, ...best, line: null, run: null };
+    from = next.sort((a, b) => a.by - b.by).slice(0, 3).map((n) => n.ring); // prettier-ignore
+  }
+  return null;
+}
+
+/** Two corners as near as this are one (m). */
+const ONE = 9;
+/** … and as near as this they are where there is no room for both. */
+const NEAR = 16;
+
+/** The ring without a corner: what was on the runs either side of it is on the one between its neighbours. */
+function without(own: Own, corner: number): Own | null {
+  const { corners, runs } = own.ring;
+  const n = corners.length;
+  if (n <= RING.corners[0]) return null;
+  const before = (corner + n - 1) % n;
+  const joined = runs.map((r, k) => (k === before ? [...r, ...runs[corner]!] : r));
+  if (joined[before]!.length > RING.things[0]) return null;
+  const ring = readRing({
+    ...own.ring,
+    corners: corners.filter((_, k) => k !== corner),
+    runs: joined.filter((_, k) => k !== corner),
+  });
+  return ring && mended({ ...own, ring, coaster: readyRing(ring), line: null, run: null });
+}
+
+/** What became of a corner that was let go: as it is, one with its neighbour, something taken out, or not all the way. */
+export type Landing = 'fine' | 'one' | 'less' | 'far';
+
+/**
+ * A corner is let go after a pull. Whatever ran before runs after it, too: nobody is left with a coaster that says no
+ * and a riddle of how to put it right.
+ */
+export function landed(own: Own, was: Own, corner: number): { own: Own; how: Landing } {
+  const { corners } = own.ring;
+  const n = corners.length;
+  const here = corners[corner]!;
+  const beside = [(corner + 1) % n, (corner + n - 1) % n].reduce((a, k) => {
+    const far = Math.hypot(corners[k]!.x - here.x, corners[k]!.z - here.z);
+    return Math.min(a, far);
+  }, Infinity);
+  const one = beside < NEAR && (beside < ONE || own.coaster.say) ? without(own, corner) : null;
+  if (one) return { own: one, how: 'one' };
+  if (!own.coaster.say || was.coaster.say) return { own, how: 'fine' };
+  const less = mended(own);
+  if (less) return { own: less, how: 'less' };
+  const from = was.ring.corners[corner]!;
+  for (const t of [0.85, 0.7, 0.55, 0.4, 0.25, 0.1]) {
+    const back = pulled(was, corner, from.x + (here.x - from.x) * t, from.z + (here.z - from.z) * t);
+    if (!back.coaster.say) return { own: back, how: 'far' };
+  }
+  return { own: was, how: 'far' };
+}
+
+/** One more corner in the middle of a stretch, a little out of the way so that it can be seen; null without room. */
+export function bent(own: Own, run: number): Own | null {
+  const { corners, runs } = own.ring;
+  const n = corners.length;
+  if (n >= RING.corners[1]) return null;
+  const [a, b] = [corners[run]!, corners[(run + 1) % n]!];
+  const far = Math.hypot(b.x - a.x, b.z - a.z);
+  const [nx, nz] = [(b.z - a.z) / Math.max(1, far), (a.x - b.x) / Math.max(1, far)];
+  const things = runs[run]!;
+  let best: Own | null = null;
+  for (const [out, along] of [8, -8, 5, -5, 0].flatMap((o) =>
+    [0.5, 0.35, 0.65].map((l) => [o, l] as const),
+  )) {
+    const c = { x: a.x + (b.x - a.x) * along + nx * out, z: a.z + (b.z - a.z) * along + nz * out };
+    for (let i = 0; i <= things.length; i++) {
+      const ring = readRing({
+        corners: [...corners.slice(0, run + 1), c, ...corners.slice(run + 1)],
+        runs: [...runs.slice(0, run), things.slice(0, i), things.slice(i), ...runs.slice(run + 1)],
+      });
+      const coaster = ring && readyRing(ring);
+      if (!ring || !coaster || coaster.say) continue;
+      if (!best || coaster.thrill.score > best.coaster.thrill.score)
+        best = { ...own, ring, coaster, line: null, run: null };
+    }
+    if (best) return best;
+  }
+  return null;
 }
 
 /** After it has been pulled about: its site about its middle again, so that it takes no more room than it needs. */

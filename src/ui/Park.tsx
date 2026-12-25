@@ -288,9 +288,13 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
         </button>
         {none && (
           <p class="park-say" data-testid="park-say">
-            <b>No room on this stretch.</b> Tap another, or pull its dots apart first.
+            <b>No room for a trick here.</b> Tap another stretch, or pull its dots apart.
           </p>
         )}
+        <button class="park-card park-trick" data-testid="park-trick-dot" onClick={() => hands.moreDots()}>
+          <ParkFace of="dot" />
+          <span>New dot</span>
+        </button>
         {(none ? [] : TRICKS).map((t) => {
           const o = offer(own, run, t);
           return (
@@ -333,8 +337,8 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
         ×
       </button>
       <span class="park-score" data-testid="park-score" title="How exciting it is, out of ten">
-        <b>{score.toFixed(1)}</b>
-        {thrillWord(score)}
+        <b>{own.coaster.say ? '?' : score.toFixed(1)}</b>
+        {own.coaster.say ? 'not yet' : thrillWord(score)}
       </span>
       <button
         class="park-say park-name"

@@ -1,6 +1,6 @@
 // Dev (theme park): a park built in a saved city by touch, as a player does it, with a picture at each step.
 // Usage: npm run build:test && node scripts/dev/park/gameshot.mjs <out> [--save Saves/Town20k.citybloom] [--held side|up|laptop]
-//        [--only gate,ride,…] [--hour 21] (env PORT 4271, DIST dist-test)
+//        [--hour 13,21.5] [--cost] (env PORT 4271, DIST dist-test); --cost: what the park adds to a frame, shown and hidden
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -127,6 +127,49 @@ try {
       });
       await shot(`${name}-${h}`);
     }
+  }
+  if (args.includes('--cost')) {
+    console.log('quality', await page.evaluate(() => window.__game.getShell().settings.quality));
+    await page.evaluate(() => window.__game.setHour(13));
+    for (const [name, pose] of [
+      ['town', { distance: 700, tilt: 0.45, yaw: mid.open }],
+      ['far', { distance: 420, tilt: 0.2, yaw: mid.open }],
+      ['near', { distance: 120, tilt: 0.05, yaw: mid.open + 0.3 }],
+    ]) {
+      await page.evaluate(({ mid, pose }) => window.__game.setCamera({ x: mid.x, z: mid.z, ...pose }), {
+        mid,
+        pose,
+      });
+      const seen = [];
+      for (const on of [true, false, true, false]) {
+        await page.evaluate((v) => window.__game.showGroup('life', v), on);
+        await page.evaluate(() => window.__game.waitFrames(20));
+        const r = await page.evaluate(async () => {
+          const { interval, work } = await window.__game.recordFrames(4000);
+          const mean = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
+          const s = (await window.__game.getState()).renderStats;
+          return {
+            work: mean(work),
+            every: mean(interval),
+            calls: s.calls,
+            triangles: s.triangles,
+          };
+        });
+        seen.push({ on, ...r });
+      }
+      const half = (on, k) => seen.filter((q) => q.on === on).reduce((a, q) => a + q[k], 0) / 2;
+      for (const k of ['work', 'every', 'calls', 'triangles'])
+        console.log(
+          name,
+          k,
+          half(true, k).toFixed(2),
+          'with the park,',
+          half(false, k).toFixed(2),
+          'without',
+        );
+    }
+    await page.evaluate(() => window.__game.showGroup('life', true));
+    console.log('park alone', JSON.stringify((await park()).drawn));
   }
 } finally {
   await browser.close();

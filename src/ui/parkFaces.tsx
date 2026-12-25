@@ -344,6 +344,13 @@ const FACES: Record<ParkKind | `coaster:${CoasterLookId}` | ParkSign, () => JSX.
   loop: () => bit('M2 25h13c8 0 10-4 10-9a9 9 0 0 0-18 0c0 5 2 9 10 9h13'),
   corkscrew: () => bit('M2 17c4-9 9-9 10 0s6 9 8 0 6-9 10 0'),
   brakes: () => bit('M2 21h28', 'M8 14v10M13 14v10M18 14v10M23 14v10'),
+  dot: () => (
+    <>
+      {bit('M2 24C9 24 9 9 16 9s7 15 14 15')}
+      <circle cx="16" cy="9" r="6" fill="#fff" stroke={INK} stroke-width="1" />
+      <circle cx="16" cy="9" r="3.6" fill={RED} />
+    </>
+  ),
   smooth: () => bit('M2 20c10-1 18-1 28 0'),
   rubber: () => (
     <g transform="rotate(-32 16 17)">
@@ -364,7 +371,8 @@ export type ParkSign =
   | 'loop'
   | 'corkscrew'
   | 'brakes'
-  | 'smooth';
+  | 'smooth'
+  | 'dot';
 export type ParkFaceId = keyof typeof FACES;
 
 export function ParkFace({ of, size }: { of: ParkFaceId; size?: number }) {

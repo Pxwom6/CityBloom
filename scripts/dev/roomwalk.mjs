@@ -168,15 +168,21 @@ const walk = async () => {
           // (A name shared by several: any of them will do.)
           const mine = r.toys.map((t, k) => (t.name === toy.name ? k : -1)).filter((k) => k >= 0);
           r = await now();
-          const spots = mine.slice(0, 3).flatMap((k) => {
+          // Its middle first, then here and there on it, as anybody would.
+          const spots = mine.slice(0, 4).flatMap((k) => {
             const t = r.toys[k];
-            return [
-              [0, 0],
-              [0, -14],
-              [14, 0],
-              [-14, 0],
-              [0, 14],
-            ].map(([dx, dy]) => [t.x + dx, t.y + dy]);
+            const over = t.spots.flatMap(([x0, y0, x1, y1]) =>
+              [
+                [0.5, 0.5],
+                [0.25, 0.5],
+                [0.75, 0.5],
+                [0.5, 0.2],
+                [0.5, 0.8],
+                [0.1, 0.3],
+                [0.9, 0.3],
+              ].map(([a, b]) => [x0 + (x1 - x0) * a, y0 + (y1 - y0) * b]),
+            );
+            return [[t.x, t.y], ...over].slice(0, 15);
           });
           let answer = null;
           const others = new Set();
@@ -225,7 +231,12 @@ const walk = async () => {
             const turned = after.on.map((on, k) => (on !== before.on[k] ? k : -1)).filter((k) => k >= 0);
             const spoke = after.by && after.by.n !== before.by?.n ? after.by.name : null;
             if (turned.some((k) => mine.includes(k)) || spoke === toy.name) {
-              answer = { seen: after.most, still: before.still, heard: after.heard - before.heard };
+              answer = {
+                seen: after.most,
+                still: before.still,
+                heard: after.heard - before.heard,
+                was: mine.some((k) => before.on[k]),
+              };
               break;
             }
             const other = turned.find((k) => after.on[k]);
@@ -238,7 +249,8 @@ const walk = async () => {
             );
           else {
             const [seen, still] = [answer.seen, answer.still];
-            if (seen.every((n, k) => n <= still[k] * 1.25 + (k ? 5 : 12)))
+            // (One that was going already is stopped by a tap: that is seen by its standing still.)
+            if (!answer.was && seen.every((n, k) => n <= still[k] * 1.25 + (k ? 5 : 12)))
               say(
                 `“${toy.name}” shows little: ${seen[0]} dots of 20678 (${still[0]} without it), ${seen[1]} close by (${still[1]})`,
               );

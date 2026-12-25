@@ -801,15 +801,7 @@ export class RoomView {
       min: readonly number[],
       max: readonly number[],
     ) => {
-      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-      for (let i = 0; i < 8; i++) {
-        const [x, y] = this.toScreen(
-          i & 1 ? max[0]! : min[0]!,
-          i & 2 ? max[1]! : min[1]!,
-          i & 4 ? max[2]! : min[2]!,
-        );
-        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
-      }
+      const [x0, y0, x1, y1] = this.frameOf(min, max);
       const dx = Math.max(x0 - px, 0, px - x1);
       const dy = Math.max(y0 - py, 0, py - y1);
       const off = Math.hypot(dx, dy);
@@ -827,6 +819,20 @@ export class RoomView {
       offer({ who: i }, [x - 0.25, y, z - 0.25], [x + 0.25, y + h, z + 0.25]);
     });
     return best;
+  }
+
+  /** The part of the canvas a box is in: left, top, right, bottom. */
+  frameOf(min: readonly number[], max: readonly number[]): [number, number, number, number] {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = this.toScreen(
+        i & 1 ? max[0]! : min[0]!,
+        i & 2 ? max[1]! : min[1]!,
+        i & 4 ? max[2]! : min[2]!,
+      );
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    return [x0, y0, x1, y1];
   }
 
   /** Where on the floor a finger points. */

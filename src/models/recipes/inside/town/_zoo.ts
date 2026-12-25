@@ -53,7 +53,22 @@ export function beast(m: RoomMaker, who: Who, f: Pose = {}): void {
       head: () => !f.bare && mane(m),
     });
   else if (who === 'monkey')
-    at('walnut', { belly: 'biscuit', ear: 'round', inner: 'biscuit', muzzle: 'biscuit', tail: 'long' });
+    at('walnut', {
+      ...({ belly: 'biscuit', ear: 'none', muzzle: 'biscuit', tail: 'long' } as const),
+      head: () => {
+        // Ears out at the sides, and a pale face, or it is a bear.
+        m.part('walnut', (t) => {
+          for (const s of SIDES) egg(t, s * 0.225, 0.01, 0.02, 0.085, 0.1, 0.04, 10, 6);
+        });
+        m.part('biscuit', (t) => {
+          for (const s of SIDES) {
+            egg(t, s * 0.23, 0.005, -0.01, 0.055, 0.068, 0.03, 8, 5);
+            egg(t, s * 0.072, 0.04, -0.138, 0.092, 0.1, 0.062, 9, 6);
+          }
+          egg(t, 0, -0.075, -0.155, 0.13, 0.085, 0.09, 11, 6);
+        });
+      },
+    });
   else if (who === 'koala')
     at('mist', {
       ...({ belly: 'snow', ear: 'none', fat: 1.05 } as const),

@@ -60,7 +60,16 @@ export interface RoomState {
   you: { x: number; z: number; y: number; face: number };
   /** Just inside the door: where on the canvas. */
   mat: { x: number; y: number };
-  toys: { name: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
+  /** `spots`: where on the canvas each of its things is: left, top, right, bottom. */
+  toys: {
+    name: string;
+    on: boolean;
+    tread: boolean;
+    reached: boolean;
+    x: number;
+    y: number;
+    spots: [number, number, number, number][];
+  }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
   said: string | null;
@@ -621,6 +630,7 @@ export class RoomStage {
           reached: !!opened!.ground.toys[i]?.from,
           x: Math.round(p[0]),
           y: Math.round(p[1]),
+          spots: view ? t.boxes.map((b) => view.frameOf(b.min, b.max)) : [],
         };
       }),
       people: this.people.map((p) => ({

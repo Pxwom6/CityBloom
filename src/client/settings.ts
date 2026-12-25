@@ -74,7 +74,10 @@ export interface Settings {
   crashReports: boolean;
   /** The one sentence saying what crash reports send and where the switch is has been shown. */
   reportsNotice: boolean;
-  /** The last update they were told the news of (`src/client/news.ts`): '' for somebody who had the game before there was any. */
+  /**
+   * The last update they were told the news of (`src/client/news.ts`). Somebody new has nothing to be told: to them all
+   * of it is new, and none of it news. '' for settings kept from before there was any.
+   */
   news: string;
   /** Record a timelapse of each city as it plays (M45): small frames kept on this device. On by default. */
   timelapse: boolean;
@@ -109,6 +112,9 @@ export function prefersReducedMotion(): boolean {
   }
 }
 
+/** The update whose news there is to tell. A new one: a new name here, and new cards in `news.ts`. */
+export const NEWS = 'step-inside';
+
 export const DEFAULT_SETTINGS: Settings = {
   masterVolume: 0.8,
   effectsVolume: 0.8,
@@ -140,7 +146,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoGraphics: null,
   crashReports: true,
   reportsNotice: false,
-  news: '',
+  news: NEWS,
   timelapse: true,
   showFriendsBuildings: true,
   fpsCap: 0,
@@ -389,7 +395,8 @@ export function parseSettings(raw: unknown): Settings {
     autoGraphics: QUALITIES.includes(r.autoGraphics as Quality) ? (r.autoGraphics as Quality) : null,
     crashReports: bool(r.crashReports, d.crashReports),
     reportsNotice: bool(r.reportsNotice, d.reportsNotice),
-    news: typeof r.news === 'string' ? r.news.slice(0, 40) : d.news,
+    // (Settings kept without it are from before there was any news; no settings at all are somebody new.)
+    news: typeof r.news === 'string' ? r.news.slice(0, 40) : r === raw ? '' : d.news,
     timelapse: bool(r.timelapse, d.timelapse),
     showFriendsBuildings: bool(r.showFriendsBuildings, d.showFriendsBuildings),
     fpsCap: oneOf(r.fpsCap, FPS_CAPS, d.fpsCap),
@@ -398,16 +405,11 @@ export function parseSettings(raw: unknown): Settings {
   };
 }
 
-/** The update whose news there is to tell. A new one: a new name here, and new cards in `news.ts`. */
-export const NEWS = 'step-inside';
-
 export function loadSettings(): Settings {
   try {
-    const kept = localStorage.getItem(KEY);
-    // (Nothing kept: somebody new, to whom all of it is new and none of it news.)
-    return parseSettings(kept === null ? { news: NEWS } : JSON.parse(kept));
+    return parseSettings(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
   } catch {
-    return parseSettings({ news: NEWS });
+    return parseSettings(null);
   }
 }
 

@@ -117,7 +117,7 @@ function made(
   if (as === 'own' || !isGarageKind(kind)) {
     const colour = isGarageKind(kind) ? VEHICLES[kind].colour : '#2f5d9e';
     const car = new OwnCar(kind, colour);
-    const who = new Figure({ cap: '#d8433b', shirt: '#2f7fd0' });
+    const who = new Figure({ shirt: '#2f7fd0' });
     if (!hidden) car.seat(who);
     if (call) car.honk();
     car.body.wheel = 0.6;

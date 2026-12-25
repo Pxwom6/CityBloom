@@ -198,7 +198,7 @@ describe('the garage', () => {
   it('can be boarded, driven, honked, left and put away, every one of them', () => {
     for (const kind of GARAGE_KINDS) {
       const car = new OwnCar(kind, '#4fa3d8');
-      const who = new Figure({ cap: '#d8433b', shirt: '#2f7fd0' });
+      const who = new Figure({ shirt: '#2f7fd0' });
       car.seat(who);
       expect(who.group.parent).not.toBeNull();
       car.honk();

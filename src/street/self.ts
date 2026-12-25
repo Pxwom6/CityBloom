@@ -1,3 +1,4 @@
+import type { Look } from '../look/look';
 import type { CarModel } from './toys';
 
 /**
@@ -15,7 +16,8 @@ export interface StreetSelf {
   doing: 'stand' | 'walk' | 'run' | 'jump' | 'wave' | 'drive' | 'inside';
   /** What they are driving, and its colour (#rrggbb). */
   car: { model: CarModel; colour: string } | null;
-  /** Their cap and shirt (#rrggbb). */
+  /** What they have on, the colour one remembers them by, and their own (#rrggbb). */
+  look: Look;
   colours: { cap: string; shirt: string };
   /** The street they are on, if it has a name. */
   street: string | null;

@@ -1202,6 +1202,9 @@ export class Game {
     else this.drawNow();
   }
 
+  /** Something is open over everything, wherever they are (the wardrobe): its way out. */
+  cover: (() => void) | null = null;
+
   /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
   insideOn: RoomOpening | null = null;
   insideProbe: (() => RoomState) | null = null;
@@ -3170,6 +3173,7 @@ export class Game {
 
   /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
   stepOut(): void {
+    if (this.cover) return this.cover();
     if (this.screen === 'inside') return this.comeOut();
     if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
   }
@@ -3341,7 +3345,7 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.stepOut();
+    if (this.screen || this.cover) this.stepOut();
     else if (this.street) this.street.leave();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();

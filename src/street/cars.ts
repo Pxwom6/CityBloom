@@ -27,10 +27,53 @@ const partsOf = (m: CarModel): CarParts => {
   if (!p) parts.set(m, (p = carParts(m)));
   return p;
 };
+/** The roof over whoever drives: from inside, and its top (m over their feet). None over an open one. */
+export type Roof = readonly [under: number, over: number];
+const OPEN: Roof = [Infinity, Infinity];
+const roofs = new Map<CarModel, Roof>();
+/** Measured on the shape itself, straight up from the driver's seat; under a bubble's glass there is only that. */
+export function roofOver(model: CarModel): Roof {
+  let r = roofs.get(model);
+  if (!r) {
+    const { body, glass, seat } = partsOf(model);
+    const [first, ...more] = above(body, seat).length ? above(body, seat) : above(glass, seat);
+    // (What stands on a roof, a ladder or a sign, is no part of it.)
+    r = first === undefined ? OPEN : [first, more.filter((y) => y < first + 0.4).at(-1) ?? first];
+    roofs.set(model, r);
+  }
+  return r;
+}
+/** How high over a seat something is, from a head's height up, the lowest first. */
+function above(shape: BufferGeometry, [x, y, z]: readonly [number, number, number]): number[] {
+  const p = shape.attributes.position!;
+  const ix = shape.index;
+  const out: number[] = [];
+  for (let i = 0; i < (ix ? ix.count : p.count); i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k)) as [number, number, number];
+    const [ax, az, bx, bz, cx, cz] = [p.getX(a), p.getZ(a), p.getX(b), p.getZ(b), p.getX(c), p.getZ(c)];
+    const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(d) < 1e-9) continue;
+    const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
+    const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    const up = u * p.getY(a) + v * p.getY(b) + (1 - u - v) * p.getY(c) - y;
+    if (up > 1.6) out.push(up);
+  }
+  return out.sort((a, b) => a - b);
+}
+/**
+ * How much higher than usual somebody sits whose hat ends at `crown`: under the roof if it fits, a little slumped if
+ * it nearly does; and a hat that never would sticks out through the roof, plainly, for everybody to see.
+ */
+export function sits(crown: number, [under, over]: Roof): number {
+  const more = crown - under;
+  return more <= 0 ? 0 : more <= 0.08 ? -more - 0.005 : Math.max(0, over + 0.1 - crown);
+}
 /** Let go of every shape made for them. */
 export function forgetCars(): void {
   for (const p of parts.values()) for (const g of [p.body, p.glass, p.wheel]) g.dispose();
   parts.clear();
+  roofs.clear();
   emptyGarage();
 }
 
@@ -66,6 +109,8 @@ export class OwnCar {
   readonly fit: Fittings | null;
   /** Whoever is at the wheel. */
   private who: Figure | null = null;
+  /** How high over its seat's zero they, or their hat, reach (m). */
+  private top = 0;
   /** Where they can step ashore, looked for by `lands`. */
   private shore: { x: number; y: number; z: number } | null = null;
 
@@ -126,11 +171,20 @@ export class OwnCar {
   seat(who: Figure | null): void {
     this.who?.glow(0);
     this.who = who;
+    this.top = 0;
     if (!who) return;
     const { seat, facing = 0, legs } = partsOf(this.model);
     const [x, y, z] = seat;
     this.tilt.add(who.group);
-    who.set(x, y, z, facing, { gone: 0, speed: 0, sit: true, legs, wave: -1, time: 0 });
+    this.top = who.crown + sits(who.crown, roofOver(this.model));
+    who.set(x, y + this.top - who.crown, z, facing, {
+      gone: 0,
+      speed: 0,
+      sit: true,
+      legs,
+      wave: -1,
+      time: 0,
+    });
     if (this.fit) this.fit.who = who;
   }
 
@@ -218,7 +272,7 @@ export class OwnCar {
   /** How high it is, or whoever sits on it (m). */
   get tall(): number {
     if (!this.shell.boundingBox) this.shell.computeBoundingBox();
-    return Math.max(this.shell.boundingBox!.max.y, partsOf(this.model).seat[1] + 1.95);
+    return Math.max(this.shell.boundingBox!.max.y, partsOf(this.model).seat[1] + Math.max(1.95, this.top));
   }
 
   /** How far behind it the view stands, and how high; none: as behind any car. */

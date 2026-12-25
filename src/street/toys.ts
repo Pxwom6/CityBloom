@@ -183,23 +183,6 @@ export function personParts(trousers: string, skin = SKIN, shoes = '#f4f4f0'): P
   };
 }
 
-/** What the player has on over everybody else's: a cap with a peak, and a rucksack (white: they take a colour). */
-export function capShape(): BufferGeometry {
-  return new Toy()
-    .ball(0.25, WHITE, [-0.01, 1.555, 0], (v) => {
-      if (v.y < 0.02) v.y = 0.02 - (0.02 - v.y) * 0.1;
-    })
-    .block([0.12, 1.565, -0.16], [0.4, 1.605, 0.16], WHITE, 0.02)
-    .ball(0.03, WHITE, [-0.01, 1.8, 0])
-    .build();
-}
-export function packShape(): BufferGeometry {
-  return new Toy()
-    .block([-0.34, 0.84, -0.17], [-0.12, 1.26, 0.17], WHITE, 0.09, [0.1, 0.08])
-    .block([-0.39, 0.88, -0.12], [-0.3, 1.04, 0.12], WHITE, 0.04)
-    .build();
-}
-
 // Cars ----------------------------------------------------------------------------------------------
 
 type Everyday = 'sedan' | 'hatch' | 'van' | 'truck';

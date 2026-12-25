@@ -18,7 +18,7 @@ import { ROAD_TYPES } from '../data/roads';
 import { ZONED_DEFS } from '../data/buildings';
 import { CIVIC } from '../data/civic';
 import { fileName, shareOrDownload } from '../client/shareFile';
-import { myOutfit } from '../client/profile';
+import { accentOf, myLook } from '../look/look';
 import type { Speed } from '../sim/time';
 import { Blobs } from './blobs';
 import { Around, slide, wrap, type Moved } from './body';
@@ -37,7 +37,7 @@ import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
 import { Pace, THIRTY } from './pace';
-import { Figure, Townsfolk, WAVE, type Coming } from './people';
+import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
@@ -147,10 +147,10 @@ export class Street implements StreetHost {
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
-    const { cap, shirt } = myOutfit(game.mates.line?.color);
+    const { look, shirt } = myself(game.mates.line?.color);
     this.self = {
       ...{ x: at.x, y: 0, z: at.z, heading: 0, speed: 0, doing: 'stand', car: null, street: null },
-      colours: { cap, shirt },
+      ...{ look, colours: { cap: accentOf(look, shirt), shirt } },
     };
     this.place = new CityPlace({
       world,
@@ -164,7 +164,7 @@ export class Street implements StreetHost {
       trees: () => r.trees.group.children as InstancedMesh[],
       movers: r.traffic.flow.movers,
     });
-    this.figure = new Figure(this.self.colours);
+    this.figure = new Figure({ shirt, look });
     this.blobs.shaded(game.settings.shadows);
     this.sounds = new StreetSound(() => this.sound());
     this.lawn = new Lawn(r.weather.uniforms);
@@ -828,10 +828,20 @@ export class Street implements StreetHost {
     });
   }
 
+  /** Something else on, out of the wardrobe: seen at once. */
+  private change(): void {
+    const { self, game, car } = this;
+    const { look, shirt } = myself(game.mates.line?.color);
+    Object.assign(self, { look, colours: { cap: accentOf(look, shirt), shirt } });
+    this.figure.wear(look, shirt);
+    if (car && !this.hop) car.seat(this.figure);
+  }
+
   /** Everything of theirs is drawn where it is now. */
   private show(dt: number): void {
     const { game, walker, car, people, blobs } = this;
     const still = game.lessMotion;
+    if (myLook() !== this.self.look) this.change();
     blobs.begin();
     const near = this.self;
     this.puffs.update(dt);
@@ -869,6 +879,7 @@ export class Street implements StreetHost {
         air: !walker.grounded || !!this.hop,
         wave: this.wave,
         time: this.clock,
+        still,
       });
       const floor = this.place.floor(walker.x, walker.z, walker.y + 0.2) ?? walker.y;
       blobs.add(walker.x, floor, walker.z, walker.heading, 0.36, 0.38, 0, walker.y - floor);

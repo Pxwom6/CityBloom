@@ -110,10 +110,10 @@ shared cities without the delay, the street's faults hunted down, and the first 
 six stickers). What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which
 goes out first and is in here as `bug-swarm` 6a8bbc4d); saves stay at 35.
 - **Tested in parts**, never the whole suites on one commit: the named unit tests near each part, the war and peace goldens, the
-  cross-browser test in Chromium and WebKit (214d10e4), and some 250 browser tests over the last four joins, in Chromium only.
+  cross-browser test in Chromium and WebKit (214d10e4), and four browser rounds since the first swarm (some 240 tests), in Chromium only.
 - **Still to come:** `light-feet`, the whole unit suite, the browser round in WebKit, bench and balance.
-- **The first download is 1,677 KB** (214d10e4), 94 KB more than with the swarm alone (1,583). The theme park's rules are some
-  half of that: the city's worker and the page's own look ahead both have them from the start.
+- **The first download is 1,677 KB** (214d10e4), 94 KB more than with the swarm alone (1,583). The theme park's rules are 47 of
+  them: the city's worker and the page's own look ahead both have them from the start.
 - Known: a page the phone has thrown away comes back over the city, not in the street or the room; the first room of a kind is
   a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on

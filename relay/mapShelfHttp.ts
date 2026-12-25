@@ -11,6 +11,7 @@
  * A refusal is { kind, error }: the page has words of its own for each kind (`src/client/mapCodes.ts`).
  * Every `/owner/maps` request needs `Authorization: Bearer <OWNER_KEY>`, checked on each one.
  */
+import { homeOf } from './limits';
 import { SHELF_LIMITS, type MapShelf, type ShelfNo } from './mapShelf';
 import { bearer, NOT_SET_UP, type HttpReply, type HttpRequest } from './reportsHttp';
 
@@ -49,18 +50,20 @@ export async function mapShelfHttp(
 ): Promise<HttpReply | null> {
   const { method, path } = req;
   if (!isMapPath(path)) return null;
+  // (One home has as many IPv6 addresses as it likes: counted one by one, it had the whole day's maps.)
+  const home = homeOf(req.address);
   if (!path.startsWith('/owner/')) {
     if (path === '/maps' && method === 'POST') {
-      const r = await shelf.share(await body(req, SHELF_LIMITS.body), req.address, now);
+      const r = await shelf.share(await body(req, SHELF_LIMITS.body), home, now);
       return r.ok ? reply(200, { code: r.code, until: r.until }) : refuse(r.kind);
     }
     if (path.startsWith('/maps/') && method === 'GET') {
-      const r = shelf.look(path.slice('/maps/'.length), req.address, now);
+      const r = shelf.look(path.slice('/maps/'.length), home, now);
       return r.ok ? reply(200, { map: r.map, until: r.until }) : refuse(r.kind);
     }
     return reply(404, { error: 'Not found' });
   }
-  const who = shelf.owner(bearer(req), ownerKey, req.address, now);
+  const who = shelf.owner(bearer(req), ownerKey, home, now);
   if (who === 'unset') return reply(503, { error: NOT_SET_UP });
   if (who === 'busy') return reply(429, { error: 'Too many wrong keys: wait a minute' });
   if (who === 'wrong') return reply(401, { error: 'That isn’t the owner key' });

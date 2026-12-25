@@ -31,6 +31,8 @@ export interface StoredModel {
   kit?: string;
   /** Imported by this player (shown in My Buildings); otherwise a friend's. */
   mine: boolean;
+  /** It was the player's own, and is off the list: a building in the city still wears it, or may again. */
+  was?: true;
   added: number;
 }
 
@@ -150,6 +152,14 @@ export class MyBuildings {
   onChange: (() => void) | null = null;
   /** The models the open city wears (never let go to make room). */
   inUse: () => Iterable<string> = () => [];
+  /** The models it has worn since it was opened: one cleared away may be back with an undo. */
+  private worn = new Set<string>();
+  /** The model of a building that stands in the city, to be drawn. */
+  wear(hash: string): StoredModel | undefined {
+    const m = this.models.get(hash);
+    if (m) this.worn.add(hash);
+    return m;
+  }
   readonly ready: Promise<void>;
 
   constructor() {
@@ -293,7 +303,7 @@ export class MyBuildings {
       if (keep.has(m.hash)) continue;
       count--;
       bytes -= m.bytes.length;
-      await this.remove(m.hash);
+      await this.drop(m.hash);
     }
   }
 
@@ -303,16 +313,18 @@ export class MyBuildings {
   }
 
   /**
-   * Take a model off the player's list. `keep`: the open city's buildings wear it, so it stays on this
-   * device as a friend's would (off the list, still drawn, still saved with the city).
+   * Take a model off the player's list. `keep`: the open city's buildings wear it (or did since it was opened), so it
+   * stays on this device as a friend's would (off the list, still drawn, still saved with the city).
    */
   async remove(hash: string, keep = false): Promise<void> {
     const m = this.models.get(hash);
-    if (!m) return;
-    if (keep) {
-      await this.put({ ...m, mine: false });
-      return;
-    }
+    if (m && (keep || this.worn.has(hash)))
+      await this.put({ ...m, mine: false, ...(m.mine ? { was: true as const } : {}) });
+    else await this.drop(hash);
+  }
+
+  private async drop(hash: string): Promise<void> {
+    if (!this.models.has(hash)) return;
     this.models.delete(hash);
     await this.kept
       .use((db) => inStore(db, 'models', 'readwrite', (s) => s.delete(hash)))

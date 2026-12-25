@@ -378,6 +378,25 @@ for (const [name, orient, size] of SIZES) {
       await page.waitForTimeout(400);
       const c = await boxOf(page, '[data-testid="tool-question"]');
       expect(spot.x > c.left && spot.x < c.right && spot.y > c.top && spot.y < c.bottom).toBe(false);
+      // A menu opened before the answer has its room: the question makes way for it.
+      for (const [button, menu] of [
+        ['open-more', '[data-testid="topbar-panels"]'],
+        ['tool-maps', '[data-testid="maps-menu"]'],
+      ] as const) {
+        await page.getByTestId(button).tap();
+        await expect(page.locator(menu)).toBeVisible();
+        await expect
+          .poll(
+            async () => apart(await boxOf(page, '[data-testid="tool-question"]'), await boxOf(page, menu)),
+            {
+              message: `the question is clear of ${menu}`,
+            },
+          )
+          .toBe(true);
+        await page.waitForTimeout(500);
+        await page.getByTestId(button).tap();
+        await expect(page.locator(menu)).toBeHidden();
+      }
       await answerTap(page);
       await expect(page.getByTestId('toast').filter({ hasText: 'built' }).last()).toBeVisible();
       await expect(page.getByTestId('place-options')).toBeVisible();
@@ -403,9 +422,9 @@ for (const [name, orient, size] of SIZES) {
       await putDown('a building put down by its own button', 'tool-build');
       await expect(page.getByTestId('place-options')).toBeVisible();
       await page.waitForTimeout(600);
-      await wind.tap();
-      await wind.tap();
-      expect(await chosen(page), 'a double tap picks it up').toEqual(['place-wind']);
+      const w = (await wind.boundingBox())!;
+      await f.tap({ x: w.x + w.width / 2, y: w.y + w.height / 2 }, 2);
+      await expect.poll(() => chosen(page), { message: 'a double tap picks it up' }).toEqual(['place-wind']);
       await page.waitForTimeout(600);
       await wind.tap();
       await expect.poll(() => chosen(page)).toEqual([]);

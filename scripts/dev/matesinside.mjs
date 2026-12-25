@@ -50,7 +50,7 @@ const PEOPLE = [
   ['Ada', 0, null],
   ['Sam', 3, [4, 5, 7, 2, 7, 0, 0, 0, 17, 0, 9, 0, 0, 1, 0, 4, 0]],
   ['Mia', 2, [8, 8, 0, 1, 0, 0, 12, 0, 17, 5, 17, 5, 0, 3, 0, 0, 0]],
-  ['Leo', 1, [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0]],
+  ['Kit', 1, [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0]],
 ];
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 async function player(name, color) {

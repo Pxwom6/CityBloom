@@ -16,6 +16,7 @@ import { PingTool } from './pingTool';
 import { CleanTool } from './cleanTool';
 import { BeachTool } from './beachTool';
 import { BreadTool } from './breadTool';
+import { ParkTool } from './parkTool';
 import { typingIn } from '../client/keys';
 
 export type ToolId =
@@ -32,7 +33,8 @@ export type ToolId =
   | 'ping'
   | 'cleanup'
   | 'beach'
-  | 'bread';
+  | 'bread'
+  | 'park';
 
 /** A finger held this long without moving is a long press (M49), within this many px. */
 export const LONG_PRESS_MS = 500;
@@ -67,6 +69,8 @@ export class ToolManager {
   readonly beach: BeachTool;
   /** Bread for a giant duck. */
   readonly bread: BreadTool;
+  /** The theme park: its gate, rides, paths and field. */
+  readonly park: ParkTool;
   active: Tool;
   private rightDown: { x: number; y: number } | null = null;
   /** Where a left press began for a click-only tool (P3), until the button comes up. */
@@ -102,6 +106,7 @@ export class ToolManager {
     this.cleanup = new CleanTool(game);
     this.beach = new BeachTool(game);
     this.bread = new BreadTool(game);
+    this.park = new ParkTool(game);
     this.active = this.select;
     // Every press and key is noted before anything acts on it, to know a double click's second press.
     window.addEventListener(
@@ -199,7 +204,7 @@ export class ToolManager {
     return (
       (this.row === 'place' && this.place.category === category) ||
       (category === 'transit' && this.activeId === 'stop') ||
-      (category === 'parks' && this.activeId === 'beach')
+      (category === 'parks' && (this.activeId === 'beach' || this.activeId === 'park'))
     );
   }
 

@@ -5,6 +5,7 @@ import type { PaperReport } from './paper';
 import type { StickersReport } from './stickers';
 import { festivalsView, waterView, type FestivalsView, type WaterView } from './lifeView';
 import { sillyView, type SillyView } from './sillyView';
+import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -388,6 +389,10 @@ export interface TestApi {
   getStickers(): StickersReport;
   getFestivals(): Promise<FestivalsView>;
   getWaterLife(): Promise<WaterView>;
+  /** The theme park: what is in it, its report, what the tool holds, and what is drawn. */
+  getPark(): Promise<ParkView>;
+  /** Where a spot of the park (its own metres) is on the screen. */
+  parkToScreen(u: number, v: number): { x: number; y: number } | null;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
   /**
@@ -1436,6 +1441,8 @@ export function installTestApi(game: Game): TestApi {
     getStickers: () => game.life.stickers?.report(),
     getFestivals: () => festivalsView(game),
     getWaterLife: () => waterView(game),
+    getPark: () => parkView(game),
+    parkToScreen: (u, v) => parkOnScreen(game, u, v),
     getAtom: () => {
       const st = game.world.stats;
       const a = st.war?.atom ?? null;

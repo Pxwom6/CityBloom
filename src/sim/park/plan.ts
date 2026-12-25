@@ -325,7 +325,7 @@ export function reachedPaths(p: Pick<ParkLayout, 'paths'>): Uint8Array {
 }
 
 /** The squares people get on from: round its site, or beside a coaster's station; the best first. */
-function doors(t: Placed & Pick<ParkThing, 'ring'>): number[] {
+export function doors(t: Placed & Pick<ParkThing, 'ring'>): number[] {
   if (t.kind === 'coaster') {
     const { track } = coasterOf(t.ring!);
     const first = track.plan.pieces.findIndex((q) => q.p === 'station');

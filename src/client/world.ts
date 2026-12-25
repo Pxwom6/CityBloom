@@ -5,6 +5,7 @@ import type {
   CivicData,
   FrameDiff,
   NetDiff,
+  ParkData,
   Snapshot,
   TrafficData,
   TransitData,
@@ -18,6 +19,7 @@ import { TICKS_PER_HOUR } from '../sim/time';
 import { Network, type NetworkState, type RoadSegment, type ZoneBlock } from '../sim/world/network';
 import { SpatialHash, type Box } from '../sim/world/spatial';
 import type { Curve, ORect } from '../sim/geom';
+import type { ParkLayout } from '../sim/park/plan';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
@@ -172,6 +174,7 @@ export class ClientWorld {
     this.setDisasters(snap.disasters);
     this.setDistricts(snap.districts);
     this.beach = snap.beach ?? null;
+    this.setPark(snap.park);
     this.forces = snap.forces ?? null;
     this.forcesTick = snap.stats.tick;
   }
@@ -213,6 +216,21 @@ export class ClientWorld {
   /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;
   beachVersion = 0;
+
+  /** The theme park as it stands (docs/plans/theme-park.md), or null without one. */
+  park: ParkLayout | null = null;
+  parkVersion = 0;
+
+  private setPark(p: ParkData | null | undefined): void {
+    const was = this.park?.things;
+    for (const t of p?.things ?? []) {
+      // (A coaster that is as it was keeps its ring, and all that was worked out from it.)
+      const old = was?.get(t.id)?.ring;
+      if (t.ring && old && JSON.stringify(old) === JSON.stringify(t.ring)) t.ring = old;
+    }
+    this.park = p ? { things: new Map(p.things.map((t) => [t.id, t])), land: p.land, paths: p.paths } : null;
+    this.parkVersion++;
+  }
 
   /** The beach's cell at a point (City Life), or null where there is no beach. */
   beachAt(x: number, z: number): number | null {
@@ -752,6 +770,10 @@ export class ClientWorld {
       this.beach = diff.beach;
       this.beachVersion++;
       this.emit('beach');
+    }
+    if (diff.park !== undefined) {
+      this.setPark(diff.park);
+      this.emit('park');
     }
     if (diff.roadSnow) {
       for (const [id, v] of diff.roadSnow) {

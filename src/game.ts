@@ -325,7 +325,7 @@ export type BuilderOpening =
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
   /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach';
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's

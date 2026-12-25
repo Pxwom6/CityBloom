@@ -607,6 +607,12 @@ export const IconBeach = (p: P) => (
     <path d="M8.6 10.8C8.2 8 9 5.8 10.4 4.6" />
   </svg>
 );
+export const IconFair = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="10" r="7" />
+    <path d="M12 3v14M5 10h14M7 5l10 10M17 5L7 15M8 21l4-8 4 8M5 21h14" />
+  </svg>
+);
 export const IconMarina = (p: P) => (
   <svg {...base} {...p}>
     <path d="M11 3v13M11 4l7 10h-7M9 7l-4 7h4M3 17h18l-2.5 4h-13z" />

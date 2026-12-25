@@ -1,0 +1,48 @@
+import type { Game } from '../game';
+import type { ParkStats } from '../render/parkPicture';
+import type { ParkThing } from '../sim/park/plan';
+import type { ParkReport } from '../sim/systems/themePark';
+
+/** The theme park for tests and pictures (`getPark` in the test API). */
+export interface ParkView {
+  things: ParkThing[];
+  land: number;
+  paths: number;
+  report: ParkReport | null;
+  tool: {
+    tab: string;
+    /** What is in hand, where, and what the city says to that. */
+    hand: { kind: string; u: number; v: number; turn: number; moving: number | null } | null;
+    said: { ok: boolean; why: string; cost: number; joined: boolean } | null;
+    gate: { ok: boolean; x: number; z: number } | null;
+    drags: boolean;
+  } | null;
+  drawn: ParkStats;
+}
+
+export async function parkView(game: Game): Promise<ParkView> {
+  const { park } = game.world;
+  const report = await game.client.query<ParkReport | null>({ type: 'park' });
+  const h = game.tools.park.hands;
+  const sum = (a: Uint8Array | undefined) => (a ? a.reduce((n, v) => n + v, 0) : 0);
+  return {
+    things: [...(park?.things.values() ?? [])],
+    land: sum(park?.land),
+    paths: sum(park?.paths),
+    report,
+    tool: h && {
+      tab: h.tab,
+      hand: h.hand && { kind: h.hand.what.kind, ...h.hand.spot, moving: h.hand.moving },
+      said: h.said && { ok: h.said.ok, why: h.said.why, cost: h.said.cost, joined: h.said.joined },
+      gate: h.gate && { ok: h.gate.ok, x: h.gate.x, z: h.gate.z },
+      drags: h.usesLeftDrag,
+    },
+    drawn: { ...game.renderer.life.park.stats },
+  };
+}
+
+/** A spot of the park's own metres on the screen (px). */
+export function parkOnScreen(game: Game, u: number, v: number): { x: number; y: number } | null {
+  const at = game.tools.park.hands?.toScreen(u, v);
+  return at ? { x: at.x, y: at.z } : null;
+}

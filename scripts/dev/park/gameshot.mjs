@@ -1,0 +1,113 @@
+// Dev (theme park): a park built in a saved city by touch, as a player does it, with a picture at each step.
+// Usage: npm run build:test && node scripts/dev/park/gameshot.mjs <out> [--save Saves/Town20k.citybloom] [--held side|up|laptop]
+//        [--only gate,ride,…] [--hour 21] (env PORT 4271, DIST dist-test)
+import { chromium } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { clickMain } from '../menu.mjs';
+
+const args = process.argv.slice(2);
+const out = args[0];
+const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
+const file = opt('save', 'Saves/Town20k.citybloom');
+const kind = opt('held', 'side');
+const port = Number(process.env.PORT ?? 4271);
+const HELD = {
+  side: { use: { viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 62, right: 62, bottom: 20, top: 0 } }, // prettier-ignore
+  up: { use: { viewport: { width: 402, height: 874 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 0, right: 0, bottom: 34, top: 62 } }, // prettier-ignore
+  laptop: { use: { viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1 }, insets: null },
+};
+mkdirSync(out, { recursive: true });
+const server = spawn('npx', ['vite', 'preview', '--outDir', process.env.DIST ?? 'dist-test', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], { stdio: 'ignore', detached: true }); // prettier-ignore
+await new Promise((r) => setTimeout(r, 2500));
+const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+const { use, insets } = HELD[kind];
+const touch = !!use.hasTouch;
+try {
+  const ctx = await browser.newContext(use);
+  const page = await ctx.newPage();
+  page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
+  page.on('pageerror', (e) => console.log('page error:', String(e).slice(0, 400)));
+  if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+  await page.addInitScript(() =>
+    localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
+  );
+  await page.goto(`http://127.0.0.1:${port}/`);
+  await clickMain(page, 'main-load', { tap: touch });
+  await Promise.all([page.waitForURL(/\?load=/), page.getByTestId('import-file').setInputFiles(file)]);
+  await page.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, { timeout: 180_000 }); // prettier-ignore
+  await page.evaluate(() =>
+    window.__game.dispatch?.({ type: 'cheat', cheat: 'addMoney', amount: 2_000_000 }),
+  );
+  const hour = opt('hour', '');
+  const press = (id) => (touch ? page.getByTestId(id).tap() : page.getByTestId(id).click());
+  const park = () => page.evaluate(() => window.__game.getPark());
+  const rest = async (n = 6) => {
+    await page.waitForFunction(() => window.__game.getPark().then((p) => !p.drawn.waiting), null, { timeout: 60_000 }); // prettier-ignore
+    await page.waitForTimeout(1200);
+    await page.evaluate((k) => window.__game.waitFrames(k), n);
+  };
+  let i = 0;
+  const shot = async (name) => {
+    await rest();
+    await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
+    const p = await park();
+    console.log(name, JSON.stringify({ tool: p.tool, land: p.land, paths: p.paths, n: p.things.length, drawn: p.drawn, why: p.report?.why, now: p.report?.now })); // prettier-ignore
+  };
+  // The Build sheet, or the Parks row.
+  if (touch) await press('tool-build');
+  else await press('tool-parks');
+  await page.getByTestId('tool-park').waitFor();
+  await shot('way-in');
+  await press('tool-park');
+  if (!touch) {
+    await page.waitForTimeout(1500);
+    for (const [x, y] of [[700, 400], [800, 420], [600, 360], [500, 500], [900, 300]]) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(500);
+      if ((await park()).tool?.gate?.ok) break;
+    }
+  } else await page.waitForFunction(() => window.__game.getPark().then((p) => !!p.tool?.gate), null, { timeout: 30_000 }).catch(() => {}); // prettier-ignore
+  await shot('gate');
+  if (touch) await press('park-gate');
+  else await page.mouse.down().then(() => page.mouse.up());
+  await page.waitForFunction(() => window.__game.getPark().then((p) => p.things.length === 1), null, { timeout: 20_000 }); // prettier-ignore
+  await shot('empty');
+  const put = async (tab, id, name) => {
+    await press(`park-tab-${tab}`);
+    await press(`park-${id}`);
+    await page.waitForFunction(() => window.__game.getPark().then((p) => p.tool?.said || document.querySelector('[data-testid=tool-question]')), null, { timeout: 30_000 }); // prettier-ignore
+    if (await page.getByTestId('tool-question').isVisible()) {
+      await shot(`${id}-room`);
+      await press('tool-question-yes');
+      await page.waitForFunction(() => window.__game.getPark().then((p) => p.tool?.said), null, { timeout: 30_000 }); // prettier-ignore
+    }
+    if (name) await shot(name);
+    const n = (await park()).things.length;
+    await page.getByTestId('park-build').click();
+    await page.waitForFunction((k) => window.__game.getPark().then((p) => p.things.length > k), n, { timeout: 20_000 }); // prettier-ignore
+    if (!touch) await page.keyboard.press('Escape');
+  };
+  await put('rides', 'carousel', 'carousel-hand');
+  await shot('carousel');
+  await put('stalls', 'icecream');
+  await put('coasters', 'caterpillar', 'grub-hand');
+  for (const [t, r] of [
+    ['rides', 'wheel'],
+    ['rides', 'ship'],
+    ['stalls', 'balloons'],
+    ['stalls', 'popcorn'],
+  ])
+    await put(t, r).catch((e) => console.log(r, String(e).slice(0, 200)));
+  await press('park-tab-rides');
+  await page.evaluate(() => window.__game.setSpeed(1));
+  await page.waitForTimeout(6000);
+  await shot('busy');
+  await press('park-me');
+  await shot('card');
+  await page.evaluate(() => window.__game.select?.(null));
+  if (hour) console.log('hour', hour);
+} finally {
+  await browser.close();
+  process.kill(-server.pid);
+}

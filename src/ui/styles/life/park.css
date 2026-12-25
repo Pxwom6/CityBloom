@@ -1,0 +1,218 @@
+/* The theme park's row and cards (docs/plans/theme-park.md): every rule under `.park-…`. */
+.park-face {
+  display: block;
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: none;
+  overflow: visible;
+}
+
+/* Cards of the row: a picture over a word, as wide as a thumb. */
+.park-row {
+  gap: 2px;
+}
+.park-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 3.55rem;
+  height: 3.7rem;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-text);
+  font: var(--font-weight-bold) var(--font-size-xs) / 1.2 var(--font-family);
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+@media (hover: hover) {
+  .park-card:hover {
+    background: var(--color-accent-soft);
+  }
+}
+.park-card:active .park-face {
+  transform: scale(1.12);
+}
+.park-card.on {
+  background: var(--color-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.park-tab .park-face {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+.park-wide {
+  min-width: 6.4rem;
+}
+.park-wide .park-face {
+  width: 2.6rem;
+}
+.park-me {
+  background: #fff1cc;
+  color: #5b3d06;
+}
+.park-have {
+  position: absolute;
+  right: 0.2rem;
+  top: 0.1rem;
+  min-width: 1.05rem;
+  padding: 0 0.2rem;
+  border-radius: 1rem;
+  background: var(--color-positive);
+  color: #fff;
+  font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
+  text-align: center;
+}
+
+/* With something in hand: what it is, and three buttons under the thumb. */
+.subbar.park-hand {
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+}
+.park-say {
+  flex: 1 1 auto;
+  min-width: 8rem;
+  max-width: 21rem;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+}
+.park-hand .btn {
+  min-width: 3rem;
+  height: 3rem;
+}
+.btn.park-no {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.btn.park-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+}
+.park-turn svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.park-hand .btn.park-go {
+  min-width: 6.5rem;
+  padding: 0 var(--space-3);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+#ui[data-phone] .subbar.park-hand {
+  overflow: visible;
+}
+#ui[data-phone] .subbar.park-hand > .park-say {
+  flex: 1 1 0;
+}
+#ui[data-phone][data-orient='landscape'] .subbar.park-hand {
+  width: min(100%, 36rem);
+}
+
+/* The cards. */
+.park-body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.park-body dl {
+  margin: 0;
+}
+.park-body h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 calc(-1 * var(--space-2));
+}
+.park-body h3 b {
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.park-crowd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.park-crowd strong {
+  font-size: 1.5rem;
+}
+.park-crowd .sub {
+  display: block;
+}
+.park-blurb {
+  margin: 0;
+  text-wrap: balance;
+}
+.park-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-1);
+}
+.park-facts span {
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: #fff1cc;
+  color: #5b3d06;
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+.park-facts b {
+  display: block;
+  font-size: var(--font-size-md);
+}
+.park-dress {
+  display: flex;
+  gap: var(--space-1);
+}
+.park-dress .btn:first-child {
+  flex: 1;
+}
+.btn.park-look {
+  padding: 2px 6px;
+}
+.park-feet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.park-feet .btn {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.btn.park-bin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+.park-bin svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.btn.park-bin.danger {
+  background: var(--color-negative);
+  color: #fff;
+}
+.park-icon {
+  color: #d0476b;
+}
+#ui[data-phone] .park-sheet .btn {
+  min-height: 44px;
+}

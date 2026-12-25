@@ -264,8 +264,8 @@ describe('what stands in it', () => {
   it('every kind of thing finds a place in a big field', () => {
     const { sim } = withPark();
     grow(sim, 8, 12);
-    for (const i of PARK_INFO) put(sim, i.id);
     put(sim, 'coaster', 'caterpillar');
+    for (const i of PARK_INFO) put(sim, i.id);
     const report = parkReport(sim)!;
     expect(report.things.filter((t) => !t.joined)).toEqual([]);
   });

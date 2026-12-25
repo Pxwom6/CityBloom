@@ -672,7 +672,11 @@ export function parkHour(sim: Sim): void {
   park.now = { ...came, open: shut ? 0 : open.length, fun: funOf(open) };
   if (park.opened === undefined && came.guests > 0) {
     park.opened = sim.state.tick;
-    sim.events.push({ kind: 'parkOpened', id: gate.id });
+    sim.events.push({
+      kind: 'parkOpened',
+      id: gate.id,
+      info: { x: Math.round(gate.at!.x), z: Math.round(gate.at!.z) },
+    });
   }
 }
 

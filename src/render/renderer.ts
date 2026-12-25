@@ -345,7 +345,10 @@ export class GameRenderer {
     });
     this.traffic.clearance = this.battleStreets.carShare;
     this.scene.add(battle, supers, atom);
-    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
+    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms, {
+      materials: this.buildings.lodMaterials,
+      range: () => this.buildings.range,
+    });
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
@@ -583,6 +586,7 @@ export class GameRenderer {
     this.contextRestores++;
     this.buildings.redrawAll();
     this.civics.chunks.reset();
+    this.life.park.redraw();
     this.roads.redrawAll();
     this.shadowAt = -1;
   }
@@ -591,7 +595,10 @@ export class GameRenderer {
   pick(
     clientX: number,
     clientY: number,
-  ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach'; id: number } | null {
+  ): {
+    kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
+    id: number;
+  } | null {
     const ground = this.controller.screenToGround(clientX, clientY);
     // (What is out in the street is picked by the ground it is on: not through the tower in front of it.)
     const heights = { buildings: this.buildings.heights, civics: this.civics.heights };
@@ -618,6 +625,8 @@ export class GameRenderer {
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };
+      const p = this.life.park.at(x, y, z);
+      if (p !== null) return { kind: 'park', id: p };
     }
     // Roads (M19): the one under the cursor, for its traffic and one-way and junction controls.
     if (ground) {

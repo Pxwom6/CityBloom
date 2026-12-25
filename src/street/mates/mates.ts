@@ -1158,13 +1158,16 @@ export class Mates {
 function coversOn(canvas: HTMLElement, w: number): Cover[] {
   const { left, top } = canvas.getBoundingClientRect();
   const out: Cover[] = [];
-  for (const el of document.querySelectorAll('.topbar, .mates-card, .seat-home, .toasts > *')) {
+  for (const el of document.querySelectorAll('.topbar, .mates-card, .seat-home, .toasts > *, .street-big')) {
     const c = el.getBoundingClientRect();
     if (!c.width || !c.height) continue;
     // (Beside the bar is the edge of the screen, with a phone's notch: always below it.)
     const bar = el.classList.contains('topbar');
     const [a, b] = bar ? [0, w] : [c.left - left, c.right - left];
-    out.push({ left: a, right: b, top: (bar ? 0 : c.top) - top, bottom: c.bottom - top });
+    const thumb = el.classList.contains('street-big');
+    // (The small ones along the top are above where any name goes.)
+    if (thumb && c.top - top < 60) continue;
+    out.push({ left: a, right: b, top: (bar ? 0 : c.top) - top, bottom: c.bottom - top, thumb });
   }
   return out;
 }

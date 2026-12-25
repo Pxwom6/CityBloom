@@ -114,6 +114,28 @@ describe('names in the street', () => {
     }
   });
 
+  it('keep above the buttons under a thumb, where those reach up', () => {
+    const { show } = picture();
+    // Three behind on the right, and "Ride with Ada" over "Call a car" (as at the foot of a wheel).
+    const three: [number, number][] = [
+      [-10, 20],
+      [-12, 24],
+      [-14, 28],
+    ];
+    const offer: Cover = { left: 665, right: 797, top: 150, bottom: 200, thumb: true };
+    const at = Object.values(show(three, 0, offer));
+    expect(at).toHaveLength(3);
+    for (const t of at) {
+      expect(t.x).toBeGreaterThan(W / 2);
+      expect(t.y).toBeLessThanOrEqual(146);
+      expect(t.y).toBeGreaterThanOrEqual(74);
+    }
+    // On the other side they are where they always are; and a name in the picture isn't sent anywhere by one.
+    expect(show([[-10, -20]], 10, offer)[11]!.y).toBeCloseTo(show([[-10, -20]], 10)[11]!.y);
+    const wide: Cover = { left: 300, right: 800, top: 0, bottom: 390, thumb: true };
+    expect(show([[20, 0]], 20, wide)[21]!).toEqual(show([[20, 0]], 20)[21]!);
+  });
+
   it('have an arrow that points outwards for the side, and down for behind', () => {
     const { show, turned } = picture();
     const arrow = (x: number, z: number) => {

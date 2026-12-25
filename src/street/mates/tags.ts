@@ -54,6 +54,8 @@ export interface Cover {
   top: number;
   right: number;
   bottom: number;
+  /** A button under a thumb: only names at the edge keep above it. */
+  thumb?: boolean;
 }
 
 /**
@@ -164,7 +166,7 @@ export class Tags {
     let below = false;
     for (let k = 0; k < 6; k++) {
       let off: ReturnType<typeof clear> = null;
-      for (const c of covers) if ((off = clear(c, x, y, half, w))) break;
+      for (const c of covers) if (!c.thumb && (off = clear(c, x, y, half, w))) break;
       if (off) {
         ({ x, y } = off);
         below ||= off.below;
@@ -217,7 +219,13 @@ export class Tags {
         : Math.max(0, Math.atan2(Math.abs(v.x), -v.z) - Math.PI / 2);
       t.arrow.style.transform = `rotate(${(t.side > 0 ? down : Math.PI - down).toFixed(2)}rad)`;
       x = t.side > 0 ? w - side : side;
-      const low = h * LOWEST;
+      const low = covers.reduce(
+        (at, c) =>
+          c.thumb && c.right > x - half && c.left < x + half
+            ? Math.min(at, Math.max(EDGE.top, c.top - 4))
+            : at,
+        h * LOWEST,
+      );
       y = Math.max(EDGE.top, Math.min(low, h * (0.38 + (0.12 * down) / (Math.PI / 2))));
       const spots = taken[t.side];
       const free = (at: number) => spots.every((o) => Math.abs(o - at) >= APART);

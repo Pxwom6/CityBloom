@@ -2,14 +2,18 @@ import type { ClientWorld } from '../client/world';
 import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Leg } from '../sim/systems/graph';
-import { roundBend } from './roadMesh';
+import { alongKerbs, KERB_TURN, roundBend } from './roadMesh';
 import { armKey, type RoadShape } from './roadShape';
+import { ROAD_STYLES } from './roadStyle';
 
 /** Metres from the middle of a road to where people walk on its pavement. */
 export function footOffset(world: ClientWorld, seg: number): number {
   const rt = ROAD_TYPES[world.netState.segments.get(seg)!.type];
   return rt.width / 2 + Math.max(0.8, rt.sidewalk * 0.5);
 }
+
+/** About how far past the kerb that is. */
+const PAST_KERB = 1.2;
 
 /** How someone gets from one street's pavement to the next's (`Footways.round`). */
 export interface Way {
@@ -34,6 +38,8 @@ interface Arm {
   /** Middle of the road to its pavement, and middle of the junction to where people cross it. */
   off: number;
   foot: number;
+  /** Middle of the road to the back of its pavement. */
+  back: number;
   /** Middle of the junction to where its kerbs end and the corners' begin. */
   edge: number;
   most: number;
@@ -68,6 +74,7 @@ export class Footways {
         angle: Math.atan2(d.z, d.x),
         off: footOffset(this.world, seg),
         foot: info.foot.get(seg) ?? 0,
+        back: ROAD_STYLES[s.type].totalHalf,
         edge: info.edge.get(seg) ?? 0,
         most: net.curve(seg).length * 0.45,
         tight: info.tight.has(seg),
@@ -193,8 +200,8 @@ export class Footways {
       u = Math.max(-1.6 * a.off, Math.min(a.most, (ex * b.dz - ez * b.dx) / cross));
       w = Math.max(-1.6 * b.off, Math.min(b.most, (ex * a.dz - ez * a.dx) / cross));
     }
-    // The kerb runs straight across the corner from the end of one road's to the start of the next's, and round
-    // the outside of a bend (`roundCorner` in render/roadMesh.ts).
+    // The pavement keeps to the roads' edges from the end of one road's to the start of the next's, and goes
+    // round the outside of a bend (`roundCorner` in render/roadMesh.ts).
     u = Math.max(u, Math.min(a.most, a.edge));
     w = Math.max(w, Math.min(b.most, b.edge));
     const p: [number, number] = [cx + ax + a.dx * u, cz + az + a.dz * u];
@@ -203,6 +210,19 @@ export class Footways {
     if (turn > 0.02 && a.edge && b.edge) {
       const bend = roundBend({ x: cx, z: cz }, a.angle + Math.PI / 2, turn, [a.off, b.off], [u, w]);
       return { pts: [p, ...bend.map((r): [number, number] => [r.x, r.z]), q], first: u, last: w };
+    }
+    /** The corner's points `out` metres off the middle of each of the two roads. */
+    const round = (outA: number, outB: number, r: number) =>
+      alongKerbs(
+        { x: cx + a.dx * u - a.dz * outA, z: cz + a.dz * u + a.dx * outA },
+        { x: a.dx, z: a.dz },
+        { x: cx + b.dx * w + b.dz * outB, z: cz + b.dz * w - b.dx * outB },
+        { x: b.dx, z: b.dz },
+        r,
+      );
+    if (round(a.back, b.back, 0).length) {
+      const by = round(a.off, b.off, KERB_TURN - PAST_KERB);
+      return { pts: [p, ...by.map((r): [number, number] => [r.x, r.z]), q], first: u, last: w };
     }
     const same = Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3;
     return { pts: same ? [p] : [p, q], first: u, last: w };

@@ -1,4 +1,4 @@
-import { Color } from 'three';
+import { Color, ShapeUtils, Vector2 } from 'three';
 import { v2, type Curve, type Vec2 } from '../sim/geom';
 import { Drape, PAINT, PAINT_LIFT, type Ground, type Pt, type Slack } from './drape';
 import type { GeoBuffer } from './geoBuffer';
@@ -411,11 +411,45 @@ export function roundBend(
   });
 }
 
+/** How far round a corner between two roads its kerb begins to turn, as an arc of this radius (metres). */
+export const KERB_TURN = 4;
+
+/**
+ * Points round the corner between two roads whose edges meet on the way from the end of the one, `p`, to the
+ * start of the other, `q`: along the one as far as that, and on along the other. `dp` and `dq` head out of the
+ * junction, and `radius` is how tightly it turns. None where the edges don't meet, or run on into each other.
+ */
+export function alongKerbs(p: Vec2, dp: Vec2, q: Vec2, dq: Vec2, radius: number): Vec2[] {
+  const cross = dp.x * dq.z - dp.z * dq.x;
+  if (Math.abs(cross) < 0.15) return [];
+  const dx = q.x - p.x;
+  const dz = q.z - p.z;
+  const u = (dz * dq.x - dx * dq.z) / cross;
+  const v = (dz * dp.x - dx * dp.z) / cross;
+  if (u < 0.3 || v < 0.3) return [];
+  const turn = Math.PI - Math.atan2(Math.abs(cross), dp.x * dq.x + dp.z * dq.z);
+  const t = Math.min(u, v, Math.max(0, radius) * Math.tan(turn / 2));
+  const [mx, mz] = [p.x - dp.x * u, p.z - dp.z * u];
+  const [a, b] = [v2(mx + dp.x * t, mz + dp.z * t), v2(mx + dq.x * t, mz + dq.z * t)];
+  const r = t / Math.tan(turn / 2);
+  const side = cross > 0 ? 1 : -1;
+  const from = Math.atan2(-dp.x * side, dp.z * side);
+  const n = Math.ceil(turn / CORNER_STEP);
+  const [cx, cz] = [a.x - dp.z * r * side, a.z + dp.x * r * side];
+  return Array.from({ length: n + 1 }, (_, k) => {
+    if (!k || k === n) return k ? b : a;
+    const ang = from - (side * turn * k) / n;
+    return v2(cx + Math.cos(ang) * r, cz + Math.sin(ang) * r);
+  });
+}
+
 /**
  * The way round the corner from one approach to the next, as far from the middle of each as `off` says of
- * its style. Between two roads it runs straight from the end of the one to the start of the other. Round the
- * outside of a bend it keeps by the junction as the roads' own edges do: straight across, the pavement
- * would run through the carriageway, with asphalt and the cars on it out on the grass behind.
+ * its style. Between two roads it runs straight from the end of the one to the start of the other, unless both
+ * go on a good way before their edges meet: then it keeps to those, or the road would lie over the front gardens
+ * at a slanting junction. Round the outside of a bend it keeps by the junction as the roads' own edges do:
+ * straight across, the pavement would run through the carriageway, with asphalt and the cars on it out on the
+ * grass behind.
  */
 function roundCorner(centre: Vec2, a: Approach, b: Approach): (off: (s: RoadStyle) => number) => Vec2[] {
   const [oa, ob] = [a.out ?? a.dir, b.out ?? b.dir];
@@ -426,15 +460,26 @@ function roundCorner(centre: Vec2, a: Approach, b: Approach): (off: (s: RoadStyl
   // (Where the one road runs straight on into the other, the line from end to end is their edge.)
   const cross = (a.p.x - centre.x) * (b.p.z - centre.z) - (a.p.z - centre.z) * (b.p.x - centre.x);
   const round = turn > -0.15 && (turn > 0.02 || Math.abs(cross) > 0.05 * (far[0] + far[1]));
+  const ends = (w: [number, number]): [Vec2, Vec2] => [
+    v2(a.p.x - a.dir.z * w[0], a.p.z + a.dir.x * w[0]),
+    v2(b.p.x + b.dir.z * w[1], b.p.z - b.dir.x * w[1]),
+  ];
+  const [backA, backB] = ends([a.style.totalHalf, b.style.totalHalf]);
+  const steps = round ? 0 : alongKerbs(backA, a.dir, backB, b.dir, 0).length;
   return (off) => {
     const w: [number, number] = [off(a.style), off(b.style)];
-    return [
-      v2(a.p.x - a.dir.z * w[0], a.p.z + a.dir.x * w[0]),
-      ...(round ? roundBend(centre, from, turn, w, far) : []),
-      v2(b.p.x + b.dir.z * w[1], b.p.z - b.dir.x * w[1]),
-    ];
+    const [p, q] = ends(w);
+    if (round) return [p, ...roundBend(centre, from, turn, w, far), q];
+    if (!steps) return [p, q];
+    const past = (w[0] - a.style.asphaltHalf + w[1] - b.style.asphaltHalf) / 2;
+    const way = alongKerbs(p, a.dir, q, b.dir, KERB_TURN - past);
+    // (Beside a much narrower pavement one of these may not meet the other: every line has as many points.)
+    const mid = v2((p.x + q.x) / 2, (p.z + q.z) / 2);
+    return [p, ...(way.length ? way : Array.from({ length: steps }, () => mid)), q];
   };
 }
+
+const apart = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.z - q.z);
 
 /** Intersection polygon: asphalt fan through the approach edges plus the pavement round each corner. */
 export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach[], ground: Ground): void {
@@ -448,15 +493,36 @@ export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach
   const line = (i: number, off: (s: RoadStyle) => number): Pt[] =>
     corners[i]!(off).map((p) => d.pt(p.x, p.z));
   const kerbs = corners.map((_, i) => line(i, (s) => s.asphaltHalf));
-  const ring = kerbs.flat();
+  const ring = kerbs.flat().filter((p, i, all) => apart(p, all[(i + 1) % all.length]!) > 0.01);
   const mid = d.pt(centre.x, centre.z);
-  for (let i = 0; i < ring.length; i++) d.face([mid, ring[i]!, ring[(i + 1) % ring.length]!], lift, asphalt);
+  const seen = ring.every((p, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    return (p.x - mid.x) * (q.z - mid.z) - (p.z - mid.z) * (q.x - mid.x) > -0.01;
+  });
+  if (seen)
+    for (let i = 0; i < ring.length; i++)
+      d.face([mid, ring[i]!, ring[(i + 1) % ring.length]!], lift, asphalt);
+  // A road that comes in on a curve may hide a part of the kerb from the middle.
+  else
+    for (const face of ShapeUtils.triangulateShape(
+      ring.map((p) => new Vector2(p.x, p.z)),
+      [],
+    ))
+      d.face(
+        face.map((k) => ring[k]!),
+        lift,
+        asphalt,
+      );
   list.forEach((a, i) => {
     if (list.length < 2) return;
     /** A band round the corner between two such lines. */
     const band = (from: Pt[], to: Pt[], col: Color) => {
-      for (let k = 0; k + 1 < from.length; k++)
-        d.face([from[k]!, to[k]!, to[k + 1]!, from[k + 1]!], walkLift, col);
+      for (let k = 0; k + 1 < from.length; k++) {
+        const quad = [from[k]!, to[k]!, to[k + 1]!, from[k + 1]!];
+        // (Where one line of it has no length there, three corners are left.)
+        const face = quad.filter((p, i) => apart(p, quad[(i + 1) % 4]!) > 0.01);
+        if (face.length > 2) d.face(face, walkLift, col);
+      }
     };
     const kerb = kerbs[i]!;
     const back = line(i, (s) => s.totalHalf);

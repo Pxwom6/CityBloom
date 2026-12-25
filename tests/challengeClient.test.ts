@@ -107,6 +107,7 @@ describe('a finished challenge whose end card was closed', () => {
       subscribe: () => () => undefined,
       drawNow: () => undefined,
       notify: () => undefined,
+      presses: { again: () => false },
       setSpeed: vi.fn(),
       net: null,
       watchingRun: null,

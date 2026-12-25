@@ -284,9 +284,11 @@ describe('who is at the wheel', () => {
   const share = (n: boolean[]) => n.filter((b) => !b).length / n.length;
 
   it('can be seen through the windows from either side, in every one of them', () => {
-    for (const kind of GARAGE_KINDS.filter((k) => k !== 'tramMiddle')) {
-      const body = new Mesh(partsFor(kind).body, new MeshBasicMaterial({ side: DoubleSide }));
-      const [x, y, z] = recipeOf(kind).seat;
+    const everyday = ['sedan', 'hatch', 'van', 'truck'] as const;
+    for (const kind of [...GARAGE_KINDS.filter((k) => k !== 'tramMiddle'), ...everyday]) {
+      const parts = carParts(kind);
+      const body = new Mesh(parts.body, new MeshBasicMaterial({ side: DoubleSide }));
+      const [x, y, z] = parts.seat;
       for (const side of [1, -1]) {
         const seen = [-6, -3, 0, 3, 6].map((ahead) => {
           const from = new Vector3(x + ahead, 2, z + side * 8);

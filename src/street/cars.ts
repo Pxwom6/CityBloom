@@ -22,7 +22,7 @@ import { seeThrough } from './seeThrough';
 import { carParts, painted, type CarModel, type CarParts } from './toys';
 
 /** The big ones of the everyday four are followed from further off: from behind a lorry's box there was only its box. */
-const VIEWS: Partial<Record<CarModel, { back: number; up: number }>> = {
+export const VIEWS: Partial<Record<CarModel, { back: number; up: number }>> = {
   van: { back: 7.8, up: 2.4 },
   truck: { back: 11, up: 3.4 },
 };

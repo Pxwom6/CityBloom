@@ -134,6 +134,20 @@ describe('a host whose line drops while the city goes up', () => {
     expect(kinds(ben, 'snap')).toHaveLength(3);
   });
 
+  it('is told so when its page was opened afresh, with no city to send again, and so are the friends waiting', () => {
+    const { store, room, ada } = opening();
+    const ben = raw(room);
+    ben.say(hello('Ben'));
+    const back = raw(room);
+    back.say(hello('Ada', { rejoin: { ...me(ada), seq: -2 } }));
+    expect(kinds(back, 'error')).toMatchObject([
+      { code: 'gone', text: expect.stringMatching(/open the city/) },
+    ]);
+    expect(kinds(back, 'welcome')).toHaveLength(0);
+    expect(kinds(ben, 'error')).toMatchObject([{ code: 'gone' }]);
+    expect(store.snapshot).toBeNull();
+  });
+
   it('plays on with friends as if nothing had happened', async () => {
     const store = new MemoryStore();
     const room = makeRoom('FIRST3', store);

@@ -230,6 +230,8 @@ const SEQ_BLOCK = 256;
 const OVER_BUDGET_SAVE = 10 * 60_000;
 const SLOW_DOWN = 'Slow down a little';
 const NO_CITY = 'This room has no city yet: ask the host to open it';
+const CITY_LOST =
+  'The page closed before your city reached this room: open the city again and make a new room';
 /** Take a snapshot this often while the city runs (ms), so a returning player catches up quickly. */
 export const SNAPSHOT_EVERY = 10 * 60_000;
 
@@ -689,6 +691,7 @@ export class Room {
         // Caught up from the events the room holds: those after the stored snapshot, less any lost
         // with an earlier incarnation of the room (F8), whose numbers this player may have seen.
         const seq = m.rejoin.seq;
+        if (p.host && this.cityComing && seq < -1) return this.cityLost(conn);
         const from = this.snapshotSeq ?? (this.events[0]?.seq ?? this.seq + 1) - 1;
         const lost = this.lost.some(([after, upTo]) => seq > after && seq <= upTo);
         const missed = this.events.filter((e) => e.seq > seq);
@@ -700,7 +703,7 @@ export class Room {
           this.timeMoved(this.env.now());
         }
         const behind = ran > this.allowed || missed.some((e) => e.tick < ran);
-        if (p.host && this.cityComing && seq >= -1) {
+        if (p.host && this.cityComing) {
           // The line dropped with their city on its way: they send it again, whole.
           this.incoming = null;
           p.joining = true;
@@ -1197,6 +1200,13 @@ export class Room {
       const conn = this.players.get(id)?.conn;
       if (conn) this.reject(conn, 'gone', NO_CITY);
     }
+  }
+
+  /** The host's page was opened afresh with the city on its way: it has none to send again, and nobody waits for it. */
+  private cityLost(conn: Conn): void {
+    this.reject(conn, 'gone', CITY_LOST);
+    this.hostLeft = -Infinity;
+    this.checkHost(this.env.now());
   }
 
   private hostGone(now: number): boolean {

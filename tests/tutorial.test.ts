@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
-import { LESSONS } from '../src/client/lessons';
+import { LESSON, LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
 import { Game } from '../src/game';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
@@ -33,6 +33,7 @@ interface Fake {
     highway: { connect: number };
     civics: Map<number, { def: string }>;
     buildings: Map<number, { x: number; z: number; flags: number }>;
+    disasters: { active: object[] };
     /** The roads that can't reach the highway (P1), as `ClientWorld.roadIslands` gives them. */
     roadIslands: () => { list: { segs: number[] }[]; of: Map<number, number> };
   };
@@ -58,6 +59,7 @@ function setup() {
       highway: { connect: 1 },
       civics: new Map(),
       buildings: new Map(),
+      disasters: { active: [] },
       roadIslands: () => ({
         list: cut.size ? [{ segs: [...cut] }] : [],
         of: new Map([...cut].map((id) => [id, 0])),
@@ -558,6 +560,20 @@ describe('a lesson and the panels it uses', () => {
     expect([at(), f.panel]).toEqual(['last', 'city']);
     // A panel the player opened of their own accord is left alone.
     expect(game).toBeTruthy();
+  });
+
+  it('an earthquake over between two checks has been tried, as the lesson on disasters asks', () => {
+    const { f, runner, at } = setup();
+    runner.lesson = LESSON.get('disasters')!;
+    runner.lessonStep = runner.lesson.steps.findIndex((s) => s.id === 'disastersStart');
+    runner.check();
+    expect(at()).toBe('disastersStart');
+    f.world.disasters.active = [{ kind: 'earthquake' }];
+    // The news of it, as `Game.notify` passes it on.
+    runner.noteSeen();
+    f.world.disasters.active = [];
+    runner.check();
+    expect(at()).toBe('disastersRespond');
   });
 
   it('the first card says what land the city is on, and the desert is told where its water is', () => {

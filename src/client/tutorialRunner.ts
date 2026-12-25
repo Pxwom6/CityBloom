@@ -197,11 +197,13 @@ export class TutorialRunner {
   /**
    * Remember what the player has open now: called as panels, screens and data maps open (the game's
    * `notify`), so one opened and closed between two checks still counts (phase 6 end: advisors opened
-   * and closed within the check's two seconds left the card waiting for good).
+   * and closed within the check's two seconds left the card waiting for good). A disaster the same, told as it strikes.
    */
   noteSeen(): void {
     const g = this.g;
     for (const k of tutorialSaw(g.panel, g.overlay?.active ?? null, g.screen)) this.saw.add(k);
+    // (An earthquake is over within a second at the faster speeds, between two checks.)
+    if (g.world.disasters.active.length) this.saw.add('disaster');
   }
 
   /**

@@ -455,8 +455,9 @@ describe('a brush in a shared city', () => {
     p.use('zone');
     p.fire('pointerdown', x, z + 14, { pointer: 'mouse' });
     // A short drag shows as it is drawn; a longer one, all in one moment here, waits its turn.
+    const dab = zoned(sim);
     p.fire('pointermove', x + 20, z + 14, { pointer: 'mouse' });
-    expect(p.seen.sent).toHaveLength(2);
+    expect(zoned(sim)).toBeGreaterThan(dab);
     for (let d = 40; d <= 200; d += 20) p.fire('pointermove', x + d, z + 14, { pointer: 'mouse' });
     const first = zoned(sim);
     await p.wait(1000);

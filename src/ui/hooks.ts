@@ -84,8 +84,8 @@ export function useOneOrder(): OneOrder {
 }
 
 export function formatMoney(v: number): string {
-  const sign = v < 0 ? '−' : '';
-  return `${sign}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+  const n = Math.round(v);
+  return `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US')}`;
 }
 
 /**
@@ -100,5 +100,6 @@ export function formatMoneyShort(v: number, from = 10_000_000): string {
 }
 
 export function formatNumber(v: number): string {
-  return Math.round(v).toLocaleString('en-US');
+  // (Adding nothing makes a minus nothing plain: "-0" is no number to show.)
+  return (Math.round(v) + 0).toLocaleString('en-US');
 }

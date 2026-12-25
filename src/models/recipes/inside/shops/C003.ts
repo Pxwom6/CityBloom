@@ -689,7 +689,7 @@ const room: RoomRecipe = {
     { p: 'in_c003_barrow', at: [-3.3, 0, -1.75], deg: 16, o: { skin: 'teal' } },
     { p: 'in_island', at: [4.65, 0, -1.9], o: { kind: 'barrel', of: 'strawberries' } },
     { p: 'in_c003_garland', at: [0, 0, 1], o: { w: 10, n: 21, sag: 0.2 } },
-    { p: 'in_c003_busker', at: [-0.95, 0, -2.35], deg: -14 },
+    { p: 'in_c003_busker', at: [-1.45, 0, -2.3], deg: -14 },
   ],
 };
 export default room;

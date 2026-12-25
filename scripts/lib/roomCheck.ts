@@ -1,7 +1,7 @@
 import { FURNITURE } from '../../src/inside/pieces';
 import { isHue, isPot } from '../../src/inside/colours';
 import { wayTo } from '../../src/inside/crowd';
-import { blocked, floorUnder, reach } from '../../src/inside/ground';
+import { blocked, floorUnder, reach, type RoomGround } from '../../src/inside/ground';
 import { PLACE_FOR, type Motion, type Solid } from '../../src/inside/maker';
 import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
@@ -25,6 +25,18 @@ export interface RoomReport {
   /** How much of its floor can be walked on (0 to 1). */
   open: number;
   problems: string[];
+}
+
+/** How far whoever comes in can go in a straight line, `side` radians from straight on (m, 1.2 at the most). */
+function freeAhead(g: RoomGround, side: number): number {
+  const a = g.start.heading + side;
+  let [y, gone] = [0, 0];
+  for (; gone < 1.2; gone += 0.05) {
+    const [x, z] = [g.start.x - Math.sin(a) * (gone + 0.05), g.start.z - Math.cos(a) * (gone + 0.05)];
+    y = floorUnder(g, x, z, y);
+    if (blocked(g, x, z, y)) break;
+  }
+  return gone;
 }
 
 /** The numbers each movement can't do without. */
@@ -146,6 +158,9 @@ export function checkRoom(id: string, own: unknown): RoomReport {
 
     // The way in, and to everything.
     if (blocked(g, g.start.x, g.start.z, 0)) say('the door is blocked');
+    // A thumb is pushed forward first: straight on or half to either side there has to be somewhere to go.
+    const ahead = Math.max(...[0, 0.5, -0.5].map((side) => freeAhead(g, side)));
+    if (ahead < 0.6) say(`something stands ${ahead.toFixed(2)} m from whoever comes in`);
     const { spots } = reach(g);
     const floor = area(g.walls.map((w) => w.a));
     const open = (spots.filter(([, , y]) => y < 0.4).length * 0.12 * 0.12) / floor;

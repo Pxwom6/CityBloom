@@ -285,6 +285,12 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **Out by the button or by the door**: walking back through the door you came in at leaves, as it should.
 - **Nights are dark enough for lamps.** At first a room lit itself as well at night as by day; now the lamps do it, and dusk
   has colours of its own, lilac over rose.
+- **The zoo's animals come in to us.** Nobody goes in to theirs (see `join-inside.md`), so they are behind the gate getting
+  ready, helping out the back of the snack stall, and at the keeper's, watching people on the telly. The other animals' toys
+  (a turtle with jets, flamingos at the barre, a panda off its tyre, an echidna's balloons) are in the history: 747111b6.
+- **A floor is walked once.** Opening a room took a phone a sine for every chair at every square of the floor, twice over; now
+  the walk is kept (`RoomGround.spots`), turns are remembered, and corners are matched in a table of plain numbers. The same
+  rooms to the last digit, in about two thirds of the time.
 - **Players' own buildings** open on the plain lodge for now. A recipe is data that is read as a stranger's (`readRoom`),
   so the builder can furnish one later; `says` from anybody but us is never shown.
 

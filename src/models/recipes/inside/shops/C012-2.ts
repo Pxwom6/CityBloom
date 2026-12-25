@@ -1184,7 +1184,7 @@ const room: RoomRecipe = {
     { p: 'in_c012_2_trays', wall: ['left', -0.35], o: { w: 1.7 } },
     { p: 'in_c012_2_line', wall: ['left', 0.1, 2.75], o: { w: 3.9, n: 6, seed: 1 } },
     { p: 'in_c012_2_line', wall: [4, 0, 3.1], o: { w: 1.9, n: 3, seed: 2 } },
-    { p: 'in_c012_2_instant', at: [2.35, 0, -1.55], deg: 16, o: { skin: 'butter' } },
+    { p: 'in_c012_2_instant', at: [0.7, 0, -1.8], deg: 16, o: { skin: 'butter' } },
     { p: 'in_beanbag', at: [-3.3, 0, -1.6], deg: 60, o: { skin: 'tomato' } },
     { p: 'in_pendant', at: [2.3, 0, 0.7], o: { kind: 'cone', skin: 'tomato', drop: 0.9 } },
     { p: 'in_pendant', at: [-1.7, 0, -0.9], o: { kind: 'cone', skin: 'sunflower', drop: 0.8 } },

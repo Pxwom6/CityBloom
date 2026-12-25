@@ -23,7 +23,7 @@ switches each effect.
 ![The same city at night](docs/screenshots/phase3-night.jpg)
 
 **New in this update:** [go down into your own city](#step-inside): walk it, drive it, go in at any door, do a
-job, dress yourself up and meet your friends in the street. There's a zoo to build and visit too.
+job, dress yourself up and meet your friends down there. There's a zoo and a theme park to build and visit too.
 
 Built with TypeScript, Vite, Three.js and Preact. The buildings are recipes, lists of pieces from one
 kit (`src/models/recipes/`), and your own device puts them together; the army's units are models made for
@@ -331,10 +331,24 @@ Shift+I) and you're standing in the street you built.
   fire, or catch a robber. Follow the yellow arrows.
 - **Dress up.** The shirt button is your wardrobe: hair, hats, and a dinosaur suit. Your friends see what you have on.
 - **Meet your friends.** In a shared city, or in a region, everyone who goes down is in the same street. The friends
-  button starts a race or a game of hide and seek.
+  button starts a race or a game of hide and seek. Go into a room together and you see each other sit, wave and dance,
+  and what one of you switches on goes for everybody.
 
-**Build a zoo** (Parks → Zoo): a gate, paths, and enclosures for twelve kinds of animal, each with a star of its own to
-name. Then go down and visit.
+![Down in the street on a phone: the Walk button, two thumbs, a car, a taxi job, and the way in at a door](docs/screenshots/first-steps/first.jpg)
+
+**Build a zoo** (Parks → Zoo, from 2,000 residents): a gate, paths, and enclosures for twelve kinds of animal, each with
+a star of its own to name. Then go down and visit.
+
+**Open a theme park** (Parks → Theme park, from 5,000 residents). One gate, one ticket price, and as much field as you paint:
+
+- **Draw a rollercoaster** with a finger or the mouse. The game turns your line into a track that a train can really get
+  round; then pull it into shape and tap in hills, drops, loops and corkscrews. Or put down one that is ready made.
+- **Rides and stalls** (a carousel, a big wheel, a ghost house, dodgems, popcorn) go beside the paths. Guests come, queue
+  and spend, and they say so when the price is too high.
+- **Ride it** in the front seat, both hands up, with a photo from the way down. In a shared city, friends sit in the same
+  train beside you.
+
+![Friends in one train on Grandad's Dipper](docs/screenshots/theme-park/riding-together.jpg)
 
 **Learn** has a lesson, **Down in the street**, that shows most of it in three minutes, and the sticker book has a page
 for it.

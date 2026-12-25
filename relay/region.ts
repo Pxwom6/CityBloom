@@ -859,6 +859,10 @@ const dealFigure = (d: Record<string, unknown> | null): boolean =>
   (d.direction === 'buy' || d.direction === 'sell') &&
   finite(d.amount, 0, 1e7);
 
+/** An amount for each of the goods, and nothing else. */
+const goods = (o: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(DEAL_RESOURCES.map((k) => [k, o[k]]));
+
 /** A city's report, checked for shape and bounds (the cities are friends', but a bug shouldn't spread). */
 function cleanReport(r: unknown): RegionReport | null {
   if (!r || typeof r !== 'object') return null;
@@ -911,13 +915,16 @@ function cleanReport(r: unknown): RegionReport | null {
     population: o.population as number,
     kind: o.kind as RegionReport['kind'],
     offers: {
-      buy: { ...(offers.buy as RegionReport['offers']['buy']) },
-      sell: { ...(offers.sell as RegionReport['offers']['sell']) },
+      buy: goods(offers.buy!) as RegionReport['offers']['buy'],
+      sell: goods(offers.sell!) as RegionReport['offers']['sell'],
     },
     workers: o.workers as number,
     jobs: o.jobs as number,
     shoppers: o.shoppers as number,
-    deals: (o.deals as RegionReport['deals']).map((d) => ({ ...d })),
+    // (Field by field, as all of it: what else a page writes in is not for the others.)
+    deals: (o.deals as RegionReport['deals']).map(({ slot, resource, direction, amount }) => ({
+      ...{ slot, resource, direction, amount },
+    })),
     ...(went
       ? {
           went: (went as unknown as DealWent[]).map((d) => ({
@@ -968,7 +975,7 @@ export function parseRegionMsg(raw: string): RegionClientMsg | null {
     case 'rhello': {
       const mayor = cleanName(m.mayor);
       const city = typeof m.city === 'string' ? cleanCityName(m.city) : null;
-      if (!finite(m.v, 0, 1e6) || !mayor || city === null || !finite(m.color, 0, PLAYER_COLORS.length - 1))
+      if (!finite(m.v, 0, 1e6) || !mayor || city === null || !wholeIn(m.color, 0, PLAYER_COLORS.length - 1))
         return null;
       const out: RegionClientMsg = { t: 'rhello', v: m.v as number, mayor, color: m.color as number, city };
       if (m.create !== undefined) {

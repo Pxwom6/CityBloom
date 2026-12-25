@@ -74,6 +74,10 @@ export class ParkPicture {
   readonly chalk: ParkChalk;
   /** The coaster the player is on, whose own train is away meanwhile. */
   ridden: number | null = null;
+  /** Those that friends ride: their trains are drawn with them. */
+  busy: ReadonlySet<number> = new Set();
+  /** What its trains go by (s), if that is not this page's own time. */
+  clock: (() => number) | null = null;
   stats: ParkStats = { things: 0, waiting: false, trains: 0, folk: 0, riding: 0, ms: 0 };
   private readonly chunks: LodChunks;
   private readonly ground: ParkGround;
@@ -249,13 +253,15 @@ export class ParkPicture {
       const eye = f.camera.position;
       const guests = this.world.stats.park?.guests ?? 0;
       const open = gate.open !== false;
+      // (Everybody in a shared city sees them at the same place: by the clock they share, not since this page opened.)
+      const clock = this.clock?.() ?? f.time;
       for (const [id, r] of this.trains) {
         const t = park.things.get(id)!;
         const [w, d] = siteOf(t);
         const reach = Math.hypot(w, d) / 2;
         const away = r.node.position.distanceTo(eye) - reach;
         const on = away < this.cost.trains && this.view.sees(r.node.position.x, t.y + 15, r.node.position.z, reach + 15); // prettier-ignore
-        r.node.visible = on && id !== this.ridden;
+        r.node.visible = on && id !== this.ridden && !this.busy.has(id);
         if (!r.node.visible) continue;
         const near = away < CLOSE;
         const which = near ? 'near' : 'far';
@@ -267,7 +273,7 @@ export class ParkPicture {
         if (r.near) r.near.group.visible = near;
         if (r.far) r.far.group.visible = !near;
         // (Two coasters of a kind don't set out together.)
-        r[which].run(f.time + id * 7.3, open, dt);
+        r[which].run(clock + id * 7.3, open, dt);
         s.trains++;
       }
       const mid = toWorld(frame, 0, 90);

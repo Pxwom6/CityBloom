@@ -691,9 +691,23 @@ async function work(i, city, into) {
       costs(profile, dists[i], work.length);
     }
     const r = await page.evaluate((ms) => window.__game.recordFrames(ms), seconds * 1000);
+    // (Shadows aren't drawn anew in every frame: the middle of some. And how sharp a phone's gear has it in the street.)
     const st = await page.evaluate(async () => {
-      const s = (await window.__game.getState()).renderStats;
-      return { calls: s.calls, triangles: s.triangles, cars: s.cars, walkers: s.walkers };
+      const all = [];
+      for (let k = 0; k < 24; k++) {
+        await window.__game.waitFrames(1);
+        all.push((await window.__game.getState()).renderStats);
+      }
+      const mean = (k) => all.reduce((n, s) => n + s[k], 0) / all.length;
+      const canvas = document.getElementById('scene');
+      return {
+        ...{
+          calls: Math.round(mean('calls')),
+          triangles: mean('triangles'),
+          sharp: canvas.width / canvas.clientWidth,
+        },
+        ...{ cars: all[0].cars, walkers: all[0].walkers },
+      };
     });
     await slow(cdp, 1);
     if (on('groups')) {
@@ -752,11 +766,12 @@ if (what === 'work') {
       },
       ...{ worst: Math.max(...r.work), interval: pct(r.interval, 0.5), intervalP95: pct(r.interval, 0.95) },
       ...{ calls: most('calls'), triangles: most('triangles'), cars: most('cars'), walkers: most('walkers') },
+      ...{ sharp: r.stats.map((s) => s.sharp.toFixed(2)).join(' ') },
     };
     out.push(row);
     console.log(
       `${city.padEnd(7)} ${scene.padEnd(8)} ${dist.padEnd(10)} work ${f(row.p50)} / ${f(row.p95)} / ${f(row.worst)} ms (best ${f(row.best)}), ` +
-        `a frame every ${f(row.interval)} / ${f(row.intervalP95)} ms, ${row.calls} calls, ${f(row.triangles / 1e6, 2)} M triangles, ${row.cars} cars, ${row.walkers} walkers`,
+        `a frame every ${f(row.interval)} / ${f(row.intervalP95)} ms, sharp ${row.sharp}, ${row.calls} calls, ${f(row.triangles / 1e6, 2)} M triangles, ${row.cars} cars, ${row.walkers} walkers`,
     );
   }
 } else

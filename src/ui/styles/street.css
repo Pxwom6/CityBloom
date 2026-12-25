@@ -244,7 +244,7 @@
   left: calc(var(--in-left) + 1rem);
   bottom: calc(var(--in-foot) + 1.4rem);
 }
-.street-mark.look {
+.street-mark.turn {
   right: calc(var(--in-right) + 1.4rem);
   /* (Over the buttons, which come once they have walked.) */
   bottom: calc(var(--in-foot) + 10.4rem);
@@ -272,7 +272,7 @@
   left: auto;
   right: calc(var(--in-right) + 1rem);
 }
-.street-first[data-hand='left'] .street-mark.look {
+.street-first[data-hand='left'] .street-mark.turn {
   right: auto;
   left: calc(var(--in-left) + 1.4rem);
 }
@@ -320,7 +320,7 @@
 .street-mark.walk i > i {
   animation: street-push 1.7s ease-in-out infinite;
 }
-.street-mark:is(.look, .steer) i > i {
+.street-mark:is(.turn, .steer) i > i {
   animation: street-slide 2.2s ease-in-out infinite;
 }
 .street-swap {

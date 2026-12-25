@@ -38,7 +38,11 @@ const playing = (page: Page) =>
 async function laptop(browser: Browser): Promise<Page> {
   const ctx = await newContext(browser, {
     viewport: { width: 1280, height: 800 },
-    permissions: ['clipboard-read', 'clipboard-write'],
+    // (WebKit knows no permission to write.)
+    permissions:
+      browser.browserType().name() === 'chromium'
+        ? ['clipboard-read', 'clipboard-write']
+        : ['clipboard-read'],
   });
   const page = await ctx.newPage();
   await settings(page, { reportsNotice: true, quality: 'low', tutorialAway: true });

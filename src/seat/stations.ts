@@ -31,3 +31,16 @@ export function stationsOf({ park }: Pick<ClientWorld, 'park'>): Station[] {
   }
   return out;
 }
+
+/** Beside the middle of a station, a few steps from its rails, looking at them. */
+export function beside(
+  { a, b }: Pick<Station, 'a' | 'b'>,
+  off = 5,
+): { x: number; z: number; heading: number } {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const l = Math.hypot(dx, dz) || 1;
+  return {
+    ...{ x: (a.x + b.x) / 2 - (dz / l) * off, z: (a.z + b.z) / 2 + (dx / l) * off },
+    heading: Math.atan2(-dx, dz),
+  };
+}

@@ -48,7 +48,7 @@ export function FirstWords(p: { now: readonly First[]; touch: boolean; left: boo
         </div>
       )}
       {is('look') && (
-        <div class="street-mark look">
+        <div class="street-mark turn">
           <span class="street-word">Drag to look round</span>
           <i class="slide" aria-hidden="true">
             <i />

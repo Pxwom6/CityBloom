@@ -28,7 +28,13 @@ export const coasters: MakePart = (street) => {
         const k = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
         const away = Math.hypot(x - a.x - dx * k, z - a.z - dz * k);
         if (away > NEAR || (best && best.away <= away)) continue;
-        best = { label: 'Ride it!', note: name, away, go: () => void street.game.rideCoaster(id) };
+        const who = street.game.mates.here?.rider(id);
+        best = {
+          label: who ? `Ride with ${who}` : 'Ride it!',
+          note: name,
+          away,
+          go: () => void street.game.rideCoaster(id),
+        };
       }
       return best;
     },

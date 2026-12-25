@@ -19,6 +19,10 @@ export class ParkShow {
   readonly group = new Group();
   /** The coaster the player rides (`src/seat`): their own train goes round it in place of the one there. */
   ridden: number | null = null;
+  /** Those that friends ride, whose trains are drawn with them (`src/seat/riders.ts`). */
+  busy: ReadonlySet<number> = NONE;
+  /** The clock its trains go by (s), one for everybody in a shared city; null: this page's own. */
+  clock: (() => number) | null = null;
   private quality: Quality = 'high';
   private made: ParkPicture | null = null;
 
@@ -94,6 +98,8 @@ export class ParkShow {
     const { picture } = this;
     if (!picture) return;
     picture.ridden = this.ridden;
+    picture.busy = this.busy;
+    picture.clock = this.clock;
     picture.update(f);
   }
 

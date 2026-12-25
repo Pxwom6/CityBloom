@@ -5,6 +5,7 @@
  */
 import type { Command } from './commands';
 import { CIVIC } from '../data/civic';
+import { downPayment } from '../data/diplomacy';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { formatInt } from './dmath';
 
@@ -327,7 +328,8 @@ export function simRefusal(
   }
   if (cmd.type === 'paintDistrict' && !may(rules, player, 'policies') && stakes.movesRules())
     return `The host hasn't let you change where a district’s own rules hold`;
-  const { cost } = stakes;
+  // (What a proposal offers to pay is paid when the other side says yes, and nobody is asked again then.)
+  const cost = cmd.type === 'propose' ? Math.max(stakes.cost, downPayment(cmd.terms)) : stakes.cost;
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))
     return `Spending over $${formatInt(rules.spendLimit)} at once needs the host's say-so`;
   return null;

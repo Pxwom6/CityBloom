@@ -21,6 +21,7 @@
 import {
   cleanTerm,
   DIPLOMACY,
+  downPayment,
   TERM_KINDS,
   TERM_NAMES,
   TREATY_TAKEN,
@@ -387,10 +388,11 @@ export function friendTreaty(sim: Sim, raw: unknown, dryRun: boolean): CommandRe
   if (!n) return fail(UNKNOWN_FRIEND);
   const key = `${t.slot}:treaty:${t.id}`;
   if (w.taken?.includes(key)) return fail(TREATY_TAKEN);
-  if (dryRun) return ok(0);
+  const terms = t.side === 'a' ? t.terms : t.terms.map(flip);
+  const cost = downPayment(terms);
+  if (dryRun) return ok(cost);
   w.taken = [...(w.taken ?? []), key].slice(-BATTLE_TAKEN_KEEP);
   const d = dip(sim);
-  const terms = t.side === 'a' ? t.terms : t.terms.map(flip);
   const nextMonth = (dateOf(s.tick).totalMonths + 1) * M - START_TICK_OFFSET;
   const said: string[] = [];
   for (const term of terms) {
@@ -437,7 +439,7 @@ export function friendTreaty(sim: Sim, raw: unknown, dryRun: boolean): CommandRe
     lost ? 'bad' : 'good',
   );
   sim.warChanged();
-  return ok(0);
+  return ok(cost);
 }
 
 // ---------------------------------------------------------------- pacts and vassals

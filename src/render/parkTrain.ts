@@ -14,7 +14,7 @@ import {
 } from 'three';
 import {
   ARMS,
-  emptyFront,
+  emptyCar,
   trainShapes,
   type CarKind,
   type Coloured,
@@ -145,7 +145,7 @@ export class ParkTrain {
     this.bones.map(() => new Matrix4()),
   );
   private raised = KINDS.map(() => 0);
-  private kept = false;
+  private stays = false;
   private lit = lampLit({ vertexColors: true });
   private lamp = new MeshBasicMaterial({ vertexColors: true });
 
@@ -154,13 +154,29 @@ export class ParkTrain {
     readonly ride: Ride,
     private look: TrainLook,
     far = false,
-    /** The front car is the player's: nobody else is in it (`src/seat`). */
-    public seated = false,
+    /** So many cars from the front are kept for players: none of the park's own guests is in them (`src/seat`). */
+    public kept = 0,
   ) {
+    this.make(far);
+  }
+
+  /** The first so many cars are for players from now on. */
+  keep(cars: number): void {
+    if (cars === this.kept) return;
+    this.kept = cars;
+    for (const mesh of [...this.group.children] as SkinnedMesh[]) {
+      mesh.geometry.dispose();
+      this.group.remove(mesh);
+    }
+    this.make(false);
+  }
+
+  private make(far: boolean): void {
+    const { look, kept } = this;
     const { cars, arms } = trainShapes(look);
     const shapes = KINDS.map((k, bone) => ({ shape: cars[k][far ? 'far' : 'near'], bone }));
-    if (seated) shapes[0]!.shape = emptyFront(look);
-    if (!far) KINDS.forEach((_, i) => shapes.push({ shape: arms, bone: KINDS.length + i }));
+    for (let i = 0; i < kept; i++) shapes[i]!.shape = emptyCar(look, KINDS[i]!);
+    if (!far) KINDS.forEach((_, i) => i >= kept && shapes.push({ shape: arms, bone: KINDS.length + i }));
     for (const [lamps, mat] of [
       [false, this.lit],
       [true, this.lamp],
@@ -174,7 +190,7 @@ export class ParkTrain {
       mesh.frustumCulled = false;
       mesh.castShadow = !lamps;
       // (Seen from its own front seat, the shadow of its rim on itself is a row of squares.)
-      mesh.receiveShadow = !lamps && !seated;
+      mesh.receiveShadow = !lamps && !kept;
       this.group.add(mesh);
     }
   }
@@ -186,8 +202,8 @@ export class ParkTrain {
 
   /** Puts it where the city's clock says (seconds), its coaster open and with power or not; `dt` since the last time. */
   run(clock: number, open: boolean, dt: number): void {
-    const { on, kept } = roundAt(this.ride, clock, open, this.kept);
-    this.kept = kept;
+    const { on, kept } = roundAt(this.ride, clock, open, this.stays);
+    this.stays = kept;
     this.update(this.at(on ?? 0), dt, clock);
   }
 
@@ -202,7 +218,7 @@ export class ParkTrain {
       // In the air they wave a little, no two rows alike.
       const a = up * (ARMS.up + Math.sin(time * 9 + i * 2.1) * 0.13);
       const arms = this.bones[KINDS.length + i]!.matrixWorld;
-      if (!i && this.seated) arms.makeScale(0, 0, 0);
+      if (i < this.kept) arms.makeScale(0, 0, 0);
       else {
         // (Toy arms: short enough for the bar, and as long as it takes to wave over a head.)
         arms.makeRotationX(a).scale(STRETCH.set(1, 1, 1 + up * (ARMS.reach - 1)));

@@ -129,7 +129,7 @@ export class Jobs implements StreetPart {
     const { self, car } = this.host;
     const driving = !!car && self.doing === 'drive';
     return {
-      ...{ x: self.x, z: self.z, heading: self.heading, speed: self.speed, driving },
+      ...{ x: self.x, y: self.y, z: self.z, heading: self.heading, speed: self.speed, driving },
       ...{ bump: driving ? car.body.bumped : 0, rough: driving && car.body.rough },
       held: driving && queued(car.body, this.host.game.renderer.traffic.flow.movers),
     };
@@ -307,7 +307,7 @@ export class Jobs implements StreetPart {
   private turnInto(kind: JobKind): void {
     const { host } = this;
     const { x, y, z } = host.car!.body;
-    if (!this.ready().map.on(x, z, 14)) return;
+    if (!this.ready().map.on(x, z, 14, y)) return;
     const car = jobCar(kind);
     host.swap(car);
     this.wearHat(car);
@@ -326,8 +326,8 @@ export class Jobs implements StreetPart {
   private bring(kind: JobKind): void {
     const { host } = this;
     const { map } = this.ready();
-    const { x, z } = host.self;
-    const on = map.on(x, z, 45);
+    const { x, y: high, z } = host.self;
+    const on = map.on(x, z, 45, high);
     this.sendBack();
     if (!on) return;
     const { net } = host.game.world;
@@ -786,7 +786,7 @@ export class Jobs implements StreetPart {
   private parkElsewhere(car: OwnCar): void {
     const b = car.body;
     const { map } = this.ready();
-    const on = map.on(b.x, b.z, 14);
+    const on = map.on(b.x, b.z, 14, b.y);
     if (!on) return;
     const t = this.host.game.world.net.curve(on.seg).tangentAt(on.s);
     const side = Math.cos(b.heading) * t.x + Math.sin(b.heading) * t.z >= 0 ? 1 : -1;
@@ -797,7 +797,8 @@ export class Jobs implements StreetPart {
       if (this.host.car === car) return true;
       this.puffOff({ x, y, z });
       const way = this.host.game.world.net.curve(on.seg).tangentAt(at.s);
-      b.put(this.host.place, at.x, at.z, y + 1.5, Math.atan2(way.z * side, way.x * side));
+      const high = this.host.game.world.roadHeight(on.seg, at.s, at.x, at.z);
+      b.put(this.host.place, at.x, at.z, high + 1.5, Math.atan2(way.z * side, way.x * side));
       Object.assign(car.stranger, { x: b.x, z: b.z, heading: b.heading, y: b.y });
       this.puffOff({ x: b.x, y: b.y, z: b.z });
       return false;

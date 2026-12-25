@@ -31,6 +31,12 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | A fire engine crawled behind a queue for minutes. Cars pull aside for blue lights as they do for the city's own, the engine goes between them, and leaps after two tries (Ashton at its busiest: 61 seconds standing in six minutes, now 1) | `roadFlow.ts`, `guide.ts` | medium |
 | A friend's name lay under a button or a card at the edge | `tags.ts` | small |
 | Walking into a low planter, the feet stood in it | `body.ts`, `walker.ts` | small |
+| Under a flyover the sign named the road overhead, a job's arrows began on it, the car's own lane could be the wrong one of the two, and the traffic below stopped for whoever stood above | `src/client/roadAt.ts` (new), `guide.ts`, `landing.ts`, `cityMap.ts`, `roadFlow.ts` | medium |
+| A car called to a road more than four metres higher up the bank stood at sea level, under the ground; one set down by the kerb on a slope could too | `car.ts`, `street.ts`, `jobs.ts` | medium |
+| A friend whose line dropped at the count stood on the grid until it was back, seconds after the others: a game is off by the clock now, the same moment for everybody | `relay/streetGame.ts`, `mates.ts` | medium |
+| The same drop put their watch in the race nine seconds back | `mates/roomClock.ts` (new) | medium |
+| With Go held in a queue before a full road the car stood for up to 14 seconds (Town20k, three drives of three): after nine it goes by, as the long ones did | `guide.ts` | medium |
+| At night the lamp of a car that had faded from the picture hung in the air as a white ball | `vehicleLights.ts` | small |
 | What is said slid over the pedals as it faded | `street.css` | small |
 
 Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
@@ -68,6 +74,14 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
 - Twenty minutes on end in Town20k at the phone's quality: 60 frames a second throughout, memory 29 to 41 MB, level from the tenth minute on.
 - WebKit: the fourteen browser tests of the street, the rooms, the jobs and the thumbs.
 
+- Flyovers, an overpass, ramps up and down, and the street under them (there are no tunnels in the game; under a flyover is the
+  nearest thing): cars, a bus, on foot along the railing (it holds), a car called up there, coming down on it from the city.
+- A poor line between two friends (a delay, jitter and drops put between the pages and a local relay): at 150 and 400 ms there and
+  back a friend's car goes evenly on the other's screen (no step back, no jump over a metre in four seconds of driving), 5 to 9 m behind the
+  truth; ten seconds of nothing, and a line cut, while driving, with a job each and in a race: all goes on, and is right again
+  within two seconds.
+- Two friends in WebKit: walking, driving, the friends' card, a race.
+
 ## Still to play
 
-Flyovers and tunnels by hand (the unit tests drive over decks); a real iPhone.
+A real iPhone.

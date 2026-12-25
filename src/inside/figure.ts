@@ -543,8 +543,9 @@ export function poseAt(
     still.turns[2] = [0.75 + breath * 5, 0.02];
     still.turns[3] = [0.75 + Math.max(0, Math.sin(t * 0.8 + own)) * 0.5 * s, -0.02];
   } else if (pose === 'dance') {
-    const w = Math.sin(t * 5.2 + own) * s;
-    const q = Math.sin(t * 2.6 + own) * s;
+    // (On the beat, twice a second: `BEAT`. Some go left as others go right, and some have the other arm up.)
+    const w = Math.sin((t * 2 + (own % 2)) * Math.PI) * s;
+    const q = Math.sin((t + (own % 4) / 2) * Math.PI) * s;
     still.up = Math.abs(w) * 0.07;
     still.turns = [
       p(0, w * 0.1),

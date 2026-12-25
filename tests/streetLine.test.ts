@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRegionStore, RegionRoom, type RegionConn } from '../relay/region';
 import { PROTOCOL_VERSION } from '../relay/protocol';
-import { DOINGS, ROOM_TOYS, type RoomSpot, type StreetSample } from '../relay/street';
+import { DOINGS, ROOM_TOYS, type RoomSpot, type StreetNews, type StreetSample } from '../relay/street';
 import type { Link } from '../src/net/link';
 import { StreetBox, VisitLine, type StreetWord } from '../src/net/streetLine';
 import { FakeClock } from '../relay/tests/harness';
@@ -35,7 +35,7 @@ function region() {
     });
     return Promise.resolve(link);
   };
-  return { room, connect, links };
+  return { room, connect, links, clock };
 }
 
 /** The player whose city it is, by hand. */
@@ -83,7 +83,7 @@ describe('looking round a friend’s city', () => {
   });
 
   it('they meet in a room of it too, and a line that isn’t a room’s is dropped', async () => {
-    const { connect } = region();
+    const { connect, clock } = region();
     const ada = await owner(connect);
     const line = new VisitLine(connect, 1, { name: 'Sam', color: 2 });
     line.open();
@@ -93,12 +93,14 @@ describe('looking round a friend’s city', () => {
     const inside: StreetSample = [1, 5, 0, 5, 0, 0, DOINGS.indexOf('inside')];
     const r: RoomSpot = [0, 7, 0, 100, 0, -50, 0, 0, DOINGS.indexOf('sit')];
     line.send({ t: 'st', s: inside, r });
-    expect(ada.got.at(-1)).toEqual({ t: 'st', from: 101, s: inside, r });
+    // (And from in a room, what time it is where they meet: they dance by it.)
+    const at = clock.now();
+    expect(ada.got.at(-1)).toEqual({ t: 'st', from: 101, s: inside, r, at });
     // As much as a word can hold: every toy, a wave and a call.
     const y = Array.from({ length: ROOM_TOYS.most }, () => [65_535, ROOM_TOYS.touches, 1]).flat();
     await vi.advanceTimersByTimeAsync(500);
     ada.say({ t: 'st', s: inside, r, y, h: 999, c: 999 });
-    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside, r, y, h: 999, c: 999 });
+    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside, r, y, h: 999, c: 999, at });
     ada.say({ t: 'st', s: inside, r: ['Sam smells'], y: 'x' });
     expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside });
   });
@@ -162,5 +164,35 @@ describe('the box', () => {
     heard.length = 0;
     box.listen((m) => heard.push(m));
     expect(heard).toEqual([]);
+  });
+});
+
+describe('a fault in drawing the street', () => {
+  it('is reported, and stops neither the line nor what is heard next', async () => {
+    const box = new StreetBox();
+    const heard: string[] = [];
+    let news = 0;
+    box.onNews = () => news++;
+    box.listen((w) => {
+      heard.push(w.t);
+      if (heard.length === 1) throw new Error('no such hat');
+    });
+    const thrown = new Promise((res) => {
+      const later = globalThis.setTimeout;
+      globalThis.setTimeout = ((fn: () => void) => {
+        globalThis.setTimeout = later;
+        try {
+          fn();
+        } catch (e) {
+          res(e);
+        }
+        return 0;
+      }) as never;
+    });
+    const m = { t: 'st', s: [0, 1000, 0, 2000, 0, 0, 0], from: 2 } as unknown as StreetNews;
+    expect(() => box.hear(m, 0)).not.toThrow();
+    box.hear(m, 1);
+    expect(await thrown).toMatchObject({ message: 'no such hat' });
+    expect([heard.length, news]).toEqual([2, 2]);
   });
 });

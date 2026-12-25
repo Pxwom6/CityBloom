@@ -318,8 +318,66 @@ Each step ends playable and is worth keeping by itself.
 4. **The front seat:** made: the camera, sounds (the chain, the wheels, the wind, "wheee"), arms, the photo; from the card
    and from the street.
 5. **Queues and wobble people can see**, the paper's stories, festivals in the park, lights at night, a lesson in Learn.
-6. **On foot:** in at the gate, along the queue and into a seat, and beside a friend.
+6. **On foot:** in at the gate, along the queue and into a seat; beside a friend: made (section 9).
 
 **Weak spots to watch:** points are rounded off, as a train can't turn on one, so a star comes out as a
 pebble and a heart keeps only its bottom tip; a park on a slope (`ground` is checked, but nothing levels it yet: the plan
 is to let the legs do it, 8 m of difference at most); and three wild coasters side by side on a phone.
+
+## 9. Riding together
+
+In a shared city friends on the same coaster sit in the same train, side by side and then row by row, in what they wear,
+arms up when they put them up. `src/seat/together.ts` holds the rules (pure, tested with five made-up phones on poor
+lines against the room's own desk), `crew.ts` seats people, `riders.ts` draws the trains friends are in for everybody who
+isn't, and `Mates` is the line between them.
+
+**What is said.** One optional word beside the ones the street has: which coaster, which seat, when it leaves (or left),
+whether they wait, are gone or are back, and whether their arms are up (`k` in `relay/street.ts`; five small whole
+numbers, cleaned and capped, dropped if the moment is far off). Nothing is said while nobody else is in the city; arms are
+told only to whoever sits there too; no page ever says where a train is. A page without this passes it by, so protocol 13
+stays as it is.
+
+**Decisions, and why**
+
+- **The time is the room's clock** (`RoomClock`, from friends in one room), not the city's ticks: two pages may show ticks
+  up to four seconds apart, a city can stand still, and at three times the speed nobody wants a coaster three times as
+  fast. Pages agree within some 50 ms, so all of them go over the top at one moment. The park's own trains go by it too.
+- **Nobody runs the train.** Everybody says when *they* are ready; whoever is ready within twelve seconds of the first goes
+  with them, and it leaves with the last of those. Each page works that out for itself and comes to the same. So nobody
+  can hold a train, and there is no player whose lost line would stop it.
+- **How long it waits:** 7½ seconds for a friend to say yes, 4½ once one is there, 1.2 as soon as nobody is left who could
+  come; "Go!" for whoever won't wait. Alone in the city it goes as it always did. Back in the station it waits 8 seconds
+  for the others' "Again!", and their card says who wants to and how long there is.
+- **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
+- **Lost line, off, or a phone put away:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **A slow page** never makes the others wait: its own train catches up, a little quicker than it should, or in one step.
+- **Hide and seek:** a hidden player's seat isn't given away.
+- **The photo** is taken from each player's own side, so that they are in front and their friend isn't hidden.
+
+**Measured** (`npx tsx scripts/dev/streetbudget.ts`, an hour of rounds with arms up at three drops in each): words from each
+player a round: none alone, 5 with somebody in the city who doesn't ride, 15 when two or eight ride together. A player on a
+coaster says nothing of their map meanwhile, so four who ride send the room 26,200 messages an hour with everything else,
+against 45,600 when the same four only look at the map.
+
+**Whoever sits beside a player** is drawn for that player's eyes only: leaning a little ahead, or they would be out of
+sight, and their near arm goes up straighter than the other. The player's own eyes sit a hand further to their own side
+and look a touch outwards (`src/seat/eyes.ts`). The middle half of the picture belongs to the track, whatever a
+friend has on: a test dresses one in every hat, costume and back the wardrobe has, and measures. Only a brim wider than a
+straw hat's leans in less. On the map, friends' names step out from under a card: beside it, or else below it.
+
+### Next: the other rides, sat in
+
+The seat works for them with little more than a camera. Every ride but the slide moves by rows of the table of what turns
+(`src/render/turning.ts`), whose sum the page can do as the graphics card does (`angleOf`, `turned`), carriers and
+things that hang level included. So a place on a ride is a point in its model's own metres and the row that carries it:
+the camera, the hands and friends' `Person`s go there each frame. What has to be made:
+
+- **Places:** for each ride where its riders sit and which way they look, handed out by the piece that puts them there.
+- **A clock for it:** the city's machines stand still while the city is paused, and no two pages have them at the same
+  angle. A ride somebody sits on goes by `RoomClock` (alone: by the page's), from standing still to its pace and back, so
+  its rows need a way to be driven from outside. `Together` is good as it is: a round is so many seconds.
+- **In this order:** the Sunflower wheel (a view over the whole city, slowly), the drop tower, the swing ship, the carousel
+  and the teacups. The dodgems are a game of their own: cars one steers, not a place one sits in.
+
+On foot: the gate can be walked through, a coaster's station offers "Ride it!" (or "Ride with Sam"), and getting off puts
+the player back beside it. What is missing is the way there: a short sign from the gate, and steps up onto the platform.

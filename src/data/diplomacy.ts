@@ -203,6 +203,10 @@ const isInt = (v: unknown, lo: number, hi: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 const isParty = (v: unknown): v is Party => v === 'us' || v === 'them';
 
+/** What the city pays there and then for signing these terms, less what it is paid: their price, as any command's. */
+export const downPayment = (terms: readonly (Term | { k: 'vassal' })[]): number =>
+  terms.reduce((n, t) => (t.k === 'reparations' ? n + (t.payer === 'us' ? t.amount : -t.amount) : n), 0);
+
 /** A clean copy of a term from outside, or null when it doesn't make sense. */
 export function cleanTerm(raw: unknown): Term | null {
   if (!raw || typeof raw !== 'object') return null;

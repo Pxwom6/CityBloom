@@ -7,6 +7,7 @@
  * What a page sends is not to be trusted: every number is cleaned, whatever makes no sense is dropped (never worth a
  * connection: a fault in the street mustn't cost a friend the city), and rates are capped by player and by room.
  */
+import { MAP_SIZE } from '../src/data/world';
 import { TokenBucket } from './limits';
 import {
   GAME,
@@ -61,6 +62,19 @@ export type RoomToys = number[];
 export const ROOM_TOYS = { most: 16, touches: 60_000 } as const;
 
 /**
+ * On a coaster of the city's theme park (docs/plans/theme-park.md, "Riding together"), beside `inside`: its number, which
+ * seat (0 and 1 are the front row), when the train they sit in leaves or left (the room's clock, ms), whether it waits (0),
+ * has gone (1) or is back (2), and whether their hands are up. Nothing is said of where the train is: every page knows the
+ * track, and what time it is.
+ */
+export type RideSpot = [coaster: number, seat: number, at: number, state: number, hands: number];
+/**
+ * Seats in a train, and how far from now it may leave or have left (ms) for a word of it to be believed. (One that has
+ * gone hasn't left later than now, but for how far out a page's clock may be: others wait for it to come round.)
+ */
+export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as const;
+
+/**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
  * plain one), and what they have on, as places in the wardrobe's lists (`src/look/look.ts`). A room only sees to it that
  * those are a few small numbers; what a page can't make sense of there it draws as the plain person's. None: the plain one.
@@ -75,7 +89,8 @@ export const LOOK = { slots: 24, most: 99 } as const;
 
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
- * often they have waved; and from anywhere `c`, how often they have called the others over.
+ * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); and from anywhere `c`, how often
+ * they have called the others over.
  */
 export interface StreetPlace {
   t: 'st';
@@ -83,6 +98,7 @@ export interface StreetPlace {
   w?: StreetLook;
   b?: number;
   r?: RoomSpot;
+  k?: RideSpot;
   y?: RoomToys;
   h?: number;
   c?: number;
@@ -98,7 +114,8 @@ export type StreetMsg =
 
 /** To the others' pages. */
 export type StreetNews =
-  | (StreetPlace & { from: number })
+  /** (`at`: what time it is here, ms, with a word from in a room or a train: they dance, and ride, in time by it.) */
+  | (StreetPlace & { from: number; at?: number })
   | { t: 'st'; from: number; up: true }
   /** The game as it stands (null: there is none), and the room's clock, which its times are on. */
   | { t: 'sg'; game: StreetGame | null; now: number }
@@ -121,6 +138,11 @@ export const STREET_LIMITS = {
   asks: 2,
   asksBurst: 8,
   makeEvery: 4_000,
+  /** How often a call goes to everybody (ms; a page lets its player call every four seconds). */
+  callEvery: 3_500,
+  /** How often what they look like does, a second and at once: the others' pages make them anew each time. */
+  looks: 1,
+  looksBurst: 4,
   /** Far from whoever hears of it, a friend's place is passed on this often (ms); a good way off, this often. */
   far: 1_000,
   mid: 450,
@@ -140,6 +162,8 @@ const KIND = /^[a-z][a-z0-9-]{0,15}$/i;
 /** Metres: no city is wider than this, and nothing in one higher or deeper. */
 const WIDE = 10_000;
 const HIGH = 600;
+/** Where a game may start and end: in the city. */
+const inTown = (v: unknown): v is number => real(v, 0, MAP_SIZE);
 
 /** A place in the street, or null for anything that isn't one. */
 export function cleanSample(v: unknown): StreetSample | null {
@@ -180,6 +204,16 @@ export function cleanToys(v: unknown): RoomToys | null {
     : null;
 }
 
+/** A seat on a coaster, or null for anything that isn't one. */
+export function cleanRide(v: unknown): RideSpot | null {
+  if (!Array.isArray(v) || v.length !== 5) return null;
+  const out = [
+    ...[whole(v[0], 1, 1e9), whole(v[1], 0, RIDES.seats - 1), whole(v[2], 0, 1e14)],
+    ...[whole(v[3], 0, 2), whole(v[4], 0, 1)],
+  ];
+  return out.every((n) => n !== null) ? (out as RideSpot) : null;
+}
+
 /** Which room it is, to hold against another's; null: none. */
 export const roomKey = (r: Readonly<RoomSpot> | undefined | null): string | null =>
   r ? `${r[0]}/${r[1]}/${r[2]}` : null;
@@ -211,12 +245,15 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     // (What is said of a room counts only from somebody who is in one.)
     const r = DOINGS[s[6]] === 'inside' ? cleanRoom(m.r) : null;
     const [y, h] = [r && cleanToys(m.y), r && times(m.h)];
+    // (Behind a door or in a train, not both.)
+    const k = DOINGS[s[6]] === 'inside' && !r ? cleanRide(m.k) : null;
     return {
       t: 'st',
       s,
       ...(m.w !== undefined ? { w: cleanLook(m.w) } : {}),
       ...(b !== null ? { b } : {}),
       ...(r ? { r } : {}),
+      ...(k ? { k } : {}),
       ...(y ? { y } : {}),
       ...(h !== null ? { h } : {}),
       ...(c !== null ? { c } : {}),
@@ -236,12 +273,12 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       const kind = GAME_KINDS.find((k) => k === m.kind);
       const at = m.at;
       if (!kind || !Array.isArray(at) || at.length !== 4) return none;
-      if (!real(at[0], -WIDE, WIDE) || !real(at[1], -HIGH, HIGH) || !real(at[2], -WIDE, WIDE)) return none;
+      if (!inTown(at[0]) || !real(at[1], -HIGH, HIGH) || !inTown(at[2])) return none;
       if (!real(at[3], -7, 7)) return none;
       const from: [number, number, number, number] = [tenth(at[0]), tenth(at[1]), tenth(at[2]), at[3]];
       if (kind === 'hide') return { t: 'sg', a: 'make', kind, at: from };
       const to = m.to;
-      if (!Array.isArray(to) || to.length !== 2 || !to.every((v) => real(v, -WIDE, WIDE))) return none;
+      if (!Array.isArray(to) || to.length !== 2 || !to.every(inTown)) return none;
       if (!real(m.len, ...GAME.length)) return none;
       return {
         ...{ t: 'sg', a: 'make', kind, at: from },
@@ -269,6 +306,7 @@ interface Down {
   s: StreetSample;
   w?: StreetLook;
   r?: RoomSpot;
+  k?: RideSpot;
   /** How often they have called. */
   c: number;
   x: number;
@@ -285,6 +323,11 @@ interface Known {
   all: TokenBucket;
   asks: TokenBucket;
   made: number;
+  /** How often they have called, by their own count and by the room's, and when it last let a call through. */
+  calls: { theirs: number | null; ours: number; at: number };
+  looks: TokenBucket;
+  /** What they look like now, not passed on yet: they had changed too often. */
+  owed?: StreetLook;
   /** When each of the others was last passed on to them. */
   told: Map<number, number>;
 }
@@ -326,6 +369,8 @@ export class StreetDesk {
         ...{ down: null, eye: null, made: -Infinity, told: new Map<number, number>() },
         all: new TokenBucket(l.rate, l.burst, now),
         asks: new TokenBucket(l.asks, l.asksBurst, now),
+        calls: { theirs: null, ours: 0, at: -Infinity },
+        looks: new TokenBucket(l.looks, l.looksBurst, now),
       };
       this.known.set(id, k);
     }
@@ -342,7 +387,8 @@ export class StreetDesk {
     this.of(id).eye = { x, z, far };
   }
 
-  message(from: number, m: StreetMsg): void {
+  /** `quiet`: somebody the host has muted, who neither calls nor sounds a horn. */
+  message(from: number, m: StreetMsg, quiet = false): void {
     const now = this.env.now();
     const me = this.of(from);
     if (m.t === 'sg') return this.ask(from, me, m, now);
@@ -355,18 +401,25 @@ export class StreetDesk {
       return;
     }
     if (!me.all.take(now) || !this.room.take(now)) return;
+    m = this.mannered(me, m, now, quiet);
     const w = m.w ?? me.down?.w;
     const was = me.down;
     const { r } = m;
+    // (A train that leaves in an hour, or left last week, is no train: they are only somewhere inside then.)
+    const till = now + (m.k?.[3] ? RIDES.slip : RIDES.ahead);
+    const k = m.k && m.k[2] < till && m.k[2] > now - RIDES.ago ? m.k : undefined;
     const c = m.c ?? was?.c ?? 0;
     me.down = {
       ...{ s: m.s, x: m.s[1] / 100, y: m.s[2] / 100, z: m.s[3] / 100, c },
       ...(w ? { w } : {}),
       ...(r ? { r } : {}),
+      ...(k ? { k } : {}),
     };
     // In at a door, out of it, gone from their page and back, or a call: that is news to everybody.
     const news =
       roomKey(r) !== roomKey(was?.r) || (r && was?.r && away(r) !== away(was.r)) || (!!was && c !== was.c);
+    const { k: _, ...rest } = m;
+    const said = k ? m : rest;
     for (const p of this.peers()) {
       if (p.id === from) continue;
       const to = this.of(p.id);
@@ -374,10 +427,36 @@ export class StreetDesk {
       // (What they look like is never left out, nor that they have stopped in the street.)
       if (!m.w && (r || m.s[5] !== 0) && now - (to.told.get(from) ?? -Infinity) < wait) continue;
       to.told.set(from, now);
-      p.send({ ...m, from });
+      p.send({ ...said, from, ...(r || k ? { at: now } : {}) });
     }
     if (this.game) this.set(gameMoved(this.game, from, now, this.rules), now);
     this.count(now);
+  }
+
+  /**
+   * What goes to everybody at once wherever they are, a card and a bell on their screens or somebody made anew, goes no
+   * oftener than a page would send it, whatever this one says: the room counts the calls for itself.
+   */
+  private mannered(me: Known, m: StreetPlace, now: number, quiet: boolean): StreetPlace {
+    const { w, c, b, ...rest } = m;
+    const { calls } = me;
+    // (Calls from before this room knew them, or it has slept, are over: their count holds, and rings nowhere.)
+    const more = calls.theirs !== null && (c ?? 0) > calls.theirs;
+    if (calls.theirs === null) calls.ours = c ?? 0;
+    calls.theirs = c ?? 0;
+    if (more && !quiet && now - calls.at >= this.limits.callEvery) {
+      calls.at = now;
+      calls.ours = Math.min(calls.ours + 1, 1e6);
+    }
+    const look = w ?? me.owed;
+    const worn = look && me.looks.take(now);
+    me.owed = worn ? undefined : look;
+    return {
+      ...rest,
+      ...(worn ? { w: look } : {}),
+      ...(b !== undefined && !quiet ? { b } : {}),
+      ...(c !== undefined && calls.ours ? { c: calls.ours } : {}),
+    };
   }
 
   /** How long to leave between two words of somebody there, for somebody who is where `to` is. */
@@ -469,6 +548,7 @@ export class StreetDesk {
             ...{ t: 'st', from, s: k.down.s },
             ...(k.down.w ? { w: k.down.w } : {}),
             ...(k.down.r ? { r: k.down.r } : {}),
+            ...(k.down.k ? { k: k.down.k, at: now } : {}),
             ...(k.down.c ? { c: k.down.c } : {}),
           });
       if (this.game) p.send({ t: 'sg', game: this.game, now });

@@ -15,7 +15,8 @@ import type { Built } from './recipe';
 /**
  * Dancing (docs/plans/mates-inside.md): the floor lights up in squares round whoever dances; with two of them the room
  * goes dim, a mirror ball comes down and its spots go round the walls, and with every one more there is more of it.
- * Nothing of it is anybody's to switch on: each page makes it of who is dancing.
+ * Nothing of it is anybody's to switch on: each page makes it of who is dancing, and of what time it is in the room they
+ * are all in touch with (`RoomClock`), so that the squares change and the tune plays on every phone at once.
  */
 
 /** So many dancers light the floor (a room holds eight players). */
@@ -28,6 +29,10 @@ const REACH = { one: 0.95, more: 0.65 };
 export const BEAT = 0.5;
 /** The tune is so many beats long. */
 export const TUNE = 4;
+/** The squares' colours go round after so many changes, and the ball turns so fast (radians a second). */
+const ROUND = 64;
+const SPIN = 0.35;
+const TURN = Math.PI * 2;
 
 /** (The lamps' colours, as light: linear.) */
 const PALETTE = /* glsl */ `
@@ -91,7 +96,7 @@ void main() {
   float n = floor(uBeat);
   float k = uBeat - n;
   float turn = smoothstep(0.0, 0.35, k);
-  vec3 was = party(roll(vTile.z + (n - 1.0) * 3.1));
+  vec3 was = party(roll(vTile.z + mod(n + ${ROUND - 1}.0, ${ROUND}.0) * 3.1));
   vec3 now = party(roll(vTile.z + n * 3.1));
   vec3 c = mix(was, now, turn);
   float pulse = mix(1.18 - 0.38 * k, 1.0, uEven);
@@ -207,10 +212,13 @@ export class Disco {
     this.group.visible = false;
   }
 
-  /** A frame, with who is dancing now. `soft`: no beat in the lights; `calm`: nothing turns. False: it is over. */
+  /**
+   * A frame, with who is dancing now. `beat`: how many there have been, by the room's clock; `soft`: no beat in the
+   * lights; `calm`: nothing turns. False: it is over.
+   */
   frame(
     dt: number,
-    time: number,
+    beat: number,
     who: readonly { key: string; x: number; z: number }[],
     soft: boolean,
     calm: boolean,
@@ -230,14 +238,14 @@ export class Disco {
     const to = n > 1 ? Math.min(1, 0.7 + (n - 2) * 0.15) : 0;
     this.party += Math.max(-dt / 0.8, Math.min(dt / 0.8, to - this.party));
     this.reach += (REACH.one + REACH.more * Math.max(0, n - 1) - this.reach) * (1 - Math.exp(-dt * 4));
-    if (!calm) this.spin += dt * 0.35;
+    if (!calm) this.spin = (beat * BEAT * SPIN) % TURN;
     const u = this.floor.material.uniforms;
     const spots = u.uDancers!.value as Vector3[];
     const all = [...lights.values()];
     spots.forEach((v, i) => v.set(all[i]?.x ?? 0, all[i]?.z ?? 0, all[i]?.k ?? 0));
     u.uReach!.value = this.reach;
     // (Two beats a second; softened, a slow change every four.)
-    u.uBeat!.value = calm ? 1 : time / (soft ? BEAT * 8 : BEAT);
+    u.uBeat!.value = calm ? 1 : (soft ? beat / 8 : beat) % ROUND;
     u.uEven!.value = soft || calm ? 1 : 0;
     const down = 1 - (1 - Math.min(1, this.party / 0.7)) ** 2;
     this.ball.position.set(0, this.top + (1 - down) * 5, 0);

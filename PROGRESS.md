@@ -105,19 +105,20 @@ merged (its notes stay below and in git).
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
 Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them
-remade), friends in the same room, the door between street and room, dressing up, the zoo, the theme park with its front seat,
-shared cities without the delay, the street's faults hunted down, and the first steps (the Walk button, What's new, a lesson,
-six stickers). What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which
-goes out first and is in here as `bug-swarm` 6a8bbc4d); saves stay at 35.
-- **Tested in parts**, never the whole suites on one commit: the named unit tests near each part, the war and peace goldens, the
-  cross-browser test in Chromium and WebKit (214d10e4), and four browser rounds since the first swarm (some 240 tests), in Chromium only.
-- **Still to come:** `light-feet`, the whole unit suite, the browser round in WebKit, bench and balance.
-- **The first download is 1,677 KB** (214d10e4), 94 KB more than with the swarm alone (1,583). The theme park's rules are 47 of
-  them: the city's worker and the page's own look ahead both have them from the start.
-- Known: a page the phone has thrown away comes back over the city, not in the street or the room; the first room of a kind is
-  a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
+remade), friends in the same room and dancing in time, the door between street and room, dressing up, the zoo, the theme
+park with its front seat and friends in the same train, shared cities without the delay, the first steps (the Walk button,
+What's new, a lesson, six stickers), and three hunts for faults: in the street, online, and in what it all costs a phone.
+What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, live since pull
+request #32); saves stay at 35.
+- **Tested in parts:** the named unit tests near each part, the war, peace and life goldens, the challenge's replays, the
+  relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only. The
+  coordinator ran everything on fd6743a4: 141 of 143 browser sets and 12,838 unit tests; the eleven that failed went back to the parts they came from.
+- **Still to come, on the last commit:** the whole unit suite, all browser sets, WebKit, bench, balance and the phone's memory.
+- Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
+  steps, one hops up it; two friends' pages dance and ride to the room's clock, 40 ms apart at the most
+  where it was measured.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
-  mobile data; a toy two friends share; a door held upright; the wardrobe with the notch.
+  mobile data; a toy two friends share; a coaster with two friends on it; a door held upright; the wardrobe with the notch.
 
 ## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
 The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city

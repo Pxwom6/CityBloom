@@ -13,6 +13,7 @@ import type { Stranger } from '../render/roadFlow';
 import { wearing, type Drawn } from '../render/shaders';
 import type { Car } from '../render/traffic';
 import { noEntry } from '../client/entry';
+import { FLOOR, roadAt } from '../client/roadAt';
 import { ROAD_TYPES } from '../data/roads';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { accentOf, myLook } from '../look/look';
@@ -487,7 +488,7 @@ export class Street implements StreetHost {
   /** The road under the wheels, and where it goes on: how fast it may be taken, and the lane ahead. */
   private readRoad(b: ToyCar, dt: number): void {
     const { world, renderer } = this.game;
-    const hit = world.net.nearestSegment(b, 14);
+    const hit = roadAt(world, b, 14);
     const type = hit && ROAD_TYPES[world.netState.segments.get(hit.seg)!.type];
     // A little more than the traffic does on the wide ones: 60 km/h is what a boulevard's cars drive at.
     const quick = type && hit.d < type.width / 2 + 1 && type.lanes > 0 ? type.speed : 0;
@@ -538,13 +539,13 @@ export class Street implements StreetHost {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     const clear = this.car ? this.car.body.size.half + 0.3 : 0.5;
-    const lamps = this.game.renderer.vehicleLights.past.value;
+    const lamps = this.game.renderer.vehicleLights;
     if (this.phase === 'on') {
       lookPast(who.x, who.y, who.z, clear);
-      lamps.set(who.x, who.y, who.z, clear);
+      lamps.past = { eye: { x: cam.position.x, z: cam.position.z }, x: who.x, y: who.y, z: who.z, clear };
     } else {
       lookPastNobody();
-      lamps.y = -1e4;
+      lamps.past = null;
     }
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
@@ -723,7 +724,7 @@ export class Street implements StreetHost {
   private call(): void {
     const { walker, game, place } = this;
     const { net, netState } = game.world;
-    const road = net.nearestSegment(walker, 40, (id) => {
+    const road = roadAt(game.world, walker, 40, (id) => {
       const seg = netState.segments.get(id);
       return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
     });
@@ -732,6 +733,8 @@ export class Street implements StreetHost {
     const { half, wide } = car.body.size;
     let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
     let heading = this.view.yaw;
+    // (A road down in a dip or up on a bank is not as high as they are.)
+    let high = walker.y + 2.5;
     if (road) {
       const curve = net.curve(road.seg);
       const type = ROAD_TYPES[netState.segments.get(road.seg)!.type];
@@ -752,16 +755,17 @@ export class Street implements StreetHost {
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         const way = netState.segments.get(road.seg)!.oneway || side;
         heading = Math.atan2(t.z * way, t.x * way);
-        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         const nose = half + 0.4;
         const front = { x: at.x + Math.cos(heading) * nose, z: at.z + Math.sin(heading) * nose };
-        const y = walker.y;
+        const y = game.world.roadHeight(road.seg, s, at.x, at.z);
+        high = y + 1.5;
+        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         around.gather(place, front.x, front.z, 5, y + 0.5, y + 1.4);
         if (around.clearance(front.x, front.z, 5) > wide + 0.18) break;
       }
     }
     place.look(at.x, at.z);
-    car.body.put(place, at.x, at.z, walker.y + 4, heading);
+    car.body.put(place, at.x, at.z, high, heading);
     car.drop = 0;
     car.settle(place);
     car.show(0, true);
@@ -781,10 +785,11 @@ export class Street implements StreetHost {
   }
 
   private nearOwn(reach: number): OwnCar | null {
-    const { x, z } = this.walker;
+    const { x, y, z } = this.walker;
     let best: OwnCar | null = null;
     let d = reach;
     for (const c of this.left) {
+      if (Math.abs(c.body.y - y) > FLOOR) continue;
       const a = c.away(x, z);
       if (a < d) [best, d] = [c, a];
     }
@@ -909,7 +914,7 @@ export class Street implements StreetHost {
     const best = this.parts.flatMap((p) => p.offer?.() ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
     if (best?.label !== this.offer?.label || best?.note !== this.offer?.note) this.game.drawNow();
     this.offer = best;
-    const name = streetAt(this.game.world, this.self.x, this.self.z);
+    const name = streetAt(this.game.world, this.self);
     this.self.street = name;
     // (Over a junction the names come and go: a new one counts once they have been on it for a moment.)
     this.onIt = name === this.wasOn ? this.onIt + 0.15 : 0;
@@ -945,7 +950,7 @@ export class Street implements StreetHost {
               : self.speed < 3.2
                 ? 'walk'
                 : 'run';
-    Object.assign(this.foot, { x: walker.x, z: walker.z, heading: walker.heading });
+    Object.assign(this.foot, { x: walker.x, y: walker.y, z: walker.z, heading: walker.heading });
     const size = car ? car.body.size : FOOT;
     Object.assign(this.me, {
       ...{ x: self.x, z: self.z, heading: self.heading, speed: self.speed },
@@ -1088,7 +1093,7 @@ export class Street implements StreetHost {
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
     lookPastNobody();
-    r.vehicleLights.past.value.y = -1e4;
+    r.vehicleLights.past = null;
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();

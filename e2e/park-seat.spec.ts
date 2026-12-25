@@ -78,6 +78,32 @@ async function wholeCard(page: Page): Promise<void> {
     return { left: b.left, right: innerWidth - b.right };
   });
   expect(Math.abs(left - right)).toBeLessThan(3);
+  // And painted there: once it stood half off a laptop's screen while the page had it in the middle. So the yellow of
+  // Again! is looked for in a picture, at both ends of where the button should be.
+  const box = (await page.getByTestId('seat-again').boundingBox())!;
+  const png = (await page.screenshot()).toString('base64');
+  const seen = await page.evaluate(
+    async ({ png, box }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${png}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [img.width, img.height];
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const k = img.width / innerWidth;
+      return [0.12, 0.88].map(
+        (u) =>
+        [...ctx.getImageData(Math.round((box.x + box.width * u) * k), Math.round((box.y + box.height / 2) * k), 1, 1).data].slice(0, 3), // prettier-ignore
+      );
+    },
+    { png, box },
+  );
+  for (const [r, g, b] of seen) {
+    expect(r, `${seen}`).toBeGreaterThan(200);
+    expect(g, `${seen}`).toBeGreaterThan(160);
+    expect(b, `${seen}`).toBeLessThan(150);
+  }
 }
 
 test.describe('on an iPhone held sideways', () => {

@@ -168,7 +168,8 @@
 
 /* Back in the station. */
 .seat-home {
-  /* (In the middle by its margins: a translation by half its width was worked out before the photo was there.) */
+  /* In the middle by its margins, not moved there by half its own width: now and then (one run in three on a laptop) it
+     was painted half off the screen, as if its photo had not arrived. */
   position: absolute;
   inset: var(--in-top) var(--in-right) var(--in-foot) var(--in-left);
   margin: auto;

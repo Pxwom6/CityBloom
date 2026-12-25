@@ -49,7 +49,7 @@ class Newsroom {
     return JSON.parse(JSON.stringify(meta)) as SaveMeta;
   }
 
-  issue(month: number): Promise<Issue | undefined> {
+  issue(month: number, before: Issue[] = []): Promise<Issue | undefined> {
     const known: Known = this.log.known;
     return composeIssue(
       {
@@ -60,7 +60,7 @@ class Newsroom {
       },
       this.log,
       known,
-      { month, tick: this.sim.tick, no: 7, before: [], people: [] },
+      { month, tick: this.sim.tick, no: 7, before, people: [] },
     ).then((made) => made?.issue);
   }
 
@@ -279,5 +279,23 @@ describe('what the player took back with Undo is no news', () => {
     place('clinic');
     const said = page.news().find((n) => n.kind === 'openings');
     expect(said?.facts.count).toBe('three');
+  });
+});
+
+describe('what a paper says of itself and of the sky', () => {
+  it('it has a new name once, however often the town shrinks and grows past it', async () => {
+    const sim = openSave('public/demo.citybloom');
+    const page = new Newsroom(sim);
+    const month = dateOf(sim.tick).totalMonths;
+    page.world.stats.population = 900;
+    const small = (await page.issue(month))!;
+    page.world.stats.population = 6_000;
+    const kinds = (i?: Issue) => [i!.lead, ...i!.stories].map((s) => s.kind);
+    const first = (await page.issue(month, [small]))!;
+    expect(first.style).toBe('broadsheet');
+    expect(kinds(first)).toContain('paper');
+    const again = await page.issue(month, [small, first, small]);
+    expect(again!.style).toBe('broadsheet');
+    expect(kinds(again)).not.toContain('paper');
   });
 });

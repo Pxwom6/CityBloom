@@ -155,7 +155,12 @@ export interface MonthNews {
   tick: number;
   /** The issue this is for, 1 for the city's first, and what the last one was called. */
   no: number;
-  before: { style: string; population: number } | null;
+  before: {
+    style: string;
+    population: number;
+    /** An issue on the stand is a broadsheet already: the town has shrunk and grown again since. */
+    broadsheet?: boolean;
+  } | null;
   budget: BudgetReport | null;
   /** What happened to the residents the player follows: a sentence each. */
   people: readonly { name: string; line: string; gone: boolean; at?: Place }[];
@@ -232,7 +237,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
     else add('first', 90, {}, { tone: 'good', ...townView(world) });
   }
   const mast = [...MASTHEADS].reverse().find((x) => s.population >= x.population) ?? MASTHEADS[0]!;
-  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet')
+  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet' && !m.before.broadsheet)
     add('paper', 52, {}, { tone: 'good', ...townView(world) });
 
   // How the town grew.

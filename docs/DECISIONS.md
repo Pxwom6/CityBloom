@@ -709,7 +709,7 @@ The owner's review of PRs #17–#21 before merging phase 4 (F1–F14).
   2 s when it stands still, at once at 100 events or 256 KB. A pending timer keeps the Durable Object
   awake until then, and the room's record holds sequence numbers reserved 256 at a time, so events
   lost with an evicted object never have their numbers reused and anyone who saw them catches up
-  from a snapshot. Commands have their own limit (8 a second, burst 40; over it they're refused with
+  from a snapshot. Commands have their own limit (8 a second, burst 40, now 10 and 50; over it they're refused with
   "Slow down a little", never dropped), as do speed, rules and admin (2 a second), and those write
   only when something changed. Regions take bursts of reports but write at a measured pace: offers,
   deals, contributions and new cities promptly through a per-city allowance (put together, never
@@ -3925,3 +3925,82 @@ Each fault is in `docs/plans/swarm-finds/`.
   match could wait for ever for a host who had gone, also after the room had slept.
 - *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again
   and again.
+
+**Roads joining what they cross**
+
+- *A long or free-hand road is never cut within 12 m of a crossing*: a cut there hid the crossing from both pieces, or
+  left a stub too short to build and the whole road was refused. A free-hand joint moves onto the crossing instead.
+- *A joint between two pieces of one road is no junction*: a road passes over a long highway there as anywhere else,
+  and rails may cross a road at one. Rails and roads still never meet at a real junction.
+- *Bridges and upgrades have the same 2 % slack on their steepest climb*: a boulevard, a highway or a railway bridge
+  climbs at just its limit, and rounding refused it on flat banks.
+- *Nothing joins a bridge or a viaduct up on its deck, only where it is back on the ground*: the piece on land
+  dropped, and the junction had a step of up to 5 m.
+- *Two roads between the same two junctions must stand clear of each other in the middle*, rails and ramps aside: a
+  short road is all ends, and near its ends nothing was asked.
+- *A railway crosses another at 25 degrees or less*, as it branches off one; any steeper and the player is told so.
+- *All of these keep out of weekly challenges before week 56*.
+
+**Buses, trams, trains and ferries**
+
+- *A stop with no way back to the depot is left out, and the rest of the line runs*: one side street made one-way
+  ended the whole town's buses. The cards say why.
+- *A depot left with a single stop gives it to the next soonest depot that has any*: with one stop it runs nothing,
+  and only took the stop off a line that ran. Depots with two stops or more keep what is theirs.
+- *Buses and trams go round the block rather than back up a one-way street*; service vehicles still back up to a door
+  behind them, as crews do.
+- *Nothing calls at a stop, a station or a siding on a closed road or track until it is mended*, and the line runs
+  without it.
+- *People walk to a stop or a pier only along roads its own street is joined to*: within a straight line they walked
+  over the sea.
+- *A line of three piers or more never runs less often than a boat between its two nearest would*: a third pier is
+  meant to help.
+- *A stop slides along its road to stand clear of side streets, level crossings and roundabouts*, when it is placed
+  and when the roads change.
+- *A station stands level with its rails*: at the foot of a viaduct it is refused, with the reason.
+- *What changes where lines go keeps out of weekly challenges before week 56*.
+
+**Undo and redo**
+
+- *A redo writes down afresh what it takes away and what it paid*: the first time's copy brought a finished stadium
+  back at its groundworks, and could be turned into money.
+- *Redo needs the money, undo doesn't*: doing a thing again is doing it; a mistake can be put right in a city in debt.
+- *In a shared city, undo and redo look at the ground first and say so when a friend has built there since*, and leave
+  a district alone that a friend has made or painted since.
+- *A district isn't in the list of who built what*: its numbers are its own, and it took a road's place there.
+- *A stroke that changes a thing and then takes it away is undone as if it had only taken it away*.
+- *Zoning may be done again over a home that has grown on it since*: the lot has the zone it would get.
+
+**Homes and shops**
+
+- *The inspector's hours come from the rules the town empties and fills by, in one place that the advisors read too*:
+  a promise that people are coming back is made only where they will be in time.
+- *"The town will shrink without services" counts only homes that those services would save*: joined to the highway,
+  and well enough otherwise.
+- *While people are matched to work again (three game minutes in every 120), the page is shown the figures from
+  before*: nobody lost a job. The town itself reckons as it did.
+- *The advisor counts the fires engines are on their way to, and the rest as waiting*.
+
+**Saves, the map editor and the menus**
+
+- *Watching a battle or a run saves to the autosave, never over a save made by hand*, and "Back to my city" opens
+  that.
+- *The weekly challenge's own slot is never offered for a save by hand*; a city already there is moved to a slot of
+  its own.
+- *A finished challenge's score can be posted until its week is over*: from the goals, and from the challenge screen.
+- *What an imported save says of itself is put right as it is kept, and again as it is listed*; one from a newer
+  version isn't kept, and the words say to reload the page.
+- *A timelapse shows the life the city has had*: frames from later than the city is now are left out, and replaced as
+  it passes those months again.
+- *The map editor keeps a draft within five seconds of the first change it lacks*, not five seconds after the last;
+  undo, redo, the entries and the climate count as changes and as steps.
+
+**The road tool**
+
+- *The pen goes on as a road is sent, alone or with friends*, and the answer touches only what is its own; a road
+  refused after it stood there says so in a toast and the pen goes back, unless the player has gone on.
+- *A free-hand road let go past a street joins it, and what was drawn past it makes way*, at its start too.
+- *The tool in hand hears where the mouse is whenever the map moves under it*: the click builds what the ghost shows.
+- *A curve's bend snaps to the angles and the grid the line showed, never to roads near it*.
+- *The pen is lifted when the road it stands on goes, whoever took it*.
+- *Roads snap only to roads, and railways to railways*.

@@ -658,12 +658,10 @@ export const treasure = piece({
                   m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.42, 0.26], by: 1.75, time: 0.5 }, () =>
                     m.part(
                       'oak',
-                      (t) =>
-                        warp(
-                          t,
-                          (q) => drum(q, 0, 0, -0.41, 0.41, 0.26, 14, 0.02),
-                          (x, h, z) => v(h, 0.42 + Math.max(0, x) * 0.8, z),
-                        ),
+                      (t) => {
+                        bx(t, 0, 0.42, 0, 0.84, 0.1, 0.54, 0.03);
+                        bx(t, 0, 0.5, 0, 0.82, 0.08, 0.36, 0.03);
+                      },
                       half,
                     ),
                   ),
@@ -752,7 +750,7 @@ const room: RoomRecipe = {
     { p: 'in_parasol', at: [-2.35, 0, -0.75], o: { skin: 'sunflower', h: 2.1, r: 0.95 } },
     { p: 'in_coastalgun_telescope', at: at(-86, 4.3), deg: -60 },
     { p: 'in_coastalgun_treasure', at: [0.55, 0, -0.35] },
-    { p: 'in_coastalgun_paddle', at: [0.4, 0, -1.6] },
+    { p: 'in_coastalgun_paddle', at: [-0.45, 0, -1.05] },
     { p: 'in_flag', wall: [6, 0, 2.95], o: { w: 2.2 } },
     { p: 'in_flag', wall: [8, 0, 2.95], o: { w: 2.2 } },
     { p: 'in_picture', wall: [6, 0, 1.7], o: { w: 1.0, h: 0.8, of: 'fish', frame: 'larch' } },

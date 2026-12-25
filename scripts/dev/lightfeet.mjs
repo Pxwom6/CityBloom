@@ -5,13 +5,15 @@
 //   times   from the tap to the street and from the door to the room, the first time and the next, with the page's
 //           CPU so many times slower (--throttle 4,6), and the longest the page stood still on the way
 //   work    the game's own work a frame, draw calls and triangles: over the city by day and by night, in the busiest
-//           street, at a crossing at night in the rain, with ten friends, in a zoo (--zoo file), dressed up at night
+//           street, at a crossing at night in the rain, with ten friends, dressed up at night, and before the gate of
+//           a zoo if the city has one (scripts/dev/zootown.ts makes one); --profile adds what the time went on
 // Usage: npm run build:test && node scripts/dev/lightfeet.mjs memory|times|work [--dist dist-test,dist-live]
 //          [--cities 20k] [--throttle 4] [--rounds 30] [--seconds 4] [--turns 2] [--scenes city,street,…]
-//          [--zoo zoo.citybloom] [--port 4500] [--shots dir] [--json out.json] [--shadows]
+//          [--port 4500] [--shots dir] [--json out.json] [--shadows]
 // Builds are measured turn about. One without the street (the live game before it) is measured over the city only.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { chromium, devices } from 'playwright';
 import { clickMain } from './menu.mjs';
 import { gpuTracker, processRss } from './pageMemory.mjs';
@@ -281,7 +283,7 @@ const timed = (page, go, done, arg) =>
       let still = 0;
       act(arg);
       return new Promise((resolve) => {
-        const look = (now) => {
+        const look = () => {
           const t = performance.now();
           still = Math.max(still, t - last);
           last = t;
@@ -371,6 +373,7 @@ async function times(i, city) {
 
 // ---- work
 
+/** Each gets the page to where it is measured; false: this city has no such place. */
 const SCENES = {
   city: async (page) => {
     await toHour(page, 13);
@@ -417,8 +420,66 @@ const SCENES = {
     await page.evaluate(() => void window.__game.street.crowd(10, 40));
   },
 };
+const zooGate = (page) =>
+  page.evaluate(() => window.__game.getCivics().find((c) => c.def === 'zoogate') ?? null);
+/** Before a zoo's gate, and over it. Null: the city has none. */
+const zoo = async (page, go) => {
+  await toHour(page, 14);
+  const gate = await zooGate(page);
+  if (!gate) return false;
+  await page.evaluate(
+    (g) => window.__game.setCamera({ x: g.x, z: g.z, distance: 150, yaw: 0.4, tilt: 0.2 }),
+    gate,
+  );
+  await wait(page, 4000);
+  if (go) await down(page, gate);
+  return true;
+};
+SCENES.zooabove = (page) => zoo(page, false);
+SCENES.zoo = (page) => zoo(page, true);
 /** Scenes only a build with the street has. */
-const LATER = new Set(['street', 'rain', 'friends', 'dressed']);
+const LATER = new Set(['street', 'rain', 'friends', 'dressed', 'zoo', 'zooabove']);
+
+/** What a profile's time went on, a frame: by function (as the source has it) and by file. */
+const maps = new Map();
+function costs(prof, dist, frames) {
+  const place = ({ url, lineNumber: line, columnNumber: column, functionName }) => {
+    if (!url) return [functionName || '(idle)', functionName || '(idle)'];
+    const file = `${dist}/assets/${url.split('/').pop()}.map`;
+    if (!maps.has(file)) {
+      let map = null;
+      try {
+        map = new TraceMap(readFileSync(file, 'utf8'));
+      } catch {
+        /* none was built */
+      }
+      maps.set(file, map);
+    }
+    const at = maps.get(file) && originalPositionFor(maps.get(file), { line: line + 1, column });
+    if (!at?.source) return [`${functionName} ${url.split('/').pop()}`, url.split('/').pop()];
+    const source = at.source.replace(/^.*?(src|node_modules|relay)\//, '$1/');
+    return [`${source}:${at.line} ${at.name ?? functionName}`, source];
+  };
+  const [self, files] = [new Map(), new Map()];
+  const add = (m, k, v) => m.set(k, (m.get(k) ?? 0) + v);
+  const nodes = new Map(prof.nodes.map((n) => [n.id, place(n.callFrame)]));
+  prof.samples.forEach((id, k) => {
+    const ms = (prof.timeDeltas[k + 1] ?? 0) / 1000 / frames;
+    const [fn, file] = nodes.get(id);
+    add(self, fn, ms);
+    add(files, file, ms);
+  });
+  const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
+  for (const [name, m, n] of [
+    ['files', files, 22],
+    ['functions', self, 40],
+  ])
+    console.log(
+      `  ms a frame, by ${name}:\n${top(m, n)
+        .map(([k, v]) => `    ${v.toFixed(3).padStart(8)}  ${k}`)
+        .join('\n')}`,
+    );
+}
 
 async function work(i, city, into) {
   const rate = throttles[0];
@@ -427,11 +488,20 @@ async function work(i, city, into) {
   const spot = {};
   for (const name of scenes) {
     if (LATER.has(name) && !has) continue;
-    await SCENES[name](page, spot);
+    if ((await SCENES[name](page, spot)) === false) continue;
     await page.evaluate(() => window.__game.waitFrames(30));
     await wait(page, 1500);
     await slow(cdp, rate);
     await wait(page, 700);
+    if (on('profile')) {
+      await cdp.send('Profiler.enable');
+      await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+      await cdp.send('Profiler.start');
+      const { work } = await page.evaluate((ms) => window.__game.recordFrames(ms), seconds * 1000);
+      const { profile } = await cdp.send('Profiler.stop');
+      console.log(`\n${dists[i]} ${city} ${name}, ${work.length} frames`);
+      costs(profile, dists[i], work.length);
+    }
     const r = await page.evaluate((ms) => window.__game.recordFrames(ms), seconds * 1000);
     const st = await page.evaluate(async () => {
       const s = (await window.__game.getState()).renderStats;

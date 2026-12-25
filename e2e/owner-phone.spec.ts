@@ -11,6 +11,7 @@ import {
   ownersPhone,
   phoneProblems,
   pickBuilding,
+  touches,
   type Insets,
   type Orient,
 } from './phone';
@@ -608,9 +609,13 @@ for (const [name, orient, size] of SIZES) {
       await expect(page.getByTestId('tax-row-R0')).toContainText(`${was - 1}%`);
       const more = (await page.getByTestId('tax-R0-more').boundingBox())!;
       expect(Math.min(more.width, more.height)).toBeGreaterThanOrEqual(43.5);
-      await f.hold({ x: more.x + more.width / 2, y: more.y + more.height / 2 }, 1_100);
+      // (Held until it has: a town drawn in software beside the budget lets through two steps a second.)
+      const touch = await touches(page);
+      await touch('touchStart', [{ x: more.x + more.width / 2, y: more.y + more.height / 2, id: 1 }]);
+      await expect.poll(at, { message: 'held, it goes on', intervals: [50] }).toBeGreaterThanOrEqual(was + 2);
+      await touch('touchEnd', []);
+      await frames(page, 2);
       const held = await at();
-      expect(held, 'held, it goes on').toBeGreaterThanOrEqual(was + 2);
       await page.waitForTimeout(500);
       expect(await at(), 'and stops when let go').toBe(held);
       await expect.poll(rate).toBe(held);

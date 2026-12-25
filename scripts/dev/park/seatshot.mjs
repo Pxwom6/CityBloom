@@ -101,7 +101,7 @@ try {
     );
   await page.evaluate(() => window.__game.setSpeed(1));
   if (touch) await press('tool-select');
-  else await page.keyboard.press('Escape').then(() => page.keyboard.press('Escape'));
+  else await press('tool-select');
   await page.waitForTimeout(1500);
   const c = (await park()).things.find((t) => t.kind === 'coaster');
   await page.evaluate((id) => window.__game.pickPark(id), c.id);

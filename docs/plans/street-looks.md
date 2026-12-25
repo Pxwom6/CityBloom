@@ -56,15 +56,14 @@ graphics; **not measured on an iPhone**). What the ten add to the frame:
 
 | | before | after, all plain | after, each in their own |
 |---|---|---|---|
-| draw calls, phone quality | 180 | 26 | 26 |
-| triangles, phone quality | 58,000 | 66,000 | 93,000 |
-| draw calls, High | 196 | 23 | 23 |
-| triangles, High | 63,000 | 72,000 | 103,000 |
-| the page's own work a frame | 0.05 to 0.08 ms | 0.12 ms | 0.10 ms |
+| draw calls, phone quality | 180 | 20 | 20 |
+| triangles, phone quality | 58,000 | 63,000 | 90,000 |
+| draw calls, High (before the last change to the mesh) | 196 | 23 | 23 |
+| triangles, High (the same) | 63,000 | 72,000 | 103,000 |
+| the page's own work a frame | 0.05 to 0.08 ms | 0.12 to 0.14 ms | 0.10 to 0.14 ms |
 
-One person was nine drawings and nine more in the shadows, and is one and one. So: far fewer drawings, up to 60 % more
-triangles, and a little more work moving them. (The city around them streams in as the picture is taken, so the last
-column is reckoned from the plain ten beside it: the same frame but for their clothes.)
+One person was nine drawings and nine more in the shadows, and is one and one. So: about a ninth of the drawings, up to
+two thirds more triangles, and not quite twice the (small) work of moving them.
 
 The first download (`scripts/dev/download.mjs`) goes from 1,577.6 to 1,578.2 KB: the names of the new part's files, and
 one small file that is now two. The wardrobe itself is fetched the first time it is opened. `person.ts` has a small mesh

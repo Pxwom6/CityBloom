@@ -356,6 +356,16 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
   }
 }
 
+/** Whether a goal is met at this value: the air at homes isn't clean, nor the way to work short, for want of any. */
+function holds(sim: Sim, g: ScenarioGoal, value: number): boolean {
+  const nobody =
+    g.max !== undefined &&
+    ((g.measure === 'traffic' && value === 0) ||
+      (g.measure === 'pollution' && sim.state.totals.population === 0));
+  // (A challenge from before City Life goes by the rule its runs were played to.)
+  return goalMet(g, value) && (!nobody || !!lifeForbids(sim));
+}
+
 /** End the scenario (won or lost) and tell the player. */
 function finish(
   sim: Sim,
@@ -406,7 +416,7 @@ export function scenarioMonth(sim: Sim): void {
   const figures = monthFigures(sim);
   let all = true;
   def.goals.forEach((g, i) => {
-    sc.held[i] = goalMet(g, goalValue(sim, g, figures)) ? sc.held[i]! + 1 : 0;
+    sc.held[i] = holds(sim, g, goalValue(sim, g, figures)) ? sc.held[i]! + 1 : 0;
     if (sc.held[i]! < (g.hold ?? 1)) all = false;
   });
   if (all) finish(sim, sc, def, true, '');
@@ -496,7 +506,7 @@ export function scenarioSummary(sim: Sim): ScenarioSummary | null {
         value,
         min: g.min,
         max: g.max,
-        met: goalMet(g, value),
+        met: holds(sim, g, value),
         held: sc.held[i] ?? 0,
         hold: g.hold ?? 1,
       };

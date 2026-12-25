@@ -196,7 +196,10 @@ export class PlaceTool implements Tool {
   }
 
   setDef(id: string): void {
-    this.clearLinkGhost();
+    // One being moved, or a question about the last one, is let go of: it went where the new one was put.
+    this.moving = null;
+    this.dropQuestion();
+    this.clearGhost();
     this.def = id;
     this.look = null;
     this.armed = true;

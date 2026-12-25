@@ -5,7 +5,7 @@ import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
 import { civicOutput } from '../src/sim/systems/utilities';
-import type { ToolHint, ToolPointer } from '../src/tools/tool';
+import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
 import { PlaceTool, givesHere } from '../src/tools/placeTool';
 import { connectPoint, newSim, road } from './helpers';
 import { lifeReady } from '../src/data/cityLife';
@@ -25,6 +25,7 @@ function rig(
     hint: null as ToolHint | null,
     foot: null as { state: string } | null,
     toasts: [] as string[],
+    sounds: [] as string[],
     maps: [] as (string | null)[],
   };
   const overlay = {
@@ -51,8 +52,9 @@ function rig(
     overlay,
     tools: { activeId: 'place', use: () => undefined },
     buildings: { get: () => undefined },
-    audio: null,
-    question: null,
+    audio: { play: (name: string) => void seen.sounds.push(name) },
+    question: null as ToolQuestion | null,
+    ask: (q: ToolQuestion) => void (game.question = q),
     setHint: (h: ToolHint | null) => void (seen.hint = h),
     toast: (t: string) => void seen.toasts.push(t),
     notify: () => undefined,
@@ -73,7 +75,7 @@ function rig(
   });
   /** Let the sim's answers arrive. */
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  return { sim, c, tool, overlay, seen, mouse, settle, world: game.world };
+  return { sim, c, tool, game, overlay, seen, mouse, settle, world: game.world };
 }
 
 describe('moving a building', () => {
@@ -102,6 +104,46 @@ describe('moving a building', () => {
     expect(seen.hint).toBeNull();
     expect(seen.foot).toBeNull();
     expect(seen.toasts).toHaveLength(1);
+  });
+});
+
+describe('another building picked from the row while one is being moved', () => {
+  it('is a new one, and the one that was in hand stays where it is', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('pump');
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    const was = { x: pump.x, z: pump.z };
+    seen.toasts.length = 0;
+    tool.startMove(pump.id, 'pump');
+    tool.pointerMove(mouse(c.x + 300, c.z - 30));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Move the /);
+    // The pump was carried off, "Septic tanks moved", and none were built.
+    tool.setDef('septic');
+    expect(tool.moving).toBeNull();
+    tool.pointerMove(mouse(c.x + 320, c.z - 30));
+    await settle();
+    expect(seen.hint!.text).toMatch(/^Septic tanks · \$/);
+    tool.pointerDown(mouse(c.x + 320, c.z - 30));
+    await settle();
+    await settle();
+    expect(seen.toasts).toEqual(['Septic tanks built']);
+    expect([...sim.state.civics.values()].at(-1)!.def).toBe('septic');
+    expect({ x: pump.x, z: pump.z }).toEqual(was);
+  });
+
+  it('takes back what a finger was being asked about the other', async () => {
+    const { c, tool, game, mouse, settle } = rig();
+    tool.setDef('wind');
+    tool.tap(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    expect(game.question?.text).toMatch(/^Wind turbines here cost/);
+    tool.setDef('septic');
+    expect(game.question).toBeNull();
   });
 });
 

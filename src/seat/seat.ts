@@ -296,7 +296,10 @@ export class ParkSeat {
       this.seen = game.world.parkVersion;
       const t = game.world.park?.things.get(this.id);
       if (!t || where(t) !== this.stood) {
-        game.toast('Somebody is at work on this coaster. Off you hop!', 'info', 3500);
+        const why = 'Somebody is at work on this coaster. Off you hop!';
+        // (Down in the street the map's notices aren't drawn.)
+        if (game.street) game.street.say(why);
+        else game.toast(why, 'info', 3500);
         return game.seatOver();
       }
     }

@@ -88,7 +88,7 @@ export class ParkModels {
 const LAMPLIT = OWN_GLOW + 0.17;
 
 /** On the park's own grass, every colour its own. */
-function dressed(m: BakedModel): ModelData {
+export function dressed(m: BakedModel): ModelData {
   const of: Parameters<typeof buildHandModel>[1] = { W: m.w, D: m.d, seed: 0, lit: 0.6, mirror: false, base: null, own: ['sign', 'awning'] }; // prettier-ignore
   const made = buildHandModel(m, of);
   for (let i = 0; i < made.emi.length; i++) if (made.emi[i] === 0) made.emi[i] = LAMPLIT;

@@ -200,6 +200,7 @@ export class Street implements StreetHost {
       props: (id) => r.streetProps.shapeOf(id),
       lamps: () => ({ at: r.streetLights.places, count: r.streetLights.count }),
       trees: () => r.trees.group.children as InstancedMesh[],
+      park: () => (world.park ? (r.life.park.picture?.stood() ?? null) : null),
       movers: r.traffic.flow.movers,
     });
     this.figure = new Figure({ shirt, look });
@@ -333,6 +334,9 @@ export class Street implements StreetHost {
       const { yaw: ahead } = this.view;
       const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
       const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
+      const out = led ? null : place.outOf(walker);
+      if (out && walker.put(place, out.x, out.z, walker.y + 3))
+        this.say('Out of the way, something new stands here!');
       if (!led) walker.step(place, ask, dt);
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
       if (!flying && !walker.grounded && walker.vy > 0) this.on('jump');

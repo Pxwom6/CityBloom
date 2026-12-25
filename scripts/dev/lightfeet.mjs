@@ -447,7 +447,10 @@ const SCENES = {
     await page.evaluate(async () => {
       window.__game.setCamera('city');
       window.__game.tryDress?.('winter');
-      for (let k = 0; k < 400 && window.__game.getDress?.().busy; k++) await window.__game.waitFrames(2);
+      // (What it is dressed with is fetched first, and then put up block by block.)
+      const up = () => ((d) => !d || (d.worn.winter > 0 && !d.busy))(window.__game.getDress?.());
+      for (let k = 0; k < 3000 && !up(); k++) await window.__game.waitFrames(2);
+      await window.__game.waitFrames(60);
     });
   },
   street: async (page) => {

@@ -693,7 +693,7 @@ export const angler = piece({
                 (t) => pipe(t, bend([-0.08, 0.04, -0.25], [0, 0.0, -0.28], [0.08, 0.04, -0.25], 5), 0.022, 6),
                 shiny,
               );
-              m.at({ at: [0, 0.4, 0], tip: -8 }, () => hat(m, 0, 0, 0, 0.75, 'butter', 'blue'));
+              m.at({ at: [0, 0.47, 0], tip: -8 }, () => hat(m, 0, 0, 0, 0.75, 'butter', 'blue'));
               // His own. He's been at it all morning, on the other side.
               m.part(
                 'oak',

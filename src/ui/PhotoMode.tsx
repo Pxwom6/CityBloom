@@ -282,7 +282,7 @@ export function PhotoMode() {
           class="btn active"
           data-testid="photo-save"
           title="Save a PNG (Enter)"
-          onClick={() => void game.savePhoto()}
+          onClick={() => void game.savePhoto().then((p) => p && game.life.stickers.count('photos'))}
         >
           Save photo
         </button>

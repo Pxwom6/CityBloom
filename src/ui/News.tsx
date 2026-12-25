@@ -10,7 +10,10 @@ export function NewsScreen() {
   const game = useGame();
   // (Told as soon as it is up: whoever closes the page here has seen it.)
   useEffect(() => {
-    if (game.settings.news !== NEWS) game.updateSettings({ news: NEWS });
+    const { news, seenTips } = game.settings;
+    if (news === NEWS) return;
+    // (With the tip that would say the same again as soon as this is shut.)
+    game.updateSettings({ news: NEWS, seenTips: [...new Set([...seenTips, 'stepDown'])] });
   }, []);
   const close = () => game.closeScreen();
   const go = (card: NewsCard) => {
@@ -27,6 +30,12 @@ export function NewsScreen() {
       size="l"
       class="news"
       back={close}
+      // (Sideways a phone has no room for a foot: the way out is beside the title.)
+      aside={
+        <button class="mbtn small news-out" data-testid="news-out" onClick={close}>
+          <span>Back to my city</span>
+        </button>
+      }
       foot={
         <button class="mbtn" data-testid="news-ok" onClick={close}>
           <span>Back to my city</span>

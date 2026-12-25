@@ -229,7 +229,7 @@ export function TutorialCard() {
   // A phone's card is a small one (a heading, a short line, its button) until the player opens it.
   const small = phone && !!fold.current.came;
   const kicker = card.lesson
-    ? `Lesson · ${card.lesson.title} · ${k + 1} of ${card.total}`
+    ? `${phone ? '' : 'Lesson · '}${card.lesson.title} · ${k + 1} of ${card.total}`
     : card.event
       ? phone
         ? 'Something to know'

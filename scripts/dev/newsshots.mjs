@@ -98,7 +98,7 @@ const SCENES = {
     const id = await page.evaluate(async () => {
       const g = window.__game;
       const shop = (await g.getBuildings()).find((b) => b.def.startsWith('C') && b.state === 1);
-      g.goInside({ door: { building: shop.id } });
+      g.goInside({ building: shop.id });
       return shop.def;
     });
     console.log('in a', id);
@@ -155,9 +155,11 @@ const SCENES = {
     await page.close();
   },
 };
-try {
-  for (const name of only) await SCENES[name]();
-} finally {
-  await browser.close();
-  process.exit(0);
-}
+let bad = 0;
+for (const name of only)
+  await SCENES[name]().catch((e) => {
+    bad++;
+    console.log(name, 'did not come out:', String(e).split('\n')[0]);
+  });
+await browser.close();
+process.exit(bad ? 1 : 0);

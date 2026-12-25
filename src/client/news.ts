@@ -35,7 +35,7 @@ export const NEWS_CARDS: readonly NewsCard[] = [
   {
     id: 'inside',
     title: 'Go in at any door',
-    words: 'Every home, shop and school has rooms inside, and people in them.',
+    words: 'Every home and shop has rooms, and people in them.',
     go: 'Go inside',
     run: (g) => {
       const door = doorNear(g);

@@ -1,0 +1,267 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { clickMain, watchErrors } from './helpers';
+import { covered } from '../scripts/dev/covered.mjs';
+import { insets, ownersPhone, phoneProblems } from './phone';
+import { frames, settings } from './ui';
+
+/**
+ * Finding what is new (docs/plans/first-steps.md), by touch, both ways up: somebody who has never been down in the
+ * street gets there by the button on the map and is told where their thumbs go; whoever had the game before the update
+ * is shown what is new, once; and Learn's lesson goes on down there.
+ */
+const town = readFileSync('Saves/Ashton.citybloom');
+/** Two houses' street in Ashton, well inside the town. */
+const STREET = { x: 257, z: 1401 };
+
+async function openAshton(page: Page): Promise<void> {
+  await page.goto('./');
+  await clickMain(page, 'main-load', { timeout: 120_000, tap: true });
+  await Promise.all([
+    page.waitForURL(/\?load=/),
+    page
+      .getByTestId('import-file')
+      .setInputFiles({ name: 'town.citybloom', mimeType: 'application/octet-stream', buffer: town }),
+  ]);
+  await playing(page);
+}
+const playing = (page: Page) =>
+  page.waitForFunction(
+    () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
+    null,
+    {
+      timeout: 180_000,
+    },
+  );
+const street = (page: Page) => page.evaluate(() => window.__game!.street.now());
+const tick = (page: Page) => page.evaluate(() => window.__game!.getState().then((s) => s.tick));
+const down = (page: Page) =>
+  page.waitForFunction(() => window.__game!.street.now()?.phase === 'on', null, { timeout: 90_000 });
+const up = (page: Page) =>
+  page.waitForFunction(() => !window.__game!.street.now(), null, { timeout: 60_000 });
+
+/** One thumb pushed forward until `done`. */
+async function push(page: Page, done: () => Promise<boolean>): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const { width, height } = page.viewportSize()!;
+  const at = { x: width * 0.22, y: height * 0.72, id: 1 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...at, y: at.y - 48 }] });
+  await expect.poll(done, { timeout: 90_000 }).toBe(true);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+for (const orient of ['landscape', 'portrait'] as const) {
+  const phone = ownersPhone(orient);
+  test.describe(orient, () => {
+    test.use({ ...phone.use, serviceWorkers: 'block' });
+
+    test('somebody new: the button on the map, two thumbs, a car, and a way in at a tapped building', async ({
+      page,
+    }) => {
+      test.setTimeout(600_000);
+      const errs = watchErrors(page);
+      await insets(page, phone.insets);
+      // (Every other tip has been read.)
+      await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
+      await openAshton(page);
+      await page.evaluate(
+        (s) => window.__game!.setCamera({ ...s, distance: 420, yaw: 0, tilt: 0.3 }),
+        STREET,
+      );
+      await frames(page, 4);
+
+      const walk = page.getByTestId('walk-down');
+      await expect(walk).toBeVisible();
+      const box = (await walk.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(await page.evaluate(covered)).toEqual([]);
+      // It gives its corner up to whatever is opened, and has it back.
+      await page.getByTestId('tool-build').tap();
+      await expect(walk).toHaveCount(0);
+      await page.getByTestId('tool-build').tap();
+      await expect(walk).toBeVisible();
+
+      // One tap, and the city, which opened standing still, goes on while they are down in it.
+      const still = await tick(page);
+      await frames(page, 6);
+      expect(await tick(page)).toBe(still);
+      await walk.tap();
+      await down(page);
+      const words = page.getByTestId('street-card');
+      await expect(words).toContainText('Push to walk');
+      await expect(page.getByTestId('jobs-open')).toHaveCount(0);
+      expect(await phoneProblems(page, '[data-testid="street"]')).toEqual([]);
+      await expect.poll(() => tick(page), { timeout: 30_000 }).toBeGreaterThan(still);
+      const from = (await street(page))!;
+      await push(page, async () => {
+        const s = (await street(page))!;
+        return Math.hypot(s.x - from.x, s.z - from.z) > 2;
+      });
+      await expect(words).not.toContainText('Push to walk');
+      await expect(page.getByTestId('jobs-open')).toBeVisible();
+      // (The other thumb's word goes by itself, if nobody looks round.)
+      await expect(words).toHaveCount(0, { timeout: 30_000 });
+
+      // The first wheel: which button, and that it is held.
+      await expect(async () => {
+        if ((await street(page))!.doing !== 'drive') await page.getByTestId('street-act').tap();
+        expect((await street(page))!.doing).toBe('drive');
+      }).toPass({ timeout: 60_000 });
+      const first = page.getByTestId('street-first');
+      await expect(first).toContainText('Hold to go');
+      const go = (await page.getByTestId('street-go').boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      await expect(first).toHaveCount(0, { timeout: 60_000 });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(page.getByTestId('street-brake')).toBeVisible();
+
+      await page.getByTestId('street-up').tap();
+      await up(page);
+      await expect(walk).toBeVisible();
+      await expect(page.locator('[data-testid="speed-0"]')).toHaveClass(/active/);
+      // The second time there is nothing to tell.
+      await walk.tap();
+      await down(page);
+      await expect(page.getByTestId('jobs-open')).toBeVisible();
+      await expect(words).toHaveCount(0);
+      await page.getByTestId('street-up').tap();
+      await up(page);
+
+      // A building tapped: the way in.
+      const home = await page.evaluate(({ x, z }) => {
+        const near = window
+          .__game!.getBuildings()
+          .filter((b) => b.state === 1)
+          .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]!;
+        window.__game!.setCamera({ x: near.x, z: near.z, distance: 200, yaw: 0, tilt: 0.3 });
+        return { x: near.x, z: near.z };
+      }, STREET);
+      await frames(page, 6);
+      const spot = await page.evaluate((h) => window.__game!.worldToScreen(h.x, h.z), home);
+      await page.touchscreen.tap(spot.x, spot.y);
+      const inside = page.getByTestId('inspector-inside');
+      await expect(inside).toBeVisible();
+      expect((await inside.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(walk).toHaveCount(0);
+      await inside.tap();
+      await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId('inside-how')).toContainText('Tap anything!');
+      errs.check();
+    });
+
+    test('an old city the day after the update: what is new, once, and straight to it', async ({ page }) => {
+      test.setTimeout(600_000);
+      const errs = watchErrors(page);
+      await insets(page, phone.insets);
+      await page.addInitScript(() => localStorage.setItem('citybloom.news', 'on'));
+      await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
+      await openAshton(page);
+      const news = page.getByTestId('news');
+      await expect(news).toBeVisible({ timeout: 60_000 });
+      const cards = news.locator('.news-card');
+      await expect(cards).toHaveCount(5);
+      expect(await phoneProblems(page, '[data-testid="news"]')).toEqual([]);
+      await expect
+        .poll(() =>
+          news
+            .locator('img')
+            .evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0)),
+        )
+        .toBe(true);
+      // Ashton is too small for a zoo yet, and says from when.
+      await expect(page.getByTestId('news-zoo')).toBeDisabled();
+      await expect(page.getByTestId('news-zoo')).toContainText('residents');
+
+      await page.getByTestId('news-inside').tap();
+      await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
+      await page.getByTestId('inside-out').tap();
+      await expect(page.getByTestId('inside')).toHaveCount(0);
+      // Never again: not in this city, and not when the page is opened anew.
+      await page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem('citybloom.settings')!) as { news: string };
+        sessionStorage.setItem('told', s.news);
+      });
+      expect(await page.evaluate(() => sessionStorage.getItem('told'))).toBe('step-inside');
+      await openAshton(page);
+      await expect(page.getByTestId('walk-down')).toBeVisible();
+      // (Longer than it takes to find a quiet moment: three looks at the city, a second apart.)
+      await page.waitForFunction(
+        () => {
+          const w = window as unknown as { looks?: number; at?: number };
+          if (performance.now() - (w.at ?? 0) > 1_000)
+            [w.looks, w.at] = [(w.looks ?? 0) + 1, performance.now()];
+          return (w.looks ?? 0) >= 5;
+        },
+        null,
+        { timeout: 60_000 },
+      );
+      await expect(news).toHaveCount(0);
+      errs.check();
+    });
+  });
+}
+
+test.describe('the lesson', () => {
+  const phone = ownersPhone('landscape');
+  test.use({ ...phone.use, serviceWorkers: 'block' });
+
+  test('Down in the street, from the first card to the last, by touch', async ({ page }) => {
+    test.setTimeout(900_000);
+    const errs = watchErrors(page);
+    await insets(page, phone.insets);
+    await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
+    await page.goto('./?lesson=street');
+    await playing(page);
+    const card = page.getByTestId('tutorial');
+    const step = (id: string) => expect(card).toHaveAttribute('data-step', id, { timeout: 60_000 });
+    await step('streetDown');
+    await page.getByTestId('walk-down').tap();
+    await down(page);
+    await step('streetWalk');
+    const start = (await street(page))!;
+    await push(page, async () => {
+      const s = (await street(page))!;
+      return Math.hypot(s.x - start.x, s.z - start.z) > 8;
+    });
+    // (Pushed on, wherever there is room to go.)
+    await page.evaluate(() => {
+      const s = window.__game!.street.now()!;
+      window.__game!.street.put(s.x, s.z, s.heading + Math.PI);
+    });
+    await push(page, async () => (await card.getAttribute('data-step')) !== 'streetWalk');
+
+    // To the nearest door, and in.
+    await step('streetDoor');
+    await page.evaluate(() => {
+      const d = window.__game!.street.doors(90, 1.6)[0]!;
+      window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI);
+    });
+    await page.getByTestId('street-offer').tap({ timeout: 60_000 });
+    await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('inside-out').tap();
+    await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 60_000 });
+
+    await step('streetDrive');
+    await page.evaluate((s) => window.__game!.street.put(s.x, s.z, s.heading), start);
+    await expect(async () => {
+      if ((await street(page))!.doing !== 'drive') await page.getByTestId('street-act').tap();
+      expect((await street(page))!.doing).toBe('drive');
+    }).toPass({ timeout: 60_000 });
+    const go = (await page.getByTestId('street-go').boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const at = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 3 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+    await step('streetJob');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.getByTestId('jobs-open').tap();
+    await page.getByTestId('jobs-taxi').tap();
+    await step('streetUp');
+    await page.getByTestId('street-up').tap();
+    await up(page);
+    await step('lessonDone');
+    errs.check();
+  });
+});

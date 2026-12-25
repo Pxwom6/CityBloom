@@ -99,7 +99,14 @@
   scroll-snap-align: start;
 }
 #ui[data-phone][data-orient='landscape'] .news-card img {
-  height: 6.4rem;
+  height: 7.4rem;
+}
+.mscreen .news-out,
+#ui[data-phone][data-orient='landscape'] .news .mscreen-foot {
+  display: none;
+}
+#ui[data-phone][data-orient='landscape'] .mscreen .news-out {
+  display: inline-flex;
 }
 @media (hover: hover) {
   .news-card:hover:not(:disabled) {

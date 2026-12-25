@@ -153,3 +153,8 @@
 #ui:has(.street-lesson .guide) :is(.street-sign, .street-word.way) {
   display: none;
 }
+
+/* A tip with a button of its own has three of them in a row. */
+#ui:not([data-phone]) .guide.tip-card:has([data-testid='tip-go']) {
+  width: 21rem;
+}

@@ -13,6 +13,7 @@ export function NewsScreen() {
     const { news, seenTips } = game.settings;
     if (news === NEWS) return;
     // (With the tip that would say the same again as soon as this is shut.)
+    if (game.tip?.id === 'stepDown') game.dismissTip();
     game.updateSettings({ news: NEWS, seenTips: [...new Set([...seenTips, 'stepDown'])] });
   }, []);
   const close = () => game.closeScreen();

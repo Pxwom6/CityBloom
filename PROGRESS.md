@@ -26,7 +26,13 @@ trains, the brushes with goals and advice, and what is drawn.
 names the protocol, put right since); the relay's live tests (26); ten careful 12-year cities (g1 to g10) end exactly as
 they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the bench is as on
 `main` (105,094 residents, 0.85 ms a tick here and 0.99 there); the first download is 1,590 KB gzipped, 1,583 on `main`.
-**Under way:** the browser round in the VM and the cross-browser test.
+The cross-browser test passes in Chromium, the one engine here (WebKit and Firefox: `xbrowser.yml`, or the Mac).
+**Browser round, under way in the VM on 1a5b17bc** (57 files, drawn in software, the limit for a test raised to ten minutes):
+the builder's four and `phone-safari` pass; `owner-phone` and `fix-input` go again. It found three faults of a page too
+busy to keep up, mended in 1a5b17bc (a quick tap taken for a hold, a double tap that put its tool down again, Hide opening
+the tutorial's card). **For the Mac:** the specs with several players or a running shared city (`m30-rooms`, `m31`, `m32`,
+`m35-friends`, `m37-friends`, `m39-*`, `m40-friends`, `m43-match`, `m44-challenge`, `life-*` with friends), which this VM is
+too slow for, and the whole round in WebKit.
 
 **Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
 a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just

@@ -6127,6 +6127,9 @@ body {
 /* An inspector scrolls as a whole, and its name and its × went up out of sight with the rest: they stay at the top.
    (The header's boxes are taken apart for that: the lines under the name go up with what follows.) */
 #ui[data-phone] aside.inspector {
+  /* (One colour, not see-through: what goes up behind the name must be hidden by it.) */
+  --sheet: #f8f5ed;
+  background: var(--sheet);
   display: flex;
   flex-direction: column;
   padding-top: 0;
@@ -6152,7 +6155,7 @@ body {
   box-sizing: border-box;
   min-height: calc(44px + 2 * var(--space-2));
   padding: var(--space-3) calc(44px + var(--space-2)) var(--space-1) 0;
-  background: var(--color-surface-strong);
+  background: var(--sheet);
   touch-action: none;
 }
 #ui[data-phone] aside.inspector > header > button {
@@ -7233,7 +7236,7 @@ body {
   margin: 0 0 var(--space-2);
 }
 .inspector-mine {
-  padding: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) 0;
 }
 .inspector-inside {
   padding: var(--space-1) var(--space-4) var(--space-2);

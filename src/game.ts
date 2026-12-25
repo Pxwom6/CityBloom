@@ -521,7 +521,10 @@ export class Game {
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       this.ahead.frame(diff);
-      for (const [key, r] of diff.ahead?.seen ?? []) this.sighted(key, r);
+      for (const [key, r] of diff.ahead?.seen ?? []) {
+        this.stood.add(key);
+        this.sighted(key, r);
+      }
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
       const war = !!diff.stats.war && !this.inMenu();
       setExtraTools(war ? 1 : 0);
@@ -702,6 +705,8 @@ export class Game {
   /** Who waits to hear that their command is on show, by its number; and which have heard. */
   private sights = new Map<number, (r: CommandResult) => void>();
   private sightedEarly = new Set<number>();
+  /** Which commands on their way have been on show. */
+  private stood = new Set<number>();
 
   /** Send a command to the room, showing here what it does while the answer is on its way. */
   private toRoom(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
@@ -747,6 +752,7 @@ export class Game {
         sound = this.ahead.show(key, cmd, p);
         if (sound) this.audio?.play(sound);
         if (!this.ahead.shows(key)) return;
+        this.stood.add(key);
         // The outline in hand goes: the building itself stands there now.
         if (cmd.type === 'placeBuilding') this.renderer.ghost.showFootprint(null, 'ok');
         this.sighted(key, p, sound);
@@ -761,7 +767,8 @@ export class Game {
     if (full) this.client.ahead(key, cmd);
     return (r) => {
       answered = true;
-      const wasShown = this.ahead.shows(key);
+      // (It may be off the map already: a mate's own came first, and there was no room for both.)
+      const wasShown = this.stood.delete(key);
       this.ahead.answer(key, r.ok);
       if (full) this.client.ahead(key, null);
       if (r.ok && sound) this.audio?.heard(sound);

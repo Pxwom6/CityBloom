@@ -63,7 +63,7 @@ import type { SavesKept } from './keepSaves';
 import type { Chronicle } from '../sim/systems/chronicle';
 import type { SupplyBalance } from '../sim/systems/utilities';
 import type { PhotoState } from '../game';
-import { HEIGHT_RES, HEIGHT_STEP } from '../data/world';
+import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
 import type { Turn } from '../models/baked';
 import { probeTurns } from './turnProbe';
@@ -836,16 +836,21 @@ export interface TestApi {
   /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
   getSilly(): SillyView;
   /**
-   * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road, a zone,
-   * a building; the time on show; and where the mates' cursors are drawn.
+   * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road and its
+   * kind, a zone, a building, a stop, the trees and the lie of the land; the time on show; and where the mates'
+   * cursors are drawn.
    */
   onShow(
     x: number,
     z: number,
   ): {
     road: boolean;
+    kind: string;
     zone: number;
     building: boolean;
+    stop: boolean;
+    trees: number;
+    height: number;
     speed: number;
     time: number;
     purse: number;
@@ -1897,9 +1902,15 @@ export function installTestApi(game: Game): TestApi {
         const d = (c.x - x) ** 2 + (c.z - z) ** 2;
         if (b && d < near) [zone, near] = [b.zone[keyIdx(key)]!, d];
       }
+      const seg = w.net.nearestSegment({ x, z }, 2);
+      const of = seg ? w.net.segment(seg.seg) : null;
       return {
         road,
+        kind: of ? `${of.type}${of.oneway ? ' one way' : ''}` : '',
         zone,
+        stop: [...w.stops.values()].some((st) => Math.hypot(st.x - x, st.z - z) < 8),
+        trees: w.trees[Math.floor(z / GRID_CELL) * GRID_RES + Math.floor(x / GRID_CELL)] ?? 0,
+        height: w.heightAt(x, z),
         building: [...w.civics.values()].some((c) => Math.hypot(c.x - x, c.z - z) < 3),
         speed: game.speed,
         time: w.displayTick,

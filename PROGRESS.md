@@ -82,8 +82,9 @@ glide; a phone put away for a moment is level again at once. Plan, table and wha
   238 ms. The protocol stays 11.
 - Unit: 7,660 of 7,661 passed in one run; the one that didn't was a stand-in game without the new view (`gameRooms`), mended.
 - Browser: 124 sets of 124 pass on the GPU; `m15-publish` is made for a page without one and wasn't run again.
-- Not tried between real phones. Still waiting for the line: undo, road upgrades and removal, stops, terrain, moved buildings
-  (being made in `net-smooth-2`).
+- Not tried between real phones.
+- Part two (`net-smooth-2`): undo, wider streets, removals, stops, the ground and moved buildings show at the press too, a new road
+  with its junction and without its trees; and one slow machine no longer slows the city for everybody.
 
 ## New buildings (December 2026)
 Every building made again, colours for a city or a district, a builder of your own, wheels that turn, and two silly

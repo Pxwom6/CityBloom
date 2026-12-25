@@ -131,9 +131,58 @@ two of.
 Two real phones on mobile data, building in the same street: whether what one builds is there at the press, how late the mate's
 comes, and whether a phone put away for a minute is level again within a few seconds of coming back.
 
+## Part two (branch `net-smooth-2`, 25 December 2026)
+
+The three weakest things of part one, in the order they matter to a player.
+
+### Everything shows at the press
+
+Undo and redo, wider streets, one-way, trams, roundabouts, roads taken away with all that stands on them, stops, the ground,
+the beach, districts, paint, moved buildings and one's own looks now show at the press as roads and buildings did; a new road
+cuts its junction with its paint and clears its trees. If the room says no it goes back, and a line says why ("Not undone after all: …").
+
+- `src/sim/foresee.ts`: the commands on their way are tried on **a piece of the city**: copies of what stands within 130 m of
+  them, in a sim of their own that runs the game's own rules. So what is shown is what the city will do, not a second telling of it.
+  The city itself is only read (held to it to the bit in `tests/foresee.test.ts`, with three evenings of play against a twin).
+- `src/sim/aheadFrames.ts`: the worker lays what came of it over each frame it sends the page, and puts the city's own back where
+  the two differ. The page draws what it is sent, as ever. Part one's quick sketch on the page (`src/client/ahead.ts`) still draws
+  the first frame of a road or a house, and gives way.
+- `Game.act(cmd)` is `dispatch` for a tool that only wants to know it is done: in a room that is once it is on show. A tool that
+  needs the city's own answer (a number of a new district) still uses `dispatch`.
+- A road on its way has no name on the map until the city gives it one.
+- What is only on its way can't be spoken of (zoned by its number, made wider): "One moment: that is still on its way to the others".
+
+Cost on a MacBook, a press (`npx tsx scripts/dev/foreseecost.ts <save>`): 2 to 9 ms in the 100k city, 25 at the worst; twice what it
+costs the city itself and in the worker, so no frame waits for it.
+
+### A slow machine is late on its own
+
+The city used to go at the pace of its slowest machine. Now it goes on at its speed, and a game that can't keep up is late, with
+everything ordered still to come to it in order: never out of step. Lockstep, checksums and settles are untouched.
+
+- `src/net/keepUp.ts`: the city goes at the pace of the *best* machine in it, so it only slows where none can keep up.
+- The worker gives a late city nearly all its time (45 of 50 ms, was 35) and tells the page of it every 150 ms, not 50.
+- `relay/late.ts`, the room: a game more than 8 s late doesn't keep the time or save the city while there is one in front that is level
+  (its host gets the clock back once it is); one that is a minute late and gaining nothing is sent the city as it stands, at most
+  every two minutes. Nobody waits for that, and nothing is said of it: what it had pressed is in the copy.
+- On a late machine the others' work is on show at once too (`AheadFrames.theirs`), as much of it as there is time for (40 ms), so
+  building together works; only the city's time is behind.
+- The players' list says **behind**, and that player's own room button how far.
+- One coming in is still waited for, half a minute at most (M49), as before.
+
+### Decided
+
+- *A piece of the city, not a second city*: a phone keeps its memory, and the rules are the game's own.
+- *A mate's undo waits on a late machine*: whose steps are whose is only known to the city that has come to them.
+- *A minute late before a fresh copy*: every game stops for a moment while the city is saved, so it had better be worth it.
+- *The one that keeps time is a level one, before the host*: a late one saves the city late too, and a friend coming in waits for that.
+- *The protocol stays 11*: nothing new is said on the wire. An older page that keeps time still slows the city for a slow machine.
+
+@@NUMBERS@@
 ## What is left
 
-- Only roads, buildings, zones and the bulldozer (not of roads) are shown at once. Road upgrades, trams, stops, districts,
-  terrain, the beach, moving a building and undo still wait for the line, with the outline as before.
-- A road on its way lies over the trees and has no junction paint until the room answers.
-- A city goes at the pace of its slowest machine. A phone that manages two thirds of the speed slows it for everybody.
+- A late machine's own city is late: its people, money and growth are some seconds behind the others', up to a minute and a half
+  where it manages half the speed.
+- What was just built can't be zoned by its number, made wider or moved until the room has answered (a line's length; on a late
+  machine, until its city has come to it).
+- Up to 24 things on their way are shown at once; more wait for the city.

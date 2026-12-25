@@ -7,7 +7,10 @@ import { Sim } from '../src/sim/sim';
 import { civicOutput } from '../src/sim/systems/utilities';
 import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
 import { PlaceTool, givesHere } from '../src/tools/placeTool';
-import { connectPoint, newSim, road } from './helpers';
+import { buildTown, connectPoint, newSim, road, roadsidePose, serveTown } from './helpers';
+import { CIVIC } from '../src/data/civic';
+import { ROAD_TYPES } from '../src/data/roads';
+import { TICKS_PER_MONTH } from '../src/sim/time';
 import { lifeReady } from '../src/data/cityLife';
 import { SHORE_HEIGHT } from '../src/data/world';
 
@@ -209,6 +212,54 @@ describe('placing a building with the mouse', () => {
     await settle();
     expect(seen.toasts).toEqual([]);
     expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Not enough money' });
+  });
+});
+
+describe('what a building would clear', () => {
+  /** A town of homes and shops that has grown for a few months, up on the hills. */
+  const town = () => {
+    const sim = newSim({ seed: 'hill', preset: 'highlands', sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(4 * TICKS_PER_MONTH);
+    return sim;
+  };
+  const grown = town();
+
+  /** Every so often along every street, both sides of it: what the preview says goes, and what does. */
+  it('is counted as building it counts it', () => {
+    const sim = grown;
+    let [placed, cleared] = [0, 0];
+    for (const def of ['clinic', 'primary', 'park_large', 'hospital']) {
+      const d = CIVIC.get(def)!;
+      for (const seg of [...sim.state.net.segments.values()]) {
+        if (!ROAD_TYPES[seg.type].access) continue;
+        const length = sim.net.curve(seg.id).length;
+        for (let s = d.w / 2; s <= length - d.w / 2; s += 21)
+          for (const side of [1, -1] as const) {
+            const cmd = {
+              type: 'placeBuilding' as const,
+              def,
+              ...roadsidePose(sim, seg.id, s, side, d.d),
+            };
+            const hash = placed < 5 ? sim.hash() : '';
+            const pre = sim.preview(cmd);
+            // (A look, however close, changes nothing.)
+            if (hash) expect(sim.hash()).toBe(hash);
+            if (!pre.ok) continue;
+            const before = sim.state.buildings.size;
+            expect(sim.dispatch(cmd).ok).toBe(true);
+            const gone = before - sim.state.buildings.size;
+            expect(pre.info!.demolish, `${def} on ${seg.id} at ${s}, side ${side}`).toBe(gone);
+            expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+            placed++;
+            if (gone) cleared++;
+          }
+      }
+    }
+    expect(placed).toBeGreaterThan(40);
+    expect(cleared).toBeGreaterThan(20);
   });
 });
 

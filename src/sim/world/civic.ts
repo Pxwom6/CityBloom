@@ -17,7 +17,8 @@ import { pointRectDistance, rectsOverlap, type ORect, type Vec2 } from '../geom'
 import type { Sim } from '../sim';
 import { clearTreesUnder, footprint as zonedFootprint } from './buildings';
 import { sendHome } from '../systems/vehicles';
-import { planPad, reshapeGround, seatHeight, type EarthPlan } from './earthworks';
+import { planPad, reshapeGround, seatHeight, settledHeight, type EarthPlan } from './earthworks';
+import { keyBlock, keyIdx } from './network';
 import { ringOuter } from './roundabout';
 import { JUNCTION, RAIL } from '../../data/balance';
 import { defOn, type LandKind } from '../../data/lands';
@@ -610,6 +611,34 @@ export function checkPlacement(
 }
 
 /**
+ * How many zoned buildings a civic building would clear on a site that will do, for its preview, as building it judges
+ * them: any whose lot it stands on, not only those whose walls it would touch, and those whose lots are too steep once
+ * the ground is levelled for it (tried on the lots for a moment, and put back, as a road's upgrade is).
+ */
+function clears(sim: Sim, site: Site, chk: PlacementCheck): number {
+  const { net, terrain: t } = sim;
+  const out = new Set(chk.demolish);
+  const rect = civicRect(site, 0.3);
+  const r = DMath.hypot(rect.hw, rect.hd);
+  const box = { minX: site.x - r, minZ: site.z - r, maxX: site.x + r, maxZ: site.z + r };
+  for (const k of net.cellHash.query(box)) {
+    const bld = net.st.blocks.get(keyBlock(k))!.bld[keyIdx(k)];
+    if (bld && !out.has(bld) && rectsOverlap(net.cellRect(keyBlock(k), keyIdx(k)), rect)) out.add(bld);
+  }
+  const pad = chk.pad;
+  if (pad?.box) {
+    const was = pad.idx.map((i) => t.heights[i]!);
+    try {
+      pad.idx.forEach((i, n) => (t.heights[i] = settledHeight(t.base[i]!, pad.to[n]!)));
+      for (const id of net.revalidate(pad.box, true)) out.add(id);
+    } finally {
+      pad.idx.forEach((i, n) => (t.heights[i] = was[n]!));
+    }
+  }
+  return out.size;
+}
+
+/**
  * A preview's facts, with what a pump would give there (its output follows the ground water), how many piers a
  * ferry pier's boats would reach, and what an oil well would earn (City Life).
  */
@@ -662,8 +691,11 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(sim.defHere(def));
   const total = price + (earth?.cost ?? 0);
-  if (dryRun)
-    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info, chk.access) });
+  if (dryRun) {
+    const site = { x, z, angle, side, def: defId };
+    info.demolish = clears(sim, site, chk);
+    return ok(total, { info: withOutput(sim, site, def, info, chk.access) });
+  }
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -738,10 +770,11 @@ export function moveCivic(
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun)
-    return ok(total, {
-      info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info, chk.access, id),
-    });
+  if (dryRun) {
+    const site = { x, z, angle, side, def: c.def };
+    info.demolish = clears(sim, site, chk);
+    return ok(total, { info: withOutput(sim, site, civicDef(c), info, chk.access, id) });
+  }
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

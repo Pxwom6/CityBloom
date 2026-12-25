@@ -49,6 +49,7 @@ import {
 } from 'three';
 import { CIVIC, type CivicDef } from '../data/civic';
 import { roadsidePose } from '../sim/world/civic';
+import { keyBlock, keyIdx } from '../sim/world/network';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import type { BuilderState, Game } from '../game';
 import type { RoomState } from '../ui/inside/stage';
@@ -877,6 +878,22 @@ export interface TestApi {
   getDisasters(): DisasterData;
   /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
   getSilly(): SillyView;
+  /**
+   * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road, a zone,
+   * a building; the time on show; and where the mates' cursors are drawn.
+   */
+  onShow(
+    x: number,
+    z: number,
+  ): {
+    road: boolean;
+    zone: number;
+    building: boolean;
+    speed: number;
+    time: number;
+    purse: number;
+    mates: number[];
+  };
   /** What a click at this screen position would select. */
   pickAt(x: number, y: number): { kind: string; id: number } | null;
   /** Change player settings (as the menu does); returns the tilt-shift frame count. */
@@ -1951,6 +1968,37 @@ export function installTestApi(game: Game): TestApi {
       };
     },
     findCivic: (def) => [...game.world.civics.values()].find((c) => c.def === def)?.id ?? null,
+    onShow: (x, z) => {
+      const w = game.world;
+      const ahead = game.renderer.aheadRoads?.group.children ?? [];
+      const road =
+        !!w.net.nearestSegment({ x, z }, 2) ||
+        ahead.some((m) => {
+          const g = (m as Mesh).geometry;
+          g.computeBoundingBox();
+          const b = g.boundingBox!;
+          return x >= b.min.x - 1 && x <= b.max.x + 1 && z >= b.min.z - 1 && z <= b.max.z + 1;
+        });
+      let zone = -1;
+      let near = 36;
+      for (const key of w.net.cellsNearPath([{ x, z }], 6)) {
+        const b = w.netState.blocks.get(keyBlock(key));
+        const c = w.net.cellCenter(keyBlock(key), keyIdx(key));
+        const d = (c.x - x) ** 2 + (c.z - z) ** 2;
+        if (b && d < near) [zone, near] = [b.zone[keyIdx(key)]!, d];
+      }
+      return {
+        road,
+        zone,
+        building: [...w.civics.values()].some((c) => Math.hypot(c.x - x, c.z - z) < 3),
+        speed: game.speed,
+        time: w.displayTick,
+        purse: w.stats.treasury - (game.ahead?.spent ?? 0),
+        mates: game.renderer.presence.group.children
+          .filter((m) => m.visible && (m as Mesh).isMesh)
+          .flatMap((m) => [m.position.x, m.position.z]),
+      };
+    },
     getCivics: () =>
       [...game.world.civics.values()].map((c) => ({
         id: c.id,

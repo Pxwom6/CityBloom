@@ -9,12 +9,16 @@ export interface Link {
   onmessage: ((text: string) => void) | null;
   /** Called once when the link goes, for any reason (not after `close()` from this side). */
   onclose: ((why: string) => void) | null;
+  /** The other end answered a `ping` (a room across the network does; one in a browser needn't). */
+  onpong?: (() => void) | null;
 }
 
 /** Nothing heard on a socket for this long (ms), and the other end is asked whether it is still there. */
 export const QUIET_MS = 25_000;
 /** Asked, and still nothing for this long (ms): the socket is dead, whatever the browser says. */
 export const ANSWER_MS = 15_000;
+/** The same for a page just come back from being out of sight, or to a network: its player is looking at it (ms). */
+export const BACK_MS = 4_000;
 const LOOK_MS = 5_000;
 
 /**
@@ -47,9 +51,20 @@ function watchQuiet(ws: WebSocket, dead: () => void): { heard: () => void; stop:
       if (ws.readyState === 1) ws.send('ping');
     }
   }, LOOK_MS);
-  // Back on the page, or on the network: the likeliest time for it, so it is asked at once.
+  // Back on the page, or on the network: the likeliest time for it, so it is asked at once, and not waited for
+  // as long. (A phone woken from its pocket showed a city that stood still for up to twenty seconds.)
+  let backTimer: ReturnType<typeof setTimeout> | undefined;
   const back = () => {
-    if (typeof document === 'undefined' || !document.hidden) quiet = Math.max(quiet, QUIET_MS);
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (ws.readyState !== 1) return;
+    asked = quiet;
+    ws.send('ping');
+    clearTimeout(backTimer);
+    const sent = ws.bufferedAmount;
+    backTimer = setTimeout(() => {
+      // (Something on its way up a slow line goes first: the usual patience, then.)
+      if (asked !== null && ws.bufferedAmount <= Math.min(sent, 16_000)) dead();
+    }, BACK_MS);
   };
   const w = typeof window === 'undefined' ? null : window;
   w?.addEventListener?.('online', back);
@@ -58,6 +73,7 @@ function watchQuiet(ws: WebSocket, dead: () => void): { heard: () => void; stop:
     heard,
     stop: () => {
       clearInterval(timer);
+      clearTimeout(backTimer);
       w?.removeEventListener?.('online', back);
       w?.document?.removeEventListener?.('visibilitychange', back);
     },
@@ -127,7 +143,8 @@ export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
     };
     ws.onmessage = (e) => {
       watch.heard();
-      if (e.data !== 'pong') link.onmessage?.(typeof e.data === 'string' ? e.data : '');
+      if (e.data === 'pong') link.onpong?.();
+      else link.onmessage?.(typeof e.data === 'string' ? e.data : '');
     };
     ws.onerror = () => {
       if (!open) {

@@ -9,6 +9,7 @@ import { useGame, useGameUpdates } from './hooks';
 import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
 import { prefersReducedMotion } from '../client/settings';
 import { inviteLink, relayUrl } from '../net/multiplayer';
+import type { LineState } from '../net/session';
 import {
   INVITE_INPUT_MAX,
   MAX_CHAT,
@@ -421,6 +422,36 @@ function stateLine(game: Game): string | null {
   return null;
 }
 
+/** A player's connection in a word, with bars that say the same (three, one or none of them full). */
+const LINES: Record<LineState, { word: string; full: number; say: string }> = {
+  good: { word: 'good', full: 3, say: 'connection is good' },
+  slow: {
+    word: 'slow',
+    full: 1,
+    say: 'connection is slow: what they do takes a moment longer to reach everyone',
+  },
+  lost: { word: 'lost', full: 0, say: 'connection is lost: trying again' },
+};
+function LineSign({ line, mine, name }: { line: LineState; mine: boolean; name: string }) {
+  const l = LINES[line];
+  const say = mine ? l.say.replace('what they do', 'what you do') : l.say;
+  return (
+    <span
+      class={`line-sign ${line}`}
+      data-testid="line-sign"
+      data-line={line}
+      title={`${mine ? 'Your' : `${name}’s`} ${say}`}
+    >
+      <span class="bars" aria-hidden="true">
+        {[1, 2, 3].map((k) => (
+          <i key={k} class={k <= l.full ? 'on' : ''} />
+        ))}
+      </span>
+      {l.word}
+    </span>
+  );
+}
+
 function Dot({ p }: { p: PlayerInfo }) {
   return (
     <span
@@ -532,6 +563,7 @@ export function RoomPanel() {
                 {p.host ? 'host' : ''}
                 {!p.online ? ' away' : p.joining ? ' joining…' : room?.pacer === p.id ? ' keeps time' : ''}
               </span>
+              {s.lineOf(p) && <LineSign line={s.lineOf(p)!} mine={p.id === s.you} name={p.name} />}
               {p.id !== s.you && p.online && game.mates.isDown(p.id) && (
                 <button
                   class="btn small active"

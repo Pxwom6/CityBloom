@@ -230,3 +230,23 @@ describe('a cornice between the walls and their roof', () => {
     expect(s.kept.pieces.map((u) => u.p)).toEqual(['ground', 'block', 'house_roof']);
   });
 });
+
+describe('a deck on two blocks', () => {
+  it('stays up when one of them is taken away, and comes down with the other', () => {
+    const s = new BuilderSession({
+      ...blankPlot(24, 24),
+      pieces: [
+        ...blankPlot(24, 24).pieces,
+        { p: 'block', at: [-5, 0, 0], o: { w: 4, d: 6, h: 4 } },
+        { p: 'block', at: [5, 0, 0], o: { w: 4, d: 6, h: 4 } },
+        { p: 'block', at: [0, 4, 0], o: { w: 14, d: 6, h: 3 } },
+      ],
+    });
+    s.select(1);
+    s.remove();
+    expect(s.kept.pieces[2]!.at[1]).toBe(4);
+    s.select(1);
+    s.remove();
+    expect(s.kept.pieces[1]!.at[1]).toBe(0);
+  });
+});

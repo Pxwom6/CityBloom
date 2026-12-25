@@ -293,7 +293,14 @@ export function remove(uses: readonly Use[], i: number): Changed {
     const roof = fit === 'cap' || fit === 'roundcap' || pieceOf(u).shelf === 'roofs';
     if (pieceOf(u).sits === 'wall' || isRing(u)) return away(k);
     if (body && !isBody(u) && (roof || !fit || GOES.has(fit))) return away(k);
-    if (isBody(u)) return along_(k, b.y0 - boxOf(u).y0);
+    if (isBody(u)) {
+      // (On another as well, a deck on two blocks: it stays where it is.)
+      const others = uses.filter(
+        (v, j) => j === k || (j !== i && host[j] !== i && host[j] !== k && isBody(v)),
+      );
+      if (hostOf(others, others.indexOf(u)) >= 0) return;
+      return along_(k, b.y0 - boxOf(u).y0);
+    }
     // Something on a roof that went: down to what the roof was on, or away with it if that is the grass.
     const left = uses.filter((_, j) => j === k || !gone.has(j));
     const y = reseat(left, left.indexOf(u)).at[1];

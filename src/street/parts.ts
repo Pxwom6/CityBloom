@@ -75,6 +75,8 @@ export interface StreetHost {
   enter(b: NearBuilding, door: number): void;
   /** What a building is called. */
   nameOf(b: NearBuilding): string;
+  /** The design it wears, if it wears one. */
+  designOf(b: NearBuilding): string | null;
 }
 
 /** Everything that joins in, in the order it is asked. */

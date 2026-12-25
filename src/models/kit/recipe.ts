@@ -3,17 +3,17 @@ import { ROLES, type Role } from '../roles';
 import { COLOURS, type Colour } from './colours';
 import type { Tris } from './geometry';
 import { PIECES } from './pieces';
-import { Maker, type KitPart, type Piece } from './piece';
+import { Maker, type KitPart } from './piece';
+import { num, readSettings, snap, SNAP, type Setting } from './settings';
 
 export { colourOf } from './colours';
+export { readSettings, SNAP, type Setting };
 
 /**
  * A building as a short list of pieces: plain data, a few kilobytes, that can be saved, sent to a friend or
  * edited by hand. `readRecipe` takes anything (it may have come from a stranger) and gives back a recipe
  * with every value in range, or says what is wrong; `buildRecipe` turns a recipe into named meshes.
  */
-
-export type Setting = number | string | boolean;
 
 export interface Use {
   /** The piece's id. */
@@ -56,28 +56,6 @@ export const RECIPE_LIMITS = {
   height: 140,
   name: 60,
 };
-
-/** Places snap to 5 cm: fine enough to set a window in its bay, coarse enough that pieces meet. */
-export const SNAP = 0.05;
-const snap = (v: number, step: number) => Math.round(Math.round(v / step) * step * 1e4) / 1e4;
-
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
-/** A piece's settings from anything: unknown ones dropped, the rest brought into range and on to their steps. */
-export function readSettings(piece: Piece, given: unknown): Record<string, Setting> {
-  const from = given && typeof given === 'object' ? (given as Record<string, unknown>) : {};
-  const out: Record<string, Setting> = {};
-  for (const [key, p] of Object.entries(piece.params)) {
-    const v = Object.hasOwn(from, key) ? from[key] : undefined;
-    if (p.kind === 'yes') out[key] = typeof v === 'boolean' ? v : p.def;
-    else if (p.kind === 'pick') out[key] = typeof v === 'string' && p.of.includes(v) ? v : p.def;
-    else {
-      const n = num(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
-      out[key] = p.kind === 'count' ? Math.round(n) : snap(n, p.step);
-    }
-  }
-  return out;
-}
 
 /** Colours by role from anything: only roles and colours the kit has. `no`: told of each that isn't one. */
 export function readPaint(given: unknown, no: (what: string) => void): Partial<Record<Role, Colour>> {

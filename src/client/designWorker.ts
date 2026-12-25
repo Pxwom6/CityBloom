@@ -1,12 +1,14 @@
 /**
  * Makes the kit's buildings from their recipes (the new buildings), off the page: it has the kit and the
- * conversion the build has, and nothing else. Given the designs' file once, then one design to make after
+ * conversion the build has, and nothing else. (The kit but for three shelves that few cities need anything from:
+ * `latePieces.ts`. They are fetched with the first building that does.) Given the designs' file once, then one design to make after
  * another; each answer is the finished design's bytes, the same the build checked (`DesignFile.key`). And, with no
  * file at all, a building somebody made in the builder, from its recipe (`src/client/makeOwn.ts`).
  */
-import { designBytes, readDesignFile, unpackRecipes } from '../models/kit/pack';
+import { designBytes, readDesignFile, recipeReader, type RecipeReader } from '../models/kit/pack';
+import { bringPieces } from '../models/kit/pieces';
 import { plainName } from '../builder/named';
-import { buildRecipe, carriesMore, readRecipe, triangles, type Recipe } from '../models/kit/recipe';
+import { buildRecipe, carriesMore, readRecipe, triangles } from '../models/kit/recipe';
 import { tooMuch, worthMaking } from '../models/kit/theirs';
 import type { DesignFile, Target } from '../models/kit/stubs';
 import { plotRoom } from '../models/plotRoom';
@@ -45,7 +47,7 @@ export interface DesignMade {
 }
 
 let file: DesignFile;
-let recipes: Recipe[];
+let recipes: RecipeReader;
 let slow = 1;
 
 const post = (m: DesignMade | OwnMade, transfer: Transferable[] = []) =>
@@ -82,28 +84,65 @@ function drag(t0: number): void {
   while (performance.now() < until);
 }
 
+/** The pieces a recipe nobody has checked asks for, as far as it says. */
+function asks(text: string): string[] {
+  try {
+    const { pieces } = JSON.parse(text) as { pieces?: { p?: unknown }[] };
+    return Array.isArray(pieces) ? pieces.flatMap((u) => (typeof u?.p === 'string' ? [u.p] : [])) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** While a shelf is on its way: a word to the page now and then, or it takes this worker for dead (ms). */
+const STILL_HERE = 4_000;
+
+/** Does `make` once those pieces are here: at once, for most. */
+function having(ids: Iterable<string>, make: () => void): void {
+  const coming = bringPieces(ids);
+  if (!coming) return make();
+  const word = setInterval(() => post({ i: -1 }), STILL_HERE);
+  coming.then(
+    () => {
+      clearInterval(word);
+      make();
+    },
+    // (A file that didn't come is never asked for again here: this worker stops, and the page starts another.)
+    (err: unknown) =>
+      setTimeout(() => {
+        throw err;
+      }),
+  );
+}
+
 globalThis.onmessage = (e: MessageEvent<DesignOpen | DesignJob | OwnJob>) => {
   const m = e.data;
-  const t0 = performance.now();
-  if ('own' in m) {
-    let r: OwnMade;
-    try {
-      r = makeOwn(m.own, m.target, m.theirs);
-    } catch (err) {
-      r = { own: true, failed: String(err) };
-    }
-    post(r, r.bytes ? [r.bytes] : []);
-    return;
-  }
+  if ('own' in m) return having(asks(m.own), () => own(m));
   if ('file' in m) {
+    const t0 = performance.now();
     slow = m.slow ?? 1;
     file = readDesignFile(new Uint8Array(m.file));
-    recipes = unpackRecipes(file);
+    recipes = recipeReader(file);
     drag(t0);
     return;
   }
+  having(recipes.kinds(m.i), () => design(m));
+};
+
+function own(m: OwnJob): void {
+  let r: OwnMade;
   try {
-    const made = designBytes(recipes[m.i]!, { ...m.target, skyline: file.sky[m.i] || undefined });
+    r = makeOwn(m.own, m.target, m.theirs);
+  } catch (err) {
+    r = { own: true, failed: String(err) };
+  }
+  post(r, r.bytes ? [r.bytes] : []);
+}
+
+function design(m: DesignJob): void {
+  const t0 = performance.now();
+  try {
+    const made = designBytes(recipes.read(m.i), { ...m.target, skyline: file.sky[m.i] || undefined });
     // (Its own buffer, whole, so it can be handed over without a copy.)
     const bytes = made.byteLength === made.buffer.byteLength ? made : made.slice();
     drag(t0);
@@ -111,4 +150,4 @@ globalThis.onmessage = (e: MessageEvent<DesignOpen | DesignJob | OwnJob>) => {
   } catch (err) {
     post({ i: m.i, failed: String(err) });
   }
-};
+}

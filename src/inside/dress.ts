@@ -1,4 +1,4 @@
-import type { Setting } from '../models/kit/recipe';
+import type { Setting } from '../models/kit/settings';
 import type { Dye } from './colours';
 import type { Floor } from './shell';
 import type { Nook, NookKind, OpeningGiven, RoomRecipe, RoomUse, WallName, When } from './recipe';

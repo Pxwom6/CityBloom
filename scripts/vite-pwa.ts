@@ -43,8 +43,8 @@ export const EXTRAS = [
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
   // Down in the street, on foot and at the wheel, its sounds and the friends there: the same.
   /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
-  // The rooms inside the buildings, and the furniture: from the first door somebody opens.
-  /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
+  // The rooms inside the buildings, and the furniture: from the first door somebody opens, a room at a time.
+  /^assets\/((late-)?inside|room)-[\w-]+\.(js|css)$/,
   // What buildings are dressed up with: only a town that is, or somebody choosing.
   /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];

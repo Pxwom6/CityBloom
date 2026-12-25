@@ -163,9 +163,17 @@ const stand = async (page, d) => {
 };
 /** In by the button; the first of several bells. */
 const goIn = async (page) => {
-  await page.keyboard.press('KeyG');
   const here = page.getByTestId('inside');
-  await here.waitFor({ timeout: 60_000 });
+  for (let k = 0; ; k++) {
+    await page.keyboard.press('KeyG');
+    const in_ = await here.waitFor({ timeout: 12_000 }).then(
+      () => true,
+      () => false,
+    );
+    if (in_) break;
+    if (k > 3)
+      throw new Error(`no way in: ${JSON.stringify(await page.evaluate(() => window.__game.street.now()))}`);
+  }
   await page.waitForFunction(
     () => /bells|open|shut/.test(document.querySelector('[data-testid=inside]')?.dataset.phase ?? ''),
     null,
@@ -229,7 +237,7 @@ async function memory(i, city) {
       if (doors.length >= 6) break;
       if (await stand(page, d)) doors.push(d);
     }
-    await stand(page, doors[0]);
+    for (const d of doors) if (await stand(page, d)) break;
     await goIn(page);
     await wait(page, 2500);
     await note('in a room');
@@ -293,7 +301,10 @@ async function times(i, city) {
     if (!has) return void (await browser.close());
     await toHour(page, 13);
     const spot = await busiest(page);
-    await page.evaluate((s) => window.__game.setCamera({ ...s, distance: 260, yaw: 0.4, tilt: 0 }), spot.cross);
+    await page.evaluate(
+      (s) => window.__game.setCamera({ ...s, distance: 260, yaw: 0.4, tilt: 0 }),
+      spot.cross,
+    );
     await page.evaluate(() => window.__game.waitFrames(20));
     await slow(cdp, rate);
     const row = { dist: dists[i], city, rate };

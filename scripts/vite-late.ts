@@ -9,6 +9,11 @@ import type { Plugin } from 'vite';
 
 /** The text in `later.ts` that the list takes the place of, as a string's insides. */
 const PLACE = '__LATE_FILES__';
+/** The same in `src/inside/rooms.ts`, for the rooms: a file each, too many for a list the menu has to fetch. */
+const ROOMS_PLACE = '__ROOM_FILES__';
+/** A room's own file (furniture several of them share has a name that begins with `_`), and what it is called. */
+const ROOM = /[\\/]recipes[\\/]inside[\\/][^\\/]+[\\/]([^_\\/][^\\/]*)\.ts$/;
+export const roomName = (id: string | null | undefined): string | null => ROOM.exec(id ?? '')?.[1] ?? null;
 
 interface Chunk {
   type: 'chunk';
@@ -20,8 +25,11 @@ interface Chunk {
   viteMetadata?: { importedCss?: Set<string> };
 }
 
-/** The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. */
-export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk): string[] {
+/**
+ * The files of a part: its chunk, whatever it imports that the page hasn't got yet, and their styles. `after`: a part
+ * that is there already.
+ */
+export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk, after?: Chunk): string[] {
   const has = new Set<string>();
   const add = (into: Set<string>, c: Chunk) => {
     if (into.has(c.fileName)) return;
@@ -33,9 +41,28 @@ export function filesOfPart(chunks: ReadonlyMap<string, Chunk>, start: Chunk): s
     }
   };
   for (const c of chunks.values()) if (c.isEntry && c.fileName.includes('main')) add(has, c);
+  if (after) add(has, after);
   const all = new Set<string>();
   add(all, start);
   return [...all].filter((f) => !has.has(f)).sort();
+}
+
+/**
+ * For the workers alone: the one that makes a city's buildings has the kit of `latePieces.ts`, some of whose shelves
+ * come later, where everybody else has all of `pieces.ts`.
+ */
+export function fewerPieces(): Plugin {
+  return {
+    name: 'citybloom-fewer-pieces',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!/(^|\/)pieces$/.test(source) || !importer) return null;
+      const to = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return to && /[\\/]models[\\/]kit[\\/]pieces\.ts$/.test(to.id)
+        ? { ...to, id: to.id.replace(/pieces\.ts$/, 'latePieces.ts') }
+        : null;
+    },
+  };
 }
 
 export function late(): Plugin {
@@ -52,15 +79,27 @@ export function late(): Plugin {
         if (id && basename(dirname(id)) === 'late')
           parts[basename(id).replace(/\.tsx?$/, '')] = filesOfPart(chunks, c);
       }
-      const list = JSON.stringify(parts);
-      let written = 0;
-      for (const c of chunks.values())
-        for (const quote of ['"', "'", '`'])
-          if (c.code.includes(`${quote}${PLACE}${quote}`)) {
-            c.code = c.code.replaceAll(`${quote}${PLACE}${quote}`, `'${list}'`);
-            written++;
-          }
-      if (Object.keys(parts).length && !written) this.error(`${PLACE} isn't in the built game`);
+      const inside = [...chunks.values()].find((c) =>
+        /[\\/]late[\\/]inside\.ts$/.test(c.facadeModuleId ?? ''),
+      );
+      const rooms: Record<string, string[]> = {};
+      for (const c of chunks.values()) {
+        const name = roomName(c.facadeModuleId);
+        // (Without the folder and the ending, which are the same for all of them.)
+        if (name) rooms[name] = filesOfPart(chunks, c, inside).map((f) => f.replace(/^assets\/|\.js$/g, ''));
+      }
+      const write = (place: string, list: Record<string, string[]>) => {
+        let written = 0;
+        for (const c of chunks.values())
+          for (const quote of ['"', "'", '`'])
+            if (c.code.includes(`${quote}${place}${quote}`)) {
+              c.code = c.code.replaceAll(`${quote}${place}${quote}`, `'${JSON.stringify(list)}'`);
+              written++;
+            }
+        if (Object.keys(list).length && !written) this.error(`${place} isn't in the built game`);
+      };
+      write(PLACE, parts);
+      write(ROOMS_PLACE, rooms);
     },
   };
 }

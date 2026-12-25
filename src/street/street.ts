@@ -803,11 +803,20 @@ export class Street implements StreetHost {
   }
 
   nameOf(b: NearBuilding): string {
-    const { world, renderer } = this.game;
+    const { world } = this.game;
     const civic = b.kind === 'civic' ? world.civics.get(b.id) : undefined;
     if (civic) return CIVIC.get(civic.def)?.name ?? 'Somewhere';
-    const design = stoodAs(world, renderer.buildings, b.kind, b.id)?.design;
-    return NAMES[design ?? ''] ?? ZONED_DEFS.get(world.buildings.get(b.id)?.def ?? '')?.name ?? 'Somewhere';
+    return (
+      NAMES[this.designOf(b) ?? ''] ??
+      ZONED_DEFS.get(world.buildings.get(b.id)?.def ?? '')?.name ??
+      'Somewhere'
+    );
+  }
+
+  /** The design it wears (`C011-2`, `firestation`), if it wears one: whose room is behind its door. */
+  designOf(b: NearBuilding): string | null {
+    const { world, renderer } = this.game;
+    return stoodAs(world, renderer.buildings, b.kind, b.id)?.design ?? null;
   }
 
   /** They are back from indoors: the picture that rested meanwhile is made anew, which is not the phone's fault. */

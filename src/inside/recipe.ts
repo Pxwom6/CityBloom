@@ -1,4 +1,4 @@
-import { readSettings, type Setting } from '../models/kit/recipe';
+import { readSettings, type Setting } from '../models/kit/settings';
 import type { Piece } from '../models/kit/piece';
 import { isHue, isPot, POTS, USUAL_PAINT, type Dye, type Paint } from './colours';
 import { FURNITURE } from './pieces';

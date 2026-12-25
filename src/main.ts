@@ -25,6 +25,7 @@ import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
 import { MapEditor } from './client/editor';
+import { isZoo } from './sim/world/zooPlan';
 import { openFriendMap } from './client/mapDoor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
@@ -506,6 +507,11 @@ async function boot(): Promise<void> {
   renderer.raise();
   whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
+  // (The zoo's enclosures are made, and their part of the kit fetched, for a city that has a piece of one or is about to.)
+  const zoo = () => [...world.civics.values()].some((c) => isZoo(c.def)) && designs.wantZoo();
+  zoo();
+  world.onCivics(zoo);
+  game.subscribe(() => isZoo(game.tools.place.def) && designs.wantZoo());
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();

@@ -1737,20 +1737,8 @@ export const greatVault = piece({
   },
 });
 
-/** A plain square post, for whatever wants holding up. */
-export const post = piece({
-  id: 'move_post',
-  name: 'Plain post',
-  shelf: 'walls',
-  sits: 'ground',
-  params: {
-    w: size('Thickness', 0.5, 0.25, 4),
-    h: size('Height', 4, 0.5, 40),
-    skin: pick('Colour', WALLS, 'trim'),
-  },
-  build: (o, m) =>
-    m.part('post', o.skin, (t) => box(t, -o.w / 2, o.w / 2, 0, o.h, -o.w / 2, o.w / 2, ['y-'])),
-});
+// (In a file of its own: a tower in most cities has one, and the rest of this shelf is fetched by few.)
+export { post } from './post';
 
 /** A lamp on a post, a glass box under a little hat: lit every night, whoever is in. */
 export const yardLamp = piece({

@@ -1,9 +1,9 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gather } from '../../src/inside/gather';
 import { FURNITURE, isPiece } from '../../src/inside/pieces';
-import { zoneOf } from '../../src/inside/rooms';
+import { roomOf, SAME_ROOM, zoneOf } from '../../src/inside/rooms';
 import type { RoomRecipe } from '../../src/inside/recipe';
 import { noDoor, noEntry } from '../../src/client/entry';
 import { CIVIC } from '../../src/data/civic';
@@ -34,6 +34,30 @@ describe('rooms made by hand', () => {
       expect(r?.id, path).toBe(name);
       expect(zoneOf(name), path).toBe(basename(dirname(path)));
       for (const id of [name, ...(r.also ?? [])]) expect(all, path).toContain(id);
+    }
+  });
+
+  it('are fetched one at a time, each with all it is furnished with, under every name it goes by', async () => {
+    const also = [...new Set(rooms.values())].flatMap((r) => (r.also ?? []).map((id) => [id, r.id]));
+    expect(SAME_ROOM).toEqual(Object.fromEntries(also));
+    expect(await roomOf('no-such-design')).toBeNull();
+    expect(await roomOf('_small')).toBeNull();
+    for (const [id, r] of rooms) expect(await roomOf(id), id).toBe(r);
+    // Furniture from a file several rooms share comes with the room because the room's own file takes something from it.
+    const from = new Map<string, string>();
+    for (const [path, m] of Object.entries(files))
+      for (const v of Object.values(m)) if (isPiece(v)) from.set(v.id, basename(path, '.ts'));
+    for (const [path, m] of Object.entries(files)) {
+      const r = m.default as RoomRecipe | undefined;
+      const text = r ? readFileSync(join(import.meta.dirname, path), 'utf8') : '';
+      for (const u of r?.pieces ?? []) {
+        const at = 'p' in u ? from.get(u.p) : undefined;
+        if (!at || at === r!.id) continue;
+        // (Not a type alone: that is gone when the game is built.)
+        expect(text, `${path} has ${'p' in u && u.p} from ${at}`).toMatch(
+          new RegExp(`import (?!type )[^;]*from '\\./${at}'`),
+        );
+      }
     }
   });
 

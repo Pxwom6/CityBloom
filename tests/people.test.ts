@@ -881,6 +881,19 @@ describe('a whole life', () => {
     }
   });
 
+  it('nobody gets their job back without a word of having lost it', async () => {
+    const { f, month } = await one((age) => age > 25 && age < 50);
+    month({}, 5);
+    const from = f.diary.length;
+    for (let k = 0; k < 4; k++) {
+      month({ employed: 0 });
+      month({}, 4);
+    }
+    const told = f.diary.slice(from).map((e) => e.kind);
+    const work = told.filter((k) => ['laidOff', 'job', 'jobAway', 'jobBack'].includes(k));
+    expect(work.map((k) => k === 'laidOff')).toEqual([true, false, true, false, true, false, true, false]);
+  });
+
   it('one met at school had their first day long ago', async () => {
     const { f, month, count } = await one((age) => age === AGES.child);
     f.school = 0;

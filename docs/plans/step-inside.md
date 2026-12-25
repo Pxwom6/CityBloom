@@ -246,7 +246,7 @@ Decided:
 - **Stuck for 4 s, "Lift me out"** (`rescue.ts`, `ToyCar.held`): up it goes and down again on the nearest lane with room
   for all of it, as a hand puts a toy car back. Nobody presses it? A long one is put back by itself after 6.5 s, a car after
   10 (`ToyCar.lost`). Five towns, five long ones, ten minutes each with Go held and nobody steering (`npx tsx
-  scripts/dev/longdrive.ts`): 608 to 1,239 m a minute, no stop over 5 s that traffic doesn't explain, 38 leaps and 11
+  scripts/dev/longdrive.ts`): 608 to 1,282 m a minute, no stop over 5 s that traffic doesn't explain, 33 leaps and 9
   lifts in 250 minutes. `tests/streetFeel.test.ts` drives nine of those.
 - **The city's lorries, vans and cars are dressed near the camera too** (`toys.ts`: posts under the roofs, a cab to sit in
   for the van and a ladder on it, oranges on the lorry), and fade when they are in the way, each by its own length

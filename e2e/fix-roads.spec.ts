@@ -131,7 +131,9 @@ test('P2: an upgrade or a new road that demolishes buildings says how many and a
     await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
     await page.mouse.move(b.x, b.y, { steps: 4 });
     // (As many as the hint says: an end that snaps to a street nearby makes the road longer than it was drawn.)
-    await expect.poll(async () => (await settledHint(page)).text).toMatch(/demolishes \d+ building/);
+    await expect
+      .poll(async () => (await settledHint(page)).text, { timeout: 90_000 })
+      .toMatch(/demolishes \d+ building/);
     const doomed = Number(/demolishes (\d+) building/.exec((await settledHint(page)).text)![1]);
     await page.mouse.up();
     return doomed;

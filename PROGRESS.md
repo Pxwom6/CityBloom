@@ -16,9 +16,11 @@ week's, and 30 of ten weeks from 40 to 55; the balance mayor with random buildin
 between) all replay here to the same city and score. The other way, 14 of 16 runs recorded here replay on `main`: the
 two others hold an undo and a redo that `main` refuses wrongly. Only a page left open on the old version would see that.
 **City growth is as it was:** ten careful 12-year cities (seeds g1 to g10) end with 53,800 residents on average here and
-52,300 on `main`; single cities swing from 11,000 fewer to 9,000 more. At year six: 53,100 and 50,100.
+52,300 on `main`; single cities swing from 14,600 fewer to 9,200 more. At year six: 53,100 and 50,100.
 **The relay's live tests pass** (26), and the cross-browser test in Chromium, the one engine here (WebKit and Firefox:
 `xbrowser.yml`, or the Mac).
+**The benchmark** (100k city, twice each, on the VM): 0.89 to 0.96 ms a tick here and 0.86 to 0.94 on `main`; the worst tick
+47 to 52 ms and 36 to 44.
 **Still to run on 795008dd:** the whole browser round, and the cross-browser test in WebKit. (Tests have changed since;
 the game's code hasn't.)
 **A browser test that fails here on `main` as well**, drawn in software: the double click on a tool in `fast-hands`. The

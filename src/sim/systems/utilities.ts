@@ -55,9 +55,19 @@ export interface PowerSky {
  */
 export const WINTER_SKY: PowerSky = { solar: WEATHER.solar.snow * WEATHER.solarSeason.winter, storm: false };
 
-/** The same sky under a nuclear winter of this depth (M40): the sun gives `WINTER.solar x depth` less. */
-export function winterSky(depth: number): PowerSky {
-  return depth > 0 ? { solar: WINTER_SKY.solar * (1 - WINTER.solar * depth), storm: false } : WINTER_SKY;
+/** A winter with the weather switched off: always clear, and never a cold spell. */
+const CLEAR_WINTER_SKY: PowerSky = {
+  solar: WEATHER.solar.clear * WEATHER.solarSeason.winter,
+  storm: false,
+};
+
+/**
+ * The same sky under a nuclear winter of this depth (M40): the sun gives `WINTER.solar x depth` less.
+ * `clear`: with the weather switched off.
+ */
+export function winterSky(depth: number, clear = false): PowerSky {
+  const sky = clear ? CLEAR_WINTER_SKY : WINTER_SKY;
+  return depth > 0 ? { solar: sky.solar * (1 - WINTER.solar * depth), storm: false } : sky;
 }
 
 /**
@@ -369,17 +379,18 @@ export function cityMakes(sim: Sim, u: Utility, sky?: PowerSky): number {
  * The coldest day a winter brings: the coldest month's mean with the deepest cold spell under it
  * (`WEATHER.offset`), and a nuclear winter of `depth` (M40) colder still. Forecasts plan for it (PR #14
  * review: planning for the month's mean left a city that just cleared the warning 181 MW short in a
- * cold spell).
+ * cold spell). With the weather switched off no spell comes, and the month's mean is the coldest it gets.
  */
 export function coldestDay(w: WeatherState, depth = 0): number {
-  return Math.min(...CLIMATES[w.climate].temps) + WEATHER.offset[0] - WINTER.chill * depth;
+  const spell = w.intensity === 0 ? 0 : WEATHER.offset[0];
+  return Math.min(...CLIMATES[w.climate].temps) + spell - WINTER.chill * depth;
 }
 
 /**
  * The city's own power need and what it would have on a winter's day whose mean temperature is
  * `mean`: full heating, unless `tick` is given and eases it in for a city new to seasons. Each
  * zone heats by its own factor (`WEATHER.heating`), power sold is not counted as need, its own
- * plants count at a snowy winter's sun and with no storm to drive the wind (`WINTER_SKY`), and
+ * plants count at a snowy winter's sun and with no storm to drive the wind (`winterSky`), and
  * power bought counts only as much as the neighbours can still send in that cold (an industrial
  * town's spare power shrinks in winter); `cut` is how much less comes in. The city's share of the
  * region's great work comes in whatever the weather.
@@ -392,7 +403,7 @@ export function powerOutlook(
 ): { need: number; have: number; cut: number } {
   const w = { ...sim.state.weather, mean };
   const need = cityUse(sim, 'power', weatherUse(w, tick));
-  const own = cityMakes(sim, 'power', winterSky(depth));
+  const own = cityMakes(sim, 'power', winterSky(depth, w.intensity === 0));
   let bought = 0;
   let then = 0;
   for (const d of sim.state.region.deals) {

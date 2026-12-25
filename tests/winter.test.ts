@@ -4,7 +4,7 @@ import { weatherSummary } from '../src/sim/systems/weather';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { buildTown, placeAlong, serveTown } from './helpers';
 import { advise } from '../src/sim/systems/advisors';
-import { winterOutlook } from '../src/sim/systems/utilities';
+import { coldestDay, winterOutlook } from '../src/sim/systems/utilities';
 import { WEATHER } from '../src/data/climate';
 import { FUNDING_MAX, FUNDING_MIN } from '../src/data/economy';
 
@@ -142,5 +142,44 @@ describe('the winter forecast (PR #14 review)', () => {
     }
     console.log(`[forecast] winter: ${short} h short, up to ${worst} buildings without power`);
     expect(worst).toBe(0);
+  });
+
+  it('with the weather off it plans for the clear, mild winter that will come, not for blizzards', () => {
+    const sim = Sim.create({ seed: 'citybloom', preset: 'river', disasters: false });
+    sim.testMode = true;
+    buildTown(sim);
+    const { civics } = serveTown(sim);
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 400_000 });
+    // Power from the sun alone.
+    let plants = 0;
+    for (const s of [...sim.state.net.segments.values()])
+      try {
+        if (plants < 5) plants += placeAlong(sim, 'solar', s.id) ? 1 : 0;
+      } catch {
+        /* the next road */
+      }
+    expect(plants).toBeGreaterThan(2);
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: civics[0]! } }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'setWeather', intensity: 0 }).ok).toBe(true);
+    sim.advance(TICKS_PER_HOUR);
+    while (dateOf(sim.state.tick).month !== 9) sim.advance(TICKS_PER_HOUR * 6);
+    const o = winterOutlook(sim)!;
+    expect(o.months).toBe(2);
+    // The winter through: the least the plants give, and the coldest it gets.
+    let least = Infinity;
+    let coldest = Infinity;
+    while (dateOf(sim.state.tick).month !== 11) sim.advance(TICKS_PER_HOUR);
+    while (dateOf(sim.state.tick).month !== 2) {
+      sim.advance(TICKS_PER_HOUR);
+      least = Math.min(least, sim.state.utilityStats.power.supply);
+      coldest = Math.min(coldest, sim.state.weather.mean);
+    }
+    // (It said 40 % of that: a sky of snow, in a town that never has any.)
+    expect(Math.abs(o.have - least)).toBeLessThan(1);
+    expect(coldestDay(sim.state.weather)).toBeCloseTo(coldest, 0);
+    // With the weather on again, it plans for the worst as before.
+    sim.dispatch({ type: 'setWeather', intensity: 2 });
+    expect(coldestDay(sim.state.weather)).toBeCloseTo(coldest + WEATHER.offset[0], 0);
+    expect(winterOutlook(sim)!.have).toBeLessThan(o.have * 0.5);
   });
 });

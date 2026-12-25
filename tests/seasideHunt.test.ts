@@ -225,6 +225,26 @@ describe('a fire and a flood', () => {
   });
 });
 
+describe('a duck on its way when disasters are switched off', () => {
+  it('stays away, as a flood does; one set loose from the menu comes all the same', () => {
+    const sim = newSim({ disasters: true });
+    const off = () => sim.dispatch({ type: 'setDisasters', on: false });
+    const at = connectPoint(sim);
+    sim.state.silly = { marks: [], coming: { kind: 'duck', ...at, at: sim.tick + 300 }, last: sim.tick };
+    expect(off().ok).toBe(true);
+    expect(sim.state.silly.coming).toBeUndefined();
+    expect(sim.collectFrame().disasters?.silly?.coming).toBeUndefined();
+    checkInvariants(sim);
+    sim.advance(400);
+    expect(sim.state.disasters).toEqual([]);
+    expect(startDisaster(sim, 'duck', at).ok).toBe(true);
+    expect(off().ok).toBe(true);
+    expect(sim.state.silly.coming?.kind).toBe('duck');
+    sim.advance(100);
+    expect(sim.state.disasters.map((d) => d.kind)).toEqual(['duck']);
+  });
+});
+
 describe('ferries tied up for a storm', () => {
   it('stay in port when the ground is moved on the other side of the map', () => {
     const sim = newSim({ seed: 'd', disasters: false });

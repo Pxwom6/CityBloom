@@ -239,6 +239,19 @@ export function setLoose(sim: Sim, kind: SillyKind, at: Vec2, dryRun: boolean): 
   return { ok: true, cost: 0 };
 }
 
+/**
+ * Disasters are switched off: one seen on its way that nobody sent for stays away, as a flood does. (One set loose
+ * from the menu is what the mayor asked for: that may be done with disasters off.)
+ */
+export function calledOff(sim: Sim): void {
+  const silly = sim.state.silly;
+  if (!silly?.coming || silly.coming.at === silly.last! + SILLY.toolWarning) return;
+  delete silly.coming;
+  delete silly.dark;
+  delete silly.bread;
+  sim.disastersChanged();
+}
+
 function onItsWay(sim: Sim, kind: SillyKind, near: Vec2, at: number): void {
   const s = sim.state;
   const silly = (s.silly ??= { marks: [] });

@@ -244,7 +244,7 @@ import {
   type Coverage,
 } from './systems/services';
 import { crewed, engineAt, ignite, incidentsHour, incidentsTick, unpaid } from './systems/incidents';
-import { layBread, lightsOut } from './systems/silly';
+import { calledOff, layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
@@ -2189,7 +2189,10 @@ export class Sim {
         if (!dryRun) {
           this.state.options = { ...this.state.options, disasters: cmd.on };
           // (A flood already on its way is called off too: nobody loses a home with disasters off.)
-          if (!cmd.on) delete this.state.weather.flash;
+          if (!cmd.on) {
+            delete this.state.weather.flash;
+            calledOff(this);
+          }
         }
         return ok(0);
       case 'regionUpdate': {

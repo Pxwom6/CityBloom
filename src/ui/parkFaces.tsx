@@ -50,6 +50,16 @@ const track = (rail: string, legs: string, d: string, train: JSX.Element, extra?
   </>
 );
 
+/** A stretch of track as a trick makes it, with its train of thought beside it. */
+const bit = (d: string, more?: string) => (
+  <>
+    <path d={d} {...line} stroke={INK} stroke-width="5.4" opacity=".16" transform="translate(0 1)" />
+    <path d={d} {...line} stroke={PINK} stroke-width="4" />
+    <path d={d} {...line} stroke="#fff" stroke-width="1" stroke-dasharray="1.4 2.4" />
+    {more && <path d={more} {...line} stroke={BLUE} stroke-width="2.4" />}
+  </>
+);
+
 const FACES: Record<ParkKind | `coaster:${CoasterLookId}` | ParkSign, () => JSX.Element> = {
   carousel: () => (
     <>
@@ -226,8 +236,8 @@ const FACES: Record<ParkKind | `coaster:${CoasterLookId}` | ParkSign, () => JSX.
   ),
   'coaster:caterpillar': () =>
     track(
-      '#3f8f4a',
-      '#3f8f4a',
+      PINK,
+      '#e0607f',
       'M2 25c4-1 5-11 10-11s4 10 9 10 5-4 9-5',
       <>
         <circle cx="5.5" cy="17.5" r="3" fill="#a5d95a" />
@@ -299,6 +309,42 @@ const FACES: Record<ParkKind | `coaster:${CoasterLookId}` | ParkSign, () => JSX.
       <path d="M16 13v7M12.5 16.5h7" {...line} stroke="#fff" stroke-width="2.4" />
     </>
   ),
+  draw: () => (
+    <>
+      <path
+        d="M5 20c-4-9 6-16 14-13 9 3 8 14 0 17-4 1.6-8 .6-9.500-1"
+        {...line}
+        stroke={INK}
+        stroke-width="4.6"
+        opacity=".18"
+      />
+      <path
+        d="M5 20c-4-9 6-16 14-13 9 3 8 14 0 17-4 1.6-8 .6-9.500-1"
+        {...line}
+        stroke="#fff"
+        stroke-width="3.6"
+      />
+      <path
+        d="M5 20c-4-9 6-16 14-13 9 3 8 14 0 17-4 1.6-8 .6-9.500-1"
+        {...line}
+        stroke={PINK}
+        stroke-width="1.8"
+        stroke-dasharray="3 2.400"
+      />
+      <g transform="rotate(38 10 22)">
+        <path d="M7.500 9h5v11l-2.500 4.500L7.500 20z" fill={GOLD} />
+        <path d="M7.500 20h5l-2.500 4.500z" fill="#f3d3a6" />
+        <path d="M9.200 23h1.600L10 24.500z" fill={INK} />
+        <rect x="7.500" y="6" width="5" height="3.400" rx="1.200" fill={RED} />
+      </g>
+    </>
+  ),
+  hill: () => bit('M2 24c6 0 7-14 14-14s8 14 14 14'),
+  drop: () => bit('M2 7c9 0 9 1 11 9s4 9 17 9', 'M24 9v9M20.500 14.500l3.500 4 3.500-4'),
+  loop: () => bit('M2 25h13c8 0 10-4 10-9a9 9 0 0 0-18 0c0 5 2 9 10 9h13'),
+  corkscrew: () => bit('M2 17c4-9 9-9 10 0s6 9 8 0 6-9 10 0'),
+  brakes: () => bit('M2 21h28', 'M8 14v10M13 14v10M18 14v10M23 14v10'),
+  smooth: () => bit('M2 20c10-1 18-1 28 0'),
   rubber: () => (
     <g transform="rotate(-32 16 17)">
       <rect x="4" y="11" width="24" height="11" rx="3" fill={PINK} />
@@ -306,7 +352,19 @@ const FACES: Record<ParkKind | `coaster:${CoasterLookId}` | ParkSign, () => JSX.
     </g>
   ),
 };
-export type ParkSign = 'gate' | 'ticket' | 'path' | 'field' | 'rubber';
+export type ParkSign =
+  | 'gate'
+  | 'ticket'
+  | 'path'
+  | 'field'
+  | 'rubber'
+  | 'draw'
+  | 'hill'
+  | 'drop'
+  | 'loop'
+  | 'corkscrew'
+  | 'brakes'
+  | 'smooth';
 export type ParkFaceId = keyof typeof FACES;
 
 export function ParkFace({ of, size }: { of: ParkFaceId; size?: number }) {

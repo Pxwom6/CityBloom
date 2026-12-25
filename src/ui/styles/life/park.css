@@ -125,6 +125,57 @@
   width: min(100%, 36rem);
 }
 
+/* A coaster of one's own: its score, its three moods, and what goes on a stretch of it. */
+.park-draw {
+  background: #ffe3ef;
+  color: #6b1f40;
+}
+.park-moods {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.park-hand .park-moods .btn {
+  min-width: 3.6rem;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+}
+.park-score {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  min-width: 3.6rem;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  background: #fff1cc;
+  color: #5b3d06;
+  font-size: var(--font-size-xs);
+  line-height: 1.1;
+}
+.park-score b {
+  font-size: 1.25rem;
+}
+.park-name {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--font-weight-bold) var(--font-size-md) / 1.2 var(--font-family);
+  text-align: left;
+  cursor: pointer;
+}
+#ui[data-phone] .park-name {
+  min-height: 28px;
+}
+.park-trick.off {
+  opacity: 0.45;
+}
+.park-have.less {
+  background: var(--color-text-muted);
+}
+
 /* The cards. */
 .park-body {
   display: grid;

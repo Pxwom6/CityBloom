@@ -9,13 +9,15 @@ import {
   READY_COASTERS,
   type CoasterLookId,
 } from '../data/park';
+import { offer, type Own } from '../client/parkSketch';
 import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
 import { comers, funOf, gladToPay } from '../sim/park/crowd';
 import { coasterOf, gateOf, infoOf, nameOf, rectOf, frameOf, type ParkThing } from '../sim/park/plan';
+import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
 import type { ParkReport } from '../sim/systems/themePark';
-import { nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
+import { coasterName, nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
 import { useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
 import { ParkFace, PriceFace, type ParkFaceId } from './parkFaces';
@@ -27,7 +29,6 @@ import { Slider } from './Slider';
  */
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
-const coasterName = (c: readonly [number, number]) => `${COASTER_FIRST[c[0]]} ${COASTER_LAST[c[1]]}`;
 
 const TABS: readonly { id: ParkTab; word: string; face: ParkFaceId }[] = [
   { id: 'coasters', word: 'Coasters', face: 'coaster:noodle' },
@@ -58,6 +59,8 @@ export function ParkOptions() {
   const hands = game.tools.park.hands;
   if (!hands) return null;
   if (!game.world.park) return <GateRow hands={hands} />;
+  if (hands.sketch) return <SketchRow hands={hands} />;
+  if (hands.hand?.own) return <OwnRow hands={hands} own={hands.hand.own} />;
   if (hands.hand) return <HandRow hands={hands} game={game} />;
   const { tab } = hands;
   const gate = gateOf(game.world.park)!;
@@ -123,20 +126,33 @@ export function ParkOptions() {
           </span>
         </>
       ) : (
-        wishes(tab).map(({ wish, face, cost }) => (
-          <button
-            key={face}
-            class={`park-card ${wish.kind === 'coaster' ? 'park-wide' : ''}`}
-            data-testid={`park-${wish.kind === 'coaster' ? wish.ready : wish.kind}`}
-            aria-label={nameOfWish(wish)}
-            title={wish.kind === 'coaster' ? nameOfWish(wish) : `${nameOfWish(wish)} · ${money(cost)}. ${infoOf({ kind: wish.kind })!.blurb}`} // prettier-ignore
-            onClick={() => void hands.pick(wish)}
-          >
-            <ParkFace of={face} />
-            {!!have.get(face) && <i class="park-have">{have.get(face)}</i>}
-            <span>{wish.kind === 'coaster' ? nameOfWish(wish) : SHORT[wish.kind]}</span>
-          </button>
-        ))
+        [
+          tab === 'coasters' && (
+            <button
+              key="draw"
+              class="park-card park-wide park-draw"
+              data-testid="park-draw"
+              onClick={() => hands.draw()}
+            >
+              <ParkFace of="draw" />
+              <span>Draw your own</span>
+            </button>
+          ),
+          ...wishes(tab).map(({ wish, face, cost }) => (
+            <button
+              key={face}
+              class={`park-card ${wish.kind === 'coaster' ? 'park-wide' : ''}`}
+              data-testid={`park-${wish.kind === 'coaster' ? wish.ready : wish.kind}`}
+              aria-label={nameOfWish(wish)}
+              title={wish.kind === 'coaster' ? nameOfWish(wish) : `${nameOfWish(wish)} · ${money(cost)}. ${infoOf({ kind: wish.kind })!.blurb}`} // prettier-ignore
+              onClick={() => void hands.pick(wish)}
+            >
+              <ParkFace of={face} />
+              {!!have.get(face) && <i class="park-have">{have.get(face)}</i>}
+              <span>{wish.kind === 'coaster' ? nameOfWish(wish) : SHORT[wish.kind]}</span>
+            </button>
+          )),
+        ]
       )}
     </div>
   );
@@ -190,6 +206,160 @@ function GateRow({ hands }: { hands: ParkHands }) {
       >
         Build it
       </button>
+    </div>
+  );
+}
+
+const MOOD_WORDS: readonly [Mood, string][] = [
+  ['gentle', 'Gentle'],
+  ['classic', 'Classic'],
+  ['wild', 'Wild'],
+];
+function Moods({ hands, on }: { hands: ParkHands; on: Mood }) {
+  return (
+    <span class="park-moods" role="group" aria-label="What kind of coaster">
+      {MOOD_WORDS.map(([m, word]) => (
+        <button
+          key={m}
+          class={`btn ${m === on ? 'active' : ''}`}
+          data-testid={`park-mood-${m}`}
+          aria-pressed={m === on}
+          onClick={() => hands.setMood(m)}
+        >
+          {word}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** The chalk is out: the next line drawn on the map is a coaster. */
+function SketchRow({ hands }: { hands: ParkHands }) {
+  const { mood, say } = hands.sketch!;
+  return (
+    <div class="subbar panel park-row park-hand" data-testid="park-options">
+      <button
+        class="btn park-no"
+        data-testid="park-no"
+        aria-label="Put it back"
+        onClick={() => hands.letGo()}
+      >
+        ×
+      </button>
+      <ParkFace of="draw" size={40} />
+      <p class="park-say" data-testid="park-say">
+        {say ?? (
+          <>
+            <b>Draw your coaster:</b> round, and back to where you began.
+          </>
+        )}
+      </p>
+      <Moods hands={hands} on={mood} />
+    </div>
+  );
+}
+
+const TRICK_WORDS: Record<Trick, string> = {
+  hill: 'Hill',
+  drop: 'Drop',
+  loop: 'Loop',
+  corkscrew: 'Twist',
+  brakes: 'Brakes',
+  smooth: 'Smooth',
+};
+
+/** A coaster of one's own: how good it is, the moods for the same line, and the button that builds it. */
+function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
+  const order = useOneOrder();
+  const { said } = hands;
+  const { score, facts } = own.coaster.thrill;
+  if (own.run !== null) {
+    const run = own.run;
+    return (
+      <div class="subbar panel park-row" data-testid="park-options">
+        <button
+          class="btn park-no"
+          data-testid="park-run-done"
+          aria-label="Done"
+          onClick={() => hands.pickRun(null)}
+        >
+          ✓
+        </button>
+        {TRICKS.map((t) => {
+          const o = offer(own, run, t);
+          return (
+            <button
+              key={t}
+              class={`park-card park-trick ${o.own ? '' : 'off'}`}
+              data-testid={`park-trick-${t}`}
+              title={o.say || undefined}
+              aria-disabled={!o.own}
+              onClick={() => hands.trick(t)}
+            >
+              <ParkFace of={t} />
+              <span>{TRICK_WORDS[t]}</span>
+              {o.own && Math.abs(o.more) >= 0.05 && (
+                <i class={`park-have ${o.more < 0 ? 'less' : ''}`}>
+                  {o.more > 0 ? '+' : '−'}
+                  {Math.abs(o.more).toFixed(1)}
+                </i>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  const wants = hands.wants;
+  const standing = hands.hand!.rev !== undefined;
+  const tall = `${Math.round(facts.drop)} m drop`;
+  return (
+    <div class="subbar panel park-row park-hand" data-testid="park-options">
+      <button
+        class="btn park-no"
+        data-testid="park-no"
+        aria-label="Put it back"
+        onClick={() => hands.letGo()}
+      >
+        ×
+      </button>
+      <span class="park-score" data-testid="park-score" title="How exciting it is, out of ten">
+        <b>{score.toFixed(1)}</b>
+        {thrillWord(score)}
+      </span>
+      <p class="park-say" data-testid="park-say">
+        <button class="park-name" data-testid="park-own-name" onClick={() => hands.rename()}>
+          {coasterName(own.called)}
+        </button>
+        {said && !said.ok && !wants.length ? `${said.why}.` : `${tall}. Pull the dots, or tap the track.`}
+      </p>
+      {own.line && <Moods hands={hands} on={own.mood} />}
+      {!standing && (
+        <button class="btn park-turn" data-testid="park-again" onClick={() => hands.draw()}>
+          <ParkFace of="draw" size={24} />
+          <span>Again</span>
+        </button>
+      )}
+      {wants.length ? (
+        <button
+          class="btn active park-go"
+          data-testid="park-room"
+          disabled={order.busy}
+          onClick={() => order.send(() => hands.makeWay())}
+        >
+          Bigger park {money(wants.length * PARK.square)}
+        </button>
+      ) : (
+        <button
+          class="btn active park-go"
+          data-testid="park-build"
+          disabled={!said?.ok || order.busy}
+          onClick={() => order.send(() => hands.build())}
+        >
+          {standing ? 'Change it' : 'Build'}{' '}
+          {said?.ok ? (said.cost < 0 ? `+${money(-said.cost)}` : money(said.cost)) : ''}
+        </button>
+      )}
     </div>
   );
 }
@@ -437,7 +607,20 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
       </dl>
       {t.kind === 'coaster' && <CoasterDress game={game} t={t} />}
       <footer class="park-feet">
-        <button class="btn active" data-testid="park-move" onClick={() => game.tools.park.hands?.move(t.id)}>
+        {t.kind === 'coaster' && (
+          <button
+            class="btn active"
+            data-testid="park-bend"
+            onClick={() => game.tools.park.hands?.bend(t.id)}
+          >
+            Bend it
+          </button>
+        )}
+        <button
+          class={`btn ${t.kind === 'coaster' ? '' : 'active'}`}
+          data-testid="park-move"
+          onClick={() => game.tools.park.hands?.move(t.id)}
+        >
           Move it
         </button>
         <TakeAway game={game} t={t} report={report} />

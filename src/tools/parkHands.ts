@@ -1,5 +1,18 @@
 import { touchScreen } from '../client/touchWords';
+import { Vector3 } from 'three';
 import { openYaw } from '../client/openView';
+import {
+  fromLine,
+  offer,
+  ownOf,
+  pulled,
+  runAt,
+  settled as settle,
+  siteOfOwn,
+  type Drawn,
+  type Own,
+} from '../client/parkSketch';
+import { START_R } from '../render/parkChalk';
 import { bestSpot, fieldBox, gateOffers, roomier, type Spot, type ToPlace } from '../client/parkPlaces';
 import {
   COASTER_FIRST,
@@ -20,6 +33,7 @@ import {
   brushOf,
   frameOf,
   gateOf,
+  landOf,
   lineOf,
   nameOf,
   passageOf,
@@ -27,6 +41,7 @@ import {
   rectOf,
   siteOf,
   snapTo,
+  spin,
   squaresOf,
   standing,
   toPark,
@@ -36,7 +51,7 @@ import {
   type ParkThing,
   type Turn,
 } from '../sim/park/plan';
-import { readRing, type Ring } from '../sim/park/ring';
+import { readRing, type Mood, type P2, type Ring, type Trick } from '../sim/park/ring';
 import { openMap } from '../ui/onMap';
 import { nextStroke } from './strokes';
 import type { ToolPointer } from './tool';
@@ -47,12 +62,16 @@ export type ParkTab = 'coasters' | 'rides' | 'stalls' | 'path' | 'field';
 export type Wish = { kind: ParkKind } | { kind: 'coaster'; ready: CoasterLookId };
 
 interface InHand {
+  /** What was picked from the row; null for one that is moved, and for a coaster of the player's own. */
   wish: Wish | null;
   /** The thing being moved, or null for a new one. */
   moving: number | null;
   /** What it is, for its site and its picture. */
   what: ToPlace & { look?: CoasterLookId };
   spot: Spot;
+  /** A coaster of one's own, to be pulled about; `rev` when it stands already (as it was when it was picked up). */
+  own?: Own;
+  rev?: number;
 }
 interface Said {
   key: string;
@@ -73,6 +92,19 @@ const GROW = '#8be07c';
 const TILT = 0.32;
 /** A finger that presses this near a thing in hand has hold of it (m). */
 const GRAB = 8;
+/** … and this near a bead, or the track of a coaster of one's own (px). */
+const BEAD = 30;
+const TRACK_PX = 34;
+/** A press that moves less than this is a tap (px). */
+const STILL = 9;
+/** Drawing: the camera looks down on the park as steeply as it goes. */
+const DOWN = 0.6;
+const siteWhat = (own: Own): InHand['what'] => ({
+  kind: 'coaster',
+  ring: own.ring,
+  look: own.look,
+  ...siteOfOwn(own),
+});
 
 const rings = new Map<CoasterLookId, Ring>();
 /** A ready-made coaster's ring as the city will have it (so that its picture is the one made already). */
@@ -81,6 +113,8 @@ function ringOf(id: CoasterLookId): Ring {
   if (!r) rings.set(id, (r = readRing(READY_COASTERS.find((c) => c.id === id)!.ring)!));
   return r;
 }
+export const coasterName = (c: readonly [number, number]) => `${COASTER_FIRST[c[0]]} ${COASTER_LAST[c[1]]}`;
+const points = (l: readonly Vec2[]): P2[] => l.map((p) => [p.x, p.z]);
 export const nameOfWish = (w: Wish): string =>
   w.kind === 'coaster' ? READY_COASTERS.find((r) => r.id === w.ready)!.name : PARK_THING.get(w.kind)!.name;
 
@@ -113,6 +147,12 @@ export class ParkHands {
   /** A finger has hold of what is in hand: how far from its middle. */
   private grab: Vec2 | null = null;
   private line: Vec2[] | null = null;
+  /** Drawing a coaster: the mood it will be in, and what was wrong with the last line. */
+  sketch: { mood: Mood; say: string | null } | null = null;
+  private mood: Mood = 'classic';
+  /** The corner a finger has hold of; and where the finger came down. */
+  private bead = -1;
+  private pressed: { x: number; y: number; moved: boolean } | null = null;
   private pointer: ToolPointer | null = null;
   private seq = 0;
 
@@ -123,10 +163,12 @@ export class ParkHands {
   // ---------------------------------------------------------------- what kind of tool it is just now
 
   private get drawing(): boolean {
-    return !!this.game.world.park && (this.tab === 'path' || this.tab === 'field') && !this.hand;
+    return (
+      !!this.game.world.park && (this.tab === 'path' || this.tab === 'field' || !!this.sketch) && !this.hand
+    );
   }
   get usesLeftDrag(): boolean {
-    return this.drawing || !!this.grab;
+    return this.drawing || !!this.grab || this.bead >= 0;
   }
   get clickOnly(): boolean {
     return !this.usesLeftDrag;
@@ -177,6 +219,10 @@ export class ParkHands {
       this.pointerCancel();
       return true;
     }
+    if (this.sketch) {
+      this.letGo();
+      return true;
+    }
     return false;
   }
 
@@ -205,7 +251,7 @@ export class ParkHands {
   }
 
   /** From the gate into a stretch of the park, or a little to the side where a tower stands in the way. */
-  private openTo(f: ParkFrame, b: ReturnType<typeof fieldBox>, distance: number): number {
+  private openTo(f: ParkFrame, b: ReturnType<typeof fieldBox>, distance: number, tilt = TILT): number {
     const { controller: c, silly } = this.game.renderer;
     const yaw = Math.PI - f.angle;
     if (!silly.town) return yaw;
@@ -215,7 +261,7 @@ export class ParkHands {
         return { ...p, y: this.game.world.ground.h(p.x, p.z) };
       }),
     );
-    return openYaw(silly.town.highest, places, yaw, c.pitchFor({ ...c.goal, distance, tilt: TILT }));
+    return openYaw(silly.town.highest, places, yaw, c.pitchFor({ ...c.goal, distance, tilt }));
   }
 
   setTab(t: ParkTab): void {
@@ -373,6 +419,9 @@ export class ParkHands {
     this.seq++;
     this.said = null;
     this.grab = null;
+    this.bead = -1;
+    this.sketch = null;
+    this.picture?.chalk.clear();
     if (this.hand) {
       this.hand = null;
       this.game.setHint(null);
@@ -415,6 +464,12 @@ export class ParkHands {
     const { hand } = this;
     if (!hand) return null;
     const { u, v, turn } = hand.spot;
+    if (hand.own) {
+      const { ring, look, called } = hand.own;
+      return hand.rev === undefined
+        ? { type: 'placeRide', kind: 'coaster', u, v, turn, coaster: { ring, look, called } }
+        : { type: 'setCoaster', id: hand.moving!, rev: hand.rev, ring, look, called };
+    }
     if (hand.moving !== null) return { type: 'moveRide', id: hand.moving, u, v, turn };
     const w = hand.wish!;
     return w.kind === 'coaster'
@@ -429,10 +484,25 @@ export class ParkHands {
     const f = this.frame;
     if (!hand || !park || !f) return;
     const t = { ...hand.what, ...hand.spot };
-    this.picture?.hold(t);
+    const { own } = hand;
+    const n = own?.ring.corners.length ?? 0;
+    const run = own?.run ?? null;
+    this.picture?.hold(t, this.bead >= 0, run === null ? null : (i) => runAt(own!.coaster, i, n) === run);
+    this.picture?.chalk.pin(own && run === null ? this.beads() : [], this.bead);
     this.mark();
     this.game.drawNow();
-    void this.price();
+    if (this.bead < 0) void this.price();
+  }
+
+  /** Where the corners of a coaster of one's own are in the world. */
+  private beads(): Vec2[] {
+    const { hand } = this;
+    const f = this.frame;
+    if (!hand?.own || !f) return [];
+    return hand.own.ring.corners.map((c) => {
+      const p = spin(hand.spot, c.x, c.z);
+      return toWorld(f, p.x, p.z);
+    });
   }
 
   private mark(): void {
@@ -456,6 +526,13 @@ export class ParkHands {
     if (!cmd || this.busy) return;
     const key = JSON.stringify(cmd);
     if (this.said?.key === key) return;
+    const bad = this.hand!.own?.coaster.say;
+    if (bad) {
+      this.said = { key, ok: false, why: bad.replace(/\.$/, ''), cost: 0, way: [], joined: true, cut: [] };
+      this.mark();
+      this.game.drawNow();
+      return;
+    }
     this.busy = true;
     let r: CommandResult;
     try {
@@ -483,7 +560,7 @@ export class ParkHands {
   /** Beside a mouse: what it is and costs, or why it can't go there. */
   private hint(): void {
     const { pointer, said, hand } = this;
-    if (!hand || !pointer || pointer.type === 'touch' || !said) return;
+    if (!hand || !pointer || pointer.type === 'touch' || !said || hand.own) return;
     const name = hand.wish ? nameOfWish(hand.wish) : 'Here';
     this.game.setHint({
       x: pointer.clientX,
@@ -498,7 +575,7 @@ export class ParkHands {
     const { hand, game } = this;
     const cmd = this.command();
     if (!hand || !cmd) return;
-    const name = hand.wish ? nameOfWish(hand.wish) : '';
+    const name = hand.own ? coasterName(hand.own.called) : hand.wish ? nameOfWish(hand.wish) : '';
     const r = await game.dispatch(cmd);
     if (!r.ok) {
       if (hand.moving !== null && r.reason === 'It is already here') return this.letGo();
@@ -508,13 +585,203 @@ export class ParkHands {
     }
     game.audio?.play('place');
     const joined = r.info?.joined !== false;
+    if (hand.rev !== undefined) game.toast(`${name} has a new way round`, 'ok', 3000);
     if (hand.moving === null) game.toast(joined ? `${name} is open` : `${name} is built, but no path goes to it: draw one`, joined ? 'ok' : 'info', 3000); // prettier-ignore
     // A mouse goes on with another of the same (a bench, a stall); a finger puts it down.
-    if (this.byTouch || hand.moving !== null || hand.wish?.kind === 'coaster') this.letGo();
+    if (this.byTouch || hand.moving !== null || hand.own || hand.wish?.kind === 'coaster') this.letGo();
     else {
       this.said = null;
       this.shown();
     }
+  }
+
+  // ---------------------------------------------------------------- a coaster of one's own
+
+  /** Out with the chalk: the camera goes up over the park, and the next line a finger draws is a coaster. */
+  draw(): void {
+    const { park } = this.game.world;
+    const f = this.frame;
+    if (!park || !f) return;
+    this.letGo();
+    this.game.select(null);
+    this.sketch = { mood: this.mood, say: null };
+    const b = fieldBox(park);
+    const mid = toWorld(f, (b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2);
+    const distance = Math.max(200, Math.max(b.u1 - b.u0, (b.v1 - b.v0) * 1.7) * 1.5);
+    const yaw = this.openTo(f, b, distance, DOWN);
+    this.game.renderer.controller.setPose({ x: mid.x, z: mid.z, distance, yaw, tilt: DOWN });
+    this.game.tools.dragging();
+    this.game.drawNow();
+  }
+
+  /** Is the finger back where it set out, after a way worth the name? */
+  private home(): boolean {
+    const l = this.line;
+    if (!l || l.length < 12) return false;
+    return Math.hypot(l.at(-1)!.x - l[0]!.x, l.at(-1)!.z - l[0]!.z) < START_R * 1.4;
+  }
+
+  private finish(line: P2[]): void {
+    const d = fromLine(line, this.sketch!.mood);
+    this.picture?.chalk.draw(null, null);
+    if ('say' in d) {
+      this.sketch!.say = d.say;
+      this.game.audio?.play('error');
+      this.game.drawNow();
+      return;
+    }
+    this.game.audio?.play('place');
+    this.takeOwn(d);
+    if (d.own.grown > 1) this.game.toast('Made it a bit bigger, so the train can get round', 'info', 3000);
+    this.bringIn();
+  }
+
+  private takeOwn(d: Drawn): void {
+    this.sketch = null;
+    this.said = null;
+    this.hand = { wish: null, moving: null, what: siteWhat(d.own), spot: { ...d.at, turn: 0 }, own: d.own };
+    this.shown();
+  }
+
+  /** Gentle, classic or wild: the same line dressed again, or the next one. */
+  setMood(m: Mood): void {
+    this.mood = m;
+    if (this.sketch) this.sketch.mood = m;
+    const own = this.hand?.own;
+    if (own?.line) {
+      const d = fromLine(own.line, m, own);
+      if ('say' in d) this.game.toast(d.say, 'info', 3500);
+      else this.takeOwn(d);
+    }
+    this.game.drawNow();
+  }
+
+  /** One that stands, to be bent into another shape. */
+  bend(id: number): void {
+    const t = this.game.world.park?.things.get(id);
+    if (t?.kind !== 'coaster') return;
+    this.letGo();
+    this.game.select(null);
+    if (!this.out) this.game.tools.use('park');
+    this.tab = 'coasters';
+    const own = ownOf(t.ring!, t.look ?? 'noodle', t.called ?? [0, 0]);
+    this.hand = { wish: null, moving: id, what: siteWhat(own), spot: { u: t.u, v: t.v, turn: t.turn }, own, rev: t.rev ?? 0 }; // prettier-ignore
+    this.shown();
+    this.bringIn();
+  }
+
+  /** A corner goes where the finger is, and the track with it. */
+  private pull(p: ToolPointer): void {
+    const { hand } = this;
+    const f = this.frame;
+    if (!hand?.own || !p.ground || !f) return;
+    const at = toPark(f, p.ground.x, p.ground.z);
+    const back = ((4 - hand.spot.turn) % 4) as Turn;
+    const q = spin({ u: 0, v: 0, turn: back }, at.x - hand.spot.u, at.z - hand.spot.v);
+    hand.own = pulled(hand.own, this.bead, q.x, q.z);
+    hand.what = siteWhat(hand.own);
+    this.said = null;
+    this.shown();
+  }
+
+  /** The point of its track nearest to a spot of the screen, or −1 where none is near. */
+  private trackAt(x: number, y: number): number {
+    const { hand } = this;
+    const f = this.frame;
+    if (!hand?.own || !f) return -1;
+    const { track } = hand.own.coaster;
+    const { camera, canvas } = this.game.renderer;
+    const box = canvas.getBoundingClientRect();
+    let [best, near] = [-1, TRACK_PX];
+    const v = new Vector3();
+    for (let i = 0; i < track.n; i += 2) {
+      const p = spin(hand.spot, track.at[i * 3]!, track.at[i * 3 + 2]!);
+      const w = toWorld(f, p.x, p.z);
+      v.set(w.x, this.game.world.ground.h(w.x, w.z) + track.at[i * 3 + 1]!, w.z).project(camera);
+      if (v.z > 1) continue;
+      const d = Math.hypot(
+        box.left + ((v.x + 1) / 2) * box.width - x,
+        box.top + ((1 - v.y) / 2) * box.height - y,
+      );
+      if (d < near) [best, near] = [i, d];
+    }
+    return best;
+  }
+
+  /** The stretch a finger tapped: its tricks come up in the row. The same again, or nothing, puts them away. */
+  pickRun(i: number | null): void {
+    const own = this.hand?.own;
+    if (!own) return;
+    const run = i === null || i < 0 ? null : runAt(own.coaster, i, own.ring.corners.length);
+    own.run = own.run === run ? null : run;
+    this.shown();
+  }
+
+  /** Something more on the stretch that is picked. */
+  trick(t: Trick): void {
+    const { hand } = this;
+    if (!hand?.own || hand.own.run === null) return;
+    const o = offer(hand.own, hand.own.run, t);
+    if (!o.own) return void this.game.toast(o.say, 'info', 3000);
+    this.game.audio?.play('place');
+    hand.own = { ...o.own, line: null };
+    hand.what = siteWhat(hand.own);
+    this.said = null;
+    this.shown();
+  }
+
+  /** Another name for it. */
+  rename(): void {
+    const own = this.hand?.own;
+    if (!own) return;
+    const [a, b] = own.called;
+    own.called = [(a + 5) % COASTER_FIRST.length, (b + 7) % COASTER_LAST.length];
+    this.said = null;
+    this.shown();
+  }
+
+  /** The squares of field a coaster of one's own would need besides those there are. */
+  get wants(): number[] {
+    const { hand } = this;
+    const { park } = this.game.world;
+    if (!hand?.own || !park || hand.own.coaster.say) return [];
+    const out = new Set<number>();
+    for (const k of passageOf({ ...hand.what, ...hand.spot } as ParkThing).keys()) {
+      const l = k < 0 ? -1 : landOf(k);
+      if (l < 0) return [];
+      if (!park.land[l]) out.add(l);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  /** The park grown by just what the coaster in hand needs. */
+  async makeWay(): Promise<void> {
+    const { game } = this;
+    const squares = this.wants;
+    if (!squares.length) return;
+    const cmd: Command = { type: 'paintPark', on: true, squares, stroke: nextStroke() };
+    const r = await game.client.preview(cmd);
+    if (!r.ok) return void game.toast(r.reason, 'bad', 4000);
+    if (r.info?.squares !== squares.length)
+      return void game.toast('Something is in the way over there', 'bad', 4000);
+    const homes = (r.info?.demolish as number) ?? 0;
+    const go = async () => {
+      const done = await game.dispatch(cmd);
+      game.audio?.play(done.ok ? 'zone' : 'error');
+      if (!done.ok) game.toast(done.reason, 'bad', 4000);
+    };
+    if (!homes) return go();
+    game.ask({
+      x: innerWidth / 2,
+      y: innerHeight / 2,
+      text: `${homes} building${homes > 1 ? 's' : ''} would have to go for it.`,
+      yes: 'Make room',
+      no: 'Keep them',
+      danger: true,
+      about: [toWorld(this.frame!, this.hand!.spot.u, this.hand!.spot.v)],
+      onYes: () => void go(),
+      onNo: () => {},
+    });
   }
 
   // ---------------------------------------------------------------- the gate
@@ -603,13 +870,31 @@ export class ParkHands {
 
   /** Before the camera hears of a press: does the finger have hold of what is in hand? */
   private onPress = (e: PointerEvent): void => {
-    if (e.target !== this.game.renderer.canvas || e.pointerType === 'mouse' || !e.isPrimary) return;
     const { hand } = this;
+    if (e.target !== this.game.renderer.canvas || !e.isPrimary || e.button !== 0) return;
+    if (e.pointerType === 'mouse' && !hand?.own) return;
     const f = this.frame;
     if (!hand || !f) return;
+    this.pressed = { x: e.clientX, y: e.clientY, moved: false };
     const g = this.game.renderer.controller.screenToGround(e.clientX, e.clientY);
     if (!g) return;
     const p = toPark(f, g.x, g.z);
+    if (hand.own) {
+      // A bead before anything; then the track, to move all of it (or, let go at once, to pick a stretch of it).
+      const { controller } = this.game.renderer;
+      let near = BEAD;
+      if (hand.own.run === null)
+        this.beads().forEach((q, i) => {
+          const s = controller.groundToScreen(q.x, q.z);
+          const d = Math.hypot(s.x - e.clientX, s.y - e.clientY);
+          if (d < near) [near, this.bead] = [d, i];
+        });
+      if (this.bead >= 0) this.shown();
+      else if (this.trackAt(e.clientX, e.clientY) >= 0)
+        this.grab = { x: hand.spot.u - p.x, z: hand.spot.v - p.z };
+      this.game.tools.dragging();
+      return;
+    }
     const b = boxOf({ ...hand.what, ...hand.spot });
     // (Something tall is pressed on where it is seen, which is over the ground behind it.)
     const by = GRAB + this.game.renderer.controller.current.distance * 0.03;
@@ -621,7 +906,7 @@ export class ParkHands {
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0) return;
     this.pointer = p;
-    if (this.grab) return;
+    if (this.grab || this.bead >= 0) return;
     if (!this.game.world.park) {
       if (this.gate?.ok) void this.buildGate();
       return;
@@ -633,6 +918,7 @@ export class ParkHands {
       return;
     }
     // A mouse's click.
+    if (this.hand?.own) return;
     if (this.hand) {
       this.carry(p);
       void this.build();
@@ -645,6 +931,7 @@ export class ParkHands {
   tap(p: ToolPointer): void {
     this.pointer = p;
     if (!this.game.world.park) return void this.tryGate(p);
+    if (this.hand?.own) return;
     if (this.hand) return this.carry(p);
     this.game.selectByTouch(this.game.renderer.pickNear(p.clientX, p.clientY), p.ground);
   }
@@ -664,6 +951,8 @@ export class ParkHands {
     const u = Math.min(256, Math.max(-256, to.x));
     const v = Math.min(512, Math.max(0, to.z));
     if (u === hand.spot.u && v === hand.spot.v) return this.hint();
+    const [du, dv] = [u - hand.spot.u, v - hand.spot.v];
+    if (hand.own?.line) hand.own.line = hand.own.line.map(([x, z]) => [x + du, z + dv] as const);
     hand.spot = { u, v, turn: hand.spot.turn };
     this.said = this.said ? { ...this.said, ok: true, way: [], key: '' } : null;
     this.shown();
@@ -676,6 +965,14 @@ export class ParkHands {
       if (p.type !== 'touch') void this.tryGate(p);
       return;
     }
+    if (this.pressed && Math.hypot(p.clientX - this.pressed.x, p.clientY - this.pressed.y) > STILL)
+      this.pressed.moved = true;
+    if (this.bead >= 0) return this.pull(p);
+    if (this.hand?.own) {
+      // (One that stands is bent where it is: 'Move it' moves it.)
+      if (this.grab && this.pressed?.moved && this.hand.rev === undefined) this.carry(p);
+      return;
+    }
     if (this.hand) {
       if (this.grab || p.type === 'mouse') this.carry(p);
       return;
@@ -686,6 +983,11 @@ export class ParkHands {
     if (this.line) {
       const last = this.line.at(-1);
       if (!last || Math.hypot(at.x - last.x, at.z - last.z) > 1) this.line.push(at);
+    }
+    if (this.sketch) {
+      if (this.line) this.picture?.chalk.draw(f, points(this.line), this.home());
+      this.game.drawNow();
+      return;
     }
     const keys = this.stroke(this.line ?? [at]);
     const land = this.tab === 'field';
@@ -716,14 +1018,32 @@ export class ParkHands {
 
   pointerUp(p: ToolPointer): void {
     this.pointer = p;
+    const { hand, pressed } = this;
+    this.pressed = null;
+    if (this.bead >= 0) {
+      this.bead = -1;
+      this.game.tools.dragging();
+      if (!hand?.own) return;
+      // (Where it stands already it keeps its middle; a new one takes no more room than it needs.)
+      if (hand.rev === undefined) {
+        const d = settle(hand.own, { u: hand.spot.u, v: hand.spot.v });
+        [hand.own, hand.spot] = [d.own, { ...d.at, turn: 0 }];
+      }
+      hand.what = siteWhat(hand.own);
+      this.said = null;
+      this.shown();
+      return;
+    }
     if (this.grab) {
       this.grab = null;
       this.game.tools.dragging();
+      if (hand?.own && pressed && !pressed.moved) this.pickRun(this.trackAt(p.clientX, p.clientY));
       return;
     }
     const { line } = this;
     this.line = null;
     if (!line) return;
+    if (this.sketch) return this.finish(points(line));
     const squares = this.stroke(line);
     this.picture?.marks.show(null, []);
     if (p.type === 'touch') this.game.setHint(null);
@@ -768,13 +1088,19 @@ export class ParkHands {
   pointerCancel(): void {
     this.line = null;
     this.grab = null;
+    this.pressed = null;
+    if (this.bead >= 0) {
+      this.bead = -1;
+      this.shown();
+    }
+    if (this.sketch) this.picture?.chalk.draw(null, null);
     this.game.tools.dragging();
     if (!this.hand) this.picture?.marks.show(null, []);
     this.game.setHint(null);
   }
 
   key(e: KeyboardEvent): boolean {
-    if (e.code !== 'KeyR' || !this.hand) return false;
+    if (e.code !== 'KeyR' || !this.hand || this.hand.own) return false;
     this.turn();
     return true;
   }
@@ -782,7 +1108,12 @@ export class ParkHands {
   /** Somebody else changed the park, or it was undone: what is in hand is priced afresh, or let go. */
   changed(): void {
     const { hand } = this;
-    if (!this.game.world.park || (hand?.moving != null && !this.game.world.park.things.has(hand.moving)))
+    const t = hand?.moving != null ? this.game.world.park?.things.get(hand.moving) : null;
+    // (A coaster somebody else has just changed is theirs: what was being done to the old one is let go.)
+    if (
+      !this.game.world.park ||
+      (hand?.moving != null && (!t || (hand.rev !== undefined && hand.rev !== (t.rev ?? 0))))
+    )
       return this.letGo();
     if (!hand) return;
     this.said = null;

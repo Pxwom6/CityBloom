@@ -22,9 +22,10 @@ import type { ModelData } from './assets/builder';
 import type { LifeFrame } from './life';
 import { LodChunks, View, type ChunkItem, type LodMaterials, type LodRange } from './lodChunks';
 import { Arrays, appendModel } from './modelMerge';
+import { ParkChalk } from './parkChalk';
 import { ParkFolk } from './parkFolk';
 import { ParkGround, ParkMarks } from './parkGround';
-import { ParkTrain } from './parkTrain';
+import { ParkTrain, WAIT } from './parkTrain';
 import type { WeatherUniforms } from './weather';
 
 /** What the park may cost: guests on its paths, and how far off its trains and its people are still drawn (m). */
@@ -70,6 +71,7 @@ export class ParkPicture {
   readonly group = new Group();
   readonly models = new ParkModels();
   readonly marks: ParkMarks;
+  readonly chalk: ParkChalk;
   stats: ParkStats = { things: 0, waiting: false, trains: 0, folk: 0, riding: 0, ms: 0 };
   private readonly chunks: LodChunks;
   private readonly ground: ParkGround;
@@ -93,11 +95,13 @@ export class ParkPicture {
     this.chunks = new LodChunks('park', CHUNKS, materials, (id) => this.item(id), Infinity);
     this.ground = new ParkGround(world, weather);
     this.marks = new ParkMarks(world);
+    this.chalk = new ParkChalk(world);
     this.folk = new ParkFolk(world, this.cost.folk);
     this.group.add(this.chunks.group, this.ground.group, this.folk.crowd.group, this.marks.group);
+    this.group.add(this.chalk.group);
     this.models.onCame = () => {
       this.version = -1;
-      if (this.held) this.hold(this.held);
+      if (this.held && !this.rough) this.hold(this.held, false, this.picked);
     };
   }
 
@@ -225,6 +229,9 @@ export class ParkPicture {
       this.sync();
     }
     this.ground.light(f.night);
+    this.chalk.update(f.camera, f.pxPerMetre);
+    this.trial?.train.run(f.time - this.trial.from + WAIT * 0.8, true, dt);
+    this.time = f.time;
     this.view.from(f.camera);
     this.chunks.update(f.camera.position, this.range(), false, this.view);
     const { park } = this.world;
@@ -306,26 +313,50 @@ export class ParkPicture {
 
   // ---------------------------------------------------------------- in hand
 
-  private hand: { key: string; mesh: Mesh; row: number } | null = null;
+  private hand: { key: string; mesh: Mesh } | null = null;
   private held: InHand | null = null;
+  private rough = false;
+  private picked: ((i: number) => boolean) | null = null;
+  /** The train that tries out a coaster in hand. */
+  private trial: { key: string; train: ParkTrain; from: number } | null = null;
+  private time = 0;
 
-  /** Something in hand, where it would stand; or null, put away. */
-  hold(t: InHand | null): void {
-    this.held = t;
+  /**
+   * Something in hand, where it would stand; or null, put away. `rough`: it is being bent this moment, so only its bare
+   * track is drawn and no model asked for. `picked`: the points of its track that are to stand out.
+   */
+  hold(t: InHand | null, rough = false, picked: ((i: number) => boolean) | null = null): void {
+    [this.held, this.rough, this.picked] = [t, rough, picked];
     const f = frameOf(this.world.park);
-    const model = t && this.models.get(t);
+    const model = t && !rough ? this.models.get(t) : null;
     const key = t && model ? ParkModels.key(t) : '';
     if (this.hand && this.hand.key !== key) {
       this.group.remove(this.hand.mesh);
       this.hand.mesh.geometry.dispose();
       this.hand = null;
     }
-    if (!t || !model || !f) return;
-    if (!this.hand) {
+    const ring = f && t?.kind === 'coaster' ? t.ring! : null;
+    const way = ring && !rough ? ParkModels.key(t!) : '';
+    if (this.trial && this.trial.key !== way) {
+      this.trial.train.group.removeFromParent();
+      this.trial.train.dispose();
+      this.trial = null;
+    }
+    const wears = COASTER_LOOKS[t?.look ?? 'noodle']!.train;
+    const bare = ring && (!model || picked) ? this.chalk.lay(coasterOf(ring).track, RAILS[wears]!, picked ?? undefined, !model) : this.chalk.lay(null, ''); // prettier-ignore
+    if (!t || !f) return;
+    if (ring && way && !this.trial) {
+      const { track, ride, say } = coasterOf(ring);
+      if (!say) {
+        this.trial = { key: way, train: new ParkTrain(track, ride, wears, false), from: this.time };
+        this.group.add(this.trial.train.group);
+      }
+    }
+    if (model && !this.hand) {
       const mesh = new Mesh(standalone(model), this.materials.colour[0]);
       mesh.name = 'park-hand';
       mesh.frustumCulled = false;
-      this.hand = { key, mesh, row: 0 };
+      this.hand = { key, mesh };
       this.group.add(mesh);
     }
     const at = toWorld(f, t.u, t.v);
@@ -337,8 +368,11 @@ export class ParkPicture {
     for (const a of [-1, 0, 1])
       for (const b of [-1, 0, 1])
         y = Math.max(y, g.h(r.x + a * r.hw * c - b * r.hd * s, r.z + a * r.hw * s + b * r.hd * c));
-    this.hand.mesh.position.set(at.x, y + 0.25, at.z);
-    this.hand.mesh.rotation.y = yawOf(f, t);
+    for (const o of [this.hand?.mesh, bare, this.trial?.train.group]) {
+      if (!o) continue;
+      o.position.set(at.x, y + 0.25, at.z);
+      o.rotation.y = yawOf(f, t);
+    }
   }
 
   /** Is the picture of what is in hand here yet? */
@@ -348,6 +382,8 @@ export class ParkPicture {
 }
 
 const RUNS = { power: true, wind: true };
+/** The bare track of a coaster in hand, in its rails' colour. */
+const RAILS: Record<string, string> = { caterpillar: '#ff9cc0', dipper: '#e8432e', noodle: '#ffd52e' };
 
 /** A model's geometry about its own middle, for a mesh that is moved about. */
 function standalone(m: ModelData) {

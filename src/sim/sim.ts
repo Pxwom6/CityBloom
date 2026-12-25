@@ -40,6 +40,7 @@ import type {
   CityStats,
   FrameDiff,
   ForceData,
+  ParkData,
   NetDiff,
   NodeData,
   SegmentData,
@@ -54,6 +55,8 @@ import { checkInvariants } from './invariants';
 import { Network, type ZoneBlock } from './world/network';
 import {
   BEACH_SCOPE,
+  PARK_SCOPE,
+  PATH_SCOPE,
   DISTRICT_SCOPE,
   FULL_SCOPE,
   HISTORY_LIMIT,
@@ -334,6 +337,21 @@ import {
   setFestival,
 } from './systems/festivals';
 import { ferryPiers, ferryTrouble } from './systems/ferries';
+import {
+  buildPark,
+  moveRide,
+  paintPark,
+  paintPath,
+  parkHour,
+  parkReport,
+  parkSettles,
+  placeRide,
+  removeRide,
+  setCoaster,
+  setPark,
+} from './systems/themePark';
+import { parkBox, parkUnder, type ParkThing } from './park/plan';
+import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
@@ -489,7 +507,9 @@ export type SimEvent = {
     // Life on the water (City Life): a first ferry line, and a beach emptied by dirty water or open again.
     | 'ferryStarted'
     | 'beachDirty'
-    | 'beachClean';
+    | 'beachClean'
+    // The theme park's first guests.
+    | 'parkOpened';
   id: number;
   /** Extra details for the notification (disaster reports, destroyed buildings). */
   info?: Record<string, number | string>;
@@ -1035,6 +1055,14 @@ export class Sim {
   /** The same for the roads. */
   roadEdits = 0;
 
+  private parkDirty = false;
+  /** The theme park changed: tell the client; and where its field did, look at the lots round it again. */
+  parkChanged(field = false): void {
+    this.parkDirty = true;
+    const box = field && this.state.park ? parkBox(this.state.park, 40) : null;
+    if (box) this.net.revalidate(box);
+  }
+
   /** The beach was painted or taken up (City Life): tell the client. */
   beachChanged(painted = true): void {
     this.beachDirty = true;
@@ -1359,7 +1387,7 @@ export class Sim {
       const c = this.state.civics.get(id);
       if (c && rectsOverlap(rect, civicRect(c, 0.3))) return true;
     }
-    return false;
+    return !!this.state.park && parkUnder(this.state.park, rect);
   }
 
   addCivic(c: Civic): void {
@@ -1537,7 +1565,8 @@ export class Sim {
         !s.net.nodes.has(id) &&
         !s.civics.has(id) &&
         !s.transit.stops.has(id) &&
-        !s.districts.has(id)
+        !s.districts.has(id) &&
+        !s.park?.things.has(id)
       )
         s.builtBy.delete(id);
   }
@@ -1986,6 +2015,23 @@ export class Sim {
         const no = cmd.on ? (lifeForbids(this) ?? scenarioForbids(this, { at: cmd.area.points })) : null;
         return no ? fail(no) : paintBeach(this, cmd.on, cmd.area, dryRun);
       }
+      // The theme park.
+      case 'buildPark':
+        return buildPark(this, { x: cmd.x, z: cmd.z }, dryRun);
+      case 'placeRide':
+        return placeRide(this, cmd, dryRun);
+      case 'moveRide':
+        return moveRide(this, cmd, dryRun);
+      case 'removeRide':
+        return removeRide(this, cmd.id, dryRun);
+      case 'paintPark':
+        return paintPark(this, cmd.on, cmd.squares, dryRun);
+      case 'paintPath':
+        return paintPath(this, cmd.on, cmd.squares, dryRun);
+      case 'setPark':
+        return setPark(this, cmd, dryRun);
+      case 'setCoaster':
+        return setCoaster(this, cmd, dryRun);
       case 'createDistrict':
         // (In a weekly challenge, districts are named by number: M44.)
         return createDistrict(
@@ -2133,6 +2179,15 @@ export class Sim {
         return DISTRICT_SCOPE;
       case 'paintBeach':
         return BEACH_SCOPE;
+      case 'buildPark':
+      case 'placeRide':
+      case 'moveRide':
+      case 'removeRide':
+      case 'paintPark':
+      case 'setCoaster':
+        return PARK_SCOPE;
+      case 'paintPath':
+        return PATH_SCOPE;
       case 'buildRoad':
       case 'setOneWay':
       case 'setTram':
@@ -2176,6 +2231,20 @@ export class Sim {
         return cmd.district ? 'district painting' : 'district erasing';
       case 'paintBeach':
         return cmd.on ? 'beach' : 'taking up the beach';
+      case 'buildPark':
+        return 'theme park';
+      case 'placeRide':
+        return cmd.kind === 'coaster' ? 'coaster' : PARK_THING.get(cmd.kind)!.name.toLowerCase();
+      case 'moveRide':
+        return 'move';
+      case 'removeRide':
+        return 'taking a ride away';
+      case 'paintPark':
+        return cmd.on ? 'bigger park' : 'smaller park';
+      case 'paintPath':
+        return cmd.on ? 'path' : 'taking up a path';
+      case 'setCoaster':
+        return 'coaster change';
       case 'renameDistrict':
         return 'district name';
       case 'removeDistrict':
@@ -2216,6 +2285,8 @@ export class Sim {
       cmd.type === 'setTram' ||
       cmd.type === 'paintDistrict' ||
       cmd.type === 'paintBeach' ||
+      cmd.type === 'paintPark' ||
+      cmd.type === 'paintPath' ||
       cmd.type === 'terraform' ||
       cmd.type === 'editMap'
         ? cmd.stroke
@@ -2358,10 +2429,13 @@ export class Sim {
       this.deckCache.clear();
       if (ferryPiers(this).length) this.transitChanged();
       if (this.state.beach) this.beachChanged(false);
+      if (this.state.park) parkSettles(this);
     }
     for (const i of t.arrays.trees ?? []) this.markTreesDirty(i);
     if (t.ids.districts || t.arrays.districtCells?.length || t.values.has('paint')) this.districtsChanged();
     if (t.arrays.beach?.length) this.beachChanged();
+    if (t.ids.rides || t.arrays.parkLand?.length || t.arrays.parkPaths?.length)
+      this.parkChanged(!!t.arrays.parkLand?.length);
     this.flagCache.clear();
   }
 
@@ -2540,6 +2614,7 @@ export class Sim {
         // City Life, before the day's visitors are counted: a festival opens or closes, the beach fills.
         if (s.festivals) run('festivals', () => festivalsHour(this));
         if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
+        if (s.park) run('park', () => parkHour(this));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -2665,6 +2740,7 @@ export class Sim {
         : null,
       war: this.warStats(),
       festivals: festivalsSummary(this),
+      park: this.state.park ? { ...this.state.park.now } : null,
     };
   }
 
@@ -2783,7 +2859,7 @@ export class Sim {
     this.trafficDirty = false;
     this.transitDirty = false;
     this.districtsDirty = false;
-    this.beachDirty = false;
+    this.beachDirty = this.parkDirty = false;
     this.events = [];
     return {
       options: { ...this.state.options },
@@ -2807,12 +2883,24 @@ export class Sim {
       districts: this.districtData(),
       ...(this.state.war ? { forces: this.forceData()! } : {}),
       ...(this.state.beach ? { beach: beachView(this)! } : {}),
+      ...(this.state.park ? { park: this.parkData()! } : {}),
     };
   }
 
   /** The forces for the page (M34), or null with war off. */
   forceData(): ForceData | null {
     return forceData(this);
+  }
+
+  /** The theme park for the page, or null without one: a copy of its own, for the page keeps it. */
+  parkData(): ParkData | null {
+    const { park } = this.state;
+    if (!park) return null;
+    return {
+      things: [...park.things.values()].map((t) => JSON.parse(JSON.stringify(t)) as ParkThing),
+      land: park.land.slice(),
+      paths: park.paths.slice(),
+    };
   }
 
   /** Districts for the client (M21). */
@@ -2960,7 +3048,7 @@ export class Sim {
     for (const id of n.segments.keys()) this.snowDirty.add(id);
     this.vehiclesDirty = this.trafficDirty = this.transitDirty = true;
     this.districtsDirty = this.disastersDirty = true;
-    this.warDirty = this.beachDirty = true;
+    this.warDirty = this.beachDirty = this.parkDirty = true;
   }
 
   collectFrame(): FrameDiff {
@@ -3051,6 +3139,10 @@ export class Sim {
     if (this.beachDirty) {
       frame.beach = beachView(this);
       this.beachDirty = false;
+    }
+    if (this.parkDirty) {
+      frame.park = this.parkData();
+      this.parkDirty = false;
     }
     if (this.disastersDirty) {
       frame.disasters = this.disasterData();
@@ -3163,6 +3255,8 @@ export class Sim {
 
   query(q: Query): unknown {
     switch (q.type) {
+      case 'park':
+        return parkReport(this);
       case 'builtBy':
         return this.state.builtBy.get(q.id) ?? null;
       case 'regionReport':

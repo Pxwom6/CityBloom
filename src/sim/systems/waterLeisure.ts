@@ -10,6 +10,7 @@ import { footprint, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import { cellsNearPath } from './districts';
 import { ferryWays } from './ferries';
+import { parkHere } from './themePark';
 import { parkShare, seasonAt, type WeatherState } from './weather';
 
 /**
@@ -96,7 +97,10 @@ export function paintBeach(
     sim.beachChanged();
     return ok(0, { info: { cells: cells.length } });
   }
-  const sandy = near.filter((k) => sandyCell(sim, k));
+  const sandy = near.filter((k) => {
+    const c = middle(k);
+    return sandyCell(sim, k) && !parkHere(sim, c.x, c.z);
+  });
   if (!sandy.length) return fail(notSandy(sim, at), { at });
   const cells = sandy.filter((k) => !s.beach?.[k]);
   if (!cells.length) return fail('Already a beach', { at });

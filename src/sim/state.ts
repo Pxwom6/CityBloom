@@ -29,6 +29,7 @@ import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
 import type { ShoreState } from './systems/waterLeisure';
 import type { Silly } from './systems/silly';
+import type { ParkState } from './systems/themePark';
 
 export type { Difficulty };
 
@@ -211,6 +212,11 @@ export interface SimState {
    * Made when the first is seen; any other city has no such key.
    */
   silly?: Silly;
+  /**
+   * The theme park (docs/plans/theme-park.md): its gate, its field, its paths and what stands in it. Made with
+   * the gate and gone with it; a city without one has no such key.
+   */
+  park?: ParkState;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
 }

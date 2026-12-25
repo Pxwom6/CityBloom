@@ -126,6 +126,24 @@ export function checksum(sim: Sim): string {
     m.int(s.shore.dirty);
     m.int(s.shore.foul ? 1 : 0);
   }
+  // The theme park, only in a city that has one.
+  const pk = s.park;
+  if (pk) {
+    m.num(sumArray(pk.land));
+    m.num(sumArray(pk.paths));
+    for (const t of pk.things.values()) {
+      m.int(t.id);
+      m.int(t.u * 4 + t.turn);
+      m.int(t.v);
+      m.num(t.y);
+      m.int(t.cost + (t.rev ?? 0));
+      if (t.kind === 'gate') m.int((t.price ?? 0) * 2 + (t.open ? 1 : 0));
+    }
+    m.int(pk.now.guests);
+    m.int(pk.now.tickets + pk.now.stalls);
+    m.num(pk.now.fun);
+    m.int(pk.opened ?? -1);
+  }
   // A flying saucer or a giant duck, only once one has been seen: where it is up to, and what it left.
   const y = s.silly;
   if (y) {

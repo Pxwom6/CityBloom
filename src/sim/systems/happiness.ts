@@ -14,6 +14,7 @@ import { falloutMood } from './fallout';
 import { homeShame } from './atomWorld';
 import { festivalMood, festivalNow } from './festivals';
 import { beachMood } from './waterLeisure';
+import { parkMood } from './themePark';
 
 const ZONE_LETTER = ['R', 'R', 'C', 'I'] as const;
 
@@ -108,6 +109,8 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
       });
     const beach = beachMood(sim, b);
     if (beach >= 0.005) f.push({ label: 'Beach nearby', value: beach });
+    const park = parkMood(sim, b);
+    if (park >= 0.005) f.push({ label: 'Theme park nearby', value: park });
   } else {
     svc('Fire station', b.covFire, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);
     svc('Police', b.covPolice, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);

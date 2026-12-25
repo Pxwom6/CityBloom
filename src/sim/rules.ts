@@ -134,6 +134,8 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   lightsOut: 'policies',
   // The colours of the city or of a district (free) go with a district's other rules.
   setPaint: 'policies',
+  // The theme park's price, and whether it is open: the city's money. (Its rides are built by anyone, as a road is.)
+  setPark: 'money',
 };
 
 const WORDS: Record<Permission, string> = {
@@ -154,6 +156,7 @@ const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setClub: 'back the team',
   lightsOut: 'put the town’s lights out',
   setPaint: 'paint the city',
+  setPark: 'set the park’s prices',
 };
 
 /**
@@ -213,6 +216,9 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   // takes their own up with undo.
   if (cmd.type === 'paintBeach' && !cmd.on && !may(rules, player, 'bulldoze'))
     return `The host hasn't let you take up the beach. Undo takes back your own`;
+  // (Nor does a park's grass, or its paths.)
+  if ((cmd.type === 'paintPark' || cmd.type === 'paintPath') && !cmd.on && !may(rules, player, 'bulldoze'))
+    return `The host hasn't let you take up the park. Undo takes back your own`;
   if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;
@@ -232,8 +238,14 @@ export function simRefusal(
   if (!rules || !player) return null;
   const r = roomRefusal(rules, player, cmd);
   if (r) return r;
-  if (cmd.type === 'bulldoze' && !may(rules, player, 'bulldoze')) {
-    const by = builder(cmd.target.id);
+  const undone =
+    cmd.type === 'bulldoze'
+      ? cmd.target.id
+      : cmd.type === 'removeRide' || cmd.type === 'moveRide' || cmd.type === 'setCoaster'
+        ? cmd.id
+        : null;
+  if (undone !== null && !may(rules, player, 'bulldoze')) {
+    const by = builder(undone);
     if (by !== undefined && by !== player) return `The host hasn't let you ${WORDS.bulldoze}`;
   }
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))

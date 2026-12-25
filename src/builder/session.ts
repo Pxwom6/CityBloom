@@ -19,11 +19,11 @@ import {
   turnPiece,
   type Changed,
 } from './change';
-import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
+import { alike, hasRoom, History, lowEnough, meterOf, type Meter, type Step } from './doc';
 import { carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
-import { baseOf, isBase, onPlot, withSetting } from './site';
+import { baseOf, isBase, isRing, onPlot, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
 
 /**
@@ -103,6 +103,11 @@ export class BuilderSession {
     const next = same ? was : { ...was, pieces };
     if (!same && !hasRoom(next, was)) {
       this.say('The plot is full: take something away first');
+      this.tell();
+      return false;
+    }
+    if (!same && !lowEnough(next, was)) {
+      this.say('That is as tall as it goes');
       this.tell();
       return false;
     }
@@ -203,7 +208,11 @@ export class BuilderSession {
     const t = TILE.get(tile);
     if (!t || this.grip) return false;
     this.history.rest();
+    const { pieces } = this.kept;
     const put = autoPlace(this.kept, t, eye, this.i);
+    // (A cornice where there is one just like it would not be seen, and be there.)
+    const like = isRing(put.pieces[put.i]!) ? pieces.findIndex((u) => alike(u, put.pieces[put.i]!)) : -1;
+    if (like >= 0) return this.take({ pieces, i: like, say: 'There is one there already' });
     return this.take({ pieces: put.pieces, i: put.i }, '', true);
   }
 

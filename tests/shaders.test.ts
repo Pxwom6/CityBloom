@@ -16,7 +16,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { oneOfEach, Shaders, wearing } from '../src/render/shaders';
+import { oneOfEach, Shaders, standIn, wearing } from '../src/render/shaders';
 
 /** What was asked of three: with which material, into what, in which fog. */
 interface Asked {
@@ -66,6 +66,17 @@ describe('shaders made ahead', () => {
     expect(oneOfEach(things)).toEqual([things[0], things[2], things[3]]);
     // Two materials on one mesh are two kinds.
     expect(oneOfEach([new Mesh(box, [a, b])]).map((o) => o.material)).toEqual([a, b]);
+  });
+
+  it('are asked for with stand-ins that leave the city’s own things as they are', () => {
+    const [a, b] = [new MeshLambertMaterial(), new MeshDepthMaterial()];
+    const many = new InstancedMesh(box, a, 3);
+    const other = wearing(many, a, b);
+    expect([other.material, other.customDepthMaterial, other.isInstancedMesh]).toEqual([a, b, true]);
+    expect(standIn(many, { castShadow: true }).castShadow).toBe(true);
+    expect([many.castShadow, many.customDepthMaterial]).toEqual([false, undefined]);
+    // (Were one the other's prototype, every loop over the scene would be the slower for it.)
+    expect(Object.getPrototypeOf(other)).toBe(InstancedMesh.prototype);
   });
 
   it('are those of the picture and of the shadows, each into its own and with the lamps as they will be', async () => {

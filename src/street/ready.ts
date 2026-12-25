@@ -1,6 +1,6 @@
 import type { Material, Object3D } from 'three';
 import type { GameRenderer } from '../render/renderer';
-import { oneOfEach, Shaders, wearing, type Drawn } from '../render/shaders';
+import { oneOfEach, Shaders, standIn, wearing, type Drawn } from '../render/shaders';
 
 const made = new WeakMap<GameRenderer, Shaders>();
 
@@ -22,10 +22,9 @@ export function warm(r: GameRenderer, shade: boolean, own: readonly Object3D[]):
   });
   for (const root of own) root.traverse((o) => list.push(o));
   // Close up trees and street furniture throw shadows, and buildings are drawn as fine as they come.
-  for (const { group } of [r.trees, r.streetProps])
-    group.traverse((o: Drawn) => {
-      if (o.material) list.push(Object.create(o, { castShadow: { value: true } }) as Drawn);
-    });
+  const close: Drawn[] = [];
+  for (const { group } of [r.trees, r.streetProps]) group.traverse((o) => close.push(o));
+  for (const o of oneOfEach(close)) list.push(standIn(o, { castShadow: true }));
   const block = r.buildings.chunks.group.children.find((o: Drawn) => o.geometry) as Drawn | undefined;
   const { colour, depth, turning } = r.buildings.lodMaterials;
   if (block)

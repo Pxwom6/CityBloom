@@ -37,12 +37,17 @@ export type Drawn = Object3D & {
   customDepthMaterial?: Material;
 };
 
-/** `o` as it would be in another material (three only reads it). */
+/**
+ * `o` as it would be with these of its own (three only reads it): a copy of what is written on it, never something that
+ * inherits from it. A thing that is another's prototype has a shape of its own to the browser from then on, and the loops
+ * that go through every thing in the scene, every frame, were a tenth slower for it all the while in the street.
+ */
+export const standIn = (o: Drawn, own: Partial<Drawn>): Drawn =>
+  Object.assign(Object.create(Object.getPrototypeOf(o) as object) as Drawn, o, own);
+
+/** `o` as it would be in another material. */
 export const wearing = (o: Drawn, material: Material, depth?: Material): Drawn =>
-  Object.create(o, {
-    material: { value: material },
-    customDepthMaterial: { value: depth },
-  }) as Drawn;
+  standIn(o, { material, customDepthMaterial: depth });
 
 /** One of each kind of thing in here that has a shader of its own: a city is hundreds of blocks in a few materials. */
 export function oneOfEach(list: Iterable<Drawn>): Drawn[] {

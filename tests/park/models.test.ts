@@ -310,6 +310,37 @@ describe('a coaster drawn along its track', () => {
   });
 });
 
+describe('a train seen from its own front seat', () => {
+  /** The highest flat faces over a spot, by colour. */
+  const tops = (c: { at: Float32Array; colour: Float32Array }, x: number, z: number) => {
+    const out = new Map<string, number>();
+    for (let i = 0; i < c.at.length; i += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = c.at.subarray(i, i + 9) as unknown as number[];
+      if (Math.max(ay!, by!, cy!) - Math.min(ay!, by!, cy!) > 0.004) continue;
+      const side = (px: number, pz: number, qx: number, qz: number) =>
+        (qx - px) * (z - pz) - (qz - pz) * (x - px);
+      const s = [side(ax!, az!, bx!, bz!), side(bx!, bz!, cx!, cz!), side(cx!, cz!, ax!, az!)];
+      if (!s.every((k) => k > 1e-6) && !s.every((k) => k < -1e-6)) continue;
+      const of = [...c.colour.subarray(i, i + 3)].map((k) => k.toFixed(3)).join();
+      out.set(of, Math.max(out.get(of) ?? -Infinity, ay!));
+    }
+    return [...out.values()].sort((a, b) => b - a);
+  };
+
+  it.each(['caterpillar', 'dipper', 'noodle'] as const)(
+    '%s: no two colours lie in one plane, and flicker',
+    (look) => {
+      for (const [kind, { near }] of Object.entries(trainShapes(look).cars))
+        for (let x = -0.93; x < 1; x += 0.1)
+          for (let z = -2.03; z < 2; z += 0.1) {
+            const [a, b] = tops(near, x, z);
+            if (a !== undefined && b !== undefined)
+              expect(a - b, `${kind} at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBeGreaterThan(0.012);
+          }
+    },
+  );
+});
+
 describe('a train by the city’s clock', () => {
   const { track, ride } = readyRing(READY_COASTERS[1]!.ring);
   const all = ride.seconds + WAIT;

@@ -62,6 +62,24 @@ async function skip(page: Page, t: number): Promise<void> {
   await page.evaluate(() => window.__game!.seatAt(null));
 }
 
+/** The card at the end is whole, and as far from the left as from the right (come to rest, with its photo in it). */
+async function wholeCard(page: Page): Promise<void> {
+  const card = page.getByTestId('seat-home');
+  const img = page.getByTestId('seat-photo');
+  await expect
+    .poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth))
+    .toBeGreaterThan(900);
+  await expect.poll(() => card.evaluate((c) => c.getAnimations().every((a) => a.playState === 'finished'))).toBe(true); // prettier-ignore
+  await expect(card).toBeInViewport({ ratio: 1 });
+  for (const id of ['seat-photo', 'seat-again', 'seat-off'])
+    await expect(page.getByTestId(id), id).toBeInViewport({ ratio: 1 });
+  const { left, right } = await card.evaluate((c) => {
+    const b = c.getBoundingClientRect();
+    return { left: b.left, right: innerWidth - b.right };
+  });
+  expect(Math.abs(left - right)).toBeLessThan(3);
+}
+
 test.describe('on an iPhone held sideways', () => {
   const held = ownersPhone('landscape');
   test.use(held.use);
@@ -113,6 +131,7 @@ test.describe('on an iPhone held sideways', () => {
     await expect(photo).toBeVisible();
     await expect.poll(() => photo.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(900);
     await nothingCovered(page, 'back in the station');
+    await wholeCard(page);
 
     // Once more, and off in the middle of it: the map as it was.
     await page.getByTestId('seat-again').tap();
@@ -172,6 +191,15 @@ test('from the street, by keys: through the gate, along to the station, on, off 
   await page.keyboard.down('ArrowRight');
   await expect.poll(async () => (await seat(page))!.head).toBeGreaterThan(0.3);
   await page.keyboard.up('ArrowRight');
+  // Home with the photo, which is large on a wide screen: all of its card is on the screen, in the middle.
+  const { photoAt, seconds } = (await seat(page))!;
+  await skip(page, photoAt - 0.6);
+  await expect.poll(async () => (await seat(page))!.photo).toBe(true);
+  await skip(page, seconds - 1);
+  await expect.poll(() => phase(page)).toBe('home');
+  await wholeCard(page);
+  await page.getByTestId('seat-again').click();
+  await expect.poll(() => phase(page)).toBe('on');
   // Escape is off the ride, not up out of the street.
   await page.keyboard.press('Escape');
   await expect.poll(() => phase(page)).toBe(null);

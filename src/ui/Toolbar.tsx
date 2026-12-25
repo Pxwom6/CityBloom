@@ -9,7 +9,7 @@ import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
 import { stillMouse, type At } from './stillMouse';
 import { isOpen, opensAt } from '../client/opensAt';
-import { TipBody, civicTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
+import { TipBody, civicTip, dropTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
 import { bringIn, markMore, placeNear, tipShift } from './layout';
 import { openMap, openSheets } from './onMap';
 import { Brush } from './Slider';
@@ -99,6 +99,8 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
     null,
   );
   const opened = useRef(false);
+  /** When the finger came down (by the events' own clock). */
+  const downAt = useRef(0);
   /** The button came up under a mouse lying still: its tooltip waits for the mouse to move from here. */
   const still = useRef<At | null>(null);
   // A tooltip is centred on its button: over a button at the edge of the window it would run off the
@@ -138,6 +140,7 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
         if (e.pointerType === 'mouse') return setOpen(false);
         endPress();
         opened.current = false;
+        downAt.current = e.timeStamp;
         const el = e.currentTarget;
         const show = () => {
           press.current = null;
@@ -167,6 +170,10 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
         if (p && e.timeStamp - p.at >= LONG_PRESS_MS) {
           opened.current = true;
           holdTip(e.currentTarget, tip);
+        } else if (opened.current && e.timeStamp - downAt.current < LONG_PRESS_MS) {
+          // And a quick tap, heard after the timer had run, is a tap.
+          opened.current = false;
+          dropTip();
         }
         endPress();
       }}

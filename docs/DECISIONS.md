@@ -4400,3 +4400,12 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *In the builder the second press of a double click does nothing to what the first one brought on show (the pieces
   that come up where Keep it was, a panel just opened); the ways back are left out*: two quick steps back lose
   nothing, and the shelf under the way back from a panel is often what is wanted next.
+
+**A phone too busy to keep up** (found by the browser round on a slow machine)
+
+- *Whether a finger tapped or held goes by the events' own times, not by when the page got to them*: after half a second's
+  freeze a quick tap showed a button's title and pressed nothing.
+- *The second click of a double click on a tool or a choice does nothing for six seconds, not one and a half*, when the
+  page is that late in hearing of it: a building taken up was put straight down again.
+- *A tutorial card that has just folded by itself doesn't open at a tap for 0.8 s*, as long as one that has just come lets
+  a finger through: the tap was for Hide.

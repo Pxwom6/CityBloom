@@ -71,11 +71,19 @@ export class Presses {
   }
 
   /**
+   * As `again`, for a button's own click: it follows a press of its own, however late a busy page hears of it. (A
+   * building taken up by a double tap was put down again by its second, once the first had taken long to draw.)
+   */
+  second(): boolean {
+    return this.repeat && !!this.last && this.now() - this.last.at < LATE_MS;
+  }
+
+  /**
    * Is this click a double click's, on something that came on show (`shown`) only after its first press? That was
    * for what stood there before. (It may be heard late: what the first brought out can take seconds to draw.)
    */
   notFor(shown: number): boolean {
-    return this.repeat && shown > this.beganAt && !!this.last && this.now() - this.last.at < LATE_MS;
+    return this.second() && shown > this.beganAt;
   }
 
   /**

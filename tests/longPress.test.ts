@@ -25,18 +25,23 @@ function page() {
   installTouch(root as unknown as HTMLElement);
   let pressed = 0;
   root.addEventListener('click', (e) => e.defaultPrevented || pressed++);
-  const send = (type: string) =>
+  // (An event says when it was made, which can be long before a busy page hears of it.)
+  const send = (type: string, made = performance.now()) =>
     root.dispatchEvent(
-      Object.assign(new Event(type, { cancelable: true }), {
-        pointerType: 'touch',
-        pointerId: 1,
-        clientX: 20,
-        clientY: 20,
-      }),
+      Object.defineProperty(
+        Object.assign(new Event(type, { cancelable: true }), {
+          pointerType: 'touch',
+          pointerId: 1,
+          clientX: 20,
+          clientY: 20,
+        }),
+        'timeStamp',
+        { value: made },
+      ),
     );
   return {
     down: () => send('pointerdown'),
-    up: () => (send('pointerup'), send('click')),
+    up: (made?: number) => (send('pointerup', made), send('click', made)),
     liftedQuietly: () => send('pointerup'),
     click: () => send('click'),
     pressed: () => pressed,
@@ -77,5 +82,15 @@ describe('a title read with a finger held on its button', () => {
     vi.advanceTimersByTime(3_000);
     p.click();
     expect(p.pressed()).toBe(2);
+  });
+
+  it('is no title read, but a tap, when a busy page hears late that the finger had left', () => {
+    vi.useFakeTimers();
+    const p = page();
+    const down = performance.now();
+    p.down();
+    vi.advanceTimersByTime(900);
+    p.up(down + 80);
+    expect(p.pressed()).toBe(1);
   });
 });

@@ -201,7 +201,7 @@ export class ToolManager {
    */
   toggle(id: ToolId): void {
     const out = this.activeId === id && id !== 'select';
-    if (out && this.game.presses.again()) return;
+    if (out && this.game.presses.second()) return;
     // On a phone a panel hides the options of the tool in hand: its button brings them back.
     if (out && this.game.oneSheet('tool', panelOf(id))) return;
     this.use(out ? 'select' : id);
@@ -213,7 +213,7 @@ export class ToolManager {
    */
   toggleCategory(category: CivicCategory): void {
     if (!this.browsing(category)) this.place.browse(category);
-    else if (!this.game.presses.again()) this.use('select');
+    else if (!this.game.presses.second()) this.use('select');
   }
 
   /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
@@ -266,7 +266,7 @@ export class ToolManager {
    */
   choose(id: ToolId, lit: boolean, take: () => void): void {
     if (lit && this.activeId === id && this.chosen) {
-      if (!this.game.presses.again()) this.putDown();
+      if (!this.game.presses.second()) this.putDown();
       return;
     }
     take();

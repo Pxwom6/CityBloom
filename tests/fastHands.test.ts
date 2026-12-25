@@ -622,6 +622,22 @@ describe('a tool’s button', () => {
     hand.press(730, 880, () => tools.toggle('zone'));
     expect(tools.activeId).toBe('zone');
   });
+
+  it('nor does its second click put it away when the first took a busy page long to draw', () => {
+    const { tools, hand } = stand();
+    let slow = 0;
+    const road = () => hand.press(700, 880, () => (hand.wait(slow), tools.toggle('road')));
+    road();
+    hand.wait(150);
+    // (Made 180 ms after the first, and heard two seconds later.)
+    slow = 2000;
+    road();
+    expect(tools.activeId).toBe('road');
+    slow = 0;
+    hand.wait(1000);
+    road();
+    expect(tools.activeId).toBe('select');
+  });
 });
 
 describe('a tool’s button on a phone, which has room for one sheet at a time (the polish update)', () => {

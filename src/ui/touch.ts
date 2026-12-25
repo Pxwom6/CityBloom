@@ -65,6 +65,8 @@ export function installTouch(root: HTMLElement): void {
   let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number; id: number } | null = null;
   /** The press now on has shown a title: until a moment after it is let go, however long it was read, a click is its own. */
   let swallowTill = 0;
+  /** When the press now on, or the last, began (by the events' own clock). */
+  let downAt = 0;
   let bubble: HTMLDivElement | null = null;
   let bubbleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -111,6 +113,7 @@ export function installTouch(root: HTMLElement): void {
       const text = el?.getAttribute('title');
       if (!el || !text) return;
       endPress();
+      downAt = e.timeStamp;
       press = {
         x: e.clientX,
         y: e.clientY,
@@ -133,9 +136,13 @@ export function installTouch(root: HTMLElement): void {
     },
     true,
   );
-  const lifted = () => {
+  const lifted = (e: PointerEvent) => {
     endPress();
-    if (swallowTill) swallowTill = performance.now() + 1000;
+    if (!swallowTill) return;
+    // (A quick tap, on a page too busy to hear at once that the finger had left: it was no hold, and it presses.)
+    const quick = e.type === 'pointerup' && e.timeStamp - downAt < LONG_PRESS_MS;
+    if (quick) hideBubble();
+    swallowTill = quick ? 0 : performance.now() + 1000;
   };
   root.addEventListener('pointerup', lifted, true);
   root.addEventListener('pointercancel', lifted, true);

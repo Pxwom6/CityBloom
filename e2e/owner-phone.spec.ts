@@ -189,6 +189,7 @@ for (const [name, orient, size] of SIZES) {
       test.setTimeout(420_000);
       const errs = watchErrors(page);
       await open(page, './?new=1&name=Cardton&tutorial=1&seed=phone', phone.insets);
+      const f = await fingers(page);
       const wrong: string[] = [];
       for (const step of [...TUTORIAL, ...TUTORIAL_EVENTS]) {
         await page.evaluate((id) => window.__game!.showTutorialStep(id), step.id);
@@ -214,8 +215,14 @@ for (const [name, orient, size] of SIZES) {
           if (town < 0.5) wrong.push(`${step.id}: the town has ${Math.round(town * 100)} % of the width`);
         } else if (box.height > 200) wrong.push(`${step.id}: the card is ${Math.round(box.height)} px high`);
         // …and folded, the same.
+        // (A tap as quick as a finger's: with a second between its two ends, on a busy computer, the card folded by
+        // itself in the middle of it, and what was let go there was the folded line, which opens it.)
         if (await page.getByTestId('tutorial-fold').isVisible()) {
-          await page.getByTestId('tutorial-fold').tap();
+          const hide = await page.evaluate(() => {
+            const r = document.querySelector('[data-testid="tutorial-fold"]')?.getBoundingClientRect();
+            return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+          });
+          if (hide) await f.tap(hide);
           await expect(card).toHaveAttribute('data-folded', '');
           await page.waitForTimeout(400);
           const q = await pointing(page);

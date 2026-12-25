@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
+import { MATES } from '../../client/streetMates';
 import type { Bell } from '../../inside/census';
-import { useGame } from '../hooks';
+import { useGame, useGameUpdates } from '../hooks';
 import { IconBack } from '../icons';
-import { IconJump } from '../street/icons';
+import { IconDance, IconJump, IconWave } from '../street/icons';
 import { Hands, keep, kept } from './hands';
 import { RoomStage } from './stage';
 
@@ -159,6 +160,7 @@ export function RoomScreen() {
               {p.guest.person.first}
             </span>
           ))}
+        {phase === 'open' && <Friends stage={stage} />}
       </div>
       {said && (
         <div class="ins-said" ref={bubble} key={said.n} role="status" data-testid="inside-said">
@@ -179,6 +181,7 @@ export function RoomScreen() {
           </div>
         )}
         <div class="ins-gap" />
+        {phase === 'open' && <Mates stage={stage} />}
         {site && site.doors > 1 && phase === 'open' && (
           <button class="ins-next" data-testid="inside-next" onClick={() => void stage.enter(site.door + 1)}>
             <span>Next door</span>
@@ -240,11 +243,23 @@ export function RoomScreen() {
               {!touch && <kbd>G</kbd>}
             </Press>
           )}
-          {touch && (
-            <Press class="ins-jump" id="inside-jump" label="Jump" on={() => stage.controls.press('jump')}>
-              <IconJump />
-            </Press>
-          )}
+          <div class="ins-row">
+            {!!stage.company?.others && (
+              <>
+                <Press class="ins-small" id="inside-dance" label="Dance" on={() => stage.dance()}>
+                  <IconDance />
+                </Press>
+                <Press class="ins-small" id="inside-wave" label="Wave" on={() => stage.wave()}>
+                  <IconWave />
+                </Press>
+              </>
+            )}
+            {touch && (
+              <Press class="ins-jump" id="inside-jump" label="Jump" on={() => stage.controls.press('jump')}>
+                <IconJump />
+              </Press>
+            )}
+          </div>
         </div>
       )}
       {phase === 'coming' && (
@@ -252,7 +267,9 @@ export function RoomScreen() {
           Knock, knock…
         </p>
       )}
-      {phase === 'bells' && <Bells bells={stage.bells} ring={(n) => void stage.enter(n)} />}
+      {phase === 'bells' && (
+        <Bells bells={stage.bells} mates={(n) => stage.matesAt(n)} ring={(n) => void stage.enter(n)} />
+      )}
       {(phase === 'shut' || phase === 'blind') && (
         <div class="ins-shut" data-testid="inside-shut">
           <p>{stage.why}</p>
@@ -261,6 +278,53 @@ export function RoomScreen() {
       )}
     </div>
   );
+}
+
+/** Friends' names over their heads, in their colours, and what somebody has just sent over it. */
+function Friends({ stage }: { stage: RoomStage }) {
+  const { here } = useGame().mates;
+  const c = stage.company;
+  if (!c || !here) return null;
+  const mine = c.emotes.get('you');
+  return (
+    <>
+      {[...c.here.values()].map((f) => {
+        const sent = c.emotes.get(f.key);
+        return (
+          <span
+            key={f.key}
+            class="ins-name ins-mate"
+            data-who={f.key}
+            data-testid={`inside-mate-${f.of.id}`}
+            data-gone={f.state !== 'in' || f.away || undefined}
+            style={{ '--player': here.colour(f.of.id) }}
+          >
+            {here.name(f.of.id)}
+            {sent && (
+              <i key={sent.at} class="ins-emote">
+                {sent.what}
+              </i>
+            )}
+          </span>
+        );
+      })}
+      {mine && (
+        <span key="you" class="ins-name ins-you" data-who="you">
+          <i key={mine.at} class="ins-emote">
+            {mine.what}
+          </i>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** The friends' button and panel in a room (a part of the game that comes with the first friend). */
+function Mates({ stage }: { stage: RoomStage }) {
+  const game = useGameUpdates(400);
+  const { here } = game.mates;
+  const part = MATES.here;
+  return part && here ? <part.MatesInRoom mates={here} stage={stage} /> : null;
 }
 
 /** A button that answers as it is touched, whatever the other thumb is doing (a phone clicks with one finger only). */
@@ -295,13 +359,27 @@ const isIn = (b: Bell): string =>
   !b.home ? 'Nobody in' : b.asleep ? 'In bed' : b.people === 1 ? 'In' : `${b.home} in`;
 
 /** The bells by the front door of a block of flats: whose it is, and a light where somebody is in. */
-function Bells({ bells, ring }: { bells: readonly Bell[]; ring: (n: number) => void }) {
+function Bells({
+  bells,
+  mates,
+  ring,
+}: {
+  bells: readonly Bell[];
+  /** "Sam is in here", for a bell with a friend behind it. */
+  mates: (n: number) => string | null;
+  ring: (n: number) => void;
+}) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus({ preventScroll: true }), []);
-  const at = Math.max(
-    0,
-    bells.findIndex((b) => b.home && !b.asleep),
-  );
+  const friends = bells.map((b) => mates(b.n));
+  const met = friends.findIndex((w) => w);
+  const at =
+    met >= 0
+      ? met
+      : Math.max(
+          0,
+          bells.findIndex((b) => b.home && !b.asleep),
+        );
   return (
     <section class="ins-bells" data-testid="inside-bells" aria-label="Whose bell?">
       <h2>Whose bell?</h2>
@@ -311,13 +389,13 @@ function Bells({ bells, ring }: { bells: readonly Bell[]; ring: (n: number) => v
             <button
               ref={k === at ? first : undefined}
               data-testid={`bell-${b.n}`}
-              data-in={b.home ? (b.asleep ? 'bed' : 'up') : undefined}
+              data-in={friends[k] ? 'mate' : b.home ? (b.asleep ? 'bed' : 'up') : undefined}
               onClick={() => ring(b.n)}
             >
               <i aria-hidden="true">{b.n + 1}</i>
               <span>
                 <b>{b.family}</b>
-                <small>{isIn(b)}</small>
+                <small>{friends[k] ?? isIn(b)}</small>
               </span>
             </button>
           </li>
@@ -353,18 +431,24 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
     const tags = [...over.children] as HTMLElement[];
     const at = tags.map((el) => stage.over({ who: el.dataset.who! }));
     const talking = stage.said && 'who' in stage.said.over ? stage.said.over.who : null;
-    const order = tags.map((_, i) => i).sort((a, b) => (at[b]?.[1] ?? 0) - (at[a]?.[1] ?? 0));
+    // (Friends first, then whoever is nearer: the names of the townspeople give way.)
+    const mate = (i: number) => (/^(mate|you)/.test(tags[i]!.dataset.who!) ? 1 : 0);
+    const order = tags
+      .map((_, i) => i)
+      .sort((a, b) => mate(b) - mate(a) || (at[b]?.[1] ?? 0) - (at[a]?.[1] ?? 0));
     for (const i of order) {
       const [el, p] = [tags[i]!, at[i]];
+      const you = el.dataset.who === 'you';
       const hidden =
         !p ||
+        el.dataset.gone !== undefined ||
         el.dataset.who === talking ||
         (said && p[0] > said.x0 - 18 && p[0] < said.x1 + 18 && p[1] > said.y0 && p[1] - 18 < said.y1) ||
         put.some(([x, y]) => Math.abs(x - p[0]) < 46 && Math.abs(y - p[1]) < 19);
       el.style.opacity = hidden ? '0' : '1';
       if (!p) continue;
       el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
-      if (!hidden) put.push(p);
+      if (!hidden && !you) put.push(p);
     }
   }
 }

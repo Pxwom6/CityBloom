@@ -16,6 +16,8 @@ export interface TagWants {
   dim: boolean;
   /** How far off (m): of two at the same edge the nearer has the better place. */
   off: number;
+  /** So far up (px): another name hangs there. */
+  up?: number;
 }
 
 interface Tag {
@@ -157,7 +159,7 @@ export class Tags {
     }
     el.dataset.edge = out ? '1' : '';
     x = Math.max(side, Math.min(w - side, x));
-    y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y));
+    y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }

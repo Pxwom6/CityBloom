@@ -36,6 +36,7 @@ export class Teller {
   private lookAt = -Infinity;
   private beeps = 0;
   private told = 0;
+  private due = false;
   private readonly guess: Pose = { x: 0, y: 0, z: 0, heading: 0, speed: 0, doing: 'stand' };
   /** The room asked everybody to be brief. */
   slow = false;
@@ -52,6 +53,11 @@ export class Teller {
     this.beeps++;
   }
 
+  /** Something else is news (a call to the others): it goes with the next word, and that goes soon. */
+  nudge(): void {
+    this.due = true;
+  }
+
   /** What to send now, or null. `others`: null when nobody else is in the room at all. */
   next(
     me: Readonly<Pose>,
@@ -66,7 +72,7 @@ export class Teller {
     const { sent } = this;
     const wear = JSON.stringify(look);
     const news = !sent || wear !== sent.look;
-    const beeped = this.beeps !== this.told;
+    const beeped = this.beeps !== this.told || this.due;
     let every: number = PACE.asleep;
     let away = Infinity;
     for (const o of others) away = Math.min(away, Math.hypot(o.x - me.x, o.z - me.z) - o.reach);
@@ -83,6 +89,7 @@ export class Teller {
     const say = news || now - this.lookAt > PACE.look;
     if (say) this.lookAt = now;
     this.told = this.beeps;
+    this.due = false;
     this.sent = { pose: fromSample(s), at: now, look: wear, again: !this.changing(me) && !!sent?.again };
     this.count++;
     return { t: 'st', s, ...(say ? { w: look } : {}), ...(this.beeps ? { b: this.beeps } : {}) };

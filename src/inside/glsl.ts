@@ -24,8 +24,10 @@ varying vec3 vAt;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vGlow;
+varying float vGone;
 void main() {
   fetchMove();
+  vGone = mvE.y;
   vec3 w = movedTo(position);
   vec3 n = vec3(dot(mvA.xyz, normal), dot(mvB.xyz, normal), dot(mvC.xyz, normal));
   n /= max(length(n), 1e-5);
@@ -67,6 +69,7 @@ varying vec3 vAt;
 varying vec3 vNor;
 varying vec4 vCol;
 varying float vGlow;
+varying float vGone;
 
 /** How much of the sun reaches a spot: it has to come in at a window. */
 float throughPanes(vec3 p) {
@@ -103,6 +106,12 @@ float throughPanes(vec3 p) {
 }
 
 void main() {
+  // (Somebody coming or going: in dots, more and more of them.)
+  if (vGone > 0.0) {
+    vec2 q = floor(mod(gl_FragCoord.xy, 4.0));
+    float dots = fract((q.x * 5.0 + q.y * 11.0 + 0.5) / 16.0);
+    if (dots < vGone) discard;
+  }
   vec3 n = normalize(vNor);
   if (!gl_FrontFacing) n = -n;
   vec3 eye = normalize(cameraPosition - vAt);
@@ -166,7 +175,7 @@ export const DEPTH_VERT = /* glsl */ `
 ${MOVED}
 void main() {
   fetchMove();
-  gl_Position = aInfo.w > 0.5 ? projectionMatrix * viewMatrix * vec4(movedTo(position), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+  gl_Position = aInfo.w > 0.5 && mvE.y < 0.5 ? projectionMatrix * viewMatrix * vec4(movedTo(position), 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 export const DEPTH_FRAG = /* glsl */ `void main() { gl_FragColor = vec4(1.0); }`;
 

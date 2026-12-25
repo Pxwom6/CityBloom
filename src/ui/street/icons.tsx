@@ -49,3 +49,11 @@ export const IconSnap = (p: P) => (
     <circle cx="12" cy="13" r="3.4" />
   </svg>
 );
+export const IconDance = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M9.5 18.5V6.2L19 4v12.3" />
+    <circle cx="7" cy="18.5" r="2.5" />
+    <circle cx="16.5" cy="16.3" r="2.5" />
+    <path d="M3 5.5v3M1.5 7h3" />
+  </svg>
+);

@@ -308,7 +308,17 @@
   left: calc(var(--in-left) + 0.4rem);
   align-items: flex-start;
 }
+/* (With a friend in the room: a dance and a wave beside the jump.) */
+.ins-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.ins[data-side='right'] .ins-row {
+  flex-direction: row-reverse;
+}
 .ins .ins-act,
+.ins .ins-small,
 .ins .ins-jump {
   pointer-events: auto;
   touch-action: none;
@@ -337,11 +347,22 @@
   background: #58b86c;
   color: #fff;
 }
+.ins .ins-small {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--ins-paper);
+}
+.ins-small svg {
+  width: 1.8rem;
+  height: 1.8rem;
+}
 .ins-jump svg {
   width: 2.5rem;
   height: 2.5rem;
 }
 .ins-act:active,
+.ins-small:active,
 .ins-jump:active {
   transform: translateY(2px) scale(0.97);
 }
@@ -534,6 +555,12 @@
 .ins-bells button[data-in='up'] i {
   background: #ffd257;
   color: var(--ins-ink);
+}
+.ins-bells button[data-in='mate'] {
+  background: #ffe9ad;
+}
+.ins-bells button[data-in='mate'] i {
+  background: #ef6f6c;
 }
 .ins-bells button[data-in='bed'] i {
   background: #5d6fb3;

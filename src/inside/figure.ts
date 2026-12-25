@@ -358,6 +358,17 @@ export interface Held {
   turns: [x: number, z: number][];
 }
 
+/** Seconds a wave takes, as in the street. */
+export const WAVES = 1.5;
+/** Their right arm up and to and fro, whatever the rest of them does: `t` seconds into it. */
+export function waving(h: Held, t: number, calm = false): void {
+  const up = Math.min(1, t / 0.18, (WAVES - t) / 0.2);
+  if (up <= 0) return;
+  const [x, z] = h.turns[3]!;
+  const to = -2.55 + (calm ? 0 : Math.sin(t * 13) * 0.32);
+  h.turns[3] = [x * (1 - up), z + (to - z) * up];
+}
+
 /** `t` seconds, `walk` 0 (still) to 1, `phase` metres walked, `own` a number of theirs so nobody moves in step. */
 export function poseAt(
   pose: Pose | 'walk' | 'jump',

@@ -182,3 +182,52 @@ describe('junctions with slanting roads', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe('a roundabout', () => {
+  it('has its footway up to the kerbs of every road into it, and none of it in their mouths', () => {
+    const { sim, at } = city();
+    road(sim, [at(0, 0), at(700, 0)], 'avenue');
+    // Arms at a slant, a bend up to one, a dirt road, and a mini one with square arms.
+    road(sim, [at(150, 0), at(220, 90)]);
+    road(sim, [at(150, 0), at(60, -80)]);
+    road(sim, [at(300, 0), at(300, -120)]);
+    road(sim, [at(240, -60), at(360, -60)]);
+    road(sim, [at(420, 0), at(420, 200)]);
+    road(sim, [at(420, 100), at(500, 160)], 'dirt');
+    road(sim, [at(420, 100), at(370, 100), at(345, 150)]);
+    for (const [x, z, radius] of [
+      [150, 0, 20],
+      [300, -60, 6],
+      [420, 100, 16],
+    ] as const)
+      expect(sim.dispatch({ type: 'roundabout', at: at(x, z), radius }).ok).toBe(true);
+    const world = worldOf(sim);
+    const drawn = new Drawn(new RoadRenderer(world).group, (name) => name.startsWith('regional'));
+    const wrong: string[] = [];
+    let looked = 0;
+    for (const n of world.netState.nodes.values()) {
+      if (!n.roundabout) continue;
+      const outer = n.roundabout + 4;
+      const arms = world.net.segmentsAt(n.id).map((id) => ({
+        curve: world.net.curve(id),
+        hw: ROAD_STYLES[world.netState.segments.get(id)!.type].asphaltHalf,
+      }));
+      for (let k = 0; k < 720; k++) {
+        const [c, s] = [Math.cos((k * Math.PI) / 360), Math.sin((k * Math.PI) / 360)];
+        for (const r of [outer + 0.3, outer + 0.9, outer + 1.5]) {
+          const [x, z] = [n.x + c * r, n.z + s * r];
+          const out = Math.min(...arms.map((a) => a.curve.project({ x, z }).d - a.hw));
+          const walk = drawn.over(x, z, pavement)[0] ?? -99;
+          const way = drawn.over(x, z, asphalt)[0] ?? -99;
+          if (out < -0.25 && !nearest(world, x, z).median && walk > way)
+            wrong.push(`ring of ${n.roundabout}: pavement in the road at ${k / 2} degrees`);
+          if (out > 0.25 && walk === -99)
+            wrong.push(`ring of ${n.roundabout}: no pavement at ${k / 2} degrees`);
+          looked++;
+        }
+      }
+    }
+    expect(looked).toBe(3 * 720 * 3);
+    expect(wrong).toEqual([]);
+  });
+});

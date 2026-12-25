@@ -283,52 +283,65 @@ export function buildRoundabout(
   const walkLift = style.sidewalkLift + 0.01;
   const n = Math.max(24, Math.ceil((Math.PI * 2 * outer) / 3));
   const at = (ang: number, r: number) => d.pt(centre.x + Math.cos(ang) * r, centre.z + Math.sin(ang) * r);
-  // Where each road meets the ring (no footway across it).
-  const gaps = approaches.map((a) => ({
-    ang: Math.atan2(a.dir.z, a.dir.x),
-    half: Math.asin(Math.min(0.99, a.style.asphaltHalf / outer)),
-  }));
-  const inGap = (ang: number) =>
-    gaps.some((g) => Math.abs(Math.atan2(Math.sin(ang - g.ang), Math.cos(ang - g.ang))) < g.half);
+  /** From one angle round to another, less than half a turn away. */
+  const round = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  // Each road's mouth, from one of its kerbs to the other (no footway across it).
+  const mouths = approaches.map((a) => {
+    const hw = a.style.asphaltHalf;
+    const right = d.pt(a.p.x + a.dir.z * hw, a.p.z - a.dir.x * hw);
+    const left = d.pt(a.p.x - a.dir.z * hw, a.p.z + a.dir.x * hw);
+    const ang = Math.atan2(right.z - centre.z, right.x - centre.x);
+    return { a, right, left, ang, wide: round(ang, Math.atan2(left.z - centre.z, left.x - centre.x)) };
+  });
+  const inMouth = (ang: number) =>
+    mouths.some((m) => Math.abs(round(m.ang + m.wide / 2, ang)) < m.wide / 2 - 1e-6);
   const mid = d.pt(centre.x, centre.z);
-  for (let i = 0; i < n; i++) {
-    const a0 = (Math.PI * 2 * i) / n;
-    const a1 = (Math.PI * 2 * (i + 1)) / n;
+  const even = Array.from({ length: n }, (_, i) => (Math.PI * 2 * i) / n);
+  // Even steps round the ring, and one at each kerb of every road: at the nearest even one the footway stuck out
+  // into the road, or ended short of it with the lawn showing between them.
+  const steps = [...even, ...mouths.flatMap((m) => [m.ang, m.ang + m.wide])]
+    .map((t) => (t + Math.PI * 4) % (Math.PI * 2))
+    .sort((p, q) => p - q);
+  steps.forEach((a0, i) => {
+    const a1 = steps[i + 1] ?? steps[0]! + Math.PI * 2;
+    if (a1 - a0 < 1e-5) return;
     // Island, raised a little, with its kerb.
     const i0 = at(a0, inner);
     const i1 = at(a1, inner);
     d.face([mid, i0, i1], walkLift + 0.1, ISLAND);
     d.wall(i0, i1, lift - 0.03, walkLift + 0.1, style.sidewalk);
-    // Carriageway, with a white line along the island.
     const o0 = at(a0, outer);
     const o1 = at(a1, outer);
     d.face([i0, o0, o1, i1], lift, style.asphalt);
-    if (i % 2 === 0)
-      d.face(
-        [at(a0, inner + 0.4), at(a0, inner + 0.6), at(a1, inner + 0.6), at(a1, inner + 0.4)],
-        lift + PAINT_LIFT,
-        RING_EDGE,
-        PAINT,
-      );
     // Footway and kerb outside, except across the roads coming in.
-    if (inGap((a0 + a1) / 2)) continue;
+    if (inMouth((a0 + a1) / 2)) return;
     d.face([o0, at(a0, walk), at(a1, walk), o1], walkLift, style.sidewalk);
     d.wall(o1, o0, lift - 0.03, walkLift, style.sidewalk);
+  });
+  // A white line along the island.
+  for (let i = 0; i < n; i += 2) {
+    const [a0, a1] = [even[i]!, even[i]! + (Math.PI * 2) / n];
+    d.face(
+      [at(a0, inner + 0.4), at(a0, inner + 0.6), at(a1, inner + 0.6), at(a1, inner + 0.4)],
+      lift + PAINT_LIFT,
+      RING_EDGE,
+      PAINT,
+    );
   }
   // The lens between each road's square end and the curve of the ring.
-  for (const a of approaches) {
-    const hw = a.style.asphaltHalf;
-    const g = Math.atan2(a.dir.z, a.dir.x);
-    const half = Math.asin(Math.min(0.99, hw / outer));
-    const left = d.pt(a.p.x - a.dir.z * hw, a.p.z + a.dir.x * hw);
-    const right = d.pt(a.p.x + a.dir.z * hw, a.p.z - a.dir.x * hw);
+  for (const { a, right, left, ang, wide } of mouths) {
     const m = 6;
-    for (let k = 0; k < m; k++) {
-      const u0 = g - half + (2 * half * k) / m;
-      const u1 = g - half + (2 * half * (k + 1)) / m;
-      d.face([k < m / 2 ? right : left, at(u0, outer - 0.2), at(u1, outer - 0.2)], lift, a.style.asphalt);
-    }
-    d.face([right, at(g, outer - 0.2), left], lift, a.style.asphalt);
+    for (let k = 0; k < m; k++)
+      d.face(
+        [
+          k < m / 2 ? right : left,
+          at(ang + (wide * k) / m, outer - 0.2),
+          at(ang + (wide * (k + 1)) / m, outer - 0.2),
+        ],
+        lift,
+        a.style.asphalt,
+      );
+    d.face([right, at(ang + wide / 2, outer - 0.2), left], lift, a.style.asphalt);
   }
 }
 

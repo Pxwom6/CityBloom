@@ -4178,3 +4178,15 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *A goal's train and tram riders are the last round's, by the depot they rode from*, not by the lines as they are now:
   the lines are as old as the last page that drew them, so two players' cities could count differently. Challenges
   before week 56 keep the old count.
+
+**Online play and saves**
+
+- In a shared city a preview answers for the player asking: the host's rules (whose work it is, the spending limit)
+  are part of it, so the tools say no before a click and the page never shows what the room would turn down.
+- The slot where a room in this browser keeps its own copy (`room<CODE>`) counts as the game's own, like the
+  challenge's: the Save screen doesn't offer it, and a save by hand sent there gets a new slot. It still opens from
+  Load.
+- An address that goes back to an autosave names the city, not the slot (`back=auto-<city>`), and `openSave` finds
+  where that city's autosave stands now. An old `back=auto` still works.
+- City Life's part of a save's head is left out, and reported, if it can't be made: it never stops a save.
+- A room waiting for the next part of its first city is kept awake for up to two minutes a part.

@@ -16,12 +16,12 @@ const H = 120;
 const PAD = { r: 8, t: 10, b: 20 };
 
 export function compactMoney(v: number): string {
-  const a = Math.abs(v);
-  const sign = v < 0 ? '−' : '';
+  const a = Math.round(Math.abs(v));
+  const sign = v < 0 && a > 0 ? '−' : '';
   if (a >= 1e9) return `${sign}$${(a / 1e9).toFixed(2)}B`;
   if (a >= 1e6) return `${sign}$${(a / 1e6).toFixed(1)}M`;
   if (a >= 1e3) return `${sign}$${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}k`;
-  return `${sign}$${Math.round(a)}`;
+  return `${sign}$${a}`;
 }
 
 function Frame(props: {

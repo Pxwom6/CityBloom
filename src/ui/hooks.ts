@@ -84,8 +84,9 @@ export function useOneOrder(): OneOrder {
 }
 
 export function formatMoney(v: number): string {
-  const sign = v < 0 ? '−' : '';
-  return `${sign}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+  // (Rounded first: a small cost's first few cents of the month read as minus nothing.)
+  const n = Math.round(v);
+  return `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US')}`;
 }
 
 /**

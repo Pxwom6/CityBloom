@@ -1,9 +1,10 @@
 import { h, render, type ComponentType } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '../src/game';
+import { BudgetPanel } from '../src/ui/Budget';
 import { CityPanel } from '../src/ui/CityPanel';
-import { TimeChart } from '../src/ui/charts';
-import { GameContext } from '../src/ui/hooks';
+import { TimeChart, compactMoney } from '../src/ui/charts';
+import { GameContext, formatMoney } from '../src/ui/hooks';
 import { Inspector, clearAway } from '../src/ui/Inspector';
 import { UtilityLine } from '../src/ui/Region';
 import { miniPage, type MiniNode } from './miniPage';
@@ -95,6 +96,34 @@ function city(over: object, answer: { ok: boolean; reason?: string } = { ok: tru
   };
   return { g, draw };
 }
+
+describe('the budget', () => {
+  it('says the same a month as the top bar', async () => {
+    const report = {
+      treasury: 5000,
+      monthStartTreasury: 5000,
+      month: {},
+      projection: { taxR0: 101, taxC0: 50, roadUpkeep: -49 },
+      bigCity: 1,
+      funding: {},
+    };
+    const { draw } = city({
+      panel: 'budget',
+      // (100.6 + 49.6 − 49.4, in whole dollars.)
+      world: { stats: { netMonthly: 101 } },
+      client: { query: () => Promise.resolve(report) },
+      renderer: { civics: { paid: () => undefined } },
+    });
+    await draw(BudgetPanel);
+    await draw(BudgetPanel);
+    expect(page.text).toContain('+$101 / month');
+  });
+
+  it('never says minus nothing', () => {
+    expect([-0.4, 0, 0.4, -0.6, -1234.5].map(formatMoney)).toEqual(['$0', '$0', '$0', '−$1', '−$1,234']);
+    expect([-0.4, -0.6, -1234].map(compactMoney)).toEqual(['$0', '−$1', '−$1.2k']);
+  });
+});
 
 describe('the inspector', () => {
   it('asks about bulldozing the stop that is picked, not the one before it', async () => {

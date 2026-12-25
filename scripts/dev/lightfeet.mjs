@@ -28,7 +28,7 @@ const FILES = {
   demo: 'public/demo.citybloom',
   ashton: 'Saves/Ashton.citybloom',
   '20k': 'Saves/Town20k.citybloom',
-  bench: 'bench-results/city.gz',
+  bench: process.env.BENCH ?? 'bench-results/city.gz',
 };
 const throttles = flag('throttle', '4').split(',').map(Number);
 const seconds = Number(flag('seconds', '4'));

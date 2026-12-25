@@ -25,6 +25,7 @@ import { Bomb } from './Atom';
 import { bombTabShown } from './atomView';
 import type { WarTab } from '../client/atomUi';
 import { upkeepHere } from '../client/upkeep';
+import { touchScreen } from '../client/touchWords';
 import { percent } from '../data/percent';
 
 /** A small progress bar. */
@@ -619,7 +620,7 @@ function Forces({ w }: { w: WarSummary }) {
           `${w.training} in training. `
         ) : (
           // (Not "yet": a city that lost its units in a raid has none either.)
-          'No units: train them at a barracks, vehicle depot, airfield or naval yard (click one).'
+          `No units: train them at a barracks, vehicle depot, airfield or naval yard (${touchScreen() ? 'tap' : 'click'} one).`
         )}
       </p>
       <div class="war-groups" data-testid="war-groups">

@@ -31,6 +31,7 @@ const within = (s: Solid, x: number, z: number): boolean => {
 };
 
 export class RoomPlace implements Place {
+  readonly treads = true;
   private readonly sides: Wall[] = [];
   private readonly round: Post[] = [];
 

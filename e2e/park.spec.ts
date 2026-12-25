@@ -230,8 +230,8 @@ test.describe('on an iPhone held sideways', () => {
     await expect.poll(async () => (await park(page)).things.find((t) => t.id === built.id)?.rev).toBe(1);
     await tap('tool-undo');
     await expect
-      .poll(async () => JSON.stringify((await park(page)).things.find((t) => t.id === built.id)?.ring))
-      .toBe(JSON.stringify(built.ring));
+      .poll(async () => (await park(page)).things.find((t) => t.id === built.id)?.ring)
+      .toEqual(built.ring);
     errs.check();
   });
 });

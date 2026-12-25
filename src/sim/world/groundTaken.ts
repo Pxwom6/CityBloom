@@ -75,7 +75,12 @@ export function groundTaken(
   const since = new Set<number>();
   for (const box of boxes)
     for (const id of sim.net.segHash.query(box)) if (id >= first && !segments.has(id)) since.add(id);
-  for (const id of since) add(s.net.segments.get(id)!);
+  for (const id of since) {
+    const g = s.net.segments.get(id)!;
+    // It stands on a corner that goes: a street carried on from the junction this road made.
+    if (!corner(g.a) || !corner(g.b)) return BUILT;
+    add(g);
+  }
 
   /** Does a road's surface run over a building's site? */
   const covers = (seg: number, c: { x: number; z: number; angle: number; def: string }) => {

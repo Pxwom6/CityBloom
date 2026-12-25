@@ -206,6 +206,20 @@ describe('what a friend has built since', () => {
     goesOn(two.sim);
   });
 
+  it('may be a street carried on from the junction the road made', () => {
+    // (The undo threw, on every machine: the corner under the friend's street had gone from the picture of the ground.)
+    const { sim, street, undo } = town();
+    street(2, [150, 0], [150, -120]);
+    const before = JSON.stringify(sim.net.st, (_k, v: unknown) => (v instanceof Map ? [...v] : v));
+    expect(undo(1)).toMatchObject(taken);
+    expect(JSON.stringify(sim.net.st, (_k, v: unknown) => (v instanceof Map ? [...v] : v))).toBe(before);
+    goesOn(sim);
+    // Once the friend's is gone, so may this one.
+    expect(undo(2)).toMatchObject({ ok: true });
+    expect(undo(1)).toMatchObject({ ok: true });
+    goesOn(sim);
+  });
+
   it('may be the one there can be of its kind', () => {
     const { sim, at, seg, undo } = town();
     const tower = beside(sim, 'clocktower', seg(), 1);

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
-import type { WeatherKind } from '../src/data/climate';
+import { type WeatherKind } from '../src/data/climate';
 import type { MapPreset } from '../src/data/world';
 import { Sim } from '../src/sim/sim';
-import { seasonAt } from '../src/sim/systems/weather';
+import { pumpShare, seasonAt } from '../src/sim/systems/weather';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 
 /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
@@ -85,6 +85,18 @@ describe('seasons and weather (M22)', () => {
     expect(Object.keys(o.hours)).toEqual(['clear']);
     // Seasons still turn: a continental winter is freezing even under clear skies.
     expect(o.min).toBeLessThan(-5);
+  });
+
+  it('with weather off the land never dries out, and land that had comes back', () => {
+    // (Nothing could end a dry spell there: no rain falls, and no snow melts.)
+    const off = empty('islands');
+    off.dispatch({ type: 'setWeather', intensity: 0 });
+    sample(off, 12);
+    expect(off.state.weather.dryness).toBe(0);
+    expect(pumpShare(off.state.weather)).toBe(1);
+    off.state.weather.dryness = 1;
+    off.advance(3 * TICKS_PER_MONTH);
+    expect(off.state.weather.dryness).toBe(0);
   });
 
   it('older saves get weather and play on; the weather survives a save and load exactly', () => {

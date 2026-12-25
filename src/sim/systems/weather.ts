@@ -350,8 +350,9 @@ export function weatherHour(sim: Sim): void {
     (k === 'snow' ? 0 : melted * WEATHER.riverMelt);
   const fallRiver = WEATHER.riverFall + w.river * WEATHER.riverFallShare;
   w.river = Math.round(Math.max(0, Math.min(WEATHER.riverMax, w.river + rise - fallRiver)) * 1000) / 1000;
-  // Dryness.
-  if (raining) w.dryness = clamp01(w.dryness - WEATHER.dryRain * st);
+  // Dryness. (With the weather off it never rains, so nothing dries out: what had comes back.)
+  if (w.intensity === 0) w.dryness = clamp01(w.dryness - 0.02);
+  else if (raining) w.dryness = clamp01(w.dryness - WEATHER.dryRain * st);
   else if (k === 'heat') w.dryness = clamp01(w.dryness + WEATHER.dryHeat);
   else if (k === 'clear' && w.mean > WEATHER.dryWarmAbove) w.dryness = clamp01(w.dryness + WEATHER.dryRise);
   else if (k === 'snow' || melted > 0) w.dryness = clamp01(w.dryness - 0.02);

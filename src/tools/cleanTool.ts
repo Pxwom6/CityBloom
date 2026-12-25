@@ -123,7 +123,8 @@ export class CleanTool implements Tool {
         this.game.audio?.play('place');
         this.game.toast('A clean-up crew is at work there', 'ok', 2500);
         // The ring shows the crew's ground until the pointer moves; the next preview says what a second would cost.
-        if (mine) this.pointerMove(p);
+        // (A finger won't move on: "already working there" stood in red over the crew just sent.)
+        if (mine && p.type !== 'touch') this.pointerMove(p);
       } else {
         this.game.audio?.play('error');
         if (mine) this.game.setHint({ ...this.pointer, text: r.reason, tone: 'bad' });

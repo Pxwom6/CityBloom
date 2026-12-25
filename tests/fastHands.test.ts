@@ -942,6 +942,32 @@ describe('a question goes with its tool', () => {
     hand.click(c.x + 300, c.z - 300);
     expect(g.sent).toHaveLength(2);
   });
+
+  it('a crew sent by touch isn’t called one too many over its own ground', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    let crews = 0;
+    g.client.preview = () =>
+      Promise.resolve(
+        crews ? { ok: false, reason: 'A crew is already working there' } : { ok: true, cost: 350_000 },
+      );
+    g.dispatch = () => Promise.resolve({ ok: true, cost: 350_000 * ++crews });
+    const hints: (string | null)[] = [];
+    g.setHint = (h?: { text: string } | null) => void hints.push(h?.text ?? null);
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    await flush();
+    expect(crews).toBe(1);
+    expect(hints.at(-1)).toBeNull();
+    // Another tap there is told so.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(hints.at(-1)).toBe('A crew is already working there');
+  });
 });
 
 describe('Escape, and a phone’s Back', () => {

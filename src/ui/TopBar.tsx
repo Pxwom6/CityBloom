@@ -48,6 +48,7 @@ export function TopBar() {
   const date = dateOf(Math.floor(game.world.displayTick));
   const WeatherIcon = WEATHER_ICON[st.weather.kind];
   const winter = winterBadgeText(st.weather);
+  const weatherSays = weatherLines(st.weather, game.world.displayTick, game.randomDisasters);
   // Which pop-up is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
   const weatherOpen = game.popup === 'weather';
   // On a narrow window the bar folds its lesser buttons into this menu (`#ui[data-bars='compact']`).
@@ -220,7 +221,7 @@ export function TopBar() {
           class="btn winter-badge"
           data-testid="winter-badge"
           aria-label={winter.long}
-          title={weatherLines(st.weather).join('\n')}
+          title={weatherSays.join('\n')}
           onClick={() => game.togglePopup('weather')}
         >
           <span class="winter-long">{winter.long}</span>
@@ -232,7 +233,7 @@ export function TopBar() {
         class="stat stat-btn stat-date"
         data-testid="weather"
         aria-expanded={weatherOpen}
-        title={weatherLines(st.weather).join('\n')}
+        title={weatherSays.join('\n')}
         onClick={() => game.togglePopup('weather')}
       >
         <span class="label weather-label">
@@ -254,7 +255,7 @@ export function TopBar() {
               ×
             </button>
           </header>
-          {weatherLines(st.weather).map((l) => (
+          {weatherSays.map((l) => (
             <p key={l}>{l}</p>
           ))}
         </div>

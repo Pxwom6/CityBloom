@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
-import { type WeatherKind } from '../src/data/climate';
+import type { WeatherKind } from '../src/data/climate';
 import type { MapPreset } from '../src/data/world';
 import { Sim } from '../src/sim/sim';
-import { pumpShare, seasonAt } from '../src/sim/systems/weather';
+import { pumpShare, seasonAt, weatherSummary, weatherUse } from '../src/sim/systems/weather';
 import { dateOf, TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { seasonNotice, weatherLines } from '../src/ui/weather';
 
 /** Hours of each kind of weather, peak ground snow and the temperature range over `months`. */
 function sample(sim: Sim, months: number) {
@@ -111,5 +112,40 @@ describe('seasons and weather (M22)', () => {
     old.advance(TICKS_PER_MONTH);
     again.advance(TICKS_PER_MONTH);
     expect(again.state.weather).toEqual(old.state.weather);
+  });
+});
+
+describe('what the page says of the weather', () => {
+  const summary = (sim: Sim, over: Partial<ReturnType<typeof weatherSummary>> = {}) => ({
+    ...weatherSummary(sim),
+    ...over,
+  });
+
+  it('a city spared its first winter is not told that its homes are heating', () => {
+    const sim = Sim.fromSave(decodeSave(readFileSync('Saves/legacy/v19-lakes.citybloom')));
+    const { grace } = sim.state.weather;
+    const { tick } = sim.state;
+    expect(grace).toBeTruthy();
+    const cold = summary(sim, { mean: -5 });
+    expect(weatherUse(cold, tick).power.R).toBe(1);
+    expect(weatherLines(cold, tick).join()).not.toMatch(/Heating/);
+    // The next winter counts in full.
+    expect(weatherLines(cold, grace!.until).join()).toMatch(/Heating: homes use 48% more power/);
+  });
+
+  it('warns of no flood with disasters off, and of no snow or heatwave with the weather off', () => {
+    const sim = empty('river');
+    const high = summary(sim, { river: 2 });
+    expect(weatherLines(high, 0, true).join()).toMatch(/2\.0 m above normal: homes beside it may flood/);
+    expect(weatherLines(high, 0, false).join()).toMatch(/2\.0 m above normal\./);
+    for (const climate of ['temperate', 'continental', 'tropical', 'arid'] as const)
+      for (const season of [0, 1, 2, 3]) {
+        const says = seasonNotice(season, false, climate, true)!;
+        expect(says, `${climate} ${season}`).toBeTruthy();
+        expect(says).not.toMatch(/heatwave|snow slows|ploughed|storms|showers/);
+      }
+    expect(seasonNotice(3, false, 'temperate', true)).toMatch(/heating/);
+    // (Under a nuclear winter too: a clear sky, however cold, has no snow in it.)
+    expect(seasonNotice(3, true, 'arid', true)).not.toMatch(/snow/);
   });
 });

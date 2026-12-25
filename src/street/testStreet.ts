@@ -159,7 +159,12 @@ export function streetTests(game: Game) {
     /** What the player has on (`look/look.ts`), put on them first if it is given: at once, as out of the wardrobe. */
     look(list?: readonly number[]) {
       if (list) keepLook(readLook(list));
-      return { list: listOf(myLook()), plain: isPlain(myLook()) };
+      const worn = game.street?.['figure'];
+      return {
+        ...{ list: listOf(myLook()), plain: isPlain(myLook()) },
+        // What the figure in the street has on, how much of a drawing that is, and how high its hat ends.
+        worn: worn ? { list: listOf(worn.look), triangles: worn.triangles, crown: worn.crown } : null,
+      };
     },
     /** Friends in the street and the game with them, as this page has them; null while there is nobody. */
     mates: () => game.mates.here?.report() ?? null,

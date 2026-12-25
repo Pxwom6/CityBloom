@@ -749,6 +749,7 @@ export class Mates {
         // The floor this page has under them (null: too far off to know), to hold their height against.
         floor: f.at && this.floorUnder(f.at),
         ...{ id, at: f.at && { ...f.at }, scale: f.scale, car: f.car?.model ?? null, heard: f.heard },
+        look: listOf(f.look),
         last: f.track.last && { ...f.track.last },
       })),
       balloons: [...this.balloons.keys()],

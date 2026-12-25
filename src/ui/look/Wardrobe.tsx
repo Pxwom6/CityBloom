@@ -276,7 +276,7 @@ function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
             ref={canvas}
             role="img"
             aria-label="You, as the others see you"
-            data-testid="wardrobe-you"
+            data-testid="wardrobe-figure"
           />
         </Turned>
         <div class="wr-play">

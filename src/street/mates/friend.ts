@@ -1,6 +1,6 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
 import type { StreetLook, StreetNews } from '../../../relay/street';
-import { PLAIN, readLook } from '../../look/look';
+import { PLAIN, readLook, type Look } from '../../look/look';
 import type { Stranger } from '../../render/roadFlow';
 import type { VehicleLights } from '../../render/vehicleLights';
 import type { Blobs } from '../blobs';
@@ -114,6 +114,11 @@ export class Friend {
       const { half, wide } = this.stranger;
       blobs.add(p.x, p.y, p.z, p.heading, car ? half * 1.1 : 0.5, car ? wide * 1.2 : 0.5, this.tilt);
     }
+  }
+
+  /** What they are seen in. */
+  get look(): Look {
+    return this.figure.look;
   }
 
   /** Have they gone in somewhere? */

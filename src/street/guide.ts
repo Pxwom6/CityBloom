@@ -271,8 +271,11 @@ export function guideFor(
 
 /** So much room is left behind whoever is in front (m). */
 const ROOM = 1.8;
-/** One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. */
-const WAIT = { one: 3, queue: 14, long: 9, blue: 1 };
+/**
+ * One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. (A queue before a
+ * full road may not move for a quarter of a minute: ten seconds with Go held and nothing happening is a game that hangs.)
+ */
+const WAIT = { one: 3, queue: 9, long: 9, blue: 1 };
 
 /** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
 function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {

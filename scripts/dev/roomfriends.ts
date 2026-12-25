@@ -6,7 +6,7 @@
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8990 npx vite build --mode test --outDir dist-mates-inside
 //   npx tsx scripts/dev/roomfriends.ts [--friends 0,2,4,7,0] [--def C,R0] [--seconds 8] [--throttle 4] [--hour 13] [--out dir]
 //   [--dist dist-mates-inside] [--port 4490] [--relay 8990] [--profile] [--trace (what of it is
-//   scripts, styles, layout and painting)]
+//   scripts, styles, layout and painting)] [--css "rule|rule" (each run again with this)]
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, devices, type Page } from 'playwright';
@@ -213,7 +213,7 @@ function costly(prof: Profile): string[] {
   });
   return [...self]
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 16)
+    .slice(0, 34)
     .map(([k, ms]) => `    ${ms.toFixed(0).padStart(5)} ms  ${k}`);
 }
 
@@ -357,6 +357,15 @@ try {
             `kept there ${more('bytes')} MB, sent ${(slow.sent / 1000 / seconds).toFixed(0)} KB/s`,
         );
         if (kinds) console.log(`    ${kinds}`);
+        for (const css of flag('css', '').split('|').filter(Boolean)) {
+          const tag = await page.addStyleTag({ content: css });
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(flag('throttle', '4')) });
+          await page.waitForTimeout(500);
+          const other = await look(false);
+          await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+          await tag.evaluate((t) => (t as HTMLStyleElement).remove());
+          console.log(`    with ${css}: work ${other.busy.toFixed(2)} ms`);
+        }
         for (const l of found) console.log(l);
         if (out) await page.screenshot({ path: `${out}/${def}-${n}${dance ? '-dance' : ''}.png` });
       }

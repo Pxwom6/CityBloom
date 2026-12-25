@@ -62,7 +62,7 @@ const off = async (page: Page, them: Page) => {
   const [f, r] = [await mate(page), await room(them)];
   return f && r ? Math.hypot(f.x - r.you.x, f.z - r.you.z) : Infinity;
 };
-/** A tap somewhere on the floor that nothing lies over, some way from where they are. */
+/** A tap somewhere on the floor that nothing lies over, clear of the chairs, some way from where they are. */
 const stroll = async (page: Page) => {
   const { you, free } = (await room(page))!;
   await expect(async () => {
@@ -73,8 +73,14 @@ const stroll = async (page: Page) => {
       [0.5, 0.75],
       [0.35, 0.7],
       [0.65, 0.7],
+      [0.3, 0.6],
+      [0.7, 0.6],
+      [0.45, 0.85],
     ]) {
-      await page.touchscreen.tap(free.x + free.w * u!, free.y + free.h * v!);
+      const [x, y] = [free.x + free.w * u!, free.y + free.h * v!];
+      const { seats } = (await room(page))!;
+      if (seats.some((s) => Math.hypot(s.x - x, s.y - y) < 48)) continue;
+      await page.touchscreen.tap(x, y);
       await page.waitForTimeout(900);
       const at = (await room(page))!.you;
       if (Math.hypot(at.x - you.x, at.z - you.z) > 0.7) return;

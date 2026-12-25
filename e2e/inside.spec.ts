@@ -190,6 +190,31 @@ test.describe('on an iPhone held sideways', () => {
     errs.check();
   });
 
+  test('a chair behind a toy: a tap on the chair sits down, a tap on the toy sets it going', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const errs = watchErrors(page);
+    await settings(page, { reportsNotice: true, shadows: false });
+    await page.goto('./?room=R012&hour=11');
+    await inside(page);
+    // (The lamp stands before the armchair: a finger on the seat is on the lamp as well.)
+    const lampBefore = (r: NonNullable<Awaited<ReturnType<typeof room>>>) =>
+      r.seats.find((s) => !s.taken && s.before && s.before.far > 30 && r.toys[s.before.toy]!.name === 'lamp');
+    const r = (await room(page))!;
+    const seat = lampBefore(r)!;
+    expect(seat).toBeDefined();
+    const lamp = async () => (await room(page))!.toys[seat.before!.toy]!;
+    const was = (await lamp()).on;
+    await page.touchscreen.tap(seat.x, seat.y);
+    await expect.poll(async () => (await room(page))!.doing, { timeout: 30_000 }).toBe('sit');
+    expect((await lamp()).on).toBe(was);
+    const { x, y } = await lamp();
+    await page.touchscreen.tap(x, y);
+    await expect.poll(async () => (await lamp()).on).toBe(!was);
+    errs.check();
+  });
+
   test('every room made by hand opens on a phone, in its colours', async ({ page }) => {
     test.setTimeout(600_000);
     const errs = watchErrors(page);

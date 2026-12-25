@@ -56,6 +56,16 @@ Everything else that is said in a room goes only to whoever is in it.
   two, the room goes dim, a mirror ball comes down, its spots go round the walls, there is a tune, and the townspeople who stand
   about join in; with every one more the light reaches further. Nobody switches it on: each page makes it of who is dancing, so
   it costs one word. *Hide and seek indoors* was the other idea: a doll's-house room shows everything, so there is nowhere to hide.
+- **They dance in time.** The beat (squares, spots, ball, everybody's bounce, the tune) is taken from one clock, the room's: the
+  relay says what time it is with every word from in a room (`at`, beside `r`; an older page ignores it), and each page keeps
+  how far its own clock is out by the quickest word of the last minute and half the way there and back (`src/net/roomClock.ts`).
+  *Not the city's ticks*, which every page has too: they stop when the city is paused, go two or three times as fast at a
+  higher speed, slow down for a slow phone, and don't exist between a visitor and whose city it is; and each page runs them a
+  few tenths of a second apart. Without a word from the room (an older one, or nobody else here) a page goes by the device's own
+  time, which is the same on most phones to a few hundredths. The tune is played beat by beat, each handed to the loudspeaker
+  a quarter of a second before it is due. A toy that plays when it is touched still does so when the touch is heard of: that is
+  a sound a finger made, not something to keep time with.
+- **A chair behind a toy**: a tap sits down when the finger is nearer the chair than the middle of the toy.
 - **Softened flashes** turn the beat off in the lights; less motion stops ball and spots.
 
 ## Network
@@ -79,8 +89,9 @@ half of what they cost on the pavement. The caps are the street's.
 ## Weak spots, and what could come next
 
 - **Nobody has tried it on two real iPhones.** Playwright's phones (Chromium and WebKit) did all of it by touch.
-- **The dance tune is each phone's own**: two phones side by side don't play it in time.
-- **A chair right behind a toy** is hard to tap: the toy answers. Its button, once one stands by it, always works.
+- **The tune's timing is measured in browsers on one Mac**, as each page hands it to its loudspeaker: what an iPhone's own sound
+  adds to that (and headphones without a wire, a good deal) is not known. A line that is much slower one way than the other puts
+  a page out by half the difference.
 - **A visitor's copy of the city is as old as their visit**: in a building that has been rebuilt since, they are "indoors" to
   whoever's city it is, and the two don't meet.
 

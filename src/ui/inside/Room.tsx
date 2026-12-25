@@ -156,8 +156,8 @@ export function RoomScreen() {
       <div class="ins-over" ref={over} aria-hidden="true">
         {phase === 'open' &&
           stage.people.map((p) => (
-            <span key={p.key} class="ins-name" data-who={p.key}>
-              {p.guest.person.first}
+            <span key={p.key} class="ins-at" data-who={p.key}>
+              <span class="ins-name">{p.guest.person.first}</span>
             </span>
           ))}
         {phase === 'open' && <Friends stage={stage} />}
@@ -298,26 +298,32 @@ function Friends({ stage }: { stage: RoomStage }) {
         return (
           <span
             key={f.key}
-            class="ins-name ins-mate"
+            class="ins-at"
             data-who={f.key}
-            data-testid={`inside-mate-${f.of.id}`}
             data-gone={f.state !== 'in' || f.away || undefined}
-            style={{ '--player': here.colour(f.of.id) }}
           >
-            {here.name(f.of.id)}
-            {sent && (
-              <i key={sent.at} class="ins-emote">
-                {sent.what}
-              </i>
-            )}
+            <span
+              class="ins-name ins-mate"
+              data-testid={`inside-mate-${f.of.id}`}
+              style={{ '--player': here.colour(f.of.id) }}
+            >
+              {here.name(f.of.id)}
+              {sent && (
+                <i key={sent.at} class="ins-emote">
+                  {sent.what}
+                </i>
+              )}
+            </span>
           </span>
         );
       })}
       {mine && (
-        <span key="you" class="ins-name ins-you" data-who="you">
-          <i key={mine.at} class="ins-emote">
-            {mine.what}
-          </i>
+        <span key="you" class="ins-at" data-who="you">
+          <span class="ins-name ins-you">
+            <i key={mine.at} class="ins-emote">
+              {mine.what}
+            </i>
+          </span>
         </span>
       )}
     </>
@@ -410,9 +416,14 @@ function Bells({
   );
 }
 
-/** More names than this, and each is moved every other frame. */
-const CROWD = 4;
-let turn = 0;
+/**
+ * Names are moved no more often than this (ms), every other frame of sixty: it makes the browser look at its page again,
+ * which costs more than moving everybody in the room does.
+ */
+const EVERY = 24;
+let moved = 0;
+/** How each name has been put on the page. */
+const shown = new WeakMap<HTMLElement, { hidden: boolean; place?: string }>();
 
 /** Names over heads and the line somebody says, moved each frame; of two names in one place, the nearer shows. */
 function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement | null): void {
@@ -435,7 +446,9 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
     said = { x0: left - half, x1: left + half, y0: top - tall, y1: top };
   }
   // …and the names it leaves room for.
-  if (over) {
+  const now = performance.now();
+  if (over?.childElementCount && now - moved > EVERY) {
+    moved = now;
     const put: [number, number][] = [];
     const tags = [...over.children] as HTMLElement[];
     const at = tags.map((el) => stage.over({ who: el.dataset.who! }));
@@ -443,7 +456,6 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
     // (Friends first, then whoever is nearer: the names of the townspeople give way.)
     const mates = tags.map((el) => (/^(mate|you)/.test(el.dataset.who!) ? 1 : 0));
     const mate = (i: number) => mates[i]!;
-    turn++;
     const order = tags
       .map((_, i) => i)
       .sort((a, b) => mate(b) - mate(a) || (at[b]?.[1] ?? 0) - (at[a]?.[1] ?? 0));
@@ -460,14 +472,17 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
         el.dataset.who === talking ||
         (said && p[0] > said.x0 - 18 && p[0] < said.x1 + 18 && p[1] > said.y0 && p[1] - 18 < said.y1) ||
         put.some(([x, y]) => Math.abs(x - p[0]) < 46 && Math.abs(y - p[1]) < 19);
-      const show = hidden ? '0' : '1';
-      const news = el.style.opacity !== show;
-      if (news) el.style.opacity = show;
-      if (!p || hidden) continue;
-      if (!you) put.push(p);
-      // (In a crowd the names take turns to follow their heads: moving them costs more than moving everybody.)
-      if (!news && tags.length > CROWD && (i + turn) % 2) continue;
-      el.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
+      const was = shown.get(el);
+      // (Styles are dear: one is set only when it is another. A name that isn't seen stays where it is.)
+      if (was?.hidden !== hidden) (el.firstElementChild as HTMLElement).style.opacity = hidden ? '0' : '1';
+      let place = was?.place;
+      if (p && !hidden) {
+        if (!you) put.push(p);
+        place = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -100%)`;
+        if (place !== was?.place) el.style.transform = place;
+      }
+      if (was) Object.assign(was, { hidden, place });
+      else shown.set(el, { hidden, place });
     }
   }
 }

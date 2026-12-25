@@ -358,7 +358,8 @@ export class RoomStage {
   /** Where this door is in the city. */
   private doorOut(): { x: number; y: number; z: number; heading: number } {
     const { world, street } = this.game;
-    if (street) return { ...street.self };
+    // (In by its building's card, they never stood at a door.)
+    if (street?.indoors.busy) return { ...street.self };
     const door = 'door' in this.to ? this.to.door : { civic: 0 };
     const b = 'building' in door ? world.buildings.get(door.building) : world.civics.get(door.civic);
     return b ? { x: b.x, y: world.ground.h(b.x, b.z), z: b.z, heading: 0 } : { x: 0, y: 0, z: 0, heading: 0 };

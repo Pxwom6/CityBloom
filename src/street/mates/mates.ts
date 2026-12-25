@@ -608,8 +608,10 @@ export class Mates {
     // (Still on their way down, or out of another room: the looking hasn't begun.)
     if (s.phase !== 'on' || s.indoors.busy || this.g.screen) return void (this.after!.till = now + LOOK);
     if (s.car) return s.controls.press('act');
-    s.place.look(x, z);
     const kind = room[0] ? 'civic' : 'building';
+    const { world } = this.g;
+    const lot = room[0] ? world.civics.get(room[1]) : world.buildings.get(room[1]);
+    s.place.look(lot?.x ?? x, lot?.z ?? z);
     const b = s.place.buildings.find((o) => o.kind === kind && o.id === room[1]);
     if (!b) return;
     this.after = null;

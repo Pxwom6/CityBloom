@@ -94,6 +94,15 @@ describe('the tools’ keys', () => {
     expect(pressed(...held('KeyU'))).toEqual(['undo', 'undo', 'undo', 'undo']);
   });
 
+  it('photo mode takes its own keys, held or not, and leaves the rest to the page', () => {
+    const [, ...k] = held('KeyK');
+    const tab = held('Tab');
+    pressed(event({ code: 'KeyK' }), ...k, ...tab);
+    expect(k.map((e) => e.defaultPrevented)).toEqual([true, true, true]);
+    // (Tab goes from button to button of its panel for as long as it is held.)
+    expect(tab.map((e) => e.defaultPrevented)).toEqual([false, false, false, false]);
+  });
+
   it('Ctrl+Z is undo and Ctrl+Y redo by the letters on the keys, wherever a keyboard has them', () => {
     const ctrl = (code: string, key: string) => pressed(event({ code, key, ctrlKey: true }));
     expect(ctrl('KeyZ', 'z')).toEqual(['undo']);

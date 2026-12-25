@@ -729,8 +729,8 @@ export class ToolManager {
     // A focused button in the photo panel answers Enter and Space itself.
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement | null)?.tagName === 'BUTTON')
       return false;
-    // (K held down went in and out of photo mode, as fast as the key repeats.)
-    if (e.repeat) return true;
+    // (K held down went in and out of photo mode, as fast as the key repeats. Tab still goes on to the next button.)
+    if (e.repeat) return ['Escape', 'KeyK', 'KeyH', 'Space', 'Enter'].includes(e.code);
     switch (e.code) {
       case 'Escape':
         if (p.picking) g.setPhoto({ picking: false });

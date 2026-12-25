@@ -288,7 +288,7 @@ const SORTS: Record<string, Sort> = {
   fox: { c: 'rust', belly: 'snow', ear: 'cat', inner: 'ink', muzzle: 'snow', tail: 'long', feet: 'ink' },
   dog: { c: 'crust', belly: 'cream', ear: 'floppy', muzzle: 'cream', tail: 'long' },
   mouse: { c: 'fog', belly: 'snow', ear: 'round', nose: 'rose', tail: 'long', fat: 0.9 },
-  pig: { c: 'blossom', belly: 'icing', ear: 'small', muzzle: 'rose', nose: 'coral', fat: 1.2 },
+  pig: { c: 'blush', belly: 'icing', ear: 'small', muzzle: 'rose', nose: 'coral', fat: 1.2 },
 };
 
 /** Something to put on an animal's head, whose middle is zero (it is 0.21 across). */

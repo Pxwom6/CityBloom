@@ -1,6 +1,7 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  facing,
   ball,
   bend,
   board,
@@ -17,6 +18,7 @@ import {
   type Tris,
 } from '../../../../inside/shapes';
 import { cup, fire } from '../../../kit/shelves/insideHome';
+import { folk as animal } from '../../../kit/shelves/insideFolk';
 import { beltOf, chain, flat, folk, holeOn, lit, sandwich, shiny, someone, TAU } from './_works-one';
 
 /** The anchor works: one went through the floor, and somebody is down there with it, and is fine. */
@@ -213,41 +215,166 @@ export const crane = piece({
       },
       { gloss: 0.7 },
     );
+    m.part(
+      'tomato',
+      (t) => {
+        soft(t, o.at - 0.4, o.at + 0.4, o.h - 0.48, o.h - 0.1, -0.24, 0.24, 0.05);
+      },
+      { gloss: 0.8 },
+    );
+    m.part('gunmetal', (t) => chain(t, [o.at, o.h - 0.48, 0], [o.at, 0.22 + o.s, 0], 0.085), {
+      gloss: 0.8,
+    });
     m.toy(
       {
         name: 'anchor',
         kind: 'once',
-        secs: 5,
+        secs: 10,
         sound: 'creak',
+        then: [
+          ['tick', 0.7],
+          ['tick', 1.1, 2],
+          ['whee', 1.55, -3],
+          ['crash', 1.9],
+          ['squeak', 3.7],
+          ['boing', 4.4],
+          ['clunk', 8.6, -4],
+        ],
         says: [
+          'Up a bit… up a bit… who’s holding the r—',
+          'We’ll need another floor.',
+          'Number three. The other two are down there with Kev.',
           'Left a bit. Left a bit. LEFT. Your other left.',
           'It’s lighter than it looks. It looks very, very heavy.',
           'This one’s for the ferry. The ferry’s nervous.',
         ],
       },
-      () =>
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [o.at, o.h - 0.2, 0], by: 0.11, every: 2.5 }, () => {
-          m.part(
-            'tomato',
-            (t) => {
-              soft(t, o.at - 0.4, o.at + 0.4, o.h - 0.48, o.h - 0.1, -0.24, 0.24, 0.05);
-            },
-            { gloss: 0.8 },
+      () => {
+        // What it lands on; and who lives under that.
+        m.far(() => {
+          m.appear(
+            [o.at, 0.02, 0],
+            () =>
+              m.part(
+                'ink',
+                (t) => {
+                  for (let i = 0; i < 9; i++) {
+                    const a = i * 0.698 + 0.2 * (i % 2);
+                    const l = o.s * (0.42 + 0.14 * ((i * 5) % 3));
+                    let [x, z] = [o.at, 0];
+                    for (let k = 1; k < 4; k++) {
+                      const b = a + (k % 2 ? 0.28 : -0.3);
+                      const [nx, nz] = [o.at + (cos(b) * (l * k)) / 3, (sin(b) * (l * k * 0.8)) / 3];
+                      const w = 0.075 * (4 - k) * 0.42;
+                      facing(
+                        t,
+                        [
+                          v(x - sin(b) * w * 1.6, 0.016, z + cos(b) * w * 1.6),
+                          v(x + sin(b) * w * 1.6, 0.016, z - cos(b) * w * 1.6),
+                          v(nx, 0.016, nz),
+                        ],
+                        [0, 1, 0],
+                      );
+                      [x, z] = [nx, nz];
+                    }
+                  }
+                },
+                flat,
+              ),
+            { after: 1.88, flat: true },
           );
-          m.part('gunmetal', (t) => chain(t, [o.at, o.h - 0.48, 0], [o.at, 0.22 + o.s, 0], 0.085), {
-            gloss: 0.8,
-          });
-          m.at({ at: [o.at, 0.16, 0] }, () => {
-            m.part('navy', (t) => anchorOn(t, o.s, 1.25), { gloss: 0.8 });
-            m.part(
-              'tomato',
-              (t) => {
-                for (const q of [-1, 1]) ball(t, q * o.s * 0.25, o.s * 0.78, 0, o.s * 0.107, 1, 10, 6);
-              },
-              shiny,
+          for (let i = 0; i < 12; i++)
+            m.passes(
+              [cos(i * 0.52) * 1.1, 0.2, sin(i * 0.52) * 0.9 - 0.3],
+              () =>
+                m.part(
+                  'oat',
+                  (t) =>
+                    ball(
+                      t,
+                      o.at + cos(i * 0.52) * 0.5,
+                      0.12,
+                      sin(i * 0.52) * 0.3,
+                      0.13 + 0.03 * (i % 3),
+                      0.8,
+                      7,
+                      4,
+                    ),
+                  { casts: false },
+                ),
+              { after: 1.88 + 0.02 * (i % 4), lasts: 0.8, up: 0.25 },
             );
-          });
-        }),
+          for (let i = 0; i < 6; i++)
+            m.passes(
+              [cos(i * 1.1 + 0.4) * 1.5, 0, sin(i * 1.1 + 0.4) * 1.2 - 0.5],
+              () => m.part('honey', (t) => soft(t, o.at - 0.05, o.at + 0.05, 0.02, 0.07, -0.24, 0.12, 0.01)),
+              { after: 1.88, lasts: 1.1 + 0.08 * i, up: 1.1 + 0.2 * (i % 3) },
+            );
+          // Downstairs would like a word.
+          m.appear(
+            [o.at - 1.15, 0, -1.0],
+            () =>
+              m.at({ at: [o.at - 1.15, 0, -1.0], deg: 12 }, () => {
+                m.part('ink', (t) => drum(t, 0, 0, 0, 0.02, 0.42, 16), flat);
+                m.part('waffle', (t) => {
+                  for (let i = 0; i < 9; i++)
+                    ball(
+                      t,
+                      cos(i * 0.698) * 0.42,
+                      0.02,
+                      sin(i * 0.698) * 0.4,
+                      0.1 + 0.03 * (i % 3),
+                      0.7,
+                      6,
+                      4,
+                    );
+                });
+                m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, 0], by: 0.09, every: 0.45 }, () =>
+                  m.at({ at: [0, -0.32, 0], scale: 1.25 }, () =>
+                    animal(m, {
+                      ...{
+                        c: 'gunmetal',
+                        belly: 'steel',
+                        ear: 'none',
+                        muzzle: 'blush',
+                        nose: 'rose',
+                        arms: 'up',
+                        fat: 1.1,
+                      },
+                      head: () => {
+                        m.part(
+                          'sunflower',
+                          (t) => {
+                            dome(t, 0, 0.06, 0, 0.235, 0.2, 14, 5);
+                            drum(t, 0, -0.06, 0.05, 0.08, 0.27, 16, 0.01);
+                          },
+                          shiny,
+                        );
+                        m.part('bulb', (t) => ball(t, 0, 0.17, -0.2, 0.05, 1, 8, 5), lit);
+                      },
+                    }),
+                  ),
+                );
+              }),
+            { after: 3.5, lasts: 5 },
+          );
+        });
+        // Up, slowly; and then down, all at once.
+        m.cue({ after: 0.3, lasts: 1.35 }, () =>
+          m.move({ k: 'open', way: [0, 0.5, 0] }, () => {
+            m.at({ at: [o.at, 0.16, 0] }, () => {
+              m.part('navy', (t) => anchorOn(t, o.s, 1.25), { gloss: 0.8 });
+              m.part(
+                'tomato',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, q * o.s * 0.25, o.s * 0.78, 0, o.s * 0.107, 1, 10, 6);
+                },
+                shiny,
+              );
+            });
+          }),
+        );
+      },
     );
     for (const s of [-1, 1]) m.solid(s * (a - 0.14) - 0.12, s * (a - 0.14) + 0.12, -0.12, 0.12, o.h);
     m.solid(o.at - o.s * 0.48, o.at + o.s * 0.48, -0.22, 0.22, o.s);

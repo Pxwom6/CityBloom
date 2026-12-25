@@ -273,7 +273,7 @@ describe('random disasters in a shared city', () => {
     world.stats = sim.stats();
     expect(g.randomDisasters).toBe(false);
     // Chosen here it shows at once, and what the room refuses goes back to how the city is.
-    g.toast = () => undefined;
+    g.toast = () => 0;
     g.dispatch = () => Promise.resolve({ ok: false, reason: 'The host decides that' });
     g.setRandomDisasters(true);
     expect(g.randomDisasters).toBe(true);

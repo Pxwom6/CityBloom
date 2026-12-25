@@ -205,8 +205,9 @@ describe('a finished challenge whose end card was closed', () => {
     expect(hostRoom).toHaveBeenCalledTimes(1);
     // Its run would be missing what they did: the worker keeps none.
     g.world.stats.scenario!.status = 'lost';
-    g.client.challengeRun = () => Promise.resolve(null);
-    expect((await g.postChallenge('Ash')).why).toContain('Played with friends');
+    Object.assign(g.client, { challengeRun: () => Promise.resolve(null) });
+    const refused = { ok: false, why: expect.stringContaining('Played with friends') as string };
+    expect(await g.postChallenge('Ash')).toMatchObject(refused);
     expect(post).not.toHaveBeenCalled();
   });
 });

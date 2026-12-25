@@ -99,11 +99,16 @@ export function paintBeach(
     sim.beachChanged();
     return ok(0, { info: { cells: cells.length } });
   }
-  const sandy = near.filter((k) => {
+  const shore = near.filter((k) => {
     const c = middle(k);
     return sandyCell(sim, k) && !parkHere(sim, c.x, c.z);
   });
-  if (!sandy.length) return fail(notSandy(sim, at), { at });
+  if (!shore.length) return fail(notSandy(sim, at), { at });
+  // (Not under a street or a building: it was paid for, and kept up, and nobody could lie on it.)
+  const { net, bldHash, civHash, state } = sim;
+  const { buildings, civics } = state;
+  const sandy = shore.filter((k) => !builtUpon({ net, bldHash, civHash, buildings, civics }, k));
+  if (!sandy.length) return fail('A street or a building stands on that sand', { at });
   const cells = sandy.filter((k) => !s.beach?.[k]);
   if (!cells.length) return fail('Already a beach', { at });
   const cost = cells.length * BEACH.cost;
@@ -191,6 +196,37 @@ const middle = (k: number): Vec2 => ({
   z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL,
 });
 
+/** The town as the sim and the page both keep it: enough to say what stands on a stretch of sand. */
+interface Town {
+  net: Pick<Sim['net'], 'segHash' | 'curve' | 'halfWidth'>;
+  bldHash: Sim['bldHash'];
+  civHash: Sim['civHash'];
+  buildings: ReadonlyMap<number, Parameters<typeof footprint>[0]>;
+  civics: ReadonlyMap<number, Parameters<typeof civicRect>[0]>;
+}
+
+const underRoad = (net: Town['net'], at: Vec2): boolean => {
+  for (const id of net.segHash.queryPoint(at.x, at.z, 6))
+    if (net.curve(id).project(at).d < net.halfWidth(id) + 4) return true;
+  return false;
+};
+
+/** Is a building over a point? */
+function underBuilding({ bldHash, buildings }: Pick<Town, 'bldHash' | 'buildings'>, at: Vec2): boolean {
+  for (const id of bldHash.queryPoint(at.x, at.z, 4))
+    if (pointRectDistance(at, footprint(buildings.get(id)!)) < 4) return true;
+  return false;
+}
+
+/** Is a cell taken: is there a road, a home or a building of the city's over its middle? */
+export function builtUpon(w: Town, k: number): boolean {
+  const at = middle(k);
+  if (underRoad(w.net, at) || underBuilding(w, at)) return true;
+  for (const id of w.civHash.queryPoint(at.x, at.z, 4))
+    if (pointRectDistance(at, civicRect(w.civics.get(id)!)) < 4) return true;
+  return false;
+}
+
 const roads = new WeakMap<Sim, { beach: number; roads: number; under: Set<number> }>();
 
 /** The painted cells with a road over their middle: found again only when the sand or a road has changed. */
@@ -199,13 +235,7 @@ function underRoads(sim: Sim): Set<number> {
   if (had && had.beach === sim.beachEdits && had.roads === sim.roadEdits) return had.under;
   const under = new Set<number>();
   sim.state.beach?.forEach((v, k) => {
-    if (!v) return;
-    const at = middle(k);
-    for (const id of sim.net.segHash.queryPoint(at.x, at.z, 6))
-      if (sim.net.curve(id).project(at).d < sim.net.halfWidth(id) + 4) {
-        under.add(k);
-        return;
-      }
+    if (v && underRoad(sim.net, middle(k))) under.add(k);
   });
   roads.set(sim, { beach: sim.beachEdits, roads: sim.roadEdits, under });
   return under;
@@ -248,13 +278,6 @@ function underCivics(sim: Sim): Set<number> {
   return under;
 }
 
-/** Is a building over a point? */
-function underBuilding(sim: Sim, at: Vec2): boolean {
-  for (const id of sim.bldHash.queryPoint(at.x, at.z, 4))
-    if (pointRectDistance(at, footprint(sim.state.buildings.get(id)!)) < 4) return true;
-  return false;
-}
-
 /** The sewage outflows, in id order. */
 function outflows(sim: Sim): Civic[] {
   const out: Civic[] = [];
@@ -287,6 +310,8 @@ export interface BeachUse {
 
 export function beachUse(sim: Sim): BeachUse {
   const s = sim.state;
+  const { bldHash } = sim;
+  const { buildings } = s;
   const out: BeachUse = { open: [], dirty: [], built: [], flooded: [] };
   if (!s.beach) return out;
   const water = floods(sim);
@@ -301,7 +326,7 @@ export function beachUse(sim: Sim): BeachUse {
     const i = k % GRID_RES;
     const j = (k - i) / GRID_RES;
     const at = middle(k);
-    if (road.has(k) || civic.has(k) || moved.has(k) || underBuilding(sim, at)) {
+    if (road.has(k) || civic.has(k) || moved.has(k) || underBuilding({ bldHash, buildings }, at)) {
       out.built.push(k);
       continue;
     }

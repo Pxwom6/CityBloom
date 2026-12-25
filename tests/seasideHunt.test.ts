@@ -1,24 +1,32 @@
-import { PerspectiveCamera, type Mesh } from 'three';
+import { Group, PerspectiveCamera, type Mesh } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
 import { FLASH_FLOOD, type WeatherKind } from '../src/data/climate';
-import { MAP_SIZE } from '../src/data/world';
+import { BEACH } from '../src/data/waterLife';
+import { GRID_CELL, GRID_RES, MAP_SIZE } from '../src/data/world';
 import { checkInvariants } from '../src/sim/invariants';
 import { decodeSave, encodeSave } from '../src/sim/saveBytes';
 import { Sim } from '../src/sim/sim';
 import { startDisaster } from '../src/sim/systems/disasters';
 import { monthlyRates } from '../src/sim/systems/economy';
-import { shoreValue, waterHour, waterVisitors, type WaterReport } from '../src/sim/systems/waterLeisure';
+import {
+  builtUpon,
+  shoreValue,
+  waterHour,
+  waterVisitors,
+  type WaterReport,
+} from '../src/sim/systems/waterLeisure';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH, ticksUntilHour } from '../src/sim/time';
 import { BState } from '../src/sim/world/buildings';
 import { ClientWorld } from '../src/client/world';
+import { BrushCells } from '../src/render/beachBrush';
 import { Calm } from '../src/render/calm';
 import { PortRenderer } from '../src/render/ports';
 import { SillyEffects } from '../src/render/silly';
 import { worldLook } from '../src/render/weather';
 import { drawnWater } from './drawnWater';
 import { lakeTown } from './disasterTown';
-import { connectPoint, newSim } from './helpers';
+import { connectPoint, newSim, road } from './helpers';
 import { sandyRun } from './lockstep/waterSection';
 import { placeOnShore, riverTown } from './waterTown';
 
@@ -156,6 +164,53 @@ describe('a marina', () => {
     expect(waterVisitors(sim)).toBe(0);
     expect(leisure()).toMatchObject({ visitors: 0, moorings: 0 });
     expect(monthlyRates(sim).moorings).toBeUndefined();
+  });
+});
+
+describe('sand under a street or a building', () => {
+  it('is not laid nor paid for, and the brush says so before it is asked', () => {
+    const sim = newSim({ seed: 'port', preset: 'coast', disasters: false });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 900_000 });
+    const shore = sandyRun(sim);
+    const mid = { x: shore[0]!.x, z: (shore[0]!.z + shore[1]!.z) / 2 };
+    const brush = (points: { x: number; z: number }[], radius: number) =>
+      ({ type: 'paintBeach', on: true, area: { kind: 'brush', points, radius } }) as const;
+    const bare = sim.preview(brush(shore, 20));
+    // A street across it, along the water.
+    road(sim, [
+      { x: mid.x, z: mid.z + 10 },
+      { x: mid.x, z: mid.z + 90 },
+    ]);
+    const world = new ClientWorld(sim.snapshot());
+    const { net, bldHash, civHash, buildings, civics } = world;
+    const taken = (k: number) => builtUpon({ net, bldHash, civHash, buildings, civics }, k);
+    const r = sim.dispatch(brush(shore, 20));
+    if (!r.ok || !bare.ok) throw new Error('no sand');
+    expect(r.info!.cells).toBeLessThan(bare.info!.cells as number);
+    expect(r.cost / (r.info!.cells as number)).toBe(BEACH.cost);
+    // All that is paid for is beach, and the page's brush counts the same.
+    expect(sim.query({ type: 'water' })).toMatchObject({ beach: r.info!.cells, open: r.info!.cells });
+    const laid = [...sim.state.beach!.keys()].filter((k) => sim.state.beach![k]);
+    expect(laid.some(taken)).toBe(false);
+    const on = net.nearestSegment({ x: mid.x, z: mid.z + 40 }, 5)!;
+    const p = net.curve(on.seg).pointAt(on.s);
+    expect(taken(Math.floor(p.z / GRID_CELL) * GRID_RES + Math.floor(p.x / GRID_CELL))).toBe(true);
+    // Nor is it marked as sand while the brush is out.
+    const marks = new Group();
+    new BrushCells(world, marks);
+    const pos = (marks.children[0] as Mesh).geometry.getAttribute('position');
+    for (let k = 0; k < pos.count; k++)
+      expect(
+        taken(Math.floor(pos.getZ(k) / GRID_CELL) * GRID_RES + Math.floor(pos.getX(k) / GRID_CELL)),
+      ).toBe(false);
+    // Nothing but street under the brush: it says why.
+    const small = [...Array(12).keys()]
+      .map((k) => sim.preview(brush([{ x: mid.x, z: mid.z + 5 + k * 6 }], BEACH.brush.min)))
+      .filter((x) => !x.ok)
+      .map((x) => (x.ok ? '' : x.reason));
+    expect(small).toContain('A street or a building stands on that sand');
+    checkInvariants(sim);
   });
 });
 

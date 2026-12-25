@@ -3651,9 +3651,10 @@ export class Sim {
       loopMinutes: line ? min(line.loopTime) : 0,
       headwayMinutes: line ? min(line.headway) : 0,
       capacity: line ? Math.round(line.capacityPerHour) : 0,
-      riders: this.state.transit.riders.get(key) ?? 0,
-      full: (this.state.transit.load.get(key) ?? 1) < 0.95,
-      here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
+      // (Yesterday's riders are nobody's once the line has stopped.)
+      riders: (line && this.state.transit.riders.get(key)) ?? 0,
+      full: !!line && (this.state.transit.load.get(key) ?? 1) < 0.95,
+      here: line && calls ? (this.stopUse.get(c.id) ?? 0) : 0,
       crossing: line ? this.crossingOf(line) : null,
       why: line ? null : noLineWhy(this, c, mode),
     };

@@ -95,6 +95,15 @@ is **13**. More of it will come: `git merge` it again, and settle what clashes l
   `src/sim/rules.ts`), `setDress` needs the same say-so as `setPaint`, and a district that is dressed up keeps its ground as one
   with paint does (`movesDistrictRules`).
 - **The zoo's gate** can't be undone from under what a friend has built behind it since (`groundTaken`), as it can't be moved.
+- **The pen in a shared city**: the answer to a command came a moment before the frame with what it made, so the swarm's road
+  tool found no street, took it for one undone, and put the pen back at its start. The answer now waits for that frame
+  (`onNextFrame` in `src/game.ts`, `e2e/road-pen.spec.ts`). `main` needs the same, or the swarm alone has the fault: the branch
+  `swarm-pen` is that mend, and it is the same lines, so joining it here clashes with nothing that matters.
+- **On show at the press**: another animal, a star's name and the lights along the roofs too (`FORESEEN` in `src/sim/ahead.ts`).
+- **When things open**: anything that shows a padlock asks `isOpen` and `opensAt` (`src/client/opensAt.ts`), the zoo's cards as
+  well now, so that in a quick match they open when the city says so.
+- **Roads go round civic buildings** now, never through them: a browser test that wants a street in the test town keeps to
+  the west of the landfill.
 
 ## What it costs a phone
 

@@ -176,6 +176,9 @@ export class PlaceTool implements Tool {
     this.setDef(def);
     this.moving = civicId;
     this.last = null;
+    // (A mouse has the outline under it at once, with its words. A finger pressed Move, and only the sheet went.)
+    if (this.game.pointerType === 'touch')
+      this.game.toast(`Tap where the ${CIVIC.get(def)!.name.toLowerCase()} should go`, 'info', 5000);
     this.game.notify();
   }
 

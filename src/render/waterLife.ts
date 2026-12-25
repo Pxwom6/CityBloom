@@ -975,6 +975,8 @@ export function beachFoul(beach: Uint8Array | null, was: boolean): boolean {
   let open = 0;
   let dirty = 0;
   for (const v of beach ?? []) {
+    // (Clean and closed all the same: the city says so, whatever this page has seen of it.)
+    if (v === 4) return true;
     if (v === 1) open++;
     else if (v === 2) dirty++;
   }

@@ -428,7 +428,7 @@ export interface Snapshot {
   districts: DistrictData;
   /** The city's forces (M34); absent with war off. */
   forces?: ForceData;
-  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
+  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over, 4 closed with the rest, 5 under a flood); absent without one. */
   beach?: Uint8Array;
   /** The theme park; absent without one. */
   park?: ParkData;

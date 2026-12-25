@@ -7,7 +7,7 @@ import {
   openGame,
   watchErrors,
 } from './helpers';
-import { insets, ownersPhone, phoneProblems } from './phone';
+import { insets, ownersPhone, phoneProblems, touches } from './phone';
 
 /**
  * Your own person (Step Inside, docs/plans/street-looks.md): the wardrobe by thumb on a phone held sideways, out of the
@@ -162,15 +162,19 @@ test('a person of one’s own, by thumb: the street, a mirror, and at the wheel'
   // In a hat shop, the mirror.
   await page.evaluate(() => window.__game!.goInside({ design: 'C021-3' }));
   await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 60_000 });
-  const mirror = async () =>
-    (await page.evaluate(() => window.__game!.getInside()))?.toys.find((t) => t.name === 'mirror') ?? null;
-  await expect.poll(async () => !!(await mirror()), { timeout: 60_000 }).toBe(true);
   const hand = async () => (await page.evaluate(() => window.__game!.getInside()))?.hand;
-  for (let k = 0; k < 8 && (await hand()) !== 'Change clothes'; k++) {
-    const m = (await mirror())!;
-    // (The floor in front of it, a little nearer each time.)
-    await page.touchscreen.tap(m.x + (k % 3) * 14 - 14, m.y + 74 - k * 6);
-    await page.waitForTimeout(1500);
+  // By the stick: to the wall on the right, and along it until it hangs before them.
+  const send = await touches(page);
+  const [x, y] = [150, 300];
+  for (const [dx, dy, steps] of [
+    [50, -8, 8],
+    [34, -40, 30],
+  ] as const) {
+    if ((await hand()) === 'Change clothes') break;
+    await send('touchStart', [{ x, y, id: 1 }]);
+    await send('touchMove', [{ x: x + dx, y: y + dy, id: 1 }]);
+    for (let k = 0; k < steps && (await hand()) !== 'Change clothes'; k++) await page.waitForTimeout(120);
+    await send('touchEnd', []);
   }
   expect(await hand()).toBe('Change clothes');
   await page.getByTestId('inside-act').tap();
@@ -252,7 +256,10 @@ test('two players see each other in what they chose', async ({ browser }) => {
   await ada.keyboard.up('KeyD');
   await ada.keyboard.press('Escape');
   await expect(ada.getByTestId('wardrobe')).toHaveCount(0);
+  // (The space bar jumps again: it doesn't press the button they came by.)
+  await ada.keyboard.press('Space');
   await expect.poll(async () => (await seen(sam))?.[4], { timeout: 60_000 }).toBe(23);
+  await expect(ada.getByTestId('wardrobe')).toHaveCount(0);
   expect(await ada.evaluate(() => window.__game!.street.now()!.x)).toBeCloseTo(at, 1);
   // Two in the same things are still told apart: each name in its own colour.
   await ada.evaluate((l) => window.__game!.street.look(l), penguin);

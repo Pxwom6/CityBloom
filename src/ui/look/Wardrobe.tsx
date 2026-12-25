@@ -138,6 +138,7 @@ export function open(game: Game, done?: () => void): void {
   const rested = !renderer || renderer.resting;
   const { street } = game;
   street?.controls.release();
+  back?.blur?.();
   if (!rested) renderer.rest(true);
   const keys = (e: KeyboardEvent) => {
     // Nobody else hears a key while this is over them: not the street's legs, nor a tool.
@@ -158,7 +159,8 @@ export function open(game: Game, done?: () => void): void {
       if (game.street) game.street.rested();
       else renderer.rest(false);
     }
-    back?.focus?.({ preventScroll: true });
+    // (Not in the street: there the space bar jumps, it doesn't press a button.)
+    if (!game.street) back?.focus?.({ preventScroll: true });
     game.drawNow();
     done?.();
   };
@@ -169,6 +171,10 @@ export function open(game: Game, done?: () => void): void {
 }
 
 const lastShelf: { id: Shelf } = { id: 'hats' };
+
+/** How they are shown while they stand at a shelf: hair is chosen with nothing over it (what they have on stays theirs). */
+const shownAt = (id: Shelf, look: Look): Look =>
+  id === 'hair' && (look.hat || look.suit) ? { ...look, hat: 0, suit: 0 } : look;
 
 function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
   const mine = useMemo(() => myColour(game.mates?.line?.color), []);
@@ -200,7 +206,7 @@ function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(frame);
-    d.wear(look, mine);
+    d.wear(shownAt(id, look), mine);
     d.face(shelf.side);
     d.hello();
     setDressing(d);
@@ -220,7 +226,7 @@ function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
     keepLook(next);
     const kept = myLook();
     setLook(kept);
-    dressing?.wear(kept, mine);
+    dressing?.wear(shownAt(id, kept), mine);
     dressing?.face(seen);
   };
   const undo = () => {
@@ -233,12 +239,13 @@ function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
     lastShelf.id = s.id;
     setId(s.id);
     setTrim(false);
+    dressing?.wear(shownAt(s.id, look), mine);
     dressing?.face(s.side);
   };
 
   const things = shelf.things;
   // (On the shelves under it, a costume is off: they are seen as they would be.)
-  const bare = UNDER.has(shelf.slot) && look.suit ? { ...look, suit: 0 } : look;
+  const bare = UNDER.has(shelf.slot) && look.suit ? { ...look, suit: 0 } : shownAt(id, look);
   const two = shelf.id === 'tops' && TRIMMED.has(TOPS[look.top]![0]);
   const dye = shelf.dye && (two && trim ? 'trim' : shelf.dye);
   const thing = things[look[shelf.slot]]![0];
@@ -348,7 +355,7 @@ function Wardrobe({ game, shut }: { game: Game; shut: () => void }) {
           key={shelf.id}
           shelf={shelf}
           look={bare}
-          on={bare === look ? look[shelf.slot] : -1}
+          on={UNDER.has(shelf.slot) && look.suit ? -1 : look[shelf.slot]}
           mine={mine}
           dressing={dressing}
           pick={(n) => change(put(look, shelf.slot, n, before.current))}

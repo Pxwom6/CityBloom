@@ -4203,3 +4203,27 @@ Each fault is in `docs/plans/swarm-finds/`.
   city made itself. It comes back if the city runs short again.
 - *Cities in a region still pay and earn by their own months*: a pause, a faster pace or a stay away changes how many
   months pass, never the monthly rate, which both sides count alike (M32's decision, looked at again).
+
+**A seaside town, played by hand**
+
+- *A pier goes on past the end of its street with the pointer on the end itself*: this side of the road is tried
+  first, then its end, then the other side; in water too shallow for boats it stays at the end to say so, for "run a
+  road down to the shore" was said of a road that did.
+- *The end of a street is only offered where no city building stands*: with a pier there already, a pump pointed at
+  beside the street jumped on to the pier.
+- *A beach's huts and people are put down again when a building by the sand comes, moves or goes, and not when only
+  its lights or people change*: nothing did so for buildings that came after the beach.
+- *A ferry goes round works on a bank only where they reach water deep enough for boats, and passes 8 m off them, not
+  12*: works beside a shore road change nothing, so towns that had a ferry before works could stand past a street's
+  end keep their ways, and a few pumps on either bank don't close a river. Not kept out of challenges: no ferry runs
+  in one before week 56.
+- *A bridge is the end of a container ship's way, a pier or marina is not*: a ship fades out short of a bridge as it
+  does of land; among swings with the same reach it takes the one clearer of piers and jetties, because refusing them
+  outright made ships beside a marina appear at the quay and vanish.
+- *Works on a bank never part ferry piers*: a boat goes round a river pump or an outflow, but where counting them
+  would leave fewer piers joined than there would be without them, the ways are found without them, as before. A town
+  with no other way over is worth more than a boat drawn clear of a pump.
+- *A boat turns off before a pump on the other bank, and keeps 4 m off works even by its own pier*: other things in
+  the water still give way to a pier's own boats close by.
+- *A road a little too steep is refused with its slope to one decimal, rounded up*, only where both figures would read
+  the same as whole per cents.

@@ -28,8 +28,6 @@ export function StreetView() {
   if (!s) return null;
   // At a door, and behind it, nothing of the street's is over the view.
   const bare = s.indoors.away;
-  // (A lesson has words of its own.)
-  const guided = !!game.tutorial?.lesson;
   // The first time, their two thumbs before anything else: the rest comes once they have walked.
   const first = s.firsts.is('walk');
   return (
@@ -62,7 +60,7 @@ export function StreetView() {
         </button>
       )}
       {s.phase === 'on' && !first && !bare && <Buttons street={s} touch={touch} />}
-      {s.phase !== 'up' && !bare && !guided && (
+      {s.phase !== 'up' && !bare && (
         <FirstWords
           now={s.firsts.now}
           touch={touch}

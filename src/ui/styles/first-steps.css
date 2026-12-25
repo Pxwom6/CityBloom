@@ -122,3 +122,34 @@
     filter: brightness(1.04);
   }
 }
+
+/* The lesson that goes on down in the street: its card between the buttons at the top, and under a job's line. */
+.street-lesson {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  z-index: var(--z-panel);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.street-lesson .guide {
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+}
+.street-lesson .guide:not(.guide-folded) {
+  width: min(21rem, calc(100% - 2 * var(--space-3)));
+}
+#ui[data-phone] .street-lesson .guide-small {
+  width: min(15.5rem, calc(100% - 2 * var(--space-3)));
+  padding: var(--space-2) var(--space-3);
+}
+#ui[data-orient='portrait'] .street-lesson,
+#ui:has(.street-view[data-job]) .street-lesson {
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + 3.6rem);
+}
+#ui:has(.street-lesson .guide) :is(.street-sign, .street-word.way) {
+  display: none;
+}

@@ -18,6 +18,7 @@ describe('Learn', () => {
       'disasters',
       'districts',
       'citylife',
+      'street',
       'friends',
       'war',
       'buildings',

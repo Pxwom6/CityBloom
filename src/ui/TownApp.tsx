@@ -118,6 +118,18 @@ function useWhether(game: Game, is: (g: Game) => boolean): boolean {
   return on;
 }
 
+/** A lesson that goes on down in the street (Learn's "Down in the street"): its card, under the buttons at the top. */
+function StreetLesson() {
+  const game = useGameUpdates(300);
+  const s = game.street;
+  if (!game.tutorial?.lesson || !s || s.phase !== 'on' || s.indoors.away) return null;
+  return (
+    <div class="street-lesson">
+      <TutorialCard />
+    </div>
+  );
+}
+
 /** What's new, once, at a quiet moment: twice in a row nothing else going on (`src/client/news.ts`). */
 function TellNews() {
   const game = useGame();
@@ -154,6 +166,7 @@ export function TownApp({ game }: { game: Game }) {
         <Apart>
           <STREET.here.StreetView />
           <Friends down />
+          <StreetLesson />
           {/* (A room, from one of its doors.) */}
           <Shell />
           <StoppedCard />

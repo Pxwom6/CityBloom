@@ -21,3 +21,39 @@ Step Inside lets a player go down into their own city. This is what makes sure t
 **The day after the update, with an old city:** nothing at all is different. The first tip is about the winter's heating.
 
 ## What was made, and why
+
+**The way down**
+- One round yellow button, Walk, in the corner of a phone's map, both ways up. It goes straight down where the player is
+  looking (or to the nearest front door), because a second tap on the map was the step people missed. *One button is found
+  sooner than a card, and it stays.*
+- It shows only when the map is all there is to see: no tool, sheet, panel or data map, and never before anybody lives
+  there, in a match or on a visit. *A corner that is sometimes in the way is worse than one more tap.*
+- A computer has its toolbar's Walk in the same yellow instead. *Notices have that corner there.*
+- Yellow is walking and driving, blue is doors, on the map's cards as in the street. *One colour to learn for each.*
+- A saved city opens standing still. It wakes for whoever goes down, and stands still again when they are back; one the
+  player stopped by hand stays stopped. *A frozen street looks broken, and it was what a returning player saw first.*
+
+**Told once, where the hand goes**
+- No card in the street. A ring under one thumb, a line under the other, and three words each: they go as soon as they
+  have been done, and the rest of the buttons come then. *Nobody reads a card with a street behind it.*
+- The same for the first wheel ("Hold to go", beside the green button; the brake comes after 8 m) and the first job
+  ("Follow the yellow arrows"). In a room: "Tap anything!" *Three seconds, and never in front of what it is about.*
+- "Swap hands" is up there only that first time; Settings has it for good.
+
+**The right moment**
+- Four tips, once each: the camera low over a street, a building tapped, a friend in the city, the first winter (the
+  dressing up). Those with somewhere to go have a button that goes there.
+- The tutorial has a card of its own at 40 residents, as an interruption and not a step. *The steps are kept by their
+  number in players' settings: one more in the middle would move everybody on by one.*
+
+**What's new**
+- One screen, once, for whoever had the game before (settings kept, and no news read in them), in a city of their own with
+  40 residents or more, when nothing else is on show and nothing is wrong. Told for good as soon as it is up.
+- Five cards, a picture from the game and a button each. The whole card is the button. *Doing it beats reading of it.*
+- The zoo says from how many residents it is, where the city is smaller. The theme park gets its card in
+  `src/client/news.ts` when it is in, and a picture from `scripts/dev/newsshots.mjs`.
+- The pictures are fetched when the screen is, and kept out of the first download.
+
+**A lesson and a page of stickers**
+- "Down in the street", on City life's town: down, walk, a door, a car, a job, up. *No new town to download.*
+- "On foot": six stickers. A friend's game down there has none: the Friends page is full.

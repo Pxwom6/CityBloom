@@ -52,8 +52,11 @@ import { MATCH } from '../src/data/match';
  * city or a district, and `layBread` and `lightsOut`, for a giant duck or a flying saucer that comes to it: a page on
  * 10 can play none of these and would come to another town. So a room keeps to 11; a region takes 5 to 11 (an older
  * page visiting a city sees the game's own look, as it was built).
+ * 12: the bug swarm's fixes (`docs/plans/swarm-finds/`). No new message, but rules of the sim changed (where a road, a
+ * pump or a pier may stand, how buses, deals, raids and undo go), and a page on 11 would come to another town with
+ * the same commands. So a room keeps to 12; a region takes 5 to 12.
  */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

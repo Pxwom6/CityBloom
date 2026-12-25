@@ -171,6 +171,25 @@ describe('what the city reads of a festival', () => {
     expect(sim.state.festivals!.glow).toBeUndefined();
   });
 
+  it('its good mood fades to the day after’s, with no hour between without either', () => {
+    const { sim, show } = staged();
+    const near = [...sim.state.buildings.values()].find((b) => b.zone === 1 && b.pop > 0)!;
+    const on = festivalMood(sim, near);
+    const { until } = sim.state.festivals!.now!;
+    const seen = new Set<string>();
+    while (sim.tick < until + 3 * TICKS_PER_HOUR) {
+      sim.step();
+      const mood = festivalMood(sim, near);
+      if (sim.tick < until) expect(mood).toBe(on);
+      else
+        expect(mood, `${sim.tick - until} minutes after`).toBeGreaterThan(on * FESTIVAL_DAY.glow.share * 0.8);
+      if (sim.tick >= until) expect(mood).toBeLessThanOrEqual(show.mood * FESTIVAL_DAY.glow.share);
+      if (sim.tick >= until)
+        for (const f of happinessFactors(sim, near)) if (/estival/.test(f.label)) seen.add(f.label);
+    }
+    expect([...seen]).toEqual(['Still talking about the festival']);
+  });
+
   it('a record that can’t be is caught', () => {
     const { sim } = staged();
     sim.state.festivals!.now!.until = sim.state.festivals!.now!.from;

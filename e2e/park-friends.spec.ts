@@ -103,6 +103,9 @@ test('two mates in one train: beside each other, over the top together, both in 
   const ask = sam.getByTestId('mates-ride');
   await expect(ask).toContainText('Ada is on', { timeout: 20_000 });
   await expect(ada.getByTestId('seat-waits')).toContainText('Room for a friend');
+  // Until then he sees her train from the map, in place of the park's own.
+  await expect.poll(async () => (await park(sam)).riding).toEqual([id]);
+  expect((await park(sam)).train).not.toBeNull();
   await expect(ask).toBeInViewport({ ratio: 1 });
   await sam.getByTestId('mates-ride-go').tap();
   await expect.poll(async () => (await seat(sam))?.mates.length, { timeout: 20_000 }).toBe(1);

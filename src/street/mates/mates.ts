@@ -281,8 +281,10 @@ export class Mates {
     const { ride } = coasterOf(t.ring!);
     return !ride.stops && (k[3] !== BACK || now < k[2] + ride.seconds * 1000 + 15_000);
   }
+  /** Not now: neither with this one nor with anybody else who is on it. */
   passOn(id: number): void {
-    this.passed.add(id);
+    const on = this.rideOf(id)?.[0];
+    for (const f of this.friends.keys()) if (this.rideOf(f)?.[0] === on) this.passed.add(f);
     this.g.notify();
   }
 

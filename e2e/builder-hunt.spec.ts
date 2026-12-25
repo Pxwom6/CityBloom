@@ -96,6 +96,54 @@ test.describe('on the owner’s phone, sideways', () => {
   });
 });
 
+for (const way of ['landscape', 'portrait'] as const)
+  test.describe(`words as big as they go, ${way}`, () => {
+    const { use, insets: at } = ownersPhone(way);
+    test.use(use);
+
+    test('the buttons keep clear of each other and on the screen, and the words on their cards', async ({
+      page,
+    }) => {
+      await insets(page, at);
+      await open(page, { uiScale: 1.4 });
+      await page.getByTestId('builder-start-shop').tap();
+      await drawn(page);
+      await page.getByTestId('builder-tile-block-round').tap();
+      await expect(page.getByTestId('builder-chip')).toBeVisible();
+      const wrong = () =>
+        page.evaluate(() => {
+          const out: string[] = [];
+          const all = (q: string) => [...document.querySelectorAll<HTMLElement>(q)];
+          const box = (el: Element) => el.getBoundingClientRect();
+          const name = (el: HTMLElement) => el.dataset.testid ?? el.textContent!;
+          const top = all('.bld-top button');
+          for (const [i, a] of top.entries()) {
+            const p = box(a);
+            if (p.left < 0 || p.right > innerWidth) out.push(`${name(a)} runs off the screen`);
+            for (const b of top.slice(i + 1)) {
+              const q = box(b);
+              const over = p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1;
+              if (over && q.top < p.bottom - 1) out.push(`${name(a)} lies on ${name(b)}`);
+            }
+          }
+          // Words: inside what they are written on.
+          for (const el of all('.bld-bar button, .bld-tile, .bld-plot-row button')) {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const [r, b] = [range.getBoundingClientRect(), box(el)];
+            if (r.left < b.left - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1)
+              out.push(`${name(el)}: its words hang out`);
+          }
+          return out;
+        });
+      expect(await wrong()).toEqual([]);
+      await page.getByTestId('builder-chip').tap();
+      await page.getByTestId('builder-plot').tap();
+      await expect(page.getByTestId('builder-panel-back')).toBeVisible();
+      expect(await wrong()).toEqual([]);
+    });
+  });
+
 test('one building in two tabs: the one only looked at puts nothing back as it was', async ({ browser }) => {
   const ctx = await newContext(browser, { viewport: { width: 1100, height: 720 } });
   const a = await ctx.newPage();

@@ -93,6 +93,9 @@ export function BuilderScreen() {
   );
 }
 
+/** The interface's size, px (16 as designed). */
+const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
 function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -120,15 +123,17 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     const shape = () => {
       const { width, height } = el.getBoundingClientRect();
       el.dataset.shape = width < height ? 'tall' : 'wide';
-      // A small phone: the buttons stand closer together, with no room between them for a name.
-      el.toggleAttribute('data-tight', width < (width < height ? 390 : 720));
+      // A small phone, or big words: the buttons stand closer together, with no room between them for a name.
+      const rem = remOf();
+      const tight = width < height ? width < 246 + 9 * rem : stage.current!.offsetWidth < 232 + 15 * rem;
+      el.toggleAttribute('data-tight', tight);
       lay.current();
       fit();
     };
     lay.current = (tray) => {
       const { width: w, height: h } = el.getBoundingClientRect();
       const part = (q: string) => el.querySelector<HTMLElement>(q)?.offsetHeight ?? 0;
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const rem = remOf();
       const foot = parseFloat(getComputedStyle(under.current!).paddingBottom) || 0;
       const room: Screen = { w, h, top: part('.bld-top'), bar: part('.bld-bar'), foot, scale: rem / 16 };
       const { low, high } = trayRoom(room);

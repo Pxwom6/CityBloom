@@ -267,6 +267,8 @@ test('with a mouse and keys on a laptop, and the spade', async ({ page }) => {
   await page.getByTestId('park-tab-stalls').click();
   await page.getByTestId('park-popcorn').click();
   await expect.poll(async () => (await park(page)).tool?.hand?.kind).toBe('popcorn');
+  // (The view is still on its way to the new park.)
+  await still(page);
   const p = await spot(page, 26, 34);
   await page.mouse.move(p.x, p.y, { steps: 4 });
   await expect.poll(async () => (await park(page)).tool!.hand!.u).toBeGreaterThan(20);

@@ -174,6 +174,32 @@ describe('map editor (M24)', () => {
     });
   });
 
+  it('undoes where the highway and railway come in, and the climate, each on its own', () => {
+    const sim = editor();
+    const map = sim.state.map!;
+    const was = { highwayZ: map.highwayZ, railZ: map.railZ, climate: map.climate };
+    const now = () => ({ highwayZ: map.highwayZ, railZ: map.railZ, climate: map.climate });
+    drag(sim, 'raise', [[1000, 1000]], 100, 3);
+    const hill = sim.terrain.heightAt(1000, 1000);
+    // A stray click with the entry tool, the railway taken away, another climate.
+    expect(sim.dispatch({ type: 'setMapEntry', entry: 'highway', z: 1600 }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'setMapEntry', entry: 'rail', z: null }).ok).toBe(true);
+    expect(sim.dispatch({ type: 'setMapInfo', climate: 'arid' }).ok).toBe(true);
+    const after = now();
+    expect(after).toEqual({ highwayZ: 1600, railZ: null, climate: 'arid' });
+    const labels = () => [sim.dispatch({ type: 'undo' })].map((r) => r.ok && r.info?.label)[0];
+    expect([labels(), labels(), labels()]).toEqual(['climate', 'railway entry', 'highway entry']);
+    expect(now()).toEqual(was);
+    expect(sim.state.weather.climate).toBe(was.climate);
+    expect(sim.terrain.heightAt(1000, 1000), 'the hill painted before stays').toBe(hill);
+    for (let k = 0; k < 3; k++) expect(sim.dispatch({ type: 'redo' }).ok).toBe(true);
+    expect(now()).toEqual(after);
+    // One put where it is already is no step of its own.
+    const steps = sim.history.undo.length;
+    sim.dispatch({ type: 'setMapEntry', entry: 'highway', z: 1600 });
+    expect(sim.history.undo).toHaveLength(steps);
+  });
+
   it('a map made in the editor saves, reloads and grows a city', () => {
     const sim = editor();
     makeMap(sim);

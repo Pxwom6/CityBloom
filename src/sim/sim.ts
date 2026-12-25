@@ -60,6 +60,7 @@ import {
   ZONING_SCOPE,
   TERRAIN_SCOPE,
   EDITOR_SCOPE,
+  MAP_SET_SCOPE,
   applyEdit,
   capture,
   diff,
@@ -2140,6 +2141,10 @@ export class Sim {
         return TERRAIN_SCOPE;
       case 'editMap':
         return EDITOR_SCOPE;
+      case 'setMapEntry':
+        return MAP_SET_SCOPE;
+      case 'setMapInfo':
+        return cmd.climate ? MAP_SET_SCOPE : null;
       case 'createDistrict':
       case 'paintDistrict':
       case 'renameDistrict':
@@ -2180,6 +2185,10 @@ export class Sim {
         return 'regional rail link';
       case 'editMap':
         return (MAP_BRUSHES.find((b) => b.id === cmd.brush)?.name ?? 'brush').toLowerCase();
+      case 'setMapEntry':
+        return cmd.entry === 'rail' ? 'railway entry' : 'highway entry';
+      case 'setMapInfo':
+        return 'climate';
       case 'bulldoze':
         return 'bulldozing';
       case 'placeStop':

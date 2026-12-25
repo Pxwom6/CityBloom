@@ -123,7 +123,7 @@ function arrayOf(s: SimState, k: ArrayKey): Float32Array | Uint8Array {
 const NO_BEACH: Uint8Array = new Uint8Array(GRID_RES * GRID_RES);
 
 /** Other values a command can change (restored where untouched). */
-const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint'] as const;
+const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'mapSet'] as const;
 type ValueKey = (typeof VALUES)[number];
 
 function containerOf(s: SimState, c: Container): Map<number, unknown> {
@@ -150,6 +150,11 @@ function valueOf(s: SimState, k: ValueKey): unknown {
   if (k === 'load') return s.transit.load;
   // (A city as built has no such key.)
   if (k === 'paint') return s.paint ?? null;
+  // What the map editor sets beside the ground: where the highway and railway come in, and the climate.
+  if (k === 'mapSet') {
+    const { map } = s;
+    return map ? { highwayZ: map.highwayZ, railZ: map.railZ, climate: map.climate } : null;
+  }
   return s[k];
 }
 
@@ -157,7 +162,10 @@ function setValue(s: SimState, k: ValueKey, v: unknown): void {
   if (k === 'riders') s.transit.riders = v as SimState['transit']['riders'];
   else if (k === 'load') s.transit.load = v as SimState['transit']['load'];
   else if (k === 'paint' && v === null) delete s.paint;
-  else (s as unknown as Record<string, unknown>)[k] = v;
+  else if (k === 'mapSet') {
+    Object.assign(s.map!, v as object);
+    s.weather.climate = s.map!.climate;
+  } else (s as unknown as Record<string, unknown>)[k] = v;
 }
 
 /** A container a city without it (war off) reads as empty. */
@@ -180,6 +188,8 @@ export const EDITOR_SCOPE: Scope = {
   containers: [],
   arrays: ['terrainDelta', 'trees', 'mapOre', 'mapOil'],
 };
+/** Its entries and climate, which every capture has (`VALUES`). */
+export const MAP_SET_SCOPE: Scope = { containers: [], arrays: [] };
 /** Districts (M21): their records and the painted cells. */
 export const DISTRICT_SCOPE: Scope = {
   containers: ['districts', 'builtBy'],

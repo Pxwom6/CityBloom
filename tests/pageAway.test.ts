@@ -75,6 +75,24 @@ describe('a page out of sight', () => {
     expect(c.said).toEqual([]);
   });
 
+  it('waits once what had to go on is done: the video made, or the region closed', () => {
+    const c = city(3, false);
+    const page = new PageAway(c);
+    page.hide(false, 0);
+    vi.advanceTimersByTime(AWAY_SAVE_MS * 2);
+    page.wait();
+    expect(c.worker, 'not while it is being made').toBe(3);
+    c.alone = true;
+    page.wait();
+    vi.advanceTimersByTime(AWAY_SAVE_MS * 10);
+    expect(c).toMatchObject({ worker: 0, chosen: 3, autosaves: 2 });
+    page.show(AWAY_SAVE_MS * 12);
+    expect(c).toMatchObject({ worker: 3, said: ['Your city waited while you were away.'] });
+    // With the page on show it goes on.
+    page.wait();
+    expect(c.worker).toBe(3);
+  });
+
   it('keeps to the others’ time if the city was shared while its page was away', () => {
     const c = city(1);
     const page = new PageAway(c);

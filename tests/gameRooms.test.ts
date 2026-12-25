@@ -72,6 +72,7 @@ function game(match: { active: boolean } = { active: false }) {
     atomRegion: sink,
     replays: sink,
     match: { ...sink, ...match, kind: 'online', invite: '', closed: () => false },
+    pageAway: { wait: () => undefined },
     world: { stats: { cityName: 'Samford', war: null } },
     client: { command },
     dispatch: command,

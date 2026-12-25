@@ -1645,6 +1645,8 @@ export class Game {
         // A region in its host's browser that can't be found again won't answer for a gift either.
         else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
+        // Its time is its player's alone from here.
+        this.pageAway.wait();
       }
       this.notify();
     };

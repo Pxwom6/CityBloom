@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { lifeReady } from '../../src/data/cityLife';
+import { FESTIVALS, LEAGUE } from '../../src/data/festivals';
 import { DEFAULT_PERMS } from '../../src/sim/rules';
 import type { Sim } from '../../src/sim/sim';
 import { checkInvariants } from '../../src/sim/invariants';
@@ -22,10 +23,26 @@ afterEach(() => {
 const agree = (a: Sim, b: Sim, when: string) =>
   expect(differingParts(partHashes(a), partHashes(b)), when).toEqual([]);
 
-/** Run on to an hour of the day in the month a year has `month` months to. */
+/** Run on to an hour of the day (the month's one day) in the next month a year has `month` months to. */
 function runTo(sim: Sim, month: number, hour: number): void {
-  while (dateOf(sim.tick).month !== month) sim.advance(TICKS_PER_MONTH - (sim.tick % TICKS_PER_HOUR));
-  while (Math.floor(hourOfDay(sim.tick)) !== hour) sim.advance(TICKS_PER_HOUR);
+  const there = () => dateOf(sim.tick).month === month && Math.floor(hourOfDay(sim.tick)) === hour;
+  while (!there()) sim.advance(TICKS_PER_HOUR - (sim.tick % TICKS_PER_HOUR));
+}
+
+/** Game ticks a second at speeds 0–3: slowly at the first, to stop within an hour of the day. */
+const PACE = [0, 60, 600, 1200] as const;
+
+/**
+ * Play on to an hour of the day and stop there. By the room's clock: the games run behind it, on a busy machine
+ * by hours, and go on to where it has got to when the room is paused.
+ */
+async function playTo(host: TestPlayer, all: TestPlayer[], hour: number): Promise<void> {
+  const toGo = () => (hour - hourOfDay(host.session.allowed) + 24) % 24;
+  host.session.setSpeed(2);
+  await until(() => toGo() < 6, 120_000, `six hours before ${hour}`);
+  host.session.setSpeed(1);
+  await until(() => toGo() > 12, 120_000, `${hour} o'clock`);
+  await settle(host, all);
 }
 
 describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a room', () => {
@@ -45,10 +62,14 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
 
     const room = makeRoom('ABCDEF');
     const connect = loopTo(room);
-    const host = player('Ada', connect, town.sim, { create: { cityName: 'Bayford' } });
+    // (Paused until the day itself, however long the painting takes.)
+    const host = player('Ada', connect, town.sim, {
+      create: { cityName: 'Bayford', speed: 0 },
+      ticksPerSecond: PACE,
+    });
     players.push(host);
     await host.session.start();
-    const sam = player('Sam', connect, null);
+    const sam = player('Sam', connect, null, { ticksPerSecond: PACE });
     players.push(sam);
     await sam.session.start();
     await until(() => host.session.players.length === 2, 20_000, 'Sam');
@@ -111,12 +132,9 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     });
 
     // Blossom Day opens for both, and Kit joins in the middle of it.
-    host.session.setSpeed(1);
-    await until(() => sims().every((s) => s.state.festivals?.now?.id === 'blossom'), 60_000, 'Blossom Day');
-    host.session.setSpeed(0);
-    await settle(host, players);
-    expect(host.driver.sim.state.festivals!.now!.size).toBe('small');
-    const kit = player('Kit', connect, null);
+    await playTo(host, players, FESTIVALS.find((f) => f.id === 'blossom')!.hour + 0.5);
+    for (const s of sims()) expect(s.state.festivals?.now).toMatchObject({ id: 'blossom', size: 'small' });
+    const kit = player('Kit', connect, null, { ticksPerSecond: PACE });
     players.push(kit);
     await kit.session.start();
     expect(kit.driver.sim.state.festivals!.now?.id).toBe('blossom');
@@ -133,14 +151,11 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
       const m = s.state.festivals?.season?.match;
       return !!m && !m.over && s.tick > m.kickOff && s.tick < m.until;
     };
-    // (On a busy machine the whistle may go before the pause lands: the next month's match will do.)
-    for (let missed = 0; missed < 4 && !playing(host.driver.sim); missed++) {
-      host.session.setSpeed(1);
-      await until(() => playing(host.driver.sim), 120_000, 'a match');
-      await settle(host, players);
-    }
+    // (Missed on a busy machine, the next month's will do.)
+    for (let missed = 0; missed < 6 && !playing(host.driver.sim); missed++)
+      await playTo(host, players, LEAGUE.kickOff + 0.3);
     expect(playing(host.driver.sim)).toBe(true);
-    const lee = player('Lee', connect, null);
+    const lee = player('Lee', connect, null, { ticksPerSecond: PACE });
     players.push(lee);
     await lee.session.start();
     expect(playing(lee.driver.sim)).toBe(true);

@@ -73,6 +73,8 @@ describe('what a double click is', () => {
     // A screen reader's click seconds later has no press of its own.
     now = 5000;
     expect(p.again()).toBe(false);
+    // (Unless it is only the page that was slow, and the click says when it was made.)
+    expect(p.again(180), 'a double tap on a bin, on a busy phone').toBe(true);
     p.press(mouse(5, 5, 6000), true);
     p.press(mouse(5, 5, 6100), true);
     now = 6150;

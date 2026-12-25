@@ -29,6 +29,7 @@ function rig(
     foot: null as { state: string } | null,
     toasts: [] as string[],
     sounds: [] as string[],
+    used: [] as string[],
     maps: [] as (string | null)[],
   };
   const overlay = {
@@ -53,7 +54,7 @@ function rig(
       query: async () => [],
     },
     overlay,
-    tools: { activeId: 'place', use: () => undefined },
+    tools: { activeId: 'place', use: (id: string) => void seen.used.push(id) },
     buildings: { get: () => undefined },
     audio: { play: (name: string) => void seen.sounds.push(name) },
     question: null as ToolQuestion | null,
@@ -136,6 +137,24 @@ describe('another building picked from the row while one is being moved', () => 
     expect(seen.toasts).toEqual(['Septic tanks built']);
     expect([...sim.state.civics.values()].at(-1)!.def).toBe('septic');
     expect({ x: pump.x, z: pump.z }).toEqual(was);
+  });
+
+  it('stays in hand when the move, already on its way, is done', async () => {
+    const { sim, c, tool, seen, mouse, settle } = rig();
+    tool.setDef('pump');
+    tool.pointerDown(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    const pump = [...sim.state.civics.values()].at(-1)!;
+    const was = pump.x;
+    tool.startMove(pump.id, 'pump');
+    tool.pointerDown(mouse(c.x + 300, c.z - 30));
+    tool.setDef('septic');
+    await settle();
+    await settle();
+    expect(pump.x).not.toBe(was);
+    expect(seen.used).toEqual([]);
+    expect(tool.holds('septic')).toBe(true);
   });
 
   it('takes back what a finger was being asked about the other', async () => {

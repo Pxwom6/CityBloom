@@ -578,7 +578,8 @@ export class PlaceTool implements Tool {
         this.game.audio?.play('place');
         this.game.toast(`${name} ${moving !== null ? 'moved' : 'built'}`, 'ok', 2000);
         if (moving !== null) {
-          this.stopMove();
+          // (Another building may have been picked, or the tool left, while the move was on its way.)
+          if (this.moving === moving) this.stopMove();
           return;
         }
         // By touch it is put down: one finger moves the map again, and the row stays open for the next.

@@ -20,7 +20,7 @@ import {
   type Changed,
 } from './change';
 import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
-import { carry, grip, type Grip, type Held } from './drag';
+import { behind, carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
 import { baseOf, isBase, onPlot, withSetting } from './site';
@@ -161,10 +161,14 @@ export class BuilderSession {
     return i;
   }
 
-  /** Take hold of a piece that is there. (One at a time: the second finger to take one takes nothing.) */
-  lift(i: number): boolean {
+  /**
+   * Take hold of a piece that is there, `ray` to where it stands. (One at a time: the second finger to take one takes
+   * nothing.)
+   */
+  lift(i: number, ray?: Ray): boolean {
     if (this.grip || !this.kept.pieces[i]) return false;
     this.grip = grip(this.kept.pieces, i);
+    this.grip.hidden = !!ray && behind(this.kept, this.grip, ray);
     this.held = null;
     return true;
   }
@@ -184,6 +188,7 @@ export class BuilderSession {
 
   carry(ray: Ray, eye: Eye, pull: number): void {
     if (!this.grip) return;
+    this.grip.hidden &&= behind(this.kept, this.grip, ray);
     this.held = carry(this.kept, this.grip, ray, eye, pull);
     this.landed = -1;
     this.tell();

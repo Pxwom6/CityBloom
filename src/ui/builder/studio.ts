@@ -409,8 +409,9 @@ export class Studio {
   /** Take hold of the piece in hand where the finger is. (It stays where it is until it is carried off.) */
   lift(x: number, y: number): boolean {
     const s = this.session!;
-    if (!s.lift(s.i)) return false;
+    if (!s.recipe.pieces[s.i]) return false;
     const [ax, ay] = this.anchor();
+    if (!s.lift(s.i, this.view!.ray(ax, ay))) return false;
     this.offset = [ax - x, ay - y];
     this.draw();
     return true;

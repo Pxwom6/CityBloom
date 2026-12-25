@@ -333,6 +333,7 @@ const FLOODED = 1024;
 
 /** What only the page remembers of each. */
 export interface Remembered {
+  /** The name and street of their work, for when it shuts. */
   work?: { id: number; place: string; street: string };
   /** Where they worked until it shut, and when; and the new places of the city's they wrote of: an undo takes either back. */
   shut?: { id: number; tick: number };
@@ -698,6 +699,8 @@ function stepOn(town: Town, f: Followed, facts: HomeFacts, tick: number, others:
       }
       return;
     }
+    // (The university pulled down, or lost: there is nothing to finish, and work to look for.)
+    if (f.school === 2 && schoolNear(town, 2, facts) === null) delete f.school;
     if (f.school === 2) {
       if (p.age < AGES.graduate) return;
       delete f.school;

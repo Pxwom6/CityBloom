@@ -863,6 +863,24 @@ describe('a whole life', () => {
     expect(count('highSchool')).toBe(1);
   });
 
+  it('nobody finishes at a university that isn’t there', async () => {
+    const years = (AGES.graduate - AGES.adult + 1) * MONTHS_PER_YEAR;
+    for (const stands of [true, false]) {
+      const { f, month, page, count } = await one((age) => age >= AGES.adult && age < AGES.graduate);
+      f.school = 2;
+      delete f.work;
+      page.world.civics.set(9_000, { id: 9_000, def: 'university', ...f.at! } as never);
+      month({ seats: [0, 0, 1] });
+      expect(f.school).toBe(2);
+      if (!stands) page.world.civics.delete(9_000);
+      month({ seats: [0, 0, stands ? 1 : 0] }, 2);
+      expect(f.school).toBe(stands ? 2 : undefined);
+      month({ seats: [0, 0, stands ? 1 : 0] }, years);
+      expect(count('graduated')).toBe(stands ? 1 : 0);
+      expect(f.work).toBeGreaterThanOrEqual(0);
+    }
+  });
+
   it('one met at school had their first day long ago', async () => {
     const { f, month, count } = await one((age) => age === AGES.child);
     f.school = 0;

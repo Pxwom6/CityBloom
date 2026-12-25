@@ -558,6 +558,21 @@ describe('a department paid too little', () => {
     expect(waiting()).not.toMatch(/budget/);
   });
 
+  it('children with no primary school want one, whatever the high school is paid', () => {
+    const sim = town();
+    const homes = homesOf(sim);
+    const text = () => {
+      for (const b of homes) Object.assign(b, { pop: 40, seat1: 0 });
+      return find(advise(sim), 'education', /without a school place/)!.text;
+    };
+    sim.dispatch({ type: 'setFunding', dept: 'education', pct: 40 });
+    const schools = [...sim.state.civics.values()].filter((c) => CIVIC.get(c.def)!.category === 'education');
+    expect(schools.map((c) => c.def)).toContain('primary');
+    expect(text()).toMatch(/^The education budget is at 40%/);
+    for (const c of schools) c.def = 'highschool';
+    expect(text()).toMatch(/^Build a primary school near them\./);
+  });
+
   it('plants, pumps and works paid too little are the first thing to mend, and another is not asked for', () => {
     for (const u of ['power', 'water', 'sewage'] as const) {
       const sim = town();

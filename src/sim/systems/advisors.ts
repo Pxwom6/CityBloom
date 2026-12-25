@@ -760,12 +760,14 @@ export function advise(sim: Sim): Advice[] {
   const seated = homes.reduce((a, b) => a + b.pop * EDUCATION.pupils[0]! * b.seat1, 0);
   if (pupils > 20 && seated / pupils < 0.7) {
     const unschooled = homes.filter((b) => b.seat1 < 0.5);
+    // (A high school has no place for them, whatever it is paid.)
+    const primary = [...s.civics.values()].some((c) => civicDef(c).service?.level === 1);
     out.push({
       advisor: 'education',
       severity: seated / pupils < 0.3 ? 2 : 1,
       title: `${plural(Math.round(pupils - seated), 'child', 'children')} without a school place`,
       text: `${
-        cut('education', 0.5)
+        primary && cut('education', 0.5)
           ? budgetTooLow(sim, 'education', 'too little to open half of the seats')
           : 'Build a primary school near them.'
       } Educated residents earn more and bring cleaner industry.`,

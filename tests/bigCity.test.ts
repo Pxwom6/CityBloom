@@ -147,6 +147,19 @@ describe('ambulances', () => {
     expect(find(list, 'health', /cared for|healthy city/i)).toBeUndefined();
   });
 
+  it('and blames the budget first where that keeps most of them at home', () => {
+    const sim = load('Saves/Town20k.citybloom');
+    for (const c of clinicsOf(sim)) c.out = 99;
+    sim.state.incidents.clear();
+    call(sim, homesOf(sim)[0]!);
+    const text = () => find(advise(sim), 'health', /waiting for an ambulance/)!.text;
+    expect(text()).toMatch(/^Every ambulance is out\. /);
+    sim.dispatch({ type: 'setFunding', dept: 'health', pct: 40 });
+    expect(text()).toBe(
+      'The health budget is at 40%, too little to crew half of the ambulances. Raise it in the Budget panel (Services).',
+    );
+  });
+
   it('and offers an ambulance bay only where one may be built', () => {
     // (In a town of 1,331 the bay it asked for was refused: "Unlocks at 2,000 residents".)
     const sim = load('Saves/Ashton.citybloom');

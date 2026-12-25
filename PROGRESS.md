@@ -1,6 +1,18 @@
 # PROGRESS
 
-## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
+## The bug swarm's second round (from 25 December 2026), on `claude/elegant-gauss-syoepx`
+The first round (below) is live: pull request 32, merged as 5d313163, protocol 12. This round starts from it and gets a
+pull request of its own. Eight hunts that were cut off, each mending what it finds (the phone, a seaside town by hand,
+roads by hand, the builder twice, panels, the page and its worker, photo mode to offline), and second looks at online
+play, war, buses and trains, the brushes with goals and advice, and drawing.
+**For Step Inside (protocol 13), which changes `src/tools`, `src/render/roadFlow.ts`, `relay/room.ts` and `src/net`:** what
+this round changes there will be listed here as it is merged. So far: `src/tools/manager.ts` (a press taken over or taken
+back forgets the double click: three lines) and `districtTool.ts` (`pointerUp` clears the ring for a finger).
+**A sim rule has changed** (a scenario's goal for train and tram riders), so this round needs a protocol of its own when it
+goes in: 13, or 14 if Step Inside is there first. It isn't raised yet.
+**Merged:** the second looks at the brushes with goals and advice, and at buses and trains. The rest is under way.
+
+## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
 **Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The
 helpers were cut off by the account's limit before every review was done (see below).

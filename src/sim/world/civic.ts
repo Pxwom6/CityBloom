@@ -325,13 +325,18 @@ export function findAccess(
   const f = frontPoint(c);
   // Stations face their railway (M20); everything else faces a road.
   const rail = CIVIC.get(c.def)?.track === 'rail';
-  const hit = sim.net.nearestSegment(f, 24, (id) =>
-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access,
-  );
+  const faces = (id: number) =>
+    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
+  const reach = (id: number) => sim.net.halfWidth(id) + 4;
+  const hit = sim.net.nearestSegment(f, 24, faces);
   if (!hit) return null;
-  const reach = sim.net.halfWidth(hit.seg) + 4;
-  if (hit.d > (standing && !rail ? Math.max(reach, WIDEST_KERB) : reach)) return null;
-  return { seg: hit.seg, s: hit.s };
+  if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
+  // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)
+  const kerb = lifeForbids(sim)
+    ? null
+    : sim.net.nearestSegment(f, 24, (id) => faces(id) && sim.net.curve(id).project(f).d <= reach(id));
+  if (kerb) return { seg: kerb.seg, s: kerb.s };
+  return standing && !rail && hit.d <= WIDEST_KERB ? { seg: hit.seg, s: hit.s } : null;
 }
 
 /** How high the ground is where a pier meets its road (City Life), or null if no road there is on dry land. */
@@ -359,6 +364,21 @@ export function civicSeat(sim: Sim, c: Civic): number {
   const dry = seatHeight(h, civicRect(c), true);
   if (def.waterfront !== 'pier' && !def.bank) return dry;
   return dry >= SHORE_HEIGHT ? dry : (pierRoad(sim, c) ?? c.y);
+}
+
+/** Is there water anywhere under a building (or, for one with a quay at its back, under its front half)? */
+function wetWithin(sim: Sim, r: ORect, quay: number): boolean {
+  const [c, s] = [DMath.cos(r.angle), DMath.sin(r.angle)];
+  const steps = (half: number) => Math.max(1, Math.ceil(half / GRID_CELL));
+  const [nu, nv] = [steps(r.hw), steps(r.hd)];
+  for (let j = -nv; j <= nv; j++) {
+    if (quay && j * quay >= 0) continue;
+    for (let i = -nu; i <= nu; i++) {
+      const [u, v] = [(i / nu) * r.hw, (j / nv) * r.hd];
+      if (sim.terrain.heightAt(r.x + u * c - v * s, r.z + u * s + v * c) < SHORE_HEIGHT) return true;
+    }
+  }
+  return false;
 }
 
 export interface PlacementCheck {
@@ -442,6 +462,9 @@ export function checkPlacement(
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
+  // (Nine points of an airport are 150 m apart, and a river ran through between them. A quay's half may be wet.)
+  if (!pier && !bank && !lifeForbids(sim) && wetWithin(sim, rect, quay))
+    return { ...res, reason: "Can't build on water" };
   // (All of it over the water: it stands as high as the road it starts from.)
   if (from !== null && lo > hi) lo = hi = from;
   if (hi - lo > GRADING.padMax * (def.seaport || def.waterfront ? 2 : 1))

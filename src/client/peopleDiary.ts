@@ -519,7 +519,7 @@ function tell(
     case 'beachClean':
       return half(13) ? { kind: 'beachOpen' } : null;
     case 'flashFlood':
-      return half(14) ? { kind: 'flashFlood' } : null;
+      return half(14) && !e.info?.shore ? { kind: 'flashFlood' } : null;
     case 'battleEnded':
       return half(11) ? { kind: 'battle' } : null;
     default:

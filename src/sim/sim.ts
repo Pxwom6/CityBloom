@@ -993,6 +993,7 @@ export class Sim {
   private servicesChanged(): void {
     this.coverageCache = null;
     this.loudEdits++;
+    this.civicEdits++;
   }
 
   /** Per-node service coverage; cached, and dropped whenever roads, services or funding change. */
@@ -1064,6 +1065,8 @@ export class Sim {
   beachEdits = 0;
   /** The same for the roads. */
   roadEdits = 0;
+  /** And for the civic buildings (with the roads and the funding they work by). */
+  civicEdits = 0;
 
   /** The beach was painted or taken up (City Life): tell the client. */
   beachChanged(painted = true): void {
@@ -2064,7 +2067,11 @@ export class Sim {
       case 'moveBuilding':
         return moveCivic(this, cmd.id, cmd.x, cmd.z, cmd.angle, cmd.side, dryRun);
       case 'setDisasters':
-        if (!dryRun) this.state.options = { ...this.state.options, disasters: cmd.on };
+        if (!dryRun) {
+          this.state.options = { ...this.state.options, disasters: cmd.on };
+          // (A flood already on its way is called off too: nobody loses a home with disasters off.)
+          if (!cmd.on) delete this.state.weather.flash;
+        }
         return ok(0);
       case 'regionUpdate': {
         const parted = dryRun ? [] : applyRegionUpdate(this, cmd.update);
@@ -2091,7 +2098,10 @@ export class Sim {
           if (cmd.intensity !== undefined) {
             w.intensity = cmd.intensity;
             // A change of heart takes effect with the next spell, or now if the weather is off.
-            if (cmd.intensity === 0) w.until = this.state.tick;
+            if (cmd.intensity === 0) {
+              w.until = this.state.tick;
+              delete w.flash;
+            }
           }
         }
         return ok(0);

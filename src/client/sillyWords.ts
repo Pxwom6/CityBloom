@@ -2,7 +2,7 @@
  * The flying saucer and the giant duck in words (docs/plans/silly-disasters.md): the card while one is about, the
  * notices, and the report when it has gone. Pure, so that `tests/silly*.test.ts` can read every line of it.
  */
-import { SILLY, isSilly, type SillyKind } from '../data/silly';
+import { SILLY, duckFull, isSilly, type SillyKind } from '../data/silly';
 import { CIVIC } from '../data/civic';
 import type { DisasterData } from '../sim/protocol';
 import type { Visit } from '../sim/systems/silly';
@@ -68,7 +68,11 @@ export function sillyNow(
       title: 'Giant duck',
       text: duckDoes(v),
       at,
-      bread: v.act !== 'settle' && v.act !== 'up' && (silly?.bread?.length ?? 0) < SILLY.bread.most,
+      bread:
+        v.act !== 'settle' &&
+        v.act !== 'up' &&
+        !duckFull(here, tick) &&
+        (silly?.bread?.length ?? 0) < SILLY.bread.most,
       lights: null,
     };
   }
@@ -202,7 +206,7 @@ export function sillyNotice(
   if (e.kind === 'squashed')
     return {
       key: 'squashed',
-      text: 'The duck trod on a house. Everybody had stepped outside to look.',
+      text: `The duck trod on a ${i.house ? 'house' : 'building'}. Everybody had stepped outside to look.`,
       tone: 'bad',
       toast: false,
     };

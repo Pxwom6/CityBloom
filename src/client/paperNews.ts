@@ -29,7 +29,7 @@ import {
   type NewsItem,
   type Place,
 } from './monthLog';
-import { isWarm, lifeNews } from './paperLife';
+import { downTheBed, isWarm, lifeNews } from './paperLife';
 import { capital, inWords, listed, num, some } from './paperWords';
 import type { RoadSegment } from '../sim/world/network';
 import type { StreetNames } from './names';
@@ -504,7 +504,7 @@ function trouble(m: MonthNews, add: Add): void {
     if (!what) continue;
     const hurt = (Number(e.info.damaged) || 0) + (Number(e.info.roads) || 0);
     // (The desert's river come and gone, and nothing broken: `paperLife.ts` tells it.)
-    if (what === 'flood' && !down && !hurt && log.of('flashFlood').length) continue;
+    if (what === 'flood' && !down && !hurt && log.of('flashFlood').some(downTheBed)) continue;
     add(
       'disaster',
       down ? Math.min(100, 72 + down * 1.5) : hurt ? 64 : 46,

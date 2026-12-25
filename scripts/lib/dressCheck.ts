@@ -5,7 +5,7 @@
 import type { DressId } from '../../src/data/dress';
 import { TRI_NEAR, type BakedModel } from '../../src/models/baked';
 import { useOf } from '../../src/render/assets/handmade';
-import { trims, type Standing } from '../../src/render/dress/sets';
+import { trimmed, type Standing } from '../../src/render/dress/sets';
 
 /** A building's near faces as nine numbers each, `x` and `z` moved and mirrored as a copy of it stands. */
 export function shell(m: BakedModel, mirror: boolean): Float64Array {
@@ -133,7 +133,7 @@ export function tried(
   mirror: boolean,
 ): { faults: Fault[]; things: number } {
   const s = shell(m, mirror);
-  const near = trims(m, alone(mirror), useOf(m.def), set, look)[0]!;
+  const { near } = trimmed(m, alone(mirror), useOf(m.def), set, look);
   const { pos } = near.build();
   const faults: Fault[] = [];
   for (const { what, from, to } of near.things) {

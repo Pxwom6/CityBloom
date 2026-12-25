@@ -58,14 +58,20 @@ every set: it touches what it hangs on (10 cm at most) or stands on the ground, 
 
 ## How it is drawn
 
-- What a look wears is a model of its own (`dressing` in `sets.ts`), appended after the building in the **same block's
-  mesh**: no draw call more, no new vertex data, and the three small loops Safari needs are as they were.
-- Three versions: everything close up; from afar a dash of colour every few steps along the strings, and a simple shape
-  (two to four faces) for what stands in the yard; two strokes of light on the skyline, and nothing there for the sets
-  that don't shine. *Why dashes:* the first try had dots, one face each. From 230 m, where a phone's player mostly looks from, a town with its winter lights up looked like one without. Dashes
-  have two faces, so the test's limits went from 26 to 40 faces from afar and from 3 to 4 on the skyline.
+- Close up, what a look wears is a model of its own (`dressing` in `sets.ts`), appended after the building in the **same
+  block's mesh**: no draw call more, no new vertex data, and the three small loops Safari needs are as they were. It is
+  made when a block near the camera asks for it, and the 200 asked for last are kept.
 - A bulb is two faces, a pennant one. A building wears at most `DRESS_MOST` (330) faces: a long string hangs its things
   further apart sooner than it has more of them.
+- **From further off** (it comes up from 43 to 74 m on a small phone, from 94 to 162 m on a laptop at High, while the bulbs
+  themselves are still there) it is no faces at all but eight numbers for each stretch of string and each thing in a yard: where it runs, its
+  colours, how thick (`fromAfar`, `src/render/dress/afar.ts`). A block of 512 m of them is **one draw call**, one flat
+  strip drawn over and over, whose shader puts the lights or the flags on it. It is never thinner than a pixel and three
+  quarters, its lights go twice as far apart as they get too close to tell apart (one spacing fades into the next), after
+  dark each has a soft halo, and by day, when nothing shines, a ribbon of the set's own colour joins them: snow white,
+  purple, pink, cream, gold. It goes faint under the data maps. Nothing in it knows the time, so nothing can flash.
+  *Why not faces:* the first version had dashes and strokes in the far and skyline blocks. At 230 m they were specks, a
+  town with its lights up could hardly be told from one without, and they were a third of the memory.
 - One model per design, look and set, for all paints; let go when nothing wears it.
 - The painter that changes paints a block at a time changes these too (`paintwork.ts`).
 - The code is a part of its own (`src/late/dress.ts`), fetched when a town that is dressed opens or somebody looks at the
@@ -83,27 +89,36 @@ shows two cards at a time.
 
 ## What it costs
 
-Measured on the MacBook on 25 December, the same build dressed against undressed, one after the other, with other work on
-the Mac (so the times are rough; the memory isn't):
+Measured on the MacBook on 25 December, the same build dressed against undressed, with other work on the Mac (so the
+times are rough; the memory isn't). *Before* is the version with faces from afar as well:
 
-| City and set | On the graphics chip | Arrays | Heap | A frame's work |
+| City and set | On the graphics chip, before | Now | Arrays now | Heap now |
 | --- | --- | --- | --- | --- |
-| Town20k, winter | 59.1 → 63.1 MB (+6.8 %) | +5.6 % | +1.8 MB | 1.7 → 1.7 ms |
-| Town20k, spooky | +6.1 % | +5.2 % | +1.8 MB | 1.7 → 1.3 ms |
-| Town20k, blossom | +6.6 % | +5.6 % | +1.7 MB | 1.7 → 1.6 ms |
-| Town20k, fête | +5.6 % | +4.6 % | +1.8 MB | 1.7 → 1.9 ms |
-| Town20k, lanterns | +5.6 % | +4.8 % | +1.8 MB | 1.7 → 2.2 ms |
-| Town20k at a phone's quality, winter | 58.6 → 62.1 MB (+6.0 %) | +3.8 % | +1.8 MB | 0.9 → 1.0 ms |
-| The 100k city, winter | 113.4 → 118.3 MB (+4.3 %) | +4.4 % | +3.2 MB | 1.5 → 1.6 ms |
+| Town20k at a phone's quality, winter | 121.4 → 127.3 MB (+4.9 %) | 125.9 MB (+3.7 %) | +1.9 % | +1.5 MB |
+| Town20k at a phone's quality, fête | +4.0 % | +3.2 % | +3.1 % | +1.5 MB |
+| Town20k at High, winter | 143.9 → 151.3 MB (+5.1 %) | 149.5 MB (+3.9 %) | +4.0 % | +1.7 MB |
+| Town20k at High, spooky | +4.6 % | +3.8 % | +4.0 % | +1.7 MB |
+| Town20k at High, blossom | +4.5 % | +3.8 % | +4.2 % | +1.7 MB |
+| Town20k at High, fête | +4.3 % | +3.4 % | +3.4 % | +1.7 MB |
+| Town20k at High, lanterns | +4.2 % | +3.4 % | +3.7 % | +1.7 MB |
+| The 100k city at High, winter | 331.4 → 340.9 MB (+2.9 %) | 338.1 MB (+2.0 %) | +2.2 % | +2.7 MB |
 
-- A frame's work goes up and down by as much between two runs of the same thing, so no difference shows.
-- Memory is a little over the few per cent hoped for. The near version holds it: about 190 faces a building in winter
-  beside the 1,230 of the building itself. Fewer would be seen: the strings are what makes it.
-- Opening a dressed city takes 0.1 to 0.7 s longer.
+- *An earlier table here was wrong* (59.1 → 63.1 MB, +6.8 %): the test API counted the chip's memory by arrays the page
+  had already let go of. It counts what was uploaded now (`memoryBreakdown`).
+- Nearly all of what is left is the faces close up (110 to 180 a building). From afar a building is 6 to 9 records of 32
+  bytes, 180 to 290 in all, less than three and a half faces.
+- Draw calls: one more for each 512 m block on show, 6 for the whole of Town20k and for the 100k city.
+- Time to draw, uncapped, winter against nothing, eight turns each: a phone's picture of Town20k 3.2–3.5 → 3.5–4.1 ms
+  (overview) and 5.4 → 5.5 ms (city) at night, taken just before the ribbons were added. A laptop at High, three turns each: 27 → 28 and 64 → 67 ms with the Mac busy. The
+  100k city's night view gave 42 → 51 ms once and its day view 50 → 50, which is more noise than answer: worth another
+  look on an idle Mac.
+- Steady: a still town dressed changes no more from one picture to the next than undressed, and zooming slowly from 90 to
+  700 m has no step in its brightness that the undressed town hasn't.
+- Opening a dressed city takes 0.1 to 0.4 s longer.
 - Putting it up on a phone (the processor slowed to a quarter) takes 1 to 2 s, block by block from the middle of the view.
   The worst frames are 50 ms in winter, 33 ms in blossom.
 - **Undressed: as good as nothing.** The first download stays 2.2 MB (half a kilobyte more of it), and nothing else is
-  fetched. The part itself is 13 kB.
+  fetched. The part itself is 18 kB, packed.
 
 ## Where it is kept
 

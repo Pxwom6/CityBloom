@@ -136,3 +136,14 @@ describe('a building of the player’s own that stands in the city', () => {
     expect([first, mineOf(next.game, { civic: 1 })]).toEqual([null, { work, civic: 1 }]);
   });
 });
+
+describe('a building’s own part of the shelf', () => {
+  it('has the name just typed, though the page went before the database was written', async () => {
+    const p = page();
+    await cafe(p);
+    p.studio.rename('Rose Cottage');
+    const next = page();
+    await next.game.works.ready;
+    expect(next.game.works.list().map((w) => w.name)).toEqual(['Rose Cottage']);
+  });
+});

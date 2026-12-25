@@ -3718,10 +3718,11 @@ export class Game {
 
   /**
    * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
-   * and where a scenario, a challenge or a match has goals of its own, it waits at its step.
+   * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
    */
   get tutorialHere(): boolean {
-    return !this.lessonTown && !this.readOnly && !this.match.active && !this.world.stats.scenario;
+    if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
+    return !this.match.active && !this.world.stats.scenario;
   }
 
   startTutorial(): void {

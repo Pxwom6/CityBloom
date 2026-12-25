@@ -9,6 +9,7 @@ import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } fr
 import { LESSON, LESSONS } from '../src/client/lessons';
 import { TutorialRunner } from '../src/client/tutorialRunner';
 import { Game } from '../src/game';
+import { newCity, roomCity } from '../src/client/autosave';
 import { ZONE_C, ZONE_I, ZONE_R } from '../src/data/zones';
 
 interface Fake {
@@ -130,6 +131,7 @@ function real() {
     speed: 2,
     speedBeforeMenu: null,
     listeners: new Set(),
+    city: newCity(),
     match: { active: false },
     lessonTown: false,
     readOnly: false,
@@ -459,12 +461,14 @@ describe('the first-city tutorial', () => {
     expect(at()).toBe('homes');
   });
 
-  it('is at home in a city of the player’s own, not where a lesson, a visit, a scenario or a match has its own', () => {
+  it('is at home in a city of the player’s own, not a friend’s, nor where a lesson, a scenario or a match has its own', () => {
     const { g, f } = real();
     const here = (city: object) => (Object.assign(Object.create(g), city) as Game).tutorialHere;
     expect(here({})).toBe(true);
     expect(here({ lessonTown: true })).toBe(false);
     expect(here({ readOnly: true })).toBe(false);
+    // A friend's town, joined, is as far on as they have built it (whoever opened their own to friends has it still).
+    expect(here({ city: roomCity('7KQ2MX') })).toBe(false);
     expect(here({ match: { active: true } })).toBe(false);
     expect(here({ world: { stats: { ...f.world.stats, scenario: { id: 'market' } } } })).toBe(false);
   });

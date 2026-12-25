@@ -596,11 +596,12 @@ export function pennant(
   nx: number,
   nz: number,
   col: Color,
+  glow?: number,
 ): void {
   t.thing('pennant', () => {
     const right = (b[0]! - a[0]!) * nz - (b[2]! - a[2]!) * nx >= 0;
     const [l, r] = right ? [a, b] : [b, a];
-    t.tri(l, foot, r, col);
+    t.tri(l, foot, r, col, glow);
   });
 }
 

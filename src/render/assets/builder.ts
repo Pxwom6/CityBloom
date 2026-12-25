@@ -57,6 +57,8 @@ export interface ModelData {
    * and these were half of what each took. Its `nrm` and `col` are unpacked anew each time they are asked for.
    */
   packed?: { nrm: Int8Array; col: Uint16Array };
+  /** What stands for it from afar, for what a building is dressed up with (`src/render/dress/afar.ts`). */
+  afar?: Float32Array;
 }
 
 /** How far out a window's frame may reach, in half its glass (`ModelData.pane`). */

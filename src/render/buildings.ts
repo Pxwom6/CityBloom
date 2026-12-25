@@ -16,6 +16,8 @@ import type { BuildingData } from '../sim/protocol';
 import { CELL } from '../data/zones';
 import { assets } from './assets/registry';
 import { inOrder, Looks, STATE_RUBBLE } from './buildingLooks';
+import { DRESSING } from './dress';
+import type { FarLights, FarUniforms } from './dress/afar';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import { ROOF_UNIFORM } from './looks';
 import { Paintwork } from './paintwork';
@@ -389,6 +391,9 @@ export class BuildingRenderer {
   >();
   /** The colours each building wears: its city's or district's paint (src/data/paints.ts). */
   readonly paintwork: Paintwork;
+  /** What the town is dressed up with as it is seen from afar: made once something is. */
+  farLights: FarLights | null = null;
+  private farUniforms: FarUniforms;
   /** The first of its rows in `turns`, for each building with something that turns. */
   private rows = new Map<number, number>();
   /** Scale on the hand-over distances (the graphics quality: coarser pixels hand over sooner). */
@@ -403,6 +408,8 @@ export class BuildingRenderer {
     /** What turns on the city's buildings, civic ones and all. */
     readonly turns = new TurnTable(),
   ) {
+    const { uNight, uLod } = this.uniforms;
+    this.farUniforms = { uNight, uLod, uOverlayOn: terrain.uOverlayOn };
     this.material = makeMaterial(this.uniforms, terrain, false, weather);
     this.clipMaterial = makeMaterial(this.uniforms, terrain, true, weather);
     this.lodMaterials = {
@@ -546,6 +553,7 @@ export class BuildingRenderer {
       this.paintwork.went(id);
       this.turn(id, null);
       this.chunks.set(id, null);
+      this.farLights?.set(id, null);
       return;
     }
     const m = this.model(b);
@@ -577,6 +585,24 @@ export class BuildingRenderer {
     });
     this.turn(id, b.state === STATE_CONSTRUCTION ? null : b, m);
     this.chunks.set(id, b.state === STATE_CONSTRUCTION ? null : b);
+    this.light(id, b);
+  }
+
+  /** Keep what a building wears as it is seen from afar up to date. */
+  private light(id: number, b: BuildingData): void {
+    const worn = b.state !== STATE_CONSTRUCTION && !!this.dress(b)?.afar?.length;
+    if (worn && !this.farLights) {
+      this.farLights = new DRESSING.here!.FarLights(this.farUniforms, (id) => this.farItem(id));
+      this.group.add(this.farLights.group);
+    }
+    this.farLights?.set(id, worn ? b : null);
+  }
+
+  private farItem(id: number): ReturnType<ConstructorParameters<typeof FarLights>[1]> {
+    const b = this.world.buildings.get(id);
+    const records = b && this.dress(b)?.afar;
+    if (!records) return null;
+    return { x: b.x, y: b.y, z: b.z, yaw: buildingYaw(b), height: this.heights.get(id) ?? 0, records };
   }
 
   /** Rows of their own for a building's wheels and hands, where it stands now; or its old ones given back. */
@@ -687,6 +713,7 @@ export class BuildingRenderer {
   /** Drop every drawn chunk and site so all are built again (the GPU's context came back, M49). */
   redrawAll(): void {
     this.chunks.reset();
+    this.farLights?.reset();
     for (const c of this.siteCells.values()) {
       if (c.mesh) {
         this.group.remove(c.mesh);
@@ -755,6 +782,7 @@ export class BuildingRenderer {
     this.paintwork.update(this.eye);
     this.chunks.update(this.eye, this.range, false, view);
     if (this.chunks.hurry && !this.paintwork.busy && !this.chunks.behind) this.chunks.hurry = false;
+    this.farLights?.update(globalThis.innerHeight ?? 800);
     this.rebuildConstruction();
   }
 
@@ -764,6 +792,7 @@ export class BuildingRenderer {
   flushAll(): void {
     this.paintwork.update(this.eye, true);
     this.chunks.update(this.eye, this.range, true);
+    this.farLights?.update(globalThis.innerHeight ?? 800, true);
     this.rebuildConstruction(Infinity);
   }
 }

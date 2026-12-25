@@ -254,7 +254,7 @@ export class LodChunks {
       const m = versionOf(it.model, level);
       if (!m) continue;
       const trim = level === PLAIN || !it.dress ? null : versionOf(it.dress, level);
-      for (const made of trim ? [m, trim] : [m]) {
+      for (const made of trim?.pos.length ? [m, trim] : [m]) {
         list.push([it, made]);
         const cv = casterVertices(made);
         casters += cv;

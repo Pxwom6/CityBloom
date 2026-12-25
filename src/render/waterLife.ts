@@ -11,7 +11,7 @@ import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
 import { BEACH, MOORINGS } from '../data/waterLife';
-import { MAP_SIZE, SHORE_HEIGHT } from '../data/world';
+import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { pierBerth, type Site } from '../sim/systems/ferries';
 import { windAngle } from '../sim/systems/pollution';
 import { beachCrowd, shoreCrowd } from '../sim/systems/waterLeisure';
@@ -197,6 +197,12 @@ export class WaterLifeRenderer {
   private civicsDirty = true;
   /** Times a line's way or a building on the shore has changed. */
   private changes = 0;
+  /** The buildings on the beach or right by it, and where they stand (`bySand`). */
+  private onSand = new Map<number, string>();
+  /** One of those has come, moved or gone since the beach's things were put down. */
+  private sandDirty = false;
+  /** Times they have been put down. */
+  private laid = 0;
   private courses: Course[] = [];
   private coursesKey = '';
   private coursesAt = -10;
@@ -211,7 +217,11 @@ export class WaterLifeRenderer {
   ) {
     this.sand = new SandMesh(weather);
     this.group.name = 'waterLife';
-    world.onCivics(() => (this.civicsDirty = true));
+    world.onCivics((changed, removed) => {
+      this.civicsDirty = true;
+      this.besideSand(changed, removed);
+    });
+    world.onBuildings((changed, removed) => this.besideSand(changed, removed));
   }
 
   /** Its meshes, made the first time there is something to draw. */
@@ -645,6 +655,39 @@ export class WaterLifeRenderer {
     this.ponds.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   }
 
+  /** Where a building stands if that is on the painted sand or as near as its things may lie, or ''. */
+  private bySand(id: number): string {
+    const { beach, civics, buildings } = this.world;
+    const c = civics.get(id);
+    const b = c ? undefined : buildings.get(id);
+    const at = c ?? b;
+    if (!beach || !at) return '';
+    const def = c && CIVIC.get(c.def);
+    const [w, d] = def ? [def.w, def.d] : b ? [b.w * 8, b.d * 8] : [0, 0];
+    const r = Math.hypot(w, d) / 2 + 3 * GRID_CELL;
+    const cell = (v: number) => Math.max(0, Math.min(GRID_RES - 1, Math.floor(v / GRID_CELL)));
+    for (let j = cell(at.z - r); j <= cell(at.z + r); j++)
+      for (let i = cell(at.x - r); i <= cell(at.x + r); i++)
+        if (beach[j * GRID_RES + i]) return `${at.x},${at.z},${at.angle},${w},${d}`;
+    return '';
+  }
+
+  /**
+   * Buildings have changed: if one by the sand is new, has moved or is gone, the beach's things are put down again
+   * clear of it. (They kept clear of what stood there first: a marina or a house built after had parasols in it.)
+   */
+  private besideSand(changed: number[], removed: number[]): void {
+    if (!this.world.beach) return;
+    for (const id of removed) if (this.onSand.delete(id)) this.sandDirty = true;
+    for (const id of changed) {
+      const where = this.bySand(id);
+      if (where === (this.onSand.get(id) ?? '')) continue;
+      if (where) this.onSand.set(id, where);
+      else this.onSand.delete(id);
+      this.sandDirty = true;
+    }
+  }
+
   // -------------------------------------------------------------- the frame
 
   update(f: LifeFrame): void {
@@ -662,10 +705,21 @@ export class WaterLifeRenderer {
     const target = this.target(f);
     if (beachKey !== this.beachKey) {
       this.beachKey = beachKey;
-      this.cells = layBeach(w);
       this.foul = beachFoul(w.beach, this.foul);
       this.sand.lay(w);
+      this.onSand.clear();
+      if (w.beach)
+        for (const id of [...w.civics.keys(), ...w.buildings.keys()]) {
+          const where = this.bySand(id);
+          if (where) this.onSand.set(id, where);
+        }
+      this.sandDirty = true;
+    }
+    if (this.sandDirty) {
+      this.sandDirty = false;
+      this.cells = layBeach(w);
       this.sortedAt.x = Infinity;
+      this.laid++;
     }
     this.brush?.update(f.distance);
     this.glow.value = clamp01((f.night - 0.25) / 0.4);
@@ -878,7 +932,7 @@ export class WaterLifeRenderer {
     const near = f.distance < FAR.people;
     const rough = sky.kind === 'storm' || (sky.kind === 'rain' && sky.strength > 0.6);
     const at = this.sortedAt;
-    const layout = `${this.beachKey}|${at.x},${at.z}|${this.crowd.toFixed(4)}|${near}${rough}${f.distance > FAR.parasols}|${this.quality.bathers}`;
+    const layout = `${this.laid}|${at.x},${at.z}|${this.crowd.toFixed(4)}|${near}${rough}${f.distance > FAR.parasols}|${this.quality.bathers}`;
     if (layout !== this.layout) {
       this.layout = layout;
       this.layOut(near, rough, f.distance > FAR.parasols);

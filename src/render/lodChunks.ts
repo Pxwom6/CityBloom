@@ -69,6 +69,8 @@ interface Chunk {
   dirty: boolean;
   /** When its mesh was last built (ms, the page's clock): a stale one waits its level's `GAP` (M49). */
   at: number;
+  /** When it was last wanted, or nearly. */
+  used: number;
   /** Bounding sphere of everything in the chunk. */
   cx: number;
   cy: number;
@@ -93,11 +95,14 @@ interface Job {
 const PREFETCH = 140;
 /** What is this far out of the picture (m) counts as in it: its shadow may reach in. */
 const BESIDE = 40;
+/** Drop a near mesh this far past where it is last drawn. */
+const EVICT = 700;
 /**
- * Drop a near mesh this far past where it is last drawn (`keep`): soon on a phone, where a drive across a big city
- * would otherwise leave every block it passed on the graphics chip. (Well past `PREFETCH`, or it would come and go.)
+ * Triangles in close-up and middling meshes that a phone holds on to while none of them is wanted (`spare`): some
+ * 35 MB on the graphics chip. The 20,000 town keeps nearly all of its own and zooms in and out at no cost; a drive
+ * across a city of 100,000 no longer leaves every block it passed.
  */
-export const KEEP = { phone: 220, else: 700 };
+export const SPARE = 400_000;
 /**
  * The least time (ms) between two builds of a chunk that is on show but stale (M49): a busy
  * city changes buildings every frame, and a skyline chunk holds a district, so it was built again
@@ -160,8 +165,8 @@ export class LodChunks {
    * busy city's changes cost a slow phone a few builds a second, not one every frame). 0: no limit.
    */
   staleEvery = 0;
-  /** How far past where they are last drawn near meshes are kept (m). */
-  keep = KEEP.else;
+  /** Triangles held in near and far meshes that aren't wanted now: past this the longest unwanted goes, one a frame. */
+  spare = Infinity;
   /** The town is being painted (`Paintwork`): a stale chunk a frame, whatever `GAP` and `staleEvery` say. */
   hurry = false;
   /** Stale chunks on show that are waiting for their turn alone, as of the last frame. */
@@ -213,6 +218,7 @@ export class LodChunks {
             rows: null,
             dirty: true,
             at: -Infinity,
+            used: -Infinity,
             cx: 0,
             cy: 0,
             cz: 0,
@@ -384,6 +390,8 @@ export class LodChunks {
     }
     let nearest = Infinity;
     let turn: [number, Chunk, number] | null = null;
+    let idle = 0;
+    let longest: Chunk | null = null;
     // The levels take turns at the rebuild budget, so a stream of changes can't keep the far
     // and skyline meshes waiting behind the near ones.
     const first = this.turn++ % 4;
@@ -436,11 +444,16 @@ export class LodChunks {
             if (stale) this.staleAt = now;
           } else if (!need && !soon) this.drop(c);
           else if (need && c.mesh && now - c.at >= rest(l)) this.behind++;
-        } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + this.keep) {
+        } else if (f === null && l === NEAR && c.mesh && dMin > range.nearEnd + EVICT) {
           this.drop(c);
           c.dirty = true;
         }
         if (c.mesh) {
+          if (need || soon) c.used = now;
+          else if (l === NEAR || l === FAR) {
+            idle += c.mesh.geometry.getAttribute('position').count / 3;
+            if (!longest || c.used < longest.used) longest = c;
+          }
           c.mesh.visible = need;
           // A chunk wholly inside its level's range has nothing to fade: it is drawn with the
           // plain material, whose shader never discards (a discard costs a tile-based GPU its
@@ -457,6 +470,10 @@ export class LodChunks {
           c.mesh.customDepthMaterial = wear.depth[whole ? PLAIN : l];
         }
       }
+    }
+    if (idle > this.spare && longest) {
+      this.drop(longest);
+      longest.dirty = true;
     }
     if (turn && !this.job) {
       this.job = this.begin(...turn, now);

@@ -53,10 +53,17 @@ export default defineConfig({
         owner: resolve(import.meta.dirname, 'owner.html'),
       },
       output: {
-        // (The bundler's own few lines go with Preact, which every page has. Left to itself it put them into the
-        // builder's part, and the first door somebody opened fetched the builder.)
+        // What every room is furnished from is one file beside the rooms' own part, which the rooms then need nothing
+        // of. (Left to itself the bundler had them share, with a helper it had put into the builder's part: the first
+        // door somebody opened fetched the builder.)
         codeSplitting: {
-          groups: [{ name: 'preact', test: /rolldown[\\/:]runtime|[\\/]node_modules[\\/]preact[\\/]/ }],
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: 'furniture',
+              test: /[\\/](shelves[\\/]inside\w+|inside[\\/](furniture|maker|shapes|shell|figure|plan))\.ts$/,
+            },
+          ],
         },
         // The parts that come later (src/late) are known by their names, and so are the rooms; other chunks may
         // share one of them.

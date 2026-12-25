@@ -152,15 +152,16 @@ const up = async (page) => {
     });
 };
 /** Doors near by that somebody can stand before, facing them. */
-const doorsNear = (page, reach = 120) =>
-  page.evaluate((reach) => window.__game.street.doors(reach, 3.2).slice(0, 60), reach);
+const doorsNear = (page, reach = 200) =>
+  page.evaluate((reach) => window.__game.street.doors(reach, 3.2).slice(0, 200), reach);
 /** Before a door until the button offers to go in (null: it doesn't). */
 const stand = async (page, d) => {
   await page.evaluate((d) => window.__game.street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1), d);
   return page
-    .waitForFunction(() => window.__game.street.now()?.offer?.label === 'Go in', null, { timeout: 2_500 })
+    .waitForFunction(() => window.__game.street.now()?.offer?.label, null, { timeout: 2_500 })
     .then(
-      () => true,
+      // (Where nobody is let in there is only a knocker.)
+      async (label) => (await label.jsonValue()) === 'Go in',
       () => false,
     );
 };
@@ -292,6 +293,7 @@ async function memory(i, city) {
       if (doors.length >= 6) break;
       if (await stand(page, d)) doors.push(d);
     }
+    if (!doors.length) throw new Error('no door here opens');
     for (const d of doors) if (await stand(page, d)) break;
     await goIn(page);
     await wait(page, 2500);

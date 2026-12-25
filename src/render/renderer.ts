@@ -35,7 +35,7 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
-import { KEEP, View } from './lodChunks';
+import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
@@ -821,8 +821,7 @@ export class GameRenderer {
     this.buildings.chunks.gapScale = g.lodGap;
     // A slow device builds stale chunks and tree regions a few times a second, not every frame.
     this.buildings.chunks.staleEvery = g.lodGap > 1 ? 200 : 0;
-    for (const c of [this.buildings.chunks, this.civics.chunks])
-      c.keep = g.lodGap > 1 ? KEEP.phone : KEEP.else;
+    for (const c of [this.buildings.chunks, this.civics.chunks]) c.spare = g.lodGap > 1 ? SPARE : Infinity;
     this.trees.regionsAFrame = g.lodGap > 1 ? 1 : 2;
     this.buildings.siteEvery = g.lodGap > 1 ? 250 : 0;
     this.setShadows(g.shadows);

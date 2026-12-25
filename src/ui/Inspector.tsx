@@ -1478,7 +1478,7 @@ function BuildingInspector({ id }: { id: number }) {
           {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(d.leaving, 'hour')} if nothing changes.
+              {calendarSpan(d.leaving)} if nothing changes.
             </div>
           )}
         </section>

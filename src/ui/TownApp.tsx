@@ -26,6 +26,7 @@ import { PhotoMode } from './PhotoMode';
 import { LifePanels } from './Life';
 import { PaperNotice } from './Paper';
 import { typingIn } from '../client/keys';
+import { calendarSpan } from '../sim/time';
 import { plural } from '../sim/words';
 import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
@@ -431,7 +432,7 @@ function MoneyBanner() {
     return (
       <div class="banner bad" data-testid="money-warning" role="alert">
         The treasury is empty <span class="amount">({formatMoney(st.treasury)})</span>. Raise taxes, cut
-        funding or take a loan: bankruptcy in about {plural(left, 'hour')}.
+        funding or take a loan: bankruptcy in about {calendarSpan(left)}.
       </div>
     );
   }

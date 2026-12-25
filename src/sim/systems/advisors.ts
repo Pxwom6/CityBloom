@@ -80,6 +80,9 @@ function inHours(h: number): string {
   return h <= 1 ? 'within the hour' : `in about ${calendarSpan(h)}`;
 }
 
+/** Words at the start of a sentence: "A month until …". */
+const opening = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
+
 /** A building with less cover than this is counted as beyond a service. */
 const COVERED = 0.3;
 
@@ -307,7 +310,7 @@ export function advise(sim: Sim): Advice[] {
       advisor: 'finance',
       severity: 3,
       title: 'The treasury is empty',
-      text: `We're ${money(s.treasury)} in debt. ${plural(48 - e.negativeHours, 'hour')} until bankruptcy: take a loan, raise taxes or cut funding now.`,
+      text: `We're ${money(s.treasury)} in debt. ${opening(calendarSpan(48 - e.negativeHours))} until bankruptcy: take a loan, raise taxes or cut funding now.`,
     });
   else if (net < 0) {
     const runway = s.treasury / -net;

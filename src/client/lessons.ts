@@ -506,8 +506,10 @@ export const LESSONS: Lesson[] = [
         touch:
           'Or start a region from the Region panel: up to four cities side by side, trading power and water ' +
           'and sharing commuters.',
+        // (The menu this lesson had opened may still be up: behind it, the lesson seemed to end at the roles.)
+        screen: 'pause',
       },
-      finish('playing with friends'),
+      { ...finish('playing with friends'), screen: 'pause' },
     ],
   },
   {

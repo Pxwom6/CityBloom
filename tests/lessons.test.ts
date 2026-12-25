@@ -43,6 +43,15 @@ describe('Learn', () => {
     for (const l of LESSONS) expect(l.minutes).toBeGreaterThanOrEqual(2);
   });
 
+  it('goes on over the menu it had opened, to its last card', () => {
+    // A card that isn't about the open screen is hidden by it: behind the menu, the lesson seemed to be over.
+    for (const l of LESSONS) {
+      const from = l.steps.findIndex((s) => s.screen);
+      if (from < 0) continue;
+      for (const s of l.steps.slice(from)) expect(s.screen, `${l.id}/${s.id}`).toBe(l.steps[from]!.screen);
+    }
+  });
+
   it('gives every ready lesson a town that opens, short steps and a last card', () => {
     for (const l of LESSONS.filter((x) => !x.soon)) {
       const ids = l.steps.map((s) => s.id);

@@ -14,10 +14,13 @@ import {
   type ParkThing,
 } from '../sim/park/plan';
 import { Crowd, SHIRTS } from './crowd';
+import { LIFT } from './parkGround';
 
 /** The most guests drawn, by what the device is asked for (`ParkQuality`); one is drawn for this many a day. */
 const SHARE = 0.3;
 const FAR = 65535;
+/** How big a grown-up is drawn: larger than life, to be seen from high up. */
+const GROWN = 1.2;
 /** A square of the way in, inside the gate: they come and go there. */
 const DOORSTEP = [fineKey(-1, 1), fineKey(0, 1)];
 
@@ -33,6 +36,7 @@ interface Goal {
 }
 
 interface Guest {
+  id: number;
   /** Where they stand, on the park's own metres, and which way they face there. */
   u: number;
   v: number;
@@ -59,6 +63,7 @@ export class ParkFolk {
   private reached: Uint8Array = new Uint8Array(FINE_SIZE);
   private home: Uint16Array = new Uint16Array(FINE_SIZE);
   private seed = 7;
+  private came = 0;
 
   constructor(
     private world: ClientWorld,
@@ -145,6 +150,7 @@ export class ParkFolk {
     const [a, b] = fineAt(cell);
     const child = this.roll() < 0.4;
     const g: Guest = {
+      id: (this.came = (this.came + 1) % 9000),
       u: (a + 0.5) * FINE_M,
       v: (b + 0.5) * FINE_M,
       face: 0,
@@ -155,7 +161,7 @@ export class ParkFolk {
       du: (this.roll() - 0.5) * 2.4,
       dv: (this.roll() - 0.5) * 2.4,
       pace: (child ? 1.7 : 1.25) * (0.85 + this.roll() * 0.3),
-      size: child ? 0.85 : 1.2,
+      size: child ? 0.85 : GROWN,
       shirt: Math.floor(this.roll() * SHIRTS.length),
       step: this.roll() * 6,
     };
@@ -188,14 +194,16 @@ export class ParkFolk {
       if (g.does === 'ride') continue;
       const p = toWorld(f, g.u, g.v);
       const hop = walks ? Math.abs(Math.sin(g.step * 5)) * 0.1 : g.does === 'wait' ? Math.max(0, Math.sin(time * 5 + g.step * 9)) * 0.12 : 0; // prettier-ignore
-      crowd.add(
+      crowd.stroll(
+        g.id,
         p.x,
-        Math.max(0, this.world.ground.h(p.x, p.z)) + 0.07,
+        Math.max(0, this.world.ground.h(p.x, p.z)) + LIFT,
         p.z,
         -f.angle - g.face,
         SHIRTS[g.shirt]!,
         hop,
         g.size,
+        g.size / GROWN,
       );
     }
     crowd.end(time);

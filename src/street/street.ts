@@ -9,6 +9,7 @@ import {
 import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
+import { closeBy } from '../render/crowd';
 import type { Stranger } from '../render/roadFlow';
 import type { Car } from '../render/traffic';
 import { noEntry } from '../client/entry';
@@ -272,6 +273,7 @@ export class Street implements StreetHost {
     // (They are in a room, or on a coaster: all of it waits as they left it, and the others are told.)
     if (this.indoors.phase === 'in' || this.game.seat) {
       if (this.game.seat) this.figure.group.visible = false;
+      this.handBack();
       for (const p of this.parts) p.indoors?.(dt);
       return this.record();
     }
@@ -942,6 +944,12 @@ export class Street implements StreetHost {
     });
   }
 
+  /** The crowds draw everybody themselves again. */
+  private handBack(): void {
+    closeBy.on = false;
+    closeBy.list.length = 0;
+  }
+
   /** Something else on, out of the wardrobe: seen at once. */
   private change(): void {
     const { self, game, car } = this;
@@ -962,7 +970,11 @@ export class Street implements StreetHost {
     const { roads, weather } = game.renderer;
     this.lawn.update(this.place, near.x, near.z, weather.look, (x, z) => roads.onRoad(x, z, 0.3));
     this.stones.update(this.place);
-    people.update(game.renderer.pedestrians.walkers, near, this.me, dt, this.clock, blobs, this.view);
+    const { walkers } = game.renderer.pedestrians;
+    people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, this.view);
+    // (Handed over by the park's and the zoo's crowds from here on.)
+    closeBy.list.length = 0;
+    Object.assign(closeBy, { on: true, x: near.x, z: near.z });
     if (people.hopped) {
       this.on('hopped', people.hopped);
       people.hopped = 0;
@@ -1064,6 +1076,7 @@ export class Street implements StreetHost {
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();
+    this.handBack();
     this.lawn.dispose();
     this.stones.dispose();
     this.sounds.dispose();

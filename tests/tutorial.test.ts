@@ -131,6 +131,8 @@ function real() {
     speedBeforeMenu: null,
     listeners: new Set(),
     match: { active: false },
+    lessonTown: false,
+    readOnly: false,
     health: { again: () => undefined },
     pageAway: { waits: false },
     client: { setSpeed: () => undefined },
@@ -455,12 +457,30 @@ describe('the first-city tutorial', () => {
     expect(f.settings.tutorialSeen).toEqual([]);
     f.tutorialHere = true;
     expect(at()).toBe('homes');
-    // Which towns those are.
-    const here = (city: Partial<Game>) =>
-      (Object.assign(Object.create(Game.prototype), city) as Game).tutorialHere;
-    expect(here({ lessonTown: false, readOnly: false })).toBe(true);
-    expect(here({ lessonTown: true, readOnly: false })).toBe(false);
-    expect(here({ lessonTown: false, readOnly: true })).toBe(false);
+  });
+
+  it('is at home in a city of the player’s own, not where a lesson, a visit, a scenario or a match has its own', () => {
+    const { g, f } = real();
+    const here = (city: object) => (Object.assign(Object.create(g), city) as Game).tutorialHere;
+    expect(here({})).toBe(true);
+    expect(here({ lessonTown: true })).toBe(false);
+    expect(here({ readOnly: true })).toBe(false);
+    expect(here({ match: { active: true } })).toBe(false);
+    expect(here({ world: { stats: { ...f.world.stats, scenario: { id: 'market' } } } })).toBe(false);
+  });
+
+  it('while it waits, the tips it would hold back come: a scenario’s or a match’s own among them', () => {
+    const { g, f } = real();
+    f.settings.tutorialStep = 2;
+    const asked: string[] = [];
+    Object.assign(f.settings, { tips: true, seenTips: [] });
+    Object.assign(g, { tip: null, pickTip: () => (asked.push('tip'), null) });
+    const look = () => (g as unknown as { checkGuidance(): void }).checkGuidance();
+    look();
+    expect(asked).toEqual([]);
+    Object.assign(g, { match: { active: true } });
+    look();
+    expect(asked).toEqual(['tip']);
   });
 
   it('waits while the player is taking a photo: nothing stops the city or moves the camera unseen', () => {

@@ -3719,11 +3719,11 @@ export class Game {
   }
 
   /**
-   * The first-city tutorial is for a city of the player's own: in a lesson's practice town, or a neighbour's on a
-   * visit, it waits at its step.
+   * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
+   * and where a scenario, a challenge or a match has goals of its own, it waits at its step.
    */
   get tutorialHere(): boolean {
-    return !this.lessonTown && !this.readOnly;
+    return !this.lessonTown && !this.readOnly && !this.match.active && !this.world.stats.scenario;
   }
 
   startTutorial(): void {
@@ -3770,8 +3770,9 @@ export class Game {
     // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
     if (this.mode !== 'play' || !this.tutorial || this.photo) return;
     this.tutorial.check();
-    // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
+    // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
+    const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
+    if (!this.settings.tips || taught || this.tutorial.card()) return;
     const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;

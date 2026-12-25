@@ -1,11 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { CityLife } from '../src/client/cityLife';
+import { takeUpLog } from '../src/client/keptLog';
 import { StreetNames } from '../src/client/names';
-import { Paper } from '../src/client/paper';
-import { gatherNews, type MonthLog, type NewsItem } from '../src/client/paperNews';
+import { Paper, type Issue } from '../src/client/paper';
+import { composeIssue } from '../src/client/paperDesk';
+import { gatherNews, type Known, type MonthLog, type NewsItem } from '../src/client/paperNews';
 import { ClientWorld } from '../src/client/world';
 import { CIVIC } from '../src/data/civic';
 import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
+import type { SaveMeta } from '../src/sim/save';
 import type { Sim } from '../src/sim/sim';
 import { TICKS_PER_HOUR, dateOf } from '../src/sim/time';
 import { roadsidePose, type Civic } from '../src/sim/world/civic';
@@ -17,7 +21,10 @@ class Newsroom {
   readonly paper: Paper;
   readonly names: StreetNames;
 
-  constructor(readonly sim: Sim) {
+  constructor(
+    readonly sim: Sim,
+    meta: SaveMeta | null = null,
+  ) {
     this.world = new ClientWorld(structuredClone(sim.snapshot()));
     this.names = new StreetNames(this.world);
     const game = {
@@ -28,11 +35,33 @@ class Newsroom {
       notify: () => {},
     };
     this.paper = new Paper(game as unknown as Game);
-    this.paper.begin();
+    this.paper.begin(meta);
   }
 
   get log(): MonthLog {
     return this.paper.logs[0]!;
+  }
+
+  /** The city's save, as a file: what the page puts in its head has been text. */
+  saved(): SaveMeta {
+    const meta: Parameters<CityLife['save']>[0] = {};
+    this.paper.save(meta);
+    return JSON.parse(JSON.stringify(meta)) as SaveMeta;
+  }
+
+  issue(month: number): Promise<Issue | undefined> {
+    const known: Known = this.log.known;
+    return composeIssue(
+      {
+        world: this.world,
+        names: this.names,
+        ask: (q) => Promise.resolve(this.sim.query(q) as never),
+        seed: 5,
+      },
+      this.log,
+      known,
+      { month, tick: this.sim.tick, no: 7, before: [], people: [] },
+    ).then((made) => made?.issue);
   }
 
   news(): NewsItem[] {
@@ -77,6 +106,96 @@ function toMonth(sim: Sim, ...pages: Newsroom[]): void {
   const k = dateOf(sim.tick).totalMonths;
   while (dateOf(sim.tick).totalMonths === k) hour(sim, ...pages);
 }
+
+describe('a city saved and opened again part way through a month', () => {
+  it('has the paper it would have had', async () => {
+    const sim = openSave('public/demo.citybloom');
+    toMonth(sim);
+    const page = new Newsroom(sim);
+    const month = dateOf(sim.tick).totalMonths;
+    for (let h = 0; h < 3; h++) hour(sim, page);
+    const clinic = [...sim.state.civics.values()].find((c) => c.def === 'clinic' || c.def === 'primary')!;
+    const at = { x: clinic.x, z: clinic.z };
+    expect(sim.dispatch({ type: 'disaster', kind: 'earthquake', at }).ok).toBe(true);
+    for (let h = 0; h < 14; h++) hour(sim, page);
+    expect(page.kinds()).toContain('disaster');
+
+    const again = new Newsroom(sim, page.saved());
+    // (Whose stickers count from when is the page's own clock.)
+    expect({ ...again.log, since: 0 }).toEqual({ ...page.log, since: 0 });
+    while (dateOf(sim.tick).totalMonths === month) hour(sim, page, again);
+    const issue = await page.issue(month);
+    expect([issue!.lead, ...issue!.stories].map((s) => s.kind)).toContain('disaster');
+    expect(await again.issue(month)).toEqual(issue);
+  });
+
+  it('begins afresh from a save of another month, of none, or of nonsense', () => {
+    const sim = openSave('public/demo.citybloom');
+    toMonth(sim);
+    const page = new Newsroom(sim);
+    hour(sim, page);
+    const meta = page.saved();
+    const fresh = () => ({ ...new Newsroom(sim).log, since: 0 });
+    toMonth(sim);
+    for (const m of [meta, null, {} as SaveMeta])
+      expect({ ...new Newsroom(sim, m).log, since: 0 }).toEqual(fresh());
+
+    // A save somebody has been at: what makes no sense goes, and the rest stays.
+    const log = new Newsroom(sim).log;
+    const now = sim.tick;
+    const good = { kind: 'fire', id: 3, info: { x: 5 }, hour: 4, tick: now, sky: 'rain', at: { x: 1, z: 2 } };
+    takeUpLog(log, {
+      month: dateOf(now).totalMonths,
+      start: { tick: now, population: 50, approval: 0.5, policies: ['busLanes', 7], deals: ['x', 2] },
+      happened: [
+        good,
+        { ...good, tick: now + 1 },
+        { ...good, sky: 'frogs' },
+        { ...good, hour: 90 },
+        null,
+        'x',
+      ],
+      counts: [['demolished', 2], ['nonsense', 4], ['crime', -1], 'x'],
+      last: [
+        ['crime', { x: 1e300, z: 0 }],
+        ['built', { x: 9, z: 9, extra: 1 }],
+      ],
+      sky: [
+        ['rain', 1e12],
+        ['frogs', 5],
+      ],
+      high: 'hot',
+      low: 2,
+      short: { power: { most: 3, ticks: 'x' }, water: null, sewage: { most: 4, ticks: 9 } },
+      streets: [
+        ['Mill Lane', { x: 1, z: 1 }],
+        ['Far Lane', {}],
+      ],
+      razed: [4, 'x', 1.5],
+      had: 'x',
+      goals: { civic: 1, home: 'x', away: [3] },
+      taxes: [1, 'x'],
+    });
+    expect(log.start).toEqual({
+      tick: now,
+      population: 50,
+      approval: 0.5,
+      policies: new Set(['busLanes']),
+      deals: new Set([2]),
+    });
+    expect(log.happened).toEqual([good]);
+    expect([...log.counts]).toEqual([['demolished', 2]]);
+    expect([...log.last]).toEqual([['built', { x: 9, z: 9 }]]);
+    expect([...log.sky]).toEqual([['rain', 1440]]);
+    expect([log.high, log.low]).toEqual([-Infinity, Infinity]);
+    expect(log.short.power).toEqual({ most: 0, ticks: 0 });
+    expect(log.short.sewage).toEqual({ most: 4, ticks: 9 });
+    expect([...log.streets.keys()]).toEqual(['Mill Lane']);
+    expect([...log.razed]).toEqual([4]);
+    expect(log.goals).toEqual({ civic: 1, home: [], away: [3] });
+    expect(log.taxes).toBeNull();
+  });
+});
 
 describe('what the player took back with Undo is no news', () => {
   let sim: Sim;

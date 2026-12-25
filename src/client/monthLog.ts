@@ -69,7 +69,7 @@ export interface Happening {
 }
 
 /** Events that come by the hundred: counted, with where the last one was. */
-const COUNTED = new Set([
+export const COUNTED: ReadonlySet<string> = new Set([
   'built',
   'upgrading',
   'patientSaved',
@@ -84,9 +84,9 @@ const COUNTED = new Set([
   'roadRepaired',
 ]);
 /** Other events kept in full, at most (a war's month is a busy one). */
-const KEPT = 300;
+export const KEPT = 300;
 /** Buildings cleared that are remembered one by one, at most. */
-const RAZED = 2_000;
+export const RAZED = 2_000;
 
 export type Utility = 'power' | 'water' | 'sewage';
 const UTILITIES: readonly Utility[] = ['power', 'water', 'sewage'];
@@ -122,7 +122,7 @@ export class MonthLog {
     deals: Set<number>;
   };
   /** The month's match, with the minutes of its goals. */
-  goals: MatchSummary | null = null;
+  goals: Pick<MatchSummary, 'civic' | 'home' | 'away'> | null = null;
   /** The city's first sand was laid this month. */
   newBeach = false;
   /** When this page's clock said the month began (ms since 1970): what the player did since is this month's. */
@@ -178,7 +178,7 @@ export class MonthLog {
       if (a && b) this.streets.set(s.name, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
     }
     const match = diff.stats.festivals?.match;
-    if (match) this.goals = match;
+    if (match) this.goals = { civic: match.civic, home: match.home, away: match.away };
     if (diff.beach !== undefined) {
       if (diff.beach && !this.known.sand) this.newBeach = true;
       this.known.sand = !!diff.beach;

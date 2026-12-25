@@ -7,7 +7,7 @@ import { objectiveSpots } from '../battle/layout';
 import type { CommandResult } from '../commands';
 import { Rng } from '../rng';
 import type { Sim } from '../sim';
-import { districtAt } from './districts';
+import { districtAt, emptyDistrictCells } from './districts';
 import { dateOf, START_TICK_OFFSET, TICKS_PER_MONTH } from '../time';
 import { BState } from '../world/buildings';
 import { CHRONICLE_SERIES, monthFigures, type SeriesKey } from './chronicle';
@@ -36,6 +36,8 @@ export interface ScenarioState {
   held: number[];
   /** The buildings standing when it began (their ids, by zone), for a `standing` goal (M39). */
   base?: Record<'R' | 'C' | 'I', number[]>;
+  /** The district cells its goal's district covered when it began, for a `districtTraffic` goal. */
+  area?: number[];
   /** The raids its script has sent, in order (M39: their ids). */
   waves?: number[];
   /** Things that happened since it began (M39): wars won, districts lost, towns freed. */
@@ -196,6 +198,10 @@ export function startScenario(sim: Sim, id: string, dryRun: boolean): CommandRes
     )
   )
     s.scenario.base = standingBase(sim);
+  // One over a district's roads is about that ground, whatever the player does with the district.
+  const over = def.goals.find((g) => g.measure === 'districtTraffic')?.district;
+  if (over !== undefined)
+    s.scenario.area = [...s.districtCells.keys()].filter((k) => s.districtCells[k] === over);
   return { ok: true, cost: 0 };
 }
 
@@ -320,16 +326,20 @@ export function goalValue(sim: Sim, g: ScenarioGoal, figures?: number[]): number
     case 'trucks':
       return Math.round(s.traffic.get(s.highway.segment) ?? 0);
     case 'districtTraffic': {
-      // A district that's gone (dissolved) can't meet the goal.
-      if (g.district === undefined || !s.districts.has(g.district)) return Infinity;
-      let most = 0;
+      // The roads on the ground it covered as the scenario began: dissolved, rubbed out or drawn again
+      // somewhere quiet, the old market is where it was. (A game begun before that was kept goes by the
+      // district as it is now, and one that is gone, or has no road in it, can't meet the goal.)
+      const area = s.scenario?.area;
+      const cells = area ? emptyDistrictCells() : s.districtCells;
+      area?.forEach((k) => (cells[k] = 1));
+      const id = area ? 1 : g.district;
+      let most = -1;
       for (const seg of s.net.segments.values()) {
         const c = sim.net.curve(seg.id);
         const p = c.pointAt(c.length / 2);
-        if (districtAt(s.districtCells, p.x, p.z) === g.district)
-          most = Math.max(most, s.traffic.get(seg.id) ?? 0);
+        if (districtAt(cells, p.x, p.z) === id) most = Math.max(most, s.traffic.get(seg.id) ?? 0);
       }
-      return Math.round(most);
+      return most < 0 ? (area ? 0 : Infinity) : Math.round(most);
     }
     case 'shipped':
       return seaports(sim).length ? (s.scenario?.shipped ?? shippedNow(sim)) : 0;

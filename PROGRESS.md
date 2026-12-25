@@ -16,14 +16,18 @@ play, war, buses and trains, the brushes with goals and advice, and drawing.
 
 **Protocol 13**, because rules of the sim have changed (a goal's train and tram riders; a computer neighbour pays only to
 end a war it is losing; ferries go round pumps). Step Inside was built as 13 too: whichever of the two goes in second takes
-14, in `relay/protocol.ts` (the number and its line above) and the two tests that name it (`regionAtom`, `roomSession`).
+14, in `relay/protocol.ts` (the number and its line above) and the three tests that name it (`regionAtom`, `roomWords`,
+`roomSession`).
 **All thirteen parts are merged, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
 pieces and on screen, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
-trains, the brushes with goals and advice, and what is drawn. **Checked:** the whole unit suite on 8e5314a7 (8,160 passed, 1 skipped; what was merged after it is drawing, the tutorial,
-photos and offline, with their own tests run); the relay's live tests (26); ten careful 12-year cities (g1 to g10) end
-exactly as they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the
-first download is 1,590 KB gzipped, 1,583 on `main`. **Not run yet:** the browser round (under way in the VM), the
-cross-browser test, the bench, and the unit suite on everything together.
+trains, the brushes with goals and advice, and what is drawn. 
+
+**Checked:** the whole unit suite on e5b0f463, all thirteen parts (8,190 passed, 1 skipped, 1 failed: `roomWords`, which
+names the protocol, put right since); the relay's live tests (26); ten careful 12-year cities (g1 to g10) end exactly as
+they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the bench is as on
+`main` (105,094 residents, 0.85 ms a tick here and 0.99 there); the first download is 1,590 KB gzipped, 1,583 on `main`.
+**Under way:** the browser round in the VM and the cross-browser test.
+
 **Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
 a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just
 before the junction; with nobody living in the city the Election tab still says who would win; a beach under flood water

@@ -558,6 +558,46 @@ describe('a department paid too little', () => {
     expect(waiting()).not.toMatch(/budget/);
   });
 
+  it('plants, pumps and works paid too little are the first thing to mend, and another is not asked for', () => {
+    for (const u of ['power', 'water', 'sewage'] as const) {
+      const sim = town();
+      const text = () => find(advise(sim), 'utilities', new RegExp(`without ${u}|short of ${u}`))?.text ?? '';
+      sim.dispatch({ type: 'setFunding', dept: u, pct: 0 });
+      sim.advance(TICKS_PER_HOUR);
+      // (At nothing it said "Build a power plant", which would have given nothing either.)
+      expect(text()).toContain(`The ${u} budget is at 0%, and the `);
+      expect(text()).toContain(RAISE);
+      expect(text()).not.toMatch(/Build/);
+      sim.dispatch({ type: 'setFunding', dept: u, pct: 100 });
+      sim.advance(TICKS_PER_HOUR);
+      expect(text()).toBe('');
+      // Paid in full, and none left standing: one is what it takes.
+      const works = [...sim.state.civics.values()].filter((c) => (CIVIC.get(c.def)!.output?.[u] ?? 0) > 0);
+      expect(works.length).toBeGreaterThan(0);
+      for (const c of works)
+        expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: c.id } }).ok).toBe(true);
+      sim.dispatch({ type: 'setFunding', dept: u, pct: 0 });
+      sim.advance(TICKS_PER_HOUR);
+      expect(text()).toMatch(/^Build /);
+    }
+  });
+
+  it('garbage trucks with nobody to drive them are not "out", and no more of them are asked for', () => {
+    const sim = town();
+    const homes = homesOf(sim);
+    expect(homes.length).toBeGreaterThan(5);
+    const text = () => {
+      for (const b of homes) b.garbage = 200;
+      return find(advise(sim), 'utilities', /Garbage piling/)!.text;
+    };
+    const site = [...sim.state.civics.values()].find((c) => CIVIC.get(c.def)!.garbage)!;
+    site.out = 99;
+    expect(text()).toMatch(/^Every truck is out/);
+    sim.dispatch({ type: 'setFunding', dept: 'garbage', pct: 0 });
+    site.out = 0;
+    expect(text()).toBe(`The garbage budget is at 0%, too little to send out a truck. ${RAISE}`);
+  });
+
   it('the sick are "in care" only where they have a bed', () => {
     const sim = town();
     const homes = homesOf(sim);

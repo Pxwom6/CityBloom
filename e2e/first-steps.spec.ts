@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { TIPS } from '../src/client/tutorial';
 import { clickMain, watchErrors } from './helpers';
 import { covered } from '../scripts/dev/covered.mjs';
 import { insets, ownersPhone, phoneProblems } from './phone';
-import { frames, settings } from './ui';
+import { frames, pressAgain, settings } from './ui';
 
 /**
  * Finding what is new (docs/plans/first-steps.md), by touch, both ways up: somebody who has never been down in the
@@ -63,7 +64,11 @@ for (const orient of ['landscape', 'portrait'] as const) {
       const errs = watchErrors(page);
       await insets(page, phone.insets);
       // (Every other tip has been read.)
-      await settings(page, { quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true });
+      const seenTips = TIPS.map((t) => t.id).filter((id) => id !== 'goInside');
+      await settings(page, {
+        ...{ quality: 'phone', shadows: false, drawDistance: 'near', reportsNotice: true },
+        ...{ tips: true, seenTips },
+      });
       await openAshton(page);
       await page.evaluate(
         (s) => window.__game!.setCamera({ ...s, distance: 420, yaw: 0, tilt: 0.3 }),
@@ -79,7 +84,7 @@ for (const orient of ['landscape', 'portrait'] as const) {
       // It gives its corner up to whatever is opened, and has it back.
       await page.getByTestId('tool-build').tap();
       await expect(walk).toHaveCount(0);
-      await page.getByTestId('tool-build').tap();
+      await pressAgain(page, 'tool-build', 'tap');
       await expect(walk).toBeVisible();
 
       // One tap, and the city, which opened standing still, goes on while they are down in it.
@@ -146,6 +151,10 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(inside).toBeVisible();
       expect((await inside.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(walk).toHaveCount(0);
+      const tip = page.getByTestId('tip');
+      await expect(tip).toHaveAttribute('data-tip', 'goInside');
+      await expect(inside).toHaveAttribute('data-guide', '');
+      expect(await page.evaluate(covered)).toEqual([]);
       await inside.tap();
       await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('inside-how')).toContainText('Tap anything!');

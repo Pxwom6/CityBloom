@@ -141,6 +141,25 @@ const walk = async () => {
         await page.screenshot({ path: `${shots}/${design}.jpg`, type: 'jpeg', quality: 80, scale: 'css' });
       if (!r.own) say('opened on a dressed room, not its own');
       if (!quick) {
+        // In from the mat: a thumb on the left, up the screen.
+        const from = (await now()).you;
+        const at = { x: 160, y: 270 };
+        const cdp = safari ? null : await context.newCDPSession(page);
+        const touch = (type, x, y) =>
+          cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+          });
+        if (cdp) {
+          await touch('touchStart', at.x, at.y);
+          await touch('touchMove', at.x + 3, at.y - 50);
+          await page.waitForTimeout(700);
+          await touch('touchEnd');
+          await page.waitForTimeout(250);
+          const { you } = await now();
+          line.walked = Math.hypot(you.x - from.x, you.z - from.z);
+          if (line.walked < 0.6) say(`a thumb walks them ${line.walked.toFixed(2)} m in from the mat`);
+        }
         const free = r.free;
         const seen = new Set();
         for (const toy of r.toys) {
@@ -178,7 +197,7 @@ const walk = async () => {
                 window.__was = b;
                 return {
                   on: g.toys.map((t) => t.on),
-                  said: g.said,
+                  by: g.by,
                   heard,
                   still: window.__differ(a, b, x, y),
                 };
@@ -198,20 +217,19 @@ const walk = async () => {
                   const more = window.__differ(window.__was, await window.__snap(), x, y);
                   most = most.map((n, k) => Math.max(n, more[k]));
                 }
-                return { on: g.toys.map((t) => t.on), said: g.said, heard, most };
+                return { on: g.toys.map((t) => t.on), by: g.by, heard, most };
               },
               [x, y],
             );
             // (Another may just have come to its own end.)
             const turned = after.on.map((on, k) => (on !== before.on[k] ? k : -1)).filter((k) => k >= 0);
-            if (turned.some((k) => mine.includes(k))) {
+            const spoke = after.by && after.by.n !== before.by?.n ? after.by.name : null;
+            if (turned.some((k) => mine.includes(k)) || spoke === toy.name) {
               answer = { seen: after.most, still: before.still, heard: after.heard - before.heard };
               break;
             }
             const other = turned.find((k) => after.on[k]);
-            others.add(
-              other !== undefined ? r.toys[other].name : after.said !== before.said ? 'somebody' : 'nothing',
-            );
+            others.add(other !== undefined ? r.toys[other].name : (spoke ?? 'nothing'));
           }
           line.toys[toy.name] = answer ?? [...others];
           if (!answer)
@@ -227,54 +245,35 @@ const walk = async () => {
             if (!answer.heard) say(`“${toy.name}” is not heard`);
           }
         }
-        // In from the mat: a thumb on the left, up the screen.
-        const from = (await now()).you;
-        const at = { x: 160, y: 270 };
-        const cdp = safari ? null : (line.cdp ??= await context.newCDPSession(page));
-        if (cdp) {
-          const touch = (type, x, y) =>
-            cdp.send('Input.dispatchTouchEvent', {
-              type,
-              touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
-            });
-          await touch('touchStart', at.x, at.y);
-          await touch('touchMove', at.x + 3, at.y - 50);
-          await page.waitForTimeout(700);
-          await touch('touchEnd');
-          // Round about and close up: is a wall ever between the player and the picture?
-          if (rest.includes('--look'))
-            for (let k = 0; k < 4; k++) {
-              await touch('touchStart', 520, 210);
-              for (let q = 1; q <= 8; q++) await touch('touchMove', 520 + q * 28, 210);
-              await touch('touchEnd');
-              if (k === 1)
-                await page.evaluate(() => {
-                  const c = document.querySelector('[data-testid="inside-canvas"] canvas');
-                  for (let q = 0; q < 12; q++)
-                    c.dispatchEvent(
-                      new WheelEvent('wheel', {
-                        deltaY: -120,
-                        bubbles: true,
-                        cancelable: true,
-                        clientX: 420,
-                        clientY: 200,
-                      }),
-                    );
-                });
-              await page.waitForTimeout(700);
-              await page.screenshot({
-                path: `${shots}/${design}-turn${k}.jpg`,
-                type: 'jpeg',
-                quality: 78,
-                scale: 'css',
+        // Round about and close up: is a wall ever between the player and the picture?
+        if (cdp && rest.includes('--look'))
+          for (let k = 0; k < 4; k++) {
+            await touch('touchStart', 520, 210);
+            for (let q = 1; q <= 8; q++) await touch('touchMove', 520 + q * 28, 210);
+            await touch('touchEnd');
+            if (k === 1)
+              await page.evaluate(() => {
+                const c = document.querySelector('[data-testid="inside-canvas"] canvas');
+                for (let q = 0; q < 12; q++)
+                  c.dispatchEvent(
+                    new WheelEvent('wheel', {
+                      deltaY: -120,
+                      bubbles: true,
+                      cancelable: true,
+                      clientX: 420,
+                      clientY: 200,
+                    }),
+                  );
               });
-            }
-          await cdp.detach();
-          delete line.cdp;
-          const { you } = await now();
-          line.walked = Math.hypot(you.x - from.x, you.z - from.z);
-          if (line.walked < 0.6) say(`a thumb walks them ${line.walked.toFixed(2)} m in from the mat`);
-        }
+            await page.waitForTimeout(700);
+            await page.screenshot({
+              path: `${shots}/${design}-turn${k}.jpg`,
+              type: 'jpeg',
+              quality: 78,
+              scale: 'css',
+            });
+          }
+        await cdp?.detach();
       }
       console.log(
         design,

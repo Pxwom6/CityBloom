@@ -64,6 +64,8 @@ export interface RoomState {
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
   said: string | null;
+  /** Whoever or whatever said it, and how many lines there have been. */
+  by: { name: string; n: number } | null;
   free: Rect;
   view: {
     frames: number;
@@ -630,6 +632,10 @@ export class RoomStage {
       })),
       hand: this.handWords,
       said: this.said?.text ?? null,
+      by: this.said && {
+        name: 'toy' in this.said.over ? opened!.built.toys[this.said.over.toy]!.name : this.said.title,
+        n: this.said.n,
+      },
       free: this.free,
       view: {
         ...(view?.stats ?? { frames: 0, calls: 0, tris: 0, ms: 0 }),

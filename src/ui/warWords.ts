@@ -111,12 +111,15 @@ export function warScoreLine(score: number, battles: number): string {
 /**
  * Who pays a money term (reparations, tribute) when it is first added to a treaty: the other side, but
  * the city itself when it offers peace in a war it is losing (phase 5 end: a city behind had to turn
- * every term round before a neighbour would listen).
+ * every term round before a neighbour would listen), and in peace (no `score`), where a neighbour pays
+ * only for land or freedom it gets `back`.
  */
 export function termPayer(
   mode: 'propose' | 'counter' | 'offer' | 'impose',
   score: number | undefined,
+  back = false,
 ): 'us' | 'them' {
+  if (score === undefined && (mode === 'propose' || mode === 'counter')) return back ? 'them' : 'us';
   return mode === 'offer' && (score ?? 0) < 0 ? 'us' : 'them';
 }
 

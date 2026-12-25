@@ -14,6 +14,7 @@ import { falloutMood } from './fallout';
 import { homeShame } from './atomWorld';
 import { festivalMood, festivalNow } from './festivals';
 import { beachMood } from './waterLeisure';
+import { parkMood } from './themePark';
 import { zooMood } from './zoo';
 
 const ZONE_LETTER = ['R', 'R', 'C', 'I'] as const;
@@ -76,7 +77,15 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
     f.push({ label: 'Uncollected garbage', value: GARBAGE.moodPenalty * k });
   }
   if (b.flooded > 0) f.push({ label: 'Flooded', value: -0.5 });
-  else if (b.closed) f.push({ label: 'Closed: no power or water', value: -0.2 });
+  else if (b.closed) {
+    // (What it still lacks: one shut for want of water alone was told to build a power plant.)
+    const dry = b.water < 0.5 && b.power >= 0.5;
+    const dark = b.power < 0.5 && b.water >= 0.5;
+    f.push({
+      label: dry ? 'Closed: no water' : dark ? 'Closed: no power' : 'Closed: no power or water',
+      value: -0.2,
+    });
+  }
   // Services (DESIGN §3.9): coverage lifts moods; missing coverage hurts more for the wealthy.
   const expect = HAPPINESS.serviceExpect[b.wealth]!;
   const svc = (label: string, cov: number, gain: number, loss: number, lacking?: string) => {
@@ -109,6 +118,8 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
       });
     const beach = beachMood(sim, b);
     if (beach >= 0.005) f.push({ label: 'Beach nearby', value: beach });
+    const park = parkMood(sim, b);
+    if (park >= 0.005) f.push({ label: 'Theme park nearby', value: park });
     const zoo = zooMood(sim, b);
     if (zoo >= 0.005) f.push({ label: 'Zoo nearby', value: zoo });
   } else {

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { Apart } from './Apart';
 import { DebugPanel } from './DebugPanel';
-import { GameContext } from './hooks';
+import { GameContext, useGame } from './hooks';
 import { TopBar } from './TopBar';
 import { HeldTip } from './choice';
 import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
@@ -31,8 +31,11 @@ import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
+import { SEAT } from '../client/seatPart';
 import { STREET } from '../client/streetPart';
 import { MATES } from '../client/streetMates';
+import { WalkDown } from './WalkDown';
+import { newsDue } from '../client/news';
 
 const RoomPanel = piece(
   SCREENS,
@@ -116,10 +119,37 @@ function useWhether(game: Game, is: (g: Game) => boolean): boolean {
   return on;
 }
 
+/** A lesson that goes on down in the street (Learn's "Down in the street"): its card, under the buttons at the top. */
+function StreetLesson() {
+  const game = useGameUpdates(300);
+  const s = game.street;
+  if (!game.tutorial?.lesson || !s || s.phase !== 'on' || s.indoors.away) return null;
+  return (
+    <div class="street-lesson">
+      <TutorialCard />
+    </div>
+  );
+}
+
+/** What's new, once, at a quiet moment: twice in a row nothing else going on (`src/client/news.ts`). */
+function TellNews() {
+  const game = useGame();
+  useEffect(() => {
+    let calm = 0;
+    const timer = setInterval(() => {
+      calm = newsDue(game) ? calm + 1 : 0;
+      if (calm > 1) game.openScreen('news');
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [game]);
+  return null;
+}
+
 /** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
 export function TownApp({ game }: { game: Game }) {
   const photo = useWhether(game, (g) => !!g.photo);
   const street = useWhether(game, (g) => !!g.street);
+  const seat = useWhether(game, (g) => !!g.seat);
   // The map editor (M24) has its own bars; on a phone it says plainly it needs a bigger screen (M49).
   if (game.mode === 'editor')
     return (
@@ -131,6 +161,17 @@ export function TownApp({ game }: { game: Game }) {
         </Apart>
       </GameContext.Provider>
     );
+  // On a coaster there is only the ride (src/seat), wherever they got on.
+  if (seat && SEAT.here)
+    return (
+      <GameContext.Provider value={game}>
+        <Apart>
+          <SEAT.here.SeatView />
+          <Shell />
+          <StoppedCard />
+        </Apart>
+      </GameContext.Provider>
+    );
   // Down in the street there is only the street (src/ui/street).
   if (street && STREET.here)
     return (
@@ -138,6 +179,7 @@ export function TownApp({ game }: { game: Game }) {
         <Apart>
           <STREET.here.StreetView />
           <Friends down />
+          <StreetLesson />
           {/* (A room, from one of its doors.) */}
           <Shell />
           <StoppedCard />
@@ -163,6 +205,8 @@ export function TownApp({ game }: { game: Game }) {
         {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
         {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
         <RunViewerBar />
+        {isPhone() && <WalkDown />}
+        <TellNews />
         <ToolHintLabel />
         <ToolQuestionCard />
         <HeldTip />
@@ -359,6 +403,11 @@ function Bankrupt() {
           its finances.
         </p>
         <div class="modal-actions">
+          {game.scoreToPost && (
+            <button class="btn" data-testid="bankrupt-post" onClick={() => game.openChallengeEnd()}>
+              Post score
+            </button>
+          )}
           <button class="btn" data-testid="bankrupt-load" onClick={() => game.openScreen('load')}>
             Load a saved city
           </button>

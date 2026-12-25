@@ -252,6 +252,13 @@ describe('where an error came from', () => {
     );
     expect(firstFrame('placeZone@https://a.b/assets/index-AbC123x.js:1:2345')).toBe('placeZone');
     expect(firstFrame('@https://a.b/assets/worker-Qq12345.js:3:4')).toBe('worker.js');
+    expect(firstFrame('Error\n\tat   async  placeZone   (/assets/index.js:1:2)  ')).toBe('placeZone');
+  });
+
+  it('reads any line quickly, whatever its spaces', () => {
+    const t = performance.now();
+    expect(firstFrame(`at${' '.repeat(2000)}((`)).toBe('');
+    expect(performance.now() - t).toBeLessThan(500);
   });
 });
 
@@ -307,6 +314,18 @@ describe('the report desk', () => {
     expect(d.add(error('Boom', 'b300', undefined, 300), 'a', 4)).toMatchObject({ reopened: true });
   });
 
+  it('takes no word for a build made after today: a problem marked fixed can still come back', async () => {
+    const { desk: d } = await desk(OPEN);
+    const now = 100 * DAY_MS;
+    const r = d.add(error('Boom', 'b200', undefined, 99 * DAY_MS), 'a', now);
+    const key = r.ok ? r.key : '';
+    expect(d.add(error('Boom', 'odd', undefined, 1e15), 'b', now)).toMatchObject({ ok: true });
+    expect(d.group(key)).toMatchObject({ count: 2, builds: [{ build: 'odd' }, { build: 'b200' }] });
+    d.setStatus(key, 'fixed', now);
+    const next = error('Boom', 'b300', undefined, 101 * DAY_MS);
+    expect(d.add(next, 'a', 102 * DAY_MS)).toMatchObject({ reopened: true });
+  });
+
   it('keeps every written report, with its message and picture, as an item of one entry', async () => {
     const { desk: d } = await desk();
     const user = (note: string): Report => ({
@@ -326,6 +345,19 @@ describe('the report desk', () => {
     expect(groups[0]!.items[0]).toMatchObject({ note: 'The trains stopped', shot: true });
     const full = d.item(groups[0]!.items[0]!.id)!;
     expect(full.report.shot).toMatch(/^data:image\/jpeg/);
+  });
+
+  it('opens the written reports again for every new one, whatever build it comes from', async () => {
+    const { desk: d } = await desk();
+    const user = (note: string): Report => ({ kind: 'user', env, message: '', stack: '', at: 1, note });
+    d.add(user('The bus went through a house'), 'a', 1);
+    d.setStatus('user', 'fixed', 2);
+    // Another player, on the same build: not what was fixed.
+    expect(d.add(user('My save is gone'), 'b', 3)).toMatchObject({ ok: true, reopened: false, kept: true });
+    expect(d.groups('fixed')).toEqual([]);
+    expect(d.groups('open')).toMatchObject([
+      { key: 'user', items: [{ note: 'My save is gone' }, { note: 'The bus went through a house' }] },
+    ]);
   });
 
   it('can’t be filled past its caps by a modified client, and never turns new problems away for good', async () => {

@@ -201,6 +201,10 @@ function forceRefusal(
     const u = w.units.get(id);
     if (!u) return 'A unit isn’t in the city’s forces';
     if (u.away) return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is away already`;
+    // A battle's picture of the city is fixed when it starts: one that left would fight on there, and
+    // never be lost (a unit isn't sold meanwhile for the same reason).
+    if (w.battle?.input.layout.defenders.some((x) => x.id === id))
+      return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is fighting for the city: send it when the battle is over`;
     if (u.hp < 0.5) return `The ${UNIT.get(u.kind)!.name.toLowerCase()} is still being repaired`;
     const d = UNIT.get(u.kind)!;
     if (!ROUTE_DOMAINS[route].includes(d.domain))
@@ -477,6 +481,14 @@ export function expeditionsTick(sim: Sim): void {
   const w = sim.state.war;
   if (!w?.expeditions?.length) return;
   const s = sim.state;
+  // A force with nobody left in it (its base was cleared or lost while it was out) is no force: it raids
+  // no one. (One whose battle is with the region, or a friend's, is let go when that is answered.)
+  const manned = (e: Expedition) =>
+    (e.state === 'fighting' && (e.settling || e.help)) || e.units.some((id) => w.units.has(id));
+  if (!w.expeditions.every(manned)) {
+    w.expeditions = w.expeditions.filter(manned);
+    sim.warChanged();
+  }
   for (const e of w.expeditions) {
     // A city shared with friends can't report a battle fought away (its page alone could): the
     // force turns back instead, everywhere alike. One that hears nothing of its battle comes home.

@@ -178,7 +178,8 @@ export class AheadFrames {
       !!diff.buildings?.upserts.some((b) => on.part.buildings.has(b.id)) ||
       !!diff.civics?.upserts.some((c) => on.part.civics.has(c.id) || !from.civics.has(c.id)) ||
       (!!diff.districts && !!on.part.districts) ||
-      (diff.beach !== undefined && on.part.beach !== undefined)
+      (diff.beach !== undefined && on.part.beach !== undefined) ||
+      (diff.park !== undefined && on.part.park !== undefined)
     );
   }
 
@@ -282,7 +283,7 @@ export class AheadFrames {
     }
   }
 
-  /** Stops, districts and the beach. */
+  /** Stops, districts, the beach and the theme park. */
   private rest(city: Sim, diff: FrameDiff, out: FrameDiff, now: Part | null, was: Part | null): void {
     const again = now === was;
     const moves = (p: Part | null) => !!p && (p.stops.size > 0 || p.cuts.length > 0);
@@ -294,6 +295,8 @@ export class AheadFrames {
       out.districts = now?.districts ?? diff.districts ?? city.districtData();
     if ((now?.beach !== undefined || was?.beach !== undefined) && (!again || diff.beach !== undefined))
       out.beach = now?.beach !== undefined ? now.beach : city.state.beach ? beachView(city) : null;
+    if ((now?.park !== undefined || was?.park !== undefined) && (!again || diff.park !== undefined))
+      out.park = now?.park !== undefined ? now.park : city.parkData();
   }
 }
 

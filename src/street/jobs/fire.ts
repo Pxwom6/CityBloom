@@ -148,8 +148,15 @@ export class Fire implements Job {
   }
 
   changed(): void {
-    if (this.result || this.hosing) return;
+    if (this.result) return;
     const { map, at } = this;
+    if (this.hosing) {
+      // (The house comes down while they spray it: its flames hang in the air no longer, and the job is done.)
+      const { kind, id } = this.to;
+      if (kind === 'street' || (kind === 'civic' ? map.world.civics : map.world.buildings).has(id)) return;
+      for (const f of this.flames) f.heat = 0;
+      return this.finish();
+    }
     if (map.stands(this.to) && map.route(at, this.to)) return;
     const next = fireFrom(map, at.x, at.z, new Set([this.to.id]), this.roll);
     if (!next) {
@@ -162,6 +169,15 @@ export class Fire implements Job {
     this.flames = this.perch(this.to);
     this.clock();
     this.events.push({ what: 'changed' }, { what: 'say', words: `Another one! ${where(this.to)}!` });
+  }
+
+  back(me: Me): void {
+    this.at = me;
+    if (this.result) return;
+    const { of, took, par } = this;
+    this.clock();
+    if (this.of < of - took) Object.assign(this, { of, took, par });
+    this.events.push({ what: 'say', words: FIRE.back });
   }
 
   told(): JobEvent[] {

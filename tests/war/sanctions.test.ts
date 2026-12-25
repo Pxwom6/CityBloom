@@ -4,6 +4,7 @@ import { INVEST, SANCTION } from '../../src/data/warEconomy';
 import { checkCommand } from '../../src/sim/commandCheck';
 import { roomRefusal, type SharedRules } from '../../src/sim/rules';
 import { Sim } from '../../src/sim/sim';
+import { regionRates, regionSummary } from '../../src/sim/systems/region';
 import { warSummary } from '../../src/sim/systems/war';
 import { sanctionsBetween, warEconomySummary } from '../../src/sim/systems/warEconomy';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
@@ -288,6 +289,43 @@ describe('M38: sanctions on the city', () => {
     expect(
       why(sim, { type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 50 }),
     ).toBeNull();
+  });
+
+  it('aren’t needed for the enemy itself: its deals stop while the fighting lasts, and start again after', () => {
+    const { sim, n } = sides();
+    n.rival!.allies = [];
+    declare(sim, n.id);
+    // Declared, not yet open: trade goes on through the warning.
+    sim.advance(2 * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(100);
+    const buy = {
+      type: 'setDeal',
+      neighbour: n.id,
+      resource: 'power',
+      direction: 'buy',
+      amount: 60,
+    } as const;
+    expect(sim.preview(buy).ok).toBe(true);
+    sim.advance(DIPLOMACY.warningHours * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(0);
+    expect(regionRates(sim).imports).toBe(0);
+    expect(dip(sim).log.map((l) => l.text)).toContain(
+      `The war with ${n.name} has begun: its deals with the city stop until the fighting does`,
+    );
+    expect(why(sim, buy)).toBe(`The city is fighting ${n.name}: it trades again when the fighting stops`);
+    expect(regionSummary(sim).deals.map((d) => [d.neighbour, !!d.stopped])).toContainEqual([n.id, true]);
+    // A deal can be ended all the same.
+    expect(sim.preview({ ...buy, amount: 0 }).ok).toBe(true);
+    // A ceasefire lets it through, and so does peace.
+    treaty(sim, n.id, [{ k: 'ceasefire', hours: 24 }]);
+    sim.advance(2 * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(100);
+    sim.advance(24 * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(0);
+    treaty(sim, n.id, [{ k: 'peace' }]);
+    sim.advance(2 * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(100);
+    expect(regionSummary(sim).deals.some((d) => d.stopped)).toBe(false);
   });
 
   it('do not fall on a neighbour with nothing to cut, but dealing with it is refused all the same', () => {

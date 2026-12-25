@@ -1,12 +1,144 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/client/saves';
+import { DISTRICT } from '../src/data/balance';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../src/data/challenges';
+import { CHALLENGE_TOWN } from '../src/sim/runReplay';
 import { Sim } from '../src/sim/sim';
 import { districtAt, districtFigures } from '../src/sim/systems/districts';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { buildTown, connectPoint, newSim } from './helpers';
 
+/** A city two are playing (1 and 2), each with an undo of their own. */
+function shared() {
+  const sim = newSim({ seed: 'dist' });
+  const c = connectPoint(sim);
+  sim.shared = true;
+  let stroke = 0;
+  return {
+    sim,
+    make: (by: number, name: string) => sim.dispatch({ type: 'createDistrict', name }, by),
+    brush: (by: number, district: number, dx: number) =>
+      sim.dispatch(
+        {
+          type: 'paintDistrict',
+          district,
+          area: { kind: 'brush', points: [{ x: c.x + dx, z: c.z }], radius: 40 },
+          stroke: ++stroke,
+        },
+        by,
+      ),
+    undo: (by: number) => sim.dispatch({ type: 'undo' }, by),
+    redo: (by: number) => sim.dispatch({ type: 'redo' }, by),
+    cells: (id: number) => sim.state.districtCells.reduce((n, v) => n + (v === id ? 1 : 0), 0),
+    names: () => [...sim.state.districts.values()].map((d) => d.name),
+  };
+}
+
+describe('undoing districts in a shared city', () => {
+  it('leaves a district a friend has painted, until they take their paint back', () => {
+    const { sim, make, brush, undo, cells, names } = shared();
+    make(1, 'Harbour');
+    brush(1, 1, 60);
+    brush(2, 1, 400);
+    expect(undo(1).ok).toBe(true);
+    expect(undo(1)).toMatchObject({
+      ok: false,
+      reason: "Can't undo the new district: that district has been painted since",
+    });
+    expect(names()).toEqual(['Harbour']);
+    expect(undo(2).ok).toBe(true);
+    expect(undo(1).ok).toBe(true);
+    expect(sim.state.districts.size).toBe(0);
+    expect(cells(1)).toBe(0);
+  });
+
+  it('never takes away, or pours old ground into, the district that has its number now', () => {
+    const { sim, make, brush, undo, cells, names } = shared();
+    make(1, 'Old Town');
+    brush(1, 1, 60);
+    // The friend dissolves it and makes one of their own, painted elsewhere.
+    expect(sim.dispatch({ type: 'removeDistrict', district: 1 }, 2).ok).toBe(true);
+    expect(make(2, 'Docks')).toMatchObject({ ok: true, created: [1] });
+    brush(2, 1, 400);
+    const docks = cells(1);
+    undo(1);
+    expect(undo(1)).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/that district has changed since$/),
+    });
+    expect(names()).toEqual(['Docks']);
+    expect(cells(1)).toBe(docks);
+
+    // And the other way about: dissolved by the first, whose undo would give its ground to the friend's.
+    const two = shared();
+    two.make(1, 'Old Town');
+    two.brush(1, 1, 60);
+    expect(two.sim.dispatch({ type: 'removeDistrict', district: 1 }, 1).ok).toBe(true);
+    two.make(2, 'Docks');
+    two.brush(2, 1, 400);
+    expect(two.undo(1)).toMatchObject({ ok: false });
+    expect(two.names()).toEqual(['Docks']);
+    expect(two.cells(1)).toBe(docks);
+  });
+
+  it('gives ground back to no district that has gone since', () => {
+    const { sim, make, brush, undo, redo, cells } = shared();
+    make(2, 'Docks');
+    brush(2, 1, 60);
+    make(1, 'Old Town');
+    brush(1, 2, 60);
+    expect(sim.dispatch({ type: 'removeDistrict', district: 1 }, 2).ok).toBe(true);
+    expect(undo(1).ok).toBe(true);
+    expect([cells(1), cells(2)]).toEqual([0, 0]);
+    expect(undo(1).ok).toBe(true);
+    expect(redo(1).ok).toBe(true);
+    expect(sim.dispatch({ type: 'removeDistrict', district: 2 }, 2).ok).toBe(true);
+    redo(1);
+    expect([cells(1), cells(2)]).toEqual([0, 0]);
+  });
+});
+
+describe('who built what in a shared city', () => {
+  it('is not muddled by districts, which have numbers of their own', () => {
+    const { sim, make } = shared();
+    const c = connectPoint(sim);
+    const r = sim.dispatch({ type: 'buildRoad', road: 'street', points: [c, { x: c.x + 200, z: c.z }] }, 1);
+    const seg = r.ok ? r.created![0]! : 0;
+    expect(seg).toBeLessThan(DISTRICT.limit);
+    for (let k = 1; k <= seg; k++) expect(make(2, `Quarter ${k}`).ok).toBe(true);
+    expect(sim.state.builtBy.get(seg)).toBe(1);
+    // Nor does a district keep a road that has gone on the list.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }, 1).ok).toBe(true);
+    sim.advance(TICKS_PER_MONTH);
+    expect(sim.state.districts.has(seg)).toBe(true);
+    expect(sim.state.builtBy.has(seg)).toBe(false);
+  });
+});
+
 describe('districts (M21)', () => {
+  it('go round the palette, and round again once each of its colours is worn', () => {
+    const colours = (sim: Sim, more = DISTRICT.limit) => {
+      for (let k = 0; k < more; k++)
+        expect(sim.dispatch({ type: 'createDistrict', name: `Quarter ${k}` }).ok).toBe(true);
+      return [...sim.state.districts.values()].map((d) => d.color);
+    };
+    const round = Array.from({ length: DISTRICT.colors }, (_, k) => k);
+    const sim = newSim({ seed: 'dist' });
+    expect(colours(sim)).toEqual([...round, ...round].slice(0, DISTRICT.limit));
+    // The one that is worn least is next.
+    for (const district of [5, 5 + DISTRICT.colors])
+      expect(sim.dispatch({ type: 'removeDistrict', district }).ok).toBe(true);
+    expect(colours(sim, 1).at(-1)).toBe(4);
+    // (A challenge from before City Life is played again as it was played.)
+    const old = Sim.create(challengeOptions(challengeFor(LANDS_WEEK - 1), CHALLENGE_TOWN));
+    const last = DISTRICT.colors - 1;
+    expect(colours(old)).toEqual([
+      ...round,
+      ...Array.from({ length: DISTRICT.limit - DISTRICT.colors }, () => last),
+    ]);
+  });
+
   it('are named, painted with a brush, erased, renamed and removed, and a drag is one undo step', () => {
     const sim = newSim({ seed: 'dist' });
     const c = connectPoint(sim);

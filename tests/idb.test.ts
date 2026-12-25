@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeIdb, FakeKeyRange } from './fakeIdb';
 import { KeptDb, committed, inStore } from '../src/client/idb';
 import { MyBuildings, type StoredModel } from '../src/client/myBuildings';
+import { TimelapseRecorder } from '../src/client/timelapse';
 import { TimelapseStore, type CityRecord } from '../src/client/timelapseStore';
+import type { Game } from '../src/game';
 
 /** The stores that keep their database open while the page is (`src/client/idb.ts`). */
 let idb: FakeIdb;
@@ -155,5 +157,75 @@ describe('an old city’s timelapse', () => {
     expect(ticks()).toContain(1);
     expect(ticks().length).toBeLessThanOrEqual(4);
     expect(r.frames.wide).toBe(ticks().length);
+  });
+});
+
+/**
+ * A player saves, plays on, doesn't like it and goes back to the save. Both lives are kept under the city's one key,
+ * and the video jumped between them and ended on a town that never was.
+ */
+describe('the timelapse of a city opened from an earlier save', () => {
+  /** A page with the city open at a tick; `play` takes it on, a frame of each view every hundred ticks. */
+  async function visit(tick: number, population: number, store = new TimelapseStore()) {
+    const stats = { tick, population, cityName: 'C' };
+    const game = {
+      world: { stats, buildings: new Map(), netState: { nodes: new Map() }, highway: { connect: 0 } },
+      renderer: { captureView: () => undefined, lastStats: { calls: 0, triangles: 0 } },
+      notify: () => undefined,
+    } as unknown as Game;
+    const t = new TimelapseRecorder(game, store);
+    await t.begin('c', false);
+    const play = async (to: number) => {
+      while (stats.tick < to) {
+        stats.tick += 100;
+        for (let k = 0; k < 2; k++) {
+          t.capture();
+          await vi.waitUntil(() => !t.busy, { interval: 1 });
+          expect(t.error).toBeNull();
+        }
+      }
+    };
+    const film = async (view: 'wide' | 'orbit' = 'wide') =>
+      (await t.frames(view)).map((f) => `${f.tick}: ${f.population}`);
+    return { t, play, film };
+  }
+  beforeEach(() =>
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => ({});
+        convertToBlob = () => Promise.resolve(new Blob(['picture']));
+      },
+    ),
+  );
+
+  it('shows the life it has had, and none of the one left behind', async () => {
+    const first = await visit(0, 1000);
+    await first.play(600);
+    expect(first.t.info()!.frames).toEqual({ wide: 6, orbit: 6 });
+    // Back to the save made at 250: nothing from later than that.
+    const second = await visit(250, 2000);
+    expect(await second.film()).toEqual(['100: 1000', '200: 1000']);
+    expect(second.t.info()!.frames).toEqual({ wide: 2, orbit: 2 });
+    // Played on, past some of the months it had before.
+    await second.play(450);
+    for (const view of ['wide', 'orbit'] as const)
+      expect(await second.film(view)).toEqual(['100: 1000', '200: 1000', '350: 2000', '450: 2000']);
+    expect(second.t.info()!.frames).toEqual({ wide: 4, orbit: 4 });
+    // The save further on is still there to be opened, and what is counted is what is kept.
+    const again = await visit(600, 1000);
+    expect((await again.film()).slice(-2)).toEqual(['500: 1000', '600: 1000']);
+    const kept = idb.rows('frames');
+    const rec = idb.rows('cities')[0] as unknown as CityRecord;
+    expect(rec.frames.wide + rec.frames.orbit).toBe(kept.length);
+    expect(rec.bytes).toBe(kept.reduce((sum, r) => sum + (r.bytes as number), 0));
+  });
+
+  it('counts a frame of the same moment once', async () => {
+    await (await visit(0, 1000)).play(300);
+    const second = await visit(0, 2000);
+    await second.play(300);
+    expect(await second.film()).toEqual(['100: 2000', '200: 2000', '300: 2000']);
+    expect(second.t.info()!.frames).toEqual({ wide: 3, orbit: 3 });
   });
 });

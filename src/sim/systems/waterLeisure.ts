@@ -10,6 +10,7 @@ import { footprint, type Building } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import { cellsNearPath } from './districts';
 import { ferryWays } from './ferries';
+import { parkHere } from './themePark';
 import { parkShare, seasonAt, type WeatherState } from './weather';
 
 /**
@@ -96,7 +97,10 @@ export function paintBeach(
     sim.beachChanged();
     return ok(0, { info: { cells: cells.length } });
   }
-  const sandy = near.filter((k) => sandyCell(sim, k));
+  const sandy = near.filter((k) => {
+    const c = middle(k);
+    return sandyCell(sim, k) && !parkHere(sim, c.x, c.z);
+  });
   if (!sandy.length) return fail(notSandy(sim, at), { at });
   const cells = sandy.filter((k) => !s.beach?.[k]);
   if (!cells.length) return fail('Already a beach', { at });
@@ -387,18 +391,24 @@ export function moorings(sim: Sim): number {
 const WALK = GRID_RES / 2;
 const near = new WeakMap<Sim, { edits: number; field: Float32Array }>();
 
-/** How much beach is within a walk of a point, 0 to 1. It changes only when sand is painted or taken up. */
+/**
+ * How much beach is within a walk of a point, 0 to 1: not what lies under a road, a city building or raised ground.
+ * It changes only when one of those does. (Sand under a house still counts: it is somebody's garden.)
+ */
 function beachNear(sim: Sim, x: number, z: number): number {
   let had = near.get(sim);
-  if (!had || had.edits !== sim.beachEdits) {
+  // (Each only ever goes up, so no two states of a city add up to the same.)
+  const edits = sim.beachEdits + sim.roadEdits + sim.terrainEdits + sim.civicEdits;
+  if (!had || had.edits !== edits) {
+    const covered = [underRoads(sim), reshaped(sim), underCivics(sim)];
     // Coarse cells, each with the painted cells in it.
     const cells = new Map<number, number>();
     sim.state.beach!.forEach((v, k) => {
-      if (!v) return;
+      if (!v || covered.some((under) => under.has(k))) return;
       const c = (Math.floor(k / GRID_RES) >> 1) * WALK + ((k % GRID_RES) >> 1);
       cells.set(c, (cells.get(c) ?? 0) + 1);
     });
-    had = { edits: sim.beachEdits, field: spreadOver(WALK, cells, BEACH.walk / (2 * GRID_CELL), BEACH.full) };
+    had = { edits, field: spreadOver(WALK, cells, BEACH.walk / (2 * GRID_CELL), BEACH.full) };
     near.set(sim, had);
   }
   const i = Math.max(0, Math.min(WALK - 1, Math.floor(x / (2 * GRID_CELL))));

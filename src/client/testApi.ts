@@ -13,6 +13,7 @@ import {
   type ZooView,
 } from './lifeView';
 import { sillyView, type SillyView } from './sillyView';
+import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import type { FriendsWarClient } from './friendsWar';
@@ -239,7 +240,7 @@ export interface TestApi {
   /** Out of it. */
   comeOut(): void;
   /** The room the player is in (null: they are outside). */
-  getInside(): RoomState | null;
+  getInside(finger?: readonly [number, number][]): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -409,6 +410,14 @@ export interface TestApi {
   getStickers(): StickersReport;
   getFestivals(): Promise<FestivalsView>;
   getWaterLife(): Promise<WaterView>;
+  /** The theme park: what is in it, its report, what the tool holds, and what is drawn. */
+  getPark(): Promise<ParkView>;
+  /** Opens the card of a thing in the park. */
+  pickPark(id: number): void;
+  /** The front seat stopped `t` seconds into its round, for a picture; null: on it goes. */
+  seatAt(t: number | null): void;
+  /** Where a spot of the park (its own metres) is on the screen. */
+  parkToScreen(u: number, v: number): { x: number; y: number } | null;
   getZoo(): ZooView;
   /** Diplomacy (M36): wars, pacts, proposals, the neighbours' standing; null with war off. */
   getDiplomacy(): DiplomacySummary | null;
@@ -751,6 +760,8 @@ export interface TestApi {
   updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
   showProjects(at: { x: number; z: number }): void;
+  /** A building burns (0 to 1), or no longer (0), on this page only: for a shared city, where no cheat can light it. */
+  showFire(building: number, fire: number): void;
   /**
    * Levels of detail (phase 3): draw one level everywhere (null: by distance, as in play), what is
    * on show now, and the model each zoned building wears.
@@ -1264,7 +1275,7 @@ export function installTestApi(game: Game): TestApi {
           : { door: on, n },
       ),
     comeOut: () => game.comeOut(),
-    getInside: () => game.insideProbe?.() ?? null,
+    getInside: (finger) => game.insideProbe?.(finger) ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -1539,6 +1550,12 @@ export function installTestApi(game: Game): TestApi {
     getStickers: () => game.life.stickers?.report(),
     getFestivals: () => festivalsView(game),
     getWaterLife: () => waterView(game),
+    getPark: () => parkView(game),
+    pickPark: (id) => game.select({ kind: 'park', id }),
+    seatAt: (t) => {
+      if (game.seat) game.seat.still = t;
+    },
+    parkToScreen: (u, v) => parkOnScreen(game, u, v),
     getZoo: () => zooView(game),
     getAtom: () => {
       const st = game.world.stats;
@@ -2081,7 +2098,10 @@ export function installTestApi(game: Game): TestApi {
           h = Math.imul(h ^ b, 0x01000193);
       return (h >>> 0).toString(16).padStart(8, '0');
     },
-    setSpeed: (s) => game.setSpeed(s),
+    setSpeed: (s) => {
+      game.openedStill = false;
+      game.setSpeed(s);
+    },
     getPerf: () => ({
       tickMsAvg: game.perf.tickMsAvg,
       tickMsMax: game.perf.tickMsMax,
@@ -2792,6 +2812,10 @@ export function installTestApi(game: Game): TestApi {
       game.updates.waiting = true;
       game.updates.apply = () => location.reload();
       game.notify();
+    },
+    showFire: (building, fire) => {
+      const b = game.world.buildings.get(building);
+      if (b) b.fire = fire;
     },
     showProjects: (at) => {
       const w = game.world;

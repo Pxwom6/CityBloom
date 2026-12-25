@@ -5,16 +5,20 @@ import { downloadMap, writeMap } from './maps';
 import { goTo } from './goTo';
 import { openShareMap } from './mapDoor';
 
+/** A change is in the draft within this long (ms). */
+const DRAFT_MS = 5000;
+
 /**
  * The map editor (M24) on the page: keeps the map being edited in the player's maps (a draft saved
- * a few seconds after each change, so nothing is lost), runs the playability check, exports the
- * file, and starts a city on the map. Labels mark where the highway and railway come in, and the
- * places the check complains about. DESIGN.md §3.25.
+ * within a few seconds of each change, and as the page is put away, so nothing is lost), runs the
+ * playability check, exports the file, and starts a city on the map. Labels mark where the highway
+ * and railway come in, and the places the check complains about. DESIGN.md §3.25.
  */
 export class MapEditor {
   check: MapCheck | null = null;
   /** Changed since it was last saved. */
   dirty = false;
+  private edits = 0;
   savedAt: string | null = null;
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
@@ -38,10 +42,11 @@ export class MapEditor {
   /** The map was edited: check it again shortly, and keep a draft. */
   changed(): void {
     this.dirty = true;
+    this.edits++;
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.checkTimer = setTimeout(() => void this.runCheck().catch(() => undefined), 700);
-    if (this.draftTimer) clearTimeout(this.draftTimer);
-    this.draftTimer = setTimeout(() => void this.save(true), 5000);
+    // From the first change not kept yet: put off by each stroke, there was none while the player kept painting.
+    this.draftTimer ??= setTimeout(() => void this.save(true), DRAFT_MS);
     this.game.notify();
   }
 
@@ -64,9 +69,11 @@ export class MapEditor {
     let check: MapCheck;
     try {
       ({ map, check } = await this.exported());
+      const { edits } = this;
       const info = await writeMap(this.id, map, check.ok);
       this.savedAt = info.savedAt;
-      this.dirty = false;
+      // (Painted on while it was being written: that is for the next draft.)
+      this.dirty = this.edits !== edits;
     } catch {
       if (!quiet) this.game.toast('The map could not be saved in this browser.', 'bad', 5000);
       return false;

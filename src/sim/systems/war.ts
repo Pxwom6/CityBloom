@@ -648,7 +648,12 @@ export function cancelTraining(sim: Sim, orderId: number, dryRun: boolean): Comm
 /** Stand a unit down: it goes, and so does its upkeep. */
 export function disbandUnit(sim: Sim, unitId: number, dryRun: boolean): CommandResult {
   const w = sim.state.war;
-  if (!w || !w.units.has(unitId)) return fail('No such unit');
+  const unit = w?.units.get(unitId);
+  if (!w || !unit) return fail('No such unit');
+  if (unit.away !== undefined)
+    return fail(
+      `The ${UNIT.get(unit.kind)!.name.toLowerCase()} is away with a force: it stands down once it is home`,
+    );
   if (!dryRun) {
     w.units.delete(unitId);
     sim.warChanged();
@@ -1136,7 +1141,7 @@ export function warSummary(sim: Sim, extraction: (c: Civic) => number): WarSumma
       name: e.name,
       state: e.state,
       settling: !!e.settling,
-      units: e.units.length,
+      units: e.units.filter((id) => w.units.has(id)).length,
       route: e.route,
       target: e.target,
       depart: e.depart,
@@ -1237,7 +1242,12 @@ export function militaryDetails(sim: Sim, c: Civic): MilitaryDetails {
     ? [...w.units.values()]
         .filter((u) => u.base === c.id)
         .sort((a, b) => a.id - b.id)
-        .map((u) => ({ id: u.id, kind: u.kind, hp: u.hp }))
+        .map((u) => ({
+          id: u.id,
+          kind: u.kind,
+          hp: u.hp,
+          ...(u.away !== undefined ? { away: true as const } : {}),
+        }))
     : [];
   const training = w
     ? [...w.orders.values()]

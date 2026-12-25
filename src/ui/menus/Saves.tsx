@@ -1,4 +1,4 @@
-import { isAutosave } from '../../client/autosave';
+import { gamesOwn } from '../../client/autosave';
 import { saveFromScreen } from '../../client/saveOnce';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -245,7 +245,7 @@ export function SaveScreen() {
   };
   const { cityName, population, tick } = game.world.stats;
   const now = { cityName, population, tick, climate: game.world.stats.weather.climate };
-  const others = slots?.filter((s) => !isAutosave(s.slot)) ?? null;
+  const others = slots?.filter((s) => !gamesOwn(s.slot)) ?? null;
   return (
     <MenuScreen
       icon={IconInstall}

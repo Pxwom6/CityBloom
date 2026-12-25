@@ -396,7 +396,7 @@ const room: RoomRecipe = {
     { p: 'in_r003_4_lens', wall: ['back', 0, 1.4] },
     // The first: the kitchen, as wide as the house.
     { p: 'in_counter', wall: ['left', -2.55], o: { w: 2, skin: 'one', has: 'both' } },
-    { nook: 'table', at: [0.9, 0, -2.5] },
+    { nook: 'table', at: [1.35, 0, -2.45] },
     { nook: 'bed', wall: ['right', 2.45] },
     { p: 'in_doormat', at: [0, 0, -3.55] },
     // (Along the low side: whatever was too big for the next room.)

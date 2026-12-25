@@ -392,7 +392,8 @@ export interface Leg {
 
 /**
  * Shortest route (by travel time) between two points on the road network, as legs.
- * `edgeCost(k)` defaults to free-flow seconds; `segSpeed(seg)` gives m/s for partial legs.
+ * `edgeCost(k)` defaults to free-flow seconds; `segSpeed(seg)` gives m/s for partial legs. `backs`: it may
+ * back up a one-way street to a place behind it there; without, it goes round the block or not at all.
  */
 export function routeBetween(
   g: RoadGraph,
@@ -405,8 +406,11 @@ export function routeBetween(
   segSpeed: (seg: number) => number,
   edgeCost?: (k: number) => number,
   maxCost = Infinity,
+  backs = true,
 ): Leg[] | null {
-  if (from.seg === to.seg) return [{ seg: from.seg, s0: from.s, s1: to.s }];
+  // (Behind it on a one-way street is round the block: out at its end and in again at its start. Not for a metre.)
+  if (from.seg === to.seg && (backs || (to.s - from.s) * (net.segment(from.seg).oneway ?? 0) > -1))
+    return [{ seg: from.seg, s0: from.s, s1: to.s }];
   const sa = net.segment(from.seg);
   const ta = net.segment(to.seg);
   const lenA = net.curve(from.seg).length;

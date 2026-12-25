@@ -1406,16 +1406,17 @@ export const lockers = piece({
       `${o.skin}+`,
       (t) => {
         for (let i = 0; i < o.n; i++)
-          soft(
-            t,
-            -w / 2 + i * 0.36 + 0.02,
-            -w / 2 + (i + 1) * 0.36 - 0.02,
-            0.09,
-            o.high - 0.04,
-            -0.42,
-            -0.38,
-            0.012,
-          );
+          if (i !== Math.floor(o.n / 2))
+            soft(
+              t,
+              -w / 2 + i * 0.36 + 0.02,
+              -w / 2 + (i + 1) * 0.36 - 0.02,
+              0.09,
+              o.high - 0.04,
+              -0.42,
+              -0.38,
+              0.012,
+            );
       },
       { gloss: 0.6 },
     );
@@ -1460,14 +1461,40 @@ export const lockers = piece({
         kind: 'once',
         secs: 2.4,
         sound: 'clunk',
-        says: ['Smells of trainers.', 'So that’s where the good stapler went.'],
+        says: [
+          'Smells of trainers.',
+          'So that’s where the good stapler went.',
+          'It won’t shut again. It never has.',
+        ],
+        then: [['whee', 0.35]],
       },
       () => {
-        m.part(
-          ['two', 'three', 'plum'][o.n % 3]!,
-          (t) => board(t, star(5, 0.07, 0.03, -w / 2 + j * 0.36 + 0.18, o.high * 0.68), -0.428, 0.006),
-          flat,
-        );
+        const x = -w / 2 + j * 0.36 + 0.18;
+        m.part('soot', (t) => box(t, x - 0.15, x + 0.15, 0.1, o.high - 0.05, -0.404, -0.4, ['z+']), flat);
+        // Everything lost since September, all at once.
+        m.far(() => {
+          const cs = ['tomato', 'sunflower', 'lagoon', 'snow', 'plum', 'moss', 'flamingo'];
+          for (let i = 0; i < 7; i++)
+            m.passes(
+              [(((i * 3) % 7) - 3) * 0.24, -0.15 - (i % 3) * 0.15, -0.75 - (i % 2) * 0.5],
+              () =>
+                m.part(cs[i]!, (t) => {
+                  if (i % 2) ball(t, x, 0.55 + i * 0.07, -0.5, 0.11, 1, 7, 5);
+                  else soft(t, x - 0.13, x + 0.13, 0.5 + i * 0.07, 0.62 + i * 0.07, -0.58, -0.44, 0.03);
+                }),
+              { after: 0.2 + i * 0.12, lasts: 0.95, up: 0.55 },
+            );
+        });
+        m.move({ k: 'open', axis: [0, 1, 0], at: [x - 0.16, 0, -0.4], by: -1.9, time: 0.25 }, () => {
+          m.part(`${o.skin}+`, (t) => soft(t, x - 0.16, x + 0.16, 0.09, o.high - 0.04, -0.42, -0.38, 0.012), {
+            gloss: 0.6,
+          });
+          m.part(
+            ['two', 'three', 'plum'][o.n % 3]!,
+            (t) => board(t, star(5, 0.07, 0.03, -w / 2 + j * 0.36 + 0.18, o.high * 0.68), -0.428, 0.006),
+            flat,
+          );
+        });
       },
     );
     m.at({ at: [w * 0.25, o.high, -0.2] }, () => trinket(m, o.n % 7, 0.24));

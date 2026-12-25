@@ -69,7 +69,7 @@ export interface Happening {
 }
 
 /** Events that come by the hundred: counted, with where the last one was. */
-const COUNTED = new Set([
+export const COUNTED: ReadonlySet<string> = new Set([
   'built',
   'upgrading',
   'patientSaved',
@@ -84,7 +84,9 @@ const COUNTED = new Set([
   'roadRepaired',
 ]);
 /** Other events kept in full, at most (a war's month is a busy one). */
-const KEPT = 300;
+export const KEPT = 300;
+/** Buildings cleared that are remembered one by one, at most. */
+export const RAZED = 2_000;
 
 export type Utility = 'power' | 'water' | 'sewage';
 const UTILITIES: readonly Utility[] = ['power', 'water', 'sewage'];
@@ -97,6 +99,8 @@ export class MonthLog {
   readonly happened: Happening[] = [];
   readonly counts = new Map<string, number>();
   readonly last = new Map<string, Place>();
+  /** Buildings the mayor had cleared, by id: an undo puts them back where they stood. */
+  readonly razed = new Set<number>();
   /** Game minutes of each kind of weather, and the temperatures reached. */
   readonly sky = new Map<WeatherKind, number>();
   high = -Infinity;
@@ -118,7 +122,7 @@ export class MonthLog {
     deals: Set<number>;
   };
   /** The month's match, with the minutes of its goals. */
-  goals: MatchSummary | null = null;
+  goals: Pick<MatchSummary, 'civic' | 'home' | 'away'> | null = null;
   /** The city's first sand was laid this month. */
   newBeach = false;
   /** When this page's clock said the month began (ms since 1970): what the player did since is this month's. */
@@ -130,7 +134,7 @@ export class MonthLog {
   constructor(
     stats: CityStats,
     /** What outlasts a month: the streets known, the city's buildings by id, and its ruins. */
-    private readonly known: Known,
+    readonly known: Known,
   ) {
     this.lastTick = stats.tick;
     this.start = {
@@ -174,7 +178,7 @@ export class MonthLog {
       if (a && b) this.streets.set(s.name, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 });
     }
     const match = diff.stats.festivals?.match;
-    if (match) this.goals = match;
+    if (match) this.goals = { civic: match.civic, home: match.home, away: match.away };
     if (diff.beach !== undefined) {
       if (diff.beach && !this.known.sand) this.newBeach = true;
       this.known.sand = !!diff.beach;
@@ -204,7 +208,11 @@ export class MonthLog {
             : undefined;
     // A ruin cleared away is not the mayor's doing.
     if (e.kind === 'destroyed' || e.kind === 'decayed' || e.kind === 'collapsed') this.known.ruins.add(e.id);
-    if (e.kind === 'demolished' && this.known.ruins.delete(e.id)) return;
+    if (e.kind === 'demolished') {
+      // (Nor is one cleared, put back by an undo and cleared again two of them.)
+      if (this.known.ruins.delete(e.id) || this.razed.has(e.id)) return;
+      if (this.razed.size < RAZED) this.razed.add(e.id);
+    }
     if (COUNTED.has(e.kind)) {
       this.counts.set(e.kind, this.count(e.kind) + 1);
       // (Where homes were built, not a shop or a works: it is told as people moving in.)

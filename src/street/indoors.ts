@@ -1,7 +1,6 @@
 import { doorOf, doorstep, type StreetDoor } from './doors';
 import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
-import { noEntry } from '../client/entry';
 import { INSIDE } from '../ui/parts';
 import { humOf, type Behind } from './roomHum';
 import type { Followed } from './shoulder';
@@ -107,13 +106,14 @@ export class Indoors {
     return this.phase === 'at' || this.phase === 'in';
   }
 
-  enter(b: NearBuilding, door: number): void {
+  /** `n`: which of its homes, for somebody who knows; or the bells are looked at first, where there are several. */
+  enter(b: NearBuilding, door: number, n?: number): void {
     const { s } = this;
     const { game, walker } = s;
     const way = s.place.doors(b)[door];
     if (!way || this.busy || s.car || !s.live) return;
     const on = doorOf(b);
-    const no = noEntry(game, on);
+    const no = s.shut(b);
     if (no) {
       s.on('knock');
       return s.say(no);
@@ -132,7 +132,12 @@ export class Indoors {
     if (this.steps.climbs) s.on('jump');
     this.ask = () =>
       game.goInside({
-        ...{ door: on, bells: true, controls: s.controls, name: s.nameOf(b) },
+        ...{
+          door: on,
+          controls: s.controls,
+          name: s.nameOf(b),
+          ...(n === undefined ? { bells: true } : { n }),
+        },
         entered: (room) => this.entered(room),
         left: () => this.back(),
         heard: (what, how) => s.on(what, how, 'wood'),

@@ -1044,13 +1044,20 @@ export interface WarEconomySummary {
   }[];
 }
 
+/** Months of instalments that clear what an ally still owes: one frozen for a while runs on past its term. */
+function instalmentsLeft(loan: AllyLoan): number {
+  let owed = loan.balance;
+  let n = 0;
+  for (; owed > 0.5 && n < 10 * LENDING.months; n++) owed += owed * (loan.annualRate / 12) - loan.payment;
+  return n;
+}
+
 export function warEconomySummary(sim: Sim): WarEconomySummary | null {
   const s = sim.state;
   if (!s.war) return null;
   const e = s.war.economy;
   // (The investors' share is reckoned on last month's industrial taxes here; the ledger uses this month's.)
   const rates = warEconomyRates(sim, { taxI: industrialTaxes(sim) });
-  const months = (tick: number) => Math.floor((s.tick - tick) / TICKS_PER_MONTH);
   let worth = 0;
   let owed = 0;
   const units = [...s.war.units.values()]
@@ -1108,7 +1115,7 @@ export function warEconomySummary(sim: Sim): WarEconomySummary | null {
               balance: Math.round(loan.balance),
               payment: Math.round(loan.payment),
               annualRate: loan.annualRate,
-              monthsLeft: Math.max(0, loan.months - months(loan.takenTick)),
+              monthsLeft: instalmentsLeft(loan),
               frozen: !!frozenReason(sim, n.id, n.name, 'loan'),
             }
           : null,

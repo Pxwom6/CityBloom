@@ -171,6 +171,7 @@ export function thoughts(sim: Sim, count = 6): Thought[] {
   const s = sim.state;
   const hour = Math.floor(s.tick / TICKS_PER_HOUR);
   const list = [...s.buildings.values()]
+    .map((b) => sim.shown(b))
     .filter(
       (b) =>
         b.state === BState.Active &&

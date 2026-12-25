@@ -8,6 +8,8 @@ import type { ShelfId as BuilderShelf } from '../builder/catalogue';
 import type { Game } from '../game';
 import type { TutorialStep } from './tutorial';
 import { placeView } from './clearView';
+import { walkTarget } from './wayDown';
+import type { Jobs } from '../street/jobs/jobs';
 import { CIVIC } from '../data/civic';
 import { isPlayerRoad } from '../data/roads';
 
@@ -97,6 +99,23 @@ const finish = (what: string): TutorialStep => ({
   text: `That’s ${what}. Back to Learn for another lesson, or keep playing this town.`,
   pause: true,
 });
+
+/** A step taken down in the street: come back up, its card says how to go down again. */
+const downThere = (step: TutorialStep, target: string | ((g: Game) => string)): TutorialStep => ({
+  ...step,
+  aim: (g) => (!g.street ? walkTarget() : typeof target === 'string' ? target : target(g)),
+  instead: [
+    {
+      when: (g) => !g.street,
+      text: 'This one is down in the street. Pick Walk in the toolbar, then click a street.',
+      touch: 'This one is down in the street. Tap the yellow Walk button.',
+      short: 'This one is down in the street. Tap Walk.',
+    },
+  ],
+});
+/** The street's jobs, while they are down there. */
+const jobsOf = (g: Game) =>
+  g.street?.parts.find((p) => (p as Partial<Jobs>).name === 'jobs') as Jobs | undefined;
 
 /** The road with the most room beside it, for something new to stand by. */
 function room(g: Game) {
@@ -455,6 +474,96 @@ export const LESSONS: Lesson[] = [
         target: 'open-stickers',
       },
       finish('city life'),
+    ],
+  },
+  {
+    id: 'street',
+    title: 'Down in the street',
+    blurb: 'Walk about in your own town, go in at a door, drive a car and take a job.',
+    minutes: 3,
+    save: 'citylife.citybloom',
+    steps: [
+      {
+        id: 'streetDown',
+        title: 'Down you go',
+        text:
+          'You built it, so you may as well walk in it. Pick Walk in the toolbar, then click a street with ' +
+          'houses along it.',
+        touch: 'You built it, so you may as well walk in it. Tap the yellow Walk button.',
+        short: 'You can walk in any town you build. Tap Walk.',
+        aim: walkTarget,
+        camera: (g) => ({ ...town(g), distance: 300 }),
+        done: (g) => g.street?.phase === 'on',
+      },
+      downThere(
+        {
+          id: 'streetWalk',
+          title: 'Stretch your legs',
+          text: 'Walk with W, A, S and D, and drag to look round. Hold Shift to run, and Space jumps.',
+          touch:
+            'Put a thumb down and push it to walk. Drag on the other side to look round. The green button jumps.',
+          short: 'Push one thumb to walk. Drag with the other to look round.',
+          done: (g) => (g.street?.walker.gone ?? 0) >= 15,
+        },
+        '',
+      ),
+      downThere(
+        {
+          id: 'streetDoor',
+          title: 'Anybody home?',
+          text:
+            'Every building has rooms, and most have people. Walk up to a front door and press G. The way out ' +
+            'is the way you came in.',
+          touch:
+            'Every building has rooms, and most have people. Walk up to a front door and tap the blue button. ' +
+            'The way out is the way you came in.',
+          short: 'Walk up to a front door and tap the blue button.',
+          done: (g) => g.tutorialSaw.has('screen:inside') && g.screen !== 'inside',
+        },
+        'street-offer',
+      ),
+      downThere(
+        {
+          id: 'streetDrive',
+          title: 'Any car you like',
+          text:
+            'Stand by a car and press F to hop in, or press it anywhere to call one. W goes, S brakes, A and D ' +
+            'steer. Get it up to speed.',
+          touch:
+            'Stand by a car and tap Hop in, or tap Call a car. Hold the green button to go, and steer with ' +
+            'the other thumb.',
+          short: 'Tap Call a car. Hold the green button to go.',
+          done: (g) => !!g.street?.car && g.street.self.speed > 7,
+        },
+        // (Once they sit in it, the button that goes.)
+        (g) => (g.street?.car ? 'street-go' : 'street-act'),
+      ),
+      downThere(
+        {
+          id: 'streetJob',
+          title: 'Earn your lunch',
+          text:
+            'People need lifts, pizzas and a fire engine now and then. Press Jobs and pick one: the yellow ' +
+            'arrows on the road show the way.',
+          touch:
+            'People need lifts, pizzas and a fire engine now and then. Tap Jobs and pick one: the yellow ' +
+            'arrows on the road show the way.',
+          short: 'Tap Jobs and pick one. Yellow arrows show the way.',
+          done: (g) => !!jobsOf(g)?.job,
+        },
+        'jobs-open',
+      ),
+      {
+        id: 'streetUp',
+        title: 'Take your time',
+        text: 'Finish the job, or don’t. When you have had enough, press City, and you are back above the roofs.',
+        touch:
+          'Finish the job, or don’t. When you have had enough, tap City, and you are back above the roofs.',
+        short: 'Had enough? Tap City, and you are back above the roofs.',
+        target: 'street-up',
+        done: (g) => !g.street,
+      },
+      finish('the street'),
     ],
   },
   {

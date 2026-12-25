@@ -930,7 +930,7 @@ const room: RoomRecipe = {
     { p: 'in_c012_3_horn', wall: ['back', -3.55], o: { h: 1.8 } },
     { p: 'in_c012_3_wall', wall: ['back', 3.2], o: { n: 3, rows: 4, seed: 2 } },
     { p: 'in_c012_3_counter', at: [-0.75, 0, 1.3], deg: 6, o: { w: 1.9 } },
-    { p: 'in_c012_3_centipede', at: [-2.2, 0, -1.95], deg: 6 },
+    { p: 'in_c012_3_centipede', at: [-2.25, 0, -1.3], deg: 6 },
     { p: 'in_giant', at: [3.35, 0, -2.1], deg: 30, o: { of: 'shoes', s: 4.5, i: 2, turn: true } },
     { p: 'in_c012_3_slipper', at: [1.75, 0, -0.3] },
     { p: 'in_c012_3_fitting', at: [-3.2, 0, 0.35], deg: 40, o: { skin: 'teal' } },

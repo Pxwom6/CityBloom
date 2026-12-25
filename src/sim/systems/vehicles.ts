@@ -1,8 +1,9 @@
 import { snowFactor } from '../../data/climate';
-import { ROAD_TYPES } from '../../data/roads';
+import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
+import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
-import { routeBetween, type Leg } from './graph';
+import { routeBetween, type Leg, type RoadGraph } from './graph';
 
 export type VehicleKind = 'garbage' | 'fire' | 'police' | 'ambulance' | 'bus' | 'plough';
 
@@ -47,20 +48,55 @@ function speedOf(sim: Sim, kind: VehicleKind, segId: number): number {
   return segSpeed(sim, segId) * snowFactor(sim.state.net.segments.get(segId)?.snow) * PLOUGH_PACE;
 }
 
+/** Those sent out to a call. */
+const ON_CALL: ReadonlySet<VehicleKind> = new Set(['fire', 'police', 'ambulance']);
+
 export function route(
   sim: Sim,
   from: { seg: number; s: number },
   to: { seg: number; s: number },
+  kind?: VehicleKind,
 ): Leg[] | null {
   const costs = sim.congestedCosts();
-  return routeBetween(
-    sim.graph(),
-    sim.net,
-    from,
-    to,
-    (id) => segSpeed(sim, id),
-    (k) => costs[k]!,
-  );
+  const way = (backs: boolean) =>
+    routeBetween(
+      sim.graph(),
+      sim.net,
+      from,
+      to,
+      (id) => segSpeed(sim, id),
+      (k) => costs[k]!,
+      Infinity,
+      backs,
+    );
+  // To a place behind on the same one-way street engines, patrol cars and ambulances go round the block, and back
+  // up it, against the arrows, only where there is no way round. (Garbage trucks do as they always have, and so
+  // does everyone in a challenge from before City Life, whose runs were recorded so.)
+  const round = from.seg === to.seg && !!kind && ON_CALL.has(kind) && !sim.asRecorded;
+  return (round ? way(false) : null) ?? way(true);
+}
+
+/**
+ * The ends of the road a place is on, as graph nodes, each with the seconds between it and the place: those to
+ * leave by (`out`) or to come in by (`in`), which on a one-way road (M19) is one of the two.
+ */
+export function roadEnds(
+  sim: Sim,
+  g: RoadGraph,
+  at: { seg: number; s: number },
+  way: 'out' | 'in' | 'either',
+  speed = segSpeed(sim, at.seg),
+): { node: number; cost: number }[] {
+  const seg = sim.state.net.segments.get(at.seg);
+  if (!seg) return [];
+  const runs = way === 'either' ? 0 : (seg.oneway ?? 0) * (way === 'out' ? 1 : -1);
+  const a = g.index.get(seg.a);
+  const b = g.index.get(seg.b);
+  const ends: { node: number; cost: number }[] = [];
+  if (a !== undefined && runs !== 1) ends.push({ node: a, cost: at.s / speed });
+  if (b !== undefined && runs !== -1)
+    ends.push({ node: b, cost: (sim.net.curve(seg.id).length - at.s) / speed });
+  return ends;
 }
 
 /** Total length of a route in metres. */
@@ -128,7 +164,7 @@ export function despawnVehicle(sim: Sim, v: Vehicle): void {
 /** Send a vehicle on from where it is to a new destination (phase 'out'); false if there's no route. */
 export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number; s: number }): boolean {
   const at = currentPoint(sim, v);
-  const legs = at ? route(sim, at, to) : null;
+  const legs = at ? route(sim, at, to, v.kind) : null;
   if (!legs) return false;
   v.legs = legs;
   v.leg = 0;
@@ -143,7 +179,7 @@ export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number;
 export function sendHome(sim: Sim, v: Vehicle): void {
   const home = sim.state.civics.get(v.home);
   const at = currentPoint(sim, v);
-  const legs = home?.access && at ? route(sim, at, home.access) : null;
+  const legs = home?.access && at ? route(sim, at, home.access, v.kind) : null;
   if (!legs) {
     despawnVehicle(sim, v);
     return;
@@ -160,6 +196,80 @@ function currentPoint(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
   if (!l || !sim.state.net.segments.has(l.seg)) return null;
   const dir = l.s1 >= l.s0 ? 1 : -1;
   return { seg: l.seg, s: l.s0 + dir * Math.min(v.t, Math.abs(l.s1 - l.s0)) };
+}
+
+/** Where each service vehicle is, and how the roads on their ways lay: some may be gone when it is asked. */
+export interface Underway {
+  at: Map<number, { seg: number; s: number }>;
+  roads: Map<number, Curve>;
+}
+
+/** Where every service vehicle is, before a command (or its undo) that may change the roads under it. */
+export function underway(sim: Sim): Underway {
+  const { segments } = sim.state.net;
+  const out: Underway = { at: new Map(), roads: new Map() };
+  for (const v of sim.state.vehicles.values()) {
+    const at = currentPoint(sim, v);
+    if (!at) continue;
+    out.at.set(v.id, at);
+    for (const { seg } of v.legs)
+      if (!out.roads.has(seg) && segments.has(seg)) out.roads.set(seg, sim.net.curve(seg));
+  }
+  return out;
+}
+
+/** A vehicle whose road was split is put on the piece no farther off than this (m), or is gone. */
+const NEW_ROAD = 12;
+
+/**
+ * The roads have changed. Whoever had one on its way that has other pieces now (split where a street joins it,
+ * or put back whole by an undo) looks for the way again from where it is to where it was going: engines had
+ * turned back from fires with the road before them open, and lorries lost their loads. (One taken up for good
+ * turns them back as it always has: `stepVehicles`.)
+ */
+export function driveOnAsBuilt(sim: Sim, was: Underway): void {
+  const { segments } = sim.state.net;
+  const road = (p: Vec2, r: number) =>
+    sim.net.nearestSegment(p, r, (seg) => !isRail(segments.get(seg)!.type));
+  const pieces = new Map<number, boolean>();
+  /** Does a road lie yet where one lay? */
+  const inPieces = (seg: number): boolean => {
+    let there = pieces.get(seg);
+    if (there === undefined) {
+      const curve = was.roads.get(seg);
+      pieces.set(seg, (there = !!curve && !!road(curve.pointAt(curve.length / 2), 1)));
+    }
+    return there;
+  };
+  for (const [id, { seg, s }] of was.at) {
+    const v = sim.state.vehicles.get(id);
+    if (!v || v.legs.every((l) => segments.has(l.seg))) continue;
+    if (!v.legs.every((l) => segments.has(l.seg) || inPieces(l.seg))) continue;
+    const at = road(was.roads.get(seg)!.pointAt(s), NEW_ROAD);
+    if (!at) continue; // (`stepVehicles` takes it off the road.)
+    const l = v.legs[Math.min(v.leg, v.legs.length - 1)]!;
+    // (A metre of road behind it, so that it faces the way it did.)
+    const dir = l.s1 >= l.s0 ? 1 : -1;
+    const s0 = at.s - dir;
+    const on = s0 >= 0 && s0 <= sim.net.curve(at.seg).length;
+    v.legs = [{ seg: at.seg, s0: on ? s0 : at.s + dir, s1: at.s }];
+    v.leg = 0;
+    v.t = 1;
+    sim.markVehiclesDirty();
+    if (v.phase === 'work') continue;
+    const to = v.phase === 'out' ? goalOf(sim, v) : null;
+    if (!to || !driveOn(sim, v, v.target, to)) sendHome(sim, v);
+  }
+}
+
+/** Where a vehicle on its way out is going: a building's front, or half way along the road it is to plough. */
+function goalOf(sim: Sim, v: Vehicle): { seg: number; s: number } | null {
+  if (v.kind === 'plough')
+    return sim.state.net.segments.has(v.target)
+      ? { seg: v.target, s: sim.net.curve(v.target).length / 2 }
+      : null;
+  const b = sim.state.buildings.get(v.target);
+  return b ? sim.buildingAccess(b) : null;
 }
 
 /** Move every vehicle one tick along its legs. */

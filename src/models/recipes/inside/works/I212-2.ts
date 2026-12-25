@@ -2,6 +2,7 @@ import { piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -408,8 +409,10 @@ export const crocodile = piece({
                 ];
                 const q: Tris = [];
                 board(q, top, 0, 0.13, 0.03);
-                for (let i = 0; i < q.length; i += 3)
-                  t.push(q[i]!, up ? 0.13 - q[i + 2]! : q[i + 2]! - 0.13, -q[i + 1]!);
+                outward(t, (r) => {
+                  for (let i = 0; i < q.length; i += 3)
+                    r.push(q[i]!, up ? 0.13 - q[i + 2]! : q[i + 2]! - 0.13, -q[i + 1]!);
+                });
                 if (up)
                   for (const s of SIDES) {
                     ball(t, s * 0.13, 0.17, 0.0, 0.1, 1, 8, 5);

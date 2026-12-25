@@ -55,6 +55,12 @@ async function before(page: Page, wanted: (d: Door) => boolean): Promise<Door> {
   throw new Error('no door to be walked to');
 }
 
+/** At that door, with its button out: theirs, not one left over from where they stood a moment before. */
+const atDoor = (page: Page, d: Door) => async () => {
+  const at = (await now(page))!;
+  return Math.hypot(at.x - d.x, at.z - d.z) < 2.6 ? (at.offer?.label ?? null) : null;
+};
+
 /** Behind the door: one of the bells rung where there are several, and the room there, drawn, in its colours. */
 async function inside(page: Page): Promise<NonNullable<Awaited<ReturnType<typeof room>>>> {
   const here = page.getByTestId('inside');
@@ -106,7 +112,7 @@ test.describe('on a phone held sideways', () => {
       await send('touchStart', [thumb]);
       await send('touchMove', [{ ...thumb, y: thumb.y - 34 }]);
       await expect
-        .poll(async () => (await now(page))!.offer?.label ?? null, { timeout: 6_000 })
+        .poll(atDoor(page, d), { timeout: 6_000 })
         .toBe('Go in')
         .finally(() => send('touchEnd', []));
     }).toPass({ timeout: 60_000 });
@@ -177,7 +183,7 @@ test.describe('on a laptop', () => {
     const d = await before(page, (d) => d.kind === 'building');
     await page.keyboard.down('KeyW');
     await expect
-      .poll(async () => (await now(page))!.offer?.label ?? null, { timeout: 30_000 })
+      .poll(atDoor(page, d), { timeout: 30_000 })
       .toBe('Go in')
       .finally(() => page.keyboard.up('KeyW'));
     await page.keyboard.press('KeyG');
@@ -214,7 +220,7 @@ test.describe('on a laptop', () => {
     await page.evaluate((d) => window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1), d);
     await page.keyboard.down('KeyW');
     await expect
-      .poll(async () => (await now(page))!.offer?.label ?? null, { timeout: 30_000 })
+      .poll(atDoor(page, d), { timeout: 30_000 })
       .toBe('Go in')
       .finally(() => page.keyboard.up('KeyW'));
     await page.getByTestId('street-offer').click();

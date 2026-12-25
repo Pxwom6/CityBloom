@@ -5,6 +5,7 @@ import { percent } from '../data/percent';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
 import { TRAM, TRANSIT } from '../data/balance';
 import { upkeepHere } from '../client/upkeep';
+import { opensAt } from '../client/opensAt';
 import type { ClientWorld } from '../client/world';
 import { touchWords } from '../client/touchWords';
 import { plural } from '../sim/words';
@@ -75,7 +76,7 @@ export function civicTip(
         : `${money(d.cost)} to build`) + ` · ${money(upkeepHere(world, d.upkeep))} a month`,
     does: doesWhat(d),
     figure: figureOf(d),
-    ...(locked ? { unlock: unlocks(d.unlockPopulation) } : {}),
+    ...(locked ? { unlock: unlocks(opensAt(world, d.unlockPopulation)) } : {}),
     lines,
   };
 }
@@ -96,7 +97,7 @@ export function roadTip(
       `${r.speed} km/h`,
       `climbs up to ${percent(r.maxGrade, r.maxGrade < 0.05 ? 1 : 0)}`,
     ].join(' · '),
-    ...(locked ? { unlock: unlocks(r.unlockPopulation) } : {}),
+    ...(locked ? { unlock: unlocks(opensAt(world, r.unlockPopulation)) } : {}),
   };
 }
 
@@ -114,7 +115,7 @@ export function stopTip(
       ? 'Stands on a road with tram track. Needs a tram depot on the track.'
       : 'Stands beside a road. Needs a bus depot: its buses go round every stop.',
     figure: `People walk up to ${walk} m to it`,
-    ...(locked ? { unlock: unlocks(TRAM.unlockPopulation) } : {}),
+    ...(locked ? { unlock: unlocks(opensAt(world, TRAM.unlockPopulation)) } : {}),
   };
 }
 

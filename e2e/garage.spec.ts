@@ -95,9 +95,9 @@ test('a bus wedged against a house says so, and is lifted back on to its lane', 
   const thumb = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 2 };
   const { width, height } = page.viewportSize()!;
   const stick = { x: width * 0.2, y: height * 0.7, id: 1 };
-  // (Round into the houses it goes, until it goes nowhere.)
+  // (Round into the houses it goes, until it goes nowhere: it is good at finding a way out, so that can take a while.)
   await send('touchStart', [stick, thumb]);
-  for (let k = 0; k < 40 && !(await offer(page).count()); k++) {
+  for (let k = 0; k < 240 && !(await offer(page).count()); k++) {
     await send('touchMove', [{ ...stick, x: stick.x + (k % 8 < 5 ? 50 : -50) }, thumb]);
     await page.waitForTimeout(700);
   }

@@ -81,6 +81,8 @@ class Lane {
     private readonly car: { x: number; z: number; long?: boolean },
     /** So far to the right of it (m). */
     private readonly beside: number,
+    /** Between the lanes, as one with blue lights goes. */
+    private readonly way: Between | null = null,
   ) {
     this.legs.push(from);
   }
@@ -147,6 +149,11 @@ class Lane {
       if (Math.abs(right - o) < least - 0.01) [lane, least] = [o, Math.abs(right - o)];
     }
     lane += this.beside * leg.dir;
+    if (this.way) {
+      const many = this.shape.lanes(leg.seg).length > 2;
+      if (!many) lane = (this.shape.between(leg.seg) + this.way.shift) * leg.dir;
+      else if (!this.way.long) lane = this.shape.between(leg.seg) * leg.dir;
+    }
     const way = Math.atan2(t.z * leg.dir, t.x * leg.dir);
     return { x: p.x - t.z * lane, z: p.z + t.x * lane, way, seg: leg.seg, s };
   }
@@ -217,11 +224,12 @@ export function guideFor(
   car: { x: number; z: number; heading: number; v: number; feel?: Drive; long?: boolean },
   strayed = false,
   beside = 0,
+  between: Between | null = null,
 ): Guide | null {
   const best = roadBy(world, car, strayed ? STRAYED : 0);
   if (!best) return null;
 
-  const ahead = new Lane(world, shape, best, car, beside);
+  const ahead = new Lane(world, shape, best, car, beside, between);
   const v = Math.abs(car.v);
   // (Far off its road it makes for the nearest of it, not for somewhere further along.)
   // (Nor for the way back, where the road ends: a long one is turned there.)
@@ -256,7 +264,7 @@ export function guideFor(
 /** So much room is left behind whoever is in front (m). */
 const ROOM = 1.8;
 /** One that doesn't move is waited for so long (s): standing there by itself, or the last of a queue. */
-const WAIT = { one: 3, queue: 14, long: 9 };
+const WAIT = { one: 3, queue: 14, long: 9, blue: 1 };
 
 /** As fast as it may go and still stop behind whoever is ahead of it in its lane (m/s). */
 function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
@@ -273,6 +281,30 @@ function behind(car: ToyCar, traffic: readonly Ahead[], ticks: number): number {
     top = Math.min(top, Math.sqrt((m.v * ticks * same) ** 2 + 2 * LOOK.slow * gap));
   }
   return top;
+}
+
+/** Past those who have pulled aside for blue lights: more to one side of the road's middle for a bus or a tram (m). */
+interface Between {
+  shift: number;
+  long: boolean;
+}
+
+/** Is there somebody to go past, so far on? */
+function toPass(car: ToyCar, traffic: readonly Ahead[]): Between | null {
+  const [c, s] = [Math.cos(car.heading), Math.sin(car.heading)];
+  let near = false;
+  let [left, right] = [0, 0];
+  for (const m of traffic) {
+    const [dx, dz] = [m.x - car.x, m.z - car.z];
+    const along = dx * c + dz * s;
+    const reach = car.size.half + m.half;
+    if (m.gone || along < -reach || along > reach + 32 || Math.abs(dz * c - dx * s) > 9) continue;
+    const same = Math.cos(m.heading - car.heading);
+    if (Math.abs(same) < 0.3 || Math.abs(m.y - car.y) > 3) continue;
+    if (same > 0) near = true;
+    if (m.half > 3.4) [left, right] = same > 0 ? [left, 0.7] : [0.7, right];
+  }
+  return near ? { shift: left - right, long: right > 0 } : null;
 }
 
 /** Does whoever is ahead stand behind somebody else? */
@@ -301,7 +333,8 @@ export function lead(
   dt = 1 / 60,
 ): void {
   if (!car.steers) return;
-  const on = guideFor(world, shape, car, false, car.beside);
+  const between = car.blue ? toPass(car, traffic) : null;
+  const on = guideFor(world, shape, car, false, between ? 0 : car.beside, between);
   // (Steered off it by hand it is where somebody wants it, and goes straight on.)
   car.strayed = !on && (car.strayed || (car.led && car.guide !== null));
   car.guide = on ?? (car.strayed ? guideFor(world, shape, car, true) : null);
@@ -316,8 +349,15 @@ export function lead(
   const top = behind(car, traffic, ticks);
   car.guide.top = Math.min(car.guide.top, Math.max(top, 0.01));
   car.queued = top < 1 && Math.abs(car.v) < 0.5 ? car.queued + dt : top > 3 ? 0 : car.queued;
+  // (With blue lights on they have pulled aside: out and between them, and over them if that won't do.)
+  if (car.blue) {
+    if (car.queued > WAIT.blue) {
+      if (car.tried) car.giveUp();
+      else car.goBy();
+    }
+  }
   // (Nor is there room beside a queue for a long one: over it, then.)
-  if (car.queued > WAIT.long && car.long) car.giveUp();
+  else if (car.queued > WAIT.long && car.long) car.giveUp();
   else if (car.queued > WAIT.queue || (car.queued > WAIT.one && !inQueue(car, traffic))) car.goBy();
 }
 

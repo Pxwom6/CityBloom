@@ -660,7 +660,7 @@ export const dials = piece({
           ][i]!,
         },
         () =>
-          m.move({ k: 'swing', axis: [0, 0, 1], at: [x, 0, 0], by: 0.7, every: 0.8 }, () =>
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [x, 0, 0], by: 2.4, every: 0.8 }, () =>
             m.at({ at: [x, 0, 0], tip: [40, -10, -50][i]! }, () =>
               m.part(
                 'tomato',

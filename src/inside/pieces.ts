@@ -1,6 +1,8 @@
 import { FURNITURE, keep, type InPiece } from './furniture';
 // The shelves everybody uses. (Each piece puts itself with the rest: `piece` in furniture.ts.)
 import '../models/kit/shelves/insideCivic';
+import '../models/kit/shelves/insideFolk';
+import '../models/kit/shelves/insideFrames';
 import '../models/kit/shelves/insideGoods';
 import '../models/kit/shelves/insideHome';
 import '../models/kit/shelves/insideShop';

@@ -12,7 +12,7 @@ import type { Difficulty } from '../state';
 import { CELL, ROWS, ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../../data/world';
 import { TICKS_PER_MONTH } from '../time';
-import { roadsidePose } from '../world/civic';
+import { deadEnds, roadsidePose } from '../world/civic';
 import { BState } from '../world/buildings';
 import { MODULE } from '../../data/modules';
 import { trucksFor } from '../systems/garbage';
@@ -592,6 +592,12 @@ export class Player {
   ): boolean {
     for (const s of segs) {
       const len = this.sim.net.curve(s.id).length;
+      // A river pump goes on where the street ends at the river, its wheel in the water.
+      for (const { pose } of d.bank ? deadEnds(this.sim.net, s.id, d.d) : [])
+        if (this.sim.dispatch({ type: 'placeBuilding', def, ...pose }).ok) {
+          this.log.push(`m${this.month()}: ${def}`);
+          return true;
+        }
       for (let at = d.w / 2 + 12; at < len - d.w / 2 - 12; at += 10)
         for (const side of [1, -1] as const) {
           const pose = roadsidePose(this.sim.net, s.id, at, side, d.d);

@@ -1,3 +1,4 @@
+import { landOf, standing, whole, whyNot } from './park/plan';
 import { SILLY, isSilly } from '../data/silly';
 import { visitSound } from './systems/silly';
 import type { Sim } from './sim';
@@ -90,6 +91,35 @@ export function checkInvariants(sim: Sim): void {
   checkFestivals(sim);
   checkSilly(sim);
   checkBeach(sim);
+  checkPark(sim);
+}
+
+/** The theme park: one gate, one field that hangs together, everything inside it and nothing on top of anything. */
+function checkPark(sim: Sim): void {
+  const { park } = sim.state;
+  if (!park || sim.state.tick % TICKS_PER_HOUR !== 0) return;
+  const bad = (what: string) => {
+    throw new InvariantError(`the theme park: ${what}`);
+  };
+  const gates = [...park.things.values()].filter((t) => t.kind === 'gate');
+  if (gates.length !== 1) bad(`${gates.length} gates`);
+  const joined = whole(park.land);
+  park.land.forEach((v, k) => {
+    if (v > 1 || (v && !joined.has(k))) bad(`square ${k} of the field is ${v}, and not joined to the rest`);
+  });
+  const others = standing(park);
+  park.paths.forEach((v, k) => {
+    if (v > 1 || (v && (park.land[landOf(k)] !== 1 || others.has(k))))
+      bad(`path ${k} is ${v}, off the grass`);
+  });
+  for (const [id, t] of park.things) {
+    if (t.id !== id || !Number.isFinite(t.y) || !(t.cost >= 0)) bad(`${t.kind} ${id} stands at ${t.y}`);
+    const no = t.kind === 'gate' ? null : whyNot(park, t, id);
+    if (no) bad(`${t.kind} ${id}: ${no}`);
+  }
+  const { guests, tickets, stalls, open, fun } = park.now;
+  if (![guests, tickets, stalls, open].every((n) => Number.isInteger(n) && n >= 0) || !(fun >= 0))
+    bad(JSON.stringify(park.now));
 }
 
 /** Festivals (City Life): known ones at known sizes, finite figures, and a table whose sums agree. */

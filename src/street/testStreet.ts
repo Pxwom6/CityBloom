@@ -59,6 +59,8 @@ export function streetTests(game: Game) {
   const jobs = () => game.street?.parts.find((p): p is Jobs => (p as Jobs).name === 'jobs') ?? null;
   const garage = () => game.street?.parts.find((p): p is GaragePart => 'bring' in p);
   return {
+    /** The game itself, for a hunt through all of it (`scripts/dev/streetplay.mjs`). */
+    game: () => game,
     /** The street's jobs (src/street/jobs): what is on, who waits by the kerb, the purse; null up here. */
     jobs() {
       const j = jobs();
@@ -256,6 +258,8 @@ export function streetTests(game: Game) {
       const s = game.street;
       if (!s) return false;
       s.place.look(x, z);
+      // (What was on offer where they stood isn't here; what is, the street finds in a moment.)
+      s.offer = null;
       if (s.car) {
         const ok = s.car.body.put(s.place, x, z, up, heading);
         s.view.set({ ...s.car.body, speed: 0 }, true);

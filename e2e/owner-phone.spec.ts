@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TUTORIAL, TUTORIAL_EVENTS } from '../src/client/tutorial';
-import { watchErrors } from './helpers';
+import { TUTORIAL, TUTORIAL_EVENTS, type TutorialStep } from '../src/client/tutorial';
+import { clickMain, watchErrors } from './helpers';
 import {
   answerTap,
   fingers,
@@ -29,6 +29,9 @@ import { findSpot, frames, screen, settings, state } from './ui';
  */
 type Pt = { x: number; y: number };
 type Box = { left: number; top: number; right: number; bottom: number };
+
+/** The tutorial's cards about the people of a town: in an empty one the button they point at isn't out yet. */
+const LIVED_IN = ['firstWalk'];
 
 const QUICK = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 
@@ -189,7 +192,7 @@ for (const [name, orient, size] of SIZES) {
       const errs = watchErrors(page);
       await open(page, './?new=1&name=Cardton&tutorial=1&seed=phone', phone.insets);
       const wrong: string[] = [];
-      for (const step of [...TUTORIAL, ...TUTORIAL_EVENTS]) {
+      const look = async (step: TutorialStep) => {
         await page.evaluate((id) => window.__game!.showTutorialStep(id), step.id);
         const card = page.getByTestId('tutorial');
         await expect(card).toHaveAttribute('data-step', step.id);
@@ -223,7 +226,19 @@ for (const [name, orient, size] of SIZES) {
           if (line.height > 50) wrong.push(`${step.id}: the line is ${Math.round(line.height)} px high`);
           await nothingCovered(page, `${step.id}, folded`);
         }
-      }
+      };
+      const cards = [...TUTORIAL, ...TUTORIAL_EVENTS];
+      for (const step of cards) if (!LIVED_IN.includes(step.id)) await look(step);
+      // (What only comes where people live, on a town with people in it, and by the same measures.)
+      await page.goto('./');
+      await clickMain(page, 'main-load', { timeout: 120_000, tap: true });
+      await Promise.all([
+        page.waitForURL(/\?load=/),
+        page.getByTestId('import-file').setInputFiles('Saves/Ashton.citybloom'),
+      ]);
+      await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+      await frames(page, 3);
+      for (const step of cards) if (LIVED_IN.includes(step.id)) await look(step);
       expect(wrong).toEqual([]);
       errs.check();
     });

@@ -367,7 +367,10 @@ export class GameRenderer {
     });
     this.traffic.clearance = this.battleStreets.carShare;
     this.scene.add(battle, supers, atom);
-    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
+    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms, {
+      materials: this.buildings.lodMaterials,
+      range: () => this.buildings.range,
+    });
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
@@ -423,7 +426,14 @@ export class GameRenderer {
     this.trees = new TreeRenderer(world);
     this.trees.weather = this.weather.uniforms;
     this.trees.blocked = (x, z) =>
-      this.roads.onRoad(x, z, 1.5) || this.onBuilding(x, z) || this.world.civicAt(x, z) !== null;
+      this.roads.onRoad(x, z, 1.5) ||
+      this.onBuilding(x, z) ||
+      this.world.civicAt(x, z) !== null ||
+      this.life.park.bare(x, z);
+    world.on('park', () => {
+      const at = this.life.park.cut();
+      if (at) this.trees.again(at.x, at.z, at.reach);
+    });
     // Garden trees: a hand-made model's tree_spots, planted with the game's own seasonal trees.
     this.trees.lotTrees = (minX, minZ, maxX, maxZ) => {
       const out: Placement[] = [];
@@ -550,6 +560,10 @@ export class GameRenderer {
         lots.delete(id);
       }
     });
+    // Another model on a building the city changed nothing about (a player's own or a war one that has come, a
+    // neighbour's look): its garden trees go with it.
+    this.buildings.onRedrawn = (b) => touch(lotOf(b));
+    this.civics.onRedrawn = (c) => touch(siteOf(c));
     world.onNet((c) => {
       if (c.segments.size) this.terrain.roadsChanged(c.segments);
     });
@@ -609,6 +623,7 @@ export class GameRenderer {
     this.contextRestores++;
     this.buildings.redrawAll();
     this.civics.chunks.reset();
+    this.life.park.redraw();
     this.roads.redrawAll();
     this.shadowAt = -1;
   }
@@ -617,7 +632,10 @@ export class GameRenderer {
   pick(
     clientX: number,
     clientY: number,
-  ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach'; id: number } | null {
+  ): {
+    kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
+    id: number;
+  } | null {
     const ground = this.controller.screenToGround(clientX, clientY);
     // (What is out in the street is picked by the ground it is on: not through the tower in front of it.)
     const heights = { buildings: this.buildings.heights, civics: this.civics.heights };
@@ -644,6 +662,8 @@ export class GameRenderer {
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };
+      const p = this.life.park.at(x, y, z);
+      if (p !== null) return { kind: 'park', id: p };
     }
     // Roads (M19): the one under the cursor, for its traffic and one-way and junction controls.
     if (ground) {
@@ -763,8 +783,8 @@ export class GameRenderer {
    * `all`: some can't be made at all, so every building chooses its look again.
    */
   modelsCame(all = false): void {
-    for (const b of this.buildings.modelsCame(all)) this.touchTrees(lotOf(b));
-    for (const c of this.civics.modelsCame(all)) this.touchTrees(siteOf(c));
+    this.buildings.modelsCame(all);
+    this.civics.modelsCame(all);
   }
 
   /** Build every building mesh the view needs now, rather than a chunk a frame (tests, screenshots). */
@@ -904,6 +924,7 @@ export class GameRenderer {
     this.street = look;
     this.hideMarks(!!look);
     this.lighting.closeUp(!!look);
+    this.weather.street = !!look;
     for (const c of [this.buildings.chunks, this.civics.chunks]) c.slice = look?.slice ?? 0;
     if (!look) this.camera.fov = DEFAULT_FOV;
     this.sharpness(null);

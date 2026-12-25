@@ -258,11 +258,17 @@ test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the do
   await expect
     .poll(async () => {
       const now = (await room(page))!;
-      return now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
+      // (What was in reach may be a chair: then they sit on it.)
+      const sat = now.doing !== before.doing;
+      return sat || now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
     })
     .toBe(true);
 
-  await expect(page.getByTestId('inside-how')).toHaveCount(0);
+  // (The words go once they have walked a few steps; something may have been in reach after two: then a few to the side.)
+  await expect(async () => {
+    for (const key of ['KeyA', 'KeyD']) await page.keyboard.press(key, { delay: 300 });
+    await expect(page.getByTestId('inside-how')).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 60_000 });
   await page.getByTestId('inside-help').click();
   await expect(page.getByTestId('inside-how')).toBeVisible();
 

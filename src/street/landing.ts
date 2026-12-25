@@ -42,15 +42,20 @@ export function landing(
     return { x: p.x - t.z * off, z: p.z + t.x * off };
   };
   // A few steps on where a lamp post would stand in front of their nose.
-  const free = (from: number, room: number) => (s: number) => {
-    if (s < from || s > curve.length - from) return false;
+  const room = (s: number) => {
     const { x: px, z: pz } = spot(s);
+    let least = Infinity;
     for (let k = 0; k < lamps.count; k++)
-      if (Math.hypot(lamps.at[k * 16 + 12]! - px, lamps.at[k * 16 + 14]! - pz) < room) return false;
-    return true;
+      least = Math.min(least, Math.hypot(lamps.at[k * 16 + 12]! - px, lamps.at[k * 16 + 14]! - pz));
+    return least;
   };
+  const free = (from: number, wide: number) => (s: number) =>
+    s >= from && s <= curve.length - from && room(s) >= wide;
   const tries = [0, 5, -5, 9, -9, 13, -13].map((d) => here + d);
-  const s = tries.find(free(clear, 7)) ?? tries.find(free(Math.min(9, clear), 4.5)) ?? here;
+  const s =
+    tries.find(free(clear, 7)) ??
+    tries.find(free(Math.min(9, clear), 4.5)) ??
+    roomiest(here, room, curve.length);
   const at = spot(s);
   const t = curve.tangentAt(s);
   const way = t.x * fx + t.z * fz;
@@ -60,6 +65,16 @@ export function landing(
     y: world.roadHeight(hit.seg, s, at.x, at.z),
     heading: Math.atan2(t.z * along, t.x * along),
   };
+}
+
+/** On a short street neither will do: then as far from its lamp posts as it goes, corner or no corner. */
+function roomiest(here: number, room: (s: number) => number, long: number): number {
+  let [best, most] = [here, -Infinity];
+  for (let s = Math.min(3, long / 2); s <= Math.max(long - 3, long / 2); s += 1) {
+    const worth = Math.min(7, room(s)) - Math.abs(s - here) * 0.08;
+    if (worth > most) [best, most] = [s, worth];
+  }
+  return best;
 }
 
 /** The name of the street at a spot, or null off the streets. */

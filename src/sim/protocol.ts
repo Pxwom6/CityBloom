@@ -27,6 +27,8 @@ import type { OverlayMap } from './systems/overlays';
 import type { TripSample } from './systems/traffic';
 import type { BusStop, TransitMode } from './systems/transit';
 import type { FestivalsSummary } from './systems/festivals';
+import type { ParkNow } from './systems/themePark';
+import type { ParkThing } from './park/plan';
 import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
@@ -102,6 +104,8 @@ export interface CityStats {
   war: WarSummary | null;
   /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
   festivals: FestivalsSummary | null;
+  /** The theme park as it was at the last hour; null in a city without one. */
+  park: ParkNow | null;
   /** The zoo as it was at the last hour; null in a city without a zoo gate. */
   zoo: ZooState | null;
 }
@@ -227,9 +231,9 @@ export interface MilitaryDetails {
   staffed: number;
   power: number;
   powered: number;
-  /** Units it keeps at most, and those based here now. */
+  /** Units it keeps at most, and those based here now (`away`: out with a force). */
   holds: number;
-  units: { id: number; kind: UnitKind; hp: number }[];
+  units: { id: number; kind: UnitKind; hp: number; away?: true }[];
   /** Training here, oldest (in progress) first: hours done of `hours`, gained an hour now. */
   training: { id: number; kind: UnitKind; done: number; hours: number; rate: number }[];
   /** What it can train, each with its price now (money, and materials bought in) or why not. */
@@ -327,7 +331,10 @@ export interface BuildingDetails {
   base: number;
   factors: Factor[];
   distress: number;
-  abandonAt: number;
+  /** Hours until its people are gone, or null for a building that is well (or getting over it). */
+  leaving: number | null;
+  /** An abandoned building: the hours until people move back (null: nobody will), or that it's too late for it. */
+  empty: { back: number | null; tooLate: boolean } | null;
   isResidential: boolean;
   connected: boolean;
   /** On roads only a ferry joins to the highway (City Life). */
@@ -342,6 +349,9 @@ export interface BuildingDetails {
   coverage: { fire: number; police: number; health: number; education: number; park: number };
   crime: number;
   fire: number;
+  /** On fire: is an engine there, or on its way? Is the fire budget too low to crew one at all? */
+  engine: boolean;
+  noCrews: boolean;
   /** Residents: sick now, share of them in care, average education (0..3); air pollution here. */
   sick: number;
   treated: number;
@@ -420,6 +430,15 @@ export interface Snapshot {
   forces?: ForceData;
   /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
   beach?: Uint8Array;
+  /** The theme park; absent without one. */
+  park?: ParkData;
+}
+
+/** The theme park for the page (`ParkState`): everything in it, its field and its paths. */
+export interface ParkData {
+  things: ParkThing[];
+  land: Uint8Array;
+  paths: Uint8Array;
 }
 
 /** The city's units and the training under way (M34), sent whenever they change. */
@@ -491,6 +510,8 @@ export interface FrameDiff {
   districts?: DistrictData;
   /** The beach's cells (City Life) when it was painted or taken up; null once it's all gone. */
   beach?: Uint8Array | null;
+  /** The theme park when anything in it changed; null once it is gone. */
+  park?: ParkData | null;
   /** Snow on roads (M22): segments whose snow changed, with their new depth (0 = clear). */
   roadSnow?: [number, number][];
   /** A shared city: what this player has done that the room hasn't answered, already in this frame. */
@@ -619,6 +640,8 @@ export type Query =
   | { type: 'home'; id: number }
   /** The year's festivals, the parks to hold them in, and the stadium's season (`FestivalsReport`). */
   | { type: 'festivals' }
+  /** The theme park: who comes, why nobody does, and each ride's queue (`ParkReport`, or null). */
+  | { type: 'park' }
   /** The ferries, the beach and the shore's buildings (`WaterReport`). */
   | { type: 'water' }
   /** Every figure the sticker book counts (`StickerFacts`). */

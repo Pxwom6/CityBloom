@@ -18,7 +18,7 @@ import {
   type P2,
   type Tris,
 } from '../../../../inside/shapes';
-import { bowTie, flat, glasses, matt, satin, scribble, shiny, squiggle, TAU } from './_towers';
+import { bowTie, flat, glasses, matt, mouse, satin, scribble, shiny, squiggle, TAU } from './_towers';
 
 /** The pile of parcels: offices cut out of cardboard with a bread knife. Leave a box open and see what happens. */
 
@@ -508,6 +508,127 @@ export const meeting = piece({
   },
 });
 
+/** One big parcel, and in it another, and in that another. It is all for one mouse. */
+export const nest = piece({
+  id: 'in_c203_3_nest',
+  name: 'Box in a box in a box',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { s: size('How big', 1, 0.6, 1.4, 0.05), n: count('Boxes', 5, 2, 6), tape: skin('tomato') },
+  build(o, m) {
+    const T = 0.022;
+    const gap = 1.15;
+    const last = 0.5 + o.n * gap;
+    const wide = Array.from({ length: o.n }, (_, i) => {
+      let s = o.s;
+      for (let k = 0; k < i; k++) s *= 0.74;
+      return s;
+    });
+    m.toy(
+      {
+        name: 'the big parcel',
+        kind: 'once',
+        secs: last + 5,
+        sound: 'creak',
+        then: [
+          ...wide.slice(1).map((_, i): ['clunk', number, number] => ['clunk', 0.5 + (i + 1) * gap, i * 3]),
+          ['brass', last, 5],
+          ['squeak', last + 0.9, 7],
+        ],
+        says: [
+          'It’s a box! In a box! In a…',
+          'Somebody ordered one paper clip.',
+          'We don’t waste cardboard. We’ve got plenty.',
+          'Is there a present in it? There’s a box in it.',
+        ],
+      },
+      () => {
+        wide.forEach((w, i) => {
+          const y0 = 0.004 + i * 0.026;
+          const h = w * 0.9;
+          const last = i === o.n - 1;
+          for (const deg of [0, 90, 180, 270])
+            m.at({ at: [0, y0, 0], deg }, () => {
+              const z = -w / 2;
+              // Each side falls flat, and the half of the lid it carries goes on over.
+              m.cue({ after: 0.3 + i * gap }, () =>
+                m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0, z], by: -1.5708 }, () => {
+                  m.part(
+                    i % 2 ? PALE : CARD,
+                    (t) => box(t, -w / 2 + 0.002, w / 2 - 0.002, 0, h, z, z + T),
+                    matt,
+                  );
+                  if (deg % 180 === 0) {
+                    m.part(
+                      ['tomato', 'lagoon', 'sunflower', 'meadow', 'plum', 'coral'][i] ?? o.tape,
+                      (t) => box(t, -w * 0.07, w * 0.07, 0, h, z - 0.006, z, ['z+']),
+                      { ...flat, gloss: 0.8 },
+                    );
+                    if (!last)
+                      m.part(
+                        'tomato',
+                        (t) => printed(t, i % 3, -w * 0.29, h * 0.45, z - 0.007, h * 0.42),
+                        flat,
+                      );
+                  }
+                  if (deg % 180 === 0)
+                    m.move({ k: 'open', axis: [1, 0, 0], at: [0, h, z], by: -1.45 }, () => {
+                      m.part(i % 2 ? CARD : PALE, (t) => box(t, -w / 2, w / 2, h, h + T, z, -0.004), matt);
+                      m.part(
+                        ['tomato', 'lagoon', 'sunflower', 'meadow', 'plum', 'coral'][i] ?? o.tape,
+                        (t) => box(t, -w * 0.07, w * 0.07, h + T, h + T + 0.006, z, -0.004, ['y-']),
+                        { ...flat, gloss: 0.8 },
+                      );
+                    });
+                }),
+              );
+            });
+        });
+        // What it was all for: he has ordered a hat.
+        const y = 0.02 + o.n * 0.026;
+        m.appear(
+          [0, y, 0],
+          () => {
+            m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.42 }, () =>
+              m.at({ at: [0, y, 0], scale: 2.9 }, () => {
+                mouse(m, 'mist');
+                // A party hat with a feather.
+                m.part(
+                  'plum',
+                  (t) => lathe(t, [p(0, 0.265), p(0.07, 0.262), p(0, 0.43)], 9, 0, -0.01),
+                  satin,
+                );
+                m.part('sunflower', (t) => {
+                  ball(t, 0, 0.43, -0.01, 0.022, 1, 7, 4);
+                  for (let k = 0; k < 6; k++)
+                    ball(t, cos(k * 1.047) * 0.058, 0.285, -0.01 + sin(k * 1.047) * 0.058, 0.012, 1, 5, 3);
+                });
+              }),
+            );
+          },
+          { after: last - 0.5 },
+        );
+        for (let k = 0; k < 14; k++) {
+          const a = k * 0.449;
+          const far = 0.5 + 0.28 * ((k * 5) % 3);
+          m.passes(
+            [cos(a) * far, -0.55, sin(a) * far],
+            () =>
+              m.part(
+                ['tomato', 'sunflower', 'lagoon', 'leaf'][k % 4]!,
+                (t) => box(t, -0.03, 0.03, 0.62, 0.68, -0.012, 0.012),
+                { casts: false },
+              ),
+            { after: last + (k % 3) * 0.06, lasts: 1.3, up: 0.75 },
+          );
+        }
+      },
+    );
+    m.solid(-o.s / 2, o.s / 2, -o.s / 2, o.s / 2, o.s * 0.9);
+  },
+});
+
 /** Who leaned on the counter at the wrong moment: a parcel with legs. */
 export const posted = piece({
   id: 'in_c203_3_posted',
@@ -837,7 +958,8 @@ const room: RoomRecipe = {
     { p: 'in_c203_3_posted', at: [-4.0, 0, 0.9], deg: 26 },
     { p: 'in_tower_lamp', at: [1.7, 0, -2.5], o: { drop: 0.4, skin: 'navy', power: 1.9 } },
     { p: 'in_tower_lamp', at: [-1.7, 0, -3.4], o: { drop: 0.4, skin: 'navy', power: 2 } },
-    { p: 'in_rug', at: [0.3, 0, -1.6], o: { w: 3.2, d: 2.0, kind: 'border', a: 'tomato', b: 'snow' } },
+    { p: 'in_rug', at: [0.35, 0, -1.55], o: { w: 3.0, d: 2.4, kind: 'border', a: 'tomato', b: 'snow' } },
+    { p: 'in_c203_3_nest', at: [0.35, 0, -1.4], deg: -9, o: { s: 0.95 } },
     { p: 'in_doormat', at: [0, 0, -3.6], o: { w: 1.4, skin: 'navy' } },
   ],
 };

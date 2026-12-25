@@ -473,6 +473,30 @@ export const parked = piece({
           shiny,
         );
         m.part('snow', (t) => board(t, round(12, 0.12, -0.92, 1.2), -0.035, 0.02), flat);
+        // A whole one, in at the top; and up goes the flag.
+        m.far(() =>
+          m.passes(
+            [0, -0.95, 0],
+            () => {
+              m.part('tangerine', (t) =>
+                lathe(t, [p(0, 1.8), p(0.13, 2.28), p(0.1, 2.36), p(0, 2.38)], 9, -0.92, 0.1),
+              );
+              m.part('leaf', (t) => {
+                for (const s of [-1, 0, 1])
+                  pipe(t, [v(-0.92, 2.36, 0.1), v(-0.92 + s * 0.12, 2.62, 0.1)], [0.03, 0.012], 5);
+              });
+            },
+            { lasts: 0.9 },
+          ),
+        );
+        m.appear(
+          [-0.92, 1.38, 0.1],
+          () =>
+            m.move({ k: 'swing', axis: [0, 1, 0], at: [-0.92, 0, 0.1], by: 0.5, every: 0.45 }, () =>
+              m.part('sunflower', (t) => soft(t, -0.92, -0.4, 1.48, 1.78, 0.08, 0.12, 0.015), { gloss: 0.6 }),
+            ),
+          { after: 0.85 },
+        );
         m.move({ k: 'open', axis: [0, 0, 1], at: [-0.92, 1.16, -0.045], by: 2.1 }, () =>
           m.part(
             'navy',

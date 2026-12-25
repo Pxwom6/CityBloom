@@ -1,6 +1,7 @@
 import type { Stranger } from '../src/render/roadFlow';
 import { ToyCar } from '../src/street/car';
 import { CityPlace } from '../src/street/cityPlace';
+import { backOnRoad } from '../src/street/guide';
 import { Follow, type CityMap } from '../src/street/jobs/cityMap';
 import { Pilot } from '../src/street/jobs/pilot';
 import { queued, room } from '../src/street/jobs/queue';
@@ -68,6 +69,14 @@ export class Driver {
       ? this.pilot.drive(car, this.follow, to, DT, (left) => this.clear(left))
       : { go: 0, brake: 1, steer: 0 };
     car.step(this.place, ask, DT, (x, z) => town.roads.onRoad(x, z, 0.5));
+    // (Wedged for good, it is set down on its road again, as in the street: `Street.hopBack`.)
+    if (car.lost) {
+      const to = backOnRoad(town.world, town.flow.shape, car, town.flow.movers);
+      if (to) {
+        this.place.look(to.x, to.z);
+        car.put(this.place, to.x, to.z, to.y + 1.5, to.heading);
+      }
+    }
     Object.assign(this.stranger, { x: car.x, z: car.z, heading: car.heading });
   }
 

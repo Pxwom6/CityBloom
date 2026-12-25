@@ -5,7 +5,9 @@ import { SCENARIO, SCENARIOS, type ScenarioDef } from '../../src/data/scenarios'
 import { Sim } from '../../src/sim/sim';
 import { scenarioSummary } from '../../src/sim/systems/scenario';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
+import { ZONE_R } from '../../src/data/zones';
 import { buildTown, newSim, serveTown } from '../helpers';
+import { openScenario } from './harness';
 
 /** A scenario for these tests only (registered like the real ones). */
 function register(def: Partial<ScenarioDef> & { id: string }): ScenarioDef {
@@ -97,6 +99,23 @@ describe('scenarios (M18)', () => {
     // The city plays on afterwards.
     sim.advance(TICKS_PER_MONTH);
     expect(sim.state.scenario!.status).toBe('won');
+  });
+
+  it('are not won for want of anybody to breathe the smoke or drive to work', () => {
+    for (const id of ['smokestack', 'winter']) {
+      const sim = openScenario(id);
+      for (const b of [...sim.state.buildings.values()])
+        if (b.zone === ZONE_R)
+          expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } }).ok).toBe(true);
+      for (const [seg] of sim.state.net.segments)
+        if ([...sim.state.net.blocks.values()].some((k) => k.seg === seg && k.zone.includes(ZONE_R)))
+          sim.dispatch({ type: 'zone', zone: 'none', area: { kind: 'segment', id: seg } });
+      sim.advance(4 * TICKS_PER_MONTH);
+      expect(sim.state.totals.population, id).toBe(0);
+      expect(sim.state.scenario, id).toMatchObject({ status: 'playing' });
+      const goal = scenarioSummary(sim)!.goals.find((g) => g.max !== undefined)!;
+      expect(goal, id).toMatchObject({ value: 0, met: false, held: 0 });
+    }
   });
 
   it('are lost when time runs out, or when the city goes bankrupt', () => {

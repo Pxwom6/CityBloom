@@ -7,7 +7,15 @@ import { describe, expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
 import type { ClientWorld } from '../src/client/world';
 import { PortRenderer } from '../src/render/ports';
-import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, type Placed } from '../src/render/portTracks';
+import {
+  PLANE_ROUND,
+  SEA,
+  SHIP_ROUND,
+  planeAt,
+  shipAt,
+  shipCourse,
+  type Placed,
+} from '../src/render/portTracks';
 import { SPEED_TICKS_PER_SECOND } from '../src/sim/time';
 
 const PER_SECOND = SPEED_TICKS_PER_SECOND[1];
@@ -70,6 +78,44 @@ describe('ships', () => {
       expect(near, 'the nearest two ships came, m').toBeGreaterThan(80);
       expect(most, 'the most one turned in a sixteenth of a second').toBeLessThan(0.05);
     }
+  });
+});
+
+describe('a ship’s way to its berth', () => {
+  /** The course over this water, and the ship drawn at each moment of its round. */
+  const sail = (h: (x: number, z: number) => number | null) => {
+    const { bend, reach } = shipCourse(h);
+    const seen: Placed[] = [];
+    for (let t = 0; t < SHIP_ROUND; t += 2) {
+      const p = spot();
+      if (shipAt(t, bend, p, reach) && p.size > 0) seen.push(p);
+    }
+    return { bend, reach, seen };
+  };
+  const SEA_BED = -12;
+
+  it('is a wide swing in from the open sea where there is one', () => {
+    const { bend, reach, seen } = sail(() => SEA_BED);
+    expect([bend, reach]).toEqual([130, SEA]);
+    expect(Math.max(...seen.map((p) => p.z))).toBeGreaterThan(SEA - 20);
+  });
+
+  it('stops short of an island, and of the sides of an inlet', () => {
+    const isle = (x: number, z: number) => (Math.hypot(x, z - 620) < 150 ? 4 : SEA_BED);
+    const inlet = (x: number) => (Math.abs(x) > 95 ? 3 : SEA_BED);
+    for (const h of [isle, inlet]) {
+      const { seen, reach } = sail(h);
+      expect(reach).toBeGreaterThan(300);
+      for (const p of seen)
+        for (const k of p.z > 13 ? [-40, 0, 40] : [0])
+          expect(h(p.x + Math.cos(p.h) * k, p.z - Math.sin(p.h) * k)).toBeLessThan(0);
+    }
+  });
+
+  it('on a pool it only comes and goes at the quay, all there while it lies alongside', () => {
+    const { seen, reach } = sail((x, z) => (Math.hypot(x, z - 60) < 75 ? SEA_BED : 2));
+    expect(reach).toBeLessThan(80);
+    expect(seen.filter((p) => p.size > 0.55).length).toBeGreaterThan(200);
   });
 });
 

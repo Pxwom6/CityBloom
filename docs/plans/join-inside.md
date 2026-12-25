@@ -33,7 +33,7 @@ The street (`docs/plans/step-inside.md`) and the rooms (`docs/plans/inside.md`) 
 
 Whoever goes in vanishes at the door, and their name over it says "indoors". This is one more word in a number the
 street already sent and the relay already checks and caps: `inside`, last of `DOINGS` in `relay/street.ts` (protocol
-12, which hasn't been out before this). They don't meet each other inside the same room yet.
+13, which hasn't been out before this). They don't meet each other inside the same room yet.
 
 ## The phone
 
@@ -66,7 +66,8 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   of 442 walked up to in three towns 358 could be gone in at, now 431. They hop up on to the lawn and run to the door, and a
   door that can be walked to always comes first. (Real steps in those walls would be better still; they'd be the lots' own.)
 - **Nobody goes in to a zoo's animals** (`noDoor` in `src/client/entry.ts`): no button by an enclosure, in the street or in
-  its card. The gate is the zoo's gift shop inside, the keeper has a seal in the tub, and the stall sells ices.
+  its card. The animals come in to us instead: getting ready behind the gate, helping at the snack stall, and
+  at the keeper's house, where they were told once that they could pop in (`town/zoogate.ts`, `zoosnacks.ts`, `zookeeper.ts`).
 - **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
   of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
 
@@ -77,6 +78,55 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   the others; only what is built round it comes a little later.
 - **The friends' chip stands after the Jobs button** (`JobView` measures where that ends), or in a row below where the
   screen is upright and there is no room. It lay over half of it.
+
+## The bug swarm, joined in (and how to do it again)
+
+The swarm's branch goes into `main` first with protocol **12** (rules of the sim changed, no new message), so Step Inside
+is **13**. More of it will come: `git merge` it again, and settle what clashes like this.
+
+- **The protocol**: the swarm's note on 12 stays as `main` has it; Step Inside's comes after it as 13, and
+  `STREET_PROTOCOL` with it. If the swarm raises its own number, ours goes one up again (`relay/protocol.ts`,
+  `roomWords.test.ts`, `regionAtom.test.ts`, the notes that say "protocol 13").
+- **Who keeps the time in a room**: neither a page that has gone silent (the swarm's `silent`) nor one that is late
+  (`relay/late.ts`). A guest whose lid is shut holds nobody up at all now, where the swarm waited ten seconds for them.
+- **Undo**: a new road or building undone at the press is told to the road tool by the city's own news (`RoadTool.gone`), so
+  the special word it got for that (`undone`) is gone. What is worked out ahead of the room copies the edits, since a
+  redo now writes in them.
+- **A friend's rights**: `zooPen` with another animal counts as taking away what somebody chose (`takes` in
+  `src/sim/rules.ts`), `setDress` needs the same say-so as `setPaint`, and a district that is dressed up keeps its ground as one
+  with paint does (`movesDistrictRules`).
+- **The zoo's gate** can't be undone from under what a friend has built behind it since (`groundTaken`), as it can't be moved.
+- **The pen in a shared city**: the answer to a command came a moment before the frame with what it made, so the swarm's road
+  tool found no street, took it for one undone, and put the pen back at its start. The answer now waits for that frame
+  (`onNextFrame` in `src/game.ts`, `e2e/road-pen.spec.ts`). `main` needs the same, or the swarm alone has the fault: the branch
+  `swarm-pen` is that mend, and it is the same lines, so joining it here clashes with nothing that matters.
+- **On show at the press**: another animal, a star's name and the lights along the roofs too (`FORESEEN` in `src/sim/ahead.ts`).
+- **When things open**: anything that shows a padlock asks `isOpen` and `opensAt` (`src/client/opensAt.ts`), the zoo's cards as
+  well now, so that in a quick match they open when the city says so.
+- **The theme park, under the swarm's rules** (`src/sim/park/parkUndo.ts`): an undo or a redo never puts the park on a street or
+  a school built since, a ride on a ride, or the field out from under one; what was done in one park isn't undone in another;
+  and a road or a school doesn't come back into it. A guest who may not clear others' work can't take their own gate away while
+  a friend's ride stands behind it (`within` in `Stakes`): the whole park goes with the gate.
+- **Roads go round civic buildings** now, never through them: a browser test that wants a street in the test town keeps to
+  the west of the landfill.
+
+**The second round** (`bug-swarm` 6a8bbc4d, the very commit that goes into `main`): the brushes send their strokes gathered
+(`src/tools/strokes.ts`), and ours show them at the press (`Game.act` where the swarm has `dispatch`), so a tool's stand-in
+for the game in a test needs both. `onNextFrame` is there once.
+
+## Two friends in a room, and what is remade in it
+
+- **A toy goes the same on both pages**: a friend's touch runs through `Goings.set` (`src/inside/motion.ts`), which is a tap
+  whose outcome is known, so what has its turn later, stops by itself or puts the others' lights out does so for both. The
+  sounds that follow a tap are queued by one function for one's own tap, a step on a floor key and a friend's touch
+  (`heard` in `src/ui/inside/stage.ts`).
+- **A house on fire** puts both of them out on the pavement, each page by its own copy of the city, which is the same one. The
+  room is as anybody finds it when they go in again: a room's toys are kept by nobody. (`e2e/mates-inside.spec.ts`; no cheat
+  can light a house in a shared city, so the test does it on both pages with `showFire`.)
+- **Blue lights on a one-way street**: both its lanes went over to the right, into the way of the fire engine between them.
+  Each goes to its own side now (`pullOver` in `src/render/roadFlow.ts`), for the city's own engines too.
+- **What's new** has a card for the theme park, and the one for doors says that friends can come. Friends in a room have no
+  card of their own: somebody who is alone has nowhere to be sent by it.
 
 ## What it costs a phone
 

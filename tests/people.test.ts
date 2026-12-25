@@ -448,6 +448,49 @@ describe('the people of a town', () => {
     expect(page.lines()).toEqual(before);
   });
 
+  it('nor has their work shut, or a new park opened, if that was undone', async () => {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const undo = async () => {
+      expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+      await page.frame();
+    };
+    let at = 0;
+    for (const h of page.homes(2)) {
+      const facts = await page.facts(h);
+      const doing = (x: Person) => page.people.doing(x, facts);
+      const p = page.people
+        .residents(facts)
+        .find((x) => doing(x).kind === 'work' && page.world.buildings.has(doing(x).at ?? -1));
+      if (!p) continue;
+      page.people.follow(p.id);
+      at = doing(p).at!;
+      break;
+    }
+    const f = page.people.followed[0]!;
+    expect(f.work).toBe(at);
+    await page.frame();
+    const before = page.lines();
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: at } }).ok).toBe(true);
+    await page.frame();
+    expect([f.work, f.diary.at(-1)!.kind]).toEqual([-1, 'workShut']);
+    sim.advance(20);
+    await undo();
+    expect(f.work).toBe(at);
+    expect(page.lines()).toEqual(before);
+
+    const streets = [...sim.state.net.segments.values()].filter((s) => s.type === 'street');
+    const near = (s: { id: number }) => {
+      const c = sim.net.curve(s.id).pointAt(sim.net.curve(s.id).length / 2);
+      return Math.hypot(c.x - f.at!.x, c.z - f.at!.z);
+    };
+    placeAlong(sim, 'park_small', streets.sort((a, b) => near(a) - near(b))[0]!.id);
+    await page.frame();
+    expect(f.diary.at(-1)!.kind).toBe('newPark');
+    await undo();
+    expect(page.lines()).toEqual(before);
+  });
+
   it('write of a power cut once it is over and how long it was, a fire, a school, and new neighbours', async () => {
     const sim = town();
     const page = new PeoplePage(sim);
@@ -807,6 +850,92 @@ describe('a whole life', () => {
     expect(new Set(kinds.movedAway)).toEqual(new Set([AGES.coast]));
     expect(kinds.job?.length).toBeGreaterThan(0);
     expect(kinds.university?.length ?? 0).toBeLessThanOrEqual(seen);
+  });
+
+  /** Somebody of a town who will do, followed, and a month at a time of whatever their home says. */
+  async function one(fit: (age: number) => boolean) {
+    const sim = town();
+    const page = new PeoplePage(sim);
+    const t = { world: page.world, street: () => 'Mill Lane' };
+    for (const home of page.homes(3)) {
+      const facts: HomeFacts = {
+        ...(await page.facts(home)),
+        workers: 10,
+        employed: 10,
+        toRegion: 0,
+        seats: [0, 0, 0],
+        factors: [],
+      };
+      const p = residentsOf(sim.state.options.seed, facts, sim.tick, facts.pop).find((x) => fit(x.age));
+      if (!p) continue;
+      const f = begin(t, p, facts, sim.tick, {}, []);
+      let m = 0;
+      const month = (now: Partial<HomeFacts>, k = 1) => {
+        for (; k > 0; k--) review(t, f, { ...facts, ...now }, sim.tick + ++m * TICKS_PER_MONTH, []);
+      };
+      return { f, month, page, count: (kind: DiaryKind) => f.diary.filter((e) => e.kind === kind).length };
+    }
+    throw new Error('nobody of that age');
+  }
+
+  it('has one first day at each school, however often the home’s places come and go', async () => {
+    const { f, month, count } = await one((age) => age === AGES.child);
+    for (let k = 0; k < 4; k++) {
+      month({ seats: [1, 0, 0] }, 2);
+      expect(f.school).toBe(0);
+      month({ seats: [0, 0, 0] }, 2);
+      expect(f.school).toBeUndefined();
+    }
+    expect(count('school')).toBe(1);
+    // (Kept in the save, for a diary that has lost its oldest pages.)
+    expect(cleanFollowed(JSON.parse(JSON.stringify([f])))).toEqual([f]);
+    f.diary = f.diary.filter((e) => e.kind !== 'school');
+    month({ seats: [1, 0, 0] });
+    expect(count('school')).toBe(0);
+    // And there is still high school to come.
+    month({ seats: [1, 1, 0] }, (AGES.teen - AGES.child) * MONTHS_PER_YEAR);
+    expect(count('highSchool')).toBe(1);
+  });
+
+  it('nobody finishes at a university that isn’t there', async () => {
+    const years = (AGES.graduate - AGES.adult + 1) * MONTHS_PER_YEAR;
+    for (const stands of [true, false]) {
+      const { f, month, page, count } = await one((age) => age >= AGES.adult && age < AGES.graduate);
+      f.school = 2;
+      delete f.work;
+      page.world.civics.set(9_000, { id: 9_000, def: 'university', ...f.at! } as never);
+      month({ seats: [0, 0, 1] });
+      expect(f.school).toBe(2);
+      if (!stands) page.world.civics.delete(9_000);
+      month({ seats: [0, 0, stands ? 1 : 0] }, 2);
+      expect(f.school).toBe(stands ? 2 : undefined);
+      month({ seats: [0, 0, stands ? 1 : 0] }, years);
+      expect(count('graduated')).toBe(stands ? 1 : 0);
+      expect(f.work).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('nobody gets their job back without a word of having lost it', async () => {
+    const { f, month } = await one((age) => age > 25 && age < 50);
+    month({}, 5);
+    const from = f.diary.length;
+    for (let k = 0; k < 4; k++) {
+      month({ employed: 0 });
+      month({}, 4);
+    }
+    const told = f.diary.slice(from).map((e) => e.kind);
+    const work = told.filter((k) => ['laidOff', 'job', 'jobAway', 'jobBack'].includes(k));
+    expect(work.map((k) => k === 'laidOff')).toEqual([true, false, true, false, true, false, true, false]);
+  });
+
+  it('one met at school had their first day long ago', async () => {
+    const { f, month, count } = await one((age) => age === AGES.child);
+    f.school = 0;
+    month({ seats: [1, 0, 0] });
+    month({ seats: [0, 0, 0] });
+    month({ seats: [1, 0, 0] });
+    expect(f.school).toBe(0);
+    expect(count('school')).toBe(0);
   });
 });
 

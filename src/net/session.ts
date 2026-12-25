@@ -9,8 +9,10 @@ import type { Command, CommandResult } from '../sim/commands';
 import type { Applied } from '../sim/lockstep';
 import { SPEED_TICKS_PER_SECOND } from '../sim/time';
 import {
+  COMMAND_RATE,
   MAX_CLOCK_STEP,
   MAX_PAPER,
+  MAX_SPEND_LIMIT,
   PROTOCOL_VERSION,
   type AdminAction,
   type ClientMsg,
@@ -148,6 +150,10 @@ export class RoomSession {
    */
   private nextRef = 1 + Math.floor(Math.random() * 1e9);
   private pending = new Map<number, Waiting>();
+  /** Commands as the room takes them, a shade slower, and those waiting their turn to go. */
+  private cmds: TokenBucket;
+  private queue: { ref: number; cmd: Command }[] = [];
+  private queueTimer: ReturnType<typeof setTimeout> | null = null;
   /** Back in the room with the events missed on their way: what isn't among them never got there. */
   private missed = false;
   /** The room as it last said, and what the host has asked players may do that it hasn't shown yet. */
@@ -215,6 +221,7 @@ export class RoomSession {
     this.now = opts.now ?? (() => performance.now());
     this.tps = opts.ticksPerSecond ?? SPEED_TICKS_PER_SECOND;
     this.lines = new TokenBucket(0.9, 3, this.now());
+    this.cmds = new TokenBucket(COMMAND_RATE.rate * 0.95, COMMAND_RATE.burst - 5, this.now());
     if (opts.rejoin) {
       this.you = opts.rejoin.id;
       this.secret = opts.rejoin.secret;
@@ -304,6 +311,8 @@ export class RoomSession {
       if (this.state === 'closed') return link.close();
       this.link = link;
       link.onmessage = (t) => {
+        // (A line given up for dead may still bring something: this player is back on another, or will be.)
+        if (this.link !== link) return;
         this.received.messages++;
         this.received.bytes += t.length;
         this.heardAt = this.now();
@@ -325,7 +334,7 @@ export class RoomSession {
       };
       // After any messages still being handled (an error comes just before its close).
       link.onclose = (why) => {
-        this.chain = this.chain.then(() => this.dropped(why));
+        this.chain = this.chain.then(() => (this.link === link ? this.dropped(why) : undefined));
       };
       this.retry = 0;
       this.send({
@@ -359,6 +368,8 @@ export class RoomSession {
     this.askedAt = 0;
     this.clockAt = 0;
     if (this.state === 'closed') return;
+    // (Those still waiting to go are told so with the rest: the city may have changed by the time the line is back.)
+    this.queue = [];
     for (const w of this.pending.values()) if (!w.ordered) w.dropped = true;
     if (!this.you) return this.fail(`The connection closed: ${why}`);
     if (this.state !== 'reconnecting') this.notice('Reconnecting…', 'warn');
@@ -423,6 +434,9 @@ export class RoomSession {
     }
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
+    if (this.queueTimer) clearTimeout(this.queueTimer);
+    this.queueTimer = null;
+    this.queue = [];
   }
 
   private send(m: ClientMsg): void {
@@ -508,7 +522,9 @@ export class RoomSession {
         this.sums = [];
         // What was sent before may be in this copy, and then no event of it will follow. (What the room had
         // ordered by then is, however it went: `inCopy`, for whoever shows it by the city itself.)
+        const unsent = new Set(this.queue.map((q) => q.ref));
         for (const [ref, w] of [...this.pending]) {
+          if (unsent.has(ref)) continue;
           if (w.ordered && w.seq !== undefined && w.seq <= snap.seq) {
             this.pending.delete(ref);
             const reason = `Your game was caught up with the others ${NO_ANSWER}`;
@@ -702,9 +718,11 @@ export class RoomSession {
     // Report while the city runs; when it stands still, only a keep-alive now and then, which an
     // online room answers without waking up.
     // While joining, keep the room hearing from us (it checks on a stalled snapshot as messages come).
-    // So does a player the room still counts as catching up (M49: its hold ends on a message).
+    // So does a player the room still counts as catching up (M49: its hold ends on a message), and one whose
+    // city stands still though its time runs: the room stops waiting for whoever says nothing at all.
     const catching = this.players.some((p) => p.id === this.you && p.joining);
-    if (quiet && (this.state === 'joining' || catching) && now - this.lastStatus.at > 2000) {
+    const held = (this.room?.speed ?? 0) > 0;
+    if (quiet && (this.state === 'joining' || catching || held) && now - this.lastStatus.at > 2000) {
       this.lastStatus.at = now;
       this.send({ t: 'status', tick, visible, copy: this.copy });
       return;
@@ -811,9 +829,21 @@ export class RoomSession {
     const ref = this.nextRef++;
     const answer = new Promise<CommandResult>((resolve) => {
       this.pending.set(ref, { resolve, ordered: false });
-      this.send({ t: 'cmd', ref, cmd: cmd as unknown as { type: string } });
+      this.queue.push({ ref, cmd });
+      if (!this.queueTimer) this.sendCommands();
     });
     return { ref, answer };
+  }
+
+  /** Send the commands waiting, in order, as fast as the room takes them: it refuses what comes faster. */
+  private sendCommands(): void {
+    this.queueTimer = null;
+    while (this.queue.length && this.cmds.take(this.now())) {
+      const { ref, cmd } = this.queue.shift()!;
+      this.send({ t: 'cmd', ref, cmd: cmd as unknown as { type: string } });
+    }
+    if (this.queue.length)
+      this.queueTimer = setTimeout(() => this.sendCommands(), this.cmds.wait(this.now()) + 1);
   }
 
   /** Tell the others where this player is and what they're doing (the caller keeps it sparing). */
@@ -905,7 +935,8 @@ export class RoomSession {
   }
 
   setSpendLimit(limit: number | null): void {
-    this.send({ t: 'rules', spendLimit: limit });
+    const spendLimit = limit === null ? null : Math.min(MAX_SPEND_LIMIT, Math.max(0, Math.round(limit) || 0));
+    this.send({ t: 'rules', spendLimit });
   }
 
   /** The host: players' own buildings on or off in the room (M46). */

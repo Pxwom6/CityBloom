@@ -4,13 +4,17 @@
  * part of town), always by day, and keeps it in IndexedDB with the city's population then; past its
  * limits a view's frames are thinned evenly. Only on this machine: a shared city records on each
  * player's own, and nothing is sent.
+ *
+ * A city's saves share one recording. Opened from an earlier save it leaves a life behind, and its frames
+ * from later than the city is now aren't shown; as the city passes those months again, its own frames
+ * take their place (the paper does the same with its issues).
  */
 import type { Game } from '../game';
 import { MAP_SIZE } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import { TICKS_PER_MONTH } from '../sim/time';
-import { TimelapseStore, type CityRecord } from './timelapseStore';
-import { TIMELAPSE, busiestCell, orbitCentre, type TimelapseView } from './timelapseThin';
+import { TimelapseStore, type CityRecord, type FrameRecord } from './timelapseStore';
+import { TIMELAPSE, TIMELAPSE_VIEWS, busiestCell, orbitCentre, type TimelapseView } from './timelapseThin';
 
 /** The hour every frame is lit at (early afternoon: long enough shadows to read the town). */
 const FRAME_HOUR = 13.5;
@@ -43,6 +47,10 @@ export class TimelapseRecorder {
   /** The city being recorded (null: none, e.g. the menu or a battle's viewer). */
   key: string | null = null;
   private rec: CityRecord | null = null;
+  /** Each view's last frame of this city as it is played now, or when it opened (`TimelapseStore.keep`). */
+  private since: Record<TimelapseView, number> = { wide: 0, orbit: 0 };
+  /** Frames kept from later than the city is now: of a life left behind. */
+  private later: Record<TimelapseView, number> = { wide: 0, orbit: 0 };
   /** Game ticks between frames (test builds may take a longer one: `setTimelapseStep`). */
   step: number = TIMELAPSE.step;
   /** A view's frames and a city's bytes at most (test builds may make them small: `setTimelapseLimits`). */
@@ -80,7 +88,10 @@ export class TimelapseRecorder {
     this.turn = 0;
     this.orbit = null;
     const tick = this.game.world.stats.tick;
+    this.since = { wide: tick, orbit: tick };
+    this.later = { wide: 0, orbit: 0 };
     const kept = await this.store.city(k).catch(() => null);
+    if (kept) await this.countLater(k).catch(() => undefined);
     this.rec = kept ?? {
       id: k,
       name: this.game.world.stats.cityName,
@@ -103,9 +114,20 @@ export class TimelapseRecorder {
 
   info(): TimelapseInfo | null {
     const r = this.rec;
-    return r && this.key
-      ? { key: this.key, startTick: r.startTick, late: r.late, frames: { ...r.frames }, bytes: r.bytes }
-      : null;
+    if (!r || !this.key) return null;
+    const { wide, orbit } = this.later;
+    const frames = { wide: r.frames.wide - wide, orbit: r.frames.orbit - orbit };
+    return { key: this.key, startTick: r.startTick, late: r.late, frames, bytes: r.bytes };
+  }
+
+  /** A view's frames as this city has lived it, oldest first. */
+  async frames(view: TimelapseView): Promise<FrameRecord[]> {
+    return this.key ? this.store.frames(this.key, view, this.game.world.stats.tick) : [];
+  }
+
+  private async countLater(key: string): Promise<void> {
+    const tick = this.game.world.stats.tick;
+    for (const view of TIMELAPSE_VIEWS) this.later[view] = await this.store.later(key, view, tick);
   }
 
   /** Is this the moment to keep frames? Only a city being played on this screen, setting on. */
@@ -132,6 +154,8 @@ export class TimelapseRecorder {
     const tick = this.game.world.stats.tick;
     if (this.nextTick < 0) this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
     if (tick < this.nextTick) return;
+    // (A paint only being tried is no part of the city's story: the frame waits for the town's own colours.)
+    if (this.game.renderer.buildings.paintwork.trying) return;
     // However many steps were jumped (a fast-forward, a tab in the background), one frame.
     this.nextTick = (Math.floor(tick / this.step) + 1) * this.step;
     this.capture();
@@ -175,7 +199,10 @@ export class TimelapseRecorder {
       .then(async (blob) => {
         if (this.key !== key) return;
         const frame = { city: key, view, tick, population, bytes: blob.size, blob };
-        await this.store.keep(frame, rec, this.limits.perView, this.limits.cityBytes / 2);
+        const since = this.since[view];
+        await this.store.keep(frame, rec, this.limits.perView, this.limits.cityBytes / 2, since);
+        this.since[view] = tick;
+        if (this.later.wide || this.later.orbit) await this.countLater(key);
         await this.store.makeRoom(key);
         this.error = null;
       })

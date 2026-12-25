@@ -20,7 +20,7 @@ import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
 import { cleanLooks } from './data/looks';
-import { decodeSave, readSlot } from './client/saves';
+import { decodeSave, fromNewer, readSlot } from './client/saves';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
@@ -45,6 +45,7 @@ import { PANELS, SCREENS, WAR } from './ui/parts';
 import { DRESSING, dressedUp } from './render/dress';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
 import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
+import { PARK_PART, ParkShow } from './render/parkShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
@@ -439,6 +440,7 @@ async function boot(): Promise<void> {
   const missing = notOpened(params, {
     opened: !!opened,
     arrived: !!found,
+    newer: !!found && fromNewer(found),
     map: !!cityMap,
     editMap: !!editing,
   });
@@ -491,6 +493,7 @@ async function boot(): Promise<void> {
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
     ...(!atMenu && dressedUp(world) ? [DRESSING] : []),
     ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
+    ...(!atMenu && ParkShow.on(world) ? [PARK_PART] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();
@@ -701,11 +704,14 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
+    game.openedStill = !!save && params.get('paused') !== '1';
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;
+    // A finished weekly challenge whose score is still to be posted (the challenge screen's button).
+    if (save && params.get('post') === '1') game.openChallengeEnd();
     if (scenario && save) {
       const r = await game.dispatch({ type: 'startScenario', id: scenario.id });
       if (r.ok) game.scenarioBrief = true;

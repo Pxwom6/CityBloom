@@ -8,6 +8,7 @@ import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
 import { useGame, useGameUpdates } from './hooks';
 import { stillMouse, type At } from './stillMouse';
+import { isOpen, opensAt } from '../client/opensAt';
 import { TipBody, civicTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
 import { bringIn, markMore, placeNear, tipShift } from './layout';
 import { openMap } from './onMap';
@@ -20,6 +21,7 @@ import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
+import { ParkButton, ParkOptions, parkMay } from './ParkButton';
 import { ZooButton, ZooOptions, zooHere } from './ZooButton';
 import { UNIT } from '../data/war';
 import { TRAM } from '../data/balance';
@@ -339,7 +341,7 @@ export function Toolbar() {
   // Whose options are out: the tool in hand's, or a row left open with nothing in hand (`ToolManager.shelf`).
   const row: ToolId = tools.row;
   // Unlocks go by the highest population reached (and the unlock-all cheat / sandbox).
-  const pop = game.world.stats.unlockAll ? Infinity : game.world.stats.peak;
+  const shut = (population: number) => !isOpen(game.world, population);
   const use = (id: ToolId) => tools.toggle(id);
   // Which menu is open is the game's to know (`Game.popup`), so Escape and a phone's Back close it.
   const mapsOpen = game.popup === 'maps';
@@ -416,7 +418,7 @@ export function Toolbar() {
         <div class="subbar panel" data-testid="road-options">
           {BUILDABLE_ROADS.map((id) => {
             const rt = ROAD_TYPES[id];
-            const locked = pop < rt.unlockPopulation;
+            const locked = shut(rt.unlockPopulation);
             return (
               <ToolButton
                 key={id}
@@ -470,7 +472,7 @@ export function Toolbar() {
                 'tram',
                 IconTram,
                 'Tram track',
-                `Click a street, avenue or boulevard to lay tram track ($${TRAM.trackCost}/m); click again to take it up. Drag along roads to lay a whole line. A tram depot on the track runs trams round the tram stops.${pop < TRAM.unlockPopulation ? ` Unlocks at ${TRAM.unlockPopulation.toLocaleString('en-US')} residents.` : ''}`,
+                `Click a street, avenue or boulevard to lay tram track ($${TRAM.trackCost}/m); click again to take it up. Drag along roads to lay a whole line. A tram depot on the track runs trams round the tram stops.${shut(TRAM.unlockPopulation) ? ` Unlocks at ${opensAt(game.world, TRAM.unlockPopulation).toLocaleString('en-US')} residents.` : ''}`,
               ],
             ] as [RoadMode, typeof IconCurve, string, string][]
           ).map(([m, Icon, name, how]) => (
@@ -478,11 +480,11 @@ export function Toolbar() {
               key={m}
               id={`mode-${m}`}
               active={active === 'road' && tools.road.mode === m}
-              disabled={m === 'tram' && pop < TRAM.unlockPopulation}
+              disabled={m === 'tram' && shut(TRAM.unlockPopulation)}
               onClick={() => tools.road.setMode(m)}
               tip={{ title: name, lines: [how], key: 'Tab' }}
             >
-              {m === 'tram' && pop < TRAM.unlockPopulation ? <IconLock /> : <Icon />}
+              {m === 'tram' && shut(TRAM.unlockPopulation) ? <IconLock /> : <Icon />}
             </ToolButton>
           ))}
           <ToolButton
@@ -554,6 +556,7 @@ export function Toolbar() {
       {active === 'district' && <DistrictOptions />}
       {row === 'terrain' && <TerrainOptions />}
       {row === 'beach' && <BeachOptions />}
+      {row === 'park' && <ParkOptions />}
       {row === 'zone' && (
         <div class="subbar panel" data-testid="zone-options">
           {ZONES.map(({ z, name, Icon, key, cls, effect }) => (
@@ -604,7 +607,7 @@ export function Toolbar() {
             if (def.project) return <ProjectButton key={def.id} def={def} />;
             // (On the islands and in the desert a building or two opens early, at a price of its own.)
             const d = defOn(game.world.land, def);
-            const locked = pop < d.unlockPopulation;
+            const locked = shut(d.unlockPopulation);
             return (
               <ToolButton
                 key={d.id}
@@ -640,16 +643,17 @@ export function Toolbar() {
             <ToolButton
               id="place-tramstop"
               active={active === 'stop' && tools.stop.tram}
-              disabled={pop < TRAM.unlockPopulation}
+              disabled={shut(TRAM.unlockPopulation)}
               onClick={() => tools.choose('stop', tools.stop.tram, () => (tools.stop.tram = true))}
-              tip={stopTip(game.world, true, pop < TRAM.unlockPopulation)}
+              tip={stopTip(game.world, true, shut(TRAM.unlockPopulation))}
             >
-              {pop < TRAM.unlockPopulation ? <IconLock /> : null}
+              {shut(TRAM.unlockPopulation) ? <IconLock /> : null}
               <span class="tool-label">Tram stop</span>
             </ToolButton>
           )}
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
+          {row === 'place' && tools.place.category === 'parks' && parkMay(game) && <ParkButton />}
           {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
@@ -859,7 +863,7 @@ function PhoneBar() {
     game.openPopup(null);
     tools.toggle(id);
   };
-  const building = active === 'place' || active === 'stop' || active === 'beach';
+  const building = active === 'place' || active === 'stop' || active === 'beach' || active === 'park';
   const more = active === 'district' || active === 'terrain' || active === 'disaster';
   return (
     <div class="toolbar toolbar-main phone-bar panel" data-testid="toolbar">
@@ -976,6 +980,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
             <span class="phone-label">{name}</span>
           </ToolButton>
         ))}
+        {parkMay(game) && <ParkButton sheet={props.close} />}
         {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );

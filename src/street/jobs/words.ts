@@ -32,10 +32,19 @@ export function short(s: Stop): string {
 }
 export const capital = (s: string): string => s[0]!.toUpperCase() + s.slice(1);
 
+/** Up in the city in the middle of one: it is there when they come down. */
+export const WAITS: Record<JobKind, string> = {
+  taxi: '{who} waits for you in the street.',
+  delivery: 'Your deliveries wait for you in the street.',
+  fire: 'The fire engine waits for you in the street.',
+  chase: 'The robber will be back when you are.',
+};
+
 export const TAXI = {
   hop: ['To {place}, please!', '{place}! And don’t spare the tyres.', 'Could you take me to {place}?'],
   ouch: ['Ooh!', 'My hat!', 'Mind the paint!', 'Wheee… oof!', 'That was a lamp post!'],
   rough: ['This isn’t a road!', 'Is this the short cut?', 'Hello, daisies!'],
+  back: ['There you are! {place}, please.', 'I kept your seat warm! {place}, please.'],
   happy: ['Smooth as custard. Thank you!', 'Best taxi in town!', 'I’ll tell all my friends!'],
   fine: ['Here we are! Thank you!', 'That was fun. Mostly.'],
   shaken: ['I left my hat three streets ago.', 'Next time I might walk!', 'My tummy is still at the corner.'],
@@ -43,10 +52,30 @@ export const TAXI = {
 
 /** What a shop sends out. `one` and `many` of it, and what is said when it has gone cold. */
 export const GOODS = {
-  pizza: { one: 'pizza', many: 'pizzas', late: 'The rest went cold. It’s still nice cold!' },
-  ice: { one: 'ice cream', many: 'ice creams', late: 'The rest melted. The cat was pleased.' },
-  parcel: { one: 'parcel', many: 'parcels', late: 'The rest will go out tomorrow.' },
-  cake: { one: 'cake', many: 'cakes', late: 'The rest got eaten. Nobody knows by whom.' },
+  pizza: {
+    one: 'pizza',
+    many: 'pizzas',
+    back: 'Still warm! Off you go!',
+    late: 'The rest went cold. It’s still nice cold!',
+  },
+  ice: {
+    one: 'ice cream',
+    many: 'ice creams',
+    back: 'Not a drip yet! Off you go!',
+    late: 'The rest melted. The cat was pleased.',
+  },
+  parcel: {
+    one: 'parcel',
+    many: 'parcels',
+    back: 'Nobody has peeked! Off you go!',
+    late: 'The rest will go out tomorrow.',
+  },
+  cake: {
+    one: 'cake',
+    many: 'cakes',
+    back: 'Not a crumb missing! Off you go!',
+    late: 'The rest got eaten. Nobody knows by whom.',
+  },
 } as const;
 export type Goods = keyof typeof GOODS;
 
@@ -59,11 +88,13 @@ export const DELIVERY = {
 export const FIRE = {
   out: ['Pfft!', 'Got one!', 'Psshh!', 'Hisss!'],
   done: ['Not a spark left. Well done!', 'All out! The cat says thank you.'],
+  back: 'It’s still burning! Quick!',
   real: 'The fire service does the last of it.',
   beaten: 'The fire service got there first. Thanks for coming!',
 };
 
 export const CHASE = {
+  back: 'Yoo-hoo! Did you miss me?',
   cheeky: ['Can’t catch me!', 'Beep beep!', 'Too slow!', 'Nyeh nyeh!'],
   sorry: ['Sorry! I’ll give it back.', 'Fair enough. You’re quick!', 'All right, all right. Sorry!'],
   away: 'Got away this time! The coins you picked up are yours.',

@@ -15,6 +15,7 @@ import { DMath, formatInt } from '../dmath';
 import { Rng, type RngState } from '../rng';
 import type { Sim } from '../sim';
 import {
+  HOURLY_AT,
   MONTHS_PER_YEAR,
   START_MONTH,
   START_TICK_OFFSET,
@@ -85,7 +86,7 @@ export interface FestivalChoice {
 export interface FestivalNow {
   id: FestivalId;
   size: Exclude<FestivalSize, 'none'>;
-  /** Where: the park's id, and its spot (kept, should it be bulldozed in the middle of things). */
+  /** Where: the park's id, and its spot as it opened (kept, should it be bulldozed in the middle of things: `placeOf`). */
   civic: number;
   x: number;
   z: number;
@@ -200,6 +201,20 @@ export function nextOpening(def: FestivalDef, tick: number): number {
   return at >= tick ? at : at + MONTHS_PER_YEAR * TICKS_PER_MONTH;
 }
 
+/**
+ * When it is held next, as the page tells it: today's opening too while one chosen now would still begin late (it
+ * said "in 12 months", and an hour later the festival was on and paid for). Asked of the next turn of
+ * `festivalsHour`, by which time it may be too late to begin.
+ */
+function heldNext(def: FestivalDef, f: Festivals | undefined, tick: number): number {
+  const wait = (HOURLY_AT.economy + TICKS_PER_HOUR - 1 - (tick % TICKS_PER_HOUR)) % TICKS_PER_HOUR;
+  return due(def, f ?? { last: {} }, tick + 1 + wait) ? opensToday(def, tick) : nextOpening(def, tick);
+}
+
+/** The tick it opens at on the day it is, if this is its month (a month is a day). */
+const opensToday = (def: FestivalDef, tick: number): number =>
+  dateOf(tick).totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+
 // ---------------------------------------------------------------- the slots
 
 /** As each month closes, after the stadium's match day is called (`projectEvents`): the season. */
@@ -227,11 +242,10 @@ export function festivalsHour(sim: Sim): void {
 }
 
 /** The hour that begins next (this runs at 48 minutes past), or the one under way for a choice made late. */
-function due(def: FestivalDef, f: Festivals, tick: number): boolean {
+function due(def: FestivalDef, f: Pick<Festivals, 'last' | 'off'>, tick: number): boolean {
   const next = tick + TICKS_PER_HOUR - (tick % TICKS_PER_HOUR);
-  const d = dateOf(tick);
-  if (d.month !== festivalMonth(def)) return false;
-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  if (dateOf(tick).month !== festivalMonth(def)) return false;
+  const start = opensToday(def, tick);
   if (next < start || tick >= start + def.hours * TICKS_PER_HOUR * FESTIVAL_DAY.late) return false;
   return f.last[def.id]?.tick !== start && f.off?.[def.id] !== start;
 }
@@ -255,7 +269,8 @@ function cityTrouble(sim: Sim): string | null {
   const s = sim.state;
   const war = raiders(sim);
   if (war) return war;
-  if (s.disasters.length) return 'the city has an emergency on its hands';
+  // (A giant duck come for its breakfast is no emergency: everybody is out of doors already, looking.)
+  if (s.disasters.some((d) => !d.visit)) return 'the city has an emergency on its hands';
   return null;
 }
 
@@ -263,8 +278,7 @@ function openFestival(sim: Sim, f: Festivals, def: FestivalDef, choice: Festival
   const s = sim.state;
   const show = def.shows[choice.size];
   const cost = festivalCost(sim, show);
-  const d = dateOf(s.tick);
-  const start = d.totalMonths * TICKS_PER_MONTH + def.hour * TICKS_PER_HOUR - START_TICK_OFFSET;
+  const start = opensToday(def, s.tick);
   const places = festivalPlaces(sim);
   const place = places.find((c) => c.id === choice.at) ?? places[0];
   const why =
@@ -322,12 +336,17 @@ export function festivalWeather(sim: Sim, id: FestivalId): number {
   return 1 - (1 - FESTIVAL_DAY.wet) * w.strength;
 }
 
+/** The spot it is on: its park's, wherever that has been moved to, or where that was. */
+const placeOf = (sim: Sim, now: FestivalNow): { x: number; z: number } =>
+  sim.state.civics.get(now.civic) ?? now;
+
 function closeFestival(sim: Sim, f: Festivals, now: FestivalNow, why: string | null): void {
   delete f.now;
+  const { x, z } = placeOf(sim, now);
   const { mood, reach } = showOf(now);
   const { hours, share } = FESTIVAL_DAY.glow;
   const t = sim.state.tick;
-  f.glow = { x: now.x, z: now.z, mood: mood * share, reach, from: t, until: t + hours * TICKS_PER_HOUR };
+  f.glow = { x, z, mood: mood * share, reach, from: t, until: t + hours * TICKS_PER_HOUR };
   // (Over anyway by the time its park went: it was held.)
   if (why && sim.state.tick < now.until)
     sim.events.push({ kind: 'festivalOff', id: now.civic, info: { festival: now.id, why } });
@@ -384,13 +403,16 @@ export function festivalCrowd(sim: Sim): { civic: Civic; trips: number } | null 
 
 /** The lift to a home's mood near where it is held, or was yesterday (`happinessFactors`), or 0. */
 export function festivalMood(sim: Sim, b: Building): number {
-  const now = festivalNow(sim);
-  if (now) {
+  const now = sim.state.festivals?.now;
+  const t = sim.state.tick;
+  if (now && t >= now.from) {
     const show = showOf(now);
-    return show.mood * Math.max(0, 1 - DMath.hypot(b.x - now.x, b.z - now.z) / show.reach);
+    // (Its hours over and the hour's turn not come yet, there is no glow to read: homes sulked in between.)
+    const share = t < now.until ? 1 : FESTIVAL_DAY.glow.share;
+    const at = placeOf(sim, now);
+    return show.mood * share * Math.max(0, 1 - DMath.hypot(b.x - at.x, b.z - at.z) / show.reach);
   }
   const g = sim.state.festivals?.glow;
-  const t = sim.state.tick;
   if (!g || t >= g.until) return 0;
   const left = Math.min(1, (g.until - t) / (g.until - g.from));
   return g.mood * left * Math.max(0, 1 - DMath.hypot(b.x - g.x, b.z - g.z) / g.reach);
@@ -412,7 +434,7 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
   for (const def of FESTIVALS) {
     const c = f.choice[def.id];
     if (!c) continue;
-    const at = nextOpening(def, sim.state.tick);
+    const at = heldNext(def, f, sim.state.tick);
     if (!next || at < next.at) next = { id: def.id, size: c.size, at };
   }
   const now = festivalNow(sim);
@@ -420,8 +442,9 @@ export function festivalsSummary(sim: Sim): FestivalsSummary | null {
   const soon = now ?? (f.now && sim.state.tick < f.now.from ? f.now : null);
   // (In every frame: places to the tenth of a metre are near enough to draw by.)
   const near = (v: number) => Math.round(v * 10) / 10;
+  const at = soon && placeOf(sim, soon);
   return {
-    now: soon ? { ...soon, x: near(soon.x), z: near(soon.z) } : null,
+    now: soon && at ? { ...soon, x: near(at.x), z: near(at.z) } : null,
     next,
     match: matchSummary(f),
   };
@@ -475,7 +498,7 @@ export function festivalsReport(sim: Sim): FestivalsReport {
       size: f?.choice[def.id]?.size ?? 'none',
       at: f?.choice[def.id]?.at ?? null,
       month: festivalMonth(def),
-      next: nextOpening(def, sim.state.tick),
+      next: heldNext(def, f, sim.state.tick),
       last: f?.last[def.id] ? { ...f.last[def.id]! } : null,
       locked: { small: lock(def.shows.small), big: lock(def.shows.big) },
       cost: { small: festivalCost(sim, def.shows.small), big: festivalCost(sim, def.shows.big) },

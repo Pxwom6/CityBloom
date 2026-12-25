@@ -58,6 +58,7 @@ const TOOLS: Readonly<Record<string, string>> = {
   terrain: 'terrain',
   stop: 'stop',
   beach: 'beach',
+  park: 'theme park',
   disaster: 'disaster',
   bread: 'bread',
 };

@@ -1,0 +1,325 @@
+# The theme park
+
+The last part of the Step Inside update: the player lays out a rollercoaster, rides and stalls, sets the ticket price,
+and rides it from the front seat. Written on 24 December 2026. **Made by 25 December: steps 1 and 2, and most of step 3**
+("The order"): a park with rides, stalls, paths, guests and prices can be built in any city, by touch or by mouse, and one
+can draw a coaster of one's own in it. The front seat is not in the game yet.
+
+**Who it is for:** somebody of about fourteen who plays with mates from school, mostly on an iPhone held sideways
+(844 × 390 points, two thumbs, a notch on one side and the home bar below). Two minutes from "ooh" to screaming down
+their own first drop. That is what every choice below is weighed by.
+
+## 1. Laying out a coaster with a thumb
+
+This is the hard part. Three ways, each thought through on that phone:
+
+| | How it goes | For | Against |
+| --- | --- | --- | --- |
+| **A. Piece by piece**, as the old theme park games do it | Tap *left*, *left*, *up*, *up*, *loop* …; each piece sits on the end of the last | Every coaster there is can be built | 40 to 60 taps for a short one; the end never meets the start, which is where most people give up; needs angles, lengths, a wide palette and a ghost that the hand is lying on |
+| **B. Draw it**: one line with a finger | Round and back to where it began; the game makes the hills | Three seconds, and it is yours | A finger has no height and hides what it draws; if that is all there is, you can't say "loop *here*" |
+| **C. Ready-made, and stretchy** | Put one down, pull it about | Always works, looks good at once | Somebody else's coaster |
+
+**Chosen: B to begin, C to bend it, and A only for the thrills.** *Draw the loop, pull it into shape, tap in the
+tricks.* In that order, each on its own is already a coaster that runs, so one can stop after any of them.
+
+1. **Draw it.** The camera goes up over the park and looks nearly straight down, so the finger reaches everything. A fat
+   chalk line follows it, a ring round the start lights up when the finger is near it again, and lines may cross. Let go:
+   the line becomes a coaster, which grows out of the ground along the way it was drawn, and a train sets out on it at
+   once. Three words by the left thumb, **Gentle · Classic · Wild**, dress the same line again. The view keeps the whole
+   coaster between those and the card on the right, so that no corner is ever under a button.
+2. **Pull it into shape.** Each corner is a bead, 30 points wide to look at and 56 to touch. Dragged, the bead goes
+   along with its two runs and the track is laid afresh at every move (about a millisecond), so it always shows what would be built.
+   Hold two beads' run in the middle to add a corner; drop a bead on its neighbour to lose one.
+3. **Tap in the tricks.** Tap a run: the camera comes down beside it, so that height can be seen, and six cards as big
+   as a thumb come up: **Hill, Drop, Loop, Corkscrew, Brakes, Smooth**. Nobody is asked for metres: a trick goes in as
+   large as fits there and still gets the train home, and where the stretch is full the hills on it make room (`withTrick`,
+   5 ms a card). Each says what it would do to the score (+1.1), and one that can't go there is grey and says why. Two fat
+   arrows on whatever is picked make it taller or lower by a metre.
+4. **Build it.** A card at the side shows the name, the score, the biggest drop, the top speed and the price all along;
+   its button is *Build $75,000*, and when something is wrong it is grey, with the one thing to mend in words.
+
+**Why it can always be mended:** what is kept is not pieces but a **ring**: corners on the ground, and what there is on
+the run from each to the next (`src/sim/park/ring.ts`). Bends, lengths, level bits between and the way down into the
+station are worked out from that. A ring has no ends, so there is nothing to close: 1,500 random ones are laid by a
+test, and every one with room for its things meets itself to the millimetre. What can still be wrong is short and can be
+said kindly: no room for all this here, a corner too sharp, the hill too high for the train, into itself, through the
+carousel, outside the park.
+
+**The first line anybody draws is too small** for a train (it wants a ring some 70 m wide). So it isn't sent back: it is
+made larger about its middle until a good one can go round it, at most two and a half times (`grown`), and a line of words
+says so: _"Made it a bit bigger, so the train can get round."_ Only a dab, or a ring that would grow over the fence, is asked
+for again.
+
+**A line that crosses itself** goes over itself: when the way it is dressed bumps, the train is kept up on high a run or
+two longer before it drops.
+
+**Rides, stalls and paths** are the easy part and work as the rest of the game does by touch. A row of pictures at the
+bottom; drag one out on to the grass (it hangs a thumb's height above the finger, green or red, on a 4 m grid) or tap it
+and then tap a place; then ✓, turn, or ✗ beside it. **Paths** are drawn with a finger, 4 m wide, and a ride within 12 m
+of one joins it by itself, so that nobody has to learn what an entrance is.
+
+**The park itself:** tap *Theme park* in the Build sheet, then a road: the gate goes there with a field of 96 × 80 m
+behind it, enough for four rides and the small coaster. Make it bigger by painting, as a district or a beach is painted
+(16 m squares, at most 288 of them: 270 × 270 m). A fence goes round by itself. One park to a city: one gate, one price
+and one crowd are easier to understand than three.
+
+### The front seat and the best spot
+
+*Ride it!* on a coaster's card: the camera sits down in the front row (`src/seat`, a late part of its own, 9 kB gzipped).
+One big button puts both hands up, a finger anywhere else turns the head, *Get off* is always there (Escape and the browser's
+Back do the same). At the best spot the park's camera flashes, and the photo waits at the end with *Again!* and *Keep the
+photo*. On foot, the same button comes up by a coaster's station, in through the gate.
+
+- **It is the player's own train:** it takes the place of the park's while they ride, on a clock of its own. So it sets out
+  the moment they sit down, in a paused city and a shut park too, and nobody else in a shared city waits for it or sees it.
+- **A tap keeps the hands up, a hold only as long as it lasts:** whichever a thumb tries first is right. (*Hold anywhere* was
+  the plan; looking round needed that finger more.)
+- **The front car is empty but for them,** and the camera by the track takes them in what they wear in the street.
+- **Everybody shouts "Wheee!"** a moment before each drop, more of them the further it falls; the player too, with their
+  hands up. Nobody screams: they are having the time of their lives.
+- **With less movement asked for** the horizon stays level through bends and loops, the view turns softly, nothing trembles or
+  widens, and one is there and back at once, without the flight. With flashes softened the photo only glows.
+- **If a friend changes the coaster under them,** they are off it, with a word of why.
+- **From the street nobody queues yet:** the button takes them from where they stand straight into the seat, and they get out
+  on the same spot. Walking the rails behind the others, and waiting for the train, needs people who move up one by one: that
+  is step 6, with a friend in the next seat. A minute's wait before a minute's ride would be no better until then.
+- **Its picture comes first:** a phone starts at sixty frames a second and shifts down as in the street (`Pace`).
+
+## 2. What it earns and costs
+
+A mayor should build it for fun and be glad of it in the books. Numbers to begin with; the balance mayors tune them.
+
+| | Price | A month | Fun |
+| --- | --- | --- | --- |
+| Gate and the first field (from 5,000 residents; at once in a sandbox) | 12,000 | 90 | |
+| Helter-skelter, teacups, carousel | 12,000, 16,000, 18,000 | 90 to 130 | 12, 14, 16 |
+| Dodgems, ghost house, swing ship, sunflower wheel | 22,000 to 28,000 | 160 to 210 | 20 to 24 |
+| Drop tower | 34,000 | 260 | 28 |
+| A coaster | 9,000 for its station and train, 90 a metre and 6 more for every metre it is high, 2,500 a loop or corkscrew | 0.8 % of that | 10 and 9 for each point of its score |
+| Popcorn, ice cream, balloons | 3,000 each | 25 | 3 each, and what people spend |
+| Bench and lamp, queue rails | 200, 300 | 1 | people wait longer |
+
+So the Grub costs 28,000 (fun 36), Grandad's Dipper 75,000 (70), the Mighty Noodle 100,000 (95).
+
+- **How many come** a day: the fun of all that is open (the second of a kind counts half, the third a quarter) × 3 ×
+  how many could come (0.35 for a village up to 1 at 25,000 residents, with the city's visitors on top) × the weather
+  (an ice cream day is 1.15, rain 0.5, snow 0.3 with the lights on) × the price.
+- **The price** is one slider, 0 to 30. What a park is worth to people is 4 and a twentieth of its fun; asked for that,
+  most come; for half of it, a few more; for twice as much, hardly anyone, and the paper says so. The card shows a row of
+  little faces and the takings to expect, live. Best is a little under what it is worth, and it is found by trying.
+- **Stalls** bring 3 a guest, spread over the three kinds. Balloons sell when it is sunny.
+- **An example**, a city of 20,000 with one of each and the Dipper (fun 238): 620 guests a day at 13, and 3 at the stalls,
+  is 9,900 a month (a day is a month in the books), 2,200 to run, 7,700 left. It cost 290,000: three years. Beside it, the landmark wheel costs 60,000
+  and brings 2,500: the park is better money and more to look after.
+- **On the city:** out-of-town guests (four in ten) are visitors like any others: they come by road, rail, air and sea,
+  sleep in hotels and shop. Homes within 200 m get happier, and those within 60 m of a coaster hear it (`noise.ts`).
+  Ledger line *Theme park*, both ways.
+- **Not a trap:** a park nobody visits costs its upkeep and no more; *Close for the winter* halves that. Everything sells
+  back at half price, a coaster just built at full price until the month closes (and undo gives it all back).
+
+## 3. Queues, excitement and tickets
+
+- **Every ride has one number in the sim: how many of an hour's guests want it, against how many it takes** (seats ×
+  rounds). Over 1, a queue: its length is that number, drawn by the page as people between the rails, up to 24. People
+  wait 15 minutes gladly, 30 with a stall in sight, then they go and tell their friends. The ride's card says "20 minute
+  queue: a second one would help" or "Nobody is on it: too wobbly for the little ones?".
+- **Excitement is worked out from the ride itself** (`thrillOf`), never by a hidden table: the biggest drop and all of
+  them (up to 2.8), speed (1.6), seconds off the seat (1.3), bends taken fast (1.1), times upside down (1.9), near misses
+  with itself (0.9), length (0.9); out of ten, in words *gentle* under 3, *fun* under 5.5, *exciting* under 7.5, *wild*
+  over that. **Wobble** is the other number: being pushed sideways or flat into the seat. Bends that lean cure it.
+- **Who rides what:** small children and grandparents like gentle and mind wobble, teenagers the other way round. A park
+  with one of each word fills best, which is why the ready-made ones are three.
+- **One ticket at the gate**, then everything is free inside. Tickets for each ride would be a price list to keep, and
+  one slider is a decision.
+- **Nobody is ever hurt or stuck.** Coasters don't break down with people on them, a train that can't make it is never
+  opened, and the ghost has a bobble hat on.
+
+## 4. What goes into the save
+
+One optional key, `s.park`, absent in every city without one: such a city plays, saves and hashes to the byte as before
+(as `s.beach` does: a repair in `src/sim/save.ts`, hashed in `sync.ts` only if there). Save 35 stays 35: an old game that
+opens a newer save drops a key it doesn't know, which is what the beach did.
+
+| | What | Size |
+| --- | --- | --- |
+| `cells` | the field, a bit for each 16 m square | 512 bytes at most as kept |
+| `gate`, `price`, `open` | where the way in is, and what it says | 20 |
+| `paths` | a bit for each 4 m square of the field | 580 at most |
+| `items` | up to 60: kind, place on the 4 m grid, which way it looks | 10 each |
+| `coasters` | up to 3: the ring, a train and colours by number, a name by number, `rev` | 300 to 900 each |
+| `day` | yesterday's guests, takings, how full each ride was | 200 |
+
+- **Names are picked, not typed**: two short lists ("The Mighty", "Grandad's", "The Peckish" … "Noodle", "Dipper",
+  "Grub"), kept as two numbers. A friend's typed name must not reach another player's screen; and these are funnier.
+- **The track is never saved**, only its ring. So once this ships **the sums in `track.ts` and `ring.ts` may not change for
+  old rings**: a different bend radius would drive somebody's coaster through their carousel. A ring gets a `v`, and a new
+  way of laying keeps the old one for old rings (as `SERVICES.emergencyChallengeWeek` does for old weeks).
+- **Weekly challenges and quick matches** have no park until a week is named for it.
+
+## 5. Who decides what
+
+| The sim | The page |
+| --- | --- |
+| Is this ring in range, does it fit the ground, the fence and what stands there (`readRing`, `checkTrack`) | The line under the finger, the beads, the cards, the camera |
+| Its score and wobble, so its fun and its price | A coaster from a drawn line (`ringFromLine`, in a worker): only its ring is sent |
+| Guests, queues, takings, once an hour | The people, the queue between the rails, balloons |
+| Whether a ride is open and has power | Everything that turns, the trains, arms in the air, screams, music, lamps |
+
+The trains run on the city's display clock and the ride's own timetable (`placeAt(track, ride, seconds)`), so friends see
+the same train at the same place and not one message is sent for it. A paused city stops them, in the air if need be.
+Rides are `power` turns, so shut or without power they wind down to a stand in six seconds, as every machine in the city
+does, and stand without people (`riders: false`). A coaster lets its train come home first and keeps it in the station; when
+it opens again the train sets out with the clock's next round, so it is at the same place on every screen (`roundAt`).
+
+**Cost in the sim:** a coaster is laid and checked when it changes and when a city loads, and never again: 0.5 to 1.2 ms on this Mac while it was busy.
+The hourly sums are a few dozen multiplications.
+
+## 6. Building one together
+
+- **A draft belongs to whoever draws it.** The others see it as a ghost of its line, through `presence`, as they see any
+  road being planned, and hear a hammer. Nothing is in the city until *Build*.
+- **One command sets a whole coaster**, `setCoaster {id, rev, ring, look}`, with the `rev` it was begun from. If somebody
+  else changed it in between: *"Sam has just changed this one. Look at theirs, or build yours beside it."* No merging of
+  tracks: two halves of a good coaster are not a good coaster.
+- Rides, paths and the price are commands of their own (`placeRide`, `moveRide`, `removeRide`, `paintPark`, `paintPath`,
+  `setPark`), checked by every sim, undone by undo (a `park` scope), and allowed by the room's `build`, `bulldoze` and
+  `money` permissions.
+- **Anything from a page is a stranger's:** `readRing` brings every number into range, keeps 14 corners, 6 things a run,
+  32 in all and one station, and drops what it doesn't know. A ring is under 2.5 KB whatever it says.
+- **Riding together** needs nothing from the room but who sits in which seat; it comes with Step Inside's step 3.
+- **A coaster as a code** to send to a mate (its ring, packed: about 200 characters) goes with "maps shared with a code".
+
+## 7. What there is
+
+| | |
+| --- | --- |
+| `src/sim/park/track.ts` | Nine pieces joined end to end; the line through the air; the train's speed from its height, with friction; the push its riders feel; twelve things that can be wrong, each in words; the score |
+| `src/sim/park/ring.ts` | The ring, laid in pieces; one from a stranger brought into range; one from a drawn line; a trick tapped on to a run |
+| `src/data/park.ts` | Three ready-made coasters, and what the park's things may cost to draw |
+| `src/models/kit/parkToys.ts`, `shelves/park.ts`, `shelves/parkFair.ts`, `parkPieces.ts` | The park's shelf of the kit: 13 pieces, all with settings. Kept apart: the city's buildings, the first download and the building maker know nothing of it |
+| `src/models/recipes/park/` | 14 recipes, 3 to 5 lines each |
+| `src/models/park/` | Colours; a coaster drawn along any track, steel or wooden; its three trains; the three looks |
+| `src/render/parkTrain.ts` | A train on its track, arms and all, and the front seat's camera |
+| `src/sim/park/plan.ts`, `src/sim/systems/themePark.ts` | The park in the city: field, paths, what stands where, who comes, what it earns |
+| `src/client/parkSketch.ts` | Between a finger's line and the order to build: the moods, the dots, the tricks and what each would do |
+| `src/client/parkPlaces.ts`, `openView.ts` | The best place for a thing just picked; the way to look so that no tower hides the park |
+| `src/tools/parkHands.ts`, `src/ui/Park.tsx` | The hands and the row |
+| `src/render/parkPicture.ts` and the `park*.ts` beside it | The park as it is drawn: a late part (`src/late/park.ts`), fetched when a city has a park or one is begun |
+| `tests/park/`, and the `park` section of the cross-browser test | |
+| `scripts/dev/parkshot.mjs` (rides), `coastershot.mjs`, `linesshot.mjs` (lines and what becomes of them), `parkscene.mjs` (a whole park, and its cost), `thumbsketch.mjs` (the three thumb steps), `scripts/dev/park/` | The pictures, in the game's own light, on port 4270 |
+
+Pictures are in `docs/screenshots/theme-park/`: `rides.jpg`, `coasters-day.jpg`, `coasters-night.jpg`, `front-seat.jpg` (an
+iPhone's size), `lines.jpg`, `thumb.jpg`, `park.jpg` and `park-phone.jpg` (by day and by night).
+
+**The three:** _The Peckish Grub_ (gentle), _Grandad's Dipper_ (wooden, exciting) and _The Mighty Noodle_ (wild:
+two loops and a dive under its own first climb). They were found by trying some thousands of small changes to a sketch and
+keeping what scored best without wobbling.
+
+### Decided on the way
+
+- **The chain's little wheels push the train along the top** until the first drop. Real ones do too, and without it a
+  bend after the lift is a trap nobody of fourteen would see through.
+- **Every piece begins and ends level**, slopes included. That gives up a few shapes, and in return anything fits after
+  anything and a run can be shuffled about.
+- **A loop steps 3.2 m aside** as it goes round, so that it clears itself; its run sets off a little askew to make up for it.
+- **Hills are as long as the train is fast there:** riders are lifted off the seat, and not thrown or flattened.
+- **Bends lean by the speed they are taken at**, eased in five metres before; flat where the train only creeps.
+- **Brakes are strong** (a bit over a weight, as no real ride's are): eight metres stop anything a drawn line can make. With
+  gentler ones half the lines drawn "came home too fast", which is no mistake a player could see coming.
+- **A line is read four ways, closely to freely,** and dressed in some fifty for each; the best that runs is kept. An oval
+  the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (30 to 450 ms on this Mac while it was busy, so in a worker).
+- **People from afar are a body and a head**, two dabs of colour, and never a shirt with nobody in it.
+- **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
+- **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
+- **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
+  that looks at you whatever goes round it.
+
+### Decided while it went into the game (steps 2 and 3)
+
+- **A new park is a place at once:** a paved square inside the gate, a mown lawn, hedges, flags and bunting with lamps, flower
+  tubs along the paths. An empty lawn with a gate read as nothing at all from a phone's height.
+- **Coasters stand on a bed of pale gravel** with bold rails and pale legs: thin green rails on green grass were lost.
+- **What is picked from the row stands somewhere good at once** (`parkPlaces.ts`): near the gate and on a path, coasters at
+  the back. So *pick, Build* is a whole park; dragging is for those who care where.
+- **It says what a placement would cut off** ("It would cut off the Teacups") before it is paid for, and refuses only what
+  would leave the way in blocked.
+- **The camera turns so that no tower hides the park** when the park is opened, instead of making towers see-through.
+- **After dark a ride is seen by its own lamps** (every unlit face shines a little in its own colour) with pools of warm light on
+  the ground: a street lamp's cold light made toys grey.
+- **How high the sim says a ride is, is how high its model is,** held to that by a test (seven were wrong).
+- **Drawing goes in the same row as all the rest,** and not on a card at the right: sideways the row is where the thumb is
+  already, and the park keeps the whole width.
+- **One line, three moods, half a second.** The line is kept while the coaster is in hand, so *Wild* dresses the very same line
+  again, moved along with it if it has been dragged. Pulling a dot or adding a trick lets go of the line: from then on it is
+  the coaster that counts, and the moods go away.
+- **A drawn coaster steps aside by itself,** at most 24 m, when it lies on the way in or on a ride.
+- **Outside the fence it offers *Bigger park $…*,** exactly the squares it needs, and asks first if a building would have to go.
+- **Tricks that can't go on a stretch are grey, and say why when tapped;** where none can, the row says so instead of six grey cards.
+- **Bent from its card (*Bend it*), a coaster keeps its place, name and tickets,** and costs or pays back only the difference. If a
+  friend changes it meanwhile, theirs stands and the bending is let go.
+- **A pulled coaster always runs when it is let go.** Four pulls in ten broke it at first, with a riddle in words of how to put it
+  right. Now it takes the least off that makes it run again, or makes one dot of two that are together, or goes as far as it can.
+- **One more dot** is a card among the tricks of a stretch; dropping a dot on its neighbour loses it.
+- **On a small ring the moods part ways too.** From 50 to 70 m wide, Classic and Wild came out as the same tame coaster, scoring
+  under 3: there was no room for more. One that is no better than that is now tried 1.25 and 1.6 times as large, and kept if
+  it is clearly better: Wild then has a loop or a corkscrew and at least 5 points, Classic about 4.
+- **In a shared city all of it shows at the press** (`ahead.ts`, `foresee.ts`), as roads and buildings do: gate, field, paths,
+  rides and coasters are tried on a piece of the city, and taken back with a word if the room says no.
+- **The park is part of protocol 13 and save 35,** which had not gone out yet: raising them again would have told nobody
+  anything. Test builds of 12 from before it must not meet newer ones.
+- **Not made of what is planned above:** the two arrows for a metre taller or lower, and the camera that comes down beside a
+  stretch.
+
+### What it costs to draw
+
+Triangles close up, from afar and on the skyline (`PARK_BUDGETS` in `src/data/park.ts` holds them to it, with a test):
+
+| | Near | Far | Skyline |
+| --- | --- | --- | --- |
+| Teacups, carousel, dodgems, sunflower wheel | 3,786, 3,464, 3,292, 3,008 | 2,176, 2,020, 1,555, 2,000 | 410, 154, 112, 164 |
+| Ghost house, swing ship, drop tower, helter-skelter | 2,322, 1,744, 1,690, 1,636 | 1,346, 833, 970, 738 | 254, 208, 176, 118 |
+| Queue, gate, stalls, bench and lamp | 1,772, 1,426, about 720, 414 | 318, 722, 310 to 560, 140 | 0, 156, 70 to 160, 0 |
+| The Peckish Grub, 170 m | 6,103 | 2,039 | 290 |
+| Grandad's Dipper, 505 m | 18,854 | 4,588 | 579 |
+| The Mighty Noodle, 634 m | 16,719 | 4,941 | 736 |
+| A train of five cars with ten people | 2,500 to 4,300 | 700 | none |
+
+Rides and coasters are drawn as the city's buildings are, many to a call, so they add triangles and hardly any calls. A train
+is one mesh for its cars, people and arms, and one for its lamps; far away it is a quarter as many triangles.
+
+**A whole park** (three coasters, eight rides, three stalls, gate, queues, benches) against the same field without it:
+
+| | Calls | Triangles, shadows and all |
+| --- | --- | --- |
+| Laptop, High: the whole park from above, at the gate, inside it | 31, 28, 33 more | 166,000, 143,000, 163,000 more |
+| Phone, its own graphics, the same places | 33, 35, 35 more | 127,000, 169,000, 169,000 more |
+
+A phone may use 250 calls and 2.5 million triangles in all, and with nothing else round it this field takes 77 and 617,000 at
+most, so a park has room beside a town. What it does to a phone's frame time has not been measured yet: that belongs to step
+2, in a real city, on the owner's phone.
+
+**In a real city** (the 20,000 town, an iPhone's size at High on a MacBook's graphics card, a park of eight things with a train and
+some sixty people, shown and hidden in turn): 0.3 to 0.6 ms more of the game's own work a frame, 22 to 24 calls and 41,000 to
+64,000 triangles. The park's own sums take 0.07 ms of that. On a phone in the hand it has not been measured.
+
+Making a coaster's model takes 20 to 40 ms and packing it 50 to 100 (on this Mac, busy): in a worker, once, when it is built
+or a city loads. While somebody bends one, only the rails and legs are drawn again.
+
+## 8. The order
+
+Each step ends playable and is worth keeping by itself.
+
+1. **The plan, the track, the models.** Made.
+2. **A park with rides.** Made. (The sim and the save first, then the page): the gate, painting the field, the fence, rides,
+   stalls and paths by touch, guests, the price, the ledger, undo, a shared city, old saves tested. Ready-made coasters
+   can be put down whole. The models come as a late part (`src/late`), fetched when a city has a park or one is begun.)
+3. **Draw your own:** the line, the beads, the cards: made, except what is listed above. The one to try with real people early: does a new player get a
+   coaster they like in two minutes, on their own phone, without being told?
+4. **The front seat:** made: the camera, sounds (the chain, the wheels, the wind, "wheee"), arms, the photo; from the card
+   and from the street.
+5. **Queues and wobble people can see**, the paper's stories, festivals in the park, lights at night, a lesson in Learn.
+6. **On foot:** in at the gate, along the queue and into a seat, and beside a friend.
+
+**Weak spots to watch:** points are rounded off, as a train can't turn on one, so a star comes out as a
+pebble and a heart keeps only its bottom tip; a park on a slope (`ground` is checked, but nothing levels it yet: the plan
+is to let the legs do it, 8 m of difference at most); and three wild coasters side by side on a phone.

@@ -1,11 +1,14 @@
 import { Color, Vector3 } from 'three';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { makeDesign } from '../src/models/kit/design';
 import { reachable } from '../scripts/lib/zonedLots';
+import { TimelapseRecorder } from '../src/client/timelapse';
+import type { TimelapseStore } from '../src/client/timelapseStore';
 import type { ClientWorld } from '../src/client/world';
 import { ZONED_DEFS } from '../src/data/buildings';
 import { PAINTS, type PaintId } from '../src/data/paints';
+import type { Game } from '../src/game';
 import { ROLES, type Role } from '../src/models/roles';
 import { targetOf } from '../src/models/spec';
 import { OWN_GLOW } from '../src/render/assets/builder';
@@ -286,6 +289,53 @@ describe('painting a town', () => {
     p.update(eye);
     expect([p.busy, log.done.length]).toEqual([false, 0]);
     expect(log.worn).toEqual([[null]]);
+  });
+
+  it('is only being tried until the town is in its own colours again: no picture that is kept is taken of it', () => {
+    const { w, p } = town();
+    const paintwork = p;
+    let taken = 0;
+    const game = {
+      settings: { timelapse: true },
+      mode: 'play',
+      world: { stats: { tick: 0 } },
+      renderer: { buildings: { paintwork } },
+    };
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    const lapse = new TimelapseRecorder(game as unknown as Game, {} as TimelapseStore);
+    lapse.key = 'city';
+    lapse.capture = () => void taken++;
+    /** A step of the timelapse goes by: was a frame of it kept? */
+    const step = () => {
+      const had = taken;
+      game.world.stats.tick += lapse.step;
+      lapse.frame();
+      return taken > had;
+    };
+    p.update(eye);
+    lapse.frame();
+    expect(step()).toBe(true);
+    p.trial = { paint: 'neon' };
+    expect(step()).toBe(false);
+    p.update(eye, true);
+    expect([p.busy, step()]).toEqual([false, false]);
+    // Taken off: not before the last block has its own colours back.
+    p.trial = null;
+    expect(step()).toBe(false);
+    p.update(eye);
+    expect([p.busy, step()]).toEqual([true, false]);
+    p.update(eye, true);
+    // (The frame that waited is due at once.)
+    lapse.frame();
+    expect(taken).toBe(2);
+    // Kept, it is the city's.
+    p.trial = { paint: 'autumn' };
+    p.keeping = true;
+    w.paint = 'autumn';
+    w.districtsVersion++;
+    p.update(eye, true);
+    expect(step()).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it('gives a district its own, “as built” too, and a trial shows on this page until it is kept or dropped', () => {

@@ -1040,7 +1040,8 @@ export const DIARY_REST: Partial<Record<DiaryKind, number>> = {
   festivalOff: 6,
   flashFlood: 14,
   battle: 3,
-  laidOff: 6,
+  // (Nobody is laid off within five months of the last time, and each has to be told: they get the job back after.)
+  laidOff: 4,
   workFire: 5,
 };
 

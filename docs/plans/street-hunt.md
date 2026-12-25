@@ -1,0 +1,73 @@
+# Step Inside, played by hand: what turned up
+
+Played by touch (Chromium on Metal at 844x390 and 874x340, notch and Safari's bars stood in for) with
+`scripts/dev/streetplay.mjs`, which keeps a page open and takes orders over HTTP. Branch `street-hunt`, from `d83a1c6a`,
+and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the wardrobe, the rooms and both co-op parts.
+
+## Mended
+
+| What | Where | How bad |
+| --- | --- | --- |
+| In a shared city the friends' button lay right over Jobs, which could hardly be tapped (the joined branch measures its place now) | `mates.css`, `JobView.tsx` | high |
+| City, Jobs, its list, Done, Again, Stop, the friends' buttons and a room's Out, Next door and bells did nothing while the other thumb was down (a phone makes no click for a second finger) | `src/ui/taps.ts`, `StreetView.tsx`, `Room.tsx` | high |
+| Go or the brake held while hopping out (the fire job hops out by itself) stayed down: the next car drove off alone or would not go | `StreetView.tsx` | high |
+| Braking for a passenger's ring and holding the brake went straight into reverse: the stop never counted. The car now stands half a second first | `car.ts` | high |
+| On a bank steeper than about one in two (a bus: one in five) a vehicle sank into the ground, up to two metres, and stuck there; none could drive up one | `car.ts` | high |
+| With a wall behind the car the camera sat in its boot and nothing could be seen; it goes up over the roof and looks down | `shoulder.ts` | high |
+| A car shut in between porches was never set back on its road if its driver tried backing out as well | `car.ts` | medium |
+| Set down on a short street half a metre from a lamp post that filled the picture | `landing.ts` | medium |
+| A lamp post between the camera and a standing car hid it | `shoulder.ts` | medium |
+| In Safari's short window a job card's Done and Again were cut off, and the fourth job in the list | `street-jobs.css` | medium |
+| A big button held for over 0.9 s counted twice (hop in, then out) | `StreetView.tsx`, `Room.tsx` | medium |
+| Your own last vehicle, left in the lane, stood in front of the next one for ever while you were near it: job after job ended there (v34-coast, four in a row) | `street.ts` | medium |
+| Rain and snow were heard in the street and never seen: the city's drops are dozens of metres apart down there | `weather.ts`, `renderer.ts` | medium |
+| Whoever had a job on when a friend's race began raced behind the job's bar and by its arrows; the job makes way now | `mates.ts`, `jobs.ts`, `parts.ts` | medium |
+| After dark the headlamps of a car standing between the camera and you hung in the air as two white balls: the car fades there, its lamps did not | `vehicleLights.ts`, `street.ts` | small |
+| "Lift me out" was there for half a second before a wedged bus leapt by itself: nobody could tap it (now a second and a half) | `garagePart.ts` | small |
+| A friend clears the house you are hosing: its flames stayed in the air and had to be put out one by one | `fire.ts` | small |
+| Up to the city in the middle of a job lost it without a word. It waits now: whoever is in the taxi, the pizzas and the fire are there at the next visit, with time enough from wherever that is | `jobs.ts`, `taxi.ts`, `delivery.ts`, `fire.ts`, `chase.ts` | medium |
+| A house on fire (the city's own fire, or the one you are hosing) said "Go in"; its door says why not now, and whoever is inside when it catches is out on the pavement, laughing | `entry.ts`, `stage.ts`, `jobs.ts` | medium |
+| Out in the middle of a river there was no way out of a boat: "To the bank" takes both to the nearest | `bank.ts`, `garagePart.ts` | medium |
+| A fire engine crawled behind a queue for minutes. Cars pull aside for blue lights as they do for the city's own, the engine goes between them, and leaps after two tries (Ashton at its busiest: 61 seconds standing in six minutes, now 1) | `roadFlow.ts`, `guide.ts` | medium |
+| A friend's name lay under a button or a card at the edge | `tags.ts` | small |
+| Walking into a low planter, the feet stood in it | `body.ts`, `walker.ts` | small |
+| What is said slid over the pedals as it faded | `street.css` | small |
+
+Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
+`tests/streetHunt.test.ts` (the planter, blue lights in traffic), `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
+house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
+`e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window). `e2e/street-mates.spec.ts` now also asks
+that Jobs isn't covered by the friends' button and that a race ends a job.
+
+## Seen, not mended
+
+- On a wide road with a bus or a tram in the kerb lane there is no room between: a fire engine leaps over it, as it did.
+- Decided here, and easily changed: a job is kept for one visit of
+  this page only (not in the save), and "Knock" stays on a burning house's door so that somebody says why.
+
+## Played, and found sound
+
+- Every job to its end: taxi, deliveries, fire, robber, forty in a row on the joined branch (two rounds each in v34-coast, v21-highlands,
+  v21-lakes, Ashton and Town20k), all finished, after some forty before it; hopping out in the middle and calling another car; the road or the
+  house cleared in the middle of it.
+- Doors: homes with bells, school, clinic, fire station; the building cleared while inside (Out still works, you stand on the grass), or
+  set alight; a night and a snowfall while inside.
+- Through a door in the middle of a job: it waits, as it does up in the city.
+- Two friends: driving and walking, a race called with a job on, one who closes the page in the middle of it.
+- A paused city stays paused: money, clock, camera and speed the same after a trip. Ten trips: memory and geometries level.
+- Turning the phone, putting it away with Go held; notices stay out of the street.
+- Rain, snow, a storm and the night by eye. A car driven at the river (it turns along the bank), a motorboat out and back up to the city.
+- A brand-new map with nothing on it (jobs say what they need), the river on foot, the edges of the map.
+
+- A hamlet of one street and 64 people: all four jobs, and off the end of the road.
+- On the joined branch: every vehicle of the garage (go, brake, hop out, in again); one door of each of 60 kinds of building, in five cities;
+  the wardrobe opened with the other thumb on the stick or on Go (they stand meanwhile, and nothing stays pressed), at 874x340 with the notch;
+  a bus, a dustcart and a fire engine turned round at a dead end with Hop out, a job or City pressed while they are in the air.
+- Two friends with one page 25 times slower (14 frames a second): both see each other where they are; that phone in a pocket for 17 seconds: its
+  player stands, the city goes on, and it has caught up within four seconds.
+- Twenty minutes on end in Town20k at the phone's quality: 60 frames a second throughout, memory 29 to 41 MB, level from the tenth minute on.
+- WebKit: the fourteen browser tests of the street, the rooms, the jobs and the thumbs.
+
+## Still to play
+
+Flyovers and tunnels by hand (the unit tests drive over decks); a real iPhone.

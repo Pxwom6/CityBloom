@@ -164,6 +164,11 @@ export class RoadShape {
   }
 
   /** Every lane of a road with its key and offset right of the way it runs. */
+  /** Where one with blue lights goes when others have pulled aside: so far right of the middle (m). */
+  between(seg: number): number {
+    return this.lanes(seg).length > 2 ? 4.1 : 0.1;
+  }
+
   lanes(seg: number): number[] {
     const sd = this.world.netState.segments.get(seg);
     if (!sd) return [];

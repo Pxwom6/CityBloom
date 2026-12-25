@@ -352,7 +352,9 @@ function GameTab({ game }: { game: Game }) {
     if (inCity && !locked) {
       setPending((p) => ({ ...p, ...patch }));
       void game.dispatch({ type: 'setWeather', ...patch }).then((r) => {
-        if (!r.ok) setPending({});
+        if (r.ok) return;
+        setPending({});
+        game.toast(r.reason, 'bad');
       });
     }
   };
@@ -384,7 +386,10 @@ function GameTab({ game }: { game: Game }) {
             hint={sandbox ? 'Never in sandbox cities; on for new ones' : 'Every four years'}
             set={(elections) => {
               set({ elections });
-              if (inCity && !sandbox) void game.dispatch({ type: 'setElections', on: elections });
+              if (inCity && !sandbox)
+                void game.dispatch({ type: 'setElections', on: elections }).then((r) => {
+                  if (!r.ok) game.toast(r.reason, 'bad');
+                });
             }}
           />
           <Toggle

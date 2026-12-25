@@ -4,7 +4,8 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
-import { GROWTH, TRAM, TRANSIT } from '../data/balance';
+import { PARK_PART } from '../render/parkShow';
+import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
@@ -19,13 +20,14 @@ import { noDoor } from '../client/entry';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
+import { isOpen, opensAt } from '../client/opensAt';
 import { whyEmpty } from '../client/whyEmpty';
 import type { Curve } from '../sim/geom';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { mineOf } from '../client/ownWork';
-import { IconBuild, IconBulldozer, IconHouse, IconMove, IconWalk, IconWheel } from './icons';
+import { IconBuild, IconBulldozer, IconDoor, IconMove, IconWalk, IconWheel } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -33,6 +35,7 @@ import type { TransitMode } from '../sim/systems/transit';
 
 const MilitarySection = piece(WAR, (w) => w.MilitarySection);
 const LookChooser = piece(PANELS, (p) => p.LookChooser);
+const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
 const ZooSection = piece(PANELS, (p) => p.ZooSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
@@ -183,6 +186,7 @@ export function Inspector() {
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
   if (game.selected?.kind === 'beach') return <BeachInspector />;
+  if (game.selected?.kind === 'park') return <ParkCard id={game.selected.id} />;
   return game.selected && <BuildingInspector id={game.selected.id} />;
 }
 
@@ -212,6 +216,7 @@ function StopInspector({ id }: { id: number }) {
   const line = w.lines.find((l) => l.mode === mode && l.stops.includes(id));
   const depot = line ? w.civics.get(line.depot) : undefined;
   const vehicles = tram ? 'trams' : 'buses';
+  const closed = w.disasters.damaged.includes(stop.seg) || w.disasters.flooded.includes(stop.seg);
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -228,9 +233,11 @@ function StopInspector({ id }: { id: number }) {
       </header>
       {!line && (
         <div class="warn" data-testid="stop-unserved">
-          {tram
-            ? 'No trams call here: it needs a tram depot on connected track and at least one more tram stop.'
-            : 'No buses call here: it needs a bus depot whose buses can reach it and at least one more stop.'}
+          {closed
+            ? `No ${vehicles} call here until its street is mended and dry.`
+            : tram
+              ? 'No trams call here: it needs a tram depot on connected track, with a way back along it, and at least one more tram stop.'
+              : 'No buses call here: it needs a bus depot whose buses can reach it and get back again, and at least one more stop.'}
         </div>
       )}
       {line && (
@@ -441,7 +448,11 @@ function RoadInspector({ id }: { id: number }) {
       <BoatsTo seg={id} />
       {rt.access && !isRail(seg.type) && game.canGoDown && (
         <footer class="step-inside">
-          <button class="btn" data-testid="walk-here" onClick={() => void game.goDown(nearView(game, curve))}>
+          <button
+            class="btn way-btn"
+            data-testid="walk-here"
+            onClick={() => void game.goDown(nearView(game, curve))}
+          >
             <IconWalk /> Walk here
           </button>
         </footer>
@@ -760,7 +771,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       {!walker && game.canGoDown && (
         <footer class="step-inside">
           <button
-            class="btn"
+            class="btn way-btn"
             data-testid="drive-car"
             onClick={() => void game.goDown({ x: car.x, z: car.z, car: id })}
           >
@@ -820,12 +831,12 @@ function GoInside({ what }: { what: { building: number } | { civic: number } }) 
   return (
     <div class="inspector-mine inspector-inside">
       <button
-        class="btn"
+        class="btn way-btn door"
         data-testid="inspector-inside"
         title="Go in and have a look round"
         onClick={() => game.goInside({ door: what })}
       >
-        <IconHouse />
+        <IconDoor />
         <span>Go inside</span>
       </button>
     </div>
@@ -953,7 +964,7 @@ function CivicInspector({ id }: { id: number }) {
             {d.garbage.storage > 0 && (
               <>
                 <dt>Landfill used</dt>
-                <dd class={d.garbage.stored >= d.garbage.storage ? 'neg' : ''}>
+                <dd class={Math.round((d.garbage.stored / d.garbage.storage) * 100) >= 100 ? 'neg' : ''}>
                   {Math.round((d.garbage.stored / d.garbage.storage) * 100)}%
                 </dd>
               </>
@@ -1233,20 +1244,21 @@ function ModuleList({ civicId, def }: { civicId: number; def: string }) {
   const list = modulesFor(def).filter((m) => !m.trucks);
   if (!list.length) return null;
   const installed = game.world.civics.get(civicId)?.modules ?? [];
-  const st = game.world.stats;
   return (
     <section class="modules" data-testid="modules">
       <h3>Modules</h3>
       {list.map((m) => {
         const has = installed.includes(m.id);
-        const locked = !st.unlockAll && st.peak < m.unlockPopulation;
+        const locked = !isOpen(game.world, m.unlockPopulation);
         return (
           <div key={m.id} class="module-row">
             <div>
               <strong>{m.name}</strong>
               <div class="muted">
                 {m.blurb} +${upkeepHere(game.world, m.upkeep).toLocaleString('en-US')}/month.
-                {locked ? ` Unlocks at ${m.unlockPopulation.toLocaleString('en-US')} residents.` : ''}
+                {locked
+                  ? ` Unlocks at ${opensAt(game.world, m.unlockPopulation).toLocaleString('en-US')} residents.`
+                  : ''}
               </div>
             </div>
             {has ? (
@@ -1316,11 +1328,8 @@ function EmptyBuilding({ d }: { d: BuildingDetails }) {
   return (
     <section data-testid="inspector-why-empty">
       <h3>Why it stands empty</h3>
-      {e.returning ? (
-        <p>
-          Things are better here now: people should move back within about{' '}
-          {calendarSpan(GROWTH.reoccupyHours)}.
-        </p>
+      {e.better ? (
+        <p>{e.better}</p>
       ) : (
         <>
           <Factors list={e.why} />
@@ -1343,7 +1352,6 @@ function BuildingInspector({ id }: { id: number }) {
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
       : `${DENSITY_NAMES[d.density]} ${ZONE_NAMES[d.zone]!.toLowerCase()} · ${WEALTH_NAMES[d.wealth]}`;
   const people = d.isResidential ? 'Residents' : 'Workers';
-  const left = d.abandonAt - d.distress;
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -1378,7 +1386,13 @@ function BuildingInspector({ id }: { id: number }) {
       {d.fire > 0 && (
         <div class="warn fire" data-testid="inspector-fire">
           On fire ({Math.round(d.fire * 100)}%).{' '}
-          {d.coverage.fire > 0 ? 'Fire engines are on their way.' : 'No fire station can reach it quickly.'}
+          {d.engine
+            ? 'Fire engines are on their way.'
+            : d.noCrews
+              ? 'The fire budget is too low to crew an engine.'
+              : d.coverage.fire > 0
+                ? 'No fire engine is free to come yet.'
+                : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (
@@ -1468,10 +1482,10 @@ function BuildingInspector({ id }: { id: number }) {
           <Mood value={d.happiness} />
           <Factors list={d.factors} />
           <Needs list={d.factors} />
-          {d.distress > 0 && d.state === 1 && (
+          {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(Math.max(1, Math.round(left)), 'hour')} if nothing changes.
+              {plural(d.leaving, 'hour')} if nothing changes.
             </div>
           )}
         </section>

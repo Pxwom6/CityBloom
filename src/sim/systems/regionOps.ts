@@ -688,8 +688,10 @@ export function warClock(sim: Sim, cap: number | null, dryRun: boolean, left = f
  * forgotten (another region's city may stand in the same place), agents on their way to one come
  * home with their missions refunded, and a tower aimed at one the region hasn't kept stands ready.
  */
-function leaveFriends(sim: Sim): void {
+export function leaveFriends(sim: Sim): void {
   const w = sim.state.war!;
+  // (What it has taken in of a friend's cloud is counted by the friend's place too, M40.)
+  if (sim.state.fallout) sim.state.fallout.seen = {};
   const i = w.intel;
   if (i) {
     delete i.stolen;

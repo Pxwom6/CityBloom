@@ -312,11 +312,59 @@ export const chute = piece({
       {
         name: 'flour chute',
         kind: 'once',
-        secs: 3,
+        secs: 4.6,
         sound: 'swish',
-        says: ['Self-raising. So is the baby.', 'Say when. Oh dear.'],
+        then: [
+          ['thump', 1.1],
+          ['squeak', 2.2],
+        ],
+        says: [
+          'Say when. WHEN! Oh dear.',
+          'Self-raising. So is the baby.',
+          'It was a brown mouse this morning.',
+        ],
       },
       () => {
+        // Too much of it: POOF.
+        m.far(() => {
+          for (let i = 0; i < 15; i++) {
+            const a = 0.25 + (i / 14) * 2.65;
+            const k = 0.7 + ((i * 5) % 4) * 0.3;
+            m.passes(
+              [cos(a) * k * 1.3, 0.1 + (i % 3) * 0.3, -0.2 - sin(a) * k],
+              () =>
+                m.part('snow', (t) => ball(t, 0, 0.75, -0.5, 0.15 + (i % 4) * 0.045, 0.9, 8, 5), {
+                  casts: false,
+                  gloss: 0,
+                }),
+              { after: 1.1 + (i % 3) * 0.08, lasts: 1 + (i % 4) * 0.2, up: 0.45 },
+            );
+          }
+          // … and when it settles, somebody has been in there all along.
+          m.appear(
+            [0, 0.6, -0.5],
+            () =>
+              m.move({ k: 'bob', way: [0, 0.07, 0], every: 0.5 }, () => {
+                m.part(
+                  'milk',
+                  (t) => {
+                    ball(t, 0, 0.88, -0.5, 0.24, 1, 12, 7);
+                    for (const s of [-1, 1]) ball(t, s * 0.21, 1.1, -0.47, 0.13, 1, 9, 5);
+                  },
+                  { gloss: 0 },
+                );
+                m.part('flamingo', (t) => ball(t, 0, 0.86, -0.745, 0.04, 1, 7, 4), { gloss: 0.6 });
+                m.part(
+                  'ink',
+                  (t) => {
+                    for (const s of [-1, 1]) ball(t, s * 0.09, 0.95, -0.71, 0.03, 1.2, 7, 4);
+                  },
+                  { gloss: 1 },
+                );
+              }),
+            { after: 1.7, lasts: 2.6 },
+          );
+        });
         for (let i = 0; i < 4; i++)
           m.move({ k: 'ride', way: [0, -0.62, 0], every: 0.5, phase: i / 4 }, () =>
             m.move({ k: 'flicker', at: [0, 1.28, -0.5], by: 0.2, rate: 1.4 }, () =>

@@ -1,6 +1,7 @@
 import { CIVIC } from '../../data/civic';
 import type { Sim } from '../sim';
 import { civicOnline, railSiding, type Civic } from '../world/civic';
+import { closedTo } from './transit';
 
 /**
  * Rail freight (M20). A rail freight terminal faces a road for its trucks and has a railway along
@@ -8,11 +9,13 @@ import { civicOnline, railSiding, type Civic } from '../world/civic';
  * terminal takes goods off trucks and onto trains.
  */
 
-/** Is this track linked to the regional railway? */
+/** Is this track linked to the regional railway, and open? */
 export function linkedToRegion(sim: Sim, segId: number): boolean {
   const r = sim.state.railway;
   const seg = sim.state.net.segments.get(segId);
   if (!r || !seg) return false;
+  const closed = closedTo(sim);
+  if (closed.has(segId) || closed.has(r.segment)) return false;
   const g = sim.railGraph();
   const comp = g.componentOfNode(seg.a);
   return comp >= 0 && comp === g.componentOfNode(r.connect);

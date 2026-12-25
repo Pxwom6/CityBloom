@@ -16,6 +16,8 @@ export interface TagWants {
   dim: boolean;
   /** How far off (m): of two at the same edge the nearer has the better place. */
   off: number;
+  /** So far up (px): another name hangs there. */
+  up?: number;
 }
 
 interface Tag {
@@ -31,6 +33,18 @@ interface Tag {
   side: -1 | 1;
 }
 
+/** Where on the screen something stands that a name keeps off (px). */
+export interface Kept {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** How high a name is, and how far it keeps from a button (px). */
+const TALL = 27;
+const GAP = 4;
+
 const v = new Vector3();
 /** Room at the picture's edges for what stands there (px): the buttons at the top, thumbs at the sides. */
 const EDGE = { x: 58, top: 74, foot: 46 };
@@ -43,6 +57,8 @@ const EMOTE_MS = 3200;
 export class Tags {
   private readonly layer: HTMLDivElement;
   private readonly tags = new Map<number, Tag>();
+  /** The buttons and cards over the street: no name under any of them. */
+  around: readonly Kept[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const host = canvas.parentElement ?? document.body;
@@ -157,9 +173,32 @@ export class Tags {
     }
     el.dataset.edge = out ? '1' : '';
     x = Math.max(side, Math.min(w - side, x));
-    y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y));
+    y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
+    [x, y] = this.beside(x, y, half, w, h);
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  }
+
+  /** Out from under a button, the shortest way there is; `y` is the foot of the name, `half` half its width. */
+  private beside(x: number, y: number, half: number, w: number, h: number): [number, number] {
+    const { around } = this;
+    const hit = (px: number, py: number) =>
+      around.some((b) => px + half > b.left && px - half < b.right && py > b.top && py - TALL < b.bottom);
+    if (!hit(x, y)) return [x, y];
+    let best: [number, number] = [x, y];
+    let least = Infinity;
+    for (const b of around)
+      for (const [px, py] of [
+        [x, b.top - GAP],
+        [x, b.bottom + TALL + GAP],
+        [b.left - half - GAP, y],
+        [b.right + half + GAP, y],
+      ] as const) {
+        const far = Math.hypot(px - x, py - y);
+        const seen = px > half && px < w - half && py > TALL && py < h;
+        if (far < least && seen && !hit(px, py)) [best, least] = [[px, py], far];
+      }
+    return best;
   }
 
   /** One of the set reactions, over their name for a moment. False: they have no name on show. */

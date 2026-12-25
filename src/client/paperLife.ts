@@ -15,6 +15,9 @@ import { capital, inWords, num, nth, some } from './paperWords';
 /** Lands with no cold season and no autumn leaves: the seasons are told in words of their own. */
 export const isWarm = (climate: string): boolean => climate === 'arid' || climate === 'tropical';
 
+/** Did a flash flood come down the desert's dry riverbed, as its stories say? (On a player's own map there is none.) */
+export const downTheBed = (e: Happening): boolean => !e.info.shore;
+
 /** The hour a festival's picture is of, when it is one for after dark. */
 const BY_NIGHT: Partial<Record<FestivalId, number>> = { newyear: 21, lights: 20 };
 /** Minutes of a half, and of the break the goals' times have in them (`Match.home`). */
@@ -210,9 +213,9 @@ function water(m: MonthNews, add: Add): void {
   else if (w && !w.foul && w.open >= 6 && log.high >= BEACH.warm + 2 && outdoors(m))
     add('beach', 17, { high: `${Math.round(log.high)}°C` }, { ...at(), tags: ['sunny'], tone: 'good' });
 
-  if (log.of('flashFlood').length) {
-    // (Told of a flood that came to nothing much; one that broke something is a disaster's story.)
-    const e = log.of('flashFlood').at(-1)!;
+  // (Told of a flood that came to nothing much; one that broke something is a disaster's story.)
+  const e = log.of('flashFlood').filter(downTheBed).at(-1);
+  if (e) {
     const came = log.of('disaster').some((d) => d.tick > e.tick) || log.of('disasterOver').length > 0;
     const hurt = log.of('disasterOver').some((d) => Number(d.info.destroyed) || Number(d.info.damaged));
     if (!hurt) add('weather', 48, {}, { tags: [came ? 'flash' : 'flashsoon'], at: e.at, span: 220 });
@@ -264,7 +267,7 @@ export function lifeTags(m: Pick<MonthNews, 'log' | 'world'>): Set<string> {
   if (log.of('titleWon').some((t) => t.info.title === 'cup')) out.add('trophy');
   if (log.of('festival').length) out.add('festival');
   if (log.of('ferryStarted').length) out.add('ferry');
-  if (log.of('flashFlood').length) out.add('flash');
+  if (log.of('flashFlood').some(downTheBed)) out.add('flash');
   if (world.beach && log.high >= BEACH.warm) out.add('beach');
   const { climate } = world.stats.weather;
   if (isWarm(climate)) out.add(climate);

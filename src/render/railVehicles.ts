@@ -1,6 +1,7 @@
 import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
+import { isRail } from '../data/roads';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
 import { REGIONAL_RAIL_CURVE, REGIONAL_RAIL_DX } from './roads';
@@ -535,6 +536,19 @@ export class RailVehicleRenderer {
     return into.x.length >= 2 ? into : null;
   }
 
+  /** Metres of rail past the start (0) or the end (1) of a leg, where nothing carries on from there; else Infinity. */
+  private railPast(l: Leg, end: 0 | 1): number {
+    const w = this.world;
+    const seg = w.netState.segments.get(l.seg)!;
+    const on = l.s1 >= l.s0 === !!end;
+    const more = w.net
+      .segmentsAt(on ? seg.b : seg.a)
+      .some((id) => id !== l.seg && isRail(w.netState.segments.get(id)!.type));
+    if (more) return Infinity;
+    const s = end ? l.s1 : l.s0;
+    return on ? w.net.curve(l.seg).length - s : s;
+  }
+
   private rebuild(tick: number): void {
     const w = this.world;
     const lines = w.lines.filter((l) => l.mode === 'train');
@@ -555,7 +569,10 @@ export class RailVehicleRenderer {
       if (!centre) continue;
       const len = consistLength(TRAIN);
       const k = centre.length / Math.max(1, legLength(l.legs));
-      const at = l.stopDist.map((d) => Math.min(centre.length, d * k));
+      // Where the rails end just past the last platform, a train stands far enough back to be on them.
+      const first = Math.max(0, len / 2 - this.railPast(l.legs[0]!, 0));
+      const last = Math.max(0, len / 2 - this.railPast(l.legs[l.legs.length - 1]!, 1));
+      const at = l.stopDist.map((d) => Math.max(first, Math.min(centre.length - last, d * k)));
       const fwd = extended(offsetPath(centre, RAIL_TRACK_OFFSET), len / 2);
       const bwd = extended(offsetPath(reversed(centre), RAIL_TRACK_OFFSET), len / 2);
       const L = centre.length;

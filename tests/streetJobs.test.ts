@@ -479,6 +479,25 @@ describe('a real fire and a pretend one', () => {
     expect(job.flames[0]!.heat).toBeGreaterThan(low);
     expect(job.result).toBeNull();
   });
+
+  it('is over when a friend clears the house from under the flames', () => {
+    const { sim, world, map } = open('Saves/Ashton.citybloom');
+    const at = middle(world);
+    const job = Fire.make(map, me(at), NONE, dice(6), perch)!;
+    for (let t = 0; t < 1; t += 0.1) job.step(me(job.to), 0.1);
+    expect(job.hosing).toBe(true);
+    // (Something else changes: they spray on.)
+    job.changed();
+    expect(job.result).toBeNull();
+    const kind = world.civics.has(job.to.id) ? 'civic' : 'building';
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind, id: job.to.id } }).ok).toBe(true);
+    sim.advance(1);
+    world.applyFrame(sim.collectFrame());
+    map.refresh();
+    job.changed();
+    expect(job.result).toMatchObject({ won: true });
+    expect(job.burningLeft).toBe(0);
+  });
 });
 
 /** A street off the highway's end with a handful of cottages, and hardly anything else. */
@@ -617,6 +636,60 @@ describe('the road goes away in the middle of it', () => {
     }
     // (The highway itself stands: what is left of it may still be driven.)
   }, 120_000);
+});
+
+describe('up in the city for a while in the middle of a job', () => {
+  it('it goes on from wherever they come down, with time enough from there, and is finished as ever', () => {
+    const { world, map } = open('Saves/Ashton.citybloom');
+    const at = middle(world);
+    const roll = dice(12);
+    const on = map.on(at.x + 420, at.z + 300, 400)!;
+    const far = map.kerb(on.seg, on.s, 1);
+    const ride = Taxi.make(map, fareNear(map, at.x, at.z, NONE, roll)!, NONE, roll)!;
+    // Nobody aboard yet: they wait where they waited.
+    ride.back(me(far));
+    expect(ride.told().at(-1)).toMatchObject({ what: 'say', words: `${ride.who} is still waiting for you!` });
+    for (let k = 0; k < 10; k++) ride.step(me(ride.fare), 0.1);
+    expect(ride.aboard).toBe(true);
+    // Down again where they were, a moment later: the clock is as it was.
+    const left = ride.left!;
+    ride.back(me(ride.fare));
+    expect(Math.abs(ride.left! - left)).toBeLessThan(1);
+    // The tip's time nearly up, and down at the other end of town: time for the way from there.
+    for (let k = 0; k < (ride.of - 3) * 10; k++) ride.step(me(ride.fare), 0.1);
+    expect(ride.left).toBeLessThan(5);
+    ride.back(me(far));
+    expect(ride.left).toBeGreaterThan(map.route(me(far), ride.to)!.seconds);
+    play(map, ride, me(far), 12);
+    expect(ride.result!.won).toBe(true);
+
+    const shop = shopNear(map, at.x, at.z, NONE, roll)!;
+    const round = Delivery.make(map, shop.stop, shop.goods, roll)!;
+    round.back(me(far));
+    expect(round.told().at(-1)).toMatchObject({ what: 'say' });
+    for (let k = 0; k < 10; k++) round.step(me(shop.stop), 0.1);
+    expect(round.loaded).toBe(true);
+    for (let k = 0; k < (round.left! - 2) * 10; k++) round.step(me(shop.stop), 0.1);
+    expect(round.result).toBeNull();
+    const n = round.goals.length;
+    round.back(me(far));
+    expect(round.goals.length).toBe(n);
+    expect(round.left).toBeGreaterThan(20);
+
+    const fire = Fire.make(map, me(at), NONE, roll, perch)!;
+    for (let k = 0; k < (fire.of - 1) * 10; k++) fire.step(me(far), 0.1);
+    fire.back(me(far));
+    expect(fire.left).toBeGreaterThan(map.route(me(far), fire.to)!.seconds);
+
+    // The robber comes by where they are now, and can be caught.
+    const robber = Chase.make(map, me(at), NONE, roll)!;
+    for (let k = 0; k < 700; k++) robber.step(me(at), 0.1);
+    robber.back(me(far));
+    expect(Math.hypot(robber.way.pos.x - far.x, robber.way.pos.z - far.z)).toBeLessThan(40);
+    expect(robber.left).toBeGreaterThanOrEqual(45);
+    robber.step(me(robber.way.pos), 0.1);
+    expect(robber.tagged).toBe(true);
+  }, 60_000);
 });
 
 describe('a paused city', () => {

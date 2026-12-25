@@ -663,7 +663,7 @@ const room: RoomRecipe = {
       o: { w: 1.5, l: 1.9, quilt: 'sunflower', pattern: 'patch', head: 'bars', skin: 'gunmetal' },
     },
     { nook: 'bed', wall: ['left', -1.15] },
-    { nook: 'table', at: [-1.95, 0, -1.75] },
+    { nook: 'table', at: [-2.4, 0, -1.7] },
     { nook: 'fond', at: [1.5, 0, -1.95], deg: 30 },
     { nook: 'pet', at: [0.9, 0, 0.1], deg: -20 },
     { p: 'in_doormat', at: [-0.9, 0, -2.6], o: { skin: 'plum' } },

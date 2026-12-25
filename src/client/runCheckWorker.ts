@@ -17,7 +17,11 @@ self.onmessage = (e: MessageEvent<RunCheckJob>) => {
   try {
     reply = { id, result: replayRun(run) };
   } catch (err) {
-    reply = { id, error: err instanceof Error ? err.message : String(err) };
+    const why = err instanceof Error ? err.message : String(err);
+    // A run the game can't play through didn't replay. (A machine out of memory can't say either way.)
+    reply = /memory|alloc/i.test(why)
+      ? { id, error: why }
+      : { id, result: { ok: false, hash: '', score: 0, tick: 0, why } };
   }
   (self as unknown as Worker).postMessage(reply);
 };

@@ -176,17 +176,22 @@ const when = (ms: number) => new Date(ms).toISOString().slice(0, 16).replace('T'
  * the stack, the written reports' messages, and for a desync how to replay it.
  */
 export function groupForClaude(g: GroupView, details: ItemFull[] = []): string {
-  // The message, stack and written notes come from players' pages (cleaned, but a changed client can
-  // send any text), so they go in fenced, labelled blocks (DECISIONS "M48").
+  // Whatever comes from players' pages goes in fenced, labelled blocks (DECISIONS "M48"): the message, the
+  // stack and the written notes, and the names of builds and browsers, which a page gives as it likes.
   const lines = [
     UNTRUSTED_NOTE,
     'Citybloom problem report (from the owner area)',
     `Kind: ${g.kind} · Status: ${g.status}${g.reopened ? ' (came back on a newer build)' : ''}`,
     g.message ? fenced('Message', g.message) : 'Message: (none)',
     `Seen ${g.count} time${g.count === 1 ? '' : 's'}, first ${day(g.first)}, last ${when(g.last)} UTC`,
-    `Builds: ${g.builds.map((b) => `${b.build} (${b.count})`).join(', ')}`,
-    `Browsers: ${g.browsers.map((b) => `${b.browser} (${b.count})`).join(', ')}`,
-    `Latest: graphics ${g.env.quality}, save v${g.env.save}, shared city: ${g.env.shared}, where: ${g.env.where}`,
+    fenced(
+      'Where from',
+      [
+        `Builds: ${g.builds.map((b) => `${b.build} (${b.count})`).join(', ')}`,
+        `Browsers: ${g.browsers.map((b) => `${b.browser} (${b.count})`).join(', ')}`,
+        `Latest: graphics ${g.env.quality}, save v${g.env.save}, shared city: ${g.env.shared}, where: ${g.env.where}`,
+      ].join('\n'),
+    ),
   ];
   if (g.stack) lines.push(fenced('Stack', g.stack));
   const notes = g.items.filter((i) => i.note);

@@ -12,7 +12,7 @@ import {
 import { ROAD_TYPES } from '../../data/roads';
 import { CELL, ROWS, ZONE_I, ZONE_R, type ZoneCode } from '../../data/zones';
 import type { Utility } from '../../data/civic';
-import { angleDiff } from '../geom';
+import { angleDiff, type Vec2 } from '../geom';
 import type { Sim } from '../sim';
 import { coverageOnSegment } from './services';
 import {
@@ -191,6 +191,40 @@ export function createBuilding(sim: Sim, block: ZoneBlock, col: number, def: Zon
   return b;
 }
 
+/**
+ * The zoned ground along connected roads that still stands empty: how many of a zone's smallest lots could
+ * begin there, and the roadside squares that none of them can ever cover, with where most of those are (for
+ * the advisors, who said "zone more" for years over a strip one row deep).
+ */
+export function emptyGround(sim: Sim, zone: ZoneCode): { lots: number; useless: number; at?: Vec2 } {
+  const { w, d } = zonedDef(zone, 0, 0, 1);
+  let lots = 0;
+  let useless = 0;
+  let most = 0;
+  let at: Vec2 | undefined;
+  for (const id of sim.blockOrder()) {
+    const block = sim.state.net.blocks.get(id);
+    if (!block || !sim.isSegmentConnected(block.seg)) continue;
+    /** The last column a lot that fits reaches. */
+    let covered = -1;
+    const none: number[] = [];
+    for (let c = 0; c < block.cols; c++) {
+      const i = c * ROWS;
+      if (block.zone[i] !== zone || !block.valid[i] || block.bld[i]) continue;
+      if (lotFits(sim, block, c, w, d, zone)) {
+        lots++;
+        covered = c + w - 1;
+      } else if (c > covered) none.push(i);
+    }
+    useless += none.length;
+    if (none.length > most) {
+      most = none.length;
+      at = sim.net.cellCenter(id, none[none.length >> 1]!);
+    }
+  }
+  return { lots, useless, at };
+}
+
 /** Growth pass every GROWTH.passInterval ticks: construction, spawning, occupancy. */
 export function growthPass(sim: Sim): void {
   const s = sim.state;
@@ -301,6 +335,45 @@ export function ifLivedIn(b: Building, supply?: Record<Utility, number>): Buildi
   return as;
 }
 const supplied = (s: Record<Utility, number>): boolean => s.power >= 0.5 && s.water >= 0.5;
+/** Can one emptied in the dark still count on the lights that are back? (Later it is too far gone.) */
+const inTime = (b: Building): boolean => b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours;
+
+/** What becomes of an abandoned building as things stand, by the rules of `lifecycle` (for the inspector). */
+export interface EmptyOutlook {
+  /** The building with people in it again: its factors say what keeps them away. */
+  as: Building;
+  /** Hours until people move back, or null where nobody will. */
+  back: number | null;
+  /** All is well there now, but it stood empty too long: it falls into ruin before anyone moves back. */
+  tooLate: boolean;
+}
+
+export function emptyOutlook(sim: Sim, b: Building): EmptyOutlook {
+  const supply = supplyForEmptied(sim).get(b.id);
+  const as = ifLivedIn(b, inTime(b) && !lifeForbids(sim) ? supply : undefined);
+  const wanted = (home: Building) =>
+    computeHappiness(sim, home) >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b);
+  const hours = Math.max(1, GROWTH.reoccupyHours - b.good);
+  const left = GROWTH.abandonAt + GROWTH.abandonedDecayHours - b.distress;
+  const back = hours <= left && wanted(as) ? hours : null;
+  return { as, back, tooLate: back === null && wanted(ifLivedIn(b, supply)) };
+}
+
+/**
+ * How fast a building's people are giving up on it, in points of distress an hour (they are gone at `abandonAt`):
+ * twice as fast cut off from the highway, and 0 where nothing drives them out.
+ */
+function distressRate(sim: Sim, b: Building): number {
+  if (!sim.isBuildingConnected(b)) return 2;
+  // Nobody stays long in a building without power or water, however nice the neighbourhood.
+  return b.happiness < GROWTH.distressHappiness || b.power < 0.5 || b.water < 0.5 ? 1 : 0;
+}
+
+/** Game hours until a building in decline empties, or null for one that is well, or getting over it. */
+export function hoursToEmpty(sim: Sim, b: Building): number | null {
+  const rate = distressRate(sim, b);
+  return rate ? Math.max(1, Math.ceil((GROWTH.abandonAt - b.distress) / rate)) : null;
+}
 
 /** Hourly lifecycle: distress and abandonment, recovery, upgrades. */
 export function lifecycle(sim: Sim): void {
@@ -314,8 +387,7 @@ export function lifecycle(sim: Sim): void {
     const b = s.buildings.get(id);
     if (!b) continue;
     if (b.state === BState.Abandoned) {
-      const now =
-        b.good > 0 || b.distress < GROWTH.abandonAt + GROWTH.darkHours ? supply?.get(b.id) : undefined;
+      const now = inTime(b) ? supply?.get(b.id) : undefined;
       const h = computeHappiness(sim, ifLivedIn(b, now));
       b.good = h >= GROWTH.reoccupyHappiness && sim.isBuildingConnected(b) ? b.good + 1 : 0;
       if (b.good >= GROWTH.reoccupyHours) {
@@ -337,11 +409,8 @@ export function lifecycle(sim: Sim): void {
     if (b.state !== BState.Active) continue;
     // Heritage districts (M21): buildings keep their character, never retooled or rebuilt grander.
     const heritage = sim.policyAt('heritage', b.x, b.z);
-    const unhappy = b.happiness < GROWTH.distressHappiness;
-    const cut = !sim.isBuildingConnected(b);
-    // Nobody stays long in a building without power or water, however nice the neighbourhood.
-    const dark = b.power < 0.5 || b.water < 0.5;
-    if (unhappy || cut || dark) b.distress += cut ? 2 : 1;
+    const rate = distressRate(sim, b);
+    if (rate) b.distress += rate;
     else b.distress = Math.max(0, b.distress - GROWTH.recoverRate);
     if (b.distress >= GROWTH.abandonAt) {
       b.state = BState.Abandoned;

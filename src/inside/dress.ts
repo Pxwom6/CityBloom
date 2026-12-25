@@ -789,7 +789,7 @@ const LAYOUT: Record<LayoutName, (g: Goods) => Dressed> = {
         ...(boat ? [] : special(g, 2.6, 1.2, -10)),
         on('in_giant', 1.35, -0.6, 0, { of: g.of, s: 4 }),
         by('in_lockers', 'right', 0, { n: 4 }),
-        on('in_pallet', 3.5, -2.1, 8, { n: 4 }),
+        on('in_pallet', -3.7, -2.3, 8, { n: 4 }),
         by('in_clock', 'back', -1.5, { r: 0.28 }, 2.4),
         by('in_neon', 'back', 1.8, { of: 'arrow', s: 0.8 }, 2.4),
         on('in_bell', 1.6, 2.6, 0, { r: 0.18, drop: 0.7, rope: 0.5 }),

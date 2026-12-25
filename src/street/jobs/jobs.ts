@@ -2,6 +2,7 @@ import { h, type FunctionComponent } from 'preact';
 import { Color, Mesh, Vector3, type BufferGeometry } from 'three';
 import { wrap } from '../body';
 import type { OwnCar } from '../cars';
+import type { NearBuilding } from '../cityPlace';
 import type { MakePart, Offer, StreetHost, StreetPart } from '../parts';
 import { WAVE } from '../people';
 import type { Loop } from '../../audio/streetSounds';
@@ -24,7 +25,7 @@ import { jobSound, type JobSound } from './sound';
 import { Taxi } from './taxi';
 import type { Job, JobEvent, JobKind, Me, Result, Stop } from './types';
 import { callsOut, goodsShape, Hat, isFor, jobCar, roofOf, wearsHat } from './vehicle';
-import { GOODS, NAMES, NEEDS } from './words';
+import { GOODS, NAMES, NEEDS, WAITS } from './words';
 
 const TINTS = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Color(v)])) as Record<
   JobKind,
@@ -54,6 +55,12 @@ export interface EndCard {
   /** The part's clock when it may show. */
   at: number;
 }
+
+/**
+ * A job nobody finished before they went up to the city: it waits there for them, whoever is in the taxi and all, until
+ * they come down again. (One of them, on this page, and gone with the city it is in.)
+ */
+let kept: { job: Job; map: CityMap; game: StreetHost['game'] } | null = null;
 
 /** Something that plays itself out on the street over a few seconds: true while it goes on. */
 type Act = (dt: number) => boolean;
@@ -152,6 +159,11 @@ export class Jobs implements StreetPart {
     this.keepOn('hose', wet ? (this.clock - this.hissed < 0.3 ? 1 : 0.6) : null);
   }
 
+  /** Arrows on the road to where they are to go. */
+  showsWay(): boolean {
+    return !!this.follow && !!this.job && !this.job.result && this.hud.arrow !== null;
+  }
+
   /** Behind a door they hear no more of it; it is all there again when they come out. */
   indoors(): void {
     this.keepOn('siren', null);
@@ -200,6 +212,12 @@ export class Jobs implements StreetPart {
     this.host.game.drawNow();
   }
 
+  /** Friends want them for a race: the job, its card or the list makes way. */
+  called(): void {
+    this.listOpen = false;
+    if (this.job || this.card) this.giveUp();
+  }
+
   /** The card is put away, and the street is as it was. */
   dismiss(): void {
     this.clear();
@@ -210,6 +228,31 @@ export class Jobs implements StreetPart {
   again(): void {
     const kind = this.card?.result.kind;
     if (kind) this.start(kind);
+  }
+
+  /** Down again: what they had on goes on from here, in a vehicle for it if they came without. */
+  private resume(): void {
+    const was = kept;
+    kept = null;
+    const { host, me } = this;
+    if (!was || was.game !== host.game || was.map.world !== host.game.world || this.job) return;
+    const { job } = was;
+    this.map = was.map;
+    this.offers = null;
+    this.job = job;
+    if (job instanceof Chase) job.roof = this.roof;
+    // (They may have pulled its road up while they were up there.)
+    if (was.map.refresh()) job.changed();
+    job.back(me);
+    if (job instanceof Taxi && job.aboard) {
+      this.rider = this.borrow(`taxi/${job.fare.id}`, 'fare');
+      // (Out of sight until there is a seat to put them in.)
+      this.rider.group.removeFromParent();
+    }
+    if (host.car) {
+      if (!isFor(job.kind, host.car)) this.turnInto(job.kind);
+    } else if (!(job instanceof Fire && job.hosing && job.near)) this.bring(job.kind);
+    host.game.drawNow();
   }
 
   private clear(): void {
@@ -374,6 +417,7 @@ export class Jobs implements StreetPart {
     const step = Math.min(dt, 0.1);
     this.comingDown(dt);
     if (host.game.street?.phase === 'on') {
+      if (kept) this.resume();
       const { map, offers } = this.ready();
       const { me } = this;
       if ((this.look -= dt) <= 0) {
@@ -426,6 +470,13 @@ export class Jobs implements StreetPart {
     hud.far = far;
     const yaw = this.host.game.street!.view.yaw;
     hud.arrow = far === null ? null : wrap(Math.atan2(z - me.z, x - me.x) - yaw);
+  }
+
+  /** The house that is on fire in this job is for the hose. */
+  shut(b: NearBuilding): string | null {
+    const { job } = this;
+    if (!(job instanceof Fire) || job.result || b.id !== job.to.id) return null;
+    return (job.to.kind === 'civic') === (b.kind === 'civic') ? 'Put the fire out first!' : null;
   }
 
   /** What the big button would do here. */
@@ -1014,6 +1065,12 @@ export class Jobs implements StreetPart {
   }
 
   dispose(): void {
+    const { job, map } = this;
+    const { game } = this.host;
+    if (job && !job.result && map) {
+      kept = { job, map, game };
+      game.toast(WAITS[job.kind].replace('{who}', job instanceof Taxi ? job.who : ''), 'info', 5000);
+    }
     this.indoors();
     this.sendBack();
     this.dropHat();

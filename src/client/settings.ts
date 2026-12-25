@@ -51,7 +51,7 @@ export interface Settings {
   tutorialSeen: string[];
   /** The card a player joining a friend's room sees the first time has been read (M42). */
   roomIntro: boolean;
-  /** The card somebody going down into the street sees the first time has been read. */
+  /** They have been down in the street and walked: what is told the first time (`src/street/firsts.ts`) has been. */
   streetCard: boolean;
   /** Down in the street the buttons are on the left and the stick on the right. */
   leftHanded: boolean;
@@ -74,6 +74,8 @@ export interface Settings {
   crashReports: boolean;
   /** The one sentence saying what crash reports send and where the switch is has been shown. */
   reportsNotice: boolean;
+  /** The last update they were told the news of (`src/client/news.ts`): '' for somebody who had the game before there was any. */
+  news: string;
   /** Record a timelapse of each city as it plays (M45): small frames kept on this device. On by default. */
   timelapse: boolean;
   /** Draw friends' own buildings (M46): off, a friend's custom building shows as the game's own. */
@@ -143,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoGraphics: null,
   crashReports: true,
   reportsNotice: false,
+  news: '',
   timelapse: true,
   showFriendsBuildings: true,
   fpsCap: 0,
@@ -373,7 +376,7 @@ export function parseSettings(raw: unknown): Settings {
     autosaveMinutes: oneOf(r.autosaveMinutes, AUTOSAVE_CHOICES, d.autosaveMinutes),
     tips: bool(r.tips, d.tips),
     seenTips: Array.isArray(r.seenTips)
-      ? r.seenTips.filter((t): t is string => typeof t === 'string').slice(0, 100)
+      ? r.seenTips.filter((t): t is string => typeof t === 'string').slice(0, 200)
       : [],
     tutorialStep: num(r.tutorialStep, d.tutorialStep, -1, 99),
     tutorialAway: bool(r.tutorialAway, d.tutorialAway),
@@ -391,6 +394,7 @@ export function parseSettings(raw: unknown): Settings {
     autoGraphics: QUALITIES.includes(r.autoGraphics as Quality) ? (r.autoGraphics as Quality) : null,
     crashReports: bool(r.crashReports, d.crashReports),
     reportsNotice: bool(r.reportsNotice, d.reportsNotice),
+    news: typeof r.news === 'string' ? r.news.slice(0, 40) : d.news,
     timelapse: bool(r.timelapse, d.timelapse),
     showFriendsBuildings: bool(r.showFriendsBuildings, d.showFriendsBuildings),
     fpsCap: oneOf(r.fpsCap, FPS_CAPS, d.fpsCap),
@@ -399,11 +403,16 @@ export function parseSettings(raw: unknown): Settings {
   };
 }
 
+/** The update whose news there is to tell. A new one: a new name here, and new cards in `news.ts`. */
+export const NEWS = 'step-inside';
+
 export function loadSettings(): Settings {
   try {
-    return parseSettings(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+    const kept = localStorage.getItem(KEY);
+    // (Nothing kept: somebody new, to whom all of it is new and none of it news.)
+    return parseSettings(kept === null ? { news: NEWS } : JSON.parse(kept));
   } catch {
-    return parseSettings({});
+    return parseSettings({ news: NEWS });
   }
 }
 

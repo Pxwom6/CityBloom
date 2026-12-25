@@ -87,6 +87,47 @@ describe('an evening at home', () => {
   });
 });
 
+describe('a place that is shut for the night', () => {
+  it.each(['I103', 'C223-3', 'I202-3', 'C121', 'library', 'militaryhq', 'I101'])(
+    '%s has somebody in it, and it isn’t those of the day',
+    (design) => {
+      for (const seed of [1, 2, 3, 4]) {
+        const site = at(design, 23, seed);
+        const { cast } = openSite(site, rooms.get(design) ?? null);
+        expect(cast).toHaveLength(1);
+        const [one] = cast;
+        expect(one!.guest.as).toBe('night');
+        expect(one!.guest.says.length).toBeGreaterThan(5);
+        // Asleep at a desk, or up and about with a mop or a torch.
+        if (one!.guest.asleep) expect(one!.build).toMatchObject({ asleep: true });
+        else expect(['guard', 'cleaner']).toContain(one!.build.wear);
+      }
+    },
+  );
+
+  it('a guard goes on a round, and never through the furniture', () => {
+    for (const seed of Array.from({ length: 12 }, (_, i) => i + 1)) {
+      const site = at('I103', 23, seed);
+      const { ground, cast } = openSite(site, rooms.get('I103') ?? null);
+      if (cast[0]!.guest.asleep) continue;
+      const crowd = new Crowd(ground, cast);
+      let [gone, last] = [0, [...cast[0]!.at]];
+      for (let k = 0; k < 40 * 30; k++) {
+        crowd.step(1 / 30);
+        const p = crowd.shown[0]!;
+        gone += Math.hypot(p.at[0] - last[0]!, p.at[2] - last[2]!);
+        last = [...p.at];
+        expect(blocked(ground, p.at[0], p.at[2], p.at[1], 0.03)).toBe(false);
+      }
+      expect(gone).toBeGreaterThan(4);
+      // With less motion they stand.
+      const still = new Crowd(ground, cast, true);
+      for (let k = 0; k < 20 * 30; k++) still.step(1 / 30);
+      expect(still.shown[0]!.at).toEqual(cast[0]!.at);
+    }
+  });
+});
+
 describe('the player', () => {
   it('stays on the floor and between the walls, wherever they are pushed', () => {
     for (const design of ['R001', 'R213-2', 'C011-2', 'firestation']) {

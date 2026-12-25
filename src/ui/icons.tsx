@@ -57,6 +57,12 @@ export const IconHouse = (p: P) => (
     <path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6" />
   </svg>
 );
+/** A door that stands open: go in. */
+export const IconDoor = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M5 21V4.500A1.500 1.500 0 0 1 6.500 3h11A1.500 1.500 0 0 1 19 4.500V21M3 21h18M5 4l8 3v14.500M10 14v.500" />
+  </svg>
+);
 export const IconShop = (p: P) => (
   <svg {...base} {...p}>
     <path d="M4 9h16l-1.5-5h-13zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3M5 12v8h14v-8M10 20v-5h4v5" />
@@ -620,6 +626,12 @@ export const IconBeach = (p: P) => (
   <svg {...base} {...p}>
     <path d="M4 12.5A8 8 0 0118 7.2zM11 9.8L15.5 20M3 20h18" />
     <path d="M8.6 10.8C8.2 8 9 5.8 10.4 4.6" />
+  </svg>
+);
+export const IconFair = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="10" r="7" />
+    <path d="M12 3v14M5 10h14M7 5l10 10M17 5L7 15M8 21l4-8 4 8M5 21h14" />
   </svg>
 );
 export const IconPaw = (p: P) => (

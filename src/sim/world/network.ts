@@ -718,6 +718,11 @@ export class Network {
     return false;
   }
 
+  /** Does this road's surface cover a corner or the middle of that cell? */
+  cellOnRoad(blockId: number, idx: number, seg: number): boolean {
+    return this.onRoad(this.cellPoints(blockId, idx), this.curve(seg), this.halfWidth(seg));
+  }
+
   /**
    * Buildings standing on a lot that a road along `curve`, `hw` wide each side, would cover (P2):
    * the lots `cellStaticValid` would then refuse, so building the road removes exactly these.
@@ -732,10 +737,8 @@ export class Network {
     return [...out].sort((a, b) => a - b);
   }
 
-  /** Validity that doesn't depend on other cells: bounds, water, slope, roads, placed buildings. */
-  cellStaticValid(blockId: number, idx: number): boolean {
-    const r = this.cellRect(blockId, idx, 0);
-    const pts = this.cellPoints(blockId, idx);
+  /** Is the ground at a cell's points on the map, dry, and level enough to build on? */
+  private goodGround(pts: readonly Vec2[]): boolean {
     let lo = Infinity;
     let hi = -Infinity;
     for (const p of pts) {
@@ -745,7 +748,24 @@ export class Network {
       lo = Math.min(lo, y);
       hi = Math.max(hi, y);
     }
-    if ((hi - lo) / (CELL * Math.SQRT2) > MAX_CELL_SLOPE) return false;
+    return (hi - lo) / (CELL * Math.SQRT2) <= MAX_CELL_SLOPE;
+  }
+
+  /** Buildings with a lot centred in `box` whose ground, as it lies now, `revalidate` would refuse. */
+  buildingsOnBadGround(box: Box): number[] {
+    const out = new Set<number>();
+    for (const k of this.cellHash.query(box)) {
+      const bld = this.st.blocks.get(keyBlock(k))!.bld[keyIdx(k)];
+      if (bld && !out.has(bld) && !this.goodGround(this.cellPoints(keyBlock(k), keyIdx(k)))) out.add(bld);
+    }
+    return [...out].sort((a, b) => a - b);
+  }
+
+  /** Validity that doesn't depend on other cells: bounds, water, slope, roads, placed buildings. */
+  cellStaticValid(blockId: number, idx: number): boolean {
+    const r = this.cellRect(blockId, idx, 0);
+    const pts = this.cellPoints(blockId, idx);
+    if (!this.goodGround(pts)) return false;
     for (const sid of this.segHash.queryPoint(r.x, r.z, CELL))
       if (this.onRoad(pts, this.curve(sid), this.halfWidth(sid))) return false;
     // A roundabout's ring and island (M19).

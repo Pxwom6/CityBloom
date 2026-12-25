@@ -722,7 +722,7 @@ export const caterpillar = piece({
         for (let i = 0; i < o.n; i++) {
           const x = (i - (o.n - 1) / 2) * G;
           const y = 0.62 + (i % 2) * 0.015;
-          m.part(i % 2 ? o.b : o.a, (t) => ball(t, x, y, 0, 0.215, 1, 10, 6), { gloss: 0.3 });
+          m.part(i % 2 ? o.b : o.a, (t) => ball(t, x, y, 0, 0.215, 1, 10, 5), { gloss: 0.3 });
           m.move(
             {
               k: 'swing',

@@ -17,7 +17,7 @@ import { modelHash } from './modelCheck';
 import type { Game } from '../game';
 import type { RoomSession as Session } from '../net/session';
 
-/** How long before an unanswered ask goes out again, and an answer is sent again for the same model. */
+/** How long before an unanswered ask goes out again, and before the same model is sent again to the same player. */
 const ASK_AGAIN_MS = 20_000;
 const ANSWER_AGAIN_MS = 10_000;
 /** A model arriving that stops (its sender left) is given up after this long. */
@@ -113,16 +113,18 @@ export class RoomModels {
   }
 
   /** Another page lacks a model this one has: send it, in parts. */
-  private async answer(_from: number, hash: string): Promise<void> {
+  private async answer(from: number, hash: string): Promise<void> {
     const s = this.session;
     if (!s || !this.allowed()) return;
     await this.game.buildings.ready;
     const m = this.game.buildings.get(hash);
     if (!m || m.bytes.length > (m.kit !== undefined ? WORK_CHARS : CUSTOM.maxBytes)) return;
     const now = performance.now();
-    const last = this.answered.get(hash);
+    // (Another player's ask is one that missed it last time: the room passes a model only to those already waiting.)
+    const to = `${from} ${hash}`;
+    const last = this.answered.get(to);
     if (last !== undefined && now - last < ANSWER_AGAIN_MS) return;
-    this.answered.set(hash, now);
+    this.answered.set(to, now);
     const b64 = toBase64(m.bytes);
     const parts = Math.ceil(b64.length / MODEL_PART);
     if (parts > MODEL_PARTS) return;

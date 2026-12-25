@@ -76,7 +76,8 @@ export function MapsScreen() {
     open({
       editor: 'new',
       name: name.trim() || 'My map',
-      seed: seed.trim() || randomSeed(),
+      // (The land on show, whose code stands in for an empty box.)
+      seed: code,
       preset: base === 'flat' ? FLAT_PRESET : base,
       ...(base === 'flat' ? { flat: '1' } : {}),
     });

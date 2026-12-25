@@ -169,17 +169,25 @@ export function MilitarySection({ civicId, m }: { civicId: number; m: MilitaryDe
         <div class="war-units" data-testid="military-unit-list">
           <h3>Units here</h3>
           {[...counts].map(([kind, n]) => {
-            const last = [...m.units].reverse().find((u) => u.kind === kind)!;
+            // (Units away with a force are kept here still, and can't be stood down till they are home.)
+            const last = [...m.units].reverse().find((u) => u.kind === kind && !u.away);
+            const away = m.units.filter((u) => u.kind === kind && u.away).length;
             return (
               <div key={kind} class="war-row">
                 <span>
                   {n} × {n === 1 ? UNIT.get(kind)?.name : UNIT.get(kind)?.plural}
+                  {away > 0 && <small class="muted"> ({away} away)</small>}
                 </span>
                 <button
                   class="btn small"
                   data-testid={`disband-${kind}`}
-                  title="Stand one down: it goes, and so does its upkeep"
-                  onClick={() => act({ type: 'disbandUnit', unit: last.id })}
+                  disabled={!last}
+                  title={
+                    last
+                      ? 'Stand one down: it goes, and so does its upkeep'
+                      : 'Away with a force: they stand down once they are home'
+                  }
+                  onClick={() => last && act({ type: 'disbandUnit', unit: last.id })}
                 >
                   Stand one down
                 </button>

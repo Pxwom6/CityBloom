@@ -9,6 +9,7 @@ import {
   newGroupCode,
   saveGroups,
   timeLeftWords,
+  toPost,
   type BoardRow,
   type BoardView,
   type ChallengeNow,
@@ -568,7 +569,7 @@ export function ChallengeScreen() {
   const def = now?.def;
   const best = now ? bestOnDevice(now.week) : null;
   const top = now?.top;
-  const resume = slot?.challenge && now && slot.challenge.week === now.week && !slot.challenge.done;
+  const mine = now && slot?.challenge?.week === now.week ? slot.challenge : null;
   return (
     <MenuScreen
       icon={IconTrophy}
@@ -596,13 +597,23 @@ export function ChallengeScreen() {
               </span>
             )}
           </p>
-          {resume && (
+          {mine && !mine.done && (
             <button
               class="mbtn"
               data-testid="challenge-continue"
               onClick={() => goTo(`${location.pathname}?load=challenge`)}
             >
               <span>Continue your try</span>
+            </button>
+          )}
+          {/* A finished try whose score never went: its city opens on the end card. */}
+          {mine?.done && game.challenges.online && toPost(mine.week) && (
+            <button
+              class="mbtn"
+              data-testid="challenge-post-later"
+              onClick={() => goTo(`${location.pathname}?load=challenge&post=1`)}
+            >
+              <span>Post your score</span>
             </button>
           )}
           <button

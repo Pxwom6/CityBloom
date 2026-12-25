@@ -156,6 +156,11 @@ export class Getaway {
     out.z = this.pts[k * 3 + 2]!;
   }
 
+  /** He comes by where they are now. Null: there is no road there. */
+  anew(me: { x: number; z: number; heading: number }, on: number): Getaway | null {
+    return Getaway.from(this.map, me, on, this.roll);
+  }
+
   /** The roads have changed: what is laid ahead may be gone. False: he stands where there is no road any more. */
   again(me: { x: number; z: number }): boolean {
     const g = Getaway.from(this.map, this.pos, 0, this.roll);
@@ -207,7 +212,7 @@ export class Chase implements Job {
   }
 
   private constructor(
-    readonly way: Getaway,
+    public way: Getaway,
     readonly shop: Stop | null,
     private readonly roll: Roll,
   ) {
@@ -334,6 +339,16 @@ export class Chase implements Job {
     if (this.way.again({ x: this.way.pos.x, z: this.way.pos.z })) return;
     // The road went from under his wheels: that is as good as caught.
     this.tag();
+  }
+
+  back(me: Me): void {
+    if (this.result || this.tagged) return;
+    // (Whoever shakes them off can't leave it at that: round he comes again.)
+    this.way = this.way.anew(me, R.lead) ?? this.way;
+    this.up = this.vy = this.speed = this.fell = 0;
+    this.dropped = this.dropped.filter((c) => c.got >= 0);
+    this.left = Math.max(this.left!, R.last / 2);
+    this.events.push({ what: 'say', words: CHASE.back });
   }
 
   told(): JobEvent[] {

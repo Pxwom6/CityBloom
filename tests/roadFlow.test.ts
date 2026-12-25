@@ -122,4 +122,109 @@ describe('visible traffic', () => {
       }
       expect(back).toBeGreaterThan(2);
     });
+
+  it('goes by the arrows of a street made one-way, from the moment it is', () => {
+    const s = streets(ASHTON);
+    s.sim.testMode = true;
+    for (let i = 0; i < 1500; i++) s.step(0.4);
+    const busy = new Map<number, number>();
+    for (const c of s.traffic.cars) busy.set(c.legs[c.leg]!.seg, (busy.get(c.legs[c.leg]!.seg) ?? 0) + 1);
+    const street = [...busy]
+      .sort((a, b) => b[1] - a[1])
+      .map(([seg]) => seg)
+      .find((seg) => s.sim.dispatch({ type: 'setOneWay', seg, dir: 1 }).ok)!;
+    /** Those on it that way, and against it. */
+    const on = (way: 1 | -1) =>
+      s.traffic.cars.filter((c) => {
+        const l = c.legs[c.leg]!;
+        return l.seg === street && !c.join && Math.sign(l.s1 - l.s0) === way;
+      }).length;
+    s.step(0.4);
+    expect(on(-1), 'cars that were on it already').toBeGreaterThan(0);
+    // They turn off within a few seconds, and none comes after them, today or tomorrow.
+    let end = s.tick + 80;
+    while (s.tick < end) s.step(0.4);
+    let [withIt, against] = [0, 0];
+    end = s.tick + 2 * 1440;
+    while (s.tick < end) {
+      s.step(0.8);
+      withIt += on(1);
+      against += on(-1);
+    }
+    expect(against, 'frames with a car against the arrows').toBe(0);
+    expect(withIt).toBeGreaterThan(200);
+    // What the sim shows goes by them too, and there is a way home for each that needs another.
+    const { segments } = s.sim.state.net;
+    for (const t of s.sim.tripSamples)
+      for (const way of [t.legs, t.back ?? []])
+        for (const l of way)
+          expect((l.s1 - l.s0) * (segments.get(l.seg)!.oneway ?? 0)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('leaves the middle free for blue lights on a one-way street too, each lane to its own side', () => {
+    const s = streets(ASHTON);
+    s.sim.testMode = true;
+    for (let i = 0; i < 1500; i++) s.step(0.4);
+    const busy = new Map<number, number>();
+    for (const c of s.traffic.cars) busy.set(c.legs[c.leg]!.seg, (busy.get(c.legs[c.leg]!.seg) ?? 0) + 1);
+    const seg = [...busy]
+      .sort((a, b) => b[1] - a[1])
+      .map(([seg]) => seg)
+      .find((seg) => s.sim.dispatch({ type: 'setOneWay', seg, dir: 1 }).ok)!;
+    s.step(0.4);
+    // Somebody stands in it with their blue lights on, half way along, for half a day.
+    const curve = s.world.net.curve(seg);
+    const [at, t] = [curve.pointAt(curve.length / 2), curve.tangentAt(curve.length / 2)];
+    const mid = s.flow.shape.between(seg);
+    const me = {
+      x: at.x - t.z * mid,
+      z: at.z + t.x * mid,
+      heading: Math.atan2(t.z, t.x),
+      half: 3,
+      wide: 1.1,
+    };
+    s.flow.strangers.push({ ...me, blue: true });
+    const by = { left: 0, right: 0, over: 0 };
+    const end = s.tick + 720;
+    while (s.tick < end) {
+      s.step(0.4);
+      for (const c of s.traffic.cars) {
+        const [dx, dz] = [c.x - me.x, c.z - me.z];
+        if (c.legs[c.leg]!.seg !== seg || Math.abs(dx * t.x + dz * t.z) > 4) continue;
+        const right = dz * t.x - dx * t.z;
+        by[Math.abs(right) < 1.9 ? 'over' : right > 0 ? 'right' : 'left']++;
+      }
+    }
+    console.log('past blue lights on a one-way street:', JSON.stringify(by));
+    expect(by.left + by.right).toBeGreaterThan(20);
+    expect(by.over).toBeLessThan((by.left + by.right) / 20);
+  });
+
+  it('keeps off the roads an earthquake has closed', () => {
+    const s = streets(ASHTON);
+    s.sim.testMode = true;
+    for (let i = 0; i < 1000; i++) s.step(0.4);
+    const bs = [...s.sim.state.buildings.values()];
+    const at = {
+      x: bs.reduce((n, b) => n + b.x, 0) / bs.length,
+      z: bs.reduce((n, b) => n + b.z, 0) / bs.length,
+    };
+    expect(s.sim.dispatch({ type: 'disaster', kind: 'earthquake', at, size: 7 }).ok).toBe(true);
+    while (!s.world.disasters.damaged.length) s.step(0.4);
+    expect(s.world.disasters.damaged.length).toBeGreaterThan(3);
+    // Those on their way when it struck turn off in a few seconds.
+    let end = s.tick + 80;
+    while (s.tick < end) s.step(0.4);
+    let [cars, on, frames] = [0, 0, 0];
+    end = s.tick + 8 * 60;
+    while (s.tick < end) {
+      s.step(0.4);
+      const shut = new Set(s.world.disasters.damaged);
+      cars += s.traffic.cars.length;
+      on += s.traffic.cars.filter((c) => shut.has(c.legs[c.leg]!.seg) && !c.join && !c.leaving).length;
+      frames++;
+    }
+    expect(on, 'cars on a closed road').toBe(0);
+    expect(cars / frames, 'cars out on the others').toBeGreaterThan(5);
+  });
 });

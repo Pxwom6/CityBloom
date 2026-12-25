@@ -779,6 +779,10 @@ describe('a town’s papers', () => {
     expect(came.of('disaster')).toEqual([]);
     const broke = month([flash, over(3)], { preset: 'desert' });
     expect([broke.of('weather').length, broke.of('disaster').length]).toEqual([0, 1]);
+    // On a map without a dry riverbed it is a flood like any other.
+    const shore = month([{ ...flash, info: { ...flash.info, shore: 1 } }, over(0)], { preset: 'river' });
+    expect(shore.of('weather').flatMap((s) => s.tags ?? [])).not.toContain('flash');
+    expect(shore.of('disaster')).toHaveLength(1);
 
     const one = month([], { stickers: [{ name: 'Payday' }] });
     expect(one.said('sticker').every((t) => t.includes('“Payday”'))).toBe(true);

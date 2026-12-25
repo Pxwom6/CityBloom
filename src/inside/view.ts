@@ -30,8 +30,9 @@ import {
   type IUniform,
 } from 'three';
 import { rgbOf, type Paint } from './colours';
-import { Disco } from './disco';
-import { figureParts, holding, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
+import { BEAT, Disco } from './disco';
+import { figureParts, holding, JOINTS, poseAt, sizeOf, waving, type Build } from './figure';
+import { stance } from './stance';
 import {
   BACK_FRAG,
   BACK_VERT,
@@ -49,7 +50,7 @@ import {
   ROOM_VERT,
 } from './glsl';
 import type { Part, Pose } from './maker';
-import { about, Goings, grow, IDENTITY, moves, mul, shift, type Mat } from './motion';
+import { Goings, IDENTITY, moves, type Mat } from './motion';
 import { insidePlan } from './plan';
 import type { Built } from './recipe';
 import { THICK } from './shell';
@@ -140,7 +141,7 @@ class Body {
   }
 
   /** `gone`: how much of it is not there (0: all of it is). */
-  set(i: number, m: Mat, glow: number, gone = 0): void {
+  set(i: number, m: Readonly<Mat>, glow: number, gone = 0): void {
     const k = i * 16;
     const a = this.moves;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) a[k + r * 4 + c] = m[c * 3 + r]!;
@@ -152,6 +153,18 @@ class Body {
     this.geometry.dispose();
     this.texture.dispose();
   }
+}
+
+/** A number of their own for everybody, so that nobody moves in step. */
+const owns = new Map<string, number>();
+function ownOf(key: string): number {
+  let n = owns.get(key);
+  if (n === undefined) {
+    n = [...key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+    if (owns.size > 500) owns.clear();
+    owns.set(key, n);
+  }
+  return n;
 }
 
 export interface ViewOptions {
@@ -211,10 +224,11 @@ export class RoomView {
   /** The player's head and shoulders, seen only where something tall hides them. */
   private lost: Mesh | null = null;
   private readonly lostMaterial: ShaderMaterial;
+  private beat = 0;
   private halos: Points | null = null;
   private cast: Shown[] = [];
-  private castKey = '';
-  private castOutfits: Build['outfit'][] = [];
+  /** Whose bodies are made, and in what. */
+  private drawn: ({ key: string } & Pick<Build, 'wear' | 'age' | 'outfit' | 'asleep'>)[] = [];
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
@@ -436,7 +450,7 @@ export class RoomView {
     this.loseYou();
     this.crowdMesh = this.halos = null;
     this.cast = [];
-    this.castKey = '';
+    this.drawn = [];
     this.room = null;
   }
 
@@ -637,14 +651,17 @@ export class RoomView {
 
   setPeople(list: Shown[]): void {
     this.cast = list;
-    const key = list
-      .map((p) => `${p.key}:${p.build.wear ?? ''}:${p.build.age}:${p.build.asleep ? 'z' : ''}`)
-      .join('|');
+    const { drawn } = this;
     // (The player's own things, and each friend's, are the same ones until they change.)
-    const worn = list.map((p) => p.build.outfit);
-    if ((key === this.castKey && worn.every((o, i) => o === this.castOutfits[i])) || !this.room) return;
-    this.castKey = key;
-    this.castOutfits = worn;
+    const same = (p: Shown, i: number) => {
+      const [was, b] = [drawn[i]!, p.build];
+      const eyes = !!b.asleep === !!was.asleep;
+      return p.key === was.key && b.wear === was.wear && b.age === was.age && b.outfit === was.outfit && eyes;
+    };
+    if ((list.length === drawn.length && list.every(same)) || !this.room) return;
+    this.drawn = list.map(({ key, build: b }) => ({
+      ...{ key, wear: b.wear, age: b.age, outfit: b.outfit, asleep: b.asleep },
+    }));
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.loseYou();
     this.crowd?.dispose();
@@ -699,42 +716,37 @@ export class RoomView {
   private stand(): void {
     const crowd = this.crowd;
     if (!crowd) return;
-    this.cast.forEach((p, i) => {
-      const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
-      const held = poseAt(p.pose, this.time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
+    for (let i = 0; i < this.cast.length; i++) {
+      const p = this.cast[i]!;
+      const own = ownOf(p.key);
+      const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
+      const held = poseAt(p.pose, time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
       holding(held, p.build.wear, this.time, own, this.calm);
       if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
       const gone = 1 - (p.seen ?? 1);
-      const k = sizeOf(p.build.age);
-      let root = mul(
-        shift([p.at[0], p.at[1], p.at[2]]),
-        about([0, 1, 0], [0, 0, 0], (p.face * Math.PI) / 180),
-      );
-      const lift = held.up * k;
-      root = mul(root, shift([0, lift, 0]));
-      root = mul(root, grow([0, 0, 0], k));
-      if (held.laid) root = mul(mul(root, shift([0, 0.2, 0.75])), about([1, 0, 0], [0, 0, 0], -Math.PI / 2));
-      const [bx, bz] = held.turns[0]!;
-      const body = mul(root, mul(about([1, 0, 0], PIVOT.body, bx), about([0, 0, 1], PIVOT.body, bz)));
-      JOINTS.forEach((name, j) => {
-        const [x, z] = held.turns[j]!;
-        const on = name === 'legL' || name === 'legR' ? root : body;
-        const own =
-          j === 0 ? body : mul(on, mul(about([1, 0, 0], PIVOT[name], x), about([0, 0, 1], PIVOT[name], z)));
-        crowd.set(i * JOINTS.length + j, own, 1, gone);
-      });
-    });
+      const first = i * JOINTS.length;
+      stance(p.at, p.face, sizeOf(p.build.age), held, (j, m) => crowd.set(first + j, m, 1, gone));
+    }
     crowd.texture.needsUpdate = true;
   }
 
-  /** Who is dancing now, and where: the floor lights up round them. `soft`: with flashes softened. */
-  dancing(who: readonly { key: string; x: number; z: number }[], dt: number, soft: boolean): void {
+  /**
+   * Who is dancing now, and where: the floor lights up round them. `beat`: how many there have been (`Disco`); `soft`:
+   * with flashes softened.
+   */
+  dancing(
+    who: readonly { key: string; x: number; z: number }[],
+    dt: number,
+    beat: number,
+    soft: boolean,
+  ): void {
+    this.beat = beat;
     if (!who.length && !this.disco) return;
     if (!this.disco) {
       this.disco = new Disco(this.room!, this.uniforms);
       this.scene.add(this.disco.group);
     }
-    if (!this.disco.frame(dt, this.time, who, soft, this.calm)) this.endDisco();
+    if (!this.disco.frame(dt, beat, who, soft, this.calm)) this.endDisco();
   }
   private endDisco(): void {
     if (!this.disco) return;
@@ -829,14 +841,18 @@ export class RoomView {
 
   // ---- taps
 
-  /** What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it. */
-  pick(px: number, py: number, reach: number): { toy: number } | { who: number } | null {
+  /** What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it; and how far its middle is. */
+  pick(
+    px: number,
+    py: number,
+    reach: number,
+  ): (({ toy: number } | { who: number }) & { far: number }) | null {
     const room = this.room;
     if (!room) return null;
     // What the finger is really on, whatever else its box reaches over: the swing, not who sits on it. (Something small
     // beside it can still be meant: a finger is wide.)
     const on = this.under(px, py);
-    let best: { toy: number } | { who: number } | null = null;
+    let best: (({ toy: number } | { who: number }) & { far: number }) | null = null;
     let least = Infinity;
     const offer = (
       what: { toy: number } | { who: number },
@@ -849,12 +865,12 @@ export class RoomView {
       const off = Math.hypot(dx, dy);
       if (off > reach) return;
       // (Of two under the finger, the smaller: the cat, not the bed it is on.)
-      const score =
-        off * 4 + Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py) * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
+      const far = Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py);
+      const score = off * 4 + far * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
       const held =
         !!on && ('toy' in on ? 'toy' in what && what.toy === on.toy : 'who' in what && what.who === on.who);
       const much = held ? Math.min(score, HELD) : score;
-      if (much < least) [least, best] = [much, what];
+      if (much < least) [least, best] = [much, { ...what, far }];
     };
     room.toys.forEach((t, i) => t.boxes.forEach((b) => offer({ toy: i }, b.min, b.max)));
     this.cast.forEach((p, i) => {

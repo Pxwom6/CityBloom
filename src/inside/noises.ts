@@ -240,27 +240,6 @@ export const NOISES: Record<RoomSound, Noise> = {
       ),
     ),
   ),
-  // (Two seconds, to be played end to end for as long as somebody dances.)
-  dancing: make((p) =>
-    all(
-      ...[0, 1, 2, 3].map((i) => note(p, i * 0.5, 125, { f1: 46, dur: 0.16, gain: 0.32 })),
-      ...[0, 1, 2, 3].map((i) =>
-        hiss(p, i * 0.5 + 0.25, { filter: 'highpass', f0: 7000, gain: 0.045, dur: 0.06 }),
-      ),
-      ...[1, 3].map((i) => hiss(p, i * 0.5, { f0: 1900, q: 0.7, gain: 0.1, dur: 0.1 })),
-      ...[0, 0, 12, 0, 7, 7, 10, 5].map((n, i) =>
-        note(p, i * 0.25, st(n - 24), { dur: 0.19, gain: 0.13, type: 'triangle', lp: 900 }),
-      ),
-      ...[
-        [0.25, 12],
-        [0.5, 15],
-        [0.75, 19],
-        [1.25, 17],
-        [1.5, 15],
-        [1.75, 10],
-      ].map(([at, n]) => note(p, at!, st(n!), { dur: 0.13, gain: 0.05, type: 'square', lp: 2600 })),
-    ),
-  ),
   piano: make((p) =>
     all(
       note(p, 0, C, { dur: 0.95, gain: 0.18, type: 'triangle', lp: 3200 }),
@@ -474,3 +453,26 @@ export const NOISES: Record<RoomSound, Noise> = {
     ),
   ),
 };
+
+/** The dance tune, two beats a second: the bass and what is over it, by half beats of its four (semitones; null: rest). */
+const BASS = [0, 0, 12, 0, 7, 7, 10, 5];
+const OVER = [null, 12, 15, 19, null, 17, 15, 10];
+/** One beat of it (0 to 3): each is played by itself, so that every phone in a room can keep time. */
+export const tuneBeat = (beat: number): Noise =>
+  make((p) =>
+    all(
+      note(p, 0, 125, { f1: 46, dur: 0.16, gain: 0.32 }),
+      hiss(p, 0.25, { filter: 'highpass', f0: 7000, gain: 0.045, dur: 0.06 }),
+      ...(beat % 2 ? [hiss(p, 0, { f0: 1900, q: 0.7, gain: 0.1, dur: 0.1 })] : []),
+      ...[0, 1].flatMap((half) => {
+        const [low, high] = [BASS[beat * 2 + half]!, OVER[beat * 2 + half]!];
+        const at = half * 0.25;
+        return [
+          note(p, at, st(low - 24), { dur: 0.19, gain: 0.13, type: 'triangle', lp: 900 }),
+          ...(high === null
+            ? []
+            : [note(p, at, st(high), { dur: 0.13, gain: 0.05, type: 'square', lp: 2600 })]),
+        ];
+      }),
+    ),
+  );

@@ -35,7 +35,7 @@ function region() {
     });
     return Promise.resolve(link);
   };
-  return { room, connect, links };
+  return { room, connect, links, clock };
 }
 
 /** The player whose city it is, by hand. */
@@ -83,7 +83,7 @@ describe('looking round a friend’s city', () => {
   });
 
   it('they meet in a room of it too, and a line that isn’t a room’s is dropped', async () => {
-    const { connect } = region();
+    const { connect, clock } = region();
     const ada = await owner(connect);
     const line = new VisitLine(connect, 1, { name: 'Sam', color: 2 });
     line.open();
@@ -93,12 +93,14 @@ describe('looking round a friend’s city', () => {
     const inside: StreetSample = [1, 5, 0, 5, 0, 0, DOINGS.indexOf('inside')];
     const r: RoomSpot = [0, 7, 0, 100, 0, -50, 0, 0, DOINGS.indexOf('sit')];
     line.send({ t: 'st', s: inside, r });
-    expect(ada.got.at(-1)).toEqual({ t: 'st', from: 101, s: inside, r });
+    // (And from in a room, what time it is where they meet: they dance by it.)
+    const at = clock.now();
+    expect(ada.got.at(-1)).toEqual({ t: 'st', from: 101, s: inside, r, at });
     // As much as a word can hold: every toy, a wave and a call.
     const y = Array.from({ length: ROOM_TOYS.most }, () => [65_535, ROOM_TOYS.touches, 1]).flat();
     await vi.advanceTimersByTimeAsync(500);
     ada.say({ t: 'st', s: inside, r, y, h: 999, c: 999 });
-    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside, r, y, h: 999, c: 999 });
+    expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside, r, y, h: 999, c: 999, at });
     ada.say({ t: 'st', s: inside, r: ['Sam smells'], y: 'x' });
     expect(heard.at(-1)).toEqual({ t: 'st', from: 1, s: inside });
   });

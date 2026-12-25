@@ -9,6 +9,7 @@ import { PROTOCOL_VERSION, type PlayerInfo } from '../../relay/protocol';
 import type { RegionRoomMsg } from '../../relay/region';
 import { MATCH } from '../data/match';
 import type { Link } from './link';
+import { RoomClock } from './roomClock';
 import type { RoomSession } from './session';
 
 export type { StreetPerson };
@@ -30,8 +31,12 @@ export class StreetBox {
   private ear: ((w: StreetWord, at: number) => void) | null = null;
   /** Somebody is down there, or a game is on: worth fetching what shows it. */
   onNews: (() => void) | null = null;
+  /** What time it is there. */
+  readonly clock = new RoomClock();
 
   hear(w: StreetWord, at = performance.now()): void {
+    if (w.t === 'sg') this.clock.hear(w.now, at);
+    else if (w.t === 'st' && 's' in w && w.at !== undefined) this.clock.hear(w.at, at);
     if (w.t === 'gone') {
       this.last.clear();
       this.game = null;

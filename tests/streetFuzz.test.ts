@@ -105,7 +105,8 @@ function bad(r: Rng, now: number): string {
     walk(m);
     const at = spots.length ? r.pick(spots) : null;
     const wrong = structuredClone(r.pick(WRONG));
-    if (!at || r.chance(0.2)) m[r.pick(['from', 'id', 'text', 'name', 'you', 'game', 'w', 'r', 'y'])] = wrong;
+    if (!at || r.chance(0.2))
+      m[r.pick(['at', 'now', 'from', 'id', 'text', 'name', 'you', 'game', 'w', 'r', 'y'])] = wrong;
     else at[0][at[1]] = wrong;
   }
   return JSON.stringify(m);
@@ -119,7 +120,7 @@ const whole = (v: unknown, lo: number, hi: number) => {
 const HEX = /^#[0-9a-f]{6}$/;
 
 /** What a good page may be told of the street, and nothing else. `from`: whoever spoke just now. */
-function fine(raw: string, m: Msg, from: number | null): void {
+function fine(raw: string, m: Msg, from: number | null, now: number): void {
   // (A kind of car this room doesn't know goes on as one word, for the page to take for a plain one: `isCar`.)
   expect(raw.replace(/"car":\["[a-z0-9-]*"/i, '')).not.toMatch(THEIRS);
   expect(raw.length).toBeLessThan(2000);
@@ -132,6 +133,7 @@ function fine(raw: string, m: Msg, from: number | null): void {
   }
   if (m.t === 'sg') {
     expect(keys).toBe('game,now,t');
+    expect(m.now).toBe(now);
     const g = m.game as StreetGame | null;
     if (!g) return;
     expect(GAME.most).toBeGreaterThanOrEqual(g.players.length);
@@ -163,7 +165,9 @@ function fine(raw: string, m: Msg, from: number | null): void {
     for (const v of m.k as number[]) whole(v, 0, 1e14);
     expect(m.r).toBeUndefined();
   }
-  if (m.at !== undefined) whole(m.at, 1e12, 1e14);
+  // The time friends dance by is the room's own, whatever a player says it is.
+  const inside = m.r !== undefined || m.k !== undefined;
+  if (from || m.at !== undefined) expect(m.at).toBe(inside ? now : undefined);
   if (m.y !== undefined) {
     expect((m.y as number[]).length).toBeLessThanOrEqual(ROOM_TOYS.most * 3);
     for (const v of m.y as number[]) whole(v, 0, 65_535);
@@ -204,8 +208,7 @@ class Page {
       friends: this.friends as unknown as ReadonlyMap<number, FriendHere>,
       ...{ you: 1, others: 3, look: { cap: '#d8433b', car: null } },
       ...{ door: { x: 0, y: 0, z: 0, heading: 0 }, slow: false },
-      // (The clock friends dance by, for a room that has one.)
-      ...({ time: (at: number) => at } as object),
+      time: (at) => this.box.clock.now(at),
       send: () => undefined,
     });
     this.box.listen((w, at) => {
@@ -305,7 +308,7 @@ describe('the street, with somebody in it who writes their own messages', () => 
           const back = JSON.parse(raw) as Msg;
           if (back.t === 'welcome') me.id = back.you as number;
           if (!['st', 'sg', 'cheer'].includes(back.t)) return;
-          fine(raw, back, back.t === 'sg' ? null : speaker.id);
+          fine(raw, back, back.t === 'sg' ? null : speaker.id, clock.t);
           me.got.push({ at: clock.t, m: back });
         },
         close: (_c, why) => (me.closed ??= why || 'closed'),
@@ -349,7 +352,7 @@ describe('the street, with somebody in it who writes their own messages', () => 
             for (const o of back.list as { name: string }[]) expect(o.name).toMatch(/^(Ada|Ben|Mal|Val)$/);
           }
           if (!['st', 'sg', 'cheer'].includes(back.t)) return;
-          fine(raw, back, back.t === 'sg' ? null : speaker.id);
+          fine(raw, back, back.t === 'sg' ? null : speaker.id, clock.t);
           me.got.push({ at: clock.t, m: back });
         },
         close: (_c, why) => (me.closed ??= why || 'closed'),

@@ -39,6 +39,8 @@ export interface Party {
   /** Where the door is out there. */
   readonly door: Readonly<{ x: number; y: number; z: number; heading: number }>;
   readonly slow: boolean;
+  /** What time it is where they meet, at `at` of the page's clock (ms, `RoomClock`). */
+  time(at: number): number;
   send(m: StreetPlace): void;
 }
 
@@ -193,6 +195,11 @@ export class Company {
     this.teller = new RoomTeller(room);
     this.box = new Toybox(opened.built.toys);
     this.came = now;
+  }
+
+  /** What time it is where the friends meet, at `at` of the page's clock (ms); this device's own, if there is no line. */
+  time(at: number): number {
+    return this.party?.time(at) ?? Date.now();
   }
 
   /** The line to the others is there: who is in here already. */

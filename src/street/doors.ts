@@ -1,4 +1,4 @@
-import { noEntry, type Door } from '../client/entry';
+import { noDoor, noEntry, type Door } from '../client/entry';
 import type { Door as Way } from '../models/kit/doors';
 import { INSIDE } from '../ui/parts';
 import type { NearBuilding } from './cityPlace';
@@ -126,7 +126,7 @@ export const doorPart: MakePart = (street) => ({
     for (const b of street.place.buildings) {
       const doors = street.place.doors(b);
       const by = doorBy(doors, x, y, z) ?? doorUp(doors, b.standing, x, y, z);
-      if (by && by.away < (best?.away ?? Infinity)) best = { b, ...by };
+      if (by && by.away < (best?.away ?? Infinity) && !noDoor(street.game, doorOf(b))) best = { b, ...by };
     }
     if (!best) return null;
     const { b, door, away } = best;

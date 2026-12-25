@@ -56,3 +56,27 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
 - **What a room sounds like is told from its furniture** (`src/street/roomHum.ts`), so that rooms made later have it too.
 - **Bends are looked for from marks on the road** (`guideFor`): measured from the bonnet they came nearer in jumps, and a car
   left alone braked in jerks. Over 6.5 km of town the brakes come on 100 times now, not 192.
+
+## Doors up a wall, and doors that aren't
+
+- **A front door above a lot's wall asks its visitors in from the pavement** (`doorUp` in `src/street/doors.ts`). Lots on a
+  slope stand on a wall one to four metres high with no steps in it, so in the hills half the front doors never answered:
+  of 442 walked up to in three towns 358 could be gone in at, now 431. They hop up on to the lawn and run to the door, and a
+  door that can be walked to always comes first. (Real steps in those walls would be better still; they'd be the lots' own.)
+- **Nobody goes in to a zoo's animals** (`noDoor` in `src/client/entry.ts`): no button by an enclosure, in the street or in
+  its card. The gate is the zoo's gift shop inside, the keeper has a seal in the tub, and the stall sells ices.
+- **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
+  of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
+
+## What it costs a phone
+
+An iPhone's page held sideways, the Phone graphics, in megabytes (the page's own memory and what is on the graphics chip):
+
+| | Ashton | Town of 20,000 |
+| --- | --- | --- |
+| Over the city | 401 to 424 | 440 to 458 |
+| Down in the street | 296 | 424 |
+| In a room, the street resting behind it | 303 to 338 | 462 to 475 |
+| Out again | 279 to 320 | 453 to 456 |
+
+A room is some 20 to 40 more while it is open, and goes back when it closes. The budget is 700.

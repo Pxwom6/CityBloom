@@ -15,6 +15,7 @@ import { StadiumSeason, guestWords } from './Festivals';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { noDoor } from '../client/entry';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
@@ -812,9 +813,10 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
   );
 }
 
-/** Inside: every building has a door, and somebody behind it. */
+/** Inside: every building has a door, and somebody behind it. (A zoo's enclosures have none.) */
 function GoInside({ what }: { what: { building: number } | { civic: number } }) {
   const game = useGame();
+  if (noDoor(game, what)) return null;
   return (
     <div class="inspector-mine inspector-inside">
       <button

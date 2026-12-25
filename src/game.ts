@@ -526,6 +526,7 @@ export class Game {
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       this.ahead.frame(diff);
+      for (const go of this.onNextFrame.splice(0)) go();
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
       const war = !!diff.stats.war && !this.inMenu();
       setExtraTools(war ? 1 : 0);
@@ -697,7 +698,10 @@ export class Game {
     return answer
       .then((r) => {
         shown(r);
-        return r;
+        // What it made is named by its numbers: said once the page has it, in the frame right behind the answer.
+        // (The road tool looked for its street, found none, and took it for one undone again.)
+        if (!r.ok || !r.created?.length) return r;
+        return new Promise<CommandResult>((done) => this.onNextFrame.push(() => done(r)));
       })
       .then((r) => {
         // Two players on the same spot: the room's order decided, so say who got there first. (Not of
@@ -710,6 +714,9 @@ export class Game {
       })
       .finally(() => this.pending.delete(key));
   }
+
+  /** Who waits for the city's next frame to be on the page. */
+  private onNextFrame: (() => void)[] = [];
 
   /** What this player has done and the room hasn't answered yet, already on show (a shared city). */
   readonly ahead: Ahead;

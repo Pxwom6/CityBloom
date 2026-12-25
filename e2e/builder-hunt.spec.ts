@@ -207,7 +207,7 @@ test('a building cleared away, changed in the builder, and brought back with und
         .filter((x) => x.def.startsWith('landmark'))
         .map((x) => x.look),
     );
-  const drawn = () => page.evaluate(() => window.__game!.getMyBuildings().drawn);
+  const drawn = () => page.evaluate(async () => (await window.__game!.getMyBuildings()).drawn);
   await click('tool-landmark');
   await click('place-build');
   await click('builder-start-shop');
@@ -228,15 +228,18 @@ test('a building cleared away, changed in the builder, and brought back with und
     await g.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: it.id } });
   });
   await expect.poll(worn).toEqual([]);
-  await page.keyboard.press('Escape');
-  await click('tool-landmark');
   await click('place-mybuildings');
   await page.locator('[data-testid^="works-open-"]').first().click();
   await click('builder-shelf-fun');
   await click('builder-tile-duck');
   await click('builder-done');
   await expect
-    .poll(() => page.evaluate((h) => window.__game!.getMyBuildings().models.some((m) => m.hash !== h), hash!))
+    .poll(() =>
+      page.evaluate(
+        async (h) => (await window.__game!.getMyBuildings()).models.some((m) => m.hash !== h),
+        hash!,
+      ),
+    )
     .toBe(true);
   await click('builder-another');
   await click('builder-close');

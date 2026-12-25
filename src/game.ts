@@ -650,6 +650,7 @@ export class Game {
       (funding) => renderer.civics.paid(funding),
     );
     this.buildings.inUse = () => this.looksInCity();
+    this.buildings.onGone = (hash) => this.tools.place.deleted(hash);
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();

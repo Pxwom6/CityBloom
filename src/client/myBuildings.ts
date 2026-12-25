@@ -150,6 +150,8 @@ export class MyBuildings {
   private brought = new Map<string, SavedModel>();
   /** Called when a model is added, renamed or removed (the renderer draws again). */
   onChange: (() => void) | null = null;
+  /** One is off the player's list. */
+  onGone: ((hash: string) => void) | null = null;
   /** The models the open city wears (never let go to make room). */
   inUse: () => Iterable<string> = () => [];
   /** The models it has worn since it was opened: one cleared away may be back with an undo. */
@@ -318,6 +320,7 @@ export class MyBuildings {
    */
   async remove(hash: string, keep = false): Promise<void> {
     const m = this.models.get(hash);
+    this.onGone?.(hash);
     if (m && (keep || this.worn.has(hash)))
       await this.put({ ...m, mine: false, ...(m.mine ? { was: true as const } : {}) });
     else await this.drop(hash);

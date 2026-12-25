@@ -48,7 +48,8 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
   };
   const civic = studio.civic === null ? undefined : game.world.civics.get(studio.civic);
   const wear = async () => {
-    const m = civic && (await ready());
+    if (!civic) return;
+    const m = await ready();
     if (!m) return;
     leave();
     game.resume();

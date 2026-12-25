@@ -271,6 +271,15 @@ export class PlaceTool implements Tool {
     this.game.notify();
   }
 
+  /** The player's own model `hash` was deleted: in hand, it would go up in the game's look, so it is put down. */
+  deleted(hash: string): void {
+    if (this.look !== hash) return;
+    this.look = null;
+    this.armed = false;
+    if (this.game.tools.activeId === 'place') this.game.tools.use('select');
+    this.game.notify();
+  }
+
   /** The building's name in hints: a player's own model goes by its name. */
   private nameOf(): string {
     const own = this.look ? this.game.buildings.get(this.look) : undefined;

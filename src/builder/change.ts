@@ -174,9 +174,13 @@ function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: t
       .sort((a, b) => Math.abs(planeAt(a, u.at[1]) - to) - Math.abs(planeAt(b, u.at[1]) - to))[0];
   const w0 = near(before, c);
   if (!w0) return u;
-  // The wall that was the k-th from outside is still the k-th.
+  // The wall that was the k-th from outside is still the k-th. (Taller, it may have more of them, those of a hedge
+  // round its top: then the one most like it.)
   const order = (list: typeof before) => list.filter((w) => w.turn === turn).sort((a, b) => b.c - a.c);
-  const w1 = order(after)[Math.min(order(before).indexOf(w0), order(after).length - 1)];
+  const [was, is] = [order(before), order(after)];
+  const unlike = (w: typeof w0) =>
+    Math.abs(w.lean - w0.lean) * 20 + Math.abs(w.y0 - w0.y0) + Math.abs(w.c - w0.c) * 0.5;
+  const w1 = was.length === is.length ? is[was.indexOf(w0)] : is.sort((a, b) => unlike(a) - unlike(b))[0];
   if (!w1) return u;
   const fit = fitOf(u);
   const own = onWall(u);

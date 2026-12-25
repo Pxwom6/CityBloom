@@ -172,3 +172,19 @@ describe('a wall block as wide as its plot', () => {
     expect(settingsOf(s.kept.pieces[1]!)).toEqual(was);
   });
 });
+
+describe('another floor on a shop', () => {
+  it('leaves its shop window at the road', () => {
+    const s = new BuilderSession({
+      ...blankPlot(24, 24),
+      pieces: [
+        ...blankPlot(24, 24).pieces,
+        { p: 'tow_floors', at: [0, 0, 0.5], o: { w: 20, d: 17, floors: 1, storey: 5, edge: 'hedge' } },
+        { p: 'shopfront', at: [0, 0.1, -8], o: { w: 6, h: 3.5 } },
+      ],
+    });
+    s.floor(1);
+    expect(s.kept.pieces[2]!.at).toEqual([0, 0.1, -8]);
+    expect(hostOf(s.kept.pieces, 2)).toBe(1);
+  });
+});

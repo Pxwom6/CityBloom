@@ -36,6 +36,7 @@ const KEYS = {
   player: 'citybloom.challenge.player',
   groups: 'citybloom.challenge.groups',
   best: 'citybloom.challenge.best',
+  posted: 'citybloom.challenge.posted',
   checked: 'citybloom.challenge.checked',
   play: 'citybloom.challenge',
 } as const;
@@ -136,15 +137,29 @@ export function groupCode(typed: string): { code: string } | { why: string } {
   return code ? { code } : { why: 'A group code is six letters and numbers' };
 }
 
-/** The player's best score on this device for a week. */
-export function bestOnDevice(week: number): number | null {
-  const b = read<Record<string, number>>(KEYS.best, {});
-  const v = b[String(week)];
+/** The player's best score on this device for a week, and the best of theirs the board has had. */
+export const bestOnDevice = (week: number): number | null => bestKept(KEYS.best, week);
+export const postedOnDevice = (week: number): number | null => bestKept(KEYS.posted, week);
+
+function bestKept(key: string, week: number): number | null {
+  const v = read<Record<string, number>>(key, {})[String(week)];
   return typeof v === 'number' ? v : null;
 }
 
-export function keepBest(week: number, score: number): boolean {
-  const b = read<Record<string, number>>(KEYS.best, {});
+export const keepBest = (week: number, score: number): boolean => keepIfBest(KEYS.best, week, score);
+export const keepPosted = (week: number, score: number): boolean => keepIfBest(KEYS.posted, week, score);
+
+/** Is there a score here for the board that it hasn't had? */
+export const toPost = (week: number): boolean => (bestOnDevice(week) ?? 0) > (postedOnDevice(week) ?? -1);
+
+/**
+ * Is a week's board still open? It takes last week's scores for an hour (`BOARD_LIMITS.grace`). By this page's
+ * clock, so only for what to offer: the board has the last word.
+ */
+export const boardOpen = (week: number, now = Date.now()): boolean => now < weekStart(week + 1) + 60 * 60_000;
+
+function keepIfBest(key: string, week: number, score: number): boolean {
+  const b = read<Record<string, number>>(key, {});
   const prev = b[String(week)];
   if (typeof prev === 'number' && prev >= score) return false;
   // Only the last few weeks are worth keeping.
@@ -153,7 +168,7 @@ export function keepBest(week: number, score: number): boolean {
     number
   >;
   kept[String(week)] = score;
-  write(KEYS.best, kept);
+  write(key, kept);
   return true;
 }
 

@@ -30,7 +30,14 @@ import type { ToolHint, ToolQuestion } from './tools/tool';
 import type { AudioEngine } from './audio/engine';
 import { ambientScene } from './audio/scene';
 import { outOfRoom } from './client/idb';
-import { exportSave, newSlotId, writeAutosave, writeSlot, type SlotInfo } from './client/saves';
+import {
+  exportSave,
+  newSlotId,
+  writeAutosave,
+  writeChallenge,
+  writeSlot,
+  type SlotInfo,
+} from './client/saves';
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
 import { formatNumber } from './ui/hooks';
@@ -120,7 +127,7 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, inFriendsRoom, isAutosave, newCity, ownCopy, type PageCity } from './client/autosave';
+import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -139,7 +146,15 @@ import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
 import { seasonNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
-import { ChallengeClient, keepBest, loadGroups, type ChallengeNow, type PostReply } from './client/challenge';
+import {
+  boardOpen,
+  ChallengeClient,
+  keepBest,
+  keepPosted,
+  loadGroups,
+  type ChallengeNow,
+  type PostReply,
+} from './client/challenge';
 import type { ChallengeDef } from './data/challenges';
 import { TimelapseRecorder } from './client/timelapse';
 import { keepOwnName, keptOwnName, ownName, sideName } from './client/sideNames';
@@ -1753,6 +1768,8 @@ export class Game {
       this.toast(r.reason, 'bad');
       return null;
     }
+    // The fast start is over, here as in the sim: what opens when goes by the ordinary figures again.
+    delete this.world.options.match;
     const label = `${this.world.stats.cityName} (match)`;
     this.match.keptAs(label);
     const slot = `s${Date.now().toString(36)}`;
@@ -1819,6 +1836,7 @@ export class Game {
         this.client,
         loadProfile(),
         this.world.stats.cityName,
+        () => this.saveHead(),
         this.speedBeforeMenu ?? this.speed,
       );
       this.attachNet(mp);
@@ -2799,6 +2817,8 @@ export class Game {
         const ch = this.challengeDef;
         if (ch) {
           if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // Kept as it ended, so the score can still be posted another day.
+          if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
         this.setSpeed(0);
         this.notify();
@@ -3016,12 +3036,34 @@ export class Game {
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
+      if (reply.ok && run) keepPosted(def.week, run.score);
     } catch (e) {
       reply = fail(e instanceof Error ? e.message : String(e));
     }
     this.challengePost = { busy: false, reply };
     this.notify();
     return reply;
+  }
+
+  /** This city's weekly challenge is over, and the board would still take its score. */
+  get scoreToPost(): boolean {
+    const ch = this.world.stats.scenario?.challenge;
+    return (
+      !!ch?.final && !!this.challengeDef && !this.watchingRun && this.challenges.online && boardOpen(ch.week)
+    );
+  }
+
+  /**
+   * A weekly challenge's end card again, which is where its score is posted from. It comes by itself once, as
+   * the challenge ends, and there was no way back to it.
+   */
+  openChallengeEnd(): void {
+    const sc = this.world.stats.scenario;
+    if (!sc || !this.scoreToPost) return;
+    const { stars, reason } = sc;
+    this.scenarioEnd = { won: sc.status === 'won', stars, reason, months: sc.monthsTaken };
+    if (!this.net) this.setSpeed(0);
+    this.drawNow();
   }
 
   /** Watching a run (M44): straight to its end, or back to watching it play. */
@@ -3138,10 +3180,11 @@ export class Game {
     const auto = slot === AUTO;
     const challenge = this.challengeDef;
     if (challenge && auto && !inFriendsRoom(this.city)) {
-      slot = 'challenge';
+      slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
-    } else if (!auto && isAutosave(slot)) {
-      // An autosave set aside is another city's, never the place for a save by hand.
+    } else if (!auto && gamesOwn(slot)) {
+      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
+      // place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }
@@ -3168,7 +3211,7 @@ export class Game {
       if (slot === AUTO) {
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
         this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await writeSlot(slot, s, label);
+      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       if (!auto) {
@@ -3222,6 +3265,8 @@ export class Game {
    * straight after a save (or the city's opening).
    */
   saveOnHide(now = performance.now()): Promise<boolean> {
+    // (A map being edited is no city: its draft, if anything on it has changed.)
+    if (this.editor?.dirty) return this.editor.save(true);
     if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
     if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
     this.hideSaves++;
@@ -3700,6 +3745,8 @@ export class Game {
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
+      // (In the map editor it is a change to the map like any other: checked, and kept.)
+      this.editor?.changed();
       this.toast(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${label}`, 'info', 1800);
     } else {
       this.audio?.play('error');
@@ -3748,7 +3795,8 @@ export class Game {
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */
   /**
    * Watch a battle fought in a neighbour's town (M35): the city is saved, and the town opens in this
-   * page, read-only, where the battle plays out again. "Back to my city" reopens the save.
+   * page, read-only, where the battle plays out again. "Back to my city" reopens the save, which is the
+   * autosave: the one made by hand is a moment its player kept, and was written over without a word.
    */
   async watchBattle(id: string): Promise<void> {
     // Only when this browser keeps the battle and its town: otherwise there's nothing to show.
@@ -3757,14 +3805,13 @@ export class Game {
       this.toast('That battle’s replay isn’t kept in this browser.', 'info');
       return;
     }
-    const slot = this.slot ?? AUTO;
-    if (!this.readOnly && !(await this.saveTo(slot, undefined, true))) {
+    if (!this.readOnly && !(await this.saveTo(AUTO, 'Autosave', true))) {
       this.toast('The city couldn’t be saved first, so the battle can’t be shown now.', 'bad');
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
     goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? slot)}`,
+      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
     );
   }
 

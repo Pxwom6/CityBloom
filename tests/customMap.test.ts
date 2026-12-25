@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { decodeMapFile } from '../src/client/maps';
 import { decodeSave } from '../src/client/saves';
 import { ClientWorld } from '../src/client/world';
 import { HEIGHT_RES, HEIGHT_STEP, MAP_PRESETS, MAP_SIZE } from '../src/data/world';
 import { SAVE_VERSION, migrations, type SaveFile } from '../src/sim/save';
+import { encodeValue } from '../src/sim/serialize';
 import { Sim } from '../src/sim/sim';
 import {
+  MAP_FILE_FORMAT,
   checkMap,
   mapFromGenerator,
   packHeights,
@@ -179,5 +182,41 @@ describe('the country beyond a map of the player’s own', () => {
       expect(Math.abs(w.heightAt(MAP_SIZE + 0.5, s) - 6)).toBeLessThan(0.7);
       expect(w.heightAt(MAP_SIZE + 420, s)).toBe(g.height(MAP_SIZE + 420, s));
     }
+  });
+});
+
+describe('a map file from somewhere else', () => {
+  const good = mapFromGenerator('mate', 'river', 'Matesville');
+  const read = (file: unknown) => decodeMapFile(new TextEncoder().encode(JSON.stringify(file)));
+  const whole = JSON.parse(JSON.stringify({ format: MAP_FILE_FORMAT, map: encodeValue(good) })) as {
+    map: Record<string, unknown>;
+  };
+  const but = (more: object) => ({ ...whole, map: { ...whole.map, ...more } });
+
+  it('opens whole, and says in plain words what it is when it won’t', () => {
+    expect(read(whole)).toEqual(good);
+    const no = 'That file is not a Citybloom map';
+    for (const x of [null, 7, 'map', [], {}, { format: 'citybloom-save' }]) expect(() => read(x)).toThrow(no);
+    const damaged = 'That map file is damaged or from a newer version of Citybloom';
+    const odd = [
+      { ...whole, map: null },
+      but({ trees: { $t: 'Nothing', d: '' } }),
+      but({ heights: { $t: 'i16', d: 'AAAA' } }),
+      but({ heights: 'high' }),
+      // Every object has these, and none is a climate.
+      but({ climate: 'constructor' }),
+      but({ climate: '__proto__' }),
+      but({ climate: 'polar' }),
+    ];
+    for (const x of odd) expect(() => read(x), JSON.stringify(x).slice(-80)).toThrow(damaged);
+  });
+
+  it('has no ground higher or lower than the editor makes', () => {
+    const steep = good.heights.slice();
+    // Each step along the first row 300 m up from the last.
+    for (let i = 1; i < 100; i++) steep[i] = 30_000;
+    expect(() => read(but({ heights: encodeValue(steep) }))).toThrow('damaged');
+    const top = reshape(good, (x) => (x < 1000 ? 5_000 : -5_000));
+    expect(read(but({ heights: encodeValue(top.heights) })).heights).toEqual(top.heights);
   });
 });

@@ -132,8 +132,8 @@ function Flipbook(p: {
     let urls: string[] = [];
     const key = game.timelapse.key;
     if (key)
-      void game.timelapse.store
-        .frames(key, p.view)
+      void game.timelapse
+        .frames(p.view)
         .then((all) => {
           if (!live || !all.length) return;
           const n = Math.min(all.length, prefersReducedMotion() ? 1 : isPhone() ? FLIP.phone : FLIP.frames);
@@ -328,7 +328,7 @@ export function TimelapseCard() {
     game.timelapseWait = false;
     try {
       const v = await makeTimelapseVideo({
-        frames: await game.timelapse.store.frames(key, view),
+        frames: await game.timelapse.frames(view),
         seconds,
         cityName: city,
         overlays,

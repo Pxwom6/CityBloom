@@ -4303,3 +4303,23 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *Where a short road's kerbs end is one sum, asked by the drawing and by the people walking* (`stopsAt`, `standBack`
   in src/render/roadShape.ts): between two slanting junctions close together the kerbs end past the road's middle, and
   people used to turn at the middle, in the carriageway.
+
+**The builder's pieces**
+
+- *A copy in the maker stands on something or isn't made*: a chimney's copy looks for roof first and then for what is
+  under it there, a door's never goes upstairs, and a roof on its walls isn't copied alone ("Copy the walls: their
+  roof comes along").
+- *Undo of a plot undoes what the building is for*: the plot and the target are one choice for the player, so the last
+  target of that size comes back, and a building kept with a target of another size is put right as it is opened.
+- *A size that can't be brought back on to the plot is refused, not trimmed*: the kit's odd sizes (how far out a ring
+  of flowers goes) aren't among those that shrink with the piece, and a press that does nothing but say why is plainer
+  than one that takes the piece over the street.
+- *On a smaller plot each piece shrinks at its own turn, never before the wall it is on*: pushed in early, windows and
+  storeys lost their wall and hung in the air.
+- *What comes in one size and is longer than the plot is left behind, hung pieces too*: the building can then be sent,
+  placed and opened again as it is seen.
+- *Walls stop short of the plot's edge for what hangs on them*: brought to a smaller plot, a house gives up at most a
+  quarter of its room so that its awning, canopy or porch stays in front of the wall; at the very edge it was inside
+  it.
+- *+ on Width or Depth stops when the awning has no more room, not when the wall has none*: the press says 'That is as
+  big as this plot takes' and nothing changes, plainer than an awning that sinks into its wall.

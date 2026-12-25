@@ -58,6 +58,8 @@ export function streetTests(game: Game) {
   const jobs = () => game.street?.parts.find((p): p is Jobs => (p as Jobs).name === 'jobs') ?? null;
   const garage = () => game.street?.parts.find((p): p is GaragePart => 'bring' in p);
   return {
+    /** The game itself, for a hunt through all of it (`scripts/dev/streetplay.mjs`). */
+    game: () => game,
     /** The street's jobs (src/street/jobs): what is on, who waits by the kerb, the purse; null up here. */
     jobs() {
       const j = jobs();

@@ -160,8 +160,8 @@ function BulldozeButton(props: {
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
         Bulldoze the {props.name.toLowerCase()}?{' '}
-        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}Undo (
-        {modKey('Z')}) brings it back.
+        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}
+        {touchScreen() ? 'Undo' : `Undo (${modKey('Z')})`} brings it back.
       </p>
       <div class="actions">
         <button

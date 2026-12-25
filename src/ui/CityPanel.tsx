@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cityPart } from '../client/cityPart';
+import { touchScreen } from '../client/touchWords';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
@@ -179,7 +180,7 @@ export function CityPanel() {
                       {p.effect}{' '}
                       {where.length
                         ? `On in ${where.join(', ')}.`
-                        : 'Set it on a district in the Districts panel (I).'}
+                        : `Set it on a district in the Districts panel${touchScreen() ? '' : ' (I)'}.`}
                     </div>
                   </li>
                 );

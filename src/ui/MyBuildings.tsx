@@ -20,6 +20,7 @@ import { ModelPreview, type PreviewLook } from '../render/modelPreview';
 import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from '../client/myBuildings';
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
+import { touchScreen } from '../client/touchWords';
 import { NO_CUSTOM } from '../sim/rules';
 import { useGameUpdates } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
@@ -253,7 +254,8 @@ export function MyBuildingsPanel() {
               I have a file…
             </button>
             <span class="muted">
-              A GLB file up to 1 MB, or a building a friend sent. You can drop it here too.
+              A GLB file up to 1 MB, or a building a friend sent.
+              {touchScreen() ? '' : ' You can drop it here too.'}
             </span>
           </div>
           {importing ? (

@@ -600,8 +600,11 @@ const MOODS: Record<Mood, { top: readonly number[]; best: number; wild: boolean;
 
 type FromLine = { ring: Ring; coaster: Coaster } | { ring: null; say: string };
 
-/** A line that fails and is no wider than this (m) is made larger, step by step; one under the other is only a dab. */
-const SMALL = { under: 110, over: 14, by: [1.25, 1.6, 2, 2.5] } as const;
+/**
+ * A line that fails and is no wider than this (m) is made larger, step by step; one under the other is only a dab.
+ * One that works as it is, only tamely for its mood, no more than `most` times as large.
+ */
+const SMALL = { under: 110, over: 14, by: [1.25, 1.6, 2, 2.5], most: 1.6 } as const;
 /** What a coaster must score to stop at, once a line has to be made larger. */
 const WORTH_IT: Record<Mood, number> = { gentle: 0, classic: 3.5, wild: 5 };
 
@@ -616,20 +619,25 @@ export function ringFromLine(
   site: TrackSite = {},
 ): FromLine & { grown: number } {
   const as = lineAsDrawn(line, mood, site);
-  if (as.ring) return { ...as, grown: 1 };
+  // (One that a train gets round, but no more than that, is worth a look a little larger: on a small ring there is no
+  // room for what makes a wild one wild, and all of them came out alike.)
+  if (as.ring && as.coaster.thrill.score >= WORTH_IT[mood]) return { ...as, grown: 1 };
   const [xs, zs] = [line.map((p) => p[0]), line.map((p) => p[1])];
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   const wide = Math.max(x1 - x0, z1 - z0);
   if (!(wide > SMALL.over && wide < SMALL.under)) return { ...as, grown: 1 };
   const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
-  let best: { ring: Ring; coaster: Coaster; grown: number } | null = null;
+  let best: { ring: Ring; coaster: Coaster; grown: number } | null = as.ring ? { ...as, grown: 1 } : null;
   for (const k of SMALL.by) {
+    if (as.ring && k > SMALL.most) break;
     const c = lineAsDrawn(
       line.map((p): P2 => [x + (p[0] - x) * k, z + (p[1] - z) * k]),
       mood,
       site,
     );
-    if (!c.ring || (best && c.coaster.thrill.score <= best.coaster.thrill.score)) continue;
+    // (Never much larger for next to nothing: it is their drawing.)
+    if (!c.ring || (best && c.coaster.thrill.score <= best.coaster.thrill.score + (as.ring ? 0.6 : 0)))
+      continue;
     best = { ...c, grown: k };
     if (c.coaster.thrill.score >= WORTH_IT[mood]) break;
   }

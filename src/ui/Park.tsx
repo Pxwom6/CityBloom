@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
   COASTER_FIRST,
+  coasterName,
   COASTER_LAST,
   COASTER_LOOK_IDS,
   PARK,
@@ -18,7 +19,7 @@ import { coasterOf, gateOf, infoOf, nameOf, rectOf, frameOf, type ParkThing } fr
 import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
 import type { ParkReport } from '../sim/systems/themePark';
-import { coasterName, nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
+import { nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
 import { useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
 import { ParkFace, PriceFace, type ParkFaceId } from './parkFaces';

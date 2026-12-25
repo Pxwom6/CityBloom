@@ -276,6 +276,35 @@ describe('a line drawn with a finger', () => {
     expect(ringFromLine(drawn('oval', 0.35), 'gentle', { inside }).ring).toBeNull();
   });
 
+  it('on a small ring the three moods still come out as three coasters', () => {
+    const shapes: ((a: number, w: number) => [number, number])[] = [
+      (a, w) => [(Math.cos(a) * w) / 2, Math.sin(a) * w * (0.3 - Math.cos(a) * 0.05)],
+      (a, w) => [(Math.cos(a) * w) / 2, Math.sin(a) * w * 0.42],
+      (a, w) => [(Math.cos(a) * w) / 2, Math.sin(a) * w * 0.3 + Math.cos(2 * a) * w * 0.12],
+    ];
+    for (const w of [50, 60, 70, 90])
+      for (const [i, shape] of shapes.entries()) {
+        const line = Array.from({ length: 80 }, (_, k) => {
+          const a = (k / 81) * Math.PI * 2;
+          const [x, z] = shape(a, w);
+          return [x + Math.sin(a * 5 + 1) * 1.2, z + Math.cos(a * 7)] as const;
+        });
+        const [gentle, classic, wild] = (['gentle', 'classic', 'wild'] as const).map((mood) => {
+          const c = ringFromLine(line, mood);
+          if (!c.ring) throw new Error(c.say);
+          expect(c.grown).toBeLessThanOrEqual(1.6);
+          return c.coaster.thrill;
+        });
+        const which = `${w} m, shape ${i}`;
+        expect(gentle!.score, which).toBeLessThan(3);
+        expect(classic!.score, which).toBeGreaterThan(gentle!.score + 0.7);
+        expect(wild!.score, which).toBeGreaterThan(classic!.score + 0.5);
+        // And a wild one stands on its head, however small.
+        expect(wild!.facts.over, which).toBeGreaterThan(0);
+        expect(classic!.facts.over, which).toBe(0);
+      }
+  });
+
   it('what can’t be done is said kindly', () => {
     const say = (line: ReturnType<typeof drawn>) => (ringFromLine(line, 'classic') as { say: string }).say;
     // (A dab, 13 m across: no ring at all.)

@@ -20,6 +20,7 @@ import { bestSpot, fieldBox, gateOffers, roomier, type Spot, type ToPlace } from
 import {
   COASTER_FIRST,
   COASTER_LAST,
+  coasterName,
   PARK,
   PARK_NAMES,
   PARK_THING,
@@ -124,7 +125,6 @@ function ringOf(id: CoasterLookId): Ring {
   if (!r) rings.set(id, (r = readRing(READY_COASTERS.find((c) => c.id === id)!.ring)!));
   return r;
 }
-export const coasterName = (c: readonly [number, number]) => `${COASTER_FIRST[c[0]]} ${COASTER_LAST[c[1]]}`;
 const points = (l: readonly Vec2[]): P2[] => l.map((p) => [p.x, p.z]);
 export const nameOfWish = (w: Wish): string =>
   w.kind === 'coaster' ? READY_COASTERS.find((r) => r.id === w.ready)!.name : PARK_THING.get(w.kind)!.name;
@@ -301,7 +301,7 @@ export class ParkHands {
       t.kind === 'gate'
         ? 'the whole theme park'
         : t.kind === 'coaster'
-          ? `${COASTER_FIRST[t.called?.[0] ?? 0]} ${COASTER_LAST[t.called?.[1] ?? 0]}`
+          ? coasterName(t.called ?? [0, 0])
           : `the ${nameOf(t).toLowerCase()}`;
     return { name, rect: rectOf(f, t) };
   }
@@ -646,7 +646,7 @@ export class ParkHands {
     }
     this.game.audio?.play('place');
     this.takeOwn(d);
-    if (d.own.grown > 1) this.game.toast('Made it a bit bigger, so the train can get round', 'info', 3000);
+    if (d.own.grown > 1) this.game.toast('Made it a bit bigger: more room, more fun', 'info', 3000);
     this.bringIn();
   }
 

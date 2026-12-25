@@ -4,6 +4,7 @@ import type { Game } from '../game';
 import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
 import type { CityPlace, NearBuilding } from './cityPlace';
+import { coasters } from './coasters';
 import { garagePart } from './garagePart';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
@@ -78,4 +79,4 @@ export interface StreetHost {
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [ear, garagePart, jobs, mates];
+export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters];

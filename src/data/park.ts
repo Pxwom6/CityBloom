@@ -240,6 +240,9 @@ export const COASTER_LAST = [
   'Cheeseburger',
   'Shopping Trolley',
 ] as const;
+/** What the sign at its station says, from the two numbers of its name. */
+export const coasterName = ([a, b]: readonly [number, number]): string =>
+  `${COASTER_FIRST[a]} ${COASTER_LAST[b]}`;
 
 export interface ReadyCoaster {
   id: CoasterLookId;

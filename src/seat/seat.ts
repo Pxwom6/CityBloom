@@ -6,6 +6,7 @@ import type { Game } from '../game';
 import { myLook } from '../look/look';
 import { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
+import { coasterName } from '../data/park';
 import { COASTER_LOOKS } from '../models/park/looks';
 import type { CameraController } from '../render/camera';
 import { carMatrix, FRONT, ParkTrain } from '../render/parkTrain';
@@ -13,7 +14,6 @@ import { along, placeAt, spotAt, type Ride, type Track } from '../sim/park/track
 import { coasterOf, frameOf, toWorld, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
 import { Glide } from '../street/glide';
-import { coasterName } from '../tools/parkHands';
 import { Hands } from './hands';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import { asFile, printed, takePicture } from './photo';

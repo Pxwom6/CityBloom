@@ -246,6 +246,10 @@
   line-height: 1.3;
   pointer-events: none;
 }
+/* (Beside what it is about, where there is no more room than that.) */
+.ins-said[data-narrow] {
+  max-width: 10.5rem;
+}
 .ins-said b {
   display: block;
   font-size: var(--font-size-xs);
@@ -262,6 +266,21 @@
   border-radius: 3px;
   transform: rotate(45deg) scale(0.8);
   z-index: -1;
+}
+.ins-said[data-side='below']::after {
+  top: -6px;
+  bottom: auto;
+}
+.ins-said[data-side='left']::after,
+.ins-said[data-side='right']::after {
+  left: auto;
+  right: -6px;
+  top: calc(50% + var(--tail, 0px) - 7px);
+  bottom: auto;
+}
+.ins-said[data-side='right']::after {
+  left: -6px;
+  right: auto;
 }
 
 /* ——— The foot: the stick, how to walk, what is in reach ——— */

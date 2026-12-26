@@ -790,7 +790,7 @@ const room: RoomRecipe = {
       wall: [i, 0, 0] as [number, number, number],
       o: { w: Math.round(l * 100) / 100, h: 3.3, of: i % 4, hole: WINDOWS.includes(i) },
     })),
-    { p: 'in_r112_2_leaves', at: [-0.05, 0, -0.4], o: { r: 1.2 } },
+    { p: 'in_r112_2_leaves', at: [-0.1, 0, 0.05], o: { r: 1.2 } },
     { p: 'in_r112_2_spoon', at: [-0.6, 0, 2.55], deg: -2 },
     { p: 'in_r112_2_teapot', at: [1.2, 0, 2.15], deg: -8, o: { s: 2 } },
     { p: 'in_r112_2_sofa', at: [3.15, 0, 1.05], deg: 66, o: { n: 2, skin: 'coral' } },

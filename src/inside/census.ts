@@ -18,7 +18,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import { dateOf, hourOfDay, TICKS_PER_HOUR } from '../sim/time';
 import { BState } from '../sim/world/buildings';
 import { noEntry, type Door } from '../client/entry';
-import type { House } from './household';
+import { along, type House } from './household';
 import type { Coat } from './paint';
 import { asleepAt, atHome, guestOf, HOURS, nightGuest, openAt, wearFor, type Site } from './site';
 import type { Weather, When } from './sky';
@@ -171,6 +171,8 @@ export async function siteAt(game: Game, on: Door, door = 0): Promise<Site | nul
       roll: site.roll,
       christmas: month === 11,
     };
+    const by = world.net.nearestSegment(b, 60);
+    if (by) house.along = along(by.s, b.side, by.seg, n);
     site.house = house;
     site.guests = people.flatMap((p) => {
       const d = game.life.people.doing(p, facts);

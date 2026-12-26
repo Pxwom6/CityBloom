@@ -469,8 +469,9 @@ const room: RoomRecipe = {
     { p: 'in_r012_3_bed', wall: ['back', 2.45], o: { quilt: 'two' } },
     { nook: 'bed', wall: ['right', 1.1] },
     { p: 'in_picture', wall: ['left', 1.25, 1.35], o: { of: 'boat', w: 0.62, h: 0.48 } },
-    { nook: 'fond', at: [-0.5, 0, 0.35] },
+    { nook: 'fond', at: [-0.5, 0, 0.9] },
     { nook: 'pet', at: [0.95, 0.02, 0.9], deg: 40 },
+    { nook: 'two', at: [-1.0, 0, -0.75] },
   ],
 };
 export default room;

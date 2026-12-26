@@ -96,6 +96,9 @@ export interface RoomState {
   hand: string | null;
   /** The toy (its number) a finger finds at each spot asked about, or -1. */
   found: number[];
+  /** The toy that is really at each of those spots (nothing before it), or -1; and the toys that are in use. */
+  under: number[];
+  inUse: number[];
   said: string | null;
   /** Friends in here, as this page shows them, by their numbers in the city. */
   friends: ({
@@ -188,8 +191,6 @@ export class RoomStage {
   private stroll: Stroll | null = null;
   private size = { w: 0, h: 0 };
   free: Rect = { x: 0, y: 0, w: 1, h: 1 };
-  /** Where the buttons along the top end. */
-  bar = 0;
   private raf = 0;
   private last = 0;
   private drawn = -Infinity;
@@ -934,6 +935,45 @@ export class RoomStage {
     return p ? `Talk to ${p.guest.person.first}` : null;
   }
 
+  /**
+   * The toys that words must keep clear of: what they are about, what goes with it, and whatever else somebody has just
+   * set going. (A lamp that is on may be on for days: it is in nobody's way.)
+   */
+  get inUse(): Set<number> {
+    const { view, opened, said } = this;
+    const out = new Set<number>();
+    if (!view || !opened) return out;
+    opened.built.toys.forEach((t, i) => {
+      const about = said && 'toy' in said.over && said.over.toy === i;
+      if (about || (t.kind === 'once' && view.toys[i]!.on && view.toys[i]!.touched)) out.add(i);
+    });
+    return out;
+  }
+  /** Where on the canvas everybody is, the player as well: four numbers each. */
+  get bodies(): Float32Array {
+    const { view } = this;
+    const all = [...this.people, ...(this.company?.shown ?? []), ...(this.shownYou ? [this.shownYou] : [])];
+    const out = new Float32Array(all.length * 4);
+    all.forEach((p, i) => {
+      const [x, y, z] = p.at;
+      const tall = p.pose === 'lie' ? 0.5 : p.pose === 'sit' ? 1.1 : 1.6;
+      out.set(view!.frameOf([x - 0.24, y, z - 0.24], [x + 0.24, y + tall, z + 0.24]), i * 4);
+    });
+    return out;
+  }
+  /** Where everything in use is about to be while the words are read; and the parts of the canvas such boxes are in. */
+  coming(): { toys: Float32Array; rest: Float32Array } {
+    return (
+      this.view?.coming(this.inUse, SAID / 1000) ?? { toys: new Float32Array(), rest: new Float32Array() }
+    );
+  }
+  framesOf(corners: Float32Array): Float32Array {
+    return this.view?.framesOf(corners) ?? new Float32Array();
+  }
+  get eye(): Readonly<{ x: number; y: number; z: number }> {
+    return this.view?.eye ?? { x: 0, y: 0, z: 0 };
+  }
+
   /** Where on the canvas to hang a name or a line. */
   over(h: Hand): [number, number] | null {
     const { view, opened, crowd } = this;
@@ -1044,6 +1084,11 @@ export class RoomStage {
         const hit = view?.pick(x, y, 24);
         return hit && 'toy' in hit ? hit.toy : -1;
       }),
+      under: finger.map(([x, y]) => {
+        const hit = view?.under(x, y);
+        return hit && 'toy' in hit ? hit.toy : -1;
+      }),
+      inUse: [...this.inUse],
       said: this.said?.text ?? null,
       friends: [...(this.company?.here.values() ?? [])].map((f) => ({
         ...f.at,

@@ -70,6 +70,11 @@ export const ribs = piece({
               },
               { gloss: 0.5 },
             );
+            // (What they have tried.)
+            m.part('linen', (t) => {
+              pipe(t, [v(0.02, 0.44, 0.02), v(0, 1.95, 0)], 0.018, 5);
+              ball(t, 0, 1.97, 0, 0.055, 1, 7, 4);
+            });
           }),
         );
         m.part('walnut', (t) => pipe(t, [v(-1.1, 3.74, 0.5), v(0, 3.86, 0.5)], 0.05, 6));
@@ -562,11 +567,12 @@ const room: RoomRecipe = {
     { p: 'in_fridge', wall: [5, 0.35], o: { skin: 'snow', who: 'penguin' } },
     { nook: 'table', at: [1.2, 0, -0.75] },
     { p: 'in_r002_3_chest', at: [0.1, 0, 0.62], deg: 6 },
-    { p: 'in_r002_3_anchor', at: [-1.05, 0, -1.45], deg: 15 },
-    { p: 'in_r002_3_berths', at: [-2.45, 0, -2.2] },
+    { p: 'in_r002_3_anchor', at: [-0.75, 0, -1.0], deg: 15 },
+    { p: 'in_r002_3_berths', at: [-2.45, 0, -0.95] },
     { nook: 'bed', wall: ['right', -0.95] },
     { nook: 'fond', wall: [4, 0] },
     { nook: 'pet', at: [2.3, 0.02, 0.9], deg: 30 },
+    { nook: 'two', at: [-2.25, 0, -1.85] },
   ],
 };
 export default room;

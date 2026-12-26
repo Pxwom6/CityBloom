@@ -26,7 +26,7 @@ import type {
   RegionView,
   RegionWinter,
 } from '../../relay/region';
-import type { Link } from './link';
+import { whenBack, type Link } from './link';
 import { RegionLine } from './streetLine';
 import type { RegionWarRules, UnitKind } from '../data/war';
 import type { SabotageTarget } from '../data/intel';
@@ -422,6 +422,7 @@ export class RegionLink {
   start(): Promise<void> {
     const p = new Promise<void>((resolve, reject) => (this.started = { resolve, reject }));
     void this.open();
+    this.unlisten = whenBack(() => this.wake());
     // (A report the city couldn't make is left out: the next one is due soon enough.)
     this.timers.push(
       setInterval(() => void this.reportNow().catch(() => undefined), this.opts.reportEvery ?? 30_000),
@@ -510,10 +511,26 @@ export class RegionLink {
     this.state = 'reconnecting';
     this.match?.linkChanged?.();
     this.onChange?.();
-    setTimeout(
-      () => this.state === 'reconnecting' && void this.open(),
+    clearTimeout(this.tryAgain ?? undefined);
+    this.tryAgain = setTimeout(
+      () => {
+        this.tryAgain = null;
+        if (this.state === 'reconnecting') void this.open();
+      },
       Math.min(15_000, 500 * 2 ** this.retry++),
     );
+  }
+
+  /** The next try to get back into the region, while one is waited for. */
+  private tryAgain: ReturnType<typeof setTimeout> | null = null;
+  private unlisten: (() => void) | null = null;
+  /** The player is back on the page, or on a network: the next try is made now (as `RoomSession.wake`). */
+  private wake(): void {
+    if (this.state !== 'reconnecting' || !this.tryAgain) return;
+    clearTimeout(this.tryAgain);
+    this.tryAgain = null;
+    this.retry = 0;
+    void this.open();
   }
 
   private fail(text: string): void {
@@ -522,6 +539,7 @@ export class RegionLink {
     this.error = text;
     this.started?.reject(new Error(text));
     this.started = null;
+    this.unlisten?.();
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     for (const w of [...this.giftWaits.values()]) w(null);
@@ -1096,6 +1114,7 @@ export class RegionLink {
   forget(): void {
     if (this.state === 'closed') return;
     this.state = 'closed';
+    this.unlisten?.();
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     this.link?.close();

@@ -8,7 +8,7 @@ import type { StreetMsg, StreetNews } from '../../relay/street';
 import { PROTOCOL_VERSION, type PlayerInfo } from '../../relay/protocol';
 import type { RegionRoomMsg } from '../../relay/region';
 import { MATCH } from '../data/match';
-import type { Link } from './link';
+import { whenBack, type Link } from './link';
 import { RoomClock } from './roomClock';
 import type { RoomSession } from './session';
 
@@ -185,6 +185,10 @@ export class VisitLine extends RegionEnd implements StreetLine {
   private link: Link | null = null;
   private wanted = false;
   private tries = 0;
+  private tryAgain: ReturnType<typeof setTimeout> | null = null;
+  /** A link is being made. */
+  private calling = false;
+  private unlisten: (() => void) | null = null;
 
   constructor(
     private readonly connect: () => Promise<Link>,
@@ -196,22 +200,34 @@ export class VisitLine extends RegionEnd implements StreetLine {
   }
 
   open(): void {
-    if (this.wanted) return;
+    if (this.wanted) return this.wake();
     this.wanted = true;
+    this.unlisten ??= whenBack(() => this.wake());
+    this.tries = 0;
+    void this.call();
+  }
+
+  /** Down in the street anew, back on the page, or on a network: tried at once, though it had been given up. */
+  private wake(): void {
+    if (!this.wanted || this.link || this.calling) return;
+    clearTimeout(this.tryAgain ?? undefined);
     this.tries = 0;
     void this.call();
   }
 
   close(): void {
     this.wanted = false;
+    this.unlisten?.();
+    this.unlisten = null;
     this.link?.close();
     this.link = null;
     this.dropped();
   }
 
   private async call(): Promise<void> {
+    this.calling = true;
     try {
-      const link = await this.connect();
+      const link = await this.connect().finally(() => (this.calling = false));
       if (!this.wanted) return link.close();
       this.link = link;
       link.onmessage = (t) => {
@@ -244,6 +260,9 @@ export class VisitLine extends RegionEnd implements StreetLine {
     this.link = null;
     this.dropped();
     if (!this.wanted || ++this.tries > 6) return;
-    setTimeout(() => this.wanted && !this.link && void this.call(), Math.min(15_000, 800 * 2 ** this.tries));
+    this.tryAgain = setTimeout(
+      () => this.wanted && !this.link && !this.calling && void this.call(),
+      Math.min(15_000, 800 * 2 ** this.tries),
+    );
   }
 }

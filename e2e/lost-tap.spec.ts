@@ -1,0 +1,196 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
+import { insets, ownersPhone, touches } from './phone';
+
+/**
+ * No tap in a room is lost without a word (docs/plans/lost-tap.md), with real fingers on two phones held sideways: on the
+ * see-saw where a chair stands behind it, beside a thumb that rests on the glass, on a lamp both reach for at once, and
+ * high on a wall. (Every way there is, without a browser: tests/inside/lostTap.test.ts.)
+ */
+closeContextsAfterEach();
+
+const PHONE = ownersPhone('landscape');
+type Spot = [x: number, y: number];
+
+async function player(browser: Browser, name: string, color: number) {
+  const ctx = await newContext(browser, { ...PHONE.use, serviceWorkers: 'block' });
+  await ctx.addInitScript(
+    ([n, c]) => {
+      localStorage.setItem('citybloom.player', JSON.stringify({ name: n, color: c }));
+      localStorage.setItem('citybloom.insideTold', '1');
+      const mine = {
+        ...{ tips: false, graphicsChecked: true, quality: 'phone', shadows: false, reportsNotice: true },
+        ...{ roomIntro: true, streetCard: true, drawDistance: 'near', installOffered: true },
+      };
+      localStorage.setItem('citybloom.settings', JSON.stringify(mine));
+    },
+    [name, color] as const,
+  );
+  const page = await ctx.newPage();
+  await insets(page, PHONE.insets);
+  return { page, ...watchErrors(page) };
+}
+const playing = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => window.__game?.getNet?.()?.state ?? '').catch(() => ''), {
+      timeout: 180_000,
+    })
+    .toBe('playing');
+const room = async (page: Page, at: Spot[] = []) =>
+  (await page.evaluate((at) => window.__game!.getInside(at), at))!;
+const goIn = (page: Page, design: string, at: number) =>
+  page.evaluate(([design, at]) => window.__game!.goInside({ design, at }), [design, at] as const);
+const isIn = async (page: Page) => {
+  await expect(page.getByTestId('inside')).toHaveAttribute('data-phase', 'open', { timeout: 90_000 });
+  await expect.poll(async () => (await room(page)).view.frames, { timeout: 60_000 }).toBeGreaterThan(8);
+};
+const goOut = async (page: Page) => {
+  await page.evaluate(() => window.__game!.comeOut());
+  await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 30_000 });
+};
+const still = async (page: Page) => {
+  let last = '';
+  await expect
+    .poll(async () => {
+      const { you, toys } = await room(page);
+      const now = [you.x, you.z, toys[0]!.x, toys[0]!.y].map((n) => n.toFixed(2)).join();
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+};
+const on = async (page: Page, i: number) => (await room(page)).toys[i]!.on;
+/** Spots of a toy that a finger is really on, and that nothing lies over. */
+const spotsOf = async (page: Page, i: number, step = 4): Promise<Spot[]> => {
+  const { toys, free } = await room(page);
+  const at: Spot[] = [];
+  for (const [l, t, r, b] of toys[i]!.spots)
+    for (let y = Math.max(t, free.y + 2); y < Math.min(b, free.y + free.h - 2); y += step)
+      for (let x = Math.max(l, free.x + 2); x < Math.min(r, free.x + free.w - 2); x += step) at.push([x, y]);
+  const { under } = await room(page, at);
+  const clear = await page.evaluate(
+    (at) => at.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.ins-canvas')),
+    at,
+  );
+  return at.filter((_, k) => under[k] === i && clear[k]);
+};
+
+test('a tap in a room counts on both pages, or it is said why not', async ({ browser }) => {
+  test.setTimeout(900_000);
+  const a = await player(browser, 'Ada', 0);
+  const ada = a.page;
+  await openGame(ada, '&seed=port&preset=river&name=Adaville');
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('pause-invite').tap();
+  await playing(ada);
+  const { invite } = (await ada.evaluate(() => window.__game!.getNet()))!;
+  const b = await player(browser, 'Sam', 3);
+  const sam = b.page;
+  await sam.goto(`./?join=${invite}`);
+  await playing(sam);
+  for (const p of [ada, sam])
+    for (let k = 0; k < 3 && (await p.evaluate(() => window.__game!.getShell().screens.length)); k++)
+      await p.keyboard.press('Escape');
+
+  await test.step('on the see-saw, though a chair stands behind it', async () => {
+    // (Whoever is in first stands before it, and what is left of it for the other's finger is by the chair.)
+    await goIn(ada, 'R003-3', 1);
+    await isIn(ada);
+    await goIn(sam, 'R003-3', 1);
+    await isIn(sam);
+    for (const p of [ada, sam])
+      await expect
+        .poll(async () => (await room(p)).friends[0]?.state ?? null, { timeout: 60_000 })
+        .toBe('in');
+    const that = (await room(sam)).toys.findIndex((t) => t.name === 'that end of the see-saw');
+    let tried = 0;
+    for (let k = 0; k < 4; k++) {
+      await still(sam);
+      const { seats, toys } = await room(sam);
+      const [l, t, r, b] = toys[that]!.spots[0]!;
+      const off = ([x, y]: Spot, s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
+      const chair = (s: Spot) => Math.min(...seats.filter((q) => !q.taken).map((q) => off(s, q)));
+      const its = await spotsOf(sam, that);
+      const { found } = await room(sam, its);
+      const near = its
+        .filter((s, k) => found[k] === that && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }))
+        .sort((p, q) => chair(p) - chair(q));
+      const at = near[k] ?? its.find((_, k) => found[k] === that);
+      expect(at, 'a spot of it for a finger').toBeDefined();
+      if (near[k] && chair(near[k]) < 26) tried++;
+      await sam.touchscreen.tap(...at!);
+      for (const p of [sam, ada])
+        await expect.poll(() => on(p, that), { timeout: 4000, intervals: [40] }).toBe(true);
+      expect((await room(sam)).doing).not.toBe('sit');
+      for (const p of [sam, ada]) await expect.poll(() => on(p, that), { timeout: 20_000 }).toBe(false);
+    }
+    expect(tried, 'taps by the chair').toBeGreaterThan(0);
+  });
+
+  await test.step('on a lamp both reach for at once: it is lit', async () => {
+    const lamp = (await room(ada)).toys.findIndex((t) => t.name === 'lamp');
+    const at = async (p: Page) => {
+      const its = await spotsOf(p, lamp, 2);
+      return its[(await room(p, its)).found.indexOf(lamp)]!;
+    };
+    const [hers, his] = [await at(ada), await at(sam)];
+    const was = await on(ada, lamp);
+    await Promise.all([ada.touchscreen.tap(...hers), sam.touchscreen.tap(...his)]);
+    // (As far apart as two pages on one computer are: either it was at once, or the second had time to see the first.)
+    await ada.waitForTimeout(1500);
+    const now = await Promise.all([ada, sam].map((p) => on(p, lamp)));
+    expect(now[0], 'the same for both').toBe(now[1]);
+    test.info().annotations.push({ type: 'lamp', description: `${was} to ${now[0]}` });
+  });
+
+  await test.step('beside a thumb that rests on the glass', async () => {
+    await goOut(ada);
+    const toy = (await room(sam)).toys.findIndex((t) => t.name === 'gnome');
+    await still(sam);
+    const its = await spotsOf(sam, toy, 2);
+    const [x, y] = its[(await room(sam, its)).found.indexOf(toy)]!;
+    const send = await touches(sam);
+    const { width, height } = sam.viewportSize()!;
+    const thumb = { id: 1, x: width * 0.25, y: height * 0.55 };
+    const was = await on(sam, toy);
+    await send('touchStart', [thumb]);
+    await sam.waitForTimeout(400);
+    await send('touchStart', [thumb, { id: 2, x, y }]);
+    await send('touchEnd', [thumb]);
+    await expect.poll(() => on(sam, toy)).toBe(!was);
+    // And the thumb walks on from where it lay.
+    const from = (await room(sam)).you;
+    await send('touchMove', [{ ...thumb, y: thumb.y - 30 }]);
+    await send('touchMove', [{ ...thumb, y: thumb.y - 60 }]);
+    await expect
+      .poll(async () => {
+        const { you } = await room(sam);
+        return Math.hypot(you.x - from.x, you.z - from.z);
+      })
+      .toBeGreaterThan(0.3);
+    await send('touchEnd', []);
+  });
+
+  await test.step('high on a wall: they walk to the foot of it', async () => {
+    await still(sam);
+    const { free, seats } = await room(sam);
+    const at: Spot[] = [];
+    for (let x = free.x + 20; x < free.x + free.w - 20; x += 16) at.push([x, free.y + 6]);
+    const { found, people } = await room(sam, at);
+    const bare = at.filter(
+      ([x, y], k) =>
+        found[k] === -1 && [...seats, ...people].every((s) => Math.hypot(s.x - x, s.y - y) > 48) && x > 300,
+    );
+    const ends: { x: number; z: number }[] = [];
+    for (const s of [bare[0], bare.at(-1)]) {
+      await sam.touchscreen.tap(...s!);
+      await sam.waitForTimeout(500);
+      await still(sam);
+      ends.push((await room(sam)).you);
+    }
+    expect(Math.hypot(ends[0]!.x - ends[1]!.x, ends[0]!.z - ends[1]!.z)).toBeGreaterThan(1);
+  });
+  a.check();
+  b.check();
+});

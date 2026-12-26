@@ -1,4 +1,4 @@
-import { atScreenEdge, loneFinger } from '../touch';
+import { atScreenEdge, hold, loneFinger } from '../touch';
 import type { RoomStage } from './stage';
 
 /**
@@ -15,6 +15,8 @@ const SLOP = { mouse: 5, touch: 10 };
 export const STICK = 52;
 const DRAG = 1.2;
 const TURN = 0.0058;
+/** Two fingers put down so soon after one another (ms) are one hand's: a pinch, on whichever side they are. */
+const PAIR = 160;
 
 interface Down {
   x: number;
@@ -22,6 +24,8 @@ interface Down {
   x0: number;
   y0: number;
   touch: boolean;
+  /** When it was put down (ms). */
+  t: number;
   as: 'wait' | 'stick' | 'turn' | 'pinch' | 'done';
 }
 
@@ -102,13 +106,25 @@ export class Hands {
       this.down.clear();
       if (this.stick) this.dropStick();
     }
-    this.el.setPointerCapture(e.pointerId);
     const touch = e.pointerType !== 'mouse';
-    const d: Down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch, as: 'wait' };
-    this.down.set(e.pointerId, d);
-    const others = [...this.down.values()].filter((o) => o !== d && o.as !== 'stick');
-    // Two that aren't on the stick: a pinch, and no tap comes of either.
-    if (others.length && !(this.walks(d.x0) && !this.stick)) for (const o of [...others, d]) o.as = 'pinch';
+    const [x, y] = [e.clientX, e.clientY];
+    this.down.set(e.pointerId, { x, y, x0: x, y0: y, touch, t: e.timeStamp, as: 'wait' });
+    hold(this.el, e.pointerId);
+  }
+
+  /**
+   * This finger is drawn, and no tap any more: it pinches with one that came down with it, or that is drawn as well. (One
+   * that only rests there has no part in it, and what is tapped beside a resting thumb is tapped: it used to be a pinch
+   * as soon as there were two, and neither came to anything.)
+   */
+  private drawn(d: Down): void {
+    const others = [...this.down.values()].filter((o) => o !== d);
+    const walks = d.touch && this.walks(d.x0) && !this.stick;
+    const two =
+      others.find((o) => o.as === 'wait' && Math.abs(o.t - d.t) < PAIR) ??
+      (walks ? undefined : others.find((o) => o.as === 'turn'));
+    if (two) d.as = two.as = 'pinch';
+    else d.as = walks ? 'stick' : others.some((o) => o.as === 'pinch') ? 'done' : 'turn';
   }
 
   private move(e: PointerEvent): void {
@@ -120,7 +136,7 @@ export class Hands {
     const before = d.as === 'pinch' && all.length === 2 ? gap() : 0;
     [d.x, d.y] = [e.clientX, e.clientY];
     if (d.as === 'wait' && Math.hypot(d.x - d.x0, d.y - d.y0) > (d.touch ? SLOP.touch : SLOP.mouse))
-      d.as = d.touch && this.walks(d.x0) && !this.stick ? 'stick' : 'turn';
+      this.drawn(d);
     const { controls } = this.stage;
     if (d.as === 'stick') {
       let [sx, sy] = [d.x - d.x0, d.y - d.y0];

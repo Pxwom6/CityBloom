@@ -5,7 +5,7 @@ import type { Press } from '../../street/controls';
 import type { Street } from '../../street/street';
 import { useGameUpdates } from '../hooks';
 import { tapsOfAnyFinger } from '../taps';
-import { loneFinger } from '../touch';
+import { hold, loneFinger } from '../touch';
 import { IconTop } from '../look/icons';
 import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
@@ -202,15 +202,6 @@ function Pad({ street: s, touched }: { street: Street; touched: (touch: boolean)
       </div>
     </div>
   );
-}
-
-/** A press stays the element's own wherever the finger slides; one that is over already is still a press. */
-function hold(el: HTMLElement, id: number): void {
-  try {
-    el.setPointerCapture(id);
-  } catch {
-    // (The browser knows no such pointer any more, or it was made by a page: it counts all the same.)
-  }
 }
 
 /** The mouse to itself (a browser may refuse, and then dragging looks round as before). */

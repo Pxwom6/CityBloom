@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useGameUpdates } from './hooks';
+import { useGame, useGameUpdates } from './hooks';
 import { cardWords, touchScreen, wordsFor, type TutorialStep } from '../client/tutorial';
 import { CIVIC_DEFS } from '../data/civic';
 import { TIP_WORDS } from '../client/tipWords';
@@ -129,6 +129,43 @@ function GuidePointer({ testid }: { testid: string }) {
       class={`guide-pointer ${SIDE[at.way]}`}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
       data-testid="guide-pointer"
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * The same arrow on the map (`TutorialStep.spot`), for a step whose tool is in hand and waits to be used there: "the
+ * end of the highway" was a word on a card that had folded by then. Not while a road is being drawn or asked about,
+ * nor where something of the interface lies over the place.
+ */
+function MapPointer({ spot }: { spot: NonNullable<TutorialStep['spot']> }) {
+  const game = useGame();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let clear = false;
+    let looked = -Infinity;
+    const place = (now: number) => {
+      frame = requestAnimationFrame(place);
+      const s = game.tools.road.drawing || game.question ? null : spot(game);
+      const p = s && game.renderer.controller.groundToScreen(s.x, s.z);
+      if (p && now - looked > 200) {
+        looked = now;
+        clear = document.elementFromPoint(p.x, p.y - 4)?.tagName === 'CANVAS';
+      }
+      const next = p && clear ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
+      setAt((was) => (was?.x === next?.x && was?.y === next?.y ? was : next));
+    };
+    frame = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(frame);
+  }, [game, spot]);
+  if (!at) return null;
+  return (
+    <div
+      class="guide-pointer above on-map"
+      style={{ left: `${at.x}px`, top: `${at.y}px` }}
+      data-testid="guide-spot"
       aria-hidden="true"
     />
   );
@@ -288,10 +325,16 @@ export function TutorialCard() {
       {card.event ? 'Got it' : k === card.total - 1 ? 'Finish' : 'Next'}
     </button>
   );
+  const pointer =
+    step.spot && game.tools.activeId === 'road' ? (
+      <MapPointer spot={step.spot} />
+    ) : (
+      target && <GuidePointer testid={target} />
+    );
   if (folded)
     return (
       <>
-        {target && <GuidePointer testid={target} />}
+        {pointer}
         <div class="guide guide-folded panel" data-testid="tutorial" data-step={step.id} data-folded="">
           <button
             class="guide-open"
@@ -314,7 +357,7 @@ export function TutorialCard() {
     );
   return (
     <>
-      {target && <GuidePointer testid={target} />}
+      {pointer}
       <div
         class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''} ${small ? 'guide-small' : ''}`}
         onPointerDownCapture={() => (pressed.current = performance.now())}

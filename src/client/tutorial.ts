@@ -14,7 +14,7 @@ import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
 import { STEP_TIPS, dressItUp } from './stepTips';
-import { mayWalk, walkTarget } from './wayDown';
+import { mayWalk, onPhone, walkTarget } from './wayDown';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import type { Screen } from '../game';
@@ -57,6 +57,8 @@ export interface TutorialStep {
     short?: string;
     target?: string;
   }[];
+  /** A place on the map to point at, once the tool is in hand (`MapPointer` in Guide.tsx). */
+  spot?: (g: Game) => { x: number; z: number } | null;
   /** The step is done once this holds; steps without it wait for "Next". */
   done?: (g: Game) => boolean;
   /** Hold the game still while this is read; time runs again once the step is passed. */
@@ -98,9 +100,21 @@ const reached = (g: Game, residents: number): boolean =>
   g.world.stats.unlockAll || g.world.stats.peak >= residents;
 
 /** The end of the highway, where a town starts. */
-function highwayEnd(g: Game): Partial<CameraPose> | null {
+function highwayEnd(g: Game): { x: number; z: number } | null {
   const n = g.world.netState.nodes.get(g.world.highway.connect);
-  return n ? { x: n.x + 160, z: n.z, distance: 520, yaw: 0.6, tilt: 0.25 } : null;
+  return n ? { x: n.x, z: n.z } : null;
+}
+
+/**
+ * The camera on it, with the land a town grows over beside it. A phone has it nearer the middle, clear of the open
+ * card both ways up (upright it lay to the left of the glass, and the only loose end in sight was a railway's).
+ */
+function atHighwayEnd(g: Game): Partial<CameraPose> | null {
+  const at = highwayEnd(g);
+  if (!at) return null;
+  return onPhone()
+    ? { x: at.x + 60, z: at.z + 40, distance: 560, yaw: 0.6, tilt: 0.25 }
+    : { x: at.x + 160, z: at.z, distance: 520, yaw: 0.6, tilt: 0.25 };
 }
 
 /** The middle of the town's buildings. */
@@ -113,7 +127,7 @@ function townMiddle(g: Game): Partial<CameraPose> | null {
     z += b.z;
     n++;
   }
-  return n ? { x: x / n, z: z / n, distance: 560 } : highwayEnd(g);
+  return n ? { x: x / n, z: z / n, distance: 560 } : atHighwayEnd(g);
 }
 
 /** A building on fire. */
@@ -153,7 +167,7 @@ export const TUTORIAL: TutorialStep[] = [
       { when: (g) => onLand(g, 'coast'), ...welcome('This coast is') },
       { when: (g) => onLand(g, 'lakes'), ...welcome('This lakeland is') },
     ],
-    camera: highwayEnd,
+    camera: atHighwayEnd,
   },
   {
     id: 'road',
@@ -164,7 +178,8 @@ export const TUTORIAL: TutorialStep[] = [
       'highway. Once built it is put down, so a finger moves the map: tap Street to draw another.',
     short: 'Tap Roads, then drag out from the end of the highway.',
     target: 'tool-road',
-    camera: highwayEnd,
+    spot: highwayEnd,
+    camera: atHighwayEnd,
     instead: [
       {
         when: (g) => g.world.roadIslands().list.length > 0,

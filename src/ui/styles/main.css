@@ -1153,6 +1153,11 @@ body {
   transform: translate(-50%, -100%);
   animation: guide-bob-down 1s var(--ease-out) infinite;
 }
+/* (On the map there is no button's ring to show where: a bigger one.) */
+.guide-pointer.on-map {
+  border-inline-width: 15px;
+  border-top-width: 22px;
+}
 .guide-pointer.below {
   border-bottom: 16px solid rgb(255, 176, 0);
   transform: translate(-50%, 0);

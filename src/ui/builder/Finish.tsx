@@ -24,14 +24,14 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
       on = false;
     };
   }, [w?.text]);
+  /** On its way into the city: a second press changes nothing. */
+  const going = useRef(false);
   if (!w) return null;
   const inCity = game.mode === 'play';
   const m = model === 'making' ? null : model;
   const full = studio.session!.meter.full > 1;
   const off = customOff(game);
   const looks = m ? targetsFor(m).filter((t) => t.kind === 'look') : [];
-  /** On its way into the city: a second press changes nothing. */
-  const going = useRef(false);
   const ready = async () => {
     if (going.current) return null;
     going.current = true;

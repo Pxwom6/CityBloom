@@ -41,7 +41,7 @@ export function poseFor(world: ClientWorld, at: Place, span: number, turn: numbe
   });
 }
 
-const steady = (game: Game): boolean => {
+export const steady = (game: Game): boolean => {
   const c = game.renderer.controller;
   return (
     !c.isDragging &&
@@ -49,6 +49,8 @@ const steady = (game: Game): boolean => {
     !c.gliding &&
     !game.photo &&
     !game.street &&
+    // (On a ride the view is somebody's own, and in the haunted house there is no city in it at all.)
+    !game.seat &&
     !game.renderer.resting &&
     !game.makingVideo &&
     !game.timelapse.busy &&

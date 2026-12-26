@@ -4481,8 +4481,8 @@ export class Game {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
     // (Nor in a room, once it is all there: its windows have a view of their own.)
     if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
-    if (this.street) return this.street.fps;
     if (this.seat?.fps) return this.seat.fps;
+    if (this.street) return this.street.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4493,6 +4493,7 @@ export class Game {
 
   /** Is a frame due at `now` (the animation frame's time)? The first-launch check times every frame. */
   frameDue(now: number): boolean {
+    (this.seat?.gears ?? this.street)?.offered(now);
     const cap = this.graphicsCheck ? 0 : this.frameLimit(now);
     if (!frameDue(now, this.frameAt, cap)) return false;
     this.frameAt = frameTurn(now, this.frameAt, cap);

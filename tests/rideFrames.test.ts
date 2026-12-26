@@ -1,0 +1,159 @@
+/** What a ride costs a phone: gears of its own, and only what can be seen from the seat (docs/plans/light-feet.md). */
+import { Box3, type InstancedMesh, type Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { Game } from '../src/game';
+import { SCENERY_RES } from '../src/client/drawnGround';
+import { frameDue, frameTurn } from '../src/client/frameCap';
+import { View } from '../src/render/lodChunks';
+import { TerrainRenderer } from '../src/render/terrain';
+import { RIDE, RideGears } from '../src/seat/gears';
+import { GEARS, THIRTY } from '../src/street/pace';
+import { worldOf } from './drawn';
+import { newSim } from './helpers';
+import { streets } from './streets';
+
+/** As much of the game as the gears ask for. */
+function page(street: number | null, settings: Partial<Game['settings']> = {}) {
+  const drawn = { sharp: 0, shade: false, back: 0 };
+  const game = {
+    settings: { shadows: false, batterySaver: false, fpsCap: 60, ...settings },
+    street: street === null ? null : { gear: street, offRide: () => drawn.back++ },
+    renderer: {
+      sharpness: (s: number) => (drawn.sharp = s),
+      setShadows: (on: boolean) => (drawn.shade = on),
+    },
+  };
+  return { game: game as unknown as Game, drawn };
+}
+/**
+ * So many seconds on a screen that offers a frame every so often (ms), and a chip that takes so long over each (`cost`):
+ * the next is offered once the last is done. Gives back how often one was drawn over the last second.
+ */
+const ride = (
+  g: RideGears,
+  cost: (sharp: number, shade: boolean) => number,
+  screen = 1000 / 60,
+  long = 30,
+) => {
+  let [turn, last, drawn] = [-Infinity, 0, 0];
+  for (let t = 0, busy = 0; t < long * 1000; t += screen) {
+    if (t < busy - 0.01) continue;
+    g.offered(t);
+    if (!frameDue(t, turn, g.fps)) continue;
+    turn = frameTurn(t, turn, g.fps);
+    const { sharp, shade } = RIDE[g.gear]!;
+    busy = t + cost(sharp, shade);
+    if (last) g.timed(t - last, 4);
+    last = t;
+    if (t > (long - 1) * 1000) drawn++;
+  }
+  return drawn;
+};
+
+describe('a ride on a phone', () => {
+  it('goes at sixty, though the street had got stuck at thirty', () => {
+    const { game, drawn } = page(THIRTY);
+    const g = new RideGears(game);
+    expect(g.fps).toBe(60);
+    expect(ride(g, () => 9)).toBeGreaterThan(56);
+    expect([g.fps, drawn.sharp, drawn.shade]).toEqual([60, GEARS[0]!.sharp, true]);
+    g.dispose();
+    expect(drawn.back, 'the street has its own picture back').toBe(1);
+  });
+
+  it('is drawn coarser before it is drawn less often, and is tried finer the next time round', () => {
+    const { game, drawn } = page(null);
+    const g = new RideGears(game);
+    // (Too much for this phone, but for the last gear at sixty.)
+    expect(ride(g, (sharp, shade) => 6 + 9 * sharp + (shade ? 5 : 0))).toBeGreaterThan(56);
+    expect([g.fps, drawn.sharp, drawn.shade]).toEqual([60, 1, false]);
+    const { gear } = g;
+    g.again();
+    expect(g.gear).toBe(gear - 1);
+    // A phone that can't do it at all still gets there, at thirty.
+    ride(g, () => 25);
+    expect(g.fps).toBe(30);
+    expect(ride(g, () => 25)).toBeGreaterThan(27);
+    g.dispose();
+    expect(drawn.shade).toBe(false);
+  });
+
+  it('is as sharp as ever on a screen that offers thirty and no more', () => {
+    const { game, drawn } = page(null);
+    const g = new RideGears(game);
+    expect(ride(g, () => 9, 1000 / 30)).toBeGreaterThan(27);
+    expect([g.fps, drawn.sharp, drawn.shade]).toEqual([30, GEARS[0]!.sharp, true]);
+  });
+
+  it('is at thirty for whoever saves battery or asked for thirty', () => {
+    for (const o of [{ batterySaver: true }, { fpsCap: 30 as const }]) {
+      const g = new RideGears(page(0, o).game);
+      expect(ride(g, () => 9)).toBeGreaterThan(27);
+      expect(RIDE[g.gear]).toEqual({ fps: 30, sharp: GEARS[0]!.sharp, shade: true });
+    }
+    expect(new RideGears(page(null, { batterySaver: true }).game).fps).toBe(30);
+    expect(new RideGears(page(0, { fpsCap: 30 }).game).fps).toBe(30);
+  });
+});
+
+describe('from down there', () => {
+  it('cars are drawn where they can be seen, whole when they are near and plain from afar', () => {
+    const s = streets('Saves/Town20k.citybloom');
+    // (Into the morning, when people drive to work.)
+    for (let k = 0; k < 240; k++) s.step(1);
+    const { traffic } = s;
+    const count = (afar: boolean) =>
+      (traffic.group.children as InstancedMesh[])
+        .filter((m) => m.name.endsWith('-afar') === afar)
+        .reduce((n, m) => n + m.count, 0);
+    const all = count(false);
+    expect(all).toBeGreaterThan(20);
+    const eye = new PerspectiveCamera(60, 2, 0.1, 9000);
+    const c = traffic.cars[0]!;
+    eye.position.set(c.x + 30, c.y + 2, c.z);
+    eye.lookAt(c.x, c.y, c.z);
+    const view = new View().from(eye);
+    const shape = (traffic.group.children[0] as Mesh).geometry;
+    const shapes = { sedan: shape.clone(), hatch: shape.clone(), van: shape.clone(), truck: shape.clone() };
+    const { material } = traffic.group.children[0] as Mesh;
+    traffic.dress({ shapes, paint: material as never, near: 90 });
+    traffic.view = { eye: eye.position, sees: (x, y, z, r) => view.sees(x, y, z, r) };
+    traffic.update(s.tick);
+    const [near, afar] = [count(false), count(true)];
+    const seen = traffic.cars.filter((o) => view.sees(o.x, o.y, o.z, o.half));
+    expect(near + afar).toBe(seen.length);
+    expect(near).toBe(seen.filter((o) => Math.hypot(o.x - eye.position.x, o.y - eye.position.y, o.z - eye.position.z) <= 90).length); // prettier-ignore
+    expect(near).toBeGreaterThan(0);
+    expect(near + afar).toBeLessThan(all);
+    // Back on the map: every one of them, as it was.
+    traffic.dress(null);
+    traffic.view = null;
+    traffic.update(s.tick);
+    expect([count(false), count(true)]).toEqual([traffic.cars.length, 0]);
+    expect((traffic.group.children[0] as Mesh).geometry).toBe(shape);
+  });
+
+  it('the country round the city is in squares, each known by where it is, and all of it is there', () => {
+    const t = new TerrainRenderer(worldOf(newSim({ seed: 'hill', preset: 'highlands' })));
+    const parts = (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
+    expect(parts.length).toBeGreaterThan(8);
+    const seen = new Set<string>();
+    const at = new Vector3();
+    for (const { geometry: g } of parts) {
+      const idx = g.getIndex()!;
+      const pos = g.getAttribute('position');
+      const box = new Box3();
+      for (let k = 0; k < idx.count; k += 3) seen.add([0, 1, 2].map((d) => idx.getX(k + d)).join());
+      for (let k = 0; k < idx.count; k++)
+        box.expandByPoint(at.fromBufferAttribute(pos as never, idx.getX(k)));
+      const ball = box.getBoundingSphere(new Sphere());
+      expect(g.boundingSphere!.radius).toBeCloseTo(ball.radius, 3);
+      expect(g.boundingSphere!.center.distanceTo(ball.center)).toBeLessThan(1e-3);
+      // (One set of corners on the graphics chip for all of them.)
+      expect(pos).toBe(parts[0]!.geometry.getAttribute('position'));
+    }
+    const total = parts.reduce((n, p) => n + p.geometry.getIndex()!.count / 3, 0);
+    expect(seen.size, 'nothing twice').toBe(total);
+    expect(total).toBeGreaterThan(SCENERY_RES * SCENERY_RES);
+  });
+});

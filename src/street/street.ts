@@ -69,6 +69,12 @@ const SHADE = { phone: 45, else: 170 };
 /** What the big button does now. */
 export type Act = 'in' | 'call' | 'out' | null;
 
+/**
+ * On a phone a car this far off (m) is the plain one the map has: a lorry's back is six pixels wide there. (At 90 m one
+ * still saw that it had lost its window and its lights.)
+ */
+const CARS_NEAR = 200;
+
 /** Which gear the last visit ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
 
@@ -266,7 +272,7 @@ export class Street implements StreetHost {
 
   /** The most frames a second worth drawing here (0: all the screen offers). */
   get fps(): number {
-    return streetFps(this.pace?.now ?? null, this.game.settings);
+    return streetFps(this.pace, this.game.settings);
   }
 
   /** The browser's Back, Escape and the button that is always there: up to the city. */
@@ -890,6 +896,12 @@ export class Street implements StreetHost {
     Object.assign(this.off, { x: 0, y: 0, z: 0 });
   }
 
+  /** They are off a ride, which has gears of its own: the picture is the street's again. */
+  offRide(): void {
+    this.pace?.again();
+    this.shift();
+  }
+
   private greet(): void {
     if (this.car || !this.walker.grounded) return;
     this.wave = 0;
@@ -1054,9 +1066,15 @@ export class Street implements StreetHost {
     return !!hit && hit.d < ROAD_TYPES[netState.segments.get(hit.seg)!.type].width / 2 - 0.2;
   }
 
+  /** The screen offers a frame, drawn or not. */
+  offered(now: number): void {
+    this.pace?.offered(now);
+  }
+
   /** A frame took so long: the picture is made to fit (`Pace`). */
   timed(gap: number, work: number): void {
-    if (this.phase !== 'on' || this.indoors.phase === 'in' || !this.pace?.note(gap, work)) return;
+    if (this.phase !== 'on' || this.indoors.phase === 'in' || this.game.seat) return;
+    if (!this.pace?.note(gap, work)) return;
     lastGear = this.pace.gear;
     this.shift();
   }
@@ -1082,7 +1100,9 @@ export class Street implements StreetHost {
     this.soon.visible = this.scene.visible = true;
     const dress = {} as Record<CarModel, BufferGeometry>;
     for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
+    const near = this.pace ? CARS_NEAR : undefined;
+    const own = { truck: this.lorry };
+    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own, near });
     this.shift();
   }
 

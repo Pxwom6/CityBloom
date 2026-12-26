@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -11,7 +12,9 @@ import {
   RedFormat,
   RepeatWrapping,
   RGBAFormat,
+  Sphere,
   UnsignedByteType,
+  Vector3,
 } from 'three';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
 import { FINE_SHORE, SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
@@ -24,6 +27,9 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
+const SECTORS = 4; // and the country round it into SECTORS²
+
+const AT = new Vector3();
 
 /** The town mask's cells (m): how near the roads the ground is, for the grass to know (M27). */
 const URBAN_CELL = 8;
@@ -618,7 +624,10 @@ ${LIMIT_GLSL}`,
         col[v * 3 + 2] = c.b;
       }
     }
-    const idx: number[] = [];
+    // (In squares, one after the other: most of the country is behind whoever looks at it.)
+    const parts = Array.from({ length: SECTORS * SECTORS }, (): number[] => []);
+    const partAt = (i: number, j: number) =>
+      parts[Math.floor((j / n) * SECTORS) * SECTORS + Math.floor((i / n) * SECTORS)]!;
     const shores: [number, number][] = [];
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -633,7 +642,7 @@ ${LIMIT_GLSL}`,
         const b = a + 1;
         const d = a + vx;
         const e = d + 1;
-        idx.push(a, d, b, b, d, e);
+        partAt(i, j).push(a, d, b, b, d, e);
       }
     }
     // A skirt hanging from the scenery's edge along the buildable square, lit and coloured like the
@@ -667,24 +676,34 @@ ${LIMIT_GLSL}`,
         const b = side[k + 1]!;
         const a2 = first + k;
         const b2 = first + k + 1;
-        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // both windings
+        const part = partAt(a % vx, Math.floor(a / vx));
+        part.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // both windings
       }
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(pos, 3));
     geo.setAttribute('color', new BufferAttribute(col, 3));
-    geo.setIndex(idx);
+    geo.setIndex(parts.flat());
     geo.computeVertexNormals();
     const normals = geo.getAttribute('normal') as BufferAttribute;
     for (let v = vx * vx; v < s; v++) {
       const top = skirtOf[v]!;
       normals.setXYZ(v, normals.getX(top), normals.getY(top), normals.getZ(top));
     }
-    geo.computeBoundingSphere();
-    const mesh = new Mesh(geo, this.material);
-    mesh.receiveShadow = true;
-    mesh.name = 'terrain-scenery';
-    this.group.add(mesh);
+    for (const idx of parts) {
+      if (!idx.length) continue;
+      // (All of them out of the same corners, which are on the graphics chip once.)
+      const part = new BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) part.setAttribute(name, a);
+      part.setIndex(idx);
+      const box = new Box3();
+      for (const v of idx) box.expandByPoint(AT.fromArray(pos, v * 3));
+      part.boundingSphere = box.getBoundingSphere(new Sphere());
+      const mesh = new Mesh(part, this.material);
+      mesh.receiveShadow = true;
+      mesh.name = 'terrain-scenery';
+      this.group.add(mesh);
+    }
     this.buildShores(shores);
   }
 
@@ -755,9 +774,8 @@ ${LIMIT_GLSL}`,
     this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
     this.uniforms.uFlats.value = this.land.flats ? 1 : 0;
     this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
-    for (const name of ['terrain-scenery', 'terrain-shores']) {
-      const old = this.group.getObjectByName(name) as Mesh | undefined;
-      if (!old) continue;
+    for (const old of [...this.group.children] as Mesh[]) {
+      if (old.name !== 'terrain-scenery' && old.name !== 'terrain-shores') continue;
       this.group.remove(old);
       old.geometry.dispose();
     }

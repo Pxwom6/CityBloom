@@ -221,7 +221,11 @@ describe('the garage', () => {
       car.honk();
       car.body.wheel = 0.5;
       car.show(1 / 60, false);
-      car.light({ night: 1, add: () => undefined } as never, true);
+      // (By day it has none; at night every one of them, a boat on the water too.)
+      let lamps = 0;
+      const lights = { night: 1, add: () => lamps++, shine: () => lamps++ };
+      car.light(lights as never, true);
+      expect(lamps, kind).toBeGreaterThan(0);
       car.leave();
       car.dispose();
       who.dispose();

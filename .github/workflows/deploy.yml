@@ -18,11 +18,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # First of all: does it work, and does it build? The relay goes out before the pages, and pages of an older protocol
+  # can't open a shared city on it. A test that failed after that once left the live game without online cities until
+  # the release went through (26 December 2026), so nothing goes out before this has passed.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Trial build
+        run: npm run build
+      - name: Unit tests
+        run: npm test -- --project unit
+
   # The online relay for shared cities (M30): a Cloudflare Worker with a Durable Object per room.
   # Deployed only once the repository has the secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
   # (PROGRESS.md says how to make them); without them the site builds with online rooms switched off
   # and peer-to-peer still works.
   relay:
+    needs: tests
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.address.outputs.url }}
@@ -84,8 +102,9 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
   build:
-    needs: relay
-    if: ${{ !cancelled() }}
+    needs: [tests, relay]
+    # (A relay that couldn't go out doesn't keep the site back.)
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,8 +115,6 @@ jobs:
       - run: npm ci
       - id: pages
         uses: actions/configure-pages@v5
-      - name: Unit tests
-        run: npm test -- --project unit
       - name: Build
         run: npm run build
         env:

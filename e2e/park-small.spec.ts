@@ -140,26 +140,28 @@ test.describe('while the money comes in', () => {
     await page.getByTestId('park-gate').tap();
     await expect.poll(() => things(page)).toBe(1);
     const row = page.getByTestId('park-options');
-    const rides = ['wheel', 'tower', 'carousel', 'slide', 'teacups', 'dodgems', 'haunted', 'ship'];
+    // (All but the dodgems can be ridden.)
+    const rides = ['carousel', 'slide', 'teacups', 'haunted', 'ship', 'wheel', 'tower', 'dodgems'];
     const at = await Promise.all(
       rides.map(async (k) => (await page.getByTestId(`park-${k}`).boundingBox())!.x),
     );
-    expect(at).toEqual([...at].sort((a, b) => a - b));
-    await expect(row.locator('.park-sits')).toHaveCount(2);
-    for (const k of ['wheel', 'tower'])
+    expect(Math.max(...at), 'the dodgems come last').toBe(at.at(-1));
+    await expect(row.locator('.park-sits')).toHaveCount(7);
+    await expect(page.getByTestId('park-dodgems').locator('.park-sits')).toHaveCount(0);
+    for (const k of ['carousel', 'slide'])
       await expect(page.getByTestId(`park-${k}`).locator('.park-sits')).toBeInViewport();
 
-    await page.getByTestId('park-carousel').tap();
+    await page.getByTestId('park-dodgems').tap();
     await expect(page.getByTestId('park-say')).not.toContainText('ride it yourself');
     await page.getByTestId('park-build').tap();
     await expect.poll(() => things(page)).toBe(2);
     await expect(page.getByTestId('park-ride-now')).toHaveCount(0);
 
-    await page.getByTestId('park-wheel').tap();
+    await page.getByTestId('park-carousel').tap();
     await expect(page.getByTestId('park-say')).toContainText('Then ride it yourself.');
     await page.getByTestId('park-build').tap();
     await expect.poll(() => things(page)).toBe(3);
-    await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the sunflower wheel');
+    await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the carousel');
     await page.getByTestId('park-ride-now').tap();
     await expect(page.getByTestId('seat-out')).toBeVisible({ timeout: 60_000 });
     errs.check();

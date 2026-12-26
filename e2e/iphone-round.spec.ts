@@ -133,6 +133,35 @@ test.describe('alone, sideways', () => {
   });
 });
 
+test.describe('turned upright and back', () => {
+  test.use({ ...held.use, serviceWorkers: 'block' });
+
+  test('the builder’s first cards are as they were', async ({ page }) => {
+    test.setTimeout(200_000);
+    const errs = watchErrors(page);
+    await settings(page, { quality: 'phone', reportsNotice: true });
+    await page.goto('./');
+    await page.getByTestId('main-create').tap({ timeout: 90_000 });
+    await page.getByText('Build your own').tap();
+    const card = page.getByTestId('builder-surprise-new');
+    await expect(card).toBeVisible({ timeout: 60_000 });
+    // (The card, its picture and its name: Safari kept the picture as wide as it had been upright.)
+    const sizes = () =>
+      card.evaluate((c) =>
+        [c, ...c.children].map((e) => {
+          const b = e.getBoundingClientRect();
+          return [Math.round(b.width), Math.round(b.height)];
+        }),
+      );
+    const before = await sizes();
+    await page.setViewportSize(upright.use.viewport);
+    await expect.poll(sizes).not.toEqual(before);
+    await page.setViewportSize(held.use.viewport);
+    await expect.poll(sizes).toEqual(before);
+    errs.check();
+  });
+});
+
 test('a friend’s city, the first time: one card with its button in reach, and a name of one’s own', async ({
   browser,
 }) => {

@@ -161,7 +161,7 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
         ] as const)
       : ([[0, 1]] as const)) {
       // prettier-ignore
-      const gain = (0.16 + 0.16 * k.how) * g;
+      const gain = (0.1 + 0.08 * k.how) * g;
       k.tone(at, { f: line(0, k.about(f, 0.04) * 1.5, 0.03, f), type: 'sine', gain, a: 0.002, d: 0.07 });
       k.puff(at, { colour: 'pink', filter: 'bandpass', f: f * 2.6, q: 5, gain: gain * 1.1, d: 0.04 });
     }
@@ -169,15 +169,15 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   /** Its nostrils flutter: it has seen the carrot, and means it. */
   snort(k) {
     for (let i = 0; i < 9; i++)
-      k.puff(i * 0.045, { colour: 'pink', filter: 'bandpass', f: 700 - i * 28, q: 1.3, gain: (0.5 - i * 0.035) * (0.4 + 0.6 * k.how), a: 0.008, d: 0.03 }); // prettier-ignore
+      k.puff(i * 0.045, { colour: 'pink', filter: 'bandpass', f: 700 - i * 28, q: 1.3, gain: (2.1 - i * 0.14) * (0.4 + 0.6 * k.how), a: 0.008, d: 0.03 }); // prettier-ignore
   },
   /** Three bites. */
   crunch(k) {
     for (const [i, at] of [0, 0.32, 0.62, 0.94].entries()) {
       const g = (i ? 0.62 : 1) * (0.35 + 0.65 * k.how);
       for (let j = 0; j < 4; j++)
-        k.puff(at + j * 0.022 + k.r() * 0.01, { colour: 'white', filter: 'bandpass', f: k.about(2100 - j * 260, 0.2), q: 1.4, gain: 0.5 * g, a: 0.002, d: 0.028 }); // prettier-ignore
-      k.tone(at, { f: line(0, 330, 0.06, 170), type: 'triangle', gain: 0.2 * g, d: 0.07 });
+        k.puff(at + j * 0.022 + k.r() * 0.01, { colour: 'white', filter: 'bandpass', f: k.about(2100 - j * 260, 0.2), q: 1.4, gain: 1.5 * g, a: 0.002, d: 0.028 }); // prettier-ignore
+      k.tone(at, { f: line(0, 330, 0.06, 170), type: 'triangle', gain: 0.5 * g, d: 0.07 });
     }
   },
   /** "Eeeheheheh!" */
@@ -200,7 +200,7 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   },
   /** A smacker of a kiss, and an "aww!" from everybody. */
   mwah(k) {
-    k.sing(0, { f: line(0, 300, 0.2, 420), say: [[0, 'u']], gain: 0.3, a: 0.05, hold: 0.1, d: 0.06, mouth: 0.95 }); // prettier-ignore
+    k.sing(0, { f: line(0, 300, 0.2, 420), say: [[0, 'u']], gain: 0.22, a: 0.05, hold: 0.1, d: 0.06, mouth: 0.95 }); // prettier-ignore
     k.tone(0.25, { f: line(0, 900, 0.05, 2300), gain: 0.2, a: 0.004, d: 0.05 });
     k.puff(0.25, { colour: 'white', filter: 'bandpass', f: 2700, q: 2.2, gain: 0.4, a: 0.002, d: 0.04 });
     for (const [i, f] of [392, 494, 587].entries())
@@ -210,7 +210,7 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
           [0, 'a'],
           [0.4, 'o'],
         ],
-        gain: 0.17,
+        gain: 0.12,
         a: 0.09,
         hold: 0.35,
         d: 0.4,

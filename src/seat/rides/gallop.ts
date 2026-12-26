@@ -112,6 +112,9 @@ export class Mount {
       if (this.neck < NECK.aims) {
         const [a, b] = CREEPS;
         this.neck = Math.min(NECK.aims, this.neck + (dt * NECK.aims) / (a + (b - a) * chance(this.ride, this.seat, this.nth))); // prettier-ignore
+      } else if (other?.keen) {
+        // (It has seen somebody better than a carrot, and waits for them.)
+        this.aim = 0;
       } else {
         if (!this.aim) news('aims');
         this.aim += dt;

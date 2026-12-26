@@ -12,7 +12,7 @@ export const phase = async (page: Page) => (await seat(page))?.phase ?? null;
 /** A small park by the avenue with this ride in it; the ride's number. `also`: more of the address it is founded by. */
 export async function rideIn(
   page: Page,
-  kind: 'wheel' | 'tower' | 'ship',
+  kind: 'wheel' | 'tower' | 'ship' | 'carousel',
   touch: boolean,
   also = '',
 ): Promise<number> {

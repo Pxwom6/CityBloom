@@ -153,6 +153,13 @@ describe('a horse and a carrot', () => {
     expect(news.filter((n) => n.what === 'kiss').length).toBe(1);
     expect(news.filter((n) => n.what === 'crunch')).toHaveLength(0);
     expect([g.mount(0).kissed, g.mount(1).kissed]).toEqual([1, 1]);
+    // Whoever is first waits for the other: it does for a friend who is up to two seconds late, whatever the carrots.
+    for (let n = 0; n < 12; n++) {
+      const [from, late] = [7 + n * 1.3, (n % 5) * 0.5];
+      const q = run((t, seat) => t > from + (seat ? late : 0) && t < from + 7, [0, 1]);
+      expect(q.news.filter((o) => o.what === 'kiss').length, `${n}`).toBe(1);
+      expect(q.news.filter((o) => o.what === 'crunch').length, `${n}`).toBe(0);
+    }
     // (Two that don't look at each other never do.)
     expect(run((t) => t > 8 && t < 14, [0, 3]).news.filter((n) => n.what === 'kiss')).toHaveLength(0);
   });

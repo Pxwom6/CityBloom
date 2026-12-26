@@ -680,6 +680,48 @@ describe('the table of what turns', () => {
     expect(t.row(still)).toMatchObject({ rate: 0, since: 0 });
   });
 
+  it('leaves nothing to be seen of a wheel somebody else draws, and takes it back where they left it', () => {
+    const t = new TurnTable();
+    const cabin = { ...wheel, at: [4, 10, 0] as P3, on: 1, level: true as const };
+    const row = t.take([wheel, cabin], here({ x: 7, yaw: 0.4 }), ALL);
+    film(t, row, 3);
+    const stood = t.angles(row);
+    expect(stood[0]! % TAU).toBeCloseTo(angleOf(t.row(row), t.time.now) % TAU, 9);
+    t.away(row);
+    // Every corner of it is in one place: a face of no size at all.
+    const [hub] = t.row(row).at;
+    for (const p of [
+      [4, 10, 0],
+      [0, 3, 1],
+      [9, 2, -4],
+    ] as P3[])
+      // prettier-ignore
+      for (const k of [0, 1]) {
+        const q = t.carry(row + k, p, [0, 1, 0]).p;
+        t.row(row + k).at.forEach((v, i) => expect(q[i]).toBeCloseTo(v, 5));
+      }
+    expect(hub).toBeCloseTo(7, 5);
+    // Stopped and started meanwhile, or drawn again, it is as it was.
+    film(t, row, 2);
+    t.run(row, { power: false, wind: true });
+    t.run(row, ALL);
+    expect(t.stats().winding).toBe(0);
+    const again = t.take([wheel, cabin], here({ x: 7, yaw: 0.4 }), ALL, row);
+    expect(t.row(again).rate).not.toBe(0);
+    // Back again: from a third of the way round, with its cabin level, slowly at first and then at its pace.
+    t.back(row, [TAU / 3, 0]);
+    expect(angleOf(t.row(row), t.time.now)).toBeCloseTo(TAU / 3, 5);
+    expect(Math.cos(angleOf(t.row(row + 1), t.time.now) + TAU / 3)).toBeCloseTo(1, 9);
+    const way = steps(film(t, row, 10));
+    expect(way[0]).toBeGreaterThan(0);
+    expect(way[0]!).toBeLessThan(way.at(-1)! / 20);
+    expect(way.at(-1)!).toBeCloseTo((TAU * t.row(row).rate) / 60 / 60, 5);
+    // Twice is once: one that isn't away stays as it is.
+    const goes = t.row(row);
+    t.back(row, [1, 0]);
+    expect(t.row(row)).toEqual(goes);
+  });
+
   it('a flag flies down the wind, whatever way its house stands', () => {
     const t = new TurnTable();
     // A flag that points to +x when it is made, on a pole at the middle.

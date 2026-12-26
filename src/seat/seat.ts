@@ -1,29 +1,28 @@
-import { Group, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { Group, Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import { SeatSounds } from '../audio/seatSounds';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { myColour } from '../client/profile';
 import type { Game } from '../game';
 import { myLook } from '../look/look';
-import type { Person } from '../look/person';
+import { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
-import { coasterName } from '../data/park';
-import { COASTER_LOOKS } from '../models/park/looks';
 import type { CameraController } from '../render/camera';
-import { FRONT, ParkTrain } from '../render/parkTrain';
 import { STAND_IN } from '../sim/ahead';
-import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/park/track';
-import { coasterOf, frameOf, type ParkThing } from '../sim/park/plan';
+import { frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
 import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
-import { acrossOf, Crew, rowOf, seated, sitIn, type Sitter } from './crew';
-import { eyesOf, FOV, outwards, square, viewOf, type Eyes } from './eyes';
+import type { Sitter } from './crew';
+import { eyesFor, turnHead } from './eyes';
 import { RideGears } from './gears';
 import { Hands } from './hands';
-import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
+import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
-import { stand } from './riders';
+import { oneForAll, roundOf } from './ridable';
+import type { Ridden, Sat } from './ridden';
+import { seated } from './sit';
 import { Together, WAITS } from './together';
+import { stand, townFrom } from './town';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
 const TIMES = { in: 1.7, sit: 1.5, out: 1.3 };
@@ -35,12 +34,6 @@ export const SAYS = 2600;
 const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
-/** Where the photographer hangs on: so far ahead of the front car, up from the rails and to the side (m). */
-const PHOTO = { ahead: 2.9, up: 2.4, side: 2.6, fov: 40 };
-/** And with somebody in the car beside them: more from the front, on their own side, or one would hide the other. */
-const BOTH = { ahead: 3.6, up: 2.5, side: 1.6, fov: 36 };
-/** From behind others: over the front of the train, with them in it too. */
-const BEHIND = { ahead: 5.5, up: 3.1, side: 2.2, fov: 36 };
 
 export type SeatPhase = 'in' | 'sit' | 'on' | 'home' | 'out';
 
@@ -55,25 +48,19 @@ export interface SeatPhoto {
   brave: boolean;
 }
 
-const EYE = new Vector3();
 const LOOK = new Vector3();
 const UP = new Vector3();
 const SIDE = new Vector3();
 const AT = new Matrix4();
-const TURN = new Quaternion();
 
 /**
- * A seat on a coaster (docs/plans/theme-park.md): the player's own train goes round in place of the one there, on their
- * own clock, so that it sets out the moment they sit down whatever the city is doing. With friends in it, it is the
- * train of all of them, and its clock is the one they share (`Together`). The city's camera is
- * theirs meanwhile, as it is down in the street, and goes back to where it came from: the map, or the street.
+ * A seat on a ride (docs/plans/theme-park.md): the player's own train or pot goes round in place of the one there, on
+ * their own clock, so that it sets out the moment they sit down whatever the city is doing. With friends in it, it is the
+ * ride of all of them, and its clock is the one they share (`Together`). The city's camera is theirs meanwhile, as it is
+ * down in the street, and goes back to where it came from: the map, or the street. What kind of ride it is, `on` knows.
  */
-export class ParkSeat {
+export class ParkSeat implements Sat {
   phase: SeatPhase = 'in';
-  readonly name: string;
-  readonly track: Track;
-  readonly ride: Ride;
-  readonly moments: Moments;
   /** Seconds into the round, and how fast it goes (m/s). */
   t = 0;
   speed = 0;
@@ -92,23 +79,18 @@ export class ParkSeat {
   said: { text: string; at: number } | null = null;
 
   private readonly root = new Group();
-  private readonly train: ParkTrain;
   private readonly hands: Hands;
   private readonly me: Person;
-  private readonly crew = new Crew();
+  /** Their own legs, on a ride that shows them. */
+  private readonly legs: Person | null;
   private sitters: Sitter[] = [];
-  /** Where across their car they sit (m), and a look over at whoever has just sat down beside them (s left). */
-  private across = 0;
-  private glance = 0;
+  /** A look over at whoever has just sat down beside them: how far round (radians), and seconds left of it. */
+  private glance = { to: 0, left: 0 };
   /** What they see out of. */
-  private readonly eyes: Eyes = {
-    ...{ at: new Vector3(), look: new Vector3(), up: new Vector3(), side: new Vector3() },
-  };
+  private readonly sees = eyesFor();
   /** When this page last drew a moment of the ride (page clock, ms). */
   private last = 0;
   private readonly sounds: SeatSounds;
-  private readonly level = new Level();
-  private readonly high: number;
   private glide: Glide | null = null;
   /** How fine a phone's picture may be to come on time (null on a computer). */
   readonly gears: RideGears | null;
@@ -116,37 +98,33 @@ export class ParkSeat {
   private readonly before: CameraController['eye'];
   private readonly speedWas: Speed;
   private readonly stood: string;
+  /** There is only one of it (`oneForAll`). */
+  private readonly one: boolean;
   private seen = -1;
-  private s = 0;
-  private links = 0;
-  private up = 0;
+  up = 0;
   private posing = false;
-  private clock = 0;
+  clock = 0;
   /** Where they look, beside straight ahead; and is a finger on it? */
   readonly head = { yaw: 0, pitch: 0, held: false, let: 0 };
-  private shook = 0;
 
   constructor(
     readonly game: Game,
     readonly id: number,
+    /** What it is, and everything about how it goes. */
+    readonly on: Ridden,
   ) {
     const { world, renderer: r } = game;
     const t = world.park!.things.get(id)!;
-    const { track, ride } = coasterOf(t.ring!);
-    this.track = track;
-    this.ride = ride;
-    this.moments = momentsOf(track);
-    this.name = coasterName(t.called ?? [0, 0]);
     this.stood = where(t);
-    const look = COASTER_LOOKS[t.look ?? 'noodle']!.train;
-    this.high = FRONT.up[look];
-    this.train = new ParkTrain(track, ride, look, false, 1);
     const mine = myLook();
     const shirt = myColour(game.mates.line?.color);
     this.hands = new Hands(shirt, SKINS[mine.skin]!);
     this.me = seated(mine, shirt);
     this.me.group.visible = false;
-    this.root.add(this.train.group, this.hands.group, this.me.group, this.crew.group);
+    this.legs = on.feet ? new Person(mine, shirt, 'legs') : null;
+    if (this.legs) this.legs.group.matrixAutoUpdate = false;
+    this.root.add(on.carrier.group, this.hands.group, this.me.group);
+    if (this.legs) this.root.add(this.legs.group);
     stand(this.root, frameOf(world.park)!, t);
     this.root.name = 'seat';
     r.scene.add(this.root);
@@ -154,10 +132,11 @@ export class ParkSeat {
     this.sounds = new SeatSounds(() => game.audio?.bus() ?? null);
     this.together = new Together(
       id,
-      ride.seconds * 1000,
+      on.seconds * 1000,
       () => game.mates.here?.aboard ?? null,
       (who, came) => this.company(who, came),
       ((game.lessMotion ? 0 : TIMES.in) + TIMES.sit) * 1000,
+      (this.one = oneForAll(t)),
     );
     this.board();
 
@@ -189,18 +168,19 @@ export class ParkSeat {
   }
   private told = false;
 
-  /** The train's top speed as they know it (km/h). */
-  get kmh(): number {
-    return Math.round(this.speed * 3.6);
-  }
+  // ---- what a ride asks about whoever sits in it (`Sat`)
 
-  /** Seconds into the round that the photo is taken. */
-  get photoAt(): number {
-    const { track, ride, moments } = this;
-    for (let t = 0.1; t < ride.seconds; t += 0.1)
-      if (passed(track, placeAt(track, ride, t - 0.1) + LEAD, placeAt(track, ride, t) + LEAD, moments.photo))
-        return t;
-    return 0;
+  get seat(): number {
+    return this.together.seat;
+  }
+  get calm(): boolean {
+    return this.game.lessMotion;
+  }
+  get soft(): boolean {
+    return this.game.renderer.calm.soft;
+  }
+  get name(): string {
+    return this.on.name;
   }
 
   /** The most frames a second worth drawing here (0: nothing of its own to say). */
@@ -239,6 +219,8 @@ export class ParkSeat {
     this.handsUp = false;
     // (The others see an empty seat from here on.)
     this.game.mates.here?.sit(null);
+    // (A wheel goes on with those who are still on it: from here on it is drawn as anybody else sees it.)
+    if (this.one && this.sitters.length) this.on.carrier.group.visible = false;
     const { camera } = this.game.renderer.controller;
     this.glide = new Glide(camera, this.game.lessMotion ? 0 : TIMES.out, false);
     this.game.drawNow();
@@ -275,13 +257,13 @@ export class ParkSeat {
 
   /** A frame of the ride, before the city is drawn. */
   frame(dt: number): void {
-    const { game, track, ride, sounds } = this;
+    const { game, on, sounds } = this;
     // The coaster was changed or taken away under them: off, before anything looks odd.
     if (this.seen !== game.world.parkVersion) {
       this.seen = game.world.parkVersion;
       const t = game.world.park?.things.get(this.id);
       if (!t || where(t) !== this.stood) {
-        const why = 'Somebody is at work on this coaster. Off you hop!';
+        const why = 'Somebody is at work on this ride. Off you hop!';
         // (Down in the street the map's notices aren't drawn.)
         if (game.street) game.street.say(why);
         else game.toast(why, 'info', 3500);
@@ -301,25 +283,32 @@ export class ParkSeat {
         sounds.play('bell');
         game.drawNow();
       }
-      this.gather(dt);
+      this.gather();
     }
     if (this.phase === 'on') {
-      const was = this.s;
-      this.t = this.still ?? this.on(dt);
-      if (this.t >= ride.seconds) return this.arrive();
-      this.speed = speedAt(track, ride, this.t);
+      const was = this.t;
+      this.t = this.still ?? this.further(dt);
+      if (this.t >= on.seconds) return this.arrive();
+      this.speed = on.speedAt(this.t);
       this.place(dt);
-      this.hear(was + LEAD, this.s + LEAD, dt);
+      on.hear(sounds, was, this.t, this);
       if (this.handsUp) this.brave += dt;
-      if (!this.photo && !this.shot && passed(track, was + LEAD, this.s + LEAD, this.moments.photo))
-        this.snap();
-    } else if (this.phase !== 'out') this.place(dt);
+      if (!this.photo && !this.shot && was < on.photoAt && this.t >= on.photoAt) this.snap();
+    } else if (this.phase !== 'out') {
+      // (Friends have it going, and there is only the one: whoever sits in it still goes along.)
+      const was = this.t;
+      this.t = (together.gone(together.now()) ?? 0) / 1000;
+      this.speed = this.t ? on.speedAt(this.t) : 0;
+      this.place(dt);
+      if (was && this.t > was) on.hear(sounds, was, this.t, this);
+    }
     // They look ahead again by themselves, a moment after the finger is gone.
     const h = this.head;
     // Over to whoever has just sat down beside them, and back.
-    if (this.glance > 0 && !h.held && this.phase !== 'on') {
-      this.glance -= dt;
-      const to = this.glance > 0.35 ? (this.together.seat % 2 ? -0.42 : 0.42) : 0;
+    const { glance } = this;
+    if (glance.left > 0 && !h.held && this.phase !== 'on') {
+      glance.left -= dt;
+      const to = glance.left > 0.35 ? glance.to : 0;
       h.yaw += (to - h.yaw) * (1 - Math.exp(-dt * 5));
     } else if (!h.held && (h.let += dt) > 0.9) {
       const k = Math.exp(-dt / 0.35);
@@ -332,7 +321,7 @@ export class ParkSeat {
   still: number | null = null;
 
   /** Where they are a moment later (s into the round): alone by this page's own time, with friends by the time they share. */
-  private on(dt: number): number {
+  private further(dt: number): number {
     const was = this.last;
     this.last = performance.now();
     if (!this.sitters.length) return this.t + dt;
@@ -344,21 +333,10 @@ export class ParkSeat {
     return this.t + dt * (1 + Math.min(CATCH.quicker, Math.max(CATCH.slower, off / CATCH.over)));
   }
 
-  /** Friends in the train, each where they sit; and the player's own place beside them. */
-  private gather(dt: number): void {
-    const { together, train, game } = this;
-    const { here } = game.mates;
-    this.sitters = here ? together.here().map((o) => ({ ...o, ...here.wearing(o.id) })) : [];
-    const { seat } = together;
-    const row = rowOf(seat);
-    // (Out on the track a car stays empty once whoever was in it has got off.)
-    const rows = Math.max(Crew.rows(this.sitters), row + 1);
-    if (this.phase === 'on' ? rows > train.kept : rows !== train.kept) train.keep(rows);
-    const to = acrossOf(
-      seat,
-      this.sitters.some((o) => rowOf(o.seat) === row),
-    );
-    this.across += (to - this.across) * (dt ? 1 - Math.exp(-dt * 5) : 1);
+  /** Friends in it with them, in what they wear. */
+  private gather(): void {
+    const { here } = this.game.mates;
+    this.sitters = here ? this.together.here().map((o) => ({ ...o, ...here.wearing(o.id) })) : [];
   }
 
   /** A friend sat down in the train, or is gone from it. */
@@ -369,8 +347,8 @@ export class ParkSeat {
     this.said = { text: `${name} ${came ? 'hopped in!' : 'got off'}`, at: performance.now() };
     if (came) this.sounds.play('bar');
     const seat = together.here().find((o) => o.id === id)?.seat;
-    if (came && seat !== undefined && rowOf(seat) === rowOf(together.seat) && !game.lessMotion)
-      this.glance = 1.5;
+    const to = came && seat !== undefined && !game.lessMotion ? this.on.towards(seat, this) : 0;
+    if (to) this.glance = { to, left: 1.5 };
     game.drawNow();
   }
 
@@ -413,72 +391,47 @@ export class ParkSeat {
     this.game.drawNow();
   }
 
-  /** Train, arms and everything where the clock says. */
-  private place(dt: number): void {
-    const { track, train, ride } = this;
-    this.s = placeAt(track, ride, this.t);
-    train.update(this.s, dt, this.clock);
-    this.crew.show(this.sitters, track, this.s, dt, this.clock, this.together.seat, true);
+  /** All of it where the clock says. */
+  private place(dt: number, eyes = true): void {
+    const { sitters: all, t, clock: time, together } = this;
+    this.on.place({ all, t, dt, time, mine: together.seat, eyes, out: this.phase === 'on' });
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
 
-  /** What there is to hear on the way from `a` to `b` (the front car's metres). */
-  private hear(a: number, b: number, dt: number): void {
-    const { track, sounds, moments } = this;
-    sounds.speed(this.speed);
-    const kind = kindAt(track, b);
-    if (kind === 'lift') {
-      this.links += along(track, b - a);
-      if (this.links > LINK) {
-        this.links %= LINK;
-        sounds.play('clack');
-      }
-    }
-    if (kind === 'brakes' && kindAt(track, a) !== 'brakes') sounds.play('brakes');
-    // A little before the edge, so that the shout goes over it with them.
-    const early = Math.min(6, this.speed * 0.25);
-    for (const d of moments.drops)
-      if (passed(track, a + early, b + early, d.s)) {
-        sounds.play('cheer', Math.min(1, d.fall / 24));
-        if (this.handsUp) sounds.play('mine');
-      }
-    for (const s of moments.over) if (passed(track, a, b, s)) sounds.play('cheer', 0.8);
-    void dt;
-  }
-
   /** The camera by the track goes off: the player in the front car, from outside. */
   private snap(): void {
-    const { game, me } = this;
+    const { game, me, on } = this;
     this.shot = true;
     const brave = this.handsUp;
-    this.pose(brave);
+    on.pose(me, this, brave);
     this.posing = true;
-    this.crew.show(this.sitters, this.track, this.s, 0, this.clock || 1, this.together.seat);
+    on.carrier.show({
+      all: this.sitters,
+      t: this.t,
+      dt: 0,
+      time: this.clock || 1,
+      mine: this.seat,
+      out: true,
+    });
+    const { legs } = this;
     this.hands.group.visible = false;
+    if (legs) legs.group.visible = false;
     me.group.visible = true;
     const pic = takePicture(game.renderer);
     this.posing = false;
     this.hands.group.visible = true;
+    if (legs) legs.group.visible = true;
     me.group.visible = false;
     this.flash = performance.now();
     this.sounds.play('snap');
     game.drawNow();
-    const all = this.sitters.filter((o) => o.hands).length + (brave ? 1 : 0);
-    const line = `${this.kmh} km/h${all > 1 ? ` · ${all} pairs of hands up!` : all ? ' · hands up!' : ''}`;
-    const card = printed(pic, { name: this.name, line }, me.mine);
+    const card = printed(pic, { name: this.name, line: on.caption(this, brave) }, me.mine);
     void asFile(card).then((blob) => {
       if (!blob || this.gone) return;
       this.photo = { url: URL.createObjectURL(blob), w: card.width, h: card.height, blob, brave };
       game.drawNow();
     });
-  }
-
-  /** The player in their own seat, for the picture. */
-  private pose(brave: boolean): void {
-    const row = rowOf(this.together.seat);
-    const at = { row, across: this.across, up: brave ? 1 : 0, time: this.clock || 1 };
-    sitIn(this.me, this.track, this.s, at);
   }
 
   /** `CameraController.eye`: the city's camera, for as long as they are on it. */
@@ -493,8 +446,10 @@ export class ParkSeat {
       cam.position.copy(this.home.camera.position);
       cam.quaternion.copy(this.home.camera.quaternion);
       cam.fov = this.home.camera.fov;
-    } else if (this.posing) this.photographer(cam);
-    else this.seat(cam, dt);
+    } else if (this.posing) {
+      cam.fov = this.on.photographer(this, cam, LOOK, UP);
+      this.out(cam, LOOK, UP);
+    } else this.ahead(cam, dt);
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -511,66 +466,24 @@ export class ParkSeat {
     } else if (this.phase === 'out') game.seatOver();
   }
 
-  /** Out of the front seat, the way they look. */
-  private seat(cam: PerspectiveCamera, dt: number): void {
-    const { track, head, game, across, eyes: e } = this;
-    const calm = game.lessMotion;
-    eyesOf(track, this.s, rowOf(this.together.seat), across, this.high, e);
-    if (calm) {
-      const p = spotAt(track, along(track, this.s + LEAD));
-      this.level.step(p.way, p.up, dt);
-      const { yaw, pitch } = this.level;
-      e.look.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
-      e.up.set(0, 1, 0);
-      square(e);
-    } else if (!game.renderer.calm.soft) {
-      // The rails under the wheels: more of a tremble the faster it goes.
-      this.shook += dt * 34;
-      const much = Math.min(1, this.speed / 24) ** 2 * 0.016;
-      e.at.y += Math.sin(this.shook * 1.7) * much;
-      e.at.x += Math.sin(this.shook * 2.3) * much * 0.7;
-    }
+  /** Out of their own eyes, the way they look. */
+  private ahead(cam: PerspectiveCamera, dt: number): void {
+    const { head, on, sees: e } = this;
+    on.eyes(this, e, dt, cam.aspect);
+    if (this.legs) on.feet!(this.legs, this);
     const { at, look, up, side } = e;
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
     AT.makeBasis(side, up, look.negate()).setPosition(at);
     look.negate();
-    this.hands.pose(this.up, calm ? 0 : this.clock, cam.aspect * 0.8, AT);
+    this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
     // Their head: round about the way up, then up or down.
-    look.applyQuaternion(TURN.setFromAxisAngle(up, -head.yaw - outwards(across)));
-    side.applyQuaternion(TURN);
-    look.applyQuaternion(TURN.setFromAxisAngle(side, head.pitch));
-    up.applyQuaternion(TURN);
+    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch);
     cam.position.copy(at);
     this.out(cam, look, up);
-    cam.fov = viewOf(cam.aspect, across) + (calm ? 0 : Math.min(1, this.speed / 24) * FOV.fast);
+    cam.fov = on.view(this, cam.aspect);
   }
 
-  /** From a pole beside the track, back at whoever comes down it. */
-  private photographer(cam: PerspectiveCamera): void {
-    const { track } = this;
-    const { across } = this;
-    const row = rowOf(this.together.seat);
-    const from = row ? BEHIND : across ? BOTH : PHOTO;
-    const at = along(track, this.s + LEAD - row * TRAIN.gap);
-    const p = spotAt(track, at);
-    const q = spotAt(track, at + from.ahead);
-    EYE.set(...q.at).addScaledVector(UP.set(...q.up), from.up);
-    SIDE.set(...q.way)
-      .cross(UP)
-      .normalize();
-    EYE.addScaledVector(SIDE, across < 0 ? -from.side : from.side);
-    LOOK.set(...p.at)
-      .addScaledVector(UP.set(...p.up), 1.35)
-      .sub(EYE)
-      .normalize();
-    // (Half way between the train's up and everybody's: it leans, but the sky is on top.)
-    UP.set(p.up[0] * 0.35, 0.65 + p.up[1] * 0.35, p.up[2] * 0.35);
-    cam.position.copy(EYE);
-    this.out(cam, LOOK, UP);
-    cam.fov = from.fov;
-  }
-
-  /** From the coaster's own metres into the city's. */
+  /** From the ride's own metres into the city's. */
   private out(cam: PerspectiveCamera, look: Vector3, up: Vector3): void {
     this.root.updateMatrixWorld(true);
     const m = this.root.matrixWorld;
@@ -605,20 +518,24 @@ export class ParkSeat {
     this.gears?.dispose();
     r.life.park.ridden = null;
     game.mates.here?.sit(null);
-    this.crew.dispose();
-    this.train.dispose();
+    this.on.dispose();
     this.hands.dispose();
     this.me.dispose();
+    this.legs?.dispose();
     r.scene.remove(this.root);
   }
 }
 
-/** Where a coaster stands and which way it goes: while that is the same, so is the ride. */
+/** Where a ride stands and which way it goes: while that is the same, so is the round. */
 const where = (t: ParkThing): string => JSON.stringify([t.u, t.v, t.turn, t.y, t.ring]);
 
-/** May the player sit down in it: is it there, a coaster, and one that runs all the way round? */
-export const canRide = (game: Game, id: number): boolean => {
+/** The player sits down in it; null: it isn't there, or it is nothing to sit in. */
+export function sitDown(game: Game, id: number): ParkSeat | null {
   const t = game.world.park?.things.get(id);
   // (One that is only on its way to the room gets its own number in a moment: then.)
-  return !!t && t.id < STAND_IN && t.kind === 'coaster' && !!t.ring && !coasterOf(t.ring).ride.stops;
-};
+  if (!t || t.id >= STAND_IN || roundOf(t) === null) return null;
+  const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game.world, t));
+  // (Only just built: its picture is still being made.)
+  if (!on) game.toast('The paint is still wet. Try again in a moment!', 'info', 3000);
+  return on && new ParkSeat(game, id, on);
+}

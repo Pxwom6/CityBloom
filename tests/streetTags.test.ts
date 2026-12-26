@@ -27,7 +27,7 @@ function picture() {
   const host = element();
   const tags = new Tags({ parentElement: host, nextSibling: null } as unknown as HTMLCanvasElement);
   const layer = host.children[0] as { children: unknown[] };
-  const show = (people: [x: number, z: number, y?: number][], from = 0, under: Cover | null = null) => {
+  const show = (people: [x: number, z: number, y?: number][], from = 0, ...under: (Cover | null)[]) => {
     tags.update(
       people.map(([x, z, y = 2], k): TagWants => {
         const off = Math.hypot(x, z);
@@ -44,7 +44,7 @@ function picture() {
           off,
         };
       }),
-      ...([camera, W, H, 0, under] as const),
+      ...([camera, W, H, 0, under.filter((c) => !!c)] as const),
     );
     return tags.shown();
   };
@@ -80,6 +80,11 @@ describe('names in the street', () => {
     expect(a!.x).toBeCloseTo(at.x);
     expect(a!.y).toBeGreaterThan(wide.bottom + 28);
     expect(b!.y).toBeGreaterThanOrEqual(a!.y + 28);
+    // Nor under the bar at the top, or a notice that has just come up below the card.
+    const bar: Cover = { left: 0, right: W, top: 0, bottom: at.y - 20 };
+    expect(show([[20, 0]], 0, bar)[1]!.y).toBeGreaterThanOrEqual(bar.bottom + 28);
+    const notice = card(20, 820, wide.bottom + 6, wide.bottom + 50);
+    expect(show([[20, 0]], 0, wide, notice)[1]!.y).toBeGreaterThanOrEqual(notice.bottom + 28);
     // And never on top of one that stands there by itself.
     const near = card(60, 790, at.y - 120, at.y - 40);
     const two: [number, number, number][] = [
@@ -107,6 +112,28 @@ describe('names in the street', () => {
       const z = Math.sin(a / 57.3);
       if (Math.abs(z) > 0.3) expect(Math.sign(t.x - W / 2)).toBe(Math.sign(z));
     }
+  });
+
+  it('keep above the buttons under a thumb, where those reach up', () => {
+    const { show } = picture();
+    // Three behind on the right, and "Ride with Ada" over "Call a car" (as at the foot of a wheel).
+    const three: [number, number][] = [
+      [-10, 20],
+      [-12, 24],
+      [-14, 28],
+    ];
+    const offer: Cover = { left: 665, right: 797, top: 150, bottom: 200, thumb: true };
+    const at = Object.values(show(three, 0, offer));
+    expect(at).toHaveLength(3);
+    for (const t of at) {
+      expect(t.x).toBeGreaterThan(W / 2);
+      expect(t.y).toBeLessThanOrEqual(146);
+      expect(t.y).toBeGreaterThanOrEqual(74);
+    }
+    // On the other side they are where they always are; and a name in the picture isn't sent anywhere by one.
+    expect(show([[-10, -20]], 10, offer)[11]!.y).toBeCloseTo(show([[-10, -20]], 10)[11]!.y);
+    const wide: Cover = { left: 300, right: 800, top: 0, bottom: 390, thumb: true };
+    expect(show([[20, 0]], 20, wide)[21]!).toEqual(show([[20, 0]], 20)[21]!);
   });
 
   it('have an arrow that points outwards for the side, and down for behind', () => {

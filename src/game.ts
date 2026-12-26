@@ -3743,21 +3743,22 @@ export class Game {
     this.drawNow();
   }
 
-  // ------------------------------------------------------------------ on a coaster (src/seat)
+  // ------------------------------------------------------------------ on a ride (src/seat)
 
-  /** The player in the front seat of a coaster of the theme park; null anywhere else. */
+  /** The player in the seat of a coaster of the theme park, or of another ride; null anywhere else. */
   seat: ParkSeat | null = null;
   private sittingDown = false;
 
-  /** Into the front seat of this coaster, from the map or from the street. */
+  /** Into the front seat of this ride, from the map or from the street. */
   async rideCoaster(id: number): Promise<boolean> {
     if (this.seat || this.sittingDown || !this.canGoDown) return false;
     this.sittingDown = true;
     try {
       const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
-      if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
+      if (this.seat || !this.canGoDown) return false;
       if (!this.street) this.onlyTheView();
-      this.seat = new part.ParkSeat(this, id);
+      this.seat = part.sitDown(this, id);
+      if (!this.seat) return false;
     } finally {
       this.sittingDown = false;
     }

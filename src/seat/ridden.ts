@@ -1,0 +1,99 @@
+import type { Group, PerspectiveCamera, Vector3 } from 'three';
+import type { SeatSounds } from '../audio/seatSounds';
+import type { Person } from '../look/person';
+import type { Sitter } from './crew';
+import type { Eyes } from './eyes';
+
+/**
+ * What a seat needs to know of the ride it is on (docs/plans/theme-park.md, "The other rides, sat in"): one of these for
+ * every kind. The seat itself (`seat.ts`) has the player, their friends, the time and the camera; the ride has
+ * everything that goes round, where its people sit in it, and what there is to see, hear and say on the way.
+ */
+
+/** Everybody on a ride at a moment of it. */
+export interface Aboard {
+  all: readonly Sitter[];
+  /** Seconds into the round (0: it stands there). */
+  t: number;
+  /** Since the last time (s; 0: at once), and what waves and sways go by (s). */
+  dt: number;
+  time: number;
+  /** The player's own seat, if this is their ride; and is it seen from there? */
+  mine?: number;
+  eyes?: boolean;
+  /** It is on its way round. */
+  out?: boolean;
+}
+
+/** The part of a ride that carries people, drawn with those who sit in it, in the ride's own metres. */
+export interface Carrier {
+  readonly group: Group;
+  show(a: Aboard): void;
+  /** Where the name of whoever has this seat goes, over their head; those of one car or pot share a place. */
+  over(seat: number, out: Vector3): Vector3;
+  dispose(): void;
+}
+
+/** The player in it, as the ride asks about them. */
+export interface Sat {
+  readonly seat: number;
+  readonly mates: readonly Sitter[];
+  /** How far up their hands are (0 to 1), and whether they want them there. */
+  readonly up: number;
+  readonly handsUp: boolean;
+  /** Seconds this page has been on it: what waves and sways go by. */
+  readonly clock: number;
+  /** How fast it goes (m/s). */
+  readonly speed: number;
+  /** They asked for less movement; and for nothing that flashes or shakes. */
+  readonly calm: boolean;
+  readonly soft: boolean;
+}
+
+export interface Ridden {
+  /** Its name, and seconds once round. */
+  readonly name: string;
+  readonly seconds: number;
+  /** When the photo is taken (seconds into the round). */
+  readonly photoAt: number;
+  /** How many moments it has that are worth a shout. */
+  readonly shouts: number;
+  /** The button for both hands: to do it, and to stop. */
+  readonly does: readonly [string, string];
+  /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
+  now?(s: Sat): boolean;
+  /** How far out what they sit in swings (radians), if it does. */
+  swing?(s: Sat): number;
+  /** What somebody on it for the first time is told, and until when (s into the round). */
+  readonly hint?: { text: string; till: number };
+  readonly carrier: Carrier;
+  /** Metres a second, so many seconds into the round. */
+  speedAt(t: number): number;
+  /** The number in the corner, and what it counts. */
+  gauge(t: number, s: Sat): readonly [number, string];
+
+  /** Everything where it is at this moment. */
+  place(a: Aboard): void;
+  /** Where the player's eyes are and the way they look by themselves, in the ride's own metres (`aspect`: the picture's). */
+  eyes(s: Sat, out: Eyes, dt: number, aspect: number): void;
+  /** How far round their head is by itself (radians to the right), and how wide they see (degrees, upright). */
+  turned(s: Sat, aspect: number): number;
+  view(s: Sat, aspect: number): number;
+  /** How much further out than ever their right arm is (m): somebody's face is there. */
+  past?(s: Sat, aspect: number): number;
+  /** How far round to whoever has just sat down in this seat (radians to the right); 0: they can't be seen from here. */
+  towards(seat: number, s: Sat): number;
+
+  /** Their own legs, where there is nothing under them but the town. */
+  feet?(legs: Person, s: Sat): void;
+
+  /** What there is to hear on the way from one moment to the next. */
+  hear(sounds: SeatSounds, from: number, to: number, s: Sat): void;
+  /** The player in their own seat, for the picture; and from where it is taken (its view in degrees comes back). */
+  pose(me: Person, s: Sat, brave: boolean): void;
+  photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number;
+  /** Under the photo, beside its name; and on the card at the end, `brave` seconds with their hands up. */
+  caption(s: Sat, brave: boolean): string;
+  words(brave: number): { fact: string; said: string };
+  dispose(): void;
+}

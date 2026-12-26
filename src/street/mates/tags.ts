@@ -29,6 +29,9 @@ interface Tag {
   wide: number;
   said: string;
   shown: { x: number; y: number } | null;
+  /** Where it is on its way to, and how far it stands from where it would without a card in the way (eased). */
+  at: { x: number; y: number };
+  aside: { x: number; y: number };
   /** The edge they are pointed at from: left (-1) or right (1). */
   side: -1 | 1;
 }
@@ -46,6 +49,8 @@ const APART = 31;
 const EMOTE_MS = 3200;
 /** A name is so high, and keeps so far from a card (px). */
 const NAME = { high: 28, off: 8 };
+/** It steps aside in about so long (s). */
+const STEP = 0.09;
 
 /** Something on the screen that a name would be hidden by: a card, a button (px of the picture). */
 export interface Cover {
@@ -53,6 +58,8 @@ export interface Cover {
   top: number;
   right: number;
   bottom: number;
+  /** A button under a thumb: only names at the edge keep above it. */
+  thumb?: boolean;
 }
 
 /**
@@ -61,7 +68,7 @@ export interface Cover {
  */
 function clear(c: Cover, x: number, y: number, half: number, w: number) {
   const { high, off } = NAME;
-  if (y < c.top - off || y - high > c.bottom + off || x + half < c.left - off || x - half > c.right + off)
+  if (y <= c.top - off || y - high >= c.bottom + off || x + half <= c.left - off || x - half >= c.right + off)
     return null;
   const left = c.left - off - half;
   const right = c.right + off + half;
@@ -99,6 +106,7 @@ export class Tags {
     t = {
       ...{ el, arrow: make('arrow'), name: make('name'), note: make('note') },
       ...{ emote: null, wide: 0, said: '', shown: null, side: 1 },
+      ...{ at: { x: 0, y: 0 }, aside: { x: 0, y: 0 } },
     };
     el.style.display = 'none';
     this.layer.appendChild(el);
@@ -106,15 +114,17 @@ export class Tags {
     return t;
   }
 
-  /** `under`: a card, which names in the picture step out from beside. */
+  /** `covers`: cards, notices and the bar at the top, which names in the picture step out from under. */
   update(
     wants: readonly TagWants[],
     camera: PerspectiveCamera,
     w: number,
     h: number,
     now: number,
-    under: Cover | null = null,
+    covers: readonly Cover[] = [],
   ): void {
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
     const keep = new Set<number>();
     const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
     for (const want of [...wants].sort((a, b) => a.off - b.off)) {
@@ -129,7 +139,7 @@ export class Tags {
         t.el.style.setProperty('--player', want.colour);
         t.wide = 0;
       }
-      this.place(t, want, camera, w, h, taken, under);
+      this.place(t, want, camera, w, h, taken, covers, dt);
       if (t.emote && now > t.emote.until) {
         t.emote.el.remove();
         t.emote = null;
@@ -142,17 +152,37 @@ export class Tags {
       }
   }
 
+  private last = 0;
+
   /** From here down, the first place where a name isn't on another's. */
   private free(t: Tag, x: number, y: number, half: number): number {
     const others = [...this.tags.values()].filter(
-      (o) => o !== t && o.shown && Math.abs(o.shown.x - x) < half + o.wide / 2,
+      (o) => o !== t && o.shown && Math.abs(o.at.x - x) < half + o.wide / 2,
     );
     for (let k = 0; k <= others.length; k++) {
-      const on = others.find((o) => Math.abs(o.shown!.y - y) < NAME.high);
+      const on = others.find((o) => Math.abs(o.at.y - y) < NAME.high);
       if (!on) break;
-      y = on.shown!.y + APART;
+      y = on.at.y + APART;
     }
     return y;
+  }
+
+  /** Out from under whatever is over it: beside that or below, and there not on another's name. */
+  private step(t: Tag, x: number, y: number, half: number, w: number, covers: readonly Cover[]) {
+    let below = false;
+    for (let k = 0; k < 6; k++) {
+      let off: ReturnType<typeof clear> = null;
+      for (const c of covers) if (!c.thumb && (off = clear(c, x, y, half, w))) break;
+      if (off) {
+        ({ x, y } = off);
+        below ||= off.below;
+        continue;
+      }
+      const free = below ? this.free(t, x, y, half) : y;
+      if (free === y) break;
+      y = free;
+    }
+    return { x, y };
   }
 
   private place(
@@ -162,7 +192,8 @@ export class Tags {
     w: number,
     h: number,
     taken: Record<-1 | 1, number[]>,
-    under: Cover | null,
+    covers: readonly Cover[],
+    dt: number,
   ): void {
     v.set(want.x, want.y, want.z).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > -0.3;
@@ -194,7 +225,13 @@ export class Tags {
         : Math.max(0, Math.atan2(Math.abs(v.x), -v.z) - Math.PI / 2);
       t.arrow.style.transform = `rotate(${(t.side > 0 ? down : Math.PI - down).toFixed(2)}rad)`;
       x = t.side > 0 ? w - side : side;
-      const low = h * LOWEST;
+      const low = covers.reduce(
+        (at, c) =>
+          c.thumb && c.right > x - half && c.left < x + half
+            ? Math.min(at, Math.max(EDGE.top, c.top - 4))
+            : at,
+        h * LOWEST,
+      );
       y = Math.max(EDGE.top, Math.min(low, h * (0.38 + (0.12 * down) / (Math.PI / 2))));
       const spots = taken[t.side];
       const free = (at: number) => spots.every((o) => Math.abs(o - at) >= APART);
@@ -214,34 +251,38 @@ export class Tags {
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
     // (A card is stepped round as one, side by side or in a row below it; then off any button.)
-    const off = under && !out ? clear(under, x, y, half, w) : null;
-    if (off) {
-      ({ x, y } = off);
-      if (off.below) y = this.free(t, x, y, half);
-    }
-    [x, y] = this.beside(x, y, half, w, h);
+    const to = this.beside(out ? { x, y } : this.step(t, x, y, half, w, covers), half, w, h, covers);
+    // (It slides out of the way; but whoever has only just come into the picture is there at once.)
+    const k = t.shown && dt > 0 ? 1 - Math.exp(-dt / STEP) : 1;
+    t.aside.x += (to.x - x - t.aside.x) * k;
+    t.aside.y += (to.y - y - t.aside.y) * k;
+    t.at = to;
+    x += t.aside.x;
+    y += t.aside.y;
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 
-  /** Out from under a button, the shortest way there is; `y` is the foot of the name, `half` half its width. */
-  private beside(x: number, y: number, half: number, w: number, h: number): [number, number] {
+  /** Out from under a button, the shortest way there is, and not under a card there; `y` is the foot of the name. */
+  private beside(at: { x: number; y: number }, half: number, w: number, h: number, covers: readonly Cover[]) {
     const { around } = this;
-    const hit = (px: number, py: number) =>
-      around.some((b) => px + half > b.left && px - half < b.right && py > b.top && py - TALL < b.bottom);
-    if (!hit(x, y)) return [x, y];
-    let best: [number, number] = [x, y];
+    const under = (all: readonly Cover[], px: number, py: number) =>
+      all.some((b) => px + half > b.left && px - half < b.right && py > b.top && py - TALL < b.bottom);
+    if (!under(around, at.x, at.y)) return at;
+    const cards = covers.filter((c) => !c.thumb);
+    let best = at;
     let least = Infinity;
     for (const b of around)
-      for (const [px, py] of [
-        [x, b.top - GAP],
-        [x, b.bottom + TALL + GAP],
-        [b.left - half - GAP, y],
-        [b.right + half + GAP, y],
+      for (const [x, y] of [
+        [at.x, b.top - GAP],
+        [at.x, b.bottom + TALL + GAP],
+        [b.left - half - GAP, at.y],
+        [b.right + half + GAP, at.y],
       ] as const) {
-        const far = Math.hypot(px - x, py - y);
-        const seen = px > half && px < w - half && py > TALL && py < h;
-        if (far < least && seen && !hit(px, py)) [best, least] = [[px, py], far];
+        const far = Math.hypot(x - at.x, y - at.y);
+        const seen = x > half && x < w - half && y > TALL && y < h;
+        if (far < least && seen && !under(around, x, y) && !under(cards, x, y))
+          [best, least] = [{ x, y }, far];
       }
     return best;
   }

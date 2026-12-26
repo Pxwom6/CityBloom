@@ -210,6 +210,8 @@ interface Block {
   /** Each row's rate when it runs. */
   rates: number[];
   running: Running;
+  /** Its rows as they were, while somebody else draws what they turn (`away`). */
+  stowed?: TurnRow[];
 }
 
 /** What swings to and fro at least so often (a minute: a pendulum, a donkey's nod) finishes its swing, and rests in the middle. */
@@ -309,7 +311,7 @@ export class TurnTable {
     if (before && before.turns === turns) {
       this.blocks.set(base, { rows: n, held: 1, turns, rates, running: { ...before.running } });
       for (let i = 0; i < n; i++) {
-        const { rate, beat, since } = this.row(was + i);
+        const { rate, beat, since } = before.stowed?.[i] ?? this.row(was + i);
         this.write(base + i, { ...made[i]!, rate, beat, since });
       }
       if (this.winding.has(was)) this.winding.add(base);
@@ -348,6 +350,7 @@ export class TurnTable {
   run(base: number, on: Running, now = false): void {
     const b = this.blocks.get(base);
     if (!b || (b.running.power === on.power && b.running.wind === on.wind)) return;
+    if (b.stowed) return void (b.running = { ...on });
     const t = this.time.now;
     b.turns.forEach((turn, i) => {
       if (turn.by === 'vane') return;
@@ -386,6 +389,51 @@ export class TurnTable {
       this.uniforms.uTurns.value.needsUpdate = true;
     });
     b.running = { ...on };
+  }
+
+  /**
+   * What turns on it is out of sight: a ride with a player in it is drawn by itself meanwhile, where that ride is
+   * (`src/seat/rides`). No block of the city is built again for it: every corner goes to its axle, and what is a point is
+   * not drawn.
+   */
+  away(base: number): void {
+    const b = this.blocks.get(base);
+    if (!b || b.stowed) return;
+    b.stowed = b.turns.map((_, i) => this.row(base + i));
+    this.winding.delete(base);
+    // (A quarter turn about no axle at all leaves nothing of a corner but the hub it is reckoned from.)
+    for (let i = 0; i < b.rows; i++)
+      this.write(base + i, { ...b.stowed[i]!, axis: [0, 0, 0], on: 0, by: BY.power, rate: 0, phase: Math.PI / 2, swing: 0, beat: 0, since: 0 }); // prettier-ignore
+    this.uniforms.uTurns.value.needsUpdate = true;
+  }
+
+  /** … and back: from where it was left (each turn's angle as it stands there, radians), coming to its pace. */
+  back(base: number, angles: readonly number[] | null): void {
+    const b = this.blocks.get(base);
+    if (!b?.stowed) return;
+    const { stowed, running } = b;
+    b.stowed = undefined;
+    stowed.forEach((row, i) => {
+      const turn = b.turns[i]!;
+      if (angles && turn.by === 'power') {
+        if (turn.level && turn.on) hang(row, this.row(base + turn.on - 1));
+        else {
+          row.rate = row.since = 0;
+          row.beat = row.swing ? 0 : fract(((angles[i] ?? 0) - row.phase) / TAU);
+        }
+      }
+      this.write(base + i, row);
+    });
+    this.uniforms.uTurns.value.needsUpdate = true;
+    if (!angles) return;
+    b.running = { ...running, power: false };
+    this.run(base, running);
+  }
+
+  /** How far round each of its turns is now (radians); nothing for one that isn't there. */
+  angles(base: number): number[] {
+    const b = this.blocks.get(base);
+    return b ? b.turns.map((_, i) => angleOf(b.stowed?.[i] ?? this.row(base + i), this.time.now)) : [];
   }
 
   /** What has come to a stand, or to its pace, says so in its row (once: until then nobody touches it). */

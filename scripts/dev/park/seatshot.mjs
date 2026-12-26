@@ -1,6 +1,6 @@
-// Dev (theme park): the front seat, as a player gets to it: a park built by touch, a coaster's card, "Ride it!".
-// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) (env PORT 4273, DIST dist-test)
+// Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
+// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -11,6 +11,8 @@ const out = args[0];
 const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const kind = opt('held', 'side');
 const coaster = opt('coaster', 'dipper');
+/** Where to stop for a picture: shares of the round. */
+const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95' }; // prettier-ignore
 const port = Number(process.env.PORT ?? 4273);
 const HELD = {
   side: { use: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 47, right: 47, bottom: 21, top: 0 } }, // prettier-ignore
@@ -92,7 +94,7 @@ try {
     if (!touch && (await park()).tool?.hand) await page.keyboard.press('Escape');
   };
   await put('coasters', coaster);
-  for (const [t, r] of [['rides', 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
+  for (const [t, r] of [['rides', opt('ride', '') === 'tower' ? 'tower' : 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
   await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
   await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
   if (args.includes('--winter'))
@@ -103,7 +105,7 @@ try {
   if (touch) await press('tool-select');
   else await press('tool-select');
   await page.waitForTimeout(1500);
-  const c = (await park()).things.find((t) => t.kind === 'coaster');
+  const c = (await park()).things.find((t) => t.kind === opt('ride', 'coaster'));
   await page.evaluate((id) => window.__game.pickPark(id), c.id);
   let i = 0;
   const shot = async (name) => {
@@ -121,7 +123,9 @@ try {
   await page.waitForTimeout(500);
   await shot('station');
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));
-  await press('seat-hands');
+  if (args.includes('--rock'))
+    await page.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
+  else if (!args.includes('--still')) await press('seat-hands');
   const all = (await park()).seat.seconds;
   if (args.includes('--film')) {
     while ((await park()).seat?.phase === 'on') {
@@ -129,7 +133,7 @@ try {
       await shot('film');
     }
   } else
-    for (const k of opt('at', '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8').split(',').map(Number)) {
+    for (const k of opt('at', AT[opt('ride', 'coaster')]).split(',').map(Number)) {
       await page.evaluate((t) => window.__game.seatAt(t), k * all);
       await page.waitForTimeout(900);
       await shot(`at-${Math.round(k * 100)}`);

@@ -34,14 +34,15 @@ export interface Dressed {
   crown: number;
 }
 
-/** Everything but the head left out: for a hat's card. */
-export type Only = 'all' | 'head';
+/** Everything but the head left out: for a hat's card; or everything but the legs, as they see themselves on a ride. */
+export type Only = 'all' | 'head' | 'legs';
 
 /** Somebody in `look` on `body`, their own colour `mine` (#rrggbb). They stand at 0 and face −z. */
 export function dressed(look: Look, body: Body, mine: string, only: Only = 'all'): Dressed {
   const parts: Dressed['parts'] = [];
   const on = (joint: Joint, make: (m: Sewing) => void) => {
     if (only === 'head' && joint !== 'head' && joint !== 'spin') return;
+    if (only === 'legs' && joint !== 'legL' && joint !== 'legR') return;
     const m = new Sewing();
     if (joint === 'head' || joint === 'spin')
       m.at({ at: [0, body.head.y, 0], scale: body.head.r }, () => make(m));

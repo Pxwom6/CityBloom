@@ -109,13 +109,15 @@ function park(mates: { lag?: number | (() => number); skew?: number }[], lose = 
     run: (ms: number) => {
       for (let t = 0; t < ms; t += 16) step();
     },
-    sit(id: number, coaster = 5) {
+    sit(id: number, coaster = 5, one = false) {
       const m = of(id);
       m.seat = new Together(
         coaster,
         ROUND,
         () => line(m),
         (who, came) => void m.joined.push(`${came ? '+' : '-'}${who}`),
+        undefined,
+        one,
       );
       return m.seat;
     },
@@ -499,5 +501,52 @@ describe('what it costs the line', () => {
     two.run(4000);
     expect([a.state, b.state]).toEqual([BACK, BACK]);
     for (const id of [1, 2]) expect(two.of(id).sent).toBeLessThanOrEqual(18);
+  });
+});
+
+describe('a ride there is only one of', () => {
+  it('takes whoever comes while it goes, there and then, in a seat of their own; and all are back together', () => {
+    const p = park([{}, { lag: 90 }, {}]);
+    const a = p.sit(1, 5, true);
+    p.run(TIMES.friends + 400);
+    expect(a.state).toBe(GONE);
+    p.run(10_000);
+    const b = p.sit(2, 5, true);
+    p.run(400);
+    expect([b.state, b.at, b.seat]).toEqual([GONE, a.at, 1]);
+    expect(ids(a)).toEqual([2]);
+    expect(ids(b)).toEqual([1]);
+    expect(p.of(1).joined).toEqual(['+2']);
+    // They all come home at once, and one after the other says yes: it goes again with whoever is on it.
+    p.run(ROUND - 9000);
+    expect([a.state, b.state]).toEqual([BACK, BACK]);
+    a.again(p.clock.now());
+    a.go(p.clock.now());
+    p.run(2000);
+    expect(a.state).toBe(GONE);
+    // Whoever still looks at their photo goes along meanwhile, and gets on when they say so.
+    expect(b.state).toBe(BACK);
+    expect(b.gone(p.clock.now())! / 1000).toBeCloseTo((p.clock.now() - a.at) / 1000, 1);
+    expect(ids(a)).toEqual([2]);
+    b.again(p.clock.now());
+    p.run(200);
+    expect([b.state, b.at]).toEqual([GONE, a.at]);
+  });
+
+  it('but nobody gets on for the last of its way: they wait till it is back', () => {
+    const p = park([{}, {}]);
+    const a = p.sit(1, 5, true);
+    p.run(TIMES.friends + 400);
+    p.run(ROUND - TIMES.last + 1500);
+    const b = p.sit(2, 5, true);
+    p.run(500);
+    expect(b.state).toBe(WAITS);
+    expect(b.waitsFor(p.clock.now()).map((o) => o.id)).toEqual([1]);
+    p.run(TIMES.last);
+    expect(a.state).toBe(BACK);
+    a.again(p.clock.now());
+    p.run(TIMES.again + TIMES.joins);
+    expect([a.state, b.state]).toEqual([GONE, GONE]);
+    expect(a.at).toBe(b.at);
   });
 });

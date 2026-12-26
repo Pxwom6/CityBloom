@@ -171,7 +171,7 @@ function build(look: TrainLook, kind: CarKind, seed: number): KitPart[] {
  * Finished as a building's parts are, but in the air: what lies on the ground is left out of those, and a train is seen
  * from below.
  */
-function aloft(m: Maker): KitPart[] {
+export function aloft(m: Maker): KitPart[] {
   const lift = (parts: readonly KitPart[], by: number) => {
     for (const { tris } of parts) for (let i = 1; i < tris.length; i += 3) tris[i] = tris[i]! + by;
   };
@@ -204,7 +204,7 @@ export interface Coloured {
   /** The first corner that belongs to a lamp: those are lit by themselves, and last. */
   lamps: number;
 }
-function coloured(
+export function coloured(
   parts: readonly KitPart[],
   paint: Partial<Record<Role, Colour>>,
   on?: (p: KitPart) => boolean,

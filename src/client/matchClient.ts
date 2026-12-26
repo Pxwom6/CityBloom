@@ -223,7 +223,7 @@ export class MatchClient implements MatchSink {
   }
 
   /**
-   * Closing or reloading the page now would lose the player's city (it isn't saved anywhere): the
+   * Closing or reloading the page now would lose the player time, and the match if they don't come back: the
    * browser asks first. Not in the lobby, nor once the match is over, nor when the page goes by itself.
    */
   get asksBeforeLeaving(): boolean {

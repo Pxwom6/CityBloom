@@ -1648,6 +1648,8 @@ export function installTestApi(game: Game): TestApi {
     showTutorialStep: (id) => {
       // A picture of the card as it is: nothing ticks it off or interrupts it meanwhile.
       game.tutorial.frozen = true;
+      // (In whichever city is open, though the tutorial was begun in another.)
+      game.updateSettings({ tutorialCity: game.city.id });
       const k = TUTORIAL.findIndex((t) => t.id === id);
       if (k >= 0) {
         game.tutorial.event = null;

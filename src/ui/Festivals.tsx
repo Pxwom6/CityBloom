@@ -128,7 +128,7 @@ export function useFestivals(game: Game, show: () => void): void {
   useEffect(() => {
     if (!lifeReady('festivals') || game.inMenu() || game.readOnly || game.lessonTown || game.match.active)
       return;
-    const taught = game.tutorialHere && game.settings.tutorialStep >= 0;
+    const taught = game.settings.tutorialStep >= 0 && game.tutorialHere;
     if (taught || st.festivals || st.peak < FESTIVAL_AT) return;
     // (Not in a weekly challenge from before them: nothing could be chosen.)
     if (st.scenario?.status === 'playing' && (st.scenario.challenge?.week ?? LANDS_WEEK) < LANDS_WEEK) return;

@@ -268,6 +268,20 @@ describe('the rest of a room', () => {
     expect(Math.hypot(p.stage.walker!.x - x, p.stage.walker!.z - z)).toBeLessThan(0.05);
   });
 
+  it('every line is a new one, also after the last has run out', async () => {
+    const w = new Together();
+    const p = await w.enter('R003-3', 1, null);
+    w.run(1500);
+    const its = [...spots(3, p.toys[toyOf(p, 'gnome')]!.spots[0])].find((s) => under(p, s) >= 0)!;
+    const seen: number[] = [];
+    for (const wait of [300, 300, 9000, 300]) {
+      p.tap(...its);
+      seen.push(p.stage.state().by!.n);
+      w.run(wait);
+    }
+    expect(seen).toEqual([...new Set(seen)].sort((a, b) => a - b));
+  });
+
   it('while the next room is on its way nothing of the last one is taken along', async () => {
     const w = new Together();
     const p = await w.enter('R003-3', 1, null);

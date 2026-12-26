@@ -110,19 +110,25 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
       const { seats, toys } = await room(sam);
       const [l, t, r, b] = toys[that]!.spots[0]!;
       const off = ([x, y]: Spot, s: { x: number; y: number }) => Math.hypot(s.x - x, s.y - y);
-      const chair = (s: Spot) => Math.min(...seats.filter((q) => !q.taken).map((q) => off(s, q)));
+      // (A seat is said to be where its words hang; a tap counts from the cushion, so much lower on this screen.)
+      const chair = (s: Spot) =>
+        Math.min(...seats.filter((q) => !q.taken).map((q) => off(s, { x: q.x, y: q.y + 9 })));
       const its = await spotsOf(sam, that);
       const { found } = await room(sam, its);
       const near = its
-        .filter((s, k) => found[k] === that && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }))
+        .filter(
+          (s, k) =>
+            found[k] === that && chair(s) > 13 && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }),
+        )
         .sort((p, q) => chair(p) - chair(q));
       const at = near[k] ?? its.find((_, k) => found[k] === that);
       expect(at, 'a spot of it for a finger').toBeDefined();
+      const what = `tap ${k} at ${at!.map(Math.round).join()}, ${chair(at!).toFixed()} px from a chair`;
       if (near[k] && chair(near[k]) < 26) tried++;
       await sam.touchscreen.tap(...at!);
       for (const p of [sam, ada])
-        await expect.poll(() => on(p, that), { timeout: 4000, intervals: [40] }).toBe(true);
-      expect((await room(sam)).doing).not.toBe('sit');
+        await expect.poll(() => on(p, that), { timeout: 4000, intervals: [40], message: what }).toBe(true);
+      expect((await room(sam)).doing, what).not.toBe('sit');
       for (const p of [sam, ada]) await expect.poll(() => on(p, that), { timeout: 20_000 }).toBe(false);
     }
     expect(tried, 'taps by the chair').toBeGreaterThan(0);

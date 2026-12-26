@@ -214,6 +214,8 @@ export class RoomStage {
   private greeted = new Set<string>();
   private turns = new Map<string, number>();
   private saidUntil = 0;
+  /** How many lines there have been. */
+  private lines = 0;
   /** Sounds still to come of toys that are on, by the view's clock. */
   private due: { toy: number; at: number; sound: RoomSound; note: number }[] = [];
   /** Out through the door: not until they have come away from it once. */
@@ -979,7 +981,7 @@ export class RoomStage {
   }
 
   private say(over: Hand, title: string, text: string): void {
-    this.said = { over, title, text, n: (this.said?.n ?? 0) + 1 };
+    this.said = { over, title, text, n: ++this.lines };
     this.saidUntil = performance.now() + SAID;
     this.notify();
   }

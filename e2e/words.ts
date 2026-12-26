@@ -31,15 +31,33 @@ export const wordsHide = (page: Page) =>
   });
 
 /**
+ * The same, once the line there is has its place: one line gives way to the next (a toy's own to the one for two), and until
+ * the page has drawn that it can't be seen. Null: nothing is being said any more.
+ */
+async function wordsNow(page: Page): ReturnType<typeof wordsHide> {
+  let w: Awaited<ReturnType<typeof wordsHide>> = null;
+  await expect
+    .poll(
+      async () =>
+        !!(w = await wordsHide(page)) || !(await page.evaluate(() => window.__game!.getInside()?.said)),
+      {
+        intervals: [50],
+        message: 'what is said has its place',
+      },
+    )
+    .toBe(true);
+  return w;
+}
+
+/**
  * While it is read, what is said hides nothing of what it is about: looked at several times as the thing goes on, whichever line
  * is up. (A toy's own line gives way to the one for two, and the page draws that a moment after.)
  */
 export async function wordsAreClear(page: Page, what: string): Promise<void> {
-  // (One line gives way to the next: until that has its place, nothing is said yet.)
   await expect.poll(() => wordsHide(page), { intervals: [50] }).not.toBeNull();
   const seen: string[] = [];
   for (let i = 0; i < 6; i++) {
-    const w = await wordsHide(page);
+    const w = await wordsNow(page);
     if (!w) break;
     seen.push(w.text);
     expect(w.inUse, `${what}: “${w.text}” is about something`).toBeGreaterThan(0);

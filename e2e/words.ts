@@ -38,7 +38,7 @@ export async function wordsAreClear(page: Page, what: string): Promise<void> {
   // (One line gives way to the next: until that has its place, nothing is said yet.)
   await expect.poll(() => wordsHide(page), { intervals: [50] }).not.toBeNull();
   const seen: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 18; i++) {
     const w = await wordsHide(page);
     if (!w) break;
     seen.push(w.text);
@@ -49,7 +49,7 @@ export async function wordsAreClear(page: Page, what: string): Promise<void> {
       null,
       false,
     ]);
-    await page.evaluate(() => new Promise((done) => setTimeout(done, 420)));
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 140)));
   }
   expect(seen.length, `${what}: looked at while it was said (${seen.join(' | ')})`).toBeGreaterThan(1);
 }

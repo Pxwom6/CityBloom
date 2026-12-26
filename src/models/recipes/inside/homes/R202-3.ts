@@ -7,6 +7,7 @@ import {
   bend,
   cos,
   drum,
+  facing,
   hoop,
   lathe,
   p,
@@ -14,9 +15,12 @@ import {
   sin,
   soft,
   v,
+  type Tris,
   type V3,
 } from '../../../../inside/shapes';
-import { around, bedding, disc, flat, lit, matt, satin, shiny, strip } from './_tower';
+import { around, bedding, disc, flat, lit, matt, satin, shiny } from './_tower';
+import { mat } from './_pair';
+import { duckling } from './_terraces';
 
 /** A stilt: round, white, with a sleeve of its own colour, as the building's are. */
 function stilt(m: RoomMaker, x: number, z: number, h: number, c: string, r = 0.06): void {
@@ -96,14 +100,208 @@ export const bed = piece({
   },
 });
 
-/** The bath. The view is wonderful, and so is the neighbour's, but it is all steam. */
+/** A patch on something round: `at` gives a point of its skin for how far along and how far round it is. */
+function patch(
+  t: Tris,
+  at: (u: number, a: number) => V3,
+  u: number,
+  a: number,
+  ru: number,
+  ra: number,
+  seed: number,
+) {
+  const n = 7;
+  const q = Array.from({ length: n }, (_, i) => {
+    const [b, k] = [(i / n) * 6.28319 + seed, 0.82 + ((i * 3 + seed * 5) % 4) * 0.09];
+    return at(u + cos(b) * ru * k, a + sin(b) * ra * k);
+  });
+  const [mid, x, y] = [at(u, a), at(u + 0.01, a), at(u, a + 0.01)];
+  const [e, f] = [
+    [x[0] - mid[0], x[1] - mid[1], x[2] - mid[2]],
+    [y[0] - mid[0], y[1] - mid[1], y[2] - mid[2]],
+  ] as [V3, V3];
+  const out: V3 = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+  for (let i = 0; i < n; i++) facing(t, [mid, q[i]!, q[(i + 1) % n]!], out);
+}
+
+/** The giraffe, looking to −x: all of him but the neck and what is on it. About 1.6 m to the shoulder. */
+function giraffe(m: RoomMaker, c: string, spots: string): void {
+  const body = (u: number, a: number, k = 1): V3 => {
+    // (Along him from his chest, u 0 to 1, and round him.)
+    const x = -0.62 + u * 1.24;
+    const r = 0.33 * k * Math.sqrt(Math.max(0, 1 - (2 * u - 1) * (2 * u - 1) * 0.96));
+    return [x, 1.4 - x * 0.16 + sin(a) * r, cos(a) * r * 0.86];
+  };
+  m.part(
+    c,
+    (t) => {
+      const q: Tris = [];
+      ball(q, 0, 0, 0, 0.33, 1, 14, 9);
+      for (let i = 0; i < q.length; i += 3)
+        t.push(q[i]! * 1.88, q[i + 1]! + 1.4 - q[i]! * 1.88 * 0.16, q[i + 2]! * 0.86);
+      for (const [x, z, y] of [
+        [-0.4, 0.15, 1.35],
+        [-0.36, -0.15, 1.35],
+        [0.4, 0.14, 1.25],
+        [0.44, -0.14, 1.25],
+      ] as const)
+        pipe(
+          t,
+          [v(x, y, z), v(x - 0.02, 0.68, z), v(x + 0.02, 0.6, z), v(x, 0.1, z)],
+          [0.12, 0.062, 0.068, 0.05],
+          8,
+        );
+      pipe(t, bend([0.6, 1.38, 0], [0.8, 1.3, 0], [0.76, 0.92, 0], 4), [0.04, 0.025, 0.02, 0.018, 0.018], 6);
+    },
+    matt,
+  );
+  m.part(
+    spots,
+    (t) => {
+      for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 5; j++) {
+          const a = -0.5 + j * 0.93 + (i % 2) * 0.45;
+          patch(t, (u, b) => body(u, b, 1.012), 0.16 + i * 0.17, a, 0.066, 0.36, i * 2 + j);
+        }
+      ball(t, 0.76, 0.86, 0, 0.06, 1.7, 7, 5);
+    },
+    { crease: 0, gloss: 0 },
+  );
+  m.part(
+    'walnut',
+    (t) => {
+      for (const [x, z] of [
+        [-0.4, 0.15],
+        [-0.36, -0.15],
+        [0.4, 0.14],
+        [0.44, -0.14],
+      ] as const)
+        lathe(t, [p(0, 0), p(0.08, 0), p(0.056, 0.13), p(0, 0.13)], 9, x, z);
+    },
+    satin,
+  );
+}
+
+/** His neck from the shoulder up, his head, and a face that has seen the top of the wardrobe. */
+const NECK = [v(-0.46, 1.42, 0), v(-0.88, 2.74, 0)] as const;
+const alongNeck = (u: number, a: number, k = 1): V3 => {
+  const [q, r] = NECK;
+  const R = (0.17 - 0.075 * u) * k;
+  // (Round it: one way is his own left and right, the other is across the neck.)
+  return [
+    q[0] + (r[0] - q[0]) * u + sin(a) * R * 0.953,
+    q[1] + (r[1] - q[1]) * u + sin(a) * R * 0.303,
+    cos(a) * R,
+  ];
+};
+function neck(m: RoomMaker, c: string, spots: string): void {
+  const [a, b] = NECK;
+  m.part(
+    c,
+    (t) => {
+      pipe(t, [a, b], [0.17, 0.095], 10);
+      ball(t, b[0] - 0.03, b[1] + 0.05, 0, 0.145, 0.95, 12, 7);
+      pipe(t, [v(b[0] - 0.08, b[1] + 0.05, 0), v(b[0] - 0.3, b[1] - 0.02, 0)], [0.12, 0.085], 9);
+      for (const s of [-1, 1]) {
+        pipe(t, [v(b[0], b[1] + 0.12, s * 0.07), v(b[0] + 0.03, b[1] + 0.32, s * 0.085)], 0.024, 6);
+        pipe(
+          t,
+          [
+            v(b[0] + 0.03, b[1] + 0.1, s * 0.12),
+            v(b[0] + 0.06, b[1] + 0.15, s * 0.22),
+            v(b[0] + 0.07, b[1] + 0.13, s * 0.31),
+          ],
+          [0.03, 0.055, 0.01],
+          6,
+        );
+      }
+    },
+    matt,
+  );
+  m.part('blush', (t) => ball(t, b[0] - 0.31, b[1] - 0.025, 0, 0.1, 0.92, 11, 7), matt);
+  m.part(
+    spots,
+    (t) => {
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 3; j++)
+          patch(
+            t,
+            (u, q) => alongNeck(u, q, 1.02),
+            0.2 + i * 0.13,
+            j * 2.09 + (i % 2) * 1.05,
+            0.048,
+            0.62,
+            i + j * 2,
+          );
+      for (const s of [-1, 1]) ball(t, b[0] + 0.03, b[1] + 0.34, s * 0.085, 0.042, 1, 7, 5);
+      // His mane.
+      for (let i = 0; i < 8; i++) {
+        const q = alongNeck(0.12 + i * 0.12, 1.5708, 1.08);
+        ball(t, q[0], q[1], 0, 0.06, 1.25, 6, 4);
+      }
+    },
+    { crease: 40, gloss: 0 },
+  );
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) {
+        ball(t, b[0] - 0.09, b[1] + 0.1, s * 0.122, 0.03, 1.3, 7, 5);
+        for (const k of [-1, 0, 1])
+          pipe(
+            t,
+            [
+              v(b[0] - 0.09 + k * 0.012, b[1] + 0.13, s * 0.135),
+              v(b[0] - 0.09 + k * 0.045, b[1] + 0.17, s * 0.16),
+            ],
+            0.006,
+            3,
+          );
+        ball(t, b[0] - 0.395, b[1], s * 0.035, 0.012, 1, 5, 3);
+      }
+      pipe(
+        t,
+        bend(
+          [b[0] - 0.36, b[1] - 0.07, -0.07],
+          [b[0] - 0.24, b[1] - 0.13, -0.1],
+          [b[0] - 0.18, b[1] - 0.05, -0.1],
+          4,
+        ),
+        0.008,
+        4,
+      );
+    },
+    flat,
+  );
+}
+
+/** A hoop for a neck, level across it, `u` of the way up. */
+const hoopOn = (t: Tris, u: number, R: number, r = 0.035): void => {
+  const mid = alongNeck(u, 0, 0);
+  pipe(
+    t,
+    Array.from({ length: 17 }, (_, i) => {
+      const a = (i / 16) * 6.28319;
+      return v(mid[0] + cos(a) * R, mid[1] + cos(a) * R * 0.3, sin(a) * R);
+    }),
+    r,
+    6,
+  );
+};
+
+/** The bath. The view is wonderful, and it would be fuller if it weren't for the lodger, who thinks it is his. */
 export const bath = piece({
   id: 'in_r202_3_bath',
-  name: 'Bath on stilts',
-  shelf: 'show',
+  name: 'Bath on stilts, and a giraffe',
+  shelf: 'fun',
   zero: 'middle',
   solid: 'own',
-  params: { h: size('How high', 1.25, 0.6, 1.8, 0.05), skin: skin('three') },
+  params: {
+    h: size('How high', 1.25, 1.1, 1.45, 0.05),
+    skin: skin('three'),
+    c: skin('honey', 'Giraffe'),
+    c2: skin('rust', 'His spots'),
+  },
   build(o, m) {
     const h = o.h;
     for (const sx of [-1, 1])
@@ -111,96 +309,61 @@ export const bath = piece({
         stilt(m, sx * 0.58, sz * 0.26, h + 0.08, o.skin, 0.05);
         m.solidRound(sx * 0.58, sz * 0.26, 0.08, h);
       }
-    m.at({ at: [0, h, 0] }, () => {
-      const at = (i: number, k: number): V3 => {
-        const a = (i / 18) * 6.28319;
-        const [c, s] = [cos(a), sin(a)];
-        const q = [0.58, 0.86, 0.95, 1.03][k]!;
-        return [c * 0.82 * q, [0.02, 0.16, 0.5, 0.56][k]! + (k > 1 ? c * c * c * 0.09 : 0), s * 0.42 * q];
-      };
-      m.part(
-        o.skin,
-        (t) => {
-          for (let k = 0; k < 3; k++)
-            for (let i = 0; i < 18; i++) quadOut(t, at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k));
-        },
-        shiny,
-      );
-      m.part(
-        'snow',
-        (t) =>
-          pipe(
-            t,
-            Array.from({ length: 19 }, (_, i) => at(i, 3)),
-            0.045,
-            6,
-          ),
-        shiny,
-      );
-      m.part('pool', (t) => disc(t, 0, 0.45, 0, 0.78, 18, 0.48), shiny);
-      m.toy(
-        {
-          name: 'bath',
-          kind: 'once',
-          secs: 3.5,
-          sound: 'bubbles',
-          says: [
-            'The duck gets the taps end.',
-            'Mind the drip. It has a long way to go.',
-            'One does feel a bit looked at.',
-          ],
-        },
-        () => {
-          m.part(
-            'snow',
-            (t) =>
-              around(9, (c, s, i) =>
-                ball(t, c * (0.3 + 0.24 * (i % 2)), 0.5, s * 0.2, 0.09 + 0.02 * (i % 3), 0.8, 8, 4),
-              ),
-            matt,
-          );
-          m.move({ k: 'swing', axis: [0, 0, 1], at: [0.05, 0.45, 0], by: 0.16, every: 1.1 }, () =>
-            m.at({ at: [0.05, 0.47, -0.05], deg: 50, scale: 1.4 }, () => {
-              m.part(
-                'sunflower',
-                (t) => {
-                  ball(t, 0, 0.07, 0.01, 0.1, 0.75, 10, 5);
-                  ball(t, 0, 0.19, -0.06, 0.066, 1, 9, 5);
-                },
-                shiny,
-              );
-              m.part(
-                'marigold',
-                (t) => pipe(t, [v(0, 0.18, -0.11), v(0, 0.175, -0.17)], [0.026, 0.012], 6),
-                shiny,
-              );
-              m.part(
-                'ink',
-                (t) => {
-                  for (const s of [-1, 1]) ball(t, s * 0.035, 0.21, -0.11, 0.011, 1, 5, 3);
-                },
-                shiny,
-              );
+    const at = (i: number, k: number): V3 => {
+      const a = (i / 18) * 6.28319;
+      const [c, s] = [cos(a), sin(a)];
+      const q = [0.58, 0.86, 0.95, 1.03][k]!;
+      return [c * 0.82 * q, h + [0.02, 0.16, 0.5, 0.56][k]! + (k > 1 ? c * c * c * 0.09 : 0), s * 0.42 * q];
+    };
+    m.toy(
+      {
+        name: 'bath',
+        kind: 'once',
+        secs: 3.5,
+        sound: 'bubbles',
+        says: [
+          'The duck gets the taps end.',
+          'Mind the drip. It has a long way to go.',
+          'It was full a minute ago. Nobody can explain it.',
+        ],
+      },
+      () => {
+        m.part(
+          o.skin,
+          (t) => {
+            for (let k = 0; k < 3; k++)
+              for (let i = 0; i < 18; i++) quadOut(t, at(i, k), at(i, k + 1), at(i + 1, k + 1), at(i + 1, k));
+          },
+          shiny,
+        );
+        m.part(
+          'snow',
+          (t) =>
+            pipe(
+              t,
+              Array.from({ length: 19 }, (_, i) => at(i, 3)),
+              0.045,
+              6,
+            ),
+          shiny,
+        );
+        for (let i = 0; i < 5; i++)
+          m.move({ k: 'ride', way: [0.1 * ((i % 3) - 1), 0.9, 0], every: 2, phase: i / 5 }, () =>
+            m.part('ice', (t) => ball(t, -0.5 + i * 0.25, h + 0.55, -0.1, 0.05 + 0.02 * (i % 3), 1, 8, 5), {
+              clear: true,
+              gloss: 1,
             }),
           );
-          for (let i = 0; i < 5; i++)
-            m.move({ k: 'ride', way: [0.1 * ((i % 3) - 1), 0.9, 0], every: 2, phase: i / 5 }, () =>
-              m.part('ice', (t) => ball(t, -0.5 + i * 0.25, 0.55, -0.1, 0.05 + 0.02 * (i % 3), 1, 8, 5), {
-                clear: true,
-                gloss: 1,
-              }),
-            );
-        },
-      );
-      m.part(
-        'brass',
-        (t) => {
-          pipe(t, bend([0.86, 0.5, 0], [0.86, 0.95, 0], [0.56, 0.8, 0], 5), 0.032, 7);
-          for (const s of [-1, 1]) drum(t, 0.86, s * 0.13, 0.6, 0.66, 0.045, 8, 0.01);
-        },
-        shiny,
-      );
-    });
+      },
+    );
+    m.part(
+      'brass',
+      (t) => {
+        pipe(t, bend([-0.86, h + 0.5, 0], [-0.86, h + 0.95, 0], [-0.56, h + 0.8, 0], 5), 0.032, 7);
+        for (const s of [-1, 1]) drum(t, -0.86, s * 0.13, h + 0.6, h + 0.66, 0.045, 8, 0.01);
+      },
+      shiny,
+    );
     // One drop, on its way down, for ever.
     m.move(
       { k: 'ride', way: [0, -h - 0.02, 0], every: 1.6, phase: 0 },
@@ -208,6 +371,209 @@ export const bath = piece({
       false,
     );
     m.part('pool', (t) => disc(t, -0.2, 0.012, -0.18, 0.22, 12, 0.7), flat);
+
+    const [K, G] = [1.17, { at: [1.98, 0, 0] as V3, scale: 1.17 }];
+    const hoops = ([1, -1] as const).map((s) => {
+      const c = s > 0 ? 'tomato' : 'blue';
+      return m.toy(
+        {
+          name: s > 0 ? 'one hoop' : 'the other hoop',
+          kind: 'once',
+          secs: 6.5,
+          sound: 'whee',
+          tread: true,
+          note: s > 0 ? 0 : 3,
+          then: [['clunk', 0.75, s > 0 ? 0 : 4]],
+          says: [
+            'Hoopla! He never even looks up.',
+            'A hoop each. He’s got the neck for it.',
+            'Round the neck is one point. Round the lamp is none.',
+          ],
+        },
+        () => {
+          const [x, z] = [1.35 + s * 0.72, -1.72];
+          mat(m, x, z, c);
+          // (On its way: from whoever stands there, up and over.)
+          const to = alongNeck(s > 0 ? 0.3 : 0.52, 0, 0);
+          m.far(() =>
+            m.passes(
+              [to[0] * K + G.at[0] - x, to[1] * K - 0.9, -z],
+              () => m.part(c, (t) => hoop(t, x, 0.9, z, 0.28, 0.035, 14, 6), shiny),
+              {
+                lasts: 0.75,
+                up: 1,
+              },
+            ),
+          );
+        },
+      );
+    }) as [number, number];
+    let mine = -1;
+    m.at(G, () => {
+      for (const [x, z] of [
+        [-0.38, 0],
+        [0.42, 0],
+      ] as const)
+        m.solidRound(x, z, 0.24, 1.6);
+      mine = m.toy(
+        {
+          name: 'giraffe',
+          kind: 'once',
+          secs: 7,
+          sound: 'swish',
+          then: [
+            ['glug', 1],
+            ['glug', 1.8, 2],
+            ['glug', 2.6, 4],
+            ['quack', 3.4],
+            ['parp', 5],
+          ],
+          says: [
+            'So THAT’S where the bath water goes.',
+            '“At last,” says the giraffe, “a sink at the right height.”',
+            'He came with the flat. He does the high shelves.',
+            'Slurp. The duck has run aground.',
+          ],
+        },
+        () => {
+          giraffe(m, o.c, o.c2);
+          m.cue({ after: 0.05, lasts: 5.6 }, () =>
+            m.move(
+              { k: 'open', axis: [0, 0, 1], at: [NECK[0][0], NECK[0][1], 0], by: 1.13, time: 0.5 },
+              () => {
+                neck(m, o.c, o.c2);
+                // What gets thrown over it.
+                hoops.forEach((toy, i) => {
+                  const u = i ? 0.52 : 0.3;
+                  m.of(toy, () =>
+                    m.appear(
+                      alongNeck(u, 0, 0),
+                      () =>
+                        m.move(
+                          { k: 'spin', axis: [-0.303, 0.953, 0], at: alongNeck(u, 0, 0), rate: 0.9 },
+                          () => {
+                            m.at({ at: [0.09, 0, 0] }, () => {
+                              m.part(i ? 'blue' : 'tomato', (t) => hoopOn(t, u, 0.26 - i * 0.02), shiny);
+                              m.part(
+                                'snow',
+                                (t) => {
+                                  const mid = alongNeck(u, 0, 0);
+                                  for (const k of [0, 1, 2, 3]) {
+                                    const [a, b] = [cos(k * 1.571), sin(k * 1.571)];
+                                    const R = 0.26 - i * 0.02;
+                                    ball(t, mid[0] + a * R, mid[1] + a * R * 0.3, b * R, 0.046, 1, 7, 4);
+                                  }
+                                },
+                                shiny,
+                              );
+                            });
+                          },
+                        ),
+                      { after: 0.72, lasts: 5.6, flat: true },
+                    ),
+                  );
+                });
+                m.pair(
+                  hoops[0],
+                  hoops[1],
+                  {
+                    at: [NECK[1][0], NECK[1][1] + 0.4, 0],
+                    after: 0.9,
+                    then: [
+                      ['chime', 0.9],
+                      ['cheer', 1.1],
+                    ],
+                    says: [
+                      'Two! And a gold one for the pair of you.',
+                      'He’s wearing it. That’s the prize AND the giraffe.',
+                      'Bullseye. Well: giraffe’s ear.',
+                    ],
+                  },
+                  () => {
+                    const [x, y] = [NECK[1][0] + 0.02, NECK[1][1] + 0.27];
+                    m.move({ k: 'spin', axis: [0, 1, 0], at: [x, y, 0], rate: 1.1 }, () => {
+                      m.part(
+                        'gold',
+                        (t) => {
+                          hoop(t, x + 0.05, y, 0, 0.21, 0.04, 16, 6);
+                          for (let i = 0; i < 5; i++)
+                            ball(
+                              t,
+                              x + 0.05 + cos(i * 1.257) * 0.21,
+                              y + 0.06,
+                              sin(i * 1.257) * 0.21,
+                              0.035,
+                              1.5,
+                              6,
+                              4,
+                            );
+                        },
+                        { gloss: 1, glow: 0.25 },
+                      );
+                    });
+                    for (let i = 0; i < 8; i++)
+                      m.move(
+                        {
+                          k: 'ride',
+                          way: [cos(i * 2.4) * 0.5, -1.5, sin(i * 2.4) * 0.4],
+                          every: 1.5 + (i % 3) * 0.3,
+                          phase: i / 8,
+                        },
+                        () =>
+                          m.part(
+                            ['tomato', 'blue', 'gold', 'snow'][i % 4]!,
+                            (t) =>
+                              ball(
+                                t,
+                                x + cos(i * 2.4) * 0.35,
+                                y + 0.25,
+                                sin(i * 2.4) * 0.3,
+                                0.045,
+                                0.5,
+                                6,
+                                4,
+                              ),
+                            {
+                              casts: false,
+                            },
+                          ),
+                      );
+                  },
+                );
+              },
+            ),
+          );
+        },
+      );
+    });
+    // What is left of the bath, by the time he has had enough.
+    m.of(mine, () =>
+      m.cue({ after: 0.9, lasts: 5.2 }, () =>
+        m.move({ k: 'open', way: [0, -0.3, 0], time: 1.6 }, () =>
+          m.at({ at: [0, h, 0] }, () => {
+            m.part('pool', (t) => disc(t, 0, 0.45, 0, 0.7, 18, 0.48), shiny);
+            m.part(
+              'snow',
+              (t) =>
+                around(7, (c, s, i) =>
+                  ball(
+                    t,
+                    -0.2 + c * (0.26 + 0.14 * (i % 2)),
+                    0.47,
+                    s * 0.2,
+                    0.08 + 0.02 * (i % 3),
+                    0.8,
+                    7,
+                    4,
+                  ),
+                ),
+              matt,
+            );
+            m.at({ at: [-0.2, 0.46, -0.04], deg: 60 }, () => duckling(m, 'sunflower', 1));
+          }),
+        ),
+      ),
+    );
   },
 });
 
@@ -596,40 +962,6 @@ export const heron = piece({
   },
 });
 
-/** A pond on the floor where the drip has got to, and stepping stones, as nobody wants wet stilts. */
-export const shade = piece({
-  id: 'in_r202_3_playground',
-  name: 'Playground lines',
-  shelf: 'walls',
-  zero: 'middle',
-  solid: 'none',
-  params: { skin: skin('two') },
-  build(o, m) {
-    m.part(
-      o.skin,
-      (t) => {
-        for (let i = 0; i < 5; i++)
-          for (const s of i % 2 ? [-0.24, 0.24] : [0]) {
-            const [x, z] = [s, -1 + i * 0.5];
-            const q = 0.21;
-            strip(
-              t,
-              [
-                v(x - q, 0.012, z - q),
-                v(x + q, 0.012, z - q),
-                v(x + q, 0.012, z + q),
-                v(x - q, 0.012, z + q),
-                v(x - q, 0.012, z - q),
-              ],
-              0.05,
-            );
-          }
-      },
-      flat,
-    );
-  },
-});
-
 /** The slab on stilts: the building got the idea first, and then it was the furniture. */
 const room: RoomRecipe = {
   v: 1,
@@ -640,9 +972,11 @@ const room: RoomRecipe = {
   h: 3.7,
   floor: 'boards',
   paper: 'plain',
+  dim: 0.2,
   paint: {
-    floor: 'powder',
-    floor2: 'mist',
+    wall: 'lagoon',
+    floor: 'lavender',
+    floor2: 'violet',
     trim: 'snow',
     wood: 'larch',
     one: 'lagoon',
@@ -662,8 +996,8 @@ const room: RoomRecipe = {
     { p: 'in_r202_3_chest', wall: ['back', -1.15] },
     { p: 'in_r202_3_bath', at: [-2.85, 0, 2.3], deg: 0 },
     { p: 'in_r202_3_bowl', at: [-0.75, 0, -1.5], deg: 0 },
-    { p: 'in_r202_3_heron', at: [0.05, 0, 1.75], deg: -18 },
-    { p: 'in_r202_3_lamp', at: [-1.25, 0, 2.45], o: { h: 2.1 } },
+    { p: 'in_r202_3_heron', at: [-1.85, 0, -1.2], deg: 25 },
+    { p: 'in_r202_3_lamp', at: [-4, 0, 0.75], o: { h: 2.1 } },
     { p: 'in_r202_3_pairs', wall: ['left', -2.3], o: { n: 3 } },
     { p: 'in_counter', wall: ['left', -0.45], o: { w: 1.7, skin: 'one', has: 'both' } },
     {
@@ -687,8 +1021,7 @@ const room: RoomRecipe = {
     { p: 'in_pendant', at: [1.55, 0, -0.95], o: { kind: 'cone', drop: 1.1, skin: 'one' } },
     { nook: 'bed', wall: ['right', 1.75] },
     { nook: 'bed', wall: ['right', 0.35] },
-    { nook: 'fond', at: [-1.35, 0, 0.55], deg: 15 },
-    { p: 'in_r202_3_playground', at: [-1.9, 0, -1.2] },
+    { nook: 'fond', at: [0.35, 0, 1.2], deg: 15 },
     { p: 'in_doormat', at: [0.4, 0, -2.7] },
   ],
 };

@@ -134,10 +134,9 @@ that they got cheaper.
 | Over the city of 100,000 at night | 5.7 / 8.7 | 6.1 / 9.0 |
 | … dressed for a season | 6.9 / 9.1 | 6.7 / 8.7 |
 
-The street and the park held 60 frames a second (one every 16.7 ms), before and after. **The coaster didn't**: a frame every
-25 ms, one in twenty over 44, in both builds, though the page's own work is no more than elsewhere. Whether that is the
-graphics, the moving camera or the busy Mac wasn't found out; it wants a look on a real phone. A room has no number from the
-finished build (the page was held back to a frame a second in that run); two builds earlier it was 6.3 before, 5.4 after.
+The street and the park held 60 frames a second (one every 16.7 ms), before and after. The coaster had one every 25 ms; see
+below. A room has no number from the finished build (the page was held back to a frame a second in that run); two builds
+earlier it was 6.3 before, 5.4 after.
 
 - **The 100k city at night** went from 42 to 51 ms with dressing up, on a busy Mac. That didn't come back: in two runs of
   pairs, dressing up cost 0.5 to 1.5 ms at four times slower, in either build.
@@ -147,6 +146,39 @@ finished build (the page was held back to a frame a second in that run); two bui
   and is mended (`standIn` in `src/render/shaders.ts`); a second profile didn't show where the rest goes.
 - **What doesn't move** in the street had its place in the world worked out again every frame: 382 things, now 110
   (`src/render/atRest.ts`).
+
+## The coaster's front seat (`light-feet-2`, for the update after)
+
+A frame every 25 ms was two things at once: some of the ride at 60 a second, and the rest held at 30 by the game itself.
+Nothing in the ride took too long. The gears a phone shifts through (`src/street/pace.ts`) had gone to one that draws
+thirty a second and, as they do, stayed there: a second lap needed 4 ms of its 33. Two reasons:
+
+- **A ride went on in the street's gears.** One busy moment on the way to the park and every ride after it was at thirty. It
+  has its own now, from the first (`src/seat/gears.ts`): the picture gets coarser before it is drawn less often, and each
+  round starts one gear up from the last.
+- **A phone that needs a hair more than a sixtieth was taken for a screen that only offers thirty.** Its frames wait for the
+  screen's next but one, all of them 33 ms apart, just as on an iPhone saving power; so it went straight to thirty past
+  every lighter picture that would have come on time. Nothing is drawn for 120 ms, once, and what the screen offers
+  meanwhile says which it is. That goes for the street too.
+
+What a frame draws was counted on the way (`passBreakdown`, which had been counting no shadows at all): a fifth of the
+picture and a third of the shadows was the cars of the whole city, 90 of them in the bodies made for standing next to, most
+of them behind corners or behind one's back. Only those that can be seen are drawn now, past 200 m in the plain body the map
+has (at 90 m one still saw a lorry lose its window). The country round the city is in squares, and those out of sight are
+left out. Triangles in a frame that draws its shadows anew, at three moments of the ride, thousands:
+
+| | Before | After |
+| --- | --- | --- |
+| Out of the station (2 s) | 1,660 | 1,227 |
+| Over the first hill (20 s) | 1,938 | 1,525 |
+| On the way down (32 s) | 1,644 | 1,185 |
+
+A friend beside one is a single drawing of 3,100 triangles, and its shadow.
+
+Tried on a Mac made slow, every drawing done six times over on a screen of sixty: before, the whole ride was at 30 a second;
+after, at 60, once the picture had got coarser (1.25 pixels to one, without shadows). **How near that is to an iPhone 13
+isn't known**: the gears were watched there, not the milliseconds, and no phone has been tried. Dropping the shadows in the
+middle of a ride makes some shaders anew and held that Mac up for a tenth of a second, once.
 
 ## Looked at, and left
 

@@ -20,10 +20,12 @@ import { RideGears } from './gears';
 import { Hands } from './hands';
 import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
+import { chipReady, Paints } from './paints';
 import { oneForAll, roundOf } from './ridable';
 import type { Ridden, Sat } from './ridden';
 import { seated } from './sit';
 import { Together, WAITS } from './together';
+import { making } from './rides/machine';
 import { DROPS } from './turns';
 import { stand, townFrom } from './town';
 
@@ -39,6 +41,8 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 const FLASH = 0.75;
 /** So long at a time what a ride has of its own is made while they get on (ms). */
 const SLICE = 2.5;
+/** … and so long the graphics chip is waited for at the most (s after they pressed). */
+const CHIP = 0.7;
 /** So many corners at a time of that are drawn once before it matters, on a layer of their own. */
 const TRIES = { corners: 18_000, layer: 9 } as const;
 const TRY = new PerspectiveCamera();
@@ -106,7 +110,7 @@ export class ParkSeat implements Sat {
   private readonly wears: ReturnType<typeof myLook>;
   private readonly shirt: string;
   /** Their own legs, on a ride that shows them. */
-  private readonly legs: Person | null;
+  private legs: Person | null = null;
   private sitters: Sitter[] = [];
   /** A look over at whoever has just sat down beside them: how far round (radians), and seconds left of it. */
   private glance = { to: 0, left: 0 };
@@ -145,10 +149,14 @@ export class ParkSeat implements Sat {
     this.hands = new Hands(shirt, SKINS[mine.skin]!);
     this.wears = mine;
     this.shirt = shirt;
-    this.legs = on.feet ? new Person(mine, shirt, 'legs') : null;
-    if (this.legs) this.legs.group.matrixAutoUpdate = false;
     this.root.add(on.carrier.group, this.hands.group);
-    if (this.legs) this.root.add(this.legs.group);
+    if (on.feet)
+      making.do(() => {
+        if (this.gone) return;
+        this.legs = new Person(mine, shirt, 'legs');
+        this.legs.group.matrixAutoUpdate = false;
+        this.root.add(this.legs.group);
+      });
     stand(this.root, frameOf(world.park)!, t);
     this.root.name = 'seat';
     r.scene.add(this.root);
@@ -300,7 +308,9 @@ export class ParkSeat implements Sat {
       }
     }
     this.clock += dt;
-    this.warm();
+    this.busy = this.warm();
+    // (Their hands come once there is time for them: nobody sees them on the way there.)
+    this.hands.group.visible = !this.busy || !this.glide;
     const { together } = this;
     if (this.phase !== 'out') {
       this.board();
@@ -439,9 +449,14 @@ export class ParkSeat implements Sat {
   /** All of it where the clock says. */
   private place(dt: number, eyes = true): void {
     this.goes(!this.glide && !!this.on.stage?.holds(this.t, this.seat));
-    // (Whoever sits there is dressed while the player is on the way there: one after another, from the first picture on.)
-    dressing.most = this.phase !== 'in' || this.game.lessMotion ? Infinity : this.glide ? 1 : 0;
+    // (What they sit in is made while the player is on the way there, and then whoever sits in it is dressed: one after
+    // another, and never two such things for one picture.)
+    const { phase } = this;
+    const all = this.game.lessMotion || (phase !== 'in' && phase !== 'sit');
+    dressing.most = all ? Infinity : this.busy ? 0 : 1;
+    making.later = phase === 'in' && !all;
     this.on.place({ ...this.aboard(), dt, eyes, out: this.phase === 'on' });
+    making.later = false;
     dressing.most = Infinity;
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
@@ -461,14 +476,28 @@ export class ParkSeat implements Sat {
    * in there; and to draw every mesh once.
    */
   private cold: 'all' | { paints: Mesh[]; meshes: Mesh[] } | null = 'all';
-  /** It is made ready while they get on, a little with every picture, so that nothing stops: neither here nor at its door. */
-  private warm(): void {
+  /** Something was made for this picture already (and the first of all has enough to do with the seat itself). */
+  private busy = true;
+  /**
+   * It is made ready while they get on, a little with every picture, so that nothing stops: neither here nor at its door. Has
+   * that used up what time there is for this one?
+   */
+  private warm(): boolean {
     const { stage } = this.on;
     const { renderer: r } = this.game;
-    if (!this.self && this.clock > 0.3) return void this.me;
-    if (!stage || !this.cold || r.stage) return;
+    if (this.pictures++ < 1) return true;
+    if (!this.self) return !!this.me;
+    this.paints ??= new Paints(r, this.root, this.self);
+    if (!this.paints.ready && this.clock < CHIP) return true;
+    if (making.jobs.length) {
+      making.some(SLICE);
+      return true;
+    }
+    if (!stage || !this.cold || r.stage) return false;
+    // (Turn about with those who are still to be dressed.)
+    if (dressing.waits && this.pictures % 2) return false;
     if (this.cold === 'all') {
-      if (!stage.ready(SLICE)) return;
+      if (!stage.ready(SLICE)) return true;
       const paints = new Map<unknown, Mesh>();
       const meshes: Mesh[] = [];
       this.goes(true);
@@ -480,16 +509,20 @@ export class ParkSeat implements Sat {
       });
       this.goes(false);
       this.cold = { paints: [...paints.values()], meshes };
-      return;
+      return true;
     }
     const { paints, meshes } = this.cold;
+    if (!paints.length && !chipReady(r)) return false;
     this.goes(true);
-    // (The graphics card's own part of it takes its time, and nobody waits for that.)
+    // (The chip's own part of it takes its time, and nobody waits for that.)
     if (paints.length) r.renderer.compile(paints.pop()!, r.controller.camera, stage.scene);
     else this.tries(meshes, stage.scene);
     this.goes(false);
     if (!meshes.length) this.cold = null;
+    return true;
   }
+  private pictures = 0;
+  private paints: Paints | null = null;
   /** Draws a few of them into one dot in a corner, which the picture itself covers at once: then they are on the card. */
   private tries(meshes: Mesh[], scene: Scene): void {
     const { renderer: r } = this.game;
@@ -520,6 +553,7 @@ export class ParkSeat implements Sat {
   /** The camera by the track goes off: the player in the front car, from outside. */
   private snap(): void {
     const { game, me, on } = this;
+    making.some(Infinity);
     this.shot = true;
     const brave = this.handsUp;
     // (Faces turned from the sun were half in the dark.)
@@ -639,6 +673,7 @@ export class ParkSeat implements Sat {
     const c = r.controller;
     this.gone = true;
     this.goes(false);
+    making.jobs.length = 0;
     this.sounds.stop();
     this.forget();
     c.eye = this.before;
@@ -654,6 +689,7 @@ export class ParkSeat implements Sat {
     this.on.dispose();
     this.hands.dispose();
     this.self?.dispose();
+    this.paints?.dispose();
     this.legs?.dispose();
     r.scene.remove(this.root);
   }
@@ -667,8 +703,13 @@ export function sitDown(game: Game, id: number): ParkSeat | null {
   const t = game.world.park?.things.get(id);
   // (One that is only on its way to the room gets its own number in a moment: then.)
   if (!t || t.id >= STAND_IN || roundOf(t) === null) return null;
-  const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game.world, t));
-  // (Only just built: its picture is still being made.)
-  if (!on) game.toast('The paint is still wet. Try again in a moment!', 'info', 3000);
-  return on && new ParkSeat(game, id, on);
+  making.later = !game.lessMotion;
+  try {
+    const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game.world, t));
+    // (Only just built: its picture is still being made.)
+    if (!on) game.toast('The paint is still wet. Try again in a moment!', 'info', 3000);
+    return on && new ParkSeat(game, id, on);
+  } finally {
+    making.later = false;
+  }
 }

@@ -124,6 +124,9 @@ export class HauntedCarrier implements Carrier {
   /** How long their own eyes have been in there (s): it takes them a moment to see in the dark. */
   private sees = 1;
 
+  /** The city's own bed and flap. */
+  private readonly own: number[];
+
   constructor(
     private readonly t: ParkThing,
     private readonly picture: ParkPicture,
@@ -142,13 +145,13 @@ export class HauntedCarrier implements Carrier {
     };
     // The bed with its legs, and the cat flap: drawn here as somebody sees them who is in it.
     const flap = free.find((i) => turns[i]!.swing && turns[i]!.axis[2] && !far(i));
-    turns.forEach((q, i) => {
-      if ([this.turns.bed, flap].includes(i) || q.on === this.turns.bed + 1) this.machine.shows(i, false);
-    });
+    this.own = turns.flatMap((q, i) =>
+      [this.turns.bed, flap].includes(i) || q.on === this.turns.bed + 1 ? [i] : [],
+    );
     this.stood = [...picture.angles(t.id)];
     this.beds[0] = new Bed(this.group, this.paint, this.shines);
     // The cat flap in the side of the house, where they come out.
-    this.hatch = new Toy(flapShape(), this.paint, true);
+    this.hatch = new Toy(flapShape, this.paint, true);
     this.group.add(this.hatch.group, this.machine.group, this.people.group);
     this.machine.group.name = 'machine';
     this.people.group.name = 'people';
@@ -256,6 +259,8 @@ export class HauntedCarrier implements Carrier {
         calm: quiet,
       });
     }
+    // (The city's own bed stays until all of this one is made.)
+    for (const i of this.own) this.machine.shows(i, !this.hatch.here);
     if (this.posing) this.sits(this.posing.me, this.posing.seat, { t, time, up: 0, wave: 0, id: 0 });
     this.people.show(sits, dt, put, !this.hides(0) && !within && t > 0.8);
 

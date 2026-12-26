@@ -592,9 +592,12 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
   for whoever is on the stairs.
 - **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.
-- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same;
-  there is no "Dizzy?" here, for there is no way to hold a slide still that goes round a tower.
-- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
+- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same.
+- **"Dizzy?"** does the same for whoever asks for it with the button, and more: there is no way to hold a slide still that goes
+  round a tower, but what makes one dizzy is the town that flies past. So with it on they look down at the slide before them, that goes
+  along with them, and see less at the edges; no lean into the bends, no rush as it gets quicker, and slowly round to the others at
+  the end. The soap ahead is as easy to see. It comes and goes within a little over half a second; for the friends nothing changes.
+- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in is told above ("Made while they get on"), and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
 ### All eight, one after another
@@ -603,7 +606,7 @@ One look at all of them as somebody has who tries one after the other (26 Decemb
 that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a round on each; a new ride goes on its list.
 
 - **One place for everything,** since the seat draws it and not the ride: "Get off" top left, the number top right, the one
-  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride spins.
+  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride goes round (three of them).
 - **The button says what it does, with an exclamation mark, and what stops it without one:** "Hands up!" and "Hold on",
   "Rock it!" and "Sit back", "Spin!" and "Let go". Twelve letters at the most. "Hands up!" is the same thing wherever it stands.
 - **Everybody is told once what there is to do.** The coaster was the only one that said nothing.
@@ -614,7 +617,9 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 - **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
   measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
   the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
-  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now; on a phone it is still the quietest but one); and the landing in
+  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now, and the wheels rattle over the
+  joints of the rails between 300 Hz and 2 kHz, where it has 5 dB more on the whole, 10 to 12 where it goes slowly, and is
+  as loud as before all in all: -30 dB, on a phone -33 instead of -35); and the landing in
   the cushions was twice as loud as anything else.
 - **What friends do to each other.** On five of them there was something; on the three with "Hands up!" they only
   sat together. So those have a hen now (`src/seat/hens.ts`): **whoever holds on as it falls away, while a friend has both hands up, gets a
@@ -645,10 +650,20 @@ are in there already gets the rest at once. For every ride: guests are dressed o
 and so is the player as the camera by the track sees them; toys of one shape share it (`Toy`), and rounding their edges takes
 two fifths of the time it did.
 
+For all eight (`making` in `machine.ts`, `src/seat/paints.ts`): **one thing for one picture.** The card goes away in the first, the
+seat is there in the second, with nothing of its own but what goes round; then the graphics chip is asked for its programs, and
+only when it has them comes the first toy: a shape or two with every picture, their own hands, their legs, and then the others,
+one of them at a time. Until its boat, ring, cup, horses or bed is made the city's own stands there, so nothing is ever gone.
+All of it is there after about a second, and the camera takes 1.7 to get there.
+
 Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
 frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47
-ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258. What is left at the press is the
-bed itself, the part of the page that has the rides in it, and the first picture with them.
+ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258.
+
+With one thing for one picture (old and new turn about on the iMac while others were at work there, its processor slowed down till it was as slow as
+the laptop's at five times; the least of three or four): coaster 137 to 73 ms, wheel 187 to 81, tower 198 to 71, ship 288 to 82,
+carousel 383 to 83, teacups 347 to 81, haunted house 377 to 78, helter-skelter 337 to 85. What is left is one person being
+dressed, and the picture itself (18 to 25).
 
 ### The same on every page
 

@@ -175,7 +175,7 @@ export class CoasterRide implements Ridden {
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const { track, ride, moments } = this;
     const [a, b] = [placeAt(track, ride, from) + LEAD, placeAt(track, ride, to) + LEAD];
-    sounds.speed(s.speed);
+    sounds.speed(s.speed, true);
     const cluck = this.carrier.hens.clucks(from, to, s.seat);
     if (cluck) sounds.play('cluck', cluck);
     const kind = kindAt(track, b);

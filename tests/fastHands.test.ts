@@ -264,6 +264,7 @@ function stand() {
       controller: {
         // A screen pixel is a metre of ground.
         screenToGround: (x: number, y: number) => ({ x, z: y }),
+        groundToScreen: (x: number, z: number) => ({ x, y: z }),
         current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
@@ -278,7 +279,14 @@ function stand() {
         return this.pick();
       },
     },
-    world: { net: sim.net, netState: sim.state.net, heightAt: () => 5, buildings: new Map(), stats: {} },
+    world: {
+      net: sim.net,
+      netState: sim.state.net,
+      highway: sim.state.highway,
+      heightAt: () => 5,
+      buildings: new Map(),
+      stats: {},
+    },
     overlay: { active: null as string | null },
     client: {
       preview: (cmd: Command): Promise<CommandResult> => Promise.resolve(sim.preview(cmd)),

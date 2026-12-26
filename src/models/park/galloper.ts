@@ -315,7 +315,20 @@ function organ(m: Maker): void {
     const a = (i * TURN) / 8;
     return [cos(a) * out - sin(a) * x, y, sin(a) * out + cos(a) * x];
   };
-  const pipes: readonly Role[] = ['awning', 'frame', 'accent', 'frame', 'awning'];
+  // Panels over the city's own middle, which is brown in its own shade: whoever rides on the inside has it beside them.
+  const up = [[1.632, 0.64], [1.632, 1.2], [1.32, 1.5], [1.32, 3.9], [1.97, 4.88]] as const; // prettier-ignore
+  const edge = (i: number, k: number, s: number): V3 => side(i, up[k]![0] * 0.4142 * s, up[k]![1], up[k]![0]);
+  for (const [j, role] of (['trim', 'frame'] as const).entries())
+    m.part('organ_panel', role, (t) => {
+      for (let i = j; i < 8; i += 2)
+        for (let k = 0; k + 1 < up.length; k++)
+          quad(t, edge(i, k, 1), edge(i, k, -1), edge(i, k + 1, -1), edge(i, k + 1, 1));
+    });
+  nearer(m, 'organ_edge', 'sign', (t) => {
+    for (let i = 0; i < 8; i++)
+      for (let k = 0; k + 1 < up.length; k++) rod(t, edge(i, k, 1), edge(i, k + 1, 1), 0.045, 4);
+  });
+  const pipes: readonly Role[] = ['awning', 'accent', 'sign', 'accent', 'awning'];
   pipes.forEach((role, k) => {
     if (pipes.indexOf(role) !== k) return;
     nearer(m, 'organ_pipe', role, (t) => {

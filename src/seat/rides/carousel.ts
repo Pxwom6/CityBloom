@@ -51,7 +51,7 @@ const TURNS = 1.8;
 const WENT = 0.32;
 /** How far down they look by themselves (radians), by the shape of the picture: at their horse, with their friend over it. */
 const NODS = { wide: -0.25, tall: -0.3 } as const;
-const ASIDE = 0.2;
+const ASIDE = 0.34;
 /** Whoever asked for less movement goes up and down by so much of it. */
 const CALM = 0.4;
 /** The photographer stands before a pair, on the paving: so far out and up (m), and looks at a spot between them. */

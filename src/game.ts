@@ -3445,10 +3445,20 @@ export class Game {
   saveOnHide(now = performance.now()): Promise<boolean> {
     // (A map being edited is no city: its draft, if anything on it has changed.)
     if (this.editor?.dirty) return this.editor.save(true);
-    if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
-    if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
+    if (this.freshlySaved(now)) return Promise.resolve(false);
     this.hideSaves++;
     return this.autosave(now, true);
+  }
+
+  /** The autosave brought up to date before something a phone may not live through (`goDown`). */
+  private saveIfDue(now = performance.now()): Promise<boolean> {
+    return this.freshlySaved(now) ? Promise.resolve(false) : this.autosave(now, true);
+  }
+
+  /** Is there nothing to bring up to date: autosaving is off, or the city was saved or opened just now? */
+  private freshlySaved(now: number): boolean {
+    if (this.settings.autosaveMinutes <= 0) return true;
+    return !!this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS;
   }
 
   /** When an autosave last failed, and when the player was last told of it (page clock). */
@@ -3614,6 +3624,9 @@ export class Game {
       this.onlyTheView();
       this.street = part.goDown(this, at);
       this.mates.down();
+      // A phone asks the most of itself down there, and may close the page for it: what the player has
+      // built up to now is kept first.
+      void this.saveIfDue();
     } finally {
       this.goingDown = false;
       clearTimeout(slow);

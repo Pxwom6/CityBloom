@@ -1,19 +1,13 @@
 import { Group, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
 import type { ParkPicture } from '../render/parkPicture';
-import { frameOf, toWorld, type ParkFrame, type ParkThing } from '../sim/park/plan';
+import { frameOf, toWorld } from '../sim/park/plan';
 import type { Sitter } from './crew';
 import { carrierOf } from './kinds';
 import { oneForAll, roundOf } from './ridable';
 import type { Carrier } from './ridden';
 import { GONE, TIMES, type Rider } from './together';
-
-/** Puts what is made in a coaster's own metres where that stands in the city. */
-export function stand(root: Group, f: ParkFrame, t: ParkThing): void {
-  const at = toWorld(f, t.u, t.v);
-  root.position.set(at.x, t.y, at.z);
-  root.rotation.y = -f.angle - (t.turn * Math.PI) / 2;
-}
+import { stand, townFrom } from './town';
 
 /** The last of its way into the station (s): there it goes into the train that stands there. */
 const IN = 1.2;
@@ -92,7 +86,7 @@ export class Riders {
         let shown = this.trains.get(key);
         if (!shown || shown.of !== t.ring) {
           if (shown) this.away(key, shown);
-          const ride = carrierOf(t, this.picture());
+          const ride = carrierOf(t, this.picture(), townFrom(this.world, t));
           if (!ride) continue;
           const root = new Group();
           root.add(ride.group);

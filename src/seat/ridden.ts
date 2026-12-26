@@ -84,6 +84,9 @@ export interface Ridden {
   /** How far round to whoever has just sat down in this seat (radians to the right); 0: they can't be seen from here. */
   towards(seat: number, s: Sat): number;
 
+  /** Their own legs, where there is nothing under them but the town. */
+  feet?(legs: Person, s: Sat): void;
+
   /** What there is to hear on the way from one moment to the next. */
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void;
   /** The player in their own seat, for the picture; and from where it is taken (its view in degrees comes back). */

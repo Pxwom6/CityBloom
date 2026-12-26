@@ -120,7 +120,10 @@ export class WheelCarrier implements Carrier {
   constructor(
     private readonly t: ParkThing,
     private readonly picture: ParkPicture,
+    town: { x: number; z: number } | null = null,
   ) {
+    // (Away from the town: that is what there is to have behind one on a photo.)
+    this.side = town && town.z > 0 ? -1 : 1;
     const model = picture.models.get(t)!;
     const turns = model.turns!;
     this.machine = new Machine(model, picture.plain);
@@ -220,7 +223,7 @@ export class WheelCarrier implements Carrier {
   /** Nobody slides round: the player asked for less movement. */
   steady = false;
   /** The photographer's side of the wheel (+z or -z), and do they all look there just now? */
-  side: 1 | -1 = 1;
+  readonly side: 1 | -1;
   posing = false;
   /** As far round to the camera as a neck goes (radians to the left). */
   cheeks({ faces }: Place): number {
@@ -289,9 +292,7 @@ export class WheelRide implements Ridden {
 
   constructor(t: ParkThing, picture: ParkPicture, town: { x: number; z: number } | null) {
     this.name = rideName(t);
-    this.carrier = new WheelCarrier(t, picture);
-    // (Away from the town: that is what there is to have behind one on a photo.)
-    this.carrier.side = town && town.z > 0 ? -1 : 1;
+    this.carrier = new WheelCarrier(t, picture, town);
   }
 
   speedAt(t: number): number {

@@ -1,6 +1,6 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel] [--coaster dipper] [--at 0.12,0.36,…]
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';

@@ -4,7 +4,7 @@ import { fileName, shareOrDownload } from '../client/shareFile';
 import { myColour } from '../client/profile';
 import type { Game } from '../game';
 import { myLook } from '../look/look';
-import type { Person } from '../look/person';
+import { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
 import type { CameraController } from '../render/camera';
 import { STAND_IN } from '../sim/ahead';
@@ -20,9 +20,9 @@ import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
 import { oneForAll, roundOf } from './ridable';
 import type { Ridden, Sat } from './ridden';
-import { stand } from './riders';
 import { seated } from './sit';
 import { Together, WAITS } from './together';
+import { stand, townFrom } from './town';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
 const TIMES = { in: 1.7, sit: 1.5, out: 1.3 };
@@ -83,6 +83,8 @@ export class ParkSeat implements Sat {
   private readonly root = new Group();
   private readonly hands: Hands;
   private readonly me: Person;
+  /** Their own legs, on a ride that shows them. */
+  private readonly legs: Person | null;
   private sitters: Sitter[] = [];
   /** A look over at whoever has just sat down beside them: how far round (radians), and seconds left of it. */
   private glance = { to: 0, left: 0 };
@@ -121,7 +123,10 @@ export class ParkSeat implements Sat {
     this.hands = new Hands(shirt, SKINS[mine.skin]!);
     this.me = seated(mine, shirt);
     this.me.group.visible = false;
+    this.legs = on.feet ? new Person(mine, shirt, 'legs') : null;
+    if (this.legs) this.legs.group.matrixAutoUpdate = false;
     this.root.add(on.carrier.group, this.hands.group, this.me.group);
+    if (this.legs) this.root.add(this.legs.group);
     stand(this.root, frameOf(world.park)!, t);
     this.root.name = 'seat';
     r.scene.add(this.root);
@@ -302,8 +307,11 @@ export class ParkSeat implements Sat {
       if (!this.photo && !this.shot && was < on.photoAt && this.t >= on.photoAt) this.snap();
     } else if (this.phase !== 'out') {
       // (Friends have it going, and there is only the one: whoever sits in it still goes along.)
+      const was = this.t;
       this.t = (together.gone(together.now()) ?? 0) / 1000;
+      this.speed = this.t ? on.speedAt(this.t) : 0;
       this.place(dt);
+      if (was && this.t > was) on.hear(sounds, was, this.t, this);
     }
     // They look ahead again by themselves, a moment after the finger is gone.
     const h = this.head;
@@ -417,11 +425,14 @@ export class ParkSeat implements Sat {
       mine: this.seat,
       out: true,
     });
+    const { legs } = this;
     this.hands.group.visible = false;
+    if (legs) legs.group.visible = false;
     me.group.visible = true;
     const pic = takePicture(game.renderer);
     this.posing = false;
     this.hands.group.visible = true;
+    if (legs) legs.group.visible = true;
     me.group.visible = false;
     this.flash = performance.now();
     this.sounds.play('snap');
@@ -470,6 +481,7 @@ export class ParkSeat implements Sat {
   private ahead(cam: PerspectiveCamera, dt: number): void {
     const { head, on, sees: e } = this;
     on.eyes(this, e, dt, cam.aspect);
+    if (this.legs) on.feet!(this.legs, this);
     const { at, look, up, side } = e;
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
     AT.makeBasis(side, up, look.negate()).setPosition(at);
@@ -520,6 +532,7 @@ export class ParkSeat implements Sat {
     this.on.dispose();
     this.hands.dispose();
     this.me.dispose();
+    this.legs?.dispose();
     r.scene.remove(this.root);
   }
 }
@@ -527,23 +540,12 @@ export class ParkSeat implements Sat {
 /** Where a ride stands and which way it goes: while that is the same, so is the round. */
 const where = (t: ParkThing): string => JSON.stringify([t.u, t.v, t.turn, t.y, t.ring]);
 
-/** Where most of the city is, as somebody on this ride has it (m, its own way round); null: there is no city yet. */
-function townFrom({ world }: Game, t: ParkThing): { x: number; z: number } | null {
-  let [n, x, z] = [0, 0, 0];
-  for (const b of world.buildings.values()) [n, x, z] = [n + 1, x + b.x, z + b.z];
-  if (!n) return null;
-  const root = new Group();
-  stand(root, frameOf(world.park)!, t);
-  root.updateMatrixWorld();
-  return root.worldToLocal(new Vector3(x / n, t.y, z / n));
-}
-
 /** The player sits down in it; null: it isn't there, or it is nothing to sit in. */
 export function sitDown(game: Game, id: number): ParkSeat | null {
   const t = game.world.park?.things.get(id);
   // (One that is only on its way to the room gets its own number in a moment: then.)
   if (!t || t.id >= STAND_IN || roundOf(t) === null) return null;
-  const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game, t));
+  const on = riddenOf(t, game.renderer.life.park.picture, townFrom(game.world, t));
   // (Only just built: its picture is still being made.)
   if (!on) game.toast('The paint is still wet. Try again in a moment!', 'info', 3000);
   return on && new ParkSeat(game, id, on);

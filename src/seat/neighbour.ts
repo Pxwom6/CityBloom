@@ -27,7 +27,7 @@ export function asSeen(p: Person, track: Track, s: number, to: Parameters<typeof
  * How much of a hat they have on (m from the middle): as far as it reaches to the front and side at once, as a brim does.
  * Horns only stick out to the side, and count for a bit less.
  */
-function brimOf(p: Person): number {
+export function brimOf(p: Person): number {
   let wide = BRIMS.get(p);
   if (wide !== undefined) return wide;
   const { position: at, skinIndex: joint } = p.mesh.geometry.attributes;

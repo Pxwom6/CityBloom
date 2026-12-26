@@ -13,7 +13,8 @@ export interface SeatBus {
   out: AudioNode;
 }
 
-export type SeatSound = 'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' | 'snap' | 'home' | 'creak';
+export type SeatSound =
+  'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' | 'snap' | 'home' | 'creak' | 'gasp' | 'boing';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -76,6 +77,38 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     k.puff(0, { colour: 'white', filter: 'highpass', f: 3000, q: 0.7, gain: 0.44, d: 0.03 });
     k.puff(0.07, { colour: 'white', filter: 'bandpass', f: 1800, q: 1.2, gain: 0.36, d: 0.05 });
     k.tone(0.02, { f: line(0, 2400, 0.35, 5200), gain: 0.03, a: 0.05, d: 0.3 });
+  },
+  /** It gave a little, and that wasn't it yet: "ooh!" */
+  gasp(k) {
+    const many = 1 + Math.round(k.how * 4);
+    for (let i = 0; i < many; i++) {
+      const f = k.about(470 + (i % 3) * 90, 0.1);
+      k.sing(0.04 + k.r() * 0.1, {
+        f: line(0, f, 0.09, f * 1.5, 0.42, f * 1.12),
+        say: [[0, 'u']],
+        gain: 0.4 / Math.sqrt(many),
+        a: 0.03,
+        hold: 0.16,
+        d: 0.26,
+        mouth: k.about(1.05, 0.12),
+        breath: 0.3,
+        vib: [k.about(6, 0.15), 0.02],
+      });
+    }
+  },
+  /** The cushion of air that catches them: a spring, and a puff under it. */
+  boing(k) {
+    const f = 92 + 70 * (1 - k.how);
+    const long = 0.55 + 0.35 * k.how;
+    k.tone(0, {
+      f: line(0, f * 1.5, 0.12, f * 0.8, 0.3, f * 2.1, long, f * 2.6),
+      type: 'triangle',
+      gain: 0.2 + 0.18 * k.how,
+      a: 0.02,
+      hold: long * 0.45,
+      d: long * 0.55,
+    });
+    k.puff(0, { colour: 'pink', filter: 'lowpass', f: line(0, 900, 0.5, 260), q: 0.7, gain: 0.12 + 0.2 * k.how, a: 0.03, hold: 0.1, d: 0.45 }); // prettier-ignore
   },
   /** A pot on its bar, where it turns back. */
   creak(k) {

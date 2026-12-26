@@ -164,12 +164,37 @@ export interface CloseBy {
   lift: number;
 }
 
-/** So near the player they are handed over (m), and no more of them than this. */
+/** So near the player they are handed over (m), and no more of them than this on a phone, and on a computer. */
 const CLOSE = 26;
-const HANDED = 40;
+const HANDED = { phone: 40, else: 120 };
 /** Where the player is, while they are down there (`on`), and who has been handed over since the street last drew. */
-export const closeBy = { on: false, x: 0, z: 0, list: [] as CloseBy[] };
+export const closeBy = {
+  on: false,
+  x: 0,
+  z: 0,
+  /** Whoever is nearer than this (m): the nearest, where there are more than may be. */
+  reach: CLOSE,
+  /** How far off each of them was who might have been. */
+  far: [] as number[],
+  list: [] as CloseBy[],
+};
 let crowds = 0;
+
+/** The street has drawn them: from here on they are handed over round (x, z). */
+export function nextCloseBy(x: number, z: number, phone: boolean): void {
+  const { far, list } = closeBy;
+  const most = phone ? HANDED.phone : HANDED.else;
+  // (By where they were a moment ago, which is as good: nobody runs.)
+  const reach = far.length > most ? far.sort((a, b) => a - b)[most]! : CLOSE;
+  far.length = list.length = 0;
+  Object.assign(closeBy, { on: true, x, z, reach });
+}
+
+/** The crowds draw everybody themselves again. */
+export function endCloseBy(): void {
+  closeBy.far.length = closeBy.list.length = 0;
+  Object.assign(closeBy, { on: false, reach: CLOSE });
+}
 
 export class Crowd {
   /** (Their numbers are nobody else's: not another crowd's, nor a passer-by's.) */
@@ -239,8 +264,10 @@ export class Crowd {
     size: number,
     tall = size,
   ): void {
-    const { on, list } = closeBy;
-    if (on && list.length < HANDED && Math.hypot(x - closeBy.x, z - closeBy.z) < CLOSE)
+    const { on, list, far, reach } = closeBy;
+    const off = on ? Math.hypot(x - closeBy.x, z - closeBy.z) : CLOSE;
+    if (off < CLOSE && far.length < 999) far.push(off);
+    if (off < reach && list.length < HANDED.else)
       list.push({ id: this.first + id, x, y, z, heading: -yaw, shirt, size: tall, lift: up });
     else this.add(x, y, z, yaw, shirt, up, size);
   }

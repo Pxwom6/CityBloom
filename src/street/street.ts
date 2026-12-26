@@ -9,7 +9,7 @@ import {
 import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
-import { closeBy } from '../render/crowd';
+import { closeBy, endCloseBy, nextCloseBy } from '../render/crowd';
 import type { Stranger } from '../render/roadFlow';
 import { wearing, type Drawn } from '../render/shaders';
 import type { Car } from '../render/traffic';
@@ -292,7 +292,7 @@ export class Street implements StreetHost {
     // (They are in a room, or on a coaster: all of it waits as they left it, and the others are told.)
     if (this.indoors.phase === 'in' || this.game.seat) {
       if (this.game.seat) this.figure.group.visible = false;
-      this.handBack();
+      endCloseBy();
       for (const p of this.parts) p.indoors?.(dt);
       return this.record();
     }
@@ -976,12 +976,6 @@ export class Street implements StreetHost {
     });
   }
 
-  /** The crowds draw everybody themselves again. */
-  private handBack(): void {
-    closeBy.on = false;
-    closeBy.list.length = 0;
-  }
-
   /** Something else on, out of the wardrobe: seen at once. */
   private change(): void {
     const { self, game, car } = this;
@@ -1005,8 +999,7 @@ export class Street implements StreetHost {
     const { walkers } = game.renderer.pedestrians;
     people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, this.view);
     // (Handed over by the park's and the zoo's crowds from here on.)
-    closeBy.list.length = 0;
-    Object.assign(closeBy, { on: true, x: near.x, z: near.z });
+    nextCloseBy(near.x, near.z, !!this.pace);
     if (people.hopped) {
       this.on('hopped', people.hopped);
       people.hopped = 0;
@@ -1133,7 +1126,7 @@ export class Street implements StreetHost {
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();
-    this.handBack();
+    endCloseBy();
     this.lawn.dispose();
     this.stones.dispose();
     this.sounds.dispose();

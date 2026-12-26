@@ -1,7 +1,7 @@
-import { Matrix4, Vector3 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ClientWorld } from '../../src/client/world';
-import { closeBy } from '../../src/render/crowd';
+import { closeBy, Crowd, endCloseBy, nextCloseBy } from '../../src/render/crowd';
 import { ParkFolk } from '../../src/render/parkFolk';
 import { LIFT, ParkGround } from '../../src/render/parkGround';
 import type { WeatherLook, WeatherUniforms } from '../../src/render/weather';
@@ -109,5 +109,41 @@ describe('on foot in a park', () => {
     folk.update(f, 200, 13, 0, 0);
     expect(folk.crowd.count).toBe(all);
     expect(closeBy.list).toEqual([]);
+  });
+
+  it('of a crowd too big for the street it is the nearest who have faces', () => {
+    const crowd = new Crowd(400, 1);
+    // (In no order at all: the nearest come last as often as first.)
+    const all = Array.from({ length: 300 }, (_, i) => ({ i, off: 1 + ((i * 97) % 300) / 12 }));
+    const frame = () => {
+      crowd.begin();
+      for (const { i, off } of all) crowd.stroll(i, 50 + off, 0, 70, 0, new Color(), 0, 1);
+      crowd.end(0);
+      return closeBy.list.map((g) => g.x - 50).sort((a, b) => a - b);
+    };
+    try {
+      for (const [phone, most] of [
+        [true, 40],
+        [false, 120],
+      ] as const) {
+        endCloseBy();
+        nextCloseBy(50, 70, phone);
+        frame();
+        nextCloseBy(50, 70, phone);
+        const near = frame();
+        expect(near).toHaveLength(most);
+        expect(near.at(-1)).toBeCloseTo(1 + (most - 1) / 12, 6);
+        expect(crowd.count + near.length).toBe(all.length);
+        // They go, and whoever is left is handed over again however far off.
+        const left = all.splice(20);
+        nextCloseBy(50, 70, phone);
+        frame();
+        nextCloseBy(50, 70, phone);
+        expect(frame()).toHaveLength(20);
+        all.push(...left);
+      }
+    } finally {
+      endCloseBy();
+    }
   });
 });

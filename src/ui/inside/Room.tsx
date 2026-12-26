@@ -228,7 +228,7 @@ export function RoomScreen() {
                   <b>Tap anything!</b>
                 </span>
                 <button data-testid="inside-swap" onClick={swap}>
-                  Swap hands
+                  Walk with the other thumb
                 </button>
               </>
             ) : (

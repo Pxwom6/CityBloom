@@ -208,6 +208,10 @@ function List({ jobs, act }: { jobs: Jobs; act: (f: () => void) => () => void })
           );
         })}
       </ul>
+      <p class="jobs-coins" data-testid="jobs-coins">
+        <Pic of="coin" />
+        Coins are your score, not the city’s money.
+      </p>
     </div>
   );
 }

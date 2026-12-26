@@ -304,6 +304,40 @@ describe('the first-city tutorial', () => {
     expect(runner.card()!.event).toBe(true);
   });
 
+  it('a first problem steps aside for the panel the tutorial had asked for, opened just as it came, and is back after it', () => {
+    const { f, runner, at } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'budget');
+    f.speed = 2;
+    f.world.disasters.active.push({ kind: 'fire' });
+    f.advice.push({ advisor: 'transport', severity: 3 });
+    runner.check();
+    const lesson = runner.card()!;
+    expect(lesson.event).toBe(true);
+    expect(f.speed).toBe(0);
+    // The finger was on its way to the money already. The panel hides the lesson: the tutorial goes on beside it.
+    f.panel = 'budget';
+    expect(runner.card()!.event).toBe(false);
+    runner.check();
+    expect(at()).toBe('taxes');
+    expect(runner.card()!.step.panel).toBe('budget');
+    // Next passes the card on show, not the lesson nobody can see.
+    runner.next();
+    expect(at()).not.toBe('taxes');
+    f.panel = null;
+    runner.check();
+    expect(runner.card()).toEqual(lesson);
+    expect(f.speed).toBe(0);
+    // Beside a panel of the player's own choosing time stands still, as the lesson had it.
+    f.panel = 'history';
+    runner.check();
+    expect(f.speed).toBe(0);
+    f.panel = null;
+    runner.next();
+    expect(runner.card()!.event).toBe(false);
+    expect(f.speed).toBe(2);
+  });
+
   it('holds the game still while a card is read, once, and gives time back when it is passed', () => {
     const { f, runner, at } = setup();
     runner.start();

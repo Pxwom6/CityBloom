@@ -19,6 +19,7 @@ export async function takeChip(
   maker = make,
 ): Promise<WebGLRenderer> {
   let none = 0;
+  let why: unknown;
   for (const wait of tries) {
     if (wait) {
       await new Promise((done) => setTimeout(done, wait));
@@ -31,9 +32,11 @@ export async function takeChip(
       if (!made.getContext().isContextLost()) return made;
       made.dispose();
     } catch (e) {
-      // (What three says itself when it is given no context.)
-      if (/webgl/i.test(e instanceof Error ? e.message : '') && ++none > 1) throw e;
+      why = e;
+      const gl = canvas.getContext('webgl2');
+      // (Something else is wrong with it; or there is none to be had.)
+      if (gl ? !gl.isContextLost() : ++none > 1) throw e;
     }
   }
-  throw new GraphicsTaken();
+  throw new GraphicsTaken(why);
 }

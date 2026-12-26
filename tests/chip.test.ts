@@ -19,12 +19,14 @@ function page() {
   p.now = canvas(0);
   return p;
 }
-/** three, which finds the chip as `chip` says at each try: there, gone as it asks, gone as it is done, or none at all. */
-type Chip = 'there' | 'gone' | 'late' | 'none';
+/** three, which finds the chip as `chip` says at each try: there, gone as it asks or as it is done, none at all, or not to its liking. */
+type Chip = 'there' | 'gone' | 'late' | 'none' | 'broken';
 function three(...chip: Chip[]) {
   const seen = { asked: 0, thrown: 0 };
   const make = (canvas: HTMLCanvasElement) => {
     const how = chip[Math.min(seen.asked++, chip.length - 1)]!;
+    canvas.getContext = (() => (how === 'none' ? null : { isContextLost: () => how !== 'broken' })) as never;
+    if (how === 'broken') throw new TypeError('x is not a function');
     if (how === 'gone') throw new TypeError("null is not an object (evaluating 'glVersion.indexOf')");
     if (how === 'none') throw new Error('THREE.WebGLRenderer: Error creating WebGL context.');
     return {
@@ -58,6 +60,14 @@ describe('the graphics a city opens with', () => {
     expect(t.seen.asked).toBe(TRIES.length);
     expect(err).toBeInstanceOf(GraphicsTaken);
     expect(bootProblem(err)).toMatch(/Close some other tabs/);
+    // (And the crash report says what came of it.)
+    expect((err as Error).message).toContain('glVersion.indexOf');
+  });
+
+  it('that are there, with something else wrong: that is what is told, at once', async () => {
+    const t = three('broken');
+    await expect(takeChip(page().now, TRIES, t.make)).rejects.toThrow('x is not a function');
+    expect(t.seen.asked).toBe(1);
   });
 
   it('that this browser hasn’t got: it says so, and soon', async () => {

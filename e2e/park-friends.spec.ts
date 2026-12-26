@@ -7,7 +7,8 @@ closeContextsAfterEach();
 /**
  * Friends on one coaster (docs/plans/theme-park.md, "Riding together"): Ada sits down on her laptop, Sam's phone asks
  * him along, he is beside her in the same train and both go over the top at the same moment; hands up are seen, both are
- * in the photo, once more round goes with both, and when he is gone in the middle of it his seat is empty and she rides on.
+ * in the photo, his seat stays his while his phone is in his pocket, once more round goes with both, and when he is gone in the
+ * middle of it his seat is empty and she rides on.
  */
 const HELD = ownersPhone('landscape');
 async function player(browser: Browser, name: string, color: number, phone: boolean): Promise<Page> {
@@ -134,6 +135,25 @@ test('two mates in one train: beside each other, over the top together, both in 
   await expect.poll(async () => (await seat(sam))?.mates[0]?.hands).toBe(true);
   await ada.keyboard.press('Space');
   await expect.poll(async () => (await seat(sam))?.mates[0]?.hands).toBe(false);
+
+  // His phone goes into his pocket for a moment, in the middle of it: she knows, and he stays where he sits.
+  const pocket = (hidden: boolean) =>
+    sam.evaluate((hidden) => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => (hidden ? 'hidden' : 'visible'),
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  const asleep = () => ada.evaluate(() => window.__game!.street.mates()!.others[0]!.asleep);
+  await pocket(true);
+  await expect.poll(asleep).toBe(true);
+  expect((await seat(ada))!.mates.map((o) => o.seat)).toEqual([1]);
+  await ada.screenshot({ path: test.info().outputPath('pocket.png') });
+  await pocket(false);
+  await expect.poll(asleep).toBe(false);
+  expect((await seat(ada))!.mates.map((o) => o.seat)).toEqual([1]);
+  expect([await phase(ada), await phase(sam)]).toEqual(['on', 'on']);
 
   // Home, with a photo each.
   for (const p of [ada, sam]) {

@@ -349,7 +349,14 @@ stays as it is.
   come; "Go!" for whoever won't wait. Alone in the city it goes as it always did. Back in the station it waits 8 seconds
   for the others' "Again!", and their card says who wants to and how long there is.
 - **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
-- **Lost line, off, or a phone put away:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **Lost line, off, or the page closed:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **A phone put away:** in the station an empty seat, and nobody waits for them. In the middle of a round they stay where they
+  sit till it is over (`Friend.rode`), as they do on their own page: an empty seat that fills again is the odder sight, and
+  with their hands forgotten meanwhile the race came down in another order on each phone (13 of 20). Nobody is asked along
+  by them, and for the next round their seat is free. `tests/park/pagesAway.test.ts` plays all this with `Mates` itself.
+- **Clocks that stand still or drift:** when somebody's hands went up is told by their page's clock, which stands still
+  while the device sleeps (everywhere but on Windows) and goes its own way by some tenths of a second an hour. `Heard`
+  takes it anew after a sleep, and lets the quickest word count for a little less all the time.
 - **A slow page** never makes the others wait: its own train catches up, a little quicker than it should, or in one step.
 - **Hide and seek:** a hidden player's seat isn't given away.
 - **The photo** is taken from each player's own side, so that they are in front and their friend isn't hidden.
@@ -665,6 +672,19 @@ the laptop's at five times; the least of three or four): coaster 137 to 73 ms, w
 carousel 383 to 83, teacups 347 to 81, haunted house 377 to 78, helter-skelter 337 to 85. What is left is one person being
 dressed, and the picture itself (18 to 25).
 
+### One ride after another
+
+`scripts/dev/park/ridemem.mjs` rides all eight three times over in a town of 20,000, with the city standing still, and counts what
+the page holds after each, once the rubbish has gone (phone's picture; then the laptop's):
+
+- The first time round it takes about 30 MB on the graphics chip (21 on the laptop), 7 MB of the page's memory and nine or ten
+  programs, for the rides are made for the first time then and what they share is kept.
+- After that it is all but level: from the ninth ride to the twenty-fourth 35 to 37 MB (36 to 38), 101 to 102 MB on the chip (234.5
+  all the while), the same 60 programs (65), and not one element or listener more. The page's memory still creeps up by less than a
+  tenth of a megabyte a ride; two heap snapshots, sixteen rides apart, have 0.6 MB between them, and 0.5 of that is the
+  browser's own compiled code.
+- What it found: every ride left the small thing behind that shadows are made ready in. Now there is one for all.
+
 ### The same on every page
 
 On the carousel, the teacups and in the haunted house it matters when somebody does something with their hands: which nose is
@@ -678,6 +698,8 @@ there first, how far round the cup is by now, whose ghost it was. Every page wor
 - **Your own hands move at once;** what comes of it does up to 0.7 s later in company, and at once when you are alone.
 - **Whose carrot is it?** The page of whoever holds it knows best when they let go. So the others leave a bite open for half
   a second: a carrot that was let go at the very last moment was saved, on every page.
+- **Whoever still looks at their photo as the others set out** sits there and is carried along. So they have been in it from
+  the start of that round when they say "Again!" in the middle of it, on their own page as on all others.
 - **How far it holds:** rounds with two to five players, clocks that are out, and lines of up to 120 ms each way come out the
   same to the step, a hundred of them. At 170 ms one round in sixty differs in a bite; at 250 ms it begins to come apart, and
   then a friend's horse may still have a carrot that is gone on their own page. The next beat both know better.

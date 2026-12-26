@@ -73,8 +73,10 @@ export class Own {
 
 /** At most so many of anybody's are kept: a round is over long before. */
 const MOST = 48;
-/** Nobody's word was so long on its way (ms): then their clock was put right, or they make it up. */
+/** Nobody's word was so long on its way (ms): then their clock was put right, or stood still, or they make it up. */
 const HELD_UP = 3000;
+/** Two clocks go apart by less than this (ms in every ms): a fifth of a second in a quarter of an hour. */
+const DRIFT = 2e-4;
 
 /** What has been heard of one friend. */
 export class Heard {
@@ -85,9 +87,18 @@ export class Heard {
   private last = -Infinity;
   /** The room's clock less theirs, by the quickest of their words: it has been wrong by the least. */
   private off = Infinity;
+  /** Nobody has seen their page go on since their last word: a clock like theirs stands still while the device sleeps. */
+  private slept = true;
+
+  /** Their page is out of sight: whatever they held out stays out, and nothing more is known till they are back. */
+  away(): void {
+    this.slept = true;
+  }
 
   /** `clock`: the time on their word by their own page; `stamp`: by the room, as it passed it on (ms). */
   hear(k: Readonly<RideSpot> | undefined, clock: number, stamp: number | undefined): void {
+    // (They have only just sat down.)
+    if (k?.[0] !== this.ride) this.slept = true;
     if (!k || k[0] !== this.ride || k[3] === 0) {
       this.log = [];
       this.on = null;
@@ -95,8 +106,14 @@ export class Heard {
     }
     this.ride = k?.[0] ?? 0;
     if (!k || stamp === undefined) return;
-    // (Another page of theirs, with another clock.)
-    if (clock < this.last) this.off = Infinity;
+    // (Another page of theirs, with another clock; or the same one, after their device slept: this word is far later by it than
+    // any was before, and so will be all that come after it.)
+    const later = stamp - clock - this.off;
+    if (clock < this.last || later > (this.slept ? BEAT : HELD_UP)) this.off = Infinity;
+    // (Clocks drift, as in `Track`: the quickest word counts for a little less all the time. By the time and not by the word,
+    // for there are few of them here; and not while they are out there, or what they did would be reckoned again.)
+    else if (!this.on) this.off += DRIFT * (clock - this.last);
+    this.slept = false;
     this.last = clock;
     this.off = Math.min(this.off, stamp - clock);
     if (k[3] === 0) return;

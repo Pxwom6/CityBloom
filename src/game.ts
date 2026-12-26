@@ -24,6 +24,7 @@ import type { Advice } from './sim/systems/advisors';
 import { RegionView } from './client/regionView';
 import { DistrictView } from './client/districtView';
 import { OverlayController } from './client/overlay';
+import { overMap } from './client/overMap';
 import { StreetNames } from './client/names';
 import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
@@ -1582,8 +1583,10 @@ export class Game {
     }
   }
 
-  /** A small picture of the city as the camera sees it, for the region view. */
+  /** A small picture of the city as the camera sees it, for the region view; null: it isn't what is before the player. */
   thumbnail(): string | null {
+    // (The region keeps the last one, and asks again with the next word of how the city stands.)
+    if (!overMap(this)) return null;
     try {
       this.renderer.frame(0);
       const src = this.renderer.canvas;

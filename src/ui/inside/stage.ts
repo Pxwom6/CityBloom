@@ -3,7 +3,7 @@ import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
-import { HIGH } from '../../inside/ground';
+import { aside, HOLD, inHand, underfoot, Used } from '../../inside/hand';
 import type { Box } from '../../inside/maker';
 import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
@@ -138,12 +138,9 @@ const AGE = 16;
 const STEP = 0.8;
 /** How long a line stays up (ms), and a toy's. */
 const SAID = 5_200;
-/** How far from a box somebody is, over the floor (m); 0 on it. */
-const beside = ({ min, max }: Box, at: Readonly<{ x: number; z: number }>): number =>
-  Math.hypot(Math.max(min[0] - at.x, 0, at.x - max[0]), Math.max(min[2] - at.z, 0, at.z - max[2]));
 
-/** How near a toy or a person is within reach (m). */
-const REACH = 0.95;
+/** How near a person or a chair is within reach (m); a toy: `hand.ts`. */
+const NEAR = 0.95;
 /** (A thing on a chair, or somebody by it, comes before the chair.) */
 const SEAT = 0.2;
 /** How near a seat a finger must be to mean it (px). */
@@ -167,6 +164,7 @@ export class RoomStage {
   own = false;
   view: RoomView | null = null;
   hand: Hand | null = null;
+  private readonly used = new Used();
   said: Said | null = null;
   /** The street's own hands, if they walked in from there. */
   readonly controls: Controls;
@@ -293,6 +291,7 @@ export class RoomStage {
     this.dancing = false;
     this.phase = 'coming';
     this.said = this.hand = null;
+    this.used.forget();
     this.notify();
     const no = 'door' in this.to ? noEntry(this.game, this.to.door) : null;
     if (n === undefined && !no && 'door' in this.to && this.to.bells) {
@@ -705,7 +704,7 @@ export class RoomStage {
   ) {
     this.opened!.built.toys.forEach((t, i) => {
       if (!t.tread) return;
-      const here = t.boxes.some((b) => beside(b, at) < 0.02 && Math.abs(at.y - b.max[1]) < 0.4);
+      const here = t.boxes.some((b) => underfoot(b, at));
       if (here && !on.has(i)) set(i);
       if (here) on.add(i);
       else on.delete(i);
@@ -725,28 +724,31 @@ export class RoomStage {
   private look(): void {
     const { built, ground } = this.opened!;
     const w = this.walker!;
-    let hand: Hand | null = null;
-    let least = REACH;
     if (this.seat !== null) return this.reach({ seat: this.seat });
     this.treads(this.on, w, (i) => (built.toys[i]!.kind === 'once' ? this.step(i) : this.use(i, false)));
-    built.toys.forEach((t, i) => {
-      if (t.tread || !ground.toys[i]?.from) return;
-      for (const b of t.boxes) {
-        // (Upstairs is out of reach from under it.)
-        if (b.min[1] > w.y + HIGH || b.max[1] < w.y - 0.4) continue;
-        const d = beside(b, w);
-        if (d < least) [hand, least] = [{ toy: i }, d];
-      }
-    });
+    // The nearest of all, by the way they look: things first. (What they have in hand stays, if it is a near thing.)
+    const had = this.hand;
+    const used = this.used.at(w);
+    const toy =
+      used >= 0
+        ? { toy: used, far: -Infinity }
+        : inHand(built.toys, ground, w, had && 'toy' in had ? had.toy : -1);
+    let hand: Hand | null = toy && { toy: toy.toy };
+    let least = toy?.far ?? Infinity;
     for (const p of this.crowd!.shown) {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.2;
-      if (Math.abs(p.at[1] - w.y) > 1 || d > REACH) continue;
-      if (d < least) [hand, least] = [{ who: p.key }, d];
+      if (Math.abs(p.at[1] - w.y) > 1 || d > NEAR) continue;
+      const held = had && 'who' in had && had.who === p.key;
+      const far = d + aside(w, p.at[0], p.at[2]) - (held ? HOLD : 0);
+      if (far < least) [hand, least] = [{ who: p.key }, far];
       if (!this.greeted.has(p.key) && !this.said && this.away && d < 0.7) this.greet(p);
     }
     ground.places.forEach((p, i) => {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.3 + SEAT;
-      if (d < least && Math.abs(p.at[1] - w.y) < 1.2 && this.seatable(i)) [hand, least] = [{ seat: i }, d];
+      if (d >= NEAR || Math.abs(p.at[1] - w.y) >= 1.2 || !this.seatable(i)) return;
+      const held = had && 'seat' in had && had.seat === i;
+      const far = d + aside(w, p.at[0], p.at[2]) - (held ? HOLD : 0);
+      if (far < least) [hand, least] = [{ seat: i }, far];
     });
     this.reach(hand);
   }
@@ -830,6 +832,7 @@ export class RoomStage {
     if (!hand) return;
     if ('seat' in hand) return this.seat === null ? this.sit(hand.seat) : this.getUp();
     if ('toy' in hand) {
+      this.used.use(hand.toy, this.walker!);
       this.use(hand.toy, !this.dresses(hand.toy));
       if (this.dresses(hand.toy)) {
         this.controls.release();

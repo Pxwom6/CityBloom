@@ -35,6 +35,7 @@ function game(over: Over = {}): Game {
   const { stats, settings, goal, ...rest } = over;
   return {
     ...{ mode: 'play', readOnly: false, street: null, net: null, canGoDown: true, lessonTown: false },
+    walks: true,
     ...{ challengeDef: null, viewing: null, match: { active: false, kept: false }, toasts: [] },
     ...{ panel: null, selected: null, popup: null, question: null, cover: null, screen: null },
     ...{ tools: { row: 'select', activeId: 'select' }, overlay: { active: null }, advice: [] },
@@ -130,6 +131,8 @@ describe('the way down', () => {
       { overlay: { active: 'power' } },
       { tools: { row: 'zone' } },
       { canGoDown: false },
+      // (Founded without it: nobody goes down into this one.)
+      { walks: false },
       { readOnly: true },
       { street: {} },
       { match: { active: true, kept: false } },

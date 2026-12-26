@@ -14,6 +14,7 @@ import {
   IconTerrain,
   IconTornado,
   IconVote,
+  IconWalk,
 } from '../icons';
 import { Choices, Field, MenuScreen, PickCard, Section, Toggle } from './kit';
 import { MapFactsRow, MapStage, mapPicture } from './MapStage';
@@ -40,6 +41,7 @@ interface Chosen {
   disasters: boolean;
   elections: boolean;
   tutorial: boolean | null;
+  walk: boolean;
   rivals: boolean;
   regionWar: boolean;
   regionScale: WarScale;
@@ -59,6 +61,8 @@ export function NewGame() {
   const [disasters, setDisasters] = useState(was?.disasters ?? game.settings.disasters);
   const [elections, setElections] = useState(was?.elections ?? game.settings.elections);
   const [tutorial, setTutorial] = useState<boolean | null>(was?.tutorial ?? null);
+  // Going down into it as a person: on for every new city unless switched off; never remembered.
+  const [walk, setWalk] = useState(was?.walk ?? true);
   // Rival neighbours (M34): off for every new city unless asked for; never remembered.
   const [rivals, setRivals] = useState(was?.rivals ?? false);
   // A new shared region's war rules (M34), when this city starts one.
@@ -112,7 +116,7 @@ export function NewGame() {
         elections,
         tutorial,
       },
-      ...{ rivals, regionWar, regionScale, mine },
+      ...{ walk, rivals, regionWar, regionScale, mine },
     });
     openFriendMap(game, code);
   };
@@ -154,6 +158,8 @@ export function NewGame() {
     // Founded to bring into a shared region (M32).
     if (game.regionParam) for (const [k, v] of new URLSearchParams(game.regionParam)) q.set(k, v);
     if (tut && !sandbox) q.set('tutorial', '1');
+    // Seen from above only: nobody goes down into this city as a person.
+    if (!walk) q.set('walk', '0');
     // War (M34): rival neighbours for a city of its own; a region's war follows its host's rules.
     if (rivals && !game.regionParam) q.set('rivals', '1');
     if (regionWar && new URLSearchParams(game.regionParam ?? '').has('newregion')) {
@@ -377,6 +383,14 @@ export function NewGame() {
           )}
         </Section>
         <Section title="How you play">
+          <Toggle
+            icon={IconWalk}
+            label="Step inside"
+            hint="Be a person in your city: walk, drive, go indoors, ride the coasters"
+            on={walk}
+            set={setWalk}
+            testid="new-walk"
+          />
           <Toggle
             icon={IconBook}
             label="Tutorial"

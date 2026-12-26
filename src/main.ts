@@ -137,6 +137,8 @@ function optionsFrom(params: URLSearchParams): Partial<GameOptions> {
   if (name) o.cityName = name.slice(0, 40);
   // Rival neighbours (M34): war on for this city. Off unless asked for.
   if (params.get('rivals') === '1') o.rivals = true;
+  // Nobody goes down into this one as a person. They may, unless it is switched off.
+  if (params.get('walk') === '0') o.walk = false;
   return o;
 }
 

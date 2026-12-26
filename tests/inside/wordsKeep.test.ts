@@ -16,13 +16,15 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** An iPhone held sideways: a jump, a wave and a dance in a row, and (or not yet) the button for what is in reach. */
 function room(act: Box | null) {
+  const there = { act };
   const row: Box = [640, 288, 848, 372];
   const buttons = [[640, 318, 694, 372], [702, 318, 756, 372], [764, 288, 848, 372]] as Box[]; // prettier-ignore
   const root = {
     dataset: {},
     getBoundingClientRect: () => rect([0, 0, 874, 402]),
-    querySelectorAll: () => [...buttons, ...(act ? [act] : [])].map(at),
-    querySelector: (q: string) => (q === '.ins-row' ? at(row) : q === '.ins-act' && act ? at(act) : null),
+    querySelectorAll: () => [...buttons, ...(there.act ? [there.act] : [])].map(at),
+    querySelector: (q: string) =>
+      q === '.ins-row' ? at(row) : q === '.ins-act' && there.act ? at(there.act) : null,
   } as unknown as HTMLElement;
   const spot: [number, number] = [660, 240];
   const stage = {
@@ -39,13 +41,13 @@ function room(act: Box | null) {
     ...{ offsetWidth: 236, offsetHeight: 32, dataset: {} as Record<string, string> },
     ...{ style: { setProperty() {} }, toggleAttribute() {} },
   } as unknown as HTMLElement;
-  return { words: new Words(root), stage, el, spot, taken: act ? [...buttons, act] : buttons };
+  return { words: new Words(root), stage, el, spot, there, taken: buttons };
 }
 
 it('what is said in a room goes with its toy, and never on to a button', () => {
   for (const act of [null, [780, 224, 848, 276] as Box]) {
-    // (Nothing is there yet: the place it will have is kept free.)
-    const kept: Box = act ?? [848 - 224, 288 - 64, 848, 288];
+    // (Nothing is there yet, or a short one: the place of the longest there is is kept free.)
+    const kept: Box = [848 - 224, 288 - 64, 848, 288];
     const { words, stage, el, spot, taken } = room(act);
     const first = words.place(stage, el)!;
     let went = 0;
@@ -66,5 +68,18 @@ it('what is said in a room goes with its toy, and never on to a button', () => {
     expect(went, 'it goes along').toBeGreaterThan(8);
     const last = words.place(stage, el)!;
     expect(Math.hypot(last[0] - first[0], last[1] - first[1])).toBeLessThan(1);
+  }
+});
+
+it('nor does a button that comes to say more come to lie on what is said', () => {
+  // “Sit down” is in reach as somebody taps the band, and a moment later “A cockerel with a trombone”.
+  const { words, stage, el, there } = room([780, 224, 848, 276]);
+  words.place(stage, el);
+  there.act = [630, 224, 848, 276];
+  for (let k = 0; k < 20; k++) {
+    now += 60;
+    const [l, t, r, b] = words.place(stage, el)!;
+    const [x0, y0, x1, y1] = there.act;
+    expect(l < x1 && r > x0 && t < y1 && b > y0, `${[l, t, r, b].join()} on it`).toBe(false);
   }
 });

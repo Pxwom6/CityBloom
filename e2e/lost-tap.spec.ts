@@ -164,9 +164,10 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
     const was = await on(sam, toy);
     await send('touchStart', [thumb]);
     await sam.waitForTimeout(400);
-    await send('touchStart', [thumb, { id: 2, x, y }]);
-    await send('touchEnd', [thumb]);
-    await expect.poll(() => on(sam, toy)).toBe(!was);
+    const finger = { id: 2, x, y };
+    await send('touchStart', [thumb, finger]);
+    await send('touchEnd', [finger]);
+    await expect.poll(() => on(sam, toy), { intervals: [40] }).toBe(!was);
     // And the thumb walks on from where it lay.
     const from = (await room(sam)).you;
     await send('touchMove', [{ ...thumb, y: thumb.y - 30 }]);

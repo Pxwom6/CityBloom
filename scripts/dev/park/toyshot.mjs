@@ -11,10 +11,14 @@ try {
   const size = { width: cols * w, height: Math.ceil(shown.length / cols) * h };
   const page = await browser.newPage({ viewport: size });
   page.on('pageerror', (e) => console.log(`page: ${e}`));
-  page.on('console', (m) => m.type() === 'error' && console.log(m.text()));
+  page.on('console', (m) => (m.type() === 'error' || m.text().startsWith('inside')) && console.log(m.text()));
   await page.goto(`${url}/scripts/dev/park/toys.html`);
   await page.waitForFunction(() => window.show, null, { timeout: 60_000 });
-  await page.evaluate(([l, c, a, b]) => window.show(l, c, a, b), [shown, +cols, +w, +h]);
+  // (Inside the haunted house, if what is asked for says when.)
+  await page.evaluate(
+    ([l, c, a, b]) => (l[0].t === undefined ? window.show(l, c, a, b) : window.inside(l, c, a, b)),
+    [shown, +cols, +w, +h],
+  );
   await page.screenshot({ path: out });
 } finally {
   await browser.close();

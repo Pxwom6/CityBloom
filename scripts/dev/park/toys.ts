@@ -8,9 +8,13 @@ import {
   NeutralToneMapping,
   PerspectiveCamera,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import * as bed from '../../../src/models/park/bed';
+import { Bed } from '../../../src/seat/rides/bed';
+import { inside, speedAt, wayAt } from '../../../src/seat/rides/bedway';
+import { haze, House } from '../../../src/seat/rides/house';
 import { Toy, ToyPaint } from '../../../src/seat/rides/machine';
 
 /** Dev (theme park): toys side by side without the game, for `toyshot.mjs`. */
@@ -40,7 +44,59 @@ export interface Shown {
   up: number;
   look?: number;
 }
+/** From a seat of the haunted house's bed, so many seconds into the round; or from anywhere, looking at something. */
+export interface Within {
+  t: number;
+  seat?: number;
+  /** Turned so far to the right, and up (radians). */
+  turn?: number;
+  nod?: number;
+  from?: [number, number, number];
+  to?: [number, number, number];
+  fov?: number;
+  boo?: [place: number, ago: number, kind: 'hat' | 'moustache' | 'kiss' | 'party'];
+}
 Object.assign(window, {
+  inside(list: Within[], cols: number, w: number, h: number) {
+    renderer.setSize(cols * w, Math.ceil(list.length / cols) * h);
+    renderer.setScissorTest(true);
+    renderer.toneMappingExposure = 1;
+    const scene = new Scene();
+    scene.fog = haze();
+    scene.background = scene.fog.color;
+    const house = new House();
+    const g = new Group();
+    const b = new Bed(g, new ToyPaint(1), new ToyPaint(1));
+    scene.add(house.group, g);
+    const [at, look, m] = [new Vector3(), new Vector3(), new Matrix4()];
+    list.forEach((o, i) => {
+      const { t, seat = 0 } = o;
+      const s = wayAt(t);
+      const boo = o.boo ? { place: o.boo[0], ago: o.boo[1], kind: o.boo[2] } : null;
+      b.place({ ...{ at: inside(s), s, v: speedAt(t), time: t, ducks: 0, sleeps: 0, boo, wound: 1, stirs: 1 }, taken: [true, true, true, true], pulls: [0, 0, 0, 0], calm: false }); // prettier-ignore
+      b.sits(seat, m);
+      house.bedLamp.position.set(0, 1.95, 0).applyMatrix4(b.body);
+      const cam = new PerspectiveCamera(o.fov ?? 64, w / h, 0.05, 60);
+      at.set(-0.06, 0.66, 0).applyMatrix4(m);
+      house.frame(t, s, t, 1, at, false);
+      if (o.from) cam.position.set(...o.from);
+      else cam.position.copy(at);
+      if (o.to) cam.lookAt(...o.to);
+      else {
+        const n = o.nod ?? -0.12;
+        look.set(Math.cos(n) * Math.cos(o.turn ?? 0), Math.sin(n), Math.cos(n) * Math.sin(o.turn ?? 0));
+        cam.lookAt(look.transformDirection(m).add(at));
+      }
+      const [x, y] = [(i % cols) * w, (Math.ceil(list.length / cols) - 1 - Math.floor(i / cols)) * h];
+      renderer.setViewport(x, y, w, h);
+      renderer.setScissor(x, y, w, h);
+      renderer.render(scene, cam);
+      if (!i)
+        console.log(
+          `inside: ${renderer.info.render.calls} calls, ${renderer.info.render.triangles} triangles`,
+        );
+    });
+  },
   show(list: Shown[], cols: number, w: number, h: number) {
     renderer.setSize(cols * w, Math.ceil(list.length / cols) * h);
     renderer.setScissorTest(true);

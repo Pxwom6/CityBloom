@@ -26,6 +26,7 @@ import {
   ringAt,
   weightAt,
 } from './drop';
+import { Hens } from '../hens';
 import { Machine, Toy, ToyPaint } from './machine';
 
 /**
@@ -109,6 +110,7 @@ export class TowerCarrier implements Carrier {
   private readonly machine: Machine;
   private readonly paint = new ToyPaint();
   private readonly people = new People();
+  readonly hens = new Hens(this.group, DROP_PHOTO, DROP.seconds);
   private ring: Toy | null = null;
   private benches = 0;
   /** Which of its turns goes up and down, and how far round the others were. */
@@ -153,7 +155,8 @@ export class TowerCarrier implements Carrier {
     return -Math.asin((y - this.machine.model.turns![this.bob]!.at[1]) / ARC);
   }
 
-  show({ all, t, dt, time, mine = -1, eyes = false }: Aboard): void {
+  show(a: Aboard): void {
+    const { all, t, dt, time, mine = -1, eyes = false } = a;
     this.came = Math.min(1, this.came + dt / COMES);
     const late = this.from * (1 - this.came) ** 2 * (1 + 2 * this.came);
     this.y = ringAt(t) + late;
@@ -205,6 +208,7 @@ export class TowerCarrier implements Carrier {
       });
     };
     this.people.show(all, dt, put, t > SETS_OUT);
+    this.hens.show(a, this.people);
   }
 
   /** The way somebody in this seat looks (radians from +x to +z). */
@@ -251,6 +255,7 @@ export class TowerCarrier implements Carrier {
   dispose(): void {
     this.picture.carry(this.t.id, this, null);
     this.ring?.dispose();
+    this.hens.dispose();
     this.people.dispose();
     this.machine.dispose();
     this.paint.dispose();
@@ -264,6 +269,7 @@ export class TowerRide implements Ridden {
   readonly photoAt = DROP_PHOTO;
   readonly shouts = 1;
   readonly does = ['Hands up!', 'Hold on'] as const;
+  readonly beats = true;
   readonly hint = { text: 'Slowly up. A nice look round. And then…', till: DROP_DIP };
   readonly carrier: TowerCarrier;
   /** What they hold on to, as only they see it. */
@@ -298,6 +304,7 @@ export class TowerRide implements Ridden {
   place(a: Aboard): void {
     this.handle.group.visible = true;
     this.t = a.t;
+    this.carrier.hens.me = null;
     this.carrier.show(a);
     const mine = a.mine ?? 0;
     const seats = a.all.map((o) => o.seat);
@@ -309,6 +316,9 @@ export class TowerRide implements Ridden {
     const down =
       a.t < DROP_TOP - 2 || a.t > DROP.caught[1]! ? DOWN.way : a.t < DROP_DIP ? DOWN.top : DOWN.falls;
     this.down += (down - this.down) * (a.dt ? 1 - Math.exp(-a.dt * 2.2) : 1);
+  }
+  tells(): string | null {
+    return this.carrier.hens.tells();
   }
   /** How much of a look at each other there is just now (0 to 1), and to which side. */
   private get glance(): number {
@@ -339,6 +349,7 @@ export class TowerRide implements Ridden {
     square(e);
     // (Where their hands are: see `Hands`.)
     this.handle.at(M.makeBasis(e.side, e.up, V.copy(e.look).negate()).setPosition(e.at));
+    carrier.hens.eyes(s, e);
   }
   turned(_: Sat, aspect: number): number {
     return Math.sign(this.next) * (this.glance * (aspect > 1 ? BESIDE.wide : BESIDE.tall) + this.peeks.round * this.peek); // prettier-ignore
@@ -381,6 +392,8 @@ export class TowerRide implements Ridden {
       sounds.play('cheer', 1);
       if (s.handsUp) sounds.play('mine');
     }
+    const cluck = this.carrier.hens.clucks(from, to, s.seat);
+    if (cluck) sounds.play('cluck', cluck);
     DROP.caught.forEach((t, i) => passed(t) && sounds.play('boing', [1, 0.6, 0.3][i]));
     if (passed(DROP.caught[2]! + 1.2)) sounds.play('brakes');
     if (to < 1) this.flew = 0;
@@ -390,6 +403,7 @@ export class TowerRide implements Ridden {
   pose(me: Person, s: Sat, brave: boolean): void {
     this.handle.group.visible = false;
     this.carrier.sits(me, s.seat, { up: brave ? 1 : 0, time: s.clock || 1, light: 1, look: 0 });
+    this.carrier.hens.me = me;
   }
   photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     // On whoever is on this bench, from under their feet.
@@ -406,7 +420,14 @@ export class TowerRide implements Ridden {
 
   caption(s: Sat, brave: boolean): string {
     const all = s.mates.filter((o) => o.hands).length + (brave ? 1 : 0);
-    const what = all > 1 ? `${all} pairs of hands up!` : all ? 'hands up!' : 'holding on';
+    const hen = this.carrier.hens.has(s.seat);
+    const what = hen
+      ? 'with a hen'
+      : all > 1
+        ? `${all} pairs of hands up!`
+        : all
+          ? 'hands up!'
+          : 'holding on';
     return `${Math.round(s.speed * 3.6)} km/h · ${what}`;
   }
   words(): { fact: string; said: string } {
@@ -417,7 +438,7 @@ export class TowerRide implements Ridden {
         : this.flew > 0.4
           ? 'Hands up, a bit of it. Brave!'
           : 'Your tummy will be down in a minute.';
-    return { fact: `${Math.round(FALL)} metres straight down`, said };
+    return { fact: `${Math.round(FALL)} metres straight down`, said: this.carrier.hens.card ?? said };
   }
 
   dispose(): void {

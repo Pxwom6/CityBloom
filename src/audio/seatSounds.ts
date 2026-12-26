@@ -47,7 +47,8 @@ export type SeatSound =
   | 'suds'
   | 'squelch'
   | 'flump'
-  | 'fanfare';
+  | 'fanfare'
+  | 'cluck';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -349,6 +350,26 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     const f = k.how ? 1320 : 660;
     k.tone(0, { f, type: 'triangle', gain: 0.12, a: 0.004, hold: k.how ? 0.32 : 0.12, d: 0.1 });
     k.tone(0, { f: f * 2, gain: 0.04, a: 0.004, hold: k.how ? 0.3 : 0.1, d: 0.1 });
+  },
+  /** A hen has sat down on somebody: "Pock, pock, pock, pogaaak!" */
+  cluck(k) {
+    for (const at of [0, 0.13, 0.25])
+      k.tone(at, { f: line(0, 520, 0.03, 760, 0.07, 430), type: 'triangle', gain: 0.16 * k.how, a: 0.004, hold: 0.02, d: 0.05 }); // prettier-ignore
+    k.sing(0.4, {
+      f: line(0, 430, 0.1, 620, 0.2, 980, 0.42, 720),
+      say: [
+        [0, 'o'],
+        [0.12, 'a'],
+        [0.4, 'a'],
+      ],
+      gain: 0.2 * k.how,
+      a: 0.012,
+      hold: 0.26,
+      d: 0.14,
+      mouth: 1.7,
+      breath: 0.25,
+      vib: [13, 0.05],
+    });
   },
   /** A mat on somebody's hat: "Poff!" */
   bop(k) {

@@ -18,6 +18,7 @@ import { readSettings } from '../../../src/models/kit/recipe';
 import * as bed from '../../../src/models/park/bed';
 import { FAIR } from '../../../src/models/park/colours';
 import { Crayon } from '../../../src/models/park/crayon';
+import { henShape } from '../../../src/models/park/hen';
 import * as helter from '../../../src/models/park/helter';
 import * as climb from '../../../src/seat/rides/climb';
 import { courseOf } from '../../../src/seat/rides/race';
@@ -49,6 +50,7 @@ const shapes: Record<string, () => ReturnType<typeof bed.bedShape>> = {
   mat: () => helter.matShape(0),
   mat2: () => helter.matShape(2),
   cat: helter.catShape,
+  hen: henShape,
   crown: helter.crownShape,
   cushion: () => helter.cushionShape('poppy'),
   stairs: () => helter.stairsShape(climb.theChute, climb.high, climb.STAIRS),

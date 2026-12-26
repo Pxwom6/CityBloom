@@ -13,6 +13,7 @@ import { guest, isGuest } from '../guests';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW, waveWith } from '../sit';
+import { Hens } from '../hens';
 import { Machine, Toy, ToyPaint } from './machine';
 import { goesAt, HIGHS, MOST, photoOf, SWAY, swayAt, weightAt, wideAt } from './sway';
 
@@ -71,6 +72,8 @@ export class ShipCarrier implements Carrier {
   private readonly machine: Machine;
   private readonly paint = new ToyPaint();
   private readonly people = new People();
+  /** (Each end has its photo as it is up: they are on their heads for both.) */
+  readonly hens = new Hens(this.group, Math.min(photoOf(1), photoOf(-1)), SWAY.seconds);
   private readonly boat: Toy;
   /** Which of its turns swings, and how far round everything stood as they came. */
   private readonly swing: number;
@@ -107,7 +110,8 @@ export class ShipCarrier implements Carrier {
     return this.lights[end];
   }
 
-  show({ all, t, dt, time, mine = -1, eyes = false }: Aboard): void {
+  show(a: Aboard): void {
+    const { all, t, dt, time, mine = -1, eyes = false } = a;
     this.came = Math.min(1, this.came + dt / COMES);
     const late = (this.stood[this.swing] ?? 0) * (1 - this.came) ** 2 * (1 + 2 * this.came);
     this.angle = swayAt(t) + late;
@@ -148,6 +152,7 @@ export class ShipCarrier implements Carrier {
       this.sits(m.p, o.seat, { up: m.up, time, wave: m.wave, hand: m.hand, light: this.light(b.end), look, ahead, near: beside }); // prettier-ignore
     };
     this.people.show(sits, dt, put, t > SETS_OUT && t < SWAY.seconds - SETS_OUT);
+    this.hens.show(a, this.people);
   }
 
   berth(seat: number): Berth {
@@ -195,6 +200,7 @@ export class ShipCarrier implements Carrier {
   dispose(): void {
     this.picture.carry(this.t.id, this, null);
     this.boat.dispose();
+    this.hens.dispose();
     this.people.dispose();
     this.machine.dispose();
     this.paint.dispose();
@@ -207,6 +213,7 @@ export class ShipRide implements Ridden {
   readonly seconds = SWAY.seconds;
   readonly shouts = HIGHS.length;
   readonly does = ['Hands up!', 'Hold on'] as const;
+  readonly beats = true;
   readonly hint = { text: 'A bit higher every time…', till: HIGHS[0]!.t - 2 };
   readonly carrier: ShipCarrier;
   private readonly helm: Toy;
@@ -243,6 +250,7 @@ export class ShipRide implements Ridden {
   place(a: Aboard): void {
     this.helm.group.visible = this.stand.group.visible = true;
     this.carrier.posing = false;
+    this.carrier.hens.me = null;
     this.carrier.show(a);
     this.end = this.carrier.berth(a.mine ?? 0).end;
     const k = 1 - Math.exp(-a.dt * 3);
@@ -250,6 +258,9 @@ export class ShipRide implements Ridden {
     this.spin.at += this.spin.goes * a.dt;
   }
   private free = false;
+  tells(): string | null {
+    return this.carrier.hens.tells();
+  }
 
   eyes(s: Sat, e: Eyes): void {
     const { carrier } = this;
@@ -266,6 +277,7 @@ export class ShipRide implements Ridden {
     M.multiply(TURN.makeRotationX(-HELM.leans).setPosition(0, HELM.y, HELM.z));
     this.stand.at(M);
     this.helm.at(M.multiply(TURN.makeRotationZ(this.spin.at + carrier.angle * 0.8)));
+    carrier.hens.eyes(s, e);
   }
   /** Their neck takes back some of what the boat pitches. */
   nod(s: Sat, aspect: number): number {
@@ -307,6 +319,8 @@ export class ShipRide implements Ridden {
       // (Quack has something to say about it when she goes as high as she can, and doesn't go on about it.)
       if (how >= 1 && i % 3 === 0) sounds.play('quack');
     });
+    const cluck = this.carrier.hens.clucks(from, to, s.seat);
+    if (cluck) sounds.play('cluck', cluck);
     const stops = SWAY.seconds - 2.2;
     if (from < stops && to >= stops) sounds.play('brakes');
   }
@@ -316,6 +330,7 @@ export class ShipRide implements Ridden {
     this.helm.group.visible = this.stand.group.visible = false;
     carrier.posing = true;
     carrier.sits(me, s.seat, { up: brave ? 1 : 0, time: s.clock || 1, light: 0.8, look: 0 });
+    carrier.hens.me = me;
   }
   twoInOne(s: Sat): boolean {
     return s.mates.some((o) => this.carrier.berth(o.seat).end !== this.end);
@@ -342,7 +357,14 @@ export class ShipRide implements Ridden {
 
   caption(s: Sat, brave: boolean): string {
     const all = s.mates.filter((o) => o.hands).length + (brave ? 1 : 0);
-    const what = all > 1 ? `${all} pairs of hands up!` : all ? 'hands up!' : 'at the wheel';
+    const hen = this.carrier.hens.has(s.seat);
+    const what = hen
+      ? 'with a hen'
+      : all > 1
+        ? `${all} pairs of hands up!`
+        : all
+          ? 'hands up!'
+          : 'at the wheel';
     return `${this.high(s)} m up · ${what}`;
   }
   words(): { fact: string; said: string } {
@@ -353,7 +375,7 @@ export class ShipRide implements Ridden {
         : brave
           ? `Hands up ${brave === 1 ? 'once' : `${brave} times`}. Quack saw it.`
           : 'A steady hand at the wheel, captain!';
-    return { fact: `${this.top} metres up`, said };
+    return { fact: `${this.top} metres up`, said: this.carrier.hens.card ?? said };
   }
   private get top(): number {
     const { x, y } = berthOf(0, true);

@@ -3,6 +3,8 @@ import { cleanStreet, StreetDesk, type StreetNews, type StreetPlace } from '../.
 import { FakeClock } from '../../relay/tests/harness';
 import { RoomClock } from '../../src/net/roomClock';
 import { CAROUSEL, Gallop, type News } from '../../src/seat/rides/gallop';
+import { heldOn } from '../../src/seat/hens';
+import { DROP, DROP_PHOTO } from '../../src/seat/rides/drop';
 import { bedOf, Ghosts } from '../../src/seat/rides/ghosts';
 import { HAUNT } from '../../src/seat/rides/bedway';
 import { BOP, courseOf, Race, RACE, SEATS } from '../../src/seat/rides/race';
@@ -17,6 +19,7 @@ import { beatOf, BEAT, DROPS, Heard, Own, SAID, sayable } from '../../src/seat/t
  * desk, each with its own clock, its own line and its own pace, and no word between them that wasn't there before.
  */
 const RIDE = 9;
+type What = 'horses' | 'cups' | 'beds' | 'mats' | 'tower';
 const ROUND = CAROUSEL.seconds * 1000;
 
 /** Numbers from 0 to 1, the same ones for the same seed. */
@@ -46,6 +49,9 @@ class Page {
   readonly stir = new Stir();
   readonly ghosts = new Ghosts();
   readonly race = new Race(courseOf(RIDE));
+  /** On whose heads the hen was as it came, and who kept it. */
+  hens: number[] | null = null;
+  kept: number[] = [];
   /** So much of the race this page has told its player of already. */
   private heardOf = 0;
   /** How often their own cup has bubbled over, as this page told them. */
@@ -66,7 +72,7 @@ class Page {
     private readonly room: () => number,
     private readonly say: (p: Page, m: object) => void,
     private readonly others: () => number,
-    private readonly what: 'horses' | 'cups' | 'beds' | 'mats',
+    private readonly what: What,
   ) {
     this.zero = room() - Math.floor(roll() * 9e6);
     // (What time this device thinks it is: out by a little, and one in eight was set by hand.)
@@ -112,6 +118,7 @@ class Page {
       cups: TEA.seconds * 1000,
       beds: HAUNT.seconds * 1000,
       mats: RACE.seconds * 1000,
+      tower: DROP.seconds * 1000,
       horses: ROUND,
     }[this.what];
     this.seat = new Together(RIDE, round, () => line, undefined, undefined, true);
@@ -138,7 +145,14 @@ class Page {
     const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
     const riders = this.watched.riders(a, this.what === 'mats' ? SEATS : 12, this.out);
     let drop = false;
-    if (this.what === 'mats') {
+    if (this.what === 'tower') {
+      // (As `Hens.show` does.)
+      if (this.t >= DROP_PHOTO - 0.45 && this.t < DROP_PHOTO + 1.5) {
+        const { held } = heldOn(riders, DROP_PHOTO - 1);
+        this.hens ??= held;
+        this.kept = held;
+      }
+    } else if (this.what === 'mats') {
       this.race.to(this.t, riders);
       const { done } = this.race.sums;
       for (const o of done.slice(Math.min(this.heardOf, done.length))) {
@@ -178,7 +192,7 @@ function ride(
   kinds: readonly Kind[],
   press: (p: Page, roll: () => number) => boolean,
   till: number = CAROUSEL.seconds - 0.5,
-  what: 'horses' | 'cups' | 'beds' | 'mats' = 'horses',
+  what: What = 'horses',
 ) {
   const roll = dice(seed);
   const clock = new FakeClock();
@@ -491,5 +505,29 @@ describe('friends on their mats, on the stairs and down the slide', () => {
       const end = (q: Page) => q.race.now.mats.map((m) => `${m.place} ${m.done}`);
       for (const q of pages) expect(end(q), `round ${seed}, page ${q.id}`).toEqual(end(pages[0]!));
     }
+  });
+});
+
+describe('friends who put their hands up, or hold on', () => {
+  it('get the hen on the same heads on all of their pages, from the moment it comes', () => {
+    let [some, all, late] = [0, 0, 0];
+    for (let seed = 0; seed < 40; seed++) {
+      // (Up and down as they like, and most often just as it falls.)
+      const press = (p: Page, roll: () => number) =>
+        roll() < (Math.abs(p.t - DROP_PHOTO + 1) < 1.5 ? 1.4 : 0.2) * (p.kind.frame() / 1000);
+      const pages = ride(seed + 1500, mates(seed + 1500, 2 + (seed % 4)), press, DROP_PHOTO + 2, 'tower');
+      const [first] = pages;
+      for (const p of pages) {
+        expect(p.kept, `round ${seed}, page ${p.id}`).toEqual(first!.kept);
+        if (p.hens!.join() !== p.kept.join()) late++;
+      }
+      if (first!.kept.length) some++;
+      else all++;
+      expect(first!.kept.length).toBeLessThan(pages.length);
+    }
+    expect(some).toBeGreaterThan(15);
+    expect(all).toBeGreaterThan(3);
+    // (A word that came late puts it right a moment later.)
+    expect(late).toBeLessThan(4);
   });
 });

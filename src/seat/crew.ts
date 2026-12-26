@@ -104,6 +104,11 @@ export class People {
     this.begun ||= !later;
   }
 
+  /** Somebody as they are drawn just now. */
+  of(id: number): Person | undefined {
+    return this.known.get(id)?.p;
+  }
+
   /** A moment on somebody's way in or out; at the end of it there is none any more. */
   private moves(id: number, m: Known, w: Way, dt: number): void {
     const { matrix } = m.p.group;
@@ -129,6 +134,10 @@ export class People {
 export class Crew {
   private readonly people = new People();
   readonly group = this.people.group;
+
+  of(id: number): Person | undefined {
+    return this.people.of(id);
+  }
 
   /** How many cars from the front they take up. */
   static rows(all: Iterable<Pick<Sitter, 'seat'>>): number {

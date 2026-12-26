@@ -8,6 +8,7 @@ import { coasterOf, type ParkThing } from '../sim/park/plan';
 import { along, placeAt, spotAt, TRAIN, type Ride, type Track } from '../sim/park/track';
 import { Crew } from './crew';
 import { eyesOf, FOV, outwards, square, viewOf, type Eyes } from './eyes';
+import { Hens } from './hens';
 import { kindAt, LEAD, Level, LINK, momentsOf, passed, speedAt, type Moments } from './moments';
 import type { Aboard, Carrier, Ridden, Sat } from './ridden';
 import { acrossOf, rowOf, sitIn } from './sit';
@@ -26,6 +27,8 @@ export class TrainCarrier implements Carrier {
   readonly group = new Group();
   readonly train: ParkTrain;
   private readonly crew = new Crew();
+  readonly hens: Hens;
+  readonly moments: Moments;
   readonly track: Track;
   readonly ride: Ride;
   /** Its middle, metres along the track. */
@@ -36,10 +39,22 @@ export class TrainCarrier implements Carrier {
     this.track = track;
     this.ride = ride;
     this.train = new ParkTrain(track, ride, COASTER_LOOKS[t.look ?? 'noodle']!.train, false, 1);
+    this.moments = momentsOf(track);
+    this.photoAt = this.when(this.moments.photo);
+    this.hens = new Hens(this.group, this.photoAt, ride.seconds);
     this.group.add(this.train.group, this.crew.group);
   }
+  /** When it comes past there (s; 0: it doesn't); and the camera by the track. */
+  when(at: number): number {
+    const { track, ride } = this;
+    for (let t = 0.1; t < ride.seconds; t += 0.1)
+      if (passed(track, placeAt(track, ride, t - 0.1) + LEAD, placeAt(track, ride, t) + LEAD, at)) return t;
+    return 0;
+  }
+  readonly photoAt: number;
 
-  show({ all, t, dt, time, mine = -1, eyes = false, out = false }: Aboard): void {
+  show(a: Aboard): void {
+    const { all, t, dt, time, mine = -1, eyes = false, out = false } = a;
     const { track, train } = this;
     this.s = placeAt(track, this.ride, t);
     // (Out on the track a car stays empty once whoever was in it has got off.)
@@ -47,6 +62,7 @@ export class TrainCarrier implements Carrier {
     if (out ? rows > train.kept : rows !== train.kept) train.keep(rows);
     train.update(this.s, dt, time);
     this.crew.show(all, track, this.s, dt, time, mine, eyes);
+    this.hens.show(a, this.crew);
   }
 
   /** (One place for all of them, over the first car: in it they sit too close for a name each.) */
@@ -59,6 +75,7 @@ export class TrainCarrier implements Carrier {
   dispose(): void {
     this.train.dispose();
     this.crew.dispose();
+    this.hens.dispose();
     this.group.removeFromParent();
   }
 }
@@ -67,8 +84,9 @@ export class TrainCarrier implements Carrier {
 export class CoasterRide implements Ridden {
   readonly name: string;
   readonly does = ['Hands up!', 'Hold on'] as const;
+  readonly beats = true;
   readonly carrier: TrainCarrier;
-  readonly moments: Moments;
+  readonly hint?: { text: string; till: number };
   private readonly high: number;
   private readonly level = new Level();
   /** Where across their car they sit (m). */
@@ -79,8 +97,9 @@ export class CoasterRide implements Ridden {
   constructor(t: ParkThing) {
     this.name = coasterName(t.called ?? [0, 0]);
     this.carrier = new TrainCarrier(t);
-    this.moments = momentsOf(this.track);
     this.high = FRONT.up[COASTER_LOOKS[t.look ?? 'noodle']!.train];
+    const [first] = this.moments.drops;
+    if (first) this.hint = { text: 'Hands up when it falls away!', till: this.carrier.when(first.s) };
   }
 
   private get track(): Track {
@@ -96,11 +115,10 @@ export class CoasterRide implements Ridden {
     return this.moments.drops.length;
   }
   get photoAt(): number {
-    const { track, ride, moments } = this;
-    for (let t = 0.1; t < ride.seconds; t += 0.1)
-      if (passed(track, placeAt(track, ride, t - 0.1) + LEAD, placeAt(track, ride, t) + LEAD, moments.photo))
-        return t;
-    return 0;
+    return this.carrier.photoAt;
+  }
+  private get moments(): Moments {
+    return this.carrier.moments;
   }
   speedAt(t: number): number {
     return speedAt(this.track, this.ride, t);
@@ -116,7 +134,11 @@ export class CoasterRide implements Ridden {
       a.all.some((o) => rowOf(o.seat) === rowOf(seat)),
     );
     this.across += (to - this.across) * (a.dt ? 1 - Math.exp(-a.dt * 5) : 1);
+    this.carrier.hens.me = null;
     this.carrier.show(a);
+  }
+  tells(): string | null {
+    return this.carrier.hens.tells();
   }
 
   eyes(s: Sat, e: Eyes, dt: number): void {
@@ -137,6 +159,7 @@ export class CoasterRide implements Ridden {
       e.at.y += Math.sin(this.shook * 1.7) * much;
       e.at.x += Math.sin(this.shook * 2.3) * much * 0.7;
     }
+    this.carrier.hens.eyes(s, e);
   }
   turned(): number {
     return outwards(this.across);
@@ -153,6 +176,8 @@ export class CoasterRide implements Ridden {
     const { track, ride, moments } = this;
     const [a, b] = [placeAt(track, ride, from) + LEAD, placeAt(track, ride, to) + LEAD];
     sounds.speed(s.speed);
+    const cluck = this.carrier.hens.clucks(from, to, s.seat);
+    if (cluck) sounds.play('cluck', cluck);
     const kind = kindAt(track, b);
     if (kind === 'lift') {
       this.links += along(track, b - a);
@@ -175,6 +200,7 @@ export class CoasterRide implements Ridden {
   pose(me: Person, s: Sat, brave: boolean): void {
     const at = { row: rowOf(s.seat), across: this.across, up: brave ? 1 : 0, time: s.clock || 1 };
     sitIn(me, this.track, this.carrier.s, at);
+    this.carrier.hens.me = me;
   }
 
   /** From a pole beside the track, back at whoever comes down it. */
@@ -203,7 +229,7 @@ export class CoasterRide implements Ridden {
   caption(s: Sat, brave: boolean): string {
     const all = s.mates.filter((o) => o.hands).length + (brave ? 1 : 0);
     const [speed, unit] = this.gauge(0, s);
-    return `${speed} ${unit} · ${all > 1 ? `${all} pairs of hands up!` : all ? 'hands up!' : 'holding on'}`;
+    return `${speed} ${unit} · ${this.carrier.hens.has(s.seat) ? 'with a hen' : all > 1 ? `${all} pairs of hands up!` : all ? 'hands up!' : 'holding on'}`;
   }
   words(brave: number): { fact: string; said: string } {
     const long = Math.round(brave);
@@ -213,7 +239,10 @@ export class CoasterRide implements Ridden {
         : long >= 2
           ? `Hands up for ${long} seconds. Brave!`
           : 'Next time with your hands up?';
-    return { fact: `${Math.round(this.ride.top * 3.6)} km/h at its fastest`, said };
+    return {
+      fact: `${Math.round(this.ride.top * 3.6)} km/h at its fastest`,
+      said: this.carrier.hens.card ?? said,
+    };
   }
 
   dispose(): void {

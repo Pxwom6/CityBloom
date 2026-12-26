@@ -99,7 +99,7 @@ describe('one ride after another', () => {
       if (does !== stops) expect(stops).not.toMatch(/!$/);
       // Somebody on it for the first time is told what there is to do, in one line on a phone.
       for (const text of h.hints) expect(text.length, text).toBeLessThanOrEqual(50);
-      if (kind !== 'coaster') expect(h.hints.size).toBeGreaterThan(0);
+      expect(h.hints.size).toBeGreaterThan(0);
       for (const { text } of h.lines) expect(text.length, text).toBeLessThanOrEqual(50);
       expect(h.caption).toMatch(/^\S.* · \S.*$/);
       expect(h.caption.length, h.caption).toBeLessThanOrEqual(48);

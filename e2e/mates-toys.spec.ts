@@ -128,6 +128,8 @@ const FOR_TWO = {
   'R202-4': 'the castle page and the dragon page',
   'R221-2': 'both ropes',
   R223: 'this way round and that',
+  R122: 'two cans of water and a bean',
+  'R203-6': 'six pigeons and a boat',
   // The shelf that any home may have one of (`insideTwo.ts`), whichever this house has.
   'R001-2': 'a crocodile and a bird',
   'R001-3': 'two slices',

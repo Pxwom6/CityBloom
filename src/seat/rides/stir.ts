@@ -89,10 +89,16 @@ export class Stir {
   /** Which cups have just bubbled over; each time is told once. */
   readonly sums = new Replay<State>(SEATS, { start, copy, step: (...a) => this.step(...a) });
   private before = { floor: 0, idle: 0, cups: Array.from({ length: CUPS }, () => 0) };
+  /** As far round as everything was when this round began: it goes on from there. */
+  private readonly from = { floor: 0, idle: 0, cups: Array.from({ length: CUPS }, () => 0) };
   private mix = 1;
   private readonly told = Array.from({ length: CUPS }, () => 0);
 
+  /** Another round, from where everything stands. */
   again(): void {
+    const { from } = this;
+    [from.floor, from.idle] = [this.floor, this.idle];
+    from.cups = from.cups.map((_, i) => this.round(i));
     this.sums.again();
     this.told.fill(0);
     this.before.cups.fill(0);
@@ -106,8 +112,8 @@ export class Stir {
     // (Between the last two steps, for screens that don't show sixty pictures a second.)
     this.mix = now.n ? clamp(t * RATE - now.n) : 1;
     this.goes = stirsAt(t);
-    this.floor = this.between(this.before.floor, now.floor);
-    this.idle = this.between(this.before.idle, now.idle);
+    this.floor = this.from.floor + this.between(this.before.floor, now.floor);
+    this.idle = this.from.idle + this.between(this.before.idle, now.idle);
     now.cups.forEach(({ times }, i) => {
       // (Reckoned again it may not have happened after all, and then a moment later: it isn't told twice.)
       if (times > this.told[i]!) over(i);
@@ -124,7 +130,11 @@ export class Stir {
   }
   /** How much further round it is than by itself (radians), and how fast it goes round altogether (radians a second). */
   round(i: number): number {
-    return this.between(this.before.cups[i]!, this.cup(i).round);
+    return this.from.cups[i]! + this.between(this.before.cups[i]!, this.cup(i).round);
+  }
+  /** How many times round it has been in this round. */
+  turns(i: number): number {
+    return (this.cup(i).round + this.sums.now.idle) / (Math.PI * 2);
   }
   speed(i: number): number {
     return this.goes * (SPIN.cup + this.cup(i).spin);

@@ -253,8 +253,11 @@ describe('the cups', () => {
     for (let t = 0.1; t < 20; t += 0.1) c.show({ all: [], t, dt: 0.1, time: t, mine: 0, eyes: true });
     expect(c.stir.cup(0).times).toBe(1);
     c.mine = false;
+    const was = c.cup(0).at.clone();
     c.show({ all: [], t: 0, dt: 0.016, time: 30, mine: 0, eyes: true });
     expect(c.stir.cup(0)).toMatchObject({ times: 0, round: 0, spin: 0 });
+    // It stands where the last round left it: nothing jumps.
+    c.cup(0).at.elements.forEach((n, i) => expect(n).toBeCloseTo(was.elements[i]!, 1));
     c.dispose();
   });
 });

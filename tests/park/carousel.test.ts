@@ -265,6 +265,17 @@ describe('the horses', () => {
     expect(by.size).toBe(0);
   });
 
+  it('stand where the last round left them, for whoever stays on for another one', () => {
+    const c = new CarouselCarrier(thing, drawn().picture);
+    for (let t = 0.05; t < CAROUSEL.seconds - 0.05; t += 0.05) c.show({ all: [], t, dt: 0.05, time: t, mine: 0 }); // prettier-ignore
+    const was = [0, 3, 6].map((q) => c.nag(q).at.clone());
+    c.show({ all: [], t: 0, dt: 0.016, time: 70, mine: 0 });
+    [0, 3, 6].forEach((q, i) =>
+      c.nag(q).at.elements.forEach((n, k) => expect(n).toBeCloseTo(was[i]!.elements[k]!, 2)),
+    );
+    c.dispose();
+  });
+
   it('keep clear of the floor, the tent and each other’s riders, at a trot and at a gallop', () => {
     const c = new CarouselCarrier(thing, drawn().picture);
     const all = Array.from({ length: 11 }, (_, i) => sitter(i + 2, i + 1, true));

@@ -236,8 +236,7 @@ export class TeacupsCarrier implements Carrier {
     if (!this.begun || !dt) return;
     const k = smooth(this.steadied);
     const was = Number.isNaN(this.spun[i]!) ? went : this.spun[i]!;
-    // (Another round: it stands again where it stood.)
-    if (Math.abs(went - was) < 0.5) this.off[i]! -= (went - was) * k;
+    this.off[i]! -= (went - was) * k;
     const most = 0.5 * dt;
     this.off[i]! += k * Math.max(-most, Math.min(most, left * (1 - Math.exp(-dt * 1.2))));
   }
@@ -425,7 +424,7 @@ export class TeacupsRide implements Ridden {
       this.drop = carrier.mine;
       if (!this.photo) this.photo = a.t + HATS.lands + 0.55;
     }
-    if (a.out && a.t > 0.5) this.tally = { turns: (stir.round(this.cup) + stir.idle) / TAU, times: c.times };
+    if (a.out && a.t > 0.5) this.tally = { turns: stir.turns(this.cup), times: c.times };
     if (settles(c) && !this.said.sneeze) {
       this.said.sneeze = true;
       this.line = 'Atchoo! The teapot tops you up.';

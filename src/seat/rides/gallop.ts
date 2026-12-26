@@ -150,6 +150,8 @@ export class Gallop {
   readonly sums: Replay<State>;
   /** How far round and on it was a step before the last. */
   private before = { round: 0, beat: 0, organ: 0 };
+  /** … and when this round began: it goes on from where it stood. */
+  private readonly from = { round: 0, beat: 0 };
 
   constructor(private readonly ride: number) {
     this.sums = new Replay<State>(SEATS, {
@@ -165,6 +167,7 @@ export class Gallop {
   }
   /** Another round: they have run nothing yet, and eaten nothing. */
   again(): void {
+    Object.assign(this.from, { round: this.round, beat: this.beat });
     this.mounts.clear();
     this.sums.again();
   }
@@ -186,8 +189,8 @@ export class Gallop {
     const { now } = this.sums;
     const k = now.n ? Math.min(1, Math.max(0, t * RATE - now.n)) : 1;
     const mix = (q: 'round' | 'beat' | 'organ') => before[q] + (now[q] - before[q]) * k;
-    this.round = mix('round') % TAU;
-    this.beat = mix('beat') % TAU;
+    this.round = (this.from.round + mix('round')) % TAU;
+    this.beat = (this.from.beat + mix('beat')) % TAU;
     this.organ = mix('organ');
     this.all = now.all;
     this.goes = now.goes;

@@ -561,8 +561,9 @@ const room: RoomRecipe = {
     { p: 'in_r101_bucket', at: [-1.25, 0, 0.9], o: { skin: 'tomato', drop: 0.95 } },
     { p: 'in_r101_bucket', at: [1.9, 0, 1.9], o: { skin: 'lagoon', drop: 0.75 } },
     { p: 'in_flag', wall: ['back', 0, 2.95], o: { w: 7, kind: 'bunting' } },
-    { nook: 'pet', at: [-0.15, 0, -0.55], deg: 20 },
+    { nook: 'pet', at: [-0.45, 0, 0.55], deg: 20 },
     { p: 'in_doormat', at: [0.8, 0, -2.5], o: { skin: 'sunflower' } },
+    { nook: 'two', at: [0.3, 0, -1.0] },
   ],
 };
 export default room;

@@ -6,6 +6,7 @@ import '../models/kit/shelves/insideFrames';
 import '../models/kit/shelves/insideGoods';
 import '../models/kit/shelves/insideHome';
 import '../models/kit/shelves/insideShop';
+import '../models/kit/shelves/insideTwo';
 import '../models/kit/shelves/insideWork';
 
 export { FURNITURE };

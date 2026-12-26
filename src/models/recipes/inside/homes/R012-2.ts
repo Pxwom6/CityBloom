@@ -663,6 +663,7 @@ const room: RoomRecipe = {
     { p: 'in_r012_2_orange', at: [0, 0, -2.05], o: { l: 2.6 } },
     { nook: 'fond', at: [3.4, 0, 2.1] },
     { nook: 'bed', wall: ['right', 1.55] },
+    { nook: 'two', at: [-1.25, 0, -1.1] },
   ],
 };
 export default room;

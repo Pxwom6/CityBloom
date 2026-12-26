@@ -500,12 +500,13 @@ const room: RoomRecipe = {
     { p: 'in_r003_3_lawn', at: [-0.15, 0, -0.95], o: { w: 4.7, d: 3, x: -0.55 } },
     { p: 'in_counter', wall: ['left', -0.9], o: { w: 2, skin: 'three', has: 'both' } },
     { p: 'in_r003_3_mower', at: [2.95, 0, -2.4], deg: 100 },
-    { nook: 'table', at: [1.25, 0, -1.15] },
-    { p: 'in_parasol', at: [1.25, 0.72, -1.15], o: { h: 2.2, r: 1.1, skin: 'one' } },
+    { nook: 'table', at: [1.9, 0, 0.3] },
+    { p: 'in_parasol', at: [1.9, 0.72, 0.3], o: { h: 2.2, r: 1.1, skin: 'one' } },
     { p: 'in_r003_3_plot', at: [-1.35, 0, 0.35], o: { w: 1.9 } },
     { p: 'in_r003_3_gnome', at: [-1.55, 0, -2.05], deg: 20 },
     { p: 'in_bed', wall: ['right', 1.8], o: { w: 1.4, l: 1.8, pattern: 'dots', head: 'bars' } },
     { nook: 'bed', wall: ['right', 0.1] },
+    { nook: 'two', at: [0.32, 0.035, -1.05] },
   ],
 };
 export default room;

@@ -662,7 +662,7 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_r013_2_cauldron', at: [0.3, 0, 0.75], o: { brew: 'neongreen' } },
-    { p: 'in_r013_2_broom', at: [-0.7, 0, -1.75], o: { l: 1.8 } },
+    { p: 'in_r013_2_broom', at: [0.5, 0, -0.75], o: { l: 1.8 } },
     { p: 'in_r013_2_candles', at: [0, 0, 0.7], o: { n: 9, w: 5, d: 2.2 } },
     { p: 'in_wardrobe', wall: [4, -1], o: { skin: 'plum', who: 'cat' } },
     { p: 'in_r013_2_cat', at: [1, 2.05, 3.0], deg: 20 },
@@ -684,6 +684,7 @@ const room: RoomRecipe = {
     { nook: 'bed', wall: [2, 0.5] },
     { nook: 'fond', at: [-1.5, 0, 0.25], deg: -10 },
     { p: 'in_r013_2_cat', at: [0.95, 0, -2.6], deg: -25, o: { skin: 'snow', s: 1.3 } },
+    { nook: 'two', at: [-1.2, 0, -1.25], deg: -10 },
   ],
 };
 export default room;

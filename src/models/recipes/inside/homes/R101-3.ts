@@ -534,9 +534,10 @@ const room: RoomRecipe = {
     { p: 'in_r101_3_porridge', at: [0.8, 0, 0.4], deg: -6 },
     { nook: 'table', at: [2.35, 0, -1.6] },
     { nook: 'bed', wall: ['right', 1.75] },
-    { nook: 'fond', at: [-1.35, 0, -1.6] },
-    { nook: 'pet', at: [-0.75, 0, -0.5], deg: 20 },
+    { nook: 'fond', at: [-3.7, 0, 0.2] },
+    { nook: 'pet', at: [-0.35, 0, 1.2], deg: 20 },
     { p: 'in_doormat', at: [1, 0, -2.6], o: { skin: 'terracotta' } },
+    { nook: 'two', at: [-1.5, 0, -0.55] },
   ],
 };
 export default room;

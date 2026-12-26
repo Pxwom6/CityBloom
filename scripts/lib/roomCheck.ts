@@ -78,7 +78,13 @@ export function checkRoom(id: string, own: unknown): RoomReport {
   for (const n of readRoom(own ?? dress(id, id, 3)).notes) problems.add(n);
   for (const seed of /^R/.test(id) ? SEEDS : own ? [1] : [1, 2, 3]) {
     const s = openSite(
-      pretend({ design: id, when: { hour: 18, season: 'winter', weather: 'clear' }, seed }),
+      // (Each household in the next house: all that there is for two has been in every home that has a place for it.)
+      pretend({
+        design: id,
+        when: { hour: 18, season: 'winter', weather: 'clear' },
+        seed,
+        along: seed - 1,
+      }),
       own,
     );
     const { built: b, ground: g } = s;

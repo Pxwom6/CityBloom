@@ -972,6 +972,19 @@ body {
 .room-intro {
   width: 24rem;
 }
+/* (A phone held sideways hasn't the height for it: its words scroll, and its button stays.) */
+#ui[data-phone] .under-bar .room-intro {
+  display: flex;
+  flex-direction: column;
+}
+#ui[data-phone] .room-intro > :not(.room-intro-list) {
+  flex-shrink: 0;
+}
+#ui[data-phone] .room-intro-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .room-intro-list {
   margin: var(--space-2) 0 0;
   padding-left: var(--space-4);

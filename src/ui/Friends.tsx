@@ -91,6 +91,8 @@ export function useYou() {
             value={profile.name}
             data-testid="friends-name"
             title="Shown to the others in the room, nothing else about you is"
+            // (The suggested name goes as they type their own.)
+            onClick={(e) => storedProfile() ?? e.currentTarget.setSelectionRange(0, profile.name.length)}
             onInput={(e) => change({ ...profile, name: (e.target as HTMLInputElement).value })}
           />
         </label>

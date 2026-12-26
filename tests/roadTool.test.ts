@@ -550,6 +550,23 @@ describe('a double click while a curve is drawn', () => {
   });
 });
 
+describe('what a finger is asked before a road is built', () => {
+  it('says that a road joins nothing, or nothing that reaches the highway, as its label did', async () => {
+    const r = rig({ touch: true });
+    await r.hand.drag([200, 200], [320, 200]);
+    expect(r.g.question?.text).toMatch(/^This road doesn’t join any other yet\. It costs \$[\d,]+\.$/);
+    r.g.answer(true);
+    await r.settle();
+    r.g.tools.use('road');
+    await r.hand.drag([320, 200], [320, 320]);
+    expect(r.g.question?.text).toMatch(/^This road doesn’t reach the highway yet\. It costs \$[\d,]+\.$/);
+    r.g.answer(false);
+    await r.settle();
+    await r.hand.drag([0, 0], [120, 0]);
+    expect(r.g.question?.text).toMatch(/^This road costs \$[\d,]+\.$/);
+  });
+});
+
 describe('what the hint says', () => {
   it('promises no one-way railway: trains run both ways, whatever the switch says', async () => {
     for (const type of ['street', 'rail'] as const) {

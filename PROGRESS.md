@@ -115,6 +115,11 @@ For the update after that one; Step Inside goes out from `join-inside` as it is.
 - **Before this goes out, the protocol has to go from 13 to 14** (`relay/protocol.ts`, `relay/tests/regionAtom.test.ts`,
   `roomWords.test.ts`): the seaside mends change rules of the city, and a page still open on Step Inside (13) would come to another
   town than its friend's with the same commands. It is left at 13 until every part is in, so that it is raised once.
+- **It should be live before Monday 1 February 2027**, when week 56 begins: from then on the challenge follows the new rules, and a
+  score made on Step Inside's could come out differently here. (Later than that, these mends need a later week of their own.)
+- **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
+  hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
+  Of 32 such runs from week 56 on, two differ, as they should.
 - Still to come: `street-hunt-2`, `park-rides`, `light-feet-2`. The whole unit suite and all browser sets haven't been run on it.
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)

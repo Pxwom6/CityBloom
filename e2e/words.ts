@@ -18,7 +18,9 @@ const looks = (page: Page, most: number, wait: number) =>
           b.left - c.left + 2 + ((b.width - 4) * (i % 8)) / 7,
           b.top - c.top + 2 + ((b.height - 4) * Math.floor(i / 8)) / 4,
         ]);
-        const { under, inUse } = window.__game!.getInside(spots)!;
+        const { under, inUse, by, toys } = window.__game!.getInside(spots)!;
+        // (Somebody who lives here has begun to talk: that is about no toy.)
+        if (!toys.some((t) => t.name === by?.name)) return null;
         const button = [
           ...document.querySelectorAll('[data-testid="inside"] button, .ins-stick, .ins-plate'),
         ].find((q) => {

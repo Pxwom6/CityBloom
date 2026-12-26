@@ -27,7 +27,7 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
-const SECTORS = 6; // and the country round it into SECTORS²
+const SECTORS = 4; // and the country round it into SECTORS²
 
 const AT = new Vector3();
 

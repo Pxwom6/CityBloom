@@ -68,8 +68,11 @@ const SHADE = { phone: 45, else: 170 };
 /** What the big button does now. */
 export type Act = 'in' | 'call' | 'out' | null;
 
-/** On a phone a car this far off (m) is the plain one the map has: some twenty pixels long, wheels, windows and all. */
-const CARS_NEAR = 90;
+/**
+ * On a phone a car this far off (m) is the plain one the map has: a lorry's back is six pixels wide there. (At 90 m one
+ * still saw that it had lost its window and its lights.)
+ */
+const CARS_NEAR = 200;
 
 /** Which gear the last visit ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;

@@ -136,7 +136,7 @@ describe('from down there', () => {
   it('the country round the city is in squares, each known by where it is, and all of it is there', () => {
     const t = new TerrainRenderer(worldOf(newSim({ seed: 'hill', preset: 'highlands' })));
     const parts = (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
-    expect(parts.length).toBeGreaterThan(20);
+    expect(parts.length).toBeGreaterThan(8);
     const seen = new Set<string>();
     const at = new Vector3();
     for (const { geometry: g } of parts) {

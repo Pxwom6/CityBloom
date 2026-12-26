@@ -97,6 +97,7 @@ export function SeatView() {
   // (How it is driven has to be said before it goes, and not to one who is alone in it only.)
   const { steers } = s.on;
   const first = steers ? 3.4 : 6;
+  const count = phase === 'on' ? s.on.counts?.(s.t) : null;
   return (
     <div
       class="seat-view"
@@ -119,6 +120,11 @@ export function SeatView() {
       )}
       {phase === 'on' && <Gauge seat={s} />}
       {phase === 'sit' && <p class="seat-name">{s.name}</p>}
+      {count && (
+        <p class="seat-name seat-count" key={count} data-testid="seat-count">
+          {count}
+        </p>
+      )}
       <Waits seat={s} />
       <Said seat={s} />
       {s.riding && <HandsUp seat={s} touch={touch} />}
@@ -137,7 +143,7 @@ export function SeatView() {
 }
 
 const LOOKS = {
-  touch: ['Slide a finger to look round', 'Thumb down, and push the way to go!'],
+  touch: ['Slide a finger to look round', 'Slide your thumb the way you want to go'],
   keys: ['Drag to look round', 'Drive with the arrow keys or W A S D'],
 } as const;
 

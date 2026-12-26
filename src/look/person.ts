@@ -277,6 +277,11 @@ export class Person {
     return out.makeTranslation(0, this.over, 0).premultiply(this.bones.head.matrixWorld);
   }
 
+  /** … and the middle of their head: whatever is worn on it is made round that. */
+  inHead(out: Matrix4): Matrix4 {
+    return out.makeTranslation(0, this.bones.spin.position.y, 0).premultiply(this.bones.head.matrixWorld);
+  }
+
   /** Lean the whole of them but their legs forward. */
   lean(by: number): void {
     this.bones.body.rotation.z = -by;

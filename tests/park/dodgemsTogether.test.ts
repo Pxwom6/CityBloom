@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Bump, HATS_LATE } from '../../src/seat/rides/bump';
+import { pushedBy } from '../../src/seat/rides/wheels';
 import { BACK, GONE } from '../../src/seat/together';
 import { city, mates, ride, type Kind, type Page } from './pages';
 import { BEATS, CARS, DODGE, HATS, Player } from './thumbs';
@@ -54,14 +55,15 @@ const wrong = (a: string, b: string): number => {
 /** The score they all end with, and that it is the same reckoning to the last bit. */
 function agree(pages: readonly Page[], what: string): ReturnType<typeof truth> {
   const is = truth(pages[0]!);
-  // (Which thumb did what in every tenth, in every car, as each page knows it.)
+  // (Which thumb did what in every tenth, in every car, as each page reckons with it.)
   const thumbs = (p: Page) =>
-    Array.from({ length: 8 }, (_, s) => {
-      const all = p.dodge.driven.cars.get(s) ?? [];
-      return `${s}: ${Array.from({ length: BEATS }, (_, b) => all.map((w) => w.known(b)).join('/')).join(' ')}`;
-    });
+    Array.from({ length: 8 * BEATS }, (_, k) =>
+      pushedBy(p.dodge.driven.cars.get(Math.floor(k / BEATS)) ?? [], k % BEATS),
+    );
+  const all = thumbs(pages[0]!);
   for (const p of pages.slice(1)) {
-    expect(thumbs(p), `${what}, page ${p.id}`).toEqual(thumbs(pages[0]!));
+    const other = thumbs(p).flatMap((v, k) => (v === all[k] ? [] : [`car ${Math.floor(k / BEATS)} at ${k % BEATS}: ${v}, not ${all[k]}`])); // prettier-ignore
+    expect(other.slice(0, 6), `${what}, page ${p.id}: ${other.length}`).toEqual([]);
     const t = truth(p);
     expect(t.steps, `${what}, page ${p.id}`).toEqual(is.steps);
     // (What the page itself has on show as the hen sits down.)
@@ -118,6 +120,12 @@ describe('the dodgems with friends', () => {
             }
           }
         }
+        // Nobody sees their pile jump at the end: with a good line it is right already, and with a very poor one a page here
+        // and there has one hat still to come.
+        const as = `${count} at ${ms} ms`;
+        expect(bells / pages_, as).toBeLessThanOrEqual(ms < 300 ? 0.25 : 0.5);
+        expect(most, as).toBeLessThanOrEqual(ms ? 2 : 0);
+        expect(off / all, as).toBeLessThan(ms < 100 ? 0.001 : ms < 300 ? 0.04 : 0.3);
         out.push(`${count} players, ${ms} ms: at the bell ${bells} of ${pages_} pages had a hat out of place (${(bell / pages_).toFixed(2)} hats a page, ${most} at the most); on the way ${((100 * off) / all).toFixed(1)} % of the time`); // prettier-ignore
       }
     console.info(out.join('\n'));

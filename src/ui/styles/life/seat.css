@@ -183,6 +183,14 @@
   box-shadow: var(--shadow-md);
   animation: seat-name 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
 }
+/* Three, two, one: over the car, not on it. */
+.seat-count {
+  top: 14%;
+  min-width: 1.3em;
+  font-size: clamp(2.2rem, 12vmin, 4rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
 @keyframes seat-name {
   from {
     transform: translateX(-50%) scale(0.6);

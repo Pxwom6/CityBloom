@@ -171,7 +171,8 @@ try {
   let nth = 0;
   const shot = async (name) => {
     await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
-    console.log(name, JSON.stringify((await park()).seat));
+    const { floor, ...s } = (await park()).seat ?? {};
+    console.log(name, JSON.stringify(s), floor ? `hats ${floor.cars.map((c) => c.hats.length)}, bumps ${floor.bumps}, ${floor.triangles} triangles` : ''); // prettier-ignore
   };
   if (args.includes('--map')) {
     // Nobody on it: how it goes by itself on the map.

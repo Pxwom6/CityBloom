@@ -35,7 +35,7 @@ export const FLOOR = { x: 9.75, z: 6.02 } as const;
 export const ROUND = 0.98;
 
 /** Metres a second, and by how much a guest, a tall pile and a hand on the hats slow one down. */
-const PACE = { most: 4, guest: 0.84, light: 1.08, each: 0.022, least: 0.86, off: 0.5, holds: 0.5 };
+const PACE = { most: 4, guest: 0.78, light: 1.08, each: 0.022, least: 0.86, off: 0.5, holds: 0.5 };
 /** How fast it gets there, how fast it brakes (m/s²), how well its wheels hold it from sliding sideways (1/s). */
 const PULL = { up: 7, down: 9, grip: 6, dazed: 0.9, rolls: 1.6 };
 /** The furthest it turns in a step: 4.4 radians a second. (Its cosine and sine, worked out beforehand.) */
@@ -540,7 +540,7 @@ export class Bump {
 }
 
 /** How each of the park's guests drives, by their seat. */
-const HOWS = ['near', 'round', 'nest', 'straight', 'shy', 'near', 'straight', 'round'] as const;
+const HOWS = ['near', 'round', 'nest', 'straight', 'shy', 'round', 'straight', 'shy'] as const;
 
 const turnedBy = (x: number, z: number, c: number, s: number): [number, number] => {
   const [a, b] = [x * c - z * s, x * s + z * c];

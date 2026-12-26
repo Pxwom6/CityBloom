@@ -69,7 +69,7 @@ test.describe('on an iPhone held sideways', () => {
     await expect(ride).toBeInViewport({ ratio: 1 });
     await ride.tap();
     // How it is driven is said before it goes.
-    await expect(page.locator('.seat-hint')).toHaveText('Thumb down, and push the way to go!', {
+    await expect(page.locator('.seat-hint')).toHaveText('Slide your thumb the way you want to go', {
       timeout: 60_000,
     });
     await expect.poll(() => phase(page)).toBe('on');
@@ -101,7 +101,7 @@ test.describe('on an iPhone held sideways', () => {
     const steady = page.getByTestId('seat-steady');
     await steady.tap();
     await expect(steady).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => (await seat(page))!.floor!.yaw).toBeCloseTo(Math.PI / 2, 5);
+    await expect.poll(async () => (await seat(page))!.floor!.yaw).toBeCloseTo(-Math.PI / 2, 5);
     await steady.tap();
 
     await skip(page, 82.5);

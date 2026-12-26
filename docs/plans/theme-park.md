@@ -616,7 +616,7 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
 
 - **A round is 90 seconds.** Three to count down with the lights coming on, 75 to drive, then the bell: the power goes, everybody
   rolls to a stop, and the hen, who has been looking for a nest all along, flutters over and sits down on the tallest pile. Photo.
-- **One thumb.** Put it down anywhere and push the way you want to go, as you see it; the car turns that way and drives. Further
+- **One thumb.** Put it down anywhere (a ring comes up under it) and push the way you want to go, as you see it; the car turns that way and drives. Further
   out is no faster, pulling back turns it round, and the thumb may stay where it is. Let go and it rolls on by itself at half its speed.
   On a computer the arrow keys or W, A, S, D, or the mouse held down.
 - **Two rules, each to be said in one breath.** *Nose into somebody's side or back: their top hat is yours. Nose to nose: you swap

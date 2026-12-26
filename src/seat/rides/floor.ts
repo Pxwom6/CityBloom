@@ -1,4 +1,4 @@
-import { Group, Matrix4, Quaternion, Vector3 } from 'three';
+import { Color, Group, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Look } from '../../look/look';
 import type { Person } from '../../look/person';
 import { CAR } from '../../models/park/dodgem';
@@ -11,7 +11,7 @@ import type { Aboard, Carrier } from '../ridden';
 import { GLOW, waveWith } from '../sit';
 import { Flights, Springs } from './flights';
 import { CARS, Dodge, DODGE, HATS, HEN, SEATS, type Knock, type Seen } from './bump';
-import { BOX, liftOf, ownHat, PIECE, Pieces, STARS, type Hat } from './pieces';
+import { BOX, ownHat, PIECE, Pieces, piled, STARS, type Hat } from './pieces';
 import { OFF } from './wheels';
 
 /**
@@ -22,18 +22,24 @@ import { OFF } from './wheels';
 
 /** The floor's height, in the ride's own metres. */
 export const DECK = 0.38;
-/** From somebody's hips to the soles of their feet; the top of a bare head over those. */
+/** From somebody's hips to the soles of their feet; the middle of a head over those. */
 const SOLES = 0.74;
-const BARE = 1.76;
+const HEAD = 1.51;
 /** The hen at the wheel: so large, and so high up. She sets off for her nest at `off` and has sat down at `on` (s). */
 const HENS = { big: 2.5, seat: 0.72, off: 79.3, on: DODGE.nest } as const;
-/** A pile is squeezed to no more than this (m). */
-const TALL = 2.15;
-/** The tops of the heads a hat's own middle sits above: half a head under the crown. */
-const SITS = 0.27;
+/** A pile is squeezed to no more than this over the middle of a head (m): the wires aren't much higher. */
+const TALL = 2.45;
 
 /** What the cars of guests are painted, by their seats, and the hen's. */
 const PAINT = ['#d9534f', '#2f86c9', '#f2b632', '#3aa876', '#ff9cc0', '#8e5bb5', '#ee8f34', '#5ec3e8', '#fdfaf3'] as const; // prettier-ignore
+
+/** Two paints nobody would take for one another (their red, green and blue together, 0 to 3). */
+const APART = 0.42;
+const C = [new Color(), new Color()] as const;
+const unlike = (a: string, b: string): boolean => {
+  const [p, q] = [C[0].set(a).convertLinearToSRGB(), C[1].set(b).convertLinearToSRGB()];
+  return Math.abs(p.r - q.r) + Math.abs(p.g - q.g) + Math.abs(p.b - q.b) > APART;
+};
 
 const seen = (): Seen => ({
   ...{ x: 0, z: 0, nx: 1, nz: 0, vx: 0, vz: 0 },
@@ -54,7 +60,7 @@ interface Drawn {
   rocks: Springs;
   sways: Springs;
   at: Matrix4;
-  /** The top of the head in it. */
+  /** The middle of the head in it. */
   head: Matrix4;
 }
 
@@ -142,6 +148,7 @@ export class DodgemsCarrier implements Carrier {
     const others = who.flatMap((o) => (o && o.seat !== mine ? [o] : []));
     const spare = all.filter((o) => o.seat >= SEATS);
     this.people.show([...others, ...spare.map((o) => ({ ...o, look: bare(o.look) }))], dt, put, t > 0.8);
+    this.pieces.put(PIECE.mark, mine < 0 ? null : this.mark(this.cars[mine % SEATS]!, time));
     this.henSits(t, time);
     this.pile(bump, dt, time);
     this.sparks(dt);
@@ -179,15 +186,21 @@ export class DodgemsCarrier implements Carrier {
     const key = who.map((o) => (o ? `${o.id}/${o.shirt}` : '')).join() + mine;
     if (key === this.dressed && this.pieces.here) return this.pieces.dress(this.paints, this.hats.slice(0, CARS)); // prettier-ignore
     this.dressed = key;
-    const paints: string[] = [];
-    const hats: Hat[] = [];
-    for (let i = 0; i < SEATS; i++) {
-      // (A player's is in their own colour, as their name is.)
-      const w = i === mine ? this.wears : (this.all.get(who[i]?.id ?? NaN) ?? null);
+    // (A player's is in their own colour, as their name is; and no guest's is one they could be taken for.)
+    const worn = Array.from({ length: SEATS }, (_, i) =>
+      i === mine ? this.wears : (this.all.get(who[i]?.id ?? NaN) ?? null),
+    );
+    const theirs = worn.flatMap((w) => (w ? [w.shirt] : []));
+    const free = PAINT.slice(0, SEATS).filter((c) => theirs.every((t) => unlike(c, t)));
+    const paints = worn.map((w, i) => {
+      if (w) return w.shirt;
+      const at = free.indexOf(PAINT[i]!);
+      return free.splice(Math.max(0, at), 1)[0] ?? PAINT[i]!;
+    });
+    const hats: Hat[] = worn.map((w, i) => {
       const { look, shirt } = w ?? this.guest(i);
-      paints.push(w ? shirt : PAINT[i]!);
-      hats.push(ownHat(look, shirt));
-    }
+      return ownHat(look, shirt);
+    });
     paints.push(PAINT[HEN]);
     hats.push({ id: 'party', c: '#e8432e' });
     this.paints = paints;
@@ -260,8 +273,16 @@ export class DodgemsCarrier implements Carrier {
     c.at.makeRotationY(-c.a);
     c.at.premultiply(M.makeRotationFromQuaternion(Q)).setPosition(c.x, DECK + c.up, c.z);
     this.pieces.put(PIECE.cars + i, c.at);
-    M.makeTranslation(CAR.seat.x + 0.02, CAR.seat.y - SOLES + BARE, 0);
+    M.makeTranslation(CAR.seat.x + 0.02, CAR.seat.y - SOLES + HEAD, 0);
     c.head.multiplyMatrices(c.at, M);
+  }
+
+  /** Flat on the floor round their own car, a little larger now and then. */
+  private mark(c: Drawn, time: number): Matrix4 {
+    const k = 1 + (this.calm ? 0 : Math.sin(time * 4) * 0.025);
+    return M.makeRotationY(-c.a)
+      .multiply(Y.makeScale(k, 1, k))
+      .setPosition(c.x, DECK + 0.02, c.z);
   }
 
   /** Somebody at the wheel. */
@@ -289,7 +310,7 @@ export class DodgemsCarrier implements Carrier {
     p.group.matrix.copy(c.at).multiply(M.makeTranslation(CAR.seat.x, CAR.seat.y - SOLES, 0));
     p.group.matrixWorldNeedsUpdate = true;
     // (Whoever is on their way in or out has no pile on their head yet: it waits over the seat.)
-    if (!m?.way) c.head.multiplyMatrices(p.group.matrix, p.onTop(M));
+    if (!m?.way) c.head.multiplyMatrices(p.group.matrix, p.inHead(M));
   }
 
   /** The hen: at the wheel, on her way to the tallest pile, or on top of it. */
@@ -301,7 +322,7 @@ export class DodgemsCarrier implements Carrier {
     const nods = this.calm ? 0 : Math.max(0, Math.sin(time * 6)) * 0.14;
     M.makeTranslation(-0.12, HENS.seat + 0.1 * c.up, 0).premultiply(c.at);
     this.hen.copy(M);
-    c.head.copy(M).multiply(Y.makeTranslation(0.12, 0.92, 0));
+    c.head.copy(M).multiply(Y.makeTranslation(0.12, 0.65, 0));
     if (flies > 0) {
       const to = this.top(this.bump.tallest(), V).clone();
       const from = K.setFromMatrixPosition(M);
@@ -313,7 +334,7 @@ export class DodgemsCarrier implements Carrier {
       const face = way + wrap(sits.a - way) * smooth((flies - 0.6) / 0.4);
       this.hen.makeRotationY(-face).setPosition(at);
       // (Her hats stay behind on the seat.)
-      c.head.copy(c.at).multiply(Y.makeTranslation(-0.1, HENS.seat + 0.92 * (1 - smooth(flies * 4)), 0));
+      c.head.copy(c.at).multiply(Y.makeTranslation(-0.1, HENS.seat + 0.65 * (1 - smooth(flies * 4)), 0));
     }
     this.hen.multiply(Y.makeRotationY(flies > 0 ? 0 : looks)).multiply(Y.makeRotationZ(-nods));
     this.hen.multiply(Y.makeScale(HENS.big, HENS.big, HENS.big));
@@ -330,17 +351,15 @@ export class DodgemsCarrier implements Carrier {
     }
   }
 
-  /** How high each of a car's hats is over its head (m); the last is where the next would go. */
-  private highs(i: number): number[] {
-    const all = this.bump.pile(i);
-    const out = [0];
-    for (const h of all) out.push(out.at(-1)! + liftOf(this.hats[h]!));
-    const k = Math.min(1, TALL / Math.max(TALL, out.at(-1)!));
-    return out.map((h) => h * k);
+  /** How high each of a car's hats is over the middle of its driver's head (m), and the top of all of them. */
+  private highs(i: number): ReturnType<typeof piled> {
+    const { at, top } = piled(this.hats.length ? this.bump.pile(i).map((h) => this.hats[h]!) : []);
+    const k = Math.min(1, TALL / top);
+    return { at: at.map((h) => h * k), top: top * k };
   }
   /** The top of somebody's pile. */
   top(i: number, out: Vector3): Vector3 {
-    return this.over_(i, this.highs(i).at(-1)! + 0.08, out);
+    return this.over_(i, this.highs(i).top - 0.02, out);
   }
   /** So high over somebody's head, as their pile sways just now. */
   private over_(i: number, high: number, out: Vector3): Vector3 {
@@ -355,11 +374,11 @@ export class DodgemsCarrier implements Carrier {
     if (!this.hats.length) return;
     const calm = this.calm ? 0.3 : 1;
     for (let i = 0; i < CARS; i++) {
-      const highs = this.highs(i);
+      const { at: highs } = this.highs(i);
       const c = this.cars[i]!;
       bump.pile(i).forEach((h, k) => {
         const high = highs[k]!;
-        this.over_(i, high - SITS, V);
+        this.over_(i, high, V);
         const sway = Math.sin(time * 5 + k * 0.9 + i) * 0.02 * k * calm;
         const lean = Math.min(0.5, 0.08 + high * 0.18);
         K.set(c.sways.z * lean + sway, 0, -c.sways.x * lean).multiplyScalar(0.6);
@@ -405,7 +424,7 @@ export class DodgemsCarrier implements Carrier {
     const i = seat % SEATS;
     out.setFromMatrixPosition(this.cars[i]!.head);
     // (Over their hats.)
-    out.y += Math.max(0.3, this.hats.length ? this.highs(i).at(-1)! + 0.25 : 0);
+    out.y += this.highs(i).top + 0.2;
     return out;
   }
   get triangles(): number {

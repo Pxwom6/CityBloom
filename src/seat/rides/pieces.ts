@@ -17,12 +17,13 @@ import { dyeOf } from '../../look/look';
 import { Jointed, materials, shapeOf } from '../../look/person';
 import { Sewing } from '../../look/sewing';
 import { HATS as WORN, type HatId } from '../../look/wardrobe';
-import { carShape, starShape } from '../../models/park/dodgem';
+import { carShape, markShape, starShape } from '../../models/park/dodgem';
 import { henShape } from '../../models/park/hen';
 import type { Coloured } from '../../models/park/train';
 import { byLamps } from '../../render/parkTrain';
 import { GLOW } from '../sit';
 import { CARS, HATS } from './bump';
+import { coarser, type Corners } from './coarser';
 import { making, once, rounded } from './machine';
 
 /**
@@ -31,26 +32,45 @@ import { making, once, rounded } from './machine';
  * are. So all of it is two draw calls: what is the same in every round, and the hats people came in.
  */
 
-/** The joints: the cars, the hats, the hen with her two wings, and the stars. */
-export const PIECE = { cars: 0, hats: CARS, hen: CARS + HATS, stars: CARS + HATS + 3 } as const;
+/** The joints: the cars, the hats, the hen with her two wings, the ring round one's own car, and the stars. */
+export const PIECE = {
+  ...{ cars: 0, hats: CARS, hen: CARS + HATS },
+  ...{ mark: CARS + HATS + 3, stars: CARS + HATS + 4 },
+} as const;
 export const STARS = 16;
 const COUNT = PIECE.stars + STARS;
 
 /** A hat is worn on a head this large (m); in the pile it is a little larger than life. */
 const HEAD = STREET_BODY.head.r * 1.16;
-/** How far a hat lifts the next one on top of it (in heads); half a head for one that isn't here. */
-const LIFTS: Partial<Record<HatId, number>> = {
-  ...{ cap: 0.42, back: 0.42, beanie: 0.62, bucket: 0.5, straw: 0.5, ranch: 0.62, top: 1.02, chef: 1.05 },
-  ...{ hard: 0.5, crown: 0.55, party: 0.95, wizard: 1.15, winter: 0.62, horns: 0.55, whirl: 0.5 },
-  ...{ cat: 0.35, bunny: 0.5, unicorn: 0.45, flowers: 0.34, cone: 1.0, duck: 0.85, pumpkin: 0.85 },
-  ...{ plant: 0.95, ice: 0.62, egg: 0.22, phones: 0.25 },
+/** Where its brim is and its top, over the middle of whatever wears it (in heads): the next one begins up there. */
+type Fits = readonly [brim: number, top: number];
+const FITS: Partial<Record<HatId, Fits>> = {
+  ...{ cap: [0.15, 1.1], back: [0.15, 1.1], beanie: [0.12, 1.4], bucket: [0.12, 1.1], straw: [0.28, 1] },
+  ...{ ranch: [0.34, 1.2], top: [0.42, 1.9], chef: [0.38, 1.75], hard: [0.06, 1.15], crown: [0.54, 1.4] },
+  ...{ party: [0.5, 1.8], wizard: [0.32, 2], winter: [0.12, 1.1], horns: [0.2, 1.15], whirl: [0.15, 1.1] },
+  ...{ cat: [0.7, 1.1], bunny: [0.7, 1.4], unicorn: [0.6, 1.35], flowers: [0.34, 0.75], cone: [0.36, 2.1] },
+  ...{ duck: [0.66, 2.1], pumpkin: [0.3, 1.7], plant: [0.5, 2.2], ice: [0.4, 2.1], egg: [0.3, 1.35] },
 };
+const ANY: Fits = [0.3, 1.1];
+/** It sits so far down over the one below it (in heads). */
+const OVER = 0.3;
 /** Which hat it is, and its colour (#rrggbb). */
 export interface Hat {
   id: HatId;
   c: string;
 }
-export const liftOf = (h: Hat): number => (LIFTS[h.id] ?? 0.5) * HEAD;
+/** Hats one on top of another: how high the middle of each is over the middle of the head (m); and the top of it all. */
+export function piled(hats: readonly Hat[]): { at: number[]; top: number } {
+  const at: number[] = [];
+  let top = 0.96;
+  for (const h of hats) {
+    const [brim, high] = FITS[h.id] ?? ANY;
+    const y = at.length ? Math.max(at.at(-1)! + 0.3, top - brim - OVER) : 0;
+    at.push(y);
+    top = y + high;
+  }
+  return { at: at.map((y) => y * HEAD), top: top * HEAD };
+}
 
 /** The park's own hats, two for every car: the ones to be seen from across the floor. */
 export const BOX: readonly Hat[] = [
@@ -72,13 +92,12 @@ export function ownHat(look: Readonly<{ hat: number; hatDye: number }>, shirt: s
 }
 
 /** One thing with its joint. */
-interface Piece {
-  at: Float32Array;
-  way: Int8Array;
-  colour: Uint8Array;
+interface Piece extends Corners {
   joint: (corner: number) => number;
 }
-const made = new Map<string, Omit<Piece, 'joint'>>();
+const made = new Map<string, Corners>();
+/** Corners of a hat nearer together than this are one (m): nobody has one on their nose here. */
+export const HATS_CELL = 0.05;
 function hatPiece(h: Hat, joint: number): Piece {
   const key = `${h.id}/${h.c}`;
   let is = made.get(key);
@@ -90,11 +109,8 @@ function hatPiece(h: Hat, joint: number): Piece {
     });
     const parts = m.parts.map((part) => ({ joint: 'body' as const, part }));
     const { position, normal, color } = shapeOf({ parts } as unknown as Dressed).attributes;
-    made.set(key, (is = {
-      at: position!.array as Float32Array,
-      way: normal!.array as Int8Array,
-      colour: color!.array as Uint8Array,
-    })); // prettier-ignore
+    const whole = { at: position!.array as Float32Array, way: normal!.array as Int8Array, colour: color!.array as Uint8Array }; // prettier-ignore
+    made.set(key, (is = coarser(whole, HATS_CELL)));
   }
   return { ...is, joint: () => joint };
 }
@@ -157,6 +173,7 @@ const shapes = {
   car: once(() => carShape(SKIN)),
   hen: once(henShape),
   star: once(() => starShape('lemon')),
+  mark: once(() => markShape('lemon')),
 };
 /** The hen's wings are the parts of her that are cream. */
 const CREAM = new Color('#f3e3c3');
@@ -189,6 +206,7 @@ export class Pieces {
         Math.abs(hen.colour[i * 3]! - CREAM.r) < 0.01 && Math.abs(hen.colour[i * 3 + 2]! - CREAM.b) < 0.01;
       return toyPiece(hen, (i) => PIECE.hen + (wing(i) ? (hen.at[i * 3 + 2]! > 0 ? 1 : 2) : 0));
     });
+    add(() => toyPiece(shapes.mark(), () => PIECE.mark));
     add(() => {
       const star = toyPiece(shapes.star(), () => 0);
       const n = star.at.length / 3;

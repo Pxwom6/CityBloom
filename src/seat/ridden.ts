@@ -111,6 +111,8 @@ export interface Ridden {
   /** Everybody's car as this page has it (tests and pictures). */
   floor?(): FloorView;
   dresses?(look: Look, shirt: string): void;
+  /** What is counted down in the middle of the view just now: "3", "2", "1", "Go!"; null: nothing. */
+  counts?(t: number): string | null;
   /** It spins: whoever wants to sit still while it does says so with a button of its own. */
   steady?: boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */

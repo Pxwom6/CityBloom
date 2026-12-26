@@ -1,5 +1,6 @@
+import { cos, sin } from '../maths';
 import { Crayon, orb, set } from './crayon';
-import { box, lathe, type Tris } from '../kit/geometry';
+import { box, lathe, type P2, type Tris, type V3 } from '../kit/geometry';
 import type { Colour } from '../kit/colours';
 import { hoop, star } from '../kit/rounded';
 import type { Coloured } from './train';
@@ -9,82 +10,83 @@ import type { Coloured } from './train';
  * in, a face in front, and a pole up to the wires. It looks along +x and stands on the floor of its own metres. Pure.
  */
 
-/** Where whoever drives it has their hips, where its wheel is and how far it leans back (radians), and the end of its pole. */
+/**
+ * Where whoever drives it has their hips, where its wheel is and how far it leans back (radians), and its pole: behind their
+ * right shoulder (in the middle it would stand before the hats of everybody one sees from behind).
+ */
 export const CAR = {
   seat: { x: -0.2, y: 0.6 },
   wheel: { x: 0.24, y: 1.02, r: 0.2, lean: 0.9 },
-  pole: 3.92,
+  pole: { x: -0.8, y: 3.92, z: 0.52 },
 } as const;
 /** A little longer than wide. */
 const LONG: [number, number, number] = [1.1, 1, 0.92];
 
-/** `skin`: a colour to know it by; `side` goes round it. */
+/** Half a ball, flat below: its top is all there is to see of it. */
+const mound = (t: Tris, r: number, tall: number, n: number) =>
+  lathe(t, [[r, -tall * 0.12], [r * 0.92, tall * 0.42], [r * 0.6, tall * 0.8], [0, tall]], n); // prettier-ignore
+
+/** `skin`: a colour to know it by; `side` goes round it. (There are nine of them, so no more corners than one can see.) */
 export function carShape(skin: Colour, side: Colour = 'snow'): Coloured {
   const c = new Crayon();
-  const long = (make: (t: Tris) => void) => (t: Tris) => set(t, make, [0, 0, 0], { k: LONG });
-  // Rubber, all the way round.
-  c.part('soot', long((t) => lathe(t, [[0, 0.1], [0.72, 0.1], [0.9, 0.07], [1.0, 0.16], [1.02, 0.28], [0.98, 0.39], [0.86, 0.45]], 22))); // prettier-ignore
-  c.part(side, long((t) => lathe(t, [[1.0, 0.235], [1.035, 0.25], [1.035, 0.31], [1.0, 0.325]], 22))); // prettier-ignore
-  // The tub, outside and in.
-  c.part(skin, long((t) => lathe(t, [[0.84, 0.42], [0.9, 0.52], [0.9, 0.66], [0.84, 0.78], [0.77, 0.82], [0.71, 0.78]], 22))); // prettier-ignore
-  c.part(
-    'walnut',
-    long((t) =>
-      lathe(
-        t,
-        [
-          [0.71, 0.78],
-          [0.66, 0.6],
-          [0.5, 0.5],
-          [0, 0.48],
-        ],
-        16,
-      ),
-    ),
-  );
+  const long = (line: readonly P2[], n: number) => (t: Tris) =>
+    set(t, (q) => lathe(q, line, n), [0, 0, 0], { k: LONG });
+  // Rubber, all the way round, and the tub, outside and in.
+  c.part('soot', long([[0.9, 0.07], [1.0, 0.17], [1.02, 0.29], [0.86, 0.45]], 16)); // prettier-ignore
+  c.part(side, long([[1.0, 0.23], [1.04, 0.28], [1.0, 0.33]], 16)); // prettier-ignore
+  c.part(skin, long([[0.84, 0.42], [0.91, 0.58], [0.85, 0.78], [0.76, 0.81], [0.7, 0.75]], 16)); // prettier-ignore
+  c.part('walnut', long([[0.71, 0.77], [0.6, 0.54], [0, 0.5]], 12)); // prettier-ignore
   // Its bonnet, with a stripe over it.
-  c.part(skin, (t) => set(t, (q) => orb(q, [0, 0, 0], 0.6, 0.34, 18), [0.42, 0.72, 0], { k: [1, 1, 1.12] }));
-  c.part(side, (t) =>
-    set(t, (q) => orb(q, [0, 0, 0], 0.61, 0.345, 18), [0.424, 0.725, 0], { k: [1, 1, 0.3] }),
-  );
+  c.part(skin, (t) => set(t, (q) => mound(q, 0.6, 0.34, 14), [0.42, 0.72, 0], { k: [1, 1, 1.12] }));
+  c.part(side, (t) => set(t, (q) => mound(q, 0.61, 0.348, 12), [0.424, 0.725, 0], { k: [1, 1, 0.3] }));
   // Eyes wide open, and it grins.
   c.part('white', (t) => {
-    for (const s of [-1, 1]) orb(t, [0.93, 0.79, s * 0.24], 0.135, 0.15, 12);
+    for (const s of [-1, 1]) orb(t, [0.93, 0.79, s * 0.24], 0.135, 0.15, 9);
   });
   c.part('coal', (t) => {
-    for (const s of [-1, 1]) orb(t, [1.035, 0.79, s * 0.215], 0.062, 0.075, 9);
-    for (let i = -3; i <= 3; i++)
-      orb(t, [1.012 - i * i * 0.012, 0.545 + i * i * 0.008, i * 0.066], 0.036, 0.03, 6);
+    for (const s of [-1, 1]) orb(t, [1.035, 0.79, s * 0.215], 0.062, 0.075, 6);
+    for (let i = -2; i <= 2; i++) {
+      const at: V3 = [1.02 - i * i * 0.026, 0.545 + i * i * 0.018, i * 0.095];
+      set(t, (q) => box(q, -0.03, 0.03, -0.024, 0.024, -0.05, 0.05), at, { x: -i * 0.35, y: -i * 0.12 });
+    }
   });
   // Something to lean on.
   c.part(skin, (t) =>
-    set(t, (q) => orb(q, [0, 0, 0], 0.4, 0.42, 14), [-0.62, 0.98, 0], { k: [0.34, 1, 1.2], z: 0.16 }),
+    set(t, (q) => orb(q, [0, 0, 0], 0.4, 0.42, 10), [-0.62, 0.98, 0], { k: [0.34, 1, 1.2], z: 0.16 }),
   );
   c.part(side, (t) =>
-    set(t, (q) => orb(q, [0, 0, 0], 0.27, 0.28, 12), [-0.545, 1.0, 0], { k: [0.3, 1, 1.2], z: 0.16 }),
+    set(t, (q) => orb(q, [0, 0, 0], 0.27, 0.28, 8), [-0.545, 1.0, 0], { k: [0.3, 1, 1.2], z: 0.16 }),
   );
   // The wheel on its stalk.
   c.part('soot', (t) => {
     const { x, y, r, lean } = CAR.wheel;
-    set(t, (q) => hoop(q, 0, 0, 0, r, 0.032, 14, 6), [x, y, 0], { z: lean });
+    set(t, (q) => hoop(q, 0, 0, 0, r, 0.034, 10, 4), [x, y, 0], { z: lean });
     set(t, (q) => box(q, -0.03, 0.03, -0.32, 0, -0.03, 0.03), [x, y, 0], { z: lean });
   });
   // Up to the wires, where it sparks.
-  c.part('steel', (t) =>
-    lathe(
-      t,
-      [
-        [0.034, 0.7],
-        [0.03, CAR.pole],
-      ],
-      6,
-      -0.95,
-      0,
-    ),
-  );
+  const { x, y, z } = CAR.pole;
+  c.part('steel', (t) => lathe(t, [[0.036, 0.7], [0.032, y]], 5, x, z)); // prettier-ignore
   c.part('sunflower', (t) => {
-    orb(t, [-0.95, CAR.pole, 0], 0.075, 0.075, 8);
-    orb(t, [-0.95, 0.78, 0], 0.1, 0.1, 8);
+    orb(t, [x, y, z], 0.075, 0.075, 6);
+    orb(t, [x, 0.8, z], 0.1, 0.1, 6);
+  });
+  return c.done();
+}
+
+/** What lies on the floor round somebody's own car, so that they find it from the side: a ring with a point in front. */
+export function markShape(colour: Colour): Coloured {
+  const c = new Crayon();
+  c.part(colour, (t) => {
+    const n = 26;
+    const at = (i: number, r: number): V3 => {
+      const a = (i / n) * 2 * Math.PI;
+      return [cos(a) * r * LONG[0], 0, sin(a) * r * LONG[2]];
+    };
+    for (let i = 0; i < n; i++) {
+      const [a, b, d, e] = [at(i, 1.12), at(i + 1, 1.12), at(i + 1, 1.24), at(i, 1.24)];
+      t.push(...a, ...b, ...d, ...a, ...d, ...e);
+    }
+    t.push(1.38, 0, -0.26, 1.38, 0, 0.26, 1.74, 0, 0);
   });
   return c.done();
 }

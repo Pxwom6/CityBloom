@@ -628,12 +628,16 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
   off twice as far. But one drives at half speed like that, and the arm gets tired after two seconds and needs four to rest.
 - **Nobody is shut in or picked on.** Whoever has just lost a hat can't lose another for a second and a half; a small pile is light and
   quick, a tall one slow; and a car against the kerb turns away from it by itself.
-- **The guests** each drive in their own way: one after the tallest pile, one round and round, one who keeps out of it,
-  one straight ahead until something is in the way. They are a little slower than a player.
+- **The guests** each drive in their own way: two of them round and round, two straight ahead until something is in the way, two who
+  keep out of it, one after whoever is nearest, and one after the tallest pile, as the hen is (she looks to one side, then to the other).
+  They are a fifth slower than a player. Somebody who plays alone and has a plan wins one round in three or four, somebody who only pushes about
+  one in five (`scripts/dev/park/dodgewins.ts`); there are eight heads the hen can choose from.
 - **They see themselves,** from behind and above, as down in the street. A pile on one's own head is only half as funny
-  when one can't see it; and in a game one wants to know who is coming from the side.
+  when one can't see it; and in a game one wants to know who is coming from the side. The view stands aside for a post of the
+  roof, comes nearer and higher to look over whoever is right behind, and turns to the hen in the end. Everybody drives in
+  the colour their name has, no guest in one like it, and there is a ring on the floor round one's own car.
 - **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
-  looks at the floor from one side, and the thumb still pushes the way one sees.
+  looks at the floor from one side and above, where one sees nearly all of it, and the thumb still pushes the way one sees.
 
 **A bump that is the same for everybody.** Nobody is asked who was right, and nobody's car is where their own page alone says.
 Every page reckons all nine cars by one rule, in steps of a fortieth of a second, from the only thing that is anybody's own: which way each
@@ -652,6 +656,13 @@ thumb pushed in each tenth of a second. It is the way of the carousel ("The same
 - **A thumb nobody has heard of for two seconds** (a line that dropped, a phone put away) has no one at the wheel: a guest drives the
   car on, on every page from the same tenth. When they are back their page says all it has, tenths nobody drove included.
 - **Whoever comes in the middle** takes over the car a guest had, with that guest's pile. The others tell them their whole round.
+- **The same number in every browser.** A page that hangs a bump on `Math.sin` has another last digit in Safari than in Chrome, and
+  half a minute later another score. The rule knows plus, minus, times, divided by and square roots, the ways to push are a table
+  made with `DMath`, and it goes in whole steps, never by a frame's length or the clock. One round from the same thumbs comes to the same
+  number of the whole state in Node, Chromium and WebKit
+  (`e2e-xb/dodgems.spec.ts`, and the `park` section of the cross-browser run; Firefox runs both on GitHub).
+- **Seen from outside.** Everybody else in the city hears the same words, so in the street and on the map the cars go as they really go,
+  hats and all, for the price of the same reckoning: no word more is sent for them.
 
 ### All eight, one after another
 
@@ -666,7 +677,7 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 - **A photo says a fact, a dot and something about them;** on two of the rides there was only the fact when nobody did anything.
 - **The wait is the same everywhere** (3 s alone, 7½ for a friend, 8 for "Again!"), because all of it is `Together`.
   A round is between 26 and 69 seconds: the coaster 26 to 68, the helter-skelter 37, the tower 35, the ship 52, the haunted house 57,
-  the teacups 58, the carousel 62, the wheel 69.
+  the teacups 58, the carousel 62, the wheel 69. (Only the dodgems are longer, 88: they are a game.)
 - **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
   measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
   the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
@@ -690,6 +701,7 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 | Teacups | Turn the wheel together until it bubbles over, and put a new thing on each other's heads |
 | Haunted house | Pull the cord: "Boo!", the ghost jumps out before the other |
 | Helter-skelter | Bop each other with the mat, bump each other down the chute, pass the cat on, and race for the crown |
+| Dodgems (after this look) | Take the hats off each other's heads, one's own among them; nose to nose they swap piles |
 
 A picture of each: `docs/screenshots/park-rides/all-eight.jpg`.
 

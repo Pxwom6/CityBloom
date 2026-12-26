@@ -4551,3 +4551,23 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
 - *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
   Chromium.
+
+## The dodgems, driven (December 2026)
+
+- *Nobody's page decides a bump, and nobody is asked who was right*: every page reckons all nine cars by one rule from the only thing
+  that is anybody's own, which way each thumb pushed in each tenth of a second. A car that its own page moves would have hit on one
+  page and missed on the other.
+- *A car flies at once, and a hat three tenths later*: the first has to feel good, the second has to be true, and it is in the air for
+  that long anyway.
+- *The score is the pile on their heads.* No table, no number over a car: the leader can be seen from across the floor, and is chased.
+- *Nose to nose swaps the piles*, so nobody is out of it before the bell, and whoever has nine is afraid of whoever has one.
+- *Everybody's own hat is at the foot of their pile*, the last to go: losing it is worth a word ("Sam has YOUR hat!"), a park's hat isn't.
+- *A hen picks the winner*, because a tall pile looks like a nest; of two that are as tall, the one nearest to her when the power
+  went. She drives too, badly, and can't pick herself.
+- *One sees oneself on this ride*, the only one seen from outside: half the joke is on one's own head.
+- *"Steady" looks from the back of the ride*: over the way in there is a sign as high as a house.
+- *No guest drives in a colour that could be taken for a player's*, and a ring lies on the floor round one's own car.
+- *The guests drive a fifth slower and mostly in each other's way*: with quicker ones a player lost a hat every four seconds and never
+  knew to whom.
+- *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
+- *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.

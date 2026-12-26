@@ -128,6 +128,17 @@ describe('the race', () => {
     // (The first of the two goes up right behind the second, who turns round for it.)
     expect(lineOf(0)).toBe(lineOf(1) + 1);
     expect([race.mat(0).aims, race.mat(1).aims]).toEqual([1, 0]);
+    // Of three in a row the one in the middle goes for whoever bopped them last.
+    const three = new Race(courseOf(0));
+    const row = new Map<number, Rider>([
+      [0, { player: true, moves: [press(3)] }],
+      [1, { player: true, moves: [press(4), press(4.4, false), press(7)] }],
+      [2, { player: true, moves: [press(6)] }],
+    ]);
+    three.to(5, row);
+    expect(three.mat(1).aims).toBe(0);
+    three.to(8, row);
+    expect(three.mat(1).aims).toBe(2);
     // Alone among guests it is the one before them.
     const alone = new Race(courseOf(0));
     alone.to(4, new Map([[0, { player: true, moves: [press(3)] }]]));

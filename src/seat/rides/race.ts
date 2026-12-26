@@ -101,6 +101,8 @@ export interface Mat {
   /** On the stairs: seconds since they bopped somebody, and whom; and since somebody bopped them. */
   bops: number;
   aims: number;
+  /** Who bopped them last, until they have it back. */
+  by: number;
   /** There is still one to come for their last press. */
   owes: boolean;
   gotIt: number;
@@ -116,6 +118,7 @@ const mat = (seat: number): Mat => ({
     place: 0,
     bops: LONG_AGO,
     aims: -1,
+    by: -1,
     owes: false,
     gotIt: LONG_AGO,
   },
@@ -189,15 +192,18 @@ export class Race {
     return this.now.mats[seat]!;
   }
   /**
-   * Whom somebody bops: the one before them, or behind if there is none; but a friend next to them rather than a guest.
+   * Whom somebody bops: the one before them, or behind if there is none; but a friend next to them rather than a guest,
+   * and before all others the one who bopped them last.
    * (-1: nobody is near.)
    */
-  private aims(seat: number, on: (seat: number) => Stay | null): number {
+  private aims(seat: number, by: number, on: (seat: number) => Stay | null): number {
     const line = Array.from({ length: SEATS }, (_, i) => i).filter((i) => i === seat || on(i));
     line.sort((a, b) => lineOf(a) - lineOf(b));
     const at = line.indexOf(seat);
     const near = [line[at - 1], line[at + 1]].flatMap((i) => i ?? []);
-    return near.find((i) => on(i)?.player) ?? near[0] ?? -1;
+    const friends = near.filter((i) => on(i)?.player);
+    const from = friends.length ? friends : near;
+    return from.find((i) => i === by) ?? from[0] ?? -1;
   }
   /** Seconds from "Go!" to the end of the chute; null: they are still on it. */
   time(seat: number): number | null {
@@ -241,12 +247,14 @@ export class Race {
       }
       // (One bop to a press; and if that comes too soon after the last one, as soon as their arms are back.)
       if (!m.owes || t < BOP.from || t > BOP.till || m.bops < BOP.rests) return;
-      const next = this.aims(seat, on);
+      const next = this.aims(seat, m.by, on);
       if (next < 0) return;
       m.owes = false;
       m.bops = 0;
       m.aims = next;
+      m.by = -1;
       mats[next]!.gotIt = 0;
+      mats[next]!.by = seat;
       did(seat, 'bop');
     });
     if (t < RACE.go) return;

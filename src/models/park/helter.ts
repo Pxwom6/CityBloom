@@ -26,20 +26,20 @@ export function matShape(seat: number): Coloured {
   const dye = MAT_DYES[seat % MAT_DYES.length]!;
   const { wide, long } = MATS;
   const [a, b] = [-long * 0.42, long * 0.5];
-  const side = (thick: number, from = a, to = b): P2[] => {
+  const side = (thick: number, under = 0): P2[] => {
     const curl = Array.from({ length: 5 }, (_, i): P2 => {
       const q = (i / 4) * 1.9;
-      return [to + sin(q) * 0.12, 0.12 - cos(q) * 0.12];
+      return [b + sin(q) * (0.12 + under), 0.12 - cos(q) * (0.12 + under)];
     });
     const inner = Array.from({ length: 5 }, (_, i): P2 => {
       const q = (1 - i / 4) * 1.9;
-      return [to + sin(q) * (0.12 - thick), 0.12 - cos(q) * (0.12 - thick)];
+      return [b + sin(q) * (0.12 - thick), 0.12 - cos(q) * (0.12 - thick)];
     });
-    return to < b ? [[from, 0], [to, 0], [to, thick], [from, thick]] : [[from, 0], ...curl, ...inner, [from, thick]]; // prettier-ignore
+    return [[a, -under], ...curl, ...inner, [a, thick]];
   };
   c.part(dye, (t) => prismZ(t, side(0.045), -wide / 2, wide / 2));
   c.part(dye === 'snow' ? 'poppy' : 'snow', (t) => {
-    for (const z of [-0.17, 0.17]) prismZ(t, side(0.052), z - 0.035, z + 0.035);
+    for (const z of [-0.17, 0.17]) prismZ(t, side(0.052, 0.006), z - 0.035, z + 0.035);
   });
   // A fringe at the back.
   c.part('honey', (t) => {

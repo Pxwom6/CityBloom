@@ -602,9 +602,11 @@ export class PlaceTool implements Tool {
       if (!r?.ok || this.game.tools.activeId !== 'place' || this.def !== defId) return;
       const def = CIVIC.get(defId)!;
       const money = (n: number) => '$' + n.toLocaleString('en-US');
-      const clearing = replaces(r) && ` and ${replaces(r)}`;
+      const several = cmd.type !== 'moveBuilding' && /[^s]s$/.test(this.nameOf());
+      const cost = several ? 'cost' : 'costs';
+      const goes = several ? replaces(r).replace('replaces', 'replace') : replaces(r);
+      const clearing = goes && ` and ${goes}`;
       const stages = def.project?.stages;
-      const cost = /[^s]s$/.test(this.nameOf()) ? 'cost' : 'costs';
       const text =
         cmd.type === 'moveBuilding'
           ? `Moving the ${nameInSentence(def.name)} here costs ${money(r.cost)}${clearing}.`

@@ -373,6 +373,14 @@ describe('what a building would clear', () => {
     expect(game.question!.text).toMatch(/^Moving the .*clinic here costs \$[\d,]+ and replaces \d+ building/);
     expect(game.question!.danger).toBe(true);
 
+    // (One plant, "costs and replaces"; a row of turbines, "cost and replace".)
+    const mills = spot('wind', (pose) => ({ type: 'placeBuilding', def: 'wind', ...pose }));
+    tool.setDef('wind');
+    tool.tap(mouse(mills.pose.x, mills.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/^Wind turbines here cost \$[\d,]+ and replace \d+ building/);
+
     const big = spot('stadium', (pose) => ({ type: 'placeBuilding', def: 'stadium', ...pose }));
     const stages = CIVIC.get('stadium')!.project!.stages;
     const earth = (big.r.info!.earth as { cost: number }).cost;

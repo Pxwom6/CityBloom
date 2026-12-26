@@ -4566,4 +4566,7 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A runway goes dark with the city* (put out by its mayor, or by a friend's tower), and a plane's own lights don't.
 - *The light a plane throws ahead stays on the airport*: past its fence the ground is another, and the light hung in the air over it.
 - *From far off these lamps keep the size they have on a phone's screen*: a plane is alone up there, where a street has a hundred cars.
+- *Trains had theirs already* (white ahead, red behind, lit windows); only the goods engine's cab was dark.
 - *Nothing of it is the city's*: no rule, no save, no message between players has changed.
+
+Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.mjs`, and `unitshot.mjs` with `NIGHT=1`).

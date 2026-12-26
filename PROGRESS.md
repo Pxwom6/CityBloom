@@ -1,7 +1,7 @@
 # PROGRESS
 
-## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
-For the update after that one. Joined so far, on 18cb4ea1, eight parts:
+## After Step Inside (branch `after-inside`, 26 December 2026): joined and tested
+For the update after that one, with `main` as it went live (4a1a9423) in it. Nine parts, joined on 18cb4ea1:
 - **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
   are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
 - **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
@@ -26,7 +26,14 @@ For the update after that one. Joined so far, on 18cb4ea1, eight parts:
   score made on Step Inside's could come out differently here. (Later than that, these mends need a later week of their own.)
 - **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
   hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
-  Of 32 such runs from week 56 on, two differ, as they should.
+  Of 32 such runs from week 56 on, three differ, as they should.
+- **Checked on both Macs:** the whole unit suite (13,261 passed, 1 skipped), and once more with the threads and processors kept busy, as
+  on a slow computer; the relay's live tests (28); the cross-browser test in Chromium and WebKit; the whole browser round on the graphics
+  chip (495 tests; the two that failed raced the game, and wait for the thing itself now), with every spec of several players that the
+  swarm's machine had been too slow for; the playthroughs of phases 2, 5 and 6, of City Life and of the first city. Phase 6's, City
+  Life's and the first city's had fallen behind the game and know it again. The first download is 1,616 KB (1,606 on the release).
+- **In WebKit** (87 tests of the menus, the builder, settings, a shared city, sounds): no fault of the game's. What fails there is the test
+  browser's: private windows keep no pictures, made-up answers don't get past the service worker, fingers and Tab work otherwise.
 
 ## The bug swarm's second round (25 and 26 December 2026): pull request 34, joined into `after-inside`
 The first round (below) is live: pull request 32, merged as 5d313163, protocol 12. This round starts from it and gets a

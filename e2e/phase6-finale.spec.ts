@@ -290,6 +290,21 @@ async function card(
   return true;
 }
 
+/** The card `id`: its words, and the button its arrow points at. Read again if a lesson came between, as one may. */
+async function cardAndArrow(
+  page: Page,
+  who: string,
+  id: string,
+  o: Parameters<typeof card>[3],
+): Promise<{ words: string; to: string | null }> {
+  for (;;) {
+    await card(page, who, id, o);
+    const words = await page.getByTestId('tutorial').innerText();
+    const to = await arrow(page, id);
+    if ((await tut(page)).step === id) return { words, to };
+  }
+}
+
 // ————————————————————————————————————————— 1. A laptop —————————————————————————————————————————
 
 /** Looking down on the town east of the highway, framed to the right of the tutorial card. */
@@ -548,8 +563,8 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   }
 
   // 10–11. The budget from the money in the top bar, then taxes beside it.
-  await card(page, who, 'budget', { ...opts, timeout: 60_000 });
-  expect(await arrow(page, 'budget')).toBe('open-budget');
+  const budget = await cardAndArrow(page, who, 'budget', { ...opts, timeout: 60_000 });
+  expect(budget.to).toBe('open-budget');
   await page.getByTestId('open-budget').click();
   await card(page, who, 'taxes', opts);
   // The budget opens on its Overview: the arrow points at the Taxes tab, then at the slider.
@@ -1340,9 +1355,9 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   }
 
   // 10–11. The budget by a tap on the money, in a phone's words; the Taxes tab where the arrow points.
-  await card(page, who, 'budget', { ...opts, timeout: 60_000 });
-  await expect(page.getByTestId('tutorial')).toContainText('Tap your money');
-  expect(await arrow(page, 'budget')).toBe('open-budget');
+  const budget = await cardAndArrow(page, who, 'budget', { ...opts, timeout: 60_000 });
+  expect(budget.words).toContain('Tap your money');
+  expect(budget.to).toBe('open-budget');
   await page.getByTestId('open-budget').tap();
   await card(page, who, 'taxes', opts);
   expect(await arrow(page, 'taxes')).toBe('budget-tab-taxes');

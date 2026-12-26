@@ -83,3 +83,18 @@ room's desk, `tests/streetPages.ts`), `relay/tests/streetAlong`, `tests/streetPo
   friend's throw from a little further away than the driver's own.
 - In a van both sit out of sight of the camera behind it: only their heads in the mirrors say that there are two.
 - Two friends off the same side of the picture, with three buttons there, have room for one name: the nearer one's.
+
+## Next (thought out, nothing of it built yet)
+
+1. **The late throw.** The passenger's word says which home they threw to and whether it was a great one (a new field `o`
+   beside `a`: the last three, cleaned by the room; 16 isn't out yet, so it stays 16). The driver's page keeps its own
+   car's last three seconds, and a throw lands if the car was near that home (its reach and 6 m) at any moment of them; the
+   same home and the same "great" are shown on both pages. When the time is up it waits 0.8 s more if somebody is aboard.
+   The passenger's own guess holds 3.5 s (`Delivery.flying`), or the door would come back and be thrown to twice.
+2. **Two seen in a van.** No new triangles: with somebody beside the driver, both lean out of their side windows like dogs
+   (the figure rolled 0.75, its chest on the sill, head half upright, the outer arm patting the door), eased in and out; the
+   third stands with their head out of the roof; the mirror on the passenger's side shows the passenger. A table by model in
+   `seats.ts` (sill, side, hatch) for the van, lorry, parcel and ice cream vans, ambulance, fire engine, dustcart, plough and
+   bus; `Stance.aside` in `limbs.ts`, `Figure.set`, and `OwnCar.seat`/`hold`/`show`. Test: a ray at each window meets glass,
+   never the door.
+3. Merge `iphone-round` 6a5cb9b8, then the two-player street specs and the thumb's in Chromium and WebKit on the iMac.

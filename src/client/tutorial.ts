@@ -440,8 +440,13 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'finish',
     title: 'A thousand people!',
     text:
-      'Well done, Mayor. From here: bigger buildings unlock as you grow. Try Scenarios, or Learn (both under ' +
-      'Play on the main menu) for short lessons on traffic, money and more.',
+      'Well done, Mayor. You may open a theme park now (Theme park, under Parks) and ride in it yourself. ' +
+      'Bigger buildings unlock as you grow. Under Play on the main menu there are Scenarios, and Learn with ' +
+      'its short lessons.',
+    touch:
+      'Well done, Mayor. You may open a theme park now (Theme park, under Build) and ride in it yourself. ' +
+      'Bigger buildings unlock as you grow. Under Play on the main menu there are Scenarios, and Learn with ' +
+      'its short lessons.',
     instead: [
       {
         when: (g) => onLand(g, 'islands'),
@@ -458,7 +463,7 @@ export const TUTORIAL: TutorialStep[] = [
         short: 'Well done, Mayor. Next, the oil: put a well on the darkest blue of the oil map.',
       },
     ],
-    short: 'Well done, Mayor. Bigger buildings unlock as you grow.',
+    short: 'Well done, Mayor. You may open a theme park now (under Build), and ride in it.',
     pause: true,
   },
 ];

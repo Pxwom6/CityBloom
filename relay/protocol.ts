@@ -66,8 +66,8 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * 14: the bug swarm's second round and three hunts after Step Inside. No new message, but rules of the sim changed again
  * (who counts as a rider for a goal, when a computer neighbour pays for peace, how a ferry goes round a pump, what a
  * flood puts out, how an engine gets out of a closed road), so a room kept to 14.
- * 15: one more command a shared city may have, `setWalk` ("Step inside" switched in a running city, the host's alone).
- * A region takes 5 to 15.
+ * 15: one more command a shared city may have, `setWalk` ("Step inside" switched in a running city, the host's alone),
+ * and a rule of the sim: a theme park may be built from 1,000 residents, not from 5,000. A region takes 5 to 15.
  */
 export const PROTOCOL_VERSION = 15;
 /** The oldest page a region still serves (no live battles for it). */

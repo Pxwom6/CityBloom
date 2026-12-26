@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
-  WebGLRenderer,
+  type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import type { ClientWorld } from '../client/world';
@@ -186,7 +186,7 @@ export interface StreetLook {
 }
 
 export class GameRenderer {
-  readonly renderer: WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
   readonly scene = new Scene();
   /** Somewhere else that the camera is in, drawn in place of the city: the inside of a haunted house (src/seat). */
   stage: Scene | null = null;
@@ -292,12 +292,13 @@ export class GameRenderer {
    * come last, with `raise`, so that the kit's are made by the workers underneath it.
    */
   constructor(
-    readonly canvas: HTMLCanvasElement,
+    /** three's own, on the page's canvas (`takeChip`). */
+    readonly renderer: WebGLRenderer,
     readonly world: ClientWorld,
     /** The looks its buildings wear, when they are chosen already (the page brings their models first). */
     looks?: Looks,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const canvas = (this.canvas = renderer.domElement);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps a toy's colours true (ACES took brick to near black in shade; M26).

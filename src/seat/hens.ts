@@ -91,6 +91,8 @@ export class Hens {
       this.up = up;
       this.on = this.many > 1 ? held : [];
     }
+    // (Made while they are still in the queue, and not as it falls.)
+    if (a.all.length && !this.toys.length) this.toy(0);
     let n = 0;
     const [u, v] = [
       clamp((t - this.photoAt + HEN.before) / HEN.comes),

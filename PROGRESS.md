@@ -7,8 +7,9 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
   by balloon; mends to the wheel and the tower (docs/plans/theme-park.md).
 - **`light-start`**: from the icon to playing in less time, most of all in Safari, where a new player's buildings were made nine
   times over (docs/plans/light-feet.md, "From the icon to playing"). `scripts/vite-late.ts` stops a build that would do it again.
-- **`rooms-better`**: twenty rooms made again, things that take two to work, and every toy in every room within reach on foot
-  (docs/plans/inside-rooms.md; `tests/inside/onFoot.test.ts` walks to them all).
+- **`rooms-better`**: twenty-two rooms made again, a shelf of six toys that take two (27 homes have one), every toy in every room
+  within reach on foot, and what is said stands clear of the joke (docs/plans/inside-rooms.md; `tests/inside/onFoot.test.ts` walks
+  to them all).
 - **`first-hour-2`**: the first hour played by touch and mended (docs/plans/first-hour-2.md): the Walk button is there when the card
   speaks of it, a full street says so, dirty water is explained, a theme park from 1,000 residents, and "Step inside" can be switched
   in a running city.

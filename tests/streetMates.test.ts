@@ -101,8 +101,8 @@ describe('what is sent', () => {
 });
 
 describe('what is made of it', () => {
-  /** The words of one walk, as they come over a line with these delays. */
-  const play = (drives: boolean, delay: (k: number) => number) => {
+  /** The words of one walk, as they come over a line with these delays; `sleeps`: so long their computer did, on the way (ms). */
+  const play = (drives: boolean, delay: (k: number) => number, sleeps = 0) => {
     const teller = new Teller();
     const track = new Track();
     const line: { at: number; s: StreetSample }[] = [];
@@ -112,10 +112,17 @@ describe('what is made of it', () => {
     let jerk = 0;
     let k = 0;
     // (The other page's clock has nothing to do with ours.)
-    const ours = 777_000;
+    let ours = 777_000;
     let free = 0;
+    let woke = Infinity;
     for (const { t, p } of about(60, drives)) {
       real.set(Math.round(t), p);
+      if (sleeps && t > 25_000 && woke === Infinity) {
+        // (Their clock stands still meanwhile, and ours goes on.)
+        for (let k = 0; k < sleeps; k += 1000 / 60) shown = { ...track.at(t + ours + k, 1 / 60)! };
+        ours += sleeps;
+        woke = t;
+      }
       const m = teller.next(
         p,
         LOOK,
@@ -127,12 +134,14 @@ describe('what is made of it', () => {
       while (line[0] && line[0].at <= t + ours) track.hear(line.shift()!.s, t + ours);
       const now = track.at(t + ours, 1 / 60);
       if (!now) continue;
-      if (shown) {
+      // (Up again, they are given a moment to be seen where they are.)
+      const wakes = t >= woke && t < woke + 2500;
+      if (shown && !wakes) {
         const step = Math.hypot(now.x - shown.x, now.z - shown.z) * 60;
         jerk = Math.max(jerk, step - (drives ? 16 : 5.6));
       }
       shown = { ...now };
-      if (t < 12_000) continue;
+      if (t < 12_000 || wakes) continue;
       // Behind the truth by no more than the wait and the line's own.
       let best = Infinity;
       for (let b = 0; b < 40; b++) {
@@ -156,6 +165,32 @@ describe('what is made of it', () => {
         // (Never much faster than they can go: catching up is spread out.)
         expect(jerk).toBeLessThan(drives ? 14 : 6);
       }
+  });
+
+  it('after their computer slept they go where they go, and not seconds ahead of it and back again', () => {
+    for (const drives of [false, true])
+      for (const delay of [() => 40, (k: number) => 60 + ((k * 37) % 90)])
+        for (const sleeps of [10_000, 3_600_000]) {
+          const { worst, jerk } = play(drives, delay, sleeps);
+          expect(worst).toBeLessThan(drives ? 1.6 : 0.7);
+          expect(jerk).toBeLessThan(drives ? 14 : 6);
+        }
+  });
+
+  it('a line that is stuck for five seconds and then brings it all at once is not a computer that slept', () => {
+    const track = new Track();
+    const says = (at: number, now: number) => track.hear(toSample(pose({ x: at / 200, speed: 5, doing: 'run' }), at), now); // prettier-ignore
+    const shows = (now: number) => track.at(now, 1 / 60)!.x;
+    for (let at = 0; at <= 5000; at += 250) says(at, at + 40);
+    for (let now = 5050; now < 10_000; now += 16) shows(now);
+    for (let at = 5250; at <= 10_000; at += 250) says(at, 10_040);
+    for (let now = 10_040; now < 10_250; now += 16) shows(now);
+    for (let at = 10_250; at <= 12_000; at += 250) {
+      says(at, at + 40);
+      for (let now = at + 40; now < at + 290; now += 16) shows(now);
+    }
+    // (A fifth of a second for the line and the wait for the next word, at five metres a second.)
+    expect(Math.abs(shows(12_290) - (12_290 - 200) / 200)).toBeLessThan(0.3);
   });
 
   it('nothing heard for a while: they go on a little and stop; a leap is a leap', () => {

@@ -1,15 +1,4 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  DynamicDrawUsage,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  MeshLambertMaterial,
-  Quaternion,
-  Vector3,
-} from 'three';
+import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
 import { MAP_SIZE } from '../data/world';
@@ -20,38 +9,78 @@ import { ModelBuilder, type ModelData } from './assets/builder';
 import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
+import { Calm } from './calm';
 import type { Ship } from './ferryRun';
+import { PLANE_LAMPS, SHIP_LAMPS, WARM, type Lit, type Rgb } from './navLights';
 import {
   PLANE_ROUND,
   SHIP_ROUND,
   planeAt,
   planeLift,
+  planeLit,
+  runwayLamps,
   shipAt,
   shipCourse,
+  shipLies,
   type Lift,
   type Placed,
 } from './portTracks';
+import { VehicleLights, vehicleGeometry } from './vehicleLights';
 
 /**
  * Planes and ships (M23). Each airport has planes landing, standing at a gate and taking off again,
  * more of them the more visitors fly in; each seaport has container ships sailing in from the open
  * water to its berth, lying alongside a while, and sailing out again (render/portTracks.ts). They
- * follow the city's clock (paused when it is) and are drawn as instanced meshes, a draw call each.
+ * follow the city's clock (paused when it is) and are drawn as instanced meshes, a draw call each. After dark
+ * their windows are lit, their lamps go with everyone else's (render/navLights.ts), and so do the runway's.
  */
 
 const C = (h: string) => new Color(h);
+const PANE = C('#3d5a73');
 const MAX = 12;
 /** What a ship keeps off a pier, a marina's berths and a bridge, from its middle line (m): it is 18 m across. */
 const OFF = 14;
 
-function planeModel(): ModelData {
-  const m = new ModelBuilder();
-  plane(m, 0, 0, 0, 30, C('#1f6fb2'));
-  return m.build();
+/** A thing's body, and the windows in it that light up after dark. */
+interface Model {
+  body: ModelData;
+  panes: ModelData;
 }
 
-function shipModel(): ModelData {
+/** A row of `n` windows on an upright wall, from left to right as one sees it from outside. */
+function windows(
+  m: ModelBuilder,
+  [x0, z0]: readonly [number, number],
+  [x1, z1]: readonly [number, number],
+  [y0, y1]: readonly [number, number],
+  n: number,
+  col: Color,
+): void {
+  for (let k = 0; k < n; k++) {
+    const at = (s: number, y: number): [number, number, number] => [
+      x0 + ((x1 - x0) * (k + s)) / n,
+      y,
+      z0 + ((z1 - z0) * (k + s)) / n,
+    ];
+    m.quad(at(0.24, y0), at(0.76, y0), at(0.76, y1), at(0.24, y1), col);
+  }
+}
+
+function planeModel(): Model {
   const m = new ModelBuilder();
+  const panes = new ModelBuilder();
+  plane(m, 0, 0, 0, 30, C('#1f6fb2'));
+  for (const s of [-1, 1]) windows(panes, [-11 * s, 1.84 * s], [12.5 * s, 1.84 * s], [2.05, 2.8], 15, PANE);
+  // The windscreen, round the front of its glass nose.
+  panes.quad([16.48, 1.7, 1.2], [16.48, 1.7, -1.2], [16.48, 2.8, -1.2], [16.48, 2.8, 1.2], PANE);
+  for (const s of [-1, 1])
+    windows(panes, [15.7 - 1.2 * s, 1.48 * s], [15.7 + 1.2 * s, 1.48 * s], [1.7, 2.8], 1, PANE);
+  return { body: m.build(), panes: panes.build() };
+}
+
+function shipModel(): Model {
+  const m = new ModelBuilder();
+  const panes = new ModelBuilder();
   const L = 120;
   const B = 9;
   // Hull (dark below, red antifouling at the waterline), a bridge aft and containers on deck.
@@ -60,7 +89,24 @@ function shipModel(): ModelData {
   m.box(-L / 2, -L / 2 + 6, -2, 6, -B * 0.8, B * 0.8, C('#2b3440'));
   m.box(-L / 2 + 6, L / 2 - 8, -4.2, -1.5, -B - 0.05, B + 0.05, C('#a8392f'));
   m.box(-L / 2 + 4, -L / 2 + 18, 6, 20, -B + 1, B - 1, C('#f2f2ee'));
-  m.box(-L / 2 + 4.5, -L / 2 + 17.5, 16.5, 18.5, -B + 0.9, B - 0.9, C('#34495e'));
+  panes.box(-L / 2 + 3.9, -L / 2 + 18.1, 16.5, 18.5, -B + 0.9, B - 0.9, C('#34495e'));
+  // Three decks of cabins under it, and a mast fore and aft for its lamps.
+  for (const y of [8, 11, 14]) {
+    const up = [y, y + 1.3] as const;
+    for (const s of [-1, 1])
+      windows(
+        panes,
+        [-L / 2 + (11 - 6 * s), (B - 0.95) * s],
+        [-L / 2 + (11 + 6 * s), (B - 0.95) * s],
+        up,
+        5,
+        PANE,
+      );
+    windows(panes, [-L / 2 + 18.05, B - 2], [-L / 2 + 18.05, -B + 2], up, 5, PANE);
+    windows(panes, [-L / 2 + 3.95, -B + 2], [-L / 2 + 3.95, B - 2], up, 5, PANE);
+  }
+  m.box(-L / 2 + 10.8, -L / 2 + 11.2, 26, 30.8, -0.2, 0.2, C('#f2f2ee'));
+  m.box(L / 2 - 6.2, L / 2 - 5.8, 6, 17.2, -0.2, 0.2, C('#f2f2ee'));
   m.box(-L / 2 + 8, -L / 2 + 12, 20, 26, -1.2, 1.2, C('#d9a33a'));
   const cols = [C('#c9423a'), C('#1f6fb2'), C('#2f8f5a'), C('#e0913a'), C('#8a8f96'), C('#d9c23a')];
   let k = 0;
@@ -76,15 +122,11 @@ function shipModel(): ModelData {
           z + 5,
           cols[((k++ * 2654435761) % 97) % cols.length]!,
         );
-  return m.build();
+  return { body: m.build(), panes: panes.build() };
 }
 
-function mesh(d: ModelData, name: string): InstancedMesh {
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(d.pos, 3));
-  g.setAttribute('normal', new BufferAttribute(d.nrm, 3));
-  g.setAttribute('color', new BufferAttribute(d.col, 3));
-  const m = new InstancedMesh(g, new MeshLambertMaterial({ vertexColors: true }), MAX);
+function mesh(d: Model, name: string, lights: VehicleLights): InstancedMesh {
+  const m = new InstancedMesh(vehicleGeometry(d.body, d.panes), lights.glowing, MAX);
   m.instanceMatrix.setUsage(DynamicDrawUsage);
   m.count = 0;
   m.castShadow = true;
@@ -92,6 +134,16 @@ function mesh(d: ModelData, name: string): InstancedMesh {
   m.name = name;
   return m;
 }
+
+/** A runway's lamps: warm down its edges, green where a plane comes in and red at the end. */
+const RUNWAY = runwayLamps();
+const RUNWAY_COLOUR: Record<(typeof RUNWAY)[number]['at'], Rgb> = {
+  edge: [1, 0.86, 0.56],
+  start: [0.1, 1, 0.36],
+  end: [1, 0.12, 0.08],
+};
+/** What a plane's landing lights show of the runway from less than so high (m). */
+const LIGHTS_UP = 45;
 
 interface Course {
   key: string;
@@ -102,8 +154,9 @@ interface Course {
 
 export class PortRenderer {
   readonly group = new Group();
-  private planes = mesh(planeModel(), 'planes');
-  private ships = mesh(shipModel(), 'ships');
+  private planes: InstancedMesh;
+  private ships: InstancedMesh;
+  private readonly lit: Lit = {};
   private m = new Matrix4();
   private q = new Quaternion();
   private p = new Vector3();
@@ -129,7 +182,14 @@ export class PortRenderer {
   readonly sailing: (Ship & { id: string })[] = [];
   private lastTick = -Infinity;
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** Everyone's lights after dark, and what the player will have of flashing. */
+    private readonly lights = new VehicleLights(),
+    private readonly calm = new Calm(),
+  ) {
+    this.planes = mesh(planeModel(), 'planes', lights);
+    this.ships = mesh(shipModel(), 'ships', lights);
     this.group.name = 'ports';
     this.group.add(this.planes, this.ships);
     world.onCivics(() => (this.civicsDirty = true));
@@ -246,8 +306,46 @@ export class PortRenderer {
     return this.rounds.get(id)!.on;
   }
 
-  update(tick: number): void {
+  /** The lamps of the plane just put down, and what they light of the runway (`ground`: how high that is). */
+  private light(
+    k: number,
+    t: number,
+    wink: number,
+    x: number,
+    z: number,
+    heading: number,
+    ground: number,
+  ): void {
+    const { lights, at: o } = this;
+    const lit = planeLit(k, t, this.lit);
+    lit.nav! *= o.size;
+    lit.wink! *= wink * o.size;
+    lit.ahead! *= o.size;
+    lights.shine(PLANE_LAMPS, this.m.elements, 0, lit);
+    const low = 1 - o.y / LIGHTS_UP;
+    if (low <= 0 || !lit.ahead) return;
+    // Further ahead and wider the higher it is.
+    const far = 34 + o.y * 1.6;
+    const long = 20 + o.y * 0.5;
+    const [ux, uz] = [Math.cos(heading), -Math.sin(heading)];
+    lights.pools.pool(
+      x + ux * far,
+      ground + 0.14,
+      z + uz * far,
+      ux * long,
+      uz * long,
+      8 + o.y * 0.12,
+      WARM,
+      0.5 * low * lit.ahead * lights.lit,
+      false,
+    );
+  }
+
+  /** `time`: seconds, for what winks. */
+  update(tick: number, time = 0): void {
     const w = this.world;
+    const { lights } = this;
+    const wink = lights.lit > 0 ? this.calm.wink(time, 1.3) : 0;
     this.refreshStanding();
     const flows = w.stats.region?.flows;
     // (One before anybody has been counted, and none where nobody flies in, as its card has it.)
@@ -274,6 +372,18 @@ export class PortRenderer {
       // (Damaged, under water or without a road, as the sim has it: `portNodes`.)
       const works = !(c.damage > 0) && !c.flooded && c.access !== false;
       if (def.airport) {
+        if (works && lights.lit > 0)
+          for (const l of RUNWAY) {
+            const p = at(l.x, l.z);
+            lights.lamp(
+              p.x,
+              (c.y ?? 0) + 0.8,
+              p.z,
+              RUNWAY_COLOUR[l.at],
+              l.at === 'edge' ? 1.7 : 2.2,
+              lights.town,
+            );
+          }
         // Each plane lands, stands at its gate and takes off again; more flights, more planes.
         const concurrent = works ? Math.min(3, Math.ceil(flights / 8)) : 0;
         for (let k = 0; k < 3 && np < MAX; k++) {
@@ -284,6 +394,8 @@ export class PortRenderer {
           const pos = at(o.x, o.z);
           this.put(this.planes, np++, pos.x, (c.y ?? 0) + o.y, pos.z, yaw + o.h, o.pitch, o.size);
           this.shown.push({ kind: 'plane', x: pos.x, y: this.p.y, z: pos.z });
+          if (lights.lit > 0)
+            this.light(k, at0 - round * PLANE_ROUND, wink, pos.x, pos.z, yaw + o.h, c.y ?? 0);
         }
       }
       if (def.seaport) {
@@ -301,6 +413,15 @@ export class PortRenderer {
           const z = berth.z - o.x * sin + o.z * cos;
           this.put(this.ships, ns++, x, 0, z, yaw + o.h, 0, o.size);
           this.shown.push({ kind: 'ship', x, y: 0, z });
+          if (lights.lit > 0) {
+            // Tied up it needs none to show its way: only the deck's.
+            this.lit.nav = shipLies(at0 - round * SHIP_ROUND) ? 0 : o.size;
+            this.lit.deck = o.size;
+            lights.shine(SHIP_LAMPS, this.m.elements, 0, this.lit);
+            const [ux, uz] = [Math.cos(yaw + o.h), -Math.sin(yaw + o.h)];
+            const k = 0.2 * o.size * lights.lit;
+            lights.pools.pool(x - ux * 44, 0, z - uz * 44, ux * 24, uz * 24, 19, WARM, k, true);
+          }
           const id = `${c.id}:${k}`;
           const was = were.get(id);
           // (Paused, it goes on as it was going.)

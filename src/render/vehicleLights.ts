@@ -8,9 +8,12 @@ import {
   ShaderMaterial,
 } from 'three';
 import type { ModelData } from './assets/builder';
+import { GlowPools } from './glowPools';
+import type { Lamp, Lit, Rgb } from './navLights';
 
-/** Most points of light at once: four a vehicle. */
-const MAX = 4096;
+/** Most points of light at once: four a vehicle on the roads, and room kept for what flies and sails. */
+const ON_ROADS = 4096;
+const MAX = ON_ROADS + 768;
 
 /** Down in the street: from where (`eye`) who is looked at, and so far round them (m) nothing fades. */
 export interface Sight {
@@ -57,7 +60,9 @@ export function wholeIn(
 /**
  * The lights of everything that moves, after dark: white in front, red behind. Cars, buses, trams,
  * trains and service vehicles all add theirs to this one list, drawn together, and the windows of
- * buses, trams and trains glow with it (`glowing`). (Blue lights are in render/effects.ts.)
+ * buses, trams, trains, planes and ships glow with it (`glowing`). What flies and sails has its lamps where
+ * they are on its model (`shine`, render/navLights.ts), and they light the water under them (`pools`).
+ * (Blue lights are in render/effects.ts.)
  */
 export class VehicleLights {
   readonly points: Points;
@@ -68,17 +73,23 @@ export class VehicleLights {
   private strength = 0;
   private pos = new Float32Array(MAX * 3);
   private col = new Float32Array(MAX * 3);
+  private big = new Float32Array(MAX).fill(1);
   private glow = { value: 0 };
+  /** Their light on the water and on a runway. */
+  readonly pools = new GlowPools();
+  /** The city's own lights, 0 to 1: put out by its mayor or by a friend's tower, a runway goes dark too. */
+  town = 1;
   /** Down in the street: who is looked at from where. Null: nobody. */
   past: Sight | null = null;
 
   constructor() {
     const g = new BufferGeometry();
-    for (const [name, a] of [
-      ['position', this.pos],
-      ['color', this.col],
+    for (const [name, a, size] of [
+      ['position', this.pos, 3],
+      ['color', this.col, 3],
+      ['aBig', this.big, 1],
     ] as const) {
-      const attr = new BufferAttribute(a, 3);
+      const attr = new BufferAttribute(a, size);
       attr.setUsage(DynamicDrawUsage);
       g.setAttribute(name, attr);
     }
@@ -92,13 +103,15 @@ export class VehicleLights {
         vertexColors: true,
         uniforms: { uScale: { value: 1 } },
         vertexShader: /* glsl */ `
+          attribute float aBig;
           varying vec3 vCol;
           uniform float uScale;
           void main() {
             vCol = color;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * mv;
-            gl_PointSize = max(2.0, 0.9 * uScale / max(1.0, -mv.z));
+            // (From far off a big lamp is still a bigger dot than a car's.)
+            gl_PointSize = max(1.4 + 0.6 * aBig, 0.9 * aBig * uScale / max(1.0, -mv.z));
             // (Down in the street a car may brush by the camera: its lamps don't fill the picture.)
             vCol *= smoothstep(1.0, 3.2, -mv.z);
           }`,
@@ -115,6 +128,8 @@ export class VehicleLights {
     this.points.frustumCulled = false;
     this.points.renderOrder = 9;
     this.points.name = 'vehicle-lights';
+    // (No lamp, no light under it: it goes with them.)
+    this.points.add(this.pools.mesh);
   }
 
   /** Pixels per metre at distance 1, for sizing the points. */
@@ -122,9 +137,10 @@ export class VehicleLights {
     (this.points.material as ShaderMaterial).uniforms.uScale!.value = pxPerMetre;
   }
 
-  /** A new frame: no lights yet. */
-  begin(): void {
+  /** A new frame: no lights yet. `time`: seconds, for the ripples. */
+  begin(time = 0): void {
     this.count = 0;
+    this.pools.begin(time);
     this.strength = this.night > 0.25 ? Math.min(1, (this.night - 0.25) / 0.4) : 0;
     this.glow.value = this.strength;
   }
@@ -158,8 +174,48 @@ export class VehicleLights {
     }
   }
 
-  private put(x: number, y: number, z: number, r: number, g: number, b: number): void {
-    if (this.count >= MAX) return;
+  /** How bright lamps are at this hour, 0 to 1. */
+  get lit(): number {
+    return this.strength;
+  }
+
+  /** One lamp by itself: a runway's. */
+  lamp(x: number, y: number, z: number, c: Rgb, size: number, k = 1): void {
+    k *= this.strength;
+    if (k > 0.01) this.put(x, y, z, c[0] * k, c[1] * k, c[2] * k, size, MAX);
+  }
+
+  /**
+   * The lamps on something that is drawn by matrix `m` (from number `o` on), each sort as bright as `lit` has it; the
+   * ones over water light it too. `turned`: it goes the way of its own −x (a ferry on its way back).
+   */
+  shine(lamps: readonly Lamp[], m: ArrayLike<number>, o: number, lit: Lit, turned = false): void {
+    if (this.strength <= 0) return;
+    const s = turned ? -1 : 1;
+    for (const l of lamps) {
+      const k = lit[l.for] ?? 0;
+      if (k <= 0) continue;
+      const [a, b, c] = [l.at[0] * s, l.at[1], l.at[2] * s];
+      const x = m[o]! * a + m[o + 4]! * b + m[o + 8]! * c + m[o + 12]!;
+      const y = m[o + 1]! * a + m[o + 5]! * b + m[o + 9]! * c + m[o + 13]!;
+      const z = m[o + 2]! * a + m[o + 6]! * b + m[o + 10]! * c + m[o + 14]!;
+      this.lamp(x, y, z, l.c, l.size, k);
+      if (l.wet) this.pools.streak(x, 0, z, y, l.wet, l.c, 0.5 * k * this.strength);
+    }
+  }
+
+  private put(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    g: number,
+    b: number,
+    big = 1,
+    most = ON_ROADS,
+  ): void {
+    if (this.count >= most) return;
+    this.big[this.count] = big;
     const i = this.count++ * 3;
     this.pos[i] = x;
     this.pos[i + 1] = y;
@@ -172,11 +228,12 @@ export class VehicleLights {
   /** All added: only those in use are sent to the GPU. */
   end(): void {
     const g = this.points.geometry;
+    this.pools.end();
     if (this.count > 0)
-      for (const name of ['position', 'color']) {
+      for (const name of ['position', 'color', 'aBig']) {
         const a = g.getAttribute(name) as BufferAttribute;
         a.clearUpdateRanges();
-        a.addUpdateRange(0, this.count * 3);
+        a.addUpdateRange(0, this.count * a.itemSize);
         a.needsUpdate = true;
       }
     g.setDrawRange(0, this.count);

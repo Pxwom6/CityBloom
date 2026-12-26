@@ -5,7 +5,7 @@
 // Usage: node scripts/dev/unitshot.mjs outDir   (after npm run build:test)
 // Env: ONLY=overview,barracks,drill,depot,pad,patrol,airfield,flying,heli,naval,sailing,night,gallery,dots
 //      QUALITY=medium (low|medium|high), PORT=4391, SEED=port, GPU=1 (a real Chrome window on the GPU)
-//      METAL=1 (a Mac's GPU without a window), CLEAN=1 (no interface over the pictures), SIZE=960x600
+//      NIGHT=1 (every picture by night), DIST=dist-test, METAL=1 (a Mac's GPU without a window), CLEAN=1 (no interface over the pictures), SIZE=960x600
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -20,7 +20,7 @@ const only = process.env.ONLY?.split(',');
 const want = (n) => !only || only.includes(n);
 const server = spawn(
   'npx',
-  ['vite', 'preview', '--outDir', 'dist-test', '--port', String(port), '--strictPort'],
+  ['vite', 'preview', '--outDir', process.env.DIST ?? 'dist-test', '--port', String(port), '--strictPort'],
   {
     stdio: 'ignore',
     detached: true,
@@ -240,16 +240,19 @@ try {
       JSON.stringify(br),
     );
   };
-  /** Day shots are taken between 08:00 and 17:00: past it, on to 08:00 the next day. */
+  /** Day shots are taken between 08:00 and 17:00: past it, on to 08:00 the next day (NIGHT=1: by night, all of them). */
   const daylight = () =>
-    page.evaluate(async () => {
-      const g = window.__game;
-      const s = await g.getState();
-      const now = (s.tick + 420) % 1440;
-      if (now >= 8 * 60 && now < 17 * 60) return;
-      await g.advance((8 * 60 - now + 1440) % 1440);
-      await g.waitFrames(1);
-    });
+    page.evaluate(
+      async ([from, lasts]) => {
+        const g = window.__game;
+        const s = await g.getState();
+        const past = (s.tick + 420 - from * 60 + 1440) % 1440;
+        if (past < lasts * 60) return;
+        await g.advance(1440 - past);
+        await g.waitFrames(1);
+      },
+      process.env.NIGHT ? [20.5, 8] : [8, 9],
+    );
   /** Advance the clock a little at a time until some unit is doing `what` (and `pred`). */
   const until = async (what, pred = () => true, step = 15, max = 200) => {
     for (let k = 0; k < max; k++) {

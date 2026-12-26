@@ -46,6 +46,18 @@ import { buildingYaw } from './buildings';
 import { FerryRun, GiveWay, levelFor, type FerryPose, type Ship } from './ferryRun';
 import type { LifeFrame } from './life';
 import type { WeatherUniforms } from './weather';
+import {
+  FERRY_LAMPS,
+  MOORED_LAMPS,
+  MOTOR_LAMPS,
+  ROW_LAMPS,
+  SAIL_LAMPS,
+  STAGE_LAMPS,
+  WARM,
+  type Lamp,
+  type Lit,
+} from './navLights';
+import { VehicleLights } from './vehicleLights';
 import { Flock, Wakes, propMaterial, swell } from './waterProps';
 
 /** What each kind may cost at a quality; 0 is off. (Ferries are always drawn: they are the city's.) */
@@ -72,6 +84,8 @@ export interface WaterLifeStats {
   ms: number;
 }
 
+/** A boat's lamps are all on, or it is day. */
+const LIT: Lit = { nav: 1, deck: 1 };
 /** From how far off (the camera's distance, m) the small things are too small to draw. */
 const FAR = { shadows: 450, people: 900, parasols: 2_600, ducks: 420, piers: 3_200 };
 
@@ -225,6 +239,8 @@ export class WaterLifeRenderer {
   constructor(
     protected readonly world: ClientWorld,
     weather: WeatherUniforms,
+    /** Everyone's lights after dark: the boats' are among them. */
+    private readonly lights = new VehicleLights(),
   ) {
     this.sand = new SandMesh(weather);
     this.group.name = 'waterLife';
@@ -787,6 +803,11 @@ export class WaterLifeRenderer {
     return { x: p.x - e[8]! * f.distance, z: p.z - e[10]! * f.distance };
   }
 
+  /** The lamps of the boat a flock has just put down. */
+  private lamps(k: Flock, lamps: readonly Lamp[], turned = false): void {
+    this.lights.shine(lamps, k.mesh.instanceMatrix.array, (k.n - 1) * 16, LIT, turned);
+  }
+
   private static pose: FerryPose = { x: 0, z: 0, heading: 0, speed: 0, leg: 0, d: 0, dir: 1 };
 
   private drawFerries(f: LifeFrame): void {
@@ -802,7 +823,12 @@ export class WaterLifeRenderer {
         way.at(run, k, f.tick, o);
         this.ferries.push({ ...o, line });
         const [y, roll, pitch] = swell(o.x, o.z, o.heading, f.time, 0.7);
-        this.flocks.ferry.add(o.x, y, o.z, o.heading, 1, WHITE, roll, pitch);
+        const { ferry } = this.flocks;
+        if (ferry.add(o.x, y, o.z, o.heading, 1, WHITE, roll, pitch) && this.lights.lit > 0) {
+          this.lamps(ferry, FERRY_LAMPS, o.dir < 0);
+          const [u, v] = [Math.cos(o.heading) * 10, -Math.sin(o.heading) * 10];
+          this.lights.pools.pool(o.x, 0, o.z, u, v, 6, WARM, 0.26 * this.lights.lit, true);
+        }
         const { leg, d, dir } = o;
         const L = run.legs[leg]!.length;
         this.wakes.add(
@@ -824,7 +850,9 @@ export class WaterLifeRenderer {
     const wait = clamp01(Math.min((hour - 5.5) / 2, (22.5 - hour) / 2)) * (sky.kind === 'storm' ? 0.2 : 1);
     const fish = shoreCrowd('fishingpier', sky, hour);
     for (const s of this.sites.values()) {
-      for (const p of s.stages) k.stage.add(p.x, 0.03 * Math.sin(f.time * 0.8 + p.x), p.z, p.yaw);
+      for (const p of s.stages)
+        if (k.stage.add(p.x, 0.03 * Math.sin(f.time * 0.8 + p.x), p.z, p.yaw))
+          this.lamps(k.stage, STAGE_LAMPS);
       for (const g of s.gangways)
         k.gangway.add(g.x, g.y, g.z, g.yaw, [g.long, 1, g.wide ?? 1], WHITE, 0, g.pitch);
       for (const g of s.fingers)
@@ -883,7 +911,8 @@ export class WaterLifeRenderer {
         if (c.kind === 'sail') {
           // The wind on its side heels it over, and fills the sail to leeward.
           const side = Math.cos(wind) * Math.sin(heading) + Math.sin(wind) * Math.cos(heading);
-          (side >= 0 ? k.sail : k.sail2).add(
+          const boat = side >= 0 ? k.sail : k.sail2;
+          const put = boat.add(
             p.x,
             y,
             p.z,
@@ -893,9 +922,10 @@ export class WaterLifeRenderer {
             roll + side * 0.24 * blow,
             pitch,
           );
+          if (put) this.lamps(boat, SAIL_LAMPS);
           this.wakes.add((m, o) => at(3 + m, o), 16, 1.5, 0.45 * grow);
         } else if (c.kind === 'motor') {
-          k.motor.add(
+          const put = k.motor.add(
             p.x,
             y + 0.12,
             p.z,
@@ -905,9 +935,10 @@ export class WaterLifeRenderer {
             roll - c.dir * 0.08,
             pitch + 0.09,
           );
+          if (put) this.lamps(k.motor, MOTOR_LAMPS);
           this.wakes.add((m, o) => at(2 + m, o), 34, 2.2, 0.9 * grow);
         } else {
-          k.row.add(
+          const put = k.row.add(
             p.x,
             y,
             p.z,
@@ -917,6 +948,7 @@ export class WaterLifeRenderer {
             roll,
             pitch + 0.02 * Math.sin(f.tick * 0.45),
           );
+          if (put) this.lamps(k.row, ROW_LAMPS);
           this.wakes.add((m, o) => at(1.6 + m, o), 7, 0.8, 0.22 * grow);
         }
         boats++;
@@ -931,7 +963,10 @@ export class WaterLifeRenderer {
       for (let i = 0; i < moored.length; i += every) {
         const m = moored[Math.floor(i)]!;
         const [y, roll, pitch] = swell(m.x, m.z, m.yaw, f.time, 1.25);
-        (m.sail ? k.moored : k.motor).add(m.x, y, m.z, m.yaw, 1, m.color, roll, pitch);
+        const boat = m.sail ? k.moored : k.motor;
+        // (On every third sailing boat somebody is still up.)
+        if (boat.add(m.x, y, m.z, m.yaw, 1, m.color, roll, pitch) && m.sail && (m.own * 53) % 1 < 0.34)
+          this.lamps(boat, MOORED_LAMPS);
         boats++;
       }
     }

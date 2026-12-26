@@ -231,7 +231,10 @@ export const meeting = piece({
   },
 });
 
-/** The corner of the carton, folded open, and a glass to put under it: tapped, it pours, and somebody comes up with it. */
+/**
+ * The corner of the carton, folded open, and a glass to put under it: tapped, it pours, and somebody comes up with it.
+ * It has two straws. Whoever stands at one drinks it down by half; two of them empty it, and there he sits, on the bottom.
+ */
 export const pour = piece({
   id: 'in_c202_2_pour',
   name: 'The spout, and the glass under it',
@@ -278,78 +281,111 @@ export const pour = piece({
         ),
       satin,
     );
-    m.toy(
-      {
-        name: 'the spout',
-        kind: 'once',
-        secs: 5,
-        sound: 'glug',
-        says: [
-          'Say when.',
-          'When. WHEN.',
-          'Full fat, half fat, or just the cow’s opinion?',
-          'Somebody’s in the milk. He’s allowed. He’s signed for it.',
-        ],
-      },
-      () => {
-        appears(m, [0, top - 0.1, z], () =>
-          m.part(
-            'milk',
-            (t) =>
-              pipe(
-                t,
-                [v(0, top, z + 0.16), v(0, top - 0.14, z), v(0, top - 0.7, z - 0.02), v(0, 0.5, z - 0.02)],
-                [0.16, 0.15, 0.1, 0.09],
-                9,
-              ),
-            { gloss: 1, glow: 0.12, casts: true },
-          ),
-        );
-        m.move({ k: 'open', way: [0, h * 0.36, 0] }, () => {
-          m.part('milk', (t) => drum(t, 0, z, 0.08, h * 0.52, r * 0.9, 24, 0.02), { gloss: 0.9 });
-          // A mouse in a swimming ring, and half a biscuit that has been in too long.
-          m.move(
-            { k: 'bob', way: [0, 0.04, 0], every: 2.2 },
-            () => {
-              m.at({ at: [r * 0.3, h * 0.52, z - r * 0.35], deg: 14, scale: 1.35 }, () => {
-                for (const k of [0, 1])
-                  m.part(
-                    k ? 'snow' : 'tomato',
-                    (t) => {
-                      for (let i = k; i < 8; i += 2)
-                        pipe(
-                          t,
-                          [0, 0.5, 1].map((q) => {
-                            const a = ((i + q) / 8) * TAU;
-                            return v(cos(a) * 0.15, 0.03, sin(a) * 0.15);
-                          }),
-                          0.052,
-                          6,
-                        );
-                    },
-                    shiny,
-                  );
-                mouse(m, 'mist', 1.15);
-              });
-              m.at({ at: [-r * 0.36, h * 0.52 - 0.1, z + r * 0.1], tip: 24, deg: 30 }, () => {
-                m.part('bread', (t) => board(t, round(16, 0.32, 0, 0.08), -0.045, 0.09, 0.025));
-                m.part('choc', (t) => {
-                  for (const [a, b] of [
-                    [0.1, 0.2],
-                    [-0.12, 0.14],
-                    [0.02, 0.05],
-                    [-0.04, 0.27],
-                    [0.18, 0.08],
-                  ] as const)
-                    ball(t, a, b, -0.045, 0.034, 0.8, 6, 3);
-                });
-              });
-            },
-            false,
+    const glass = () =>
+      m.toy(
+        {
+          name: 'the spout',
+          kind: 'once',
+          secs: 5,
+          sound: 'glug',
+          says: [
+            'Say when.',
+            'When. WHEN.',
+            'Full fat, half fat, or just the cow’s opinion?',
+            'Somebody’s in the milk. He’s allowed. He’s signed for it.',
+          ],
+        },
+        () => {
+          appears(m, [0, top - 0.1, z], () =>
+            m.part(
+              'milk',
+              (t) =>
+                pipe(
+                  t,
+                  [v(0, top, z + 0.16), v(0, top - 0.14, z), v(0, top - 0.7, z - 0.02), v(0, 0.5, z - 0.02)],
+                  [0.16, 0.15, 0.1, 0.09],
+                  9,
+                ),
+              { gloss: 1, glow: 0.12, casts: true },
+            ),
           );
-        });
-      },
-    );
+          m.move({ k: 'open', way: [0, h * 0.22, 0] }, () => {
+            m.part('milk', (t) => drum(t, 0, z, 0.08, h * 0.7, r * 0.9, 24, 0.02), { gloss: 0.9 });
+            // A mouse in a swimming ring, and half a biscuit that has been in too long.
+            m.move(
+              { k: 'bob', way: [0, 0.04, 0], every: 2.2 },
+              () => {
+                m.at({ at: [r * 0.3, h * 0.7, z - r * 0.35], deg: 14, scale: 1.7 }, () => {
+                  for (const k of [0, 1])
+                    m.part(
+                      k ? 'snow' : 'tomato',
+                      (t) => {
+                        for (let i = k; i < 8; i += 2)
+                          pipe(
+                            t,
+                            [0, 0.5, 1].map((q) => {
+                              const a = ((i + q) / 8) * TAU;
+                              return v(cos(a) * 0.15, 0.03, sin(a) * 0.15);
+                            }),
+                            0.052,
+                            6,
+                          );
+                      },
+                      shiny,
+                    );
+                  mouse(m, 'mist', 1.15);
+                });
+                m.at({ at: [-r * 0.36, h * 0.7 - 0.1, z + r * 0.1], tip: 24, deg: 30 }, () => {
+                  m.part('bread', (t) => board(t, round(16, 0.32, 0, 0.08), -0.045, 0.09, 0.025));
+                  m.part('choc', (t) => {
+                    for (const [a, b] of [
+                      [0.1, 0.2],
+                      [-0.12, 0.14],
+                      [0.02, 0.05],
+                      [-0.04, 0.27],
+                      [0.18, 0.08],
+                    ] as const)
+                      ball(t, a, b, -0.045, 0.034, 0.8, 6, 3);
+                  });
+                });
+              },
+              false,
+            );
+          });
+        },
+      );
+    const drinks = (q: 1 | -1, inner: () => void) =>
+      m.toy(
+        {
+          name: q > 0 ? 'a straw' : 'the other straw',
+          kind: 'once',
+          secs: 5.5,
+          sound: 'glug',
+          tread: true,
+          note: q > 0 ? 0 : 4,
+          then: [
+            ['glug', 0.7, q > 0 ? 2 : 6],
+            ['bubbles', 1.6],
+            ['parp', 4.4, q > 0 ? 0 : 5],
+          ],
+          says: [
+            'Two straws. One glass. Fetch a mate!',
+            'Slurrrrrp.',
+            'Pardon.',
+            'Left a bit for the mouse. Not much.',
+          ],
+        },
+        () => {
+          m.part('snow', (t) => disc(t, q * (r + 0.95), 0.01, z - 0.75, 0.46, 22), flat);
+          m.part(q > 0 ? 'tomato' : 'sunflower', (t) => disc(t, q * (r + 0.95), 0.016, z - 0.75, 0.34, 22), {
+            ...flat,
+            glow: 0.6,
+          });
+          m.move({ k: 'open', way: [0, -h * 0.31, 0], time: 1.3 }, inner);
+        },
+      );
+    drinks(1, () => drinks(-1, glass));
+    for (const q of [1, -1]) m.place([q * (r + 0.95), 0, z - 0.75], 'play', 'stand', 180);
     m.part(
       'ice',
       (t) =>
@@ -364,34 +400,42 @@ export const pour = piece({
       },
       shiny,
     );
-    // Its straw: red and white, and long enough for upstairs.
-    const straw = (k: number) => v(-r * 0.55 - 0.28 * k, 0.4 + (h + 0.62) * k, z - r * 0.2 + 0.2 * k);
-    for (const k of [0, 1])
-      m.part(
-        k ? 'snow' : 'tomato',
-        (t) => {
-          for (let i = k; i < 10; i += 2) pipe(t, [straw(i / 10), straw((i + 1) / 10)], 0.07, 8);
-        },
-        shiny,
-      );
-    m.part(
-      'tomato',
-      (t) =>
-        pipe(
-          t,
-          [straw(1), v(-r * 0.55 - 0.44, h + 1.12, z + 0.1), v(-r * 0.55 - 0.95, h + 1.2, z + 0.02)],
-          0.07,
-          8,
-        ),
-      shiny,
-    );
+    // Two straws, over the rim and down to a mouth each.
+    for (const [q, c] of [
+      [1, 'tomato'],
+      [-1, 'sunflower'],
+    ] as const) {
+      const pts = [
+        v(q * r * 0.25, 0.3, z - r * 0.2),
+        v(q * r * 0.42, 0.95, z - r * 0.26),
+        v(q * r * 0.6, h + 0.12, z - r * 0.32),
+        v(q * (r * 0.85), h + 0.34, z - r * 0.4),
+        v(q * (r + 0.32), h + 0.22, z - 0.52),
+        v(q * (r + 0.62), h - 0.2, z - 0.63),
+        v(q * (r + 0.78), 1.12, z - 0.7),
+      ];
+      const path = pts.slice(1).flatMap((e, i) => {
+        const [a, n] = [pts[i]!, 3];
+        return Array.from({ length: n }, (_, k) =>
+          v(a[0] + ((e[0] - a[0]) * k) / n, a[1] + ((e[1] - a[1]) * k) / n, a[2] + ((e[2] - a[2]) * k) / n),
+        );
+      });
+      path.push(pts[pts.length - 1]!);
+      for (const k of [0, 1])
+        m.part(
+          k ? 'snow' : c,
+          (t) => {
+            for (let i = k; i + 1 < path.length; i += 2) pipe(t, [path[i]!, path[i + 1]!], 0.075, 8);
+          },
+          shiny,
+        );
+    }
     m.part('milk', (t) => splat(t, 0.1, 0.009, z - 0.35, r * 1.25, 2, 30, -0.02), {
       gloss: 1,
       casts: false,
       crease: 0,
     });
     m.solidRound(0, z, r, h);
-    m.place([-r - 0.65, 0, z - 0.75], 'watch', 'stand', -140);
   },
 });
 
@@ -872,22 +916,157 @@ export const cream = piece({
   },
 });
 
+/**
+ * The quiet room: two metres of real field, with a fence round it. Buttercup is in it, on her back, until three.
+ */
+export const field = piece({
+  id: 'in_c202_2_field',
+  name: 'Two metres of field',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { w: size('Width', 2.6, 2, 4, 0.1), d: size('Depth', 1.9, 1.4, 3, 0.1) },
+  build(o, m) {
+    const [x, z] = [o.w / 2, o.d / 2];
+    m.part('leaf', (t) => soft(t, -x, x, 0, 0.16, -z, z, 0.05), matt);
+    m.part(
+      'leaf+',
+      (t) => {
+        for (let i = 0; i < 26; i++) {
+          const [a, b] = [((i * 37) % 100) / 100 - 0.5, ((i * 61) % 100) / 100 - 0.5];
+          lathe(t, [p(0.035, 0.15), p(0, 0.3 + (i % 3) * 0.04)], 4, a * (o.w - 0.2), b * (o.d - 0.2));
+        }
+      },
+      matt,
+    );
+    for (const [i, c] of (['snow', 'sunflower'] as const).entries())
+      m.part(
+        c,
+        (t) => {
+          for (let k = i; k < 8; k += 2)
+            ball(t, (((k * 53) % 90) / 100 - 0.45) * o.w, 0.27, (k % 3 ? -0.4 : 0.36) * o.d, 0.05, 0.7, 7, 4);
+        },
+        matt,
+      );
+    m.part(
+      'snow',
+      (t) => {
+        const post = (a: number, b: number) => box(t, a - 0.04, a + 0.04, 0, 0.62, b - 0.03, b + 0.03);
+        for (let i = 0; i <= 6; i++) post(-x + 0.05 + (i * (o.w - 0.1)) / 6, z);
+        for (const q of [-1, 1]) for (const k of [0, 1, 2]) post(q * (x - 0.02), z - ((k + 1) * o.d) / 4);
+        for (const y of [0.28, 0.48]) {
+          box(t, -x, x, y, y + 0.07, z - 0.05, z - 0.02);
+          for (const q of [-1, 1])
+            box(t, q * (x - 0.05) - 0.015, q * (x - 0.05) + 0.015, y, y + 0.07, -z * 0.55, z);
+        }
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'Buttercup',
+        kind: 'once',
+        secs: 3.2,
+        sound: 'moo',
+        then: [
+          ['bell', 0.7],
+          ['bell', 1.4, 3],
+        ],
+        says: [
+          'She’s in a meeting. With the sky.',
+          'Shh. This is where the ideas come from.',
+          'Grass is out to lunch. She ate it.',
+          'It was cheaper than sending her home.',
+        ],
+      },
+      () => {
+        // On her back, with her feet up; and off they go, a bicycle for a cow.
+        m.part(
+          'snow',
+          (t) => {
+            m.at({}, () =>
+              pipe(t, [v(-0.5, 0.42, 0.05), v(-0.1, 0.5, 0.05), v(0.4, 0.44, 0.05)], [0.24, 0.34, 0.27], 13),
+            );
+          },
+          matt,
+        );
+        m.part(
+          'choc',
+          (t) => {
+            ball(t, -0.2, 0.56, -0.18, 0.2, 0.9, 9, 5);
+            ball(t, 0.3, 0.6, 0.16, 0.16, 0.8, 8, 5);
+          },
+          matt,
+        );
+        m.part(
+          'icing',
+          (t) => {
+            ball(t, -0.28, 0.78, 0.05, 0.14, 0.75, 10, 5);
+            for (const q of [-1, 1])
+              for (const k of [-1, 1]) ball(t, -0.28 + q * 0.06, 0.88, 0.05 + k * 0.06, 0.028, 1.3, 5, 3);
+          },
+          satin,
+        );
+        for (const [i, a] of [-0.42, 0.28].entries())
+          for (const q of [-1, 1])
+            m.move(
+              {
+                k: 'swing',
+                axis: [0, 0, 1],
+                at: [a, 0.55, q * 0.2],
+                by: 0.45,
+                every: 0.7,
+                phase: (i + (q > 0 ? 1 : 0)) % 2 ? 0.5 : 0,
+              },
+              () => {
+                m.part(
+                  'snow',
+                  (t) =>
+                    pipe(
+                      t,
+                      [v(a, 0.55, q * 0.18), v(a + 0.05, 0.85, q * 0.24), v(a - 0.02, 1.06, q * 0.24)],
+                      [0.1, 0.07, 0.065],
+                      7,
+                    ),
+                  matt,
+                );
+                m.part('ink', (t) => drum(t, a - 0.02, q * 0.24, 1.05, 1.15, 0.075, 8, 0.01), satin);
+              },
+            );
+        m.at({ at: [0.78, 0.44, 0.05], deg: -90, lean: 66, scale: 1.05 }, () => {
+          cowHead(m);
+          m.part(
+            'tomato',
+            (t) => {
+              for (const q of [-1, 1]) board(t, round(14, 0.075, q * 0.095, 0.07), -0.262, 0.02, 0.006);
+              pipe(t, [v(-0.03, 0.08, -0.255), v(0.03, 0.08, -0.255)], 0.012, 4);
+            },
+            shiny,
+          );
+        });
+      },
+    );
+    m.solid(-x, x, -z, z, 0.7);
+    m.place([0, 0, -z - 0.5], 'watch', 'stand', 180);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C202-2',
   name: 'Milk-carton tower',
-  w: 10.4,
+  w: 10.8,
   d: 7.6,
   h: 3.8,
-  dim: 0.2,
-  floor: 'tiles',
+  dim: 0.15,
+  floor: 'check',
   paper: 'plain',
   paint: {
-    wall: 'snow',
+    wall: 'lagoon',
     wall2: 'pool',
-    floor: 'powder',
-    floor2: 'frost',
-    trim: 'tomato',
+    floor: 'tomato',
+    floor2: 'coral',
+    trim: 'snow',
     wood: 'larch',
     one: 'tomato',
     two: 'navy',
@@ -902,8 +1081,8 @@ const room: RoomRecipe = {
   ],
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.7, h: 2.5, glass: true, c: 'navy' },
-    { kind: 'window', wall: 'front', along: 3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle', c: 'tomato' },
-    { kind: 'window', wall: 'front', along: -3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle', c: 'tomato' },
+    { kind: 'window', wall: 'front', along: 3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle', c: 'snow' },
+    { kind: 'window', wall: 'front', along: -3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle', c: 'snow' },
     {
       kind: 'window',
       wall: 'left',
@@ -913,23 +1092,23 @@ const room: RoomRecipe = {
       up: 1.45,
       top: 'round',
       bars: 'none',
-      c: 'tomato',
+      c: 'snow',
     },
   ],
   pieces: [
-    { p: 'in_c202_2_wave', wall: ['back', 0], o: { w: 10.3, h: 0.85 } },
-    { p: 'in_c202_2_wave', wall: ['left', 0], o: { w: 7.5, h: 0.85 } },
-    { p: 'in_c202_2_pour', wall: ['back', 2.9] },
-    { p: 'in_c202_2_dunk', at: [-2.45, 0, 1.95], deg: -8 },
-    { p: 'in_c202_2_founders', wall: ['back', -1.5, 2.35], o: { s: 0.42, apart: 1.15 } },
-    { p: 'in_rug', at: [1.1, 0, 0.55], o: { w: 5.6, d: 3.4, kind: 'plain', a: 'navy', b: 'snow' } },
-    { p: 'in_c202_2_table', at: [0.7, 0, 0.75], o: { w: 3.3, skin: 'larch' } },
-    { p: 'in_c202_2_cooler', at: [4.6, 0, 3.1], deg: 40 },
-    { p: 'in_c202_2_trays', at: [3.3, 0, -2.0], deg: 24, o: { skin: 'navy' } },
-    { p: 'in_c202_2_cat', at: [-3.3, 0, -1.9], deg: 30, o: { skin: 'slate' } },
-    { p: 'in_tower_lamp', at: [3.7, 0, -3.3], o: { drop: 0.4, skin: 'tomato', power: 2.2 } },
-    { p: 'in_tower_lamp', at: [-2.3, 0, -3.1], o: { drop: 0.4, skin: 'navy', power: 1.8 } },
-    { p: 'in_floor_lamp', at: [4.75, 0, 0.4], o: { kind: 'globe', skin: 'butter' } },
+    { p: 'in_c202_2_wave', wall: ['back', 0], o: { w: 10.7, h: 0.85, skin: 'milk', and: 'powder' } },
+    { p: 'in_c202_2_wave', wall: ['left', 0], o: { w: 7.5, h: 0.85, skin: 'milk', and: 'powder' } },
+    { p: 'in_c202_2_pour', wall: ['back', 0.35], o: { r: 1.1, h: 1.75 } },
+    { p: 'in_c202_2_dunk', at: [-0.1, 0, 1.75], deg: -8, o: { r: 0.5, y: 2.65 } },
+    { p: 'in_c202_2_founders', wall: ['back', 3.6, 2.3], o: { s: 0.42, apart: 1.05 } },
+    { p: 'in_c202_2_field', at: [-3.7, 0, 1.95], deg: -6 },
+    { p: 'in_c202_2_table', at: [2.85, 0, -0.35], deg: 4, o: { w: 2.6, skin: 'larch' } },
+    { p: 'in_c202_2_cooler', at: [4.75, 0, 3.1], deg: 40 },
+    { p: 'in_c202_2_trays', at: [-3.55, 0, -1.65], deg: -24, o: { skin: 'navy' } },
+    { p: 'in_c202_2_cat', at: [1.65, 0, -2.6], deg: 30, o: { skin: 'slate' } },
+    { p: 'in_tower_lamp', at: [3.4, 0, 3.0], o: { drop: 0.4, skin: 'snow', power: 2.4 } },
+    { p: 'in_tower_lamp', at: [-2.35, 0, 3.0], o: { drop: 0.4, skin: 'snow', power: 2.4 } },
+    { p: 'in_floor_lamp', at: [-4.85, 0, -0.55], o: { kind: 'globe', skin: 'butter' } },
     { p: 'in_doormat', at: [0, 0, -3.4], o: { w: 1.4, skin: 'navy' } },
   ],
 };

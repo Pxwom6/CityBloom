@@ -132,3 +132,62 @@ function begunLate() {
   town.run(0.5);
   return { town, sam };
 }
+
+describe('four of them, at random', () => {
+  it('whoever presses, leaves, sleeps or loses the line: one game in the end, the same on every page and in the room', () => {
+    const wrong: string[] = [];
+    const seen = { made: 0, on: 0, over: 0, races: 0 };
+    for (let seed = 0; seed < 14; seed++) {
+      let n = seed * 7919 + 17;
+      const roll = () => (n = (Math.imul(n, 1103515245) + 12345) >>> 0) / 2 ** 32;
+      const town = new Playground(4);
+      const one = () => town.players[Math.floor(roll() * 4)]!;
+      const ids = new Set<number>();
+      for (let k = 0; k < 120; k++) {
+        const p = one();
+        const what = roll();
+        p.lag = 20 + roll() * 200;
+        if (!p.online) town.joins(p);
+        else if (what < 0.06) town.cuts(p);
+        else if (what < 0.12) p.hides(!p.hidden);
+        else if (what < 0.18) p.riding = true;
+        else if (what < 0.24) p.does((m) => m.act('leave'));
+        else if (what < 0.36) p.goes(HERE.x + roll() * 160 - 80, HERE.z);
+        else {
+          // Two of them press at the same moment.
+          for (const q of [p, one()])
+            q.does((m) => {
+              const { game } = m;
+              if (!game) void m.ask(roll() < 0.6 ? 'hide' : 'race');
+              else if (game.phase === 'over') m.act('again');
+              else if (game.phase === 'gather') m.act(game.by === q.id && roll() < 0.6 ? 'start' : 'join');
+              else if (game.to && roll() < 0.5) q.goes(game.to[0], game.to[1]);
+            });
+        }
+        town.run(roll() * 5);
+        const g = town.desk.game;
+        if (g) ids.add(g.id);
+        if (g?.phase === 'go') seen.on++;
+        if (g?.phase === 'over') seen.over++;
+        if (g?.kind === 'race' && g.phase === 'go') seen.races++;
+      }
+      seen.made += ids.size;
+      for (const p of town.players) {
+        if (p.hidden) p.hides(false);
+        if (!p.online) town.joins(p);
+        p.lag = 40;
+      }
+      // (Longer than a word that was still on its way, and not so long that a page has given anything up.)
+      town.run(2);
+      const is = (
+        g: { id: number; phase: string; players: readonly { id: number; state: string }[] } | null,
+      ) => (g ? `${g.id} ${g.phase} ${g.players.map((o) => `${o.id}${o.state}`).join()}` : 'none');
+      const room = is(town.desk.game);
+      const pages = town.players.map((p) => is(p.mates.game));
+      if (pages.some((q) => q !== room)) wrong.push(`${seed}: ${room} / ${pages.join(' / ')}`);
+    }
+    expect(wrong).toEqual([]);
+    // (It has all been there.)
+    for (const [what, many] of Object.entries(seen)) expect(many, what).toBeGreaterThan(6);
+  });
+});

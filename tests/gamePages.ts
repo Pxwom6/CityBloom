@@ -175,7 +175,11 @@ export class Playground {
             id: p.id,
             send: (m: StreetNews) => {
               const w = JSON.stringify(m);
-              this.later(p, () => p.online && this.as(p, () => p.box.hear(JSON.parse(w) as StreetNews)));
+              this.later(
+                p,
+                'to',
+                () => p.online && this.as(p, () => p.box.hear(JSON.parse(w) as StreetNews)),
+              );
             },
           })),
       () => 0,
@@ -193,13 +197,17 @@ export class Playground {
       this.runs = was;
     }
   }
-  private later(p: Player, go: () => void): void {
-    this.post.push({ at: this.t + p.lag, n: this.n++, go });
+  /** (What one connection carries comes in the order it was sent.) */
+  private later(p: Player, way: 'to' | 'from', go: () => void): void {
+    const at = Math.max(this.t + p.lag, this.quick.get(`${way} ${p.id}`) ?? 0);
+    this.quick.set(`${way} ${p.id}`, at);
+    this.post.push({ at, n: this.n++, go });
   }
+  private readonly quick = new Map<string, number>();
   send(p: Player, m: object): void {
     if (!p.online) return;
     const w = JSON.stringify(m);
-    this.later(p, () => {
+    this.later(p, 'from', () => {
       const c = cleanStreet(JSON.parse(w) as Record<string, unknown>);
       if (c.t !== 'none' && p.online) this.desk.message(p.id, c);
     });

@@ -17,6 +17,7 @@ import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { badgeWords } from '../client/badgeWords';
 import { noDoor } from '../client/entry';
 import { garbageVerdict } from '../client/garbageVerdict';
 import { modKey } from '../client/platform';
@@ -1352,6 +1353,8 @@ function BuildingInspector({ id }: { id: number }) {
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
       : `${DENSITY_NAMES[d.density]} ${ZONE_NAMES[d.zone]!.toLowerCase()} · ${WEALTH_NAMES[d.wealth]}`;
   const people = d.isResidential ? 'Residents' : 'Workers';
+  // What the badge over it means, first thing: it stood below the fold, among what lifts and lowers the mood.
+  const badge = badgeWords(game.world.buildings.get(d.id)?.flags ?? 0);
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -1375,6 +1378,11 @@ function BuildingInspector({ id }: { id: number }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
+      {badge && (
+        <div class="warn" data-testid="inspector-badge">
+          {badge}
+        </div>
+      )}
       {d.state === 1 && <GoInside what={{ building: d.id }} />}
       {!d.connected && (
         <div class="warn" data-testid="inspector-cut-off">

@@ -1,6 +1,6 @@
 // Two in one car (docs/plans/two-in-a-car.md): Ada drives, Sam sits beside her, Mia looks on from the pavement.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:9001 npx vite build --mode test --outDir dist-along
-//   node scripts/dev/alongshot.mjs <out> [--only offer,seat,street,taxi,throw,fire] [--device phone|laptop|upright]
+//   node scripts/dev/alongshot.mjs <out> [--only offer,seat,street,taxi,throw,fire,vans,porch] [--vans van,ambulance] [--device phone|laptop|upright]
 //   [--hour 13] [--name day] [--dist dist-along] [--port 4501] [--relay 9001] [--city Saves/Ashton.citybloom] [--quality phone]
 //   [--sheet file.jpg] (all of the folder's pictures on one, 1,600 px wide)
 import { spawn } from 'node:child_process';
@@ -210,6 +210,31 @@ try {
     await shot(sam, 'thrown');
     await shot(ada, 'thrown-driver');
     await pilot(ada, false);
+  }
+  if (only.includes('vans')) {
+    // Whoever sits in what has a box behind its cab: from behind (as both of them see it), and from the pavement.
+    if (!(await now(ada)).car) await take(ada, 'taxi');
+    if (!(await now(sam)).rides) await getIn();
+    for (const model of flag('vans', 'delivery,van,icecream,fire,ambulance,truck,bus').split(',')) {
+      await ada.evaluate((m) => {
+        const s = window.__game.street.game().street;
+        const paint = { delivery: '#2f8f9d', icecream: '#f7a8c4', fire: '#d0342c', ambulance: '#f4f4f2' };
+        s.swap(new s.car.constructor(m, paint[m] ?? '#4f8fd0'));
+      }, model);
+      await until(
+        mia,
+        (m) => window.__game.street.mates().friends.some((f) => f.car === m || f.car?.model === m),
+        model,
+        20_000,
+      ).catch(() => {});
+      await sam.waitForTimeout(1500);
+      await shot(sam, `van-${model}-behind`);
+      await beside(mia, ada, 5.4, 4.2);
+      await mia.waitForTimeout(500);
+      await look(mia, 0.35);
+      await mia.waitForTimeout(600);
+      await shot(mia, `van-${model}-street`);
+    }
   }
   if (only.includes('fire')) {
     await take(ada, 'fire');

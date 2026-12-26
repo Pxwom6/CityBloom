@@ -315,8 +315,8 @@ function organ(m: Maker): void {
     const a = (i * TURN) / 8;
     return [cos(a) * out - sin(a) * x, y, sin(a) * out + cos(a) * x];
   };
-  // Panels over the city's own middle, which is brown in its own shade: whoever rides on the inside has it beside them.
-  const up = [[1.632, 0.64], [1.632, 1.2], [1.32, 1.5], [1.32, 3.9], [1.97, 4.88]] as const; // prettier-ignore
+  // Panels over the city's own middle and its mirrors, which are brown in its own shade: whoever rides on the inside has it beside them.
+  const up = [[1.632, 0.64], [1.632, 1.2], [1.385, 1.46], [1.385, 3.88], [1.98, 4.88]] as const; // prettier-ignore
   const edge = (i: number, k: number, s: number): V3 => side(i, up[k]![0] * 0.4142 * s, up[k]![1], up[k]![0]);
   for (const [j, role] of (['trim', 'frame'] as const).entries())
     m.part('organ_panel', role, (t) => {

@@ -35,8 +35,9 @@ self.addEventListener('install', (event) => {
             if (old) return cache.put(url, old);
             return cache.add(new Request(url));
           }
-          // The rest past the HTTP cache: GitHub Pages lets browsers keep index.html for ten minutes.
-          return cache.add(new Request(url, { cache: 'reload' }));
+          // The rest is asked for again, as GitHub Pages lets browsers keep index.html for ten minutes; one that is
+          // still the same doesn't come a second time (the menu's town was, on every first visit).
+          return cache.add(new Request(url, { cache: 'no-cache' }));
         }),
       ).then(() => keepExtras(cache)),
     ),

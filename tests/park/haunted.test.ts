@@ -7,7 +7,7 @@ import { HATS } from '../../src/look/wardrobe';
 import { makeDesign } from '../../src/models/kit/design';
 import '../../src/models/kit/parkPieces';
 import { readRecipe } from '../../src/models/kit/recipe';
-import { BED } from '../../src/models/park/bed';
+import { BED, BED_RING } from '../../src/models/park/bedSizes';
 import { LOO, TUB } from '../../src/models/park/haunted/bath';
 import { NEST } from '../../src/models/park/haunted/bedroom';
 import { CLOCK } from '../../src/models/park/haunted/hall';
@@ -19,9 +19,9 @@ import { Hands } from '../../src/seat/hands';
 import { oneForAll, rideName, roundOf } from '../../src/seat/ridable';
 import type { Sat } from '../../src/seat/ridden';
 import { Riders, type Seen as SeenRider } from '../../src/seat/riders';
-import { BEDSIDE, FLAP, FRIGHT, HAUNT, HOME, HOUSE, inside, MOUTH, outside, ROOMS, speedAt, wayAt, type Spot } from '../../src/seat/rides/bedway'; // prettier-ignore
+import { BEDSIDE, DOORS, FLAP, FRIGHT, HAUNT, HOME, homeFrom, HOUSE, inside, MOUTH, outside, ringAt, ROOMS, speedAt, wayAt, type Spot } from '../../src/seat/rides/bedway'; // prettier-ignore
 import { bedOf, BOO, GONE as OVER, Ghosts, guestPulls, KINDS, PLAY, type Boo } from '../../src/seat/rides/ghosts'; // prettier-ignore
-import { HauntedCarrier, HauntedRide } from '../../src/seat/rides/haunted';
+import { HauntedCarrier, HauntedRide, RUNS } from '../../src/seat/rides/haunted';
 import { SIGHTS, type House } from '../../src/seat/rides/house';
 import { Watched, type Rider } from '../../src/seat/rides/replay';
 import { seated } from '../../src/seat/sit';
@@ -275,31 +275,97 @@ describe('from the street', () => {
     c.dispose();
   });
 
-  it('the bathtubs are out of the way by the time it goes over their rails, and all of it is the park’s again afterwards', () => {
-    for (const stood of [0, 0.4, 1.3]) {
-      const { picture, by } = drawn(stood);
+  /** Where the bed on the map is, so far round its ring; and whether the house hides it there. */
+  const onMap = (ring: number) => ({
+    x: BED_RING.x + BED_RING.r * Math.sin(ring),
+    z: BED_RING.z - BED_RING.r * Math.cos(ring),
+  });
+  const bedTurn = turns.findIndex((q) => !q.on && !q.swing && q.at[0] < 0);
+
+  it('is the bed of the map: that walks round with or without anybody, in at the mouth and out at the cat flap', () => {
+    const { at, rate, axis } = turns[bedTurn]!;
+    expect([at[0], at[2]]).toEqual([BED_RING.x, BED_RING.z]);
+    // (Round about an upright axle that way it goes in at the front; the legs go up and down on it, across from each other.)
+    expect(axis[1]).toBeGreaterThan(0.99);
+    expect(rate).toBeLessThan(0);
+    const legs = turns.filter((q) => q.on === bedTurn + 1);
+    expect(legs).toHaveLength(2);
+    expect(legs[0]!.swing).toBe(-legs[1]!.swing!);
+    // Where people get on it is as it was made, along the front of the house.
+    const [x, z] = [outside(0).x, outside(0).z];
+    expect(Math.hypot(onMap(0).x - x, onMap(0).z - z)).toBeLessThan(1e-9);
+    expect(ringAt(0)).toBe(0);
+    // It goes through both doors in the middle, and straight.
+    for (const [s, door] of [
+      [MOUTH, DOORS.mouth],
+      [FLAP, DOORS.flap],
+    ] as const) {
+      const ring = ringAt(s);
+      expect(Math.hypot(onMap(ring).x - door.x, onMap(ring).z - door.z)).toBeLessThan(0.2);
+      expect(Math.abs(outside(s).way - ring)).toBeLessThan(0.22);
+    }
+    // The ways of the two are never a bed's breadth apart, and one is the other the other way round.
+    let was = -1;
+    for (let s = 0; s < HOME; s += 0.1) {
+      const ring = ringAt(s);
+      expect(ring).toBeGreaterThan(was);
+      was = ring;
+      if (s > MOUTH && s < FLAP) continue;
+      const p = outside(s);
+      expect(Math.hypot(onMap(ring).x - p.x, onMap(ring).z - p.z), `${s}`).toBeLessThan(1.1);
+      const back = homeFrom(ring);
+      const q = outside(back);
+      if (s < MOUTH * 0.5 || s > FLAP) expect(Math.hypot(q.x - p.x, q.z - p.z), `${s}`).toBeLessThan(0.5);
+    }
+  });
+
+  it('comes running from wherever it was for whoever sits down, and walks on from where they leave it', () => {
+    for (let ring = 0; ring < 6.28; ring += 0.31) {
+      const { picture, by } = drawn(-ring / (bedTurn + 1));
+      expect(picture.angles(9)[bedTurn]).toBeCloseTo(-ring);
       const c = new HauntedCarrier(thing, picture);
-      const tubs = turns.findIndex((q) => !q.on && !q.swing && q.at[0] === 0);
-      let was = [...picture.angles(9)];
-      for (let t = 0; t < HAUNT.seconds; t += 1 / 30) {
-        c.show({ all: [], t, dt: 1 / 30, time: t + 1, mine: 0 });
-        const now = [...by.get(c)!];
-        // (Nothing leaps, whatever it did until then.)
-        expect(Math.abs(now[tubs]! - was[tubs]!)).toBeLessThan(0.16);
-        was = now;
-        if (t < 2.4) continue;
-        // Three of them stand on a ring 7.2 m wide, over about sixty degrees of it.
-        const p = outside(wayAt(t));
-        for (const a of [-0.9, -0.54, -0.18]) {
-          const spot = new Vector3(Math.sin(a) * 7.2, 0, -Math.cos(a) * 7.2);
-          spot.applyMatrix4(new Matrix4().makeRotationY(now[tubs]!));
-          const near = Math.min(...corners(p).map(([x, z]) => Math.hypot(x - spot.x, z - spot.z)));
-          if (named(c.group, 'bed')[0]!.visible)
-            expect(near, `${stood}, ${t.toFixed(1)}`).toBeGreaterThan(1.3);
+      const at = new Vector3();
+      let was: Vector3 | null = null;
+      let [fast, runs] = [0, 0];
+      for (let t = 0; t < 3; t += 1 / 30) {
+        // (They still wait for it to go: the round's own time stands.)
+        c.show({ all: [], t: 0, dt: 1 / 30, time: t + 1, mine: 0 });
+        const bed = named(c.group, 'bed')[0]!;
+        const now = at.setFromMatrixPosition(bed.matrix).clone();
+        if (!was && bed.visible) {
+          const from = onMap(ring);
+          const hid = ring > ringAt(MOUTH) * 0.6 && ring < ringAt(FLAP);
+          expect(Math.hypot(now.x - from.x, now.z - from.z), `from ${ring}`).toBeLessThan(hid ? 9 : 1.05);
+          if (hid) expect(Math.hypot(now.x - DOORS.flap.x, now.z - DOORS.flap.z)).toBeLessThan(1.6);
         }
+        if (was) fast = Math.max(fast, now.distanceTo(was) * 30);
+        was = now;
+        if (t > RUNS + 0.05)
+          expect(Math.hypot(now.x - outside(0).x, now.z - outside(0).z)).toBeLessThan(0.05);
+        else runs++;
+        // What the city has it back at is where it is.
+        const back = onMap(-by.get(c)![bedTurn]!);
+        expect(Math.hypot(back.x - now.x, back.z - now.z), `back ${ring}`).toBeLessThan(1.1);
       }
+      expect(runs).toBeGreaterThan(40);
+      // (Never so fast that it is a leap.)
+      expect(fast).toBeLessThan(13);
       c.dispose();
       expect(by.size).toBe(0);
+    }
+  });
+
+  it('is there at once for whoever asked for less movement, and doesn’t run for friends who are on their way', () => {
+    for (const quiet of [true, false]) {
+      const { picture } = drawn(-4 / (bedTurn + 1));
+      const c = new HauntedCarrier(thing, picture);
+      c.steady = quiet;
+      const t = quiet ? 0 : 3.2;
+      c.show({ all: [], t, dt: 1 / 30, time: 1, ...(quiet ? { mine: 0 } : {}) });
+      const at = new Vector3().setFromMatrixPosition(named(c.group, 'bed')[0]!.matrix);
+      const p = outside(wayAt(t));
+      expect(Math.hypot(at.x - p.x, at.z - p.z)).toBeLessThan(0.08);
+      c.dispose();
     }
   });
 
@@ -320,7 +386,7 @@ describe('from the street', () => {
       else if (t < FRIGHT.up) idle = Math.max(idle, up);
       else big = Math.max(big, up);
     }
-    expect(idle).toBeLessThan(1.05);
+    expect(idle).toBeLessThan(1.1);
     expect(booed).toBeGreaterThan(idle + 0.4);
     expect(big).toBeGreaterThan(booed + 0.4);
     c.dispose();

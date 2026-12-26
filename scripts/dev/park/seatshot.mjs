@@ -1,5 +1,6 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups|haunted] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+//        [--map distance,yaw,tilt] (nobody rides: the ride on the map, --moments 8 of them, --every 1.6 seconds)
 //        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -134,6 +135,23 @@ try {
     await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
     console.log(name, JSON.stringify((await park()).seat));
   };
+  if (args.includes('--map')) {
+    // Nobody on it: how it goes by itself on the map.
+    const [distance, yaw, tilt] = opt('map', '').split(',').map(Number);
+    await page.keyboard.press('Escape').catch(() => undefined);
+    const st = (await park()).stations.find((q) => q.id === c.id);
+    const at = { x: st.x + Math.cos(st.heading) * 7, z: st.z + Math.sin(st.heading) * 7 };
+    // (Seen from its front, and round from there by `yaw`.)
+    const front = Math.atan2(-Math.cos(st.heading), -Math.sin(st.heading));
+    await page.evaluate((o) => window.__game.setCamera(o), { ...at, distance, yaw: front + yaw, tilt });
+    for (let k = 0; k < Number(opt('moments', '8')); k++) {
+      await page.waitForTimeout(Number(opt('every', '1.6')) * 1000);
+      await shot('map');
+    }
+    await browser.close();
+    process.kill(-server.pid);
+    process.exit(0);
+  }
   if (args.includes('--gate')) await browser.close().then(() => (process.kill(-server.pid), process.exit(0)));
   await page.getByTestId('park-ride').waitFor();
   await page.waitForTimeout(800);

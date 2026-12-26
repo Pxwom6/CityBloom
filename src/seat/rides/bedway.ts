@@ -5,6 +5,8 @@
  * house's own, which is a good deal larger than it looks from the street. Pure.
  */
 
+import { BED_RING as RING } from '../../models/park/bedSizes';
+
 /** A spot on the way, and which way it goes there (radians from +x towards +z). */
 export interface Spot {
   x: number;
@@ -48,7 +50,8 @@ class Line {
 
 /** Where the house's front has its mouth, and its side the cat flap (m, in the ride's own metres). */
 export const DOORS = { mouth: { x: 0, z: -3.62 }, flap: { x: -4.12, z: 0 } } as const;
-const STANDS: Spot = { x: -4.4, z: -6.35, way: 0 };
+/** (Where the bed on the map comes by on its way round: whoever sits down has that one stop for them.) */
+const STANDS: Spot = { x: RING.x, z: RING.z - RING.r, way: 0 };
 const R = 2.35;
 /** From where it stands to the mouth; and from the flap back to where it stands. */
 const THERE = new Line(STANDS, [
@@ -57,11 +60,11 @@ const THERE = new Line(STANDS, [
   ['on', DOORS.mouth.z - STANDS.z - R],
 ]);
 const BACK = new Line({ ...DOORS.flap, way: Math.PI }, [
-  ['on', 1.25],
+  ['on', 0.8],
   ['bend', 1, R],
   ['on', -STANDS.z - 2 * R],
   ['bend', 1, R],
-  ['on', STANDS.x - DOORS.flap.x + 1.25],
+  ['on', STANDS.x - DOORS.flap.x + 0.8],
 ]);
 
 /**
@@ -97,6 +100,25 @@ export function outside(s: number): Spot {
   return on < (MOUTH + FLAP) / 2 ? THERE.at(on) : BACK.at(on - FLAP);
 }
 export const inside = (s: number): Spot => INSIDE.at(s - MOUTH);
+
+/**
+ * How far round its ring (`BED_RING`) the bed on the map is that is so far along here: radians on from where people get on,
+ * the way it goes. In the house nobody sees which of the two ways it takes.
+ */
+export function ringAt(s: number): number {
+  const on = ((s % HOME) + HOME) % HOME;
+  const round = (p: Spot) => (Math.atan2(p.x - RING.x, RING.z - p.z) + 4 * TURN) % (4 * TURN);
+  if (on <= MOUTH || on >= FLAP) return round(outside(on));
+  const [a, b] = [round(outside(MOUTH)), round(outside(FLAP))];
+  return a + ((b - a) * (on - MOUTH)) / (FLAP - MOUTH);
+}
+/** … and the other way round: how far it is from there to its place (m, less than nothing: it has yet to come). */
+export function homeFrom(ring: number): number {
+  const [a, b] = [ringAt(MOUTH), ringAt(FLAP)];
+  // (Not yet at the door it backs up; from anywhere in the house it comes out at the flap.)
+  if (ring < a * 0.6) return (ring / a) * MOUTH;
+  return -((4 * TURN - Math.max(b, ring)) / (4 * TURN - b)) * (HOME - FLAP);
+}
 
 /** When it is where (s, m), and how fast it goes then (m/s). */
 const KEYS: readonly (readonly [t: number, s: number, v: number])[] = [

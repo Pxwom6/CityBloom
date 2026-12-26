@@ -230,7 +230,7 @@ keeping what scored best without wobbling.
   the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (30 to 450 ms on this Mac while it was busy, so in a worker).
 - **People from afar are a body and a head**, two dabs of colour, and never a shirt with nobody in it.
 - **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
-- **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
+- **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in a bed.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
   that looks at you whatever goes round it.
 
@@ -549,7 +549,13 @@ blanket and is sorry; and out under the cat flap. 57 seconds (`rides/bedway.ts`,
 - **The photo is one the monster takes,** at arm's length, while everybody screams. It is of that very moment, even for a page
   that was put away meanwhile and comes back too late for it.
 - **From the street** the house's eyes follow the bed, a ghost shoots out of the chimney with every boo in there, and
-  names wait over the way in. The bathtubs of the city's own model stand behind the house while somebody rides.
+  names wait over the way in. The bed is there all
+  day, whether anybody rides or not (since the helter-skelter's round): in the city's own model it walks round a ring that
+  goes in at the mouth and out at a cat flap in the side (`BED_RING` in `src/models/park/bedSizes.ts`; the ring leans, for the
+  floor is higher at the doors), its legs going up and down two and two, four of the park's guests in it. It took the
+  place of three bathtubs on rails and is cheaper than they were: 1,868 triangles close up in place of 2,322, 852 from afar
+  in place of 1,346. For whoever sits down it comes running from wherever it is just then, and walks on from where they
+  leave it.
 - **More than four** take a second bed that follows the first; it is only there when somebody sits in it.
 - **What it costs:** nothing in the save, the protocol or the sim. The rooms are made while they get on (77,500 triangles,
   7.5 MB, about 50 ms on a laptop) and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.

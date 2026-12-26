@@ -2,22 +2,17 @@ import { cos, sin } from '../maths';
 import type { Colour } from '../kit/colours';
 import { box, lathe, prismX, prismY, softRect, type P2, type Tris, type V3 } from '../kit/geometry';
 import { ball, rod, solid, TURN } from '../kit/parkToys';
+import { BED, BOX, LEG } from './bedSizes';
 import { Crayon, orb, set } from './crayon';
 import type { Coloured } from './train';
+
+export { BED, BOX, CORD, LEG } from './bedSizes';
 
 /**
  * The bed that carries people through the haunted house (docs/plans/theme-park.md, "The haunted house"), on four legs in
  * bunny slippers. In metres from its middle, y up from the ground it stands on; it goes along +x, and its first seat is
  * at the back of it.
  */
-
-/** Where somebody's hips are (so far from its middle, and to either side), and how high. */
-export const BED = { seat: 1.06, aside: 0.4, hips: 0.86, long: 1.36, wide: 0.8, top: 0.75 } as const;
-/** What hangs over its middle: the box's foot, and where a cord ends before each seat (m from the middle; high). */
-export const BOX = { y: 2.08, half: 0.19, high: 0.3 } as const;
-export const CORD = { out: 0.5, aside: 0.64, y: 1.6 } as const;
-/** Where its legs hang from, and how long they are with their slippers. */
-export const LEG = { x: 1.18, z: 0.62, y: 0.46 } as const;
 
 const side = (s: number, z: number, y: number, x = 0): V3 => [x, y, s * z];
 

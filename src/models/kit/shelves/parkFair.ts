@@ -1,6 +1,8 @@
-import { cos, sin } from '../../maths';
+import { atan2, cos, hypot, sin } from '../../maths';
 import type { Role } from '../../roles';
-import { drawn, hoop, nearer, turnsFor } from '../drawing';
+import { BED, BED_FLAP, BED_PACE, BED_RING, BOX, CORD, LEG } from '../../park/bedSizes';
+import { turned } from '../../turns';
+import { drawn, hoop, nearer, turnsFor, type Make } from '../drawing';
 import { box, cap, lathe, loft, prismZ, rect, softRect, type P2, type Tris, type V3 } from '../geometry';
 import {
   add,
@@ -8,6 +10,7 @@ import {
   BRIGHT,
   bulbs,
   folk,
+  gem,
   out,
   outward,
   pennant,
@@ -607,6 +610,126 @@ export const flower = piece({
 
 // ---------------------------------------------------------------- the wonky house
 
+/** What is made on the flat, about an upright axle, leans with the axle it goes round. */
+function onRing(m: Maker, make: () => void): void {
+  const from = m.parts.length;
+  make();
+  for (const p of m.parts.slice(from)) {
+    const { at, axis } = p.turn!.on ?? p.turn!;
+    const flat = hypot(axis[0], axis[2]);
+    const about: V3 = [axis[2] / flat, 0, -axis[0] / flat];
+    for (let i = 0; i < p.tris.length; i += 3) {
+      const to = turned([p.tris[i]!, p.tris[i + 1]!, p.tris[i + 2]!], at, about, atan2(flat, axis[1]));
+      for (let c = 0; c < 3; c++) p.tris[i + c] = to[c]!;
+    }
+  }
+}
+
+/** Two of its legs, across from each other, and a rabbit on either foot. */
+function slippers(m: Maker, s: number): void {
+  const feet = [-1, 1].map((e): V3 => [e * s * LEG.z, 0, e * LEG.x]);
+  nearer(m, 'bed_leg', 'wood', (t) => {
+    for (const [x, , z] of feet) rod(t, [x, 0.12, z], [x, 0.5, z], 0.07, 4);
+  });
+  nearer(m, 'bed_slipper', 'frame', (t) => {
+    const foot: P2[] = [
+      [0, 0],
+      [0.2, 0.02],
+      [0.17, 0.2],
+      [0, 0.24],
+    ];
+    for (const [x, , z] of feet) {
+      put(t, [x, 0, z - 0.09], 0, (u) => lathe(u, foot, 6));
+      for (const e of [-1, 1])
+        rod(t, [x + e * 0.07, 0.18, z - 0.05], [x + e * 0.12, 0.44, z + 0.06], 0.045, 3, 0.02);
+    }
+  });
+}
+
+/** The bed in its slippers, as `src/models/park/bed.ts` has it for whoever sits in it, about its middle, looking to −z. */
+function walkingBed(m: Maker, riders: boolean): void {
+  const { long, wide, top, seat, aside, hips } = BED;
+  m.part('bed', 'trim', (t) => box(t, -wide, wide, 0.4, top, -long, long));
+  m.part('bed_board', 'wood', (t) => {
+    for (const s of [-1, 1]) {
+      const end: P2[] = [
+        [-wide - 0.06, 0.3],
+        [wide + 0.06, 0.3],
+        [wide + 0.06, 1.05],
+        [wide * 0.6, 1.24],
+        [-wide * 0.6, 1.24],
+        [-wide - 0.06, 1.05],
+      ];
+      prismZ(t, end, s * long - 0.07 + s * 0.05, s * long + 0.07 + s * 0.05);
+    }
+  });
+  // The quilt over everybody's legs, a hump for either lot of knees; and its patches.
+  const hump: P2[] = [
+    [-0.84, top - 0.24],
+    [0.84, top - 0.24],
+    [0.84, top + 0.1],
+    [0.4, top + 0.3],
+    [0, top + 0.2],
+    [-0.4, top + 0.3],
+    [-0.84, top + 0.1],
+  ];
+  const wall = wide + 0.07;
+  m.part('bed_quilt', 'sign', (t) => put(t, [0, 0, 0], Math.PI / 2, (u) => prismZ(u, hump, -wall, wall)));
+  const patch =
+    (i: number, side: number): Make =>
+    (t) => {
+      // (On one of the four slopes of it.)
+      const [a, b] = [hump[2 + i]!, hump[3 + i]!];
+      const at = (u: number, out: number, v: number): V3 => [
+        side + v,
+        a[1] + (b[1] - a[1]) * u + out,
+        -(a[0] + (b[0] - a[0]) * u),
+      ];
+      const line = (out: number) => [
+        at(0.1, out, -0.17),
+        at(0.9, out, -0.17),
+        at(0.9, out, 0.17),
+        at(0.1, out, 0.17),
+      ];
+      solid(t, [line(0), line(0.03)], [0, -1, 0], [0, 1, 0]);
+    };
+  for (const [n, role] of (['awning', 'frame', 'trim'] as const).entries())
+    nearer(m, 'bed_patch', role, (t) => {
+      for (let i = 0; i < 4; i++)
+        for (const [j, side] of [-0.6, -0.2, 0.2, 0.6].entries())
+          if ((i * 2 + j) % 3 === n) patch(i, side)(t);
+    });
+  // The arm with the box of the ghost, a lamp under it, and the bobbles of the four cords.
+  nearer(m, 'bed_arm', 'sign', (t) => {
+    const way: V3[] = [
+      [-wide - 0.08, 0.4, 0],
+      [-wide - 0.08, 2.05, 0],
+      [-wide + 0.3, 2.46, 0],
+      [0.05, 2.46, 0],
+    ];
+    for (let i = 0; i < 3; i++) rod(t, way[i]!, way[i + 1]!, 0.05, 4);
+  });
+  m.part('bed_box', 'accent', (t) => box(t, -0.22, 0.22, BOX.y - 0.17, BOX.y + 0.36, -0.22, 0.22));
+  nearer(m, 'bed_bobble', 'awning', (t) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) gem(t, [x * CORD.aside, CORD.y, z * CORD.out], 0.09);
+  });
+  m.part('bed_lamp', 'light', (t) => gem(t, [0, BOX.y - 0.27, 0], 0.12));
+  if (!riders) return;
+  folk(
+    m,
+    [-1, 1].flatMap((end) =>
+      [-1, 1].map((side, i): Folk => ({
+        at: [side * aside, hips - 0.06, end * seat],
+        yaw: end < 0 ? Math.PI : 0,
+        shirt: SHIRTS[(i + end + 4) % 5]!,
+        hair: end * side < 0 ? 'frame' : 'metal',
+        arms: end * side < 0 ? 'up' : 'bar',
+        k: 0.92,
+      })),
+    ),
+  );
+}
+
 export const haunted = piece({
   id: 'park_haunted',
   name: 'Wonky ghost house',
@@ -828,43 +951,52 @@ export const haunted = piece({
           }),
         );
     });
-    // The ghost train: bathtubs, on a ring of rail that goes round the house and over its tongue.
-    const q = 7.2;
-    nearer(m, 'tub_rail', 'metal', (t) => {
-      for (const r of [q - 0.4, q + 0.4])
-        for (let i = 0; i < 36; i++) {
-          const [a, b] = [out((i * TURN) / 36, r, 0.16), out(((i + 1) * TURN) / 36, r, 0.16)];
-          rod(t, a, b, 0.07, 3);
-        }
+    // The bed that walks people through it: in at the mouth, out at the cat flap, whether anybody rides or not.
+    const flap = BED_FLAP;
+    nearer(m, 'flap_frame', 'trim', (t) => {
+      const [x, half, top] = [flap.x, flap.wide / 2, flap.y + flap.high];
+      for (const s of [-1, 1])
+        box(t, x - 0.08, x + 0.6, flap.y, top, s * (half + 0.06) - 0.08, s * (half + 0.06) + 0.08);
+      box(t, x - 0.08, x + 0.6, top, top + 0.18, -half - 0.14, half + 0.14);
     });
-    m.turn({ at: [0, 0, 0], axis: [0, 1, 0], by: 'power', rate: turnsFor(q, 2.4) }, () => {
-      for (let i = 0; i < 3; i++) {
-        const a = -0.9 + i * 0.36;
-        facing(m, out(a, q, 0.22), a + Math.PI / 2, (k) => {
-          const oval = (l: number, e: number, y: number): V3[] =>
-            softRect(e, l, e * 0.46, 1).map(([x, z]) => [x, y, z]);
-          k.part('tub', 'trim', (t) =>
-            stack(t, [oval(1.3, 0.8, 0.2), oval(1.9, 1.15, 0.5), oval(2.1, 1.3, 1.05)]),
-          );
-          nearer(k, 'tub_water', 'frame', (t) => stack(t, [oval(1.86, 1.06, 0.95), oval(1.86, 1.06, 1.12)]));
-          nearer(k, 'tub_foot', 'sign', (t) => {
-            for (const x of [-0.42, 0.42])
-              for (const z of [-0.6, 0.6]) box(t, x - 0.1, x + 0.1, 0, 0.32, z - 0.1, z + 0.1);
-          });
-          if (o.riders)
-            folk(k, [
-              { at: [0, 0.95, -0.38], shirt: SHIRTS[i % 5]!, hair: 'frame', arms: 'up', k: 0.9 },
-              {
-                at: [0, 0.95, 0.42],
-                shirt: SHIRTS[(i + 2) % 5]!,
-                hair: 'frame',
-                arms: i ? 'up' : 'bar',
-                k: 0.9,
-              },
-            ]);
-        });
+    nearer(m, 'flap_ear', 'sign', (t) => {
+      const y = flap.y + flap.high + 0.18;
+      for (const s of [-1, 1]) {
+        const ear = (x: number): V3[] => [
+          [x, y, s],
+          [x, y, s * 0.4],
+          [x, y + 0.55, s * 0.86],
+        ];
+        solid(t, [ear(flap.x), ear(flap.x + 0.1)], [-1, 0, 0], [1, 0, 0]);
       }
     });
+    m.part('flap_hole', 'metal', (t) =>
+      box(t, flap.x - 0.02, flap.x + 0.6, flap.y, flap.y + flap.high, -flap.wide / 2, flap.wide / 2, ['y-']),
+    );
+    // (The flap itself hangs in the draught.)
+    const hinge: V3 = [flap.x - 0.05, flap.y + flap.high, 0];
+    m.turn({ at: hinge, axis: [0, 0, 1], by: 'power', rate: 13, swing: 0.1 }, () => {
+      const [out, half] = [hinge[0] - 0.05, flap.wide / 2 - 0.06];
+      nearer(m, 'flap', 'sign', (t) => box(t, out, out + 0.08, flap.y + 0.06, hinge[1], -half, half));
+      // A cat's face on it, its eyes shut.
+      nearer(m, 'flap_face', 'metal', (t) => {
+        const at = (y: number, z: number): V3 => [out, flap.y + flap.high / 2 + y, z];
+        for (const s of [-1, 1]) {
+          rod(t, at(0.26, s * 0.55), at(0.4, s * 0.38), 0.05, 3);
+          rod(t, at(0.4, s * 0.38), at(0.26, s * 0.21), 0.05, 3);
+        }
+        gem(t, at(0.02, 0), 0.1);
+      });
+    });
+    const { x, z, r: q, up, lean } = BED_RING;
+    m.turn({ at: [x, up, z], axis: [-lean, 1, -lean], by: 'power', rate: -BED_PACE }, () =>
+      onRing(m, () => {
+        const here = (make: (k: Maker) => void) => facing(m, [x, up, z - q], -Math.PI / 2, make);
+        here((k) => walkingBed(k, o.riders));
+        // (Two and two they go up and down, across from each other: `facing` knows no turns.)
+        for (const s of [-1, 1]) m.bob(s * 0.08, 30, 'power', () => here((k) => slippers(k, s)));
+      }),
+    );
     bulbs(
       m,
       Array.from({ length: 9 }, (_, i): V3 => [

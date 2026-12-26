@@ -463,7 +463,7 @@ export class Game {
   /** How the scenario ended, shown until the player carries on. */
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /**
-   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: checked before
+   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: seen to before
    * every frame (`main.ts`). Anything else that goes by the window's size hears of it as a `resize`.
    */
   readonly screenFit: ScreenFit = new ScreenFit(() => {
@@ -929,8 +929,7 @@ export class Game {
   private presenceFrame(now: number): void {
     const mp = this.net;
     const r = this.renderer;
-    const w = r.canvas.clientWidth || window.innerWidth;
-    const h = r.canvas.clientHeight || window.innerHeight;
+    const { w, h } = this.screenFit.size;
     if (!mp) {
       r.presence.update([], r.camera, w, h, now);
       return;

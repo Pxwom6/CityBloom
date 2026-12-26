@@ -497,7 +497,7 @@ hands fly off the wheel and into the air, and there is a surprise for everybody 
 them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure; `rides/teacups.ts`).
 
 - **More hands, more bubbles.** One player with the park's guests gets it over the rim three times in a round, friends who all
-  go at it four times. One whose friends only sit there gets there as well, a little later. The number in the corner is how
+  go at it four or five times. One whose friends only sit there gets there as well, a little later. The number in the corner is how
   full of bubbles it is; there is no score.
 - **Another surprise every time** (`surpriseOf`): foam hats, then foam beards, then a rubber duck on every head and more of
   them in the tea, and the fourth time all of it. Only friends get to see that one.

@@ -15,7 +15,7 @@ import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
 import { SimClient } from './client/simClient';
 import { ClientWorld } from './client/world';
 import { GameRenderer } from './render/renderer';
-import { Game } from './game';
+import { Game, localFlag } from './game';
 import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
@@ -256,7 +256,7 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
   // (Test builds may have the kit's buildings made as slowly as a phone would.)
-  if (IS_TEST_BUILD) designs.slow = Number(localStorage.getItem('citybloom.designSlow')) || 1;
+  if (IS_TEST_BUILD) designs.slow = Number(localFlag('citybloom.designSlow')) || 1;
   const models = loadModels();
   // Without a city to open, show the main menu over a backdrop map. An invite carries a room's code
   // and, for a room in a player's browser, its key (F2).

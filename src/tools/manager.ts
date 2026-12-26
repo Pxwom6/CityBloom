@@ -662,8 +662,9 @@ export class ToolManager {
     if (typingIn(e)) return;
     // Menus handle their own keys.
     if (this.game.screen) return;
-    // Down in the street the keys are the street's (`src/ui/street/StreetView.tsx`).
-    if (this.game.street) return;
+    // Down in the street the keys are the street's (`src/ui/street/StreetView.tsx`), and on a ride the ride's: from
+    // the map, Escape had opened the pause menu under it, unseen, and nobody could get off by their keys any more.
+    if (this.game.street || this.game.seat) return;
     if (this.game.photo) {
       if (this.photoKey(e)) e.preventDefault();
       return;

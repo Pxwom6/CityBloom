@@ -132,3 +132,21 @@ test('with a mate: he gets on while it goes, into the pot she is in, and it goes
   await expect.poll(async () => (await park(ada)).riding).toEqual([]);
   for (const e of errs) e.check();
 });
+
+test('from the map on a laptop the keys are the ride’s: Escape is off it, and none takes up a tool', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  const id = await rideIn(page, 'wheel', false);
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  await page.getByTestId('park-ride').click();
+  await expect.poll(() => phase(page)).toBe('on');
+  const shell = () => page.evaluate(() => window.__game!.getShell());
+  for (const key of ['KeyR', 'KeyB', 'KeyK']) await page.keyboard.press(key);
+  expect((await page.evaluate(() => window.__game!.getTools())).active).toBe('select');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => phase(page)).toBe(null);
+  expect((await shell()).screens).toEqual([]);
+  await expect(page.getByTestId('tool-select')).toBeVisible();
+  errs.check();
+});

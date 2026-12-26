@@ -127,7 +127,7 @@ export function standing(model: ModelData, with_ = -1): Mesh {
 /** Held sideways and upright. */
 export const HELD = { sideways: 844 / 390, upright: 390 / 844 } as const;
 
-const EYES = eyesFor();
+export const EYES = eyesFor();
 /** The camera where the player's eyes are on a ride, as the seat itself has it (`ParkSeat.ahead`). */
 export function eyeOn(on: Ridden, s: Sat, dt: number, aspect: number): PerspectiveCamera {
   on.eyes(s, EYES, dt, aspect);

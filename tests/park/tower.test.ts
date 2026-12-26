@@ -1,4 +1,4 @@
-import { Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, type Object3D } from 'three';
+import { Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { dressed } from '../../src/client/parkModels';
 import type { ClientWorld } from '../../src/client/world';
@@ -12,6 +12,7 @@ import { BENCH, gondolaShape } from '../../src/models/park/gondola';
 import recipe from '../../src/models/recipes/park/tower';
 import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
+import { Hands } from '../../src/seat/hands';
 import { oneForAll, rideName, roundOf } from '../../src/seat/ridable';
 import { Riders, type Seen as SeenRider } from '../../src/seat/riders';
 import {
@@ -31,7 +32,7 @@ import { alongOf, benchOf, besideOf, TowerCarrier, TowerRide } from '../../src/s
 import { seated } from '../../src/seat/sit';
 import { GONE, TIMES } from '../../src/seat/together';
 import type { ParkThing } from '../../src/sim/park/plan';
-import { eyeOn, HELD, seenBy, standing } from './seen';
+import { EYES, eyeOn, HELD, seenBy, standing } from './seen';
 
 /** The drop tower, sat in (src/seat/rides): docs/plans/theme-park.md, "The other rides, sat in". */
 
@@ -298,6 +299,38 @@ describe('what there is to see from it', () => {
             expect(seen.part('friend', [0.25, 0.75], [0, 0.7]), say).toBeLessThan(0.01);
             if (aspect > 1) expect(part, say).toBeGreaterThan(0.005);
           }, [4, 8, 14, DROP_TOP + 1.9, DROP.falls + 0.8]); // prettier-ignore
+  });
+
+  it('held upright, their own arms in the air stand neither before a friend nor in the middle of it', () => {
+    for (const seat of [0, 1]) {
+      const r = new TowerRide(thing, drawn().picture, { x: 60, z: 80 });
+      const hands = new Hands('#d8433b', '#e2b08a');
+      const all = [sitter(2, 1 - seat, true)];
+      const s = { ...sat(seat, all), up: 1, handsUp: true };
+      for (let t = 0; t < DROP_DIP; t += 1 / 20) {
+        s.clock = t + 1;
+        r.place({ all, t, dt: 1 / 20, time: t + 1, mine: seat, eyes: true, out: true });
+        const cam = eyeOn(r, s, 1 / 20, HELD.upright);
+        if (t < 3.5 || t % 2 > 0.05) continue;
+        r.eyes(s, EYES, 0, HELD.upright);
+        const { side, up, look, at } = EYES;
+        const from = new Matrix4().makeBasis(side, up, look.clone().negate()).setPosition(at);
+        hands.pose(1, 0, HELD.upright * 0.8, from, 0, r.beside(s, HELD.upright));
+        const seen = seenBy(
+          cam,
+          [
+            ['arms', hands.group],
+            ['friend', r.carrier.group.children[1]!],
+          ],
+          50,
+        );
+        const say = `seat ${seat}, at ${t.toFixed(1)} s`;
+        expect(seen.part('arms', [0.3, 0.7]), say).toBeLessThan(0.04);
+        expect(seen.part('friend'), say).toBeGreaterThan(0.07);
+      }
+      hands.dispose();
+      r.dispose();
+    }
   });
 
   it('the photo has everybody on the bench in it, from under their feet, and the sky', () => {

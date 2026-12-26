@@ -7,6 +7,7 @@ import { myLook } from '../look/look';
 import { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
 import type { CameraController } from '../render/camera';
+import { byLamps, flashed } from '../render/parkTrain';
 import { STAND_IN } from '../sim/ahead';
 import { frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
@@ -33,6 +34,8 @@ const CATCH = { far: 2.5, over: 1.2, slower: -0.15, quicker: 0.3 };
 export const SAYS = 2600;
 /** How far they may turn their head: to the sides and behind, up and down (radians). */
 const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
+/** How bright the photographer's flash is (1: as the park's own lamps after dark). */
+const FLASH = 0.75;
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
 /** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
@@ -426,6 +429,9 @@ export class ParkSeat implements Sat {
     const { game, me, on } = this;
     this.shot = true;
     const brave = this.handsUp;
+    // (Faces turned from the sun were half in the dark.)
+    flashed.value = FLASH;
+    byLamps.value = Math.max(byLamps.value, FLASH);
     on.pose(me, this, brave);
     this.posing = true;
     on.carrier.show({
@@ -442,6 +448,7 @@ export class ParkSeat implements Sat {
     me.group.visible = true;
     const pic = takePicture(game.renderer, on.twoInOne?.(this) ? (nth) => (this.nth = nth) : null);
     this.nth = 0;
+    flashed.value = 0;
     this.posing = false;
     this.hands.group.visible = true;
     if (legs) legs.group.visible = true;
@@ -501,7 +508,14 @@ export class ParkSeat implements Sat {
     // (In the air they go with the head, or they would be two posts before it wherever it nods down.)
     const nod = on.nod?.(this, cam.aspect) ?? 0;
     if (nod) AT.multiply(NOD.makeRotationX(nod * this.up));
-    this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
+    this.hands.pose(
+      this.up,
+      this.calm ? 0 : this.clock,
+      cam.aspect * 0.8,
+      AT,
+      on.past?.(this, cam.aspect),
+      on.beside?.(this, cam.aspect),
+    );
     // Their head: round about the way up, then up or down.
     turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch + nod);
     cam.position.copy(at);

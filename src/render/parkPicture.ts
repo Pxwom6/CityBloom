@@ -25,7 +25,7 @@ import { Arrays, appendModel } from './modelMerge';
 import { ParkChalk } from './parkChalk';
 import { ParkFolk } from './parkFolk';
 import { ParkGround, ParkMarks } from './parkGround';
-import { byLamps, ParkTrain, WAIT } from './parkTrain';
+import { byLamps, flashed, ParkTrain, WAIT } from './parkTrain';
 import type { WeatherUniforms } from './weather';
 
 /** What the park may cost: guests on its paths, and how far off its trains and its people are still drawn (m). */
@@ -290,7 +290,7 @@ export class ParkPicture {
       this.sync();
     }
     this.ground.light(f.night);
-    byLamps.value = f.night;
+    byLamps.value = Math.max(f.night, flashed.value);
     this.chalk.update(f.camera, f.pxPerMetre);
     this.trial?.train.run(f.time - this.trial.from + WAIT * 0.8, true, dt);
     this.time = f.time;

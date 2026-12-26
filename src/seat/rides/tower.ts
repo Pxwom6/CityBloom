@@ -343,6 +343,10 @@ export class TowerRide implements Ridden {
   turned(_: Sat, aspect: number): number {
     return Math.sign(this.next) * (this.glance * (aspect > 1 ? BESIDE.wide : BESIDE.tall) + this.peeks.round * this.peek); // prettier-ignore
   }
+  /** Held upright, the arm on a friend's side would stand between the two of them. */
+  beside(_: Sat, aspect: number): number {
+    return aspect < 1 ? Math.sign(this.next) * Math.min(1, 1.6 * Math.max(this.peek, this.glance)) : 0;
+  }
   view(s: Sat, aspect: number): number {
     return (
       (aspect > 1 ? 66 : 82) + this.peeks.wider * this.peek + (s.calm ? 0 : Math.min(1, s.speed / 17) * 9)

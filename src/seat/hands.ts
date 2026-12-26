@@ -21,9 +21,12 @@ import { lampLit } from '../render/parkTrain';
 const REST = { x: 0.25, y: -0.45, z: -0.86 };
 const HIGH = { x: 0.52, y: 0.24, z: -0.88 };
 const SHOULDER = { x: 0.62, y: -0.74, z: -0.42 };
+/** An arm up beside the head: its hand and its elbow, where nobody sees them who doesn't look for them. */
+const BESIDE = { x: 0.4, y: 0.6, z: -0.1, low: -0.4 };
 
 const A = new Vector3();
 const B = new Vector3();
+const ASIDE = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
 export class Hands {
@@ -73,9 +76,10 @@ export class Hands {
   /**
    * Where the arms are: `up` 0 on the bar, 1 in the air; `time` for the wave of them; `wide` how much of the picture's
    * width there is to hold them in (1: a phone on its side; less when it is upright); `past`: how much further out the
-   * right one is (m), where somebody's face is, and the table between them.
+   * right one is (m), where somebody's face is, and the table between them; `beside`: how far one of them goes up beside
+   * their own head instead (0 to 1; the right one, or below 0 the left).
    */
-  pose(up: number, time: number, wide: number, at: Matrix4, past = 0): void {
+  pose(up: number, time: number, wide: number, at: Matrix4, past = 0, beside = 0): void {
     for (const [i, s] of [-1, 1].entries()) {
       const { sleeve, hand } = this.arms[i]!;
       const wave = up * Math.sin(time * 7.5 + i * 2.2);
@@ -86,6 +90,9 @@ export class Hands {
         REST.z + (HIGH.z - REST.z) * up,
       );
       A.set(s * SHOULDER.x * Math.min(1, wide) + out * 0.7, SHOULDER.y, SHOULDER.z);
+      const k = Math.max(0, beside * s) * up;
+      B.lerp(ASIDE.set(s * BESIDE.x, BESIDE.y, BESIDE.z), k);
+      A.lerp(ASIDE.set(s * BESIDE.x, BESIDE.low, BESIDE.z), k);
       sleeve.position.copy(A);
       const along = A.subVectors(B, A);
       const long = along.length();

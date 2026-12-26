@@ -85,6 +85,8 @@ export interface Ridden {
   view(s: Sat, aspect: number): number;
   /** How much further out than ever their right arm is (m): somebody's face is there. */
   past?(s: Sat, aspect: number): number;
+  /** An arm in the air goes up beside their own head, out of sight (0 to 1; the right one, or below 0 the left). */
+  beside?(s: Sat, aspect: number): number;
   /** How far round to whoever has just sat down in this seat (radians to the right); 0: they can't be seen from here. */
   towards(seat: number, s: Sat): number;
 

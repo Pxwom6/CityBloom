@@ -1,0 +1,134 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GAME } from '../relay/streetGame';
+import { HERE, Playground, type Player } from './gamePages';
+
+/**
+ * The games in the street, on pages of their own with lines that drop, are slow, or belong to somebody who is on a ride just then
+ * (docs/plans/street-mates.md): what the room says of a game is one thing, and what a page does with its player another.
+ */
+
+// (What is behind which door is made with the game; nobody here goes in anywhere.)
+vi.mock('virtual:citybloom-doors', () => ({ NAMES: {} }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+/** So many of them have said yes to a game that the first of them asked for, and it has begun. */
+function begun(kind: 'hide' | 'race', count = 2, before?: (all: Player[]) => void, all = true) {
+  const town = new Playground(count);
+  const [ada, ...rest] = town.players as [Player, ...Player[]];
+  ada.does((m) => expect(m.ask(kind)).toBeNull());
+  expect(town.run(2, () => town.players.every((p) => p.mates.game?.phase === 'gather'))).toBe(true);
+  for (const p of rest) p.does((m) => m.act('join'));
+  expect(town.run(2, () => ada.mates.game?.players.length === count)).toBe(true);
+  before?.(town.players);
+  ada.does((m) => m.act('start'));
+  expect(town.run(2, () => (all ? town.players : [ada]).every((p) => p.mates.game?.phase === 'ready'))).toBe(
+    true,
+  );
+  town.run(0.5);
+  return { town, ada, rest: rest as [Player, ...Player[]] };
+}
+
+describe('a line that drops for a moment', () => {
+  it('while they hide leaves them where they hid', () => {
+    const { town, rest: [sam] } = begun('hide'); // prettier-ignore
+    expect(sam.mates.game!.seeker).toBe(1);
+    town.run(6);
+    sam.goes(HERE.x + 70, HERE.z);
+    town.run(4);
+    const puts = sam.puts.length;
+    town.cuts(sam);
+    town.run(2);
+    town.joins(sam);
+    expect(town.run(2, () => sam.mates.game?.phase === 'ready')).toBe(true);
+    town.run(1);
+    expect([sam.far > 60, sam.puts.length]).toEqual([true, puts]);
+    // And it goes on for them as for the others.
+    expect(town.run(20, () => sam.mates.game?.phase === 'go')).toBe(true);
+    expect(sam.mates.me?.state).toBe('in');
+  });
+
+  it('in the middle of a race doesn’t begin it anew for them, and costs them no time at the finish', () => {
+    const { town, ada, rest: [sam] } = begun('race'); // prettier-ignore
+    expect(town.run(8, () => sam.mates.game?.phase === 'go')).toBe(true);
+    town.run(20);
+    const said = [...sam.said];
+    const puts = sam.puts.length;
+    town.cuts(sam);
+    town.run(1.5);
+    town.joins(sam);
+    expect(town.run(2, () => sam.mates.game?.phase === 'go')).toBe(true);
+    town.run(1);
+    expect([sam.said, sam.puts.length]).toEqual([said, puts]);
+    // They come home, and the line is gone at that very moment.
+    town.run(20);
+    const [x, z] = sam.mates.game!.to!;
+    sam.goes(x, z);
+    const { began } = sam.mates.game!;
+    const at = town.t + 1.7e12 - began;
+    town.run(0.03);
+    town.cuts(sam);
+    town.run(1.5);
+    town.joins(sam);
+    expect(town.run(5, () => ada.mates.game!.players[1]!.state === 'done')).toBe(true);
+    expect(Math.abs(ada.mates.game!.players[1]!.ms! - at)).toBeLessThan(200);
+  });
+
+  it('and doesn’t come back ends the game on their page when the room has stopped waiting', () => {
+    const { town, rest: [sam] } = begun('hide'); // prettier-ignore
+    town.cuts(sam);
+    town.run(GAME.grace / 1000 - 1);
+    expect(sam.mates.me).toBeTruthy();
+    town.run(2);
+    expect(sam.mates.game).toBeNull();
+  });
+
+  it('as it begins puts them in their place once they are back', () => {
+    const { town, rest: [sam] } = begun('race', 2, ([, s]) => { // prettier-ignore
+      s!.town.cuts(s!);
+      s!.town.run(0.2);
+    }, false); // prettier-ignore
+    expect(sam.puts.length).toBe(0);
+    town.joins(sam);
+    expect(town.run(8, () => sam.mates.game?.phase === 'go')).toBe(true);
+    expect(sam.puts.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a game that begins', () => {
+  for (const kind of ['race', 'hide'] as const)
+    it(`takes whoever said yes off the ride they are on meanwhile (${kind})`, () => {
+      const { town, rest: [sam] } = begun(kind, 2, ([, s]) => void (s!.riding = true)); // prettier-ignore
+      town.run(1);
+      expect(sam.riding).toBe(false);
+      expect(!!sam.self.car).toBe(kind === 'race');
+    });
+
+  it('has everybody on the grid, at the wheel, though the word of it comes to one of them seconds late', () => {
+    const { sam } = begunLate();
+    expect(sam.mates.game?.phase).toBe('go');
+    expect([sam.puts.length, !!sam.self.car]).toEqual([1, true]);
+    expect(sam.far).toBeLessThan(30);
+    expect(sam.said).toEqual(['Go!']);
+  });
+});
+
+/** The second of them hears of the beginning when it is over: their phone slept, or their line stood still. */
+function begunLate() {
+  const town = new Playground(2);
+  const [ada, sam] = town.players as [Player, Player];
+  ada.does((m) => expect(m.ask('race')).toBeNull());
+  town.run(1);
+  sam.does((m) => m.act('join'));
+  town.run(1);
+  sam.goes(HERE.x + 400, HERE.z);
+  town.run(1);
+  sam.lag = GAME.ready + 2000;
+  ada.does((m) => m.act('start'));
+  expect(town.run(40, () => sam.mates.game?.phase === 'go')).toBe(true);
+  sam.lag = 40;
+  town.run(0.5);
+  return { town, sam };
+}

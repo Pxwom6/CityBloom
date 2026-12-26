@@ -373,8 +373,9 @@ export class Mates {
       this.friends.clear();
       this.company?.dropped();
       this.called = null;
-      this.game = null;
-      this.clock = new RoomClock();
+      // (A game that is on goes on for them till the line is back: their own watch says when they are home.)
+      if (this.me && this.on) this.alone ??= at + GAME.grace;
+      else this.over();
       this.teller.fresh();
       this.g.notify();
       return;
@@ -492,6 +493,7 @@ export class Mates {
     const r = g.renderer;
     const s = g.street;
     if (s !== this.was) this.changeOver(s);
+    if (line.you) this.you = line.you;
     const others = line.others();
     const ids = new Set(others.map((p) => p.id));
     // (Somebody new, or the line is: a room that slept meanwhile has forgotten who is where.)
@@ -859,7 +861,12 @@ export class Mates {
   }
 
   get me() {
-    return player(this.game, this.line.you);
+    return player(this.game, this.line.you || this.you);
+  }
+
+  /** Has the game begun, and is it not over yet? */
+  private get on(): boolean {
+    return this.game?.phase === 'ready' || this.game?.phase === 'go';
   }
 
   /** Are they in a round of hide and seek? (Nobody goes indoors then: they would never be found.) */
@@ -923,7 +930,20 @@ export class Mates {
     this.say(s, performance.now());
   }
 
+  /** The line went in the middle of a game: until when the room waits for them (page clock). */
+  private alone: number | null = null;
+  /** Their number there, while the line is down too. */
+  private you = 0;
+  private over(): void {
+    this.alone = null;
+    this.game = null;
+    this.clock = new RoomClock();
+  }
+
   private told(said: StreetGame | null, room: number, at: number): void {
+    // (Home while the line was down: said again at once, while the room still takes their watch's word for it.)
+    if (this.alone !== null && this.asked.done) this.asked.done = -Infinity;
+    this.alone = null;
     this.clock.hear(room, at);
     this.become(said && begun(said, this.now()));
   }
@@ -936,7 +956,12 @@ export class Mates {
     const me = this.me;
     if (g && me && s && s.phase !== 'up') {
       if (g.id !== was?.id || !player(was, me.id)) this.asked.done = 0;
-      if (was?.id !== g.id || was.phase !== g.phase) this.phase(s, g);
+      if (was?.id !== g.id || was.phase !== g.phase) {
+        // (The word that it begins may come after the off, on a poor line: to the grid first, all the same.)
+        const late = g.phase === 'go' && (was?.id !== g.id || was.phase === 'gather');
+        if (late && g.kind === 'race') this.phase(s, { ...g, phase: 'ready' });
+        this.phase(s, g);
+      }
       if (was && was.id === g.id)
         for (const p of g.players) {
           const before = player(was, p.id);
@@ -960,10 +985,13 @@ export class Mates {
 
   /** The game goes from one thing to the next. */
   private phase(s: Street, g: StreetGame): void {
-    const you = this.line.you;
+    const you = this.me!.id;
     this.counted = -1;
-    // (It begins in the street, for whoever is still indoors too.)
-    if (g.phase === 'ready') s.indoors.drop();
+    // (It begins in the street, for whoever is still indoors or on a ride too.)
+    if (g.phase === 'ready') {
+      s.indoors.drop();
+      this.g.seat?.leave();
+    }
     // (Nor does anybody race by the arrows of the job they were on.)
     if (g.phase === 'ready') for (const p of s.parts) p.called?.();
     if (g.phase === 'ready' && g.kind === 'race') {
@@ -997,8 +1025,9 @@ export class Mates {
     if (s.car) return s.controls.press('act');
     if (!this.bring) return;
     this.bring = false;
-    const seeks = this.line.you === g.seeker;
-    const a = this.line.you * 2.4;
+    const you = this.me!.id;
+    const seeks = you === g.seeker;
+    const a = you * 2.4;
     const off = seeks ? 0 : 2.5;
     const at = { x: g.at[0] + Math.cos(a) * off, z: g.at[2] + Math.sin(a) * off, heading: g.at[3] };
     this.put(s, at, g.at[1] + 1.2);
@@ -1010,6 +1039,10 @@ export class Mates {
   /** This player's part in the game, and what it puts in the street. */
   private play(s: Street | null, now: number, dt: number): void {
     // (On a poor line the word that it is off may be seconds late: it is off for everybody at the same moment.)
+    if (this.alone !== null && now > this.alone) {
+      this.over();
+      this.g.notify();
+    }
     const due = this.game && begun(this.game, this.now());
     if (due !== this.game) this.become(due);
     const { game: g, asked } = this;

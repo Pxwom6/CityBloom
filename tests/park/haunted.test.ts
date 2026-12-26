@@ -564,7 +564,7 @@ describe('in the house', () => {
       const r = sits({ seat: mine, mates: all }, (q, _, t, s) => {
         if (t < q.photoAt) return;
         done = true;
-        q.pose(me, s);
+        q.pose(me);
         q.carrier.show({ all, t, dt: 0, time: t + 1, mine, out: true });
         const people = [...named(q.carrier.group, 'people')[0]!.children];
         expect(people).toHaveLength(3);
@@ -590,6 +590,28 @@ describe('in the house', () => {
       me.dispose();
       r.dispose();
     }
+  });
+
+  it('the photo is of the worst moment, however late a page is that was put away meanwhile', () => {
+    const r = new HauntedRide(thing, drawn().picture);
+    const at = (t: number) => {
+      r.stage.within(r.stage.holds(t, 0));
+      r.place({ all: [], t, dt: 1 / 60, time: t + 1, mine: 0, eyes: true, out: true });
+      return new Vector3().setFromMatrixPosition(named(r.carrier.group, 'bed')[0]!.matrix);
+    };
+    const there = at(r.photoAt).clone();
+    at(20);
+    expect(at(52).distanceTo(there)).toBeGreaterThan(2);
+    const me = seated(PLAIN, '#3a7bd8');
+    r.stage.within(r.stage.holds(r.photoAt, 0));
+    expect(isIn(r)).toBe(true);
+    r.pose(me);
+    r.carrier.show({ all: [], t: 52, dt: 0, time: 53, mine: 0, out: true });
+    const now = new Vector3().setFromMatrixPosition(named(r.carrier.group, 'bed')[0]!.matrix);
+    expect(now.distanceTo(there)).toBeLessThan(0.05);
+    expect(new Vector3().setFromMatrixPosition(me.group.matrix).distanceTo(now)).toBeLessThan(1.6);
+    me.dispose();
+    r.dispose();
   });
 
   it('has a second bed for more than four, a little way behind the first, and nobody is ever through anybody', () => {

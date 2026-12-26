@@ -459,6 +459,8 @@ export class ParkSeat implements Sat {
     // (Faces turned from the sun were half in the dark.)
     flashed.value = FLASH;
     byLamps.value = Math.max(byLamps.value, FLASH);
+    // (In a place of the ride's own, if it is taken in there.)
+    if (on.stage) this.goes(on.stage.holds(on.photoAt, this.seat));
     on.pose(me, this, brave);
     this.posing = true;
     on.carrier.show({ ...this.aboard(), dt: 0, time: this.clock || 1, out: true });
@@ -473,6 +475,7 @@ export class ParkSeat implements Sat {
     this.hands.group.visible = true;
     if (legs) legs.group.visible = true;
     me.group.visible = false;
+    if (on.stage) this.place(0);
     this.flash = performance.now();
     this.sounds.play('snap');
     game.drawNow();

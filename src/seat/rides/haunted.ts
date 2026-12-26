@@ -102,7 +102,8 @@ export class HauntedCarrier implements Carrier {
   mine = false;
   pull = 0;
   steady = false;
-  posing = false;
+  /** Whoever is to be in the photo of that moment, sitting in that seat; nobody, all the other time. */
+  posing: { me: Person; seat: number } | null = null;
   /** Where everybody's eyes in the house look who looks at somebody. */
   readonly eye = new Vector3();
   /** How long their own eyes have been in there (s): it takes them a moment to see in the dark. */
@@ -151,8 +152,10 @@ export class HauntedCarrier implements Carrier {
   }
 
   show(a: Aboard): void {
-    const { all, t, dt, time, mine = -1 } = a;
+    const { all, dt, time, mine = -1 } = a;
     const { ghosts, within } = this;
+    // (Their photo is of that very moment, however late a page is that was put away meanwhile.)
+    let { t } = a;
     this.came = Math.min(1, this.came + dt / 2.2);
     if (t < this.was - 0.5) {
       ghosts.again();
@@ -178,6 +181,7 @@ export class HauntedCarrier implements Carrier {
         sits.push(guest(this.t.id, seat, !!on));
       }
     ghosts.to(t, held, (b) => this.news.push(b));
+    if (this.posing) this.was = t = FRIGHT.photo;
 
     const lamps = within ? flashed.value * 0.7 : byLamps.value;
     this.paint.shines(lamps);
@@ -224,6 +228,7 @@ export class HauntedCarrier implements Carrier {
         calm: quiet,
       });
     }
+    if (this.posing) this.sits(this.posing.me, this.posing.seat, { t, time, up: 0, wave: 0, id: 0 });
     this.people.show(sits, dt, put, !this.hides(0) && !within && t > 0.8);
 
     const { house } = this;
@@ -233,7 +238,7 @@ export class HauntedCarrier implements Carrier {
         this.sees = dt ? Math.min(1, this.sees + dt / 0.9) : this.sees;
         const own = this.beds[bedOf(Math.max(0, mine))] ?? this.beds[0]!;
         house.bedLamp.position.set(0, 1.95, 0).applyMatrix4(own.body);
-        house.frame(t, sOf(bedOf(Math.max(0, mine)), t), time, smooth(this.sees), this.eye, quiet, this.posing); // prettier-ignore
+        house.frame(t, sOf(bedOf(Math.max(0, mine)), t), time, this.posing ? 1 : smooth(this.sees), this.eye, quiet, !!this.posing); // prettier-ignore
       } else this.sees = 0;
     }
   }
@@ -456,7 +461,7 @@ export class HauntedRide implements Ridden {
 
   place(a: Aboard): void {
     const { carrier } = this;
-    carrier.posing = false;
+    carrier.posing = null;
     this.seat = (a.mine ?? 0) % SEATS;
     if (a.t < this.was - 0.5) this.was = 0;
     if (a.dt) for (const [at, text] of SAYS) if (this.was < at && a.t >= at) this.line = text;
@@ -606,10 +611,9 @@ export class HauntedRide implements Ridden {
     if (did(HAUNT.seconds - 1.4)) sounds.play('creak', 1);
   }
 
-  pose(me: Person, s: Sat): void {
-    const { carrier } = this;
-    carrier.posing = true;
-    carrier.sits(me, this.seat, { t: this.was, time: s.clock || 1, up: 0, wave: 0, id: 0 });
+  pose(me: Person): void {
+    // (They sit down in it as soon as the bed is there: `HauntedCarrier.show`.)
+    this.carrier.posing = { me, seat: this.seat };
   }
   photographer(_: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     cam.position.set(...SELFIE.from);

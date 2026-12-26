@@ -4,7 +4,7 @@ import { BED, BED_FLAP, BED_PACE, BED_RING, BOX, CORD, LEG } from '../../park/be
 import { Chute, CUSHIONS, GATES, HEAP, SKELTER } from '../../park/chute';
 import { turned } from '../../turns';
 import { drawn, hoop, nearer, turnsFor, type Make } from '../drawing';
-import { box, cap, lathe, loft, prismZ, rect, softRect, type P2, type Tris, type V3 } from '../geometry';
+import { box, lathe, loft, prismZ, rect, softRect, type P2, type Tris, type V3 } from '../geometry';
 import {
   add,
   ball,
@@ -172,24 +172,18 @@ export const slide = piece({
             [0.02, 0.16],
             [-0.08, 0.16],
           ];
-    const wind = (plain: boolean, parts: number) => (t: Tris) =>
-      outward(t, (q) => {
-        const l = line(plain);
-        const all = level + rounds * TURN;
-        const rings = Array.from({ length: parts + 1 }, (_, i) => {
-          const phi = -level + (all * i) / parts;
-          return l.map(([r, y]) => chute.rim(phi, r, y, 0));
-        });
-        rings.push(l.map(([r, y]) => chute.rim(rounds * TURN, r, y, past)));
-        loft(q, rings);
-        const along = (a: V3[], b: V3[]): V3 => [
-          b[0]![0] - a[0]![0],
-          b[0]![1] - a[0]![1],
-          b[0]![2] - a[0]![2],
-        ];
-        cap(q, rings[0]!, along(rings[0]!, rings[1]!));
-        cap(q, rings.at(-1)!, along(rings.at(-1)!, rings.at(-2)!));
+    const wind = (plain: boolean, parts: number) => (t: Tris) => {
+      const l = line(plain);
+      const all = level + rounds * TURN;
+      const rings = Array.from({ length: parts + 1 }, (_, i) => {
+        const phi = -level + (all * i) / parts;
+        return l.map(([r, y]) => chute.rim(phi, r, y, 0));
       });
+      rings.push(l.map(([r, y]) => chute.rim(rounds * TURN, r, y, past)));
+      // (Each end is shut, and looks away from the rest of it.)
+      const away = (a: V3[], b: V3[]): V3 => [a[0]![0] - b[0]![0], a[0]![1] - b[0]![1], a[0]![2] - b[0]![2]];
+      solid(t, rings, away(rings[0]!, rings[1]!), away(rings.at(-1)!, rings.at(-2)!));
+    };
     drawn(m, 'slide', o.chute, wind(false, 52), wind(true, 32), null);
     // A back to lean on where they sit down for it, and a line to set off from.
     nearer(m, 'slide_back', 'sign', (t) => {

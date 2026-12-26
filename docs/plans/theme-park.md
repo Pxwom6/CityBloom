@@ -588,7 +588,7 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
   (`tests/park/sameEverywhere.test.ts`). No new word goes over the line.
 - **The tower on the map changed for it:** the slide is as broad as two mats and goes round three times instead of two and a bit,
   the queue stands under it, and the mat at the end became the heap of cushions. One shape for the model, the race and the
-  eyes (`src/models/park/chute.ts`). 2,844 triangles close up, where it had 1,636 (a ride may have 6,000), and 886 from afar (738).
+  eyes (`src/models/park/chute.ts`). 2,828 triangles close up, where it had 1,636 (a ride may have 6,000), and 884 from afar (738).
 - **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
   for whoever is on the stairs.
 - **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.

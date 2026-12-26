@@ -8,6 +8,7 @@ import { IconBack } from '../icons';
 import { IconDance, IconJump, IconWave } from '../street/icons';
 import { Hands, keep, kept } from './hands';
 import { RoomStage } from './stage';
+import { Words } from './words';
 
 /**
  * Inside a building (docs/plans/inside.md): the room fills the screen, with as little over it as can be. The way
@@ -51,10 +52,10 @@ export function RoomScreen() {
     stage.onOut = leave;
     stage.attach(canvas.current!);
     const h = new Hands(canvas.current!, stage);
+    const line = new Words(el);
     const fit = () => {
       const all = el.getBoundingClientRect();
       const f = free.current!.getBoundingClientRect();
-      stage.bar = free.current!.previousElementSibling!.getBoundingClientRect().bottom - all.top;
       stage.place(all.width, all.height, {
         x: f.left - all.left,
         y: f.top - all.top,
@@ -79,7 +80,7 @@ export function RoomScreen() {
     };
     let drawn = false;
     stage.onFrame = () => {
-      follow(stage, over.current, bubble.current);
+      follow(stage, line, over.current, bubble.current);
       if (stage.phase !== 'open') return void (drawn = false);
       if (drawn) return;
       drawn = true;
@@ -434,25 +435,9 @@ let moved = 0;
 const shown = new WeakMap<HTMLElement, { hidden: boolean; place?: string }>();
 
 /** Names over heads and the line somebody says, moved each frame; of two names in one place, the nearer shows. */
-function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement | null): void {
-  // What is said, over whoever says it, and kept on the screen…
-  let said: { x0: number; x1: number; y0: number; y1: number } | null = null;
-  const p = bubble && stage.said ? stage.over(stage.said.over) : null;
-  if (bubble && p) {
-    const { x, y, w, h } = stage.free;
-    const half = bubble.offsetWidth / 2 + 4;
-    const tall = bubble.offsetHeight;
-    const left = Math.min(x + w - half, Math.max(x + half, p[0]));
-    // (Under the buttons, where the room goes up between them.)
-    const top = Math.min(y + h - 8, Math.max(Math.max(y, stage.bar) + tall + 4, p[1] - 4));
-    bubble.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%)`;
-    bubble.style.setProperty(
-      '--tail',
-      `${Math.max(-half + 24, Math.min(half - 24, p[0] - left)).toFixed(1)}px`,
-    );
-    bubble.style.visibility = 'visible';
-    said = { x0: left - half, x1: left + half, y0: top - tall, y1: top };
-  }
+function follow(stage: RoomStage, words: Words, over: HTMLElement | null, bubble: HTMLElement | null): void {
+  // What is said, near what it is about and clear of what moves…
+  const said = bubble && stage.said ? words.place(stage, bubble) : null;
   // …and the names it leaves room for.
   const now = performance.now();
   if (over?.childElementCount && now - moved > EVERY) {
@@ -478,7 +463,9 @@ function follow(stage: RoomStage, over: HTMLElement | null, bubble: HTMLElement 
         !p ||
         el.dataset.gone !== undefined ||
         el.dataset.who === talking ||
-        (said && p[0] > said.x0 - 18 && p[0] < said.x1 + 18 && p[1] > said.y0 && p[1] - 18 < said.y1) ||
+        (said && p[0] > said[0] - 18 && p[0] < said[2] + 18 && p[1] > said[1] && p[1] - 18 < said[3]) ||
+        // (A friend's name stays: it says who is at the other end of it.)
+        (said && !mate(i) && words.overIt([p[0] - 24, p[1] - 18, p[0] + 24, p[1]])) ||
         put.some(([x, y]) => Math.abs(x - p[0]) < 46 && Math.abs(y - p[1]) < 19);
       const was = shown.get(el);
       // (Styles are dear: one is set only when it is another. A name that isn't seen stays where it is.)

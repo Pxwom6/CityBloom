@@ -1196,7 +1196,7 @@ const room: RoomRecipe = {
   yaw: -0.22,
   floor: 'carpet',
   paint: {
-    wall: 'pine',
+    wall: 'green',
     wall2: 'leaf',
     floor: 'meadow',
     floor2: 'moss',

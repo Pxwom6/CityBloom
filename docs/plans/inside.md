@@ -49,6 +49,13 @@ top of a building's panel. While you are in, the city goes on at 1× (or stays p
   simply what is nearest: a cup on a table wins over the table it stands on. It stays with the thing it is on until
   another is 0.3 m better, so it never flickers between two, and what was just used is kept until they turn or step away.
   A tap on the thing itself works from further off (1.7 m), as it always did.
+- **What is said** (`src/ui/inside/bubble.ts`, `words.ts`) stands beside what it is about and never over it: the first bubbles
+  hung over the toy, and hid the joke as it happened. When something is said the toys in use are watched through the five seconds
+  to come without drawing them (`stir.ts`), and the words take the nearest place that is clear of all of that and of the buttons:
+  above, else at a side, else below, in a narrower shape if that helps; people and the furniture the toy is part of are kept clear of as
+  far as can be. The name of whoever sits behind it steps aside too (a friend's stays). They stay put while they are read, go with the thing as the room is turned, and move only if something comes under
+  them. It takes about a millisecond a line. `tests/inside/bubble.test.ts` looks through the words at every toy in every room, on a
+  phone either way up and on a laptop; `e2e/inside-words.spec.ts` does the same on the page.
 - **Nobody answers** a door that is still being built, stands empty, is under water or has gone: it says so, kindly.
 
 **For the street's walker.** What a room hands over is `RoomGround` (`ground.ts`), plain numbers in metres: `walls` (a line

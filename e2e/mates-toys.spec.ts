@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { insets, ownersPhone } from './phone';
+import { wordsAreClear } from './words';
 
 /**
  * What two friends do together in a room (docs/plans/inside-rooms.md, "for two"), on two phones held sideways: each has a
@@ -180,6 +181,8 @@ test('what two do together in a room is the same for both: at once, late, and wh
           await expect
             .poll(async () => lines.includes((await room(p)).said ?? ''), { timeout: 6000, intervals: [100] })
             .toBe(true);
+      // And stands clear of it, on both.
+      if (lines.length) await Promise.all(both.map((p) => wordsAreClear(p, what)));
       for (const [p, who] of [
         [ada, 'ada'],
         [sam, 'sam'],

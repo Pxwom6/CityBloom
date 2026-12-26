@@ -186,4 +186,33 @@ describe('on foot in the theme park', () => {
       }
     }
   });
+
+  it('a coaster: up the steps on either side, along the platform, and down again', () => {
+    for (const { id, ring } of READY_COASTERS) {
+      const { track } = readyRing(ring);
+      const m = dressed(coasterModel('coaster', track, COASTER_LOOKS[id]!, { w: 90, d: 60 }));
+      const place = about(rideSolid(m));
+      const k = track.plan.pieces.findIndex((p) => p.p === 'station');
+      const [i, j] = [track.first[k]!, track.first[k + 1]! - 1];
+      const spot = (n: number) => ({ x: track.at[n * 3]!, z: track.at[n * 3 + 2]! });
+      const [a, b] = [spot(i), spot(j)];
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      const [c, q] = [(b.x - a.x) / l, (b.z - a.z) / l];
+      // Those who come in do so at the far end on the left of the rails, those who go out at the near end on the right.
+      for (const end of [1, -1]) {
+        const at = (x: number, z: number) => ({
+          x: (a.x + b.x) / 2 + x * end * c - z * q,
+          z: (a.z + b.z) / 2 + x * end * q + z * c,
+        });
+        const [from, back] = [at(l / 2 + 4, -2.3 * end), at(0, -2.3 * end)];
+        const way = Math.atan2(-q * end, -c * end);
+        const up = walk(place, from.x, from.z, way, 1.6);
+        expect(up.y, `${id}, ${end}`).toBeCloseTo(track.at[i * 3 + 1]! + 0.35, 1);
+        const down = new Walker();
+        expect(down.put(place, back.x, back.z, up.y, way)).toBe(true);
+        for (let n = 0; n < 200; n++) down.step(place, { x: c * end, z: q * end, jump: false }, 1 / 60);
+        expect(down.y, `${id}, ${end}`).toBeLessThan(0.1);
+      }
+    }
+  });
 });

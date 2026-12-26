@@ -399,7 +399,7 @@ export class WheelRide implements Ridden {
 
   caption(s: Sat, brave: boolean): string {
     const up = s.mates.some((o) => o.hands) || brave;
-    return `${this.gauge(0, s).join(' ')}${up ? ' · rocking the pot!' : ''}`;
+    return `${this.gauge(0, s).join(' ')} · ${up ? 'rocking the pot!' : 'what a view'}`;
   }
   words(): { fact: string; said: string } {
     const deg = Math.round((this.most * 180) / Math.PI);

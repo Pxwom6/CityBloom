@@ -187,6 +187,8 @@ export interface StreetLook {
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
+  /** Somewhere else that the camera is in, drawn in place of the city: the inside of a haunted house (src/seat). */
+  stage: Scene | null = null;
   readonly camera = new PerspectiveCamera(45, 1, 1, 14000);
   readonly controller: CameraController;
   readonly lighting: Lighting;
@@ -1294,11 +1296,15 @@ export class GameRenderer {
     // Occlusion where things meet, strong close up and gone by the whole-city view; its reach
     // grows with the view. Glow at night.
     const d = this.controller.current.distance;
+    // (In a haunted house, say: as dark in there at noon as at midnight.)
+    const { stage } = this;
+    const scene = stage ?? this.scene;
+    if (stage) this.renderer.toneMappingExposure = 1;
     const post = {
       ao: 1 - Math.min(1, Math.max(0, (d / this.post.settings.aoFar - 0.42) / 0.58)),
       aoRadius: Math.min(7, Math.max(1.4, d * 0.012)),
       // Stronger from far off, where a lit window is a pixel and the glow is what makes it twinkle.
-      glow: l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
+      glow: stage ? 0 : l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
       fog,
     };
     // Through the post pipeline only when an effect is on now; otherwise straight to the screen,
@@ -1311,12 +1317,12 @@ export class GameRenderer {
         this.lensInput?.dispose();
         this.lensInput = new WebGLRenderTarget(size.x, size.y, { depthBuffer: false });
       }
-      this.post.render(this.renderer, this.scene, this.camera, post, this.lensInput);
+      this.post.render(this.renderer, scene, this.camera, post, this.lensInput);
       this.lens.renderFrom(this.renderer, this.lensInput.texture, this.post.depth!, this.camera, p, true);
-    } else if (occlusion) this.post.render(this.renderer, this.scene, this.camera, post);
+    } else if (occlusion) this.post.render(this.renderer, scene, this.camera, post);
     else {
       this.renderer.setRenderTarget(null);
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(scene, this.camera);
       // Glow alone (night, from far off): laid over the finished screen.
       if (glow) this.post.glowOver(this.renderer, post.glow);
     }

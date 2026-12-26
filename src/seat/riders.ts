@@ -98,7 +98,13 @@ export class Riders {
         this.busy.add(o.coaster);
         stand(shown.root, f, t);
         // (A clock in milliseconds since 1970 is too large a number to turn an arm by.)
-        shown.ride.show({ all: list, t: home ? 0 : gone, dt, time: (now / 1000) % 1000 });
+        shown.ride.show({
+          all: list,
+          t: home ? 0 : gone,
+          dt,
+          time: (now / 1000) % 1000,
+          left: Math.min(...left),
+        });
         shown.root.updateMatrixWorld();
         const over = new Map<string, number>();
         for (const q of list) {

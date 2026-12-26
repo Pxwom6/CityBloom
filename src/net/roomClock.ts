@@ -55,10 +55,15 @@ export class RoomClock {
     this.trips = [...this.trips.slice(-5), ms];
   }
 
+  /** How long a word from here is on its way, as far as anybody has measured (ms). */
+  get way(): number {
+    return this.trips.length ? Math.min(...this.trips) / 2 : 0;
+  }
+
   /** How far this page's time is out (ms). */
   private get out(): number {
     const best = Math.max(...this.best);
-    return best === -Infinity ? 0 : best + (this.trips.length ? Math.min(...this.trips) / 2 : 0);
+    return best === -Infinity ? 0 : best + this.way;
   }
 
   /** The room's time at `at` (page clock, ms). It never jumps by a little: it goes there. */

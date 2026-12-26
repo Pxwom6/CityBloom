@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const wav = process.argv.includes('--wav') && process.argv[process.argv.indexOf('--wav') + 1];
 const { outputFiles } = await build({
   stdin: {
-    contents: `import * as c from './src/audio/streetCheck'; import { Kit } from './src/audio/streetKit'; import { SEAT_SOUNDS, SeatSounds, pipe } from './src/audio/seatSounds'; import { FAIR_LONG, FAIR_NOTES } from './src/audio/fairTune'; window.S = { ...c, Kit, SEAT_SOUNDS, SeatSounds, pipe, FAIR_LONG, FAIR_NOTES };`,
+    contents: `import * as c from './src/audio/streetCheck'; import { Kit } from './src/audio/streetKit'; import { SEAT_SOUNDS, SeatSounds, pipe } from './src/audio/seatSounds'; import { FAIR_LONG, FAIR_NOTES, SAD_NOTES } from './src/audio/fairTune'; window.S = { ...c, Kit, SEAT_SOUNDS, SeatSounds, pipe, FAIR_LONG, FAIR_NOTES, SAD_NOTES };`,
     resolveDir: process.cwd(),
     loader: 'ts',
   },
@@ -34,16 +34,45 @@ try {
     for (const n of ['wave', 'hornCar', 'carShut', 'stepStone', 'camera'])
       add(`(street) ${n}`, (await S.renderOnce(n)).buffer);
     for (const [name, make] of Object.entries(S.SEAT_SOUNDS))
-      for (const how of name === 'cheer' ? [0.2, 1] : [0]) {
+      for (const how of [
+        'cheer',
+        'clop',
+        'snort',
+        'crunch',
+        'whinny',
+        'pop',
+        'froth',
+        'sneeze',
+        'pad',
+        'boo',
+        'cuckoo',
+        'teeth',
+        'slurp',
+        'snore',
+        'yell',
+        'miaow',
+        'bop',
+        'suds',
+        'squelch',
+        'flump',
+      ].includes(name)
+        ? [0.2, 1]
+        : [0]) {
         const ctx = new OfflineAudioContext(2, rate * 4, rate);
         make(new S.Kit(ctx, ctx.destination, 0.005, S.dice(3), 1, how));
-        add(name === 'cheer' ? `cheer ${how}` : name, await ctx.startRendering());
+        add(how ? `${name} ${how}` : name, await ctx.startRendering());
       }
     {
       const ctx = new OfflineAudioContext(2, rate * Math.ceil(S.FAIR_LONG + 1), rate);
       const k = new S.Kit(ctx, ctx.destination, 0.005, S.dice(3));
       for (const n of S.FAIR_NOTES) S.pipe(k, n.at, n, 1);
       add('the organ', await ctx.startRendering());
+    }
+    {
+      const ctx = new OfflineAudioContext(2, rate * Math.ceil(S.FAIR_LONG / 0.84 + 1), rate);
+      const k = new S.Kit(ctx, ctx.destination, 0.005, S.dice(3));
+      for (const n of S.SAD_NOTES) S.pipe(k, n.at / 0.84, n, 0.8);
+      add('the sad organ', await ctx.startRendering());
     }
     for (const high of [0, 1]) {
       const ctx = new OfflineAudioContext(2, rate * 3, rate);

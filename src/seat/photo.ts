@@ -4,20 +4,47 @@ import type { GameRenderer } from '../render/renderer';
 const PIC = { w: 960, h: 640 };
 const CARD = { edge: 26, foot: 108 };
 
+/** Two in one: where the paper is torn, from the top to the foot (parts of its width), and how wide the tear is (px). */
+export const TORN = { top: 0.57, foot: 0.43, wide: 12 };
+
 /**
  * One picture of the city from wherever the camera is put meanwhile, at its own shape, without a mark of the map's:
- * drawn before the frame the player sees, so it never shows on the way.
+ * drawn before the frame the player sees, so it never shows on the way. `both`: two halves, side by side with a white
+ * tear between them; it is told before each of them which one is next.
  */
-export function takePicture(r: GameRenderer): HTMLCanvasElement {
+export function takePicture(r: GameRenderer, both: ((nth: 0 | 1) => void) | null = null): HTMLCanvasElement {
+  const { w, h } = PIC;
   const pic = document.createElement('canvas');
-  [pic.width, pic.height] = [PIC.w, PIC.h];
+  [pic.width, pic.height] = [w, h];
   const ctx = pic.getContext('2d');
   const { camera, canvas } = r;
   const { aspect } = camera;
-  camera.aspect = PIC.w / PIC.h;
+  const half = both ? TORN.top * w : w;
+  camera.aspect = half / h;
   try {
-    r.frame(0);
-    ctx?.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, PIC.w, PIC.h);
+    for (const nth of both ? ([0, 1] as const) : ([0] as const)) {
+      both?.(nth);
+      r.frame(0);
+      if (!ctx) continue;
+      ctx.save();
+      const [x, a, b] = nth ? [w - half, w, w] : [0, 0, 0];
+      ctx.beginPath();
+      ctx.moveTo(both ? TORN.top * w : w, 0);
+      ctx.lineTo(both ? TORN.foot * w : w, h);
+      ctx.lineTo(a, h);
+      ctx.lineTo(b, 0);
+      if (both) ctx.clip();
+      ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, x, 0, half, h);
+      ctx.restore();
+    }
+    if (both && ctx) {
+      ctx.strokeStyle = '#fffdf8';
+      ctx.lineWidth = TORN.wide;
+      ctx.beginPath();
+      ctx.moveTo(TORN.top * w, -9);
+      ctx.lineTo(TORN.foot * w, h + 9);
+      ctx.stroke();
+    }
   } finally {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();

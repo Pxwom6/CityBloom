@@ -42,6 +42,8 @@ export interface ParkView {
     /** How far out what they sit in swings (radians); null: it doesn't. */
     swing: number | null;
     hands: boolean;
+    /** In a place of the ride's own that is drawn instead of the city (the haunted house's rooms). */
+    inside: boolean;
     photo: boolean;
     /** How many ways down it has that are worth a shout, and seconds into the round that the photo is taken. */
     shouts: number;
@@ -112,12 +114,13 @@ function rideView({ mates }: Game): ParkView['ride'] {
   return r ? { id: r.id, coaster: r.coaster } : null;
 }
 
-function seatView({ seat }: Game): ParkView['seat'] {
+function seatView({ seat, renderer }: Game): ParkView['seat'] {
   if (!seat) return null;
   const { phase, t, on, handsUp, photo, together } = seat;
   return {
     ...{ phase, t, gauge: on.gauge(t, seat).join(' '), seconds: on.seconds, hands: handsUp },
     swing: on.swing?.(seat) ?? null,
+    inside: !!renderer.stage,
     ...{ photo: !!photo, shouts: on.shouts, photoAt: on.photoAt, head: seat.head.yaw },
     gear: seat.gears?.gear ?? null,
     ...{ seat: together.seat, left: together.at, now: together.now(), leavesIn: seat.leavesIn },

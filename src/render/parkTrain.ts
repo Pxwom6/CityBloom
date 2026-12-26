@@ -40,12 +40,14 @@ const KINDS: readonly CarKind[] = Array.from({ length: TRAIN.cars }, (_, i) =>
 
 /** How much the park's lamps light up what moves in it (0 by day … 1 at night). */
 export const byLamps = { value: 0 };
+/** By day a photographer's flash does the same, while a picture is taken (`ParkSeat.snap`). */
+export const flashed = { value: 0 };
 
-/** Plain colours, that shine a little of themselves after dark as the rides do. */
-export function lampLit(o: MeshLambertMaterialParameters): MeshLambertMaterial {
+/** Plain colours, that shine a little of themselves after dark as the rides do (or whenever `lamps` say so). */
+export function lampLit(o: MeshLambertMaterialParameters, lamps = byLamps): MeshLambertMaterial {
   const mat = new MeshLambertMaterial(o);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uLamps = byLamps;
+    sh.uniforms.uLamps = lamps;
     sh.fragmentShader = `uniform float uLamps;\n${sh.fragmentShader}`.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>

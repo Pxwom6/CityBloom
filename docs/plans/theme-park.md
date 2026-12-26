@@ -230,7 +230,7 @@ keeping what scored best without wobbling.
   the size of a football pitch is 2.8 gentle, 5.6 classic and 8 wild with three loops (30 to 450 ms on this Mac while it was busy, so in a worker).
 - **People from afar are a body and a head**, two dabs of colour, and never a shirt with nobody in it.
 - **Without power a train comes home first** and waits, so nobody ever hangs upside down in a blackout.
-- **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in bathtubs.
+- **No ride is scary.** The ghost house smiles, has a tongue for a carpet, and is toured in a bed.
 - **The sunflower wheel is a third of the landmark wheel's size** and nothing like it: flower pots for cabins, and a face
   that looks at you whatever goes round it.
 
@@ -426,23 +426,265 @@ and let down to where it began: 35 seconds in all (`rides/drop.ts`, pure, so eve
   catches them they are pressed down again.
 - **Up there friends look at each other** for a second and a half, by themselves, before it so much as clunks: that is the
   moment one remembers. A finger on the screen has the say as ever. The arm that would be across a face comes down for it.
+  Whatever the friend has on, they are less than a third of that picture. On the way up a player looks a little towards their
+  friend (on a phone held upright the friend also leans on the bar), so they are in sight all the way: 9 to 16 % of it upright.
 - **Whoever asked for less movement** goes up without the turn, looks straight ahead and isn't moved about in the seat. The
   fall is the ride, and nobody is on it who didn't press "Ride it!".
 - **Friends hop on while it stands** (seven seconds and a half, or until somebody presses "Go!"), and after that for as long as
   it climbs: there is only one tower, and nobody likes to be left behind at its foot. Just before the clunk at the top it is too late.
+- **Nobody appears out of thin air** (`src/seat/arrive.ts`, on every ride with friends in it). While a ride stands friends hop
+  into their seat and out of it. Once it is on its way under the open sky they come down into it by a bunch of balloons, which
+  then goes its own way, and by balloons they leave it: "Sam floated in!".
 - **The photo** is taken well into the fall, from under everybody's feet.
 - **To hear:** the clack of the climb, the wind, "ooh" at the clunk, everybody at the drop, and a spring at each bounce.
 - **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/tower.jpg`.
+
+### The Swing ship
+
+HMS Quack, to and fro and a bit higher every time, until whoever sits at an end is up at 8 metres and weighs an eighth of
+what they do; six times as high as that, and then slower and lower: 52 seconds (`rides/sway.ts`, pure). As something swings
+that hangs seven metres down: 5.4 seconds to and fro, 31 km/h through the middle.
+
+- **Friends sit at opposite ends and look at each other.** That is what only this ride has: the one is up in the sky as the
+  other is down by the grass, and they swap. The third sits beside the first, the fourth beside the second; five at each end.
+- **She is a boat one sits down in** (`src/models/park/boat.ts`). The city's own is shut at the rail, with toys standing on its
+  lid; this one has a deck, benches and rails, and the same outline, axle and duck, so nothing leaps as somebody gets on. Only
+  her arms go up from between the front benches and not beside the back ones, or they would be before everybody's face.
+- **The park's guests on the free back places are real people** (`src/seat/guests.ts`): one looks them in the face all the
+  way, and a toy's head without a face was no company. In holiday clothes and never in a costume, so that nobody takes them for
+  a friend; the same ones on every page. Whichever end goes up throws its hands in the air. They make room for players.
+- **Everybody has a little ship's wheel** to hold on to. It steers nothing, goes round by itself, and spins as they let go.
+- **Their neck takes back a third to two fifths of what she pitches,** so that from up there one sees the park over the duck's hat, and
+  from down there the friend and the sky. Whoever asked for less movement has half of it taken back, and nothing else moves them.
+- **The photo is two in one** when there are friends at both ends, torn down the middle: from any one place there would only be
+  backs of heads in it. One's own end is at its highest, theirs at its lowest, and every face is in it. Alone it is one picture.
+- **To hear:** she creaks where she turns back, whoever is up there cheers (the far end from further off), Quack has a word to
+  say now and then when she is as high as she goes, and there is wind in the middle.
+- **What it costs:** nothing in the save, the protocol or the sim. Up to five guests and the boat are drawn while somebody is on
+  her. Pictures: `docs/screenshots/park-rides/ship.jpg`.
+
+### The carousel
+
+Everybody sits on a horse of their own and has a carrot on a stick. Hold it before the horse's nose, and the horse runs; its
+neck grows longer and longer after the carrot; and the more of them run, the faster the whole thing turns, organ and all.
+A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
+
+- **The one game in it: how long do you dare?** Left there too long the carrot is gone, and the horse stands and chews. No two
+  carrots take equally long, but the horse gives itself away: its ears go flat half a second before it snaps ("Watch those
+  ears!"). Losing it is as funny as saving it, so there is a line for either at the end, and no score.
+- **Friends face each other.** On a real carousel one looks at a friend's back. Here the second one's horse turns round on its
+  pole to look at the first one's, nose to nose; the next two do the same on the inner horses beside them, so that four friends
+  are one group. **Both carrots out at once, and the horses forget them and kiss.** The first one waits for the second, so it
+  works for whoever is a second late or has a slow line.
+- **The same bites and kisses on every page,** and still nothing new is said between them: see "The same on every page".
+- **Alone there is somebody opposite too,** one of the park's guests, who holds a carrot out now and then and once for too long.
+- **The horses are the city's, seen from near** (`src/models/park/galloper.ts`): they stand where the city has them, in its
+  colours, and go up and down as it has them do. They have faces, names (Biscuit and Noodle are the first two), necks and jaws
+  that move; those nobody rides are one mesh each. The pole is behind their rider's back and not before their nose.
+- **Under the tent** there are lamps, lit by day as well, stripes, a painted floor and an organ with its pipes in the middle,
+  on panels of cream and pink: the city's own has none of it, and from in there it was brown and grey. Whoever is on an inner
+  horse, right beside it, looks a little further out.
+- **The photo** is taken from the paving before the pair, both faces to the camera; from a little further round if somebody is
+  on the inner horses, where no pole stands before anybody (looked for by reckoning, `tests/park/carousel.test.ts`).
+- **For whoever asked for less movement** the horse goes up and down by two fifths and doesn't rock.
+- **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/carousel.jpg`.
+
+### The teacups
+
+Four to a cup, on lumps of sugar, feet in the tea. In the middle is the wheel, a doughnut on a bendy straw, and whoever holds
+it turns the cup. The faster it goes, the more bubbles there are in the tea, until it all comes over the rim: everybody's
+hands fly off the wheel and into the air, and there is a surprise for everybody in it. Then the teapot, whose spout is its nose, sneezes
+them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure; `rides/teacups.ts`).
+
+- **More hands, more bubbles.** One player with the park's guests gets it over the rim three times in a round, friends who all
+  go at it four or five times. One whose friends only sit there gets there as well, a little later. The number in the corner is how
+  full of bubbles it is; there is no score.
+- **Another surprise every time** (`surpriseOf`): foam hats, then foam beards, then a rubber duck on every head and more of
+  them in the tea, and the fourth time all of it. Only friends get to see that one.
+- **The pot is in sight over everybody's hat.** On a phone held sideways a top hat beside one hid it, so one's own eyes are a
+  little higher and the two at one's sides are drawn 15 cm lower, on one's own page alone.
+- **It is bubble tea.** Hot tea that boils over on people wouldn't be funny. This is pink, cold and full of bubbles.
+- **Kind to the stomach.** The cup never goes round faster than once in three seconds, gets there and back over a second or
+  more, and is fastest while foam stands along its rim and hides most of what flies past. The camera never sways, tips or
+  zooms, and what is nearest, the cup and the friends in it, stays where it is in the picture.
+- **"Dizzy?"** is a button on this ride, across from the big one. With it on ("Steady") their own page has the cup stand still
+  on the floor, with the pot beside the friend opposite; the world goes by as slowly as the floor turns, once in 37 seconds.
+  The wheel, the tea, the foam and the hats are as wild as ever, and for their friends nothing changes. It is remembered
+  (`settings.steadySeat`), eases in and out within a second or so, and is always on for whoever asked for less movement.
+- **The teapot has been here longer than anybody:** spectacles, a moustache, and eyes that follow whichever cup makes the
+  biggest mess. The first two cups with players are those on either side of its nose, so it looks at them.
+- **Three of the six cups have an inside** (`src/models/park/teacup.ts`), for twelve players; the others stay the city's own.
+- **The photo** is taken from above, a second after it first bubbles over, so everybody in it has a hat and both arms up; from
+  between two of them, or one would show only the back of their head.
+- **What it costs:** nothing in the save, the protocol or the sim. The foam is one mesh, whatever it is made into. Pictures:
+  `docs/screenshots/park-rides/teacups.jpg`.
+
+### The haunted house
+
+A brass bed with rabbit slippers on its feet, two at either end, everybody's feet under one quilt, and it walks. In at the
+mouth, through a hall, a bathroom and somebody's tea to a bedroom where a monster is asleep; it wakes, screams, hides under its
+blanket and is sorry; and out under the cat flap. 57 seconds (`rides/bedway.ts`, `rides/ghosts.ts`, both pure;
+`rides/haunted.ts`, `rides/house.ts`, `rides/bed.ts`; shapes in `src/models/park/haunted`).
+
+- **Nothing in it wants to hurt anybody.** Everybody who lives there is at home and in the middle of something: a skeleton in
+  the bath with its ducks, a mummy on the loo with the newspaper ("Occupied!"), three ghosts whose tea goes straight through
+  them, a spider in roller skates that lifts its hat. No blood, no dead people, nothing that reaches for anybody, and the
+  monster is far more frightened than they are.
+- **The boo is what friends do to each other.** Over the bed hangs a box, and every seat has a cord with a bobble. Pull it, and
+  the ghost comes out on its spring in front of somebody else: another hat each time. It goes to whoever has had the fewest
+  so far, so nobody is picked on and nobody is left out, and the box takes 2.6 s to wind up again. With no friend in the bed the
+  park's guests do it to the player, three times, and are done by in turn.
+- **It comes near, not at them:** the ghost stops more than half a metre off, and has a friendly face.
+- **Its inside is a place of its own.** The house on the map is 8 m wide and the rooms are 20. So the picture changes over
+  as the bed goes through the mouth (`Stage` in `ridden.ts`): what is drawn from then on is the inside, and the city isn't.
+  That makes it cheaper than a ride out of doors. On the map the mouth is painted on, and a bed that went in stuck out of a
+  wall for most of a second. So the inside has the house's own front and side as well, with holes in them, and the change
+  comes a moment earlier (`src/models/park/haunted/outside.ts`).
+- **What there is to see turns their head** a little, whichever way they sit, as a friend would nudge them. Whoever has a
+  neighbour in the way leans forward to look past them. A finger always goes before it.
+- **Dark, but not black, and no flash.** Every room is lit in its own colour, lamps take a third of a second at the very
+  least to come up or go down, and none comes and goes more than three times in a second (a test holds them to it).
+- **"Dizzy?"** stops the waddle, halves the turns, and the ghost floats up instead of springing; for the friends nothing
+  changes. The same goes for whoever asked for less movement anywhere.
+- **The photo is one the monster takes,** at arm's length, while everybody screams. It is of that very moment, even for a page
+  that was put away meanwhile and comes back too late for it.
+- **From the street** the house's eyes follow the bed, a ghost shoots out of the chimney with every boo in there, and
+  names wait over the way in. The bed is there all
+  day, whether anybody rides or not (since the helter-skelter's round): in the city's own model it walks round a ring that
+  goes in at the mouth and out at a cat flap in the side (`BED_RING` in `src/models/park/bedSizes.ts`; the ring leans, for the
+  floor is higher at the doors), its legs going up and down two and two, four of the park's guests in it. It took the
+  place of three bathtubs on rails and is cheaper than they were: 1,868 triangles close up in place of 2,322, 852 from afar
+  in place of 1,346. For whoever sits down it comes running from wherever it is just then, and walks on from where they
+  leave it.
+- **More than four** take a second bed that follows the first; it is only there when somebody sits in it.
+- **What it costs:** nothing in the save, the protocol or the sim. The rooms (77,500 triangles, 7.5 MB) are made while they
+  get on, in about 300 pieces ("Made while they get on"), and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.
+  Pictures: `docs/screenshots/park-rides/haunted.jpg`.
+
+### The helter-skelter
+
+Up the stairs inside with a mat over one's head, which is just the thing to bop whoever goes before; out at the top onto the
+mat, two and two; and a race down, three times round the tower, into a heap of cushions. Whoever is there first gets a crown.
+37 seconds, the shortest of them all, because one more go is the point of it (`rides/race.ts` and `rides/climb.ts`, pure;
+`rides/helter.ts`).
+
+- **One button, three uses, and it says which:** "Bop!" on the stairs, "Lean in!" on the slide, "Cheer!" in the cushions. A
+  press is one bop, and if it comes too soon after the last one, it is kept for as soon as the arms are back.
+- **How one steers.** There are two lines on the chute. Whoever leans in has the inner one; whoever doesn't has the outer
+  one. White is soap and quick, red is jam and sticky, and where there is soap in the one there is mostly jam in the other.
+  Arrows on the floor show the way to the soap, and the button jumps when it is time to change over. Each tower has one of
+  three courses, always the same one: it can be learnt.
+- **Who is fastest:** whoever looks ahead. With the soap every time it takes 14 seconds, with one mistake in three 15 to 16, and without
+  ever pressing anything 16 to 17. A place in the front row is worth a quarter of a second.
+- **Mats bump.** Whoever runs into the one before them loses their speed to them: "Bump! Off you go!" So nobody is shut in
+  behind somebody slow, and the one in front is glad of it. Mats beside each other nudge and stay apart.
+- **The cat sleeps on the slide**, always at the same spot. Whoever comes that way has it on their head, and it slows them down a little;
+  it goes over to the first one they bump. It never wakes up.
+- **Friends go up one behind the other**, and bop whoever is next to them: first the one who bopped them last, then the one in
+  front. Whoever goes first turns round for it. The first who sits down goes up behind the second, and alone behind three of the park's
+  guests, so there is always somebody before them to bop and to overtake.
+- **The same race on every page.** What everybody does is hands up or down, counted from the next beat, as on the carousel;
+  40 rounds of two to five friends with bad lines come down in the same order to the hundredth of a second on all of their pages
+  (`tests/park/sameEverywhere.test.ts`). No new word goes over the line.
+- **The tower on the map changed for it:** the slide is as broad as two mats and goes round three times instead of two and a bit,
+  the queue stands under it, and the mat at the end became the heap of cushions. One shape for the model, the race and the
+  eyes (`src/models/park/chute.ts`). 2,828 triangles close up, where it had 1,636 (a ride may have 6,000), and 884 from afar (738).
+- **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
+  for whoever is on the stairs.
+- **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.
+- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same;
+  there is no "Dizzy?" here, for there is no way to hold a slide still that goes round a tower.
+- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
+  from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
+
+### All eight, one after another
+
+One look at all of them as somebody has who tries one after the other (26 December 2026). What a ride has to keep to so
+that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a round on each; a new ride goes on its list.
+
+- **One place for everything,** since the seat draws it and not the ride: "Get off" top left, the number top right, the one
+  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride spins.
+- **The button says what it does, with an exclamation mark, and what stops it without one:** "Hands up!" and "Hold on",
+  "Rock it!" and "Sit back", "Spin!" and "Let go". Twelve letters at the most. "Hands up!" is the same thing wherever it stands.
+- **Everybody is told once what there is to do.** The coaster was the only one that said nothing.
+- **A photo says a fact, a dot and something about them;** on two of the rides there was only the fact when nobody did anything.
+- **The wait is the same everywhere** (3 s alone, 7½ for a friend, 8 for "Again!"), because all of it is `Together`.
+  A round is between 26 and 69 seconds: the coaster 26 to 68, the helter-skelter 37, the tower 35, the ship 52, the haunted house 57,
+  the teacups 58, the carousel 62, the wheel 69.
+- **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
+  measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
+  the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
+  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now; on a phone it is still the quietest but one); and the landing in
+  the cushions was twice as loud as anything else.
+- **What friends do to each other.** On five of them there was something; on the three with "Hands up!" they only
+  sat together. So those have a hen now (`src/seat/hens.ts`): **whoever holds on as it falls away, while a friend has both hands up, gets a
+  hen on their head.** It leans over their forehead to look them in the eye, is on the photo and stays till they are home. If all
+  hands are up it has nowhere to sit. It goes by what the room heard of everybody's hands, as on the carousel, so it is on the same
+  head on every page (40 rounds of two to five friends with poor lines). Alone there is no hen.
+
+| Ride | What two friends do to each other |
+| --- | --- |
+| Coaster | Hands up side by side as it falls away; whoever holds on gets the hen |
+| Sunflower wheel | Lean in turns, opposite each other, until their pot swings further than one could make it |
+| Drop tower | Look at each other at the very top; then hands up, or the hen |
+| Swing ship | Up in the sky while the other is down by the grass; hands up, or the hen; both ends on one photo |
+| Carousel | Hold their carrots out at once, and the horses kiss; or dare each other to wait until one is gone |
+| Teacups | Turn the wheel together until it bubbles over, and put a new thing on each other's heads |
+| Haunted house | Pull the cord: "Boo!", the ghost jumps out before the other |
+| Helter-skelter | Bop each other with the mat, bump each other down the chute, pass the cat on, and race for the crown |
+
+A picture of each: `docs/screenshots/park-rides/all-eight.jpg`.
+
+### Made while they get on
+
+A ride with a place of its own (`Stage`) isn't made at the press of "Ride it!", nor at its door, but a little with every
+picture on the way into the seat (`ParkSeat.warm`): so many pieces as fit into 2.5 ms (`Stage.ready`; the haunted house has
+about 300, for a `SlowCrayon` notes what a room is drawn with and draws it one piece at a time), then one paint a picture for
+the graphics card to make a program for, then every mesh drawn once into one dot of a corner. Whoever comes to friends who
+are in there already gets the rest at once. For every ride: guests are dressed one after another (`dressing` in `crew.ts`),
+and so is the player as the camera by the track sees them; toys of one shape share it (`Toy`), and rounding their edges takes
+two fifths of the time it did.
+
+Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
+frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47
+ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258. What is left at the press is the
+bed itself, the part of the page that has the rides in it, and the first picture with them.
+
+### The same on every page
+
+On the carousel, the teacups and in the haunted house it matters when somebody does something with their hands: which nose is
+there first, how far round the cup is by now, whose ghost it was. Every page works that out for itself, and nobody is asked who is right (`src/seat/turns.ts`,
+`rides/replay.ts`; `tests/park/sameEverywhere.test.ts`).
+
+- **What was shared already is enough:** when the ride set out, and in every word of a friend's whether their hands are out.
+  A press counts from the next beat of the ride (0.4 s), and is said in the part of a beat where a clock that is a little out
+  still puts it in the same one. What a page hears later than it happened is put where it belongs, by the time their own word
+  gives, and everything since then is reckoned again, in steps of a sixtieth of a second whatever the page's frames are.
+- **Your own hands move at once;** what comes of it does up to 0.7 s later in company, and at once when you are alone.
+- **Whose carrot is it?** The page of whoever holds it knows best when they let go. So the others leave a bite open for half
+  a second: a carrot that was let go at the very last moment was saved, on every page.
+- **How far it holds:** rounds with two to five players, clocks that are out, and lines of up to 120 ms each way come out the
+  same to the step, a hundred of them. At 170 ms one round in sixty differs in a bite; at 250 ms it begins to come apart, and
+  then a friend's horse may still have a carrot that is gone on their own page. The next beat both know better.
+- Somebody who floats in halfway knows what is held out from then on, not what happened before they came.
 
 ### A city nobody goes down into
 
 "Step inside" is a switch on the new-city screen (`game.walks`). With it off nobody is a person there, so no ride asks anybody
 aboard: not on its card, not in the row, not in a friend's card on the map. The rides go round for the park's guests as ever.
 
+### On foot
+
+The gate can be walked through, a coaster's station and the foot of every other ride offer "Ride it!" (or "Ride with Sam"), and
+getting off puts the player back beside it.
+
+- **A signpost just inside the gate** (`src/render/parkSign.ts`, `src/models/park/signpost.ts`) has a plank for every ride one
+  can sit in, the six nearest, with its name and an arrow. All planks face whoever comes in: on the first try each was an arm
+  that pointed at its ride, and most of a park is straight on, so most of them were seen end on and couldn't be read. On the
+  back the arrows are for whoever is on the way out. It stands on the way in, where nothing can be built, and is made anew
+  when the park changes. Nothing of it is saved.
+- **A coaster's platform** has steps up on the side where people wait and steps down where they get off.
+
 ### Next
 
-- **In this order:** the swing ship, the carousel and the teacups. Each is a file in `src/seat/rides` and a way
-  to go (`Way`). The dodgems are a game of their own: cars one steers, not a place one sits in.
-- **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
-  Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and
-  steps up onto a station's platform.
+- **Without a seat yet:** the dodgems, which are a game of their own: cars one steers, not a place one sits in.

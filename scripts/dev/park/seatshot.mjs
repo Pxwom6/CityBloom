@@ -1,9 +1,11 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
-// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) (env PORT 4273, DIST dist-test)
+// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups|haunted|slide] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+//        [--map distance,yaw,tilt] (nobody rides: the ride on the map, --moments 8 of them, --every 1.6 seconds)
+//        [--hitch 5] (the longest frames from "Ride it!" on for --till 12 seconds of the round, the page's processor so many times slower; --profile: and what they were at)
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { clickMain } from '../menu.mjs';
 
 const args = process.argv.slice(2);
@@ -12,7 +14,7 @@ const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1
 const kind = opt('held', 'side');
 const coaster = opt('coaster', 'dipper');
 /** Where to stop for a picture: shares of the round. */
-const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95' }; // prettier-ignore
+const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95', teacups: '0.1,0.2,0.24,0.3,0.6,0.95', slide: '0.01,0.06,0.1,0.16,0.21,0.27,0.31,0.35,0.42,0.5,0.6,0.7,0.76,0.8,0.86,0.93', haunted: '0.01,0.07,0.092,0.14,0.193,0.215,0.3,0.365,0.4,0.474,0.54,0.62,0.722,0.752,0.768,0.8,0.838,0.87', ship: '0.1,0.234,0.39,0.44,0.468,0.493,0.52,0.545,0.65,0.95', carousel: '0.12,0.2,0.27,0.34,0.41,0.5,0.6,0.72,0.95' }; // prettier-ignore
 const port = Number(process.env.PORT ?? 4273);
 const HELD = {
   side: { use: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 47, right: 47, bottom: 21, top: 0 } }, // prettier-ignore
@@ -94,7 +96,7 @@ try {
     if (!touch && (await park()).tool?.hand) await page.keyboard.press('Escape');
   };
   await put('coasters', coaster);
-  for (const [t, r] of [['rides', opt('ride', '') === 'tower' ? 'tower' : 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
+  for (const [t, r] of [['rides', ['tower', 'ship', 'teacups', 'haunted', 'slide'].includes(opt('ride', '')) ? opt('ride', '') : 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
   await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
   await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
   if (args.includes('--winter'))
@@ -105,38 +107,136 @@ try {
   if (touch) await press('tool-select');
   else await press('tool-select');
   await page.waitForTimeout(1500);
+  if (args.includes('--gate')) {
+    // Down in the street: outside the gate, just inside it, and beside the signpost; no ride.
+    const { gateway: g } = await park();
+    await page.evaluate((g) => void window.__game.street.goDown(g), g.out);
+    await page.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
+    await page.waitForTimeout(500);
+    if (await page.getByTestId('street-card-go').isVisible()) await press('street-card-go');
+    const [c, s] = [Math.cos(g.heading), Math.sin(g.heading)];
+    for (const [k, [inn, left, turn]] of [
+      [0, 0, 0],
+      [g.through + 1, 0, -0.5],
+      [g.through + 7, 1, -2],
+      [g.through - 1.5, 3, -0.1],
+    ].entries()) {
+      // prettier-ignore
+      const [x, z] = [g.out.x + c * inn + s * left, g.out.z + s * inn - c * left];
+      await page.evaluate(([x, z, h]) => window.__game.street.put(x, z, h), [x, z, g.heading + turn]);
+      await page.waitForTimeout(1600);
+      await page.screenshot({ path: `${out}/gate-${kind}-${k}.png` });
+    }
+  }
   const c = (await park()).things.find((t) => t.kind === opt('ride', 'coaster'));
   await page.evaluate((id) => window.__game.pickPark(id), c.id);
   let i = 0;
+  let nth = 0;
   const shot = async (name) => {
     await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
     console.log(name, JSON.stringify((await park()).seat));
   };
+  if (args.includes('--map')) {
+    // Nobody on it: how it goes by itself on the map.
+    const [distance, yaw, tilt] = opt('map', '').split(',').map(Number);
+    await page.keyboard.press('Escape').catch(() => undefined);
+    const st = (await park()).stations.find((q) => q.id === c.id);
+    const at = { x: st.x + Math.cos(st.heading) * 7, z: st.z + Math.sin(st.heading) * 7 };
+    // (Seen from its front, and round from there by `yaw`.)
+    const front = Math.atan2(-Math.cos(st.heading), -Math.sin(st.heading));
+    await page.evaluate((o) => window.__game.setCamera(o), { ...at, distance, yaw: front + yaw, tilt });
+    for (let k = 0; k < Number(opt('moments', '8')); k++) {
+      await page.waitForTimeout(Number(opt('every', '1.6')) * 1000);
+      await shot('map');
+    }
+    await browser.close();
+    process.kill(-server.pid);
+    process.exit(0);
+  }
+  if (args.includes('--gate')) await browser.close().then(() => (process.kill(-server.pid), process.exit(0)));
   await page.getByTestId('park-ride').waitFor();
   await page.waitForTimeout(800);
   await shot('card');
+  if (args.includes('--hitch')) {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(opt('hitch', '5')) });
+    await page.waitForTimeout(3000);
+    if (args.includes('--profile')) await cdp.send('Profiler.enable').then(() => cdp.send('Profiler.start'));
+    await page.evaluate(() => {
+      const w = (window.__long = { from: performance.now(), all: [], tasks: [] });
+      let was = performance.now();
+      const step = () => {
+        const now = performance.now();
+        w.all.push([was - w.from, now - was]);
+        was = now;
+        if (!w.over) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => w.tasks.push([e.startTime - w.from, e.duration]))).observe({ entryTypes: ['longtask'] }); // prettier-ignore
+      document.querySelector('[data-testid=park-ride]').click();
+    });
+    const till = Number(opt('till', '12'));
+    let s = null;
+    while (!s || s.phase !== 'on' || s.t < till) {
+      await page.waitForTimeout(1500);
+      s = (await park()).seat;
+    }
+    if (args.includes('--profile')) {
+      const { profile } = await cdp.send('Profiler.stop');
+      writeFileSync(`${out}/hitch.cpuprofile`, JSON.stringify(profile));
+    }
+    const got = await page.evaluate(async () => {
+      window.__long.over = true;
+      const { t } = (await window.__game.getPark()).seat;
+      return { ...window.__long, zero: performance.now() - window.__long.from - t * 1000 };
+    });
+    const said = ([at, ms]) => `${ms.toFixed(0)} ms at ${((at - got.zero) / 1000).toFixed(1)}`;
+    const top = (all) => [...all].sort((a, b) => b[1] - a[1]).slice(0, 14).sort((a, b) => a[0] - b[0]).map(said).join(', '); // prettier-ignore
+    const sorted = got.all.map((q) => q[1]).sort((a, b) => a - b);
+    console.log(`frames ${sorted.length}, median ${sorted[sorted.length >> 1].toFixed(1)} ms; the longest (at so many seconds of the round): ${top(got.all)}`); // prettier-ignore
+    console.log(`tasks: ${top(got.tasks)}`);
+    await browser.close();
+    process.kill(-server.pid);
+    process.exit(0);
+  }
   await press('park-ride');
   await until(() => window.__game.getPark().then((p) => !!p.seat));
   await page.waitForTimeout(700);
   await shot('way-in');
-  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'sit'));
+  // (With less movement there is no way in: it may be off already.)
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase !== 'in'));
   await page.waitForTimeout(500);
   await shot('station');
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));
   if (args.includes('--rock'))
     await page.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
-  else if (!args.includes('--still')) await press('seat-hands');
+  else if (args.includes('--spin'))
+    await page.evaluate(() => setInterval(async () => { const b = document.querySelector('[data-testid=seat-hands][aria-pressed=false]'); if (b && (await window.__game.getPark()).seat?.t > 4) b.click(); }, 400)); // prettier-ignore
+  else if (!args.includes('--still') && opt('ride', '') !== 'carousel') await press('seat-hands');
   const all = (await park()).seat.seconds;
   if (args.includes('--film')) {
     while ((await park()).seat?.phase === 'on') {
+      if (args.includes('--perf')) {
+        const { t } = (await park()).seat;
+        const all = Object.entries(await page.evaluate(() => window.__game.recordFrames(2500)));
+        console.log(t.toFixed(1), all.map(([what, ms]) => `${what} ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(1)} ms`).join(', ')); // prettier-ignore
+        continue;
+      }
       await page.waitForTimeout(900);
       await shot('film');
     }
   } else
     for (const k of opt('at', AT[opt('ride', 'coaster')]).split(',').map(Number)) {
       await page.evaluate((t) => window.__game.seatAt(t), k * all);
-      await page.waitForTimeout(900);
+      const holds =
+        opt('ride', '') === 'carousel' ? opt('holds', '0,1.4,2.6,0,3.4').split(',').map(Number) : [];
+      const hold = holds.length ? holds[nth++ % holds.length] : 0;
+      await page.waitForTimeout(hold ? 1500 : 900);
+      if (hold && !(await park()).seat.hands) await press('seat-hands');
+      await page.waitForTimeout(hold * 1000);
       await shot(`at-${Math.round(k * 100)}`);
+      if (hold && (await park()).seat.hands) await press('seat-hands');
+      if (args.includes('--perf')) for (const [what, all] of Object.entries(await page.evaluate(() => window.__game.recordFrames(3000)))) { const s = all.sort((a, b) => a - b); console.log(`${what}: ${(s.reduce((a, b) => a + b, 0) / s.length).toFixed(1)} ms, 95 of 100 under ${s[Math.floor(s.length * 0.95)]?.toFixed(1)} (${s.length} frames)`); } // prettier-ignore
     }
   await page.evaluate(() => window.__game.seatAt(null));
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'home'), null, 180_000);

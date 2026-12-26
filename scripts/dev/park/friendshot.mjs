@@ -1,7 +1,8 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower] [--coaster dipper] [--at 0.12,0.36,…]
-//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted|slide] [--coaster dipper] [--at 0.12,0.36,…]
+//   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
+//   [--hats] (Ada in the widest hat there is) [--one] (only Ada has her hands up) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) [--street --stand 4,2 --turn 0.3] (the last of them down in the street, so far back and aside of the station) [--near 45,0.6,0.2] (or on the map, so far off and from there) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -37,6 +38,8 @@ const PEOPLE = [
   ['Sam', 3, [4, 5, 7, 2, 7, 0, 0, 0, 17, 0, 9, 0, 0, 1, 0, 4, 0]],
   ['Mia', 2, [8, 8, 0, 1, 0, 0, 12, 0, 17, 5, 17, 5, 0, 3, 0, 0, 0]],
   ['Kit', 1, [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0]],
+  ['Bo', 4, null],
+  ['Zoe', 5, null],
 ];
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 async function player([name, color]) {
@@ -164,6 +167,19 @@ try {
   await shot(others[0], 'card');
   if (map) await shot(map, 'map-card');
   await shot(ada, 'waits');
+  if (args.includes('--late')) {
+    await press(ada, 'seat-go');
+    await until(ada, (o) => o.seat.t >= Number(opt('late', '5')), 'the ride to be on its way');
+    await press(others[0], 'mates-ride-go');
+    await until(ada, (o) => o.seat.mates.length, 'whoever comes late');
+    for (let k = 0; k < 14; k++) {
+      await Promise.all(
+        [ada, ...(map ? [map] : [])].map((p) => shot(p, `late-${k}-${p === map ? 'map' : 'Ada'}`)),
+      );
+      await ada.waitForTimeout(120);
+    }
+    throw new Error('that was all of it');
+  }
   // (All at once: the train stands there for a few seconds only.)
   await Promise.all(others.map((p) => p.getByTestId('mates-ride-go').waitFor().then(() => press(p, 'mates-ride-go')))); // prettier-ignore
   for (const p of riders)
@@ -172,15 +188,51 @@ try {
   await Promise.all(riders.map((p, k) => shot(p, `station-${PEOPLE[k][0]}`)));
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'on', 'the train to go');
   const { seconds } = await seat(ada);
-  if (args.includes('--rock'))
+  if (args.includes('--one'))
+    // (Only the first of them has their hands up: whoever holds on gets the hen.)
+    await press(riders[0], 'seat-hands');
+  else if (args.includes('--rock'))
     for (const p of riders)
       await p.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
+  else if (args.includes('--spin'))
+    // (On the teacups: hands on the wheel, all of them, whenever it is there.)
+    for (const p of riders)
+      await p.evaluate(() => setInterval(async () => { const b = document.querySelector('[data-testid=seat-hands][aria-pressed=false]'); if (b && (await window.__game.getPark()).seat?.t > 4) b.click(); }, 400)); // prettier-ignore
+  else if (args.includes('--kiss')) await ada.waitForTimeout(10);
+  else if (ride === 'carousel')
+    // (Everybody's carrot out for two seconds, and back; by turns, so that some go for each other and some don't.)
+    for (const [k, p] of riders.entries())
+      await p.evaluate((k) => setTimeout(() => setInterval(() => { const b = document.querySelector('[data-testid=seat-hands]'); if (!b) return; if (b.ariaPressed !== 'true') b.click(); setTimeout(() => b.ariaPressed === 'true' && b.click(), 2100); }, 3700 + k * 500), k * 700), k); // prettier-ignore
   else await Promise.all(riders.map((p) => press(p, 'seat-hands')));
+  if (args.includes('--kiss')) {
+    // (On the carousel, with everybody's carrot out at once.)
+    await until(ada, (o) => o.seat.t >= 9, 'it to go');
+    await Promise.all(riders.map((p) => p.evaluate(() => { const b = document.querySelector('[data-testid=seat-hands]'); if (b.ariaPressed !== 'true') b.click(); }))); // prettier-ignore
+    await ada.getByText('Mwah!').waitFor();
+    await Promise.all(riders.map((p, i) => shot(p, `kiss-${PEOPLE[i][0]}`)));
+  }
+  if (args.includes('--street')) {
+    // (The last of them watches it from the pavement beside the way in.)
+    const st = (await park(map)).stations[0];
+    await press(map, 'mates-ride-no');
+    const [back, aside] = opt('stand', '0,0').split(',').map(Number);
+    const at = { x: st.x - Math.cos(st.heading) * back - Math.sin(st.heading) * aside, z: st.z - Math.sin(st.heading) * back + Math.cos(st.heading) * aside, heading: st.heading + Number(opt('turn', '0')) }; // prettier-ignore
+    await map.evaluate(({ x, z }) => void window.__game.street.goDown({ x, z }), at);
+    await map.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
+    await map.evaluate(({ x, z, heading }) => window.__game.street.put(x, z, heading), at);
+  }
+  if (args.includes('--near')) {
+    // (Or from the map, as near as that.)
+    const [distance, yaw, tilt] = opt('near').split(',').map(Number);
+    await press(map, 'mates-ride-no');
+    const { x, z } = (await park(map)).stations[0];
+    await map.evaluate((c) => window.__game.setCamera(c), { x, z, distance, yaw, tilt });
+  }
   for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
     await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
     await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore
   }
-  if (map) {
+  if (map && !args.includes('--street') && !args.includes('--near')) {
     for (const [i, yaw] of [0.6, 2.4, 4.2].entries()) await beside(yaw, `train-${i}`);
     await press(map, 'mates-ride-no');
     await beside(1.5, 'train-3');

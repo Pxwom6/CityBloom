@@ -219,7 +219,13 @@ export class Foam {
       const r = (0.74 + 0.2 * q) * (1 - near) + 0.5 * near;
       const leap = Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI)) * (0.4 - 0.3 * near);
       const y =
-        CUP.tea + 0.02 + 0.42 * overAt(ago) + leap + 0.03 * Math.sin(time * 4 + i * 2) - (1 - up) * 0.4 - 0.08 * near;
+        CUP.tea +
+        0.02 +
+        0.42 * overAt(ago) +
+        leap +
+        0.03 * Math.sin(time * 4 + i * 2) -
+        (1 - up) * 0.4 -
+        0.08 * near;
       V.set(Math.cos(a) * r, y, Math.sin(a) * r);
       this.swim(
         at,

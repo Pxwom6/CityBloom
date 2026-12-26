@@ -241,6 +241,53 @@ try {
     }
     await shot(mia, 'fire-street');
   }
+  if (only.includes('porch')) {
+    // Out of a house with a deep porch (R013's second and third looks), as the door shuts behind him.
+    const homes = await mia.evaluate(() => {
+      const { world, street } = window.__game.street.game();
+      const what = (b) => street.place.city.stood('building', b.id)?.design;
+      return [...world.buildings.values()]
+        .filter((b) => b.state === 1 && ['R013-3', 'R013-2'].includes(what(b)))
+        .map((b) => ({ id: b.id, x: b.x, z: b.z, design: what(b) }));
+    });
+    for (const design of ['R013-3', 'R013-2']) {
+      const home = homes.find((h) => h.design === design);
+      if (!home) {
+        console.log(`no ${design} here`);
+        continue;
+      }
+      await mia.evaluate(([x, z]) => window.__game.street.put(x, z, 0), [home.x, home.z]);
+      await mia.waitForTimeout(3000);
+      const door = await mia.evaluate(
+        (id) => window.__game.street.doors(80, 1).find((d) => d.kind === 'building' && d.id === id),
+        home.id,
+      );
+      if (!door) {
+        console.log(`no way to the door of ${design}`);
+        continue;
+      }
+      // (From no higher than that, or he stands on its roof.)
+      await mia.evaluate(
+        ([x, z, h, up]) => window.__game.street.put(x, z, h, up),
+        [...[door.from.x, door.from.z, door.out + Math.PI, door.y + 0.6]],
+      );
+      await until(mia, () => window.__game.street.now().offer?.label, null, 20_000);
+      await mia.keyboard.press('g');
+      // (Several live there: the first bell.)
+      const inside = mia.getByTestId('inside');
+      await until(mia, () =>
+        /bells|open/.test(document.querySelector('[data-testid=inside]')?.dataset.phase ?? ''),
+      );
+      if ((await inside.getAttribute('data-phase')) === 'bells')
+        await mia.getByTestId('inside-bells').getByRole('button').first().click();
+      await until(mia, () => document.querySelector('[data-testid=inside]')?.dataset.phase === 'open');
+      await until(mia, () => window.__game.street.now().indoors === 'in', null, 60_000);
+      await mia.evaluate(() => window.__game.street.game().comeOut());
+      await until(mia, () => window.__game.street.now().indoors === 'out', null, 30_000);
+      await mia.waitForTimeout(1500);
+      await shot(mia, `porch-${design}`);
+    }
+  }
   if (flag('sheet')) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 400 } });
     const files = readdirSync(out).filter((f) => f.endsWith('.png'));

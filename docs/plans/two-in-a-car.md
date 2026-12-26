@@ -67,3 +67,19 @@ all). The camera only asked whether there was room for it behind the player, and
 nine ways round. If all of them are bad they are brought one to three metres further out, as far as one can walk straight
 on; and where a summer house stands before a back door, set down beside the door instead of in it. In the same three towns
 no door is worse than 25 % now and nobody is hidden. It takes about 6 ms, once, as the door shuts behind them.
+
+## Where things are
+
+`src/street/seats.ts` (the places each car has), `src/street/mates/along.ts` (`Along`: who sits where, getting in, being
+put out), `src/street/jobs/tell.ts` and `shared.ts` (a job in numbers, and the passenger's copy of it), `relay/street.ts`
+(what the room checks). Tests: `tests/streetSeats`, `streetAlong` and `streetShared` (real pages' code against the real
+room's desk, `tests/streetPages.ts`), `relay/tests/streetAlong`, `tests/streetPorch`, and two players in the browser,
+`e2e/two-in-a-car.spec.ts`. Pictures: `node scripts/dev/alongshot.mjs <out>`.
+
+## Weakest
+
+- Whoever rides along sees the car where the driver's page had it a sixth of a second ago, as every friend is seen. In the
+  seat one can't tell; at "Throw it!" the button comes and goes that much late, so the driver's page takes a
+  friend's throw from a little further away than the driver's own.
+- In a van both sit out of sight of the camera behind it: only their heads in the mirrors say that there are two.
+- Two friends off the same side of the picture, with three buttons there, have room for one name: the nearer one's.

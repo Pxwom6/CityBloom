@@ -176,6 +176,25 @@ m.toy({ name: 'pie', kind: 'once', secs: 8, sound: 'chime', then: [['pop', 1], [
 });
 ```
 
+**Two toys that come to something.** `m.toy` gives back its number, and two numbers make a pair:
+
+```ts
+const [a, b] = [1, -1].map((s) =>
+  m.toy({ name: s > 0 ? 'a huff' : 'a puff', kind: 'once', secs: 7, tread: true, says: ['It wants a puff as well.'] }, () => {
+    mat(m, s * 0.9, -1.2, s > 0 ? 'tomato' : 'blue'); // homes/_pair.ts: where the feet go
+    half(s); // what one of you can do alone
+  }),
+) as [number, number];
+m.pair(a, b, { at: [0, 1, 0], after: 0.4, then: [['cheer', 0.6]], says: ['Both!'] }, () => theRest());
+m.of(a, () => m.move(up, () => m.of(b, () => m.move(up, () => turnip()), true)));
+```
+
+What is made in `pair` is there only while both are on; `says` and `then` are said and heard, on both pages, when the second of
+them goes on. `m.of(toy, make)` makes something that goes with a toy that is made already: one inside the other, a move of each,
+and what is in both goes as far as the two of them take it (half way for one, all the way for two; or round one way, round the
+other, and not at all). It is no place for a finger unless the last word is `true`. Give both the same `secs`, six or more, so that
+the second has time to get there. `tests/inside/pair.test.ts` sees to it that the two agree and that their mats stand apart.
+
 `then` is what is heard later, each with a note if you like; `hush` puts the rest of the room's lamps down (1 is dark). A
 lamp made inside a cue is lit only then. A lamp of a toy with `off: true` in its cue goes out instead. The best ones have three
 beats: something starts, something goes wrong, and somebody small turns out to be behind it. A toy that moves less
@@ -209,7 +228,8 @@ a cleaner, or somebody asleep at a desk (`who.ts`, `crowd.ts`). A room needs not
 8. **A window** with the town in it, so that the hour and the weather come in; none in a cinema or a bunker.
 9. **Something for two.** Two pedals a step too far apart for one pair of feet, each doing half: `m.toy` in `m.toy`, each a
    `tread` with a `move` round what is inside it, so that both at once add up (the barbell in `R222-2`, the straws in
-   `C202-2`), or each with its own half of a picture (`R112-2`). One person gets the joke; two get the whole of it.
+   `C202-2`), or each with its own half of a picture (`R112-2`), or a pair (`m.pair`) that comes to something neither does
+   alone (`R001`, `R022-3`). One person gets the joke; two get the whole of it.
 10. **It is good at night.** Two to five lamps, and not all of them on the ceiling. The room's own light is
    low after dark, so a lamp makes a pool: put one by whatever you want looked at.
 

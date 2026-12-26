@@ -64,6 +64,7 @@ const SAMPLES: Record<CommandType, Command> = {
   setCoaster: { type: 'setCoaster', id: 41, rev: 2, look: 'dipper', called: [0, 1] },
   disaster: { type: 'disaster', kind: 'tornado', at: P(900, 900) },
   setDisasters: { type: 'setDisasters', on: false },
+  setWalk: { type: 'setWalk', on: false },
   setWeather: { type: 'setWeather', seasons: true, intensity: 2 },
   setDeal: { type: 'setDeal', neighbour: 1, resource: 'power', direction: 'buy', amount: 5 },
   setElections: { type: 'setElections', on: true },

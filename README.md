@@ -340,7 +340,7 @@ Shift+I) and you're standing in the street you built.
 **Build a zoo** (Parks → Zoo, from 2,000 residents): a gate, paths, and enclosures for twelve kinds of animal, each with
 a star of its own to name. Then go down and visit.
 
-**Open a theme park** (Parks → Theme park, from 5,000 residents). One gate, one ticket price, and as much field as you paint:
+**Open a theme park** (Parks → Theme park, from 1,000 residents). One gate, one ticket price, and as much field as you paint:
 
 - **Draw a rollercoaster** with a finger or the mouse. The game turns your line into a track that a train can really get
   round; then pull it into shape and tap in hills, drops, loops and corkscrews. Or put down one that is ready made.

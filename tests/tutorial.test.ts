@@ -200,6 +200,41 @@ describe('the first-city tutorial', () => {
     expect(at()).toBe('homes');
   });
 
+  it('asks for more homes when a short first road is full, instead of going on saying to watch', () => {
+    const { f, runner, at, build, game } = setup();
+    const words = () => cardWords(runner.card()!.step, game);
+    runner.start();
+    runner.next();
+    build.road();
+    build.zones();
+    build.civic('wind');
+    build.civic('pump');
+    build.civic('septic');
+    runner.check();
+    expect(at()).toBe('time');
+    // One plot four squares deep, zoned for homes: a house goes up on it.
+    const plot = { zone: [1, 1, 1, 1], valid: [1, 1, 1, 1], bld: [0, 0, 0, 0] };
+    f.world.netState.blocks.clear();
+    f.world.netState.blocks.set(9, plot as never);
+    expect(words().text).toMatch(/^Time is running/);
+    const home = { x: 0, z: 0, flags: 0, zone: 1, state: 0 };
+    f.world.buildings.set(1, home);
+    plot.bld = [1, 1, 0, 0];
+    expect(words().text, 'still being built').toMatch(/^Time is running/);
+    home.state = 1;
+    expect(words().text, 'nobody more would come').toMatch(/^Time is running/);
+    Object.assign(f.world.stats, { demand: { R: 0.6, C: 0, I: 0.2 } });
+    expect(words()).toMatchObject({ target: 'tool-zone', news: true });
+    expect(words().short).toMatch(/Your homes are full/);
+    // (Left empty for want of power or water, it isn't more homes the town needs.)
+    home.state = 2;
+    expect(words().text).toMatch(/^Time is running/);
+    home.state = 1;
+    // More of it zoned, and there is something to wait for again.
+    f.world.netState.blocks.set(10, { ...plot, bld: [0, 0, 0, 0] } as never);
+    expect(words().text).toMatch(/^Time is running/);
+  });
+
   it('opens a new city still, and time starts at the card that says how to start it', () => {
     const { f, runner, at, build, game } = setup();
     const words = () => cardWords(runner.card()!.step, game);
@@ -486,6 +521,25 @@ describe('the first-city tutorial', () => {
     expect(f.settings.tutorialSeen).toEqual(['firstFire', 'firstPowerCut', 'firstJam']);
   });
 
+  it('says that the tap water is dirty and shows the pump, and that a friend is here to meet', () => {
+    const { f, runner, at } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'grow150');
+    // The town empties, a skull over every home, and nothing said a word.
+    const pump = { x: 320, z: 40 };
+    const dirty = { advisor: 'utilities', severity: 2, map: 'groundPollution', at: pump };
+    f.advice = [dirty];
+    runner.check();
+    expect(at()).toBe('firstBadWater');
+    expect(f.camera.at(-1)).toMatchObject(pump);
+    f.advice = [{ advisor: 'utilities', severity: 2 }];
+    runner.check();
+    expect(at(), 'gone with the pump').toBe('grow150');
+    f.advice = [dirty];
+    runner.check();
+    expect(at(), 'and told once').toBe('grow150');
+  });
+
   it('waits at its step while a lesson’s town or a visit is open, whatever stands there', () => {
     const { f, runner, at, build } = setup();
     runner.start();
@@ -521,6 +575,25 @@ describe('the first-city tutorial', () => {
     expect(here({ city: roomCity('7KQ2MX') })).toBe(false);
     expect(here({ match: { active: true } })).toBe(false);
     expect(here({ world: { stats: { ...f.world.stats, scenario: { id: 'market' } } } })).toBe(false);
+  });
+
+  it('belongs to the town it was begun in: a second city has no card of it, and may have its own', () => {
+    const { g, f } = real();
+    const own = (id: string) => ({ id, start: 0, opened: null, wrote: null });
+    const page = (id: string) => Object.assign(Object.create(g), { city: own(id) }) as Game;
+    const first = page('c1');
+    new TutorialRunner(first).start();
+    f.settings.tutorialStep = 16;
+    expect(first.tutorialHere).toBe(true);
+    // A sandbox founded beside it, with the tutorial switched off, opened with "Step 17 of 18: Grow to 1,000".
+    const second = page('c2');
+    expect(second.tutorialHere).toBe(false);
+    expect(second.tutorialMay, 'started from Settings, it can be').toBe(true);
+    new TutorialRunner(second).start();
+    expect([second.tutorialHere, first.tutorialHere]).toEqual([true, false]);
+    // (One begun before the game knew whose it was goes on wherever they play.)
+    (f.settings as { tutorialCity?: string }).tutorialCity = '';
+    expect([second.tutorialHere, first.tutorialHere]).toEqual([true, true]);
   });
 
   it('while it waits, the tips it would hold back come: a scenario’s or a match’s own among them', () => {
@@ -746,6 +819,10 @@ describe('the words on a touch screen (phase 6 end)', () => {
         expect(w.short, step.id).not.toMatch(MOUSE);
         expect(w.short!.length, `${step.id}: ${w.short}`).toBeLessThanOrEqual(85);
       }
+  });
+
+  it('says to a finger how the second road is begun: once built, the first was put down', () => {
+    expect(TUTORIAL.find((s) => s.id === 'grow150')!.short).toMatch(/Tap Roads for another street/);
   });
 
   it('every tip has a heading of a few words and a short line for a phone', () => {

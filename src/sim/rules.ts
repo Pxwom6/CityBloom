@@ -234,11 +234,16 @@ function needOf(cmd: Command): Permission | undefined {
 /** What the room says to a guest who tries to launch the bomb (the war room's launch card says it before the hold). */
 export const HOST_ONLY_LAUNCH = 'Only the host can launch the atom bomb';
 
+/** Whether anybody walks about in the city (`setWalk`): the host's, whatever their friends may do. */
+export const HOST_ONLY_WALK = 'Only the host can switch “Step inside” for this city';
+
 /** Why the room should turn this command away before ordering it, or null. */
 export function roomRefusal(rules: SharedRules | null, player: number, cmd: Command): string | null {
   // A launch of the atom bomb (M40) cannot be undone and changes every player's city for years: the
   // host's alone, whatever roles the host has given.
-  if (cmd.type === 'launchBomb' && rules && player && player !== rules.host) return HOST_ONLY_LAUNCH;
+  const guest = !!rules && !!player && player !== rules.host;
+  if (cmd.type === 'launchBomb' && guest) return HOST_ONLY_LAUNCH;
+  if (cmd.type === 'setWalk' && guest) return HOST_ONLY_WALK;
   // Players' own buildings (M46), when the host has turned them off: nothing new may wear one.
   if (
     rules?.customBuildings === false &&

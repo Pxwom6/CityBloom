@@ -42,6 +42,7 @@ import {
 import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
 import { goTo } from '../client/goTo';
 import { IconTop } from './look/icons';
+import { SendLink } from './SendLink';
 import { openWardrobe } from './look/open';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
@@ -557,6 +558,11 @@ export function RoomPanel() {
           <button class="btn" data-testid="room-copy" onClick={copy}>
             {copied ? 'Copied' : 'Copy link'}
           </button>
+          <SendLink
+            link={link}
+            text={`Come and build ${game.world.stats.cityName} with me in Citybloom`}
+            testid="room-send"
+          />
         </div>
         {mp.key && (
           <p class="muted room-invite-code">

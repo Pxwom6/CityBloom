@@ -6,7 +6,7 @@ import { BUILDABLE_ROADS, ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
-import { useGame, useGameUpdates } from './hooks';
+import { formatMoney, useGame, useGameUpdates } from './hooks';
 import { stillMouse, type At } from './stillMouse';
 import { isOpen, opensAt } from '../client/opensAt';
 import { TipBody, civicTip, dropTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
@@ -90,9 +90,12 @@ import { TERRAFORM, TERRAFORM_MODES, type TerraformMode } from '../data/terrafor
 
 /**
  * A tooltip over a button. `quiet`: the button's own options are open just above it, where the tooltip
- * would cover them, so a mouse over it opens none (a long press by touch asks for it, and gets it).
+ * would cover them, so a mouse over it opens none (a long press by touch asks for it, and gets it). `shut`: the
+ * button is locked, and a finger's tap on it is answered with the tooltip, which says what unlocks it (the theme park
+ * and the zoo said nothing at all).
  */
-function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; children: ComponentChildren }) {
+function Tip(props: { tip: TipContent; quiet?: boolean; shut?: boolean; children: ComponentChildren }) {
+  const { tip, quiet, shut, children } = props;
   const [open, setOpen] = useState(false);
   const tipRef = useRef<HTMLSpanElement>(null);
   // By touch (M49) it opens on a long press, not on a tap (a tap's made-up mouse events opened it and nothing
@@ -170,9 +173,9 @@ function Tip({ tip, quiet, children }: { tip: TipContent; quiet?: boolean; child
       onPointerUp={(e) => {
         // Held long enough, but a busy page ran the timer late: a long press all the same.
         const p = press.current;
-        if (p && e.timeStamp - p.at >= LONG_PRESS_MS) {
+        if (p && (shut || e.timeStamp - p.at >= LONG_PRESS_MS)) {
           opened.current = true;
-          holdTip(e.currentTarget, tip);
+          holdTip(e.currentTarget, tip, true);
         } else if (opened.current && e.timeStamp - downAt.current < LONG_PRESS_MS) {
           // And a quick tap, heard after the timer had run, is a tap.
           opened.current = false;
@@ -213,7 +216,7 @@ export function ToolButton(props: {
   quiet?: boolean;
 }) {
   return (
-    <Tip tip={props.tip} quiet={props.quiet}>
+    <Tip tip={props.tip} quiet={props.quiet} shut={props.disabled}>
       <button
         class={`tool-btn ${props.active ? 'active' : ''} ${props.class ?? ''}`}
         data-testid={props.id}
@@ -632,7 +635,10 @@ export function Toolbar() {
                 ])}
               >
                 {locked ? <IconLock /> : null}
-                <span class="tool-label">{d.name}</span>
+                <span class="tool-label">
+                  {d.name}
+                  {!locked && <small class="tool-price">{formatMoney(d.cost)}</small>}
+                </span>
               </ToolButton>
             );
           })}

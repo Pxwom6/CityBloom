@@ -17,6 +17,7 @@ import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useAsked, useGameUpdates } from './hooks';
+import { SendLink } from './SendLink';
 import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
@@ -623,6 +624,7 @@ function RegionInvite({ invite }: { invite: string }) {
         >
           {copied ? 'Copied' : 'Copy link'}
         </button>
+        <SendLink link={link} text="Build a city next to mine in Citybloom" testid="region-send" />
       </div>
       <p class="muted region-invite-code">
         Or the code to type: <strong data-testid="region-invite">{invite}</strong>

@@ -765,6 +765,15 @@ export class RoadTool implements Tool {
           ? 'This roundabout'
           : 'This road';
     const price = '$' + cost.toLocaleString('en-US');
+    // (Its label said so while the finger was down, in orange, and went with the finger: a first road that missed the
+    // highway asked for its price and nothing else.)
+    const link = pre.ok ? (pre.info as { link?: string } | undefined)?.link : undefined;
+    const misses =
+      link === 'none'
+        ? `${what} doesn’t join any other yet. It costs ${price}.`
+        : link === 'island'
+          ? `${what} doesn’t reach the highway yet. It costs ${price}.`
+          : null;
     const undoWith = touch ? 'the undo arrow' : modKey('Z');
     this.showDoomed(ids);
     this.game.setHint(null);
@@ -772,7 +781,7 @@ export class RoadTool implements Tool {
       ...this.pointer,
       text: n
         ? `${what} demolishes ${n} building${n === 1 ? '' : 's'} beside it${touch ? ' and costs ' + price : ''}. Undo (${undoWith}) brings ${n === 1 ? 'it' : 'them'} back.`
-        : `${what} costs ${price}.`,
+        : (misses ?? `${what} costs ${price}.`),
       yes: cmd.type === 'upgradeRoad' ? 'Change it' : 'Build it',
       no: n ? (n === 1 ? 'Keep it' : 'Keep them') : 'Cancel',
       danger: n > 0,

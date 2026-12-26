@@ -63,7 +63,7 @@ export function FirstWords(p: { now: readonly First[]; touch: boolean; left: boo
       {is('way') && !is('go') && <p class="street-word way">{WAY}</p>}
       {is('walk') && (
         <button type="button" class="street-swap" data-testid="street-swap" onClick={p.swap}>
-          Swap hands
+          Walk with the other thumb
         </button>
       )}
     </div>

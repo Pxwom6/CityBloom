@@ -280,7 +280,7 @@ describe('placing a building with the mouse', () => {
     await settle();
     await settle();
     expect(seen.toasts).toEqual([]);
-    expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Not enough money' });
+    expect(seen.hint).toMatchObject({ tone: 'bad', text: 'Not enough money: Wind turbines cost $3,500' });
   });
 });
 
@@ -373,6 +373,14 @@ describe('what a building would clear', () => {
     expect(game.question!.text).toMatch(/^Moving the .*clinic here costs \$[\d,]+ and replaces \d+ building/);
     expect(game.question!.danger).toBe(true);
 
+    // (One plant, "costs and replaces"; a row of turbines, "cost and replace".)
+    const mills = spot('wind', (pose) => ({ type: 'placeBuilding', def: 'wind', ...pose }));
+    tool.setDef('wind');
+    tool.tap(mouse(mills.pose.x, mills.pose.z));
+    await settle();
+    await settle();
+    expect(game.question!.text).toMatch(/^Wind turbines here cost \$[\d,]+ and replace \d+ building/);
+
     const big = spot('stadium', (pose) => ({ type: 'placeBuilding', def: 'stadium', ...pose }));
     const stages = CIVIC.get('stadium')!.project!.stages;
     const earth = (big.r.info!.earth as { cost: number }).cost;
@@ -456,6 +464,22 @@ describe('a groundwater pump in hand', () => {
     tool.pointerMove(mouse(c.x + 200, c.z - 30));
     await settle();
     expect(seen.hint!.text).not.toMatch(/water/);
+  });
+
+  it('says it to a finger as well, which is asked the price and never saw that label', async () => {
+    const { sim, c, tool, game, mouse, settle } = rig();
+    tool.setDef('pump');
+    const ask = async () => {
+      tool.tap(mouse(c.x + 460, c.z - 30));
+      await settle();
+      await settle();
+      return game.question!.text;
+    };
+    expect(await ask()).toMatch(/^Groundwater pump here costs \$5,000\. About [\d,]+ of 260 water here\.$/);
+    // Beside a town's factories and its septic tanks, a few months on.
+    game.question = null;
+    sim.state.groundPollution.fill(0.6);
+    expect(await ask()).toMatch(/ water here, but the ground here is polluted\.$/);
   });
 });
 

@@ -282,7 +282,7 @@ function Place({ to, wide }: { to: MenuSub; wide?: boolean }) {
       </span>
       <span class="mm-place-text">
         <strong>{p.title}</strong>
-        <small>{wide ? 'Build a town of your own' : p.note}</small>
+        <small>{wide ? 'Build a town, then walk its streets' : p.note}</small>
       </span>
     </button>
   );

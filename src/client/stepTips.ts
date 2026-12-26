@@ -20,7 +20,7 @@ const aDoor = (g: Game): boolean => {
 };
 
 /** A friend plays in this city with us now. */
-const mateHere = (g: Game): boolean =>
+export const mateHere = (g: Game): boolean =>
   !!g.net?.session.players.some((p) => p.id !== g.net!.session.you && p.online && !p.joining);
 
 export const STEP_TIPS: Tip[] = [

@@ -47,7 +47,8 @@ export class TutorialRunner {
 
   start(): void {
     this.event = null;
-    this.g.updateSettings({ tutorialStep: 0, tutorialAway: false, tutorialSeen: [] });
+    const tutorialCity = this.g.city?.id ?? '';
+    this.g.updateSettings({ tutorialStep: 0, tutorialCity, tutorialAway: false, tutorialSeen: [] });
   }
 
   /**

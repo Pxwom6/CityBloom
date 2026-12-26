@@ -45,6 +45,8 @@ export interface Settings {
   seenTips: string[];
   /** Step of the running tutorial, or -1 when none is running. */
   tutorialStep: number;
+  /** The city it was begun in (`PageCity.id`); '' for one from before that was kept, which goes on anywhere. */
+  tutorialCity: string;
   /** The tutorial was left for now (M42): its card is hidden until "Continue the tutorial". */
   tutorialAway: boolean;
   /** The first-problem lessons already shown (M42: a fire, a power cut, a jam), each once. */
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tips: true,
   seenTips: [],
   tutorialStep: -1,
+  tutorialCity: '',
   tutorialAway: false,
   tutorialSeen: [],
   roomIntro: false,
@@ -388,6 +391,7 @@ export function parseSettings(raw: unknown): Settings {
       ? r.seenTips.filter((t): t is string => typeof t === 'string').slice(0, 200)
       : [],
     tutorialStep: num(r.tutorialStep, d.tutorialStep, -1, 99),
+    tutorialCity: typeof r.tutorialCity === 'string' ? r.tutorialCity.slice(0, 60) : '',
     tutorialAway: bool(r.tutorialAway, d.tutorialAway),
     roomIntro: bool(r.roomIntro, d.roomIntro),
     streetCard: bool(r.streetCard, d.streetCard),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeSave, encodeSave } from '../../src/client/saves';
+import { challengeFor, challengeOptions, LANDS_WEEK } from '../../src/data/challenges';
 import { PARK, PARK_INFO, READY_COASTERS } from '../../src/data/park';
 import { checkCommand } from '../../src/sim/commandCheck';
 import type { Command, CommandOk } from '../../src/sim/commands';
@@ -181,13 +182,33 @@ describe('a park is built', () => {
       }
   });
 
+  it('opens at a thousand residents, the tutorial’s last step, and in no weekly challenge at any size', () => {
+    /** A long road and money enough: is there to be a park, once so many live here? */
+    const asked = (sim: Sim, peak: number) => {
+      const c = connectPoint(sim);
+      road(sim, [c, { x: c.x + 420, z: c.z }], 'avenue');
+      sim.state.progress.peak = peak;
+      sim.state.treasury = 100_000;
+      const r = sim.preview({ type: 'buildPark', x: c.x + 200, z: c.z + 20 });
+      return r.ok ? 'yes' : r.reason;
+    };
+    expect(asked(newSim({ seed: 'zoo' }), 999)).toBe('Unlocks at 1,000 residents');
+    expect(asked(newSim({ seed: 'zoo' }), 1_000)).toBe('yes');
+    // (The board's runs are made and played again without one: it can't open earlier there than it did.)
+    for (const week of [LANDS_WEEK - 1, LANDS_WEEK])
+      for (const peak of [1_000, 6_000])
+        expect(asked(Sim.create(challengeOptions(challengeFor(week), 'Challenge town')), peak)).toBe(
+          'No theme park in this challenge',
+        );
+  });
+
   it('refuses a scenario, a quick match and a village', () => {
     const sim = newSim({ seed: 'zoo' });
     const c = connectPoint(sim);
     road(sim, [c, { x: c.x + 420, z: c.z }], 'avenue');
     expect(sim.preview({ type: 'buildPark', x: c.x + 200, z: c.z + 20 })).toMatchObject({
       ok: false,
-      reason: 'Unlocks at 5,000 residents',
+      reason: 'Unlocks at 1,000 residents',
     });
     sim.state.options.match = { growth: 2 } as NonNullable<typeof sim.state.options.match>;
     expect(sim.preview({ type: 'buildPark', x: c.x + 200, z: c.z + 20 })).toMatchObject({

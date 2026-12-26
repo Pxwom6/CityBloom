@@ -5,7 +5,7 @@ import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
 import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
-import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
+import { ROWS, ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
@@ -13,8 +13,9 @@ import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
-import { STEP_TIPS, dressItUp } from './stepTips';
-import { mayWalk, walkTarget } from './wayDown';
+import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
+import { BState } from '../sim/world/buildings';
+import { mayWalk, onPhone, walkTarget } from './wayDown';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
 import type { Screen } from '../game';
@@ -56,7 +57,11 @@ export interface TutorialStep {
     touch?: string;
     short?: string;
     target?: string;
+    /** What to do has changed: a card folded or read by now opens again to say so. */
+    news?: true;
   }[];
+  /** A place on the map to point at, once the tool is in hand (`MapPointer` in Guide.tsx). */
+  spot?: (g: Game) => { x: number; z: number } | null;
   /** The step is done once this holds; steps without it wait for "Next". */
   done?: (g: Game) => boolean;
   /** Hold the game still while this is read; time runs again once the step is passed. */
@@ -74,6 +79,27 @@ export interface TutorialStep {
 function hasZone(g: Game, zone: number): boolean {
   for (const b of g.world.netState.blocks.values()) if (b.zone.includes(zone)) return true;
   return false;
+}
+
+/**
+ * More people want homes, those that stand are finished and lived in, and there is no zoned ground by a road for another (the smallest wants a square
+ * by the road and the one behind it).
+ */
+function homesFull(g: Game): boolean {
+  if (!(g.world.stats.demand?.R > 0)) return false;
+  let homes = 0;
+  for (const b of g.world.buildings.values()) {
+    if (b.zone !== ZONE_R) continue;
+    if (b.state === BState.Rubble) continue;
+    if (b.state !== BState.Active) return false;
+    homes++;
+  }
+  if (!homes) return false;
+  for (const { zone, valid, bld } of g.world.netState.blocks.values()) {
+    const free = (i: number) => zone[i] === ZONE_R && !!valid[i] && !bld[i];
+    for (let i = 0; i < zone.length; i += ROWS) if (free(i) && free(i + 1)) return false;
+  }
+  return true;
 }
 
 function hasCivic(g: Game, test: (def: string, category: string) => boolean): boolean {
@@ -98,9 +124,21 @@ const reached = (g: Game, residents: number): boolean =>
   g.world.stats.unlockAll || g.world.stats.peak >= residents;
 
 /** The end of the highway, where a town starts. */
-function highwayEnd(g: Game): Partial<CameraPose> | null {
+function highwayEnd(g: Game): { x: number; z: number } | null {
   const n = g.world.netState.nodes.get(g.world.highway.connect);
-  return n ? { x: n.x + 160, z: n.z, distance: 520, yaw: 0.6, tilt: 0.25 } : null;
+  return n ? { x: n.x, z: n.z } : null;
+}
+
+/**
+ * The camera on it, with the land a town grows over beside it. A phone has it nearer the middle, clear of the open
+ * card both ways up (upright it lay to the left of the glass, and the only loose end in sight was a railway's).
+ */
+function atHighwayEnd(g: Game): Partial<CameraPose> | null {
+  const at = highwayEnd(g);
+  if (!at) return null;
+  return onPhone()
+    ? { x: at.x + 60, z: at.z + 40, distance: 560, yaw: 0.6, tilt: 0.25 }
+    : { x: at.x + 160, z: at.z, distance: 520, yaw: 0.6, tilt: 0.25 };
 }
 
 /** The middle of the town's buildings. */
@@ -113,7 +151,7 @@ function townMiddle(g: Game): Partial<CameraPose> | null {
     z += b.z;
     n++;
   }
-  return n ? { x: x / n, z: z / n, distance: 560 } : highwayEnd(g);
+  return n ? { x: x / n, z: z / n, distance: 560 } : atHighwayEnd(g);
 }
 
 /** A building on fire. */
@@ -153,7 +191,7 @@ export const TUTORIAL: TutorialStep[] = [
       { when: (g) => onLand(g, 'coast'), ...welcome('This coast is') },
       { when: (g) => onLand(g, 'lakes'), ...welcome('This lakeland is') },
     ],
-    camera: highwayEnd,
+    camera: atHighwayEnd,
   },
   {
     id: 'road',
@@ -164,7 +202,8 @@ export const TUTORIAL: TutorialStep[] = [
       'highway. Once built it is put down, so a finger moves the map: tap Street to draw another.',
     short: 'Tap Roads, then drag out from the end of the highway.',
     target: 'tool-road',
-    camera: highwayEnd,
+    spot: highwayEnd,
+    camera: atHighwayEnd,
     instead: [
       {
         when: (g) => g.world.roadIslands().list.length > 0,
@@ -172,6 +211,7 @@ export const TUTORIAL: TutorialStep[] = [
           'That road doesn’t reach the highway yet, so nobody can move in. Draw a road from the highway’s ' +
           'end to join it.',
         short: 'That road misses the highway. Draw one from the highway’s end to join it.',
+        news: true,
       },
     ],
     done: hasLinkedRoad,
@@ -220,9 +260,9 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'water',
     title: 'Water and sewage',
     text:
-      'Place a water pump where the ground water is good (the tool shows it). Then septic tanks for ' +
-      'the sewage, away from homes.',
-    short: 'Build a water pump. Then septic tanks, away from the homes.',
+      'Place a water pump where the ground water is good (the tool shows it), well away from the industry. ' +
+      'Then septic tanks for the sewage, away from the pump and the homes.',
+    short: 'Build a water pump, clear of industry. Then septic tanks, away from pump and homes.',
     target: 'tool-water',
     pick: (g) =>
       hasCivic(g, (d) => d === 'pump' || d === 'riverpump')
@@ -262,8 +302,20 @@ export const TUTORIAL: TutorialStep[] = [
       'and night is a month.',
     short: 'Press play and watch the first families move in.',
     target: 'speed-1',
+    pick: () => 'zone-R',
     // (A press of the space bar would stop it.)
     instead: [
+      {
+        // (A first road is short: its homes filled at 35 residents, five short of what this step waits for, and the
+        // card went on saying to watch.)
+        when: homesFull,
+        text:
+          'All your homes are full, and more families would come. Zone more homes (green) along the road, or lay ' +
+          'another street for them.',
+        short: 'Your homes are full. Zone more (green), along another street if need be.',
+        target: 'tool-zone',
+        news: true,
+      },
       {
         when: (g) => g.speed > 0,
         text:
@@ -292,7 +344,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow150',
     title: 'Grow to 150',
     text: 'Zone more where the bars ask, along new roads. Keep homes near shops and away from industry.',
-    short: 'Zone more where the bars ask, along new roads.',
+    short: 'Zone more where the bars ask. Tap Roads for another street to zone along.',
     target: 'tool-zone',
     camera: townMiddle,
     done: (g) => pop(g) >= 150,
@@ -388,8 +440,13 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'finish',
     title: 'A thousand people!',
     text:
-      'Well done, Mayor. From here: bigger buildings unlock as you grow. Try Scenarios, or Learn (both under ' +
-      'Play on the main menu) for short lessons on traffic, money and more.',
+      'Well done, Mayor. You may open a theme park now (Theme park, under Parks) and ride in it yourself. ' +
+      'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
+      'the main menu).',
+    touch:
+      'Well done, Mayor. You may open a theme park now (Theme park, under Build) and ride in it yourself. ' +
+      'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
+      'the main menu).',
     instead: [
       {
         when: (g) => onLand(g, 'islands'),
@@ -406,7 +463,7 @@ export const TUTORIAL: TutorialStep[] = [
         short: 'Well done, Mayor. Next, the oil: put a well on the darkest blue of the oil map.',
       },
     ],
-    short: 'Well done, Mayor. Bigger buildings unlock as you grow.',
+    short: 'Well done, Mayor. You may open a theme park now (under Build), and ride in it.',
     pause: true,
   },
 ];
@@ -414,6 +471,13 @@ export const TUTORIAL: TutorialStep[] = [
 /** Nothing on fire, dark or in hand: a moment for looking round. */
 const quiet = (g: Game): boolean =>
   !burning(g) && g.tools.activeId === 'select' && !g.panel && !g.selected && g.world.stats.treasury > 0;
+
+/** And no data map, menu or question over the map: the Walk button a card speaks of stands back for them. */
+const walkable = (g: Game): boolean => quiet(g) && !g.overlay?.active && !g.popup && !g.question;
+
+/** The advisor's word that a pump stands on polluted ground, with where it is. */
+const badPump = (g: Game) =>
+  g.advice.find((a) => a.advisor === 'utilities' && a.severity >= 2 && a.map === 'groundPollution');
 
 /** The first problems, each taught once, the moment it comes (once the city is running). */
 export const TUTORIAL_EVENTS: TutorialStep[] = [
@@ -451,6 +515,24 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     done: (g) => g.world.stats.utilities.power.unserved === 0,
   },
   {
+    // (A first town's one road has the factories, the pump and the tanks on it: some months later there was a skull
+    // over every home, people left, and nothing said why. It is slow to come, so time runs on.)
+    id: 'firstBadWater',
+    title: 'The tap water is dirty',
+    text:
+      'A water pump stands on polluted ground: that is what the skulls over the homes say. Build a new pump well ' +
+      'away from industry and sewage, then clear the old one.',
+    short: 'Build a new pump well away from industry and sewage, then clear the old one.',
+    target: 'tool-water',
+    pick: () => 'place-pump',
+    camera: (g) => {
+      const at = badPump(g)?.at;
+      return at ? { x: at.x, z: at.z, distance: 420 } : null;
+    },
+    when: (g) => !!badPump(g),
+    done: (g) => !badPump(g),
+  },
+  {
     id: 'firstJam',
     title: 'A traffic jam',
     text:
@@ -460,6 +542,22 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     target: 'tool-road',
     pause: true,
     when: (g) => g.advice.some((a) => a.advisor === 'transport' && a.severity >= 2),
+  },
+  {
+    // (The tip that says so, `mateWalk`, waits for the tutorial to end, and by then the friend had gone home.)
+    id: 'firstMate',
+    title: 'A friend is here',
+    text:
+      'A friend is playing in your city with you. Pick Walk in the toolbar and click a street: meet down there, ' +
+      'race cars, or play hide and seek.',
+    touch:
+      'A friend is playing in your city with you. Tap the yellow Walk button: meet in the street, race cars, or ' +
+      'play hide and seek.',
+    short: 'Tap Walk and meet in the street: race, or play hide and seek.',
+    target: 'tool-walk',
+    aim: walkTarget,
+    when: (g) => mateHere(g) && mayWalk(g) && walkable(g) && !g.settings.seenTips.includes('mateWalk'),
+    done: (g) => !mateHere(g),
   },
   {
     // (Not a problem but a treat, and a lesson like these because the steps are kept by their numbers.)
@@ -474,7 +572,7 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     short: 'People live here now. Tap Walk, and meet them in the street.',
     target: 'tool-walk',
     aim: walkTarget,
-    when: (g) => pop(g) >= 40 && !g.settings.streetCard && mayWalk(g) && quiet(g),
+    when: (g) => pop(g) >= 40 && !g.settings.streetCard && mayWalk(g) && walkable(g),
     done: (g) => g.settings.streetCard,
   },
 ];
@@ -495,7 +593,7 @@ export { touchScreen };
 export function cardWords(
   step: TutorialStep,
   g: Game,
-): { text: string; touch?: string; short?: string; target?: string } {
+): { text: string; touch?: string; short?: string; target?: string; news?: true } {
   const now = step.instead?.find((w) => w.when(g));
   const target = step.aim?.(g) ?? step.target;
   return now ? { target, ...now } : { ...step, target };
@@ -1275,7 +1373,8 @@ export function pickTip(
   seen: ReadonlySet<string>,
 ): Tip | null {
   if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
-  if (hidden) return null;
+  // (Nor on top of a friend's first card, on how rooms work.)
+  if (hidden || g.roomIntro) return null;
   const due = (t: Tip) => !seen.has(t.id) && t.when(g);
   return TIPS.find((t) => t.urgent && due(t)) ?? TIPS.find(due) ?? null;
 }

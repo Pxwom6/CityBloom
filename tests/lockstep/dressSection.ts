@@ -25,7 +25,10 @@ export function runDressSection(note: (cmd: Command, r: CommandResult) => Comman
       .join(' ');
   const out: string[] = [];
   go({ type: 'setDress', dress: 'season' });
+  // (“Step inside” switched off and on again on the way: undo takes the dress and not the switch.)
+  go({ type: 'setWalk', on: false });
   go({ type: 'undo' });
+  go({ type: 'setWalk', on: true });
   // (Taken back, it leaves nothing behind.)
   out.push(`${sim.hash() === bare}`);
   go({ type: 'redo' });
@@ -44,6 +47,8 @@ export function runDressSection(note: (cmd: Command, r: CommandResult) => Comman
   go({ type: 'undo' });
   go({ type: 'setDress', dress: null, district: ids[1]! });
   out.push(worn());
+  // (And off for good, into the save.)
+  go({ type: 'setWalk', on: false });
   sim.advance(TICKS_PER_MONTH);
   checkInvariants(sim);
   const back = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('Dressed', true))) as ReturnType<Sim['save']>);

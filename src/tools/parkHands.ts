@@ -57,6 +57,7 @@ import {
 } from '../sim/park/plan';
 import { readRing, type Mood, type P2, type Ring, type Trick } from '../sim/park/ring';
 import { openMap } from '../ui/onMap';
+import { gateNo, gateRisk } from './parkRisk';
 import { nextStroke } from './strokes';
 import type { ToolPointer } from './tool';
 
@@ -900,14 +901,30 @@ export class ParkHands {
       this.game.setHint({
         x: p.clientX,
         y: p.clientY,
-        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : r.reason, // prettier-ignore
+        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : gateNo(r.reason, this.game.world.stats.treasury).why, // prettier-ignore
         tone: r.ok ? 'ok' : 'bad',
       });
   }
 
-  async buildGate(): Promise<void> {
+  /** The gate where it stands now; asked about first, where its price would leave the town in trouble. */
+  async buildGate(sure = false): Promise<void> {
     const { gate, game } = this;
     if (!gate) return;
+    const { treasury, netMonthly } = game.world.stats;
+    const { sandbox } = game.world.options;
+    const risk = !sure && gate.ok ? gateRisk({ treasury, netMonthly, sandbox }, gate.cost) : null;
+    if (risk)
+      return game.ask({
+        x: innerWidth / 2,
+        y: innerHeight / 2,
+        text: `The gate and a field cost $${gate.cost.toLocaleString('en-US')}. ${risk.words}`,
+        yes: 'Build it',
+        no: 'Not yet',
+        danger: risk.bad,
+        about: [{ x: gate.x, z: gate.z }],
+        onYes: () => void this.buildGate(true),
+        onNo: () => {},
+      });
     const r = await game.act({ type: 'buildPark', x: gate.x, z: gate.z });
     if (!r.ok) {
       game.audio?.play('error');

@@ -753,9 +753,9 @@ function withOutput<T extends object>(
     return { ...info, sells: Math.round(r.perDay * rich * eff * r.price) };
   }
   if (!gives) return info;
-  // (In the desert the old well is a small patch, and a first town's works go up beside it.)
-  const foul =
-    sim.land === 'desert' && sim.groundPollutionAt(site.x, site.z) > UTILITIES.pollutedPumpThreshold;
+  // (In the desert the old well is a small patch, and a first town's works go up beside it. On the other lands its one
+  // road has the factories, the tanks and the pump on it: told here, nobody pays for a pump of dirty water.)
+  const foul = sim.groundPollutionAt(site.x, site.z) > UTILITIES.pollutedPumpThreshold;
   return { ...info, gives, ...(foul ? { foul } : {}) };
 }
 type Site = { x: number; z: number; angle: number; side: 1 | -1; def: string };

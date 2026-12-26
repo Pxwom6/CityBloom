@@ -22,7 +22,8 @@ import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
 import type { ParkReport } from '../sim/systems/themePark';
 import { nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
-import { useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { gateNo } from '../tools/parkRisk';
+import { useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
 import { ParkFace, PriceFace, type ParkFaceId } from './parkFaces';
 import { Slider } from './Slider';
@@ -198,6 +199,8 @@ const SHORT: Record<string, string> = {
 function GateRow({ hands }: { hands: ParkHands }) {
   const order = useOneOrder();
   const g = hands.gate;
+  const { treasury } = useGame().world.stats;
+  const no = g && !g.ok ? gateNo(g.why, treasury) : null;
   return (
     <div class="subbar panel park-row park-hand" data-testid="park-options">
       <ParkFace of="gate" size={40} />
@@ -215,7 +218,7 @@ function GateRow({ hands }: { hands: ParkHands }) {
           </>
         ) : (
           <>
-            <b>Not here.</b> {g.why}.
+            <b>{no!.yet ? 'Not yet.' : 'Not here.'}</b> {no!.why}.
           </>
         )}
       </p>

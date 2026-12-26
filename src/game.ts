@@ -1,5 +1,6 @@
 import { UNIT, type RegionWarRules, type UnitKind } from './data/war';
 import { touchScreen, touchWords } from './client/touchWords';
+import { unanswered } from './client/unanswered';
 import { BattleFollow } from './client/battleFollow';
 import { DOME_NOTICES, buildingNotices } from './client/buildingNotices';
 import { ourSide, sideColours } from './render/sideColours';
@@ -2047,7 +2048,7 @@ export class Game {
         () => this.saveHead(),
         this.pace,
       );
-      this.attachNet(mp);
+      this.attachNet(mp, true);
       await mp.session.start();
       this.toast(
         `Your city is shared: room ${mp.code}. Send friends the invite link from the room button.`,
@@ -2062,7 +2063,8 @@ export class Game {
     }
   }
 
-  attachNet(mp: Multiplayer): void {
+  /** `ours`: this page opened the room. (Its session only knows once the room has answered.) */
+  attachNet(mp: Multiplayer, ours = false): void {
     this.net = mp;
     this.mates.use(new RoomLine(mp.session));
     // (What was said in the last room stays there.)
@@ -2073,7 +2075,8 @@ export class Game {
     mp.session.onPaperNeed = (by, since) => this.life.paper.wanted(by, since);
     // Joining a friend's room for the first time (M42): a short card on how rooms work.
     // (A tip for new players: not for a player who has turned tips off.)
-    if (!this.settings.roomIntro && this.settings.tips && !mp.session.isHost) this.roomIntro = true;
+    const host = ours || mp.session.isHost;
+    if (!this.settings.roomIntro && this.settings.tips && !host) this.roomIntro = true;
     this.workerSpeed = -1;
     this.askedSpeed = null;
     this.client.onPreview = (cmd) => {
@@ -2239,6 +2242,7 @@ export class Game {
   private setPanel(p: Game['panel']): void {
     const was = this.panel;
     this.panel = p;
+    if (p === 'advisors') void this.refreshAdvice();
     this.panelBefore = was;
     // (The zone tool's hint lay across the budget's title.)
     if (p) this.setHint(null);
@@ -2702,11 +2706,10 @@ export class Game {
         this.audio?.play('siren');
       } else if (e.kind === 'destroyed') this.notice('destroyed', 'A building burned down.', 'bad', at);
       else if (e.kind === 'fireOut') this.notice('fireOut', 'Firefighters put out a fire.', 'ok', at);
-      else if (e.kind === 'crime')
-        this.notice('crime', 'A crime went unanswered. Police coverage is thin.', 'bad', at);
-      else if (e.kind === 'death')
-        this.notice('death', 'An ambulance could not reach a patient in time.', 'bad', at);
-      else if (e.kind === 'crimeStopped')
+      else if (e.kind === 'crime' || e.kind === 'death') {
+        const { text, tone, toast } = unanswered(e.kind, this.world);
+        this.notice(e.kind, text, tone, at, toast);
+      } else if (e.kind === 'crimeStopped')
         this.notice('crimeStopped', 'Police stopped a crime.', 'ok', at, false);
       else if (e.kind === 'patientSaved')
         this.notice('patientSaved', 'An ambulance got a patient to care.', 'ok', at, false);
@@ -3129,6 +3132,23 @@ export class Game {
     void this.dispatch({ type: 'setDisasters', on }).then((r) => {
       if (this.chosenDisasters === on) this.chosenDisasters = null;
       // (In a friend's city it may not be this player's to choose.)
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
+    });
+    this.notify();
+  }
+
+  /** "Step inside" as it was just switched, until the city says the same. */
+  private chosenWalk: boolean | null = null;
+  /** How the switch stands (`setWalk`). In a shared city only the host may move it. */
+  get stepInside(): boolean {
+    return this.chosenWalk ?? this.walks;
+  }
+
+  setStepInside(on: boolean): void {
+    this.chosenWalk = on;
+    void this.dispatch({ type: 'setWalk', on }).then((r) => {
+      if (this.chosenWalk === on) this.chosenWalk = null;
       if (!r.ok) this.toast(r.reason, 'bad');
       this.notify();
     });
@@ -3703,9 +3723,34 @@ export class Game {
   /** Friends down there too. */
   readonly mates = new StreetMates(this);
 
-  /** Is this a city players go down into as a person? (Chosen when it is founded: `GameOptions.walk`.) */
+  /** Is this a city players go down into as a person? (Chosen when it is founded, and later on: `setWalk`.) */
   get walks(): boolean {
-    return this.world.options.walk !== false;
+    return !this.world.stats.fromAbove;
+  }
+  private broughtUp = false;
+
+  /**
+   * "Step inside" is off, and the player is down there still: a shared city's host may switch it under anybody. They
+   * are told once, and go up the way they would have by themselves: out of the room first, off the ride, then up.
+   */
+  private bringUp(): void {
+    const indoors = this.screen === 'inside';
+    if (!indoors && !this.seat && !this.street) return void (this.broughtUp = false);
+    if (!this.broughtUp) {
+      this.broughtUp = true;
+      const host = this.net?.session.isHost ? null : this.net?.session.players.find((p) => p.host)?.name;
+      this.toast(
+        host
+          ? `${host} switched “Step inside” off for this city, so you’re back up above it`
+          : '“Step inside” is off for this city now, so you’re back up above it',
+        'info',
+        9000,
+      );
+    }
+    this.cover?.();
+    if (indoors) this.comeOut();
+    else if (this.seat) this.seat.leave();
+    else this.street?.leave();
   }
 
   /** May the player go down into the street now? */
@@ -4023,9 +4068,15 @@ export class Game {
    * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
    * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
    */
-  get tutorialHere(): boolean {
+  get tutorialMay(): boolean {
     if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
     return !this.match.active && !this.world.stats.scenario;
+  }
+
+  /** And it is this one's: a second city, founded without it, opened with the first one's step on show. */
+  get tutorialHere(): boolean {
+    const whose = this.settings.tutorialCity;
+    return this.tutorialMay && (!whose || whose === this.city.id);
   }
 
   startTutorial(): void {
@@ -4638,6 +4689,7 @@ export class Game {
     // (Something that must be answered came up over the city: back up to it.)
     if (this.seat && (this.modal || this.viewing)) this.seatOver();
     if (this.street && (this.modal || this.viewing)) this.streetOver();
+    if (!this.walks) this.bringUp();
     this.seat?.frame(dt);
     this.street?.frame(dt);
     if (this.battleFollow.on) {

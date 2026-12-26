@@ -32,7 +32,7 @@ type Pt = { x: number; y: number };
 type Box = { left: number; top: number; right: number; bottom: number };
 
 /** The tutorial's cards about the people of a town: in an empty one the button they point at isn't out yet. */
-const LIVED_IN = ['firstWalk'];
+const LIVED_IN = ['firstWalk', 'firstMate'];
 
 const QUICK = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 

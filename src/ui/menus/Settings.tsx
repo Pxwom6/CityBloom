@@ -12,6 +12,7 @@ import {
   type Quality,
   type Settings,
 } from '../../client/settings';
+import { walkSwitch } from '../../client/wayDown';
 import { isPhone, type Game } from '../../game';
 import { useGameUpdates } from '../hooks';
 import { Slider } from '../Slider';
@@ -361,6 +362,7 @@ function GameTab({ game }: { game: Game }) {
     }
   };
   const sandbox = inCity && game.world.options.sandbox;
+  const walking = walkSwitch(game);
   return (
     <>
       <Section>
@@ -416,6 +418,29 @@ function GameTab({ game }: { game: Game }) {
           />
         </div>
       </Section>
+      {walking && (
+        <Section>
+          <div class="mset-head">
+            <h3>In the street</h3>
+            <span>In this city only</span>
+          </div>
+          <div class="mset-group">
+            <Toggle
+              icon={IconWalk}
+              on={game.stepInside}
+              testid="set-walk"
+              label="Step inside"
+              hint={
+                walking === 'hosts'
+                  ? 'Walk, drive and go indoors as a person. The host chooses'
+                  : 'Walk, drive and go indoors as a person'
+              }
+              disabled={walking === 'hosts'}
+              set={(on) => game.setStepInside(on)}
+            />
+          </div>
+        </Section>
+      )}
       <Section title="Saving and recording">
         <div class="mset-group">
           <PickRow

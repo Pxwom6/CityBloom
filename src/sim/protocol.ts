@@ -43,6 +43,8 @@ export interface CityStats {
   population: number;
   /** Whether disasters may come by themselves: anyone in a shared city may switch it. */
   randomDisasters: boolean;
+  /** "Step inside" is off: this city is seen from above only (`setWalk`). */
+  fromAbove?: true;
   undoAvailable: boolean;
   /** Undo and redo (M14): whether there's a step, and what it was ("road", "bulldozing"). */
   redoAvailable: boolean;

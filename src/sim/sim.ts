@@ -227,6 +227,7 @@ import {
   scenarioMonth,
   scenarioSummary,
   challengeDef,
+  challengeRunning,
   startChallenge,
   startScenario,
   type ScenarioSummary,
@@ -2200,6 +2201,15 @@ export class Sim {
           }
         }
         return ok(0);
+      case 'setWalk': {
+        // (A run on the board is replayed by pages that never heard of this.)
+        if (challengeRunning(this)) return fail('This week’s challenge keeps “Step inside” as it began');
+        if (dryRun) return ok(0);
+        const { walk: _was, ...options } = this.state.options;
+        // (Kept only where it says no, as when a city is founded.)
+        this.state.options = cmd.on ? options : { ...options, walk: false };
+        return ok(0);
+      }
       case 'regionUpdate': {
         const parted = dryRun ? [] : applyRegionUpdate(this, cmd.update);
         // (The page says whose deals ended with them.)
@@ -2923,6 +2933,7 @@ export class Sim {
       cityName: this.state.cityName,
       population: t.population,
       randomDisasters: this.state.options.disasters,
+      ...(this.state.options.walk === false ? { fromAbove: true as const } : {}),
       undoAvailable: this.history.undo.length > 0,
       redoAvailable: this.history.redo.length > 0,
       undoLabel: this.history.undo[this.history.undo.length - 1]?.label ?? null,

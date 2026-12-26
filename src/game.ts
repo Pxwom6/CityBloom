@@ -3137,6 +3137,23 @@ export class Game {
     this.notify();
   }
 
+  /** "Step inside" as it was just switched, until the city says the same. */
+  private chosenWalk: boolean | null = null;
+  /** How the switch stands (`setWalk`). In a shared city only the host may move it. */
+  get stepInside(): boolean {
+    return this.chosenWalk ?? this.walks;
+  }
+
+  setStepInside(on: boolean): void {
+    this.chosenWalk = on;
+    void this.dispatch({ type: 'setWalk', on }).then((r) => {
+      if (this.chosenWalk === on) this.chosenWalk = null;
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
+    });
+    this.notify();
+  }
+
   updateSettings(patch: Partial<Settings>): void {
     // Choosing graphics by hand ends a check in progress: the player has decided.
     if (this.graphicsCheck && ('quality' in patch || 'shadows' in patch || 'drawDistance' in patch)) {
@@ -3705,9 +3722,34 @@ export class Game {
   /** Friends down there too. */
   readonly mates = new StreetMates(this);
 
-  /** Is this a city players go down into as a person? (Chosen when it is founded: `GameOptions.walk`.) */
+  /** Is this a city players go down into as a person? (Chosen when it is founded, and later on: `setWalk`.) */
   get walks(): boolean {
-    return this.world.options.walk !== false;
+    return !this.world.stats.fromAbove;
+  }
+  private broughtUp = false;
+
+  /**
+   * "Step inside" is off, and the player is down there still: a shared city's host may switch it under anybody. They
+   * are told once, and go up the way they would have by themselves: out of the room first, off the ride, then up.
+   */
+  private bringUp(): void {
+    const indoors = this.screen === 'inside';
+    if (!indoors && !this.seat && !this.street) return void (this.broughtUp = false);
+    if (!this.broughtUp) {
+      this.broughtUp = true;
+      const host = this.net?.session.isHost ? null : this.net?.session.players.find((p) => p.host)?.name;
+      this.toast(
+        host
+          ? `${host} switched “Step inside” off for this city, so you’re back up above it`
+          : '“Step inside” is off for this city now, so you’re back up above it',
+        'info',
+        9000,
+      );
+    }
+    this.cover?.();
+    if (indoors) this.comeOut();
+    else if (this.seat) this.seat.leave();
+    else this.street?.leave();
   }
 
   /** May the player go down into the street now? */
@@ -4646,6 +4688,7 @@ export class Game {
     // (Something that must be answered came up over the city: back up to it.)
     if (this.seat && (this.modal || this.viewing)) this.seatOver();
     if (this.street && (this.modal || this.viewing)) this.streetOver();
+    if (!this.walks) this.bringUp();
     this.seat?.frame(dt);
     this.street?.frame(dt);
     if (this.battleFollow.on) {

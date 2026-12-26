@@ -137,6 +137,8 @@ export type Command =
   | { type: 'disaster'; kind: DisasterKind; at: Vec2; size?: number; heading?: number }
   /** Random disasters on or off. */
   | { type: 'setDisasters'; on: boolean }
+  /** "Step inside" (`GameOptions.walk`) for a city already begun. In a shared one the host's alone; never undone. */
+  | { type: 'setWalk'; on: boolean }
   /** Bread put out for a giant duck, and the town's lights out (or on again) for a flying saucer (`silly.ts`). */
   | { type: 'layBread'; at: Vec2 }
   | { type: 'lightsOut'; on: boolean }
@@ -434,6 +436,7 @@ const COMMAND_KINDS = {
   placeBuilding: true,
   disaster: true,
   setDisasters: true,
+  setWalk: true,
   layBread: true,
   lightsOut: true,
   setWeather: true,

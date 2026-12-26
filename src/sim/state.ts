@@ -73,8 +73,8 @@ export interface GameOptions {
   challenge?: ChallengeDef;
   /**
    * May players go down into this city as a person: walk, drive, go in at a door, ride the coasters? Yes unless set
-   * false when it is founded; any other city's options have no such key, so its saves are as before. The city
-   * itself plays the same either way.
+   * false, when it is founded or later on (`setWalk`); any other city's options have no such key, so its saves are as
+   * before. The city itself plays the same either way.
    */
   walk?: boolean;
 }

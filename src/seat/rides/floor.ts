@@ -20,8 +20,8 @@ import { OFF } from './wheels';
  * flies decides nothing.
  */
 
-/** The floor's height, in the ride's own metres. */
-export const DECK = 0.38;
+/** The floor's height, in the ride's own metres (tests/park/dodgemsRide.test.ts holds it to the model's). */
+export const DECK = 0.43;
 /** From somebody's hips to the soles of their feet; the middle of a head over those. */
 const SOLES = 0.74;
 const HEAD = 1.51;
@@ -32,6 +32,12 @@ const TALL = 2.45;
 
 /** What the cars of guests are painted, by their seats, and the hen's. */
 const PAINT = ['#d9534f', '#2f86c9', '#f2b632', '#3aa876', '#ff9cc0', '#8e5bb5', '#ee8f34', '#5ec3e8', '#fdfaf3'] as const; // prettier-ignore
+
+/**
+ * The arrow over their own car: so high over their hats (m); till so long after the start (s), and so long after they have
+ * swapped piles: one knows oneself by one's hats, and those are somewhere else now.
+ */
+const ARROW = { over: 0.35, till: DODGE.go + 6, again: 1.8 } as const;
 
 /** Two paints nobody would take for one another (their red, green and blue together, 0 to 3). */
 const APART = 0.42;
@@ -87,6 +93,8 @@ export class DodgemsCarrier implements Carrier {
   wears: { look: Look; shirt: string } | null = null;
   /** They asked for less of it. */
   calm = false;
+  /** They look at the floor from the side, where their car is anywhere: the arrow stays. */
+  aside = false;
   /** What there was to see since the last picture. */
   news: Knock[] = [];
   private readonly pieces = new Pieces();
@@ -149,6 +157,7 @@ export class DodgemsCarrier implements Carrier {
     const spare = all.filter((o) => o.seat >= SEATS);
     this.people.show([...others, ...spare.map((o) => ({ ...o, look: bare(o.look) }))], dt, put, t > 0.8);
     this.pieces.put(PIECE.mark, mine < 0 ? null : this.mark(this.cars[mine % SEATS]!, time));
+    this.pieces.put(PIECE.arrow, mine < 0 ? null : this.arrow(mine % SEATS, t, dt, time));
     this.henSits(t, time);
     this.pile(bump, dt, time);
     this.sparks(dt);
@@ -158,6 +167,7 @@ export class DodgemsCarrier implements Carrier {
     this.dodge.again();
     this.shown = 0;
     this.met.clear();
+    this.points = 0;
     this.flights.again();
     for (const c of this.cars) {
       c.x = NaN;
@@ -284,6 +294,21 @@ export class DodgemsCarrier implements Carrier {
       .multiply(Y.makeScale(k, 1, k))
       .setPosition(c.x, DECK + 0.02, c.z);
   }
+
+  /** "That's you", over their hats: as they set off, and whenever they have to look for themselves. */
+  private arrow(i: number, t: number, dt: number, time: number): Matrix4 | null {
+    if (this.news.some((o) => o.what === 'swap' && (o.by === i || o.of === i))) this.points = ARROW.again;
+    else this.points = Math.max(0, this.points - dt);
+    const wants = t < ARROW.till || ((this.aside || this.points > 0) && t < DODGE.bell) ? 1 : 0;
+    this.arrows = dt ? this.arrows + (wants - this.arrows) * (1 - Math.exp(-dt * 9)) : wants;
+    if (this.arrows < 0.02) return null;
+    const hops = this.calm ? 0 : Math.abs(Math.sin(time * 4.2)) * 0.22;
+    this.over(i, V).y += ARROW.over - 0.2 + hops;
+    const k = this.arrows * 0.85;
+    return M.makeScale(k, k, k).setPosition(V);
+  }
+  private points = 0;
+  private arrows = 0;
 
   /** Somebody at the wheel. */
   private sits(p: Person, i: number, time: number, wave: number, m?: Known): void {

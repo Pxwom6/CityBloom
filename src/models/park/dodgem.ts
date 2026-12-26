@@ -73,21 +73,45 @@ export function carShape(skin: Colour, side: Colour = 'snow'): Coloured {
   return c.done();
 }
 
-/** What lies on the floor round somebody's own car, so that they find it from the side: a ring with a point in front. */
-export function markShape(colour: Colour): Coloured {
+/**
+ * What lies on the floor round somebody's own car, so that it is the plainest thing there: a broad ring with a point in
+ * front, and a thin one round that, for a floor as bright as the ring is.
+ */
+export function markShape(colour: Colour, round: Colour): Coloured {
   const c = new Crayon();
-  c.part(colour, (t) => {
-    const n = 26;
+  const n = 28;
+  const ring = (from: number, to: number) => (t: Tris) => {
     const at = (i: number, r: number): V3 => {
       const a = (i / n) * 2 * Math.PI;
       return [cos(a) * r * LONG[0], 0, sin(a) * r * LONG[2]];
     };
     for (let i = 0; i < n; i++) {
-      const [a, b, d, e] = [at(i, 1.12), at(i + 1, 1.12), at(i + 1, 1.24), at(i, 1.24)];
+      const [a, b, d, e] = [at(i, from), at(i + 1, from), at(i + 1, to), at(i, to)];
       t.push(...a, ...b, ...d, ...a, ...d, ...e);
     }
-    t.push(1.38, 0, -0.26, 1.38, 0, 0.26, 1.74, 0, 0);
-  });
+  };
+  c.part(colour, ring(1.08, 1.34));
+  c.part(round, ring(1.34, 1.4));
+  c.part(colour, (t) => t.push(1.44, 0, -0.4, 1.44, 0, 0.4, 1.98, 0, 0));
+  return c.done();
+}
+
+/** "That's you": a fat arrow that points down at somebody's hats. Its tip is at 0, and it looks the same from all sides. */
+export function arrowShape(colour: Colour, round: Colour): Coloured {
+  const c = new Crayon();
+  c.part(colour, (t) => lathe(t, [[0, 0], [0.46, 0.5], [0.2, 0.52], [0.2, 0.98], [0, 0.98]], 10)); // prettier-ignore
+  c.part(round, (t) =>
+    lathe(
+      t,
+      [
+        [0.44, 0.47],
+        [0.5, 0.53],
+        [0.44, 0.59],
+        [0.2, 0.59],
+      ],
+      10,
+    ),
+  );
   return c.done();
 }
 

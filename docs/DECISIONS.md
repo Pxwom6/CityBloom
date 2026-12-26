@@ -4562,11 +4562,16 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *The score is the pile on their heads.* No table, no number over a car: the leader can be seen from across the floor, and is chased.
 - *Nose to nose swaps the piles*, so nobody is out of it before the bell, and whoever has nine is afraid of whoever has one.
 - *Everybody's own hat is at the foot of their pile*, the last to go: losing it is worth a word ("Sam has YOUR hat!"), a park's hat isn't.
-- *A hen picks the winner*, because a tall pile looks like a nest; of two that are as tall, the one nearest to her when the power
-  went. She drives too, badly, and can't pick herself.
+- *A hen picks the winner*, because a tall pile looks like a nest. Of two that are as tall a player's goes before a guest's (nobody
+  minds losing to more hats, but to a guest with as many they do), and among players whoever got there first. She drives too, badly, and
+  can't pick herself. "So close!" is said of one hat too few, never of as many.
 - *One sees oneself on this ride*, the only one seen from outside: half the joke is on one's own head.
 - *"Steady" looks from the back of the ride*: over the way in there is a sign as high as a house.
-- *No guest drives in a colour that could be taken for a player's*, and a ring lies on the floor round one's own car.
+- *No guest drives in a colour that could be taken for a player's*, a broad ring lies on the floor round one's own car, and an arrow is over
+  it as they set off and after a swap: one knows oneself by one's hats, and those have just gone.
+- *The view is near rather than wide* (3.7 m behind, 54 degrees): from further off, half the time some guest's car was larger than one's own.
+- *Friends' names are over their hats here*, though on the other rides whoever sits beside one has none: here one looks for them.
+- *A whole round is said in three words* and not with a higher limit for one: a word that is lost is a third of it.
 - *The guests drive a fifth slower and mostly in each other's way*: with quicker ones a player lost a hat every four seconds and never
   knew to whom.
 - *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.

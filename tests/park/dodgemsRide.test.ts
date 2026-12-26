@@ -1,4 +1,4 @@
-import { MeshBasicMaterial, Vector3, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
+import { BufferGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type Object3D, type PerspectiveCamera } from 'three'; // prettier-ignore
 import { describe, expect, it } from 'vitest';
 import type { DriveWord } from '../../relay/street';
 import { dressed } from '../../src/client/parkModels';
@@ -12,7 +12,7 @@ import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
 import { oneForAll, rideName, roundOf } from '../../src/seat/ridable';
 import type { Sat } from '../../src/seat/ridden';
-import { CARS, DODGE, HEN } from '../../src/seat/rides/bump';
+import { CARS, DODGE, HATS, HEN } from '../../src/seat/rides/bump';
 import { DodgemsCarrier, DodgemsRide } from '../../src/seat/rides/dodgems';
 import { bare, DECK } from '../../src/seat/rides/floor';
 import { PIECE } from '../../src/seat/rides/pieces';
@@ -195,6 +195,134 @@ const heights = (r: { carrier: DodgemsCarrier }) => {
   const { data } = mesh.skeleton.boneTexture.image;
   return (hat: number) => new Vector3().fromArray(data, (PIECE.hats + hat) * 16 + 12);
 };
+
+/** Some of the pieces, by what moves them, as things of their own. */
+function only(r: DodgemsRide, joints: (joint: number) => boolean): Object3D {
+  const all = new Group();
+  for (const o of r.carrier.group.children.find((c) => c.name === 'pieces')!.children as (Mesh & {
+    skeleton?: unknown;
+  })[]) {
+    // prettier-ignore
+    const bone = o.geometry.getAttribute('skinIndex');
+    const of: number[] = [];
+    for (let i = 0; i < bone.count; i += 3) if (joints(bone.getX(i))) of.push(i, i + 1, i + 2);
+    const g = new BufferGeometry();
+    for (const k of ['position', 'skinIndex']) g.setAttribute(k, o.geometry.getAttribute(k));
+    g.setIndex(of);
+    all.add(Object.assign(new Mesh(g), { skeleton: o.skeleton }));
+  }
+  return all;
+}
+const HEN_JOINT = (j: number) => j >= PIECE.hen && j < PIECE.hen + 3;
+
+describe('which car is mine', () => {
+  const roof = standing(model);
+
+  it('stands on the floor of the ride as it is drawn, and so does the ring round it', () => {
+    const p = roof.geometry.getAttribute('position');
+    const of = roof.geometry.index!;
+    let floor = 0;
+    for (let i = 0; i < of.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(p, of.getX(i + k)));
+      const flat = Math.max(a!.y, b!.y, c!.y) - Math.min(a!.y, b!.y, c!.y) < 1e-4;
+      // (As large as the floor, and under their heads.)
+      const large = b!.clone().sub(a!).cross(c!.clone().sub(a!)).length() / 2;
+      if (flat && large > 60 && a!.y < 1.5) floor = Math.max(floor, a!.y);
+    }
+    expect(DECK).toBeCloseTo(floor, 2);
+  });
+
+  it('is in one place of the picture, and its ring is there to be seen; and an arrow over it as they set off', () => {
+    for (const [held, aspect] of Object.entries(HELD)) {
+      const [across, up, ring, own, other]: number[][] = [[], [], [], [], []];
+      const arrows = { early: [] as number[], late: 0, all: 0 };
+      const cut: string[] = [];
+      let next = 0.5;
+      drives({ aspect, till: DODGE.bell }, (r, cam, t) => {
+        const at = car(r).project(cam);
+        across!.push(Math.abs(at.x));
+        up!.push(at.y);
+        const arrow = heights(r)(PIECE.arrow - PIECE.hats).y > 0.5;
+        if (t < 8) arrows.early.push(arrow ? 1 : 0);
+        else [arrows.late, arrows.all] = [arrows.late + (arrow ? 1 : 0), arrows.all + 1];
+        if (t < next) return;
+        next += 2.9;
+        const cars = Array.from({ length: CARS }, (_, i) => [`car ${i}`, only(r, (j) => j === PIECE.cars + i)] as const); // prettier-ignore
+        const seen = seenBy(cam, [['roof', roof], ['ring', only(r, (j) => j === PIECE.mark)], ['hats', only(r, (j) => j >= PIECE.hats && j < PIECE.hats + HATS)], ...cars], aspect > 1 ? 160 : 74); // prettier-ignore
+        // (Is a post before it? Then there would be a good deal more of it without the roof.)
+        const free = seenBy(cam, cars, aspect > 1 ? 160 : 74).part('car 0');
+        if (seen.part('car 0') < free * 0.6 && seen.part('hats') < free) cut.push(`${t.toFixed(0)} s`);
+        ring!.push(seen.part('ring'));
+        own!.push(seen.part('car 0') + seen.part('ring'));
+        other!.push(Math.max(...cars.slice(1).map(([k]) => seen.part(k))));
+      });
+      const at = (a: number[], u: number) => [...a].sort((p, q) => p - q)[Math.floor(u * (a.length - 1))]!;
+      const plain = own!.filter((k, i) => k > other![i]!).length / own!.length;
+      const f = (a: number[]) => [0.05, 0.5, 0.95].map((u) => at(a, u).toFixed(3)).join(' ');
+      console.info(`dodgems, ${held}: my car aside ${f(across!)}, up ${f(up!)}; ring ${f(ring!)}; the largest car there ${(plain * 100).toFixed(0)} % of the time; arrow ${((100 * arrows.late) / arrows.all).toFixed(0)} % later on; cut off by something of the roof at ${cut.join() || 'no time'}`); // prettier-ignore
+      expect(at(across!, 0.95), held).toBeLessThan(0.15);
+      expect(at(up!, 0.95) - at(up!, 0.05), held).toBeLessThan(0.3);
+      expect(ring!.filter((k) => k > 0.002).length / ring!.length, held).toBeGreaterThan(0.9);
+      expect(plain, held).toBeGreaterThan(0.7);
+      expect(cut.length / own!.length, `${held}: ${cut.join()}`).toBeLessThan(0.1);
+      expect(Math.min(...arrows.early), held).toBe(1);
+      expect(arrows.late / arrows.all, held).toBeLessThan(0.35);
+    }
+  }, 120_000);
+
+  it('sees the hen sit down, with no post before her, whoever has won', () => {
+    // The posts of its roof, from the kerb up to the rim, and all the rest of what stands there.
+    const [posts, rest_] = [new Mesh(roof.geometry.clone()), new Mesh(roof.geometry.clone())];
+    const p = roof.geometry.getAttribute('position');
+    const all = [...(roof.geometry.index!.array as Uint32Array)];
+    const isPost = (k: number) => Math.abs(Math.abs(p.getZ(k)) - 6.15) < 0.2 && [-9.9, 0, 9.9].some((x) => Math.abs(p.getX(k) - x) < 0.2); // prettier-ignore
+    const [of, other]: number[][] = [[], []];
+    for (let i = 0; i < all.length; i += 3) {
+      const tri = all.slice(i, i + 3);
+      const ys = tri.map((k) => p.getY(k));
+      (tri.every(isPost) && Math.max(...ys) - Math.min(...ys) > 3 ? of : other)!.push(...tri);
+    }
+    expect(of!.length / 3).toBeGreaterThanOrEqual(6 * 8);
+    posts.geometry.setIndex(of!);
+    rest_.geometry.setIndex(other!);
+    const won = new Set<boolean>();
+    for (let seed = 0; seed < 6; seed++)
+      for (const [held, aspect] of Object.entries(HELD)) {
+        let next = 80.7;
+        drives({ aspect, seed, till: 84 }, (r, cam, t) => {
+          if (t < next) return;
+          next += 1.1;
+          const best = r.floor().tallest;
+          won.add(best === 0);
+          const [hen, seat] = [only(r, HEN_JOINT), only(r, (j) => j === PIECE.cars + best)];
+          const rest = only(r, (j) => !HEN_JOINT(j) && j !== PIECE.cars + best && j < PIECE.mark);
+          const w = aspect > 1 ? 160 : 74;
+          const seen = seenBy(cam, [['hen', hen], ['car', seat], ['rest', rest], ['roof', rest_], ['post', posts]], w); // prettier-ignore
+          const free = seenBy(
+            cam,
+            [
+              ['hen', hen],
+              ['car', seat],
+            ],
+            w,
+          );
+          const as = `${held}, round ${seed}, ${t.toFixed(1)} s`;
+          // (Upright she only flies into the picture.) All of her but for a pole of somebody's car, and as large as can be.
+          if (t > 81.5) {
+            expect(seen.part('hen'), as).toBeGreaterThan(free.part('hen') * 0.8);
+            expect(seen.part('hen'), as).toBeGreaterThan(0.004);
+          }
+          expect(seen.part('car'), as).toBeGreaterThan(free.part('car') * 0.35);
+          // And no post before any of it: her, the hats she sits on, or whoever has won. (Behind them there may be one.)
+          const pile = r.carrier.bump.pile(best).map((h) => PIECE.hats + h);
+          const nest = only(r, (j) => HEN_JOINT(j) || j === PIECE.cars + best || pile.includes(j));
+          const all = seenBy(cam, [['nest', nest]], w).part('nest');
+          expect(seenBy(cam, [['nest', nest], ['post', posts]], w).part('nest'), as).toBeGreaterThan(all * 0.97); // prettier-ignore
+        });
+      }
+    expect(won.size).toBe(2);
+  }, 120_000);
+});
 
 describe('the piles', () => {
   it('stand on the heads they belong to, one hat over the other, and never higher than the hen can sit', () => {

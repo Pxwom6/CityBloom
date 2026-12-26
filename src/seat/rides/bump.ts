@@ -56,10 +56,10 @@ const TIRES = 1 / (2 * RATE);
 const RESTS = 1 / (4 * RATE);
 
 // What is known of a car, one number after another.
-const [X, Z, VX, VZ, NX, NZ, SPIN, SAFE_TILL, DAZED_TILL, SWAP_TILL, TIRED, SPENT, HELD, AX, AZ, N] = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+const [X, Z, VX, VZ, NX, NZ, SPIN, SAFE_TILL, DAZED_TILL, SWAP_TILL, TIRED, SPENT, HELD, AX, AZ, N, SINCE] = [
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 ];
-const EACH_CAR = 16;
+const EACH_CAR = 17;
 const PILES = CARS * EACH_CAR;
 const ALL = PILES + CARS * HATS;
 
@@ -349,7 +349,7 @@ export class Bump {
       const held = s[a + HELD]! || s[b + HELD]!;
       if (held) what = 'held';
       else if (n >= s[a + SWAP_TILL]! && n >= s[b + SWAP_TILL]!) {
-        this.swap(i, j);
+        this.swap(i, j, n);
         s[a + SWAP_TILL] = s[b + SWAP_TILL] = n + SWAPPED;
         s[a + SAFE_TILL] = s[b + SAFE_TILL] = n + SAFE;
         what = 'swap';
@@ -359,7 +359,7 @@ export class Bump {
       if (s[q + HELD]!) what = 'held';
       else if (n >= s[q + SAFE_TILL]!) {
         if (s[q + N]!) {
-          hat = this.takes(p, q, who, whom);
+          hat = this.takes(p, q, who, whom, n);
           s[q + SAFE_TILL] = n + SAFE;
           what = 'hat';
         } else what = 'bare';
@@ -388,21 +388,24 @@ export class Bump {
     this.done.push({ tick: n, what, by: who, of: whom, hat, x, z, hard: closing });
   }
 
-  private takes(p: number, q: number, who: number, whom: number): number {
+  private takes(p: number, q: number, who: number, whom: number, n: number): number {
     const { s } = this;
     const left = s[q + N]! - 1;
     const hat = s[PILES + whom * HATS + left]!;
     s[q + N] = left;
     s[PILES + who * HATS + s[p + N]!] = hat;
     s[p + N] = s[p + N]! + 1;
+    s[p + SINCE] = s[q + SINCE] = n;
     return hat;
   }
-  private swap(i: number, j: number): void {
+  private swap(i: number, j: number, n: number): void {
     const { s } = this;
     const [p, q] = [PILES + i * HATS, PILES + j * HATS];
     for (let k = 0; k < HATS; k++) [s[p + k], s[q + k]] = [s[q + k]!, s[p + k]!];
-    const [a, b] = [i * EACH_CAR + N, j * EACH_CAR + N];
-    [s[a], s[b]] = [s[b]!, s[a]!];
+    const [a, b] = [i * EACH_CAR, j * EACH_CAR];
+    // (As many for as many: they have had that many since they had it before.)
+    if (s[a + N] !== s[b + N]) s[a + SINCE] = s[b + SINCE] = n;
+    [s[a + N], s[b + N]] = [s[b + N]!, s[a + N]!];
   }
 
   // ---- the guests
@@ -513,8 +516,8 @@ export class Bump {
   }
 
   /**
-   * Who has the tallest pile, the hen left out: she is looking for a nest. Of those who have as many, whoever was nearest to
-   * her a second after the bell.
+   * Who has the tallest pile, the hen left out: she is looking for a nest. Of those who have as many a player goes before a
+   * guest, then whoever has had that many for longer, and then whoever is nearer to her a second after the bell.
    */
   tallest(): number {
     const s = (this.n > NEST && this.marks.get(NEST)) || this.s;
@@ -522,12 +525,23 @@ export class Bump {
       const [x, z] = [X, Z].map((k) => s[i * EACH_CAR + k]! - s[HEN * EACH_CAR + k]!) as [number, number];
       return x * x + z * z;
     };
+    const since = (i: number) => s[i * EACH_CAR + SINCE]!;
     let best = 0;
     for (let i = 1; i < SEATS; i++) {
-      const more = this.count(i) - this.count(best);
-      if (more > 0 || (!more && far(i) < far(best))) best = i;
+      const first =
+        this.count(i) - this.count(best) ||
+        Number(this.played(i)) - Number(this.played(best)) ||
+        since(best) - since(i) ||
+        far(best) - far(i);
+      if (first > 0) best = i;
     }
     return best;
+  }
+  /** Has a player been at that wheel in the last ten seconds (of driving)? Else it is one of the park's guests. */
+  played(i: number): boolean {
+    const till = Math.min(BEATS, Math.ceil((this.n - GO) / PER_BEAT));
+    for (let b = Math.max(0, till - 100); b < till; b++) if (this.used[i * BEATS + b]! >= 0) return true;
+    return false;
   }
 
   /** One number for all there is to know: two pages that have the same have the same round. */

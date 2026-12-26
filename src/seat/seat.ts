@@ -205,7 +205,8 @@ export class ParkSeat implements Sat {
     const by = !this.told && mates.here && stationsOf(world).find((s) => s.id === this.id);
     if (!by) return;
     this.told = true;
-    mates.here!.sit({ ...beside(by), y: world.park!.things.get(this.id)!.y }, this.together);
+    const at = { ...beside(by), y: world.park!.things.get(this.id)!.y };
+    mates.here!.sit(at, this.together, this.on.steers ? (id) => this.named(id) : undefined);
   }
   private told = false;
 
@@ -555,6 +556,12 @@ export class ParkSeat implements Sat {
     g.setScissor(DOT);
     for (const m of lot) m.frustumCulled = true;
     scene.traverse((o) => o instanceof Mesh && o.layers.disable(TRIES.layer));
+  }
+
+  /** Where the name of a friend goes who drives about in front of them; null: nowhere just now. */
+  private named(id: number): Vector3 | null {
+    const m = this.riding && this.together.here().find((o) => o.id === id);
+    return m ? this.root.localToWorld(this.on.carrier.over(m.seat, new Vector3())) : null;
   }
 
   /** Which half of a photo that is two in one is taken just now. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanDrive, DRIVES, type RideSpot } from '../../relay/street';
 import { Bump, EACH, HEN, RATE, ROUND } from '../../src/seat/rides/bump';
-import { HeardDrive, NOBODY, OwnWheel, pushed, WAY } from '../../src/seat/rides/wheels';
+import { HeardDrive, NOBODY, OwnWheel, pushed, STAYS, WAY } from '../../src/seat/rides/wheels';
 import { BEATS, CARS, DODGE, FLOOR, HATS, HOLDS, played, SEATS, seen, storyOf } from './thumbs';
 
 /** The dodgems' rule, and what a thumb does put into letters (docs/plans/theme-park.md, "The dodgems"). */
@@ -171,6 +171,52 @@ describe('a round of it', () => {
   it('comes to the same number from the same thumbs, however it is cut into pictures', () => {
     const whole = played(3, 5);
     expect(storyOf(played(3, 5))).toBe(storyOf(whole));
+  });
+});
+
+describe('of as many hats', () => {
+  it('a player goes before a guest, and of two players whoever got there first', () => {
+    let [ties, guests, both] = [0, 0, 0];
+    for (let seed = 0; seed < 60; seed++) {
+      const players = 1 + (seed % 4);
+      const b = played(seed, players);
+      // The round once more, from nothing but what happened in it: who has how many, and since when.
+      const all = Array.from({ length: CARS }, (_, i) => ({ i, n: 3, since: 0 }));
+      for (const o of b.done) {
+        const [by, of] = [all[o.by]!, all[o.of]!];
+        const was = [by.n, of.n] as const;
+        if (o.what === 'hat') [by.n, of.n] = [by.n + 1, of.n - 1];
+        if (o.what === 'swap') [by.n, of.n] = [of.n, by.n];
+        if (by.n !== was[0]) by.since = of.since = o.tick;
+      }
+      expect(all.map((c) => c.n)).toEqual(all.map((c) => b.count(c.i)));
+      const most = Math.max(...all.slice(0, SEATS).map((c) => c.n));
+      const best = all.slice(0, SEATS).filter((c) => c.n === most);
+      const mine = best.filter((c) => c.i < players).sort((p, q) => p.since - q.since);
+      if (best.length > 1) ties++;
+      if (mine.length && mine.length < best.length) guests++;
+      if (mine.length > 1) both++;
+      const first = mine[0] ?? best.sort((p, q) => p.since - q.since)[0]!;
+      const won = all[b.tallest()]!;
+      expect([won.n, won.i < players, won.since], `round ${seed}`).toEqual([most, first.i < players, first.since]); // prettier-ignore
+    }
+    // (All of it does come about.)
+    console.info(`dodgems: of 60 rounds ${ties} had two piles as high, ${guests} a guest's and a player's, ${both} two players'`); // prettier-ignore
+    expect(Math.min(guests, both)).toBeGreaterThan(2);
+  }, 60_000);
+
+  it('somebody who has got off, or been away for the last ten seconds, is one of the guests', () => {
+    const b = new Bump();
+    const w = new OwnWheel();
+    for (let i = 0; i < BEATS - 100 - STAYS; i++) w.push(i, 5);
+    const wheels = new Map([[2, [w]]]);
+    b.to(40, wheels);
+    expect([b.played(2), b.played(1)]).toEqual([true, false]);
+    b.to(80, wheels);
+    // (Their thumb was thought to stay as it was for two seconds more.)
+    expect(b.played(2)).toBe(false);
+    b.again();
+    expect(b.played(2)).toBe(false);
   });
 });
 

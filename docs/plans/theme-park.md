@@ -616,6 +616,7 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
 
 - **A round is 90 seconds.** Three to count down with the lights coming on, 75 to drive, then the bell: the power goes, everybody
   rolls to a stop, and the hen, who has been looking for a nest all along, flutters over and sits down on the tallest pile. Photo.
+  Of two piles as high she takes a player's before a guest's, and of two players' the one that has been that high for longer.
 - **One thumb.** Put it down anywhere (a ring comes up under it) and push the way you want to go, as you see it; the car turns that way and drives. Further
   out is no faster, pulling back turns it round, and the thumb may stay where it is. Let go and it rolls on by itself at half its speed.
   On a computer the arrow keys or W, A, S, D, or the mouse held down.
@@ -630,12 +631,17 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
   quick, a tall one slow; and a car against the kerb turns away from it by itself.
 - **The guests** each drive in their own way: two of them round and round, two straight ahead until something is in the way, two who
   keep out of it, one after whoever is nearest, and one after the tallest pile, as the hen is (she looks to one side, then to the other).
-  They are a fifth slower than a player. Somebody who plays alone and has a plan wins one round in three or four, somebody who only pushes about
-  one in five (`scripts/dev/park/dodgewins.ts`); there are eight heads the hen can choose from.
+  They are a fifth slower than a player. Somebody who plays alone and only pushes about wins one round in four, somebody with a plan
+  up to two in five (`scripts/dev/park/dodgewins.ts`); there are eight heads the hen can choose from.
 - **They see themselves,** from behind and above, as down in the street. A pile on one's own head is only half as funny
-  when one can't see it; and in a game one wants to know who is coming from the side. The view stands aside for a post of the
-  roof, comes nearer and higher to look over whoever is right behind, and turns to the hen in the end. Everybody drives in
-  the colour their name has, no guest in one like it, and there is a ring on the floor round one's own car.
+  when one can't see it; and in a game one wants to know who is coming from the side.
+- **One's own car is the plainest thing there.** It is always in the same place of the picture, in the middle and a little low,
+  and so near that it is the largest car there four times out of five. There is a broad yellow ring on the floor round it, and a
+  yellow arrow over its hats for the first six seconds and after every swap (looking on from the side: all the time). The view steps
+  aside for a post of the roof and for whoever comes between with a pile of hats, no faster than one can look. Everybody
+  drives in the colour their name has, and no guest in one like it; a friend's name is over their hats.
+- **And the hen is seen to sit down.** As the cars roll out the view goes over to the winner, to where no post and nobody's pile is
+  before them, with all of the pile and the hen in the picture; for a moment nobody asks whose car is whose.
 - **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
   looks at the floor from one side and above, where one sees nearly all of it, and the thumb still pushes the way one sees.
 
@@ -651,8 +657,8 @@ thumb pushed in each tenth of a second. It is the way of the carousel ("The same
   are within a fifth of a second.
 - **It agrees within a moment.** Bouncing is for at once, hats are for a quarter of a second later: they are in the air for that long
   anyway, and by then a word on an ordinary line has come. A hat always flies to where the rule has it *now*, so nothing is ever taken back by a jump.
-- **The same score at the end.** After the bell every page says its whole round once more in one word (750 letters). Whatever a page
-  missed on the way, it has then, and reckons the round once more before the hen has sat down.
+- **The same score at the end.** After the bell every page says its whole round once more, 750 letters in three words (a region's
+  street reads no word of 600 characters, and closes the line on one). Whatever a page missed on the way, it has then, and reckons the round once more before the hen has sat down.
 - **A thumb nobody has heard of for two seconds** (a line that dropped, a phone put away) has no one at the wheel: a guest drives the
   car on, on every page from the same tenth. When they are back their page says all it has, tenths nobody drove included.
 - **Whoever comes in the middle** takes over the car a guest had, with that guest's pile. The others tell them their whole round.

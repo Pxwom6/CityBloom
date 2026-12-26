@@ -19,9 +19,12 @@ import { pushed, type Driven } from './wheels';
 
 export { DodgemsCarrier } from './floor';
 
-/** Behind the car and over it: so far back and up (m), how far ahead of it one looks, and how wide (degrees, upright). */
+/**
+ * Behind the car and over it: so far back and up (m), how far ahead of it one looks, and how wide (degrees, upright). Near
+ * enough for their own car to be the largest there nearly always (tests/park/dodgemsRide.test.ts, "which car is mine").
+ */
 const BEHIND = {
-  wide: { back: 4.7, up: 3.05, to: 2.3, high: 0.95, fov: 60 },
+  wide: { back: 3.7, up: 3.3, to: 2.3, high: 0.6, fov: 54 },
   tall: { back: 6.1, up: 3.25, to: 1.4, high: 0.85, fov: 78 },
 } as const;
 /**
@@ -35,17 +38,24 @@ const ASIDE = {
 const ACROSS = -Math.PI / 2;
 /** How soon the view comes round after the car, and at the most (1/s, radians a second); and with less movement. */
 const ROUND = { soon: 1.5, most: 1.7, calm: 0.9 };
-/** The posts of its roof, and how far past one the view goes that would have it before the car (m). */
+/**
+ * The posts of its roof; and how far past one the view goes that would have it before the car (m), and past somebody with
+ * their hats, who would be before it as well; and how fast they step aside (m/s).
+ */
 const POSTS = [-10, 0, 10].flatMap((x) => [-6.15, 6.15].map((z) => [x, z] as const));
-const PAST = { by: 0.95, most: 2.6 };
+const PAST = { post: { by: 0.95, most: 2.6 }, car: { by: 1.5, most: 1.3 }, speed: 4.2 } as const;
 /** Somebody right behind them, hats and all: they look over those, from nearer and higher up (m). */
-const OVER = { back: 3.35, up: 3.42, aside: 1.05 };
-/** Once it is over they look at whoever the hen likes best (s). */
-const LOOKS = { from: DODGE.bell + 1.2, till: DODGE.bell + 2.6 } as const;
+const OVER = { back: 3.35, up: 3.36, aside: 2 };
+/**
+ * Once it is over (s) they go to where they see whoever the hen likes best: so far off at the least and so high up (m),
+ * and so wide (degrees), with her at the top of the picture and nothing before her.
+ */
+const LOOKS = { from: DODGE.bell + 0.9, till: DODGE.bell + 2.5, far: 4, up: 2.9, fov: { wide: 56, tall: 70 } } as const; // prettier-ignore
 
 const UP = new Vector3(0, 1, 0);
 const A = new Vector3();
 const B = new Vector3();
+const K = new Vector3();
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const smooth = (u: number) => u * u * (3 - 2 * u);
 /** Somebody in the middle of a sentence. (Theo stays Theo.) */
@@ -80,6 +90,11 @@ export class DodgemsRide implements Ridden {
   private rises = 0;
   private readonly by = new Vector3();
   private high = 0;
+  /** Where they stand to see the hen sit down, and before whom; and how far they have got there (0 to 1). */
+  private readonly stand = new Vector3();
+  private readonly goal = new Vector3();
+  private before = -1;
+  private over = 0;
   private begun = false;
   private seat = 0;
   private s: Sat | null = null;
@@ -272,15 +287,6 @@ export class DodgemsRide implements Ridden {
       const most = (s.calm ? ROUND.calm : ROUND.most) * dt * Math.min(1, goes / 2.5);
       this.yaw += Math.max(-most, Math.min(most, to * (1 - Math.exp(-dt * ROUND.soon))));
     }
-    // (And round to the winner in the end.)
-    const best = this.bump.tallest();
-    const won = this.t > LOOKS.from && best !== this.seat ? carrier.car(best) : null;
-    const over = smooth(Math.max(0, Math.min(1, (this.t - LOOKS.from) / (LOOKS.till - LOOKS.from))));
-    if (won) {
-      const to = wrap(Math.atan2(won.z - c.z, won.x - c.x) - this.yaw);
-      this.yaw +=
-        Math.max(-1.5 * dt, Math.min(1.5 * dt, to * (1 - Math.exp(-dt * 2.5)))) * (s.calm ? 0.6 : 1);
-    }
     const k = this.begun ? 1 - Math.exp(-dt * 9) : 1;
     this.by.x += (c.x - this.by.x) * k;
     this.by.z += (c.z - this.by.z) * k;
@@ -294,24 +300,85 @@ export class DodgemsRide implements Ridden {
     this.rises += (this.somebodyBehind(far, fx, fz) - this.rises) * (k === 1 ? 1 : 1 - Math.exp(-dt * 3.5));
     const back = far + (OVER.back - far) * this.rises;
     const up = b.up + (OVER.up - b.up) * this.rises;
-    this.stands += (this.behindPost(back, fx, fz) - this.stands) * (k === 1 ? 1 : 1 - Math.exp(-dt * 5));
+    // (All of it turns about their car as they step aside: never faster than one can look.)
+    const to = this.steps(back, fx, fz) - this.stands;
+    const walk = PAST.speed * dt;
+    this.stands += k === 1 ? to : Math.max(-walk, Math.min(walk, to * (1 - Math.exp(-dt * 5))));
     A.set(this.by.x - fx * back - fz * this.stands, DECK + up, this.by.z - fz * back + fx * this.stands);
-    B.set(this.by.x + fx * b.to, DECK + b.high + this.high * 0.05, this.by.z + fz * b.to);
-    if (won) B.lerp(e.up.set(won.x, DECK + 2, won.z), over * 0.7);
-    else if (over) B.y += over * 1.5;
+    // (Past their own car, so that it is in the middle however far aside they stand.)
+    const by = (this.stands * b.to) / back;
+    B.set(this.by.x + fx * b.to + fz * by, DECK + b.high + this.high * 0.05, this.by.z + fz * b.to - fx * by);
+    this.finds(A, dt, tall ? LOOKS.fov.tall : LOOKS.fov.wide);
+    const { over } = this;
+    const best = this.bump.tallest();
+    const won = carrier.car(best);
+    if (over) {
+      A.lerp(this.stand, over);
+      B.lerp(e.up.set(won.x, this.midst(best), won.z), over);
+    }
     if (this.aside > 0) {
       const o = ASIDE[tall ? 'tall' : 'wide'];
       const u = smooth(Math.min(1, this.aside));
       A.lerp(e.up.set(this.by.x * o.x, o.y, o.z + this.by.z * 0.3), u);
       e.up.set(this.by.x * (o.x + 0.14), DECK + 0.4, this.by.z * 0.62 - 0.5);
-      if (won) e.up.lerp(e.side.set(won.x, DECK + 1.2, won.z), over * 0.6);
+      if (over) e.up.lerp(e.side.set(won.x, DECK + 1.2, won.z), over * 0.6);
       B.lerp(e.up, u);
     }
-    this.looks = this.aside > 0.5 ? ACROSS : Math.atan2(B.z - A.z, B.x - A.x);
+    carrier.aside = this.aside > 0.5;
+    this.looks = carrier.aside ? ACROSS : Math.atan2(B.z - A.z, B.x - A.x);
     e.at.copy(A);
     e.look.copy(B).sub(A).normalize();
     e.up.copy(UP);
     square(e);
+  }
+  /** In the end: over to where the winner is seen best, and round to another one if a last word has made it that. */
+  private finds(from: Vector3, dt: number, fov: number): void {
+    const u = Math.max(0, Math.min(1, (this.t - LOOKS.from) / (LOOKS.till - LOOKS.from)));
+    this.over = smooth(u);
+    if (!u) return void (this.before = -1);
+    const best = this.bump.tallest();
+    const first = this.before < 0;
+    // (Once, as the cars stand still by then, or nearly; the hen has only one nest.)
+    if (this.before !== best || this.t < LOOKS.till) {
+      const half = this.midst(best) - DECK - 0.15;
+      const far = Math.max(LOOKS.far, half / Math.tan((fov * Math.PI) / 360));
+      this.clear(best, far, LOOKS.up, from, this.goal);
+    }
+    this.stand.lerp(this.goal, first || !dt ? 1 : 1 - Math.exp(-dt * 4));
+    this.before = best;
+  }
+  /** Where to look at, with somebody's face, their hats and a hen on top in the picture. */
+  private midst(i: number): number {
+    return (DECK + 0.5 + this.carrier.top(i, K).y + 1.2) / 2;
+  }
+  /**
+   * A place so far from somebody's car, and so high up, from where nothing is before them: no post, no other car's hats.
+   * As straight before their face as there is one; and, if one stands somewhere already, not on the other side of the floor.
+   */
+  private clear(i: number, far: number, up: number, from: Vector3 | null, out: Vector3): void {
+    const { carrier } = this;
+    const c = carrier.car(i);
+    let best = Infinity;
+    for (let k = 0; k < 24; k++) {
+      const by = ((k + 1) >> 1) * (k % 2 ? 1 : -1) * (Math.PI / 12) + 0.2;
+      const a = c.a + by;
+      const [ax, az] = [Math.cos(a), Math.sin(a)];
+      const [x, z] = [c.x + ax * far, c.z + az * far];
+      let bad = Math.abs(by) * 0.5;
+      const past = (px: number, pz: number, room: number, k: number) => {
+        const [dx, dz] = [px - c.x, pz - c.z];
+        const along = dx * ax + dz * az;
+        if (along > 0 && along < far + 0.6) bad += Math.max(0, room - Math.abs(dz * ax - dx * az)) * k;
+      };
+      for (const [px, pz] of POSTS) past(px, pz, 1.2, 4);
+      for (let j = 0; j < CARS; j++) if (j !== i) past(carrier.car(j).x, carrier.car(j).z, 1.6, 1.6);
+      // (Out beyond the rim of its roof there are other rides, and the rim is in the way.)
+      bad += Math.max(0, Math.abs(x) - 9.6) * 2 + Math.max(0, Math.abs(z) - 5.8) * 2;
+      if (from) bad += Math.hypot(x - from.x, z - from.z) * 0.16;
+      if (bad >= best) continue;
+      best = bad;
+      out.set(x, DECK + up, z);
+    }
   }
   /** Is there a car between them and their own? */
   private somebodyBehind(back: number, fx: number, fz: number): number {
@@ -324,19 +391,28 @@ export class DodgemsRide implements Ridden {
     }
     return 0;
   }
-  /** How far aside one has to stand, so far behind the car, for no post to be before it. */
-  private behindPost(back: number, fx: number, fz: number): number {
-    let [want, near] = [0, PAST.by];
-    for (const [x, z] of POSTS) {
+  /** How far aside one has to stand, so far behind the car, for nothing to be before it: no post, nobody's hats. */
+  private steps(back: number, fx: number, fz: number): number {
+    let [want, most] = [0, 0];
+    const past = (x: number, z: number, room: { by: number; most: number }) => {
       const [dx, dz] = [x - this.by.x, z - this.by.z];
       // (So far behind the car it stands, and so far to the right of the way they look.)
       const behind = -(dx * fx + dz * fz);
       const right = dz * fx - dx * fz;
-      if (behind < 0.9 || behind > back + 0.6 || Math.abs(right) >= near) continue;
-      near = Math.abs(right);
-      want = ((right > 0 ? -1 : 1) * (PAST.by - near)) / Math.max(0.35, behind / back);
+      if (behind < 0.9 || behind > back + 0.6) return;
+      // (Whatever is most in the way is what one steps aside for.)
+      const much = 1 - Math.abs(right) / room.by;
+      if (much <= most) return;
+      most = much;
+      const to = (much * room.by) / Math.max(0.35, behind / back);
+      want = (right > 0 ? -1 : 1) * Math.min(room.most, to);
+    };
+    for (const [x, z] of POSTS) past(x, z, PAST.post);
+    for (let i = 0; i < CARS; i++) {
+      const { x, z } = this.carrier.car(i);
+      if (i !== this.seat) past(x, z, PAST.car);
     }
-    return Math.max(-PAST.most, Math.min(PAST.most, want));
+    return want;
   }
   turned(): number {
     return 0;
@@ -344,7 +420,8 @@ export class DodgemsRide implements Ridden {
   view(_: Sat, aspect: number): number {
     const k = aspect < 1 ? 'tall' : 'wide';
     const u = smooth(Math.max(0, Math.min(1, this.aside)));
-    return BEHIND[k].fov + (ASIDE[k].fov - BEHIND[k].fov) * u;
+    const fov = BEHIND[k].fov + (LOOKS.fov[k] - BEHIND[k].fov) * this.over;
+    return fov + (ASIDE[k].fov - fov) * u;
   }
   towards(): number {
     return 0;
@@ -408,29 +485,7 @@ export class DodgemsRide implements Ridden {
     const half = (top - DECK - 0.35) / 2 + 0.3;
     const fov = 42;
     const far = Math.max(3.3, half / Math.tan((fov * Math.PI) / 360));
-    // From where nobody else is in the way: as straight before them as there is a gap.
-    let best = Infinity;
-    for (const by of [0.35, -0.35, 0.7, -0.7, 0.05, 1.1, -1.1, 1.6, -1.6, 2.4, -2.4]) {
-      const a = c.a + by;
-      let bad = Math.abs(by) * 0.5;
-      // (Nor a post.)
-      for (const [x, z] of POSTS) {
-        const [dx, dz] = [x - c.x, z - c.z];
-        const along = dx * Math.cos(a) + dz * Math.sin(a);
-        if (along > 0 && along < far) bad += Math.max(0, 1.1 - Math.abs(dz * Math.cos(a) - dx * Math.sin(a))) * 3; // prettier-ignore
-      }
-      for (let j = 0; j < CARS; j++) {
-        if (j === i) continue;
-        const o = carrier.car(j);
-        const [dx, dz] = [o.x - c.x, o.z - c.z];
-        const along = dx * Math.cos(a) + dz * Math.sin(a);
-        const off = Math.abs(dz * Math.cos(a) - dx * Math.sin(a));
-        if (along > 0 && along < far + 1.6) bad += Math.max(0, 1.7 - off) * 2;
-      }
-      if (bad >= best) continue;
-      best = bad;
-      cam.position.set(c.x + Math.cos(a) * far, Math.max(1.5, mid + 0.25), c.z + Math.sin(a) * far);
-    }
+    this.clear(i, far, Math.max(1.5, mid + 0.25) - DECK, null, cam.position);
     look.set(c.x, mid, c.z).sub(cam.position).normalize();
     up.copy(UP);
     return fov;
@@ -457,10 +512,9 @@ export class DodgemsRide implements Ridden {
     if (best === seat) return { fact, said: 'The hen took yours for a nest. You win!' };
     const name = this.names[best] ?? null;
     const most = this.final[best] ?? bump.count(best);
-    return {
-      fact,
-      said: `The hen sat down on ${name ? `${name}’s` : 'a guest’s'} ${most}.${most - n < 2 ? ' So close!' : ''}`,
-    };
+    // (As many as theirs: it is another player's, who has had them for longer.)
+    const more = most === n ? ': they got there first.' : most === n + 1 ? '. So close!' : '.';
+    return { fact, said: `The hen sat down on ${name ? `${name}’s` : 'a guest’s'} ${most}${more}` };
   }
   /** As it stood at the end, for the card: the floor is cleared by then. */
   private final: number[] = [];

@@ -17,7 +17,7 @@ import { dyeOf } from '../../look/look';
 import { Jointed, materials, shapeOf } from '../../look/person';
 import { Sewing } from '../../look/sewing';
 import { HATS as WORN, type HatId } from '../../look/wardrobe';
-import { carShape, markShape, starShape } from '../../models/park/dodgem';
+import { arrowShape, carShape, markShape, starShape } from '../../models/park/dodgem';
 import { henShape } from '../../models/park/hen';
 import type { Coloured } from '../../models/park/train';
 import { byLamps } from '../../render/parkTrain';
@@ -32,10 +32,10 @@ import { making, once, rounded } from './machine';
  * are. So all of it is two draw calls: what is the same in every round, and the hats people came in.
  */
 
-/** The joints: the cars, the hats, the hen with her two wings, the ring round one's own car, and the stars. */
+/** The joints: the cars, the hats, the hen with her two wings, the ring round one's own car and the arrow over it, and the stars. */
 export const PIECE = {
   ...{ cars: 0, hats: CARS, hen: CARS + HATS },
-  ...{ mark: CARS + HATS + 3, stars: CARS + HATS + 4 },
+  ...{ mark: CARS + HATS + 3, arrow: CARS + HATS + 4, stars: CARS + HATS + 5 },
 } as const;
 export const STARS = 16;
 const COUNT = PIECE.stars + STARS;
@@ -173,7 +173,8 @@ const shapes = {
   car: once(() => carShape(SKIN)),
   hen: once(henShape),
   star: once(() => starShape('lemon')),
-  mark: once(() => markShape('lemon')),
+  mark: once(() => markShape('lemon', 'white')),
+  arrow: once(() => arrowShape('lemon', 'white')),
 };
 /** The hen's wings are the parts of her that are cream. */
 const CREAM = new Color('#f3e3c3');
@@ -207,6 +208,7 @@ export class Pieces {
       return toyPiece(hen, (i) => PIECE.hen + (wing(i) ? (hen.at[i * 3 + 2]! > 0 ? 1 : 2) : 0));
     });
     add(() => toyPiece(shapes.mark(), () => PIECE.mark));
+    add(() => toyPiece(shapes.arrow(), () => PIECE.arrow));
     add(() => {
       const star = toyPiece(shapes.star(), () => 0);
       const n = star.at.length / 3;

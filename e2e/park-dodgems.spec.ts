@@ -149,6 +149,10 @@ test('with a mate: they chase each other for a whole round, and it ends the same
   expect([a.seat, s.seat]).toEqual([0, 1]);
   expect(Math.abs(a.left - s.left)).toBeLessThan(5);
 
+  // (Each has the other's name over their car: here one looks for them.)
+  await expect(ada.getByTestId('mate-tags')).toContainText('Sam', { timeout: 20_000 });
+  await expect(sam.getByTestId('mate-tags')).toContainText('Ada', { timeout: 20_000 });
+
   // Each after the other, all the way to the bell.
   const never = () => Promise.resolve(false);
   await Promise.all([drives(ada, false, () => 1, never), drives(sam, true, () => 0, never)]);

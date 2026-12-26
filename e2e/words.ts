@@ -35,7 +35,8 @@ export const wordsHide = (page: Page) =>
  * is up. (A toy's own line gives way to the one for two, and the page draws that a moment after.)
  */
 export async function wordsAreClear(page: Page, what: string): Promise<void> {
-  await expect(page.getByTestId('inside-said')).toBeVisible();
+  // (One line gives way to the next: until that has its place, nothing is said yet.)
+  await expect.poll(() => wordsHide(page), { intervals: [50] }).not.toBeNull();
   const seen: string[] = [];
   for (let i = 0; i < 6; i++) {
     const w = await wordsHide(page);

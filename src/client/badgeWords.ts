@@ -11,11 +11,14 @@ const WORDS: Partial<Record<(typeof ICONS)[number], string>> = {
   sewage: 'Its sewage has nowhere to go. Build septic tanks or an outflow.',
   garbage: 'Garbage is piling up. Build a landfill, or give it more trucks.',
   polluted: 'The tap water is dirty. Move the pump away from industry and sewage.',
-  sick: 'People here are sick. Build a clinic, or one closer by.',
+  sick: 'Somebody here is ill. Build a clinic, or one closer by.',
   smog: 'The air is smoky. Keep industry and power plants downwind.',
 };
+/** Ill, and the tap water is dirty: that is what makes them so, and a clinic wouldn't clean it. */
+const BAD_WATER = 'Dirty tap water is making people ill. Move the pump away from industry and sewage.';
 
 /** The words for the badge a building with these flags wears; null for none, or one its card tells of anyway. */
 export function badgeWords(flags: number): string | null {
-  return WORDS[ICONS[iconFor(flags)]!] ?? null;
+  const badge = ICONS[iconFor(flags)]!;
+  return badge === 'sick' && flags & 64 ? BAD_WATER : (WORDS[badge] ?? null);
 }

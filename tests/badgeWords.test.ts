@@ -13,6 +13,9 @@ describe('the badge over a building', () => {
     expect(badgeWords(0)).toBeNull();
     // The one that shows, where there are several.
     expect(badgeWords(64 | 2)).toBe(badgeWords(2));
+    // People ill where the tap water is dirty: that is what makes them so, and a clinic wouldn't clean it.
+    expect(badgeWords(256)).toMatch(/clinic/);
+    expect(badgeWords(256 | 64)).toMatch(/dirty tap water.*pump/i);
   });
 
   it('every badge there is has its words, or a line of the card’s own', () => {

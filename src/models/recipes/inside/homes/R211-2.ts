@@ -1,7 +1,86 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
-import { ball, cos, drum, lathe, p, pipe, sin, soft, v, type V3 } from '../../../../inside/shapes';
-import { around, bird, bush, disc, flat, leaf, lit, matt, satin, shiny } from './_tower';
+import type { RoomMaker } from '../../../../inside/maker';
+import {
+  ball,
+  board,
+  cos,
+  drum,
+  facing,
+  lathe,
+  p,
+  pipe,
+  round,
+  sin,
+  soft,
+  v,
+  type Tris,
+  type V3,
+} from '../../../../inside/shapes';
+import { around, bird, disc, flat, leaf, lit, matt, satin, shiny } from './_tower';
+
+/** Who came to watch: hat, coat, beard. */
+const CROWD = [
+  ['tomato', 'teal', 'snow'],
+  ['sunflower', 'plum', 'ginger'],
+  ['lagoon', 'tomato', 'snow'],
+  ['flamingo', 'navy', 'umber'],
+  ['lettuce', 'coral', 'umber'],
+  ['plum', 'sunflower', 'snow'],
+  ['tomato', 'leaf', 'ginger'],
+  ['blue', 'marigold', 'snow'],
+] as const;
+
+/** How long the ball takes, there and back (s); every head in the garden goes by it. */
+const RALLY = 1.7;
+
+/**
+ * A garden gnome, half a metre of him, his feet at 0. `turns`: his head goes from side to side as the ball does (and
+ * waits when it does).
+ */
+function gnome(m: RoomMaker, hat: string, coat: string, beard = 'snow', turns = true): void {
+  m.part(
+    coat,
+    (t) => {
+      lathe(t, [p(0, 0.03), p(0.13, 0.04), p(0.14, 0.14), p(0.08, 0.27), p(0, 0.28)], 9);
+      for (const s of [-1, 1]) pipe(t, [v(s * 0.09, 0.23, 0), v(s * 0.15, 0.14, -0.06)], [0.035, 0.04], 5);
+    },
+    matt,
+  );
+  m.part('ink', (t) => {
+    for (const s of [-1, 1]) ball(t, s * 0.06, 0.03, -0.05, 0.055, 0.6, 6, 3);
+  });
+  const head = () => {
+    m.part('salmon', (t) => {
+      ball(t, 0, 0.34, 0, 0.1, 0.95, 9, 5);
+      ball(t, 0, 0.335, -0.105, 0.032, 0.9, 6, 4);
+    });
+    m.part(
+      beard,
+      (t) => lathe(t, [p(0, 0.15), p(0.06, 0.2), p(0.098, 0.3), p(0.09, 0.32), p(0, 0.32)], 8, 0, -0.035),
+      matt,
+    );
+    m.part(
+      hat,
+      (t) => lathe(t, [p(0.112, 0.375), p(0.115, 0.4), p(0.06, 0.55), p(0.012, 0.7), p(0, 0.7)], 9),
+      matt,
+    );
+    m.part(
+      'ink',
+      (t) => {
+        for (const s of [-1, 1]) ball(t, s * 0.04, 0.362, -0.09, 0.014, 1.2, 5, 3);
+      },
+      shiny,
+    );
+  };
+  if (turns)
+    m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.75, every: RALLY, phase: 0.25 }, head);
+  else head();
+}
+
+/** Whitewash on the grass. */
+const mat = (t: Tris, x0: number, x1: number, z0: number, z1: number): void =>
+  facing(t, [v(x0, 0.008, z0), v(x1, 0.008, z0), v(x1, 0.008, z1), v(x0, 0.008, z1)], [0, 1, 0]);
 
 /** The table: tennis at one end, dinner at the other, and a ball that nobody has hit since Sunday and that hasn't stopped. */
 export const tennis = piece({
@@ -10,7 +89,12 @@ export const tennis = piece({
   shelf: 'tables',
   zero: 'middle',
   solid: 'own',
-  params: { skin: skin('teal'), l: size('Length', 2.7, 2, 3.4, 0.1) },
+  params: {
+    skin: skin('teal'),
+    l: size('Length', 2.7, 2, 3.4, 0.1),
+    crowd: size('Where the crowd is', -1.75, -4, 4, 0.05),
+    back: size('How far back', 3, 1.5, 5, 0.05),
+  },
   build(o, m) {
     const [l, w, h] = [o.l / 2, 0.76, 0.76];
     m.solid(-l, l, -w, w, h);
@@ -71,18 +155,112 @@ export const tennis = piece({
         sound: 'pop',
         says: [
           'Nobody’s hit it since Sunday. Nobody likes to stop it.',
-          '4,012 all.',
+          '4,012 all. The gnomes have seen every one.',
           'Pass the peas. Duck. Pass the salt.',
         ],
       },
       () => {
         m.move({ k: 'bob', way: [-(o.l - 0.5), 0, 0.5], every: 1.7 }, () =>
           m.move({ k: 'bob', way: [0, 0.42, 0], every: 0.85 }, () =>
-            m.part('neonyellow', (t) => ball(t, l - 0.25, h + 0.05, -0.25, 0.05, 1, 10, 6), shiny),
+            m.part('neonyellow', (t) => ball(t, l - 0.25, h + 0.07, -0.25, 0.08, 1, 10, 6), shiny),
           ),
         );
+        // Everybody follows it: the gnomes on their steps, and the umpire on his. (Stop it, and they wait.)
+        m.far(() => {
+          CROWD.forEach(([hat, coat, beard], i) => {
+            const [row, k] = [Math.floor(i / 4), i % 4];
+            m.at({ at: [o.crowd + 0.72 - k * 0.48, 0.24 + row * 0.3, o.back - 0.52 + row * 0.38] }, () =>
+              gnome(m, hat, coat, beard),
+            );
+          });
+          m.at({ at: [0, 1.2, w + 0.92], scale: 1.35 }, () => {
+            gnome(m, 'tomato', 'navy');
+            m.part('snow', (t) => soft(t, -0.2, -0.02, 0.06, 0.2, -0.24, -0.225, 0.004), matt);
+          });
+        });
       },
     );
+    m.part(
+      'larch',
+      (t) => {
+        for (let row = 0; row < 2; row++) {
+          const [y, z] = [0.24 + row * 0.3, o.back - 0.52 + row * 0.38];
+          soft(t, o.crowd - 0.98, o.crowd + 0.98, y - 0.24, y, z - 0.18, z + 0.2, 0.02);
+        }
+        // (The umpire's chair has a ladder, and nobody has seen him use it.)
+        for (const x of [-0.22, 0.22]) {
+          pipe(t, [v(x * 1.25, 0, w + 0.62), v(x, 1.2, w + 0.8)], 0.03, 5);
+          pipe(t, [v(x * 1.25, 0, w + 1.2), v(x, 1.2, w + 1.04)], 0.03, 5);
+        }
+        for (let i = 0; i < 4; i++)
+          pipe(
+            t,
+            [v(-0.26, 0.2 + i * 0.26, w + 0.66 + i * 0.035), v(0.26, 0.2 + i * 0.26, w + 0.66 + i * 0.035)],
+            0.02,
+            4,
+          );
+        soft(t, -0.28, 0.28, 1.14, 1.2, w + 0.68, w + 1.16, 0.02);
+      },
+      { gloss: 0.3 },
+    );
+    m.solid(o.crowd - 0.98, o.crowd + 0.98, o.back - 0.7, o.back + 0.05, 1);
+    m.solid(-0.28, 0.28, w + 0.62, w + 1.2, 1.8);
+    m.part(
+      'snow',
+      (t) => {
+        const [X, Z] = [l + 1.12, w + 0.72];
+        for (const q of [-1, 1]) {
+          mat(t, -X, X, q * Z - 0.035, q * Z + 0.035);
+          mat(t, q * X - 0.035, q * X + 0.035, -Z, Z);
+        }
+      },
+      flat,
+    );
+    // A spot at each end: step on it and that end hits one, as hard as it can.
+    for (const s of [1, -1] as const)
+      m.toy(
+        {
+          name: 'smash',
+          kind: 'once',
+          secs: 2,
+          sound: 'pop',
+          tread: true,
+          then: [
+            ['pop', 0.55, 5],
+            ['cheer', 0.8],
+          ],
+          says: ['Out! In! Soup!', 'That one’s in the vine.', 'Your serve. It’s always your serve.'],
+        },
+        () => {
+          m.part(s > 0 ? 'neonyellow' : 'coral', (t) => disc(t, s * (l + 0.62), 0.02, 0, 0.36, 20), {
+            ...flat,
+            glow: 0.7,
+          });
+          m.cue({ lasts: 0.5 }, () =>
+            m.move(
+              { k: 'open', axis: [0, 0, 1], at: [s * (l + 0.1), h, 0.45], by: s * 1.1, time: 0.14 },
+              () => {
+                m.at({ at: [s * (l + 0.1), h, 0.45], deg: s * 55 }, () => {
+                  m.part(
+                    s > 0 ? 'tomato' : 'navy',
+                    (t) => board(t, round(16, 0.27, 0, 0.55), -0.035, 0.07, 0.015),
+                    satin,
+                  );
+                  m.part('larch', (t) => soft(t, -0.05, 0.05, 0, 0.32, -0.04, 0.04, 0.02), satin);
+                });
+              },
+            ),
+          );
+          m.far(() =>
+            m.passes(
+              [-s * (o.l + 0.5), 0.15, 0],
+              () => m.part('neonyellow', (t) => ball(t, s * (l + 0.1), h + 0.3, 0.2, 0.13, 1, 10, 6), shiny),
+              { after: 0.08, lasts: 0.75, up: 0.95 },
+            ),
+          );
+        },
+      );
+    for (const s of [1, -1]) m.place([s * (l + 0.62), 0, 0], 'play', 'stand', s * 90);
     // Laid at both ends: a plate, a bat, a plate. (One of the plates is a bat.)
     const plate = (x: number, z: number, c: string, food: string) => {
       m.part(
@@ -584,82 +762,7 @@ export const grill = piece({
   },
 });
 
-/** Herbs on steps, tallest at the back, each with its flag. */
-export const herbs = piece({
-  id: 'in_r211_2_herbs',
-  name: 'Herbs on steps',
-  shelf: 'show',
-  zero: 'back',
-  params: { w: size('Width', 1.6, 0.8, 3, 0.1), n: count('Steps', 3, 1, 4) },
-  build(o, m) {
-    const w = o.w / 2;
-    m.part(
-      'larch',
-      (t) => {
-        for (let k = 0; k < o.n; k++) {
-          const [y, z] = [0.24 + k * 0.28, -0.34 * (o.n - k)];
-          soft(t, -w, w, y - 0.04, y, z, z + 0.3, 0.015);
-          for (const s of [-1, 1])
-            soft(t, s * (w - 0.06) - 0.03, s * (w - 0.06) + 0.03, 0, y - 0.03, z + 0.1, z + 0.2, 0.01);
-        }
-      },
-      { gloss: 0.3 },
-    );
-    const per = Math.max(2, Math.round(o.w / 0.36));
-    for (let k = 0; k < o.n; k++) {
-      const [y, z] = [0.24 + k * 0.28, -0.34 * (o.n - k) + 0.15];
-      m.part(
-        ['terracotta', 'coral', 'terracotta', 'brick'][k]!,
-        (t) => {
-          for (let i = 0; i < per; i++)
-            lathe(
-              t,
-              [p(0, y), p(0.075, y), p(0.1, y + 0.15), p(0.11, y + 0.18), p(0.085, y + 0.18), p(0, y + 0.15)],
-              10,
-              w - 0.18 - (i * (o.w - 0.36)) / (per - 1),
-              z,
-            );
-        },
-        matt,
-      );
-      for (const q of [0, 1, 2])
-        m.part(
-          ['leaf', 'sage', 'lettuce-'][q]!,
-          (t) => {
-            for (let i = 0; i < per; i++) {
-              if ((i + k) % 3 !== q) continue;
-              const x = w - 0.18 - (i * (o.w - 0.36)) / (per - 1);
-              if (q === 1)
-                around(7, (c, s) =>
-                  pipe(t, [v(x, y + 0.15, z), v(x + c * 0.1, y + 0.42, z + s * 0.08)], [0.014, 0.02], 4),
-                );
-              else bush(t, x, y + 0.13, z, 0.22, 0.24, 0.2, 5, i + k);
-            }
-          },
-          matt,
-        );
-    }
-    m.part(
-      'lavender',
-      (t) => {
-        for (let i = 0; i < 7; i++)
-          ball(
-            t,
-            w - 0.18 + 0.1 * cos(i),
-            0.24 + (o.n - 1) * 0.28 + 0.44,
-            -0.19 + 0.08 * sin(i),
-            0.03,
-            1.4,
-            6,
-            4,
-          );
-      },
-      matt,
-    );
-  },
-});
-
-/** Corner balconies: the doors have been open since spring, and dinner is a match. */
+/** Corner balconies: the doors have been open since spring, dinner is a match, and the garden came in to watch. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R211-2',
@@ -669,13 +772,14 @@ const room: RoomRecipe = {
   d: 6.6,
   h: 3.1,
   shape: 'cut',
-  floor: 'tiles',
+  floor: 'carpet',
   paper: 'half',
+  dim: 0.15,
   paint: {
-    wall: 'cream',
-    wall2: 'salmon',
-    floor: 'peach',
-    floor2: 'cream',
+    wall: 'apricot',
+    wall2: 'coral',
+    floor: 'moss',
+    floor2: 'meadow',
     trim: 'snow',
     wood: 'oak',
     two: 'teal',
@@ -691,24 +795,22 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 3, along: 1.25, w: 1.3, h: 1.35, up: 1.15, bars: 'middle', c: 'teal' },
   ],
   pieces: [
-    { p: 'in_r211_2_pergola', at: [0.1, 0, 2.3], o: { w: 5.4, d: 1.7, h: 2.5 } },
-    { p: 'in_r211_2_table', at: [0.45, 0, -0.25], o: { l: 2.7 } },
-    { p: 'in_pendant', at: [0.45, 0, -0.25], o: { kind: 'paper', drop: 1.05, skin: 'bulb', power: 1.4 } },
+    { p: 'in_r211_2_pergola', at: [0.1, 0, 2.3], o: { w: 5.4, d: 1.7, h: 2.55, skin: 'teal' } },
+    { p: 'in_r211_2_table', at: [0.35, 0, -0.35], o: { l: 3, skin: 'blue', crowd: -1.65, back: 3.35 } },
     { p: 'in_floor_lamp', wall: ['right', -2.35], o: { skin: 'three', kind: 'shade' } },
-    { p: 'in_r211_2_herbs', wall: [3, 1.0], o: { w: 1.7, n: 3 } },
-    { p: 'in_sofa', wall: [3, -1.05], o: { w: 2, skin: 'teal', pillow: 'three' } },
-    { p: 'in_r211_2_server', at: [-1.75, 0, 0.1], deg: -62 },
+    { p: 'in_sofa', wall: [3, -1.6], o: { w: 1.8, skin: 'sunflower', pillow: 'coral' } },
+    { p: 'in_r211_2_server', at: [-2.72, 0, 0.98], deg: -80 },
     { p: 'in_r211_2_grill', at: [3.35, 0, 1.7], deg: 40 },
     { p: 'in_counter', wall: [5, 0.05], o: { w: 1.8, skin: 'two', has: 'both' } },
-    { p: 'in_r211_2_pigeon', at: [-3.0, 0, 1.75], deg: -30 },
+    { p: 'in_r211_2_pigeon', at: [-3.3, 0, 1.95], deg: -30 },
     {
       p: 'in_bed',
       wall: [1, -1.25],
       o: { w: 1.6, l: 1.9, quilt: 'sunflower', pattern: 'stripes', head: 'square', skin: 'oak' },
     },
     { nook: 'bed', wall: [1, 0.85] },
-    { nook: 'fond', at: [-2.1, 0, -1.55], deg: 10 },
-    { nook: 'pet', at: [2.6, 0, -1.95], deg: 25 },
+    { nook: 'fond', at: [-2.0, 0, -2.0], deg: 10 },
+    { nook: 'pet', at: [2.75, 0, -2.1], deg: 25 },
     { nook: 'small', wall: [5, -1.35] },
     { p: 'in_doormat', at: [0.4, 0, -2.9] },
   ],

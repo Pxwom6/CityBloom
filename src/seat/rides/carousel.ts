@@ -103,8 +103,12 @@ const ASIDE = 0.2;
 const CALM = 0.4;
 /** The photographer stands before a pair, on the paving: so far out and up (m), and looks at a spot between them. */
 const PHOTO = { out: 9.1, y: 3.45, to: 4.1, look: 2.72, fov: 47 } as const;
-/** How far round they stand for each pair, as the outer horses are counted: from there no pole is before a face. */
-const PHOTO_AT: readonly number[] = [1.8, 1.8, 3.8, 7.8, 5.8, 5.8];
+/**
+ * How far round they stand for each pair, and look, as the outer horses are counted. The inner ones are behind the outer
+ * ones: from there (`GROUP`: with somebody on them) no pole is before anybody's face.
+ */
+const PHOTO_AT: readonly (readonly [number, number])[] = [[1.5, 1.5], [1.5, 1.5], [3.5, 3.5], [7.5, 7.5], [5.8, 5.4], [5.5, 5.5]]; // prettier-ignore
+const GROUP = [1.8, 1.42] as const;
 /** As far round as a neck goes. */
 const CRANES = 1.25;
 
@@ -299,6 +303,8 @@ export class CarouselCarrier implements Carrier {
   private was = 0;
   private begun = false;
   readonly gallop: Gallop;
+  /** There is a player on one of the first two inner horses. */
+  private inner = false;
   private readonly deck = new Matrix4();
   /** What happened since the last picture. */
   news: { seat: number; what: News }[] = [];
@@ -337,6 +343,7 @@ export class CarouselCarrier implements Carrier {
     // Who is there: players, the guests on what is free of the first horses, and one opposite every player.
     const players = new Set(all.map((o) => o.seat % 12));
     if (mine >= 0) players.add(mine % 12);
+    this.inner = players.has(2) || players.has(3);
     const held = new Map<number, boolean>();
     for (const o of all) held.set(o.seat % 12, o.hands);
     if (mine >= 0) held.set(mine % 12, this.mine);
@@ -424,8 +431,11 @@ export class CarouselCarrier implements Carrier {
     V.applyMatrix4(M.copy(this.nag(seat).level).invert());
     return Math.max(-CRANES, Math.min(CRANES, -Math.atan2(V.z, V.x)));
   }
-  photographer(seat: number, at: Vector3, far: number = PHOTO.out, y: number = PHOTO.y): Vector3 {
-    const a = (PHOTO_AT[(seat % 12) >> 1]! * TAU) / 8;
+  /** Where they stand; or (`sees`) the spot they look at. */
+  photographer(seat: number, at: Vector3, sees = false): Vector3 {
+    const by = seat % 12 < 4 && this.inner ? GROUP : PHOTO_AT[(seat % 12) >> 1]!;
+    const a = (by[sees ? 1 : 0] * TAU) / 8;
+    const [far, y] = sees ? [PHOTO.to, PHOTO.look] : [PHOTO.out, PHOTO.y];
     return at.set(-Math.sin(a) * far, y, -Math.cos(a) * far).applyMatrix4(this.deck);
   }
 
@@ -647,7 +657,7 @@ export class CarouselRide implements Ridden {
   photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     const { carrier } = this;
     carrier.photographer(s.seat, cam.position);
-    carrier.photographer(s.seat, look, PHOTO.to, PHOTO.look).sub(cam.position).normalize();
+    carrier.photographer(s.seat, look, true).sub(cam.position).normalize();
     up.copy(UP);
     return PHOTO.fov;
   }

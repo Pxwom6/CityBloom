@@ -407,6 +407,56 @@ describe('a friend’s city in a region', () => {
     expect(of(ada, 'st').at(-1)).toEqual({ t: 'st', from: 101, up: true });
   });
 
+  /** Ada at home, so many friends in her street, and a game of hide and seek that is on. */
+  function hiding(...names: string[]) {
+    const r = region();
+    const visit = (name: string) => {
+      const p = r.page(name, { visitor: true });
+      p.say({ t: 'stin', city: 1 });
+      p.say({ t: 'st', s: at(5, 5) });
+      return p;
+    };
+    const friends = names.map(visit);
+    r.ada.say({ t: 'st', s: at(6, 5) });
+    r.ada.say({ t: 'sg', a: 'make', kind: 'hide', at: [5, 0, 5, 0] });
+    for (const f of friends) f.say({ t: 'sg', a: 'join' });
+    r.ada.say({ t: 'sg', a: 'start' });
+    expect(game(r.ada)).toMatchObject({ phase: 'ready' });
+    return { ...r, visit, friends };
+  }
+  const playing = (r: Raw<RegionRoomMsg>) =>
+    game(r)?.players.filter((p) => p.state !== 'out').map((p) => p.id); // prettier-ignore
+
+  it('a visitor whose page is closed in the middle of a game doesn’t leave whose city it is in it for good', () => {
+    const { clock, ada, friends } = hiding('Sam');
+    friends[0]!.drop();
+    clock.advance(GAME.grace + 1000);
+    expect(of(ada, 'sg').at(-1)).toMatchObject({ game: null });
+    // And one whose page still has a game that this region has forgotten hears so when it asks.
+    ada.got.length = 0;
+    clock.advance(5000);
+    ada.say({ t: 'sg', a: 'due' });
+    expect(of(ada, 'sg')).toEqual([{ t: 'sg', game: null, now: clock.now() }]);
+  });
+
+  it('a visitor whose line drops for a moment comes back to the game as who they were, and nobody else does', () => {
+    for (const names of [['Sam'], ['Sam', 'Mia']]) {
+      const { clock, ada, friends, visit } = hiding(...names);
+      const all = playing(ada);
+      expect(all).toHaveLength(names.length + 1);
+      friends[0]!.drop();
+      clock.advance(3000);
+      // (Somebody else comes in the meantime.)
+      const tom = visit('Tom');
+      expect(all).not.toContain(who(tom)!.you);
+      const sam = visit('Sam');
+      expect(who(sam)!.you).toBe(101);
+      expect(game(sam)).toMatchObject({ phase: 'ready' });
+      clock.advance(GAME.grace + 1000);
+      expect(playing(ada)).toEqual(all);
+    }
+  });
+
   it('another city’s player, an older page and somebody with no city in it are left out', () => {
     const { page, ada } = region();
     const ben = page('Ben');

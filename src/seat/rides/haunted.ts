@@ -76,10 +76,10 @@ const ringOf = (angle: number): number => ((-angle % (2 * Math.PI)) + 2 * Math.P
 const sOf = (bed: number, t: number): number => wayAt(t) - bed * LAG;
 
 /** What is behind the place it stands at is on its way there from the flap. */
-const home = (s: number): number => (s < 0 ? s + HOME : s);
+const homeward = (s: number): number => (s < 0 ? s + HOME : s);
 /** How high the floor is out of doors so far along (m). */
 function floorAt(p: Spot, s: number): number {
-  if (home(s) > (MOUTH + FLAP) / 2) return STEP.high * smooth(clamp((p.x - STEP.x + 0.35) / 0.7));
+  if (homeward(s) > (MOUTH + FLAP) / 2) return STEP.high * smooth(clamp((p.x - STEP.x + 0.35) / 0.7));
   const u = clamp((p.z - TONGUE.tip) / (DOORS.mouth.z - TONGUE.tip));
   return p.z < TONGUE.tip - 0.3 ? 0 : TONGUE.low * smooth(clamp((p.z - TONGUE.tip + 0.3) / 0.3)) + (TONGUE.high - TONGUE.low) * smooth(u); // prettier-ignore
 }
@@ -244,7 +244,7 @@ export class HauntedCarrier implements Carrier {
         ...{ at, s, v: Math.max(speedAt(t), i ? 0 : this.hurry), time, boo: ghost, wound: ghosts.wound(t) },
         up: (fore + aft) / 2,
         climbs: Math.atan2(fore - aft, 2.2),
-        ducks: CROUCH * Math.max(during(s, MOUTH - 2.1, MOUTH - 0.9, MOUTH + 1.4, MOUTH + 2.6), during(home(s), FLAP - 2, FLAP - 1, FLAP + 1.5, FLAP + 2.8)), // prettier-ignore
+        ducks: CROUCH * Math.max(during(s, MOUTH - 2.1, MOUTH - 0.9, MOUTH + 1.4, MOUTH + 2.6), during(homeward(s), FLAP - 2, FLAP - 1, FLAP + 1.5, FLAP + 2.8)), // prettier-ignore
         // (Nobody sleeps while they run.)
         sleeps:
           t < 1.5
@@ -288,7 +288,7 @@ export class HauntedCarrier implements Carrier {
     const all = machine.model.turns!;
     const angles = all.map((_, i) => this.stood[i] ?? 0);
     const come = smooth(this.came);
-    const s = home(this.along(0, t));
+    const s = homeward(this.along(0, t));
     const p = outside(s);
     for (const i of turns.pupils) {
       const [x, , z] = all[i]!.at;

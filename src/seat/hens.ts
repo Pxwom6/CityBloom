@@ -164,12 +164,12 @@ export class Hens {
     if (!toy) {
       this.toys[i] = toy = new Toy(HEN_SHAPE(), this.paint);
       this.group.add(toy.group);
-      if (!this.group.parent) this.root.add(this.group);
     }
     return toy;
   }
   private drawn(n: number): void {
     this.shown = n;
+    if (n && !this.group.parent) this.root.add(this.group);
     this.toys.forEach((o, i) => (o.group.visible = i < n));
   }
 

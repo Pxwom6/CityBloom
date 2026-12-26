@@ -2,7 +2,7 @@ import { Mesh, type Object3D } from 'three';
 import type { Person } from '../look/person';
 import { byLamps } from '../render/parkTrain';
 import type { GameRenderer } from '../render/renderer';
-import { oneOfEach, Shaders, wearing, type Drawn } from '../render/shaders';
+import { oneOfEach, shadersOf, wearing, type Drawn } from '../render/shaders';
 import { ToyPaint, unmade } from './rides/machine';
 import { GLOW } from './sit';
 
@@ -27,9 +27,7 @@ export class Paints {
     }
     const done = () => void (this.ready = true);
     const asItIs = () => () => undefined;
-    void new Shaders(r.renderer, r.scene, r.camera)
-      .make(oneOfEach(list), r.post.into, asItIs)
-      .then(done, done);
+    void shadersOf(r).make(oneOfEach(list), r.post.into, asItIs).then(done, done);
   }
 
   dispose(): void {

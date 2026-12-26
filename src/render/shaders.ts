@@ -13,6 +13,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import type { GameRenderer } from './renderer';
 
 /**
  * Shaders made before they are needed. three.js makes one when something is first drawn with it and holds the page still
@@ -167,4 +168,15 @@ export class Shaders {
       p.usedTimes++;
     }
   }
+}
+
+const MADE = new WeakMap<GameRenderer, Shaders>();
+/**
+ * The one there is for a renderer, whoever asks: what it draws aside into is on the chip for good, so one for every ride
+ * would leave two small things there each time.
+ */
+export function shadersOf(r: GameRenderer): Shaders {
+  let s = MADE.get(r);
+  if (!s) MADE.set(r, (s = new Shaders(r.renderer, r.scene, r.camera)));
+  return s;
 }

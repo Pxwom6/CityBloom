@@ -55,6 +55,7 @@ const LOOK = new Vector3();
 const UP = new Vector3();
 const SIDE = new Vector3();
 const AT = new Matrix4();
+const NOD = new Matrix4();
 
 /**
  * A seat on a ride (docs/plans/theme-park.md): the player's own train or pot goes round in place of the one there, on
@@ -497,9 +498,12 @@ export class ParkSeat implements Sat {
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
     AT.makeBasis(side, up, look.negate()).setPosition(at);
     look.negate();
+    // (In the air they go with the head, or they would be two posts before it wherever it nods down.)
+    const nod = on.nod?.(this, cam.aspect) ?? 0;
+    if (nod) AT.multiply(NOD.makeRotationX(nod * this.up));
     this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
     // Their head: round about the way up, then up or down.
-    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch + (on.nod?.(this, cam.aspect) ?? 0));
+    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch + nod);
     cam.position.copy(at);
     this.out(cam, look, up);
     cam.fov = on.view(this, cam.aspect);

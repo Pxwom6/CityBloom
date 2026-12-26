@@ -28,6 +28,30 @@ nooks enough that nobody notices.
 - **Triangles:** 15,000 to 22,000 is a full room. Pipes and lathes are what cost: 5 to 8 sides will do for anything thinner than an arm.
 - **To borrow** in `homes/_small.ts`: `bedding`, `cloth`, `hat`, `bird`, `mouse`, `curled` (a cat asleep), `lantern`, `flower`, `hull`.
 
+## Learnt from the ten that were made again
+
+The makers named their weakest ten, and those were looked at beside ten good ones (`R013-3`, `R022`, `R023`, `C022-2`,
+`C121`, `C122-3`, `C211-2`, `C222-4`, `I023-4` and `airport`). What the good ones had and they hadn't: a joke of their own
+that *does* something, a thing to do together, one colour soaked through floor and walls, and somebody small living
+there. Pictures: `docs/screenshots/rooms-better/`.
+
+| Room | What it lacked | What it has now |
+| --- | --- | --- |
+| R102-2 | a hero: it was a tidy room with a nest in it | Kevin, who won't be moved off his egg |
+| C103-4 | somebody of its own: four shelves and a wheel | a night market, and the mice's market on a table in it |
+| R211-2 | anything for two | table tennis, and gnomes who follow the ball |
+| R222-2 | colour, and a strong man in the strong man's flat | Bruno the bear, and a barbell that takes two to lift |
+| R222-4 | anybody in the pool | Gerald the hippo, who is the plug, and a duck race for two |
+| C203-3 | something in the parcels | a cardboard rocket, and boxes to hide in that make you a cat |
+| C202-2 | colour: cream on cream | one glass of milk with two straws, and Buttercup's field |
+| C212 | anything that could be played: charts to look at | six pedals that send six hills up, a note each |
+| R113 | its own joke, which was too small to see | a river of street, a troll of a size, a fishing match |
+| R112-2 | contrast: white cups on white | tea for a floor, a mouse in the teapot, half a cat a saucer |
+
+- **Change the floor first.** All but one had a pale floor. A dark or a strong one did more than any piece of furniture.
+- **A pun is not a toy.** Bar charts are funny once; bar charts that toss the accountants are funny every time.
+- **People from straight above are six pixels.** Whatever goes on under a glass floor has to be a third bigger than life.
+
 ## 1. Small houses (`homes/`, 26)
 
 - **R001-2 Sun-hat cottage.** Everything hangs: a hammock instead of a sofa, hats on every wall, a *ceiling fan like a straw brim*. The brim's shade falls through the window in stripes. A crab lives in the *beach bucket*.

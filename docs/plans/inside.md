@@ -45,6 +45,10 @@ top of a building's panel. While you are in, the city goes on at 1× (or stays p
 - **Hands**: a thumb down on the walking side is a stick wherever it lands (`Other hand` swaps the sides, and it is
   remembered); a finger on the other side turns the room, two come closer, a tap uses a thing, talks to somebody or walks
   to that spot. A mouse drags, scrolls and clicks; W A S D or the arrows walk, E uses, Q and R turn.
+- **What is in hand** (`hand.ts`): the button by the thumb, and E, offer what somebody is *facing*, within 1.2 m, and not
+  simply what is nearest: a cup on a table wins over the table it stands on. It stays with the thing it is on until
+  another is 0.3 m better, so it never flickers between two, and what was just used is kept until they turn or step away.
+  A tap on the thing itself works from further off (1.7 m), as it always did.
 - **Nobody answers** a door that is still being built, stands empty, is under water or has gone: it says so, kindly.
 
 **For the street's walker.** What a room hands over is `RoomGround` (`ground.ts`), plain numbers in metres: `walls` (a line
@@ -154,7 +158,7 @@ with its edges off: use it for nearly everything), `box`, `drum`, `lathe` (a pro
 `good(m, 'teddies', i)`, `books`, `flowersOn`, `lampOn`, `candle`, `fire`, `steam`, `catSitting`, `teddy`, `penguin`,
 `wheel`, `cog`, `boots`, `paintPicture`. Motions (`src/inside/maker.ts`): `spin`, `swing`, `bob`, `ride` (along a belt),
 `flicker`, `hand` (of a clock: the city's own time), `open` (a door, a lid, a drawer). `tread: true` on a toy sets it off
-when it is walked on; `note: 7` puts its sound up seven semitones, so that a row of toys plays a tune. `m.solid`,
+when it is walked on (all of it, or only the parts made with `pad: true`: the pedal, and not the hill it sends up); `note: 7` puts its sound up seven semitones, so that a row of toys plays a tune. `m.solid`,
 `m.solidRound` and `m.step` say what is in the way and what can be climbed; without them a piece's own box is in the way
 (and one with a setting called `over` may stand over a belt).
 No `Math.sin`, `Math.cos` or `**` (engines differ in the last digit): use `sin` and `cos` from `shapes`. The sounds a toy can make are in `src/inside/sounds.ts`: choose from those.
@@ -203,7 +207,10 @@ a cleaner, or somebody asleep at a desk (`who.ts`, `crowd.ts`). A room needs not
 6. **Floor to walk on.** About half of it, with a way from the door to everything.
 7. **Something at each height**: rug, table, wall, and one thing hanging down.
 8. **A window** with the town in it, so that the hour and the weather come in; none in a cinema or a bunker.
-9. **It is good at night.** Two to five lamps, and not all of them on the ceiling. The room's own light is
+9. **Something for two.** Two pedals a step too far apart for one pair of feet, each doing half: `m.toy` in `m.toy`, each a
+   `tread` with a `move` round what is inside it, so that both at once add up (the barbell in `R222-2`, the straws in
+   `C202-2`), or each with its own half of a picture (`R112-2`). One person gets the joke; two get the whole of it.
+10. **It is good at night.** Two to five lamps, and not all of them on the ceiling. The room's own light is
    low after dark, so a lamp makes a pool: put one by whatever you want looked at.
 
 **Sizes.** A home 6.5–9 m by 5–6; a shop 7–11 by 5–7; a works 11–14 by 7–8; never over 14 by 9, for a small room fills a
@@ -236,6 +243,9 @@ eight at a time throw light on the room: the strongest that are on. Never a text
   the lamp inside the glowing part or behind it, or turn it down.
 - **A stage with nobody's box.** What flies off, spills or comes in from the side goes in `m.far`, or the whole floor is the toy.
 - **Custard on a yellow floor.** What a toy throws about has to be another colour than what it lands on.
+- **Too high for a hand.** A toy over 1.9 m can be tapped but never reached on foot. Hang a cord from it with a knob at
+  1.2 m (`cord` and `knob` in `src/models/kit/shelves/insidePull.ts`). The check walks to every toy and says which it can't have.
+- **A toy hidden behind a toy.** One close behind another is never the one in hand: 40 cm apart, or a side each.
 - **Too small.** From where the player is, a cup is six pixels. Goods are half as big again as life, jokes three times.
 
 ## Looking at it
@@ -287,6 +297,12 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **Out by the button or by the door**: walking back through the door you came in at leaves, as it should.
 - **Nights are dark enough for lamps.** At first a room lit itself as well at night as by day; now the lamps do it, and dusk
   has colours of its own, lilac over rose.
+- **By facing, not by nearest.** With the nearest thing in hand, 524 of 3,482 toys were never offered to anybody on foot
+  (390 of them hung overhead). By facing, and with the last 27 moved or given a cord, all 3,482 are, and
+  `tests/inside/rooms.test.ts` walks to every one of them in every room, as every household has it.
+- **Something can vanish for as long as a switch is on** (`m.vanish` with no `after`): the see-through lamp
+  (`insideHide.ts`), under which a dog leaves his collar and your homework. In one room of each sort, so it stays a surprise.
+- **Whoever nods off at night sits down for it**, on the floor if there is no chair: in a hundred rooms they slept standing up.
 - **The zoo's animals come in to us.** Nobody goes in to theirs (see `join-inside.md`), so they are behind the gate getting
   ready, helping out the back of the snack stall, and at the keeper's, watching people on the telly. The other animals' toys
   (a turtle with jets, flamingos at the barre, a panda off its tyre, an echidna's balloons) are in the history: 747111b6.

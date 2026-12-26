@@ -227,4 +227,26 @@ describe('its tips and the tutorial’s card', () => {
       expect(walk.when!(game(over)), JSON.stringify(over)).toBe(false);
     expect(TUTORIAL.some((s) => s.id === 'firstWalk')).toBe(false);
   });
+
+  it('and tells a host in the middle of it that a friend is here to meet: the tip that says so waits for its end', () => {
+    const mate = TUTORIAL_EVENTS.find((e) => e.id === 'firstMate')!;
+    const room = (p: object) => ({
+      session: {
+        you: 1,
+        players: [
+          { id: 1, online: true },
+          { id: 2, ...p },
+        ],
+      },
+    });
+    expect(mate.when!(game({ net: room({ online: true }) }))).toBe(true);
+    expect(mate.when!(game())).toBe(false);
+    expect(mate.when!(game({ net: room({ online: true, joining: true }) }))).toBe(false);
+    expect(mate.when!(game({ net: room({ online: true }), walks: false }))).toBe(false);
+    expect(mate.when!(game({ net: room({ online: true }), settings: { seenTips: ['mateWalk'] } }))).toBe(
+      false,
+    );
+    expect(mate.done!(game({ net: room({ online: true }) }))).toBe(false);
+    expect(mate.done!(game({ net: room({ online: false }) })), 'gone again').toBe(true);
+  });
 });

@@ -13,7 +13,7 @@ import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
-import { STEP_TIPS, dressItUp } from './stepTips';
+import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
 import { mayWalk, onPhone, walkTarget } from './wayDown';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
@@ -235,9 +235,9 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'water',
     title: 'Water and sewage',
     text:
-      'Place a water pump where the ground water is good (the tool shows it). Then septic tanks for ' +
-      'the sewage, away from homes.',
-    short: 'Build a water pump. Then septic tanks, away from the homes.',
+      'Place a water pump where the ground water is good (the tool shows it), well away from the industry. ' +
+      'Then septic tanks for the sewage, away from the pump and the homes.',
+    short: 'Build a water pump, clear of industry. Then septic tanks, away from pump and homes.',
     target: 'tool-water',
     pick: (g) =>
       hasCivic(g, (d) => d === 'pump' || d === 'riverpump')
@@ -430,6 +430,13 @@ export const TUTORIAL: TutorialStep[] = [
 const quiet = (g: Game): boolean =>
   !burning(g) && g.tools.activeId === 'select' && !g.panel && !g.selected && g.world.stats.treasury > 0;
 
+/** And no data map, menu or question over the map: the Walk button a card speaks of stands back for them. */
+const walkable = (g: Game): boolean => quiet(g) && !g.overlay?.active && !g.popup && !g.question;
+
+/** The advisor's word that a pump stands on polluted ground, with where it is. */
+const badPump = (g: Game) =>
+  g.advice.find((a) => a.advisor === 'utilities' && a.severity >= 2 && a.map === 'groundPollution');
+
 /** The first problems, each taught once, the moment it comes (once the city is running). */
 export const TUTORIAL_EVENTS: TutorialStep[] = [
   {
@@ -466,6 +473,24 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     done: (g) => g.world.stats.utilities.power.unserved === 0,
   },
   {
+    // (A first town's one road has the factories, the pump and the tanks on it: some months later there was a skull
+    // over every home, people left, and nothing said why. It is slow to come, so time runs on.)
+    id: 'firstBadWater',
+    title: 'The tap water is dirty',
+    text:
+      'A water pump stands on polluted ground: that is what the skulls over the homes say. Build a new pump well ' +
+      'away from industry and sewage, then clear the old one.',
+    short: 'Build a new pump well away from industry and sewage, then clear the old one.',
+    target: 'tool-water',
+    pick: () => 'place-pump',
+    camera: (g) => {
+      const at = badPump(g)?.at;
+      return at ? { x: at.x, z: at.z, distance: 420 } : null;
+    },
+    when: (g) => !!badPump(g),
+    done: (g) => !badPump(g),
+  },
+  {
     id: 'firstJam',
     title: 'A traffic jam',
     text:
@@ -475,6 +500,22 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     target: 'tool-road',
     pause: true,
     when: (g) => g.advice.some((a) => a.advisor === 'transport' && a.severity >= 2),
+  },
+  {
+    // (The tip that says so, `mateWalk`, waits for the tutorial to end, and by then the friend had gone home.)
+    id: 'firstMate',
+    title: 'A friend is here',
+    text:
+      'A friend is playing in your city with you. Pick Walk in the toolbar and click a street: meet down there, ' +
+      'race cars, or play hide and seek.',
+    touch:
+      'A friend is playing in your city with you. Tap the yellow Walk button: meet in the street, race cars, or ' +
+      'play hide and seek.',
+    short: 'Tap Walk and meet in the street: race, or play hide and seek.',
+    target: 'tool-walk',
+    aim: walkTarget,
+    when: (g) => mateHere(g) && mayWalk(g) && walkable(g) && !g.settings.seenTips.includes('mateWalk'),
+    done: (g) => !mateHere(g),
   },
   {
     // (Not a problem but a treat, and a lesson like these because the steps are kept by their numbers.)
@@ -489,15 +530,7 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     short: 'People live here now. Tap Walk, and meet them in the street.',
     target: 'tool-walk',
     aim: walkTarget,
-    // (With a data map or a menu open the Walk button it speaks of stands back.)
-    when: (g) =>
-      pop(g) >= 40 &&
-      !g.settings.streetCard &&
-      mayWalk(g) &&
-      quiet(g) &&
-      !g.overlay?.active &&
-      !g.popup &&
-      !g.question,
+    when: (g) => pop(g) >= 40 && !g.settings.streetCard && mayWalk(g) && walkable(g),
     done: (g) => g.settings.streetCard,
   },
 ];

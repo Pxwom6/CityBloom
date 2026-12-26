@@ -486,6 +486,25 @@ describe('the first-city tutorial', () => {
     expect(f.settings.tutorialSeen).toEqual(['firstFire', 'firstPowerCut', 'firstJam']);
   });
 
+  it('says that the tap water is dirty and shows the pump, and that a friend is here to meet', () => {
+    const { f, runner, at } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'grow150');
+    // The town empties, a skull over every home, and nothing said a word.
+    const pump = { x: 320, z: 40 };
+    const dirty = { advisor: 'utilities', severity: 2, map: 'groundPollution', at: pump };
+    f.advice = [dirty];
+    runner.check();
+    expect(at()).toBe('firstBadWater');
+    expect(f.camera.at(-1)).toMatchObject(pump);
+    f.advice = [{ advisor: 'utilities', severity: 2 }];
+    runner.check();
+    expect(at(), 'gone with the pump').toBe('grow150');
+    f.advice = [dirty];
+    runner.check();
+    expect(at(), 'and told once').toBe('grow150');
+  });
+
   it('waits at its step while a lesson’s town or a visit is open, whatever stands there', () => {
     const { f, runner, at, build } = setup();
     runner.start();

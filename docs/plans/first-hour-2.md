@@ -70,6 +70,16 @@ stay at 35: `GameOptions.walk` was there already, only ever `false` or absent. W
 week: there has never been a theme park in one, whatever its size, and `setWalk` is refused while one is played, because
 its run is played again by every page. The advisors' words and their order are no part of a city's state.
 
+**Tried on the finished code.** Every unit file (523) on this Mac; the iMac's own go at the suite ended in a crash of the
+test program after a third of it, and had by then found two slips of these changes, mended since (`setWalk` was missing
+from the cross-browser script, "Try Scenarios" from the last card). The same city in Chromium, WebKit and Node. 233
+neighbouring browser tests on the iMac, 230 passed: two asked for a park still shut in a town of 1,331 and ask for the new
+rule now; in the third a finger's first road brought no question, once, with the iMac at its busiest. It has not come
+again in 24 goes there, nor in a browser slowed twenty times: not explained. In WebKit 112, of which 88 passed, 8 are
+not for it and 16 failed: those two; five that need Chromium's own tools; one that passed twice when tried again; and eight that
+fail the same way on the page before these changes (the week's card with a clock of the test's, the picture on Continue,
+rows pushed along by a finger, a slider's arrow keys).
+
 ## Left
 
 1. The line on the main menu is for somebody with no city yet; whoever has one reads the news instead.

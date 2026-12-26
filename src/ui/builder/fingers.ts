@@ -1,4 +1,4 @@
-import { atScreenEdge } from '../touch';
+import { atScreenEdge, loneFinger } from '../touch';
 import type { Studio } from './studio';
 
 /**
@@ -76,6 +76,7 @@ export class Fingers {
   private press(e: PointerEvent): void {
     const { studio } = this;
     if (!studio.session) return;
+    if (loneFinger(e) && this.down.size) this.forget();
     const [x, y] = this.at(e);
     const touch = e.pointerType !== 'mouse';
     this.el.setPointerCapture(e.pointerId);
@@ -149,6 +150,14 @@ export class Fingers {
       [this.lastX, this.lastAt] = [x, e.timeStamp];
     } else if (this.doing === 'slide') studio.view?.slide(dx, dy);
     else if (this.doing === 'carry') studio.carryTo(x, y);
+  }
+
+  /** The fingers it counts on went without a word: a piece one of them carried goes back where it stood. */
+  private forget(): void {
+    this.down.clear();
+    clearTimeout(this.timer);
+    if (this.doing === 'carry' || this.doing === 'held') this.studio.cancel();
+    this.doing = 'nothing';
   }
 
   /** It has moved, and isn't only not quite still. */

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../client/keys';
 import { SAYS, type ParkSeat } from '../seat/seat';
 import { useGameUpdates } from './hooks';
+import { loneFinger } from './touch';
 
 /** Radians the head turns for each px a thumb or a mouse goes. */
 const NECK = { touch: 0.0062, mouse: 0.0042 };
@@ -149,7 +150,7 @@ function Neck({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => v
     let on: { id: number; x: number; y: number } | null = null;
     const down = (e: PointerEvent) => {
       touched(e.pointerType !== 'mouse');
-      if (on) return;
+      if (on && !loneFinger(e)) return;
       on = { id: e.pointerId, x: e.clientX, y: e.clientY };
       hold(el, e.pointerId);
       s.holdLook(true);

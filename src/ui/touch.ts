@@ -21,6 +21,14 @@ export function atScreenEdge(x: number, width: number): boolean {
 }
 
 /**
+ * Whether this press is the only finger on the glass, so that whatever is still counted as held was let go without a
+ * word. A phone takes the fingers away when something of its own comes up (the share sheet, a call, the way home),
+ * and doesn't always say so: the thumb stick then belonged to a finger long gone, and no thumb could walk again
+ * until they had been up in the city and down once more.
+ */
+export const loneFinger = (e: PointerEvent): boolean => e.pointerType === 'touch' && e.isPrimary;
+
+/**
  * Keep the browser's own touch gestures off the game (phones, Safari above all):
  * - a pinch anywhere zooms the map or nothing, never the page (Safari asks first with `gesturestart`;
  *   the stylesheet's `touch-action` says the same to every browser);

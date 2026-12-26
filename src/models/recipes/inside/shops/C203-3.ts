@@ -18,7 +18,7 @@ import {
   type P2,
   type Tris,
 } from '../../../../inside/shapes';
-import { bowTie, flat, glasses, matt, mouse, satin, scribble, shiny, squiggle, TAU } from './_towers';
+import { bowTie, disc, flat, glasses, matt, mouse, satin, scribble, shiny, squiggle, TAU } from './_towers';
 
 /** The pile of parcels: offices cut out of cardboard with a bread knife. Leave a box open and see what happens. */
 
@@ -872,6 +872,410 @@ export const seams = piece({
   },
 });
 
+/**
+ * The rocket. It had a fridge in it, and a washing machine, and nine lamps. Tapped, it counts down, and goes up; as far
+ * as the ceiling, which is higher than anybody in accounts has been before.
+ */
+export const rocket = piece({
+  id: 'in_c203_3_rocket',
+  name: 'Cardboard rocket',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    s: size('How big', 1, 0.6, 1.4, 0.05),
+    cat: pick('Who', ['grey', 'ginger', 'black', 'white'], 'grey'),
+  },
+  build(o, m) {
+    const who = COATS[o.cat]!;
+    // Where it is to come down again, with luck.
+    for (const [c, r, y] of [
+      ['snow', 1.5, 0.01],
+      ['tomato', 1.22, 0.014],
+      ['snow', 0.9, 0.018],
+    ] as const)
+      m.part(c, (t) => disc(t, 0, y, 0, r * o.s, 30), flat);
+    m.solidRound(0, 0, 0.82 * o.s, 2);
+    m.at({ scale: o.s }, () =>
+      m.toy(
+        {
+          name: 'the rocket',
+          kind: 'once',
+          secs: 8,
+          sound: 'beep',
+          then: [
+            ['beep', 0.6],
+            ['beep', 1.2],
+            ['roar', 1.8, 5],
+            ['whee', 2],
+            ['meow', 3.4, 7],
+            ['thump', 6.6],
+            ['crash', 6.75, 9],
+          ],
+          says: [
+            'Three. Two. One. Mind the lamp!',
+            'We’ve reached the ceiling. It’s made of cardboard.',
+            'This way up, it says. So it went.',
+            'It had a fridge in it. Now it’s got Susan.',
+          ],
+        },
+        () => {
+          // Off it goes: paper flames, and cotton wool for smoke.
+          m.appear(
+            [0, 0.05, 0],
+            () => {
+              for (let i = 0; i < 9; i++) {
+                const [c, n] = [cos(i * 0.698), sin(i * 0.698)];
+                m.move(
+                  { k: 'ride', way: [c * 0.75, 0.12, n * 0.75], every: 1.1, phase: ((i * 4) % 9) / 9 },
+                  () =>
+                    m.part(
+                      i % 3 ? 'snow' : 'mist',
+                      (t) => ball(t, c * 0.55, 0.16, n * 0.55, 0.2 + (i % 3) * 0.05, 0.85, 8, 5),
+                      {
+                        gloss: 0,
+                        casts: false,
+                      },
+                    ),
+                );
+              }
+            },
+            { after: 1.7, lasts: 4.6 },
+          );
+          m.cue({ after: 1.8, lasts: 4.7 }, () =>
+            m.move({ k: 'open', way: [0, 1.0, 0], time: 0.9 }, () =>
+              m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 1.2, 0], by: 0.05, every: 0.7 }, () => {
+                m.appear(
+                  [0, 0.42, 0],
+                  () =>
+                    m.move({ k: 'flicker', at: [0, 0.42, 0], by: 0.12, rate: 5 }, () => {
+                      for (const [c, k] of [
+                        ['tomato', 1],
+                        ['sunflower', 0.62],
+                      ] as const)
+                        m.part(
+                          c,
+                          (t) => {
+                            for (const turn of [0, 1])
+                              for (const e of [-1, 1])
+                                for (let i = 0; i < 5; i++) {
+                                  const [l, r] = [(-0.4 + i * 0.16) * k, (-0.24 + i * 0.16) * k];
+                                  const low = 0.42 - (i % 2 ? 0.92 : 0.66) * k;
+                                  const q = [
+                                    [l, 0.42],
+                                    [r, 0.42],
+                                    [(l + r) / 2, low],
+                                  ] as const;
+                                  facing(
+                                    t,
+                                    q.map(([w, y]) => (turn ? v(e * 0.02 * k, y, w) : v(w, y, e * 0.02 * k))),
+                                    turn ? [e, 0, 0] : [0, 0, e],
+                                  );
+                                }
+                          },
+                          { glow: 0.8, casts: false },
+                        );
+                    }),
+                  { after: 1.8, lasts: 4.7 },
+                );
+                m.lamp([0, 0.3, -0.7], 'flame', 2.4, 5);
+                ship(m, who);
+              }),
+            ),
+          );
+        },
+      ),
+    );
+    m.place([0, 0, -1.75 * o.s], 'watch', 'stand', 180);
+    m.place([-1.7 * o.s, 0, -0.5 * o.s], 'watch', 'stand', 106);
+  },
+});
+/** Boxes, one on another, and a cone they found outside. Its foot is at y 0. */
+function ship(m: RoomMaker, who: Coat): void {
+  const T = 0.03;
+  m.part(
+    CARD,
+    (t) => {
+      box(t, -0.6, 0.6, 0.42, 1.62, -0.6, 0.6);
+      box(t, -0.46, 0.46, 1.64, 2.4, -0.46, 0.46);
+      // Fins: one flap at each corner.
+      for (const a of [0.785, 2.356, 3.927, 5.498]) {
+        const [c, n] = [cos(a), sin(a)];
+        const q: P2[] = [p(0.78, 1.15), p(1.28, 0.42), p(1.28, 0), p(1.12, 0), p(0.78, 0.42)];
+        for (const e of [-1, 1])
+          facing(
+            t,
+            q.map(([r, y]) => v(c * r - n * e * T, y, n * r + c * e * T)),
+            [-n * e, 0, c * e],
+          );
+        for (let i = 0; i < q.length; i++) {
+          const [[r0, y0], [r1, y1]] = [q[i]!, q[(i + 1) % q.length]!];
+          facing(
+            t,
+            [
+              v(c * r0 + n * T, y0, n * r0 - c * T),
+              v(c * r1 + n * T, y1, n * r1 - c * T),
+              v(c * r1 - n * T, y1, n * r1 + c * T),
+              v(c * r0 - n * T, y0, n * r0 + c * T),
+            ],
+            [c, i === 0 ? 1 : 0, n],
+          );
+        }
+      }
+    },
+    matt,
+  );
+  m.part(INSIDE, (t) => drum(t, 0, 0, 0.2, 0.43, 0.42, 14, 0.01, 0.3), matt);
+  // (Every flap that was in the way is still on it.)
+  for (const q of [-1, 1])
+    m.at({ at: [q * 0.46, 1.64, 0], deg: q > 0 ? -90 : 90 }, () =>
+      m.at({ lean: -62 }, () => m.part(PALE, (t) => box(t, -0.44, 0.44, 0, 0.24, -0.012, 0.012), matt)),
+    );
+  m.part(
+    'sunflower',
+    (t) => {
+      box(t, -0.605, 0.605, 1.42, 1.54, -0.605, 0.605, ['y-', 'y+']);
+      box(t, -0.465, 0.465, 2.2, 2.28, -0.465, 0.465, ['y-', 'y+']);
+    },
+    { ...flat, gloss: 0.8 },
+  );
+  m.part(
+    'tomato',
+    (t) => {
+      printed(t, 0, -0.32, 0.92, -0.612, 0.46);
+      printed(t, 2, 0.34, 0.92, -0.612, 0.42);
+    },
+    flat,
+  );
+  m.part(
+    'tangerine',
+    (t) => {
+      box(t, -0.44, 0.44, 2.4, 2.47, -0.44, 0.44);
+      lathe(t, [p(0.36, 2.47), p(0.07, 3.12), p(0, 3.12)], 16);
+    },
+    satin,
+  );
+  m.part(
+    'snow',
+    (t) => {
+      lathe(t, [p(0.281, 2.66), p(0.197, 2.85)], 16);
+      // The porthole: a dinner plate with the middle gone.
+      for (let i = 0; i < 18; i++) {
+        const [a, b] = [(i / 18) * TAU, ((i + 1) / 18) * TAU];
+        const at = (k: number, r: number, z: number) => v(cos(k) * r, 1.93 + sin(k) * r, z);
+        facing(t, [at(a, 0.24, -0.5), at(b, 0.24, -0.5), at(b, 0.32, -0.49), at(a, 0.32, -0.49)], [0, 0, -1]);
+        facing(
+          t,
+          [at(a, 0.32, -0.49), at(b, 0.32, -0.49), at(b, 0.32, -0.46), at(a, 0.32, -0.46)],
+          [cos(a), sin(a), 0],
+        );
+      }
+    },
+    shiny,
+  );
+  m.part('navy', (t) =>
+    facing(
+      t,
+      Array.from({ length: 18 }, (_, i) =>
+        v(cos((i / 18) * TAU) * 0.25, 1.93 + sin((i / 18) * TAU) * 0.25, -0.466),
+      ),
+      [0, 0, -1],
+    ),
+  );
+  // Susan. That is a fishbowl. The fish said it was all right.
+  m.at({ at: [0, 1.83, -0.46], scale: 0.82 }, () => {
+    m.part(
+      who.c,
+      (t) => {
+        ball(t, 0, 0.13, 0, 0.19, 0.88, 13, 8);
+        for (const q of [-1, 1]) lathe(t, [p(0.075, 0.22), p(0, 0.4)], 6, q * 0.115, 0);
+      },
+      { gloss: 0.12 },
+    );
+    m.part(who.belly, (t) => ball(t, 0, 0.065, -0.13, 0.085, 0.72, 9, 5), { gloss: 0.1 });
+    m.part(
+      'ink',
+      (t) => {
+        for (const q of [-1, 1]) ball(t, q * 0.075, 0.165, -0.165, 0.03, 1.4, 8, 5);
+        smile(t, 0.03);
+        smile(t, -0.03);
+      },
+      shiny,
+    );
+    m.part('icing', (t) => ball(t, 0, 0.11, -0.185, 0.022, 0.8, 6, 3));
+    m.part('ice', (t) => ball(t, 0, 0.16, 0, 0.32, 1, 14, 8), { clear: true, gloss: 1, casts: false });
+  });
+}
+
+/**
+ * A box to hide in. Step in and it shuts, and then it is only a box, with a face on it, and feet, and somebody
+ * giggling. There are two of them, so somebody has to look in the other one.
+ */
+export const hide = piece({
+  id: 'in_c203_3_hide',
+  name: 'Box to hide in',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    w: size('Width', 1.15, 1.05, 1.5, 0.05),
+    h: size('Height', 1.42, 1.3, 1.8, 0.02),
+    note: count('Note', 0, 0, 12),
+    face: skin('ink', 'Face'),
+  },
+  build(o, m) {
+    const [x, h] = [o.w / 2, o.h];
+    const T = 0.035;
+    m.part(
+      CARD,
+      (t) => {
+        for (const q of [-1, 1]) box(t, q * (x - T / 2) - T / 2, q * (x - T / 2) + T / 2, 0, h, -x, x);
+        box(t, -x, x, 0, h, x - T, x);
+        // Ears. Somebody had time.
+        for (const q of [-1, 1])
+          for (const e of [-1, 1])
+            facing(
+              t,
+              [
+                v(q * 0.1, h, x - T / 2 + (e * T) / 2),
+                v(q * (x - 0.02), h, x - T / 2 + (e * T) / 2),
+                v(q * (x - 0.1), h + 0.34, x - T / 2 + (e * T) / 2),
+              ],
+              [0, 0, e],
+            );
+      },
+      matt,
+    );
+    m.part(
+      'icing',
+      (t) => {
+        for (const q of [-1, 1])
+          facing(
+            t,
+            [
+              v(q * 0.22, h + 0.03, x - T - 0.004),
+              v(q * (x - 0.09), h + 0.03, x - T - 0.004),
+              v(q * (x - 0.13), h + 0.23, x - T - 0.004),
+            ],
+            [0, 0, -1],
+          );
+      },
+      flat,
+    );
+    m.toy(
+      {
+        name: 'box to hide in',
+        kind: 'once',
+        secs: 7,
+        sound: 'creak',
+        tread: true,
+        note: o.note,
+        then: [
+          ['thump', 0.45],
+          ['giggle', 1.6, o.note],
+          ['meow', 4.2, o.note],
+          ['pop', 6.7],
+        ],
+        says: [
+          'There’s nobody in here.',
+          'Meow. (That was the box.)',
+          'Count to seven! No looking!',
+          'Is it a present? It’s got feet.',
+        ],
+      },
+      () => {
+        m.part(PALE, (t) => box(t, -x + T, x - T, 0.004, 0.02, -x + 0.02, x - T, ['y-']), matt);
+        m.part(
+          'tomato',
+          (t) => {
+            // (A paw: here.)
+            disc(t, 0, 0.026, 0.06, 0.15, 14);
+            for (const [a, b] of [
+              [-0.19, -0.1],
+              [-0.07, -0.18],
+              [0.07, -0.18],
+              [0.19, -0.1],
+            ] as const)
+              disc(t, a, 0.026, b, 0.06, 9);
+          },
+          flat,
+        );
+        m.cue({ lasts: 6.6 }, () => {
+          // The front, with its face; and the lid.
+          m.move({ k: 'open', axis: [0, 1, 0], at: [-x, 0, -x], by: -1.5708, time: 0.35 }, () => {
+            m.part(PALE, (t) => box(t, -x - T, -x, 0.06, h, -x - o.w, -x), matt);
+            m.part(
+              o.face,
+              (t) => {
+                // (It is made as it lies when open, along the side: its outside looks to −x.)
+                const on = (z: number, y: number) => v(-x - T - 0.004, y, -x - o.w / 2 + z);
+                const line = (a: P2, b: P2, r: number) => pipe(t, [on(a[0], a[1]), on(b[0], b[1])], r, 4);
+                for (const q of [-1, 1]) {
+                  facing(
+                    t,
+                    [
+                      on(q * 0.12, h * 0.68),
+                      on(q * 0.36, h * 0.68),
+                      on(q * 0.36, h * 0.8),
+                      on(q * 0.12, h * 0.8),
+                    ],
+                    [-1, 0, 0],
+                  );
+                  for (const k of [-1, 0, 1])
+                    line(p(q * 0.2, h * 0.5 + k * 0.02), p(q * 0.5, h * 0.5 + k * 0.09), 0.008);
+                  line(p(0, h * 0.44), p(q * 0.13, h * 0.39), 0.014);
+                }
+              },
+              flat,
+            );
+            m.part(
+              'flamingo',
+              (t) => {
+                const on = (z: number, y: number) => v(-x - T - 0.012, y, -x - o.w / 2 + z);
+                facing(t, [on(-0.08, h * 0.55), on(0.08, h * 0.55), on(0, h * 0.47)], [-1, 0, 0]);
+              },
+              flat,
+            );
+          });
+          for (const q of [-1, 1])
+            m.move({ k: 'open', axis: [0, 0, 1], at: [q * (x - T), h, 0], by: q * 1.5, time: 0.3 }, () =>
+              m.part(
+                PALE,
+                (t) => box(t, q * (x - T) - 0.012, q * (x - T) + 0.012, h, h + x * 0.97, -x, x - T),
+                matt,
+              ),
+            );
+        });
+        // Whoever it is has eyes.
+        m.appear(
+          [0, h * 0.74, -x - T],
+          () => {
+            m.move({ k: 'bob', way: [0.05, 0, 0], every: 1.4 }, () => {
+              m.part(
+                'snow',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, q * 0.24, h * 0.74, -x - T - 0.01, 0.06, 0.9, 8, 5);
+                },
+                { glow: 0.5 },
+              );
+              m.part(
+                'ink',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, q * 0.24, h * 0.74, -x - T - 0.06, 0.028, 1, 6, 4);
+                },
+                shiny,
+              );
+            });
+          },
+          { after: 0.7, lasts: 5.7 },
+        );
+      },
+    );
+    for (const q of [-1, 1]) m.solid(q * (x - 0.03) - 0.03, q * (x - 0.03) + 0.03, -x, x, h);
+    m.solid(-x, x, x - 0.06, x, h);
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C203-3',
@@ -879,18 +1283,18 @@ const room: RoomRecipe = {
   w: 10.8,
   d: 8,
   h: 3.7,
-  dim: 0.25,
-  floor: 'concrete',
+  dim: 0.2,
+  floor: 'carpet',
   paper: 'plain',
   paint: {
-    wall: 'biscuit',
-    wall2: 'crema',
-    floor: 'powder',
-    floor2: 'sky',
+    wall: 'honey',
+    wall2: 'honey',
+    floor: 'navy',
+    floor2: 'denim',
     trim: 'larch',
     wood: 'larch',
     one: 'tomato',
-    two: 'navy',
+    two: 'lagoon',
     three: 'sunflower',
   },
   says: [
@@ -901,16 +1305,17 @@ const room: RoomRecipe = {
     'If it rains, we’re all going home.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0, w: 1.7, h: 2.5, glass: true, c: 'navy' },
+    { kind: 'door', wall: 'front', along: 0, w: 1.7, h: 2.5, glass: true, c: 'tomato' },
     { kind: 'window', wall: 'front', along: 3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle' },
     { kind: 'window', wall: 'front', along: -3, w: 2.4, h: 1.9, up: 0.6, bars: 'middle' },
     { kind: 'window', wall: 'left', along: 0.5, w: 1.5, h: 1.2, up: 1.5, bars: 'none', c: CARD },
-    { kind: 'window', wall: 'back', along: -3.3, w: 1.6, h: 1.1, up: 1.95, bars: 'cross', c: CARD },
+    { kind: 'window', wall: 'back', along: -4.3, w: 1.2, h: 1.1, up: 1.95, bars: 'cross', c: CARD },
   ],
   pieces: [
     { p: 'in_c203_3_seams', wall: ['back', 0], o: { w: 10.7, h: 3.68, seed: 1 } },
     { p: 'in_c203_3_seams', wall: ['left', 0], o: { w: 7.8, h: 3.68, seed: 2 } },
-    { p: 'in_c203_3_meeting', at: [-0.7, 0, 1.75], deg: -5, o: { w: 3.9, d: 2.6 } },
+    { p: 'in_c203_3_rocket', at: [2.6, 0, 1.75], deg: -4 },
+    { p: 'in_c203_3_meeting', at: [-1.6, 0, 1.95], deg: -5, o: { w: 3.7, d: 2.5 } },
     {
       p: 'in_c203_3_box',
       at: [4.55, 0, 3.2],
@@ -925,42 +1330,26 @@ const room: RoomRecipe = {
     },
     {
       p: 'in_c203_3_box',
-      at: [3.05, 0, 3.05],
-      deg: 14,
-      o: { w: 1.1, h: 0.8, d: 0.95, cat: 'black', note: 4, print: 'dry', tape: 'tomato' },
+      at: [4.65, 0, 0.75],
+      deg: 24,
+      o: { w: 0.9, h: 0.55, d: 0.75, cat: 'black', note: 7, print: 'up', tape: 'tomato' },
     },
     {
       p: 'in_c203_3_box',
-      at: [4.35, 0, 1.55],
-      deg: 32,
-      o: { w: 0.9, h: 0.55, d: 0.75, cat: 'grey', note: 7, print: 'up' },
-    },
-    {
-      p: 'in_c203_3_box',
-      at: [2.55, 0, -1.3],
-      deg: -16,
-      o: { w: 0.95, h: 0.5, d: 0.75, cat: 'tabby', note: 12, print: 'glass', tape: 'lagoon' },
-    },
-    {
-      p: 'in_c203_3_box',
-      at: [-4.45, 0, 3.2],
+      at: [-4.6, 0, 3.2],
       deg: 16,
       o: { w: 1.0, h: 0.75, d: 0.85, cat: 'brown', note: 2, print: 'up' },
     },
-    {
-      p: 'in_c203_3_box',
-      at: [-3.35, 0, -1.7],
-      deg: 22,
-      o: { w: 0.8, h: 0.42, d: 0.65, cat: 'nobody', print: 'nothing', tape: 'tomato' },
-    },
-    { p: 'in_c203_3_beside', at: [-2.45, 0, -2.1], deg: 24, o: { cat: 'white' } },
-    { p: 'in_c203_3_tape', at: [3.85, 0, -0.1], deg: 6, o: { r: 0.8 } },
-    { p: 'in_c203_3_posted', at: [-4.0, 0, 0.9], deg: 26 },
-    { p: 'in_tower_lamp', at: [1.7, 0, -2.5], o: { drop: 0.4, skin: 'navy', power: 1.9 } },
-    { p: 'in_tower_lamp', at: [-1.7, 0, -3.4], o: { drop: 0.4, skin: 'navy', power: 2 } },
-    { p: 'in_rug', at: [0.35, 0, -1.55], o: { w: 3.0, d: 2.4, kind: 'border', a: 'tomato', b: 'snow' } },
-    { p: 'in_c203_3_nest', at: [0.35, 0, -1.4], deg: -9, o: { s: 0.95 } },
-    { p: 'in_doormat', at: [0, 0, -3.6], o: { w: 1.4, skin: 'navy' } },
+    { p: 'in_c203_3_hide', at: [4.1, 0, -1.55], deg: -14, o: { note: 0 } },
+    { p: 'in_c203_3_hide', at: [2.7, 0, -2.0], deg: -8, o: { note: 5 } },
+    { p: 'in_c203_3_beside', at: [-1.95, 0, -2.35], deg: 24, o: { cat: 'white' } },
+    { p: 'in_c203_3_tape', at: [-4.0, 0, -1.9], deg: -28, o: { r: 0.75, skin: 'lagoon' } },
+    { p: 'in_c203_3_posted', at: [-4.3, 0, 0.6], deg: 26 },
+    { p: 'in_tower_lamp', at: [0.55, 0, 3.1], o: { drop: 0.4, skin: 'tomato', power: 2.4 } },
+    { p: 'in_tower_lamp', at: [-4.4, 0, 2.0], o: { drop: 0.4, skin: 'tomato', power: 2.4 } },
+    { p: 'in_rug', at: [0.1, 0, -1.45], o: { w: 2.6, d: 2.2, kind: 'border', a: 'tomato', b: 'snow' } },
+    { p: 'in_c203_3_nest', at: [0.1, 0, -1.35], deg: -9, o: { s: 0.95 } },
+    { p: 'in_doormat', at: [0, 0, -3.6], o: { w: 1.4, skin: 'tomato' } },
   ],
 };
 export default room;

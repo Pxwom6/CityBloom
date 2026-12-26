@@ -9,6 +9,7 @@ import {
   MeshLambertMaterial,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   Vector3,
   type MeshLambertMaterialParameters,
 } from 'three';
@@ -114,6 +115,7 @@ const UP = new Vector3();
 const WAY = new Vector3();
 const AT = new Vector3();
 const STRETCH = new Vector3();
+const ANYWHERE = new Sphere(new Vector3(), Infinity);
 
 /** A place on the track as a matrix: x to the rider's right, y up, −z the way it goes. */
 export function carMatrix(track: Track, s: number, out: Matrix4): Matrix4 {
@@ -190,6 +192,8 @@ export class ParkTrain {
       mesh.bind(this.skeleton, new Matrix4());
       // (It goes all over the park: never looked for in one place.)
       mesh.frustumCulled = false;
+      // (three would ask every corner where it is, only to know what to draw first.)
+      mesh.boundingSphere = ANYWHERE;
       mesh.castShadow = !lamps;
       // (Seen from its own front seat, the shadow of its rim on itself is a row of squares.)
       mesh.receiveShadow = !lamps && !kept;

@@ -501,13 +501,14 @@ const room: RoomRecipe = {
     { p: 'in_fridge', wall: ['left', 0.1], o: { skin: 'cream2', who: 'penguin' } },
     { p: 'in_shelf', wall: ['left', -1.3, 1.75], o: { w: 1.6, of: 'cups' } },
     { p: 'in_r001_2_swing_table', at: [1.4, 0, -1.2], o: { seat: 'coral' } },
-    { p: 'in_r001_2_pod', at: [-0.75, 0, -0.35], deg: -30, o: { pillow: 'one' } },
+    { p: 'in_r001_2_pod', at: [-0.72, 0, 0.62], deg: -30, o: { pillow: 'one' } },
     { p: 'in_r001_2_hat_lamp', at: [1.4, 0, -1.2], o: { drop: 0.85, band: 'one' } },
     { p: 'in_r001_2_hat_lamp', at: [-1.95, 0, -0.2], o: { drop: 0.7, band: 'teal' } },
-    { p: 'in_r001_2_bucket', at: [-1.35, 0, -1.95] },
+    { p: 'in_r001_2_bucket', at: [2.3, 0, -2.2] },
     { nook: 'bed', wall: ['right', 1.45] },
     { nook: 'fond', at: [-0.8, 0, 1.9] },
-    { nook: 'pet', at: [0.35, 0.02, -0.25], deg: 30 },
+    { nook: 'pet', at: [0.95, 0.02, 0.3], deg: 30 },
+    { nook: 'two', at: [-0.85, 0, -0.55] },
   ],
 };
 export default room;

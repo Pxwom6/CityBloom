@@ -911,10 +911,20 @@
   align-self: stretch;
   width: min(56rem, 100%);
 }
-/* (Sideways a notice keeps to the name's side; a new version's goes in the gap under it.) */
+/* (Sideways a notice keeps to the name's side, the narrower of the menu's two columns: between a camera's island and
+   the round corners it lay on Play. A new version's goes in the gap under it.) */
 #ui[data-phone][data-orient='landscape']:has(.mm) .toasts {
   right: auto;
-  width: min(24rem, 40vw);
+  width: min(
+    24rem,
+    calc(
+      (
+          100vw - max(var(--space-2), env(safe-area-inset-left)) -
+            max(var(--space-2), env(safe-area-inset-right)) - 1.2rem
+        ) /
+        2.25
+    )
+  );
 }
 #ui[data-phone][data-orient='landscape']:has(.mm):has(.update-notice) .toasts {
   top: calc(max(var(--space-2), env(safe-area-inset-top)) + 6.4rem);

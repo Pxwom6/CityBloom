@@ -4536,3 +4536,18 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Every ride is drawn in a ride's gears* (`src/seat/gears.ts`), the wheel and the tower as the coasters: whoever sits in one looks
   about, and a phone that falls to thirty frames for one busy moment would stay there for a whole round.
 - *On a ride the keys are the ride's*, from the map as from the street: Escape opened the pause menu under it, unseen.
+
+## Rides, rooms and the first hour (the update after that, December 2026)
+
+- *A theme park opens at 1,000 residents, the tutorial's last step*: whoever gets that far has a treat to build and to ride in. It can't
+  ruin a town of that size by its keep, and it asks first where its price would (docs/plans/first-hour-2.md).
+- *"Step inside" can be switched in a running city, in its own Settings, and is the host's alone in a shared one.* Whoever is down
+  there comes up the way they would by themselves and is told why: out of a room, off a ride, out of the haunted house.
+- *A card never offers what this city hasn't got*: with "Step inside" off, the tutorial's last card speaks of the park and not of a ride.
+- *The inside of a ride may be a scene of its own* (`GameRenderer.stage`): bigger inside than out, and cheaper than the city round it.
+- *A friend who comes late to a ride floats into the seat*, and never appears out of thin air.
+- *Shaders asked for ahead never throw where the graphics have been taken away* (`GameRenderer`'s `compile`): only a picture may wait
+  for them to come back, and a city always opens.
+- *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
+- *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
+  Chromium.

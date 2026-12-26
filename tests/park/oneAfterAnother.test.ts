@@ -1,4 +1,4 @@
-import { MeshBasicMaterial } from 'three';
+import { InstancedMesh, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FAIR_LONG, notesIn, SAD_NOTES, FAIR_NOTES } from '../../src/audio/fairTune';
 import { SEAT_SOUNDS, type SeatSounds } from '../../src/audio/seatSounds';
@@ -20,6 +20,7 @@ import { eyesFor } from '../../src/seat/eyes';
 import { riddenOf } from '../../src/seat/kinds';
 import { roundOf } from '../../src/seat/ridable';
 import type { Ridden, Sat } from '../../src/seat/ridden';
+import { making } from '../../src/seat/rides/machine';
 import type { ParkThing } from '../../src/sim/park/plan';
 
 /** All of the park's rides, as somebody has them who tries one after another (docs/plans/theme-park.md). */
@@ -27,7 +28,7 @@ import type { ParkThing } from '../../src/sim/park/plan';
 const RECIPES = { wheel, tower, ship, carousel, teacups, haunted, slide } as const;
 const KINDS = ['coaster', ...(Object.keys(RECIPES) as (keyof typeof RECIPES)[])] as const;
 
-function rideOf(kind: (typeof KINDS)[number]): Ridden {
+function rideOf(kind: (typeof KINDS)[number], later = false): Ridden {
   const own = kind === 'coaster' ? null : RECIPES[kind];
   const model = own && dressed(makeDesign(readRecipe(JSON.parse(JSON.stringify(own))).recipe!, { kind: 'civic', def: kind, design: 1 })); // prettier-ignore
   const thing = { id: 9, kind, u: 0, v: 90, turn: 0, y: 0, ring: own ? undefined : READY_COASTERS[0]!.ring } as unknown as ParkThing; // prettier-ignore
@@ -38,7 +39,12 @@ function rideOf(kind: (typeof KINDS)[number]): Ridden {
     carry: () => {},
   } as unknown as ParkPicture;
   expect(roundOf(thing), kind).not.toBeNull();
-  return riddenOf(thing, picture, { x: 100, z: 100 })!;
+  making.later = later;
+  try {
+    return riddenOf(thing, picture, { x: 100, z: 100 })!;
+  } finally {
+    making.later = false;
+  }
 }
 
 interface Heard {
@@ -84,6 +90,63 @@ function round(on: Ridden, from = 0): Heard {
   }
   return heard;
 }
+
+/** What there is to be seen of it: how many triangles, and how many things. */
+function seen(o: Object3D): { triangles: number; things: number } {
+  let [triangles, things] = [0, 0];
+  o.traverseVisible((q) => {
+    if (!(q instanceof Mesh)) return;
+    const g = (q as Mesh).geometry;
+    const n = ((g.index ?? g.attributes.position)?.count ?? 0) / 3;
+    triangles += n * (q instanceof InstancedMesh ? q.count : 1);
+    if (n) things++;
+  });
+  return { triangles, things };
+}
+
+describe('getting on (docs/plans/theme-park.md, "Made while they get on")', () => {
+  for (const kind of KINDS)
+    it(`${kind}: made a thing at a time it is never gone, and the same in the end as made at once`, () => {
+      const put = (on: Ridden) =>
+        on.place({ all: [], t: 0, dt: 1 / 60, time: 1, mine: 0, eyes: true, out: false });
+      const atOnce = rideOf(kind);
+      expect(making.jobs).toHaveLength(0);
+      const on = rideOf(kind, true);
+      const all: ReturnType<typeof seen>[] = [];
+      try {
+        do {
+          making.some(0);
+          making.later = true;
+          put(on);
+          making.later = false;
+          all.push(seen(on.carrier.group));
+        } while (making.jobs.length);
+      } finally {
+        making.later = false;
+        making.jobs.length = 0;
+      }
+      for (const o of [atOnce, on]) for (let i = 0; i < 3; i++) put(o);
+      const whole = seen(on.carrier.group);
+      expect(whole).toEqual(seen(atOnce.carrier.group));
+      if (kind !== 'coaster') expect(all.length).toBeGreaterThan(1);
+      if (kind !== 'coaster') expect(all[0]!.triangles).not.toBe(whole.triangles);
+      // (The city's own stands in for what isn't there yet.)
+      if (['ship', 'tower', 'wheel', 'carousel', 'teacups'].includes(kind))
+        for (const { triangles } of all) expect(triangles).toBeGreaterThan(whole.triangles * 0.25);
+      for (const o of [atOnce, on]) o.dispose();
+    });
+
+  it('whoever gets off again before it is all there leaves nothing behind', () => {
+    const on = rideOf('ship', true);
+    expect(making.jobs.length).toBeGreaterThan(0);
+    on.dispose();
+    const { group } = on.carrier;
+    const before = seen(group);
+    making.some(Infinity);
+    expect(making.jobs).toHaveLength(0);
+    expect(seen(group)).toEqual(before);
+  });
+});
 
 describe('one ride after another', () => {
   for (const kind of KINDS)

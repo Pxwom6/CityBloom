@@ -1100,7 +1100,7 @@ const room: RoomRecipe = {
     { p: 'in_r222_4_lamp', at: [-3.45, 0, 2.6] },
     { p: 'in_r222_4_lamp', at: [2.2, 0, 2.65], o: { s: 0.8 } },
     { p: 'in_counter', wall: ['left', -0.55], o: { w: 1.8, skin: 'two', has: 'both' } },
-    { nook: 'table', at: [2.35, 0, -1.9] },
+    { nook: 'table', at: [2.65, 0, -1.95] },
     { nook: 'bed', wall: ['right', 1.4] },
     { nook: 'fond', at: [-1.35, 0, -2.05], deg: 12 },
     { nook: 'pet', at: [-1.7, 0, 1.0], deg: 20 },

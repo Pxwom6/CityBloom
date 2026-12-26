@@ -349,7 +349,14 @@ stays as it is.
   come; "Go!" for whoever won't wait. Alone in the city it goes as it always did. Back in the station it waits 8 seconds
   for the others' "Again!", and their card says who wants to and how long there is.
 - **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
-- **Lost line, off, or a phone put away:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **Lost line, off, or the page closed:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **A phone put away:** in the station an empty seat, and nobody waits for them. In the middle of a round they stay where they
+  sit till it is over (`Friend.rode`), as they do on their own page: an empty seat that fills again is the odder sight, and
+  with their hands forgotten meanwhile the race came down in another order on each phone (13 of 20). Nobody is asked along
+  by them, and for the next round their seat is free. `tests/park/pagesAway.test.ts` plays all this with `Mates` itself.
+- **Clocks that stand still or drift:** when somebody's hands went up is told by their page's clock, which stands still
+  while the device sleeps (everywhere but on Windows) and goes its own way by some tenths of a second an hour. `Heard`
+  takes it anew after a sleep, and lets the quickest word count for a little less all the time.
 - **A slow page** never makes the others wait: its own train catches up, a little quicker than it should, or in one step.
 - **Hide and seek:** a hidden player's seat isn't given away.
 - **The photo** is taken from each player's own side, so that they are in front and their friend isn't hidden.
@@ -592,9 +599,12 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
   for whoever is on the stairs.
 - **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.
-- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same;
-  there is no "Dizzy?" here, for there is no way to hold a slide still that goes round a tower.
-- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
+- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same.
+- **"Dizzy?"** does the same for whoever asks for it with the button, and more: there is no way to hold a slide still that goes
+  round a tower, but what makes one dizzy is the town that flies past. So with it on they look down at the slide before them, that goes
+  along with them, and see less at the edges; no lean into the bends, no rush as it gets quicker, and slowly round to the others at
+  the end. The soap ahead is as easy to see. It comes and goes within a little over half a second; for the friends nothing changes.
+- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in is told above ("Made while they get on"), and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
 ### All eight, one after another
@@ -603,7 +613,7 @@ One look at all of them as somebody has who tries one after the other (26 Decemb
 that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a round on each; a new ride goes on its list.
 
 - **One place for everything,** since the seat draws it and not the ride: "Get off" top left, the number top right, the one
-  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride spins.
+  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride goes round (three of them).
 - **The button says what it does, with an exclamation mark, and what stops it without one:** "Hands up!" and "Hold on",
   "Rock it!" and "Sit back", "Spin!" and "Let go". Twelve letters at the most. "Hands up!" is the same thing wherever it stands.
 - **Everybody is told once what there is to do.** The coaster was the only one that said nothing.
@@ -614,7 +624,9 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 - **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
   measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
   the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
-  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now; on a phone it is still the quietest but one); and the landing in
+  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now, and the wheels rattle over the
+  joints of the rails between 300 Hz and 2 kHz, where it has 2.6 dB more over the whole round and about 5 at speed, and is
+  as loud as before all in all: -30 dB, on a phone -33 instead of -35); and the landing in
   the cushions was twice as loud as anything else.
 - **What friends do to each other.** On five of them there was something; on the three with "Hands up!" they only
   sat together. So those have a hen now (`src/seat/hens.ts`): **whoever holds on as it falls away, while a friend has both hands up, gets a
@@ -645,10 +657,33 @@ are in there already gets the rest at once. For every ride: guests are dressed o
 and so is the player as the camera by the track sees them; toys of one shape share it (`Toy`), and rounding their edges takes
 two fifths of the time it did.
 
+For all eight (`making` in `machine.ts`, `src/seat/paints.ts`): **one thing for one picture.** The card goes away in the first, the
+seat is there in the second, with nothing of its own but what goes round; then the graphics chip is asked for its programs, and
+only when it has them comes the first toy: a shape or two with every picture, their own hands, their legs, and then the others,
+one of them at a time. Until its boat, ring, cup, horses or bed is made the city's own stands there, so nothing is ever gone.
+All of it is there after about a second, and the camera takes 1.7 to get there.
+
 Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
 frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47
-ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258. What is left at the press is the
-bed itself, the part of the page that has the rides in it, and the first picture with them.
+ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258.
+
+With one thing for one picture (old and new turn about on the iMac while others were at work there, its processor slowed down till it was as slow as
+the laptop's at five times; the least of three or four): coaster 137 to 73 ms, wheel 187 to 81, tower 198 to 71, ship 288 to 82,
+carousel 383 to 83, teacups 347 to 81, haunted house 377 to 78, helter-skelter 337 to 85. What is left is one person being
+dressed, and the picture itself (18 to 25).
+
+### One ride after another
+
+`scripts/dev/park/ridemem.mjs` rides all eight three times over in a town of 20,000, with the city standing still, and counts what
+the page holds after each, once the rubbish has gone (phone's picture; then the laptop's):
+
+- The first time round it takes about 30 MB on the graphics chip (21 on the laptop), 7 MB of the page's memory and nine or ten
+  programs, for the rides are made for the first time then and what they share is kept.
+- After that it is all but level: from the ninth ride to the twenty-fourth 35 to 37 MB (36 to 38), 101 to 102 MB on the chip (234.5
+  all the while), the same 60 programs (65), and not one element or listener more. The page's memory still creeps up by less than a
+  tenth of a megabyte a ride; two heap snapshots, sixteen rides apart, have 0.6 MB between them, and 0.5 of that is the
+  browser's own compiled code.
+- What it found: every ride left the small thing behind that shadows are made ready in. Now there is one for all.
 
 ### The same on every page
 
@@ -663,6 +698,8 @@ there first, how far round the cup is by now, whose ghost it was. Every page wor
 - **Your own hands move at once;** what comes of it does up to 0.7 s later in company, and at once when you are alone.
 - **Whose carrot is it?** The page of whoever holds it knows best when they let go. So the others leave a bite open for half
   a second: a carrot that was let go at the very last moment was saved, on every page.
+- **Whoever still looks at their photo as the others set out** sits there and is carried along. So they have been in it from
+  the start of that round when they say "Again!" in the middle of it, on their own page as on all others.
 - **How far it holds:** rounds with two to five players, clocks that are out, and lines of up to 120 ms each way come out the
   same to the step, a hundred of them. At 170 ms one round in sixty differs in a bite; at 250 ms it begins to come apart, and
   then a friend's horse may still have a carrot that is gone on their own page. The next beat both know better.

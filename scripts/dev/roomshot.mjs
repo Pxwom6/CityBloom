@@ -7,7 +7,8 @@
  * everything has been tapped, or only the toys with those words in their names, `--after` so many seconds ago. A design with
  * no room of its own is shown as it is dressed; `--dressed` shows that for one that has. It prints what each is made of.
  *   node scripts/dev/roomshot.mjs <out.jpg> --furniture seats,in_bed,_mine [--across 6] [--apart 2.4x2.6]
- * shows furniture in rows: whole shelves, or pieces by name.
+ * shows furniture in rows: whole shelves, or pieces by name (`in_two_tug:who=goose`: made that way), and with `--tap`
+ * in use, as above.
  */
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -67,17 +68,27 @@ const list = (v, or) => (v ?? or).split(',');
 if (opt.furniture) {
   const [ax, az] = (opt.apart ?? '2.4x2.6').split('x').map(Number);
   const names = await page.evaluate(
-    ([want, across, apart, tilt, hour]) => {
+    ([want, across, apart, tilt, hour, tap, after]) => {
       const s = window.stage;
-      const ids = s
-        .furniture()
-        .filter(([id, shelf]) => want.includes(shelf) || want.includes(id))
-        .map(([id]) => id);
+      const all = s.furniture();
+      const ids = want.flatMap((w) => {
+        const [id, ...o] = w.split(':');
+        const made = Object.fromEntries(o.map((q) => q.split('=')));
+        return all.filter((p) => p[0] === id || p[1] === id).map((p) => [p[0], made]);
+      });
       s.sheet(ids, across, apart);
       s.when({ hour, season: 'summer', weather: 'clear' });
       s.view.setPose({ yaw: 0.15, tilt, near: 1.06 });
-      s.draw(40);
-      return ids;
+      s.draw(tap ? 4 : 40);
+      if (tap) {
+        s.view.room.toys.forEach((t, i) => {
+          if (tap !== true && !tap.split(',').some((w) => t.name.includes(w))) return;
+          s.view.press(i);
+          s.view.toys[i].until = Infinity;
+        });
+        s.draw(Math.round(after * 60));
+      }
+      return ids.map(([id]) => id);
     },
     [
       list(opt.furniture),
@@ -85,6 +96,8 @@ if (opt.furniture) {
       [ax, az],
       Number(opt.tilt ?? 0.6),
       Number(opt.hours ?? 13),
+      opt.tap ?? null,
+      Number(opt.after ?? 1.2),
     ],
   );
   console.log(names.join(' '));

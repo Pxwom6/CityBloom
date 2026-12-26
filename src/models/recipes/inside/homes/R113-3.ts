@@ -885,8 +885,8 @@ const room: RoomRecipe = {
     { p: 'in_r113_3_accordion', at: [-1.45, 0, 2.05], deg: 10 },
     { p: 'in_r113_3_pot', at: [1.35, 0, 2.3], o: { h: 1.0 } },
     { p: 'in_r113_3_pot', at: [-4.0, 0, 2.2], o: { h: 1.25 } },
-    { p: 'in_r113_3_stand', at: [1.05, 0, -2.45] },
-    { p: 'in_r113_3_snail', at: [1.4, 0, -0.55], deg: -35 },
+    { p: 'in_r113_3_stand', at: [-1.15, 0, -2.55] },
+    { p: 'in_r113_3_snail', at: [2.1, 0, 0.15], deg: -35 },
     {
       p: 'in_rug',
       at: [-0.05, 0, 0.85],
@@ -900,9 +900,10 @@ const room: RoomRecipe = {
       at: [3.0, 0, 2.5],
       o: { w: 1.6, l: 1.95, quilt: 'tomato', pattern: 'stripes', head: 'bars', skin: 'brass' },
     },
-    { nook: 'bed', wall: ['left', -1.0] },
-    { nook: 'fond', at: [2.35, 0, -2.1], deg: 85 },
+    { nook: 'bed', wall: ['left', -0.7] },
+    { nook: 'fond', at: [3.55, 0, -2.25], deg: 85 },
     { p: 'in_doormat', at: [-0.2, 0, -2.6], o: { skin: 'teal' } },
+    { nook: 'two', at: [1.3, 0, -1.25] },
   ],
 };
 export default room;

@@ -144,6 +144,15 @@ export class Goings {
     });
   }
 
+  /** The same toys at the same moment, to go ahead and see what is coming with. */
+  twin(): Goings {
+    const twin = new Goings(this.of, this.turns);
+    twin.time = this.time;
+    this.toys.forEach((t, i) => Object.assign(twin.toys[i]!, t));
+    this.cues.forEach((c, i) => Object.assign(twin.cues[i]!, c));
+    return twin;
+  }
+
   /** `dt` seconds on. `now`: whatever is on its way is there at once. */
   step(dt: number, now = false): void {
     this.time += dt;

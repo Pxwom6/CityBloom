@@ -420,6 +420,7 @@ const room: RoomRecipe = {
     { p: 'in_telescope', at: [-0.95, 0, 3.05], deg: 180, o: { s: 0.8 } },
     { p: 'in_beanbag', at: [0.35, 0.012, 2.35], deg: 185, o: { skin: 'two' } },
     { nook: 'fond', at: [-0.2, 0, 0.6] },
+    { nook: 'two', at: [-0.9, 0, -1.3] },
   ],
 };
 export default room;

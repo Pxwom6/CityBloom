@@ -38,8 +38,9 @@ export interface Known {
 /**
  * How many people may be dressed for one picture. (It takes a phone a while for each: so for the player who gets on, one
  * after another while the camera is on its way there, `ParkSeat`.)
+ * `waits`: somebody still does.
  */
-export const dressing = { most: Infinity };
+export const dressing = { most: Infinity, waits: false };
 
 /** Everybody on a ride but the player, each in what they wear; `put` says where they sit. */
 export class People {
@@ -101,6 +102,7 @@ export class People {
     this.balloons.frame(dt);
     if (this.balloons.count && !this.balloons.group.parent) this.group.add(this.balloons.group);
     else if (!this.balloons.count) this.balloons.group.removeFromParent();
+    dressing.waits = later;
     this.begun ||= !later;
   }
 

@@ -11,7 +11,9 @@ import { House, open, rooms, type Page } from './house';
 /** Rooms with something for two: where the feet go. */
 const PADS = [
   ...'C103-4 R211-2 R222-2 R222-4 C203-3 C202-2 C212 R113 R112-2 R102-2'.split(' '),
-  ...'R001 R003-2 R013 R022-3 R123 R202 R202-3 R202-4 R221-2 R223'.split(' '),
+  ...'R001 R003-2 R013 R022-3 R123 R202 R202-3 R202-4 R221-2 R223 R122 R203-6'.split(' '),
+  // (One of each from the shelf, `insideTwo.ts`.)
+  ...'R001-2 R001-3 R002-2 R003-3 R012-2 R012-3'.split(' '),
 ];
 /** So far apart may two pages be (s): a word's way there, and the least time between two words. */
 const APART = 0.25;

@@ -1,14 +1,6 @@
 import type { Material, Object3D } from 'three';
 import type { GameRenderer } from '../render/renderer';
-import { oneOfEach, Shaders, standIn, wearing, type Drawn } from '../render/shaders';
-
-const made = new WeakMap<GameRenderer, Shaders>();
-
-const shaders = (r: GameRenderer): Shaders => {
-  let s = made.get(r);
-  if (!s) made.set(r, (s = new Shaders(r.renderer, r.scene, r.camera)));
-  return s;
-};
+import { oneOfEach, shadersOf, standIn, wearing, type Drawn } from '../render/shaders';
 
 /**
  * Have the graphics chip make what the street is drawn with while the camera is on its way: the city as it is seen from
@@ -32,7 +24,7 @@ export function warm(r: GameRenderer, shade: boolean, own: readonly Object3D[]):
       list.push(wearing(block, m, depth[i]));
       if (turning) list.push(wearing(block, turning.colour[i]!, turning.depth[i]));
     }
-  return shaders(r).make(oneOfEach(list), r.post.into, () => {
+  return shadersOf(r).make(oneOfEach(list), r.post.into, () => {
     const was = r.shadowsOn;
     if (was === shade) return () => undefined;
     r.setShadows(shade);
@@ -41,4 +33,4 @@ export function warm(r: GameRenderer, shade: boolean, own: readonly Object3D[]):
 }
 
 /** What the street was drawn with is kept for the next time (it is a few dozen small programs). */
-export const keepWarm = (r: GameRenderer): void => shaders(r).keep();
+export const keepWarm = (r: GameRenderer): void => shadersOf(r).keep();

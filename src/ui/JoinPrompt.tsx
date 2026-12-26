@@ -21,6 +21,11 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
     saveProfile(out);
     props.done(out);
   };
+  // The suggested name goes as they type their own: the tap put the cursor behind it, and Mia came in as "PipMia".
+  const mine = (e: Event) => {
+    const field = e.currentTarget as HTMLInputElement;
+    if (p.name === props.start.name) field.setSelectionRange(0, field.value.length);
+  };
   return (
     <MenuScreen
       icon={IconFriends}
@@ -50,6 +55,9 @@ function JoinPrompt(props: { what: string; start: Profile; done: (p: Profile) =>
           value={p.name}
           autoFocus
           data-testid="join-name-input"
+          onFocus={mine}
+          // (Safari has the field in focus before the finger comes, and shows its keyboard only then.)
+          onClick={mine}
           onInput={(e) => setP({ ...p, name: (e.target as HTMLInputElement).value })}
           onKeyDown={(e) => e.key === 'Enter' && go()}
         />

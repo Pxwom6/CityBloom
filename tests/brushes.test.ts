@@ -61,6 +61,7 @@ function page(sim: Sim, shared = false) {
       terrain: { uniforms: { uGridOn: { value: 0 } }, limitStrong: false },
       controller: {
         screenToGround: (x: number, y: number) => ({ x, z: y }),
+        groundToScreen: (x: number, z: number) => ({ x, y: z }),
         current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
@@ -70,6 +71,7 @@ function page(sim: Sim, shared = false) {
     world: {
       net: sim.net,
       netState: sim.state.net,
+      highway: sim.state.highway,
       terrainVersion: 0,
       buildings: sim.state.buildings,
       civics: sim.state.civics,

@@ -78,7 +78,7 @@ export interface Nook {
   wall?: [WallName, number, number?];
   deg?: number;
 }
-export const NOOKS = ['fond', 'bed', 'table', 'picture', 'small', 'pet'] as const;
+export const NOOKS = ['fond', 'bed', 'table', 'picture', 'small', 'pet', 'two'] as const;
 export type NookKind = (typeof NOOKS)[number];
 
 export interface RoomRecipe {

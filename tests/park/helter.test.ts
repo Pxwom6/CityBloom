@@ -282,8 +282,9 @@ describe('from a mat', () => {
 
   it('there is a way to see ahead all the way: over the chute, and never out of a wall or into a head', () => {
     for (const aspect of [844 / 390, 390 / 844])
-      for (const seat of [0, 1, 4]) {
+      for (const [seat, steady] of [[0], [1], [4], [0, true], [1, true]] as [number, boolean?][]) {
         const r = ride({ seat, aspect });
+        r.on.steady = !!steady;
         const v = new Vector3();
         for (let t = RACE.go + 0.3; t < RACE.go + 13; t += 0.7) {
           r.go(t);
@@ -298,6 +299,54 @@ describe('from a mat', () => {
           expect(look.y).toBeLessThan(0.12);
         }
       }
+  });
+
+  it('“Dizzy?”: no bob, no jolt, no lean, and the slide to look at instead of the town; the race stays as it is', () => {
+    const goes = (steady: boolean) => {
+      const r = ride({ seat: 1, mates: [sitter(2, 0, true)] });
+      r.on.steady = steady;
+      const v = new Vector3();
+      const ys: number[] = [];
+      let [leans, looks, n] = [0, 0, 0];
+      for (let t = 5; t < RACE.go + 12; t += 1 / 30) {
+        // (From one line to the other and back.)
+        if (t > RACE.go) r.sat.handsUp = t % 4 > 2;
+        r.go(t);
+        r.cam().updateMatrixWorld();
+        const m = r.cam().matrixWorld.elements;
+        if (t < BOP.till) ys.push(m[13]!);
+        if (t < RACE.go + 1) continue;
+        leans = Math.max(leans, Math.abs(m[1]!));
+        looks += r.cam().getWorldDirection(v).y;
+        n++;
+      }
+      const jerks = ys.slice(2).reduce((sum, y, i) => sum + Math.abs(y - 2 * ys[i + 1]! + ys[i]!), 0);
+      const sees = r.on.view(r.sat as unknown as Sat, 844 / 390);
+      return { jerks, leans, down: looks / n, sees, race: JSON.stringify(r.on.carrier.race.now.mats) };
+    };
+    const [a, b] = [goes(false), goes(true)];
+    expect(a.leans).toBeGreaterThan(0.02);
+    expect(b.leans).toBeLessThan(1e-6);
+    expect(b.jerks).toBeLessThan(a.jerks * 0.5);
+    expect(b.down).toBeLessThan(a.down - 0.08);
+    expect(b.sees).toBeLessThan(a.sees - 7);
+    expect(b.race).toBe(a.race);
+  });
+
+  it('“Dizzy?” comes and goes gently, half way down too', () => {
+    const r = ride({ seat: 1 });
+    const [was, now] = [new Vector3(), new Vector3()];
+    r.go(RACE.go + 4);
+    r.cam().getWorldDirection(was);
+    let most = 0;
+    for (let i = 1; i < 90; i++) {
+      r.on.steady = i > 30 && i < 60;
+      r.go(RACE.go + 4 + i / 30);
+      r.cam().getWorldDirection(now);
+      most = Math.max(most, now.angleTo(was));
+      was.copy(now);
+    }
+    expect(most).toBeLessThan(0.075);
   });
 
   it('the photo has the player in it, in the air, whoever sat down there before them', () => {

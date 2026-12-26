@@ -76,10 +76,10 @@ const ringOf = (angle: number): number => ((-angle % (2 * Math.PI)) + 2 * Math.P
 const sOf = (bed: number, t: number): number => wayAt(t) - bed * LAG;
 
 /** What is behind the place it stands at is on its way there from the flap. */
-const home = (s: number): number => (s < 0 ? s + HOME : s);
+const homeward = (s: number): number => (s < 0 ? s + HOME : s);
 /** How high the floor is out of doors so far along (m). */
 function floorAt(p: Spot, s: number): number {
-  if (home(s) > (MOUTH + FLAP) / 2) return STEP.high * smooth(clamp((p.x - STEP.x + 0.35) / 0.7));
+  if (homeward(s) > (MOUTH + FLAP) / 2) return STEP.high * smooth(clamp((p.x - STEP.x + 0.35) / 0.7));
   const u = clamp((p.z - TONGUE.tip) / (DOORS.mouth.z - TONGUE.tip));
   return p.z < TONGUE.tip - 0.3 ? 0 : TONGUE.low * smooth(clamp((p.z - TONGUE.tip + 0.3) / 0.3)) + (TONGUE.high - TONGUE.low) * smooth(u); // prettier-ignore
 }
@@ -124,6 +124,9 @@ export class HauntedCarrier implements Carrier {
   /** How long their own eyes have been in there (s): it takes them a moment to see in the dark. */
   private sees = 1;
 
+  /** The city's own bed and flap. */
+  private readonly own: number[];
+
   constructor(
     private readonly t: ParkThing,
     private readonly picture: ParkPicture,
@@ -142,13 +145,13 @@ export class HauntedCarrier implements Carrier {
     };
     // The bed with its legs, and the cat flap: drawn here as somebody sees them who is in it.
     const flap = free.find((i) => turns[i]!.swing && turns[i]!.axis[2] && !far(i));
-    turns.forEach((q, i) => {
-      if ([this.turns.bed, flap].includes(i) || q.on === this.turns.bed + 1) this.machine.shows(i, false);
-    });
+    this.own = turns.flatMap((q, i) =>
+      [this.turns.bed, flap].includes(i) || q.on === this.turns.bed + 1 ? [i] : [],
+    );
     this.stood = [...picture.angles(t.id)];
     this.beds[0] = new Bed(this.group, this.paint, this.shines);
     // The cat flap in the side of the house, where they come out.
-    this.hatch = new Toy(flapShape(), this.paint, true);
+    this.hatch = new Toy(flapShape, this.paint, true);
     this.group.add(this.hatch.group, this.machine.group, this.people.group);
     this.machine.group.name = 'machine';
     this.people.group.name = 'people';
@@ -244,7 +247,7 @@ export class HauntedCarrier implements Carrier {
         ...{ at, s, v: Math.max(speedAt(t), i ? 0 : this.hurry), time, boo: ghost, wound: ghosts.wound(t) },
         up: (fore + aft) / 2,
         climbs: Math.atan2(fore - aft, 2.2),
-        ducks: CROUCH * Math.max(during(s, MOUTH - 2.1, MOUTH - 0.9, MOUTH + 1.4, MOUTH + 2.6), during(home(s), FLAP - 2, FLAP - 1, FLAP + 1.5, FLAP + 2.8)), // prettier-ignore
+        ducks: CROUCH * Math.max(during(s, MOUTH - 2.1, MOUTH - 0.9, MOUTH + 1.4, MOUTH + 2.6), during(homeward(s), FLAP - 2, FLAP - 1, FLAP + 1.5, FLAP + 2.8)), // prettier-ignore
         // (Nobody sleeps while they run.)
         sleeps:
           t < 1.5
@@ -256,6 +259,8 @@ export class HauntedCarrier implements Carrier {
         calm: quiet,
       });
     }
+    // (The city's own bed stays until all of this one is made.)
+    for (const i of this.own) this.machine.shows(i, !this.hatch.here);
     if (this.posing) this.sits(this.posing.me, this.posing.seat, { t, time, up: 0, wave: 0, id: 0 });
     this.people.show(sits, dt, put, !this.hides(0) && !within && t > 0.8);
 
@@ -288,7 +293,7 @@ export class HauntedCarrier implements Carrier {
     const all = machine.model.turns!;
     const angles = all.map((_, i) => this.stood[i] ?? 0);
     const come = smooth(this.came);
-    const s = home(this.along(0, t));
+    const s = homeward(this.along(0, t));
     const p = outside(s);
     for (const i of turns.pupils) {
       const [x, , z] = all[i]!.at;

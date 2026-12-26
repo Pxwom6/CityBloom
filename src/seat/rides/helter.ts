@@ -6,13 +6,13 @@ import {
   Quaternion,
   Vector3,
   type BufferGeometry,
-  type Mesh,
   type PerspectiveCamera,
 } from 'three';
 import type { SeatSounds } from '../../audio/seatSounds';
 import type { Person } from '../../look/person';
 import { HEAP, SKELTER } from '../../models/park/chute';
 import { Crayon, orb } from '../../models/park/crayon';
+import type { Coloured } from '../../models/park/train';
 import {
   catShape,
   courseShape,
@@ -33,7 +33,7 @@ import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW } from '../sit';
 import { clamp, FLIES, high, landsAt, smooth, spot, STAIRS, theChute, whereIs, wrap, type Spot } from './climb'; // prettier-ignore
-import { Machine, Toy, ToyPaint } from './machine';
+import { Machine, Toy, ToyPaint, unmade } from './machine';
 import { BOP, courseOf, LONG, RACE, Race, SEATS } from './race';
 import { H, RATE, Watched, type Did } from './replay';
 
@@ -81,13 +81,13 @@ class Bits {
   readonly mesh: InstancedMesh;
   private n = 0;
   constructor(
-    shape: Toy,
+    shape: (made: (g: BufferGeometry) => void) => unknown,
     paint: ToyPaint,
     most: number,
     private readonly off: Vector3,
   ) {
-    const geometry = (shape.group.children[0] as Mesh).geometry as BufferGeometry;
-    this.mesh = new InstancedMesh(geometry, paint.lit, most);
+    this.mesh = new InstancedMesh(unmade(), paint.lit, most);
+    shape((g) => (this.mesh.geometry = g));
     this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, new Color());
   }
@@ -168,20 +168,27 @@ export class HelterCarrier implements Carrier {
     this.machine.shows(this.folk, false);
     this.stood = [...picture.angles(t0.id)];
     this.race = new Race(courseOf(t0.id));
-    const toy = (c: ConstructorParameters<typeof Toy>[0], round = true, paint = this.paint) => {
-      const made = new Toy(c, paint, round);
-      this.made.push(made);
-      return made;
+    const toy = (c: () => Coloured, round = true, paint = this.paint, made?: (g: BufferGeometry) => void) => {
+      const one = new Toy(c, paint, round, made);
+      this.made.push(one);
+      return one;
     };
-    this.mats = Array.from({ length: SEATS }, (_, k) => toy(matShape(k), false));
-    this.course = toy(courseShape(this.race.course.patches, theChute));
+    const small = (c: () => Coloured) => (made: (g: BufferGeometry) => void) =>
+      toy(c, true, this.paint, made);
+    this.mats = Array.from({ length: SEATS }, (_, k) => toy(() => matShape(k), false));
+    this.course = toy(() => courseShape(this.race.course.patches, theChute));
     this.course.at(M.identity());
-    this.stairs = toy(stairsShape(theChute, high, STAIRS), false, this.warm);
+    this.stairs = toy(() => stairsShape(theChute, high, STAIRS), false, this.warm);
     this.stairs.at(M);
-    this.cat = toy(catShape());
-    this.crown = toy(crownShape(), false);
-    this.bits = new Bits(toy(new Crayon().part('snow', (t) => orb(t, [0, 0, 0], 1, 1, 7)).done()), this.paint, 110, this.eye); // prettier-ignore
-    this.loose = new Bits(toy(cushionShape('white')), this.paint, 24, this.eye);
+    this.cat = toy(catShape);
+    this.crown = toy(crownShape, false);
+    this.bits = new Bits(small(() => new Crayon().part('snow', (t) => orb(t, [0, 0, 0], 1, 1, 7)).done()), this.paint, 110, this.eye); // prettier-ignore
+    this.loose = new Bits(
+      small(() => cushionShape('white')),
+      this.paint,
+      24,
+      this.eye,
+    );
     for (const o of [...this.mats, this.course, this.stairs, this.cat, this.crown]) this.group.add(o.group);
     this.group.add(this.bits.mesh, this.loose.mesh, this.machine.group, this.people.group);
     this.stairs.group.name = 'stairs';
@@ -569,6 +576,10 @@ export class HelterRide implements Ridden {
   /** Where they look (a head doesn't fly round with every corner of the way), and for how long it is so. */
   private readonly looks = new Vector3(1, 0, 0);
   private fresh = true;
+  /** "Dizzy?": nothing bobs, jolts or leans, and they look down at the slide before them, not at the town that flies past. */
+  steady = false;
+  /** How steady it is just now (0 to 1). */
+  private still = 0;
   private sat: Sat | null = null;
   private names: readonly Sitter[] = [];
 
@@ -708,25 +719,29 @@ export class HelterRide implements Ridden {
     carrier.mine = s.handsUp;
     this.sat = s;
     const { how, at, into } = here;
+    const calm = this.steady || s.calm ? 1 : 0;
+    this.still = this.fresh || !dt ? calm : clamp(this.still + (calm ? dt : -dt) / 0.6);
+    const { still } = this;
+    const moves = 1 - still;
     const down = how === 'sits' || how === 'flies' || how === 'sinks' ? 1 : how === 'hops' ? smooth(clamp((into - 0.45) / 0.55)) : how === 'runs' ? 1 - smooth(clamp(into / 0.2)) : 0; // prettier-ignore
     carrier.frame(this.seat, M);
-    const bob = here.pace && !s.calm ? Math.abs(Math.sin(s.clock * (5 + here.pace * 2.6) * 0.5)) * 0.045 : 0;
+    const bob = here.pace ? Math.abs(Math.sin(s.clock * (5 + here.pace * 2.6) * 0.5)) * 0.045 * moves : 0;
     const leans = carrier.leaning(this.seat);
     const sinks = how === 'sinks' ? EYE.sinks * into : 0;
     e.at.set(EYE.before - 0.22 * down, EYE.stands + bob + (EYE.sits - EYE.stands - bob) * down + sinks, leans * 0.1 * down + EYE.aside * (1 - down)); // prettier-ignore
     const hit = me.gotIt - SWING.hits;
-    if (hit > 0 && hit < 0.6 && !s.calm) e.at.y -= 0.16 * Math.sin((hit / 0.6) * Math.PI);
-    if (!s.calm) e.at.x += 0.05 * carrier.shaken(this.seat);
+    if (hit > 0 && hit < 0.6) e.at.y -= 0.16 * moves * Math.sin((hit / 0.6) * Math.PI);
+    e.at.x += 0.05 * moves * carrier.shaken(this.seat);
     e.at.applyMatrix4(M);
     // What there is to see: whoever goes up before them, the way ahead, the cushions, and who comes down after them.
     if (how === 'stands' || how === 'climbs' || how === 'runs' || (how === 'hops' && into < 0.3)) {
       const way = carrier.ahead[this.seat]!;
       W.set(Math.cos(way), 0, Math.sin(way));
       const up = clamp((at[1] - 0.3) / 1.2) * clamp((SKELTER.h - 0.4 - at[1]) / 1.2);
-      W.y = 0.38 * up + (aspect < 1 ? 0.12 : 0.02);
+      W.y = (0.38 - 0.2 * still) * up + (aspect < 1 ? 0.12 : 0.02);
       // (Whom they bop they look at.)
-      const turns = carrier.turnsTo(this.seat);
-      if (turns && !s.calm)
+      const turns = carrier.turnsTo(this.seat) * moves;
+      if (turns)
         W.lerp(
           carrier
             .over(me.aims, V)
@@ -738,7 +753,7 @@ export class HelterRide implements Ridden {
     } else if (how === 'flies') {
       W.set(HEAP.x + 0.6, 0.25 + 0.9 * into, HEAP.z).sub(e.at);
     } else if (how === 'sinks') {
-      const back = smooth(clamp((this.t - me.done * H - FLIES - 0.45) / 0.8));
+      const back = smooth(clamp((this.t - me.done * H - FLIES - 0.45) / (0.8 + 0.8 * still)));
       // Back to where the others come from; and once all are down, to whoever has the crown.
       const { over, mats } = this.race.now;
       V.set(1.0, 1.35, -3.5);
@@ -748,9 +763,9 @@ export class HelterRide implements Ridden {
       }
       W.set(3, -0.1, 0).lerp(V.sub(e.at), back);
     } else {
-      const on = Math.max(me.s, -2.5) + 3.3;
+      const on = Math.max(me.s, -2.5) + 3.3 - 0.8 * still;
       const p = theChute.at(Math.min(on, LONG + 1), 0.45 + (me.line - 0.45) * 0.35).at;
-      W.set(p[0], p[1] + 0.42, p[2]).sub(e.at);
+      W.set(p[0], p[1] + 0.42 - 0.34 * still, p[2]).sub(e.at);
     }
     W.normalize();
     if (this.fresh || !dt) this.looks.copy(W);
@@ -761,7 +776,7 @@ export class HelterRide implements Ridden {
     this.fresh = false;
     e.look.copy(this.looks);
     e.up.copy(UP);
-    if (how === 'sits' && !s.calm) e.up.addScaledVector(V.setFromMatrixColumn(M, 2), 0.1 * leans).normalize();
+    if (how === 'sits') e.up.addScaledVector(V.setFromMatrixColumn(M, 2), 0.1 * leans * moves).normalize();
     square(e);
     this.wide = aspect > 1;
     carrier.upright = aspect < 1;
@@ -794,9 +809,10 @@ export class HelterRide implements Ridden {
   turned(): number {
     return 0;
   }
-  view(s: Sat, aspect: number): number {
-    const quick = s.calm || !this.me.v ? 0 : clamp((this.speedAt() - 3) / 3) * 7;
-    return (aspect > 1 ? 66 : 84) + quick;
+  view(_: Sat, aspect: number): number {
+    const quick = this.me.v ? clamp((this.speedAt() - 3) / 3) * 7 * (1 - this.still) : 0;
+    // (What flies past at the edges makes the most of it.)
+    return (aspect > 1 ? 66 : 84) - 8 * this.still + quick;
   }
   towards(seat: number, s: Sat): number {
     this.carrier.over(seat, V).applyMatrix4(this.carrier.frame(s.seat % SEATS, M).invert());

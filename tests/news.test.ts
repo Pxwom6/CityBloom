@@ -172,6 +172,8 @@ describe('its tips and the tutorial’s card', () => {
   it('come at the moment they are about', () => {
     expect(due(game())).toBeNull();
     expect(due(game({ goal: { distance: 250 } }))).toBe('stepDown');
+    // Its button is there to be tapped, then: laying out a theme park brings the view as low.
+    expect(due(game({ goal: { distance: 250 }, tools: { row: 'park', activeId: 'park' } }))).toBeNull();
     // Somebody who has walked already needs no telling.
     expect(due(game({ goal: { distance: 250 }, settings: { streetCard: true } }))).toBeNull();
     expect(due(game({ selected: { kind: 'building', id: 1 } }))).toBe('goInside');

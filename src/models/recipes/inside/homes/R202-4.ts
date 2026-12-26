@@ -964,7 +964,7 @@ const room: RoomRecipe = {
     { p: 'in_pendant', at: [2.55, 0, -1.45], o: { kind: 'cone', drop: 1.5, skin: 'one' } },
     { nook: 'bed', wall: ['right', 0.66] },
     { nook: 'bed', wall: ['right', 2.15] },
-    { nook: 'fond', at: [-1.55, 0, -2.2], deg: 165 },
+    { nook: 'fond', at: [3.65, 0, 0.75], deg: 74 },
     { nook: 'pet', at: [1.95, 0, 0.1], deg: 30 },
     { p: 'in_doormat', at: [0.7, 0, -2.6], o: { skin: 'tomato' } },
   ],

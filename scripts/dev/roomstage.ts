@@ -3,7 +3,7 @@
  * it a few seconds after changing a line. (The game's own way in is `?room=<design>`.)
  */
 import { RoomView, type Shown } from '../../src/inside/view';
-import { buildRoom, readRoom, type Built, type RoomRecipe } from '../../src/inside/recipe';
+import { buildRoom, readRoom, type Built, type RoomRecipe, type RoomUse } from '../../src/inside/recipe';
 import { FURNITURE } from '../../src/inside/pieces';
 import type { When } from '../../src/inside/sky';
 import { gather } from '../../src/inside/gather';
@@ -32,7 +32,8 @@ function show(room: Built, notes: string[]) {
 }
 
 /** The furniture itself, in rows on a bare floor: `ids`, or a whole shelf. */
-function sheet(ids: string[], across: number, apart: [number, number]) {
+/** Furniture in rows: pieces by name, or a name and how it is to be. */
+function sheet(ids: (string | [string, RoomUse['o']])[], across: number, apart: [number, number]) {
   const rows = Math.ceil(ids.length / across);
   const [w, d] = [across * apart[0], rows * apart[1]];
   const r: RoomRecipe = {
@@ -47,11 +48,13 @@ function sheet(ids: string[], across: number, apart: [number, number]) {
     openings: [],
     pieces: [],
   };
-  ids.forEach((id, i) => {
+  ids.forEach((want, i) => {
+    const [id, o] = typeof want === 'string' ? [want, {}] : want;
     const p = FURNITURE.get(id)!;
     const y = p.zero === 'wall' ? 1 : 0;
     r.pieces.push({
       p: id,
+      o,
       at: [w / 2 - ((i % across) + 0.5) * apart[0], y, d / 2 - (Math.floor(i / across) + 0.35) * apart[1]],
     });
   });

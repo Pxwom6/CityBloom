@@ -98,10 +98,9 @@ export class ShipCarrier implements Carrier {
   ) {
     const model = picture.models.get(t)!;
     this.machine = new Machine(model, picture.plain);
-    this.boat = new Toy(boatShape(), this.paint);
+    this.boat = new Toy(boatShape, this.paint);
     this.group.add(this.machine.group, this.people.group, this.boat.group);
     this.swing = model.turns!.findIndex((q) => !!q.swing);
-    this.machine.shows(this.swing, false);
     this.stood = [...picture.angles(t.id)];
     this.turned = !!town && town.x < 0;
   }
@@ -118,6 +117,8 @@ export class ShipCarrier implements Carrier {
     const turns = this.machine.model.turns!;
     const angles = turns.map((_, i) => (i === this.swing ? this.angle : (this.stood[i] ?? 0)));
     this.machine.set(angles);
+    // (The city's own boat stays until this one is made.)
+    this.machine.shows(this.swing, !this.boat.here);
     this.picture.carry(this.t.id, this, angles);
     this.at.makeRotationZ(this.angle).setPosition(...turns[this.swing]!.at);
     for (const end of [1, -1] as const) {
@@ -228,8 +229,8 @@ export class ShipRide implements Ridden {
   constructor(t: ParkThing, picture: ParkPicture, town: { x: number; z: number } | null) {
     this.name = rideName(t);
     this.carrier = new ShipCarrier(t, picture, town);
-    this.helm = new Toy(helmShape(), this.paint);
-    this.stand = new Toy(standShape(), this.paint);
+    this.helm = new Toy(helmShape, this.paint);
+    this.stand = new Toy(standShape, this.paint);
     this.carrier.group.add(this.helm.group, this.stand.group);
   }
 

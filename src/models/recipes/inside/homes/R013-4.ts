@@ -770,18 +770,19 @@ const room: RoomRecipe = {
     { p: 'in_r013_4_bicycle', wall: ['right', -0.3, 2.4] },
     {
       p: 'in_bed',
-      wall: ['right', 1.35],
+      wall: ['right', 1.1],
       o: { w: 1.4, l: 1.8, pattern: 'stripes', quilt: 'denim', head: 'round' },
     },
     { nook: 'bed', wall: ['back', 1.65] },
-    { nook: 'fond', at: [0.2, 0, -2.15], deg: 0 },
+    { nook: 'fond', at: [0.3, 0, -0.4], deg: 0 },
     { p: 'in_rug', at: [0.25, 0, -0.35], o: { w: 1.2, d: 2.4, kind: 'border', a: 'tomato', b: 'cream2' } },
     { p: 'in_r013_4_tulips', at: [-2.05, 0, 1.05], deg: 90 },
     { p: 'in_r013_4_tiles', wall: ['back', 1.72, 2.15] },
     { p: 'in_pendant', at: [1.5, 0, 1.0], o: { kind: 'teacup', drop: 0.75, skin: 'denim', power: 1.4 } },
     { p: 'in_floor_lamp', at: [-2.1, 0, -0.3], o: { kind: 'globe', skin: 'tomato' } },
     { p: 'in_doormat', at: [1.3, 0, -3.65] },
-    { nook: 'pet', at: [0.1, 0.02, -0.9], deg: 20 },
+    { nook: 'pet', at: [-1.25, 0.02, 0.7], deg: 20 },
+    { nook: 'two', at: [0.24, 0, -2.14] },
   ],
 };
 export default room;

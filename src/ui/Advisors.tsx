@@ -1,4 +1,5 @@
 import { useRef } from 'preact/hooks';
+import { tookAdvisor } from '../client/cityPart';
 import type { Game } from '../game';
 import type { Advice, AdvisorId } from '../sim/systems/advisors';
 import { adviceOrder } from './adviceOrder';
@@ -38,19 +39,21 @@ const TONE_LABEL = ['All good', 'Worth a look', 'Needs attention', 'Urgent'];
 /** Advisors: each names what's wrong in their area, what to do, and flies the camera there. */
 export function AdvisorsPanel() {
   const game = useGameUpdates(500);
-  const open = useRef<{ order: AdvisorId[]; first: Advice[]; firm: boolean } | null>(null);
+  const open = useRef<{ top: AdvisorId | null; order: AdvisorId[]; first: Advice[]; firm: boolean } | null>(
+    null,
+  );
   if (game.panel !== 'advisors') {
     open.current = null;
     return null;
   }
   const all = game.advice;
-  const list = (open.current ??= { order: [], first: all, firm: false });
+  const list = (open.current ??= { top: tookAdvisor(), order: [], first: all, firm: false });
   // (They are asked anew as the list opens, and by that answer they stand.)
   if (!list.firm) {
     list.order = [];
     list.firm = all !== list.first;
   }
-  list.order = adviceOrder(list.order, IDS, all);
+  list.order = adviceOrder(list.order, IDS, all, list.top);
   return (
     <aside class="advisors panel" data-testid="advisors">
       <header>

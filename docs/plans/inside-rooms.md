@@ -106,6 +106,11 @@ toy never comes twice within four doors. `tests/inside/two.test.ts` walks the st
 R013-3, R013-4, R101, R101-2, R101-3, R102, R102-3, R103, R103-3, R103-4 (and R201), R111, R111-2 (and R113-2), R112, R113-3,
 R113-4, R203-3, R203-5, R203-7. Their mark for "for two" is a **3** now, whatever the lists below say.
 
+**Two mats that can both be seen.** The family that is always looked at has a small hobby; others have an arcade machine,
+which hid a mat in five of the homes made earlier (a table or a bunk did in two more). `roomcheck` now looks from where the camera stands, with eight
+families in each home, and the hobby, the table or the saucers have moved in R013, R022-3, R112-2, R202-4, R211-2, R222-4 and R223, and
+Buttercup's field a hand in C202-2.
+
 **Left out, and why:** R113, R112-2, R102-2, R001, R003-2, R013 and the others made again have a pair of their own; R103-2 has its
 hopscotch; R002 and R011 have the least floor of any home (a mat would have stood where people walk); R011-2, R012 and R201-2 have
 some 25,000 triangles in them already, of the 26,000 a room may have.

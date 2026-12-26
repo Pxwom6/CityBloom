@@ -6,6 +6,7 @@ import { buildRoom, type RoomRecipe } from '../../src/inside/recipe';
 import { pretend } from '../../src/inside/pretend';
 import { openSite } from '../../src/inside/site';
 import { FOR_TWO } from '../../src/models/kit/shelves/insideTwo';
+import { hiddenMats } from '../../scripts/lib/roomLooks';
 import { rooms } from './house';
 
 /**
@@ -41,6 +42,28 @@ const bare = buildRoom({
 }).tris;
 
 describe('the shelf for two', () => {
+  it('has mats that are seen, unless something tall stands before one, which roomcheck says', () => {
+    const toy: RoomRecipe['pieces'][number] = { ...ALL[0]!, at: [0, 0, 0] };
+    const arcade: RoomRecipe['pieces'][number] = { p: 'in_arcade', at: [0.55, 0, -1.4] };
+    const seen = (pieces: RoomRecipe['pieces']) =>
+      hiddenMats(
+        buildRoom({
+          v: 1,
+          id: 'x',
+          name: 'Nowhere',
+          w: 6,
+          d: 6,
+          h: 2.6,
+          floor: 'boards',
+          paint: {},
+          openings: [],
+          pieces,
+        }),
+      ).map((m) => m.hidden > 0.5);
+    expect(seen([toy])).toEqual([false, false]);
+    expect(seen([toy, arcade])).toEqual([true, false]);
+  });
+
   it('has every ending the piece itself knows, and no more', () => {
     for (const t of FOR_TWO) {
       const param = FURNITURE.get(t.p)!.params[t.o] as { of: readonly string[] };

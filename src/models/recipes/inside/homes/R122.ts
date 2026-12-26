@@ -1228,7 +1228,8 @@ const room: RoomRecipe = {
     { nook: 'table', at: [-2.1, 0, -1.35] },
     { p: 'in_r122_flower_bed', at: [3.05, 0, 0.85], deg: 90, o: { skin: 'one', quilt: 'leaf' } },
     { nook: 'bed', wall: ['left', -1.95] },
-    { nook: 'fond', at: [1.5, 0, -2.1], deg: 55 },
+    { nook: 'fond', at: [-3.45, 0, 1.75], deg: -35 },
+    { nook: 'pet', at: [1.75, 0, -2.05], deg: 30 },
     { p: 'in_doormat', at: [0, 0, -2.6], o: { skin: 'tomato' } },
   ],
 };

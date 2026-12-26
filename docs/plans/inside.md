@@ -199,7 +199,8 @@ the second has time to get there. `tests/inside/pair.test.ts` sees to it that th
 **A toy for two off the shelf** (`src/models/kit/shelves/insideTwo.ts`): `{ nook: 'two', at: [0.6, 0, -0.9] }`. All six toys keep to
 the same ground, 0.94 m either side of `at`, 0.93 in front and 0.55 behind, and to 2,800 triangles, so a room that has a place for
 one has a place for all; `roomcheck` tries every one of them in every room. A new toy goes in `FOR_TWO` there, and its endings in
-the ring in `household.ts`, whose length must stay a prime. Look at one alone with
+the ring in `household.ts`, whose length must stay a prime. Both mats have to be in sight from where
+the room is first looked at, whoever lives there: `roomcheck` says if an arcade machine or a table is in the way. Look at one alone with
 `roomshot.mjs out.jpg --furniture in_two_tug:who=goose --tap`.
 
 `then` is what is heard later, each with a note if you like; `hush` puts the rest of the room's lamps down (1 is dark). A

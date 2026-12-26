@@ -10,7 +10,7 @@ import { openSite } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
 import { onWall, wallAt } from '../../src/inside/plan';
 import { neverInHand } from './onFoot';
-import { change, insideOut } from './roomLooks';
+import { change, hiddenMats, insideOut } from './roomLooks';
 
 /**
  * Is a room fit to be opened? What a test asks of every one of them, and `roomcheck.ts` tells whoever is making one:
@@ -133,6 +133,10 @@ export function checkRoom(id: string, own: unknown): RoomReport {
         if (Math.hypot(c.at[0] - g.start.x, c.at[2] - g.start.z) < 0.55)
           say(`somebody ${c.pose === 'stand' ? 'stands' : 'is'} in the way of the door`);
     }
+
+    // Two can only have a go at what they can both see. (What a household is fond of may be a cupboard of a thing.)
+    for (const { toy, hidden, by } of hiddenMats(b))
+      if (hidden > 0.5) say(`the mat of ${b.toys[toy]!.name} is behind ${name(by)}`);
 
     // Through a wall, or the floor. (What hangs in a window may lie a little in it.)
     const out = new Set<number>();

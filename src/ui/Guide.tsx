@@ -4,7 +4,7 @@ import { cardWords, touchScreen, wordsFor, type TutorialStep } from '../client/t
 import { CIVIC_DEFS } from '../data/civic';
 import { TIP_WORDS } from '../client/tipWords';
 import { isPhone, type Game } from '../game';
-import { arrowAt, type ArrowWay } from './layout';
+import { arrowAt, bringIn, type ArrowWay } from './layout';
 import { insets, wordsAround } from './onMap';
 
 /** Pulse the button a tutorial step points at. */
@@ -102,8 +102,16 @@ const SIDE: Record<ArrowWay, string> = { up: 'below', down: 'above', left: 'afte
 function GuidePointer({ testid }: { testid: string }) {
   const [at, setAt] = useState<ReturnType<typeof arrowAt>>(null);
   useEffect(() => {
+    let brought = false;
     const place = () => {
       const el = shownTarget(testid);
+      // A phone's row of choices scrolls: what is pointed at comes into sight, once (the septic tanks stood past the
+      // edge, a sliver of their ring all there was to see).
+      const row = brought ? null : el?.closest<HTMLElement>('.subbar');
+      if (row?.clientWidth) {
+        brought = true;
+        bringIn(row, el as HTMLElement);
+      }
       const r = el?.getBoundingClientRect();
       if (!el || !r || !r.width || !r.height || r.bottom < 0 || r.top > window.innerHeight)
         return setAt(null);

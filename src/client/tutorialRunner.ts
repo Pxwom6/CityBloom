@@ -96,10 +96,27 @@ export class TutorialRunner {
         : null;
     }
     if (!this.g.tutorialHere) return null;
-    if (this.event) return { step: this.event, index: -1, total: TUTORIAL.length, event: true };
+    const event = this.interrupting();
+    if (event) return { step: event, index: -1, total: TUTORIAL.length, event: true };
     const k = this.g.settings.tutorialStep;
     if (k < 0 || k >= TUTORIAL.length || this.g.settings.tutorialAway) return null;
     return { step: TUTORIAL[k]!, index: k, total: TUTORIAL.length, event: false };
+  }
+
+  /**
+   * The first-problem lesson on show. It steps aside for a panel the tutorial asks for (the running step's, or the next
+   * one's: it is ticked off a moment after the panel opens) and is back once that closes. It could come just as the
+   * player pressed the money, and then the budget hid it: time stood still, and nobody said why.
+   */
+  private interrupting(): TutorialStep | null {
+    const { panel, settings } = this.g;
+    const k = settings.tutorialStep;
+    const asked =
+      !!panel &&
+      k >= 0 &&
+      !settings.tutorialAway &&
+      (TUTORIAL[k]?.panel === panel || TUTORIAL[k + 1]?.panel === panel);
+    return asked ? null : this.event;
   }
 
   /** Move on: a lesson is put away, or the step is passed (the last one finishes the tutorial). */
@@ -112,7 +129,7 @@ export class TutorialRunner {
       this.g.notify();
       return;
     }
-    if (this.event) {
+    if (this.interrupting()) {
       this.event = null;
       this.check();
       this.g.notify();

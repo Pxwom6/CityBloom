@@ -49,6 +49,9 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
   return ` · about ${g.water.toLocaleString('en-US')} of ${g.of.toLocaleString('en-US')} water here${foul}`;
 }
 
+/** The verb after a building's name: a power plant costs, wind turbines cost. */
+const costs = (name: string): string => (/[^s]s$/.test(name) ? 'cost' : 'costs');
+
 /** What a building here would clear, for the hint and a finger's question: "" if nothing is in its way. */
 function replaces(res: Pick<CommandResult, 'info'> | undefined): string {
   const n = (res?.info?.demolish as number | undefined) ?? 0;
@@ -339,7 +342,15 @@ export class PlaceTool implements Tool {
         text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res, this.cutOff())}${clearing}`,
         tone: 'ok',
       });
-    else this.game.setHint({ ...this.pointer, text: res.reason, tone: 'bad' });
+    else {
+      // (A finger that has just picked it hasn't seen a price anywhere yet.)
+      const bill = (p ? p.stages[0]!.cost : def.cost).toLocaleString('en-US');
+      const text =
+        res.reason === 'Not enough money'
+          ? `${res.reason}: ${this.nameOf()} ${costs(this.nameOf())} $${bill}`
+          : res.reason;
+      this.game.setHint({ ...this.pointer, text, tone: 'bad' });
+    }
   }
 
   /** Is the road it faces one that can't reach the highway? */
@@ -602,17 +613,20 @@ export class PlaceTool implements Tool {
       if (!r?.ok || this.game.tools.activeId !== 'place' || this.def !== defId) return;
       const def = CIVIC.get(defId)!;
       const money = (n: number) => '$' + n.toLocaleString('en-US');
-      const several = cmd.type !== 'moveBuilding' && /[^s]s$/.test(this.nameOf());
-      const cost = several ? 'cost' : 'costs';
+      const cost = costs(this.nameOf());
+      const several = cmd.type !== 'moveBuilding' && cost === 'cost';
       const goes = several ? replaces(r).replace('replaces', 'replace') : replaces(r);
       const clearing = goes && ` and ${goes}`;
       const stages = def.project?.stages;
-      const text =
+      const bill =
         cmd.type === 'moveBuilding'
           ? `Moving the ${nameInSentence(def.name)} here costs ${money(r.cost)}${clearing}.`
           : stages
             ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost + levelling(r))} now, ${money(stages.reduce((a, s) => a + s.cost, levelling(r)))} in all${clearing && `,${clearing}`}.`
             : `${this.nameOf()} here ${cost} ${money(r.cost)}${clearing}.`;
+      // What the spot gives (a pump's water, and whether the ground is polluted), as a mouse's label says.
+      const gives = givesHere(r, this.cutOff()).replace(/^ · /, '');
+      const text = gives ? `${bill} ${gives[0]!.toUpperCase()}${gives.slice(1)}.` : bill;
       const q: ToolQuestion = {
         ...this.pointer,
         text,

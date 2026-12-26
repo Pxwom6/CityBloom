@@ -1,6 +1,8 @@
-import { PARK } from '../data/park';
 import type { Game } from '../game';
 import { PARK_PART } from '../render/parkShow';
+
+/** `PARK.unlockPopulation`, said again: the park's own figures come later than this (a test holds the two together). */
+export const PARK_OPENS = 1_000;
 
 /**
  * A theme park opens at a thousand residents, between two milestones, so no milestone's card names it: a player past
@@ -14,8 +16,7 @@ export class ParkOpens {
 
   /** Looked at every now and then; `taught`: the tutorial is running, and says it itself. */
   look(city: { peak: number; unlockAll: boolean }, taught: boolean, may: boolean): void {
-    const from = PARK.unlockPopulation;
-    if (this.was !== null && this.was < from && city.peak >= from)
+    if (this.was !== null && this.was < PARK_OPENS && city.peak >= PARK_OPENS)
       this.now = !taught && may && !city.unlockAll;
     this.was = city.peak;
   }

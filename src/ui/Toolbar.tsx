@@ -22,7 +22,7 @@ import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
 import { ParkButton, ParkOptions } from './ParkButton';
-import { parkMay } from '../client/parkOpens';
+import { parkMay } from '../client/roomForPark';
 import { ZooButton, ZooOptions, zooHere } from './ZooButton';
 import { UNIT } from '../data/war';
 import { TRAM } from '../data/balance';

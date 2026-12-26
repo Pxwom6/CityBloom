@@ -1,7 +1,7 @@
 import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
 import { PARK } from '../data/park';
-import { takeToPark } from './parkOpens';
+import { takeToPark } from './roomForPark';
 import { openWardrobe } from '../ui/look/open';
 import { PANELS } from '../ui/parts';
 import type { Jobs } from '../street/jobs/jobs';

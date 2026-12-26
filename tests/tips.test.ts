@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
-import { ParkOpens } from '../src/client/parkOpens';
+import { PARK_OPENS, ParkOpens } from '../src/client/roomForPark';
+import { PARK } from '../src/data/park';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
 import { LONG_COMMUTE } from '../src/data/balance';
@@ -327,6 +328,7 @@ describe('the theme park, open at a thousand', () => {
   };
 
   it('is told to a city that comes to it past the tutorial, whose last card says it', () => {
+    expect(PARK_OPENS).toBe(PARK.unlockPopulation);
     expect(looks([640, 990]).now).toBe(false);
     expect(looks([640, 990, 1_004]).now).toBe(true);
     expect(looks([640, 990, 1_004], { taught: true }).now).toBe(false);

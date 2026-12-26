@@ -12,7 +12,7 @@ import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
-import { takeToPark } from './parkOpens';
+import { takeToPark } from './roomForPark';
 import { lifeReady } from '../data/cityLife';
 import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
 import { BState } from '../sim/world/buildings';

@@ -1,5 +1,5 @@
 import { PARK } from '../data/park';
-import { takeToPark } from '../client/parkOpens';
+import { takeToPark } from '../client/roomForPark';
 import { PARK_PART } from '../render/parkShow';
 import { useGameUpdates } from './hooks';
 import { IconFair, IconLock } from './icons';

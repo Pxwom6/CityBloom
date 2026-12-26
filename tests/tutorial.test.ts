@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSON, LESSONS } from '../src/client/lessons';
-import { ParkOpens } from '../src/client/parkOpens';
+import { ParkOpens } from '../src/client/roomForPark';
 import { TutorialRunner } from '../src/client/tutorialRunner';
 import { Game } from '../src/game';
 import { newCity, roomCity } from '../src/client/autosave';

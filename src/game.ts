@@ -7,7 +7,7 @@ import { ourSide, sideColours } from './render/sideColours';
 import { MapEditor } from './client/editor';
 import type { SimClient } from './client/simClient';
 import { Ahead, type AheadSound } from './client/ahead';
-import { ParkOpens, parkMay } from './client/parkOpens';
+import { ParkOpens, parkMay } from './client/roomForPark';
 import { canForesee, speaksOfAhead } from './sim/ahead';
 import { showTime } from './client/showTime';
 import type { ClientWorld } from './client/world';

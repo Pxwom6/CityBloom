@@ -203,6 +203,8 @@ type Listener = () => void;
 
 /** How long a tool's hint stays after a finger's last touch (ms). */
 const TOUCH_HINT_MS = 6000;
+/** Nobody has read a question that has been up for less than this (ms). */
+const UNREAD_MS = 700;
 
 /** What photo mode's camera can ride with (M16). */
 export interface FollowTarget {
@@ -432,6 +434,18 @@ export class Game {
   private hintTimer: ReturnType<typeof setTimeout> | null = null;
   /** A tool's question before it acts (P2), shown at the pointer with its two buttons. */
   question: ToolQuestion | null = null;
+  /** When it came (`performance.now()`). */
+  private askedAt = 0;
+  /** It has only just come: a press on the map now was on its way already, and is no answer to it. */
+  get unread(): boolean {
+    return !!this.question && performance.now() - this.askedAt < UNREAD_MS;
+  }
+  /**
+   * A finger is drawing on the map, or a question stands beside what it drew: whatever comes by itself can wait.
+   */
+  get handsFull(): boolean {
+    return !!this.question || this.renderer.controller.drawnOn;
+  }
   /** The kind of pointer last pressed on the map: 'mouse', 'touch' or 'pen' (M49: touch confirms costs). */
   pointerType = 'mouse';
   /** The war room's tab (kept here so a card, a chip or a key can open the room on the Bomb tab). */
@@ -4144,6 +4158,7 @@ export class Game {
   ask(q: ToolQuestion): void {
     this.answer(false);
     this.question = q;
+    this.askedAt = performance.now();
     this.drawNow();
   }
 

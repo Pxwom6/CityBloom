@@ -146,6 +146,26 @@ function real() {
   return { f, g, runner };
 }
 
+describe('a finger drawing, or a road’s price to answer', () => {
+  it('has the next card and its view wait until that is done', () => {
+    const { f, runner, game } = setup();
+    runner.start();
+    runner.check();
+    runner.next();
+    const views = f.camera.length;
+    // The road the step waits for is there; a second one is being drawn, or asked about.
+    f.world.netState.segments.set(9, { id: 9, type: 'street' });
+    const full = game as unknown as { handsFull: boolean };
+    full.handsFull = true;
+    runner.check();
+    expect(runner.card()?.step.id).toBe('road');
+    expect(f.camera.length).toBe(views);
+    full.handsFull = false;
+    runner.check();
+    expect(runner.card()?.step.id).not.toBe('road');
+  });
+});
+
 describe('the first-city tutorial', () => {
   it('has short steps with unique names, ending at a thousand residents', () => {
     expect(new Set(TUTORIAL_IDS).size).toBe(TUTORIAL_IDS.length);

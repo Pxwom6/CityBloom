@@ -72,6 +72,37 @@ describe('a part that comes later', () => {
     expect(part.here).toBe('late');
   });
 
+  it('a file two parts share is fetched for the first of them, and again only if that didn’t work out', async () => {
+    vi.useFakeTimers();
+    const { say } = page();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url.split('/').pop()!);
+      return new Response('x');
+    });
+    let broken = false;
+    const part = (name: string) =>
+      new Later(name, async () => {
+        if (broken) throw new Error('it wouldn’t run');
+        return name;
+      }, ['a.js', `${name}.js`]);
+    await Promise.all([part('one').load(), part('two').load()]);
+    expect(asked.sort()).toEqual(['a.js', 'one.js', 'two.js']);
+    await part('three').load();
+    expect(asked.slice(3)).toEqual(['three.js']);
+    // One that came and wouldn't run is fetched afresh, all of it.
+    broken = true;
+    asked.length = 0;
+    const four = part('four').load();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toEqual(['four.js']);
+    broken = false;
+    say('online');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await four).toBe('four');
+    expect(asked).toEqual(['four.js', 'a.js', 'four.js']);
+  });
+
   it('its files are its own, those only it brings along, and their styles', () => {
     const chunk = (fileName: string, imports: string[] = [], css: string[] = [], isEntry = false) => ({
       type: 'chunk' as const,

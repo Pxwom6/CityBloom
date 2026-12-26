@@ -678,7 +678,7 @@ export class HelterRide implements Ridden {
         this.line = `${this.whose(seat) ?? 'Somebody'} bopped you!`;
       }
     } else if (what === 'cat') {
-      if (mine) this.line = 'A cat on your head! Bump somebody to pass it on.';
+      if (mine) this.line = 'A cat on your head! Bump to pass it on.';
       else if (this.said.has('cat'))
         this.line = `The cat likes ${this.whose(seat) ?? 'somebody else'} better.`;
       if (mine) this.said.add('cat');

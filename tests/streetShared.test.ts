@@ -11,7 +11,8 @@ import { CityMap, Follow } from '../src/street/jobs/cityMap';
 import { Delivery, type Been } from '../src/street/jobs/delivery';
 import { Fire } from '../src/street/jobs/fire';
 import type { Flame } from '../src/street/jobs/hose';
-import { RULES } from '../src/street/jobs/rules';
+import { Jobs } from '../src/street/jobs/jobs';
+import { result, RULES } from '../src/street/jobs/rules';
 import { readJob, wordOf, type Shown } from '../src/street/jobs/shared';
 import { Taxi } from '../src/street/jobs/taxi';
 import type { Job, JobEvent, Me, Stop, Thrown } from '../src/street/jobs/types';
@@ -300,6 +301,38 @@ describe('the same job on the passenger’s page', () => {
     mine = readJob(ours, posted(job, 1), mine, roll) as Delivery & Shown;
     expect(mine.given).toBe(0);
     expect(mine.goals.map((g) => g.id)).toContain(door.id);
+  });
+
+  it('whoever gets in as it is over has no part in it: neither its card nor its coins', () => {
+    const roll = dice(21);
+    const go = () => Taxi.make(theirs, fareNear(theirs, start.x, start.z, NONE, roll)!, NONE, roll)!;
+    const page = () => {
+      const jobs = Object.create(Jobs.prototype) as Jobs;
+      const clear = () => void (jobs.shared = jobs.job = null);
+      const stood = { host: { game: { drawNow: () => undefined } }, ready: () => ({ map: ours }) };
+      return Object.assign(jobs, {
+        go: 0,
+        done: -1,
+        card: null,
+        shared: null,
+        job: null,
+        roll,
+        ...stood,
+        clear,
+      }) as Jobs;
+    };
+    const [there, late] = [page(), page()];
+    const job = go();
+    there.hears(posted(job, 3));
+    expect(there.shared?.result).toBeNull();
+    // It is over: her page tells of it for as long as she leaves the card where it is.
+    job.result = result('taxi', true, 'There!', '', [{ label: 'Fare', coins: 30 }]);
+    for (const p of [there, late]) p.hears(posted(job, 3));
+    expect(there.shared?.result?.coins).toBe(30);
+    expect(late.shared).toBeNull();
+    // The next one is theirs as well.
+    late.hears(posted(go(), 4));
+    expect(late.shared?.result).toBeNull();
   });
 
   it('a chase: the robber is where the driver has him, never jumps about, and loses as many coins', () => {

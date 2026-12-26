@@ -301,6 +301,8 @@ export class Jobs implements StreetPart {
     const was = this.shared && go === this.go ? this.shared : null;
     const job = readJob(map, w, was, this.roll);
     if (!job || was) return;
+    // (Over before they got in, its card still on the other screen: there is nothing in that for them.)
+    if (job.result) return;
     this.clear();
     this.listOpen = false;
     this.go = go;

@@ -31,6 +31,8 @@ a job gets the coins too.
   the roof, and so does a third in any of them. Alone the driver sits as ever. No triangle more: it is all in the pose.
 - **The camera is the driver's, but it doesn't swing back** behind the car by itself: it turns as the car turns and
   otherwise stays where it was put.
+- **Whoever gets in once a job is over has no part in it:** no card and no coins, though the driver's page still tells of
+  it for as long as its own card stands.
 - **The driver's page runs the job**, as it does alone. The other page only shows it, and says what its player did.
 
 ## How it holds together

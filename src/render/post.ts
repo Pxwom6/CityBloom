@@ -325,6 +325,11 @@ export class PostPipeline {
     });
   }
 
+  /** What the city itself is drawn into (null before the first frame). */
+  get into(): WebGLRenderTarget | null {
+    return this.target;
+  }
+
   private wanted(px: number): number {
     return px > 10e6 ? 0 : px > 6e6 ? Math.min(2, this.settings.samples) : this.settings.samples;
   }

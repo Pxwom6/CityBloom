@@ -15,3 +15,10 @@ declare module 'virtual:citybloom-war-models' {
   const url: string;
   export default url;
 }
+
+/** Every design's doors, and what it is called (scripts/vite-models.ts), for the street view's own late part. */
+declare module 'virtual:citybloom-doors' {
+  const doors: Readonly<Record<string, readonly import('./kit/doors').Door[]>>;
+  export default doors;
+  export const NAMES: Readonly<Record<string, string>>;
+}

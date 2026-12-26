@@ -20,6 +20,7 @@ import type { Crater, Disaster } from './systems/disasters';
 import type { TourismState } from './systems/specialisations';
 import { TERRAIN_VERSION } from './terrain/generate';
 import type { District } from './systems/districts';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import type { WeatherState } from './systems/weather';
 import type { Fallout } from './systems/fallout';
@@ -27,8 +28,10 @@ import type { MapData } from './terrain/customMap';
 import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
+import type { ZooState } from './systems/zoo';
 import type { ShoreState } from './systems/waterLeisure';
 import type { Silly } from './systems/silly';
+import type { ParkState } from './systems/themePark';
 
 export type { Difficulty };
 
@@ -68,6 +71,12 @@ export interface GameOptions {
    * run's replay needs nothing more than these and its commands); `Sim.create` starts it.
    */
   challenge?: ChallengeDef;
+  /**
+   * May players go down into this city as a person: walk, drive, go in at a door, ride the coasters? Yes unless set
+   * false when it is founded; any other city's options have no such key, so its saves are as before. The city
+   * itself plays the same either way.
+   */
+  walk?: boolean;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
@@ -206,11 +215,20 @@ export interface SimState {
   beach?: Uint8Array;
   /** What the shore remembers (City Life): the first ferry, and the beach's cells open and closed. Absent until then. */
   shore?: ShoreState;
+  /** The zoo as it was at the last hour (`systems/zoo.ts`); a city without a zoo gate has no such key. */
+  zoo?: ZooState;
   /**
    * The flying saucer and the giant duck (docs/plans/silly-disasters.md): one on its way, and what they left.
    * Made when the first is seen; any other city has no such key.
    */
   silly?: Silly;
+  /**
+   * The theme park (docs/plans/theme-park.md): its gate, its field, its paths and what stands in it. Made with
+   * the gate and gone with it; a city without one has no such key.
+   */
+  park?: ParkState;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
+  /** What the whole city is dressed up with (`setDress`, src/data/dress.ts); no key: nothing. */
+  dress?: DressChoice;
 }

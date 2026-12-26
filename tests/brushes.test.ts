@@ -83,6 +83,8 @@ function page(sim: Sim, shared = false) {
     },
     overlay: { active: null },
     client: { preview: (cmd: Command) => Promise.resolve(sim.preview(cmd)) },
+    /** (Alone, as in the game, what is done is on show at once.) */
+    act: (cmd: Command) => g.dispatch(cmd),
     dispatch: (cmd: Command) => {
       seen.sent.push(cmd);
       districtsVersion++;

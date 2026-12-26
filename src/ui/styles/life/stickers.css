@@ -866,6 +866,10 @@
   display: grid;
   justify-items: center;
 }
+/* Upright the middle of the foot is all of it: above the round Walk button, which has the corner. */
+#ui[data-phone][data-orient='portrait']:has(.walk-down) .sticker-note-place {
+  bottom: calc(var(--toolbar-height) + 76px + var(--space-5));
+}
 #ui[data-phone] .sticker-note {
   max-width: 100%;
 }

@@ -24,7 +24,9 @@ export class RegionView {
 
   get active(): boolean {
     const g = this.game;
-    return (g.panel === 'region' || g.overlay.active === 'region') && !g.photo && g.mode === 'play';
+    return (
+      (g.panel === 'region' || g.overlay.active === 'region') && !g.photo && !g.street && g.mode === 'play'
+    );
   }
 
   /** Where each side's label sits: just inside the map where the way to that neighbour leaves. */

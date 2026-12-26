@@ -43,7 +43,8 @@ interface Facts {
 describe('the cross-browser determinism script', () => {
   it('uses every kind of command', () => {
     expect(run().used).toEqual([...ALL_KINDS].sort());
-  });
+    // (The whole script is played here, once for all of these: minutes, on a busy machine.)
+  }, 900_000);
 
   // A weekly challenge's run (M44): the town grew, the challenge ended, and the run replayed to the
   // same hash and score from the challenge alone (the browsers then compare all three).
@@ -67,6 +68,30 @@ describe('the cross-browser determinism script', () => {
     expect(loaded).toBe(kept);
     // (The browsers' are held to these by the cross-browser test.)
     expect(new Set(Object.values(JSON.parse(sums!) as object)).size).toBe(PAINTS.length);
+  });
+
+  it('the dress section dresses a city and its districts, and takes it all down to nothing', () => {
+    const [bare, worn, removed, back, saves, year] = run().dress;
+    expect(bare).toBe('true');
+    expect(worn).toBe('Harbour:winter Station:none season');
+    expect(removed).toBe('Station:none season');
+    expect(back).toBe('Harbour:winter Station:- season');
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    expect(year!.split(' ')).toHaveLength(12);
+  });
+
+  // The zoo: another animal and a name, taken back and put back, and the save loads to the same city two months on.
+  it('the zoo section lays out a zoo, changes who lives there, and saves it', () => {
+    const [changed, ids, undone, , redone, saves, count] = run().zoo;
+    expect(ids).not.toMatch(/-1/);
+    expect(changed).toMatch(/zoogate.* \d+:zoo_capybara:\S+ \d+:zoo_kangaroo:Pavlova /);
+    expect(undone).toMatch(/ \d+:zoo_penguin:\S+ \d+:zoo_kangaroo:/);
+    expect(undone).not.toContain('Pavlova');
+    expect(redone).toBe(changed);
+    const [loaded, kept] = saves!.split(' ');
+    expect(loaded).toBe(kept);
+    expect(JSON.parse(count!)).toMatchObject({ open: 4, kinds: 4, waiting: 0, guests: expect.any(Number) });
   });
 
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save

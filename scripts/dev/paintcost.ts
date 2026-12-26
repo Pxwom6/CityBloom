@@ -1,13 +1,15 @@
-// Dev (paints): what a paint costs a page. A saved city is opened as built and in each paint, turn and turn about:
+// Dev (paints, dressing up): what a paint, or something to dress up in (`dress:winter`), costs a page. A saved city is opened as built and in each paint, turn and turn about:
 // how long it takes to open, what the page holds once the whole city, a quarter and a street have been looked at
 // (JavaScript heap after a collection, and the geometry handed to the GPU), and what a frame costs. Then, on a phone
 // of a quarter of this computer's speed, how long a change of paint takes and its slowest frames.
 // Usage: npx tsx scripts/dev/paintcost.ts <city> [--dist dist-test] [--paints none,seaside,…] [--times 3]
 //          [--port 4503] [--repaint] [--quality high]
+//          npx tsx scripts/dev/paintcost.ts <city> --paints none,dress:winter,dress:blossom
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { chromium, devices, type Page } from '@playwright/test';
 import { decodeSave, encodeSave } from '../../src/client/saves';
+import type { DressId } from '../../src/data/dress';
 import { PAINTS, type PaintId } from '../../src/data/paints';
 import { Sim } from '../../src/sim/sim';
 // @ts-expect-error (a plain script)
@@ -28,7 +30,9 @@ const base = `http://127.0.0.1:${PORT}/`;
 const save = decodeSave(new Uint8Array(readFileSync(argv[0]!)));
 const painted = (paint: string): Buffer => {
   const sim = Sim.fromSave(structuredClone(save));
-  if (paint !== 'none') sim.dispatch({ type: 'setPaint', paint: paint as PaintId });
+  const [kind, set] = paint.split(':');
+  if (set && kind === 'dress') sim.dispatch({ type: 'setDress', dress: set as DressId });
+  else if (paint !== 'none') sim.dispatch({ type: 'setPaint', paint: paint as PaintId });
   return Buffer.from(encodeSave(sim.save()));
 };
 
@@ -126,10 +130,12 @@ try {
         await new Promise((r) => setTimeout(r, 2000));
         const still = frames.splice(0).slice(5);
         const from = performance.now();
-        g.tryPaint(paint === 'none' ? null : (paint as never));
+        const set = paint.startsWith('dress:') ? paint.slice(6) : null;
+        if (!set) g.tryPaint(paint === 'none' ? null : (paint as never));
+        g.tryDress((set ?? undefined) as never);
         while (performance.now() - from < 60_000) {
           await new Promise((r) => setTimeout(r, 50));
-          if (!g.getPaint().busy) break;
+          if (!g.getPaint().busy && (!set || g.getDress().worn[set])) break;
         }
         const took = performance.now() - from;
         on = false;
@@ -146,7 +152,7 @@ try {
       }, paint);
       const f = (n: number) => n.toFixed(0);
       console.log(
-        `${paint.padEnd(9)} painted in ${(r.took / 1000).toFixed(1)} s over ${r.frames} frames: worst ${r.worst.map(f).join(', ')} ms, ` +
+        `${paint.padEnd(14)} up in ${(r.took / 1000).toFixed(1)} s over ${r.frames} frames: worst ${r.worst.map(f).join(', ')} ms, ` +
           `p95 ${f(r.p95)} ms (before: ${f(r.usual)} ms, at worst ${f(r.usualWorst)})`,
       );
     }
@@ -196,7 +202,7 @@ try {
         return `${v.toFixed(digits)} (${v >= b ? '+' : ''}${((100 * (v - b)) / b).toFixed(1)} %)`;
       };
       console.log(
-        `${paint.padEnd(9)} open ${against('open', 0)} ms, heap ${against('heap', 1)} MB, arrays ${against('arrays', 1)} MB, ` +
+        `${paint.padEnd(14)} open ${against('open', 0)} ms, heap ${against('heap', 1)} MB, arrays ${against('arrays', 1)} MB, ` +
           `on the GPU ${against('gpu', 1)} MB, a frame's work ${against('work', 2)} ms`,
       );
     }

@@ -47,6 +47,8 @@ import { ChallengeBoard, BOARD_LIMITS } from './challengeBoard';
 import { challengeHttp, isBoardPath } from './challengeHttp';
 import { SubmissionsDesk, SUBMIT_LIMITS } from './submissions';
 import { isSubmitPath, submissionsHttp } from './submissionsHttp';
+import { MapShelf } from './mapShelf';
+import { isMapPath, mapShelfHttp } from './mapShelfHttp';
 import { nodeSql } from './nodeSql';
 
 /** A store kept in one JSON file per room (`--data`), rewritten per batch of events. */
@@ -187,6 +189,9 @@ export async function startRelay(
     ...SUBMIT_LIMITS,
     ...opts.submitLimits,
   });
+  // Maps shared with a code, likewise.
+  const mapsDb = await nodeSql(dataDir ? join(dataDir, 'maps.sqlite') : ':memory:');
+  const maps = new MapShelf(mapsDb.sql, Date.now());
   let clockShift = 0;
   const boardNow = () => (opts.clock?.() ?? Date.now()) + clockShift;
   const server = createServer((req, res) => {
@@ -255,6 +260,14 @@ export async function startRelay(
           }),
       };
       void submissionsHttp(big, submissions, opts.ownerKey, boardNow()).then(
+        (r) => (r ? send(r.status, JSON.stringify(r.json), 'application/json') : send(404, 'not found')),
+        () => send(500, 'error'),
+      );
+      return;
+    }
+    // Maps shared with a code, and their owner pages, as the Worker serves them.
+    if (isMapPath(url.pathname)) {
+      void mapShelfHttp(request, maps, opts.ownerKey, boardNow()).then(
         (r) => (r ? send(r.status, JSON.stringify(r.json), 'application/json') : send(404, 'not found')),
         () => send(500, 'error'),
       );
@@ -424,6 +437,7 @@ export async function startRelay(
   };
   const sweeper = setInterval(() => {
     sweep();
+    maps.sweep(boardNow());
     reports.sweep(Date.now());
   }, SWEEP_EVERY);
   sweeper.unref();

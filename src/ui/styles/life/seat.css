@@ -1,0 +1,320 @@
+/* In the front seat of a coaster (src/ui/SeatView.tsx): only the way out, both hands, and the photo at the end. */
+.seat-view {
+  --in-left: max(var(--space-3), env(safe-area-inset-left));
+  --in-right: max(var(--space-3), env(safe-area-inset-right));
+  --in-top: max(var(--space-3), env(safe-area-inset-top));
+  --in-foot: max(var(--space-3), calc(env(safe-area-inset-bottom) + 0.35rem));
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panel);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.seat-view * {
+  touch-action: none;
+}
+.seat-neck {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: grab;
+}
+.seat-neck:active {
+  cursor: grabbing;
+}
+.seat-btn {
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+.seat-btn:active,
+.seat-hands.up {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
+}
+.seat-btn svg {
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: none;
+}
+.seat-view kbd {
+  font: 600 var(--font-size-xs) var(--font-mono);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+.seat-out {
+  position: absolute;
+  top: var(--in-top);
+  left: var(--in-left);
+}
+.seat-hands {
+  position: absolute;
+  right: calc(var(--in-right) + 0.4rem);
+  bottom: calc(var(--in-foot) + 0.25rem);
+  min-height: 72px;
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  background: #ffd257;
+}
+.seat-hands svg {
+  width: 2.3rem;
+  height: 2.3rem;
+}
+.seat-hands.up {
+  background: #ff8f6b;
+}
+.seat-view[data-hand='left'] .seat-hands {
+  right: auto;
+  left: calc(var(--in-left) + 0.4rem);
+}
+.seat-speed {
+  position: absolute;
+  top: var(--in-top);
+  right: var(--in-right);
+  min-width: 6.4rem;
+  margin: 0;
+  padding: 0.45rem var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-dark);
+  color: var(--color-text-inverse);
+  font-family: var(--font-display);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.seat-speed b {
+  font-size: 1.5em;
+}
+.seat-name,
+.seat-hint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-display);
+  text-align: center;
+  white-space: nowrap;
+}
+.seat-name {
+  top: 26%;
+  padding: 0.5rem var(--space-5);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+  font-size: clamp(1.4rem, 5vmin, 2.4rem);
+  box-shadow: var(--shadow-md);
+  animation: seat-name 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes seat-name {
+  from {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+.seat-hint {
+  bottom: calc(var(--in-foot) + 1.6rem);
+  padding: 0.35rem var(--space-4);
+  background: var(--color-surface-dark);
+  color: var(--color-text-inverse);
+  font-size: var(--font-size-sm);
+}
+/* The train waits for a friend: for whom, how long, and a way not to. */
+.seat-waits {
+  position: absolute;
+  top: var(--in-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.seat-waits p {
+  margin: 0;
+  padding: 0.55rem var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-dark);
+  color: var(--color-text-inverse);
+  font-family: var(--font-display);
+  white-space: nowrap;
+}
+.seat-waits b {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-left: var(--space-1);
+  color: #ffd257;
+  font-size: 1.25em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.seat-go {
+  padding: 0 var(--space-4);
+  background: #7fd08a;
+}
+.seat-said {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--in-foot) + 1.4rem);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.45rem var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  animation: seat-name 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.seat-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  animation: seat-flash 0.55s ease-out both;
+}
+.seat-flash.soft {
+  animation-name: seat-flash-soft;
+}
+@keyframes seat-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes seat-flash-soft {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.22;
+  }
+}
+
+/* Back in the station. */
+.seat-home {
+  /* In the middle by its margins, not moved there by half its own width: now and then (one run in three on a laptop) it
+     was painted half off the screen, as if its photo had not arrived. */
+  position: absolute;
+  inset: var(--in-top) var(--in-right) var(--in-foot) var(--in-left);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: max-content;
+  height: max-content;
+  max-width: calc(100% - var(--in-left) - var(--in-right));
+  max-height: calc(100% - var(--in-top) - var(--in-foot));
+  padding: var(--space-4) var(--space-5);
+  border-radius: 1.4rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: seat-home 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes seat-home {
+  from {
+    transform: translateY(12%) scale(0.92);
+    opacity: 0;
+  }
+}
+.seat-home img {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: min(36rem, calc(var(--vw, 1vw) * 50));
+  height: auto;
+  max-height: calc(var(--vh, 1vh) * 70);
+  transform: rotate(-2deg);
+  border-radius: 3px;
+  box-shadow: var(--shadow-md);
+}
+.seat-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 12.5rem;
+  max-width: 17rem;
+}
+.seat-calls {
+  padding: 0.35rem var(--space-3);
+  border-radius: var(--radius-md);
+  background: #ffe9a8;
+}
+.seat-calls b {
+  font-size: 1.35em;
+  font-variant-numeric: tabular-nums;
+}
+.seat-words h2,
+.seat-words p {
+  margin: 0;
+}
+.seat-words h2 {
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl);
+  line-height: 1.1;
+}
+.seat-words p {
+  color: var(--color-text-muted);
+}
+.seat-words .seat-btn {
+  width: 100%;
+  background: var(--color-surface-strong);
+}
+.seat-words .seat-again {
+  min-height: 56px;
+  background: #ffd257;
+  font-size: var(--font-size-lg);
+}
+@media (orientation: portrait) and (max-width: 640px) {
+  /* (Over the big button, not on it; and under the way out, not beside it.) */
+  .seat-hint,
+  .seat-said {
+    bottom: calc(var(--in-foot) + 6.4rem);
+  }
+  .seat-waits {
+    top: calc(var(--in-top) + 3.9rem);
+  }
+  .seat-home {
+    flex-direction: column;
+    gap: var(--space-4);
+    width: calc(100% - 2 * var(--space-4));
+  }
+  .seat-home img {
+    max-width: 100%;
+    max-height: calc(var(--vh, 1vh) * 38);
+  }
+  .seat-words {
+    width: 100%;
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seat-name,
+  .seat-home {
+    animation: none;
+  }
+}

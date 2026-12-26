@@ -1,3 +1,6 @@
+import type { ParkKind } from '../data/park';
+import type { Turn } from './park/plan';
+import type { CoasterWish } from './systems/themePark';
 import type { WeatherIntensity, WeatherKind } from '../data/climate';
 import type { DealDirection, DealResource } from '../data/region';
 import type { Branch, DomeMode, TierKey } from '../data/research';
@@ -23,7 +26,9 @@ import type { UnitKind } from '../data/war';
 import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
+import type { AnimalId } from '../data/zoo';
 
 export type ZoneArea = { kind: 'brush'; points: Vec2[]; radius: number } | { kind: 'segment'; id: number };
 export type BulldozeTarget =
@@ -67,6 +72,8 @@ export type Command =
   | { type: 'placeBuilding'; def: string; x: number; z: number; angle: number; side: 1 | -1; look?: string }
   /** A player's own model for a civic building (M46), by hash; null: the game's own look again. */
   | { type: 'setLook'; civic: number; look: string | null }
+  /** An enclosure at the zoo: another animal moves in, or its star has another name (of `ZOO_NAMES`). */
+  | { type: 'zooPen'; civic: number; animal?: AnimalId; name?: string }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -163,6 +170,8 @@ export type Command =
    * district that wears the city's again. Colours alone, and free.
    */
   | { type: 'setPaint'; paint: PaintId | 'built' | null; district?: number }
+  /** … and what they are dressed up with (src/data/dress.ts): `null` for a district that does as the city does. */
+  | { type: 'setDress'; dress: DressChoice | 'none' | null; district?: number }
   /**
    * A regional rail link for a city without one (Phase 2 review): the mainline link coming in at
    * `z` on the west edge, with its junction building.
@@ -373,6 +382,27 @@ export type Command =
       area: { kind: 'brush'; points: Vec2[]; radius: number };
       stroke?: number;
     }
+  /**
+   * The theme park (docs/plans/theme-park.md): its gate by the road at a spot; a ride, a stall or a coaster put down
+   * in it (its place in the park's own metres, `src/sim/park/plan.ts`), moved, or taken away (with the gate goes the
+   * whole park); its field and paths painted a square at a time; the price, whether it is open, and its name by number;
+   * and a coaster changed, from the `rev` it was begun from.
+   */
+  | { type: 'buildPark'; x: number; z: number }
+  | {
+      type: 'placeRide';
+      kind: ParkKind | 'coaster';
+      u: number;
+      v: number;
+      turn: Turn;
+      coaster?: CoasterWish;
+    }
+  | { type: 'moveRide'; id: number; u: number; v: number; turn: Turn }
+  | { type: 'removeRide'; id: number }
+  | { type: 'paintPark'; on: boolean; squares: number[]; stroke?: number }
+  | { type: 'paintPath'; on: boolean; squares: number[]; stroke?: number }
+  | { type: 'setPark'; price?: number; open?: boolean; name?: number }
+  | ({ type: 'setCoaster'; id: number; rev: number } & CoasterWish)
   /** Test mode (City Life): hold this festival now, whatever the calendar and the mayor say. */
   | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> };
 
@@ -418,6 +448,7 @@ const COMMAND_KINDS = {
   removeDistrict: true,
   setDistrictPolicy: true,
   setPaint: true,
+  setDress: true,
   buildRailLink: true,
   terraform: true,
   editMap: true,
@@ -480,9 +511,18 @@ const COMMAND_KINDS = {
   friendWinter: true,
   atomFirst: true,
   setLook: true,
+  zooPen: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,
+  buildPark: true,
+  placeRide: true,
+  moveRide: true,
+  removeRide: true,
+  paintPark: true,
+  paintPath: true,
+  setPark: true,
+  setCoaster: true,
 } as const satisfies Record<CommandType, true>;
 
 export const COMMAND_TYPES = Object.keys(COMMAND_KINDS) as CommandType[];

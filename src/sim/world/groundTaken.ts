@@ -4,6 +4,7 @@ import { DMath } from '../dmath';
 import { pointRectDistance, rectsOverlap } from '../geom';
 import { outcome, type Edit } from '../history';
 import type { Sim } from '../sim';
+import { parkCovers, parkTaken } from '../park/parkUndo';
 import { civicDef, civicRect, lowerName, type Civic } from './civic';
 import { keyBlock, keyIdx, Network, type RoadSegment } from './network';
 import type { Box } from './spatial';
@@ -34,17 +35,25 @@ export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string 
     const now = c && s.civics.get(c.id);
     return !!c && !(now && now.x === c.x && now.z === c.z && now.angle === c.angle);
   });
-  if (!roads.length && !comers.length) return null;
-
   const others = [...s.civics.values()].filter((c) => !civics.has(c.id));
-  for (const c of comers)
-    if (civicDef(c).unique && others.some((o) => o.def === c.def))
-      return `the city has another ${lowerName(civicDef(c).name)} now`;
-
   // Only what is new is asked about: a road may run across a building's grounds that were there before it.
   const first = edit.since ?? Infinity;
   const returned = new Set(edit.back);
   const fresh = (id: number) => id >= first || returned.has(id);
+  // The gate that goes, or stands elsewhere, would leave behind the zoo that is there by now (as `moveCivic` says).
+  for (const [id, c] of civics) {
+    const now = s.civics.get(id);
+    if (!now || civicDef(now).zoo?.part !== 'gate' || (c && c.x === now.x && c.z === now.z)) continue;
+    if (others.some((o) => civicDef(o).zoo && fresh(o.id))) return 'there is more of the zoo behind it now';
+  }
+  const park = parkTaken(sim, edit, dir);
+  if (park) return park;
+  if (!roads.length && !comers.length) return null;
+
+  for (const c of comers)
+    if (civicDef(c).unique && others.some((o) => o.def === c.def))
+      return `the city has another ${lowerName(civicDef(c).name)} now`;
+
   const built = others.filter((c) => fresh(c.id));
 
   // What comes back, and the roads built since around it, as a network of their own.
@@ -77,6 +86,13 @@ export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string 
     if (!corner(g.a) || !corner(g.b)) return BUILT;
     add(g);
   }
+
+  const fence = parkCovers(
+    sim,
+    roads.map((g) => ({ curve: near.curve(g.id), half: near.halfWidth(g.id) })),
+    comers,
+  );
+  if (fence) return fence;
 
   /** Does a road's surface run over a building's site? */
   const covers = (seg: number, c: { x: number; z: number; angle: number; def: string }) => {

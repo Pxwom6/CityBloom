@@ -1,0 +1,542 @@
+/* The street's jobs over the view (src/ui/street/JobView.tsx): one button, one line, one card. */
+.jobs-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--color-text);
+}
+.jobs-layer button {
+  pointer-events: auto;
+  font: inherit;
+  cursor: pointer;
+}
+.street-view[data-touch] .jobs-layer kbd {
+  display: none;
+}
+.jobs-open {
+  position: absolute;
+  top: var(--in-top);
+  left: var(--after-city, 9rem);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font-family: var(--font-display) !important;
+  font-weight: var(--font-weight-bold) !important;
+  font-size: var(--font-size-md) !important;
+}
+.jobs-open svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+}
+.jobs-open:active,
+.jobs-open[aria-expanded='true'] {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
+}
+.jobs-purse {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-purse svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+/* Nobody has taken a job yet: the coin hops now and then. */
+.jobs-open[data-new] svg {
+  animation: jobs-hop 3.4s ease-in-out infinite;
+}
+@keyframes jobs-hop {
+  0%,
+  72%,
+  100% {
+    transform: none;
+  }
+  79% {
+    transform: translateY(-5px) rotate(-12deg);
+  }
+  86% {
+    transform: none;
+  }
+  92% {
+    transform: translateY(-3px) rotate(10deg);
+  }
+}
+.jobs-pic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #fffdf8;
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.jobs-pic svg {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.jobs-stars {
+  display: inline-flex;
+  gap: 1px;
+}
+.jobs-stars svg {
+  width: 1rem;
+  height: 1rem;
+  fill: rgba(90, 104, 120, 0.28);
+}
+.jobs-stars svg[data-lit] {
+  fill: #f2a90f;
+}
+
+.jobs-list {
+  position: absolute;
+  top: calc(var(--in-top) + 56px);
+  left: var(--in-left);
+  width: min(23rem, calc(100% - var(--in-left) - var(--in-right)));
+  max-height: calc(100% - var(--in-top) - 56px - var(--in-foot));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.jobs-list,
+.jobs-list * {
+  touch-action: pan-y;
+}
+.jobs-list ul {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  display: grid;
+  gap: 0.3rem;
+}
+.jobs-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 60px;
+  padding: 0.35rem var(--space-3) 0.35rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.jobs-list button:active {
+  background: var(--color-surface-sunken);
+}
+.jobs-list button:disabled {
+  cursor: default;
+}
+.jobs-list button:disabled .jobs-pic {
+  opacity: 0.45;
+}
+.jobs-what {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.jobs-what b {
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+}
+.jobs-layer small {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.jobs-best {
+  display: grid;
+  justify-items: end;
+}
+
+.jobs-line {
+  position: absolute;
+  top: var(--in-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(24rem, calc(100% - 2 * var(--after-city, 9rem)));
+  min-height: 48px;
+  padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+  border-radius: 1.6rem;
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+}
+.jobs-line .jobs-pic {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.jobs-line .jobs-pic svg {
+  width: 1.55rem;
+  height: 1.55rem;
+}
+.jobs-now {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+.jobs-now b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+}
+.jobs-way:empty {
+  display: none;
+}
+.jobs-way {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1.15rem;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.jobs-way > svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: var(--color-text);
+  transition: transform 120ms linear;
+}
+.jobs-far {
+  min-width: 3.1rem;
+}
+.jobs-bar {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--color-surface-sunken);
+  box-shadow: inset 0 0 0 1px rgba(40, 52, 66, 0.16);
+}
+.jobs-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #58b86c;
+  transform-origin: left;
+  transition: transform 120ms linear;
+}
+.jobs-bar[data-short] i {
+  background: #e2685a;
+}
+.jobs-secs {
+  min-width: 1.4rem;
+  text-align: right;
+}
+.jobs-got {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.jobs-got svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.jobs-stop {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+}
+.jobs-stop svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+/* The street's own sign goes under the way back up, and what is said to the foot of the view, as in a film: nothing
+   stands before the road and the big arrow. */
+.street-view[data-job] .street-sign {
+  left: var(--in-left);
+  top: calc(var(--in-top) + 3.7rem);
+  max-width: 30vw;
+  font-size: var(--font-size-sm);
+  animation-name: jobs-sign;
+}
+.street-view[data-job] .street-said {
+  top: auto;
+  bottom: calc(var(--in-foot) + 0.5rem);
+  max-width: min(26rem, 36vw);
+  border-radius: 1.3rem;
+  font-size: var(--font-size-md);
+}
+/* (Beside the card, on a phone.) */
+.street-view[data-touch][data-job='card'] .street-said {
+  left: 66%;
+  top: calc(var(--in-top) + 3.6rem);
+  bottom: auto;
+  max-width: 34vw;
+}
+.street-view[data-touch][data-hand='left'][data-job='card'] .street-said {
+  left: 34%;
+}
+@keyframes jobs-sign {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.6rem);
+  }
+  7%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+.jobs-sight {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 0 2px rgba(24, 34, 46, 0.4),
+    inset 0 0 0 2px rgba(24, 34, 46, 0.28);
+}
+.jobs-sight::after {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background: #7fd0ff;
+}
+
+/* To one side, for whoever has just been helped is waving on the other. */
+.jobs-end {
+  position: absolute;
+  left: var(--in-left);
+  bottom: var(--in-foot);
+  width: min(21rem, calc(100% - var(--in-left) - var(--in-right)));
+  max-height: calc(100% - var(--in-top) - 56px - var(--in-foot));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  pointer-events: auto;
+  background: var(--color-surface-strong);
+  animation: jobs-in 260ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.street-view[data-hand='left'][data-touch] .jobs-end {
+  left: auto;
+  right: var(--in-right);
+}
+@media (min-width: 60rem) and (min-height: 32rem) {
+  .jobs-end {
+    left: 7%;
+    bottom: 16%;
+  }
+}
+.jobs-end,
+.jobs-end * {
+  touch-action: pan-y;
+}
+@keyframes jobs-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2rem) scale(0.94);
+  }
+}
+.jobs-end-head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.jobs-end-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: 1.15;
+}
+.jobs-end .jobs-stars svg {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+.jobs-end .jobs-stars svg[data-lit] {
+  animation: jobs-star 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.jobs-end .jobs-stars svg:nth-child(1) {
+  animation-delay: 200ms !important;
+}
+.jobs-end .jobs-stars svg:nth-child(2) {
+  animation-delay: 420ms !important;
+}
+.jobs-end .jobs-stars svg:nth-child(3) {
+  animation-delay: 640ms !important;
+}
+@keyframes jobs-star {
+  from {
+    transform: scale(0);
+  }
+}
+.jobs-end p {
+  margin: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+.jobs-end dl {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-md);
+}
+.jobs-end dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.14rem 0;
+}
+.jobs-end dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+}
+.jobs-end .jobs-sum {
+  margin-top: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 2px solid var(--color-border);
+}
+.jobs-sum dt {
+  font-weight: var(--font-weight-bold);
+}
+.jobs-sum dd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-display);
+  font-size: var(--font-size-xl, 1.4rem);
+}
+.jobs-sum svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.jobs-end-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: var(--space-2);
+}
+.jobs-end-foot .btn {
+  min-height: 48px;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+}
+/* A phone held sideways with Safari's own bars on: all four jobs on show, and the card's buttons never below its edge. */
+@media (max-height: 23.5rem) {
+  .jobs-list button {
+    min-height: 52px;
+    padding-block: 0.15rem;
+  }
+  .jobs-end {
+    padding: var(--space-2) var(--space-3) var(--space-2);
+  }
+  .jobs-end p {
+    margin: 0.2rem 0 0.1rem;
+  }
+  .jobs-end dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    margin-bottom: 0.4rem;
+    font-size: var(--font-size-sm);
+  }
+  .jobs-end dl div {
+    gap: 0.35rem;
+  }
+  .jobs-end .jobs-sum {
+    flex-basis: 100%;
+    font-size: var(--font-size-md);
+  }
+  .jobs-end-foot {
+    position: sticky;
+    bottom: 0;
+  }
+}
+@media (hover: hover) {
+  .jobs-open:hover {
+    filter: brightness(1.05);
+  }
+  .jobs-list button:hover:not(:disabled) {
+    background: var(--color-surface-sunken);
+  }
+}
+/* A phone held upright: the line goes under the two top corners, as wide as the screen. */
+/* On a phone the street's sign keeps clear of the Jobs button: narrower sideways, a row down upright. */
+.street-view[data-touch] .street-sign {
+  max-width: 30vw;
+}
+@media (max-width: 40rem) and (orientation: portrait) {
+  .street-view[data-touch]:not([data-job]) .street-sign {
+    top: calc(var(--in-top) + 3.7rem);
+    max-width: 80vw;
+  }
+  /* Over the road, not over the pedals. */
+  .jobs-end {
+    left: 50%;
+    right: auto !important;
+    top: calc(var(--in-top) + 3.7rem);
+    bottom: auto;
+    margin-left: calc(min(21rem, 100% - var(--in-left) - var(--in-right)) / -2);
+  }
+  .jobs-line {
+    top: calc(var(--in-top) + 56px);
+    width: calc(100% - var(--in-left) - var(--in-right));
+  }
+  .street-view[data-job] .street-sign {
+    top: calc(var(--in-top) + 56px + 3.7rem);
+  }
+  .street-view[data-job] .street-said {
+    top: calc(var(--in-top) + 56px + 6.3rem);
+    bottom: auto;
+    max-width: 80vw;
+  }
+  .street-view[data-touch][data-job='card'] .street-said {
+    left: 50%;
+    top: auto;
+    bottom: calc(var(--in-foot) + 12.5rem);
+    max-width: 80vw;
+  }
+  .jobs-open {
+    padding: 0 var(--space-3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-view[data-job] .street-sign {
+    animation-name: street-sign-still;
+    transform: none;
+  }
+  .jobs-open svg,
+  .jobs-end,
+  .jobs-end .jobs-stars svg {
+    animation: none !important;
+  }
+}

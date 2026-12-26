@@ -9,6 +9,8 @@ import { backsOnWater, deadEnds, roadEndPose, roadsidePose } from '../sim/world/
 import { upkeepHere } from '../client/upkeep';
 import type { Game } from '../game';
 import { CLICK_SLOP, footprint, type Tool, type ToolPointer, type ToolQuestion } from './tool';
+import { zooOffers, zooSnap } from './zooPlace';
+import { openMap } from '../ui/onMap';
 
 /** How near a road's end the pointer is for a river pump to go on past it, into the water there (m along the road). */
 const END_REACH = 40;
@@ -332,6 +334,11 @@ export class PlaceTool implements Tool {
       this.pose = { x: 14, z: p.z, angle: 0, side: 1 };
       return;
     }
+    // A zoo's enclosures join on to one another: the road is the gate's to face.
+    if (def.zoo && def.zoo.part !== 'gate') {
+      this.pose = zooSnap(this.game.world, def.id, p, this.moving);
+      return;
+    }
     const net = this.game.world.net;
     // Stations face a railway, tram depots a road with tram track, everything else a road (M20).
     const faces = (id: number) => {
@@ -520,9 +527,43 @@ export class PlaceTool implements Tool {
     if (!ground) return;
     this.dropQuestion();
     this.computePose(ground);
+    this.last = null;
+    this.askHere(ground);
+  }
+
+  /**
+   * By touch, the next piece of the zoo is offered as soon as it is picked, at the best place there is: one tap
+   * on the animal, one on Build it. Anywhere else is a tap on the map away.
+   */
+  async offer(): Promise<void> {
+    const { game, def } = this;
+    const { world } = game;
+    this.dropQuestion();
+    for (const pose of zooOffers(world, def).slice(0, 8)) {
+      const r = await game.client.preview({ type: 'placeBuilding', def, ...pose });
+      if (game.tools.activeId !== 'place' || !this.armed || this.def !== def) return;
+      if (!r.ok) continue;
+      this.pose = pose;
+      this.last = null;
+      const c = game.renderer.controller;
+      const at = c.groundToScreen(pose.x, pose.z);
+      const { free } = openMap();
+      const mid = { x: (free.left + free.right) / 2, y: (free.top + free.bottom) / 2 };
+      const [mx, my] = [(free.right - free.left) * 0.2, (free.bottom - free.top) * 0.25];
+      const seen =
+        at.x > free.left + mx && at.x < free.right - mx && at.y > free.top + my && at.y < free.bottom - my;
+      if (!seen) c.setPose({ x: pose.x, z: pose.z });
+      this.pointer = seen ? at : mid;
+      this.askHere(pose);
+      return;
+    }
+    game.toast('No room left beside your zoo: clear some space next to it', 'bad', 5000);
+  }
+
+  /** Ask before building where the footprint is now. */
+  private askHere(ground: Vec2): void {
     const cmd = this.command();
     if (!cmd) return;
-    this.last = null;
     const defId = this.def;
     void this.refresh().then((r) => {
       if (!r?.ok || this.game.tools.activeId !== 'place' || this.def !== defId) return;
@@ -577,7 +618,8 @@ export class PlaceTool implements Tool {
     const early = now && touch && this.game.tools.active === this;
     if (early) this.game.tools.putDown();
     else if (now && !touch) this.standsAt(cmd, at, def);
-    void this.game.dispatch(cmd).then((r) => {
+    // (A move is done as soon as it is on show; a new building's own part of this waits for the city.)
+    void this.game[moving !== null ? 'act' : 'dispatch'](cmd).then((r) => {
       if (r.ok && cmd.type === 'buildRailLink') {
         // One link a city: done, and the button leaves the toolbar.
         this.game.audio?.play('place');

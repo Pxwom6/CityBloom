@@ -36,7 +36,9 @@ import {
   TownPicture,
 } from './MainMenuArt';
 import { Segmented, ago, openSlot, startTutorialCity, useSlots } from './common';
+import { IconTicket } from './playIcons';
 import { goTo } from '../../client/goTo';
+import { openFriendMap, strayMapCode } from '../../client/mapDoor';
 
 /** Where each sub-menu sits in the browser's history, so a phone's back gesture closes it. */
 const MENU_STATE = 'citybloomMenu';
@@ -121,6 +123,9 @@ function JoinWithCode() {
   const [kind, setKind] = useState<JoinKind>('city');
   const [problem, setProblem] = useState<string | null>(null);
   const join = () => {
+    // A friend's map has a code too: it is what they meant, wherever they typed it.
+    const map = strayMapCode(code);
+    if (map) return openFriendMap(game, map);
     const inv = parseInvite(code);
     const why = inviteProblem(inv);
     if (why) return setProblem(kind === 'city' ? why : why.replace('a room', `a ${kind}`));
@@ -462,6 +467,13 @@ export function MainMenu() {
                   note={isPhone() ? 'Needs a tablet or a computer' : 'Make and share your own maps'}
                   testid="main-editor"
                   go={() => game.openScreen('maps')}
+                />
+                <Way
+                  icon={IconTicket}
+                  title="Play a friend’s map"
+                  note="Type the code they sent you"
+                  testid="main-friendmap"
+                  go={() => openFriendMap(game)}
                 />
               </>
             )}

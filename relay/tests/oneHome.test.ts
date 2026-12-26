@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ChallengeBoard } from '../challengeBoard';
 import { challengeHttp } from '../challengeHttp';
 import { homeOf } from '../limits';
+import { MapShelf, SHELF_LIMITS } from '../mapShelf';
+import { mapShelfHttp } from '../mapShelfHttp';
 import { nodeSql } from '../nodeSql';
 import { REPORT_LIMITS, ReportDesk } from '../reportDesk';
 import { reportsHttp, type HttpRequest } from '../reportsHttp';
@@ -10,7 +12,7 @@ import { submissionsHttp } from '../submissionsHttp';
 import { weekStart } from '../week';
 
 /**
- * The limits "per address" on the reports, the board and the submissions are for a home: one connection, whatever
+ * The limits "per address" on the reports, the board, the submissions and the maps are for a home: one connection, whatever
  * kind of address it has, and whichever of its addresses a request comes from.
  */
 const T = weekStart(46) + 86_400_000;
@@ -68,6 +70,16 @@ describe('one home counts once', () => {
     for (let i = 0; i < burst; i++) expect(await send(i, homes(i))).toMatchObject({ status: 202 });
     expect(await send(90, homes(90))).toMatchObject({ status: 429 });
     expect(await send(91, ELSEWHERE)).toMatchObject({ status: 202 });
+  });
+
+  it('holds a home to its few wrong map codes a minute', async () => {
+    const shelf = new MapShelf((await nodeSql()).sql, T);
+    const look = (address: string) =>
+      mapShelfHttp({ ...post('/maps/M-ABCDEF', null, address), method: 'GET' }, shelf, undefined, T);
+    for (let i = 0; i < SHELF_LIMITS.wrong.burst; i++)
+      expect(await look(homes(i))).toMatchObject({ status: 404 });
+    expect(await look(homes(90))).toMatchObject({ status: 429 });
+    expect(await look(ELSEWHERE)).toMatchObject({ status: 404 });
   });
 
   it('holds a home to one score at a time, and to one word on a run', async () => {

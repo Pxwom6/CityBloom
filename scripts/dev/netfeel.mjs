@@ -1,7 +1,8 @@
 // How direct a shared city feels in real pages (net-smooth): two players in one room over lines slowed by so
-// many milliseconds there and back. Presses what a player presses (a road, a zone, a building, the bulldozer,
-// pause) and times it from the press to the frame that shows it, on the player's own screen and on the mate's;
-// then how evenly the time on show and the mate's cursor move while the city runs.
+// many milliseconds there and back. Presses what a player presses (a road, a street made wider and that undone,
+// a stop, the ground raised, a zone, a building put down, moved and cleared away, a road bulldozed, pause) and
+// times it from the press to the frame that shows it, on the player's own screen and on the mate's; then how
+// evenly the time on show and the mate's cursor move while the city runs.
 //
 //   VITE_RELAY_URL=ws://127.0.0.1:8901 npx vite build --mode test --outDir dist-feel
 //   node scripts/dev/netfeel.mjs [--dist dist-feel] [--port 4500] [--relay 8900] [--lines 60,150,400] [--rounds 4] [--slow 4] [--shots dir]
@@ -154,7 +155,7 @@ for (const p of [host, guest]) {
   await p.evaluate((cz) => window.__game.setCamera({ x: 330, z: cz, distance: 620, yaw: 0, tilt: 0.5 }), cz);
   // The time of a press, and a watch for the first frame that shows what it did.
   await p.evaluate(() => {
-    for (const k of ['pointerdown', 'pointerup'])
+    for (const k of ['pointerdown', 'pointerup', 'keydown'])
       window.addEventListener(
         k,
         () => (window.__press = { ...window.__press, [k]: performance.timeOrigin + performance.now() }),
@@ -166,13 +167,21 @@ for (const p of [host, guest]) {
       const look = () => {
         const s = window.__game.onShow(x, z);
         // (Seen before this frame is drawn: it is on the screen with it.)
-        if (s[kind] === want) window.__seen = performance.timeOrigin + performance.now();
+        if (kind === 'height' ? s.height > want : s[kind] === want)
+          window.__seen = performance.timeOrigin + performance.now();
         else if (performance.now() - t0 < 20_000) requestAnimationFrame(look);
       };
       requestAnimationFrame(look);
     };
   });
 }
+/** On the guest's map: is the tool in hand happy with where it is? */
+const happy = () =>
+  guest.evaluate(() => /\bok\b/.test(document.querySelector('[data-testid="tool-hint"]')?.className ?? ''));
+const choose = async (id) => {
+  const b = guest.getByTestId(id);
+  if ((await b.getAttribute('aria-pressed')) !== 'true') await b.click();
+};
 const at = (p, x, z) => p.evaluate(([x, z]) => window.__game.worldToScreen(x, z), [x, z]);
 
 /** Press on the guest's page, watch both: ms until each shows it. */
@@ -206,14 +215,18 @@ for (const ms of lines) {
   rtt = ms;
   await sleep(2500);
   const got = {};
-  const add = (what, [own, mate]) => (
-    (got[what] ??= [[], []]),
-    got[what][0].push(own),
-    got[what][1].push(mate)
-  );
+  const add = (what, [own, mate]) => {
+    if (process.env.LOG) console.error(`${ms} ms, ${k}: ${what} ${Math.round(own)} | ${Math.round(mate)}`);
+    if (Number.isNaN(own) && shots)
+      void guest.screenshot({ path: join(shots, `missed-${ms}-${k}-${what}.png`) });
+    got[what] ??= [[], []];
+    got[what][0].push(own);
+    got[what][1].push(mate);
+  };
   for (let r = 0; r < rounds; r++, k++) {
-    const x = 70 + (k % 14) * 40;
-    const south = k % 28 < 14 ? 1 : -1;
+    // (Clear of the cards that come up on the left.)
+    const x = 230 + (k % 9) * 40;
+    const south = k % 18 < 9 ? 1 : -1;
     const end = cz + south * 70;
     // A road: from the avenue, two clicks.
     await guest.getByTestId('tool-road').click();
@@ -227,6 +240,40 @@ for (const ms of lines) {
     await sleep(300 + ms);
     add('road', await timed('road', x, cz + south * 45, true, () => guest.mouse.click(b.x, b.y)));
     await guest.keyboard.press('Escape');
+    await sleep(200 + ms);
+    const m = await at(guest, x, cz + south * 45);
+    // Made wider, and that undone.
+    await choose('road-avenue');
+    await guest.getByTestId('mode-upgrade').click();
+    await guest.mouse.move(m.x + 3, m.y, { steps: 3 });
+    await sleep(300 + ms);
+    add('widen', await timed('kind', x, cz + south * 45, 'avenue', () => guest.mouse.click(m.x, m.y)));
+    await sleep(300 + ms);
+    add(
+      'undo',
+      await timed('kind', x, cz + south * 45, 'street', () => guest.keyboard.press('Control+z'), 'keydown'),
+    );
+    await choose('road-street');
+    await guest.getByTestId('mode-straight').click();
+    await sleep(200 + ms);
+    // A bus stop on the avenue, and the ground raised well away from it all.
+    await guest.getByTestId('tool-transit').click();
+    await choose('place-busstop');
+    const st = await at(guest, x + 20, cz);
+    await guest.mouse.move(st.x, st.y, { steps: 3 });
+    await sleep(300);
+    // (Too near the last one, now and then.)
+    const free = await guest.evaluate(([x, z]) => !window.__game.onShow(x, z).stop, [x + 20, cz]);
+    if (free && k % 2 === 0)
+      add('stop', await timed('stop', x + 20, cz, true, () => guest.mouse.click(st.x, st.y)));
+    await guest.getByTestId('tool-terrain').click();
+    await choose('terrain-raise');
+    const [gx, gz] = [x, cz - south * 150];
+    const g = await at(guest, gx, gz);
+    await guest.mouse.move(g.x, g.y, { steps: 3 });
+    await sleep(300);
+    const low = await guest.evaluate(([x, z]) => window.__game.onShow(x, z).height, [gx, gz]);
+    add('ground', await timed('height', gx, gz, low + 0.2, () => guest.mouse.click(g.x, g.y), 'pointerdown'));
     await guest.getByTestId('tool-select').click();
     await sleep(200 + ms);
     // Homes beside it.
@@ -257,10 +304,7 @@ for (const ms of lines) {
       const p = await at(guest, x + dx, cz + south * dz);
       await guest.mouse.move(p.x, p.y, { steps: 3 });
       await sleep(250);
-      const ok = await guest.evaluate(() =>
-        /\bok\b/.test(document.querySelector('[data-testid="tool-hint"]')?.className ?? ''),
-      );
-      if (ok) {
+      if (await happy()) {
         spot = { p, x: x + dx, z: cz + south * dz };
         break;
       }
@@ -296,10 +340,59 @@ for (const ms of lines) {
       );
       if (shots && r === 0) await guest.screenshot({ path: join(shots, `park-${ms}.png`) });
       await sleep(600 + ms * 2);
-      const c = await guest.evaluate(
-        (ids) => window.__game.getCivics().find((c) => !ids.includes(c.id)),
-        before,
-      );
+      const mine = () =>
+        guest.evaluate((ids) => window.__game.getCivics().find((c) => !ids.includes(c.id)), before);
+      let c = await mine();
+      // Picked up, and put down on the other side of the road.
+      if (c) {
+        await guest.getByTestId('tool-select').click();
+        const q = await at(guest, c.x, c.z);
+        await guest.mouse.click(q.x, q.y);
+        const pick = guest.getByTestId('move-civic');
+        const up = await pick.click({ timeout: 4000 }).then(
+          () => true,
+          () => false,
+        );
+        if (!up) problems.push(`the park at ${c.x},${c.z} was not picked up`);
+        if (!up && shots) await guest.screenshot({ path: join(shots, `not-picked-${k}.png`) });
+        for (const dz of up ? [24, 40, 56, 64] : []) {
+          const to = await at(guest, x + (spot.x > x ? -16 : 16), cz + south * dz);
+          await guest.mouse.move(to.x, to.y, { steps: 3 });
+          await sleep(250);
+          if (!(await happy())) continue;
+          for (const p of [host, guest])
+            await p.evaluate(
+              ([id, x]) => {
+                window.__seen = null;
+                const t0 = performance.now();
+                const look = () => {
+                  const c = window.__game.getCivics().find((c) => c.id === id);
+                  if (c && Math.abs(c.x - x) > 2) window.__seen = performance.timeOrigin + performance.now();
+                  else if (performance.now() - t0 < 20_000) requestAnimationFrame(look);
+                };
+                requestAnimationFrame(look);
+              },
+              [c.id, c.x],
+            );
+          await guest.mouse.click(to.x, to.y);
+          const seen = [];
+          for (const p of [guest, host]) {
+            await until('the park moved', () => p.evaluate(() => window.__seen !== null), 25_000).catch((e) =>
+              problems.push(String(e)),
+            );
+            seen.push(await p.evaluate(() => window.__seen));
+          }
+          const pressed = await guest.evaluate(() => window.__press.pointerup);
+          add(
+            'move',
+            seen.map((v) => (v === null ? NaN : v - pressed)),
+          );
+          break;
+        }
+        await guest.getByTestId('tool-select').click();
+        await sleep(600 + ms * 2);
+        c = await mine();
+      }
       await guest.getByTestId('tool-bulldoze').click();
       if (c) {
         const q = await at(guest, c.x, c.z);
@@ -308,6 +401,12 @@ for (const ms of lines) {
         add('bulldoze', await timed('building', c.x, c.z, false, () => guest.mouse.click(q.x, q.y)));
       }
     }
+    // And the road, with all that stands on it.
+    await choose('tool-bulldoze');
+    await sleep(200 + ms);
+    await guest.mouse.move(m.x + 3, m.y, { steps: 3 });
+    await sleep(250);
+    add('road gone', await timed('road', x, cz + south * 45, false, () => guest.mouse.click(m.x, m.y)));
     await guest.getByTestId('tool-select').click();
     // Pause, and on again.
     for (const [what, to] of [

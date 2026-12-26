@@ -21,12 +21,16 @@ import { join } from 'node:path';
 import { friend } from '../../tests/war/liveTown';
 import { ATOM_STAGES, RIVAL_STAGES } from '../../src/data/atom';
 import { CIVIC, CIVIC_DEFS, SERVICE_KINDS } from '../../src/data/civic';
+import { ANIMALS, ZOO_NAMES } from '../../src/data/zoo';
+import { zooPieces } from '../../src/sim/systems/zoo';
+import { zooSpots } from '../../src/sim/world/zooPlan';
 import { DEPTS, LOAN_OPTIONS } from '../../src/data/economy';
 import { DIPLOMACY, type Term } from '../../src/data/diplomacy';
 import { PROMISES } from '../../src/data/elections';
 import { FESTIVAL_IDS, FESTIVAL_SIZES } from '../../src/data/festivals';
 import { MAP_BRUSHES } from '../../src/data/mapEditor';
 import { MODULES, modulesFor } from '../../src/data/modules';
+import { DRESSES } from '../../src/data/dress';
 import { PAINTS } from '../../src/data/paints';
 import { POLICIES } from '../../src/data/policies';
 import { DEAL_RESOURCES } from '../../src/data/region';
@@ -55,6 +59,8 @@ import { stateParts } from '../../src/sim/sync';
 import { landingsOf } from './fuzzHelp';
 import { roadsidePose } from '../../src/sim/world/civic';
 import { TOWNS } from './fuzzTowns';
+import { COASTER_LOOK_IDS, PARK_KINDS } from '../../src/data/park';
+import { landKey, lineOf, snapTo, type ParkThing, type Turn } from '../../src/sim/park/plan';
 
 /** One step of a trial. */
 export type Op =
@@ -364,7 +370,6 @@ const UNPRICED: ReadonlySet<CommandType> = new Set<CommandType>([
   'battleResolve',
   'battleLive',
   'spyMission',
-  'answerProposal',
   'answerOffer',
 ]);
 
@@ -378,7 +383,15 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'removeDistrict',
   'setDistrictPolicy',
   'setPaint',
+  'setDress',
   'paintBeach',
+  'buildPark',
+  'placeRide',
+  'moveRide',
+  'removeRide',
+  'paintPark',
+  'paintPath',
+  'setCoaster',
   'buildRoad',
   'setOneWay',
   'setTram',
@@ -392,6 +405,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'moveBuilding',
   'buildRailLink',
   'setLook',
+  'zooPen',
 ]);
 
 function dispatch(p: Player, cmd: Command, by: number): CommandResult {
@@ -684,8 +698,25 @@ function brush(r: Rng, sim: Sim, lo: number, hi: number) {
   return { points, radius: at(r, lo, hi) };
 }
 
+/** Something in the theme park, and a place on its grid (now and then off it). */
+const someRide = (r: Rng, sim: Sim): ParkThing | null => {
+  const list = [...(sim.state.park?.things.values() ?? [])];
+  return list.length && !r.chance(0.04) ? r.pick(list) : null;
+};
+const snapped = (
+  kind: ParkThing['kind'],
+  at: { u: number; v: number; turn: Turn },
+  t?: ParkThing,
+): { u: number; v: number } => {
+  const p = snapTo({ kind, turn: at.turn, w: t?.w, d: t?.d }, at.u, at.v);
+  return { u: p.x, v: p.z };
+};
+
 function pose(r: Rng, sim: Sim, def: string) {
   const d = CIVIC.get(def)!;
+  // A piece of a zoo: mostly where one would fit.
+  const zoo = d.zoo && r.chance(0.9) ? zooSpots(zooPieces(sim.state), def) : [];
+  if (zoo.length) return zoo[r.int(Math.min(4, zoo.length))]!;
   const segs = [...sim.state.net.segments.values()].filter((g) =>
     d.track === 'rail'
       ? g.type === 'rail' || g.type === 'mainline'
@@ -866,6 +897,10 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     }
     case 'setLook':
       return { type, civic: civic(), look: r.chance(0.7) ? r.pick(LOOKS) : null };
+    case 'zooPen': {
+      const name = r.chance(0.5) ? { name: r.pick(ZOO_NAMES) } : {};
+      return { type, civic: civic(), ...(r.chance(0.7) ? { animal: r.pick(ANIMALS) } : name), ...name };
+    }
     case 'disaster':
       return {
         type,
@@ -927,6 +962,12 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       return {
         type,
         paint: r.pick([...PAINTS.map((p) => p.id), 'built', null] as const),
+        ...(r.chance(0.6) ? { district: someId(r, sim, keys(s.districts)) % 255 || 1 } : {}),
+      };
+    case 'setDress':
+      return {
+        type,
+        dress: r.pick([...DRESSES.map((d) => d.id), 'season', 'none', null] as const),
         ...(r.chance(0.6) ? { district: someId(r, sim, keys(s.districts)) % 255 || 1 } : {}),
       };
     case 'buildRailLink':
@@ -1398,6 +1439,51 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     }
     case 'setClub':
       return { type, size: r.pick(FESTIVAL_SIZES) };
+    // The theme park: a gate by a road, and things about its field, some of them on top of one another.
+    case 'buildPark': {
+      const p = somewhere(r, sim);
+      return { type, x: at(r, p.x - 20, p.x + 20), z: at(r, p.z - 20, p.z + 20) };
+    }
+    case 'placeRide': {
+      const spotIn = { u: 2 * r.int(60) - 60, v: 2 * r.int(60), turn: r.int(4) as Turn };
+      if (r.chance(0.2))
+        return {
+          type,
+          kind: 'coaster',
+          ...spotIn,
+          coaster: { ready: r.pick(COASTER_LOOK_IDS), called: [r.int(12), r.int(12)] },
+        };
+      const kind = r.pick(PARK_KINDS);
+      return { type, kind, ...spotIn, ...snapped(kind, spotIn) };
+    }
+    case 'moveRide': {
+      const t = someRide(r, sim);
+      const spotIn = { u: 2 * r.int(60) - 60, v: 2 * r.int(60), turn: r.int(4) as Turn };
+      return { type, id: t?.id ?? r.int(50), ...spotIn, ...(t ? snapped(t.kind, spotIn, t) : {}) };
+    }
+    case 'removeRide':
+      return { type, id: someRide(r, sim)?.id ?? r.int(50) };
+    case 'paintPark': {
+      const [i, j] = [r.int(14) - 7, r.int(10)];
+      const squares = [0, 1, 2, 3].map((n) => landKey(i + (n % 2), j + (n >> 1)));
+      return { type, on: r.chance(0.7), squares, ...stroke() };
+    }
+    case 'paintPath': {
+      const from = { x: 4 * r.int(24) - 48, z: 4 * r.int(20) };
+      const to = { x: at(r, from.x - 40, from.x + 40), z: Math.max(0, at(r, from.z - 40, from.z + 40)) };
+      return { type, on: r.chance(0.75), squares: lineOf([from, to]), ...stroke() };
+    }
+    case 'setPark':
+      return { type, price: r.int(41), ...(r.chance(0.3) ? { open: r.chance(0.6) } : {}) };
+    case 'setCoaster': {
+      const t = [...(s.park?.things.values() ?? [])].find((x) => x.kind === 'coaster');
+      return {
+        type,
+        id: t?.id ?? r.int(50),
+        rev: r.chance(0.8) ? (t?.rev ?? 0) : r.int(4),
+        ...(r.chance(0.5) ? { ready: r.pick(COASTER_LOOK_IDS) } : { look: r.pick(COASTER_LOOK_IDS) }),
+      };
+    }
     case 'paintBeach': {
       const wd = sim.waterDist();
       const shore: number[] = [];

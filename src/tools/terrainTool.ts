@@ -113,7 +113,7 @@ export class TerrainTool implements Tool {
     if (this.busy) return;
     this.busy = true;
     const sent = performance.now();
-    void this.game.dispatch(this.command(points)).then((r: CommandResult) => {
+    void this.game.act(this.command(points)).then((r: CommandResult) => {
       const now = performance.now();
       // (A room that answers at once still takes only so many passes a second.)
       const wait = this.game.net ? sent + ROOM_GAP_MS - now : 0;
@@ -220,7 +220,7 @@ export class TerrainTool implements Tool {
       about: path,
       onYes: () => {
         this.asked = null;
-        void this.game.dispatch(cmd).then((r) => {
+        void this.game.act(cmd).then((r) => {
           if (r.ok) {
             this.game.audio?.play('earth');
             this.game.toast(`Landscaping: ${money(r.cost)}`, 'info', 2000);

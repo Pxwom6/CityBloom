@@ -5,6 +5,7 @@
  */
 import type { Command } from './commands';
 import { CIVIC } from '../data/civic';
+import { downPayment } from '../data/diplomacy';
 import { ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import { formatInt } from './dmath';
 
@@ -31,7 +32,7 @@ export const PERMISSIONS: readonly { id: Permission; label: string; blurb: strin
   {
     id: 'policies',
     label: 'Policies',
-    blurb: 'city and district policies, paints, festivals, elections, the city’s name and weather',
+    blurb: 'policies, paints, decorations, festivals, elections, the city’s name and weather',
   },
   { id: 'projects', label: 'Big projects', blurb: 'start a stadium, an expo and the like' },
   { id: 'spend', label: 'Spend above the limit', blurb: 'anything costing more than the limit at once' },
@@ -141,6 +142,9 @@ const NEED: Partial<Record<Command['type'], Permission>> = {
   lightsOut: 'policies',
   // The colours of the city or of a district (free) go with a district's other rules.
   setPaint: 'policies',
+  // The theme park's price, and whether it is open: the city's money. (Its rides are built by anyone, as a road is.)
+  setPark: 'money',
+  setDress: 'policies',
   // A district takes its policies and its colours with it (undo takes back one a guest has just made).
   removeDistrict: 'policies',
   // What the whole city goes by.
@@ -170,6 +174,8 @@ const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setClub: 'back the team',
   lightsOut: 'put the town’s lights out',
   setPaint: 'paint the city',
+  setPark: 'set the park’s prices',
+  setDress: 'dress up the city',
   setDeal: 'make deals with the neighbours',
   removeDistrict: 'dissolve a district',
   renameCity: 'rename the city',
@@ -183,6 +189,10 @@ const OWN_WORDS: Partial<Record<Command['type'], string>> = {
   setTram: 'take up what others built',
   setOneWay: 'change which way others’ roads run',
   upgradeRoad: 'cut back a road others built',
+  zooPen: 'change the animals others chose',
+  removeRide: 'take down what others built',
+  moveRide: 'move what others built',
+  setCoaster: 'change a coaster others built',
 };
 
 /**
@@ -242,6 +252,9 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   // takes their own up with undo.
   if (cmd.type === 'paintBeach' && !cmd.on && !may(rules, player, 'bulldoze'))
     return `The host hasn't let you take up the beach. Undo takes back your own`;
+  // (Nor does a park's grass, or its paths.)
+  if ((cmd.type === 'paintPark' || cmd.type === 'paintPath') && !cmd.on && !may(rules, player, 'bulldoze'))
+    return `The host hasn't let you take up the park. Undo takes back your own`;
   if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;
@@ -251,6 +264,8 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
 export interface Stakes {
   /** Who is on record as having built this road, roundabout, building or stop. */
   builder: (id: number) => number | undefined;
+  /** What goes with it: all there is in the theme park, with its gate. Only itself where nothing is said. */
+  within?: (id: number) => readonly number[];
   /** The road as it stands. */
   road: (seg: number) => RoadTypeId | undefined;
   /** Would this brush stroke change where a district's own policies or colours hold? */
@@ -274,6 +289,14 @@ function takes(cmd: Command, road: Stakes['road']): number | null {
       return cmd.seg;
     case 'setTram':
       return cmd.on ? null : cmd.seg;
+    // Another animal in an enclosure takes away the one that was there.
+    case 'zooPen':
+      return cmd.animal ? cmd.civic : null;
+    // A ride moved is gone from where it was, and a coaster bent another way is another coaster.
+    case 'removeRide':
+    case 'moveRide':
+    case 'setCoaster':
+      return cmd.id;
     case 'upgradeRoad': {
       const was = road(cmd.seg);
       return was && ROAD_TYPES[cmd.road].costPerMetre < ROAD_TYPES[was].costPerMetre ? cmd.seg : null;
@@ -299,12 +322,14 @@ export function simRefusal(
   if (!may(rules, player, 'bulldoze')) {
     // What nobody is on record as having built was there when the room opened: the host's.
     const taken = takes(cmd, stakes.road);
-    if (taken !== null && stakes.builder(taken) !== player)
+    const all = taken === null ? [] : (stakes.within?.(taken) ?? [taken]);
+    if (all.some((id) => stakes.builder(id) !== player))
       return `The host hasn't let you ${OWN_WORDS[cmd.type] ?? WORDS.bulldoze}`;
   }
   if (cmd.type === 'paintDistrict' && !may(rules, player, 'policies') && stakes.movesRules())
     return `The host hasn't let you change where a district’s own rules hold`;
-  const { cost } = stakes;
+  // (What a proposal offers to pay is paid when the other side says yes, and nobody is asked again then.)
+  const cost = cmd.type === 'propose' ? Math.max(stakes.cost, downPayment(cmd.terms)) : stakes.cost;
   if (rules.spendLimit !== null && cost > rules.spendLimit && !may(rules, player, 'spend'))
     return `Spending over $${formatInt(rules.spendLimit)} at once needs the host's say-so`;
   return null;

@@ -203,6 +203,11 @@ export class StreetLightRenderer {
     return false;
   }
 
+  /** Where the posts stand: a matrix each, the first `count` of these. */
+  get places(): Float32Array {
+    return this.posts.instanceMatrix.array as Float32Array;
+  }
+
   /** Posts cast shadows only close up: from further off they are a pixel wide (M26). */
   set postShadows(on: boolean) {
     this.posts.castShadow = on;

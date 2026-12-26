@@ -403,3 +403,39 @@ a.owner-btn {
     gap: 6px;
   }
 }
+
+/* A shared map from above (docs/plans/map-codes.md). */
+.owner-maps .owner-entry-line {
+  min-height: 32px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.owner-maps .owner-filters input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid #c9c4b6;
+  border-radius: 8px;
+}
+.owner-map-land {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.8rem;
+  padding: 0.4rem 0;
+}
+.owner-map-land canvas {
+  width: min(18rem, 100%);
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+@media (max-width: 600px) {
+  .owner-maps .owner-entry-line,
+  .owner-maps .owner-filters input {
+    min-height: 44px;
+  }
+}

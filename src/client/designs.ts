@@ -2,6 +2,7 @@ import type { BakedModel } from '../models/baked';
 import { decodeModels } from '../models/codec';
 import { readDesignFile, stubOf } from '../models/kit/stubs';
 import { targetOf } from '../models/spec';
+import { isZoo } from '../sim/world/zooPlan';
 import type { DesignJob, DesignMade, DesignOpen } from './designWorker';
 import { DesignStore, type Kept } from './designStore';
 
@@ -72,7 +73,7 @@ export interface DesignsState {
   waited: number;
   /** Asked for, and not here yet. */
   asked: number;
-  /** All of them are made (and kept, if the device lets us). */
+  /** All of them are made (and kept, if the device lets us), but for a zoo's where there is none. */
   whole: boolean;
   /** Is anything kept, or did the device refuse? */
   keeps: boolean;
@@ -107,6 +108,8 @@ export class Designs {
   onFault: ((why: string) => void) | null = null;
   /** Test builds: how many times slower the workers are to be. */
   slow = 1;
+  /** Does the city have a zoo? Its enclosures are made for nobody else, and their part of the kit isn't fetched. */
+  private zoo = false;
 
   constructor(
     private store: Kept = new DesignStore(),
@@ -241,6 +244,17 @@ export class Designs {
     return false;
   }
 
+  /** There is a zoo in the city, or the first piece of one: all its designs are wanted too, behind the city. */
+  wantZoo(): void {
+    if (this.zoo) return;
+    this.zoo = true;
+    if (this.keeping) void this.rest();
+  }
+  /** Not made until somebody asks for it. */
+  private spare(d: Design): boolean {
+    return !this.zoo && isZoo(d.model.def);
+  }
+
   /** The city is on show: keep what was made, and make the rest behind it. */
   async rest(): Promise<void> {
     await this.known;
@@ -251,7 +265,7 @@ export class Designs {
     for (const d of this.list) {
       // Read for a city that turned out not to wear it.
       if (d.kept && !d.asked) d.bytes = null;
-      if (d.state !== 'idle' || d.kept) continue;
+      if (d.state !== 'idle' || d.kept || this.spare(d)) continue;
       d.state = 'queued';
       this.queue.push(d);
     }
@@ -267,7 +281,7 @@ export class Designs {
       ...this.counts,
       waited: this.waited,
       asked: n((d) => d.asked && !ready(d)),
-      whole: n((d) => d.state !== 'made' && !d.kept) === 0,
+      whole: n((d) => d.state !== 'made' && !d.kept && !this.spare(d)) === 0,
       keeps: this.store.open,
     };
   }

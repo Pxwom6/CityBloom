@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { ZONED_DEFS, type ZonedDef } from '../../data/buildings';
 import { CIVIC, type CivicDef } from '../../data/civic';
 import { CELL, ZONE_C, ZONE_I, ZONE_R } from '../../data/zones';
+import type { DressId } from '../../data/dress';
 import type { PaintId } from '../../data/paints';
 import { ModelBuilder, type ModelData } from './builder';
 import { PALETTES, buildZonedModel } from './models';
@@ -11,15 +12,18 @@ import {
   appearance,
   buildHandModel,
   clearPlace,
+  copiesOn,
   handmade,
   HandLook,
   nearestClear,
   standing,
+  useOf,
   VARIANTS,
   type Inset,
   type Stands,
   type Wheel,
 } from './handmade';
+import { DRESSING } from '../dress';
 import type { BakedModel } from '../../models/baked';
 import { REPAINTED } from '../../models/spec';
 
@@ -66,11 +70,23 @@ function bareLot(model: BakedModel, o: Parameters<typeof buildHandModel>[1]): Mo
  * variant. A hand-made model (assets/models, converted at build time, phase 3) stands in wherever
  * one fits the lot; everything else is generated.
  */
+type DressPart = NonNullable<typeof DRESSING.here>;
+/** A zoned building's look and the set it is dressed up with. */
+export type DressedLook = [def: string, w: number, d: number, variant: number, set: DressId];
+/** The looks whose close-up dressing is kept: more than the blocks near a camera hold. */
+const DRESSED_KEPT = 200;
+
 export class AssetRegistry {
   private cache = new Map<string, ModelData>();
   private overrides = new Map<string, () => ModelData>();
   /** Each zoned look in every paint it is worn in: they differ in their colours alone. */
   private twins = new Map<string, Map<string, HandLook>>();
+  /**
+   * What the looks are dressed up with, by look and set: close up, the ones asked for last (most of a city is never
+   * seen from near by), and what stands for each from afar.
+   */
+  private dressed = new Map<string, ModelData>();
+  private dressedAfar = new Map<string, Float32Array>();
   private handVersion = handmade.version;
 
   key(def: string, w: number, d: number, variant: number): string {
@@ -90,6 +106,8 @@ export class AssetRegistry {
     this.handVersion = handmade.version;
     this.cache.clear();
     this.twins.clear();
+    this.dressed.clear();
+    this.dressedAfar.clear();
   }
 
   /**
@@ -128,6 +146,48 @@ export class AssetRegistry {
     return m;
   }
 
+  /** What a look is dressed up with as `make` makes it, out of `kept` if it is there; null: nothing, or not yet. */
+  private hang<T>(
+    kept: Map<string, T>,
+    [def, w, d, variant, set]: DressedLook,
+    make: (part: DressPart, ...of: Parameters<DressPart['dressing']>) => T,
+  ): T | null {
+    this.fresh();
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    const made = DRESSING.here;
+    if (!made || !hand || hand.waiting) return null;
+    const k = `${this.key(def, w, d, look)}|${set}`;
+    let m = kept.get(k);
+    if (m === undefined) {
+      const o = handLook(def, w, d, look);
+      m = make(made, hand, copiesOn(hand, o), useOf(def), set, o.rank);
+    } else kept.delete(k);
+    // (The one asked for last goes last, so the first is the one to let go.)
+    kept.set(k, m);
+    return m;
+  }
+
+  /**
+   * What a zoned building of this look is dressed up with (`src/render/dress`), whatever paint it wears: a model to
+   * be drawn with its own close up, or null for one the generator made, or that isn't here yet.
+   */
+  dress(...of: DressedLook): ModelData | null {
+    const m = this.hang(this.dressed, of, (part, ...a) => part.dressing(...a));
+    if (this.dressed.size > DRESSED_KEPT) this.dressed.delete(this.dressed.keys().next().value!);
+    return m;
+  }
+  /** … and what stands for it from further off. */
+  dressAfar(...of: DressedLook): Float32Array | null {
+    return this.hang(this.dressedAfar, of, (part, ...a) => part.fromAfar(...a));
+  }
+
+  /** Let go of the sets nothing is dressed in any more. */
+  keepDresses(worn: ReadonlySet<DressId>): void {
+    for (const kept of [this.dressed, this.dressedAfar])
+      for (const k of kept.keys()) if (!worn.has(k.slice(k.lastIndexOf('|') + 1) as DressId)) kept.delete(k);
+  }
+
   /** Let go of the looks in paints nothing wears any more (null: as built). */
   keepPaints(worn: ReadonlySet<PaintId | null>): void {
     for (const [own, all] of this.twins)
@@ -141,6 +201,24 @@ export class AssetRegistry {
   /** The hand-made design a zoned building of this look wears, or null for a generated one. */
   zonedDesign(def: string, w: number, d: number, variant: number): BakedModel | null {
     return this.overrides.has(def) ? null : handmade.zoned(def, w * CELL, d * CELL, variant % VARIANTS);
+  }
+
+  /** Which design a zoned building of this look wears and how its copies stand; null for a generated one. */
+  zonedStood(def: string, w: number, d: number, variant: number) {
+    const look = variant % VARIANTS;
+    const hand = this.zonedDesign(def, w, d, look);
+    if (!hand) return null;
+    const at = copiesOn(hand, handLook(def, w, d, look));
+    return { design: hand.id, deep: hand.d, at };
+  }
+
+  /** The same of a civic building, which has one. */
+  civicStood(def: string, variant: number) {
+    const [hand] = this.civicDesigns(def, variant);
+    const site = CIVIC.get(def);
+    if (!hand || !site) return null;
+    const at = copiesOn(hand, { W: site.w, D: site.d, seed: variant % 4, mirror: false });
+    return { design: hand.id, deep: hand.d, at };
   }
 
   /** The looks a zoned type has on a lot of this size (`HandmadeModels.wheel`). */

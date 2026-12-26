@@ -13,9 +13,10 @@
  */
 import type { Command, CommandResult } from '../sim/commands';
 import type { BattleAnswer, OpOn, OpOut, OpSent } from '../net/regionLink';
-import { readSaveFile, type SaveFile } from '../sim/save';
+import type { SaveFile } from '../sim/save';
 import { strikeLater } from '../sim/systems/atom';
-import { OP_TAKEN, dossierOf, type Dossier, type FriendOpWaiting } from '../sim/systems/regionOps';
+import { OP_TAKEN, type Dossier, type FriendOpWaiting } from '../sim/systems/regionOps';
+import { Later } from './later';
 
 /** What the city's game offers this helper. */
 export interface OpsHost {
@@ -36,6 +37,10 @@ export interface OpsHost {
   keep?(): Promise<boolean>;
   changed?(): void;
 }
+
+/** What reads a friend's save, and how long an agent's word waits for it (ms). */
+const DOSSIER = new Later('dossier', () => import('../late/dossier'));
+const DOSSIER_WAIT = 30_000;
 
 /** How long to wait before asking the region again when it didn't answer (ms). */
 const RETRY = 20_000;
@@ -106,7 +111,8 @@ export class RegionOps {
       let dossier: Dossier | null = null;
       if (answer.outcome === 'success' && o.op === 'reveal')
         try {
-          dossier = dossierOf(readSaveFile(await this.host.fetchSave(o.slot)));
+          const [save, part] = await Promise.all([this.host.fetchSave(o.slot), DOSSIER.within(DOSSIER_WAIT)]);
+          dossier = part?.friendDossier(save) ?? null;
         } catch {
           // The save couldn't be had: the agent still looked round, and says so.
         }

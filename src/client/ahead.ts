@@ -5,6 +5,10 @@
  * city has it already: the building stands, the zone is painted, the bulldozed house is gone, the road lies
  * there and the money has left the purse.
  *
+ * That is the quick sketch of it, made here at the press. The worker works the same out in full (`foresee.ts`:
+ * junctions, felled trees, whatever else a command touches) and sends it in its next frame, whose `ahead` says
+ * whose work is in it: the sketch gives way to that.
+ *
  * Only the picture: the sim knows nothing of it. This page's sim is asked first (a preview, as the tools ask
  * all the time) and only what it would take is shown; once the room's answer is in, the picture is the city's
  * own again, whether it took it or not.
@@ -47,6 +51,9 @@ const NOTHING = { removed: [], upserts: [] };
 
 export class Ahead {
   private entries = new Map<number, Entry>();
+  /** What the city's own frames show of it by now, and what that costs. */
+  private inFrame = new Set<number>();
+  private frameCost = 0;
   private nextId = STAND_IN;
 
   constructor(
@@ -61,23 +68,23 @@ export class Ahead {
 
   /** Money for what is on its way, already off the treasury on show. */
   get spent(): number {
-    let sum = 0;
+    let sum = this.frameCost;
     for (const e of this.entries.values()) sum += e.cost;
     return sum;
   }
 
   /** Is this command's work on show? */
   shows(key: number): boolean {
-    return this.entries.has(key);
+    return this.entries.has(key) || this.inFrame.has(key);
   }
 
   get size(): number {
-    return this.entries.size;
+    return this.entries.size + this.inFrame.size;
   }
 
   /** Show what `cmd` does, if the sim's preview of it (`r`) would take it; the sound it makes. */
   show(key: number, cmd: Command, r: CommandResult): AheadSound | null {
-    if (!r.ok) return null;
+    if (!r.ok || this.inFrame.has(key)) return null;
     const cost = Math.max(0, r.cost);
     const add = (e: Omit<Entry, 'cost' | 'done'>) => void this.entries.set(key, { ...e, cost, done: false });
     switch (cmd.type) {
@@ -135,8 +142,14 @@ export class Ahead {
     }
   }
 
-  /** The city's news has just been taken in. */
+  /** The city's news has just been taken in, with what of this player's is in it already. */
   frame(diff: FrameDiff): void {
+    this.inFrame = new Set(diff.ahead?.seen.map(([key]) => key));
+    this.frameCost = diff.ahead?.cost ?? 0;
+    for (const key of this.inFrame) {
+      const e = this.entries.get(key);
+      if (e) e.done = true;
+    }
     for (const [key, e] of [...this.entries]) {
       if (e.done) {
         this.entries.delete(key);

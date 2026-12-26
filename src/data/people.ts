@@ -168,6 +168,14 @@ const old = (say: string): Line => ({ say, who: ['old'] });
  */
 export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
   {
+    on: /zoo nearby/i,
+    lines: [
+      grown('You can hear the lions yawn from our kitchen. It’s catching.'),
+      grown('We live by the zoo. I say good morning to a giraffe over the fence.'),
+      kid('I’ve been to the zoo again. The penguins definitely know my name.'),
+    ],
+  },
+  {
     on: /no power/i,
     lines: [
       grown('We’ve found the candles. We have not found the matches.'),

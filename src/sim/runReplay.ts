@@ -5,16 +5,15 @@
  * their ticks, run to the end, and it must come to the same hash and score. Pure, so the page's worker,
  * the replay viewer and Node all replay it alike; the board's honesty rests on it.
  */
-import { challengeOptions, type ChallengeDef } from '../data/challenges';
+import { challengeOptions, type ChallengeDef, CHALLENGE_TOWN, RUN_VERSION } from '../data/challenges';
 import { checkCommand } from './commandCheck';
 import type { Command } from './commands';
 import { Sim } from './sim';
 import { challengeScoreNow } from './systems/scenario';
 import { TICKS_PER_MONTH } from './time';
 
-export const RUN_VERSION = 1;
-/** Every challenge city's name: nothing a player types goes into a run others watch. */
-export const CHALLENGE_TOWN = 'Challenge town';
+// (The page needs these two before any run, and nothing else in here, which brings the whole city along.)
+export { CHALLENGE_TOWN, RUN_VERSION };
 /** The most entries a run may hold (a long, busy run has a few thousand). */
 export const RUN_MAX_ENTRIES = 30_000;
 

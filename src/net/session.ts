@@ -31,6 +31,8 @@ import { permsOf, setPerms, type Permission } from '../sim/rules';
 import { MATCH } from '../data/match';
 import { KeepUp } from './keepUp';
 import type { Link } from './link';
+import type { StreetMsg } from '../../relay/street';
+import { StreetBox } from './streetLine';
 import { decodeSnapshot, encodeSnapshot, SnapshotAssembler } from './snapshot';
 
 export type SessionState = 'connecting' | 'joining' | 'playing' | 'reconnecting' | 'closed';
@@ -97,9 +99,8 @@ export interface NetNotice {
 }
 
 /**
- * How many game ticks the pacer lets the city run ahead of the slowest player: four seconds of play, at any
- * speed. A line that stops for a moment holds nobody up; a machine that can't keep up slows the city long
- * before (`KeepUp`).
+ * How many game ticks the pacer lets the city run ahead of the furthest player: four seconds of play, at any
+ * speed. (Whoever is slower than that player is late on their own: `KeepUp`, `relay/late.ts`.)
  */
 export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER_SECOND): number {
   return tps[speed]! * 4;
@@ -115,10 +116,10 @@ export function leadTicks(speed: Speed, tps: readonly number[] = SPEED_TICKS_PER
  */
 export const CATCH_UP_LEAD = 60;
 
-/** How a player's connection is, in the players' list. */
-export type LineState = 'good' | 'slow' | 'lost';
+/** How a player's connection is, in the players' list; `behind`: their game is late. */
+export type LineState = 'good' | 'slow' | 'behind' | 'lost';
 /** What makes it one or the other (ms; `behind` in seconds of play). */
-const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 1.5 } as const;
+const LINE = { askEvery: 10_000, slow: 450, quiet: 2500, lost: 8000, behind: 1.5, late: 4 } as const;
 
 export function waitedFor(p: PlayerInfo): boolean {
   return p.online && p.visible && (!p.joining || !!p.catchUp);
@@ -194,6 +195,8 @@ export class RoomSession {
 
   /** Where the others are and what they're doing (M31), with when it was heard (ms). */
   readonly presence = new Map<number, Presence & { heard: number }>();
+  /** Friends down in the street (Step Inside). */
+  readonly street = new StreetBox();
   onPing: ((from: number, at: [number, number]) => void) | null = null;
   /** A quick reaction from another player, by its place in `MATCH.emotes`. */
   onCheer: ((from: number, e: number) => void) | null = null;
@@ -279,7 +282,15 @@ export class RoomSession {
       if (silent > LINE.lost) return 'lost';
       if (silent > LINE.quiet || (this.trip ?? 0) > LINE.slow) return 'slow';
     }
-    return tps > 0 && !p.joining && this.keepUp.left(p.id) > LINE.behind ? 'slow' : 'good';
+    const left = tps > 0 && !p.joining ? this.keepUp.left(p.id) : 0;
+    return left > LINE.late ? 'behind' : left > LINE.behind ? 'slow' : 'good';
+  }
+
+  /** How far this game is behind the city (seconds of play at the speed it goes), once that is worth saying. */
+  get late(): number {
+    if (this.state !== 'playing' || !this.room) return 0;
+    const s = (this.allowed - this.driver.tick) / (this.pacedAt || this.tps[1]!);
+    return s > LINE.late ? Math.round(s) : 0;
   }
 
   get isPacer(): boolean {
@@ -318,7 +329,7 @@ export class RoomSession {
       };
       link.onpong = () => {
         this.heardAt = this.now();
-        if (this.askedAt) this.trip = this.now() - this.askedAt;
+        if (this.askedAt) this.street.clock.trip((this.trip = this.now() - this.askedAt));
         this.askedAt = 0;
       };
       // After any messages still being handled (an error comes just before its close).
@@ -353,6 +364,7 @@ export class RoomSession {
 
   private dropped(why: string): void {
     this.link = null;
+    this.street.hear({ t: 'gone' });
     this.askedAt = 0;
     this.clockAt = 0;
     if (this.state === 'closed') return;
@@ -508,10 +520,17 @@ export class RoomSession {
         // Sums not yet sent are of the copy that's gone: held against the others', they said this game had
         // fallen out of step the moment it was back in it.
         this.sums = [];
-        // What was sent before may be in this copy, and then no event of it will follow.
+        // What was sent before may be in this copy, and then no event of it will follow. (What the room had
+        // ordered by then is, however it went: `inCopy`, for whoever shows it by the city itself.)
         const unsent = new Set(this.queue.map((q) => q.ref));
-        for (const [ref, w] of this.pending) {
+        for (const [ref, w] of [...this.pending]) {
           if (unsent.has(ref)) continue;
+          if (w.ordered && w.seq !== undefined && w.seq <= snap.seq) {
+            this.pending.delete(ref);
+            const reason = `Your game was caught up with the others ${NO_ANSWER}`;
+            w.resolve({ ok: false, reason, info: { inCopy: true } });
+            continue;
+          }
           w.ordered = false;
           w.copied = this.now();
         }
@@ -553,6 +572,10 @@ export class RoomSession {
         return;
       case 'cheer':
         this.onCheer?.(m.from, m.e);
+        return;
+      case 'st':
+      case 'sg':
+        this.street.hear(m);
         return;
       case 'mneed':
         this.onModelNeed?.(m.from, m.hash);
@@ -716,7 +739,7 @@ export class RoomSession {
     this.send({ t: 'status', tick, visible, copy: this.copy, back, ...(sums.length ? { sums } : {}) });
   }
 
-  /** The pacer moves time on, at the room's speed, never more than a lead ahead of the slowest player. */
+  /** The pacer moves time on, at the room's speed, never more than a lead ahead of the furthest player. */
   private clockTick(): void {
     const now = this.now();
     const room = this.room;
@@ -727,26 +750,26 @@ export class RoomSession {
       return;
     }
     const waited = this.players.filter((p) => p.id === this.you || waitedFor(p));
-    const pace = this.keepUp.pace(waited.map((p) => p.id));
+    const pace = this.keepUp.pace(waited.filter((p) => !p.joining).map((p) => p.id));
     this.clockAcc += ((now - this.lastClock) / 1000) * this.tps[room.speed]! * pace;
     this.lastClock = now;
     const n = Math.floor(this.clockAcc);
     if (n < 1) return;
-    let slowest = this.driver.tick;
+    let furthest = this.driver.tick;
     let catching = Infinity;
     // Not waited for: games in a background tab (the browser slows them right down), and players
     // catching up once the room's hold for them is over (M49); they catch up when they come back.
     for (const p of waited) {
       if (p.id === this.you) continue;
-      slowest = Math.min(slowest, p.tick);
       // A player catching up is waited for closer, so they come within the room's in-step reach.
       if (p.joining) catching = Math.min(catching, p.tick);
+      else furthest = Math.max(furthest, Math.min(p.tick, this.allowed));
     }
     const lead = leadTicks(room.speed, this.tps);
     const from = Math.max(this.allowed, this.clockAt);
     const target = Math.min(
       from + n,
-      slowest + lead,
+      furthest + lead,
       catching + Math.min(lead, CATCH_UP_LEAD),
       this.allowed + MAX_CLOCK_STEP,
     );
@@ -770,13 +793,15 @@ export class RoomSession {
     const speed = this.room?.speed ?? 0;
     let who: string | null = null;
     if (speed > 0 && this.state === 'playing' && now - this.lastAllowAt > 1500) {
+      // Only a player catching up is waited for (M49).
       let slow: PlayerInfo | null = null;
       for (const p of this.players)
-        if (waitedFor(p) && p.id !== this.you && (!slow || p.tick < slow.tick)) slow = p;
-      const lead = leadTicks(speed, this.tps);
-      // A player catching up is waited for closer (M49).
-      const reach = slow?.joining ? Math.min(lead, CATCH_UP_LEAD) : lead;
+        if (waitedFor(p) && p.joining && p.id !== this.you && (!slow || p.tick < slow.tick)) slow = p;
+      const reach = Math.min(leadTicks(speed, this.tps), CATCH_UP_LEAD);
       if (slow && slow.tick < this.allowed - reach / 2) who = slow.name;
+      // Or the word of whoever keeps the time.
+      const keeper = this.players.find((p) => p.id === this.room!.pacer);
+      if (!who && keeper && keeper.id !== this.you && now - this.lastAllowAt > 4000) who = keeper.name;
     }
     if (who !== this.waitingFor) {
       this.waitingFor = who;
@@ -788,17 +813,26 @@ export class RoomSession {
 
   /** Send a command for the room to order; resolves with the sim's result once applied here. */
   command(cmd: Command): Promise<CommandResult> {
+    return this.order(cmd).answer;
+  }
+
+  /** The same, with the number it goes under (`Stamped.ev.ref`; 0: there was no line to send it on). */
+  order(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
     if (!this.link || this.state === 'closed')
-      return Promise.resolve({
-        ok: false,
-        reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
-      });
+      return {
+        ref: 0,
+        answer: Promise.resolve({
+          ok: false,
+          reason: this.state === 'reconnecting' ? 'Reconnecting…' : 'Not connected to the room',
+        }),
+      };
     const ref = this.nextRef++;
-    return new Promise((resolve) => {
+    const answer = new Promise<CommandResult>((resolve) => {
       this.pending.set(ref, { resolve, ordered: false });
       this.queue.push({ ref, cmd });
       if (!this.queueTimer) this.sendCommands();
     });
+    return { ref, answer };
   }
 
   /** Send the commands waiting, in order, as fast as the room takes them: it refuses what comes faster. */
@@ -819,6 +853,11 @@ export class RoomSession {
 
   ping(at: [number, number]): void {
     this.send({ t: 'ping', at });
+  }
+
+  /** Down in the street: where this player is, and the games there (`src/street/mates` keeps it sparing). */
+  sendStreet(m: StreetMsg): void {
+    if (this.state === 'playing') this.send(m);
   }
 
   setSpeed(speed: Speed): void {

@@ -387,6 +387,7 @@ describe('a friend’s room and the player’s own autosave', () => {
     Object.assign(guest.g, {
       net: { leave: () => undefined },
       roomModels: { detach: () => undefined },
+      mates: { use: () => undefined },
     });
     Object.assign(guest.g.client, { setSpeed: () => undefined });
     guest.g.city = auto.roomCity('7KQ2MX');

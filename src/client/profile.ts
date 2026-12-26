@@ -148,3 +148,7 @@ export function regionRejoin(
   if (invite) return { invite, rejoin };
   return rejoin ? { invite: bound!.invite, rejoin } : null;
 }
+
+/** The player's own colour, in the street and indoors: `color` is the one the room gave them, which nobody else there has. */
+export const myColour = (color?: number | null): string =>
+  PLAYER_COLORS[color ?? storedProfile()?.color ?? 1] ?? '#2f7fd0';

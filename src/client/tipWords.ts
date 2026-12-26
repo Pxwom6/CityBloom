@@ -233,6 +233,22 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
     title: 'Colours for your town',
     short: 'Try one on in the City panel, under Paint. It’s free.',
   },
+  stepDown: {
+    title: 'Go down there',
+    short: 'Tap Walk: stroll, drive any car, go in at any door.',
+  },
+  goInside: {
+    title: 'You can go in',
+    short: 'Tap Go inside and have a look round.',
+  },
+  mateWalk: {
+    title: 'A friend is here',
+    short: 'Meet in the street: race, or play hide and seek.',
+  },
+  dressUp: {
+    title: 'Dress up your town',
+    short: 'Lights, pumpkins or bunting: City, Paint, Dressing up.',
+  },
   challenge: {
     title: 'This week’s challenge',
     short: 'The same map and goals for everyone. Post your score when you are done.',

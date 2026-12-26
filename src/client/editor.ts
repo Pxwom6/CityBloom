@@ -3,6 +3,7 @@ import type { Game } from '../game';
 import type { MapCheck, MapData } from '../sim/terrain/customMap';
 import { downloadMap, writeMap } from './maps';
 import { goTo } from './goTo';
+import { openShareMap } from './mapDoor';
 
 /** A change is in the draft within this long (ms). */
 const DRAFT_MS = 5000;
@@ -134,6 +135,17 @@ export class MapEditor {
     }
     const q = new URLSearchParams({ new: '1', map: this.id, name, difficulty: 'normal' });
     goTo(`${location.pathname}?${q.toString()}`);
+  }
+
+  /** Share the map with a code (saved first: what is shared is what is kept). */
+  async share(): Promise<void> {
+    await this.save(true);
+    if (!this.dirty) return openShareMap(this.game, this.id);
+    this.game.toast(
+      'The map could not be saved in this browser, so it can’t have a code. Export it to a file instead.',
+      'bad',
+      6000,
+    );
   }
 
   /** Each frame: the entry labels and the check's complaints, where they are on the map. */

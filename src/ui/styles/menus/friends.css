@@ -88,6 +88,10 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-muted);
 }
+.you-look {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
 .you-colors {
   display: flex;
   gap: 0.15rem;

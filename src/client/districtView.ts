@@ -64,6 +64,7 @@ export class DistrictView {
       g.overlay.active === null &&
       !this.painting &&
       !g.photo &&
+      !g.street &&
       g.mode === 'play'
     );
   }

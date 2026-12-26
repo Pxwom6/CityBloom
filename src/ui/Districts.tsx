@@ -39,7 +39,7 @@ export function DistrictsPanel() {
     game.notify();
   };
   const act = (cmd: Parameters<typeof game.dispatch>[0], done?: string) =>
-    void game.dispatch(cmd).then((r) => {
+    void game.act(cmd).then((r) => {
       if (!r.ok) game.toast(r.reason, 'bad');
       else if (done) game.toast(done, 'ok', 2000);
     });

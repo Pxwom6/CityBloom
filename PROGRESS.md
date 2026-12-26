@@ -103,6 +103,35 @@ brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 
 merged (its notes stay below and in git).
 
 
+## Step Inside, all of it together (branch `join-inside`, December 2026)
+Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them
+remade), friends in the same room and dancing in time, the door between street and room, dressing up, the zoo, the theme
+park with its front seat and friends in the same train, shared cities without the delay, the first steps (the Walk button,
+What's new, a lesson, six stickers), and three hunts for faults: in the street, online, and in what it all costs a phone.
+What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, live since pull
+request #32); saves stay at 35.
+- **Tested in parts:** the named unit tests near each part, the war, peace and life goldens, the challenge's replays, the
+  relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only.
+  Everything was run once on fd6743a4: 141 of 143 browser sets and 12,838 unit tests passed; the eleven faults went back to
+  the parts they came from.
+- **The first download is 1,606 KB** (f264c639), 23 KB more than with the swarm alone (1,583); it was 1,677 before `light-feet`
+  made the rooms, the park's sums and most of the kit come when they are wanted. The first door is 135 KB, each after it some 9.
+- **A page of an iPhone's size and quality**, on an iMac (`docs/plans/light-feet.md`): down in the street a town of 20,000 takes
+  409 MB, in a room 492, and up again after ten trips 396; the budget is 700. A city of 100,000 takes 745 above and 824 in a room, more than that.
+- **The final round, on 18cb4ea1:** all 12,982 unit tests, all 144 browser sets (53 of them on that commit, the rest on f264c639 just
+  before it), installing and playing offline, the live relay tests and the cross-browser test in Chromium, WebKit and Firefox on
+  GitHub. Balance (six cities, exactly `main`'s numbers) and bench were run on 2ddb99b1; no rule has changed since. In WebKit 71
+  tests pass and 12 don't: eleven for what that test browser can't do or by a hair in a picture, one a wedged bus that freed
+  itself before the test could press its button.
+- **Added after it, at the owner's wish:** "Step inside" is a switch on the New city screen (`GameOptions.walk`, `Game.walks`;
+  `tests/walkSwitch.test.ts`, `e2e/walk-switch.spec.ts`). What was run again for it is in the pull request.
+- **Not measured on a real phone:** nothing here has been tried between two iPhones.
+- Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
+  steps, one hops up it; two friends' pages dance to the room's clock, 40 ms apart at the most where it was measured; in the
+  front seat of a coaster such a page drew a frame every 25 ms and not every 17, on a busy Mac: to be looked at on a real phone.
+- To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
+  mobile data; a toy two friends share; a coaster with two friends on it; a door held upright; the wardrobe with the notch.
+
 ## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
 The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city
 shows at the press and is taken back, with the reason, if the room refuses it; time runs evenly; friends' cursors and views
@@ -111,8 +140,9 @@ glide; a phone put away for a moment is level again at once. Plan, table and wha
   238 ms. The protocol stays 11.
 - Unit: 7,660 of 7,661 passed in one run; the one that didn't was a stand-in game without the new view (`gameRooms`), mended.
 - Browser: 124 sets of 124 pass on the GPU; `m15-publish` is made for a page without one and wasn't run again.
-- Not tried between real phones. Still waiting for the line: undo, road upgrades and removal, stops, terrain, moved buildings
-  (being made in `net-smooth-2`).
+- Not tried between real phones.
+- Part two (`net-smooth-2`): undo, wider streets, removals, stops, the ground and moved buildings show at the press too, a new road
+  with its junction and without its trees; and one slow machine no longer slows the city for everybody.
 
 ## New buildings (December 2026)
 Every building made again, colours for a city or a district, a builder of your own, wheels that turn, and two silly
@@ -169,6 +199,17 @@ together again when a building in it changes costs more: about 22 ms of work a s
 **What comes next:** check the swarm's claims and mend what is real; shared cities that feel less delayed; then Step
 Inside, walking and driving in your own city. Smaller: the playtest's open ideas (a building's own name in its card,
 more designs for the commonest lots), dressing up for the seasons, sending a built building in.
+
+## Maps shared with a code (December 2026)
+Branch `map-codes`, on top of `new-buildings`; plan and the free plan's numbers in `docs/plans/map-codes.md`, reasons in
+`docs/DECISIONS.md`. No new save version or protocol. The relay gets one more Durable Object, `MapsObject` (migration `v5`), at
+its next deploy: nothing to set up, but another branch that adds a migration has to be numbered after it.
+
+- [x] A map made in the editor gets a code (`K7QM-2RXP`) that works for 60 days; a friend types it, or opens the link, sees the
+  land turn, names it, then keeps it or plays. Kept maps need no internet
+- [x] Nothing the maker wrote travels; a map from somebody else is checked on the relay and again in the page
+- [x] The owner sees the maps in the owner area, and can take one down for good
+- To try on the phone: "Send it…" opens the iPhone's own share sheet (the emulation has none)
 
 ## City Life (December 2026)
 Merged in pull request #29 (24 December 2026). The brief is `docs/plans/city-life.md`, how the work was split
@@ -287,6 +328,10 @@ Layout:
   on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
 
 **To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
+- Step inside (More → Walk, then tap a street), held sideways: put the left thumb down while the camera is still coming
+  and push: you walk off at once. Both thumbs together: walk and look, then drive and steer. After five minutes of
+  driving in the biggest city, is the picture still smooth and sharp, and is the phone only warm? (Sharpness and
+  shadows give way by themselves: `src/street/pace.ts`.)
 - New buildings: build something in the builder with the real keyboard up (its name, a friend's code); put a second finger
   down in the middle of a drag; let the phone sleep with the builder open and come back: the building is there and drawn.
 - Save one photo in photo mode: the share sheet should open, with Save Image in it.

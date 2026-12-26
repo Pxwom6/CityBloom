@@ -40,6 +40,8 @@ import {
 } from './icons';
 import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
 import { goTo } from '../client/goTo';
+import { IconTop } from './look/icons';
+import { openWardrobe } from './look/open';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
 
@@ -50,6 +52,7 @@ type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
  * opens. Open by itself the first time; after that this browser remembers them.
  */
 export function useYou() {
+  const game = useGame();
   const [profile, setProfile] = useState(loadProfile);
   const [open, setOpen] = useState(() => !storedProfile());
   const name = cleanName(profile.name);
@@ -98,8 +101,14 @@ export function useYou() {
             onPick={(color) => change({ ...profile, color })}
           />
         </div>
+        <button class="mbtn you-look" data-testid="friends-look" onClick={() => void openWardrobe(game)}>
+          <IconTop />
+          Choose your look
+        </button>
         <small>
-          {name ? 'All the others see of you.' : 'Type a name first: it’s all the others see of you.'}
+          {name
+            ? 'This is all the others see of you.'
+            : 'Type a name first. Your name, colour and look are all the others see.'}
         </small>
       </div>
     ),
@@ -420,6 +429,7 @@ function stateLine(game: Game): string | null {
   if (s.state === 'connecting') return 'Connecting…';
   if (s.state === 'joining') return 'Catching up…';
   if (s.waitingFor) return `Waiting for ${s.waitingFor}…`;
+  if (s.late) return `Catching up (${s.late} s behind)…`;
   return null;
 }
 
@@ -430,6 +440,11 @@ const LINES: Record<LineState, { word: string; full: number; say: string }> = {
     word: 'slow',
     full: 1,
     say: 'connection is slow: what they do takes a moment longer to reach everyone',
+  },
+  behind: {
+    word: 'behind',
+    full: 1,
+    say: 'game is behind the others’ and catching up: the machine is busy, and what they do shows late there',
   },
   lost: { word: 'lost', full: 0, say: 'connection is lost: trying again' },
 };
@@ -565,7 +580,17 @@ export function RoomPanel() {
                 {!p.online ? ' away' : p.joining ? ' joining…' : room?.pacer === p.id ? ' keeps time' : ''}
               </span>
               {s.lineOf(p) && <LineSign line={s.lineOf(p)!} mine={p.id === s.you} name={p.name} />}
-              {p.id !== s.you && p.online && (
+              {p.id !== s.you && p.online && game.mates.isDown(p.id) && (
+                <button
+                  class="btn small active"
+                  data-testid={`room-meet-${p.id}`}
+                  title={`${p.name} is down in the street: go down beside them`}
+                  onClick={() => void game.mates.here?.goTo(p.id)}
+                >
+                  Go to
+                </button>
+              )}
+              {p.id !== s.you && p.online && !game.mates.isDown(p.id) && (
                 <button
                   class={`btn small ${game.following === p.id ? 'active' : ''}`}
                   data-testid={`room-follow-${p.id}`}
@@ -827,8 +852,12 @@ export function Troubleshooting() {
           the city as it stands and it carries on a moment later; nothing is lost.
         </li>
         <li>
-          <strong>“Waiting for …”?</strong> Someone’s computer is falling behind; the city waits a few seconds
-          for them. A game in a background tab isn’t waited for.
+          <strong>“Waiting for …”?</strong> Someone has just come in and is being brought up to date; the city
+          waits a moment for them.
+        </li>
+        <li>
+          <strong>“Behind”?</strong> That player’s device can’t keep up just now. Nobody else is slowed down
+          for it: their game catches up by itself, sooner if the city is paused or goes slower.
         </li>
       </ul>
     </details>

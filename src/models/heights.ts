@@ -49,4 +49,7 @@ export const CIVIC_HEIGHTS: Record<string, number> = {
   wheel: 33.5,
   wind: 33.5,
   works: 7,
+  zoogate: 11,
+  zookeeper: 7,
+  zoosnacks: 9.5,
 };

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { isPhone, type Game } from '../game';
 import { Apart } from './Apart';
 import { DebugPanel } from './DebugPanel';
-import { GameContext } from './hooks';
+import { GameContext, useGame } from './hooks';
 import { TopBar } from './TopBar';
 import { HeldTip } from './choice';
 import { MapLegend, RadiationTip, ToolHintLabel, ToolQuestionCard, Toolbar } from './Toolbar';
@@ -31,6 +31,11 @@ import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
+import { SEAT } from '../client/seatPart';
+import { STREET } from '../client/streetPart';
+import { MATES } from '../client/streetMates';
+import { WalkDown } from './WalkDown';
+import { newsDue } from '../client/news';
 
 const RoomPanel = piece(
   SCREENS,
@@ -107,16 +112,44 @@ function Shortcuts({ game }: { game: Game }) {
   return null;
 }
 
-/** Whether photo mode is on, re-rendering only when that changes (the rest of the app updates itself). */
-function usePhotoMode(game: Game): boolean {
-  const [on, setOn] = useState(!!game.photo);
-  useEffect(() => game.subscribe(() => setOn(!!game.photo)), [game]);
+/** Whether something of the game is so, re-rendering only when that changes (the rest of the app updates itself). */
+function useWhether(game: Game, is: (g: Game) => boolean): boolean {
+  const [on, setOn] = useState(is(game));
+  useEffect(() => game.subscribe(() => setOn(is(game))), [game]);
   return on;
+}
+
+/** A lesson that goes on down in the street (Learn's "Down in the street"): its card, under the buttons at the top. */
+function StreetLesson() {
+  const game = useGameUpdates(300);
+  const s = game.street;
+  if (!game.tutorial?.lesson || !s || s.phase !== 'on' || s.indoors.away) return null;
+  return (
+    <div class="street-lesson">
+      <TutorialCard />
+    </div>
+  );
+}
+
+/** What's new, once, at a quiet moment: twice in a row nothing else going on (`src/client/news.ts`). */
+function TellNews() {
+  const game = useGame();
+  useEffect(() => {
+    let calm = 0;
+    const timer = setInterval(() => {
+      calm = newsDue(game) ? calm + 1 : 0;
+      if (calm > 1) game.openScreen('news');
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [game]);
+  return null;
 }
 
 /** Everything on a city's page (and the map editor's): `src/late/town.ts`, which the menu doesn't wait for. */
 export function TownApp({ game }: { game: Game }) {
-  const photo = usePhotoMode(game);
+  const photo = useWhether(game, (g) => !!g.photo);
+  const street = useWhether(game, (g) => !!g.street);
+  const seat = useWhether(game, (g) => !!g.seat);
   // The map editor (M24) has its own bars; on a phone it says plainly it needs a bigger screen (M49).
   if (game.mode === 'editor')
     return (
@@ -125,6 +158,31 @@ export function TownApp({ game }: { game: Game }) {
           {isPhone() ? <PhoneEditorNotice /> : <EditorApp />}
           <StoppedCard />
           <ToastLayer />
+        </Apart>
+      </GameContext.Provider>
+    );
+  // On a coaster there is only the ride (src/seat), wherever they got on.
+  if (seat && SEAT.here)
+    return (
+      <GameContext.Provider value={game}>
+        <Apart>
+          <SEAT.here.SeatView />
+          <Shell />
+          <StoppedCard />
+        </Apart>
+      </GameContext.Provider>
+    );
+  // Down in the street there is only the street (src/ui/street).
+  if (street && STREET.here)
+    return (
+      <GameContext.Provider value={game}>
+        <Apart>
+          <STREET.here.StreetView />
+          <Friends down />
+          <StreetLesson />
+          {/* (A room, from one of its doors.) */}
+          <Shell />
+          <StoppedCard />
         </Apart>
       </GameContext.Provider>
     );
@@ -147,6 +205,8 @@ export function TownApp({ game }: { game: Game }) {
         {/* Watching a battle (M35), the viewer bar takes the visit banner's place. */}
         {game.readOnly ? !game.viewing && !game.watchingRun && <VisitBanner /> : <Toolbar />}
         <RunViewerBar />
+        {isPhone() && <WalkDown />}
+        <TellNews />
         <ToolHintLabel />
         <ToolQuestionCard />
         <HeldTip />
@@ -171,6 +231,7 @@ export function TownApp({ game }: { game: Game }) {
               <AtomCountdown />
               <SillyCard />
               <CleanupBar />
+              <Friends />
               <MoneyBanner />
               <BackupCard />
               {isPhone() && <MilestoneBanner />}
@@ -316,6 +377,18 @@ function BackupCard() {
   );
 }
 
+/**
+ * Friends in the street (Step Inside): `down` there, their button and the games; from above, one who wants a game or is
+ * looking round this city. (What draws it comes when somebody first goes down, which may be after the player has.)
+ */
+function Friends({ down }: { down?: boolean }) {
+  const game = useGameUpdates(500);
+  const part = useLater(MATES, false);
+  const { here } = game.mates;
+  if (!part || !here) return null;
+  return down ? <part.MatesDown mates={here} /> : <part.MatesUp mates={here} />;
+}
+
 /** The end of a city that ran out of money. */
 function Bankrupt() {
   const game = useGameUpdates(300);
@@ -383,6 +456,18 @@ function VisitBanner() {
         Visiting <strong>{game.world.stats.cityName}</strong> as it was last saved: look round, nothing can be
         changed.
       </span>
+      {game.walks && (
+        <button
+          class="btn active"
+          data-testid="visit-walk"
+          onClick={() => {
+            const { x, z } = game.renderer.controller.goal;
+            void game.goDown({ x, z });
+          }}
+        >
+          Walk about
+        </button>
+      )}
       <button class="btn" onClick={() => (history.length > 1 ? history.back() : window.close())}>
         Back to my city
       </button>

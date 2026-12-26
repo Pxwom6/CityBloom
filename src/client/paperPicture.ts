@@ -48,6 +48,8 @@ const steady = (game: Game): boolean => {
     !c.fingers &&
     !c.gliding &&
     !game.photo &&
+    !game.street &&
+    !game.renderer.resting &&
     !game.makingVideo &&
     !game.timelapse.busy &&
     // (Nor in a paint only being tried.)

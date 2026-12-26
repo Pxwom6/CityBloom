@@ -3,6 +3,7 @@
  * without it; whoever opens a city, an invite link or the map editor waits for it with the city itself.
  */
 import '../ui/styles/life.css';
+import '../ui/styles/first-steps.css';
 
 export { LESSON } from '../client/lessons';
 export { Paper } from '../client/paper';

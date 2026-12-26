@@ -6,6 +6,7 @@ import { ourSide, sideColours } from './render/sideColours';
 import { MapEditor } from './client/editor';
 import type { SimClient } from './client/simClient';
 import { Ahead, type AheadSound } from './client/ahead';
+import { canForesee, speaksOfAhead } from './sim/ahead';
 import { showTime } from './client/showTime';
 import type { ClientWorld } from './client/world';
 import type { GameRenderer } from './render/renderer';
@@ -42,6 +43,12 @@ import {
 } from './client/saves';
 import { shareOrDownload } from './client/shareFile';
 import { loadWarModels } from './client/models';
+import { SEAT } from './client/seatPart';
+import { STREET } from './client/streetPart';
+import { StreetMates } from './client/streetMates';
+import { RoomLine } from './net/streetLine';
+import type { ParkSeat } from './seat/seat';
+import type { Street } from './street/street';
 import { formatNumber } from './ui/hooks';
 import {
   AwayBattles,
@@ -58,6 +65,7 @@ import { adviceKey } from './client/adviceNotices';
 import { atomEventNotice, ownRaceLine, quietIntel, raceNotice } from './client/atomNotices';
 import { BattleMapState } from './client/battleMapState';
 import type { BackGuard } from './client/backGuard';
+import type { RoomOpening, RoomState } from './ui/inside/stage';
 import { awayCaps, BATTLE_BUSY, BATTLE_TAKEN } from './sim/systems/raids';
 import type { BattleInput, ForceIn } from './sim/battle/types';
 import type { BattleFrame } from './sim/battle/types';
@@ -303,6 +311,9 @@ export type Screen =
   | 'load'
   | 'settings'
   | 'maps'
+  /** Maps shared with a code: one's own to share, a friend's to play. */
+  | 'shareMap'
+  | 'friendMap'
   /** Play with friends (M30). */
   | 'friends'
   /** Report a problem (M41). */
@@ -314,6 +325,10 @@ export type Screen =
   | 'challenge'
   /** Building one of one's own from pieces. */
   | 'builder'
+  /** Inside a building (docs/plans/inside.md). */
+  | 'inside'
+  /** What's new, once after an update (`src/client/news.ts`). */
+  | 'news'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
 
@@ -344,7 +359,7 @@ export type BuilderOpening =
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
   /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach';
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -374,9 +389,25 @@ export interface Notice {
   tick: number;
 }
 
+/** How the page says that what stood here at the press didn't stand after all, by what it was. */
+const AFTER_ALL: Partial<Record<Command['type'], string>> = {
+  bulldoze: 'Still there',
+  placeBuilding: 'Not built after all',
+  moveBuilding: 'Not moved after all',
+  undo: 'Not undone after all',
+  redo: 'Not redone after all',
+  buildPark: 'Not built after all',
+  placeRide: 'Not built after all',
+  moveRide: 'Not moved after all',
+  setCoaster: 'Not changed after all',
+  removeRide: 'Still there',
+};
+
 /** Main-thread game glue: owns the client, mirror and renderer; the UI and tools talk to this. */
 export class Game {
   speed: Speed = 1;
+  /** A saved city stands still as it opens, and nobody has set it going or stopped it by hand since: it wakes for whoever goes down into it. */
+  openedStill = false;
   perf: WorkerPerf = { tickMsAvg: 0, tickMsMax: 0, ticksPerSecond: 0, droppedTicks: 0 };
   fps = 0;
   frameMs = 0;
@@ -526,6 +557,10 @@ export class Game {
     client.onFrame((diff, perf, speed) => {
       this.world.applyFrame(diff);
       this.ahead.frame(diff);
+      for (const [key, r] of diff.ahead?.seen ?? []) {
+        this.stood.add(key);
+        this.sighted(key, r);
+      }
       for (const go of this.onNextFrame.splice(0)) go();
       // A city with war on (M34) has the Military category in its toolbar, and the war models.
       const war = !!diff.stats.war && !this.inMenu();
@@ -690,19 +725,37 @@ export class Game {
     // In a shared city the room orders every command, so all the players' games apply it alike;
     // until it comes back its outline shows as pending (M31).
     if (!this.net) return this.client.command(cmd);
+    return this.toRoom(cmd).answer;
+  }
+
+  /**
+   * As `dispatch`, for whoever only wants to know that it is done: in a shared city that is as soon as it is
+   * on show here, which is at the press. Should the room turn it down after all, the page says so itself.
+   */
+  act(cmd: Command): Promise<CommandResult> {
+    if (!this.net || this.readOnly || this.match.refusal()) return this.dispatch(cmd);
+    const { ref, answer } = this.toRoom(cmd);
+    if (!ref) return answer;
+    const sight = new Promise<CommandResult>((done) => this.sights.set(ref, done));
+    return Promise.race([sight, answer]);
+  }
+
+  /** Who waits to hear that their command is on show, by its number; and which have heard. */
+  private sights = new Map<number, (r: CommandResult) => void>();
+  private sightedEarly = new Set<number>();
+  /** Which commands on their way have been on show. */
+  private stood = new Set<number>();
+  /** Who waits for the city's next frame to be on the page. */
+  private onNextFrame: (() => void)[] = [];
+
+  /** Send a command to the room, showing here what it does while the answer is on its way. */
+  private toRoom(cmd: Command): { ref: number; answer: Promise<CommandResult> } {
     const shape = commandShape(cmd);
-    const key = this.pendingKey++;
+    const { ref: key, answer } = this.net!.session.order(cmd);
+    if (!key) return { ref: 0, answer };
     if (shape) this.pending.set(key, { shape, at: performance.now() });
-    const answer = this.net.session.command(cmd);
     const shown = this.showAhead(key, cmd);
-    return answer
-      .then((r) => {
-        shown(r);
-        // What it made is named by its numbers: said once the page has it, in the frame right behind the answer.
-        // (The road tool looked for its street, found none, and took it for one undone again.)
-        if (!r.ok || !r.created?.length) return r;
-        return new Promise<CommandResult>((done) => this.onNextFrame.push(() => done(r)));
-      })
+    const told = answer
       .then((r) => {
         // Two players on the same spot: the room's order decided, so say who got there first. (Not of
         // money that has run out or a thing nobody may build yet: that has nothing to do with the spot.)
@@ -712,11 +765,16 @@ export class Game {
         const who = rival && this.net?.session.players.find((p) => p.id === rival.by)?.name;
         return who ? { ...r, reason: `${r.reason} (${who} got there first)` } : r;
       })
+      .then((r) => {
+        shown(r);
+        // What it made is named by its numbers: said once the page has it, in the frame right behind the answer.
+        // (The road tool looked for its street, found none, and took it for one undone again.)
+        if (!r.ok || !r.created?.length) return r;
+        return new Promise<CommandResult>((done) => this.onNextFrame.push(() => done(r)));
+      })
       .finally(() => this.pending.delete(key));
+    return { ref: key, answer: told };
   }
-
-  /** Who waits for the city's next frame to be on the page. */
-  private onNextFrame: (() => void)[] = [];
 
   /** What this player has done and the room hasn't answered yet, already on show (a shared city). */
   readonly ahead: Ahead;
@@ -730,33 +788,53 @@ export class Game {
     let sound: AheadSound | null = null;
     const s = this.net!.session;
     // (What the host hasn't let this player do, the room turns down: the sim knows nothing of that.)
-    if (Ahead.can(cmd) && s.room && !roomRefusal(s.room.rules, s.you, cmd)) {
+    const may = !!s.room && !roomRefusal(s.room.rules, s.you, cmd);
+    if (may && Ahead.can(cmd)) {
       const show = (p: CommandResult) => {
         if (answered || !this.net) return;
         sound = this.ahead.show(key, cmd, p);
         if (sound) this.audio?.play(sound);
         if (!this.ahead.shows(key)) return;
+        this.stood.add(key);
         // The outline in hand goes: the building itself stands there now.
         if (cmd.type === 'placeBuilding') this.renderer.ghost.showFootprint(null, 'ok');
+        this.sighted(key, p, sound);
         this.notify();
       };
       const known = this.client.takeLooked(cmd);
       if (known) show(known);
       else void this.client.preview(cmd, true).then(show);
     }
+    // The worker works it out in full, for its next frame. (Asked after the preview, which is of the city without.)
+    const full = may && canForesee(cmd) && !speaksOfAhead(cmd);
+    if (full) this.client.ahead(key, cmd);
     return (r) => {
       answered = true;
-      const wasShown = this.ahead.shows(key);
+      // (It may be off the map already: a mate's own came first, and there was no room for both.)
+      const wasShown = this.stood.delete(key);
       this.ahead.answer(key, r.ok);
+      if (full) this.client.ahead(key, null);
       if (r.ok && sound) this.audio?.heard(sound);
-      // (The road and zone tools say so themselves.)
-      if (!r.ok && wasShown && (cmd.type === 'placeBuilding' || cmd.type === 'bulldoze'))
-        this.toast(
-          `${cmd.type === 'bulldoze' ? 'Still there' : 'Not built after all'}: ${r.reason}`,
-          'bad',
-          4000,
-        );
+      this.sights.delete(key);
+      // Whoever was told it was done isn't waiting for this any more. (The road and zone tools say so themselves.)
+      const told = this.sightedEarly.delete(key);
+      // (Its answer is in the fresh copy of the city this game was sent: what stands there now is what came of it.)
+      if (!r.ok && r.info?.inCopy) return;
+      if (!r.ok && (told || (wasShown && (cmd.type === 'placeBuilding' || cmd.type === 'bulldoze')))) {
+        if (told) this.audio?.play('error');
+        this.toast(`${AFTER_ALL[cmd.type] ?? 'Taken back'}: ${r.reason}`, 'bad', 4000);
+      }
     };
+  }
+
+  /** This player's command is on show: whoever waited for that goes on (its sound has been heard, if it has one). */
+  private sighted(key: number, r: CommandResult, sound: AheadSound | null = null): void {
+    const go = this.sights.get(key);
+    if (!go) return;
+    this.sights.delete(key);
+    this.sightedEarly.add(key);
+    if (sound) this.audio?.heard(sound);
+    go(r);
   }
 
   /** The others' latest commands and where they acted, to explain a clash (M31). */
@@ -764,7 +842,6 @@ export class Game {
 
   /** This player's commands waiting for the room, as outlines (M31). */
   private pending = new Map<number, { shape: Shape; at: number }>();
-  private pendingKey = 1;
   /** What this player last told the others about where they are (M31). */
   private here = {
     at: null as [number, number] | null,
@@ -828,6 +905,7 @@ export class Game {
   /** Over the ground while a match is on there, or else over the one who sent it. */
   private showCheer(p: PlayerInfo, e: number): void {
     const s = this.net!.session;
+    if (this.mates.cheered(p.id, e)) return;
     const match = this.world.stats.festivals?.match;
     const ground = match && this.world.civics.get(match.civic);
     const at: [number, number] | null = ground
@@ -870,9 +948,15 @@ export class Game {
         });
     }
     const here = this.here;
+    // (Down in the street, or on a coaster, the others hear of this player another way: `StreetMates`. Their pointer goes.)
+    const down = this.street ?? this.seat;
+    if (down && here.last !== 'down') {
+      s.sendPresence({ at: null, tool: 'select' });
+      here.last = 'down';
+    }
     const active = this.tools.activeId;
     const tool = active === 'place' ? `place:${this.tools.place.def}` : active;
-    if (now - here.sentAt > 250) {
+    if (now - here.sentAt > 250 && !down) {
       const ghost = active === 'select' ? null : this.toolGhost(now);
       const g = r.controller.goal;
       const camDue = now - here.camAt > 600;
@@ -1207,6 +1291,31 @@ export class Game {
     if (this.panel === 'buildings') this.closePanel('buildings');
     if (this.screen !== 'builder') this.openScreen('builder');
     else this.drawNow();
+  }
+
+  /** Something is open over everything, wherever they are (the wardrobe): its way out. */
+  cover: (() => void) | null = null;
+
+  /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
+  insideOn: RoomOpening | null = null;
+  insideProbe: ((finger?: readonly [number, number][]) => RoomState) | null = null;
+  /** The open room's own way of ending: into the street it was come in from. */
+  insideLeave: (() => Promise<void>) | null = null;
+
+  /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
+  goInside(on: RoomOpening): void {
+    if (!this.walks) return;
+    this.insideOn = on;
+    if (this.screen === 'inside') return this.drawNow();
+    const alone = this.mode === 'play' && !this.net && !this.screens.length;
+    this.openScreen('inside');
+    if (alone && this.speedBeforeMenu) this.setSpeed(1);
+  }
+  /** Out onto the street again. */
+  comeOut(): void {
+    if (this.screen !== 'inside') return;
+    if (this.insideLeave) void this.insideLeave();
+    else this.closeScreen();
   }
 
   /** My buildings' tab (M47): the player's models, or the Workshop. */
@@ -1544,6 +1653,7 @@ export class Game {
       ...extra,
     });
     this.region = link;
+    this.mates.use(link.street);
     this.regionCode = code;
     this.regionKey = key;
     this.live.attach(link);
@@ -1662,6 +1772,7 @@ export class Game {
   leaveRegion(say = true): void {
     const link = this.region;
     this.region = null;
+    this.mates.use(null);
     this.regionCode = null;
     this.regionKey = null;
     this.live.detach();
@@ -1927,6 +2038,7 @@ export class Game {
 
   attachNet(mp: Multiplayer): void {
     this.net = mp;
+    this.mates.use(new RoomLine(mp.session));
     // (What was said in the last room stays there.)
     this.chatLog = [];
     this.recentOthers = [];
@@ -1977,7 +2089,8 @@ export class Game {
       if (!p) return;
       this.showCheer(p, e);
       this.audio?.play('pop');
-      this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
+      // (In the same room it is over their head, and nowhere else.)
+      if (!this.mates.here?.withMe(from)) this.toast(`${p.name}: ${MATCH.emotes[e]}`, 'info', 2500);
     };
     // A player fell out of step (M41): that page and the pacer's each file a desync report.
     mp.session.onResync = (m) => void this.reportCityDesync(m, mp.session.you);
@@ -2052,6 +2165,7 @@ export class Game {
     const mp = this.net;
     if (!mp) return;
     this.net = null;
+    this.mates.use(null);
     this.following = 0;
     this.panelGone();
     this.roomKept = -Infinity;
@@ -2339,6 +2453,8 @@ export class Game {
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
     }
     this.renderer.ghost.showSelection(rect);
+    // (What is told about a card comes with it, not two seconds later.)
+    if (!!was !== !!sel) this.checkGuidance();
     // (A building that grew while it is inspected is selected again: nothing opened or closed.)
     if (was?.kind === sel?.kind && was?.id === sel?.id) this.notify();
     else this.drawNow();
@@ -3176,6 +3292,8 @@ export class Game {
 
   /** Out of the screen on top, by Escape or Back: in the builder a step at a time, as there is a building in it. */
   stepOut(): void {
+    if (this.cover) return this.cover();
+    if (this.screen === 'inside') return this.comeOut();
     if (this.screen !== 'builder' || !this.builderBack?.()) this.closeScreen();
   }
 
@@ -3349,7 +3467,9 @@ export class Game {
    * else what Escape does (leave the tool, close the panel, open the pause menu).
    */
   back(): void {
-    if (this.screen) this.stepOut();
+    if (this.screen || this.cover) this.stepOut();
+    else if (this.seat) this.seat.leave();
+    else if (this.street) this.street.leave();
     else if (this.timelapseCard) this.closeTimelapse();
     else this.tools.back();
   }
@@ -3471,11 +3591,99 @@ export class Game {
     this.updates.apply();
   }
 
+  // ------------------------------------------------------------------ down in the street (src/street)
+
+  /** The player down in the street, on foot or at the wheel; null up here. */
+  street: Street | null = null;
+  private goingDown = false;
+  /** Friends down there too. */
+  readonly mates = new StreetMates(this);
+
+  /** Is this a city players go down into as a person? (Chosen when it is founded: `GameOptions.walk`.) */
+  get walks(): boolean {
+    return this.world.options.walk !== false;
+  }
+
+  /** May the player go down into the street now? */
+  get canGoDown(): boolean {
+    return this.walks && this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
+  }
+
+  /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */
+  async goDown(at: { x: number; z: number; car?: number }): Promise<boolean> {
+    if (this.street || this.goingDown || !this.canGoDown) return false;
+    this.goingDown = true;
+    const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
+    try {
+      const part = await STREET.load();
+      if (this.street || this.seat || !this.canGoDown) return false;
+      this.onlyTheView();
+      this.street = part.goDown(this, at);
+      this.mates.down();
+    } finally {
+      this.goingDown = false;
+      clearTimeout(slow);
+    }
+    this.notify();
+    return true;
+  }
+
+  /** The camera is back up where it was. */
+  streetOver(): void {
+    this.street?.dispose();
+    this.street = null;
+    this.drawNow();
+  }
+
+  // ------------------------------------------------------------------ on a coaster (src/seat)
+
+  /** The player in the front seat of a coaster of the theme park; null anywhere else. */
+  seat: ParkSeat | null = null;
+  private sittingDown = false;
+
+  /** Into the front seat of this coaster, from the map or from the street. */
+  async rideCoaster(id: number): Promise<boolean> {
+    if (this.seat || this.sittingDown || !this.canGoDown) return false;
+    this.sittingDown = true;
+    try {
+      const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
+      if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
+      if (!this.street) this.onlyTheView();
+      this.seat = new part.ParkSeat(this, id);
+    } finally {
+      this.sittingDown = false;
+    }
+    this.notify();
+    return true;
+  }
+
+  /** They are off it, and the camera is where it was. */
+  seatOver(): void {
+    this.seat?.dispose();
+    this.seat = null;
+    this.drawNow();
+  }
+
+  /** Nothing in hand, nothing picked and nothing open: the view is about to be somebody's own. */
+  private onlyTheView(): void {
+    this.tools.use('select');
+    this.select(null);
+    this.overlay.set(null);
+    this.panel = null;
+    this.popup = null;
+    this.shortcutsOpen = false;
+  }
+
+  /** The player (or their system) asks for less movement on screen. */
+  get lessMotion(): boolean {
+    return prefersReducedMotion();
+  }
+
   // ------------------------------------------------------------------ photo mode (M16)
 
   /** Photo mode: the interface hides and the camera is free to come down to street level. */
   enterPhoto(): void {
-    if (this.photo || this.mode !== 'play' || this.screen) return;
+    if (this.photo || this.street || this.seat || this.mode !== 'play' || this.screen) return;
     this.tools.use('select');
     this.select(null);
     this.overlay.set(null);
@@ -3802,7 +4010,7 @@ export class Game {
   }
 
   private async history(dir: 'undo' | 'redo'): Promise<CommandResult> {
-    const r = await this.dispatch({ type: dir });
+    const r = await this.act({ type: dir });
     const label = (r.info?.label as string | undefined) ?? '';
     if (r.ok) {
       this.audio?.play(dir === 'undo' ? 'bulldoze' : 'build');
@@ -3875,6 +4083,7 @@ export class Game {
       return;
     }
     this.speed = speed;
+    if (speed > 0) this.openedStill = false;
     if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
   }
@@ -4248,7 +4457,9 @@ export class Game {
    * turning view, photo mode and a battle on show always move.
    */
   isStill(now: number): boolean {
-    if (this.mode !== 'play' || this.photo || this.net || this.viewing) return false;
+    if (this.mode !== 'play' || this.photo || this.street || this.seat || this.net || this.viewing)
+      return false;
+    if (this.mates.here?.anyDown) return false;
     if (now - this.lastInputAt < 1500) return false;
     if (this.speed !== 0 && this.screens.length === 0) return false;
     if (this.world.stats.war?.battle) return false;
@@ -4260,7 +4471,10 @@ export class Game {
   /** The most frames a second to draw now (0: every one the screen offers), M49. */
   frameLimit(now: number): number {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
-    if (this.screen === 'builder') return BEHIND_FPS;
+    // (Nor in a room, once it is all there: its windows have a view of their own.)
+    if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
+    if (this.street) return this.street.fps;
+    if (this.seat?.fps) return this.seat.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4292,6 +4506,11 @@ export class Game {
         : Math.min(w.displayTick + dt * tps, w.stats.tick + 8);
     }
     if (this.photo) this.photoFrame(dt);
+    // (Something that must be answered came up over the city: back up to it.)
+    if (this.seat && (this.modal || this.viewing)) this.seatOver();
+    if (this.street && (this.modal || this.viewing)) this.streetOver();
+    this.seat?.frame(dt);
+    this.street?.frame(dt);
     if (this.battleFollow.on) {
       const c = this.renderer.controller;
       const view = this.battleFollow.aim(w.battle, c.goal);
@@ -4308,6 +4527,7 @@ export class Game {
         this.sillyFollow.sent(c.goal);
       } else this.notify();
     }
+    this.mates.frame(now);
     this.presenceFrame(now);
     if (this.net) this.roomModels.frame(now);
     const check = this.graphicsCheck?.frame(now, document.visibilityState === 'visible');
@@ -4343,8 +4563,9 @@ export class Game {
     }
     if (this.mode !== 'menu') this.atomFrame(now);
     // A timelapse frame, when one is due, drawn before the player's own (M45).
-    this.timelapse.frame();
+    if (!this.street && !this.seat && !this.renderer.resting) this.timelapse.frame();
     this.renderer.frame(dt);
+    this.mates.here?.names();
     this.tools.follow();
     if (this.viewerStart > 0 && --this.viewerStart === 0) {
       this.setSpeed(1);
@@ -4358,6 +4579,8 @@ export class Game {
     const work = performance.now() - t0;
     this.frameMs = this.frameMs * 0.9 + work * 0.1;
     if (this.frameSamples && interval > 0) this.frameSamples.push(interval, work);
+    this.street?.timed(interval, work);
+    this.seat?.timed(interval, work);
   }
 }
 

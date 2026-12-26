@@ -18,6 +18,7 @@ import type { RunEntry } from './runReplay';
 import type { GameOptions } from './state';
 import type { SaveFile, SaveMeta } from './save';
 import type { Speed } from './time';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import type { RoadTypeId } from '../data/roads';
 import type { Factor } from './systems/demand';
@@ -26,11 +27,14 @@ import type { OverlayMap } from './systems/overlays';
 import type { TripSample } from './systems/traffic';
 import type { BusStop, TransitMode } from './systems/transit';
 import type { FestivalsSummary } from './systems/festivals';
+import type { ParkNow } from './systems/themePark';
+import type { ParkThing } from './park/plan';
 import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
 import type { ServiceKind } from '../data/civic';
 import type { LiveCall } from './systems/raids';
 import type { leisureDetails } from './systems/waterLeisure';
+import type { ZooDetails, ZooState } from './systems/zoo';
 
 export interface CityStats {
   tick: number;
@@ -100,6 +104,10 @@ export interface CityStats {
   war: WarSummary | null;
   /** Festivals (City Life): the one on now and the next; null in a city that has chosen none. */
   festivals: FestivalsSummary | null;
+  /** The theme park as it was at the last hour; null in a city without one. */
+  park: ParkNow | null;
+  /** The zoo as it was at the last hour; null in a city without a zoo gate. */
+  zoo: ZooState | null;
 }
 
 export interface ElectionSummary {
@@ -183,6 +191,8 @@ export interface CivicDetails {
   } | null;
   /** The marina and the fishing pier (City Life): visitors a day now and at most, and what its moorings pay a month. */
   leisure: ReturnType<typeof leisureDetails>;
+  /** A piece of the zoo, and how the whole of it is doing. */
+  zoo: ZooDetails | null;
   /** Rail freight terminals (M20): linked to the regional railway, and truckloads a day onto trains. */
   railFreight: { linked: boolean; trucks: number } | null;
   /**
@@ -420,6 +430,15 @@ export interface Snapshot {
   forces?: ForceData;
   /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
   beach?: Uint8Array;
+  /** The theme park; absent without one. */
+  park?: ParkData;
+}
+
+/** The theme park for the page (`ParkState`): everything in it, its field and its paths. */
+export interface ParkData {
+  things: ParkThing[];
+  land: Uint8Array;
+  paths: Uint8Array;
 }
 
 /** The city's units and the training under way (M34), sent whenever they change. */
@@ -454,6 +473,8 @@ export interface CivicData {
   stage?: number;
   /** A player's own model for it (M46), by hash. */
   look?: string;
+  /** What the star of an enclosure at the zoo is called. */
+  star?: string;
 }
 
 export interface VehicleData {
@@ -489,8 +510,20 @@ export interface FrameDiff {
   districts?: DistrictData;
   /** The beach's cells (City Life) when it was painted or taken up; null once it's all gone. */
   beach?: Uint8Array | null;
+  /** The theme park when anything in it changed; null once it is gone. */
+  park?: ParkData | null;
   /** Snow on roads (M22): segments whose snow changed, with their new depth (0 = clear). */
   roadSnow?: [number, number][];
+  /** A shared city: what this player has done that the room hasn't answered, already in this frame. */
+  ahead?: AheadNews;
+}
+
+/** What a frame shows ahead of the room's word (net-smooth): which commands, with what each comes to. */
+export interface AheadNews {
+  /** By the reference each was sent under, with what the city would say of it. */
+  seen: [ref: number, result: CommandResult][];
+  /** What they cost together, still to leave the treasury (less than nothing: money on its way back). */
+  cost: number;
 }
 
 /** Disasters under way and what they've left: damaged or flooded roads, craters. */
@@ -607,6 +640,8 @@ export type Query =
   | { type: 'home'; id: number }
   /** The year's festivals, the parks to hold them in, and the stadium's season (`FestivalsReport`). */
   | { type: 'festivals' }
+  /** The theme park: who comes, why nobody does, and each ride's queue (`ParkReport`, or null). */
+  | { type: 'park' }
   /** The ferries, the beach and the shore's buildings (`WaterReport`). */
   | { type: 'water' }
   /** Every figure the sticker book counts (`StickerFacts`). */
@@ -642,10 +677,13 @@ export interface DistrictData {
     policies: string[];
     /** Its own paint, 'built' for as built, or none of its own (it wears the city's). */
     paint?: PaintId | 'built';
+    /** What it is dressed up with, 'none' for nothing at all, or whatever the city is. */
+    dress?: DressChoice | 'none';
   }[];
   cells: Uint8Array;
-  /** The whole city's paint, where it has one. */
+  /** The whole city's paint, where it has one, and what it is dressed up with. */
   paint?: PaintId;
+  dress?: DressChoice;
 }
 
 /** One district's figures for its panel (M21); id 0 is everywhere outside a district. */
@@ -669,6 +707,8 @@ export type MainToWorker =
   | { type: 'init'; options: Partial<GameOptions>; testMode?: boolean; map?: MapData | null }
   | { type: 'load'; save: SaveFile; testMode?: boolean }
   | { type: 'command'; id: number; cmd: Command }
+  /** A shared city: a command sent to the room under `ref`, to be shown at once; or its answer, and it won't be. */
+  | { type: 'ahead'; ref: number; cmd: Command | null }
   | { type: 'preview'; id: number; cmd: Command }
   | { type: 'query'; id: number; q: Query }
   | { type: 'setSpeed'; speed: Speed }

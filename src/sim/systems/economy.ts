@@ -34,6 +34,8 @@ import { diplomacyRates } from './diplomacy';
 import { warEconomyRates } from './warEconomy';
 import { radiationWork } from './fallout';
 import { beachUpkeep, moorings } from './waterLeisure';
+import { parkTakings, parkUpkeep } from './themePark';
+import { zooTickets } from './zoo';
 
 export interface Loan {
   id: number;
@@ -244,8 +246,15 @@ export function monthlyRates(
   if (districtPeople) add('policies', -districtPolicyCosts(sim, districtPeople, everyone).total);
   // The beach's care (City Life), at the parks' funding.
   if (s.beach) add('beaches', -beachUpkeep(sim) * (fundingPct(e, 'parks') / 100) * scale);
+  // The theme park: its running at the parks' funding, and what its guests pay.
+  if (s.park) {
+    add('parkCare', -parkUpkeep(s) * (fundingPct(e, 'parks') / 100) * scale);
+    add('park', parkTakings(sim));
+  }
   // What the boats at the marina pay (City Life).
   add('moorings', moorings(sim));
+  // What the zoo's visitors pay at the gate and the stalls.
+  add('zoo', zooTickets(sim));
   for (const loan of e.loans) {
     const r = loan.annualRate / 12;
     const interest = Math.min(loan.balance * r, loan.payment);

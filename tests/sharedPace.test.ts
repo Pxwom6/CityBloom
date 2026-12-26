@@ -90,10 +90,10 @@ function slowPhone(can: number, tps: number, seconds: number, trip = 0.1, says =
 }
 const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
-describe('a city at the pace of its slowest machine (net-smooth)', () => {
+describe('a city at the pace of the machines in it (net-smooth)', () => {
   for (const tps of [8, 24])
     for (const can of [0.4, 0.66, 0.9])
-      it(`a phone that manages ${can * 100} % of ${tps} ticks a second is kept close behind`, () => {
+      it(`where the best of them manages ${can * 100} % of ${tps} ticks a second, it is kept close behind`, () => {
         const { lags, paces } = slowPhone(can, tps, 120);
         expect(Math.max(...lags)).toBeLessThan(3.5);
         // Settled: a second or so behind, and the city near what the phone can do.
@@ -107,6 +107,16 @@ describe('a city at the pace of its slowest machine (net-smooth)', () => {
     for (const trip of [0.1, 0.6, 1.5])
       expect(slowPhone(3, 24, 60, trip).paces.every((p) => p === 1)).toBe(true);
     expect(slowPhone(3, 24, 60, 0.4, false).paces.every((p) => p === 1)).toBe(true);
+  });
+
+  it('nor does a slow machine beside one that keeps up', () => {
+    const keep = new KeepUp();
+    for (let s = 0; s < 20; s++) {
+      keep.note(1, s * 12, 40 + s * 12, 40 + s * 24, 24, s * 1000);
+      keep.note(2, s * 24, 6, 6 + s * 24, 24, s * 1000);
+    }
+    expect(keep.pace([1])).toBeLessThan(0.6);
+    expect(keep.pace([1, 2])).toBe(1);
   });
 
   it('nor does a slow phone on a long line drag the city down to nothing', () => {

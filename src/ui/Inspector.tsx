@@ -4,6 +4,7 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
+import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
 import type { Command } from '../sim/commands';
@@ -15,16 +16,18 @@ import { StadiumSeason, guestWords } from './Festivals';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { noDoor } from '../client/entry';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
 import { isOpen, opensAt } from '../client/opensAt';
 import { whyEmpty } from '../client/whyEmpty';
+import type { Curve } from '../sim/geom';
 import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { mineOf } from '../client/ownWork';
-import { IconBuild, IconBulldozer, IconMove } from './icons';
+import { IconBuild, IconBulldozer, IconDoor, IconMove, IconWalk, IconWheel } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -32,6 +35,8 @@ import type { TransitMode } from '../sim/systems/transit';
 
 const MilitarySection = piece(WAR, (w) => w.MilitarySection);
 const LookChooser = piece(PANELS, (p) => p.LookChooser);
+const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
+const ZooSection = piece(PANELS, (p) => p.ZooSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -181,6 +186,7 @@ export function Inspector() {
   if (game.selected?.kind === 'road') return <RoadInspector id={game.selected.id} />;
   if (game.selected?.kind === 'stop') return <StopInspector id={game.selected.id} />;
   if (game.selected?.kind === 'beach') return <BeachInspector />;
+  if (game.selected?.kind === 'park') return <ParkCard id={game.selected.id} />;
   return game.selected && <BuildingInspector id={game.selected.id} />;
 }
 
@@ -259,7 +265,7 @@ function StopInspector({ id }: { id: number }) {
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
         onConfirm={() =>
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
+          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
             if (r.ok) {
               game.audio?.play('bulldoze');
               game.select(null);
@@ -356,6 +362,13 @@ function loadText(vc: number): string {
  * A road (M19): its traffic, which way it runs (switchable), and the junctions at its ends, where a
  * roundabout can go in or come out.
  */
+/** The spot of a road nearest the middle of the view. */
+function nearView(game: Game, curve: Curve): { x: number; z: number } {
+  const { x, z } = game.renderer.controller.goal;
+  const at = curve.project({ x, z });
+  return { x: at.x, z: at.z };
+}
+
 function RoadInspector({ id }: { id: number }) {
   const game = useGameUpdates(400);
   // Track and roundabouts: the button becomes its opposite in the same place, so one order at a time.
@@ -381,7 +394,7 @@ function RoadInspector({ id }: { id: number }) {
   const b = w.net.node(seg.b);
   const heading = (d: number) => compass((b.x - a.x) * d, (b.z - a.z) * d);
   const act = (cmd: Command, done: string) =>
-    game.dispatch(cmd).then((r) => {
+    game.act(cmd).then((r) => {
       if (r.ok) {
         game.audio?.play('place');
         game.toast(done, 'ok', 2000);
@@ -433,6 +446,17 @@ function RoadInspector({ id }: { id: number }) {
         </div>
       )}
       <BoatsTo seg={id} />
+      {rt.access && !isRail(seg.type) && game.canGoDown && (
+        <footer class="step-inside">
+          <button
+            class="btn way-btn"
+            data-testid="walk-here"
+            onClick={() => void game.goDown(nearView(game, curve))}
+          >
+            <IconWalk /> Walk here
+          </button>
+        </footer>
+      )}
       <dl data-testid="road-traffic">
         <dt>Traffic</dt>
         <dd>{Math.round(w.traffic.get(id) ?? 0).toLocaleString('en-US')} cars a day</dd>
@@ -744,6 +768,17 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
           </>
         )}
       </dl>
+      {!walker && game.canGoDown && (
+        <footer class="step-inside">
+          <button
+            class="btn way-btn"
+            data-testid="drive-car"
+            onClick={() => void game.goDown({ x: car.x, z: car.z, car: id })}
+          >
+            <IconWheel /> Drive
+          </button>
+        </footer>
+      )}
     </aside>
   );
 }
@@ -789,6 +824,25 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
   );
 }
 
+/** Inside: every building has a door, and somebody behind it. (A zoo's enclosures have none.) */
+function GoInside({ what }: { what: { building: number } | { civic: number } }) {
+  const game = useGame();
+  if (!game.walks || noDoor(game, what)) return null;
+  return (
+    <div class="inspector-mine inspector-inside">
+      <button
+        class="btn way-btn door"
+        data-testid="inspector-inside"
+        title="Go in and have a look round"
+        onClick={() => game.goInside({ door: what })}
+      >
+        <IconDoor />
+        <span>Go inside</span>
+      </button>
+    </div>
+  );
+}
+
 function CivicInspector({ id }: { id: number }) {
   const game = useGameUpdates(200);
   const d = useAsked<CivicDetails | null>(game, { type: 'civic', id }, 700, {
@@ -815,7 +869,8 @@ function CivicInspector({ id }: { id: number }) {
           ×
         </button>
       </header>
-      {!d.access && (
+      <GoInside what={{ civic: d.id }} />
+      {!d.access && !(d.zoo && d.zoo.part !== 'gate') && (
         <div class="warn">
           {d.transit?.mode === 'train'
             ? 'Not facing a railway: no trains can call.'
@@ -1103,6 +1158,7 @@ function CivicInspector({ id }: { id: number }) {
         </dd>
       </dl>
       {d.military && <MilitarySection civicId={d.id} m={d.military} />}
+      {d.zoo && <ZooSection civicId={d.id} z={d.zoo} refund={d.refund} />}
       <LookChooser civicId={d.id} def={d.def} />
       <MakeItMine what={{ civic: d.id }} />
       <ModuleList civicId={d.id} def={d.def} />
@@ -1319,6 +1375,7 @@ function BuildingInspector({ id }: { id: number }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
+      {d.state === 1 && <GoInside what={{ building: d.id }} />}
       {!d.connected && (
         <div class="warn" data-testid="inspector-cut-off">
           {d.byBoat

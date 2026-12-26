@@ -5,6 +5,7 @@
 import { PROJECT_DEFS, type ProjectInfo } from './projects';
 import { MILITARY_DEFS, type MilitaryInfo } from './war';
 import { WATER_DEFS } from './waterLife';
+import { ZOO_DEFS, type ZooPiece } from './zoo';
 import { lifeReady } from './cityLife';
 import type { Dept } from './economy';
 
@@ -27,7 +28,9 @@ export type CivicCategory =
   /** A player's own landmark (M46): placed from My Buildings, never from the build menu. */
   | 'custom'
   /** Military buildings (M34): only in cities with war on. */
-  | 'military';
+  | 'military'
+  /** The zoo's pieces (docs/plans/zoo.md): built from the Parks menu's Zoo. */
+  | 'zoo';
 
 export interface CivicDef {
   id: string;
@@ -89,6 +92,8 @@ export interface CivicDef {
   ferry?: { boats: number; capacity: number };
   /** Leisure on the shore (City Life): visitors a day it draws in fine weather. */
   leisure?: { kind: 'marina' | 'fishingpier'; visitors: number };
+  /** A piece of a zoo: it joins on to the zoo's gate and needs no road of its own (the gate does). */
+  zoo?: ZooPiece;
   /** The track a building faces (M20): a railway instead of a road. */
   track?: 'rail';
   /**
@@ -557,10 +562,13 @@ export const CIVIC_DEFS: CivicDef[] = [
   },
 ];
 
-/** Can a player's own model stand in for this civic building (M46)? Any but a big project. */
+/**
+ * Can a player's own model stand in for this civic building (M46)? Any but a big project, and an enclosure at the
+ * zoo: its animals know their way round what is in it.
+ */
 export function takesLook(def: string): boolean {
   const d = CIVIC.get(def);
-  return !!d && d.category !== 'project' && !d.project;
+  return !!d && d.category !== 'project' && !d.project && d.zoo?.part !== 'pen';
 }
 
 /** A model's hash as rooms, saves and the sim know it (M46). */
@@ -885,6 +893,8 @@ CIVIC_DEFS.push(...PROJECT_DEFS);
 CIVIC_DEFS.push(...MILITARY_DEFS);
 // The shore's buildings (City Life), once they are ready for players.
 if (lifeReady('water')) CIVIC_DEFS.push(...WATER_DEFS);
+// The zoo's gate, enclosures, keepers and stalls.
+CIVIC_DEFS.push(...ZOO_DEFS);
 
 export const CIVIC = new Map(CIVIC_DEFS.map((d) => [d.id, d]));
 

@@ -83,6 +83,11 @@ export class CameraController {
   follow: { x: number; y: number; z: number; yaw: number } | null = null;
   private followOffset = 0;
   private followYaw: number | null = null;
+  /**
+   * Down in the street (`src/street/`): what stands the camera while the player is there, in place of the map's
+   * own rules. It keeps `goal`, `current` and `target` near the player, as whatever draws the city reads them.
+   */
+  eye: { place(dt: number, c: CameraController): void } | null = null;
   /** Safari's pinch-and-rotate gesture in progress: its last scale and rotation. */
   private gesture: { scale: number; rotation: number } | null = null;
   /** Set by the app so presets can focus on where the city is. */
@@ -655,6 +660,11 @@ export class CameraController {
   };
 
   update(dt: number): void {
+    if (this.eye) {
+      this.keys.clear();
+      this.eye.place(dt, this);
+      return;
+    }
     const k = this.keys;
     const g = this.goal;
     // Back from a roam: the limits close in on the map's (most of the way in a second).

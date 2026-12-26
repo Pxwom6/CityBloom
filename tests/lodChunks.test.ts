@@ -1,4 +1,4 @@
-import { Frustum, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { Frustum, Matrix4, MeshBasicMaterial, PerspectiveCamera, Sphere, Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ModelData } from '../src/render/assets/builder';
 import { LodChunks, View, type LodRange } from '../src/render/lodChunks';
@@ -75,6 +75,67 @@ describe('the blocks of buildings', () => {
       for (let i = 0; i < all; i++) chunks.update(eye, RANGE, false, view, 48 + i * 16);
       expect(chunks.group.children.length).toBe(all);
     }
+  });
+
+  it('put together a slice at a time (the street view) are never missing from the picture, and come to the same', () => {
+    const whole = town();
+    whole.update(eye, RANGE, true);
+    const chunks = town();
+    // (So short a slice that a frame puts one house in.)
+    chunks.slice = 1e-6;
+    const view = new View();
+    chunks.update(eye, RANGE, false, view.from(camera(0)), 0);
+    expect(wanted(chunks, camera(0))).toEqual(wanted(whole, camera(0)));
+    for (let i = 1; i < 4000 && chunks.group.children.length < whole.group.children.length; i++)
+      chunks.update(eye, RANGE, false, view, i * 16);
+    const corners = (c: LodChunks) =>
+      c.group.children.map((m) => `${m.name} ${(m as Mesh).geometry.getAttribute('position').count}`).sort();
+    expect(corners(chunks)).toEqual(corners(whole));
+    // Back up on the map: the block in hand is let go and built the usual way.
+    chunks.set(1, { x: -400, z: -400 });
+    chunks.update(eye, RANGE, false, view, 90_000);
+    chunks.slice = 0;
+    for (let i = 0; i < 8; i++) chunks.update(eye, RANGE, false, view, 100_000 + i * 1000);
+    expect(corners(chunks)).toEqual(corners(whole));
+  });
+
+  it('are let go behind somebody driving across town on a phone, the longest unseen first; what is on show never is', () => {
+    const at = new Map<number, { x: number; z: number }>();
+    for (let x = 0; x <= 2400; x += 32) at.set(at.size + 1, { x, z: 20 });
+    const mat = Array.from({ length: 4 }, () => new MeshBasicMaterial());
+    const drive = (spare: number) => {
+      const chunks = new LodChunks(
+        'street',
+        [64, 64, 128, 256],
+        { colour: mat, depth: [undefined, ...mat.slice(1)] },
+        (id) => ({ ...at.get(id)!, y: 0, yaw: 0, model, look: false, seed: id, reach: 6 }),
+      );
+      chunks.spare = spare;
+      for (const [id, p] of at) chunks.set(id, p);
+      const range = { nearStart: 73, nearEnd: 99, skyStart: 223, skyEnd: 292 };
+      const held = (level: string) => chunks.group.children.filter((m) => m.name.includes(`-${level}-`));
+      const go = (x: number, now: number) => chunks.update(new Vector3(x, 3, 0), range, false, null, now);
+      const most = { near: 0, far: 0, sky: 0 };
+      for (let x = 0; x <= 2400; x += 4) {
+        go(x, x * 40);
+        for (const l of ['near', 'far', 'sky'] as const) most[l] = Math.max(most[l], held(l).length);
+        // (99 m each way, of blocks of 64: three at the least.)
+        const shown = held('near').filter((m) => m.visible).length;
+        expect(shown).toBeGreaterThan(x < 200 || x > 2200 ? 1 : 2);
+      }
+      const { rebuilt } = chunks;
+      // Back a little way, and on: what was left last is still there.
+      for (let k = 0; k < 40; k++) go(2400 - (k % 2) * 100, 2e5 + k * 16);
+      expect(chunks.rebuilt).toBe(rebuilt);
+      return most;
+    };
+    // (A house here is a triangle.)
+    const [all, few] = [drive(Infinity), drive(12)];
+    expect(all.far).toBe(19);
+    expect(few.far).toBeLessThan(12);
+    expect(few.near).toBeLessThan(all.near);
+    // The skyline's blocks stay: zooming out, they are all wanted at once.
+    expect(few.sky).toBe(all.sky);
   });
 
   it('are all built at once for a picture', () => {

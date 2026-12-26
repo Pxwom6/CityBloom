@@ -119,50 +119,76 @@ export function packDesigns(designs: readonly PackedDesign[]): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(file));
 }
 
-/** The recipes in a designs file, their names left behind. */
-export function unpackRecipes(f: DesignFile): Recipe[] {
+/** The recipes of a designs file, read one at a time: each needs its own pieces of the kit, and no others. */
+export interface RecipeReader {
+  /** The kinds of piece design `i` is made of. */
+  kinds(i: number): ReadonlySet<string>;
+  /** Design `i`'s recipe, its name left behind. */
+  read(i: number): Recipe;
+}
+
+export function recipeReader(f: DesignFile): RecipeReader {
   const c = f.pieces as Columns;
-  const read: Record<string, number> = {};
   const wears = new Map(c.wears?.map(([which, ...of]) => [which!, of]));
+  // Where each design's pieces begin, and how many of each kind come before them.
+  const from: { at: number; nth: Uint16Array }[] = [];
+  const seen = new Uint16Array(c.kinds.length);
   let at = 0;
-  return f.id.map((id, i) => {
-    const pieces: Use[] = [];
-    for (let k = 0; k < c.n[i]!; k++, at++) {
-      const kind = c.kinds[c.p[at]!]!;
-      const piece = PIECES.get(kind);
-      if (!piece) throw new Error(`${id}: the kit has no ${kind}`);
-      const nth = read[kind] ?? 0;
-      read[kind] = nth + 1;
-      const o: Record<string, Setting> = {};
-      for (const [key, p] of Object.entries(piece.params))
-        o[key] = readSetting(p, c.o[`${kind}.${key}`]?.[nth] ?? USUAL);
-      const [turn, flip] = [c.t[at]! % 8, c.t[at]! >= 8];
-      const [row, up] = [c.row[at], c.up[at]];
-      const own = wears.get(at);
-      const paint: Partial<Record<Role, Colour>> = {};
-      for (let q = 0; own && q < own.length; q += 2)
-        paint[ROLES[own[q]!]!] = f.colours[own[q + 1]!] as Colour;
-      pieces.push({
-        p: kind,
-        at: [metres(c.x[at]!), metres(c.y[at]!), metres(c.z[at]!)],
-        ...(turn ? { turn } : {}),
-        ...(flip ? { flip } : {}),
-        o,
-        ...(row ? { row: [row[0], metres(row[1])] } : {}),
-        ...(up ? { up: [up[0], metres(up[1])] } : {}),
-        ...(own ? { paint } : {}),
-      });
-    }
-    return {
-      v: 1,
-      id,
-      name: id,
-      w: f.w[i]!,
-      d: f.d[i]!,
-      paint: paintOf(f, i) as Partial<Record<Role, Colour>>,
-      pieces,
-    };
-  });
+  for (const n of c.n) {
+    from.push({ at, nth: seen.slice() });
+    for (let k = 0; k < n; k++) seen[c.p[at++]!]!++;
+  }
+  return {
+    kinds(i) {
+      const { at } = from[i]!;
+      return new Set(c.p.slice(at, at + c.n[i]!).map((k) => c.kinds[k]!));
+    },
+    read(i) {
+      const id = f.id[i]!;
+      const pieces: Use[] = [];
+      const read = from[i]!.nth.slice();
+      for (let k = 0, at = from[i]!.at; k < c.n[i]!; k++, at++) {
+        const kind = c.kinds[c.p[at]!]!;
+        const piece = PIECES.get(kind);
+        if (!piece) throw new Error(`${id}: the kit has no ${kind}`);
+        const nth = read[c.p[at]!]!++;
+        const o: Record<string, Setting> = {};
+        for (const [key, p] of Object.entries(piece.params))
+          o[key] = readSetting(p, c.o[`${kind}.${key}`]?.[nth] ?? USUAL);
+        const [turn, flip] = [c.t[at]! % 8, c.t[at]! >= 8];
+        const [row, up] = [c.row[at], c.up[at]];
+        const own = wears.get(at);
+        const paint: Partial<Record<Role, Colour>> = {};
+        for (let q = 0; own && q < own.length; q += 2)
+          paint[ROLES[own[q]!]!] = f.colours[own[q + 1]!] as Colour;
+        pieces.push({
+          p: kind,
+          at: [metres(c.x[at]!), metres(c.y[at]!), metres(c.z[at]!)],
+          ...(turn ? { turn } : {}),
+          ...(flip ? { flip } : {}),
+          o,
+          ...(row ? { row: [row[0], metres(row[1])] } : {}),
+          ...(up ? { up: [up[0], metres(up[1])] } : {}),
+          ...(own ? { paint } : {}),
+        });
+      }
+      return {
+        v: 1,
+        id,
+        name: id,
+        w: f.w[i]!,
+        d: f.d[i]!,
+        paint: paintOf(f, i) as Partial<Record<Role, Colour>>,
+        pieces,
+      };
+    },
+  };
+}
+
+/** The recipes in a designs file, all of them. */
+export function unpackRecipes(f: DesignFile): Recipe[] {
+  const { read } = recipeReader(f);
+  return f.id.map((_, i) => read(i));
 }
 
 /** A finished design as the bytes the game keeps it in: a models file of one. */

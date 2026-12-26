@@ -488,7 +488,7 @@ function tell(
     case 'projectDone': {
       const def = c && CIVIC.get(c.def);
       if (!def || c.stage !== undefined) return null;
-      if (def.category === 'landmark' || def.category === 'project')
+      if (def.category === 'landmark' || def.category === 'project' || def.zoo?.part === 'gate')
         return half(1) ? { kind: 'newSight', facts: named() } : null;
       if (def.category === 'custom')
         return half(1) ? { kind: 'newSight', facts: { place: 'new landmark' } } : null;

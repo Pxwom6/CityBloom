@@ -11,6 +11,7 @@ import { shownRates } from './economy';
 import { ploughedMetres } from './ploughs';
 import { fieldAt } from './pollution';
 import { beachCells } from './waterLeisure';
+import { zooPieces } from './zoo';
 
 /**
  * Figures the sticker book asks the city for (City Life, feature 5; the `stickers` query). They only read
@@ -173,6 +174,9 @@ export function stickerFacts(sim: Sim): StickerFacts {
     beach: beachCells(s.beach),
     islanders: s.options.preset === 'islands' ? pop : 0,
     desertFolk: s.options.preset === 'desert' ? pop : 0,
+    zooKinds: s.zoo?.kinds ?? 0,
+    zooGuests: s.zoo?.guests ?? 0,
+    zooNamed: zooPieces(s).filter((c) => c.star).length,
   };
 }
 

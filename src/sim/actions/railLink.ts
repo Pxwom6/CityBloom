@@ -1,3 +1,4 @@
+import { parkUnder } from '../park/plan';
 import { CIVIC } from '../../data/civic';
 import { ROAD_TYPES } from '../../data/roads';
 import { HIGHWAY_CONNECT_X, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
@@ -103,6 +104,7 @@ export function planRailLink(sim: Sim, zIn: number): RailLinkPlan {
     for (const id of sim.civHash.queryPoint(r.x, r.z, reach + 80))
       if (rectsOverlap(r, civicRect(sim.state.civics.get(id)!)))
         return no(`The ${CIVIC.get(sim.state.civics.get(id)!.def)!.name.toLowerCase()} is in the way`);
+    if (sim.state.park && parkUnder(sim.state.park, r)) return no('The theme park is in the way');
     for (const id of sim.bldHash.queryPoint(r.x, r.z, reach + 40)) {
       const b = sim.state.buildings.get(id)!;
       if (!plan.demolish.includes(id) && rectsOverlap(r, zonedFootprint(b, 0.5))) plan.demolish.push(id);

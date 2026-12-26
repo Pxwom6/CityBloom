@@ -61,6 +61,13 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     tone: 'bad',
     toast: true,
   }),
+  /** The theme park's first guests. `x`, `z`. */
+  parkOpened: (i) => ({
+    text: 'The theme park is open! The first guest ran all the way from the gate and has forgotten what for.',
+    tone: 'ok',
+    toast: true,
+    at: spot(i),
+  }),
   /**
    * `us`, `them` (the two towns), `home`, `away`, `crowd`; `cup` on finals day (`cup`, `plate` or `spoon`:
    * which one it was for) and `pens` ("5–4") if it took penalties. The event's id is the stadium's.
@@ -103,6 +110,17 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     tone: 'ok',
     toast: true,
     at: spot(i),
+  }),
+  /** The zoo. The event's id is its gate. */
+  zooOpened: () => ({
+    text: 'The zoo is open! There is already a queue, and somebody has dropped an ice cream.',
+    tone: 'ok',
+    toast: true,
+  }),
+  zooFull: () => ({
+    text: 'All twelve animals live at your zoo now. The keepers have hung up bunting.',
+    tone: 'ok',
+    toast: true,
   }),
   /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
   flashFlood: (i) => ({

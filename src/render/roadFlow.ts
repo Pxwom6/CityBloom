@@ -1,3 +1,4 @@
+import { FLOOR, roadAt } from '../client/roadAt';
 import type { ClientWorld } from '../client/world';
 import { TRAFFIC } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
@@ -40,6 +41,8 @@ const PATIENCE = 24;
  * always comes loose, and nothing ever drives through anything else.
  */
 export const GIVE_UP_TICKS = 200;
+/** One that waits for the player, who waits for it, has turned off after so many. */
+const AFTER_YOU = 10;
 /** Ticks a car takes to shrink away, and to appear. */
 const FADE_TICKS = 5;
 /** Metres before the end of its trip a car starts to shrink. */
@@ -242,6 +245,31 @@ const TURN_ASK = 8;
 /** How far beyond a corner a long vehicle's ends still are as its middle goes by it, metres. */
 const LONG_REACH = 2.5;
 const noOne = (): Held => ({ n: 0, who: [], by: [] });
+/** Half how wide a lane's traffic is, and room beside it, for the ways the player's own car may be in (m). */
+const HALF_WIDE = 1.25;
+/** Vehicles are put down no nearer than this to the player down in the street. */
+const NOT_BY = 14;
+
+/**
+ * Somebody on the roads who goes by no rules but their own: the player down in the street (src/street), on foot or at
+ * the wheel, and later their friends. Everyone else sees them coming, brakes and waits.
+ */
+export interface Stranger {
+  x: number;
+  /** How high: nobody on the street minds who is on the flyover over it. */
+  y?: number;
+  z: number;
+  heading: number;
+  half: number;
+  wide: number;
+  /** It gets nowhere, though it tries to: a car nose to nose with it turns off, so that neither waits for ever. */
+  stuck?: boolean;
+  /** At the wheel of something with its blue lights on: they pull aside for it as for the city's own. */
+  blue?: boolean;
+}
+
+/** Is somebody on another road than one so high, over it or under it? */
+const floors = (y: number, s: Stranger): boolean => s.y !== undefined && Math.abs(s.y - y) > FLOOR;
 
 export class RoadFlow {
   readonly shape: RoadShape;
@@ -265,6 +293,13 @@ export class RoadFlow {
   readonly afoot: Afoot[] = [];
   /** Those turning back in the road or swinging round a corner, or waiting to: people keep out of their way. */
   readonly turning: Mover[] = [];
+  /**
+   * Down in the street whoever is near is drawn from close by (`src/street/garagePart.ts`): asked for each bus, tram
+   * and service vehicle every frame, and true when the city needn't draw it.
+   */
+  near: ((m: Mover, kind: string) => boolean) | null = null;
+  /** Whoever goes by no rules but their own (the player down in the street); nobody, most of the time. */
+  readonly strangers: Stranger[] = [];
   /** Cars that turned off after getting nowhere for too long (tests, probes). */
   gaveUp = 0;
   private lanes = new Map<number, Lane>();
@@ -578,7 +613,7 @@ export class RoadFlow {
       }
       for (let i = 0; i < lane.n; i++) if (e[i]!.main) e[i]!.m.at = i;
     }
-    if (this.blues || this.parkedCount) this.makeWay();
+    if (this.blues || this.parkedCount || this.strangers.some((s) => s.blue)) this.makeWay();
   }
 
   private clearOf(j: Join): number | undefined {
@@ -639,10 +674,19 @@ export class RoadFlow {
 
   /** Cars pull aside for blue lights, and round what stands at the kerb. */
   private makeWay(): void {
+    const { net } = this.world;
+    for (const s of this.strangers) {
+      const hit = s.blue ? roadAt(this.world, s, 8) : null;
+      if (!hit) continue;
+      const curve = net.curve(hit.seg);
+      const t = curve.tangentAt(hit.s);
+      const fwd = Math.cos(s.heading) * t.x + Math.sin(s.heading) * t.z >= 0;
+      this.pullOver(hit.seg, fwd, fwd ? hit.s : curve.length - hit.s, s.half, null);
+    }
     for (const m of this.movers) {
       const stands = m.parked || m.kerb;
       if (m.gone || m.join || (!m.blue && !stands && !this.between(m))) continue;
-      const lanes = this.shape.lanes(m.legs[m.leg]!.seg).length;
+      const { seg } = m.legs[m.leg]!;
       const u = m.base + m.t;
       if (!m.blue || stands) {
         // In to the kerb, or back into its lane, once there is nobody beside it there; until then they
@@ -658,29 +702,40 @@ export class RoadFlow {
         }
         continue;
       }
-      let near = false;
-      let tight = false;
-      const fwd = (m.key & 2) !== 0;
-      const len = m.curve!.length;
-      for (const key of this.shape.lanes(m.legs[m.leg]!.seg)) {
-        const same = ((key & 2) !== 0) === fwd;
-        const at = same ? u : len - u;
-        const lane = this.lane(key);
-        for (let i = 0; i < lane.n; i++) {
-          const e = lane.list[i]!;
-          if (e.m === m) continue;
-          if (same ? e.front < at - m.half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
-          if (e.m.kind !== 'car') {
-            // No room to pass between a tram or a bus and the rest: it keeps behind.
-            if (same && lanes > 2) tight = true;
-            continue;
-          }
-          if (same) near = true;
-          e.m.want = lanes > 2 && !(key & 1) ? -0.35 : 1.25;
-        }
-      }
-      if (near && !tight) m.want = (lanes > 2 ? 4.1 : 0.1) - m.off;
+      if (this.pullOver(seg, (m.key & 2) !== 0, u, m.half, m)) m.want = this.shape.between(seg) - m.off;
     }
+  }
+
+  /**
+   * Whoever is near blue lights `u` metres along their way of a road, going the same way or coming, goes over to the
+   * side. Is there somebody to pass, and room to pass between them?
+   */
+  private pullOver(seg: number, fwd: boolean, u: number, half: number, but: Mover | null): boolean {
+    let near = false;
+    let tight = false;
+    const len = this.world.net.curve(seg).length;
+    const keys = this.shape.lanes(seg);
+    const lanes = keys.length;
+    const arrows = lanes > 1 && !!this.world.netState.segments.get(seg)?.oneway;
+    for (const key of keys) {
+      const same = ((key & 2) !== 0) === fwd;
+      const at = same ? u : len - u;
+      const lane = this.lane(key);
+      for (let i = 0; i < lane.n; i++) {
+        const e = lane.list[i]!;
+        if (e.m === but) continue;
+        if (same ? e.front < at - half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
+        if (e.m.kind !== 'car') {
+          // No room to pass between a tram or a bus and the rest: it keeps behind.
+          if (same && lanes > 2) tight = true;
+          continue;
+        }
+        if (same) near = true;
+        // (On a one-way street those in the left-hand lane go over to the left: the middle lies between the two.)
+        e.m.want = key & 1 ? 1.25 : lanes > 2 ? -0.35 : arrows ? -1.25 : 1.25;
+      }
+    }
+    return near && !tight;
   }
 
   /** Is there room to put a vehicle down `t` metres along a leg, with nothing there or about to be? */
@@ -704,8 +759,18 @@ export class RoadFlow {
       const j = ahead.way[i]!;
       if (m.join === j && j.from === key && len - j.cut + m.jt - m.half < u + half + GAP) return false;
     }
-    // Nor in front of someone crossing the road.
     const at = l.s0 + (l.s1 >= l.s0 ? t : -t);
+    if (this.strangers.length) {
+      const p = this.world.net.curve(l.seg).pointAt(at);
+      for (const s of this.strangers)
+        if (
+          Math.abs(s.x - p.x) < NOT_BY + half &&
+          Math.abs(s.z - p.z) < NOT_BY + half &&
+          !floors(this.shape.heightOn(l.seg, at, p.x, p.z), s)
+        )
+          return false;
+    }
+    // Nor in front of someone crossing the road.
     return !this.crossed(l.seg, at - half, at + half);
   }
 
@@ -980,6 +1045,42 @@ export class RoadFlow {
     return room;
   }
 
+  /** Does it stand before a stranger who can't get by for it? */
+  private noseToNose(m: Mover): boolean {
+    for (const s of this.strangers) {
+      if (!s.stuck || floors(m.y, s)) continue;
+      const [c, q] = [Math.cos(s.heading), Math.sin(s.heading)];
+      const [dx, dz] = [m.x - s.x, m.z - s.z];
+      const along = dx * c + dz * q;
+      if (along > 0 && along < s.half + m.half + 4 && Math.abs(dz * c - dx * q) < s.wide + m.half + 1.5)
+        return true;
+    }
+    return false;
+  }
+
+  /** Metres its nose may go along its way before it would come to a stranger. */
+  private strangerAhead(m: Mover, look: number): number {
+    let room = Infinity;
+    for (const s of this.strangers) {
+      const far = look + m.half + s.half + 4;
+      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far || floors(m.y, s)) continue;
+      const c = Math.cos(s.heading);
+      const q = Math.sin(s.heading);
+      const p = this.a;
+      // (From a little behind its nose: one that has come in at its side holds it as well.)
+      for (let d = Math.min(room, m.half - 0.6); d < m.half + look; d += 1.2) {
+        this.point(m, d, p);
+        const dx = p.x - s.x;
+        const dz = p.z - s.z;
+        if (Math.abs(dx * c + dz * q) > s.half + 0.7 || Math.abs(dz * c - dx * q) > s.wide + HALF_WIDE)
+          continue;
+        room = Math.min(room, d - m.half - 1.6);
+        break;
+      }
+    }
+    return room;
+  }
+
   /** Is the road clear for one to turn back across it here? */
   private mayTurnBack(m: Mover, j: Join): boolean {
     const s = j.b.s0;
@@ -1138,6 +1239,14 @@ export class RoadFlow {
     const look = brakes + cap * dt + 6;
     let room = this.roomAhead(m, look + 6);
     if (this.afoot.length && this.feet.size) room = Math.min(room, this.someoneAhead(m, look));
+    if (this.strangers.length) {
+      const to = this.strangerAhead(m, look);
+      if (to < 1 && to <= room && m.waited > AFTER_YOU && this.noseToNose(m)) {
+        m.leaving = true;
+        return;
+      }
+      room = Math.min(room, to);
+    }
     // What it is held by: itself a cause of the queue, or only standing in it.
     let held = room;
     let leads = false;

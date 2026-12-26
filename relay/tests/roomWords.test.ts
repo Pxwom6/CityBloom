@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, Room, type Conn } from '../room';
 import { MemoryRegionStore, RegionRoom, type RegionConn, type RegionRoomMsg } from '../region';
-import { KIT_PROTOCOL, LIFE_PROTOCOL, PROTOCOL_VERSION, versionWords, type RoomMsg } from '../protocol';
+import {
+  KIT_PROTOCOL,
+  LIFE_PROTOCOL,
+  PROTOCOL_VERSION,
+  STREET_PROTOCOL,
+  versionWords,
+  type RoomMsg,
+} from '../protocol';
 import { lifeReady } from '../../src/data/cityLife';
 import { NEW_LANDS, type MapPreset } from '../../src/data/world';
 import { MATCH, defaultMatch } from '../../src/data/match';
@@ -163,9 +170,13 @@ describe('a page of another version (City Life took the protocol to 10, the buil
 
   it('a shared city takes only its own version, and says which of the two is to reload', () => {
     const { join } = shared();
-    expect([LIFE_PROTOCOL, KIT_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 12]);
-    expect(why(join('Old', 1, { v: OLD }))).toMatch(/newer version of Citybloom: reload to update/);
-    expect(why(join('Old', 1, { v: PROTOCOL_VERSION - 1 }))).toMatch(/reload to update/);
+    expect([LIFE_PROTOCOL, KIT_PROTOCOL, STREET_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 13, 13]);
+    for (const v of [OLD, LIFE_PROTOCOL, PROTOCOL_VERSION - 1])
+      expect(why(join('Old', 1, { v }))).toMatch(/newer version of Citybloom: reload to update/);
+    // And what they are missing, in plain words.
+    expect(why(join('Old', 1, { v: KIT_PROTOCOL }))).toMatch(
+      /New in it: meet your friends down in the street/,
+    );
     expect(why(join('New', 1, { v: PROTOCOL_VERSION + 1 }))).toMatch(/newer .* than the server: try again/);
     // A friend's own page keeps a peer-to-peer room: it is theirs that must be reloaded.
     expect(versionWords('city', false, 'p2p')).toMatch(/ask them to reload the page and invite you again/);

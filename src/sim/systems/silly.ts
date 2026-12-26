@@ -1,3 +1,4 @@
+import { parkHere } from './themePark';
 import { SILLY, SILLY_KINDS, duckFull, isSilly, type SillyKind } from '../../data/silly';
 import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { ZONE_R } from '../../data/zones';
@@ -716,7 +717,7 @@ function clear(sim: Sim, x: number, z: number, r: number): boolean {
 
 function taken(sim: Sim, x: number, z: number, r: number): boolean {
   if (sim.bldHash.queryPoint(x, z, r).length || segmentsNear(sim, x, z, r + 9).length) return true;
-  return sim.civHash.queryPoint(x, z, r).length > 0;
+  return sim.civHash.queryPoint(x, z, r).length > 0 || parkHere(sim, x, z, r);
 }
 
 function pressCircle(sim: Sim, d: Disaster, v: Visit): void {

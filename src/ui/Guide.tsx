@@ -57,7 +57,7 @@ export function shownTarget(testid: string): Element | null {
     if (more?.getBoundingClientRect().width) return more;
   }
   if (document.getElementById('ui')?.dataset.phone === undefined) return el;
-  const MORE = ['tool-district', 'tool-terrain', 'tool-disasters', 'tool-photo', 'tool-redo'];
+  const MORE = ['tool-district', 'tool-terrain', 'tool-disasters', 'tool-walk', 'tool-photo', 'tool-redo'];
   const via = MORE.includes(testid) ? 'tool-more' : testid.startsWith('tool-') ? 'tool-build' : null;
   return via ? document.querySelector(`[data-testid="${via}"]`) : el;
 }
@@ -229,7 +229,7 @@ export function TutorialCard() {
   // A phone's card is a small one (a heading, a short line, its button) until the player opens it.
   const small = phone && !!fold.current.came;
   const kicker = card.lesson
-    ? `Lesson · ${card.lesson.title} · ${k + 1} of ${card.total}`
+    ? `${phone ? '' : 'Lesson · '}${card.lesson.title} · ${k + 1} of ${card.total}`
     : card.event
       ? phone
         ? 'Something to know'
@@ -360,7 +360,8 @@ export function TutorialCard() {
                 </span>
                 {step.done ? (
                   <>
-                    <span class="guide-waiting">Waiting for you…</span>
+                    {/* (A small card has no room for it: "Leave lesson" stuck out of its side.) */}
+                    {!small && <span class="guide-waiting">Waiting for you…</span>}
                     <button class="btn" data-testid="tutorial-skip-step" onClick={() => game.tutorialNext()}>
                       Skip this step
                     </button>
@@ -422,14 +423,27 @@ export function TipCard() {
   const tip = game.tip;
   /** The tip opened to be read whole. */
   const [whole, setWhole] = useState<string | null>(null);
-  if (!tip || game.mode !== 'play' || game.screen || game.panel) return null;
   // (Something open, or asking, has a phone's screen first: the tip waits.)
   const phone = isPhone();
-  if (phone && (game.selected || game.popup || game.question)) return null;
+  const shown =
+    !!tip &&
+    game.mode === 'play' &&
+    !game.screen &&
+    !game.panel &&
+    !(phone && ((game.selected && !tip.beside) || game.popup || game.question));
+  const target = shown ? tip.target?.(game) : undefined;
+  useHighlight(target);
+  if (!tip || !shown) return null;
   const words = TIP_WORDS[tip.id];
   const small = phone && !!words && whole !== tip.id;
-  return (
-    <div class={`guide tip-card panel ${small ? 'guide-small' : ''}`} data-testid="tip" role="status">
+  const go = tip.go;
+  const card = (
+    <div
+      class={`guide tip-card panel ${small ? 'guide-small' : ''}`}
+      data-testid="tip"
+      data-tip={tip.id}
+      role="status"
+    >
       {small && (
         <button
           class="guide-fold"
@@ -444,13 +458,34 @@ export function TipCard() {
       {words && <h3>{words.title}</h3>}
       <p>{small ? words.short : wordsFor(tip, touchScreen())}</p>
       <div class="guide-actions">
-        <button class="btn quiet" data-testid="tip-off" onClick={() => game.dismissTip(true)}>
-          No more tips
+        {/* (A small card with a button of its own keeps two: the whole one has all three.) */}
+        {!(small && go) && (
+          <button class="btn quiet" data-testid="tip-off" onClick={() => game.dismissTip(true)}>
+            No more tips
+          </button>
+        )}
+        <button class={`btn ${go ? '' : 'active'}`} data-testid="tip-ok" onClick={() => game.dismissTip()}>
+          {go ? 'Not now' : 'Got it'}
         </button>
-        <button class="btn active" data-testid="tip-ok" onClick={() => game.dismissTip()}>
-          Got it
-        </button>
+        {go && (
+          <button
+            class="btn active"
+            data-testid="tip-go"
+            onClick={() => {
+              game.dismissTip();
+              go.run(game);
+            }}
+          >
+            {go.label}
+          </button>
+        )}
       </div>
     </div>
+  );
+  return (
+    <>
+      {target && <GuidePointer testid={target} />}
+      {card}
+    </>
   );
 }

@@ -23,6 +23,7 @@ import { windAngle } from '../sim/systems/pollution';
 import { CameraController, type CameraPose } from './camera';
 import { insideBulk, modelBulk } from './bulk';
 import { Calm } from './calm';
+import { seasonNow } from './dress';
 import { fogRange } from './fog';
 import { Lighting } from './lighting';
 import { TerrainRenderer } from './terrain';
@@ -34,7 +35,8 @@ import { RoadRenderer } from './roads';
 import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
-import { View } from './lodChunks';
+import { atRest } from './atRest';
+import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
 import type { ModelData } from './assets/builder';
@@ -55,6 +57,7 @@ import { BattleStreets, type Fighter } from './battleStreets';
 import type { AtomStats } from './atom';
 import type { WarPicture, WarPlaces } from './warPicture';
 import { LifeRenderer } from './life';
+import { PARK_PART } from './parkShow';
 import { CrossingRenderer } from './crossings';
 import { RailVehicleRenderer } from './railVehicles';
 import { StreetLightRenderer } from './streetLights';
@@ -165,6 +168,21 @@ const lotOf = (b: { x: number; z: number; w: number; d: number }): Ground => ({
   z: b.z,
   r: (Math.hypot(b.w, b.d) * CELL) / 2,
 });
+
+/** Pixels to a CSS pixel while nothing of the city is seen (`GameRenderer.rest`). */
+const RESTING = 0.05;
+
+/** How the city is drawn from down in the street. */
+export interface StreetLook {
+  /** ms a frame for putting blocks of buildings together (`LodChunks.slice`). */
+  slice: number;
+  /** The share of the usual distance seen through the haze. */
+  haze: number;
+  /** How far shadows reach (m). */
+  shadows: number;
+  /** The lamps of what the player drives, after dark. */
+  lamps?: (lights: VehicleLights) => void;
+}
 
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
@@ -350,7 +368,10 @@ export class GameRenderer {
     });
     this.traffic.clearance = this.battleStreets.carShare;
     this.scene.add(battle, supers, atom);
-    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms);
+    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms, {
+      materials: this.buildings.lodMaterials,
+      range: () => this.buildings.range,
+    });
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
@@ -406,7 +427,16 @@ export class GameRenderer {
     this.trees = new TreeRenderer(world);
     this.trees.weather = this.weather.uniforms;
     this.trees.blocked = (x, z) =>
-      this.roads.onRoad(x, z, 1.5) || this.onBuilding(x, z) || this.world.civicAt(x, z) !== null;
+      this.roads.onRoad(x, z, 1.5) ||
+      this.onBuilding(x, z) ||
+      this.world.civicAt(x, z) !== null ||
+      this.life.park.bare(x, z);
+    const cut = () => {
+      const at = this.life.park.cut();
+      if (at) this.trees.again(at.x, at.z, at.reach);
+    };
+    world.on('park', cut);
+    PARK_PART.watch(cut);
     // Garden trees: a hand-made model's tree_spots, planted with the game's own seasonal trees.
     this.trees.lotTrees = (minX, minZ, maxX, maxZ) => {
       const out: Placement[] = [];
@@ -439,6 +469,10 @@ export class GameRenderer {
       return out;
     };
     this.scene.add(this.trees.group);
+    this.scene.matrixAutoUpdate = false;
+    for (const it of [this.terrain, this.roads, this.zones, this.buildings, this.civics, this.trees])
+      atRest(it.group);
+    for (const it of [this.streetProps, this.streetLights]) atRest(it.group);
     // Small things cast in the near shadow cascade only (M26). Meshes added later (more cars)
     // are marked as they come, below.
     this.nearShadowsOnly = [
@@ -592,6 +626,7 @@ export class GameRenderer {
     this.contextRestores++;
     this.buildings.redrawAll();
     this.civics.chunks.reset();
+    this.life.park.redraw();
     this.roads.redrawAll();
     this.shadowAt = -1;
   }
@@ -600,7 +635,10 @@ export class GameRenderer {
   pick(
     clientX: number,
     clientY: number,
-  ): { kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach'; id: number } | null {
+  ): {
+    kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
+    id: number;
+  } | null {
     const ground = this.controller.screenToGround(clientX, clientY);
     // (What is out in the street is picked by the ground it is on: not through the tower in front of it.)
     const heights = { buildings: this.buildings.heights, civics: this.civics.heights };
@@ -627,6 +665,8 @@ export class GameRenderer {
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };
+      const p = this.life.park.at(x, y, z);
+      if (p !== null) return { kind: 'park', id: p };
     }
     // Roads (M19): the one under the cursor, for its traffic and one-way and junction controls.
     if (ground) {
@@ -714,7 +754,8 @@ export class GameRenderer {
     const h = this.canvas.clientHeight || window.innerHeight;
     const cap = Number.isFinite(this.maxPixels) ? Math.sqrt(this.maxPixels / Math.max(1, w * h)) : Infinity;
     // Rounded so a resize by a pixel or two doesn't rebuild the post targets.
-    return Math.round(Math.min(window.devicePixelRatio || 1, this.wantedRatio, cap) * 100) / 100;
+    const wanted = this.resting ? RESTING : (this.streetRatio ?? this.wantedRatio);
+    return Math.round(Math.min(window.devicePixelRatio || 1, wanted, cap) * 100) / 100;
   }
 
   resize(): void {
@@ -765,6 +806,10 @@ export class GameRenderer {
     this.lighting.sun.castShadow = on;
   }
 
+  get shadowsOn(): boolean {
+    return this.renderer.shadowMap.enabled;
+  }
+
   /** Graphics settings: resolution, shadows and their detail, draw distance, crowd sizes. */
   applyGraphics(g: {
     pixelRatio: number;
@@ -808,6 +853,7 @@ export class GameRenderer {
     this.buildings.chunks.gapScale = g.lodGap;
     // A slow device builds stale chunks and tree regions a few times a second, not every frame.
     this.buildings.chunks.staleEvery = g.lodGap > 1 ? 200 : 0;
+    for (const c of [this.buildings.chunks, this.civics.chunks]) c.spare = g.lodGap > 1 ? SPARE : Infinity;
     this.trees.regionsAFrame = g.lodGap > 1 ? 1 : 2;
     this.buildings.siteEvery = g.lodGap > 1 ? 250 : 0;
     this.setShadows(g.shadows);
@@ -835,7 +881,19 @@ export class GameRenderer {
    * selection, route and coverage ribbons), and lets the camera come lower and closer.
    */
   setPhoto(view: PhotoView | null): void {
-    if (view && !this.photo) {
+    if (view && !this.photo) this.hideMarks(true);
+    else if (!view && this.photo) {
+      this.hideMarks(false);
+      this.camera.fov = DEFAULT_FOV;
+      this.lens.dispose();
+    }
+    this.photo = view;
+    this.controller.photo = !!view;
+  }
+
+  /** What is drawn over the city but isn't part of it: gone, or back as it was. */
+  private hideMarks(away: boolean): void {
+    if (away) {
       this.hidden = [
         this.icons.points,
         this.ghost.group,
@@ -846,15 +904,67 @@ export class GameRenderer {
         ...this.life.water.marks,
       ].map((obj) => ({ obj, was: obj.visible }));
       for (const h of this.hidden) h.obj.visible = false;
-    } else if (!view && this.photo) {
+    } else {
       for (const h of this.hidden) h.obj.visible = h.was;
       this.hidden = [];
-      this.camera.fov = DEFAULT_FOV;
-      this.lens.dispose();
     }
-    this.photo = view;
-    this.controller.photo = !!view;
   }
+
+  /** Down in the street (src/street): how the city is drawn from there, or null up here. */
+  private street: StreetLook | null = null;
+  /** Whoever else has lamps to light after dark (friends' cars down in the street). */
+  readonly lampsToo = new Set<(lights: VehicleLights) => void>();
+
+  /**
+   * The player goes down into the street, or comes back up: the map's marks go, blocks are put together a slice
+   * a frame as they come near, the haze is nearer and shadows are for what is close by.
+   */
+  setStreet(look: StreetLook | null): void {
+    if (!look === !this.street) {
+      this.street = look;
+      return;
+    }
+    this.street = look;
+    this.hideMarks(!!look);
+    this.lighting.closeUp(!!look);
+    this.weather.street = !!look;
+    for (const c of [this.buildings.chunks, this.civics.chunks]) c.slice = look?.slice ?? 0;
+    if (!look) this.camera.fov = DEFAULT_FOV;
+    this.sharpness(null);
+  }
+
+  /**
+   * Nothing of the city is seen (the player is in a room, which fills the screen): it goes on, but isn't drawn, and
+   * what the picture is made in is given back meanwhile. `frame` draws nothing until this is off again.
+   */
+  rest(on: boolean): void {
+    if (this.resting === on) return;
+    this.resting = on;
+    if (on) this.post.dispose();
+    this.resize();
+  }
+  resting = false;
+
+  /** Once the city has been drawn so many times more; a page out of sight, which draws nothing, isn't waited for. */
+  drawn(frames: number): Promise<void> {
+    return new Promise((done) => {
+      const one = { left: frames, done };
+      this.waiting.push(one);
+      setTimeout(() => {
+        this.waiting = this.waiting.filter((w) => w !== one);
+        done();
+      }, 900);
+    });
+  }
+  private waiting: { left: number; done: () => void }[] = [];
+
+  /** Pixels to a CSS pixel in the street, as fine as the device keeps up with; null: the quality's own. */
+  sharpness(ratio: number | null): void {
+    if (this.streetRatio === ratio) return;
+    this.streetRatio = ratio;
+    this.resize();
+  }
+  private streetRatio: number | null = null;
 
   /** Scene groups hidden in photo mode (tests check nothing of the interface is drawn). */
   get photoHidden(): string[] {
@@ -1054,7 +1164,7 @@ export class GameRenderer {
       this.camera.far,
       lo - 4,
       hi + SHADOW_TOP,
-      Math.max(this.shadowFloor, dist * this.shadowReach),
+      this.street?.shadows ?? Math.max(this.shadowFloor, dist * this.shadowReach),
     );
     // The shadow maps from far off barely change between frames: drawn again 30 times a second
     // there, 60 at middle distance, close up every frame at High and 60 times a second at Medium
@@ -1072,7 +1182,8 @@ export class GameRenderer {
         castNearOnly(o, l.shadow);
       });
     // Fog, rain and snow close the view in; heat hazes the distance (M22).
-    const fog = fogRange(dist, this.fogScale, this.weather.fog, this.weather.haze);
+    const reach = this.fogScale * (this.street?.haze ?? 1);
+    const fog = fogRange(dist, reach, this.weather.fog, this.weather.haze);
     l.fog.near = fog.near;
     l.fog.far = fog.far;
     this.renderer.toneMappingExposure = l.exposure(dist) * (1 - 0.12 * this.weather.overcast);
@@ -1093,10 +1204,13 @@ export class GameRenderer {
     const out = this.silly.lights;
     const dark = (this.world.stats.war?.supers?.blackout ? 0.15 : 1) * out;
     const view = this.view.from(this.camera);
+    this.buildings.paintwork.season = seasonNow(this.world);
     this.buildings.update(l.night * dark, this.camera.position, view);
     this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;
     this.vehicleLights.begin();
+    this.street?.lamps?.(this.vehicleLights);
+    for (const lit of this.lampsToo) lit(this.vehicleLights);
     const t0 = performance.now();
     this.vehicles.update(this.world.displayTick);
     this.traffic.update(this.world.displayTick);
@@ -1167,6 +1281,7 @@ export class GameRenderer {
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
     this.water.setLight(l, this.weather.overcast, pxPerMetre);
+    if (this.resting) return;
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.
@@ -1228,5 +1343,7 @@ export class GameRenderer {
       smoke: this.effects.smokeParticles,
       atom: { ...(this.war?.atom.stats ?? NO_BOMB) },
     };
+    for (const w of this.waiting) if (--w.left <= 0) w.done();
+    this.waiting = this.waiting.filter((w) => w.left > 0);
   }
 }

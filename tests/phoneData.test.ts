@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { EXTRAS, firstDownload, sizeText } from '../scripts/vite-pwa';
+import { EXTRAS, extrasAmong, extrasOf, firstDownload, sizeText } from '../scripts/vite-pwa';
 import { MEMORY, cityMemoryMb, deviceBudgetMb, tooBigFor } from '../src/client/memoryBudget';
 import { ALIVE_MAX_AGE_MS, clearAlive, markAlive, takeAlive } from '../src/client/alive';
 import { saveAccept } from '../src/client/saves';
@@ -61,6 +61,18 @@ describe('phones (M49): the layout, memory, data and the closed-page marker', ()
       'assets/battleWorker-Ab_c1234.js',
       'assets/runCheckWorker-Ab-c1234.js',
     ]);
+    // The theme park, its style sheet and the worker that makes its rides: first used is first kept.
+    for (const f of ['late-park-Ab-c1234.js', 'park-Ab_c1234.css', 'parkWorker-Ab-c1234.js'])
+      expect(
+        EXTRAS.some((re) => re.test(`assets/${f}`)),
+        f,
+      ).toBe(true);
+    // Its coasters' front seat, the same.
+    for (const f of ['late-seat-Ab_c1234.js', 'seat-Ab-c1234.css'])
+      expect(
+        EXTRAS.some((re) => re.test(`assets/${f}`)),
+        f,
+      ).toBe(true);
     // (The city's own worker is everybody's.)
     expect(EXTRAS.some((re) => re.test('assets/worker-abc12345.js'))).toBe(false);
     const dir = mkdtempSync(join(tmpdir(), 'pwa-'));
@@ -76,6 +88,63 @@ describe('phones (M49): the layout, memory, data and the closed-page marker', ()
     expect(firstDownload(dir, files)).toBe(core);
     expect(sizeText(1_634_000)).toBe('1.6 MB');
     expect(sizeText(512_000)).toBe('512 KB');
+  });
+
+  it('what only the extras need is one of them, whatever it is called; what the game needs too is not', () => {
+    const file = (
+      fileName: string,
+      imports: string[] = [],
+      dynamicImports: string[] = [],
+      isEntry = false,
+    ) => ({
+      ...{ fileName: `assets/${fileName}.js`, isEntry },
+      imports: imports.map((f) => `assets/${f}.js`),
+      dynamicImports: dynamicImports.map((f) => `assets/${f}.js`),
+    });
+    const extra = extrasOf([
+      file('main-a', ['three-a'], ['late-street-a', 'late-inside-a', 'late-town-a'], true),
+      file('three-a'),
+      file('late-town-a', ['icons-a']),
+      file('icons-a'),
+      file('late-street-a', ['three-a', 'walker-a', 'icons-a'], ['pilot-a']),
+      file('late-inside-a', ['walker-a']),
+      file('walker-a', ['ground-a']),
+      file('ground-a'),
+      file('pilot-a', ['ground-a']),
+    ]);
+    expect([...extra].sort()).toEqual(
+      ['ground-a', 'late-inside-a', 'late-street-a', 'pilot-a', 'walker-a'].map((f) => `assets/${f}.js`),
+    );
+  });
+
+  it('a file the game can’t run without is kept with it, though it is named like one of the extras', () => {
+    const file = (
+      fileName: string,
+      imports: string[] = [],
+      dynamicImports: string[] = [],
+      isEntry = false,
+    ) => ({
+      ...{ fileName: `assets/${fileName}.js`, isEntry },
+      imports: imports.map((f) => `assets/${f}.js`),
+      dynamicImports: dynamicImports.map((f) => `assets/${f}.js`),
+    });
+    const files = [
+      file('main-a', ['dress-a'], ['late-town-a', 'late-park-a', 'late-dress-a'], true),
+      file('late-town-a', ['park-a']),
+      file('late-park-a', ['park-a', 'sums-a']),
+      file('late-dress-a', ['dress-a']),
+      file('dress-a'),
+      file('park-a', ['words-a']),
+      file('words-a'),
+      file('sums-a'),
+    ];
+    expect([...extrasOf(files)].sort()).toEqual(
+      ['late-dress-a', 'late-park-a', 'sums-a'].map((f) => `assets/${f}.js`),
+    );
+    const extra = extrasAmong(files);
+    for (const f of ['late-park-a.js', 'sums-a.js', 'parkWorker-a.js', 'park-a.css']) expect(extra(`assets/${f}`), f).toBe(true); // prettier-ignore
+    for (const f of ['dress-a.js', 'park-a.js', 'main-a.js', 'worker-a.js'])
+      expect(extra(`assets/${f}`), f).toBe(false);
   });
 
   it('lets an iPhone pick any file in Files (it greys out types it does not know)', () => {

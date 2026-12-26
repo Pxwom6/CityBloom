@@ -153,7 +153,7 @@ export class BeachTool implements Tool {
     this.idle = null;
     const held = this.held;
     this.sent++;
-    void this.game.dispatch(this.command(points)).then((r) => {
+    void this.game.act(this.command(points)).then((r) => {
       this.sent--;
       if (r.ok) {
         this.spent += r.cost;
@@ -316,7 +316,7 @@ export class BeachTool implements Tool {
       about: path,
       onYes: () => {
         this.asked = null;
-        void this.game.dispatch(cmd).then((r) => {
+        void this.game.act(cmd).then((r) => {
           this.game.audio?.play(r.ok ? 'zone' : 'error');
           if (r.ok) {
             this.spent = r.cost;

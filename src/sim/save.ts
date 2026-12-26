@@ -1,3 +1,4 @@
+import { repairPark } from './park/repair';
 import type { RunEntry } from './runReplay';
 import { emptyChronicle } from './systems/chronicle';
 import { emptyTotals } from './systems/totals';
@@ -14,14 +15,14 @@ import { legacyStreetNames } from './world/legacyStreetNames';
 import type { SimState } from './state';
 import { rivalAllies } from './systems/war';
 import { repairFestivals } from './systems/festivals';
+import { repairStars, repairZoo } from './systems/zoo';
 import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
+import { SAVE_FORMAT, SAVE_VERSION } from './saveVersion';
 
-/** Bump when the saved state shape changes, and add a migration from the previous version. */
-export const SAVE_VERSION = 35;
-export const SAVE_FORMAT = 'citybloom-save';
+export { SAVE_FORMAT, SAVE_VERSION };
 
 export interface SaveMeta {
   title: string;
@@ -417,6 +418,13 @@ function repairState(state: SimState): void {
     if (shore) state.shore = shore;
     else delete state.shore;
   }
+  // The zoo's figures and its stars' names: what isn't any is dropped, and the next hour works it out again.
+  if (state.zoo) {
+    const zoo = repairZoo(state.zoo);
+    if (zoo) state.zoo = zoo;
+    else delete state.zoo;
+  }
+  repairStars(state);
   // A unit brought back by an undo after its force had fought without it was away for good, with no force to come
   // home with. (Undo sees to it now; this is for the cities that have one.)
   for (const u of state.war?.units.values() ?? [])
@@ -426,6 +434,12 @@ function repairState(state: SimState): void {
     )
       delete u.away;
   repairSilly(state);
+  // The theme park: brought into range, or dropped if it is none.
+  if (state.park !== undefined) {
+    const park = repairPark(state.park);
+    if (park) state.park = park;
+    else delete state.park;
+  }
   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
   repairPaints(state);
 }

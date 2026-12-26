@@ -1,5 +1,6 @@
 import { CLIMATES, type ClimateId } from '../data/climate';
-import { SAVE_FORMAT, SAVE_VERSION, type PackedSave, type SaveFile, type SaveMeta } from '../sim/save';
+import type { PackedSave, SaveFile, SaveMeta } from '../sim/save';
+import { SAVE_FORMAT, SAVE_VERSION } from '../sim/saveVersion';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';

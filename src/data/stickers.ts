@@ -21,9 +21,11 @@ export type StickerPageId =
   | 'money'
   | 'green'
   | 'travel'
+  | 'street'
   | 'weather'
   | 'disasters'
   | 'trade'
+  | 'zoo'
   | 'war'
   | 'friends'
   | 'making'
@@ -44,9 +46,11 @@ export const STICKER_PAGES: readonly StickerPage[] = [
   { id: 'money', name: 'Money', line: 'Where it comes from, and where it goes.', colour: '#94650a' },
   { id: 'green', name: 'Green', line: 'Leaves, clean taps and quiet chimneys.', colour: '#3a7a38' },
   { id: 'travel', name: 'Getting about', line: 'Wheels, rails and the long way round.', colour: '#bf4a22' },
+  { id: 'street', name: 'On foot', line: 'Your own city, from the pavement.', colour: '#5b5fb5' },
   { id: 'weather', name: 'Weather', line: 'Whatever falls out of the sky.', colour: '#2b7596' },
   { id: 'disasters', name: 'Disasters', line: 'It was like that when we got here.', colour: '#a1402c' },
   { id: 'trade', name: 'Trade', line: 'Things in, things out, people through.', colour: '#1f7670' },
+  { id: 'zoo', name: 'Zoo', line: 'Everybody here has a name and a favourite snack.', colour: '#8a5a1e' },
   { id: 'war', name: 'War', line: 'For cities founded with rival neighbours.', colour: '#5f6a36' },
   { id: 'friends', name: 'Friends', line: 'Better with someone to blame.', colour: '#7650ac' },
   { id: 'making', name: 'Making', line: 'Made by you, not by the game.', colour: '#a85512' },
@@ -106,6 +110,10 @@ export const STICKER_FACTS = [
   'beach',
   'islanders',
   'desertFolk',
+  // The zoo: kinds of animal in open enclosures, visitors a day, and stars with a name somebody chose.
+  'zooKinds',
+  'zooGuests',
+  'zooNamed',
 ] as const;
 export type StickerFact = (typeof STICKER_FACTS)[number];
 
@@ -130,6 +138,12 @@ export const PAGE_COUNTS = [
   'papers',
   'ducks',
   'saucers',
+  // Down in the street (`src/client/streetStickers.ts`): times down, metres on foot and at the wheel, rooms.
+  'streets',
+  'walked',
+  'driven',
+  'rooms',
+  'dressed',
 ] as const;
 export type PageCount = (typeof PAGE_COUNTS)[number];
 
@@ -138,6 +152,8 @@ export const PAGE_SETS = {
   photoSeasons: SEASONS as readonly string[],
   weatherSeen: WEATHER_KINDS as readonly string[],
   disastersSeen: ['earthquake', 'tornado', 'flood', 'meteor'] as readonly string[],
+  /** Every job there is down there (`src/street/jobs/types.ts`), done to its end. */
+  jobsDone: ['taxi', 'delivery', 'fire', 'chase'] as readonly string[],
 } as const;
 export type PageSet = keyof typeof PAGE_SETS;
 
@@ -358,6 +374,52 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     check: city('ferryTrips', 200),
     needs: 'water',
   },
+  // On foot.
+  {
+    id: 'onFoot',
+    page: 'street',
+    name: 'Mind the kerb',
+    blurb: 'Go down into the street of your own city.',
+    check: page('streets'),
+  },
+  {
+    id: 'goodShoes',
+    page: 'street',
+    name: 'Good shoes',
+    blurb: 'Walk 3 km. They were new this morning.',
+    check: page('walked', 3_000),
+    unit: 'metres',
+  },
+  {
+    id: 'longWayHome',
+    page: 'street',
+    name: 'The long way home',
+    blurb: 'Drive 10 km through your own traffic.',
+    check: page('driven', 10_000),
+    unit: 'metres',
+  },
+  {
+    id: 'onlyLooking',
+    page: 'street',
+    name: 'Only looking',
+    blurb: 'Go in at ten doors. Wipe your feet.',
+    check: page('rooms', 10),
+  },
+  {
+    id: 'bestShirt',
+    page: 'street',
+    name: 'Best shirt on',
+    blurb: 'Go out in clothes you chose yourself.',
+    check: page('dressed'),
+  },
+  {
+    id: 'manyHats',
+    page: 'street',
+    name: 'Many hats',
+    blurb: 'Do all four jobs: taxi, deliveries, fires and robbers.',
+    check: page('jobsDone', 4),
+    shiny: true,
+  },
   // Weather.
   {
     id: 'snowPatrol',
@@ -477,6 +539,43 @@ export const ALL_STICKERS: readonly StickerDef[] = [
     name: 'Foreign exchange',
     blurb: 'See off a flying saucer: some things go, some things come back.',
     check: page('saucers'),
+  },
+  // The zoo.
+  {
+    id: 'openDay',
+    page: 'zoo',
+    name: 'Open day',
+    blurb: 'Your zoo has its first visitors. One has dropped an ice cream.',
+    check: city('zooGuests'),
+  },
+  {
+    id: 'headKeeper',
+    page: 'zoo',
+    name: 'Head keeper',
+    blurb: 'Three kinds of animal, all fed, brushed and told they are lovely.',
+    check: city('zooKinds', 3),
+  },
+  {
+    id: 'answersToBiscuit',
+    page: 'zoo',
+    name: 'Answers to Biscuit',
+    blurb: 'You gave the star of an enclosure a new name.',
+    check: city('zooNamed'),
+  },
+  {
+    id: 'formAQueue',
+    page: 'zoo',
+    name: 'Form a queue',
+    blurb: '500 people a day come to see your animals. The penguins are used to it.',
+    check: city('zooGuests', 500),
+  },
+  {
+    id: 'wholeArk',
+    page: 'zoo',
+    name: 'The whole ark',
+    blurb: 'A zoo with all twelve kinds of animal.',
+    shiny: true,
+    check: city('zooKinds', 12),
   },
   // War.
   old('underTheDome'),

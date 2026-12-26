@@ -14,6 +14,7 @@ import { PERMISSIONS, type Permission, type SharedRules } from '../src/sim/rules
 import type { Term } from '../src/data/diplomacy';
 import { cleanLooks, lookIds } from '../src/data/looks';
 import { MATCH } from '../src/data/match';
+import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './street';
 
 /**
  * 2: war (M34): a region's war rules, and the war commands a shared city may carry. 3: battles
@@ -50,13 +51,20 @@ import { MATCH } from '../src/data/match';
  * building goes by its recipe, a few kilobytes of text, as a model does (`mneed`, `mpart` with `kit`), in one part and
  * with no name: a page on 10 wouldn't know one for what it is. A shared city's commands may be `setPaint`, for the
  * city or a district, and `layBread` and `lightsOut`, for a giant duck or a flying saucer that comes to it: a page on
- * 10 can play none of these and would come to another town. So a room keeps to 11; a region takes 5 to 11 (an older
- * page visiting a city sees the game's own look, as it was built).
+ * 10 can play none of these and would come to another town.
  * 12: the bug swarm's fixes (`docs/plans/swarm-finds/`). No new message, but rules of the sim changed (where a road, a
  * pump or a pier may stand, how buses, deals, raids and undo go), and a page on 11 would come to another town with
- * the same commands. So a room keeps to 12; a region takes 5 to 12.
+ * the same commands.
+ * 13: Step Inside, with mates (docs/plans/street-mates.md): friends down in the street (`st`) and the games they play
+ * there (`sg`), passed on and never kept, in a shared city and round a city of a region somebody is visiting (`stin`,
+ * `stwho`); `l` there is what somebody has on, a few small numbers. And two more commands a shared city may have, which
+ * a page on 12 can't play: `setDress` (what buildings are dressed up with, for the city or a district) and `zooPen`
+ * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. The theme park, too, which ships
+ * together with these: `buildPark`, `paintPark`, `paintPath`, `placeRide`, `moveRide`, `setCoaster`, `removeRide` and
+ * `setPark`. A room keeps to 13; a region takes 5 to 13, and tells the street's news to pages that know it, but whoever
+ * visits a city there needs 13: it may have a zoo or a park in it.
  */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */
@@ -69,15 +77,24 @@ export const MATCH_PROTOCOL = 8;
 export const LIFE_PROTOCOL = 10;
 /** The first protocol with buildings from the builder. */
 export const KIT_PROTOCOL = 11;
+/** The first protocol whose pages see each other down in the street (Step Inside). */
+export const STREET_PROTOCOL = 13;
 
 /**
  * What a page is told that can't play here for its version. `old`: the page is the older one, and a reload
  * brings it up to date. Otherwise the room is: a friend's page keeps it (`p2p`), or the server, which is
- * minutes behind the site at most.
+ * minutes behind the site at most. `v`: the page's own version, to say what it is missing.
  */
-export function versionWords(what: 'city' | 'region' | 'match', old: boolean, kind: string): string {
-  if (old)
-    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code`;
+export function versionWords(
+  what: 'city' | 'region' | 'match',
+  old: boolean,
+  kind: string,
+  v: number = STREET_PROTOCOL,
+): string {
+  if (old) {
+    const news = what === 'city' && v < STREET_PROTOCOL;
+    return `This ${what} is on a newer version of Citybloom: reload to update, then come back with the same code${news ? '. New in it: meet your friends down in the street, race them and play hide and seek' : ''}`;
+  }
   return kind === 'p2p'
     ? `You have a newer version of Citybloom than the player this ${what} belongs to: ask them to reload the page and invite you again`
     : `You have a newer version of Citybloom than the server: try again in a few minutes`;
@@ -405,6 +422,9 @@ export type ClientMsg =
    * it was made for (the receiving page cleans and checks both, and the model, again).
    */
   | ModelPartMsg
+  /** Down in the street (`relay/street.ts`): where this player is, and the games there. */
+  | StreetMsg
+  | NoMsg
   | { t: 'bye' };
 
 /** A part of a player's model passing through a room (M46). */
@@ -468,6 +488,8 @@ export type RoomMsg =
   /** An issue of the town's paper from another player's page, and a page asking this one for them. */
   | { t: 'paper'; from: number; data: string }
   | { t: 'pneed'; from: number; since: number }
+  /** Friends down in the street, and the game they play (`relay/street.ts`). */
+  | StreetNews
   | { t: 'notice'; text: string }
   | { t: 'error'; code: ErrorCode; text: string };
 
@@ -853,6 +875,9 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     }
     case 'mpart':
       return cleanModelPart(m);
+    case 'st':
+    case 'sg':
+      return cleanStreet(m);
     case 'cheer':
       return isInt(m.e, 0, MATCH.emotes.length - 1) ? { t: 'cheer', e: m.e } : null;
     case 'paper': {

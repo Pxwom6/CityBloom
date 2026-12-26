@@ -1,3 +1,4 @@
+import { STAND_IN } from '../sim/ahead';
 import { TerrainGen, sampleHeights } from '../sim/terrain/generate';
 import type {
   BuildingData,
@@ -5,6 +6,7 @@ import type {
   CivicData,
   FrameDiff,
   NetDiff,
+  ParkData,
   Snapshot,
   TrafficData,
   TransitData,
@@ -18,10 +20,12 @@ import { TICKS_PER_HOUR } from '../sim/time';
 import { Network, type NetworkState, type RoadSegment, type ZoneBlock } from '../sim/world/network';
 import { SpatialHash, type Box } from '../sim/world/spatial';
 import type { Curve, ORect } from '../sim/geom';
+import type { ParkLayout } from '../sim/park/plan';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
 import { CIVIC } from '../data/civic';
 import type { LandKind } from '../data/lands';
+import type { DressChoice } from '../data/dress';
 import type { PaintId } from '../data/paints';
 import { deckAt, deckProfile, viaductDeck, type DeckProfile } from '../sim/world/bridge';
 import { ROAD_TYPES, isRail, type RoadTypeId } from '../data/roads';
@@ -48,11 +52,8 @@ export interface NetChanges {
 /** A railway segment type (M20). */
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
 
-/**
- * Stand-ins for a player's own buildings on their way to the room (`ahead.ts`) are numbered from here, far
- * above any the sim gives out: there is nothing yet to pick or to ask about.
- */
-export const STAND_IN = 9_800_000;
+/** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
+export { STAND_IN };
 
 export class ClientWorld {
   readonly options: GameOptions;
@@ -84,6 +85,8 @@ export class ClientWorld {
   readonly buildings = new Map<number, BuildingData>();
   /** Spatial index of building footprints (by bounding circle). */
   readonly bldHash = new SpatialHash(32);
+  /** Goes up whenever a building comes, goes or changes. */
+  buildingsVersion = 0;
   private buildingListeners: ((changed: number[], removed: number[]) => void)[] = [];
   readonly civics = new Map<number, CivicData>();
   /** Tree grid cells changed since the tree renderer last looked (it takes and clears them). */
@@ -178,6 +181,7 @@ export class ClientWorld {
     this.setDisasters(snap.disasters);
     this.setDistricts(snap.districts);
     this.beach = snap.beach ?? null;
+    this.setPark(snap.park);
     this.forces = snap.forces ?? null;
     this.forcesTick = snap.stats.tick;
   }
@@ -210,15 +214,33 @@ export class ClientWorld {
     this.districts = new Map(d.list.map((x) => [x.id, x]));
     this.districtCells = d.cells;
     this.paint = d.paint ?? null;
+    this.dress = d.dress ?? null;
     this.districtsVersion++;
   }
 
   /** The paint the whole city wears (src/data/paints.ts), or null: as built. */
   paint: PaintId | null = null;
+  /** What the whole city is dressed up with (src/data/dress.ts), or null: nothing. */
+  dress: DressChoice | null = null;
 
   /** The beach's raster cells (City Life; 1: open, 2: closed by dirty water, 3: built over), or null without one. */
   beach: Uint8Array | null = null;
   beachVersion = 0;
+
+  /** The theme park as it stands (docs/plans/theme-park.md), or null without one. */
+  park: ParkLayout | null = null;
+  parkVersion = 0;
+
+  private setPark(p: ParkData | null | undefined): void {
+    const was = this.park?.things;
+    for (const t of p?.things ?? []) {
+      // (A coaster that is as it was keeps its ring, and all that was worked out from it.)
+      const old = was?.get(t.id)?.ring;
+      if (t.ring && old && JSON.stringify(old) === JSON.stringify(t.ring)) t.ring = old;
+    }
+    this.park = p ? { things: new Map(p.things.map((t) => [t.id, t])), land: p.land, paths: p.paths } : null;
+    this.parkVersion++;
+  }
 
   /** The beach's cell at a point (City Life), or null where there is no beach. */
   beachAt(x: number, z: number): number | null {
@@ -508,6 +530,7 @@ export class ClientWorld {
   }
 
   private setBuilding(b: BuildingData): void {
+    this.buildingsVersion++;
     this.buildings.set(b.id, this.seated(b, this.lot(b)));
     const r = Math.hypot(b.w * 4, b.d * 4);
     this.bldHash.insert(b.id, { minX: b.x - r, minZ: b.z - r, maxX: b.x + r, maxZ: b.z + r });
@@ -702,6 +725,7 @@ export class ClientWorld {
     if (diff.net) this.applyNet(diff.net);
     if (moved) for (const l of this.railwayListeners) l();
     if (diff.buildings) {
+      this.buildingsVersion++;
       for (const id of diff.buildings.removed) {
         this.buildings.delete(id);
         this.bldHash.remove(id);
@@ -761,6 +785,10 @@ export class ClientWorld {
       this.beach = diff.beach;
       this.beachVersion++;
       this.emit('beach');
+    }
+    if (diff.park !== undefined) {
+      this.setPark(diff.park);
+      this.emit('park');
     }
     if (diff.roadSnow) {
       for (const [id, v] of diff.roadSnow) {

@@ -6,7 +6,7 @@ import { typingIn } from '../client/keys';
 type Row = [what: string, keys: string[]];
 
 /** Every shortcut and gesture on one card (M14), opened with `?`. Keys follow the platform. */
-function sections(): [string, Row[]][] {
+function sections(walks: boolean): [string, Row[]][] {
   const alt = isMac ? 'Option' : 'Alt';
   return [
     [
@@ -58,6 +58,24 @@ function sections(): [string, Row[]][] {
         ['This card', ['?']],
       ],
     ],
+    // (Nobody goes down into a city founded without it.)
+    ...(walks
+      ? ([
+          [
+            'Down in the street',
+            [
+              ['Go down: walk in your city', ['Shift+I', 'the yellow Walk']],
+              ['Walk, run, jump', ['W A S D', 'Hold Shift', 'Space']],
+              ['Look round', ['Drag', 'Q / E']],
+              ['Hop in or out of a car, call one', ['F']],
+              ['Drive, brake', ['W', 'S']],
+              ['Go in at a door, or do what is offered', ['G']],
+              ['Horn, wave, photo', ['H', 'V', 'P']],
+              ['Back up to the city', ['Esc']],
+            ],
+          ],
+        ] as [string, Row[]][])
+      : []),
   ];
 }
 
@@ -90,7 +108,7 @@ export function ShortcutSheet() {
         </button>
       </header>
       <div class="columns">
-        {sections().map(([title, rows]) => (
+        {sections(game.walks).map(([title, rows]) => (
           <section key={title}>
             <h3>{title}</h3>
             <dl>

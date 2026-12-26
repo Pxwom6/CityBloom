@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStore, Room, type Conn } from '../relay/room';
-import { PROTOCOL_VERSION, type RoomMsg } from '../relay/protocol';
+import { PROTOCOL_VERSION, STREET_PROTOCOL, type RoomMsg } from '../relay/protocol';
 import type { Stamped } from '../src/sim/lockstep';
 import type { SharedMessage } from '../src/client/simClient';
 import type { SaveFile } from '../src/sim/save';
@@ -218,18 +218,22 @@ describe('a lid shut on a friend’s laptop', () => {
     expect(sam!.driver.tick).toBeGreaterThan(back);
   });
 
-  it('nor when it’s a guest’s, and nobody who only waits is taken for asleep', async () => {
+  it('not at all when it’s a guest’s (`relay/late.ts`), and nobody who only waits is taken for asleep', async () => {
     const { room, all } = await players([{}, {}, {}]);
     const [ada, sam, kit] = all;
     ada!.session.setSpeed(1);
     await later(3000);
     asleep(kit!, true);
     const at = ada!.driver.tick;
-    await later(9000);
-    expect(ada!.session.waitingFor).toBe('Kit');
-    await later(9000);
+    const names = new Set<string | null>();
+    for (let k = 0; k < 18; k++) {
+      const was = ada!.driver.tick;
+      await later(1000);
+      expect(ada!.driver.tick).toBeGreaterThan(was);
+      names.add(ada!.session.waitingFor);
+    }
     expect(ada!.driver.tick).toBeGreaterThan(at + 50);
-    expect(ada!.session.waitingFor).toBeNull();
+    expect([...names]).toEqual([null]);
     expect(room.info.pacer).toBe(1);
     const shown = (id: number) => ada!.session.players.find((p) => p.id === id)!.visible;
     expect([1, 2, 3].map(shown)).toEqual([true, true, false]);
@@ -511,8 +515,8 @@ describe('sharing a city', () => {
     await later(50);
     expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
-    // (Asked for, so it needed no new protocol; City Life, the builder, paints and a duck, then the bug swarm's rules
-    // have raised it since.)
-    expect(PROTOCOL_VERSION).toBe(12);
+    // (Asked for, so it needed no new protocol; City Life, then the builder, paints and a duck, then friends down in
+    // the street have raised it since.)
+    expect(PROTOCOL_VERSION).toBe(STREET_PROTOCOL);
   });
 });

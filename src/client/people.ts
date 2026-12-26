@@ -102,8 +102,8 @@ const APART = 220;
 /** Between questions for the followed (ms). */
 const ASK_MS = 1_000;
 /** Hours somebody is at work, and at school. */
-const AT_WORK = [8, 17] as const;
-const AT_SCHOOL = [8, 15] as const;
+export const AT_WORK = [8, 17] as const;
+export const AT_SCHOOL = [8, 15] as const;
 
 /** The people of the city on this page. */
 export class People implements LifePart {

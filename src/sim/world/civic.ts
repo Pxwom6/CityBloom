@@ -1,3 +1,5 @@
+import { parkUnder } from '../park/plan';
+import { PARK_THERE, parkHere } from '../systems/themePark';
 import { atomKeeps } from '../systems/atom';
 import { baseKeepsSuper } from '../systems/war';
 import { lifeForbids, scenarioForbids } from '../systems/scenario';
@@ -29,6 +31,8 @@ import { civicLock } from '../systems/research';
 import { falloutRefusal } from '../systems/fallout';
 import { pierWouldJoin } from '../systems/ferries';
 import { pumpWouldGive } from '../systems/utilities';
+import { ZOO } from '../../data/zoo';
+import { isZoo, joinedPieces, touches } from './zooPlan';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -78,6 +82,11 @@ export interface Civic {
    * the building is the same building whatever it looks like. Absent: the game's own look.
    */
   look?: string;
+  /**
+   * The star of an enclosure at the zoo (`ZOO_NAMES`), once a player has chosen another name for it than the one
+   * it came with. Absent on every other building.
+   */
+  star?: string;
 }
 
 /** A day of garbage collection at one facility: units unloaded, rounds finished, their minutes and stops. */
@@ -527,8 +536,13 @@ export function checkPlacement(
     const other = sim.state.civics.get(id)!;
     if (rectsOverlap(shrunk, civicRect(other))) return { ...res, reason: 'Overlaps another building' };
   }
+  if (sim.state.park && parkUnder(sim.state.park, shrunk)) return { ...res, reason: PARK_THERE };
   res.access = findAccess(sim, { x, z, angle, side, def: defId });
-  if (!res.access)
+  // A piece of a zoo joins on to the gate, or to a piece that does, and stands as high as that: it needs no road.
+  const zoo =
+    def.zoo && def.zoo.part !== 'gate' ? joinsZoo(sim, { def: defId, x, z, angle, side }, ignoreCivic) : null;
+  if (zoo?.reason) return { ...res, reason: zoo.reason };
+  if (!zoo && !res.access)
     return { ...res, reason: def.track === 'rail' ? 'Must face a railway' : 'Must face a road' };
   // Trains call at its platform, or its siding: not at the foot of a viaduct, far below them.
   const track =
@@ -546,7 +560,7 @@ export function checkPlacement(
       };
   }
   // A tram depot's trams leave along the tracked road it faces (M20).
-  if (def.tram && !sim.net.segment(res.access.seg).tram)
+  if (def.tram && !(res.access && sim.net.segment(res.access.seg).tram))
     return { ...res, reason: 'Must face a road with tram track' };
   // A rail freight terminal needs its railway along the back (M20).
   if (def.railFreight && !railSiding(sim, { x, z, angle, side, def: defId }))
@@ -614,10 +628,12 @@ export function checkPlacement(
       return { ...res, reason: 'It stands already' };
   }
   // Uneven ground: level a pad at the height where the building meets its road (M13).
-  if (hi - lo > GRADING.padFrom) {
+  // (A zoo's ground is always made level with the rest of it, a hand's breadth or a hillside.)
+  if (zoo) res.y = zoo.y;
+  if (zoo || hi - lo > GRADING.padFrom) {
     const away = awayDir(angle, side);
     const front = sim.terrain.heightAt(x - away.x * rect.hd, z - away.z * rect.hd);
-    res.y = Math.min(hi, Math.max(lo, front));
+    res.y = zoo?.y ?? Math.min(hi, Math.max(lo, front));
     const doomed = new Set(res.demolish);
     const keep = (px: number, pz: number): boolean => {
       const p = { x: px, z: pz };
@@ -626,7 +642,7 @@ export function checkPlacement(
           return true;
       for (const id of sim.civHash.queryPoint(px, pz, 3))
         if (id !== ignoreCivic && pointRectDistance(p, civicRect(sim.state.civics.get(id)!)) < 2) return true;
-      return false;
+      return parkHere(sim, px, pz, 2);
     };
     res.pad = planPad(sim.terrain, sim.net, rect, res.y, keep, !!lifeForbids(sim));
   }
@@ -637,6 +653,27 @@ export function checkPlacement(
     return { ...res, reason: 'Not enough money' };
   res.ok = true;
   return res;
+}
+
+/**
+ * What a piece of a zoo would join on to, and how high that stands; or why it can't go there. The zoo is one level
+ * place, so that whoever walks about in it never meets a step.
+ */
+function joinsZoo(
+  sim: Sim,
+  piece: { def: string; x: number; z: number; angle: number; side: 1 | -1 },
+  ignore: number,
+): { y: number; reason?: string } {
+  const pieces = [...sim.state.civics.values()].filter((c) => c.id !== ignore && isZoo(c.def));
+  const joined = [...joinedPieces(pieces).values()];
+  if (!joined.length) return { y: 0, reason: 'A zoo starts with its gate: build that first' };
+  if (!joined.some((c) => touches(c, piece)))
+    return { y: 0, reason: 'It goes right beside your zoo, square to it' };
+  if (CIVIC.get(piece.def)?.zoo?.part === 'pen') {
+    const pens = pieces.filter((c) => CIVIC.get(c.def)?.zoo?.part === 'pen').length;
+    if (pens >= ZOO.most) return { y: 0, reason: `${ZOO.most} enclosures: that is as big as a zoo gets` };
+  }
+  return { y: joined[0]!.y };
 }
 
 /**
@@ -793,6 +830,12 @@ export function moveCivic(
   if (!c) return fail('Nothing to move');
   if (DMath.hypot(x - c.x, z - c.z) < 1 && Math.abs(angle - c.angle) < 1e-3 && side === c.side)
     return fail('It is already here');
+  // The gate would leave its zoo behind.
+  if (
+    civicDef(c).zoo?.part === 'gate' &&
+    joinedPieces([...sim.state.civics.values()].filter((o) => isZoo(o.def))).size > 1
+  )
+    return fail('The gate stays with its zoo: move or bulldoze the enclosures first');
   const fee = moveFee(c.def, sim.land);
   const chk = checkPlacement(sim, c.def, x, z, angle, side, id, fee);
   const earth = chk.pad ? { volume: chk.pad.volume, cost: chk.pad.cost } : null;

@@ -5,6 +5,7 @@ import { render, h } from 'preact';
 import './ui/styles/main.css';
 import './ui/styles/menus.css';
 import './ui/styles/menus/start.css';
+import './ui/styles/menus/mapshare.css';
 import './ui/styles/menus/scenarios.css';
 import './ui/styles/menus/friends.css';
 import './ui/styles/menus/settings.css';
@@ -24,6 +25,8 @@ import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
 import { MapEditor } from './client/editor';
+import { isZoo } from './sim/world/zooPlan';
+import { openFriendMap } from './client/mapDoor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
 import { loadSettings } from './client/settings';
@@ -39,8 +42,10 @@ import type { SimDriver } from './net/driver';
 import { loadProfile, regionRejoin, storedProfile } from './client/profile';
 import { askName } from './ui/JoinPrompt';
 import { PANELS, SCREENS, WAR } from './ui/parts';
+import { DRESSING, dressedUp } from './render/dress';
 import { FESTIVALS, FestivalShow } from './render/festivalShow';
 import { SILLY_PICTURE, SillyShow } from './render/sillyShow';
+import { PARK_PART, ParkShow } from './render/parkShow';
 import { WAR_PICTURE } from './render/warScene';
 import { WORDS } from './client/paperType';
 import { menuSubFromHistory } from './ui/Shell';
@@ -55,7 +60,8 @@ import { isAutosave, openedCity, roomCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { runFrames } from './client/frameLoop';
-import { webSocketLink } from './net/link';
+import { webSocketLink, type Link } from './net/link';
+import { VisitLine } from './net/streetLine';
 import { p2pConnect } from './net/p2p';
 import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
@@ -64,9 +70,8 @@ import { fetchWhole } from './client/fetchWhole';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
-import { challengeOptions } from './data/challenges';
+import { challengeOptions, CHALLENGE_TOWN } from './data/challenges';
 import { placeOwn } from './ui/ownBuildings';
-import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
 const BACKDROP: Partial<GameOptions> = { seed: 'citybloom', preset: 'river' };
@@ -132,6 +137,8 @@ function optionsFrom(params: URLSearchParams): Partial<GameOptions> {
   if (name) o.cityName = name.slice(0, 40);
   // Rival neighbours (M34): war on for this city. Off unless asked for.
   if (params.get('rivals') === '1') o.rivals = true;
+  // Nobody goes down into this one as a person. They may, unless it is switched off.
+  if (params.get('walk') === '0') o.walk = false;
   return o;
 }
 
@@ -256,6 +263,7 @@ async function boot(): Promise<void> {
   const visitInvite = params.get('visit') ? parseInvite(params.get('visit')!) : null;
   let visited: SaveFile | null = null;
   let visitError: string | null = params.has('visit') ? inviteProblem(visitInvite) : null;
+  let toRegion: (() => Promise<Link>) | null = null;
   if (visitInvite && !visitError) {
     bootStatus('Fetching the city from the region…');
     const url = relayUrl();
@@ -267,6 +275,7 @@ async function boot(): Promise<void> {
               ? webSocketLink(`${url}/region/${code}`)
               : Promise.reject(new Error('Online regions aren’t set up'))
         : () => p2pConnect(code, key!, signalling());
+    toRegion = connect;
     visited = await fetchCitySave(connect, Number(params.get('city') ?? 0), loadProfile().name).catch(
       (err: unknown) => {
         visitError = `That city couldn’t be fetched from the region (${err instanceof Error ? err.message : String(err)}).`;
@@ -334,6 +343,8 @@ async function boot(): Promise<void> {
     'match',
     'challenge',
     'challengeRun',
+    // (A design's room, for whoever makes them: test builds only.)
+    ...(IS_TEST_BUILD ? ['room'] : []),
   ].some((k) => params.has(k));
   // The rest of a city's page comes while its city is made or fetched.
   if (!menu) void TOWN.load();
@@ -481,7 +492,9 @@ async function boot(): Promise<void> {
       ? [SCREENS]
       : []),
     ...(!atMenu && FestivalShow.on(world) ? [FESTIVALS] : []),
+    ...(!atMenu && dressedUp(world) ? [DRESSING] : []),
     ...(!atMenu && SillyShow.on(world) ? [SILLY_PICTURE] : []),
+    ...(!atMenu && ParkShow.on(world) ? [PARK_PART] : []),
     ...(editing ? [PANELS] : []),
   ];
   for (const part of now) void part.load();
@@ -498,6 +511,11 @@ async function boot(): Promise<void> {
   renderer.raise();
   whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
+  // (The zoo's enclosures are made, and their part of the kit fetched, for a city that has a piece of one or is about to.)
+  const zoo = () => [...world.civics.values()].some((c) => isZoo(c.def)) && designs.wantZoo();
+  zoo();
+  world.onCivics(zoo);
+  game.subscribe(() => isZoo(game.tools.place.def) && designs.wantZoo());
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();
@@ -545,6 +563,8 @@ async function boot(): Promise<void> {
     history.replaceState(null, '', location.pathname);
   } else if (visited) {
     game.readOnly = true;
+    // Down in its street the visitor may meet whose it is, or another visitor (Step Inside).
+    if (toRegion) game.mates.use(new VisitLine(toRegion, Number(params.get('city') ?? 0), loadProfile()));
     // A friend's city brings the models its buildings wear (M46), checked as any are.
     if (visited.meta.models) void game.buildings.adopt(visited.meta.models);
     // And the paint its player has put on it.
@@ -665,6 +685,12 @@ async function boot(): Promise<void> {
       game.openScreen('friends');
       history.replaceState(null, '', location.pathname);
     }
+    // A link to a friend's map: the land it is for, checked, then to play or keep.
+    if (params.has('mapcode')) {
+      game.menuSub ??= 'create';
+      openFriendMap(game, params.get('mapcode')!);
+      history.replaceState(null, '', location.pathname);
+    }
     if (missing) {
       game.menuSub ??= missing.sub;
       if (missing.screen) game.openScreen(missing.screen);
@@ -679,6 +705,7 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
+    game.openedStill = !!save && params.get('paused') !== '1';
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
@@ -818,8 +845,11 @@ async function boot(): Promise<void> {
     () => game.back(),
   );
   // The tests' way in. (`IS_TEST_BUILD`, in the words the build can read: a player's has none of it.)
-  if (import.meta.env.DEV || import.meta.env.MODE === 'test')
-    (await import('./client/testApi')).installTestApi(game);
+  if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+    const api = await import('./client/testApi');
+    api.installTestApi(game);
+    api.roomFromAddress(game, params);
+  }
   // Built pages keep a copy of the game for offline play and offer new versions (not the dev server).
   if (import.meta.env.PROD) game.updates.start(`${import.meta.env.BASE_URL}sw.js`, import.meta.env.BASE_URL);
   if (justUpdated())

@@ -3,6 +3,7 @@ import { loadRecipes } from '../scripts/kit/recipes';
 import { buildDesigns, readSkylines } from '../scripts/lib/designPipeline';
 import { readBudgets } from '../scripts/lib/modelPipeline';
 import type { DesignJob, DesignMade, DesignOpen } from '../src/client/designWorker';
+import { isZoo } from '../src/sim/world/zooPlan';
 import { Designs } from '../src/client/designs';
 import type { Kept } from '../src/client/designStore';
 import { designBytes, readDesignFile, unpackRecipes } from '../src/models/kit/pack';
@@ -122,6 +123,7 @@ describe('the kit’s buildings on a device', () => {
     await a.bring([models[1]!]);
     // Nothing is written while the city is still being opened.
     expect(shelf.kept.size).toBe(0);
+    a.wantZoo();
     await a.rest();
     await whole(a);
     await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL), PATIENT);
@@ -143,6 +145,30 @@ describe('the kit’s buildings on a device', () => {
     }
   });
 
+  it('of a zoo are only made for a city that has one, or is about to', async () => {
+    const zoo = MADE.flatMap((m, i) => (isZoo(m.made.def) ? [i] : []));
+    expect(zoo.length).toBeGreaterThan(8);
+    const shelf = new Shelf();
+    const shop = workshop();
+    const d = new Designs(shelf, shop.start);
+    const models = d.open(FILE);
+    await d.rest();
+    await whole(d);
+    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL - zoo.length), PATIENT);
+    expect(shop.order.filter((i) => zoo.includes(i))).toEqual([]);
+    // One on show is made whoever has a zoo, and the others with the first of them.
+    expect(d.ask(models[zoo[0]!]!)).toBe(false);
+    await d.settled();
+    expect(d.ask(models[zoo[0]!]!)).toBe(true);
+    d.wantZoo();
+    d.wantZoo();
+    expect(d.state().whole).toBe(false);
+    await whole(d);
+    await vi.waitFor(() => expect(shelf.kept.size).toBe(ALL), PATIENT);
+    expect(shop.order).toHaveLength(ALL);
+    expect(shop.seen.open).toBe(0);
+  });
+
   it('are made again when the kit or a recipe changes, and the old ones cleared away', async () => {
     const shelf = new Shelf();
     shelf.kept.set(named(0), designOf(0));
@@ -162,6 +188,7 @@ describe('the kit’s buildings on a device', () => {
     const shop = workshop();
     const d = new Designs(shelf, shop.start);
     const models = d.open(FILE);
+    d.wantZoo();
     await d.rest();
     await whole(d);
     expect(shelf.kept.size).toBe(0);

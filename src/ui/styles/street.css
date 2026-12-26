@@ -1,0 +1,450 @@
+/* Down in the street (src/ui/street): the picture to its edges, and a few big things for the thumbs. */
+.street-view {
+  --in-left: max(var(--space-3), env(safe-area-inset-left));
+  --in-right: max(var(--space-3), env(safe-area-inset-right));
+  --in-top: max(var(--space-3), env(safe-area-inset-top));
+  --in-foot: max(var(--space-3), calc(env(safe-area-inset-bottom) + 0.35rem));
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panel);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.street-view * {
+  touch-action: none;
+}
+.street-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: grab;
+  outline: none;
+}
+.street-pad:active {
+  cursor: grabbing;
+}
+.street-stick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.75);
+  background: rgba(24, 34, 46, 0.18);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+.street-stick[data-on] {
+  opacity: 1;
+  transition-duration: 40ms;
+}
+.street-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--color-surface-strong);
+  box-shadow: 0 2px 8px rgba(20, 30, 40, 0.35);
+}
+.street-up,
+.street-big {
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+.street-up svg,
+.street-big svg {
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: none;
+}
+.street-up {
+  position: absolute;
+  top: var(--in-top);
+  left: var(--in-left);
+  min-height: 48px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  border-radius: var(--radius-pill);
+}
+.street-up:active,
+.street-big[data-on] {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
+}
+.street-view kbd {
+  font: 600 var(--font-size-xs) var(--font-mono);
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+}
+.street-small {
+  position: absolute;
+  top: var(--in-top);
+  right: var(--in-right);
+  display: flex;
+  gap: var(--space-2);
+}
+.street-big {
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+}
+.street-big.small {
+  padding: 0 0.7rem;
+}
+.street-big.act {
+  min-height: 52px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: #ffd257;
+}
+.street-big.go {
+  width: 84px;
+  height: 84px;
+  background: #58b86c;
+  color: #fff;
+}
+.street-big.brake {
+  width: 68px;
+  height: 68px;
+  background: #e2685a;
+  color: #fff;
+}
+.street-big.go svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.street-big.brake svg {
+  width: 2rem;
+  height: 2rem;
+}
+.street-buttons {
+  position: absolute;
+  right: calc(var(--in-right) + 0.4rem);
+  bottom: calc(var(--in-foot) + 0.25rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.street-pedals {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+.street-view[data-hand='left'] .street-buttons {
+  right: auto;
+  left: calc(var(--in-left) + 0.4rem);
+  align-items: flex-start;
+}
+.street-view[data-hand='left'] .street-pedals {
+  flex-direction: row-reverse;
+}
+.street-sign {
+  position: absolute;
+  top: calc(var(--in-top) + 0.2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 44vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.35rem 1rem;
+  border: 2px solid #fff;
+  outline: 3px solid #1f5fa8;
+  border-radius: 8px;
+  background: #1f5fa8;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  pointer-events: none;
+  animation: street-sign 4.1s ease-out forwards;
+}
+@keyframes street-sign {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -0.6rem);
+  }
+  7%,
+  86% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  /* (Said as well: what has no place of its own to go back to slid off to the right as it went, over the pedals.) */
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+/* The first time (StreetCard.tsx): a word where each hand goes. Fingers go through it to the street. */
+.street-first {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.street-word {
+  display: inline-block;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-pill);
+  background: rgba(24, 34, 46, 0.84);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.street-word.keys,
+.street-word.way {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.street-word.keys {
+  bottom: calc(var(--in-foot) + 1rem);
+}
+.street-word.keys kbd {
+  margin-right: 0.15rem;
+}
+.street-word.way {
+  top: calc(var(--in-top) + 4.1rem);
+}
+.street-mark {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  animation: street-first 0.3s ease-out;
+}
+.street-mark:is(.walk, .steer) {
+  left: calc(var(--in-left) + 1rem);
+  bottom: calc(var(--in-foot) + 1.4rem);
+}
+.street-mark.turn {
+  right: calc(var(--in-right) + 1.4rem);
+  /* (Over the buttons, which come once they have walked.) */
+  bottom: calc(var(--in-foot) + 10.4rem);
+}
+/* Beside the green button. (The brake, which has that place, comes once they have driven.) */
+.street-mark.go {
+  right: calc(var(--in-right) + 0.4rem + 84px + 1.1rem);
+  bottom: calc(var(--in-foot) + 1.7rem);
+}
+.street-mark.go .street-word {
+  position: relative;
+  background: #2f7f45;
+}
+.street-mark.go .street-word::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin: -9px 0 0 -4px;
+  border: 9px solid transparent;
+  border-left: 12px solid #2f7f45;
+  border-right: 0;
+}
+.street-first[data-hand='left'] .street-mark:is(.walk, .steer) {
+  left: auto;
+  right: calc(var(--in-right) + 1rem);
+}
+.street-first[data-hand='left'] .street-mark.turn {
+  right: auto;
+  left: calc(var(--in-left) + 1.4rem);
+}
+.street-first[data-hand='left'] .street-mark.go {
+  right: auto;
+  left: calc(var(--in-left) + 0.4rem + 84px + 1.1rem);
+}
+.street-first[data-hand='left'] .street-mark.go .street-word::after {
+  left: auto;
+  right: 100%;
+  margin: -9px -4px 0 0;
+  border-left: 0;
+  border-right: 12px solid #2f7f45;
+}
+.street-mark .ring {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  border: 3px dashed rgba(255, 255, 255, 0.9);
+  background: rgba(24, 34, 46, 0.2);
+}
+.street-mark .slide {
+  position: relative;
+  width: 132px;
+  height: 46px;
+}
+.street-mark .slide::before {
+  content: '';
+  position: absolute;
+  inset: 21px 0 auto;
+  border-top: 4px dashed rgba(255, 255, 255, 0.9);
+}
+.street-mark i > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: var(--color-surface-strong);
+  box-shadow: 0 2px 8px rgba(20, 30, 40, 0.4);
+}
+.street-mark.walk i > i {
+  animation: street-push 1.7s ease-in-out infinite;
+}
+.street-mark:is(.turn, .steer) i > i {
+  animation: street-slide 2.2s ease-in-out infinite;
+}
+.street-swap {
+  position: absolute;
+  top: var(--in-top);
+  right: var(--in-right);
+  min-height: 48px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font: var(--font-weight-bold) var(--font-size-sm) / 1 var(--font-display);
+  pointer-events: auto;
+  cursor: pointer;
+}
+@keyframes street-first {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes street-push {
+  0%,
+  18% {
+    transform: none;
+  }
+  55%,
+  82% {
+    transform: translateY(-30px);
+  }
+}
+@keyframes street-slide {
+  0%,
+  100% {
+    transform: translateX(-34px);
+  }
+  50% {
+    transform: translateX(34px);
+  }
+}
+/* What the street's parts show (src/street/parts.ts): under the sign, between the two top corners. */
+.street-parts {
+  position: absolute;
+  top: calc(var(--in-top) + 3.2rem);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 50vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+.street-said {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  max-width: 70vw;
+  padding: 0.4rem 1.1rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  text-align: center;
+  pointer-events: none;
+  animation: street-sign 2.6s ease-out forwards;
+}
+.street-big.offer {
+  background: #7fd0ff;
+}
+.street-big.offer span {
+  max-width: 13rem;
+  line-height: 1.15;
+}
+/* What it is: the name of whatever is behind the door. */
+.street-big.offer small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-family);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+/* A photo taken: a frame round the view for a moment, no flash. */
+.street-flash {
+  position: absolute;
+  inset: 0;
+  border: 14px solid #fff;
+  pointer-events: none;
+  animation: street-flash 0.38s ease-out forwards;
+}
+@keyframes street-flash {
+  to {
+    opacity: 0;
+  }
+}
+@media (hover: hover) {
+  .street-up:hover,
+  .street-big:hover {
+    filter: brightness(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .street-mark i > i {
+    animation: none;
+  }
+  .street-mark.walk i > i {
+    transform: translateY(-26px);
+  }
+  .street-sign {
+    animation-name: street-sign-still;
+  }
+  @keyframes street-sign-still {
+    0%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

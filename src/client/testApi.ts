@@ -414,8 +414,8 @@ export interface TestApi {
   getPark(): Promise<ParkView>;
   /** Opens the card of a thing in the park. */
   pickPark(id: number): void;
-  /** The front seat stopped `t` seconds into its round, for a picture; null: on it goes. */
-  seatAt(t: number | null): void;
+  /** The front seat stopped `t` seconds into its round, for a picture; null: on it goes. `gear`: in this gear and no other (`RIDE`). */
+  seatAt(t: number | null, gear?: number): void;
   /** Where a spot of the park (its own metres) is on the screen. */
   parkToScreen(u: number, v: number): { x: number; y: number } | null;
   getZoo(): ZooView;
@@ -1552,8 +1552,9 @@ export function installTestApi(game: Game): TestApi {
     getWaterLife: () => waterView(game),
     getPark: () => parkView(game),
     pickPark: (id) => game.select({ kind: 'park', id }),
-    seatAt: (t) => {
+    seatAt: (t, gear) => {
       if (game.seat) game.seat.still = t;
+      if (gear !== undefined) game.seat?.gears?.pin(gear);
     },
     parkToScreen: (u, v) => parkOnScreen(game, u, v),
     getZoo: () => zooView(game),

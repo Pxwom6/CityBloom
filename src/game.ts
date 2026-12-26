@@ -4467,8 +4467,8 @@ export class Game {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
     // (Nor in a room, once it is all there: its windows have a view of their own.)
     if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
-    if (this.street) return this.street.fps;
     if (this.seat?.fps) return this.seat.fps;
+    if (this.street) return this.street.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,

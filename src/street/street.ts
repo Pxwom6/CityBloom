@@ -888,6 +888,12 @@ export class Street implements StreetHost {
     Object.assign(this.off, { x: 0, y: 0, z: 0 });
   }
 
+  /** They are off a ride, which has gears of its own: the picture is the street's again. */
+  offRide(): void {
+    this.pace?.again();
+    this.shift();
+  }
+
   private greet(): void {
     if (this.car || !this.walker.grounded) return;
     this.wave = 0;
@@ -1044,7 +1050,8 @@ export class Street implements StreetHost {
 
   /** A frame took so long: the picture is made to fit (`Pace`). */
   timed(gap: number, work: number): void {
-    if (this.phase !== 'on' || this.indoors.phase === 'in' || !this.pace?.note(gap, work)) return;
+    if (this.phase !== 'on' || this.indoors.phase === 'in' || this.game.seat) return;
+    if (!this.pace?.note(gap, work)) return;
     lastGear = this.pace.gear;
     this.shift();
   }

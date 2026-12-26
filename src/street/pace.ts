@@ -46,12 +46,14 @@ export class Pace {
     public gear: number,
     /** The first gear allowed (a player who saves battery, or wants thirty frames a second, starts there). */
     readonly first = 0,
+    /** What it shifts through: a ride has gears of its own (src/seat/gears.ts). */
+    private readonly gears = GEARS,
   ) {
-    this.gear = Math.max(first, Math.min(GEARS.length - 1, gear));
+    this.gear = Math.max(first, Math.min(gears.length - 1, gear));
   }
 
   get now(): Gear {
-    return GEARS[this.gear]!;
+    return this.gears[this.gear]!;
   }
 
   /** They were indoors, and the picture is being made anew: not the phone's fault either. */
@@ -76,10 +78,10 @@ export class Pace {
     const works = this.frames.map((f) => f.work).sort((a, b) => a - b);
     const mid = LOOK >> 1;
     this.frames = [];
-    if (late < LATE || this.gear >= GEARS.length - 1) return false;
+    if (late < LATE || this.gear >= this.gears.length - 1) return false;
     // A screen that only offers thirty (an iPhone saving power): no use making the picture coarser for it.
     const held = this.now.fps === 60 && gaps[mid]! > 30 && gaps[mid]! < 37 && works[mid]! < 12;
-    this.gear = held ? THIRTY : this.gear + 1;
+    this.gear = held ? this.gears.findIndex((g) => g.fps === 30) : this.gear + 1;
     this.skip = 20;
     return true;
   }

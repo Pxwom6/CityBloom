@@ -76,7 +76,7 @@ describe('the edge of the map', () => {
     ] as const) {
       const w = worldOf(newSim({ seed, preset }));
       const t = new TerrainRenderer(w);
-      // (The country round the city is drawn in squares.)
+      // (One drawing from up here, and several squares from the street.)
       const squares = (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
       const scenery = squares.flatMap(skirts);
       expect(scenery.length).toBeGreaterThan(200);

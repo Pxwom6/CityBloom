@@ -34,7 +34,7 @@ export class RideGears {
     return gear && gear < THIRTY ? gear : 0;
   }
   private from(gear: number): Pace {
-    return new Pace(gear, streetFps(RIDE[0]!, this.game.settings) <= 30 ? SLOW : 0, RIDE);
+    return new Pace(gear, streetFps(RIDE[0]!, this.game.settings) <= 30 ? SLOW : 0, RIDE, true);
   }
 
   get gear(): number {

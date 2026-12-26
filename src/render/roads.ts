@@ -331,9 +331,8 @@ ${GRADE_GLSL}`,
     }
     if (!buf || buf.n === 0) return;
     const chunk = Math.floor(anchor.x / CHUNK) * 1000 + Math.floor(anchor.z / CHUNK);
-    // Each vertex carries its road's or junction's id, for snow per road (M22).
-    const geo: GeoChunk = buf.trimmed();
-    geo.tag = new Float32Array(buf.n).fill(Number(key.slice(1)));
+    // Each piece carries its road's or junction's id, for snow per road (M22).
+    const geo: GeoChunk = { ...buf.trimmed(), tag: Number(key.slice(1)) };
     this.elements.set(key, { chunk, geo });
     let c = this.chunks.get(chunk);
     if (!c) this.chunks.set(chunk, (c = { mesh: null, keys: new Set() }));

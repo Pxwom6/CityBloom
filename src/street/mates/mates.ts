@@ -562,8 +562,7 @@ export class Mates {
   /** Once the camera stands where it will: the names over them. */
   names(): void {
     const { canvas, camera } = this.g.renderer;
-    const w = canvas.clientWidth || innerWidth;
-    const h = canvas.clientHeight || innerHeight;
+    const { w, h } = this.g.screenFit.size;
     const now = performance.now();
     if (this.named.length && now - this.looked > 200) {
       this.looked = now;

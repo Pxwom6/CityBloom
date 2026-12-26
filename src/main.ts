@@ -894,7 +894,7 @@ async function boot(): Promise<void> {
     next: (f) => void requestAnimationFrame(f),
     draw: (now) => {
       // (An iPhone turned on its side may never say so, or say so too soon.)
-      game.screenFit.check();
+      game.screenFit.frame(now);
       // The frame cap, the battery saver and still scenes skip frames (M49).
       if (!game.frameDue(now)) return false;
       game.frame(now);

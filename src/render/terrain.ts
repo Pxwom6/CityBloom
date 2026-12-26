@@ -27,7 +27,7 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
-const SECTORS = 4; // and the country round it into SECTORS²
+const SECTORS = 4; // and the country round it into SECTORS², for the street (`inSquares`)
 
 const AT = new Vector3();
 
@@ -624,7 +624,7 @@ ${LIMIT_GLSL}`,
         col[v * 3 + 2] = c.b;
       }
     }
-    // (In squares, one after the other: most of the country is behind whoever looks at it.)
+    // (Square by square: a square is a stretch of the whole's triangles, `inSquares`.)
     const parts = Array.from({ length: SECTORS * SECTORS }, (): number[] => []);
     const partAt = (i: number, j: number) =>
       parts[Math.floor((j / n) * SECTORS) * SECTORS + Math.floor((i / n) * SECTORS)]!;
@@ -698,21 +698,44 @@ ${LIMIT_GLSL}`,
       }
       normals.setXYZ(v, up.x, up.y, up.z);
     }
-    for (const idx of parts) {
-      if (!idx.length) continue;
-      // (All of them out of the same corners, which are on the graphics chip once.)
+    geo.computeBoundingSphere();
+    const mesh = (shape: BufferGeometry) => {
+      const m = new Mesh(shape, this.material);
+      m.receiveShadow = true;
+      m.name = 'terrain-scenery';
+      return m;
+    };
+    // (All of them out of the same corners and triangles, which are on the graphics chip once.)
+    let from = 0;
+    const squares = parts.flatMap((idx) => {
+      if (!idx.length) return [];
       const part = new BufferGeometry();
       for (const [name, a] of Object.entries(geo.attributes)) part.setAttribute(name, a);
-      part.setIndex(idx);
+      part.setIndex(geo.getIndex());
+      part.setDrawRange(from, idx.length);
+      from += idx.length;
       const box = new Box3();
       for (const v of idx) box.expandByPoint(AT.fromArray(pos, v * 3));
       part.boundingSphere = box.getBoundingSphere(new Sphere());
-      const mesh = new Mesh(part, this.material);
-      mesh.receiveShadow = true;
-      mesh.name = 'terrain-scenery';
-      this.group.add(mesh);
-    }
+      return [mesh(part)];
+    });
+    this.scenery = { whole: [mesh(geo)], squares };
+    this.group.add(...this.scenery[this.squared ? 'squares' : 'whole']);
     this.buildShores(shores);
+  }
+
+  private scenery: Record<'whole' | 'squares', Mesh[]> = { whole: [], squares: [] };
+  private squared = false;
+
+  /**
+   * The country round the city in squares, those out of sight left out: from the ground most of it is behind whoever
+   * looks. From over the city nearly all of it shows, and one drawing is less work than ten.
+   */
+  inSquares(on: boolean): void {
+    if (on === this.squared) return;
+    this.squared = on;
+    this.group.remove(...this.scenery.whole, ...this.scenery.squares);
+    this.group.add(...this.scenery[on ? 'squares' : 'whole']);
   }
 
   /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands', and the banks of the desert's river. */
@@ -782,8 +805,8 @@ ${LIMIT_GLSL}`,
     this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
     this.uniforms.uFlats.value = this.land.flats ? 1 : 0;
     this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
-    for (const old of [...this.group.children] as Mesh[]) {
-      if (old.name !== 'terrain-scenery' && old.name !== 'terrain-shores') continue;
+    const shores = (this.group.children as Mesh[]).filter((o) => o.name === 'terrain-shores');
+    for (const old of [...this.scenery.whole, ...this.scenery.squares, ...shores]) {
       this.group.remove(old);
       old.geometry.dispose();
     }

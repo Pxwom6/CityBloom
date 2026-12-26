@@ -11,13 +11,15 @@ For the update after that one. Joined so far, on 18cb4ea1, eight parts:
   city's rules: weekly challenges before week 56 keep the old ones.
 - **`street-hunt-2`** (4acc2775): the city is saved on the way down into the street; whatever goes up round somebody on foot sets them
   down beside it (told by walking, `src/street/shutIn.ts`); feet stand on the park's paths; guests close by have faces and wave.
-- **`light-feet-2`** (ba078244): a ride has gears of its own, so one busy moment no longer leaves it at thirty frames a second; the
-  screen is asked once what it really offers; from the street only the cars that can be seen are drawn.
+- **`light-feet-2`** (abf437dc): a ride has gears of its own, so one busy moment no longer leaves it at thirty frames a second; the
+  screen is asked what it really offers, and the answer waits until a busy chip has settled; from the street only the cars that can be
+  seen are drawn; the pieces roads and zones are merged from take half the memory.
 - **`walk-switch`** (278b2494): the release with "Step inside" as a switch on the New city screen. Every way down asks `Game.walks`.
 - **The bug swarm's second round** (ecbf760b, pull request 34, its own notes are the next section): 191 commits from what is live.
   Both sides had mended some of the same faults; which mend stayed is in `docs/DECISIONS.md`, "After Step Inside".
 - **`park-rides`** (8d1f7cb8): the sunflower wheel and the drop tower to sit on, alone and with friends (docs/plans/theme-park.md).
   Every ride has `light-feet-2`'s gears, and "Step inside" switched off takes "Ride it!" away from them too.
+- **`release-mends`** (afe42001): nothing goes out before every test and a trial build have passed (`deploy.yml`).
 - **Protocol 14** (`relay/protocol.ts`): the seaside mends and the swarm's change rules of the city, and a page still open on Step
   Inside (13) would come to another town than its friend's with the same commands. `STREET_PROTOCOL` stays 13, saves stay at 35.
 - **It should be live before Monday 1 February 2027**, when week 56 begins: from then on the challenge follows the new rules, and a

@@ -7,8 +7,8 @@ import { touchScreen } from './touchWords';
  * in: turned on its side, back from the lock screen or the app switcher, opened from the Home Screen, or as
  * Safari's bars slide away. The game measured then, got the old size, and stayed wrong until the next change:
  * the city drawn for an upright screen and pulled wide, with the upright layout over it. So no event is
- * trusted: each asks for a measure, and one is taken every frame as well (`ScreenFit.check`), with the page
- * put back in its place first (`PagePlace`).
+ * trusted: each asks for a measure and has the page watched every frame for a while, and it is looked at five
+ * times a second whatever is said (`ScreenFit.frame`), with the page put back in its place first (`PagePlace`).
  */
 export interface ScreenSize {
   w: number;
@@ -86,6 +86,17 @@ class PagePlace {
   }
 }
 
+/**
+ * After anything that may have changed the size the page is measured every frame for this long, in ms: a turn
+ * takes an iPhone under a second, and its sizes come in as it goes.
+ */
+const WATCHED = 2000;
+/**
+ * And how often otherwise. (Every frame, it was a dozen questions of the page sixty times a second, each of
+ * which has the browser see to its layout first, when nearly every answer is the last one again.)
+ */
+const GLANCE = 200;
+
 const same = (a: ScreenSize, b: ScreenSize) => a.w === b.w && a.h === b.h && a.ratio === b.ratio;
 
 export class ScreenFit {
@@ -93,33 +104,62 @@ export class ScreenFit {
   /** Times the game was fitted to a new size (tests). */
   fits = 0;
 
-  /** `fit` lays everything out for a size; `measure` reads it off the page. */
+  /** Watched every frame until then, and last looked at then (`performance.now()`). */
+  private until = -Infinity;
+  private looked = -Infinity;
+
+  /** `fit` lays everything out for a size; `measure` reads it off the page; `clock` is what frames are timed by. */
   constructor(
     private fit: (s: ScreenSize) => void,
     private measure: () => ScreenSize = screenSize,
+    private clock: () => number = () => performance.now(),
   ) {}
+
+  /** The size the game is fitted to: what a frame goes by, which needn't ask the page again. */
+  get size(): Readonly<ScreenSize> {
+    return this.fitted ?? this.measure();
+  }
 
   private page = typeof document === 'undefined' ? null : new PagePlace();
 
-  /** Measure the page, and fit the game to it if that has changed. Cheap: called every frame. */
+  /** Before every frame: measure the page while its size may be changing, and now and then whatever happens. */
+  frame(now: number): boolean {
+    if (now >= this.until && now - this.looked < GLANCE) return false;
+    this.looked = now;
+    return this.check();
+  }
+
+  /** Measure the page, and fit the game to it if that has changed. */
   check = (): boolean => {
     this.page?.settle();
     const now = this.measure();
     if (this.fitted && same(now, this.fitted)) return false;
     this.fitted = now;
     this.fits++;
+    // (One change often comes with another: the bars go once the screen has turned.)
+    this.watching();
     this.fit(now);
     return true;
+  };
+
+  private watching(): void {
+    this.until = this.clock() + WATCHED;
+  }
+
+  /** The size may have changed, or be about to: measure it, and keep measuring for a while. */
+  private readonly said = (): void => {
+    this.watching();
+    this.check();
   };
 
   /** Ask for a measure at everything a browser says when the size may have changed. */
   watch(win: Window = window, doc: Document = document): void {
     for (const type of ['resize', 'orientationchange', 'pageshow'] as const)
-      win.addEventListener(type, this.check);
-    doc.addEventListener('visibilitychange', this.check);
-    win.visualViewport?.addEventListener('resize', this.check);
+      win.addEventListener(type, this.said);
+    doc.addEventListener('visibilitychange', this.said);
+    win.visualViewport?.addEventListener('resize', this.said);
     if (typeof ResizeObserver === 'undefined') return;
-    const seen = new ResizeObserver(this.check);
+    const seen = new ResizeObserver(this.said);
     seen.observe(doc.documentElement);
     const canvas = doc.getElementById('scene');
     if (canvas) seen.observe(canvas);

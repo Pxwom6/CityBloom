@@ -21,6 +21,15 @@ export class Crayon {
     return this.part(c, make, true);
   }
 
+  /** Something of several colours, made about the middle and then turned, sized and put there. */
+  put(at: V3, how: Parameters<typeof set>[3], draw: (c: Crayon) => void): this {
+    const own = new Crayon();
+    draw(own);
+    for (const { c, lamp, t } of own.parts.values())
+      this.part(c, (out) => set(out, (q) => t.forEach((v) => q.push(v)), at, how), lamp);
+    return this;
+  }
+
   done(): Coloured {
     const list = [...this.parts.values()].sort((a, b) => Number(a.lamp) - Number(b.lamp));
     const at: number[] = [];

@@ -37,12 +37,12 @@ export function bedShape(): Coloured {
     for (const x of [-1, 1]) {
       // A board with a round top at either end: for whoever sits there to lean on.
       const line: P2[] = [
-        [0.34, -wide],
+        [-wide, 0.34],
         ...Array.from({ length: 11 }, (_, i): P2 => {
           const u = i / 5 - 1;
-          return [1.02 + 0.2 * Math.sqrt(Math.max(0, 1 - u * u)), u * wide];
+          return [u * wide, 1.02 + 0.2 * Math.sqrt(Math.max(0, 1 - u * u))];
         }),
-        [0.34, wide],
+        [wide, 0.34],
       ];
       prismX(t, line, x * (long + 0.05) - 0.045, x * (long + 0.05) + 0.045);
       for (const s of [-1, 1]) {
@@ -190,11 +190,11 @@ export function cordShape(): Coloured {
 export function bobbleShape(c: Colour): Coloured {
   return new Crayon()
     .part(c, (t) => {
-      orb(t, [0, 0, 0], 0.052, 0.052, 10);
-      for (let i = 0; i < 16; i++) {
-        const [a, y] = [i * 2.4, (i / 15) * 1.8 - 0.9];
+      // (Wool: a ball of little balls.)
+      for (let i = 0; i < 18; i++) {
+        const [a, y] = [i * 2.4, (i / 17) * 1.9 - 0.95];
         const r = Math.sqrt(1 - y * y);
-        rod(t, [0, 0, 0], [cos(a) * r * 0.072, y * 0.072, sin(a) * r * 0.072], 0.016, 5, 0.007);
+        orb(t, [cos(a) * r * 0.04, y * 0.04, sin(a) * r * 0.04], 0.028, 0.028, 7);
       }
     })
     .done();

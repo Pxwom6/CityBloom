@@ -44,6 +44,8 @@ export function SeatView() {
   const [touch, setTouch] = useState(coarse);
   if (!s) return null;
   const { phase } = s;
+  // (One thing said at a time: a friend who comes has the say before a hint.)
+  const hints = phase === 'on' && s.rounds < 2 && !says(s);
   return (
     <div
       class="seat-view"
@@ -72,7 +74,7 @@ export function SeatView() {
       {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
         <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
       )}
-      {s.on.hint && phase === 'on' && s.rounds < 2 && s.t >= 6 && s.t < s.on.hint.till && (
+      {s.on.hint && hints && s.t >= 6 && s.t < s.on.hint.till && (
         <p class="seat-hint" data-testid="seat-hint">
           {s.on.hint.text}
         </p>
@@ -113,9 +115,12 @@ function Waits({ seat: s }: { seat: ParkSeat }) {
   );
 }
 
+const says = ({ said }: ParkSeat) => !!said && performance.now() - said.at <= SAYS;
+
 /** A friend hopped in, or got off. */
-function Said({ seat: { said, phase } }: { seat: ParkSeat }) {
-  if (!said || phase === 'home' || performance.now() - said.at > SAYS) return null;
+function Said({ seat }: { seat: ParkSeat }) {
+  const { said, phase } = seat;
+  if (!said || phase === 'home' || !says(seat)) return null;
   return (
     <p class="seat-said" key={said.at} data-testid="seat-said" role="status">
       {said.text}

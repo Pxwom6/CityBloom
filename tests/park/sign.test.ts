@@ -1,9 +1,9 @@
 import { Vector3, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ClientWorld } from '../../src/client/world';
-import { ARM, ARMS, signpostShape } from '../../src/models/park/signpost';
-import { fingersOf, lettersOn, ParkSign, signAt } from '../../src/render/parkSign';
-import { squaresOf, whyNot, type ParkLayout, type ParkThing } from '../../src/sim/park/plan';
+import { PLANK, PLANKS, signpostShape } from '../../src/models/park/signpost';
+import { fingersOf, lettersOn, ParkSign, pointOf, signAt } from '../../src/render/parkSign';
+import { toWorld, whyNot, type ParkLayout, type ParkThing } from '../../src/sim/park/plan';
 import { Solid } from '../../src/street/solid';
 
 /** The signpost inside the gate (src/render/parkSign.ts): docs/plans/theme-park.md, "On foot". */
@@ -22,7 +22,7 @@ const worldOf = (p: ParkLayout | null, parkVersion = 1) =>
   ({ park: p, parkVersion }) as unknown as ClientWorld;
 
 describe('the signpost inside the gate', () => {
-  it('has an arm for every ride one can sit in, the nearest at the bottom, and none for a stall', () => {
+  it('has a plank for every ride one can sit in, the nearest at the bottom, and none for a stall', () => {
     const p = park(
       ride(2, 'wheel', 40, 60),
       ride(3, 'popcorn', 12, 10),
@@ -30,52 +30,68 @@ describe('the signpost inside the gate', () => {
       ride(5, 'ship', 6, 120),
     );
     const all = fingersOf(p);
-    expect(all.map((o) => o.name)).toEqual(['Swing ship', 'Sunflower wheel', 'Teacups']);
-    // The ship is straight on into the park, the teacups are on the left of whoever comes in.
-    expect(all[0]!.way).toBeCloseTo(Math.PI / 2, 1);
-    expect(Math.cos(all[2]!.way)).toBeLessThan(-0.7);
+    expect(all.map((o) => o.name)).toEqual(['Teacups', 'Sunflower wheel', 'Swing ship']);
     const many = park(...Array.from({ length: 11 }, (_, i) => ride(i + 2, 'carousel', 0, 30 + i * 24)));
     const near = fingersOf(many);
-    expect(near).toHaveLength(ARMS);
-    expect(near.at(-1)!.id).toBe(2);
+    expect(near).toHaveLength(PLANKS);
+    expect(near[0]!.id).toBe(2);
     // The lowest of them is over everybody's head.
-    expect(ARM.top - (ARMS - 1) * ARM.next - ARM.high).toBeGreaterThan(0.8);
+    expect(PLANK.low - PLANK.high / 2).toBeGreaterThan(1.6);
+  });
+
+  it('points the way for whoever comes in at the gate', () => {
+    // (They look from the turnstiles towards the sign, which is a little to the side of straight on.)
+    const at = (u: number, v: number) => fingersOf(park(ride(2, 'wheel', u, v)))[0]!.way;
+    const deg = (a: number) => (a * 180) / Math.PI;
+    expect(Math.abs(deg(at(4.6 * 6, 3 + 8.2 * 6)))).toBeLessThan(1);
+    // In the city's own metres somebody who looks along (dx, dz) has (−dz, dx) on their right.
+    for (const [u, v] of [
+      [-60, 30],
+      [70, 20],
+      [6, 130],
+    ] as const) {
+      const [a, b, c] = [toWorld(FRAME, 0, 3), signAt(FRAME), toWorld(FRAME, u, v)];
+      const [lx, lz, tx, tz] = [b.x - a.x, b.z - a.z, c.x - b.x, c.z - b.z];
+      const right = (tx * -lz + tz * lx) / (Math.hypot(lx, lz) * Math.hypot(tx, tz));
+      expect(Math.sin(at(u, v))).toBeCloseTo(right, 5);
+    }
+    expect([-1.5, -0.2, 0.2, 1.5, 3.1].map(pointOf)).toEqual([-1, 0, 0, 1, 0]);
   });
 
   it('stands where nothing can ever be built', () => {
-    const p = park();
-    for (const [u, v] of [
-      [6, 6],
-      [6, 10],
-    ] as const)
-      expect(whyNot(p, { kind: 'bench', u, v, turn: 0 })).not.toBeNull();
-    expect(squaresOf({ u0: 4, u1: 8, v0: 4, v1: 8 })).toHaveLength(1);
+    expect(whyNot(park(), { kind: 'bench', u: 6, v: 10, turn: 0 })).not.toBeNull();
   });
 
-  it('points its arms the way there, with words that read from left to right on either side', () => {
-    const ways = [0, Math.PI / 2, 2.4];
-    const shape = signpostShape(ways);
-    expect(shape.at.length).toBeGreaterThan(0);
-    // The tip of each is as far out as an arm is long, that way.
-    ways.forEach((a, i) => {
-      const y = ARM.top - i * ARM.next;
-      let best = 0;
+  it('has its sharp end on the side it points to, and words that read from left to right on both sides', () => {
+    const points = [1, -1, 0];
+    const shape = signpostShape(points);
+    points.forEach((point, i) => {
+      const y = PLANK.low + i * PLANK.next;
+      let [low, high] = [0, 0];
       for (let k = 0; k < shape.at.length; k += 3) {
-        if (Math.abs(shape.at[k + 1]! - y) > ARM.high / 2 + 0.01) continue;
-        best = Math.max(best, shape.at[k]! * Math.cos(a) + shape.at[k + 2]! * Math.sin(a));
+        if (Math.abs(shape.at[k + 1]! - y) > 0.01) continue;
+        low = Math.min(low, shape.at[k]!);
+        high = Math.max(high, shape.at[k]!);
       }
-      expect(best).toBeCloseTo(ARM.long, 1);
+      if (point > 0) expect(high).toBeCloseTo(PLANK.long / 2, 5);
+      else if (point < 0) expect(low).toBeCloseTo(-PLANK.long / 2, 5);
     });
-    const g = lettersOn(ways);
+    const g = lettersOn(3);
     const [p, uv, n] = ['position', 'uv', 'normal'].map((k) => g.getAttribute(k));
     for (let f = 0; f < p!.count; f += 3) {
-      const at = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(p!, f + k));
       const face = new Vector3().fromBufferAttribute(n!, f);
-      // Seen from where it faces, more to the right in the picture is more to the right on the board.
+      // It looks away from the plank, and seen from there more to the right in the picture is more to the right on it.
+      expect(Math.sign(face.z)).toBe(Math.sign(p!.getZ(f)));
       const right = new Vector3(0, 1, 0).cross(face);
-      const [a, b] = at[0]!.dot(right) < at[1]!.dot(right) ? [0, 1] : [1, 0];
-      expect(uv!.getX(f + b!)).toBeGreaterThanOrEqual(uv!.getX(f + a!));
-      for (const [k, q] of at.entries()) expect(uv!.getY(f + k) > uv!.getY(f + ((k + 1) % 3))).toBe(q.y > at[(k + 1) % 3]!.y + 1e-6); // prettier-ignore
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ] as const) {
+        const d = (new Vector3().fromBufferAttribute(p!, f + b).dot(right) - new Vector3().fromBufferAttribute(p!, f + a).dot(right)) / PLANK.long; // prettier-ignore
+        expect(uv!.getX(f + b) - uv!.getX(f + a)).toBeCloseTo(d, 5);
+        expect(Math.sign(uv!.getY(f + b) - uv!.getY(f + a))).toBe(Math.sign(p!.getY(f + b) - p!.getY(f + a))); // prettier-ignore
+      }
     }
   });
 
@@ -88,6 +104,12 @@ describe('the signpost inside the gate', () => {
     expect(sign.group.visible).toBe(true);
     const first = (sign.group.children[0]!.children[0] as Mesh).geometry;
     expect(sign.group.position.x).toBeCloseTo(at.x, 5);
+    // Its front is towards the turnstiles.
+    const front = new Vector3(0, 0, 1).applyEuler(sign.group.rotation);
+    const [q, r] = [toWorld(FRAME, 0, 3), signAt(FRAME)];
+    const d = Math.hypot(q.x - r.x, q.z - r.z);
+    expect(front.x).toBeCloseTo((q.x - r.x) / d, 5);
+    expect(front.z).toBeCloseTo((q.z - r.z) / d, 5);
     sign.update(eye);
     expect((sign.group.children[0]!.children[0] as Mesh).geometry).toBe(first);
     const solid = new Solid(

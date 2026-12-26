@@ -3,54 +3,58 @@ import {
   BufferGeometry,
   CanvasTexture,
   Group,
-  Matrix4,
   Mesh,
   SRGBColorSpace,
   Vector3,
   type MeshLambertMaterial,
 } from 'three';
 import type { ClientWorld } from '../client/world';
-import { ARM, ARMS, signpostShape } from '../models/park/signpost';
+import { PLANK, PLANKS, signpostShape } from '../models/park/signpost';
 import { rideName, roundOf } from '../seat/ridable';
 import { Toy, ToyPaint } from '../seat/rides/machine';
 import { frameOf, gateOf, toWorld, type ParkFrame, type ParkLayout } from '../sim/park/plan';
 import { lampLit } from './parkTrain';
 
 /**
- * The way to the rides, on a signpost just inside the gate (docs/plans/theme-park.md, "On foot"): an arm for each of
- * those one can sit in, the nearest at the bottom. Nothing may be built where it stands (`whyNot`: the way in).
+ * The way to the rides, on a signpost just inside the gate (docs/plans/theme-park.md, "On foot"): a plank for each of
+ * those one can sit in, the nearest at the bottom. It faces whoever comes in, so its words are read at a glance, and an
+ * arrow before each shows the way; on its back the arrows are for whoever is on the way out. Nothing may be built where
+ * it stands (`whyNot`: the way in).
  */
 
 /** Beside the way in, in the park's own metres; and from how far off it is worth drawing (m). */
-const STANDS = { u: 6.3, v: 6.4 } as const;
+const STANDS = { u: 4.6, v: 11.2 } as const;
+/** Where they stand who read it: between the turnstiles. */
+const READ = { u: 0, v: 3 } as const;
 const SEEN = 160;
+/** Which way they look as they do (radians from the park's +u towards +v). */
+const LOOK = Math.atan2(STANDS.v - READ.v, STANDS.u - READ.u);
 
 export interface Finger {
   id: number;
   name: string;
-  /** Which way (radians from the park's +u towards +v), and how far off (m). */
+  /** Which way from there for whoever reads it as they come in (radians, 0 straight on, + to the right), and how far (m). */
   way: number;
   far: number;
 }
 
-/** From the top of the post down: the farthest first. */
+/** From the lowest plank up: the nearest first. */
 export function fingersOf(park: ParkLayout): Finger[] {
   const all: Finger[] = [];
   for (const t of park.things.values()) {
     if (roundOf(t) === null) continue;
     const [u, v] = [t.u - STANDS.u, t.v - STANDS.v];
-    all.push({ id: t.id, name: rideName(t), way: Math.atan2(v, u), far: Math.hypot(u, v) });
+    const way = Math.atan2(v, u) - LOOK;
+    all.push({ id: t.id, name: rideName(t), way: Math.atan2(Math.sin(way), Math.cos(way)), far: Math.hypot(u, v) }); // prettier-ignore
   }
-  return all
-    .sort((a, b) => a.far - b.far || a.id - b.id)
-    .slice(0, ARMS)
-    .reverse();
+  return all.sort((a, b) => a.far - b.far || a.id - b.id).slice(0, PLANKS);
 }
 export const signAt = (f: ParkFrame): { x: number; z: number } => toWorld(f, STANDS.u, STANDS.v);
+/** Which end of a plank is the sharp one: +1 on the right of whoever comes in, 0 for what is straight on or behind them. */
+export const pointOf = (way: number): number => (Math.abs(Math.sin(way)) < 0.45 ? 0 : Math.sign(way));
 
-/** Words on both sides of an arm: so much of its length, and as many dots to them in their picture. */
-const WORDS = { from: 0.14, to: ARM.long - 0.34, high: 0.3 } as const;
-const DOTS = { w: 512, row: 80 } as const;
+/** Dots to a plank in the picture of the words: one row for its front and one for its back. */
+const DOTS = { w: 640, row: 104 } as const;
 
 export class ParkSign {
   readonly group = new Group();
@@ -58,6 +62,7 @@ export class ParkSign {
   private post: Toy | null = null;
   private words: { mesh: Mesh; mat: MeshLambertMaterial; tex: CanvasTexture } | null = null;
   private said = -1;
+  private stale = true;
   private any = false;
   /** What somebody on foot walks into: corners in the city's own metres. */
   standing: Float32Array = new Float32Array();
@@ -86,22 +91,17 @@ export class ParkSign {
     this.clear();
     const all = fingersOf(park!);
     this.group.position.set(at!.x, gate!.y + 0.02, at!.z);
-    this.group.rotation.y = -f!.angle;
-    this.post = new Toy(signpostShape(all.map((o) => o.way)), this.paint);
+    // (Its +z towards the turnstiles.)
+    this.group.rotation.y = -(f!.angle + LOOK + Math.PI) + Math.PI / 2;
+    this.post = new Toy(signpostShape(all.map((o) => pointOf(o.way))), this.paint);
     this.group.add(this.post.group);
-    this.letter(all);
-  }
-
-  private stale = true;
-
-  private letter(all: readonly Finger[]): void {
-    const pic = written(all.map((o) => o.name));
+    const pic = written(all);
     if (!pic) return;
     const tex = new CanvasTexture(pic);
     tex.colorSpace = SRGBColorSpace;
     tex.anisotropy = 4;
     const mat = lampLit({ map: tex, transparent: true, depthWrite: false });
-    const mesh = new Mesh(lettersOn(all.map((o) => o.way)), mat);
+    const mesh = new Mesh(lettersOn(all.length), mat);
     mesh.receiveShadow = true;
     this.words = { mesh, mat, tex };
     this.group.add(mesh);
@@ -139,33 +139,27 @@ function pole(x: number, y: number, z: number): Float32Array {
   );
 }
 
-/** A row of the picture for each arm, on either side of it, that reads from left to right on both. */
-export function lettersOn(ways: readonly number[]): BufferGeometry {
+/** A row of the picture on the front of each plank, and one on its back, that read from left to right on both. */
+export function lettersOn(planks: number): BufferGeometry {
   const at: number[] = [];
   const uv: number[] = [];
-  const v = new Vector3();
-  const turn = new Matrix4();
-  ways.forEach((way, i) => {
-    const [y, h] = [ARM.top - i * ARM.next, WORDS.high / 2];
-    const [low, high] = [1 - (i + 1) / ways.length, 1 - i / ways.length];
-    turn.makeRotationY(-way);
+  const [x, h] = [PLANK.long / 2, PLANK.high / 2];
+  for (let i = 0; i < planks; i++)
     for (const side of [1, -1]) {
-      // (Looked at from +z the arm points to the right, and from −z to the left.)
-      const [left, right] = side > 0 ? [WORDS.from, WORDS.to] : [WORDS.to, WORDS.from];
-      const z = side * (ARM.thick + 0.012);
-      const corner = (x: number, up: number, u: number, w: number) => {
-        v.set(x, y + up, z).applyMatrix4(turn);
-        at.push(v.x, v.y, v.z);
+      const y = PLANK.low + i * PLANK.next;
+      const row = i * 2 + (side > 0 ? 0 : 1);
+      const [low, high] = [1 - (row + 1) / (planks * 2), 1 - row / (planks * 2)];
+      const corner = (k: number, up: number, u: number, w: number) => {
+        at.push(k * side * x, y + up * h, side * (PLANK.thick + 0.012));
         uv.push(u, w);
       };
-      corner(left, -h, 0, low);
-      corner(right, -h, 1, low);
-      corner(right, h, 1, high);
-      corner(left, -h, 0, low);
-      corner(right, h, 1, high);
-      corner(left, h, 0, high);
+      corner(-1, -1, 0, low);
+      corner(1, -1, 1, low);
+      corner(1, 1, 1, high);
+      corner(-1, -1, 0, low);
+      corner(1, 1, 1, high);
+      corner(-1, 1, 0, high);
     }
-  });
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(Float32Array.from(at), 3));
   g.setAttribute('uv', new BufferAttribute(Float32Array.from(uv), 2));
@@ -173,31 +167,62 @@ export function lettersOn(ways: readonly number[]): BufferGeometry {
   return g;
 }
 
-/** The names one under the other, each as large as it fits. (Null: no page to draw on, as in the tests.) */
-function written(names: readonly string[]): HTMLCanvasElement | null {
+/** The names one under the other, each as large as it fits, with its arrow. (Null: no page to draw on, as in the tests.) */
+function written(all: readonly Finger[]): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = DOTS.w;
-  c.height = DOTS.row * names.length;
+  c.height = DOTS.row * all.length * 2;
   const x = c.getContext('2d')!;
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.lineJoin = 'round';
-  names.forEach((name, i) => {
-    let size = 60;
-    const font = () => (x.font = `800 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`);
-    font();
-    const wide = x.measureText(name).width;
-    if (wide > DOTS.w - 24) {
-      size = Math.floor((size * (DOTS.w - 24)) / wide);
+  x.lineJoin = x.lineCap = 'round';
+  all.forEach(({ name, way }, i) => {
+    for (const back of [0, 1]) {
+      const y = DOTS.row * (i * 2 + back + 0.5);
+      const to = way + back * Math.PI;
+      // The arrow on the side that it points to; the name has the rest.
+      const right = pointOf(Math.atan2(Math.sin(to), Math.cos(to))) > 0;
+      const ax = right ? DOTS.w - 92 : 92;
+      arrow(x, ax, y, to);
+      const room = DOTS.w - 92 - 46 - 62;
+      const mid = right ? 62 + room / 2 : DOTS.w - 62 - room / 2;
+      let size = 68;
+      const font = () => (x.font = `800 ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`);
       font();
+      const wide = x.measureText(name).width;
+      if (wide > room) {
+        size = Math.floor((size * room) / wide);
+        font();
+      }
+      x.strokeStyle = 'rgba(40, 24, 48, 0.5)';
+      x.lineWidth = 8;
+      x.strokeText(name, mid, y + 3);
+      x.fillStyle = '#ffffff';
+      x.fillText(name, mid, y + 3);
     }
-    const y = DOTS.row * (i + 0.53);
-    x.strokeStyle = 'rgba(40, 24, 48, 0.55)';
-    x.lineWidth = 9;
-    x.strokeText(name, DOTS.w / 2, y);
-    x.fillStyle = '#ffffff';
-    x.fillText(name, DOTS.w / 2, y);
   });
   return c;
+}
+
+/** `to`: 0 straight up, + clockwise. */
+function arrow(x: CanvasRenderingContext2D, ax: number, ay: number, to: number): void {
+  x.save();
+  x.translate(ax, ay);
+  x.rotate(to);
+  for (const [style, wide] of [
+    ['rgba(40, 24, 48, 0.5)', 20],
+    ['#ffffff', 12],
+  ] as const) {
+    x.strokeStyle = style;
+    x.lineWidth = wide;
+    x.beginPath();
+    x.moveTo(0, 27);
+    x.lineTo(0, -27);
+    x.moveTo(-21, -7);
+    x.lineTo(0, -28);
+    x.lineTo(21, -7);
+    x.stroke();
+  }
+  x.restore();
 }

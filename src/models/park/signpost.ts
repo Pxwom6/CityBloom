@@ -1,4 +1,3 @@
-import { cos, sin } from '../maths';
 import type { Colour } from '../kit/colours';
 import { nearer } from '../kit/drawing';
 import type { Tris, V3 } from '../kit/geometry';
@@ -9,54 +8,53 @@ import { FAIR } from './colours';
 import { aloft, coloured, type Coloured } from './train';
 
 /**
- * The signpost inside the park's gate: an arm for every ride one can sit in, each pointing the way there. In metres from
- * its foot, y up. The words on the arms are the picture's own (`src/render/parkSign.ts`).
+ * The signpost inside the park's gate: a plank for every ride one can sit in, one over the other, with a point at the
+ * end that shows the way there. In metres from its foot, y up; whoever comes in reads the side towards +z. The words are the
+ * picture’s own (`src/render/parkSign.ts`).
  */
 
-/** An arm: how long, high and thick it is, how far down the next one hangs, and how high the first (m). */
-export const ARM = { long: 2.3, high: 0.4, thick: 0.09, next: 0.47, top: 3.6 } as const;
+/** A plank: how long, high and thick it is, how far up the next one is, and how high the lowest (m, to its middle). */
+export const PLANK = { long: 3, high: 0.52, thick: 0.1, next: 0.6, low: 1.95, point: 0.34 } as const;
 /** As many as there is room for. */
-export const ARMS = 6;
+export const PLANKS = 6;
 
 const PAINTS: readonly Role[] = ['awning', 'door', 'accent', 'frame', 'metal', 'wood'];
 const WEARS: Partial<Record<Role, Colour>> = { ...FAIR, metal: 'violet', wood: 'marigold' };
 
-/** `ways`: which way each arm points (radians from +x towards +z), from the top down. */
-export function signpostShape(ways: readonly number[]): Coloured {
+/** `points`: which end of each is the sharp one, from the lowest up: 1 at +x, −1 at −x, 0 neither. */
+export function signpostShape(points: readonly number[]): Coloured {
   const m = new Maker(true);
-  const foot = ARM.top + 0.35;
-  m.part('post', 'trim', (t) => rod(t, [0, 0, 0], [0, foot, 0], 0.085, 8, 0.07));
-  nearer(m, 'post_foot', 'sign', (t) => rod(t, [0, 0, 0], [0, 0.32, 0], 0.17, 8, 0.12));
-  nearer(m, 'post_star', 'sign', (t) => star(t, [0, foot + 0.32, 0], 0.36, 0.12));
-  ways.forEach((a, i) => {
-    const y = ARM.top - i * ARM.next;
-    const put = (x: number, up: number, out: number): V3 => [
-      cos(a) * x - sin(a) * out,
-      y + up,
-      sin(a) * x + cos(a) * out,
-    ];
-    m.part('post_arm', PAINTS[i % PAINTS.length]!, (t) => board(t, put));
-    nearer(m, 'post_nail', 'sign', (t) => ball(t, put(0, ARM.high / 2 + 0.05, 0), 0.075, 7));
+  const top = PLANK.low + (points.length - 1) * PLANK.next + PLANK.high / 2 + 0.2;
+  m.part('post', 'trim', (t) => rod(t, [0, 0, 0], [0, top, 0], 0.085, 8, 0.07));
+  nearer(m, 'post_foot', 'sign', (t) => rod(t, [0, 0, 0], [0, 0.34, 0], 0.19, 8, 0.13));
+  nearer(m, 'post_star', 'sign', (t) => star(t, [0, top + 0.36, 0], 0.42, 0.13));
+  points.forEach((point, i) => {
+    const y = PLANK.low + i * PLANK.next;
+    m.part('post_plank', PAINTS[i % PAINTS.length]!, (t) => plank(t, y, point));
+    for (const s of [-1, 1])
+      nearer(m, 'post_nail', 'sign', (t) => ball(t, [0, y + PLANK.high / 2 - 0.02, s * PLANK.thick], 0.05, 6)); // prettier-ignore
   });
   return coloured(aloft(m), WEARS);
 }
 
-/** A board with a point at its far end, from a little behind the post. */
-function board(t: Tris, put: (x: number, up: number, out: number) => V3): void {
-  const h = ARM.high / 2;
-  const line = [
-    [-0.28, -h],
-    [ARM.long - 0.3, -h],
-    [ARM.long, 0],
-    [ARM.long - 0.3, h],
-    [-0.28, h],
-    [-0.14, 0],
-  ] as const;
-  const side = (out: number) => line.map(([x, up]) => put(x, up, out));
-  const [a, b] = [side(-ARM.thick), side(ARM.thick)];
-  const way = (s: number): V3 => {
-    const [p, q] = [put(0, 0, 0), put(0, 0, s)];
-    return [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-  };
-  solid(t, [a, b], way(-1), way(1));
+/** Pointed at one end, with a notch in the other; or straight at both. */
+function plank(t: Tris, y: number, point: number): void {
+  const [x, h, p] = [PLANK.long / 2, PLANK.high / 2, PLANK.point];
+  const line: [x: number, up: number][] = point
+    ? [
+        [-x, -h],
+        [x - p, -h],
+        [x, 0],
+        [x - p, h],
+        [-x, h],
+        [-x + 0.16, 0],
+      ]
+    : [
+        [-x + 0.1, -h],
+        [x - 0.1, -h],
+        [x - 0.1, h],
+        [-x + 0.1, h],
+      ];
+  const at = (z: number) => line.map(([a, up]): V3 => [point < 0 ? -a : a, y + up, z]);
+  solid(t, [at(-PLANK.thick), at(PLANK.thick)], [0, 0, -1], [0, 0, 1]);
 }

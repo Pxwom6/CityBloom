@@ -105,6 +105,27 @@ try {
   if (touch) await press('tool-select');
   else await press('tool-select');
   await page.waitForTimeout(1500);
+  if (args.includes('--gate')) {
+    // Down in the street: outside the gate, just inside it, and beside the signpost; no ride.
+    const { gateway: g } = await park();
+    await page.evaluate((g) => void window.__game.street.goDown(g), g.out);
+    await page.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
+    await page.waitForTimeout(500);
+    if (await page.getByTestId('street-card-go').isVisible()) await press('street-card-go');
+    const [c, s] = [Math.cos(g.heading), Math.sin(g.heading)];
+    for (const [k, [inn, left, turn]] of [
+      [0, 0, 0],
+      [g.through + 1, 0, -0.5],
+      [g.through + 7, 1, -2],
+      [g.through - 1.5, 3, -0.1],
+    ].entries()) {
+      // prettier-ignore
+      const [x, z] = [g.out.x + c * inn + s * left, g.out.z + s * inn - c * left];
+      await page.evaluate(([x, z, h]) => window.__game.street.put(x, z, h), [x, z, g.heading + turn]);
+      await page.waitForTimeout(1600);
+      await page.screenshot({ path: `${out}/gate-${kind}-${k}.png` });
+    }
+  }
   const c = (await park()).things.find((t) => t.kind === opt('ride', 'coaster'));
   await page.evaluate((id) => window.__game.pickPark(id), c.id);
   let i = 0;
@@ -113,6 +134,7 @@ try {
     await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
     console.log(name, JSON.stringify((await park()).seat));
   };
+  if (args.includes('--gate')) await browser.close().then(() => (process.kill(-server.pid), process.exit(0)));
   await page.getByTestId('park-ride').waitFor();
   await page.waitForTimeout(800);
   await shot('card');

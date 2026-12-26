@@ -52,11 +52,18 @@ Two more fields in the street's word (`st`, `relay/street.ts`), and `h` may go w
   The room sends it to those who ride with them and nobody else. A page takes nothing in it on trust: a building must
   exist, a number be in its list, the coins no more than a go is worth, and no text is in it at all.
 - The room counts whoever rides as being where their driver is, so that they hear every word of them.
-- **An older page.** A shared city takes only its own version, so everybody there has 16. A region's city takes older ones:
-  on 13 to 15 whoever rides along is in no seat; their name says "indoors" and follows the car every four seconds. On such
-  a page there is no button, and one on 16 is offered no ride by it that it couldn't show.
+- **An older page.** A shared city takes only its own version, so everybody there has 16. A region's city takes older ones.
+  On 13 to 15 there is no button, and whoever rides along is in no seat: their name says "indoors" and follows the car
+  every four seconds. A page on 16 may still hop into such a friend's car and rides as ever, but that friend sees only
+  their name and hears nothing, and no job is shared.
 
 ## The deep porch
 
-Coming out of a house with a deep porch the camera stood under its roof with the beams across the picture. See the end of
-this file for what it was.
+Out of some doors the camera stood under the porch, its beams across most of the picture (`tests/streetPorch.test.ts`
+measures every door in three towns: 82 % and 74 % of it on two designs, and out of five doors one couldn't see oneself at
+all). The camera only asked whether there was room for it behind the player, and under a deep roof there is.
+
+`src/street/lookOut.ts` now looks before it chooses: 28 rays into the picture, at the walls as they are drawn, for each of
+nine ways round. If all of them are bad they are brought one to three metres further out, as far as one can walk straight
+on; and where a summer house stands before a back door, set down beside the door instead of in it. In the same three towns
+no door is worse than 25 % now and nobody is hidden. It takes about 6 ms, once, as the door shuts behind them.

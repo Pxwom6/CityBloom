@@ -28,6 +28,8 @@ export interface Aboard {
 /** The part of a ride that carries people, drawn with those who sit in it, in the ride's own metres. */
 export interface Carrier {
   readonly group: Group;
+  /** It goes under the open sky: a friend who comes or leaves meanwhile does so by balloons (`arrive.ts`). */
+  readonly open?: boolean;
   show(a: Aboard): void;
   /** Where the name of whoever has this seat goes, over their head; those of one car or pot share a place. */
   over(seat: number, out: Vector3): Vector3;

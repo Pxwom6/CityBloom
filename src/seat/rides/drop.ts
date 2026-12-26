@@ -93,6 +93,12 @@ export function weightAt(t: number, h = 0.03): number {
 const ROUND = new Way([{ to: 1, pace: 1 / 14, ease: 2.6 }]);
 export const lookRound = (t: number): number => ROUND.at(Math.max(0, t - 0.8));
 
+/** With a friend beside them they look a little that way as they go up (0 to 1), until they look at each other at the top. */
+export function peekAt(t: number): number {
+  const s = t - DROP_TOP - 0.9;
+  return smooth(Math.min(1, Math.max(0, (t - 0.6) / 2))) * (1 - smooth(Math.min(1, Math.max(0, s / 0.55))));
+}
+
 /** Up there, when there is a friend beside them: a look at each other before it goes (0 to 1). */
 export function glanceAt(t: number): number {
   const s = t - DROP_TOP - 0.9;

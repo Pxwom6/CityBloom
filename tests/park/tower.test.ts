@@ -281,16 +281,23 @@ describe('what there is to see from it', () => {
             const say = `${JSON.stringify(look)}, ${held}, seat ${seat}, at ${t.toFixed(1)} s`;
             const part = seen.part('friend');
             if (t > DROP_TOP + 1 && t < DROP_DIP) {
-              // Their face is in the picture, and it isn't all there is of it.
+              // Their face is in the picture, and never a third of it, whatever they have on.
               expect(part, say).toBeGreaterThan(0.1);
-              expect(part, say).toBeLessThan(0.45);
+              expect(part, say).toBeLessThan(1 / 3);
+              return;
+            }
+            if (aspect < 1 && t < DROP_TOP) {
+              // (There is no room beside them in a narrow picture: they look a little that way, and the friend leans in.)
+              expect(part, say).toBeGreaterThan(0.07);
+              expect(part, say).toBeLessThan(0.2);
+              expect(seen.part('friend', [0.25, 0.75], [0, 0.7]), say).toBeLessThan(0.1);
               return;
             }
             expect(part, say).toBeLessThan(0.22);
             // (Whose feet fly up beside the player's own.)
             expect(seen.part('friend', [0.25, 0.75], [0, 0.7]), say).toBeLessThan(0.01);
             if (aspect > 1) expect(part, say).toBeGreaterThan(0.005);
-          }, [8, DROP_TOP + 1.9, DROP.falls + 0.8]); // prettier-ignore
+          }, [4, 8, 14, DROP_TOP + 1.9, DROP.falls + 0.8]); // prettier-ignore
   });
 
   it('the photo has everybody on the bench in it, from under their feet, and the sky', () => {

@@ -1,7 +1,8 @@
-import { Group } from 'three';
+import { Group, type Matrix4 } from 'three';
 import type { Look } from '../look/look';
 import type { Person } from '../look/person';
 import type { Track } from '../sim/park/track';
+import { Balloons, HOLDS, longOf, onTheWay, wayOf, type Way } from './arrive';
 import { asSeen } from './neighbour';
 import { acrossOf, rowOf, seated, sitIn } from './sit';
 
@@ -15,21 +16,33 @@ export interface Sitter {
   shirt: string;
 }
 
-interface Known {
+export interface Known {
   p: Person;
   wears: string;
   /** How far up their hands are (0 to 1), and how long they still wave (s: whoever sits down does). */
   up: number;
   wave: number;
   across: number;
+  /** On their way into the seat, or out of it; and where they sat then. */
+  way: Way | null;
+  sat?: Matrix4;
 }
 
 /** Everybody on a ride but the player, each in what they wear; `put` says where they sit. */
 export class People {
   readonly group = new Group();
   private readonly known = new Map<number, Known>();
+  private readonly balloons = new Balloons();
+  /** (Whoever sits there as this page first sees the ride has sat there all along.) */
+  private begun = false;
 
-  show(all: readonly Sitter[], dt: number, put: (o: Sitter, m: Known, k: number) => void): void {
+  /** `floats`: it is on its way, in the open: whoever comes or goes now does so by balloons. */
+  show(
+    all: readonly Sitter[],
+    dt: number,
+    put: (o: Sitter, m: Known, k: number) => void,
+    floats = false,
+  ): void {
     const seen = new Set<number>();
     for (const o of all) {
       seen.add(o.id);
@@ -38,25 +51,56 @@ export class People {
       if (m?.wears !== wears) {
         m?.p.dispose();
         const p = seated(o.look, o.shirt);
-        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6 };
+        const comes = !m && this.begun && dt > 0 ? { t: 0, floats, off: false } : (m?.way ?? null);
+        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6, way: comes };
         this.known.set(o.id, m);
         this.group.add(p.group);
       }
+      // (Off, and on again before they were gone.)
+      if (m.way?.off) m.way = null;
       const k = dt ? 1 - Math.exp(-dt * 7) : 1;
       m.up += ((o.hands ? 1 : 0) - m.up) * k;
-      m.wave = Math.max(0, m.wave - dt);
+      m.wave = m.way?.floats ? HOLDS : Math.max(0, m.wave - dt);
       put(o, m, k);
+      if (m.way) this.moves(o.id, m, m.way, dt);
     }
-    for (const [id, m] of this.known)
-      if (!seen.has(id)) {
-        m.p.dispose();
-        this.known.delete(id);
+    for (const [id, m] of this.known) {
+      if (seen.has(id)) continue;
+      m.way = m.way?.off ? m.way : dt > 0 ? { t: 0, floats, off: true } : null;
+      if (m.way) {
+        if (m.way.t) m.p.group.matrix.copy(m.sat!);
+        else m.sat = m.p.group.matrix.clone();
+        this.moves(id, m, m.way, dt);
       }
+      if (m.way) continue;
+      this.balloons.drop(id, null);
+      m.p.dispose();
+      this.known.delete(id);
+    }
+    this.balloons.frame(dt);
+    if (this.balloons.count && !this.balloons.group.parent) this.group.add(this.balloons.group);
+    else if (!this.balloons.count) this.balloons.group.removeFromParent();
+    this.begun = true;
+  }
+
+  /** A moment on somebody's way in or out; at the end of it there is none any more. */
+  private moves(id: number, m: Known, w: Way, dt: number): void {
+    const { matrix } = m.p.group;
+    m.p.group.matrixWorldNeedsUpdate = true;
+    w.t += dt;
+    if (w.t >= longOf(w)) {
+      m.way = null;
+      if (!w.off) this.balloons.drop(id, matrix);
+      return;
+    }
+    onTheWay(matrix, w);
+    if (w.floats) this.balloons.hold(id, matrix, wayOf(w).size);
   }
 
   dispose(): void {
     for (const { p } of this.known.values()) p.dispose();
     this.known.clear();
+    this.balloons.dispose();
     this.group.removeFromParent();
   }
 }

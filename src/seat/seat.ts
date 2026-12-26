@@ -13,6 +13,7 @@ import type { Speed } from '../sim/time';
 import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
+import { SETS_OUT } from './arrive';
 import type { Sitter } from './crew';
 import { eyesFor, turnHead } from './eyes';
 import { Hands } from './hands';
@@ -358,7 +359,10 @@ export class ParkSeat implements Sat {
     const { game, together } = this;
     if (this.phase === 'out') return;
     const name = game.mates.here?.name(id) ?? 'A friend';
-    this.said = { text: `${name} ${came ? 'hopped in!' : 'got off'}`, at: performance.now() };
+    // (`t`: friends have it going already; see `arrive.ts`.)
+    const flies = this.on.carrier.open && this.t > SETS_OUT;
+    const how = came ? (flies ? 'floated in!' : 'hopped in!') : flies ? 'floated off' : 'got off';
+    this.said = { text: `${name} ${how}`, at: performance.now() };
     if (came) this.sounds.play('bar');
     const seat = together.here().find((o) => o.id === id)?.seat;
     const to = came && seat !== undefined && !game.lessMotion ? this.on.towards(seat, this) : 0;

@@ -5,7 +5,8 @@ import { BENCH, gondolaShape, handleShape } from '../../models/park/gondola';
 import { byLamps } from '../../render/parkTrain';
 import type { ParkPicture } from '../../render/parkPicture';
 import type { ParkThing } from '../../sim/park/plan';
-import { People } from '../crew';
+import { SETS_OUT } from '../arrive';
+import { People, type Known, type Sitter } from '../crew';
 import { square, type Eyes } from '../eyes';
 import { brimOf } from '../neighbour';
 import { rideName } from '../ridable';
@@ -19,6 +20,7 @@ import {
   FALL,
   glanceAt,
   lookRound,
+  peekAt,
   paceAt,
   RING,
   ringAt,
@@ -43,7 +45,15 @@ const EYE = { y: 1.53, before: 0.17 } as const;
  * With somebody beside them: a little further back; and as they look at each other, to the other side, as somebody
  * does who turns to a friend (m; less with one there too). How far round they look then (radians).
  */
-const BESIDE = { back: 0.12, aside: 0.26, between: 0.04, wide: 0.72, tall: 1.05 } as const;
+const BESIDE = { back: 0.12, aside: 0.26, between: 0.04, wide: 0.62, tall: 0.86 } as const;
+/**
+ * On the way up: so far round to a friend they look (radians), further back (m) and wider (degrees); and so far that
+ * friend leans on the bar (radians). In a picture higher than wide they would be out of it altogether but for that.
+ */
+const PEEK = {
+  wide: { round: 0.12, back: 0, wider: 0, lean: 0 },
+  tall: { round: 0.3, back: 0.14, wider: 6, lean: 0.5 },
+} as const;
 /** Whoever is beside the player sits a little ahead, or they'd be out of sight; less so in a wide hat (m). */
 const NEXT = { ahead: 0.27, brim: 0.44, less: 1.6 } as const;
 /** How far down they look by themselves: on the way, at the top, and as it falls (radians). */
@@ -82,6 +92,8 @@ interface Pose {
   light: number;
   /** How far they turn their head (radians to the left). */
   look: number;
+  /** How far they lean on the bar (radians). */
+  lean?: number;
   /** How far ahead of the bench they are drawn (m); which of their arms the player has before their nose (−1: the left). */
   ahead?: number;
   near?: number;
@@ -91,6 +103,7 @@ interface Pose {
 
 export class TowerCarrier implements Carrier {
   readonly group = new Group();
+  readonly open = true;
   private readonly machine: Machine;
   private readonly paint = new ToyPaint();
   private readonly people = new People();
@@ -110,6 +123,8 @@ export class TowerCarrier implements Carrier {
   faces = 0;
   light = 0;
   private seen = false;
+  /** The player's picture is higher than wide. */
+  tall = false;
   /** It doesn't turn: the player asked for less movement. */
   steady = false;
 
@@ -164,13 +179,14 @@ export class TowerCarrier implements Carrier {
     }
     this.ring.at(M.makeRotationY(-Math.PI / 2 - this.faces).setPosition(0, this.y, 0));
 
-    this.people.show(all, dt, (o, m) => {
+    const put = (o: Sitter, m: Pick<Known, 'p' | 'up' | 'wave'>) => {
       const next = besideOf(o.seat, seats);
       const about = (Math.sin(time * 0.37 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id)) * 0.4;
       const g = this.steady || !next ? 0 : glanceAt(t);
       const look = about * (1 - g) - Math.sign(next) * 1.05 * g;
       const seen = eyes && mine >= 0 && benchOf(mine) === benchOf(o.seat);
-      const ahead = seen ? NEXT.ahead - NEXT.less * Math.max(0, brimOf(m.p) - NEXT.brim) : 0;
+      const wide = seen ? Math.max(0, brimOf(m.p) - NEXT.brim) : 0;
+      const ahead = seen ? NEXT.ahead - NEXT.less * wide : 0;
       this.sits(m.p, o.seat, {
         up: m.up,
         time,
@@ -180,8 +196,10 @@ export class TowerCarrier implements Carrier {
         ahead,
         near: seen ? Math.sign(alongOf(mine) - alongOf(o.seat)) : 0,
         glance: g,
+        lean: seen ? PEEK[this.tall ? 'tall' : 'wide'].lean * Math.max(0.85, 1 - wide * 2) * peekAt(t) : 0,
       });
-    });
+    };
+    this.people.show(all, dt, put, t > SETS_OUT);
   }
 
   /** The way somebody in this seat looks (radians from +x to +z). */
@@ -216,7 +234,7 @@ export class TowerCarrier implements Carrier {
       to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -spread(-1),
     );
     p.joint('head', 0.16 * light + 0.12 * up, 0, look);
-    p.lean(0);
+    p.lean(to.lean ?? 0);
     p.glow(byLamps.value * GLOW);
     p.moved({ speed: 1, air: false, sit: true, time: time || 1 });
     this.spot(seat, BENCH.out + (to.ahead ?? 0), alongOf(seat), BENCH.feet + 0.05 * light, V);
@@ -295,12 +313,21 @@ export class TowerRide implements Ridden {
     return this.carrier.steady ? 0 : glanceAt(this.t) * this.near;
   }
 
-  eyes(s: Sat, e: Eyes): void {
+  /** How much they look to a friend's side on the way up (0 to 1). */
+  private get peek(): number {
+    return peekAt(this.t) * this.near;
+  }
+  private get peeks() {
+    return PEEK[this.carrier.tall ? 'tall' : 'wide'];
+  }
+
+  eyes(s: Sat, e: Eyes, _dt: number, aspect: number): void {
     const { carrier, near, next } = this;
     carrier.steady = s.calm;
+    carrier.tall = aspect < 1;
     const side = Math.sign(next);
     const aside = near * (0.1 + (this.between ? BESIDE.between : BESIDE.aside) * this.glance);
-    const out = BENCH.out + EYE.before - BESIDE.back * near;
+    const out = BENCH.out + EYE.before - (BESIDE.back + this.peeks.back * this.peek) * near;
     const bob = s.calm ? 0 : 0.05 * carrier.light;
     carrier.spot(s.seat, out, alongOf(s.seat) - side * aside, BENCH.feet + EYE.y + bob, e.at);
     const a = carrier.way(s.seat);
@@ -312,10 +339,12 @@ export class TowerRide implements Ridden {
     this.handle.at(M.makeBasis(e.side, e.up, V.copy(e.look).negate()).setPosition(e.at));
   }
   turned(_: Sat, aspect: number): number {
-    return Math.sign(this.next) * this.glance * (aspect > 1 ? BESIDE.wide : BESIDE.tall);
+    return Math.sign(this.next) * (this.glance * (aspect > 1 ? BESIDE.wide : BESIDE.tall) + this.peeks.round * this.peek); // prettier-ignore
   }
   view(s: Sat, aspect: number): number {
-    return (aspect > 1 ? 66 : 82) + (s.calm ? 0 : Math.min(1, s.speed / 17) * 9);
+    return (
+      (aspect > 1 ? 66 : 82) + this.peeks.wider * this.peek + (s.calm ? 0 : Math.min(1, s.speed / 17) * 9)
+    );
   }
   towards(seat: number, s: Sat): number {
     if (benchOf(seat) !== benchOf(s.seat)) return 0;

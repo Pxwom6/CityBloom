@@ -133,6 +133,23 @@ describe('on foot in the theme park', () => {
       }
     });
 
+  it('cups on saucers and horses on cranks are worked out about as fast as a haunted house', () => {
+    // (It was forty times as long for the teacups: the picture stood still as the player came up to the park.)
+    const best = (id: string) => {
+      const r = recipes.find((r) => r.id === id)!;
+      const took = Array.from({ length: 4 }, () => {
+        const m = model(r);
+        const t = performance.now();
+        rideSolid(m);
+        return performance.now() - t;
+      });
+      return Math.min(...took);
+    };
+    const house = best('park-haunted');
+    expect(best('park-teacups') / house).toBeLessThan(12);
+    expect(best('park-carousel') / house).toBeLessThan(8);
+  });
+
   it('the gate: in and out again between its towers, and not through them', () => {
     const place = about(rideSolid(model(recipes.find((r) => r.id === 'park-gate')!), true));
     // (Its front is towards the road, at −z.)

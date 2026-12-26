@@ -44,9 +44,9 @@ function letIn(pos: ArrayLike<number>): number[] {
 
 function withSwept({ pos }: ModelData, turns: readonly Turn[], turning: Uint16Array): number[] {
   const out: number[] = [];
-  /** By what carries the rest: the ground below it, and its lowest. */
-  const swept = new Map<number, { low: number; at: P2[] }>();
-  const had = new Set<string>();
+  /** By what turns them: the corners it carries. */
+  const carried = new Map<number, number[][]>();
+  const had = new Set<number>();
   for (let t = 0; t * 9 < pos.length; t++) {
     const by = turning[t]!;
     if (!by) {
@@ -55,18 +55,41 @@ function withSwept({ pos }: ModelData, turns: readonly Turn[], turning: Uint16Ar
     }
     for (let k = 0; k < 9; k += 3) {
       const p = [pos[t * 9 + k]!, pos[t * 9 + k + 1]!, pos[t * 9 + k + 2]!];
-      const key = `${by}:${p.map((v) => Math.round(v / FINE)).join()}`;
+      const key = p.reduce((sum, v) => sum * 2048 + Math.round(v / FINE) + 1024, by);
       if (had.has(key)) continue;
       had.add(key);
-      sweep(p, by, turns, swept);
+      const list = carried.get(by);
+      if (list) list.push(p);
+      else carried.set(by, [p]);
     }
   }
+  /** By what carries the rest: the ground below it, and its lowest. */
+  const swept = new Map<number, { low: number; at: P2[] }>();
+  for (const [by, points] of carried) sweep(points, by, turns, swept);
   for (const { low, at } of swept.values()) wall(out, hull(at), low);
   return out;
 }
 
+/** Does it go round on an upright axle, as does whatever carries it? Then nothing on it ever changes its height. */
+function upright(by: number, turns: readonly Turn[]): boolean {
+  const t = turns[by - 1];
+  if (!t) return true;
+  return Math.abs(t.axis[1]) > 0.9999 && (!t.on || t.on === by || upright(t.on, turns));
+}
+
+/**
+ * Of what goes round upright only the outline sweeps ground that nothing else on it does: a dozen corners where a
+ * teacup has hundreds, each to be taken round its saucer and the floor.
+ */
+function outline(points: number[][]): number[][] {
+  const at = points.filter((p) => p[1]! <= HEAD);
+  const low = at.reduce((y, p) => Math.min(y, p[1]!), Infinity);
+  const line = hull(at.map((p) => [p[0]!, p[2]!]));
+  return line.length ? line.map(([x, z]) => [x, low, z]) : at;
+}
+
 function sweep(
-  p: number[],
+  points: number[][],
   by: number,
   turns: readonly Turn[],
   swept: Map<number, { low: number; at: P2[] }>,
@@ -74,18 +97,17 @@ function sweep(
   const t = turns[by - 1];
   if (!t) return;
   const most = t.swing === undefined ? Math.PI : Math.min(Math.PI, t.swing);
-  for (let k = 0; k <= ROUND; k++) {
-    const q = about(p, t, -most + (2 * most * k) / ROUND);
-    if (t.on && t.on !== by) {
-      sweep(q, t.on, turns, swept);
-      continue;
-    }
+  const round: number[][] = [];
+  for (const p of upright(by, turns) ? outline(points) : points)
+    for (let k = 0; k <= ROUND; k++) round.push(about(p, t, -most + (2 * most * k) / ROUND));
+  if (t.on && t.on !== by) return sweep(round, t.on, turns, swept);
+  const s = swept.get(by) ?? { low: Infinity, at: [] };
+  for (const q of round) {
     if (q[1]! > HEAD) continue;
-    const s = swept.get(by) ?? { low: Infinity, at: [] };
     s.low = Math.min(s.low, q[1]!);
     s.at.push([q[0]!, q[2]!]);
-    swept.set(by, s);
   }
+  if (s.at.length) swept.set(by, s);
 }
 
 function about(p: readonly number[], t: Turn, a: number): number[] {

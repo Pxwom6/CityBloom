@@ -319,6 +319,30 @@ export function pourShape(far: number, down: number): Coloured {
   return coloured(aloft(m), wears('trim'));
 }
 
+/** A rubber duck, half a metre long, that looks along +x and floats on y = 0. */
+export function duckShape(): Coloured {
+  const m = new Maker(true);
+  m.part('duck', 'sign', (t) => {
+    const egg = (c: V3, r: number, tall: number) => {
+      const line = Array.from({ length: 8 }, (_, i): P2 => {
+        const q = (i / 7 - 0.5) * Math.PI;
+        return [i % 7 ? cos(q) * r : 0, c[1] + sin(q) * tall];
+      });
+      lathe(t, line, 12, c[0], c[2]);
+    };
+    egg([0, 0.06, 0], 0.19, 0.15);
+    egg([0.13, 0.31, 0], 0.135, 0.135);
+    // A tail that turns up, and a wing on either side.
+    rod(t, [-0.1, 0.1, 0], [-0.27, 0.22, 0], 0.09, 8, 0.015);
+    for (const s of [-1, 1]) ball(t, [-0.03, 0.1, s * 0.16], 0.085, 8, 0.06);
+  });
+  nearer(m, 'duck_bill', 'awning', (t) => rod(t, [0.23, 0.29, 0], [0.345, 0.285, 0], 0.052, 8, 0.03));
+  nearer(m, 'duck_eye', 'metal', (t) => {
+    for (const s of [-1, 1]) ball(t, [0.215, 0.35, s * 0.072], 0.026, 7);
+  });
+  return coloured(aloft(m), { ...wears('trim'), awning: 'marigold' });
+}
+
 /** A blob of foam, one metre across. */
 export function foamShape(): Coloured {
   const m = new Maker(true);

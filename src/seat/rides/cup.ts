@@ -5,6 +5,7 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
+  type Mesh,
   MeshLambertMaterial,
   Points,
   PointsMaterial,
@@ -14,6 +15,7 @@ import {
 import {
   cupShape,
   CUP,
+  duckShape,
   EYES,
   foamShape,
   NOSE,
@@ -26,7 +28,7 @@ import {
 } from '../../models/park/teacup';
 import type { Role } from '../../models/roles';
 import { Toy, type ToyPaint } from './machine';
-import { CUPS, OVER, SETTLES, TO_A_CUP } from './stir';
+import { CUPS, OVER, SETTLES, TO_A_CUP, type Surprise } from './stir';
 
 /** What there is to see of the teacups from inside one (docs/plans/theme-park.md, "The teacups"): cup, foam and pot. */
 
@@ -88,13 +90,16 @@ export class Cup {
 const ON_TEA = 22;
 const ON_RIM = 18;
 const HAT = 4;
+const BEARD = 7;
 const FRINGE = 6;
-const BLOBS = CUPS * (ON_TEA + ON_RIM + TO_A_CUP * HAT) + FRINGE;
+const BLOBS = CUPS * (ON_TEA + ON_RIM + TO_A_CUP * (HAT + BEARD)) + FRINGE * 2;
+/** Rubber ducks that come up in a cup, besides one for everybody's head. */
+const DUCKS = 5;
 /** Soap bubbles from a cup, and how long they are in the air (s). */
 const FLOATS = 30;
 const FLIES = 3.4;
 /** A foam hat stays on so long (s after it bubbled over), from when it lands. */
-export const HATS = { lands: 0.45, till: 7.5 } as const;
+export const HATS = { lands: 0.45, till: 9 } as const;
 
 /** A number from 0 to 1, always the same for the same two. */
 function chance(a: number, b: number): number {
@@ -123,8 +128,11 @@ export class Foam {
     emissiveIntensity: 0.55,
   });
   private readonly air: Points;
+  private readonly duck: Toy;
+  private readonly ducks: InstancedMesh;
   private n = 0;
   private flying = 0;
+  private swims = 0;
 
   constructor(
     into: Group,
@@ -140,13 +148,17 @@ export class Foam {
     g.setAttribute('position', new BufferAttribute(new Float32Array(CUPS * FLOATS * 3), 3));
     this.air = new Points(g, soap);
     this.air.frustumCulled = false;
-    into.add(this.blobs, this.air);
+    this.duck = new Toy(duckShape(), paint, true);
+    this.ducks = new InstancedMesh((this.duck.group.children[0] as Mesh).geometry, paint.lit, CUPS * (DUCKS + TO_A_CUP) + 1); // prettier-ignore
+    this.ducks.frustumCulled = false;
+    this.ducks.name = 'ducks';
+    into.add(this.blobs, this.air, this.ducks);
     this.blobs.name = 'foam';
     this.air.name = 'bubbles';
   }
 
   begin(): void {
-    this.n = this.flying = 0;
+    this.n = this.flying = this.swims = 0;
   }
   /** A blob so large (m across) at that spot of `at`. */
   blob(at: Matrix4, x: number, y: number, z: number, size: number, tall = 1): void {
@@ -182,6 +194,54 @@ export class Foam {
     }
   }
 
+  /** A duck of so much of its size, that looks `round` (radians) and rolls and tips so far, at that spot of `at`. */
+  private swim(at: Matrix4, spot: Vector3, size: number, round: number, roll = 0, tip = 0): void {
+    if (size < 0.03 || this.swims >= this.ducks.instanceMatrix.count) return;
+    M.makeRotationY(round).multiply(TIP.makeRotationZ(tip)).multiply(TIP.makeRotationX(roll));
+    M.multiply(TIP.makeScale(size, size, size))
+      .setPosition(spot)
+      .premultiply(at);
+    this.ducks.setMatrixAt(this.swims++, M);
+  }
+  /** They come up through the foam of a cup all at once, bob about in it and go under again as it settles. */
+  flock(at: Matrix4, seed: number, ago: number, spun: number, time: number): void {
+    for (let i = 0; i < DUCKS; i++) {
+      const [p, q] = [chance(i, seed + 51), chance(i, seed + 52)];
+      const t = ago - 0.25 - i * 0.16;
+      const up = smooth(clamp(t / 0.35)) * smooth(clamp((HATS.till - 1 - ago - p) / 0.8));
+      if (up <= 0) continue;
+      const a = ((i + 0.3 * p) * TAU) / DUCKS - spun * STIRRED * 0.8;
+      const r = 0.74 + 0.2 * q;
+      const leap = Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI)) * 0.4;
+      const y =
+        CUP.tea + 0.02 + 0.42 * overAt(ago) + leap + 0.03 * Math.sin(time * 4 + i * 2) - (1 - up) * 0.4;
+      V.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      this.swim(
+        at,
+        V,
+        1.15,
+        -a - Math.PI / 2 + 0.4 * Math.sin(time * 1.3 + i),
+        0.14 * Math.sin(time * 3.3 + i),
+      );
+    }
+  }
+  /** One that lands on somebody's head, whose top is at that spot of theirs, and looks where they look. */
+  perch(at: Matrix4, x: number, y: number, ago: number, seed: number, time: number): void {
+    const how = hatAt(ago);
+    if (!how) return;
+    const falls = (1 - clamp((ago - HATS.lands) / 0.25)) * 0.9;
+    this.swim(at, V.set(x, y + 0.1 * how + falls, 0), how, 0.5 * Math.sin(time * 1.1 + seed), 0.1 * Math.sin(time * 2.7 + seed)); // prettier-ignore
+  }
+  /** Their own looks in over the edge of their hat to see how they are: upside down, before their own eyes. */
+  peek(eye: Matrix4, ago: number, tall: boolean, time: number): void {
+    const how = hatAt(ago) * (0.55 + 0.45 * smooth(clamp(Math.sin(time * 0.9) * 1.6 + 0.5)));
+    if (!how) return;
+    M.makeRotationY(Math.PI / 2).multiply(TIP.makeRotationZ(-2.2 + 0.08 * Math.sin(time * 3)));
+    M.multiply(TIP.makeScale(0.62, 0.62, 0.62));
+    M.setPosition(tall ? 0.02 : -0.1, (tall ? 0.72 : 0.6) - 0.16 * how, -0.62).premultiply(eye);
+    if (this.swims < this.ducks.instanceMatrix.count) this.ducks.setMatrixAt(this.swims++, M);
+  }
+
   /** Soap bubbles on their way up from a cup. */
   floats(at: Matrix4, seed: number, ago: number): void {
     const { position } = this.air.geometry.attributes;
@@ -211,10 +271,31 @@ export class Foam {
       this.blob(at, x - 0.02 + (i % 2 ? 0.02 : -0.01), y + up * how, side * i * 0.6, wide * how, 0.86);
   }
 
-  /** What hangs before their own eyes (`eye`: x right, y up, −z ahead), and slides off. */
-  fringe(eye: Matrix4, ago: number, tall: boolean): void {
+  /** A beard of it, down from a chin at that spot of theirs, with a moustache; they look `round` to the left. */
+  beard(at: Matrix4, x: number, y: number, round: number, how: number, seed: number): void {
+    const [c, s] = [Math.cos(round), -Math.sin(round)];
+    for (const [i, [fore, up, side, size, tall]] of BEARDS.entries()) {
+      const [u, w] = [fore * c - side * s, fore * s + side * c];
+      const long = 1 + 0.25 * chance(seed + i, 61);
+      this.blob(at, x + u, y + up * how * (up < 0 ? long : 1), w, size * how, tall);
+    }
+  }
+
+  /**
+   * What hangs before their own eyes (`eye`: x right, y up, −z ahead), and slides off: the edge of a hat, or (`low`) as
+   * much of a beard as one sees of one's own.
+   */
+  fringe(eye: Matrix4, ago: number, tall: boolean, low = false): void {
     const how = hatAt(ago);
     if (!how) return;
+    if (low) {
+      for (let i = 0; i < FRINGE; i++) {
+        const x = ((i + 0.5) / FRINGE - 0.5) * (tall ? 0.3 : 0.46);
+        const y = (tall ? -0.36 : -0.275) - x * x * 0.5 + 0.02 * chance(i, 44);
+        this.blob(eye, x, y, -0.4, how * (0.1 + 0.05 * chance(i, 45)));
+      }
+      return;
+    }
     const slides = 0.05 * clamp((ago - 1.6) / 4);
     for (let i = 0; i < FRINGE; i++) {
       const x = ((i + 0.5) / FRINGE - 0.5) * (tall ? 0.34 : 0.86) + (chance(i, 41) - 0.5) * 0.04;
@@ -231,12 +312,18 @@ export class Foam {
     geometry.setDrawRange(0, this.flying);
     geometry.attributes.position!.needsUpdate = true;
     this.air.visible = this.flying > 0;
+    this.ducks.count = this.swims;
+    this.ducks.visible = this.swims > 0;
+    this.ducks.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {
     this.blobs.removeFromParent();
     this.blobs.dispose();
     this.toy.dispose();
+    this.ducks.removeFromParent();
+    this.ducks.dispose();
+    this.duck.dispose();
     this.white.dispose();
     this.air.removeFromParent();
     this.air.geometry.dispose();
@@ -244,6 +331,21 @@ export class Foam {
     this.soap.dispose();
   }
 }
+
+const TIP = new Matrix4();
+/** The lumps of a beard: forward from the chin, up, to the right (m), how large, and how much longer than wide. */
+const BEARDS = [
+  [0.02, 0.07, -0.09, 0.12, 0.7],
+  [0.02, 0.07, 0.09, 0.12, 0.7],
+  [-0.05, -0.02, -0.12, 0.17, 1],
+  [-0.05, -0.02, 0.12, 0.17, 1],
+  [0, -0.07, 0, 0.23, 1],
+  [0.01, -0.19, 0, 0.17, 1],
+  [0.03, -0.28, 0, 0.1, 1.2],
+] as const;
+
+/** What a cup has thrown up: hats, beards, ducks, or the lot. */
+export const has = (what: Surprise, it: Surprise): boolean => what === it || what === 'all';
 
 /** A soap bubble: hardly there but for its edge and a gleam. */
 function bubblePaint(): PointsMaterial {

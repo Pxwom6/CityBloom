@@ -1,4 +1,4 @@
-import { MeshBasicMaterial, PerspectiveCamera, Vector3, type Object3D } from 'three';
+import { MeshBasicMaterial, PerspectiveCamera, Vector3, type InstancedMesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 import { dressed } from '../../src/client/parkModels';
 import { parseSettings } from '../../src/client/settings';
@@ -27,6 +27,7 @@ import {
   SETTLES,
   SPIN,
   Stir,
+  surpriseOf,
   TEA,
   TO_A_CUP,
 } from '../../src/seat/rides/stir';
@@ -114,6 +115,17 @@ describe('a cup and its wheel', () => {
     for (const n of [1, 2, 3]) expect(firsts[n]![0]!.t).toBeLessThan(firsts[n - 1]![0]!.t - 0.4);
     expect(firsts[3]![0]!.t - 5).toBeLessThan((firsts[0]![0]!.t - 5) * 0.5);
     expect(firsts[3]!.length).toBeGreaterThan(firsts[0]!.length);
+  });
+
+  it('has another surprise in it every time, all three of them for one alone, and the lot for friends who go at it', () => {
+    expect(run(always).over).toHaveLength(3);
+    for (const n of [2, 3, 4]) {
+      const { over } = run(always, [0, 1, 2, 3].slice(0, n));
+      expect(over).toHaveLength(4);
+      // (So there is time to laugh about the last one, too.)
+      expect(over[3]!.t).toBeLessThan(TEA.seconds - OVER - 2);
+    }
+    expect([1, 2, 3, 4, 5].map(surpriseOf)).toEqual(['hats', 'beards', 'ducks', 'all', 'all']);
   });
 
   it('goes over the rim for one alone, too, whose friends only sit there', () => {
@@ -424,11 +436,63 @@ describe('what there is to see from a cup', () => {
     expect(worst).toBeLessThan(3.6);
   });
 
+  it('has the teapot in it over everybody’s hat, whatever they wear, whenever it is anywhere ahead', () => {
+    const hat = (n: string) => HATS.findIndex(([m]) => m === n);
+    for (const wears of ['none', 'straw', 'ranch', 'top', 'wizard'])
+      for (const calm of [false, true]) {
+        const mates = [1, 2, 3].map((q) => ({ ...sitter(q + 1, q), look: { ...PLAIN, hat: hat(wears) } }));
+        let next = 5;
+        let [ahead, there] = [0, 0];
+        sits({ mates, calm }, (r, cam, t) => {
+          if (t < next) return;
+          next += 0.9;
+          const p = cam.position;
+          const look = cam.getWorldDirection(new Vector3());
+          const off = Math.atan2(-p.z, -p.x) - Math.atan2(look.z, look.x);
+          if (Math.abs(off - TAU * Math.round(off / TAU)) > 0.75) return;
+          if (overAt(r.carrier.stir.cup(0).ago) > 0) return;
+          const eyes = named(r.carrier.group, 'pot').slice(1).map((o) => ['eye', o] as const);
+          const rest = kinds(r, 3).filter(([k]) => k !== 'pot');
+          ahead += seenBy(cam, [...rest.filter(([k]) => !k.startsWith('friend')), ...eyes], 120).part('eye');
+          there += seenBy(cam, [...rest, ...eyes], 120).part('eye');
+        }, () => false); // prettier-ignore
+        // (Under the tallest of hats somebody may have to lean aside.)
+        const tall = wears === 'top' || wears === 'wizard';
+        expect(there / ahead, `${wears}, ${calm}`).toBeGreaterThan(tall && !calm ? 0.8 : 0.95);
+      }
+  }, 60_000);
+
   it('is remembered, once they have said so', () => {
     expect(parseSettings({}).steadySeat).toBe(false);
     expect(parseSettings({ steadySeat: true }).steadySeat).toBe(true);
     for (const junk of ['yes', 1, null, {}])
       expect(parseSettings({ steadySeat: junk }).steadySeat).toBe(false);
+  });
+
+  it('leaves foam on every head, then a beard on every chin, then a duck on everybody, and at last all of it', () => {
+    const foam: number[] = [];
+    const ducks: number[] = [];
+    const mates = [1, 2, 3].map((q) => sitter(q + 1, q, false));
+    const all = (t: number, q: TeacupsRide) => {
+      for (const m of mates) m.hands = always(t, m.seat, q.carrier.stir);
+      return always(t, 0, q.carrier.stir);
+    };
+    const r = sits({ mates }, (q) => {
+      const { ago, times } = q.carrier.stir.cup(0);
+      if (ago < 5.9 || ago > 6) return;
+      const [blobs, flock] = ['foam', 'ducks'].map((n) => named(q.carrier.group, n)[0] as InstancedMesh);
+      foam[times] = blobs!.visible ? blobs!.count : 0;
+      ducks[times] = flock!.visible ? flock!.count : 0;
+    }, all); // prettier-ignore
+    // (Four blobs to a hat and seven to a beard, for three friends, and what one sees of one's own; give or take a small one
+    // on the tea.)
+    const about = (n: number, is: number) => expect(Math.abs(n - is), `${foam.join()}`).toBeLessThan(4);
+    about(foam[2]! - foam[1]!, 3 * (7 - 4));
+    about(foam[1]! - foam[3]!, 3 * 4 + 6);
+    expect(ducks.slice(1)).toEqual([0, 0, ducks[4], ducks[3]]);
+    expect(ducks[3]).toBeGreaterThanOrEqual(4 + 3);
+    expect(foam[4]).toBeGreaterThan(foam[2]!);
+    r.dispose();
   });
 
   it('says in a word what happened, takes their hands off the wheel once each time, and sums it up', () => {

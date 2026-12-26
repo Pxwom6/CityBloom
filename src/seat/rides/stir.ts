@@ -30,9 +30,17 @@ const PUSH = 0.19;
 const HELPS = 0.15;
 const MANY = [0, 1, 1.74, 2.41, 3.03] as const;
 const DRAG = { idle: 0.1, after: 0.95 } as const;
+/** Every new cup of it is a stronger tea: so much harder to stir each time (of the first). */
+const STRONGER = 0.16;
 /** So long it bubbles over (s), and so long after that it settles. */
-export const OVER = 2.6;
-export const SETTLES = 2.8;
+export const OVER = 3.4;
+export const SETTLES = 3.6;
+
+/** What comes out of a cup as it bubbles over: another thing every time, and all of it from the fourth on. */
+export const SURPRISES = ['hats', 'beards', 'ducks', 'all'] as const;
+export type Surprise = (typeof SURPRISES)[number];
+export const surpriseOf = (times: number): Surprise =>
+  SURPRISES[Math.min(SURPRISES.length, Math.max(1, times)) - 1]!;
 
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const clamp = (u: number) => Math.min(1, Math.max(0, u));
@@ -176,7 +184,8 @@ export class Stir {
       if (bubblesOver(c)) c.spin += (SPIN.most - c.spin) * 2.5 * H;
       else {
         const slows = settles(c) ? DRAG.after * smooth(clamp((c.ago - OVER) / 0.9)) : DRAG.idle;
-        c.spin += (settles(c) ? -slows * c.spin : PUSH * c.hands - slows * c.spin) * H;
+        c.spin +=
+          (settles(c) ? -slows * c.spin : (PUSH / (1 + STRONGER * c.times)) * c.hands - slows * c.spin) * H;
         if (c.spin >= SPIN.full && !settles(c)) {
           c.ago = 0;
           c.times++;

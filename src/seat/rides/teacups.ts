@@ -13,7 +13,7 @@ import type { Hands } from '../hands';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW, waveWith } from '../sit';
-import { clamp, Cup, Foam, HATS, hatAt, overAt, Pot, smooth, TAU, wrap } from './cup';
+import { clamp, Cup, Foam, has, HATS, hatAt, overAt, Pot, smooth, TAU, wrap } from './cup';
 import { Machine, ToyPaint } from './machine';
 import { Watched } from './replay';
 import {
@@ -25,6 +25,7 @@ import {
   SETTLES,
   SPIN,
   Stir,
+  surpriseOf,
   TEA,
   together,
   TO_A_CUP,
@@ -51,12 +52,16 @@ const WENT = { floor: 0.23, cups: [-1.05, 1.36] } as const;
 
 /**
  * From somebody's hips to the soles of their feet, and to their eyes (m: up, and before them). A player sees it from a
- * little further back than that, or the two beside them would be larger than the cup.
+ * little further back than that, or the two beside them would be larger than the cup; and from higher up, while those two
+ * sit so much lower for them alone (`LOWER`), or the brims of their hats would hide the teapot.
  */
 const SOLES = 0.74;
-const EYE = { x: -0.1, y: SEAT.y + 0.81 } as const;
+const EYE = { x: -0.1, y: SEAT.y + 0.98 } as const;
+const LOWER = 0.15;
+/** From the top of a bare head down to the chin, and the chin before the neck (m). */
+const CHIN = { up: 1.06, out: 0.17 } as const;
 /** How far down they look by themselves (radians), by the shape of the picture. */
-const NODS = { wide: -0.23, tall: -0.3 } as const;
+const NODS = { wide: -0.25, tall: -0.36 } as const;
 /** Their own two hands: on the wheel so far round it from the middle, off it (x, y, z), and in the air. */
 const GRIP = { round: 0.72, stroke: 0.42, lift: 0.07 } as const;
 const REST = [0.34, 1.14, 0.3] as const;
@@ -85,6 +90,8 @@ interface Pose {
   /** How far round their head is (radians to the left), and up. */
   look: number;
   nod: number;
+  /** So much lower than their seat (m). */
+  low?: number;
 }
 
 export class TeacupsCarrier implements Carrier {
@@ -185,6 +192,7 @@ export class TeacupsCarrier implements Carrier {
       c.place(this.deck, angles[k]!, stir.round(i), stir.bubbles(i));
       if (i === 0) foam.begin();
       foam.cup(c.at, stir.bubbles(i), ago, stir.round(i), time);
+      if (has(this.threw(i), 'ducks')) foam.flock(c.at, i, ago, stir.round(i), time);
       foam.floats(c.at, i, ago);
     });
     this.machine.set(angles);
@@ -197,12 +205,28 @@ export class TeacupsCarrier implements Carrier {
       const [i, k] = [cupOf(o.seat), o.seat % TO_A_CUP];
       const about = Math.sin(time * 0.43 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id);
       const [look, nod] = this.posing ? this.cheese(i, k) : [about * 0.28 * (1 - 0.7 * m.up), 0];
-      const leans = this.sits(m.p, i, k, { on: m.up, time, wave: m.wave, look, nod });
-      if (!m.way) this.hat(i, k, m.p.crown, leans, o.seat);
+      const beside = i === own && !this.posing && QUARTERS[k]! % 2 !== QUARTERS[mine % TO_A_CUP]! % 2;
+      const low = beside ? LOWER : 0;
+      const leans = this.sits(m.p, i, k, { on: m.up, time, wave: m.wave, look, nod, low });
+      if (!m.way) this.wears(i, k, { crown: m.p.crown, leans, look, low, seat: o.seat, time });
     };
     this.people.show(this.with(all, mine), dt, put, t > 0.8);
-    if (mine >= 0 && this.posing) this.hat(cupOf(mine), mine % TO_A_CUP, this.crown, 0.02, mine);
-    else if (own >= 0) foam.fringe(this.eye, stir.cup(own).ago, this.tall);
+    if (mine >= 0 && this.posing) {
+      const [i, k] = [cupOf(mine), mine % TO_A_CUP];
+      this.wears(i, k, {
+        crown: this.crown,
+        leans: 0.02,
+        look: this.cheese(i, k)[0],
+        low: 0,
+        seat: mine,
+        time,
+      });
+    } else if (own >= 0) {
+      const [{ ago }, came] = [stir.cup(own), this.threw(own)];
+      if (has(came, 'hats')) foam.fringe(this.eye, ago, this.tall);
+      if (has(came, 'beards')) foam.fringe(this.eye, ago, this.tall, true);
+      if (has(came, 'ducks')) foam.peek(this.eye, ago, this.tall, time);
+    }
     foam.end();
   }
 
@@ -259,13 +283,33 @@ export class TeacupsCarrier implements Carrier {
     return { round: side * GRIP.round + k * GRIP.stroke, lift };
   }
 
-  /** A hat of foam on somebody who leans forward by so much (radians) and ends that far up (m from their soles). */
-  private hat(i: number, place: number, crown: number, leans: number, seat: number): void {
-    const how = hatAt(this.stir.cup(i).ago);
+  /** What this cup threw up the last time it bubbled over. */
+  private threw(i: number) {
+    return surpriseOf(this.stir.cup(i).times);
+  }
+
+  /** What has landed on somebody who leans forward by so much (radians) and ends that far up (`crown`, m from their soles). */
+  private wears(
+    i: number,
+    place: number,
+    o: { crown: number; leans: number; look: number; low: number; seat: number; time: number },
+  ): void {
+    const { ago } = this.stir.cup(i);
+    const how = hatAt(ago);
     if (how <= 0) return;
-    const over = crown - SOLES;
+    const { foam } = this;
+    const came = this.threw(i);
+    const [s, c] = [Math.sin(o.leans), Math.cos(o.leans)];
+    const y = SEAT.y - o.low;
+    const over = o.crown - SOLES;
     this.frame(i, place, HEAD);
-    this.foam.hat(HEAD, Math.sin(leans) * over + 0.03, SEAT.y + Math.cos(leans) * over - 0.05, how, seat);
+    if (has(came, 'hats')) foam.hat(HEAD, s * over + 0.03, y + c * over - 0.05, how, o.seat);
+    // (On top of the hat, where there is one.)
+    const top = over + (came === 'all' ? 0.36 : 0);
+    if (has(came, 'ducks')) foam.perch(HEAD, s * top + 0.02, y + c * top - 0.02, ago, o.seat, o.time);
+    if (!has(came, 'beards')) return;
+    const chin = CHIN.up - SOLES;
+    foam.beard(HEAD, s * chin + CHIN.out * c, y + c * chin - CHIN.out * s, o.look, how, o.seat);
   }
 
   /** How far somebody turns their head to the photographer (radians to the left, and up), as far as a neck goes. */
@@ -327,7 +371,7 @@ export class TeacupsCarrier implements Carrier {
     p.glow(byLamps.value * GLOW);
     p.moved({ speed: 1 + spins * 3, air: false, sit: true, time: time || 1 });
     this.frame(i, place, p.group.matrix);
-    p.group.matrix.multiply(M.makeTranslation(0, SEAT.y - SOLES, 0));
+    p.group.matrix.multiply(M.makeTranslation(0, SEAT.y - SOLES - (to.low ?? 0), 0));
     p.group.matrixWorldNeedsUpdate = true;
     return leans;
   }
@@ -353,11 +397,10 @@ const HEAD = new Matrix4();
 /** What is said when it bubbles over, time after time. */
 const SAYS = [
   'It bubbles over! Foam hats for all!',
-  'Whoops! Too many bubbles again!',
-  'Foam everywhere!',
+  'Again! Now it’s beards!',
+  'Ducks! Who put ducks in the tea?',
+  'Hats, beards AND ducks! You did it!',
   'The teapot can’t believe it.',
-  'So much foam, so little tea.',
-  'Who’s going to clean this up?',
 ] as const;
 
 export class TeacupsRide implements Ridden {

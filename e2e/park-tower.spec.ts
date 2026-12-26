@@ -88,9 +88,17 @@ test('with a mate: side by side, up together, and down at the same moment', asyn
       return Math.max(...both.map((o) => Math.abs((o!.now - o!.left) / 1000 - o!.t)));
     })
     .toBeLessThan(0.3);
+  // She holds on as it falls and he doesn't: so the hen is hers, on both of their pages.
+  await Promise.all([
+    expect(ada.getByText('Cluck! You held on, so the hen is yours.')).toBeVisible({ timeout: 60_000 }),
+    expect(sam.getByText('Ada held on. Cluck, cluck!')).toBeVisible({ timeout: 60_000 }),
+  ]);
   for (const p of [ada, sam])
     await expect.poll(async () => (await seat(p))?.photo, { timeout: 60_000 }).toBe(true);
   for (const p of [ada, sam]) await expect.poll(() => phase(p), { timeout: 60_000 }).toBe('home');
+  await expect(ada.getByTestId('seat-home')).toContainText('And a hen on your head. Cluck!');
+  await expect(ada.getByTestId('seat-photo')).toHaveAttribute('alt', /with a hen/);
+  await expect(sam.getByTestId('seat-home')).toContainText('And Ada got the hen!');
   await expect(ada.getByTestId('seat-home')).toContainText('Again with Sam!');
   await ada.getByTestId('seat-off').click();
   await sam.getByTestId('seat-off').tap();

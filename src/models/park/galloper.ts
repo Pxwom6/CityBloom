@@ -334,6 +334,18 @@ function organ(m: Maker): void {
       ring.forEach((p, k) => tri(t, mid, p, ring[(k + 1) % 14]!));
     }
   });
+  nearer(m, 'organ_rim', 'trim', (t) => {
+    const at = (i: number, k: number, r: number) =>
+      side(i, sin((k * TURN) / 14) * 0.4 * r, 2.62 + cos((k * TURN) / 14) * 0.62 * r, 1.415);
+    for (let i = 1; i < 8; i += 2)
+      for (let k = 0; k < 14; k++)
+        for (const [a, b] of [
+          [0.93, 1.14],
+          [0.42, 0.5],
+        ] as const)
+          // prettier-ignore
+          quad(t, at(i, k, a), at(i, k, b), at(i, k + 1, b), at(i, k + 1, a));
+  });
   nearer(m, 'organ_star', 'sign', (t) => {
     for (let i = 1; i < 8; i += 2) gem(t, side(i, 0, 2.62, 1.42), 0.17);
   });

@@ -68,6 +68,17 @@
   font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
   text-align: center;
 }
+/* It takes the player too. */
+.park-sits {
+  position: absolute;
+  left: 0.1rem;
+  top: 0.1rem;
+  padding: 0 0.3rem;
+  border-radius: 1rem;
+  background: #ffd257;
+  color: #5b3d06;
+  font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
+}
 
 /* With something in hand: what it is, and three buttons under the thumb. */
 .subbar.park-hand {

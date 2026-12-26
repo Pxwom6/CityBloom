@@ -1,4 +1,4 @@
-import { Group, Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { Group, Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import { SeatSounds } from '../audio/seatSounds';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { myColour } from '../client/profile';
@@ -14,7 +14,7 @@ import { beside, stationsOf } from '../street/coasters';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
 import type { Sitter } from './crew';
-import { eyesFor } from './eyes';
+import { eyesFor, turnHead } from './eyes';
 import { Hands } from './hands';
 import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
@@ -54,7 +54,6 @@ const LOOK = new Vector3();
 const UP = new Vector3();
 const SIDE = new Vector3();
 const AT = new Matrix4();
-const TURN = new Quaternion();
 
 /**
  * A seat on a ride (docs/plans/theme-park.md): the player's own train or pot goes round in place of the one there, on
@@ -470,17 +469,14 @@ export class ParkSeat implements Sat {
   /** Out of their own eyes, the way they look. */
   private ahead(cam: PerspectiveCamera, dt: number): void {
     const { head, on, sees: e } = this;
-    on.eyes(this, e, dt);
+    on.eyes(this, e, dt, cam.aspect);
     const { at, look, up, side } = e;
     // (Their arms go where they face, not where the car's nose does: in a bend that is off to the side.)
     AT.makeBasis(side, up, look.negate()).setPosition(at);
     look.negate();
     this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
     // Their head: round about the way up, then up or down.
-    look.applyQuaternion(TURN.setFromAxisAngle(up, -head.yaw - on.turned(this, cam.aspect)));
-    side.applyQuaternion(TURN);
-    look.applyQuaternion(TURN.setFromAxisAngle(side, head.pitch));
-    up.applyQuaternion(TURN);
+    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch);
     cam.position.copy(at);
     this.out(cam, look, up);
     cam.fov = on.view(this, cam.aspect);

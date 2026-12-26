@@ -18,6 +18,8 @@ import { outwardOf, Way, WHEEL, WHEEL_PHOTO, WHEEL_TOP } from '../../src/seat/ri
 import { WheelCarrier, WheelRide } from '../../src/seat/rides/wheel';
 import { BACK, GONE, WAITS } from '../../src/seat/together';
 import type { ParkThing } from '../../src/sim/park/plan';
+import { HATS, SUITS } from '../../src/look/wardrobe';
+import { eyeOn, HELD, seenBy, standing } from './seen';
 
 /** The sunflower wheel, sat in (src/seat/rides): docs/plans/theme-park.md, "The other rides, sat in". */
 
@@ -256,6 +258,70 @@ describe('the sunflower wheel with people in it', () => {
       }
       r.dispose();
     }
+  });
+
+  /** Once round with these on it; `each` gets what this player sees every so often, once they are off the ground. */
+  function round(
+    all: Sitter[],
+    seat: number,
+    aspect: number,
+    calm: boolean,
+    each: (seen: ReturnType<typeof seenBy>, t: number) => void,
+    every = 4,
+  ) {
+    const r = new WheelRide(thing, drawn().picture, { x: 0, z: 100 });
+    const s = { seat, mates: all, up: 0, handsUp: false, clock: 1, speed: 0, calm, soft: false };
+    const dt = 0.1;
+    let next = 4;
+    for (let t = 0; t < WHEEL.seconds - 4; t += dt) {
+      r.place({ all, t, dt, time: t + 1, mine: seat, eyes: true, out: true });
+      const cam = eyeOn(r, s, dt, aspect);
+      if (t < next) continue;
+      next += every;
+      const [wheel, people, ...pots] = r.carrier.group.children;
+      each(seenBy(cam, [['wheel', wheel!], ['wheel', stands], ['friend', people!], ...pots.map((p) => ['pot', p] as const)], aspect > 1 ? 80 : 40), t); // prettier-ignore
+    }
+    r.dispose();
+  }
+  const stands = standing(model);
+  /** The middle of the picture, over the buttons. */
+  const MIDDLE = [[0.25, 0.75], [0.15, 0.7]] as const; // prettier-ignore
+
+  it('never has a wall of petals before anybody’s eyes, alone or two together, whichever way they sit', () => {
+    for (const [held, aspect] of Object.entries(HELD))
+      for (const calm of [false, true])
+        for (const [seat, all] of [
+          [0, []],
+          [0, [sitter(2, 1)]],
+          [1, [sitter(2, 0)]],
+        ] as const) {
+          // prettier-ignore
+          const walls: number[] = [];
+          round([...all], seat, aspect, calm, (seen, t) => {
+            const say = `${held}, seat ${seat} of ${all.length + 1}, calm ${calm}, at ${t.toFixed(0)} s`;
+            // (Close by the wheel's feet there are those; and it is never most of what there is.)
+            walls.push(seen.part('wheel', ...MIDDLE));
+            expect(walls.at(-1), say).toBeLessThan(0.45);
+            expect(seen.part(''), say).toBeGreaterThan(all.length && aspect < 1 ? 0.17 : 0.33);
+          });
+          // (Along the wheel it was a quarter of it all the way round, and more than half of it for a third of that.)
+          expect(walls.reduce((a, b) => a + b, 0) / walls.length).toBeLessThan(0.22);
+        }
+  });
+
+  it('and a friend opposite is never more than a third of the picture, whatever they have on', () => {
+    const hat = (n: string) => HATS.findIndex(([m]) => m === n);
+    const wide = ['top', 'straw', 'horns', 'wizard'].map((n) => ({ ...PLAIN, hat: hat(n) }));
+    const suits = SUITS.map((_, suit) => ({ ...PLAIN, hat: hat('straw'), suit }));
+    for (const look of [...wide, ...suits])
+      for (const [held, aspect] of Object.entries(HELD))
+        for (const hands of [false, true])
+          round([{ ...sitter(2, 1, hands), look }], 0, aspect, false, (seen, t) => {
+            const say = `${JSON.stringify(look)}, ${held}, arms ${hands}, at ${t.toFixed(0)} s`;
+            expect(seen.part('friend'), say).toBeLessThan(0.3);
+            // (But there they are.)
+            expect(seen.part('friend'), say).toBeGreaterThan(0.08);
+          }, 25); // prettier-ignore
   });
 
   it('everybody sits inside their pot, two and two and face to face', () => {

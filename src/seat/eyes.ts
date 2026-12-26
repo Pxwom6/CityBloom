@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { FRONT } from '../render/parkTrain';
 import { along, spotAt, TRAIN, type Track } from '../sim/park/track';
 import { ASIDE } from './sit';
@@ -41,6 +41,15 @@ export function square(e: Eyes): Eyes {
   e.side.crossVectors(e.look, e.up).normalize();
   e.up.crossVectors(e.side, e.look);
   return e;
+}
+
+const TURN = new Quaternion();
+/** Their head turned so far to the right about the way up, and then so far up (radians). */
+export function turnHead(e: Eyes, right: number, up: number): void {
+  e.look.applyQuaternion(TURN.setFromAxisAngle(e.up, -right));
+  e.side.applyQuaternion(TURN);
+  e.look.applyQuaternion(TURN.setFromAxisAngle(e.side, up));
+  e.up.applyQuaternion(TURN);
 }
 
 /** From this row, so far across the car (m; to the right), the train's middle `s` metres along; `high`: over the front car's nose. */

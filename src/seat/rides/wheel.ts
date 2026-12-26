@@ -26,9 +26,24 @@ const COMES = 1.6;
 /** Turns from one moment to the next that are no going round any more. */
 const LEAP = 0.05;
 /** The eyes (m from the bar the pot hangs from): how high, and how far in front of whose head it is. */
-const EYE = { y: -0.27, before: 0.17, behind: 0.1 } as const;
+const EYE = { y: -0.27, before: 0.17 } as const;
+/**
+ * With somebody opposite they sit further back (m behind their own head) and look on from a little higher up, or a face an
+ * arm's length off is all there would be to see: more so where the picture is narrow. `right`: a little past them
+ * (radians); `out`: how much further out than ever their right arm is (m), beside that face.
+ */
+const ACROSS = {
+  wide: { behind: 0.1, up: 0.08, right: 0.06, out: 0.36 },
+  tall: { behind: 0.48, up: 0.3, right: 0.1, out: 0.38 },
+} as const;
+const acrossIn = (aspect: number) => (aspect > 1 ? ACROSS.wide : ACROSS.tall);
+/**
+ * Two in one pot don't sit along the wheel but nearly across it (radians round from the way the pot rises): one of them
+ * would always look into it, at a wall of petals, and both look out past its rims like this.
+ */
+const ASKEW = -1.2;
 /** The photographer: beside the wheel, a little under the bar, looking in at both of them. */
-const PHOTO = { y: -0.62, look: -0.6, out: 4.7, fov: 33 } as const;
+const PHOTO = { y: -0.55, look: -0.48, out: 4.7, fov: 36 } as const;
 
 /** Seconds in which somebody makes room for whoever gets on, or has the pot to themselves again. */
 const MOVES = 1.2;
@@ -182,7 +197,8 @@ export class WheelCarrier implements Carrier {
       const alone = here.length + (own ? 1 : 0) < 2 && !this.steady ? 1 : 0;
       pot.alone =
         pot.alone < 0 ? alone : pot.alone + Math.max(-dt / MOVES, Math.min(dt / MOVES, alone - pot.alone));
-      const way = (seat: number) => Math.cos(this.sits(seat, t).faces);
+      // (Which way of the two the pot can swing somebody leans, however askew they sit.)
+      const way = (seat: number) => Math.max(-1, Math.min(1, 2.8 * Math.cos(this.sits(seat, t).faces)));
       const lean = here.reduce((n, o) => n + (o.hands ? way(o.seat) : 0), own ? way(mine) * this.leans : 0);
       pot.hangs.step(dt, lean, -s * a - c * w, c * a - s * w, held);
       pot.bar.set(this.hub.at[0] + c * this.far, this.hub.at[1] + s * this.far, this.hub.at[2]);
@@ -215,8 +231,10 @@ export class WheelCarrier implements Carrier {
   sits(seat: number, t: number): Place {
     const alone = Math.max(0, this.of(seat)?.alone ?? 0);
     const k = alone * alone * (3 - 2 * alone);
-    const across = seat % 2 ? Math.PI : 0;
-    return { faces: across + wrap(this.side * outwardOf(t, rowOf(seat)) - across) * k, side: POT.side };
+    const row = rowOf(seat);
+    // (Along it for the photo, or one of them would have their back to the camera.)
+    const across = (seat % 2 ? Math.PI : 0) + (this.posing ? 0 : ASKEW);
+    return { faces: across + wrap(this.side * outwardOf(t, row) - across) * k, side: POT.side };
   }
 
   private pot(row: number): Pot {
@@ -261,6 +279,7 @@ export class WheelRide implements Ridden {
   readonly carrier: WheelCarrier;
   /** Where the player sits just now. */
   private at: Place = { faces: 0, side: 0 };
+  private t = 0;
   /** How much of somebody opposite there is (0 to 1: they have just sat down, or got off). */
   private near = 0;
   /** The furthest it has swung on this round (radians). */
@@ -298,32 +317,31 @@ export class WheelRide implements Ridden {
   place(a: Aboard): void {
     this.carrier.posing = false;
     this.carrier.show(a);
-    this.at = this.carrier.sits(a.mine ?? 0, a.t);
+    this.at = this.carrier.sits(a.mine ?? 0, (this.t = a.t));
     const with_ = a.all.some((o) => rowOf(o.seat) === rowOf(a.mine ?? 0)) ? 1 : 0;
     this.near += (with_ - this.near) * (a.dt ? 1 - Math.exp(-a.dt * 4) : 1);
     if (a.out && a.t < 1) this.most = this.whoop = 0;
     this.most = Math.max(this.most, Math.abs(this.carrier.of(a.mine ?? 0)?.hangs.out ?? 0));
   }
 
-  eyes(s: Sat, e: Eyes): void {
+  eyes(s: Sat, e: Eyes, _dt: number, aspect: number): void {
     this.carrier.leans = s.up;
     this.carrier.steady = s.calm;
     const pot = this.carrier.of(s.seat)!;
     const { faces, side } = this.at;
     const [c, z] = [Math.cos(faces), Math.sin(faces)];
     // They lean out of it a little as they rock it.
-    // (With somebody opposite they sit well back: a face an arm's length off is all there would be to see.)
-    const back = POT.out - EYE.before + this.near * (EYE.before + EYE.behind) - s.up * 0.1;
-    e.at.set(-c * back + z * side, EYE.y, -z * back - c * side).applyMatrix4(pot.at);
+    const to = acrossIn(aspect);
+    const back = POT.out - EYE.before + this.near * (EYE.before + to.behind) - s.up * 0.1;
+    e.at.set(-c * back + z * side, EYE.y + this.near * to.up, -z * back - c * side).applyMatrix4(pot.at);
     // (Their neck takes half of what the pot swings; all of it, if they asked for less movement.)
     TIP.makeRotationZ(s.calm ? 0 : pot.hangs.out * 0.5);
     e.look.set(c, -0.05, z).normalize().transformDirection(TIP);
     e.up.set(0, 1, 0).transformDirection(TIP);
     square(e);
   }
-  /** Opposite somebody they look past them, at the view; held upright there is only room for one of the two at a time. */
   turned(_: Sat, aspect: number): number {
-    return this.near * (aspect > 1 ? 0.06 : 0.27);
+    return this.near * acrossIn(aspect).right;
   }
   private with(s: Sat): boolean {
     return s.mates.some((o) => rowOf(o.seat) === rowOf(s.seat));
@@ -332,7 +350,7 @@ export class WheelRide implements Ridden {
     return (aspect > 1 ? 64 : 82) + this.near * 4;
   }
   past(_: Sat, aspect: number): number {
-    return this.near * (aspect > 1 ? 0.36 : 0.46);
+    return this.near * acrossIn(aspect).out;
   }
   towards(seat: number, s: Sat): number {
     return rowOf(seat) === rowOf(s.seat) ? 0.3 : 0;
@@ -360,8 +378,9 @@ export class WheelRide implements Ridden {
   pose(me: Person, s: Sat, brave: boolean): void {
     this.carrier.posing = true;
     const { at } = this.carrier.of(s.seat)!;
-    const look = this.carrier.cheeks(this.at);
-    sitInPot(me, at, this.at, { up: brave ? 1 : 0, time: s.clock || 1, look, posing: true });
+    const place = this.carrier.sits(s.seat, this.t);
+    const look = this.carrier.cheeks(place);
+    sitInPot(me, at, place, { up: brave ? 1 : 0, time: s.clock || 1, look, posing: true });
   }
   photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     const { bar } = this.carrier.of(s.seat)!;

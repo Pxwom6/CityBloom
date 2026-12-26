@@ -74,8 +74,8 @@ export interface Ridden {
 
   /** Everything where it is at this moment. */
   place(a: Aboard): void;
-  /** Where the player's eyes are and the way they look by themselves, in the ride's own metres. */
-  eyes(s: Sat, out: Eyes, dt: number): void;
+  /** Where the player's eyes are and the way they look by themselves, in the ride's own metres (`aspect`: the picture's). */
+  eyes(s: Sat, out: Eyes, dt: number, aspect: number): void;
   /** How far round their head is by itself (radians to the right), and how wide they see (degrees, upright). */
   turned(s: Sat, aspect: number): number;
   view(s: Sat, aspect: number): number;

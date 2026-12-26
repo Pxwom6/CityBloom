@@ -10,7 +10,7 @@ import { aloft, coloured, type Coloured } from './train';
 /**
  * A flower pot of the sunflower wheel as somebody sits in it (docs/plans/theme-park.md, "The other rides, sat in"): the
  * wheel's own (`park_wheel`) are made to be seen from the path. This one has a floor, a round bench with a cushion, a
- * little table to hold on to, a lantern, and petals for a roof, high enough for a top hat. Its middle is the bar it hangs
+ * little table to hold on to, a lantern, and petals for a roof, high enough for a top hat and for a view under them. Its middle is the bar it hangs
  * from; what it hangs by lies along z.
  */
 
@@ -86,7 +86,9 @@ export function potShape(nth: number): Coloured {
   );
   m.part('pot_post', 'accent', (t) => {
     for (const s of [-1, 1]) {
-      rod(t, [0, -0.94, s * 0.95], [0, 0.6, s * 0.95], 0.055, 6);
+      rod(t, [0, -0.94, s * 0.95], [0, 0.03, s * 0.95], 0.055, 6);
+      // (Thinner where there is something to see past them.)
+      rod(t, [0, 0.03, s * 0.95], [0, 0.98, s * 0.42], 0.036, 6);
       // (It hangs by a stub on either side: a bar all the way across would be before everybody's eyes.)
       rod(t, [0, 0, s * 0.9], [0, 0, s * 1.2], 0.08, 8);
     }
@@ -96,11 +98,11 @@ export function potShape(nth: number): Coloured {
     lathe(
       t,
       [
-        [0, 0.52],
-        [0.62, 0.5],
-        [0.66, 0.58],
-        [0.3, 0.92],
-        [0, 1],
+        [0, 0.92],
+        [0.46, 0.9],
+        [0.5, 0.98],
+        [0.23, 1.28],
+        [0, 1.35],
       ],
       n,
     ),
@@ -123,13 +125,13 @@ export function potShape(nth: number): Coloured {
       outward(t, (q) =>
         solid(
           q,
-          [ring(0.55, 0.11, 0.56), ring(0.86, 0.23, 0.55), ring(1.12, 0.19, 0.49), ring(1.26, 0.03, 0.43)],
+          [ring(0.42, 0.09, 0.96), ring(0.66, 0.18, 0.95), ring(0.86, 0.15, 0.89), ring(0.97, 0.03, 0.83)],
           [-cos(a), 0, -sin(a)],
           [cos(a), 0, sin(a)],
         ),
       );
     }
   });
-  nearer(m, 'pot_lamp', 'light', (t) => ball(t, [0, 0.38, 0], 0.09, 8, 0.12));
+  nearer(m, 'pot_lamp', 'light', (t) => ball(t, [0, 0.79, 0], 0.09, 8, 0.12));
   return coloured(aloft(m), FAIR);
 }

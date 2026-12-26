@@ -561,6 +561,42 @@ blanket and is sorry; and out under the cat flap. 57 seconds (`rides/bedway.ts`,
   get on, in about 300 pieces ("Made while they get on"), and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.
   Pictures: `docs/screenshots/park-rides/haunted.jpg`.
 
+### The helter-skelter
+
+Up the stairs inside with a mat over one's head, which is just the thing to bop whoever goes before; out at the top onto the
+mat, two and two; and a race down, three times round the tower, into a heap of cushions. Whoever is there first gets a crown.
+37 seconds, the shortest of them all, because one more go is the point of it (`rides/race.ts` and `rides/climb.ts`, pure;
+`rides/helter.ts`).
+
+- **One button, three uses, and it says which:** "Bop!" on the stairs, "Lean in!" on the slide, "Cheer!" in the cushions. A
+  press is one bop, and if it comes too soon after the last one, it is kept for as soon as the arms are back.
+- **How one steers.** There are two lines on the chute. Whoever leans in has the inner one; whoever doesn't has the outer
+  one. White is soap and quick, red is jam and sticky, and where there is soap in the one there is mostly jam in the other.
+  Arrows on the floor show the way to the soap, and the button jumps when it is time to change over. Each tower has one of
+  three courses, always the same one: it can be learnt.
+- **Who is fastest:** whoever looks ahead. With the soap every time it takes 14 seconds, with one mistake in three 15 to 16, and without
+  ever pressing anything 16 to 17. A place in the front row is worth a quarter of a second.
+- **Mats bump.** Whoever runs into the one before them loses their speed to them: "Bump! Off you go!" So nobody is shut in
+  behind somebody slow, and the one in front is glad of it. Mats beside each other nudge and stay apart.
+- **The cat sleeps on the slide**, always at the same spot. Whoever comes that way has it on their head, and it slows them down a little;
+  it goes over to the first one they bump. It never wakes up.
+- **Friends go up one behind the other**, and bop whoever is next to them: first the one who bopped them last, then the one in
+  front. Whoever goes first turns round for it. The first who sits down goes up behind the second, and alone behind three of the park's
+  guests, so there is always somebody before them to bop and to overtake.
+- **The same race on every page.** What everybody does is hands up or down, counted from the next beat, as on the carousel;
+  40 rounds of two to five friends with bad lines come down in the same order to the hundredth of a second on all of their pages
+  (`tests/park/sameEverywhere.test.ts`). No new word goes over the line.
+- **The tower on the map changed for it:** the slide is as broad as two mats and goes round three times instead of two and a bit,
+  the queue stands under it, and the mat at the end became the heap of cushions. One shape for the model, the race and the
+  eyes (`src/models/park/chute.ts`). 2,844 triangles close up, where it had 1,636 (a ride may have 6,000), and 886 from afar (738).
+- **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
+  for whoever is on the stairs.
+- **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.
+- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same;
+  there is no "Dizzy?" here, for there is no way to hold a slide still that goes round a tower.
+- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
+  from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
+
 ### Made while they get on
 
 A ride with a place of its own (`Stage`) isn't made at the press of "Ride it!", nor at its door, but a little with every
@@ -613,4 +649,4 @@ getting off puts the player back beside it.
 
 ### Next
 
-- **Without a seat yet:** the helter-skelter (it would be a file in `src/seat/rides`), and the dodgems, which are a game of their own: cars one steers, not a place one sits in.
+- **Without a seat yet:** the dodgems, which are a game of their own: cars one steers, not a place one sits in.

@@ -810,6 +810,14 @@ export class HelterRide implements Ridden {
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const { carrier, race, me, here } = this;
+    if (to < this.heard) {
+      this.organ = 0;
+      this.due = [];
+      this.lands = [];
+    }
+    this.heard = to;
+    // The wind, and the mat on the slide.
+    sounds.air(this.speedAt() / 5.5);
     if (to - from > 1) return;
     const at = (t: number) => from < t && to >= t;
     const steps = (t: number) => Math.floor(t * 3.1);
@@ -847,13 +855,10 @@ export class HelterRide implements Ridden {
       sounds.tune(this.organ || -1e-3, next, 0.75, to > RACE.go ? 1.06 : 1);
       this.organ = next;
     }
-    if (to < 0.5) {
-      this.organ = 0;
-      this.due = [];
-      this.lands = [];
-    }
   }
   private organ = 0;
+  /** What they last heard of the round (s): once, at the start of one, the organ begins again. */
+  private heard = Infinity;
   private due: { t: number; how: number }[] = [];
   private lands: { t: number; how: number }[] = [];
 

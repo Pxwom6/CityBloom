@@ -481,7 +481,8 @@ export class SeatSounds {
     const to = (p: AudioParam, x: number) => p.setTargetAtTime(x, now, 0.07);
     to(w.loud.gain, 0.3 * Math.sqrt(k));
     to(w.rumble.frequency, 110 + 520 * k);
-    to(w.wind.gain, 0.26 * k * k);
+    // (Half of the way up already: a phone plays nothing of the rumble.)
+    to(w.wind.gain, 0.26 * k * k + 0.18 * k * (1 - k));
     to(w.air.frequency, 420 + 1500 * k);
   }
 

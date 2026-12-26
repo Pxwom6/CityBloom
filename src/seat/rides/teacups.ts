@@ -422,6 +422,8 @@ export class TeacupsRide implements Ridden {
   private line: string | null = null;
   private drop = false;
   private organ = 0;
+  /** What they last heard of the round (s): once, at the start of one, the organ begins again. */
+  private heard = Infinity;
   private photo = 0;
   private tally = { turns: 0, times: 0 };
   private said = { sneeze: false, both: false };
@@ -556,7 +558,8 @@ export class TeacupsRide implements Ridden {
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const { stir, news } = this.carrier;
-    if (to < 1) this.organ = this.fizz = 0;
+    if (to < this.heard) this.organ = this.fizz = 0;
+    this.heard = to;
     const c = stir.cup(this.cup);
     const full = stir.bubbles(this.cup);
     sounds.air(clamp(c.spin / SPIN.most) * stir.goes);

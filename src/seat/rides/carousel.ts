@@ -330,6 +330,8 @@ export class CarouselRide implements Ridden {
   private drop = false;
   private beat = 0;
   private organ = 0;
+  /** What they last heard of the round (s): once, at the start of one, the organ begins again. */
+  private heard = Infinity;
   private cheered = false;
 
   constructor(t: ParkThing, picture: ParkPicture) {
@@ -437,10 +439,11 @@ export class CarouselRide implements Ridden {
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const { gallop, news } = this.carrier;
-    if (to < 1) {
+    if (to < this.heard) {
       this.cheered = false;
       this.organ = this.beat = 0;
     }
+    this.heard = to;
     sounds.air(gallop.all * 0.7);
     // The organ plays as fast as the floor goes round, and higher.
     const at = gallop.organ;

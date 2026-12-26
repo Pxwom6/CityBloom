@@ -454,6 +454,8 @@ export class HauntedRide implements Ridden {
   /** The picture's width by its height. */
   private wide = 2;
   private waltz = 0;
+  /** What they last heard of the round (s): once, at the start of one, the organ begins again. */
+  private heard = Infinity;
   private was = 0;
   private tally = { gave: 0, got: 0 };
 
@@ -632,7 +634,8 @@ export class HauntedRide implements Ridden {
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
     const { carrier } = this;
-    if (to < 1) this.waltz = 0;
+    if (to < this.heard) this.waltz = 0;
+    this.heard = to;
     const [a, b] = [from, to].map((t) => Math.floor(sOf(bedOf(this.seat), t) / 0.72)) as [number, number];
     const v = speedAt(to);
     sounds.air(carrier.within ? 0.1 : 0.3);

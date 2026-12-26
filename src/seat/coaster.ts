@@ -203,7 +203,7 @@ export class CoasterRide implements Ridden {
   caption(s: Sat, brave: boolean): string {
     const all = s.mates.filter((o) => o.hands).length + (brave ? 1 : 0);
     const [speed, unit] = this.gauge(0, s);
-    return `${speed} ${unit}${all > 1 ? ` · ${all} pairs of hands up!` : all ? ' · hands up!' : ''}`;
+    return `${speed} ${unit} · ${all > 1 ? `${all} pairs of hands up!` : all ? 'hands up!' : 'holding on'}`;
   }
   words(brave: number): { fact: string; said: string } {
     const long = Math.round(brave);

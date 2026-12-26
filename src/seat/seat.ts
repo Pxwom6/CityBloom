@@ -495,7 +495,7 @@ export class ParkSeat implements Sat {
     look.negate();
     this.hands.pose(this.up, this.calm ? 0 : this.clock, cam.aspect * 0.8, AT, on.past?.(this, cam.aspect));
     // Their head: round about the way up, then up or down.
-    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch);
+    turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch + (on.nod?.(this, cam.aspect) ?? 0));
     cam.position.copy(at);
     this.out(cam, look, up);
     cam.fov = on.view(this, cam.aspect);

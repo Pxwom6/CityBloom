@@ -14,7 +14,18 @@ export interface SeatBus {
 }
 
 export type SeatSound =
-  'bell' | 'bar' | 'clack' | 'brakes' | 'cheer' | 'mine' | 'snap' | 'home' | 'creak' | 'gasp' | 'boing';
+  | 'bell'
+  | 'bar'
+  | 'clack'
+  | 'brakes'
+  | 'cheer'
+  | 'mine'
+  | 'snap'
+  | 'home'
+  | 'creak'
+  | 'gasp'
+  | 'boing'
+  | 'quack';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -113,6 +124,27 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     spring(f, 0.13);
     spring(f * 3, 0.11);
     k.puff(0, { colour: 'pink', filter: 'lowpass', f: line(0, 900, 0.5, 260), q: 0.7, gain: 0.12 + 0.2 * k.how, a: 0.03, hold: 0.1, d: 0.45 }); // prettier-ignore
+  },
+  /** HMS Quack has a word to say. */
+  quack(k) {
+    for (const [at, f] of [
+      [0, 330],
+      [0.34, 290],
+    ] as const)
+      k.sing(at, {
+        f: line(0, f * 1.25, 0.05, f * 1.1, 0.24, f * 0.72),
+        say: [
+          [0, 'a'],
+          [0.16, 'e'],
+        ],
+        gain: 0.42,
+        a: 0.012,
+        hold: 0.13,
+        d: 0.12,
+        mouth: 1.25,
+        breath: 0.5,
+        vib: [31, 0.06],
+      });
   },
   /** A pot on its bar, where it turns back. */
   creak(k) {

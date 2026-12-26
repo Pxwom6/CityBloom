@@ -80,6 +80,8 @@ export interface Ridden {
   eyes(s: Sat, out: Eyes, dt: number, aspect: number): void;
   /** How far round their head is by itself (radians to the right), and how wide they see (degrees, upright). */
   turned(s: Sat, aspect: number): number;
+  /** How far up their head is by itself (radians), where what they sit in pitches. */
+  nod?(s: Sat, aspect: number): number;
   view(s: Sat, aspect: number): number;
   /** How much further out than ever their right arm is (m): somebody's face is there. */
   past?(s: Sat, aspect: number): number;

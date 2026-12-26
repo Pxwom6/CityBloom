@@ -75,10 +75,33 @@ test program after a third of it, and had by then found two slips of these chang
 from the cross-browser script, "Try Scenarios" from the last card). The same city in Chromium, WebKit and Node. 233
 neighbouring browser tests on the iMac, 230 passed: two asked for a park still shut in a town of 1,331 and ask for the new
 rule now; in the third a finger's first road brought no question, once, with the iMac at its busiest. It has not come
-again in 24 goes there, nor in a browser slowed twenty times: not explained. In WebKit 112, of which 88 passed, 8 are
+again in 24 goes there, nor in a browser slowed twenty times (it is explained below). In WebKit 112, of which 88 passed, 8 are
 not for it and 16 failed: those two; five that need Chromium's own tools; one that passed twice when tried again; and eight that
 fail the same way on the page before these changes (the week's card with a clock of the test's, the picture on Continue,
 rows pushed along by a finger, a slider's arrow keys).
+
+## The road that got no question
+
+The tutorial's camera flies to its mark as a card is closed, and a finger that began the first road within the first half
+second drew on a map that slid away under it: the road came out a fifth as long ($192 for $1,060), or began outside the
+city, where "Can't build that road: outside the city limits" goes by in five seconds and nothing asks anything. The end
+of the highway had to be hit to about seven pixels as well. The iMac's test did all this quickly, and once too quickly.
+
+| Order | Before | Now |
+| --- | --- | --- |
+| A finger down while the view still flies to the mark. | No question, or one for another road. | The map holds still while a finger draws; the flight goes on after a tap, not after a stroke. *A drawing has to stay where it is drawn.* |
+| A finger down 10 to 30 px beside the highway's end. | "Roads join the regional highway only where it ends", or a road that joins nothing. | The end is taken from 28 px, by touch, while no road leaves from it. *Every other loose end had that reach.* |
+| The start tapped, the end slid to. | The price goes along with the finger, and nothing comes of it. | It ends where the finger lifts, and asks. |
+| Drawn again because the city was slow, and the question comes under that finger. | The finger says no to a card nobody has read. | A question under 0.7 s old isn't answered by a press on the map; and while an answer is on its way another press changes nothing. |
+| The tutorial's next card, with its own flight, in the middle of a stroke. | The view leaves with the road half drawn. | The next card waits for the hand and the question. |
+
+**Orders that never lost it:** the city's answers and the page's frames held back by turns over every stretch between
+press, first move, last move, lift and the late answer (256 orders); a lesson's card, a nudge of the camera, a change of
+the screen's size, the page hidden, or the clock running at each of those points (75); the browser slowed 8 and 20 times;
+a finger that waits before it moves. **By design:** a second finger takes the road back, as two fingers move the map.
+
+Tests: `e2e/road-question.spec.ts` (both fail on the page before), `tests/cameraTouch.test.ts`, `tests/roadTool.test.ts`,
+`tests/tutorial.test.ts`.
 
 ## Left
 

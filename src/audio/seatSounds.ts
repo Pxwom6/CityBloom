@@ -98,16 +98,20 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
   },
   /** The cushion of air that catches them: a spring, and a puff under it. */
   boing(k) {
-    const f = 92 + 70 * (1 - k.how);
     const long = 0.55 + 0.35 * k.how;
-    k.tone(0, {
-      f: line(0, f * 1.5, 0.12, f * 0.8, 0.3, f * 2.1, long, f * 2.6),
-      type: 'triangle',
-      gain: 0.2 + 0.18 * k.how,
-      a: 0.02,
-      hold: long * 0.45,
-      d: long * 0.55,
-    });
+    const spring = (f: number, gain: number) =>
+      k.tone(0, {
+        f: line(0, f * 1.5, 0.12, f * 0.8, 0.3, f * 2.1, long, f * 2.6),
+        type: 'triangle',
+        gain: gain * (0.55 + 0.45 * k.how),
+        a: 0.02,
+        hold: long * 0.45,
+        d: long * 0.55,
+      });
+    // (The upper of the two is the one a phone's little speaker has a voice for.)
+    const f = 128 + 70 * (1 - k.how);
+    spring(f, 0.13);
+    spring(f * 3, 0.11);
     k.puff(0, { colour: 'pink', filter: 'lowpass', f: line(0, 900, 0.5, 260), q: 0.7, gain: 0.12 + 0.2 * k.how, a: 0.03, hold: 0.1, d: 0.45 }); // prettier-ignore
   },
   /** A pot on its bar, where it turns back. */

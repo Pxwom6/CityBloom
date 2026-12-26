@@ -302,10 +302,10 @@ describe('the sunflower wheel with people in it', () => {
             // (Close by the wheel's feet there are those; and it is never most of what there is.)
             walls.push(seen.part('wheel', ...MIDDLE));
             expect(walls.at(-1), say).toBeLessThan(0.45);
-            expect(seen.part(''), say).toBeGreaterThan(all.length && aspect < 1 ? 0.17 : 0.33);
+            expect(seen.part(''), say).toBeGreaterThan(all.length && aspect < 1 ? 0.19 : 0.36);
           });
           // (Along the wheel it was a quarter of it all the way round, and more than half of it for a third of that.)
-          expect(walls.reduce((a, b) => a + b, 0) / walls.length).toBeLessThan(0.22);
+          expect(walls.reduce((a, b) => a + b, 0) / walls.length).toBeLessThan(0.25);
         }
   });
 

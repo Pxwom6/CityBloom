@@ -41,7 +41,7 @@ const acrossIn = (aspect: number) => (aspect > 1 ? ACROSS.wide : ACROSS.tall);
  * Two in one pot don't sit along the wheel but nearly across it (radians round from the way the pot rises): one of them
  * would always look into it, at a wall of petals, and both look out past its rims like this.
  */
-const ASKEW = -1.2;
+const ASKEW = -1.4;
 /** The photographer: beside the wheel, a little under the bar, looking in at both of them. */
 const PHOTO = { y: -0.55, look: -0.48, out: 4.7, fov: 36 } as const;
 
@@ -198,7 +198,7 @@ export class WheelCarrier implements Carrier {
       pot.alone =
         pot.alone < 0 ? alone : pot.alone + Math.max(-dt / MOVES, Math.min(dt / MOVES, alone - pot.alone));
       // (Which way of the two the pot can swing somebody leans, however askew they sit.)
-      const way = (seat: number) => Math.max(-1, Math.min(1, 2.8 * Math.cos(this.sits(seat, t).faces)));
+      const way = (seat: number) => Math.max(-1, Math.min(1, 6 * Math.cos(this.sits(seat, t).faces)));
       const lean = here.reduce((n, o) => n + (o.hands ? way(o.seat) : 0), own ? way(mine) * this.leans : 0);
       pot.hangs.step(dt, lean, -s * a - c * w, c * a - s * w, held);
       pot.bar.set(this.hub.at[0] + c * this.far, this.hub.at[1] + s * this.far, this.hub.at[2]);
@@ -334,8 +334,9 @@ export class WheelRide implements Ridden {
     const to = acrossIn(aspect);
     const back = POT.out - EYE.before + this.near * (EYE.before + to.behind) - s.up * 0.1;
     e.at.set(-c * back + z * side, EYE.y + this.near * to.up, -z * back - c * side).applyMatrix4(pot.at);
-    // (Their neck takes half of what the pot swings; all of it, if they asked for less movement.)
-    TIP.makeRotationZ(s.calm ? 0 : pot.hangs.out * 0.5);
+    // (Their neck takes most of what the pot swings, more where they are rolled by it; all of it, if they asked for less
+    // movement.)
+    TIP.makeRotationZ(s.calm ? 0 : pot.hangs.out * (0.35 + 0.15 * Math.abs(c)));
     e.look.set(c, -0.05, z).normalize().transformDirection(TIP);
     e.up.set(0, 1, 0).transformDirection(TIP);
     square(e);

@@ -70,8 +70,10 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * and a rule of the sim: a theme park may be built from 1,000 residents, not from 5,000. A region takes 5 to 15.
  * 16: a rule of the sim (docs/plans/first-ride.md): a city's first theme park costs less, and its first helter-skelter
  * nothing. No new message and no new command, but a page on 15 would come to another treasury. A region takes 5 to 16.
+ * 17: two more commands a shared city may have, `digOn` and `digBrush`, and two buildings (docs/plans/the-dig.md). A
+ * region takes 5 to 17.
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

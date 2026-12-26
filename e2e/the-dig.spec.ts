@@ -1,0 +1,164 @@
+import { expect, test, type Page } from '@playwright/test';
+import { closeContextsAfterEach, watchErrors } from './helpers';
+import { digTown } from './digTown';
+import { fingers, insets, nothingCovered, ownersPhone } from './phone';
+import { net, player } from './rides';
+import { openTown } from './smallTown';
+
+/**
+ * Something under the hill (docs/plans/the-dig.md), played: a finger on the flag, the first hole paid for, down into it,
+ * and what sticks out of it rubbed free; and two of them at it together. (The rules: tests/dig.test.ts; how the brush
+ * feels: tests/digStreet.test.ts.)
+ */
+closeContextsAfterEach();
+
+const seen = (page: Page) => page.evaluate(() => window.__game!.getDig());
+const down = (page: Page) => page.evaluate(() => window.__game!.street.now());
+
+/** The town is open, somebody's spade has gone clonk, and the flag is in the middle of the picture. */
+async function flag(page: Page): Promise<{ x: number; y: number }> {
+  await expect.poll(async () => (await seen(page)).spot, { timeout: 90_000 }).not.toBeNull();
+  const at = (await seen(page)).spot!;
+  await page.evaluate(
+    ({ x, z }) => window.__game!.setCamera({ x, z, distance: 260, yaw: 0.4, tilt: 0.8 }),
+    at,
+  );
+  await page.waitForTimeout(1_200);
+  return page.evaluate(({ x, z }) => window.__game!.worldToScreen(x, z), at);
+}
+
+/** To and fro over the whole picture, until this many are out. */
+async function rub(
+  page: Page,
+  stroke: (y: number, back: boolean) => Promise<void>,
+  out: number,
+): Promise<void> {
+  const h = page.viewportSize()!.height;
+  await expect
+    .poll(
+      async () => {
+        for (let k = 0; k < 9; k++) {
+          if (((await seen(page)).brush?.out ?? 0) >= out) return true;
+          await stroke(h * (0.16 + k * 0.08), k % 2 > 0);
+        }
+        return ((await seen(page)).brush?.out ?? 0) >= out;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(true);
+}
+
+for (const orient of ['landscape', 'portrait'] as const) {
+  const held = ownersPhone(orient);
+  test.describe(orient, () => {
+    test.use({ ...held.use, serviceWorkers: 'block', actionTimeout: 30_000 });
+    test.beforeEach(({ page }) => insets(page, held.insets));
+
+    test(`clonk: the flag, the first hole, and its three pieces rubbed free (${orient})`, async ({
+      page,
+    }) => {
+      test.setTimeout(500_000);
+      const errs = watchErrors(page);
+      await openTown(page, digTown());
+      const at = await flag(page);
+      const finger = await fingers(page);
+      await finger.tap(at);
+      const card = page.getByTestId('dig-card');
+      await expect(card).toContainText('Something is down there');
+      await nothingCovered(page, 'the flag’s card');
+      const begin = page.getByTestId('dig-begin');
+      await expect(begin).toContainText('$');
+      expect((await begin.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await begin.tap();
+      await expect(page.getByTestId('dig-count')).toHaveText('0 of 3 out');
+      expect((await seen(page)).spot).toBeNull();
+
+      await page.getByTestId('dig-down').tap();
+      await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
+      const act = page.getByTestId('street-act');
+      await expect(act).toHaveText(/Brush/, { timeout: 60_000 });
+      await finger.tap(await middle(page, 'street-act'));
+      await expect(page.getByTestId('brush-said')).toHaveText('Rub the earth off');
+      await expect(page.getByTestId('street-pad')).toHaveCount(0);
+      const w = page.viewportSize()!.width;
+      const stroke = (y: number, back: boolean) =>
+        finger.drag(back ? [{ x: w * 0.8, y }, { x: w * 0.2, y }] : [{ x: w * 0.2, y }, { x: w * 0.8, y }], 8); // prettier-ignore
+      for (let k = 1; k <= 3; k++) {
+        await rub(page, stroke, k);
+        await expect(page.getByTestId('brush-count')).toHaveAttribute('data-out', String(k));
+      }
+      // The state is done there and then: the diggers have sat down, and the card says so.
+      await page.getByTestId('brush-leave').tap();
+      await expect(page.getByTestId('brush')).toHaveCount(0);
+      await expect(page.getByTestId('street-up')).toBeVisible();
+      await page.getByTestId('street-up').tap();
+      await expect.poll(() => down(page), { timeout: 60_000 }).toBeNull();
+      const pit = (await seen(page)).pit!;
+      expect(pit.dig).toEqual({ find: 'gnomes', state: 1, free: 7 });
+      errs.check();
+    });
+  });
+}
+
+const middle = async (page: Page, id: string) => {
+  const b = (await page.getByTestId(id).boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+
+test('by a mouse and by the space bar, and Escape gets up before it leaves the street', async ({ page }) => {
+  test.setTimeout(500_000);
+  const errs = watchErrors(page);
+  await openTown(page, digTown(), false);
+  const at = await flag(page);
+  await page.mouse.click(at.x, at.y);
+  await page.getByTestId('dig-begin').click();
+  await page.getByTestId('dig-down').click();
+  await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
+  await expect(page.getByTestId('street-act')).toHaveText(/Brush/, { timeout: 60_000 });
+  await page.keyboard.press('e');
+  await expect(page.getByTestId('brush')).toBeVisible();
+  await page.keyboard.down('Space');
+  await expect.poll(async () => (await seen(page)).brush?.out ?? 0, { timeout: 60_000 }).toBeGreaterThan(0);
+  await page.keyboard.up('Space');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('brush')).toHaveCount(0);
+  expect((await down(page))?.phase).toBe('on');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => down(page), { timeout: 60_000 }).toBeNull();
+  errs.check();
+});
+
+test('two friends: what one of them brushes free is free for both', async ({ browser }) => {
+  test.setTimeout(900_000);
+  const on = (p: Page) => expect.poll(async () => (await down(p))?.phase, { timeout: 240_000 }).toBe('on');
+  const playing = (p: Page) =>
+    expect.poll(async () => (await net(p).catch(() => null))?.state, { timeout: 120_000 }).toBe('playing');
+  const ada = await player(browser, 'Ada', 0, false);
+  const errs = [watchErrors(ada)];
+  await openTown(ada, digTown(), false);
+  await flag(ada);
+  await ada.evaluate(async () => {
+    const g = window.__game!;
+    const { cost: _, ...at } = g.getDig().spot!;
+    await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
+  });
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('pause-invite').click();
+  await playing(ada);
+  const { invite } = (await net(ada))!;
+  const sam = await player(browser, 'Sam', 3, true);
+  errs.push(watchErrors(sam));
+  await sam.goto(`./?join=${invite}`);
+  await playing(sam);
+  await expect.poll(async () => (await seen(sam)).pit?.dig.state, { timeout: 60_000 }).toBe(1);
+  const id = (await seen(ada)).pit!.id;
+  await ada.evaluate((id) => window.__game!.dispatch({ type: 'digBrush', civic: id, piece: 0 }), id);
+  await expect.poll(async () => (await seen(sam)).pit!.dig.free, { timeout: 60_000 }).toBe(1);
+  await sam.evaluate((id) => window.__game!.street.game().select({ kind: 'civic', id }), id);
+  await sam.getByTestId('dig-down').tap();
+  await on(sam);
+  await sam.getByTestId('street-act').tap();
+  // The first is out already: the brush is at the second.
+  await expect.poll(async () => (await seen(sam)).brush?.piece, { timeout: 60_000 }).toBe(1);
+  for (const e of errs) e.check();
+});

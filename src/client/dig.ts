@@ -1,0 +1,130 @@
+import { DIG } from '../data/dig';
+import type { Game } from '../game';
+import { DIG_PART } from '../render/digShow';
+import type { CivicData, FrameDiff } from '../sim/protocol';
+import type { DigSpot } from '../sim/systems/dig';
+import { TICKS_PER_HOUR } from '../sim/time';
+import { isOpen } from './opensAt';
+
+/**
+ * Something under the hill (docs/plans/the-dig.md) as the page knows it: where the flag stands, asked of the sim now
+ * and then, and which city has been told. All that is said and shown of it is a late part (`DIG_PART`), fetched by a
+ * city that has something down there.
+ */
+
+/** Asked again after so many game hours: with a flag standing (somebody may build there), and without. */
+const AGAIN = { flag: 4, none: 24 };
+/** The cities whose first clonk was told of on this device, the newest last; no more than this many are kept. */
+const TOLD = { key: 'citybloom.clonk', most: 60 };
+
+export class DigClient {
+  spot: DigSpot | null = null;
+  private due = 0;
+  private asking = false;
+
+  constructor(private readonly game: Game) {
+    game.world.on('stats', () => this.look());
+    game.world.onCivics(() => this.look());
+  }
+
+  /** The city's pit, or the hall over it. */
+  get pit(): CivicData | null {
+    for (const c of this.game.world.civics.values()) if (c.dig) return c;
+    return null;
+  }
+
+  /** Does anything of it show on the map: a flag, a pit, a hall? */
+  get any(): boolean {
+    return !!this.spot || !!this.pit;
+  }
+
+  private look(): void {
+    const { game } = this;
+    const { world } = game;
+    if (this.pit) {
+      void DIG_PART.load();
+      return this.stand(null);
+    }
+    if (game.mode !== 'play' || game.readOnly || !isOpen(world, DIG.from)) return this.stand(null);
+    const { tick } = world.stats;
+    // (Somebody has built where it stands: another place, now.)
+    const taken = !!this.spot && this.built(this.spot);
+    if (this.asking || (tick < this.due && !taken && tick >= this.due - 48 * TICKS_PER_HOUR)) return;
+    this.asking = true;
+    this.due = tick + AGAIN.none * TICKS_PER_HOUR;
+    void game.client
+      .query<DigSpot | null>({ type: 'digSpot' })
+      .then(async (at) => {
+        if (at) this.due = tick + AGAIN.flag * TICKS_PER_HOUR;
+        // (What is said of it comes with its part: no flag before there are words for it.)
+        if (at) await DIG_PART.load();
+        this.stand(this.pit ? null : at);
+      })
+      .catch(() => undefined)
+      .finally(() => (this.asking = false));
+  }
+
+  private built(s: DigSpot): boolean {
+    const { world } = this.game;
+    const near = (id: number, all: ReadonlyMap<number, { x: number; z: number }>) => {
+      const o = all.get(id);
+      return !!o && Math.hypot(o.x - s.x, o.z - s.z) < DIG.d / 2;
+    };
+    return (
+      world.bldHash.queryPoint(s.x, s.z, DIG.d / 2).some((id) => near(id, world.buildings)) ||
+      world.civHash.queryPoint(s.x, s.z, DIG.d / 2).some((id) => near(id, world.civics))
+    );
+  }
+
+  /** The flag stands there now, or (null) nowhere. */
+  private stand(at: DigSpot | null): void {
+    const was = this.spot;
+    if (at?.x === was?.x && at?.z === was?.z) return;
+    const { game } = this;
+    this.spot = at;
+    game.renderer.dig.flag = at;
+    const part = DIG_PART.here;
+    if (game.selected?.kind === 'dig') game.select(null);
+    if (at && part) {
+      const street = game.names.address(at.x, at.z);
+      if (this.first()) game.notice('dig', part.clonk(street), 'info', at);
+      else if (was) game.notice('dig', part.further(street), 'info', at, false);
+    }
+    game.notify();
+  }
+
+  /** Is this the first this device hears of it in this city? */
+  private first(): boolean {
+    const id = this.game.city.id;
+    try {
+      const list = (JSON.parse(localStorage.getItem(TOLD.key) ?? '[]') as unknown[]).filter(
+        (v): v is string => typeof v === 'string',
+      );
+      if (list.includes(id)) return false;
+      localStorage.setItem(TOLD.key, JSON.stringify([...list, id].slice(-TOLD.most)));
+    } catch {
+      // (No room to remember it in: told again, then.)
+    }
+    return true;
+  }
+
+  /** Is the flag under a pointer on the screen? */
+  hit(x: number, y: number, touch: boolean): boolean {
+    const { canvas, dig } = this.game.renderer;
+    if (!this.spot || !dig.effects) return false;
+    const r = canvas.getBoundingClientRect();
+    return dig.effects.flagAt(x - r.left, y - r.top, r.width, r.height, touch ? 36 : 20);
+  }
+
+  /** What the sim says has happened to it. */
+  heard(events: NonNullable<FrameDiff['events']>): void {
+    for (const e of events) {
+      if (e.kind !== 'digDone' && e.kind !== 'digOpen') continue;
+      const c = this.game.world.civics.get(e.id);
+      void DIG_PART.load().then((part) => {
+        const text = part.told(e.kind, e.info ?? {});
+        if (text) this.game.notice(`dig:${e.kind}`, text, 'ok', c && { x: c.x, z: c.z });
+      });
+    }
+  }
+}

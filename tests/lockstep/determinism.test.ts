@@ -94,6 +94,18 @@ describe('the cross-browser determinism script', () => {
     expect(JSON.parse(count!)).toMatchObject({ open: 4, kinds: 4, waiting: 0, guests: expect.any(Number) });
   });
 
+  // Something under the hill: a flag on most land there is, a pit dug by hand and by the diggers, and its hall.
+  it('the dig section finds a place, digs in it, takes a state back and puts a hall over it', () => {
+    const lines = run().dig;
+    const flags = lines.slice(0, 4);
+    expect(flags.filter((l) => !l.endsWith('null')).length, flags.join()).toBeGreaterThan(2);
+    expect(lines[3]).toMatch(/^river \{/);
+    expect(lines.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
+    expect(lines.at(-2)).toMatch(/ dighall \{"find":"gnomes","state":5,"free":0\}/);
+    const [loaded, kept] = lines.at(-1)!.split(' ');
+    expect(loaded).toBe(kept);
+  });
+
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save
   // with both in it loads to the same city a month on.
   it('the life section keeps festivals and a beach, takes them back to nothing, and saves them', () => {

@@ -19,6 +19,8 @@ describe('a click on the map with no tool out', () => {
       selected: null,
       setHint: () => {},
       life: { people: { tagAt: (x: number) => (x >= 100 && x <= 160 ? malik : null) } },
+      // (The flag of something under the hill, further along the road.)
+      dig: { hit: (x: number) => x > 400 },
       renderer: { canvas, pick: () => road, pickNear: () => road },
     } as unknown as Game;
     return { tool: new SelectTool(game), select, canvas };
@@ -32,6 +34,17 @@ describe('a click on the map with no tool out', () => {
         tool.pointerUp(at(x, 50, type));
       }
       expect(select.mock.calls.map((c) => c[0])).toEqual([malik, road]);
+    }
+  });
+
+  it('on the flag of something under the hill is on the flag', () => {
+    for (const type of ['mouse', 'touch'] as const) {
+      const { tool, select, canvas } = page();
+      tool.pointerMove(at(420, 50, type));
+      expect(canvas.style.cursor).toBe(type === 'mouse' ? 'pointer' : '');
+      tool.pointerDown(at(420, 50, type));
+      tool.pointerUp(at(420, 50, type));
+      expect(select.mock.calls[0]![0]).toEqual({ kind: 'dig', id: 0 });
     }
   });
 

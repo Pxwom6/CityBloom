@@ -1,0 +1,165 @@
+# Something under the hill
+
+Between 2,000 and 5,000 residents a town makes money and finds nothing new to do with it (`first-ride.md`, the end). One
+morning a spade goes *clonk*. There is a flag on the map, and something is down there. Digging it up wants money in five
+bites, shows a bit more after each, can be done by hand with a thumb, and ends in a hall with whatever it was in it.
+Branch `the-dig`; for the update after `next-update-3`. Why each thing is as it is stands in *slanted* letters.
+
+## What a player does
+
+1. **Clonk.** At 2,000 residents: "Clonk! Something is down there, near Otter Street. It isn't a pipe." A flag stands there.
+2. **Dig?** The flag's card: what it costs ($5,000), "Dig" and nothing to say no to. *A flag that is left alone just stands
+   there; it never asks twice.*
+3. **A month of digging**, and piece by piece it comes out of the earth, to be seen from the map. The paper says what it is,
+   and is wrong. Then the diggers sit on the edge with their sandwiches, and wait for the next bite of money.
+4. **Or go down and do it yourself.** "Go down and brush" on the card, or walk down the ramp: rub a piece with a thumb and
+   the earth falls off it. A month of digging is a minute's brushing, and it is more fun with a friend.
+5. **After the fourth bite it is all there.** The fifth builds a hall over it, with a door like every other, and people come.
+
+## The five states
+
+| | Costs | What is seen from the map | Time |
+| --- | --- | --- | --- |
+| the flag | nothing | a flag on a cane, a spade beside it | as long as they like |
+| 1 the first hole | $5,000 | a small square hole, a heap, a bucket; the tip of something | a month (3 minutes at 1×) |
+| 2 wider | $8,000 | twice the hole, a ramp, strings on pegs; several tips, in a row | a month |
+| 3 deeper | $12,000 | a pit with a step all round, a tent, planks; enough to be quite wrong about it | a month |
+| 4 all of it | $15,000 | the whole plot, and the whole of it | a month |
+| 5 the hall | $20,000 | a scaffold for a month, then a building like no other in town | a month |
+
+$60,000 in all, in about a quarter of an hour of play. *The towns measured for `first-ride.md` had $110,000 to $330,000 lying
+idle by 3,000 to 4,300 residents, and none missed $5,000 at 2,000.* Each bite is paid when the last is done and the
+player says so; nothing is ever taken by itself.
+
+## Where the flag stands
+
+A plot of 48 × 40 m beside a road that reaches the highway, dry (5 m above the water, or the pit would be a pond), fairly level, not zoned, with nothing on it, 80 to 600 m
+from the middle of the town. *Ground nobody has asked for: the edge of town, in sight.* Of all such places the city's seed
+picks one, always the same one as long as it is free.
+
+**Nothing is in its way, and it is in nobody's.** The flag is a word, not a building: it takes no ground. Whoever zones,
+builds or lays a road there does so, unasked, and the flag is somewhere else next morning ("It goes on further than we
+thought."). With no such place in town there is no flag until there is one.
+
+| | |
+| --- | --- |
+| **A road or a zone across the pit** | Refused or asked about like any building in the way. |
+| **Bulldozed** | It asks first. The hole is filled in, no money comes back ("Nobody buys a hole"), and what is down there stays down there: the flag is back next morning, and digging begins from the start. |
+| **Undo** | Takes back the digging and the money, as long as nothing has come out of the ground since (a minute and a half at 1×, less as it goes on). After that: "That building has changed since." |
+| **Moved** | "You can't move a hole. We tried." The hall can be moved, like any building. |
+| **Rain, a flood, a quake** | It waits until it is dry and mended. |
+| **No money** | It waits. It costs nothing to keep. |
+
+## What is down there
+
+One thing a city, chosen by its seed: *friends' cities have different ones, and one goes to look*. Nobody is told what it is
+before the fourth state, and every guess in the paper is wrong.
+
+**1. The gnomes** (first to be made). An army of them, forty, in ranks, life-size for a garden gnome's idea of himself:
+the size of a person. Made of clay, a different hat, beard and hobby each, and one of them faces the wrong way.
+- *What comes out:* the tip of something red; a row of red tips; noses and beards; the army, with a general twice as tall.
+- *The paper:* "Giant carrot found under the hill" · "It is a whole field of carrots" · "The carrots have beards" · "It was
+  never carrots, says this paper, which never said it was".
+- *The joke that does something:* **they only move when nobody is looking.** Turn your back on them down in the pit and they
+  have turned to look at you; walk off and there is one a step behind you, quite still. Two friends back to back can hold them.
+- *The hall:* a gnome's own head as big as a house: his hat is the roof, one goes in through his beard, and his eyes light up at
+  night. A guard of honour along the path, and the paper's carrot on a plinth. *Inside:* forty in ranks and a switch for the light.
+  Put it out: forty pairs of eyes. A click, and it is on again: four of them are right behind you, one stands on another's hat, one
+  lies down, and the rest have turned to look. Another click, and nobody has moved. *For two:* a rope either side of the general.
+  One lifts his hat a hand's breadth, and something looks out; two lift it right off, and there is another general in there.
+  *(One picture that everybody in the room sees at the same moment, and it ends as it began: so it needs no state.)*
+
+**2. The digger.** The bones of a very large dinosaur, who was digging.
+- A toe; ribs, like a boat; a long tail; and then an arm with a brush in its hand and a hard hat on its head. It had found a
+  smaller dinosaur, who had found a smaller one, who had found a snail. The snail is still going.
+- *The paper:* "Bath found" · "Bath is a boat" · "Boat had a tail" · "Somebody was here first".
+- *Down there:* a bone that is brushed clean is tapped, and rings a note; the ribs are a xylophone, and two can play it.
+- *The hall:* shaped like a hard hat. The big one brushes the small one, who brushes the smallest, who brushes you.
+
+**3. The teapot.** A giant's, blue and white, and still warm.
+- A spout; a handle; a lid with a knob; all of it, and steam comes out.
+- *The paper:* "Elephant's trunk found" · "Elephant has one large ear" · "Elephant is a flying saucer" · "Milk?"
+- *Down there:* rub it and the picture on it comes out, a little at a time, and it is a picture of your own town. The lid takes two
+  to lift, or one and the diggers' winch: in there a family of moles is having a bath.
+- *The hall:* a cosy, knitted. A tap at the spout, a queue with cups, and once an hour somebody very big says "Ah" outside.
+
+**4. The 8:14.** A tram from 1911, polished, with the driver's lunch in it.
+- A lamp; a roof with a row of windows; a step and a bell; all of it, with a bite out of the sandwich.
+- *The paper:* "Lamp post is taller than thought" · "Greenhouse found" · "Greenhouse has a bell" · "8:14 is running late".
+- *Down there:* ring for it to stop. It has. Two at the ends can rock it, and out of the back fall umbrellas, one after another.
+- *The hall:* a platform, with a clock at 8:13. Pull the cord and the street goes past the windows, painted on a cloth that two mice wind.
+
+**5. The ship.** A pirate ship, a long way from the sea.
+- A pole; a rope with washing on it; a wheel; the ship, and a parrot who is still on duty.
+- *The paper:* "Very old tree found" · "Tree has socks" · "Tree could be steered" · "Ship turned left at the island".
+- *Down there:* a cannon that fires one sock at a time, at a friend. The chest under the captain's bunk wants two keys; in it are a bucket,
+  a spade and a map to exactly here.
+- *The hall:* it still leans. Turn the wheel, and it leans the other way, with everybody in it. "Are we there yet?" says the parrot.
+
+*Nothing of it was ever alive or is sad: bones that were at work, clay, china, a tram, socks.* A sixth can be added later without touching
+a city that has begun.
+
+## Down in the pit
+
+One walks in by the ramp, or is set down at the edge of it from the card. The pit is really there: the lawn is cut out where it is, and
+its steps, planks and pieces are walked on and round like any building.
+
+**With a thumb, alone.** By a piece with earth on it the button says "Brush". The view leans in over it, the stick is gone, and a finger
+on the picture is the brush: rub, and the earth falls off where it is rubbed, in crumbs, with a puff and a scrape. Four parts in five and
+the rest drops by itself; a gleam, a *pling*, a word about what it is. "Next" goes to the next one, "Get up" stands up again. Three to
+five seconds a piece, eight pieces at most in a state. By mouse the same with the button held, by keys Space held.
+*A scratch card is the one thing every thumb knows how to do. A button to hold down was the other idea, and no fun after two.*
+
+**With friends.** Whatever one brushes free is free for all of them at that moment; each takes another piece, and a state goes twice as fast.
+The largest piece of each find has two sides, a brush for each; alone one does one side after the other. And then each find has its own thing for
+two, above.
+
+**It is the city's work, not a picture of it.** A piece brushed free is a command (`digBrush`) like any other: it goes to the room, is in
+everybody's city, in the save, and there for whoever joins later. So there is no new message in the street, and `STREET_PROTOCOL` stays 13.
+The diggers clear the pieces too, from the last one on, until the month is over (whoever comes down begins with the first, so nobody is in
+anybody's way); brushing only gets there first, and costs and earns nothing.
+*Whoever never goes down misses no money and no piece.*
+
+## The hall, and what the city gets
+
+The hall stands on the pit's own plot, in the find's own shape, with its room behind its door (`docs/plans/inside.md`): each find's joke is
+the thing in that room that answers a tap, and has a half for each of two.
+
+- **Visitors:** 500 a day, as the clock tower, which costs $30,000 and comes at 10,000 residents; upkeep $200 a month, land worth a little
+  more round about. *Worth having, and no business: it is there to be shown.*
+- **The front page** when each state is done, and when it opens; an entry in the city's history.
+- **A picture to send:** the paper's own, and photo mode from the edge of the pit.
+- Not yet: a sticker for each kind of find, for having seen it, in a friend's city as well. *It would be the reason to visit; the book's
+  pages are full, so it wants a page of its own, once there are five.*
+
+## Rules of the city
+
+| | |
+| --- | --- |
+| **State** | None until somebody digs. The flag is worked out from the city as it is (`digSpot`), when the page asks, never in a tick. The pit is a civic building (`dig`, later `dighall`) with `Civic.dig`: which find, the state, which pieces are free, the hour the next one comes. *So a city that doesn't dig hashes, saves and plays to the bit as before, whatever its size, and no golden moves.* |
+| **Dice** | The find and the place come from the seed and a word (`Rng.fromSeed`), and draw on nobody else's. |
+| **Commands** | `placeBuilding` with `dig` (one a city, from 2,000 residents), `digOn` (pay for the next state), `digBrush` (a piece is free). The first two want the right to begin projects in a shared city; the third is for everybody in it. |
+| **Save** | Version 36: an older game would meet a building it has never heard of, and says "newer version" instead. The migration adds nothing: a city without a dig has none. `Civic.dig` is checked on loading, and a pit without a sound one is a pit in its first state. The challenges' runs are hashed as at 33, whatever the save's version. |
+| **Protocol** | 17: two commands and two buildings an older page doesn't know. |
+| **Challenges, matches, scenarios** | None in any of them while they are played, in any week, as with the theme park: their goals and boards were made without. A match's city kept, and a scenario's played on, are cities like any other. |
+| **Sandbox** | The flag comes, and digging is free. |
+| **The map editor** | Nothing down there. |
+| **War** | A raid can hit it as any building. The atom bomb too. The clay ones don't mind. |
+
+## How it is drawn
+
+- **The hole.** The lawn's triangles are cut along the pit's edge (`TerrainRenderer`), only in the cells it crosses and only while there is a pit.
+  *Tried on paper: lowering the ground gives a bowl with 8 m corners, not a dig; cutting it in the shader costs every phone a little on every
+  frame in every city.* `DrawnGround` knows the hole, so whoever walks, and whatever is laid on the ground, goes down in it.
+- **The pit** is made in code for each state: steps, ramp, planks, strings, a tent, the heap. It is the building's model, so the map, the
+  shadows, a walker's feet and walls have it for nothing.
+- **The find** is a list of pieces, each with its place, its state and its earth (`src/data/dig.ts` says how many, `src/render/dig/` how
+  they look). The same pieces from the map and from down there; the earth on them is one mesh more, and falls off piece by piece.
+- **A late part** (`src/late/dig.ts`), fetched by a city with a flag or a pit. Nothing in the first download.
+
+## The order
+
+1. The rules, with their tests: place, commands, states, save 36, protocol 17.
+2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
+3. The paper, the notices, by phone both ways up and by mouse; two friends.
+4. The other four, a day each.

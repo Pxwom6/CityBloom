@@ -633,6 +633,31 @@ tell(
     'Visitors are asked to keep hold of their hats, their lunch and, near the capybaras, their plans for the afternoon.',
   ],
 );
+// Something under the hill (docs/plans/the-dig.md): the paper is always first, and always wrong.
+tell('dig', 'gnomes s1', [
+  'Giant carrot found under the hill',
+  'It has come up near {street}, bright red and very pointed. It is upside down, says a man who knows carrots. The diggers go on.',
+]);
+tell('dig', 'gnomes s2', [
+  'It is a whole field of carrots',
+  'Twelve more have been dug up near {street}, in rows, all of them upside down. Somebody has some questions to answer, probably a rabbit.',
+  'Giant carrot found under the hill',
+]);
+tell('dig', 'gnomes s3', [
+  'The carrots have beards',
+  'And noses. The man who knows carrots has gone home. The {paper} is keeping its head, and so, it seems, are the carrots.',
+  'It is a whole field of carrots',
+]);
+tell('dig', 'gnomes s4', [
+  'It was never carrots',
+  'Forty garden gnomes and their general have been dug up near {street}, in very good order. The {paper} would like to say that it never said carrots.',
+  'The carrots have beards',
+]);
+tell('dig', 'gnomes open', [
+  'Forty gnomes under one hat',
+  'The hall near {street} is open. Visitors swear that the gnomes don’t move. The attendant swears that they do, and has asked for a chair with its back to the wall.',
+  'It was never carrots',
+]);
 tell('opening', 'clocktower', [
   'Clock tower opens; {town} found to be late',
   'It says so on all four sides. People who had been early for years are taking it badly.',

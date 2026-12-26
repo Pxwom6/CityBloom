@@ -1,0 +1,325 @@
+import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { describe, expect, it } from 'vitest';
+import { DIG, FINDS, PIT_STATES } from '../src/data/dig';
+import { SURF_CAR } from '../src/render/assets/builder';
+import {
+  brushed,
+  crust,
+  earthOf,
+  earthSoup,
+  farGnome,
+  firstSeen,
+  GENERAL,
+  girth,
+  GNOMES,
+  gnomeSoup,
+  plainGnome,
+  tall,
+} from '../src/render/dig/gnomes';
+import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
+import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/dig/pit';
+import { Soup } from '../src/render/dig/soup';
+import type { Place } from '../src/street/place';
+import { Standing } from '../src/street/place';
+import { solidOf } from '../src/street/cityPlace';
+import { Walker } from '../src/street/walker';
+
+/**
+ * The pit of something under the hill (docs/plans/the-dig.md), without a screen: that it is a hole one can walk down
+ * into and out of, that the lawn is cut where it is and nowhere else, and that the gnomes come out of the earth piece by
+ * piece and all of them in the end.
+ */
+
+const STATES = [1, 2, 3, 4] as const;
+const SHADE = new Color('#888888');
+const SEAT = { x: 812, y: 14, z: 640, yaw: 2.3 };
+
+describe('the hole', () => {
+  it('is deeper and wider each time, on its own lot, and one walks in from the road', () => {
+    let was = 0;
+    for (const s of STATES) {
+      const cells = cellsOf(s);
+      for (const c of cells) {
+        expect(Math.max(-c.x0, c.x1), `${s}`).toBeLessThan(DIG.w / 2 - 1);
+        expect(Math.max(-c.z0, c.z1), `${s}`).toBeLessThan(DIG.d / 2);
+        expect(c.x1 - c.x0).toBeGreaterThan(1);
+      }
+      const size = cells.reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
+      expect(size).toBeGreaterThan(was * 1.4);
+      was = size;
+      // The way down begins level with the lawn and ends on the floor.
+      expect([cells[0]!.y0, cells[0]!.y1]).toEqual([RIM, FLOORS[s - 1]]);
+      expect(floorAt(s, 0, -DIG.d / 2 + 0.01)).toBeNull();
+      // No two of its rectangles lie over each other.
+      cells.forEach((a, i) =>
+        cells.slice(i + 1).forEach((b) => {
+          const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+          const d = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+          expect(w > 1e-6 && d > 1e-6, `state ${s}`).toBe(false);
+        }),
+      );
+    }
+    // (The hall goes up over the last one.)
+    expect(cellsOf(5)).toBe(cellsOf(PIT_STATES));
+  });
+
+  it('is made of faces that look into it, and costs a phone little from afar', () => {
+    for (const s of [...STATES, 5]) {
+      const m = pitModel(s);
+      for (const v of [m, m.far!, m.sky!]) {
+        for (let t = 0; t < v.pos.length; t += 9) {
+          const p = Array.from(v.pos.slice(t, t + 9));
+          const u = [p[3]! - p[0]!, p[4]! - p[1]!, p[5]! - p[2]!];
+          const w = [p[6]! - p[0]!, p[7]! - p[1]!, p[8]! - p[2]!];
+          const n = [
+            u[1]! * w[2]! - u[2]! * w[1]!,
+            u[2]! * w[0]! - u[0]! * w[2]!,
+            u[0]! * w[1]! - u[1]! * w[0]!,
+          ];
+          expect(n[0]! * v.nrm[t]! + n[1]! * v.nrm[t + 1]! + n[2]! * v.nrm[t + 2]!).toBeGreaterThanOrEqual(
+            -1e-6,
+          );
+        }
+        for (const c of v.col) expect(c).toBeGreaterThanOrEqual(0);
+        for (const e of v.emi) expect(e).toBeGreaterThanOrEqual(SURF_CAR);
+      }
+      expect(m.pos.length / 9).toBeLessThan(3_600);
+      expect(m.sky!.pos.length / 9).toBeLessThan(1_100);
+    }
+  });
+
+  it('is walked down into from the road, along the whole front rank, and out again', () => {
+    for (const s of STATES) {
+      const model = pitModel(s);
+      const standing = new Standing(solidOf(model), { x: 0, y: 0, z: 0, yaw: 0 });
+      const place: Place = {
+        floor: (x, z, up) => {
+          const y = floorAt(s, x, z);
+          const ground = y === null ? 0 : y - 0.03;
+          return Math.max(ground <= up ? ground : -Infinity, standing.floor(x, z, up));
+        },
+        walls: (x, z, r, lo, hi, each) => standing.walls(x, z, r, lo, hi, each),
+        posts: () => undefined,
+      };
+      const w = new Walker();
+      const way = cellsOf(s)[0]!;
+      const u = (way.x0 + way.x1) / 2;
+      expect(w.put(place, u, -DIG.d / 2 + 0.1, 1)).toBe(true);
+      const go = (x: number, z: number): number => {
+        for (let k = 0; k < 900; k++) {
+          const [dx, dz] = [x - w.x, z - w.z];
+          const l = Math.hypot(dx, dz);
+          if (l < 0.25) return 0;
+          w.step(place, { x: dx / l, z: dz / l, jump: false }, 1 / 30);
+        }
+        return Math.hypot(x - w.x, z - w.z);
+      };
+      const floor = FLOORS[s - 1]!;
+      expect(go(u, way.z1 + 0.6), `down into ${s}`).toBe(0);
+      expect(w.y).toBeCloseTo(floor, 1);
+      // To the piece one brushes first, and to the last.
+      for (const piece of [0, FINDS.gnomes.pieces[s - 1]! - 1]) {
+        const g = GNOMES[brushed(s, piece)!.gnome]!;
+        expect(go(g.x, g.z - 1.3), `${s}, piece ${piece}`).toBeLessThan(0.3);
+        expect(w.y).toBeCloseTo(floor, 1);
+      }
+      expect(go(u, way.z1 + 0.6), `back in ${s}`).toBeLessThan(0.3);
+      expect(go(u, -DIG.d / 2 + 0.2), `up out of ${s}`).toBeLessThan(0.3);
+      expect(w.y).toBeGreaterThan(-0.1);
+    }
+  });
+});
+
+describe('the lawn', () => {
+  /** A flat bit of lawn, eight metres a cell, as `TerrainRenderer` makes it. */
+  const lawn = (n = 12) => {
+    const pos: number[] = [];
+    const idx: number[] = [];
+    const [x0, z0] = [SEAT.x - (n / 2) * 8, SEAT.z - (n / 2) * 8];
+    for (let j = 0; j <= n; j++)
+      for (let i = 0; i <= n; i++) pos.push(x0 + i * 8, 14 + ((i * 7 + j * 3) % 5) * 0.01, z0 + j * 8);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const a = j * (n + 1) + i;
+        idx.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+      }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3));
+    g.setAttribute(
+      'color',
+      new BufferAttribute(
+        Float32Array.from(pos, (_, k) => (k % 7) / 7),
+        3,
+      ),
+    );
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  const triangles = (g: BufferGeometry) => {
+    const p = g.getAttribute('position');
+    const i = g.getIndex()!;
+    return Array.from({ length: i.count / 3 }, (_, t) =>
+      [0, 1, 2].map((k) => [p.getX(i.getX(t * 3 + k)), p.getZ(i.getX(t * 3 + k))] as const),
+    );
+  };
+  const size = (t: readonly (readonly [number, number])[]) =>
+    ((t[1]![0] - t[0]![0]) * (t[2]![1] - t[0]![1]) - (t[1]![1] - t[0]![1]) * (t[2]![0] - t[0]![0])) / 2;
+
+  it('is cut along the pit and nowhere else, whichever way it lies', () => {
+    for (const s of STATES)
+      for (const yaw of [0, 0.7, 2.3, -Math.PI / 2, Math.PI]) {
+        const hole = new Hole({ ...SEAT, yaw }, s);
+        const whole = lawn();
+        const all = triangles(whole).reduce((a, t) => a + size(t), 0);
+        const was = whole.getIndex()!.count / 3;
+        const cut = cutLawn(whole, [hole]);
+        const left = triangles(cut);
+        const gone = cellsOf(s).reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
+        const now = left.reduce((a, t) => a + size(t), 0);
+        // (The same way round as before, every one of them.)
+        for (const t of left) expect(Math.sign(size(t))).toBe(Math.sign(all));
+        expect(Math.abs(all) - Math.abs(now), `state ${s}, ${yaw}`).toBeCloseTo(gone, 1);
+        for (const t of left) {
+          const [x, z] = [0, 1].map((k) => (t[0]![k]! + t[1]![k]! + t[2]![k]!) / 3);
+          if (Math.abs(size(t)) > 0.01) expect(hole.under(x!, z!)).toBeNull();
+        }
+        expect(left.length).toBeLessThan(was + 420);
+        for (const name of ['position', 'color', 'normal'])
+          for (const v of cut.getAttribute(name).array) expect(Number.isFinite(v)).toBe(true);
+      }
+  });
+
+  it('is left alone where there is no hole', () => {
+    const g = lawn(4);
+    expect(cutLawn(g, [])).toBe(g);
+    expect(cutLawn(g, [new Hole({ ...SEAT, x: SEAT.x + 400 }, 4)])).toBe(g);
+  });
+
+  it('knows how deep it is under a foot', () => {
+    const hole = new Hole(SEAT, 4);
+    for (const [u, v] of [
+      [0, 0],
+      [-19, -10],
+      [20, 17],
+      [23, -19],
+    ] as const) {
+      const p = toCity(SEAT, u, v);
+      const back = toLot(SEAT, p.x, p.z);
+      expect(back.x).toBeCloseTo(u, 6);
+      expect(back.z).toBeCloseTo(v, 6);
+      const y = floorAt(4, u, v);
+      if (y === null) expect(hole.under(p.x, p.z)).toBeNull();
+      else expect(hole.under(p.x, p.z)).toBeCloseTo(SEAT.y + y - 0.03, 6);
+    }
+  });
+});
+
+describe('the gnomes', () => {
+  it('are forty and a general, on the last floor, clear of its walls and of each other', () => {
+    expect(GNOMES).toHaveLength(41);
+    expect(GNOMES[GENERAL]!.hobby).toBe('ladle');
+    GNOMES.forEach((g, k) => {
+      for (const [u, v] of [
+        [0, 0],
+        [0.9, 0],
+        [-0.9, 0],
+        [0, -0.9],
+        [0, 0.9],
+      ] as const)
+        expect(floorAt(4, g.x + u, g.z + v), `${k}`).toBe(DEEPEST);
+      expect(DEEPEST + tall(g)).toBeLessThan(0);
+      for (const o of GNOMES.slice(k + 1)) expect(Math.hypot(o.x - g.x, o.z - g.z)).toBeGreaterThan(2.5);
+    });
+    // One was told the wrong way.
+    expect(GNOMES.filter((g) => Math.abs(g.yaw) > 3)).toHaveLength(1);
+    // Neighbours in a rank don't have the same hobby.
+    for (const g of GNOMES) {
+      const next = GNOMES.find((o) => o.row === g.row && o.col === g.col + 1);
+      if (g.row >= 0 && next) expect(next.hobby).not.toBe(g.hobby);
+    }
+  });
+
+  it('show themselves as the paper has it: one tip, a row of tips, beards, all of them', () => {
+    const seen = STATES.map((s) => GNOMES.filter((g) => firstSeen(g) <= s).length);
+    expect(seen).toEqual([1, 13, 33, 41]);
+    // How much of them stands out of the floor: a hat's tip; no face before the third.
+    const face = (g: (typeof GNOMES)[number]) => DEEPEST + 1.27 * g.size;
+    for (const g of GNOMES) {
+      expect(face(g)).toBeLessThan(FLOORS[1]);
+      expect(face(g) - 0.35 * g.size).toBeGreaterThan(FLOORS[3]);
+      expect(face(g) - 0.1).toBeGreaterThan(FLOORS[2]);
+    }
+  });
+
+  it('have as many pieces as the city counts, each with somebody to brush, and no bit of them is forgotten', () => {
+    for (const s of STATES) {
+      const earth = earthOf(s);
+      const n = FINDS.gnomes.pieces[s - 1]!;
+      expect([...new Set(earth.map((e) => e.piece))].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, k) => k)); // prettier-ignore
+      for (let k = 0; k < n; k++) {
+        const e = brushed(s, k)!;
+        expect(e.piece).toBe(k);
+        const g = GNOMES[e.gnome]!;
+        expect(floorAt(s, g.x, g.z - 1.2), `${s}: ${k}`).toBe(FLOORS[s - 1]);
+        // At a height a hand reaches: from the floor up to over one's head at most.
+        expect(e.y1 - e.y0).toBeGreaterThan(0.5);
+        expect(e.y1 - e.y0).toBeLessThan(2.6);
+      }
+      for (const e of earth) {
+        expect(DEEPEST + e.y0).toBeCloseTo(FLOORS[s - 1]!, 6);
+        for (let k = 0; k <= 8; k++)
+          expect(crust(GNOMES[e.gnome]!, e, e.y0 + ((e.y1 - e.y0) * k) / 8, e.a0 + k)).toBeGreaterThan(
+            girth(GNOMES[e.gnome]!, e.y0 + ((e.y1 - e.y0) * k) / 8),
+          );
+      }
+    }
+    // From his hat to his boots, whatever stood out at last was covered once, all the way round.
+    GNOMES.forEach((g, k) => {
+      const mine = STATES.flatMap((s) => earthOf(s)).filter((e) => e.gnome === k);
+      const covered = mine.reduce((a, e) => a + (e.y1 - e.y0) * (e.a1 - e.a0), 0);
+      expect(covered).toBeCloseTo(tall(g) * Math.PI * 2, 4);
+    });
+    expect(earthOf(5)).toEqual([]);
+  });
+
+  it('are no more than a phone can draw', () => {
+    const count = (make: (g: (typeof GNOMES)[number]) => Soup) => GNOMES.map((g) => make(g).triangles);
+    const [near, mid, far] = [count(gnomeSoup), count(plainGnome), count(farGnome)];
+    const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+    expect(Math.max(...near)).toBeLessThan(1_900);
+    expect(sum(mid)).toBeLessThan(16_000);
+    expect(sum(far)).toBeLessThan(3_000);
+    for (const s of STATES) expect(sum(earthOf(s).map((e) => earthSoup(e).triangles))).toBeLessThan(6_500);
+  });
+});
+
+describe('round things', () => {
+  it('look outwards', () => {
+    const soups = [
+      new Soup().lathe([1, 2, 3], [[0.5, 0], [0.7, 0.4], [0, 1]], 9, SHADE), // prettier-ignore
+      new Soup().egg([0, 0, 0], [0.4, 0.7, 0.2], SHADE, 8, 5, 0.5),
+      new Soup().pipe([0, 0, 0], [0.4, 1, -0.7], 0.2, SHADE, 6, 0.1),
+      new Soup().pipe([0, 0, 0], [0, 1, 0], 0.2, SHADE),
+      new Soup().box([1, 1, 1], [1, 2, 3], SHADE, 0.6),
+      ...GNOMES.slice(0, 13).map((g) => gnomeSoup(g)),
+      gnomeSoup(GNOMES[GENERAL]!),
+    ];
+    for (const s of soups) {
+      let wrong = 0;
+      for (let t = 0; t < s.pos.length; t += 9) {
+        const p = s.pos.slice(t, t + 9);
+        const u = [p[3]! - p[0]!, p[4]! - p[1]!, p[5]! - p[2]!];
+        const w = [p[6]! - p[0]!, p[7]! - p[1]!, p[8]! - p[2]!];
+        const n = [
+          u[1]! * w[2]! - u[2]! * w[1]!,
+          u[2]! * w[0]! - u[0]! * w[2]!,
+          u[0]! * w[1]! - u[1]! * w[0]!,
+        ];
+        if (n[0]! * s.nrm[t]! + n[1]! * s.nrm[t + 1]! + n[2]! * s.nrm[t + 2]! < 0) wrong++;
+      }
+      expect(wrong).toBe(0);
+      for (const v of [...s.pos, ...s.nrm, ...s.col]) expect(Number.isFinite(v)).toBe(true);
+    }
+  });
+});

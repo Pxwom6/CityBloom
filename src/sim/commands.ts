@@ -74,6 +74,9 @@ export type Command =
   | { type: 'setLook'; civic: number; look: string | null }
   /** An enclosure at the zoo: another animal moves in, or its star has another name (of `ZOO_NAMES`). */
   | { type: 'zooPen'; civic: number; animal?: AnimalId; name?: string }
+  /** Something under the hill: dig on (the next state, or the hall over it), and a piece brushed free by hand. */
+  | { type: 'digOn'; civic: number }
+  | { type: 'digBrush'; civic: number; piece: number }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -517,6 +520,8 @@ const COMMAND_KINDS = {
   atomFirst: true,
   setLook: true,
   zooPen: true,
+  digOn: true,
+  digBrush: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

@@ -11,6 +11,10 @@ import type { Dept } from '../data/economy';
 import { TICKS_PER_HOUR } from '../sim/time';
 import { civicRuns, Surroundings } from './running';
 
+const NONE = new Float32Array();
+/** Nothing at all. */
+const LAWN: ModelData = { pos: NONE, nrm: NONE, col: NONE, emi: NONE, height: 0, shade: new Uint8Array() };
+
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
 
@@ -39,6 +43,8 @@ export class CivicRenderer {
    * friends' buildings hidden. Set by the game.
    */
   customLook: ((hash: string, def: string) => BakedModel | null) | null = null;
+  /** A pit's model by its state (docs/plans/the-dig.md), once that part of the game is here. */
+  pit: ((state: number) => ModelData) | null = null;
   /** Told of a building drawn again though nothing about it changed: its garden trees go by its model. */
   onRedrawn: ((c: CivicData) => void) | null = null;
 
@@ -77,13 +83,15 @@ export class CivicRenderer {
   private look(c: CivicData): string {
     // Fill by the steps the model has (a landfill's mound), so a truckload doesn't rebuild the chunk.
     const own = c.look && this.customLook?.(c.look, c.def) ? c.look : '';
-    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}`;
+    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}:${c.dig?.state ?? ''}`;
   }
 
   /** The model a civic building is drawn with: a player's own (M46) when it's here and shown. */
   model(c: CivicData): ModelData {
     const own = c.look ? this.customLook?.(c.look, c.def) : null;
     if (c.look && own) return assets.civicLook(c.def, c.variant, c.look, own);
+    // (A hole nobody can draw yet is a lawn.)
+    if (c.dig && CIVIC.get(c.def)?.dig === 'pit') return this.pit?.(c.dig.state) ?? LAWN;
     return assets.civic(c.def, c.variant, c.fill, c.modules ?? [], c.stage);
   }
 

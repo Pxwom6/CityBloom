@@ -105,6 +105,9 @@ export class CityPlace implements Place {
   /** More that stands in the way: the player's own car as they walk, a friend's. */
   readonly parked: { x: number; y: number; z: number; heading: number; half: number; wide: number }[] = [];
 
+  /** Round things in the way that a part of the street knows of: a list each, which they keep. */
+  readonly besides: Post[][] = [];
+
   constructor(readonly city: CityShapes) {}
 
   /** Once a frame, before anybody moves: what is near (x, z). */
@@ -359,6 +362,9 @@ export class CityPlace implements Place {
       if (p.y1 <= lo || p.y0 >= hi) continue;
       if ((p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2) each(p);
     }
+    for (const list of this.besides)
+      for (const p of list)
+        if (p.y1 > lo && p.y0 < hi && (p.x - x) ** 2 + (p.z - z) ** 2 < (p.r + r) ** 2) each(p);
   }
 }
 

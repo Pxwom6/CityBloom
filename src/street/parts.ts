@@ -1,10 +1,11 @@
-import type { Group } from 'three';
+import type { Group, PerspectiveCamera } from 'three';
 import type { ComponentType } from 'preact';
 import type { Game } from '../game';
 import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
 import type { CityPlace, NearBuilding } from './cityPlace';
 import { coasters } from './coasters';
+import { dig } from './dig/part';
 import { garagePart } from './garagePart';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
@@ -40,6 +41,16 @@ export interface StreetPart {
   dispose?(): void;
 }
 
+/** A part has the view to itself for a while, and the player's hands with it: they are bent over something. */
+export interface Lens {
+  /** Every frame, once the street has put the camera where it would have it: move it, but bring it back to leave. */
+  aim(camera: PerspectiveCamera, dt: number): void;
+  /** Over the view, in place of the street's buttons. */
+  readonly View: ComponentType<{ street: StreetHost }>;
+  /** Escape, or the browser's Back. */
+  leave(): void;
+}
+
 /** A button that shows while the player is near something: the nearest offer has it. */
 export interface Offer {
   /** One or two words: "Go in", "Pick up". */
@@ -68,6 +79,8 @@ export interface StreetHost {
   readonly aloft: boolean;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
+  /** Set by a part that wants the view to itself, and null again when it is done with it. */
+  lens: Lens | null;
   /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */
   swap(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
@@ -89,4 +102,4 @@ export interface StreetHost {
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters];
+export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters, dig];

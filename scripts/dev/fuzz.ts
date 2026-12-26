@@ -22,6 +22,7 @@ import { friend } from '../../tests/war/liveTown';
 import { ATOM_STAGES, RIVAL_STAGES } from '../../src/data/atom';
 import { CIVIC, CIVIC_DEFS, SERVICE_KINDS } from '../../src/data/civic';
 import { ANIMALS, ZOO_NAMES } from '../../src/data/zoo';
+import { digIn } from '../../src/sim/systems/dig';
 import { zooPieces } from '../../src/sim/systems/zoo';
 import { zooSpots } from '../../src/sim/world/zooPlan';
 import { DEPTS, LOAN_OPTIONS } from '../../src/data/economy';
@@ -901,6 +902,10 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       const name = r.chance(0.5) ? { name: r.pick(ZOO_NAMES) } : {};
       return { type, civic: civic(), ...(r.chance(0.7) ? { animal: r.pick(ANIMALS) } : name), ...name };
     }
+    case 'digOn':
+      return { type, civic: digIn(s)?.id ?? civic() };
+    case 'digBrush':
+      return { type, civic: digIn(s)?.id ?? civic(), piece: r.int(9) };
     case 'disaster':
       return {
         type,

@@ -33,6 +33,7 @@ import { pierWouldJoin } from '../systems/ferries';
 import { pumpWouldGive } from '../systems/utilities';
 import { ZOO } from '../../data/zoo';
 import { isZoo, joinedPieces, touches } from './zooPlan';
+import { digLock, newDig, type Dig } from '../systems/dig';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -87,6 +88,8 @@ export interface Civic {
    * it came with. Absent on every other building.
    */
   star?: string;
+  /** Something under the hill (docs/plans/the-dig.md): how far the pit is dug, and what is in it. Absent on every other. */
+  dig?: Dig;
 }
 
 /** A day of garbage collection at one facility: units unloaded, rounds finished, their minutes and stops. */
@@ -433,6 +436,11 @@ export function checkPlacement(
   // A scenario's limits (M18) come first: no spot would do.
   const forbidden = ignoreCivic ? null : scenarioForbids(sim, { civic: def.id, at: [{ x, z }] });
   if (forbidden) return { ...res, reason: forbidden };
+  // Something under the hill: one a city, and its hall only over it.
+  if (def.dig && !ignoreCivic) {
+    const lock = digLock(sim, def.id);
+    if (lock) return { ...res, reason: lock };
+  }
   // Military buildings (M34) only where war is on: rival neighbours, or a region at war.
   if (def.military && !sim.state.war)
     return { ...res, reason: 'Military buildings need war on: found a city with rival neighbours' };
@@ -811,9 +819,10 @@ export function placeCivic(
       waiting: false,
       ...(warProject(def) && s.war ? { clock: stageClock(sim) } : {}),
     };
+  if (def.dig) civ.dig = newDig(sim);
   for (const id of chk.demolish) sim.removeBuilding(id);
   sim.addCivic(civ);
-  sim.spend(price, def.project ? 'projects' : 'construction');
+  sim.spend(price, def.project || def.dig ? 'projects' : 'construction');
   if (earth?.cost) sim.spend(earth.cost, 'construction');
   if (chk.pad?.idx.length) {
     reshapeGround(sim, chk.pad.idx, chk.pad.to);
@@ -850,6 +859,7 @@ export function moveCivic(
   if (!c) return fail('Nothing to move');
   if (DMath.hypot(x - c.x, z - c.z) < 1 && Math.abs(angle - c.angle) < 1e-3 && side === c.side)
     return fail('It is already here');
+  if (civicDef(c).dig === 'pit') return fail('You can’t move a hole. We tried');
   // The gate would leave its zoo behind.
   if (
     civicDef(c).zoo?.part === 'gate' &&

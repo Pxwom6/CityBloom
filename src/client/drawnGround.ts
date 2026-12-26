@@ -24,6 +24,11 @@ export interface Ground {
   cell(x: number, z: number): number;
 }
 
+/** Where the lawn is cut open (a dig, docs/plans/the-dig.md): how deep it goes at a place; null: not here. */
+export interface GroundHole {
+  under(x: number, z: number): number | null;
+}
+
 /**
  * The ground exactly as it is drawn (render/terrain.ts): two flat triangles to each 8 m cell of the
  * map and each 32 m cell of the scenery round it (finer along the islands' shores: `FINE_SHORE`). `ClientWorld.heightAt` runs a smooth (bilinear)
@@ -34,6 +39,8 @@ export class DrawnGround implements Ground {
   private scenery = new Float32Array(SCENERY_RES * SCENERY_RES).fill(NaN);
   /** Heights worked out between the scenery's grid points, by their place in the finer grid. */
   private readonly between = new Map<number, number>();
+  /** Where it is cut open: none, in most cities. */
+  holes: readonly GroundHole[] = [];
 
   constructor(
     private heights: Float32Array,
@@ -98,6 +105,10 @@ export class DrawnGround implements Ground {
     const inside = x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE;
     if (!inside) return this.outside(x, z);
     const y = this.inside(x, z);
+    for (const o of this.holes) {
+      const under = o.under(x, z);
+      if (under !== null) return under;
+    }
     // Along the city limit both grounds end, each with its own edge: what lies there clears them both.
     return x === 0 || z === 0 || x === MAP_SIZE || z === MAP_SIZE ? Math.max(y, this.outside(x, z)) : y;
   }

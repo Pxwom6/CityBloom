@@ -463,6 +463,8 @@ ${LIMIT_GLSL}`,
   }
 
   private chunks: Mesh[] = [];
+  /** Cuts holes in a chunk of the lawn as it is made (a dig's: `dig/hole.ts`); null: there are none. */
+  cut: ((geo: BufferGeometry) => BufferGeometry) | null = null;
 
   private buildBuildable(): void {
     for (let cj = 0; cj < CHUNKS; cj++)
@@ -577,7 +579,7 @@ ${LIMIT_GLSL}`,
     }
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
-    return geo;
+    return this.cut?.(geo) ?? geo;
   }
 
   /**

@@ -1,0 +1,277 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { DIG, FINDS, PIT_STATES } from '../src/data/dig';
+import { GNOME_WORDS, PIECE_WORDS } from '../src/data/digWords';
+import { clonk, further, told } from '../src/late/dig';
+import { Army } from '../src/render/dig/army';
+import { brushed, GENERAL, GNOMES, HOBBIES, tall } from '../src/render/dig/gnomes';
+import { toCity, toLot } from '../src/render/dig/hole';
+import { DEEPEST, floorAt } from '../src/render/dig/pit';
+import type { DigEffects } from '../src/render/dig/show';
+import { nextPiece, standBy } from '../src/render/dig/where';
+import type { CivicData } from '../src/sim/protocol';
+import { Brushing, crumbsOf } from '../src/street/dig/brushing';
+import { facing, RESTLESS, sees, Watching } from '../src/street/dig/watching';
+import type { StreetHost } from '../src/street/parts';
+
+/**
+ * Something under the hill from down in it (docs/plans/the-dig.md), without a screen: that a thumb rubs every piece free
+ * on a phone either way up in a few strokes, and that the gnomes move only while nobody looks.
+ */
+
+const COST = { clods: 60, shadows: false };
+const AT = { x: 412, y: 12, z: 233, yaw: 0.7 };
+const pitOf = (state: number, free = 0): CivicData =>
+  ({ id: 7, def: 'dig', x: AT.x, y: AT.y, z: AT.z, angle: -AT.yaw, side: -1, dig: { find: 'gnomes', state, free } }) as unknown as CivicData; // prettier-ignore
+
+const VIEWS = { upright: [390 / 844, 70], sideways: [844 / 390, 54], laptop: [1280 / 800, 54] } as const;
+
+/** Somebody bent over a pit, and what they send to the city. */
+function bent(state: number, view: keyof typeof VIEWS, free = 0) {
+  const pit = pitOf(state, free);
+  const army = new Army(state, free, COST);
+  army.group.position.set(AT.x, AT.y, AT.z);
+  army.group.rotation.y = AT.yaw;
+  army.group.updateMatrixWorld(true);
+  const sent: { piece: number }[] = [];
+  const street = {
+    lens: null,
+    sounds: { play: vi.fn() },
+    game: {
+      lessMotion: false,
+      drawNow: vi.fn(),
+      dispatch: (c: { piece: number }) => {
+        sent.push(c);
+        pit.dig!.free |= 1 << c.piece;
+        army.set(pit.dig!.free);
+        return Promise.resolve({ ok: true });
+      },
+    },
+  };
+  const effects = { pit, army } as unknown as DigEffects;
+  const lens = new Brushing(street as unknown as StreetHost, effects, () => null);
+  (street as { lens: unknown }).lens = lens;
+  const [aspect, fov] = VIEWS[view];
+  const camera = new PerspectiveCamera(fov, aspect, 0.1, 500);
+  /** Time goes by, as the street has it: its own view first, then the lens's. */
+  const wait = (s: number) => {
+    for (let t = 0; t < s; t += 1 / 30) {
+      lens.frame(1 / 30);
+      const by = standBy(pit);
+      camera.position.set(by.x, AT.y + DEEPEST + 1.6, by.z);
+      camera.lookAt(by.x + Math.cos(by.facing), AT.y + DEEPEST + 1.4, by.z + Math.sin(by.facing));
+      if (street.lens) lens.aim(camera, 1 / 30);
+      army.update(1 / 30, camera);
+    }
+  };
+  return { lens, army, pit, sent, wait, camera, street };
+}
+
+describe('a brush in the hand', () => {
+  it('has crumbs enough to rub at every piece, and no more than a phone can draw', () => {
+    for (let state = 1; state <= PIT_STATES; state++)
+      for (let piece = 0; piece < FINDS.gnomes.pieces[state - 1]!; piece++) {
+        const n = crumbsOf(brushed(state, piece)!).length;
+        expect(n, `state ${state}, piece ${piece}`).toBeGreaterThan(20);
+        expect(n, `state ${state}, piece ${piece}`).toBeLessThan(520);
+      }
+  });
+
+  for (const view of ['upright', 'sideways', 'laptop'] as const)
+    it(`frees all of a pit, piece after piece, in a few strokes across each (${view})`, () => {
+      for (let state = 1; state <= PIT_STATES; state++) {
+        const { lens, sent, wait } = bent(state, view);
+        const all = FINDS.gnomes.pieces[state - 1]!;
+        wait(0.8);
+        const strokes: number[] = [];
+        for (let k = 0; k < all; k++) {
+          expect(lens.piece, `state ${state}`).toBe(k);
+          expect(lens.said).toBeNull();
+          // To and fro, from the top of the picture down, a thumb's breadth apart.
+          let n = 0;
+          for (let y = 0.9; y > -0.95 && !lens.said; y -= 0.12, n++)
+            for (let x = -1; x <= 1 && !lens.said; x += 0.03) lens.rub(n % 2 ? -x : x, y);
+          strokes.push(n);
+          expect(lens.said, `state ${state}, piece ${k}`).toBeTruthy();
+          expect(sent.at(-1)).toMatchObject({ type: 'digBrush', civic: 7, piece: k });
+          // Some of it is read before the next comes by itself.
+          wait(1.2);
+          expect(lens.piece).toBe(k);
+          wait(1.2);
+        }
+        expect(sent).toHaveLength(all);
+        expect(lens.over).toBe(true);
+        expect(lens.count).toEqual({ out: all, all });
+        expect(Math.max(...strokes), `state ${state}: ${strokes.join(' ')}`).toBeLessThanOrEqual(16);
+      }
+    });
+
+  it('takes nothing off where nobody rubs', () => {
+    const { lens, sent, wait } = bent(4, 'sideways');
+    wait(0.8);
+    for (let k = 0; k < 400; k++) lens.rub(0.97, 0.97);
+    expect(lens.said).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('goes by itself for whoever holds the space bar, in a few seconds', () => {
+    const { lens, sent, wait } = bent(1, 'laptop');
+    wait(0.8);
+    lens.held = true;
+    wait(6);
+    expect(sent.length).toBeGreaterThanOrEqual(1);
+    lens.held = false;
+  });
+
+  it('is put down at once where somebody else had it out first, or where the pit is another one now', () => {
+    const { lens, pit, wait, street } = bent(2, 'upright');
+    wait(0.8);
+    pit.dig!.free = 1;
+    wait(0.1);
+    expect(lens.said).toBeTruthy();
+    const other = bent(2, 'upright');
+    other.wait(0.8);
+    (other.lens as unknown as { effects: { army: unknown } }).effects.army = null;
+    other.wait(1);
+    expect(other.street.lens).toBeNull();
+    expect(street.lens).not.toBeNull();
+  });
+
+  it('begins where the others have left off, and whoever goes down stands before it', () => {
+    for (let state = 1; state <= PIT_STATES; state++) {
+      const all = FINDS.gnomes.pieces[state - 1]!;
+      for (let free = 0; free < 1 << all; free += 7) {
+        const pit = pitOf(state, free);
+        const by = standBy(pit);
+        const lot = toLot(AT, by.x, by.z);
+        expect(floorAt(state, lot.x, lot.z), `state ${state}, free ${free}`).not.toBeNull();
+        const next = nextPiece(pit.dig!);
+        if (!next) continue;
+        expect(free & (1 << next.piece)).toBe(0);
+        const g = GNOMES[next.earth.gnome]!;
+        expect(Math.hypot(g.x - lot.x, g.z - lot.z)).toBeLessThan(3.2);
+        // He looks at it.
+        const it = toCity(AT, g.x, g.z);
+        const way = Math.atan2(it.z - by.z, it.x - by.x);
+        expect(Math.cos(way - by.facing)).toBeGreaterThan(0.99);
+      }
+    }
+  });
+});
+
+describe('they only move when nobody looks', () => {
+  const pit = () => {
+    const army = new Army(4, (1 << FINDS.gnomes.pieces[3]) - 1, COST);
+    army.group.position.set(AT.x, AT.y, AT.z);
+    army.group.rotation.y = AT.yaw;
+    army.group.updateMatrixWorld(true);
+    const camera = new PerspectiveCamera(70, 390 / 844, 0.1, 500);
+    const said: string[] = [];
+    const watching = new Watching((w) => said.push(w));
+    /** Somebody stands on the lot at (u, v) and looks along `way` (radians there: 0 is +x) for so long. */
+    const stand = (
+      u: number,
+      v: number,
+      way: number,
+      s: number,
+      friends: { u: number; v: number; way: number }[] = [],
+    ) => {
+      const me = toCity(AT, u, v);
+      const on = toCity(AT, u + Math.cos(way), v + Math.sin(way));
+      camera.position.set(me.x - (on.x - me.x) * 2.5, AT.y + DEEPEST + 2.2, me.z - (on.z - me.z) * 2.5);
+      camera.lookAt(on.x, AT.y + DEEPEST + 1.2, on.z);
+      camera.updateMatrixWorld(true);
+      const before = army.stood.map((o) => ({ ...o }));
+      for (let t = 0; t < s; t += 0.05)
+        watching.frame(0.05, {
+          army,
+          at: AT,
+          camera,
+          me,
+          friends: friends.map((f) => {
+            const p = toCity(AT, f.u, f.v);
+            const q = toCity(AT, f.u + Math.cos(f.way), f.v + Math.sin(f.way));
+            return { ...p, heading: Math.atan2(q.z - p.z, q.x - p.x) };
+          }),
+          busy: false,
+        });
+      const moved = army.stood.flatMap((o, k) =>
+        o.x !== before[k]!.x || o.z !== before[k]!.z || o.yaw !== before[k]!.yaw ? [k] : [],
+      );
+      return { moved, me: { u, v } };
+    };
+    const inPicture = (k: number) => {
+      const p = toCity(AT, army.stood[k]!.x, army.stood[k]!.z);
+      const q = new Vector3(p.x, AT.y + DEEPEST + tall(GNOMES[k]!) / 2, p.z).project(camera);
+      return q.z < 1 && Math.abs(q.x) < 1 && Math.abs(q.y) < 1;
+    };
+    return { army, stand, inPicture, said };
+  };
+
+  it('whoever is looked at stands as he stood; the others have turned to look back', () => {
+    const { army, stand, inPicture } = pit();
+    // Before the front rank, looking along it, then the other way about.
+    const { moved, me } = stand(-13, -10.5, 0.35, 3);
+    expect(moved.length).toBeGreaterThan(3);
+    for (const k of moved) {
+      expect(inPicture(k), `gnome ${k}`).toBe(false);
+      const s = army.stood[k]!;
+      expect(Math.abs(s.yaw - facing(me.u - s.x, me.v - s.z))).toBeLessThan(1e-9);
+    }
+  });
+
+  it('nor does anybody move whom a friend looks at', () => {
+    const alone = pit().stand(-13, -10.5, Math.PI, 3).moved;
+    // A friend stands in the corner of the pit, and has them all before their eyes.
+    const friend = { u: -17, v: -12, way: 0.75 };
+    const seen = pit().stand(-13, -10.5, Math.PI, 3, [friend]).moved;
+    expect(alone.length).toBeGreaterThan(20);
+    for (const k of seen) expect(sees({ x: friend.u, z: friend.v, way: friend.way }, GNOMES[k]!.x, GNOMES[k]!.z)).toBe(false); // prettier-ignore
+    expect(seen.length).toBeLessThan(alone.length / 2);
+  });
+
+  it('one of them comes along, a step behind, on the floor and in nobody’s way, and is noticed once', () => {
+    const { army, stand, said, inPicture } = pit();
+    const { moved } = stand(-14.8, -10.6, -2.4, 4);
+    expect(moved).toContain(RESTLESS);
+    const s = army.stood[RESTLESS]!;
+    expect(floorAt(4, s.x, s.z)).toBe(DEEPEST);
+    expect(inPicture(RESTLESS)).toBe(false);
+    expect(Math.hypot(s.x + 14.8, s.z + 10.6)).toBeLessThan(7);
+    for (const [k, o] of army.stood.entries())
+      if (k !== RESTLESS) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(1.3);
+    // They turn round, and there he is.
+    stand(-14.8, -10.6, Math.atan2(s.z + 10.6, s.x + 14.8), 0.5);
+    expect(inPicture(RESTLESS)).toBe(true);
+    expect(said.filter((w) => w.startsWith('Wasn’t he'))).toHaveLength(1);
+  });
+
+  it('stands still while there is earth on him, and all of them while somebody brushes', () => {
+    const army = new Army(4, 0, COST);
+    for (const k of army.shown) expect(army.clean(k)).toBe(false);
+    expect(new Army(4, 255, COST).clean(GENERAL)).toBe(true);
+  });
+});
+
+describe('what is said', () => {
+  it('has a line for every hobby and every piece, short enough for a phone', () => {
+    for (const h of [...HOBBIES, 'ladle']) expect(GNOME_WORDS[h], h).toMatch(/^.{5,60}[.!?]$/);
+    PIECE_WORDS.gnomes.forEach((l, k) => {
+      expect(l).toHaveLength(FINDS.gnomes.pieces[k]!);
+      for (const w of l) expect(w).toMatch(/^.{3,48}[.!?]$/);
+    });
+  });
+
+  it('tells of each state, of the hall, and of the flag with and without a street', () => {
+    for (let state = 1; state <= PIT_STATES; state++)
+      expect(told('digDone', { find: 'gnomes', state })).toMatch(/\.$|!$|far\.$/);
+    expect(told('digOpen', { find: 'gnomes' })).toContain('hall is open');
+    expect(told('digDone', { find: 'gold', state: 1 })).toBeNull();
+    expect(clonk('Mill Lane')).toBe(
+      'Clonk! Somebody’s spade has hit something near Mill Lane. It isn’t a pipe.',
+    );
+    expect(clonk('')).not.toContain('near');
+    expect(further('')).toMatch(/somewhere else now\.$/);
+    expect(DIG.from).toBe(2_000);
+  });
+});

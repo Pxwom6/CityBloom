@@ -1,0 +1,269 @@
+import { CIVIC } from '../../data/civic';
+import { DIG, FIND_IDS, FINDS, PIT_STATES, type FindId } from '../../data/dig';
+import { ROAD_TYPES } from '../../data/roads';
+import { TICKS_PER_HOUR } from '../time';
+import { fail, ok, type CommandResult } from '../commands';
+import { DMath } from '../dmath';
+import { pointRectDistance, type ORect } from '../geom';
+import { fnv1a } from '../hash';
+import { Rng } from '../rng';
+import type { Sim } from '../sim';
+import type { SimState } from '../state';
+import { checkPlacement, civicOnline, roadsidePose, type Civic } from '../world/civic';
+import { chronicleEvent } from './chronicle';
+import { challengeDef } from './scenario';
+
+/**
+ * Something under the hill (docs/plans/the-dig.md). A flag says where (`digSpot`: worked out from the city as it is
+ * whenever the page asks, and kept nowhere); the pit is a civic building like any other with `Civic.dig` on it. Four
+ * states, each paid for when the player says so and dug by itself in a month of game time, a piece at a time, or
+ * sooner by whoever goes down and brushes; then a hall over it.
+ *
+ * A city that doesn't dig has nothing of it, whatever its size, and nothing here changes a sum of it.
+ */
+
+/** What a pit, and the hall it becomes, know of what is down there. */
+export interface Dig {
+  find: FindId;
+  /** 1 to 4: how far it is dug. 5: the hall, going up while `next` is there. */
+  state: number;
+  /** The pieces of this state that are free of their earth, a bit each. */
+  free: number;
+  /** The tick the diggers have the next piece out, or the hall up. Nothing: they wait for the word, or are done. */
+  next?: number;
+}
+
+/** What this city stands on. */
+export const findOf = (seed: string): FindId => FIND_IDS[Rng.fromSeed(`${seed}:dig`).int(FIND_IDS.length)]!;
+
+export const piecesIn = (d: Pick<Dig, 'find' | 'state'>): number =>
+  d.state <= PIT_STATES ? FINDS[d.find].pieces[d.state - 1]! : 0;
+const all = (d: Pick<Dig, 'find' | 'state'>): number => (1 << piecesIn(d)) - 1;
+/** Everything of this state is out of the earth: the diggers sit down and wait for the word. */
+export const dugOut = (d: Dig): boolean => d.state <= PIT_STATES && d.free === all(d);
+/** What the next state costs, or the hall; null when there is no next. */
+export const digPrice = (d: Pick<Dig, 'state'>): number | null =>
+  d.state < PIT_STATES ? DIG.costs[d.state]! : d.state === PIT_STATES ? DIG.hall : null;
+
+/** How long the diggers take over a piece, or the builders over the hall (ticks). */
+const takes = (d: Pick<Dig, 'find' | 'state'>): number =>
+  Math.floor((DIG.hours * TICKS_PER_HOUR) / Math.max(1, piecesIn(d)));
+
+export const newDig = (sim: Sim): Dig => {
+  const d: Dig = { find: findOf(sim.state.options.seed), state: 1, free: 0 };
+  return { ...d, next: sim.state.tick + takes(d) };
+};
+
+export function digForbids(sim: Sim): string | null {
+  // (As the theme park: goals, stars and boards were made without it.)
+  if (challengeDef(sim)) return 'No digging in this challenge';
+  if (sim.state.scenario?.status === 'playing') return 'No digging in this scenario';
+  if (sim.state.options.match) return 'No digging in a quick match';
+  if (sim.state.options.editor) return 'There is nothing under a map';
+  return null;
+}
+
+/** The city's dig, its pit or its hall, if it has one. */
+export function digIn(s: SimState): Civic | null {
+  for (const c of s.civics.values()) if (c.dig) return c;
+  return null;
+}
+
+/** Why no pit can be dug here whatever the place, or null (`checkPlacement`). */
+export function digLock(sim: Sim, def: string): string | null {
+  if (CIVIC.get(def)?.dig === 'hall') return 'A hall is built over what was found';
+  return digForbids(sim) ?? (digIn(sim.state) ? 'They are digging in this city already' : null);
+}
+
+// ---------------------------------------------------------------- the flag
+
+export interface DigSpot {
+  x: number;
+  z: number;
+  angle: number;
+  side: 1 | -1;
+  /** What the first state costs there, its ground made level. */
+  cost: number;
+}
+
+/** More than any place's own number. */
+const FAR = 0x2_0000_0000;
+
+/** A place's own number: the same as long as the place is there, whatever is built elsewhere. */
+const lot = (seed: string, x: number, z: number): number =>
+  parseInt(fnv1a(`${seed}:clonk:${Math.round(x / 8)}:${Math.round(z / 8)}`).slice(0, 8), 16);
+
+/**
+ * Where the flag stands: beside a road that leads somewhere, on ground nobody has asked for (no zone, no building,
+ * nothing to clear, nearly level), near the middle of the town but not in it. Of all such places the city's seed picks
+ * one. Null: a town too small for it, one that digs or has dug, or no such place.
+ */
+export function digSpot(sim: Sim): DigSpot | null {
+  const s = sim.state;
+  if (!sim.isUnlocked(DIG.from) || digLock(sim, 'dig')) return null;
+  let [n, mx, mz] = [0, 0, 0];
+  for (const b of s.buildings.values()) [n, mx, mz] = [n + 1, mx + b.x, mz + b.z];
+  if (n < DIG.town) return null;
+  [mx, mz] = [mx / n, mz / n];
+  const places: { x: number; z: number; angle: number; side: 1 | -1; by: number }[] = [];
+  for (const id of [...s.net.segments.keys()].sort((a, b) => a - b)) {
+    if (!ROAD_TYPES[s.net.segments.get(id)!.type].access || !sim.isSegmentConnected(id) || sim.deck(id))
+      continue;
+    const long = sim.net.curve(id).length;
+    if (long < DIG.w) continue;
+    for (let at = DIG.w / 2; at <= long - DIG.w / 2; at += 16)
+      for (const side of [1, -1] as const) {
+        const pose = roadsidePose(sim.net, id, at, side, DIG.d);
+        const away = DMath.hypot(pose.x - mx, pose.z - mz);
+        if (away < DIG.near[0] || away > DIG.far) continue;
+        // (Whatever is in sight of the town comes before whatever isn't.)
+        places.push({ ...pose, by: lot(s.options.seed, pose.x, pose.z) + (away > DIG.near[1] ? FAR : 0) });
+      }
+  }
+  places.sort((a, b) => a.by - b.by || a.x - b.x || a.z - b.z);
+  const blocks = blocksBySegment(s);
+  let tried = 0;
+  for (const p of places) {
+    const rect: ORect = { x: p.x, z: p.z, hw: DIG.w / 2, hd: DIG.d / 2, angle: p.angle };
+    if (zoned(sim, rect, blocks)) continue;
+    // (A great city with no room left is let be for today.)
+    if (++tried > DIG.tries) break;
+    // (It stands there for a city without a dollar, too: the card says what it wants.)
+    const chk = checkPlacement(sim, 'dig', p.x, p.z, p.angle, p.side, 0, -Infinity);
+    const level = chk.pad?.cost ?? 0;
+    if (chk.ok && !chk.demolish.length && level <= DIG.level && chk.y >= DIG.dry)
+      return { x: p.x, z: p.z, angle: p.angle, side: p.side, cost: DIG.costs[0]! + level };
+  }
+  return null;
+}
+
+function blocksBySegment(s: SimState): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  for (const b of s.net.blocks.values()) {
+    const list = out.get(b.seg);
+    if (list) list.push(b.id);
+    else out.set(b.seg, [b.id]);
+  }
+  return out;
+}
+
+/** Somebody has asked for a corner of it: a zone is painted there. */
+function zoned(sim: Sim, r: ORect, blocks: Map<number, number[]>): boolean {
+  for (const seg of sim.net.segHash.queryPoint(r.x, r.z, DMath.hypot(r.hw, r.hd) + 48))
+    for (const id of blocks.get(seg) ?? []) {
+      const b = sim.state.net.blocks.get(id)!;
+      for (let i = 0; i < b.zone.length; i++)
+        if (b.zone[i] && b.valid[i] && pointRectDistance(sim.net.cellCenter(id, i), r) < 4) return true;
+    }
+  return false;
+}
+
+// ---------------------------------------------------------------- the digging
+
+/** A state is dug out: the diggers sit down with their sandwiches. */
+function done(sim: Sim, c: Civic, d: Dig): void {
+  delete d.next;
+  sim.events.push({ kind: 'digDone', id: c.id, info: { state: d.state, find: d.find } });
+}
+
+function free(sim: Sim, c: Civic, d: Dig, piece: number): void {
+  d.free |= 1 << piece;
+  if (dugOut(d)) done(sim, c, d);
+  sim.civicLooks(c.id);
+}
+
+/** Every game hour in a city with a dig: the diggers' next piece, or the hall's roof. */
+export function digHour(sim: Sim, c: Civic): void {
+  const d = c.dig!;
+  if (d.next === undefined) return;
+  // (Nobody digs under water, nor in what a quake left of it.)
+  if (!civicOnline(c)) {
+    d.next += TICKS_PER_HOUR;
+    return;
+  }
+  if (sim.state.tick < d.next) return;
+  // (Brought back by an undo or a redo long after: they take their tools up again, and don't make up for lost time.)
+  if (sim.state.tick >= d.next + 2 * TICKS_PER_HOUR) {
+    d.next = sim.state.tick + takes(d);
+    return;
+  }
+  if (d.state > PIT_STATES) {
+    delete d.next;
+    c.def = 'dighall';
+    c.cost = DIG.hall;
+    sim.events.push({ kind: 'digOpen', id: c.id, info: { find: d.find } });
+    chronicleEvent(sim, 'project', c.def);
+    sim.civicStatusChanged(c.id);
+    return;
+  }
+  // (From the last one on: whoever comes down to help begins with the first.)
+  let piece = piecesIn(d) - 1;
+  while (piece > 0 && d.free & (1 << piece)) piece--;
+  d.next += takes(d);
+  free(sim, c, d, piece);
+}
+
+/** Dig on (`digOn`): the next state is paid for and begun, or the hall. */
+export function digOn(sim: Sim, id: number, dryRun: boolean): CommandResult {
+  const c = sim.state.civics.get(id);
+  const d = c?.dig;
+  if (!c || !d) return fail('Nobody digs there');
+  const no = digForbids(sim);
+  if (no) return fail(no);
+  const cost = digPrice(d);
+  if (cost === null) return fail(d.next === undefined ? 'It is all dug up' : 'The hall is going up already');
+  if (!dugOut(d)) return fail('They are still at the last bit');
+  if (!civicOnline(c)) return fail('It has to dry out and be mended first');
+  if (!sim.state.options.sandbox && sim.state.treasury < cost) return fail('Not enough money');
+  if (dryRun) return ok(cost);
+  const next = { find: d.find, state: d.state + 1, free: 0 };
+  c.dig = { ...next, next: sim.state.tick + takes(next) };
+  c.cost += cost;
+  sim.spend(cost, 'projects');
+  sim.civicLooks(id);
+  return ok(cost);
+}
+
+/** Somebody down there has brushed a piece free (`digBrush`). */
+export function digBrush(sim: Sim, cmd: { civic: number; piece: number }, dryRun: boolean): CommandResult {
+  const c = sim.state.civics.get(cmd.civic);
+  const d = c?.dig;
+  if (!c || !d || d.state > PIT_STATES) return fail('Nobody digs there');
+  if (!Number.isInteger(cmd.piece) || cmd.piece < 0 || cmd.piece >= piecesIn(d)) return fail('No such piece');
+  if (!civicOnline(c)) return fail('It has to dry out and be mended first');
+  if (d.free & (1 << cmd.piece)) return fail('It is free already');
+  if (!dryRun) free(sim, c, d, cmd.piece);
+  return ok(0);
+}
+
+// ---------------------------------------------------------------- saved
+
+/** A pit without a sound `dig` is one in its first state; anything else with one loses it (`repairState`). */
+export function repairDigs(s: SimState): void {
+  let seen = false;
+  for (const c of [...s.civics.values()]) {
+    const kind = CIVIC.get(c.def)?.dig;
+    if (!kind || seen) {
+      delete c.dig;
+      // (Two digs in one city are none of ours: the second is filled in.)
+      if (kind) s.civics.delete(c.id);
+      continue;
+    }
+    seen = true;
+    const o = c.dig as Partial<Dig> | undefined;
+    const find = FIND_IDS.find((f) => f === o?.find) ?? findOf(s.options.seed);
+    if (kind === 'hall') {
+      c.dig = { find, state: PIT_STATES + 1, free: 0 };
+      continue;
+    }
+    const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+    const state = whole(o?.state) && o.state >= 1 && o.state <= PIT_STATES + 1 ? o.state : 1;
+    const d: Dig = { find, state, free: 0 };
+    if (state === o?.state && whole(o.free)) d.free = o.free & all(d);
+    // Waiting for the word, or at it: a tick that is long past or far off is an hour from now.
+    if (!dugOut(d))
+      d.next =
+        whole(o?.next) && o.next <= s.tick + DIG.hours * TICKS_PER_HOUR ? o.next : s.tick + TICKS_PER_HOUR;
+    c.dig = d;
+  }
+}

@@ -86,12 +86,15 @@ describe('rooms dressed for their trade', () => {
       expect(noDoor(game(id), { civic: 1 }), id).toBe(true);
       expect(noEntry(game(id), { civic: 1 }), id).toMatch(/over the fence/);
     }
-    for (const id of [...CIVIC.keys()].filter((id) => !pens.includes(id)))
+    // Nor has a hole in the ground: one walks down into it.
+    expect(noDoor(game('dig'), { civic: 1 })).toBe(true);
+    expect(noEntry(game('dig'), { civic: 1 })).toMatch(/walk right down/);
+    for (const id of [...CIVIC.keys()].filter((id) => !pens.includes(id) && id !== 'dig'))
       expect(noDoor(game(id), { civic: 1 }), id).toBe(false);
   });
 
   it('and one for everything the city builds without a design; a player’s own landmark opens on the lodge', () => {
-    const plain = [...CIVIC.keys()].filter((id) => !all.includes(id));
+    const plain = [...CIVIC.keys()].filter((id) => !all.includes(id) && id !== 'dig');
     expect(plain.filter((id) => !TRADES[id])).toEqual(['landmark1', 'landmark2', 'landmark3', 'landmark4']);
     for (const id of plain) expect(checkRoom(id, null).problems, id).toEqual([]);
   });

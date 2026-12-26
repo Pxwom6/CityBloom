@@ -39,6 +39,8 @@ const SAMPLES: Record<CommandType, Command> = {
   placeBuilding: { type: 'placeBuilding', def: 'firestation', x: 300, z: 330, angle: 0, side: 1 },
   setLook: { type: 'setLook', civic: 7, look: '0123456789abcdef' },
   zooPen: { type: 'zooPen', civic: 7, animal: 'panda', name: 'Biscuit' },
+  digOn: { type: 'digOn', civic: 7 },
+  digBrush: { type: 'digBrush', civic: 7, piece: 3 },
   setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
   setClub: { type: 'setClub', size: 'big' },
   paintBeach: {

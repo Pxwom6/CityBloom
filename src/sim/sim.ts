@@ -372,6 +372,7 @@ import { gateOf, parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
+import { digBrush, digHour, digIn, digOn, digSpot } from './systems/dig';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -531,6 +532,9 @@ export type SimEvent = {
     // The theme park's first guests.
     | 'parkOpened'
     | 'fairLeft'
+    // Something under the hill: a state is dug out, and the hall is open.
+    | 'digDone'
+    | 'digOpen'
     // The zoo: its first day open, and the day it has every kind of animal there is.
     | 'zooOpened'
     | 'zooFull';
@@ -1236,6 +1240,11 @@ export class Sim {
     this.disastersDirty = true;
   }
 
+  /** A civic building only looks another way: nothing it does for the city has changed (a dig's next piece). */
+  civicLooks(id: number): void {
+    this.dirtyCivics.add(id);
+  }
+
   /** A civic building went offline or came back (disaster damage, floods, repairs). */
   civicStatusChanged(id: number): void {
     this.servicesChanged();
@@ -1889,6 +1898,10 @@ export class Sim {
       }
       case 'zooPen':
         return setZooPen(this, cmd, dryRun);
+      case 'digOn':
+        return digOn(this, cmd.civic, dryRun);
+      case 'digBrush':
+        return digBrush(this, cmd, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -2360,6 +2373,7 @@ export class Sim {
       case 'buildRailLink':
       case 'setLook':
       case 'zooPen':
+      case 'digOn':
         return FULL_SCOPE;
       default:
         return null;
@@ -2435,6 +2449,8 @@ export class Sim {
         return 'look';
       case 'zooPen':
         return cmd.animal ? 'new animal' : 'new name';
+      case 'digOn':
+        return 'digging';
       default:
         return cmd.type;
     }
@@ -2851,6 +2867,7 @@ export class Sim {
         if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
         if (s.park) run('park', () => parkHour(this));
         if (s.zoo || zooPieces(s).length) run('zoo', () => zooHour(this));
+        if (digIn(s)) run('dig', () => digHour(this, digIn(s)!));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -3226,6 +3243,7 @@ export class Sim {
       stage: c.build?.stage,
       ...(c.look ? { look: c.look } : {}),
       ...(d.zoo?.part === 'pen' ? { star: starOf(c) } : {}),
+      ...(c.dig ? { dig: { ...c.dig } } : {}),
     };
   }
 
@@ -3528,6 +3546,8 @@ export class Sim {
         return structuredClone(this.state.chronicle);
       case 'budget':
         return this.budget();
+      case 'digSpot':
+        return digSpot(this);
       case 'supply':
         return supplyBalance(this);
       case 'civic':

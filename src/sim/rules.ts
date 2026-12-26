@@ -260,7 +260,8 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   // (Nor does a park's grass, or its paths.)
   if ((cmd.type === 'paintPark' || cmd.type === 'paintPath') && !cmd.on && !may(rules, player, 'bulldoze'))
     return `The host hasn't let you take up the park. Undo takes back your own`;
-  if (cmd.type === 'placeBuilding' && CIVIC.get(cmd.def)?.project && !may(rules, player, 'projects'))
+  const def = cmd.type === 'placeBuilding' ? CIVIC.get(cmd.def) : undefined;
+  if ((def?.project || def?.dig || cmd.type === 'digOn') && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;
 }

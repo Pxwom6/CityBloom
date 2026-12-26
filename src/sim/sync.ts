@@ -74,7 +74,10 @@ export function checksum(sim: Sim): string {
     m.num(b.progress);
   }
   m.int(s.civics.size);
-  for (const c of s.civics.values()) m.int(c.id);
+  for (const c of s.civics.values()) {
+    m.int(c.id);
+    if (c.dig) for (const v of [c.dig.state, c.dig.free]) m.int(v);
+  }
   m.int(s.net.segments.size);
   m.int(s.net.nodes.size);
   m.int(s.vehicles.size);

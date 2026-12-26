@@ -118,6 +118,16 @@ const FOR_TWO = {
   R113: 'two rods',
   'R112-2': 'both halves of the cat',
   'R102-2': 'two singers',
+  R001: 'a huff and a puff',
+  'R003-2': 'the band on two floors',
+  R013: 'the red light and the green',
+  'R022-3': 'yellow and blue',
+  R123: 'two flamingos',
+  R202: 'two buckets of sand',
+  'R202-3': 'two hoops',
+  'R202-4': 'the castle page and the dragon page',
+  'R221-2': 'both ropes',
+  R223: 'this way round and that',
 } as const;
 
 test('what two do together in a room is the same for both: at once, late, and when one goes', async ({
@@ -154,6 +164,13 @@ test('what two do together in a room is the same for both: at once, late, and wh
       await Promise.all([press(ada, left), press(sam, right)]);
       await same(both, left, `${what}, Ada’s`);
       await same(both, right, `${what}, Sam’s`);
+      // What they have done together is said on both pages.
+      const lines = (await room(ada)).toys[left]!.both;
+      if (lines.length)
+        for (const p of both)
+          await expect
+            .poll(async () => lines.includes((await room(p)).said ?? ''), { timeout: 6000, intervals: [100] })
+            .toBe(true);
       for (const [p, who] of [
         [ada, 'ada'],
         [sam, 'sam'],

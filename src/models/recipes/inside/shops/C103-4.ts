@@ -457,6 +457,7 @@ export const fishCatch = piece({
   solid: 'none',
   params: { w: size('How far apart', 5.2, 2, 8, 0.1), a: skin('sunflower'), b: skin('pool', 'And') },
   build(o, m) {
+    const hands = m.toys.length;
     for (const s of [1, -1] as const) {
       const c = s > 0 ? o.a : o.b;
       const x = (s * o.w) / 2;
@@ -506,6 +507,14 @@ export const fishCatch = piece({
       );
       m.place([x, 0, 0], 'play', 'stand', s * 90);
     }
+    m.pair(hands, hands + 1, {
+      then: [['splash', 1.5, 4]],
+      says: [
+        'Two fish! They said good morning on the way past.',
+        'Both at once! That’s how the market does it.',
+        'Yours is mine, and mine’s yours. Swap!',
+      ],
+    });
   },
 });
 /** The one they throw. He is a little smaller than whoever catches him. */

@@ -9,7 +9,10 @@ import { House, open, rooms, type Page } from './house';
  */
 
 /** Rooms with something for two: where the feet go. */
-const PADS = 'C103-4 R211-2 R222-2 R222-4 C203-3 C202-2 C212 R113 R112-2 R102-2'.split(' ');
+const PADS = [
+  ...'C103-4 R211-2 R222-2 R222-4 C203-3 C202-2 C212 R113 R112-2 R102-2'.split(' '),
+  ...'R001 R003-2 R013 R022-3 R123 R202 R202-3 R202-4 R221-2 R223'.split(' '),
+];
 /** So far apart may two pages be (s): a word's way there, and the least time between two words. */
 const APART = 0.25;
 

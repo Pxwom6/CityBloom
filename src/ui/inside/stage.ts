@@ -85,6 +85,8 @@ export interface RoomState {
     tread: boolean;
     /** Where to step, if it goes by foot. */
     pads: { x: number; z: number }[];
+    /** What is said when another thing is on as well, and the two come to something. */
+    both: readonly string[];
     reached: boolean;
     x: number;
     y: number;
@@ -1023,6 +1025,7 @@ export class RoomStage {
           pads: t.tread
             ? soles(t).map((b) => ({ x: (b.min[0] + b.max[0]) / 2, z: (b.min[2] + b.max[2]) / 2 }))
             : [],
+          both: t.pair?.says ?? [],
           reached: !!opened!.ground.toys[i]?.from,
           x: Math.round(p[0]),
           y: Math.round(p[1]),

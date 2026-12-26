@@ -384,7 +384,16 @@ export const pour = piece({
           m.move({ k: 'open', way: [0, -h * 0.31, 0], time: 1.3 }, inner);
         },
       );
+    const straws = m.toys.length;
     drinks(1, () => drinks(-1, glass));
+    m.pair(straws, straws + 1, {
+      then: [['giggle', 2.4]],
+      says: [
+        'Both at once! It’s going, it’s going…',
+        'Whoever gets to the bottom first has to buy the next one.',
+        'Slurp. Slurp. (That was the two of you.)',
+      ],
+    });
     for (const q of [1, -1]) m.place([q * (r + 0.95), 0, z - 0.75], 'play', 'stand', 180);
     m.part(
       'ice',

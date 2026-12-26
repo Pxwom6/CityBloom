@@ -217,6 +217,7 @@ export const tennis = piece({
       flat,
     );
     // A spot at each end: step on it and that end hits one, as hard as it can.
+    const ends = m.toys.length;
     for (const s of [1, -1] as const)
       m.toy(
         {
@@ -260,6 +261,13 @@ export const tennis = piece({
           );
         },
       );
+    m.pair(ends, ends + 1, {
+      says: [
+        'Two balls! Nobody knows the rules any more.',
+        'They passed each other over the soup!',
+        'What a rally! What a mess!',
+      ],
+    });
     for (const s of [1, -1]) m.place([s * (l + 0.62), 0, 0], 'play', 'stand', s * 90);
     // Laid at both ends: a plate, a bat, a plate. (One of the plates is a bat.)
     const plate = (x: number, z: number, c: string, food: string) => {

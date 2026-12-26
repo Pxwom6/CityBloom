@@ -204,6 +204,7 @@ export const leaves = piece({
       [0.5, 0.014],
     ] as const)
       m.part('crema', (t) => ring(t, 0, 0.006, 0, k * r, k * r + e, 36), flat);
+    const saucers = m.toys.length;
     for (const s of [1, -1])
       m.toy(
         {
@@ -272,6 +273,17 @@ export const leaves = piece({
           });
         },
       );
+    m.pair(saucers, saucers + 1, {
+      then: [
+        ['meow', 1.2, 7],
+        ['cheer', 1.5],
+      ],
+      says: [
+        'That’s a WHOLE cat! It takes two.',
+        'The leaves have spoken. They said meow.',
+        'You’re going to meet a cat. Oh. There it is.',
+      ],
+    });
   },
 });
 

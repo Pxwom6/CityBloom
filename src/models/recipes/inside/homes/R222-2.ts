@@ -471,6 +471,7 @@ export const twoHander = piece({
           m.move({ k: 'open', axis: [0, 0, 1], at: [-s * W, y, 0], by: (s * up) / o.w, time: 0.4 }, inner);
         },
       );
+    const ends = m.toys.length;
     lift(1, () =>
       lift(-1, () =>
         m.toy(
@@ -505,6 +506,14 @@ export const twoHander = piece({
         ),
       ),
     );
+    m.pair(ends, ends + 1, {
+      then: [['cheer', 0.4]],
+      says: [
+        'Both ends! A hundred kilos and a hen!',
+        'That’s how it’s done. She never even woke up.',
+        'Level! Hold it… hold it… and there’s an egg.',
+      ],
+    });
     for (const s of [1, -1]) m.place([s * (W - 0.35), 0, -0.72], 'play', 'stand', 180);
   },
 });

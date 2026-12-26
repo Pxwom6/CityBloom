@@ -587,6 +587,7 @@ export const race = piece({
         },
         shiny,
       );
+    const lanes = m.toys.length;
     for (const [q, cap, note] of [
       [1, 'tomato', 0],
       [-1, 'blue', 4],
@@ -639,6 +640,14 @@ export const race = piece({
           );
         },
       );
+    m.pair(lanes, lanes + 1, {
+      then: [['cheer', 0.5]],
+      says: [
+        'A race! Beak and beak!',
+        'And it’s the red one! And the blue one! And the red one!',
+        'NOW it’s a race.',
+      ],
+    });
     for (const q of [1, -1]) m.place([L - 0.27, 0.09, q * 0.32], 'play', 'stand', 90);
   },
 });

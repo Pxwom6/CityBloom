@@ -174,14 +174,15 @@ thirty a second and, as they do, stayed there: a second lap needed 4 ms of its 3
   round starts one gear up from the last.
 - **A phone that needs a hair more than a sixtieth was taken for a screen that only offers thirty.** Its frames wait for the
   screen's next but one, all of them 33 ms apart, just as on an iPhone saving power; so it went straight to thirty past
-  every lighter picture that would have come on time. Nothing is drawn for 120 ms, once, and what the screen offers
+  every lighter picture that would have come on time. Nothing is drawn for a moment, once, and what the screen offers
   meanwhile says which it is. That goes for the street too.
 
 What a frame draws was counted on the way (`passBreakdown`, which had been counting no shadows at all): a fifth of the
 picture and a third of the shadows was the cars of the whole city, 90 of them in the bodies made for standing next to, most
 of them behind corners or behind one's back. Only those that can be seen are drawn now, past 200 m in the plain body the map
 has (at 90 m one still saw a lorry lose its window). The country round the city is in squares, and those out of sight are
-left out. Triangles in a frame that draws its shadows anew, at three moments of the ride, thousands:
+left out. (From over the city it stays one drawing: nearly all of it shows there, and the squares were seven drawings more
+for a fourteenth of the triangles. `TerrainRenderer.inSquares`.) Triangles in a frame that draws its shadows anew, at three moments of the ride, thousands:
 
 | | Before | After |
 | --- | --- | --- |
@@ -192,19 +193,31 @@ left out. Triangles in a frame that draws its shadows anew, at three moments of 
 A friend beside one is a single drawing of 3,100 triangles, and its shadow.
 
 Timed on 26 December on a MacBook made slow (the page's CPU held back four times, every drawing done six times over, a
-screen of sixty), the release and `light-feet-2` turn about, three rides each, with a load of 5 to 12 that both met alike:
+screen of sixty): the release that went live (278b2494) and `light-feet-2` turn about, three rides each straight from the
+city, at a load of 4 to 8.
 
-| A frame every … ms: the middle one, and the slowest of twenty | The release | `light-feet-2` |
+| | The release | `light-feet-2` |
 | --- | --- | --- |
-| Standing in the park | 33.2, 33.2, 33.3 (35 to 36) | **17.1, 17.0, 16.7** (19 to 28) |
-| The ride | 33.5, 33.5, 33.3 (44 to 48) | **16.7, 16.7, 16.7** (17 to 19) |
-| Frames in a ride | 866, 873, 881 | **1,800, 1,801, 1,801** |
-| The page's own work in a frame of the ride | 9.4, 11.0, 9.5 (13 to 15) | 7.6, 7.1, 6.3 (9 to 10) |
+| Frames in a ride's 30 seconds | 875, 1,715, 896 | **1,747, 1,771, 1,774** |
+| A frame every … ms, the middle one | 33.4, 16.8, 33.3 | **16.7, 16.7, 16.7** |
+| … and the slowest of twenty | 45, 25, 39 | **21, 18, 17** |
+| The page's own work in a frame | 7.5, 5.8, 6.7 | 6.1, 5.4, 4.6 |
+| Triangles, millions | 1.65, 1.26, 1.65 | 0.94, 0.85, 0.85 |
 
-It gets there with a coarser picture: 1.25 pixels to one without shadows, where the release had 1.6 and shadows at half the
-frames. **How near that Mac is to an iPhone 13 isn't known**, and no phone has been tried: one that keeps up with the finer
-picture stays on it. Dropping the shadows in the middle of a ride makes some shaders anew and held that Mac up for a tenth
-of a second, once.
+It gets there with a coarser picture: 1.25 pixels to one without shadows, where the release at thirty had 1.6 and shadows
+part of the way. **How near that Mac is to an iPhone 13 isn't known**, and no phone has been tried: one that keeps up with
+the finer picture stays on it. Dropping the shadows in the middle of a ride makes some shaders anew and held that Mac up for
+a tenth of a second, once.
+
+The first go at this was wrong, and only rides that began cold showed it: two of three were at thirty after all. When the
+screen was asked what it offers, the chip was still busy with the frames it had been given, and held the first offers back:
+17, 50, 33 and only then 17 ms, which was taken for a screen of thirty. It is asked now until the answer has settled (two
+quick ones in a row, or four slow), and not at all if it has been seen to offer sixty; and a ride goes to thirty only when
+most of its frames come late, not when a fifth do. Six cold rides of six were at sixty then.
+
+**The city and the street** in the town of 20,000, four turns each at the same time (four times slower, nothing done over):
+the page's work in a frame 2.2 ms before and after over the city, 5.9 before and 6.2 after in the street, which is the
+noise; both at sixty in the street at the finest picture, with a quarter fewer triangles after (0.86 million for 1.14).
 
 ## Looked at, and left
 

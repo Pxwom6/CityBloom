@@ -100,12 +100,63 @@ press, first move, last move, lift and the late answer (256 orders); a lesson's 
 the screen's size, the page hidden, or the clock running at each of those points (75); the browser slowed 8 and 20 times;
 a finger that waits before it moves. **By design:** a second finger takes the road back, as two fingers move the map.
 
-Tests: `e2e/road-question.spec.ts` (both fail on the page before), `tests/cameraTouch.test.ts`, `tests/roadTool.test.ts`,
-`tests/tutorial.test.ts`.
+Tests: `e2e/road-question.spec.ts` (on the page before, the first failed ten times out of ten, and the second too),
+`tests/cameraTouch.test.ts`, `tests/roadTool.test.ts`, `tests/tutorial.test.ts`.
+
+**The two small ones.** The host finds "Step inside" among the room's own settings, where the other rules of the room are;
+nobody else sees it there. And a city past the tutorial is told once, as it reaches a thousand, that there is room for a
+theme park, with "Show me"; a city that had a thousand when it was opened is told nothing. Tests: `tests/tips.test.ts`,
+`e2e/walk-switch.spec.ts`.
+
+## The second hour
+
+Played by touch on an 844 by 390 screen, from 500 residents to 5,000, on the page of 955b56d8 (before the mends below),
+once as the tips say and once again from the fifteenth minute with a loan; with a friend in the town for a part of it.
+Pictures, before and after: `docs/screenshots/first-hour-2/second.jpg` (before, the town that was played; after, a smaller
+one made for the tests). Minutes are of play at 1×.
+
+| Minute | As the tips say | With a loan of $50,000, and power first |
+| --- | --- | --- |
+| 14 | 1,000 residents, $3,949 in hand and $3,260 a month: a landfill is three months away. | The same. |
+| 23 to 26 | 1,073, with nothing to do but wait. "Out of work: zone shops or industry" is followed, and doubles the use of power. | 2,290, then 3,026, making $13,000 a month. |
+| 33 | 545: 58 buildings went dark as winter came, and half the town moved away. | The first ride opens, a carousel, which one can't get on. |
+| 38 to 42 | 738, slowly back. | 4,190, with $51,924 lying idle. |
+| 53 to 57 | | 5,000, and $101,981 in hand. |
+
+**Where do they run out?** Of money at a thousand, for three months at a time. Of things to do between 2,000 and 5,000:
+nothing new opens there and the money piles up. **What comes too late?** The word about power, which came when the lights
+were out. **What never comes?** The bank. **The firsts:** a job as soon as they walk (all four are there, and the Jobs
+button says so); a festival told of at minute 17 and held at 28, once there is a pocket park; the first ride at 33, and
+the first one can sit in at 44, $40,000 in all. **The friend:** the way in, the card, "A friend is here", meeting in the
+street and building together all did what they should.
+
+| Found | Now |
+| --- | --- |
+| Crime told 22 times, an ambulance too late 15, "A business closed" 7; a fire three times over, also with engines on their way. | The first is told at once, the next after one, three and ten minutes; the list has them all. One notice for a fire that is being put out. *What happens every day isn't news.* |
+| Six tips one after another as the tutorial ends, a second after each "Got it"; ten for a friend who joins, one of which repeats the card just closed. | News and ideas come three quarters of a minute apart, trouble at once. *Time to try what the last one said.* |
+| Tips over the theme park being laid out, and "Tap Walk" with no such button there. | Those that can wait do so until the hands are empty; "Tap Walk" only beside its button. |
+| "Carousel Not enough money.", with no price; and still so with $20,857 in hand for an $18,040 ride, until it was dragged. | "Carousel costs $18,040, and the city has $6,271.", and the button wakes when the money has come. The gate's too. |
+| The first ride most towns can pay for is one the player can't sit in, and nothing says so. | The wheel and the tower come first in the row and are marked "Ride"; a new one is offered at once with "Ride it!", as a coaster was. |
+| 257 of 280 MW used: "All supplied". | From nine tenths the advisor says "Power is near its limit" with both numbers, for water and sewage too; and a tip says it, once, whose button opens the advisors with that one on top. |
+| Nobody mentions that a city can borrow. | The finance advisor does, to a town that is short of money, lacks something and makes three times the payment; and a tip, once, whose button opens the loans. |
+
+**Counted afterwards:** one and the same town without services, left to itself for five months on the page before and on
+this one. Notices on the screen: 38 before, 23 now (crime 10 and 3, fire 8 and 3). Tips in the first half minute: six and
+two.
+
+None of this is a rule of the city: what the advisors say is no part of its state, and nothing costs or does anything else.
+Tests: `tests/{adviceNotices,toasts,advisors,tips,news}.test.ts`, `e2e/{second-hour,park-small}.spec.ts`.
+
+**A matter of taste, and left alone:**
+
+1. The first ride one can sit in comes to $40,000 with its gate and field, and is promised at 1,000 residents, with about
+   $4,000 in hand.
+2. Nothing opens between 2,000 residents and 5,000.
+3. A town without a landfill is told by icons over its houses and by the advisors, and by nothing that comes by itself.
+4. The rides' prices are on their card, and not yet on the row's own buttons.
+5. Two friends who go down at the same time come out 170 m apart.
 
 ## Left
 
 1. The line on the main menu is for somebody with no city yet; whoever has one reads the news instead.
-2. A city's own Settings are three presses from the city; the host's room panel doesn't mention the switch.
-3. The news and the tutorial tell of the theme park; a city past its tutorial isn't told when it reaches 1,000, because
-   the milestones are at 800 and 2,000.
+2. The five of taste, just above.

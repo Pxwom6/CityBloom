@@ -29,6 +29,10 @@ For the update after that one, with `main` as it went live (4a1a9423) in it. Nin
   Of 32 such runs from week 56 on, three differ, as they should.
 - **Protocol 15**, for the next update (docs/plans/first-hour-2.md): `setWalk` (“Step inside” switched in a running city, the host's
   alone) and a theme park from 1,000 residents. Challenges and saves are untouched by both.
+- **The second hour, played by touch** (docs/plans/first-hour-2.md, "The second hour"), and mended without a change of the city's rules:
+  a finger's first road always comes to its question; everyday news wears off; tips take their turn; the park's cards say what a ride
+  costs and which can be ridden; the advisors speak up before power, water or sewage runs out, and of a loan. Five things there are a
+  matter of taste, and left alone.
 - **Checked on both Macs:** the whole unit suite (13,261 passed, 1 skipped), and once more with the threads and processors kept busy, as
   on a slow computer; the relay's live tests (28); the cross-browser test in Chromium and WebKit; the whole browser round on the graphics
   chip (495 tests; the two that failed raced the game, and wait for the thing itself now), with every spec of several players that the

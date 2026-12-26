@@ -378,7 +378,7 @@ describe('in the house', () => {
         let next = 6;
         const r = sits({ seat, aspect }, (q, cam, t) => {
           if (t < next || !isIn(q)) return;
-          next += 0.6;
+          next += 0.35;
           const seen = seenBy(cam, kinds(q, 0), aspect > 1 ? 130 : 60);
           for (const [who, of] of Object.entries(parts))
             best[who] = Math.max(
@@ -393,6 +393,30 @@ describe('in the house', () => {
         r.dispose();
       }
   }, 120_000);
+
+  it('nobody’s hat is before what there is to see: one leans forward to look past whoever sits beside one', () => {
+    const hat = HATS.findIndex(([m]) => m === 'straw');
+    for (const [held, aspect] of Object.entries(HELD))
+      for (const seat of [0, 1, 2, 3]) {
+        const mates = [0, 1, 2, 3]
+          .filter((q) => q !== seat)
+          .map((q, i) => ({ ...sitter(i + 2, q), look: { ...PLAIN, hat } }));
+        const beside = mates.findIndex((o) => (o.seat - seat) % 2 === 0);
+        let next = 42.9;
+        let [monster, hides] = [0, 1];
+        const r = sits({ seat, mates, aspect }, (q, cam, t) => {
+          if (t < next) return;
+          next = t + 0.3;
+          const seen = seenBy(cam, kinds(q, 3), aspect > 1 ? 100 : 52);
+          monster = Math.max(monster, seen.part('monster'));
+          hides = Math.min(hides, seen.part(`friend ${beside}`));
+          return t < 44.4;
+        });
+        expect(monster, `${held}, ${seat}`).toBeGreaterThan(0.07);
+        expect(hides, `${held}, ${seat}`).toBeLessThan(0.12);
+        r.dispose();
+      }
+  }, 60_000);
 
   it('a ghost comes right before one’s nose, and one’s friends’ faces are there all the way', () => {
     const hat = (n: string) => HATS.findIndex(([m]) => m === n);

@@ -1,6 +1,6 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups] [--coaster dipper] [--at 0.12,0.36,…]
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
 //   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
@@ -38,6 +38,8 @@ const PEOPLE = [
   ['Sam', 3, [4, 5, 7, 2, 7, 0, 0, 0, 17, 0, 9, 0, 0, 1, 0, 4, 0]],
   ['Mia', 2, [8, 8, 0, 1, 0, 0, 12, 0, 17, 5, 17, 5, 0, 3, 0, 0, 0]],
   ['Kit', 1, [2, 4, 13, 0, 0, 0, 10, 19, 3, 6, 9, 1, 0, 7, 0, 0, 0]],
+  ['Bo', 4, null],
+  ['Zoe', 5, null],
 ];
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 async function player([name, color]) {

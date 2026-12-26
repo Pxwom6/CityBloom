@@ -51,6 +51,8 @@ const THROWN = [0.7, 0.92, 0.84] as const;
 /** As far round as a neck goes, and as far as the player's own view goes round by itself (radians). */
 const NECK = { round: 1.25, up: 0.5 } as const;
 const TURNS = { wide: 0.45, tall: 0.75, calm: 0.4 } as const;
+/** So far forward somebody leans at most to see past their neighbour (m). */
+const LEANS = 0.36;
 /** Over the chimney: where the names are while they are in there (m, about the house). */
 const CHIMNEY = new Vector3(-2.9, 12.7, 0.7);
 /** So much higher than ever the ghost in the chimney shoots up (its own ups and downs are 1). */
@@ -329,14 +331,20 @@ export class HauntedCarrier implements Carrier {
     if (!this.within || !bed) return [];
     N.copy(bed.sits(seat % TO_A_BED, N, true)).invert();
     if (this.posing) return [[...this.at(SELFIE.from, 1), 1]];
-    return SIGHTS.flatMap((q) => {
+    const all = SIGHTS.flatMap((q) => {
       const seen = PLACES[seat % TO_A_BED]![0] < 0 ? q.ahead : q.back;
       if (!seen) return [];
       // (The second bed comes by everything a little later.)
       const u = t - (q.much ? 0 : bedOf(seat) * LATER);
       const how = during(u, seen[0] - 0.7, seen[0] + 0.35, seen[1] - 0.35, seen[1] + 0.7);
-      return how > 0 ? [[...this.at(q.at, how), q.much ?? 1] as const] : [];
+      return how > 0 ? [{ q, how }] : [];
     });
+    // (From one to the next, never as far round as both of them together.)
+    const most = Math.max(
+      1,
+      all.reduce((n, o) => n + o.how, 0),
+    );
+    return all.map(({ q, how }) => [...this.at(q.at, how / most), q.much ?? 1] as const);
   }
   /** How far round their head is to whatever there is to see (radians to the right), and up: not at all, most of the time. */
   looks(seat: number, t: number): [number, number] {
@@ -521,13 +529,20 @@ export class HauntedRide implements Ridden {
       : 0.1 * Math.max(this.booed(0.3), carrier.within ? frightAt(this.was) : 0);
     carrier.pull = clamp((s.up - 0.45) / 0.55) * (1 - this.booed(0.3));
     this.own(s);
-    e.at.set(EYE.x - back, EYE.y + back * 0.2, 0).applyMatrix4(M);
+    const leans = this.leans(s, aspect);
+    e.at.set(EYE.x - back + leans, EYE.y + back * 0.2, 0).applyMatrix4(M);
     e.look.set(1, 0, 0).transformDirection(M);
     e.up.copy(UP).transformDirection(M);
     square(e);
     carrier.eye.copy(e.at);
   }
   /** On the quilt, on the cord of the box, or thrown into the air. */
+  /** To see past whoever sits beside them they lean forward (m), as far as they look round that way. */
+  private leans(s: Sat, aspect: number): number {
+    const [x, z] = PLACES[this.seat % TO_A_BED]!;
+    const [round] = this.glance(s, aspect);
+    return LEANS * smooth(clamp((round * Math.sign(x * z)) / 0.42));
+  }
   holds(s: Sat, hands: Hands): void {
     const { carrier } = this;
     const place = this.seat % TO_A_BED;
@@ -537,6 +552,7 @@ export class HauntedRide implements Ridden {
     const time = carrier.steady ? 0 : s.clock;
     // (Thrown up to either side of whatever they look at, not in front of it.)
     const g = this.glance(s, this.wide)[0] * yelps;
+    const leans = this.leans(s, this.wide);
     const apart = this.wide < 1 ? THROWN[2] * 0.5 : THROWN[2];
     for (const [i, out] of [
       [-1, A],
@@ -552,7 +568,7 @@ export class HauntedRide implements Ridden {
       out.x -= EYE.x;
       out.set(out.z * Math.cos(g) - out.x * Math.sin(g), out.y - EYE.y, -(out.x * Math.cos(g) + out.z * Math.sin(g))); // prettier-ignore
       const shakes = 0.03 * Math.sin(time * 15 + i);
-      out.lerp(V.set(i * (apart + shakes), THROWN[1] - EYE.y + shakes, -THROWN[0]), yelps);
+      out.lerp(V.set(i * (apart + shakes), THROWN[1] - EYE.y + shakes, -THROWN[0] - leans), yelps);
     }
     this.own(s).multiply(N.makeRotationY(-Math.PI / 2 - g).setPosition(EYE.x, EYE.y, 0));
     hands.hold(M, A, B);

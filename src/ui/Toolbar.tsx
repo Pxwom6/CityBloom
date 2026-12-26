@@ -1269,6 +1269,19 @@ function MapsMenu({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The tools whose options stand in a row over the toolbar, where a map's key would be. */
+const TOOLS_WITH_A_ROW: readonly ToolId[] = [
+  'road',
+  'zone',
+  'place',
+  'stop',
+  'district',
+  'terrain',
+  'beach',
+  'park',
+  'cleanup',
+];
+
 /** Legend for the active data map. */
 export function MapLegend() {
   const game = useGameUpdates(300);
@@ -1278,9 +1291,7 @@ export function MapLegend() {
   return (
     <div
       class={`legend panel ${game.panel === 'budget' ? 'beside-budget' : game.panel ? 'beside-panel' : ''} ${
-        ['road', 'zone', 'place', 'stop', 'district', 'terrain'].includes(game.tools.row)
-          ? 'above-subbar'
-          : ''
+        TOOLS_WITH_A_ROW.includes(game.tools.row) ? 'above-subbar' : ''
       }`}
       data-testid="map-legend"
     >

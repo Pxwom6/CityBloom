@@ -17,6 +17,7 @@ import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { noDoor } from '../client/entry';
+import { garbageVerdict } from '../client/garbageVerdict';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
@@ -117,12 +118,23 @@ function Mood({ value }: { value: number }) {
 function BulldozeButton(props: {
   name: string;
   refund: number;
-  onConfirm: () => void;
+  target: Extract<Command, { type: 'bulldoze' }>['target'] & { id: number };
   /** Civic buildings can be moved instead (M14). */
   onMove?: () => void;
   moveFee?: number;
 }) {
+  const game = useGame();
+  const order = useOneOrder();
   const [asking, setAsking] = useState(false);
+  // It closes once the thing is gone, and says why where it stays: the card went whatever the answer was. (In a room
+  // it is gone from sight at the press; where the room says no, the notice "Still there" comes with the reason.)
+  const clear = () =>
+    game.act({ type: 'bulldoze', target: props.target }).then((r) => {
+      if (!r.ok) return void game.toast(r.reason, 'bad');
+      game.audio?.play('bulldoze');
+      const { kind, id } = props.target;
+      if (game.selected?.kind === kind && game.selected.id === id) game.select(null);
+    });
   const refund = props.refund > 0 ? `refund $${props.refund.toLocaleString('en-US')}` : 'no refund';
   if (!asking)
     return (
@@ -148,8 +160,8 @@ function BulldozeButton(props: {
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
         Bulldoze the {props.name.toLowerCase()}?{' '}
-        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}Undo (
-        {modKey('Z')}) brings it back.
+        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}
+        {touchScreen() ? 'Undo' : `Undo (${modKey('Z')})`} brings it back.
       </p>
       <div class="actions">
         <button
@@ -160,7 +172,12 @@ function BulldozeButton(props: {
         >
           Keep it
         </button>
-        <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>
+        <button
+          class="btn danger"
+          data-testid="bulldoze-yes"
+          disabled={order.busy}
+          onClick={() => order.send(clear)}
+        >
           <IconBulldozer />
           <span>Bulldoze</span>
         </button>
@@ -177,6 +194,9 @@ export function Inspector() {
   // from under it.
   useEffect(() => {
     if (!shown) return;
+    // (The next one opens at its top: the card is the same, and kept how far down the last had been read.)
+    const card = document.querySelector('#ui aside.inspector');
+    if (card) card.scrollTop = 0;
     const frame = requestAnimationFrame(() => game.clearOfSheet());
     return () => cancelAnimationFrame(frame);
   }, [shown]);
@@ -264,14 +284,7 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        onConfirm={() =>
-          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
-            if (r.ok) {
-              game.audio?.play('bulldoze');
-              game.select(null);
-            } else game.toast(r.reason, 'bad');
-          })
-        }
+        target={{ kind: 'stop', id }}
       />
     </aside>
   );
@@ -1170,28 +1183,11 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          onConfirm={() => {
-            void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
-            game.select(null);
-          }}
+          target={{ kind: 'civic', id: d.id }}
         />
       )}
     </aside>
   );
-}
-
-/** What the garbage figures say, in a line: keeping up, or what would help. */
-function garbageVerdict(g: NonNullable<CivicDetails['garbage']>): string {
-  const behind = g.piles > 0 && g.collectedAllLastDay < g.producedPerDay * 0.95;
-  if (!behind) return g.piles > 0 ? 'Clearing the last piles.' : 'The trucks are keeping up.';
-  const busy = g.out >= g.trucks;
-  const far = g.roundHours >= 8;
-  if (busy && g.extraTrucks < g.maxExtraTrucks)
-    return far
-      ? 'Every truck is out and rounds are long: buy a truck, or build a site closer to town.'
-      : 'Every truck is out and garbage is piling up: buy another truck.';
-  if (busy) return 'Every truck is out: build another site closer to the piles.';
-  return 'Some piles are out of reach: connect them by road or build a site nearer.';
 }
 
 /** Extra trucks for a garbage facility, bought one at a time up to a limit. */
@@ -1485,7 +1481,7 @@ function BuildingInspector({ id }: { id: number }) {
           {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(d.leaving, 'hour')} if nothing changes.
+              {calendarSpan(d.leaving)} if nothing changes.
             </div>
           )}
         </section>
@@ -1504,15 +1500,7 @@ function BuildingInspector({ id }: { id: number }) {
         </section>
       )}
       <MakeItMine what={{ building: d.id }} />
-      <BulldozeButton
-        key={d.id}
-        name={d.name}
-        refund={0}
-        onConfirm={() => {
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
-          game.select(null);
-        }}
-      />
+      <BulldozeButton key={d.id} name={d.name} refund={0} target={{ kind: 'building', id: d.id }} />
     </aside>
   );
 }

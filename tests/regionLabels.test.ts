@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighbourLabel } from '../src/client/regionView';
+import { keptInside, neighbourLabel } from '../src/client/regionView';
 import type { PlayerNeighbour } from '../src/sim/systems/region';
 
 /** The neighbours' labels at the map's edge (multiplayer review, minor). */
@@ -13,5 +13,16 @@ describe('a neighbour’s label', () => {
       /^↓ Millbrook · .+ · 4\.2k$/,
     );
     expect(neighbourLabel('←', { name: 'Oakvale', kind: 'suburb', population: 38_400 })).toMatch(/ · 38k$/);
+  });
+});
+
+describe('a neighbour’s label by the screen’s edge', () => {
+  it('is moved in until all of it can be read, and stays where it is otherwise', () => {
+    // (A label 200 wide on a phone's 844: its middle at the very edge, half of it was off the screen.)
+    expect(keptInside(12, 200, 844)).toBe(106);
+    expect(keptInside(840, 200, 844)).toBe(738);
+    expect(keptInside(400, 200, 844)).toBe(400);
+    // Wider than the screen: in the middle.
+    expect(keptInside(0, 900, 844)).toBe(422);
   });
 });

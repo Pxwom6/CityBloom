@@ -16,7 +16,7 @@ import { HelpButton } from './Help';
 import { Segmented } from './Shell';
 import type { SupplyBalance, UtilityBalance } from '../sim/systems/utilities';
 import { plural } from '../sim/words';
-import { formatMoney, formatNumber, useAsked, useGameUpdates } from './hooks';
+import { formatMoney, formatNumber, sendOrSay, useAsked, useGameUpdates } from './hooks';
 import { Slider } from './Slider';
 import { INVITE_INPUT_MAX, PLAYER_COLORS, parseInvite } from '../../relay/protocol';
 import { inviteLink, relayUrl } from '../net/multiplayer';
@@ -353,9 +353,21 @@ function NeighbourCard({ n }: { n: N }) {
       {n.rival && <RivalLine rival={n.rival} id={n.id} />}
       {f && (f.in > 0 || f.out > 0 || f.shop > 0) && (
         <p class="region-flow" data-testid={`neighbour-${n.id}-flow`}>
-          {f.in > 0 && <>{formatNumber(f.in)} of its people work here. </>}
-          {f.out > 0 && <>{formatNumber(f.out)} of yours work there. </>}
-          {f.shop > 0 && <>{formatNumber(f.shop)} shop here each day.</>}
+          {f.in > 0 && (
+            <>
+              {formatNumber(f.in)} of its people {f.in === 1 ? 'works' : 'work'} here.{' '}
+            </>
+          )}
+          {f.out > 0 && (
+            <>
+              {formatNumber(f.out)} of yours {f.out === 1 ? 'works' : 'work'} there.{' '}
+            </>
+          )}
+          {f.shop > 0 && (
+            <>
+              {formatNumber(f.shop)} {f.shop === 1 ? 'shops' : 'shop'} here each day.
+            </>
+          )}
         </p>
       )}
       {game.world.stats.region.deals
@@ -380,7 +392,7 @@ function NeighbourCard({ n }: { n: N }) {
                   class="btn small"
                   data-testid={`remote-deal-${n.id}-${d.direction}-${d.resource}-end`}
                   onClick={() =>
-                    void game.dispatch({
+                    void sendOrSay(game, {
                       type: 'setDeal',
                       neighbour: n.id,
                       resource: d.resource,
@@ -434,10 +446,17 @@ export function RegionPanel() {
             <p class="region-summary" data-testid="region-summary">
               {r.flows ? (
                 <>
-                  {formatNumber(r.flows.commutersIn)} people drive in from the neighbours to work here, and{' '}
-                  {formatNumber(r.flows.commutersOut)} of your residents work out of town
+                  {formatNumber(r.flows.commutersIn)}{' '}
+                  {r.flows.commutersIn === 1 ? 'person comes' : 'people come'} in from the neighbours to work
+                  here, and {formatNumber(r.flows.commutersOut)} of your residents{' '}
+                  {r.flows.commutersOut === 1 ? 'works' : 'work'} out of town
                   {r.flows.byRail > 0 ? ` (${formatNumber(r.flows.byRail)} of them by train)` : ''}.{' '}
-                  {r.flows.shoppersIn > 0 && <>{formatNumber(r.flows.shoppersIn)} come in to shop. </>}
+                  {r.flows.shoppersIn > 0 && (
+                    <>
+                      {formatNumber(r.flows.shoppersIn)} {r.flows.shoppersIn === 1 ? 'comes' : 'come'} in to
+                      shop.{' '}
+                    </>
+                  )}
                   {!!arrivals?.length && <>Visitors today: {arrivals.join(', ')}.</>}
                 </>
               ) : (

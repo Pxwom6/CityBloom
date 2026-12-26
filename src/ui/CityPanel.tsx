@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cityPart } from '../client/cityPart';
+import { touchScreen } from '../client/touchWords';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
@@ -11,7 +12,7 @@ import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
 import { plural } from '../sim/words';
 import { isPhone, type Game } from '../game';
-import { useGameUpdates } from './hooks';
+import { sendOrSay, useGameUpdates } from './hooks';
 import { IconCity, IconTrophy } from './icons';
 import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
@@ -83,7 +84,8 @@ export function CityPanel() {
           </button>
         ))}
       </nav>
-      <div class="advisors-list">
+      {/* (Each tab opens at its top: one kept how far down the last had been read.) */}
+      <div class="advisors-list" key={tab}>
         {tab === 'progress' && (
           <>
             {mayRename(game) && (
@@ -179,7 +181,7 @@ export function CityPanel() {
                       {p.effect}{' '}
                       {where.length
                         ? `On in ${where.join(', ')}.`
-                        : 'Set it on a district in the Districts panel (I).'}
+                        : `Set it on a district in the Districts panel${touchScreen() ? '' : ' (I)'}.`}
                     </div>
                   </li>
                 );
@@ -193,7 +195,7 @@ export function CityPanel() {
                       disabled={locked}
                       data-testid={`policy-${p.id}`}
                       onChange={(e) =>
-                        void game.dispatch({
+                        void sendOrSay(game, {
                           type: 'setPolicy',
                           id: p.id,
                           on: (e.target as HTMLInputElement).checked,
@@ -358,6 +360,7 @@ export function CityButton() {
       data-testid="open-city"
       title={`City: progress, policies, elections and achievements (P) · ${got} of ${ACHIEVEMENTS.length} achievements${vote}`}
       aria-label="City"
+      data-name="City"
       onClick={() => game.openPanel('city')}
     >
       <IconCity />

@@ -3,7 +3,7 @@ import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
 import { isOpen, opensAt } from '../client/opensAt';
-import { formatMoney, useAsked, useGameUpdates } from './hooks';
+import { formatMoney, sendOrSay, useAsked, useGameUpdates } from './hooks';
 import { DistrictPaint, DistrictPaints } from './Paints';
 import { percent } from '../data/percent';
 
@@ -97,8 +97,14 @@ export function DistrictsPanel() {
                   e.stopPropagation();
                 }}
                 onBlur={(e) => {
-                  const v = (e.target as HTMLInputElement).value.trim();
-                  if (v && v !== d.name) act({ type: 'renameDistrict', district: d.id, name: v });
+                  // (Emptied, or not to be had: the box says the name the district has.)
+                  const box = e.target as HTMLInputElement;
+                  const name = box.value.trim();
+                  if (!name) box.value = d.name;
+                  else if (name !== d.name)
+                    void sendOrSay(game, { type: 'renameDistrict', district: d.id, name }).then((r) => {
+                      if (!r.ok) box.value = d.name;
+                    });
                 }}
               />
             </label>

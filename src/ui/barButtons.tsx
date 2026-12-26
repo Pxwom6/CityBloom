@@ -11,6 +11,7 @@ export function RegionButton() {
       data-testid="open-region"
       title="Region: the neighbouring towns, deals for power, water and garbage, and who comes and goes (Shift+N)"
       aria-label="Region"
+      data-name="Region"
       onClick={() => game.openPanel('region')}
     >
       <IconRegion />
@@ -26,6 +27,7 @@ export function HistoryButton() {
       data-testid="open-history"
       title="City history: population, money, jobs, pollution and more over the city's life (Y)"
       aria-label="City history"
+      data-name="History"
       onClick={() => game.openPanel('history')}
     >
       <IconHistory />

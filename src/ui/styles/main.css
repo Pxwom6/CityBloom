@@ -2400,9 +2400,10 @@ body {
 }
 /* (Only in the list: "notice" is also the advisors' word for "worth a look".) */
 .notifications .notice {
+  /* (The date under the words: beside them it left the news a column three words wide on a phone.) */
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
   text-align: left;
   border: none;
@@ -3246,9 +3247,9 @@ body {
 .advisors.districts {
   max-height: calc(calc(var(--vh) * 100) - var(--topbar-height) - var(--toolbar-height) - 9rem);
 }
-/* A tool's options bar sits above the toolbar: the legend goes above it too (M21). */
+/* A tool's options bar sits above the toolbar: the legend goes above it too (M21), however many lines it has. */
 .legend.above-subbar {
-  bottom: calc(var(--toolbar-height) + 5rem);
+  bottom: calc(max(var(--toolbar-height) + 4rem, var(--tools-room)) + var(--space-4));
 }
 .district-detail dl {
   display: grid;
@@ -3347,7 +3348,7 @@ body {
 }
 .region-supply-row {
   display: grid;
-  grid-template-columns: 4.5em 1fr;
+  grid-template-columns: 5.4em 1fr;
   column-gap: var(--space-2);
 }
 .region-supply-row strong {
@@ -3825,12 +3826,18 @@ body {
   align-items: flex-end;
 }
 .region-share-row input {
-  width: 7.5rem;
+  /* (As wide as "Region code" in a phone's 16 px letters: it read "Region co".) */
+  flex: 1 1 9.5rem;
+  min-width: 0;
   font-family: var(--font-mono);
   letter-spacing: 0.1em;
   padding: 0.3rem 0.45rem;
   border: 1px solid var(--color-border-strong);
   border-radius: 0.375rem;
+}
+/* (On a phone the code has a line with its Join, under "Start a region".) */
+#ui[data-phone] .region-share-row input {
+  flex-basis: 65%;
 }
 /* The page selects no text (`body`): a code to pass on is there to be picked up whole. */
 .region-link,
@@ -4369,7 +4376,7 @@ body {
   flex-direction: column;
   gap: var(--space-2);
 }
-.war-send label {
+.war-send :is(label, .war-send-unit) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4385,6 +4392,24 @@ body {
 }
 .war-send-unit input {
   width: 4rem;
+}
+/* How many of a unit: − and + either side of the figure. */
+.count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+#ui .count input {
+  width: 3.2rem;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.war-funding {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
 }
 .war-expeditions {
   margin: 0;
@@ -5805,9 +5830,16 @@ body {
 #ui[data-phone] .city > .tabs {
   gap: 0;
 }
+#ui[data-phone] aside.panel .tabs .tab {
+  min-width: 44px;
+}
 #ui[data-phone] .city .tab {
   padding-left: 0.22rem;
   padding-right: 0.22rem;
+}
+/* (Six in a row on a small phone held sideways: "PoliciesFestivals" ran together.) */
+#ui[data-phone][data-orient='landscape'] .city .tab {
+  font-size: clamp(11.5px, 1.8vw, var(--font-size-sm));
 }
 #ui[data-phone][data-orient='landscape']:has(aside.panel) {
   --edge-right: calc(var(--side-sheet) + var(--space-2));
@@ -6096,6 +6128,73 @@ body {
     )
   );
 }
+/* An inspector scrolls as a whole, and its name and its × went up out of sight with the rest: they stay at the top.
+   (The header's boxes are taken apart for that: the lines under the name go up with what follows.) */
+#ui[data-phone] aside.inspector {
+  /* (One colour, not see-through: what goes up behind the name must be hidden by it.) */
+  --sheet: #f8f5ed;
+  background: var(--sheet);
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+}
+#ui[data-phone] aside.inspector > *,
+#ui[data-phone] aside.inspector > header > * {
+  flex: none;
+}
+#ui[data-phone] aside.inspector > header,
+#ui[data-phone] aside.inspector > header > div {
+  display: contents;
+}
+#ui[data-phone] aside.inspector > .status {
+  align-self: flex-start;
+}
+#ui[data-phone] aside.inspector > header h2 {
+  order: -1;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(44px + 2 * var(--space-2));
+  padding: var(--space-3) calc(44px + var(--space-2)) var(--space-1) 0;
+  background: var(--sheet);
+  touch-action: none;
+}
+#ui[data-phone] aside.inspector > header > button {
+  order: -2;
+  position: sticky;
+  top: var(--space-2);
+  z-index: 3;
+  align-self: flex-end;
+  margin: var(--space-2) 0 calc(-44px - var(--space-2));
+}
+/* (The handle goes with the name.) */
+#ui[data-phone] aside.inspector > header::before {
+  display: none;
+}
+#ui[data-phone] aside.inspector > header h2::before {
+  content: '';
+  position: absolute;
+  top: 0.3rem;
+  left: 50%;
+  width: 2.5rem;
+  height: 0.28rem;
+  margin-left: -1.25rem;
+  border-radius: 1rem;
+  background: var(--color-border-strong);
+}
+#ui[data-phone][data-orient='landscape'] aside.inspector > header h2 {
+  padding: var(--space-2) calc(44px + var(--space-2)) var(--space-2) 1rem;
+}
+#ui[data-phone][data-orient='landscape'] aside.inspector > header h2::before {
+  top: 50%;
+  left: 0.1rem;
+  width: 0.28rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 0;
+}
 /* The Districts sheet comes with its brush, which wants the map: upright it keeps low while the tool is in hand (the
    figures and policies that came with a district's first stroke left 20 px of map to go on painting on). */
 #ui[data-phone][data-orient='portrait']:has(.subbar[data-testid='district-options'])
@@ -6242,6 +6341,16 @@ body {
   gap: var(--space-2);
   white-space: nowrap;
 }
+/* (The × keeps its place whatever is said beside the name: a small phone's history had it off the screen.) */
+#ui[data-phone] aside.panel > header > button {
+  flex: none;
+}
+#ui[data-phone] .budget > header > .budget-summary {
+  min-width: 0;
+}
+#ui[data-phone] .history .budget-summary span {
+  white-space: normal;
+}
 /* (Sideways there is little height: the sliders come first, three of them in sight at once.) */
 #ui[data-phone][data-orient='landscape'] .budget .tab-body:has(.slider-row) > .note:first-child {
   display: none;
@@ -6378,8 +6487,18 @@ body {
   padding: 0 var(--space-1);
 }
 #ui[data-touch] .war-dl .slider {
-  display: inline-flex;
-  width: min(100%, 16rem);
+  width: auto;
+  max-width: 16rem;
+}
+/* (Sideways the names wrapped to leave the slider its room: it goes under its own name instead.) */
+#ui[data-phone] .war-dl :is(dt, dd):has(+ .war-funding, .slider),
+#ui[data-phone] .war-dl .war-funding {
+  grid-column: 1 / -1;
+}
+#ui[data-phone] .war-base h4 .link {
+  min-height: 44px;
+  min-width: 44px;
+  text-align: left;
 }
 #ui[data-phone] :is(input[type='checkbox'], input[type='radio']) {
   width: 1.25rem;
@@ -6612,6 +6731,43 @@ body {
   max-width: calc(100vw - 2 * var(--space-2));
   flex-wrap: wrap;
   justify-content: center;
+}
+/* Each with its name: a phone has no pointer to rest on a picture, and nobody knew which was the newspaper. */
+#ui[data-phone] .topbar-panels .btn[data-name] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 5.2rem;
+  min-height: 3.3rem;
+  padding: var(--space-1) 2px;
+}
+#ui[data-phone] .topbar-panels .btn[data-name]::after {
+  content: attr(data-name);
+  font-size: var(--font-size-xs);
+  line-height: 1.1;
+}
+#ui[data-phone] .topbar-panels.open {
+  width: min(24rem, calc(100vw - 2 * var(--space-2)));
+}
+#ui[data-phone] .topbar.rows .topbar-panels.open {
+  width: auto;
+}
+#ui[data-phone] .topbar-panels .advisors-word {
+  display: none;
+}
+#ui[data-phone] .topbar-panels .advisors-icon {
+  display: block;
+}
+#ui[data-phone] .topbar-panels .advisors-btn {
+  position: relative;
+}
+#ui[data-phone] .topbar-panels .advisors-btn .badge {
+  position: absolute;
+  top: 2px;
+  right: 0.7rem;
+  margin: 0;
 }
 /* Notices on a phone: under the top bar, out of the way of the sheets (M49); in a city their place is in
    `.under-bar`, on the menus sideways they are on the left. */
@@ -7084,7 +7240,7 @@ body {
   margin: 0 0 var(--space-2);
 }
 .inspector-mine {
-  padding: 0 var(--space-4) var(--space-2);
+  padding: var(--space-2) 0;
 }
 .inspector-inside {
   padding: var(--space-1) var(--space-4) var(--space-2);
@@ -7105,6 +7261,15 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+/* The boxes for a number in the city's own panels: the browser's square black one looked borrowed too. */
+:where(#ui input[type='number']) {
+  padding: 4px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  font: inherit;
 }
 /* Every drop-down in the city's own panels, as the menus draw theirs (the browser's own looked borrowed). */
 :where(#ui select:not([multiple])) {
@@ -7382,6 +7547,11 @@ body {
 }
 .workshop-guide {
   font-size: var(--font-size-sm);
+}
+#ui[data-phone] .workshop-guide {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .workshop-use {
   display: flex;

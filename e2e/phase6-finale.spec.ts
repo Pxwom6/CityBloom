@@ -1802,7 +1802,7 @@ test('phase 6 end, 4: a four-player quick match, two on laptops and two on phone
 
 // ———————————————————————————————————————— 5. This week's challenge ————————————————————————————————————————
 
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const OWNER_KEY = 'e2e-owner-key-0123456789';
 
 /** The owner area, signed in (the local relay's key: playwright.config.ts). */

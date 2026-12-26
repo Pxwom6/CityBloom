@@ -15,3 +15,4 @@ bench-results
 .cache
 tests/fixtures/builder
 docs/plans/swarm-finds
+relay/tests/fixtures

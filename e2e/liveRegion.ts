@@ -39,7 +39,9 @@ async function until(what: string, ok: () => boolean, ms: number, each?: () => v
   }
 }
 
-export async function fightLive(relay = 'ws://127.0.0.1:8787'): Promise<LiveRegion> {
+export async function fightLive(
+  relay = process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787',
+): Promise<LiveRegion> {
   const code = makeCode('online');
   const adaTown = liveTown('ada-live', 'Adaville');
   const samTown = liveTown('sam-live', 'Samford');

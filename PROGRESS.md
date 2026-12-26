@@ -104,7 +104,7 @@ merged (its notes stay below and in git).
 
 
 ## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
-For the update after that one; Step Inside goes out from `join-inside` as it is. Joined so far, on 18cb4ea1, three hunts for faults:
+For the update after that one; Step Inside goes out from `join-inside` as it is. Joined so far, on 18cb4ea1, five parts:
 - **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
   are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
 - **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
@@ -112,6 +112,10 @@ For the update after that one; Step Inside goes out from `join-inside` as it is.
 - **`hunt-seaside`** (377a0d14): a flood puts out the fires it covers and empties the beach; engines find their way round a closed road
   and out of a dead end; ferries, ships and planes finish the way they are on when their port closes. Seven of these change the
   city's rules: weekly challenges before week 56 keep the old ones.
+- **`street-hunt-2`** (4acc2775): the city is saved on the way down into the street; whatever goes up round somebody on foot sets them
+  down beside it (told by walking, `src/street/shutIn.ts`); feet stand on the park's paths; guests close by have faces and wave.
+- **`light-feet-2`** (ba078244): a ride has gears of its own, so one busy moment no longer leaves it at thirty frames a second; the
+  screen is asked once what it really offers; from the street only the cars that can be seen are drawn.
 - **Before this goes out, the protocol has to go from 13 to 14** (`relay/protocol.ts`, `relay/tests/regionAtom.test.ts`,
   `roomWords.test.ts`): the seaside mends change rules of the city, and a page still open on Step Inside (13) would come to another
   town than its friend's with the same commands. It is left at 13 until every part is in, so that it is raised once.
@@ -120,7 +124,7 @@ For the update after that one; Step Inside goes out from `join-inside` as it is.
 - **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
   hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
   Of 32 such runs from week 56 on, two differ, as they should.
-- Still to come: `street-hunt-2`, `park-rides`, `light-feet-2`. The whole unit suite and all browser sets haven't been run on it.
+- Still to come: `park-rides` (a small clash in `src/seat/seat.ts` with `light-feet-2` is expected).
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
 Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them

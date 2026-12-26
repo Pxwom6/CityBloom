@@ -4260,3 +4260,6 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A port that closes takes in what is on its way, and sends out nothing new.*
 - *Disasters switched off call off a duck or a saucer that comes by itself*, not one the mayor sent for.
 - *All of these that are rules of the city keep out of weekly challenges before week 56* (`lifeForbids`, `asRecorded`).
+- *The way down into the street saves the city first*: a phone may close the page down there, and nothing built should go with it.
+- *Of two ways to the teacups' shape the release's stays* (both teams had one; the same walls on all fourteen rides, the same time).
+- *A test of a thing that rights itself stops it from inside the page*: the wedged bus's thumb lets go as "Lift me out" is drawn.

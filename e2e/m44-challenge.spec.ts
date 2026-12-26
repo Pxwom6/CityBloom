@@ -15,7 +15,7 @@ closeContextsAfterEach();
  * with the wrong hash) goes up and comes off once a page checks it. Then the week rolls over at
  * Monday 00:00 in Adelaide: the screen shows the next week's challenge, and last week's results stay.
  */
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 const owner = (path: string, body?: unknown) =>
   fetch(`${RELAY}${path}`, {

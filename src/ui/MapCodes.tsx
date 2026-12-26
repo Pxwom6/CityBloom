@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { formatMapCode, mapCodeProblem, parseMapCode } from '../../relay/mapWire';
 import { copyText } from '../client/copyText';
+import { canShare, sendLink } from '../client/sendLink';
 import { goTo } from '../client/goTo';
 import { LOOK_WORDS, MapCodeClient, SHARE_WORDS, mapLink, sameLand, type CodeNo } from '../client/mapCodes';
 import { mapDoor } from '../client/mapDoor';
@@ -29,9 +30,6 @@ const client = new MapCodeClient(relayHttpBase(relayUrl()));
 /** Until when a code works, as a day: the last whole one it has here. */
 const day = (until: number): string =>
   new Date(until - 1).toLocaleDateString('en-AU', { day: 'numeric', month: 'long' });
-
-/** The phone's own share sheet, where there is one. */
-const canSend = (): boolean => typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
 export function ShareMapScreen() {
   const game = useGame();
@@ -76,15 +74,13 @@ export function ShareMapScreen() {
     else game.toast(`This browser wouldn’t copy it. It is ${text}`, 'bad', 7000);
   };
   const send = () =>
-    void navigator
-      .share({ text: `Play on my Citybloom map! The code is ${code}`, url: mapLink(got!.code) })
-      // (Closing the sheet is not a fault.)
-      .catch((err: unknown) => {
-        if (!(err instanceof DOMException && err.name === 'AbortError')) void copy('link');
-      });
+    void sendLink(`Play on my Citybloom map! The code is ${code}`, mapLink(got!.code)).then((how) => {
+      if (how === 'copied') setCopied('link');
+      if (how === 'refused') void copy('link');
+    });
   const link = (
     <button
-      class={`mbtn ${canSend() ? '' : 'primary'}`}
+      class={`mbtn ${canShare() ? '' : 'primary'}`}
       data-testid="mapcode-copy-link"
       onClick={() => void copy('link')}
     >
@@ -105,8 +101,8 @@ export function ShareMapScreen() {
       foot={
         got ? (
           <>
-            {canSend() && link}
-            {canSend() ? (
+            {canShare() && link}
+            {canShare() ? (
               <button class="mbtn primary" data-testid="mapcode-send" onClick={send}>
                 <IconExport />
                 <span>Send it…</span>

@@ -8,6 +8,7 @@ import { percentPoints } from '../data/percent';
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { useGame, useGameUpdates, formatMoney } from './hooks';
+import { SendLink } from './SendLink';
 import { Avatar } from './Avatar';
 import { CodeField, useYou } from './Friends';
 import { Choices, MenuScreen, More, PickCard, Section, Toggle } from './menus/kit';
@@ -374,6 +375,12 @@ function MatchLobby() {
                 <IconLink />
                 <span>{copied ? 'Link copied' : 'Copy invite link'}</span>
               </button>
+              <SendLink
+                link={matchLink(invite)}
+                text="Play me at Citybloom"
+                testid="match-send"
+                class="mbtn"
+              />
             </div>
           )}
           <ul class="match-seats">

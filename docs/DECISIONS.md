@@ -4216,6 +4216,11 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   In a shared city it is the city's, so it goes for everybody in it. It isn't remembered for the next city, as rival neighbours
   aren't, and can't be changed afterwards. Whatever new part takes a player down asks `Game.walks` (`canGoDown` does).
 
+**Getting it out**
+
+- *Nothing goes out before every test has passed*: the relay used to go out beside the tests, and when one of them failed on GitHub's
+  slow computer the live game was left without shared online cities until the release was run again.
+
 **Behind the doors**
 
 - *A doll's house, seen from outside, and not a first-person room*: all of it and everybody in it are on a phone at once.

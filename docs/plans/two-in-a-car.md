@@ -1,6 +1,6 @@
 # Two in one car
 
-Step Inside, for the update after the next. Branch `two-in-a-car`, from `next-update-2` 5cb16c18. No save, no sim, no
+Step Inside, for the update after the next. Branch `two-in-a-car`, on `next-update-2` 806b3744. No save, no sim, no
 command: like everything down in the street it is presence, passed on by the room and never kept.
 
 ## What it is
@@ -23,6 +23,12 @@ a job gets the coins too.
 - **Places:** beside the driver, and in the saloons, the hatchback, the estate, the taxi and the police car two behind.
   Lorries, vans and the fire engine have a middle place. None in the one-seaters, the trams and the boats: there is
   nowhere to put one's feet, and out on the water no pavement to be put down on.
+- **What the thrower saw is what happens.** A pizza lands if the button was there when they pressed, however late the
+  driver's page hears of it: only they know when that was, and a good throw that misses is the driver's fault to them.
+- **Two in something with a box behind its cab put their heads out**, or nobody would know that there are two. In the van,
+  the parcel and ice cream vans, the fire engine and the plough they lean out of their windows as dogs do; in the lorry,
+  the ambulance, the dustcart and the bus, where a window can't be seen past the box, both stand with their heads out of
+  the roof, and so does a third in any of them. Alone the driver sits as ever. No triangle more: it is all in the pose.
 - **The camera is the driver's, but it doesn't swing back** behind the car by itself: it turns as the car turns and
   otherwise stays where it was put.
 - **The driver's page runs the job**, as it does alone. The other page only shows it, and says what its player did.
@@ -43,11 +49,16 @@ rest each frame from what the others say. Nothing is "joined" or "left" that cou
 
 ## Messages: protocol 16
 
-Two more fields in the street's word (`st`, `relay/street.ts`), and `h` may go with the first.
+Three more fields in the street's word (`st`, `relay/street.ts`), and `h` may go with the first.
 
 - `a: [driver, seat, throws, hose]`, from whoever rides along. Seat 0 is beside the driver; -1 is out with them at a fire.
   `throws`: how often they have thrown something. `hose`: 0 none, 1 into the air, 2 and more the flame it is on. With a
   seat it goes with doing `inside`, as a coaster's seat does.
+- `o: number[]`, beside `a` for three seconds after a throw: whom the last three went to, the newest last (the home's
+  number twice, and one more for a great throw). The room sends it to the driver and nobody else. The driver's page keeps
+  its own car's last three seconds, and the throw lands if the car was near that home (the reach and 6 m) at any moment of
+  them; so one can't throw to a home the car never came near, nor to one twice. When the time is up it waits 0.8 s more
+  if somebody is aboard, for a throw that is still on its way.
 - `j: number[]`, from a driver with somebody aboard and a job on: at most 64 whole numbers (`src/street/jobs/shared.ts`).
   The room sends it to those who ride with them and nobody else. A page takes nothing in it on trust: a building must
   exist, a number be in its list, the coins no more than a go is worth, and no text is in it at all.
@@ -70,7 +81,7 @@ no door is worse than 25 % now and nobody is hidden. It takes about 6 ms, once, 
 
 ## Where things are
 
-`src/street/seats.ts` (the places each car has), `src/street/mates/along.ts` (`Along`: who sits where, getting in, being
+`src/street/seats.ts` (the places each car has, and where heads go out of it: `outOf`), `src/street/mates/along.ts` (`Along`: who sits where, getting in, being
 put out), `src/street/jobs/tell.ts` and `shared.ts` (a job in numbers, and the passenger's copy of it), `relay/street.ts`
 (what the room checks). Tests: `tests/streetSeats`, `streetAlong` and `streetShared` (real pages' code against the real
 room's desk, `tests/streetPages.ts`), `relay/tests/streetAlong`, `tests/streetPorch`, and two players in the browser,
@@ -78,23 +89,8 @@ room's desk, `tests/streetPages.ts`), `relay/tests/streetAlong`, `tests/streetPo
 
 ## Weakest
 
-- Whoever rides along sees the car where the driver's page had it a sixth of a second ago, as every friend is seen. In the
-  seat one can't tell; at "Throw it!" the button comes and goes that much late, so the driver's page takes a
-  friend's throw from a little further away than the driver's own.
-- In a van both sit out of sight of the camera behind it: only their heads in the mirrors say that there are two.
+- Over a line worse than three seconds a throw is lost: the passenger sees it fly, and a little later the home is there
+  again to be thrown to.
+- The one driving a lorry or a bus stands on nothing while their head is out of its roof; through the bus's glass one sees
+  their legs.
 - Two friends off the same side of the picture, with three buttons there, have room for one name: the nearer one's.
-
-## Next (thought out, nothing of it built yet)
-
-1. **The late throw.** The passenger's word says which home they threw to and whether it was a great one (a new field `o`
-   beside `a`: the last three, cleaned by the room; 16 isn't out yet, so it stays 16). The driver's page keeps its own
-   car's last three seconds, and a throw lands if the car was near that home (its reach and 6 m) at any moment of them; the
-   same home and the same "great" are shown on both pages. When the time is up it waits 0.8 s more if somebody is aboard.
-   The passenger's own guess holds 3.5 s (`Delivery.flying`), or the door would come back and be thrown to twice.
-2. **Two seen in a van.** No new triangles: with somebody beside the driver, both lean out of their side windows like dogs
-   (the figure rolled 0.75, its chest on the sill, head half upright, the outer arm patting the door), eased in and out; the
-   third stands with their head out of the roof; the mirror on the passenger's side shows the passenger. A table by model in
-   `seats.ts` (sill, side, hatch) for the van, lorry, parcel and ice cream vans, ambulance, fire engine, dustcart, plough and
-   bus; `Stance.aside` in `limbs.ts`, `Figure.set`, and `OwnCar.seat`/`hold`/`show`. Test: a ray at each window meets glass,
-   never the door.
-3. Merge `iphone-round` 6a5cb9b8, then the two-player street specs and the thumb's in Chromium and WebKit on the iMac.

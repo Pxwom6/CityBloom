@@ -7,7 +7,7 @@ import { frameDue, frameTurn } from '../src/client/frameCap';
 import { View } from '../src/render/lodChunks';
 import { TerrainRenderer } from '../src/render/terrain';
 import { RIDE, RideGears } from '../src/seat/gears';
-import { GEARS, THIRTY } from '../src/street/pace';
+import { GEARS, Pace, THIRTY } from '../src/street/pace';
 import { worldOf } from './drawn';
 import { newSim } from './helpers';
 import { streets } from './streets';
@@ -83,6 +83,47 @@ describe('a ride on a phone', () => {
     const g = new RideGears(game);
     expect(ride(g, () => 9, 1000 / 30)).toBeGreaterThan(27);
     expect([g.fps, drawn.sharp, drawn.shade]).toEqual([30, GEARS[0]!.sharp, true]);
+  });
+
+  it('takes a busy chip for what it is, not for a screen that offers thirty', () => {
+    // (As noted on a Mac made slow: what the screen offered from when nothing more was drawn, ms apart.)
+    for (const offers of [
+      [17, 50, 33, 17, 17],
+      [50, 17, 33, 17, 17],
+      [33, 33, 33, 17, 17],
+      [33, 17, 17],
+    ]) {
+      const g = new Pace(0, 0, RIDE, true);
+      let t = 0;
+      const drawn = () => {
+        g.offered(t);
+        g.note(1000 / 30, 7);
+      };
+      // Every frame a hair too long, and so at thirty, until the screen is asked.
+      for (let k = 0; g.fps > 20 && k < 200; k++, t += 1000 / 30) drawn();
+      expect(g.fps, 'asked').toBeLessThan(20);
+      let [turn, n] = [t, 0];
+      while (g.fps < 20 && n < offers.length) {
+        t += offers[n++]!;
+        g.offered(t);
+        if (frameDue(t, turn, g.fps)) turn = t;
+      }
+      expect(turn, `drawn again once it is clear (${offers})`).toBe(t);
+      g.note(100, 7);
+      expect([g.gear, g.fps], offers.join()).toEqual([1, 60]);
+    }
+  });
+
+  it('stays at sixty while most of its frames come on time, and gives it up when they don’t', () => {
+    const g = new RideGears(page(null).game);
+    // Every third frame of three seconds waits for the screen's next, whatever is drawn.
+    const some = (every: number, seconds: number) => {
+      for (let k = 0; k < seconds * 60; k++) g.timed(k % every ? 1000 / 60 : 1000 / 30, 7);
+    };
+    some(3, 30);
+    expect(RIDE[g.gear]).toEqual({ fps: 60, sharp: 1, shade: false });
+    some(1, 5);
+    expect(g.fps).toBe(30);
   });
 
   it('is at thirty for whoever saves battery or asked for thirty', () => {

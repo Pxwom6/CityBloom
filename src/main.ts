@@ -520,6 +520,7 @@ async function boot(): Promise<void> {
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();
+  renderer.askForShaders();
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);

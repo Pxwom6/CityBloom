@@ -23,10 +23,11 @@ export const patchNoise = (x: number, z: number): number =>
  */
 export class LandBeyond {
   private known: Float64Array | null = null;
-  private at = 0;
+  /** How many points were known before anybody asked (`ahead`). */
+  at = 0;
   private wanted = false;
 
-  constructor(private readonly gen: TerrainGen) {}
+  constructor(readonly gen: TerrainGen) {}
 
   /** A city's, before the sim has opened it, by what its save or its founding says of its ground. */
   static of(

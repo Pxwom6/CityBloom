@@ -154,8 +154,11 @@ export class ClientWorld {
 
   constructor(snap: Snapshot, begun?: LandBeyond | null) {
     this.options = snap.options;
-    this.gen = new TerrainGen(snap.terrainParams);
-    this.beyond = begun?.isOf(snap.terrainParams) ? begun.want() : new LandBeyond(this.gen);
+    this.beyond = begun?.isOf(snap.terrainParams)
+      ? begun.want()
+      : new LandBeyond(new TerrainGen(snap.terrainParams));
+    // (The one generator for both: the browser is twice as slow at two that hold their numbers differently.)
+    this.gen = this.beyond.gen;
     this.heights = snap.heights;
     const land = this.gen.params.land?.kind;
     this.ground = new DrawnGround(

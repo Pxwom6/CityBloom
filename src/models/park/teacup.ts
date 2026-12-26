@@ -168,7 +168,7 @@ export function wheelShape(): Coloured {
     // (It has run a little.)
     for (let i = 0; i < 9; i++) {
       const a = (i * TURN) / 9 + (i % 2) * 0.12;
-      ball(t, around(a, 0.372, -0.01 - (i % 3) * 0.014), 0.029, 6, 0.043);
+      ball(t, around(a, 0.372, -0.01 - (i % 3) * 0.014), 0.027, 8, 0.04);
     }
   });
   const sprinkles = (role: Role, off: number) =>
@@ -307,8 +307,8 @@ export function pourShape(): Coloured {
       const u = i / 9;
       const [x, y] = at(u);
       const r = 0.04 + 0.025 * u;
-      return Array.from({ length: 8 }, (_, k): V3 => {
-        const q = (k * TURN) / 8;
+      return Array.from({ length: 12 }, (_, k): V3 => {
+        const q = (k * TURN) / 12;
         const l = 0.9 - 3.8 * u;
         const k1 = 1 / Math.sqrt(1 + l * l);
         return [x - (l * k1 * cos(q) * r) / 2.4, y + (k1 * cos(q) * r) / 2.3, sin(q) * r];

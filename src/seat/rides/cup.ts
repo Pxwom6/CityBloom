@@ -65,6 +65,9 @@ export class Cup {
     this.turner = new Toy(wheelShape(), paint, true);
     this.tea = new Toy(teaShape(), paint);
     into.add(this.cup.group, this.turner.group, this.tea.group);
+    this.cup.group.name = 'cup';
+    this.turner.group.name = 'wheel';
+    this.tea.group.name = 'tea';
   }
 
   /** `turned`: how far round it is; `spun`: how much of that its wheel has done; `full`: of bubbles (0 to 1). */
@@ -138,6 +141,8 @@ export class Foam {
     this.air = new Points(g, soap);
     this.air.frustumCulled = false;
     into.add(this.blobs, this.air);
+    this.blobs.name = 'foam';
+    this.air.name = 'bubbles';
   }
 
   begin(): void {
@@ -283,6 +288,8 @@ export class Pot {
     this.eyes = [-1, 1].map(() => new Toy(potEye(), paint, true));
     this.pours = Array.from({ length: CUPS }, () => new Toy(pourShape(), paint, true));
     into.add(this.face.group, ...[...this.eyes, ...this.pours].map((t) => t.group));
+    for (const t of [this.face, ...this.eyes]) t.group.name = 'pot';
+    for (const t of this.pours) t.group.name = 'pour';
   }
 
   /** `cups`: how full each is, how long since it bubbled over, and where it stands on the floor. */

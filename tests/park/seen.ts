@@ -1,4 +1,13 @@
-import { BufferAttribute, Mesh, PerspectiveCamera, Vector3, type Object3D, type Skeleton } from 'three';
+import {
+  BufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  Vector3,
+  type Object3D,
+  type Skeleton,
+} from 'three';
 import type { ModelData } from '../../src/render/assets/builder';
 import { Arrays, appendModel } from '../../src/render/modelMerge';
 import { eyesFor, turnHead } from '../../src/seat/eyes';
@@ -57,46 +66,58 @@ export function seenBy(
         at[y * w + x] = kind;
       }
   };
+  const draw = (o: Mesh, world: Matrix4, kind: string) => {
+    const g = o.geometry;
+    const p = g.getAttribute('position');
+    const to = world.clone().premultiply(cam.matrixWorldInverse);
+    // (Somebody's limbs go by a table, each corner by one of them.)
+    const limbs = (o as Mesh & { skeleton?: Skeleton }).skeleton;
+    limbs?.update();
+    const e = limbs?.boneTexture?.image.data as Float32Array | undefined;
+    const bone = g.getAttribute('skinIndex');
+    const corner = (k: number): Vector3 => {
+      const i = g.index ? g.index.getX(k) : k;
+      const q = new Vector3().fromBufferAttribute(p, i);
+      if (e) {
+        const b = bone!.getX(i) * 16;
+        V.copy(q);
+        q.fromArray([0, 1, 2].map((r) => e[b + r]! * V.x + e[b + 4 + r]! * V.y + e[b + 8 + r]! * V.z + e[b + 12 + r]!)); // prettier-ignore
+      }
+      return q.applyMatrix4(to);
+    };
+    const n = g.index ? g.index.count : p.count;
+    for (let i = 0; i < n; i += 3) {
+      const tri = [corner(i), corner(i + 1), corner(i + 2)];
+      // Cut off where it comes nearer than the eye sees.
+      const cut: Vector3[] = [];
+      tri.forEach((a, j) => {
+        const b = tri[(j + 1) % 3]!;
+        const [ia, ib] = [-a.z >= cam.near, -b.z >= cam.near];
+        if (ia) cut.push(a);
+        if (ia !== ib) cut.push(a.clone().lerp(b, (-cam.near - a.z) / (b.z - a.z)));
+      });
+      const flat = cut.map(({ x, y, z }): Spot => [
+        (x / -z / wide + 1) * 0.5 * w,
+        (1 - y / -z / tall) * 0.5 * h,
+        -1 / z,
+      ]);
+      for (let j = 1; j + 1 < flat.length; j++) fill(flat[0]!, flat[j]!, flat[j + 1]!, kind);
+    }
+  };
   for (const [kind, root] of kinds) {
     root.updateMatrixWorld(true);
     root.traverseVisible((o) => {
       if (!(o instanceof Mesh)) return;
-      const g = (o as Mesh).geometry;
-      const p = g.getAttribute('position');
-      const to = o.matrixWorld.clone().premultiply(cam.matrixWorldInverse);
-      // (Somebody's limbs go by a table, each corner by one of them.)
-      const limbs = (o as Mesh & { skeleton?: Skeleton }).skeleton;
-      limbs?.update();
-      const e = limbs?.boneTexture?.image.data as Float32Array | undefined;
-      const bone = g.getAttribute('skinIndex');
-      const corner = (k: number): Vector3 => {
-        const i = g.index ? g.index.getX(k) : k;
-        const q = new Vector3().fromBufferAttribute(p, i);
-        if (e) {
-          const b = bone!.getX(i) * 16;
-          V.copy(q);
-          q.fromArray([0, 1, 2].map((r) => e[b + r]! * V.x + e[b + 4 + r]! * V.y + e[b + 8 + r]! * V.z + e[b + 12 + r]!)); // prettier-ignore
+      // (One shape many times over: one after the other.)
+      if (o instanceof InstancedMesh) {
+        const [at, m] = [new Matrix4(), new Mesh(o.geometry)];
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, at);
+          draw(m, at.premultiply(o.matrixWorld), kind);
         }
-        return q.applyMatrix4(to);
-      };
-      const n = g.index ? g.index.count : p.count;
-      for (let i = 0; i < n; i += 3) {
-        const tri = [corner(i), corner(i + 1), corner(i + 2)];
-        // Cut off where it comes nearer than the eye sees.
-        const cut: Vector3[] = [];
-        tri.forEach((a, j) => {
-          const b = tri[(j + 1) % 3]!;
-          const [ia, ib] = [-a.z >= cam.near, -b.z >= cam.near];
-          if (ia) cut.push(a);
-          if (ia !== ib) cut.push(a.clone().lerp(b, (-cam.near - a.z) / (b.z - a.z)));
-        });
-        const flat = cut.map(({ x, y, z }): Spot => [
-          (x / -z / wide + 1) * 0.5 * w,
-          (1 - y / -z / tall) * 0.5 * h,
-          -1 / z,
-        ]);
-        for (let j = 1; j + 1 < flat.length; j++) fill(flat[0]!, flat[j]!, flat[j + 1]!, kind);
+        return;
       }
+      draw(o as Mesh, o.matrixWorld, kind);
     });
   }
   const part: Seen['part'] = (kind, across = [0, 1], down = [0, 1]) => {

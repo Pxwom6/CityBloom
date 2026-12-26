@@ -64,7 +64,7 @@ const THROWN = [0.86, EYE.y + 0.22, 0.66] as const;
 /** For a steady view the pot stays so far to the side of whoever sits opposite (radians). */
 const ASIDE = 0.62;
 /** The photographer hangs over the cup, across from the player: so far out and up (m), and looks at this height. */
-const PHOTO = { out: 1.75, y: 3.65, look: 1.42, to: 0.12, fov: 54 } as const;
+const PHOTO = { out: 2, y: 3.6, look: 1.44, to: 0.02, fov: 49 } as const;
 /** The pot's spout is in the way there (radians to either side). */
 const SPOUT = 0.75;
 const CRANES = 1.3;
@@ -107,6 +107,7 @@ export class TeacupsCarrier implements Carrier {
   /** How far each cup is from where it would be, for a view that stays steady (radians); and how steady it is (0 to 1). */
   private readonly off = Array.from({ length: CUPS }, () => 0);
   private steadied = 0;
+  private settled = false;
   private spun = Array.from({ length: CUPS }, () => NaN);
   /** Cups that have bubbled over since the last picture. */
   news: number[] = [];
@@ -145,6 +146,8 @@ export class TeacupsCarrier implements Carrier {
     this.foam = new Foam(this.group, this.paint);
     this.pot = new Pot(this.group, this.paint);
     this.group.add(this.machine.group, this.people.group);
+    this.machine.group.name = 'machine';
+    this.people.group.name = 'people';
   }
 
   show(a: Aboard): void {
@@ -222,10 +225,13 @@ export class TeacupsCarrier implements Carrier {
     const a = (QUARTERS[place]! * TAU) / 4;
     const to = a - Math.atan2(z, x) - ASIDE;
     const left = wrap(to - turned - this.off[i]!);
-    if (!this.begun || !dt) {
-      if (this.steady && !this.begun) this.off[i]! += left;
-      return;
+    // (As they get on it is so at once: they aren't in it yet to see it.)
+    if (this.steady && !this.settled && this.came < 0.15) {
+      this.off[i]! += left;
+      this.steadied = 1;
+      this.settled = true;
     }
+    if (!this.begun || !dt) return;
     const k = smooth(this.steadied);
     const was = Number.isNaN(this.spun[i]!) ? went : this.spun[i]!;
     // (Another round: it stands again where it stood.)
@@ -360,7 +366,7 @@ export class TeacupsRide implements Ridden {
   readonly icon = 'wheel';
   readonly bare = true;
   readonly beats = true;
-  readonly hint = { text: 'Hold “Spin!” to turn the wheel. The more hands, the faster!', till: 14 };
+  readonly hint = { text: 'Hold “Spin!” More hands, more bubbles!', till: 14 };
   readonly carrier: TeacupsCarrier;
   /** Whoever wants it sits still, and has the world turn slowly (the seat's own screen says so). */
   steady = false;

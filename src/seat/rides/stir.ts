@@ -22,10 +22,14 @@ export const cupOf = (seat: number): number => (seat >> 2) % CUPS;
 
 /** Radians a second: the floor, a cup by itself; how much faster than that it bubbles over, and goes meanwhile. */
 export const SPIN = { floor: 0.17, cup: 0.3, full: 1.4, most: 1.75 } as const;
-/** What a pair of hands does to that (1/s²), and those of a guest, who only helps; and what stirring tea takes (1/s). */
-const PUSH = 0.16;
-const HELPS = 0.3;
-const DRAG = { idle: 0.13, after: 0.95 } as const;
+/**
+ * What a pair of hands does to that (1/s²), and those of a guest, who only helps; and what stirring tea takes (1/s). One
+ * pair alone gets it over the rim, whoever else sits there and watches; four don't do it four times as fast.
+ */
+const PUSH = 0.19;
+const HELPS = 0.15;
+const MANY = [0, 1, 1.74, 2.41, 3.03] as const;
+const DRAG = { idle: 0.1, after: 0.95 } as const;
 /** So long it bubbles over (s), and so long after that it settles. */
 export const OVER = 2.6;
 export const SETTLES = 2.8;
@@ -156,7 +160,9 @@ export class Stir {
       c.who = who;
       const hands = [1, 2, 4, 8].filter((b) => who & b).length;
       // (Whoever else is in it lends a hand as soon as somebody begins.)
-      c.hands = hands && hands + HELPS * (TO_A_CUP - players);
+      const more = hands && hands + HELPS * (TO_A_CUP - players);
+      const [a, b] = [MANY[Math.floor(more)]!, MANY[Math.ceil(more)]!];
+      c.hands = a + (b - a) * (more % 1);
       if (bubblesOver(c)) c.spin += (SPIN.most - c.spin) * 2.5 * H;
       else {
         const slows = settles(c) ? DRAG.after * smooth(clamp((c.ago - OVER) / 0.9)) : DRAG.idle;

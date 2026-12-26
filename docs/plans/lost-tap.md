@@ -53,6 +53,13 @@ two standing so, can: `tests/inside/lostTap.test.ts`.)
 - The **map's camera**, the battle map and the menu's map also call `setPointerCapture` unguarded. There it is the last thing
   they do, so a drag may lose its hold but nothing is lost; not touched.
 
+## Tests
+
+`tests/inside/lostTap.test.ts` (17) and 11 unit files near it: 937 pass; types and lint clean. Against the code as it was,
+15 of the 17 fail: 12 of them on the lost tap itself; the three for the walls only because that stage has no `meant` to ask
+(there a spot whose floor lies more than 1.75 m beyond the wall had no way to it, seen in a probe). That what was in hand came
+along into the next room was found by reading; the test shows that it no longer does.
+
 ## To run when the iMac is free
 
 `e2e/lost-tap.spec.ts`, then `inside`, `inside-words`, `mates-inside`, `mates-toys` (Chromium and WebKit).

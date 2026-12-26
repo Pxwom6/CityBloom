@@ -90,7 +90,8 @@ export const stairs = piece({
       { gloss: 0 },
     );
     for (const s of [-1, 1]) {
-      m.at({ at: [s * (w - (run * n) / 2), 0, -d / 2], deg: s * 90 }, () =>
+      // (Their feet are at the ends, and they meet in the middle.)
+      m.at({ at: [s * (w - (run * n) / 2), 0, -d / 2], deg: -s * 90 }, () =>
         m.step(-d / 2, d / 2, (-run * n) / 2, (run * n) / 2, 0.05, h),
       );
       m.at({ at: [0, 0, 0] }, () => {

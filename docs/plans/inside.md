@@ -263,6 +263,9 @@ eight at a time throw light on the room: the strongest that are on. Never a text
   the lamp inside the glowing part or behind it, or turn it down.
 - **A stage with nobody's box.** What flies off, spills or comes in from the side goes in `m.far`, or the whole floor is the toy.
 - **Custard on a yellow floor.** What a toy throws about has to be another colour than what it lands on.
+- **Stairs that go up the wrong way.** `m.step(x0, x1, z0, z1, from, to)` rises towards +z: under a `deg` of 90 its top is at +x, under
+  −90 at −x. Two rooms had it the other way about, with stairs to be seen and a wall to be felt. No steeper than 1.8 up to 1 along,
+  0.3 m clear in front of its foot, and nothing standing where it comes out. The check says which floor nobody can get up to.
 - **Too high for a hand.** A toy over 1.9 m can be tapped but never reached on foot. Hang a cord from it with a knob at
   1.2 m (`cord` and `knob` in `src/models/kit/shelves/insidePull.ts`). The check walks to every toy and says which it can't have.
 - **A toy hidden behind a toy.** One close behind another is never the one in hand: 40 cm apart, or a side each.

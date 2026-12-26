@@ -540,10 +540,11 @@ export const pile = piece({
         flat,
       );
     };
-    case_(1.52, 2.7, 0.9, 1.13, 'plum', -1.5, -0.75);
-    case_(1.52, 2.36, 1.13, 1.36, 'tomato', -1.46, -0.79);
-    case_(1.52, 2.06, 1.36, 1.58, 'teal', -1.44, -0.81);
-    m.at({ at: [2.1, 0.9, -1.12], deg: -90 }, () => m.step(-0.37, 0.37, -0.65, 0.6, 0, 0.9));
+    // (By the front edge: behind it stands the third room, and nobody would get past that.)
+    case_(1.58, 2.52, 0.9, 1.13, 'plum', -2.13, -1.43);
+    case_(1.58, 2.2, 1.13, 1.36, 'tomato', -2.1, -1.46);
+    case_(1.58, 1.9, 1.36, 1.58, 'teal', -2.08, -1.48);
+    m.at({ at: [1.97, 0.9, -1.78], deg: -90 }, () => m.step(-0.35, 0.35, -0.58, 0.57, 0, 0.9));
     // Up to the third: books nobody is ever going to finish.
     for (let i = 0; i < 3; i++) {
       const n = i + 1;

@@ -381,10 +381,11 @@ const room: RoomRecipe = {
     { p: 'in_r002_straw', at: [0.5, 0, -1.4] },
     { p: 'in_r002_straw', at: [-1.2, 0, 0.3], deg: 70 },
     { p: 'in_r002_hen', at: [2.95, 0, -2.05], deg: 28 },
-    { p: 'in_r002_sofa', at: [-1.35, 0, -0.65], deg: 25 },
+    // (Clear of the ladder's foot, or nobody gets to bed.)
+    { p: 'in_r002_sofa', at: [-1, 0, -0.95], deg: 10 },
     { p: 'in_bed', wall: ['right', 1.75], o: { w: 1.5, l: 1.9, pattern: 'patch', head: 'square' } },
     { nook: 'fond', at: [0.25, 0, 2.05] },
-    { nook: 'pet', at: [0.2, 0.02, -1], deg: 20 },
+    { nook: 'pet', at: [0.6, 0.02, -0.75], deg: 20 },
   ],
 };
 export default room;

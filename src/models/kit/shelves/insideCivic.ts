@@ -295,6 +295,7 @@ export const platform = piece({
     skin: skin('wood'),
     up: pick('Up by', ['stairs left', 'stairs right', 'nothing'], 'stairs right'),
     hole: yes('Hole for a pole', false),
+    gate: pick('Way on in the rails', ['none', 'left', 'right'], 'none'),
     rails: yes('Rails', true),
     fence: skin('trim', 'Rails'),
   },
@@ -341,6 +342,8 @@ export const platform = piece({
     m.step(-w / 2, w / 2, -d, 0, h);
     for (const x of [-w / 2 + 0.08, w / 2 - 0.08]) m.solidRound(x, -d + 0.1, 0.08, h - 0.12);
     const side = o.up === 'stairs left' ? 1 : o.up === 'stairs right' ? -1 : 0;
+    // (A way on from something else that comes up to it: 90 cm, in the middle of that side.)
+    const gate = o.gate === 'left' ? 1 : o.gate === 'right' ? -1 : 0;
     const n = Math.round(h / 0.2);
     const run = n * 0.24;
     if (side) {
@@ -438,6 +441,9 @@ export const platform = piece({
           for (const s of [-1, 1])
             if (s === side) {
               if (d > 1) way([s * (w / 2 - 0.04), z], [s * (w / 2 - 0.04), -0.9]);
+            } else if (s === gate) {
+              way([s * (w / 2 - 0.04), z], [s * (w / 2 - 0.04), -d / 2 - 0.45]);
+              way([s * (w / 2 - 0.04), -d / 2 + 0.45], [s * (w / 2 - 0.04), -0.04]);
             } else way([s * (w / 2 - 0.04), z], [s * (w / 2 - 0.04), -0.04]);
         },
         { gloss: 0.4 },
@@ -446,7 +452,10 @@ export const platform = piece({
     m.solid(-w / 2, w / 2, -d - 0.02, -d + 0.06, h + 0.8, h);
     for (const s of [-1, 1])
       if (s === side) m.solid(s * (w / 2) - 0.05, s * (w / 2) + 0.03, -d, -0.92, h + 0.8, h);
-      else m.solid(s * (w / 2) - 0.05, s * (w / 2) + 0.03, -d, 0, h + 0.8, h);
+      else if (s === gate) {
+        m.solid(s * (w / 2) - 0.05, s * (w / 2) + 0.03, -d, -d / 2 - 0.45, h + 0.8, h);
+        m.solid(s * (w / 2) - 0.05, s * (w / 2) + 0.03, -d / 2 + 0.45, 0, h + 0.8, h);
+      } else m.solid(s * (w / 2) - 0.05, s * (w / 2) + 0.03, -d, 0, h + 0.8, h);
   },
 });
 

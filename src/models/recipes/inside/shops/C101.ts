@@ -609,8 +609,8 @@ const room: RoomRecipe = {
   ],
   pieces: [
     // Up a step, and up another.
-    { p: 'in_hs_dais', at: [0.02, 0, 0], o: { w: 3.6, d: 6, h: 0.24, skin: 'powder', edge: 'navy' } },
-    { p: 'in_hs_dais', at: [-3.6, 0, 0], o: { w: 3.6, d: 6, h: 0.48, skin: 'terracotta', edge: 'red' } },
+    { p: 'in_hs_dais', at: [0, 0, 0], o: { w: 3.64, d: 6, h: 0.24, skin: 'powder', edge: 'navy' } },
+    { p: 'in_hs_dais', at: [-3.6, 0, 0], o: { w: 3.64, d: 6, h: 0.48, skin: 'terracotta', edge: 'red' } },
     {
       p: 'in_hs_arches',
       at: [1.86, 0, 1.45],

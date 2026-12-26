@@ -199,6 +199,37 @@ describe('the player goes where they are sent', () => {
     expect(Math.hypot(w.x - end[0], w.z - end[2])).toBeLessThan(0.2);
     expect(w.y).toBeCloseTo(end[1], 1);
   });
+
+  it('and to the top of every flight there is', () => {
+    const [fallen, climbed] = [[] as string[], [] as string[]];
+    for (const design of rooms.keys()) {
+      const { ground } = open(design, 11);
+      const place = new RoomPlace(ground);
+      for (const s of ground.steps) {
+        if (s.to === undefined || Math.max(s.y, s.to) < 0.5) continue;
+        // The upper end of it, wherever it is turned.
+        const [a, v] = [(s.deg * Math.PI) / 180, (s.to > s.y ? 1 : -1) * (s.d / 2 - 0.05)];
+        const top = [s.x + Math.sin(a) * v, Math.max(s.y, s.to), s.z + Math.cos(a) * v] as const;
+        const w = walkerIn(ground);
+        const way = wayTo(ground, [w.x, 0, w.z], top, BODY.r);
+        const end = way?.at(-1);
+        if (!end || Math.hypot(end[0] - top[0], end[2] - top[2]) > 0.5 || top[1] - end[1] > 0.3) {
+          fallen.push(`${design} ${top.map((q) => q.toFixed(1)).join()}: no way`);
+          continue;
+        }
+        const stroll = new Stroll([...way!]);
+        for (let k = 0; k < 60 * 30; k++) {
+          const ask = stroll.ask(w, 1 / 60);
+          if (!ask) break;
+          w.step(place, ask, 1 / 60);
+        }
+        const there = Math.hypot(w.x - end[0], w.z - end[2]) < 0.2 && Math.abs(w.y - end[1]) < 0.3;
+        (there ? climbed : fallen).push(`${design} ${top.map((q) => q.toFixed(1)).join()}`);
+      }
+    }
+    expect(fallen).toEqual([]);
+    expect(climbed.length).toBeGreaterThan(10);
+  });
 });
 
 describe('the sounds of a room', () => {

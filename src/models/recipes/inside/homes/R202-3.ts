@@ -82,12 +82,12 @@ export const bed = piece({
       'larch',
       (t) => {
         for (const s of [-1, 1])
-          pipe(t, [v(s * 0.24 - 0.35, 0, -Z - 0.75), v(s * 0.24 - 0.35, o.h + 0.5, -Z - 0.05)], 0.034, 6);
+          pipe(t, [v(s * 0.24 - 0.35, 0, -Z - 1), v(s * 0.24 - 0.35, o.h + 0.5, -Z - 0.05)], 0.034, 6);
         for (let i = 1; i < 8; i++) {
           const k = i / 8;
           pipe(
             t,
-            [v(-0.59, k * (o.h + 0.5), -Z - 0.75 + 0.7 * k), v(-0.11, k * (o.h + 0.5), -Z - 0.75 + 0.7 * k)],
+            [v(-0.59, k * (o.h + 0.5), -Z - 1 + 0.95 * k), v(-0.11, k * (o.h + 0.5), -Z - 1 + 0.95 * k)],
             0.026,
             6,
           );
@@ -95,7 +95,8 @@ export const bed = piece({
       },
       { gloss: 0.4 },
     );
-    m.step(-0.66, -0.04, -Z - 0.8, -Z, 0.1, o.h + 0.3);
+    // (No steeper than two up to one along: more than that nobody finds a way up.)
+    m.step(-0.66, -0.04, -Z - 1.08, -Z, 0, o.h + 0.3);
     m.step(-X, X, -Z, Z, o.h + 0.3);
   },
 });

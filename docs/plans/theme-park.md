@@ -401,6 +401,8 @@ the queue, up again and stands a while at the very top, where the photo is taken
 - **The pot is its own model** (`src/models/park/pot.ts`): the wheel's are made to be seen from the path, with toy people
   whose heads touch the roof. This one has a floor, a bench, a little table, a lantern, and petals for a roof with room for a
   top hat. The toy pot in its place, and who sits in it, is out of sight meanwhile.
+- **Opposite a friend** the player sits further back and sees both them and the view, and keeps their right arm out past the
+  table: it neither goes through that nor across the friend's face. Pictures: `docs/screenshots/park-rides/first.jpg`.
 - **On the photo** nothing nearer than the pot is drawn, or the wheel's own rim and petals would be all there is of it; both
   turn their heads to the camera, whose side is the one away from the town; and an arm in the air stays out of a face's way.
 - **To hear:** an organ at its foot, a waltz of the park's own (`src/audio/fairTune.ts`), fainter the higher one is; a

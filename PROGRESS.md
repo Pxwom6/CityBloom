@@ -103,6 +103,20 @@ brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 
 merged (its notes stay below and in git).
 
 
+## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
+For the update after that one; Step Inside goes out from `join-inside` as it is. Joined so far, on 18cb4ea1, three hunts for faults:
+- **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
+  are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
+- **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
+  deleted while in hand is put down, all eight buttons fit the smallest phone.
+- **`hunt-seaside`** (377a0d14): a flood puts out the fires it covers and empties the beach; engines find their way round a closed road
+  and out of a dead end; ferries, ships and planes finish the way they are on when their port closes. Seven of these change the
+  city's rules: weekly challenges before week 56 keep the old ones.
+- **Before this goes out, the protocol has to go from 13 to 14** (`relay/protocol.ts`, `relay/tests/regionAtom.test.ts`,
+  `roomWords.test.ts`): the seaside mends change rules of the city, and a page still open on Step Inside (13) would come to another
+  town than its friend's with the same commands. It is left at 13 until every part is in, so that it is raised once.
+- Still to come: `street-hunt-2`, `park-rides`, `light-feet-2`. The whole unit suite and all browser sets haven't been run on it.
+
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
 Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them
 remade), friends in the same room and dancing in time, the door between street and room, dressing up, the zoo, the theme

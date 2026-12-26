@@ -4246,3 +4246,17 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   comes back into it (`scripts/vite-late.ts`, `tests/firstDownload.test.ts`).
 - *A rule of the city is never fetched late, but for the sums that only drawing needs*: two players' cities could disagree about it.
 - *Saves stay at version 35*: whatever is new in one is absent until it is used.
+
+## After Step Inside (three hunts for faults, December 2026)
+
+- *A press the city refuses always says why*, whatever it was pressed on: a tick or a slider that only jumps back looks broken
+  (`sendOrSay` in `src/ui/hooks.ts`), and a card stays open over a building that wasn't cleared.
+- *On a phone a card's name and × never scroll away*, and nothing there names a key.
+- *A building changed in two tabs is kept twice* rather than one of them being lost (`src/client/works.ts`).
+- *Undo in the builder has no empty steps*: pressing the colour a piece has already is no step.
+- *A flood puts fires out, and nothing catches fire under it; nobody lies on a flooded beach.*
+- *An engine never vanishes at the door it was called to*: at the end of one-way streets it backs out, and it goes round a road that
+  closed after it set out.
+- *A port that closes takes in what is on its way, and sends out nothing new.*
+- *Disasters switched off call off a duck or a saucer that comes by itself*, not one the mayor sent for.
+- *All of these that are rules of the city keep out of weekly challenges before week 56* (`lifeForbids`, `asRecorded`).

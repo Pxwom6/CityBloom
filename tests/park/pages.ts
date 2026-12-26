@@ -240,6 +240,10 @@ export class Page {
   sleeps(ms: number): void {
     this.zero += ms;
   }
+  /** Its line is gone, as `RoomSession` tells the street. */
+  cut(): void {
+    this.does(() => this.box.hear({ t: 'gone' }));
+  }
   /** A frame of it. `press`: they press the button. */
   draws(press: boolean): void {
     this.does(() => {
@@ -281,6 +285,7 @@ export class Page {
     if (this.what === 'tower') {
       // (As `Hens.show` does.)
       if (this.t >= DROP_PHOTO - 0.45 && this.t < DROP_PHOTO + 1.5) {
+        for (const s of riders.keys()) if (s !== seat.seat && !all.some((o) => o.seat === s)) riders.delete(s);
         const { held } = heldOn(riders, DROP_PHOTO - 1);
         this.hens ??= held;
         this.kept = held;
@@ -400,6 +405,11 @@ export function city(seed: number, kinds: readonly Kind[], what: What) {
     drops(p: Page): void {
       p.online = false;
       desk.left(p.id);
+    },
+    /** And has one again: that page was told as it went (`RoomSession`), and hears now who is where (`Room`). */
+    returns(p: Page): void {
+      p.online = true;
+      desk.came(p.id);
     },
   };
 }

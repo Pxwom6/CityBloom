@@ -350,6 +350,10 @@ stays as it is.
   for the others' "Again!", and their card says who wants to and how long there is.
 - **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
 - **Lost line, off, or the page closed:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+  Where hands decide something, whoever is gone is reckoned with to the end of the round as they left it (their mat slides on
+  without them): so a line that is back in a second or two has taken nothing from anybody. What friends did in the gap that page
+  never hears, and one who opens the city in the middle of a round knows none of what came before: the cups bubble over at
+  another moment there, till the next round.
 - **A phone put away:** in the station an empty seat, and nobody waits for them. In the middle of a round they stay where they
   sit till it is over (`Friend.rode`), as they do on their own page: an empty seat that fills again is the odder sight, and
   with their hands forgotten meanwhile the race came down in another order on each phone (13 of 20). Nobody is asked along

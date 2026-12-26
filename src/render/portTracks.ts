@@ -4,6 +4,8 @@
  * another, for a ship. All in ticks of the display clock, eight to a second at 1x.
  */
 
+import type { Lit } from './navLights';
+
 /** Where something is on its way: `h` is its heading (0 along +x, towards -z as it grows), `size` less than 1 as it appears. */
 export interface Placed {
   x: number;
@@ -102,6 +104,14 @@ const TAKE_OFF = 8;
 const TOUCHDOWN = 135;
 const LINE_UP = 100;
 const LIFT_OFF = -90;
+/** Metres it brakes over on the runway, the walk it goes on at (m a tick), and the ticks the braking takes. */
+const BRAKES = 75;
+const WALK = 1.3;
+const BRAKING = (2 * BRAKES) / (LAND_SPEED + WALK);
+/** Ticks into its round it is pushed back from its gate, and for how long; then how long it is on its way out. */
+const PUSHED = 640;
+const PUSHING = 90;
+const OUT = 190;
 
 /** Gates by jet bridges, each with the taxiway it uses, so no plane passes behind a parked one. */
 const GATES = [
@@ -205,9 +215,9 @@ export function planeAt(k: number, t: number, out: Placed, lift = LEVEL): boolea
   }
   t -= down;
   // Brakes on the runway, then round to its gate at a walk.
-  const fast = 75;
-  const slow = 1.3;
-  const brake = (2 * fast) / (LAND_SPEED + slow);
+  const fast = BRAKES;
+  const slow = WALK;
+  const brake = BRAKING;
   if (t < brake) {
     g.inn.place(LAND_SPEED * t - ((LAND_SPEED - slow) * t * t) / (2 * brake), 6, out);
     out.pitch = 0.07 * (1 - clamp01(t / 8));
@@ -222,22 +232,22 @@ export function planeAt(k: number, t: number, out: Placed, lift = LEVEL): boolea
     g.inn.place(fast + d, 6, out);
     return true;
   }
-  if (t < 640 - down - brake) {
+  if (t < PUSHED - down - brake) {
     g.inn.place(g.inn.length, 6, out);
     return true;
   }
-  t -= 640 - down - brake;
+  t -= PUSHED - down - brake;
   // Pushed back, round to the runway's end, and off the way it landed.
-  if (t < 90) {
-    g.push.place(g.push.length * gently(t / 90), 6, out, true);
+  if (t < PUSHING) {
+    g.push.place(g.push.length * gently(t / PUSHING), 6, out, true);
     return true;
   }
-  t -= 90;
-  if (t < 190) {
-    g.out.place(g.out.length * gently(t / 190), 6, out);
+  t -= PUSHING;
+  if (t < OUT) {
+    g.out.place(g.out.length * gently(t / OUT), 6, out);
     return true;
   }
-  t -= 190;
+  t -= OUT;
   const run = LINE_UP - LIFT_OFF;
   const roll = (2 * run) / TAKE_OFF;
   if (t < roll) {
@@ -257,6 +267,41 @@ export function planeAt(k: number, t: number, out: Placed, lift = LEVEL): boolea
   return true;
 }
 
+/**
+ * The lamps of plane `k`, `t` ticks into its round: red and green from its landing until it is at its gate, and again
+ * as it is pushed back; it winks on the runway and in the air; and its landing lights are on full to land and to take
+ * off by, less to find its way over the apron, and out once it is well up.
+ */
+export function planeLit(k: number, t: number, out: Lit): Lit {
+  const landed = APPROACH / LAND_SPEED + BRAKING;
+  const parked = landed + (GATES[k % GATES.length]!.inn.length - BRAKES + 8) / WALK;
+  const rolls = PUSHED + PUSHING + OUT;
+  const up = rolls + (2 * (LINE_UP - LIFT_OFF)) / TAKE_OFF;
+  out.nav = t < parked || t > PUSHED ? 1 : 0;
+  out.wink = t < landed || t >= rolls ? 1 : 0;
+  if (t < landed) out.ahead = 1;
+  else if (t < parked) out.ahead = 0.35;
+  else if (t < PUSHED + PUSHING) out.ahead = 0;
+  else if (t < rolls) out.ahead = 0.35;
+  else out.ahead = 1 - clamp01((t - up - 60) / 25);
+  return out;
+}
+
+/**
+ * The lamps along a runway, in the airport's own frame: down both edges (just inside the lines on the hand-made one,
+ * which is 40 m wide), green where one comes in, red at its end.
+ */
+export function runwayLamps(): { x: number; z: number; at: 'edge' | 'start' | 'end' }[] {
+  const out: { x: number; z: number; at: 'edge' | 'start' | 'end' }[] = [];
+  for (let k = 0; k <= 12; k++)
+    for (const side of [-1, 1]) out.push({ x: -132 + k * 22, z: RUNWAY_Z + side * 18.2, at: 'edge' });
+  for (let k = -2; k <= 2; k++) {
+    out.push({ x: 149, z: RUNWAY_Z + k * 7.8, at: 'start' });
+    out.push({ x: -149, z: RUNWAY_Z + k * 7.8, at: 'end' });
+  }
+  return out;
+}
+
 // Ships -------------------------------------------------------------------------------------------------
 
 /** A ship's round, in ticks (a day): two ships are half of it apart. */
@@ -268,6 +313,9 @@ const SHIP_HALF = 40;
 const SHIP_IN = 460;
 const SHIP_LIES = 460;
 const SHIP_SLOWS = 420;
+
+/** Does a ship lie at its berth, `t` ticks into its round? */
+export const shipLies = (t: number): boolean => t >= SHIP_IN && t <= SHIP_IN + SHIP_LIES;
 
 /**
  * A ship `t` ticks into its round. `x` is metres along the quay (its bow's way when it lies alongside)

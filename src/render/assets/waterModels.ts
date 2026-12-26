@@ -568,6 +568,8 @@ export function ferryBoat(): BufferGeometry {
     glow.box(-1.54, 1.54, 3.65, 4.2, -1.1, 1.1, GLASS);
     glow.box(-1.35, 1.35, 3.65, 4.2, -1.29, 1.29, GLASS);
     m.box(-1.7, 1.7, 4.4, 4.52, -1.45, 1.45, YELLOW);
+    // Its mast, for the white light on top.
+    m.box(-0.07, 0.07, 4.52, 5.6, -0.07, 0.07, WHITE);
     // Gates at both ends, where people walk off.
     for (const x of [-7.7, 7.7]) m.box(x - 0.07, x + 0.07, 1.25, 2.2, -1.6, 1.6, YELLOW);
     glow.box(-9.5, -9.2, 1.62, 1.9, -0.15, 0.15, C('#fff1c4'));

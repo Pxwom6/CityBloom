@@ -71,17 +71,20 @@ function railCar(opts: {
 
 function locoModel(): Model {
   const m = new ModelBuilder();
+  const panes = new ModelBuilder();
   const hl = 9;
   const hw = 1.5;
   m.box(-hl, hl, 0.35, 1.1, -hw, hw, C('#2b2f33'));
   m.box(-hl + 0.4, hl - 3.2, 1.1, 3.9, -hw + 0.25, hw - 0.25, C('#2f5d9e'), C('#39414a'));
   m.box(hl - 3.2, hl, 1.1, 4.1, -hw, hw, C('#2f5d9e'), C('#39414a'));
-  m.box(hl - 0.02, hl + 0.03, 2.8, 3.7, -hw + 0.2, hw - 0.2, C('#2e3c4a'));
+  // Its cab, in front and to both sides.
+  panes.box(hl - 0.02, hl + 0.03, 2.8, 3.7, -hw + 0.2, hw - 0.2, C('#2e3c4a'));
+  panes.box(hl - 2.2, hl - 0.7, 2.8, 3.7, -hw - 0.02, hw + 0.02, C('#2e3c4a'));
   m.box(hl - 3.2, hl + 0.04, 1.1, 1.8, -hw - 0.02, hw + 0.02, C('#f2b31b'));
   m.box(-hl, -hl + 0.6, 1.1, 1.8, -hw - 0.02, hw + 0.02, C('#f2b31b'));
   for (const x of [-hl + 2.5, hl - 2.5])
     m.box(x - 1.4, x + 1.4, 0.05, 0.45, -hw + 0.2, hw - 0.2, C('#1f2326'));
-  return { body: m.build() };
+  return { body: m.build(), panes: panes.build() };
 }
 
 function wagonModel(a: Color, b: Color): Model {

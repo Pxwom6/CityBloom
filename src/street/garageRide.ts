@@ -1,4 +1,5 @@
 import { Group, Matrix4, Mesh, type BufferGeometry, type MeshLambertMaterial } from 'three';
+import { DRIVEN_LAMPS, ROW_LAMPS } from '../render/navLights';
 import type { VehicleLights } from '../render/vehicleLights';
 import { MOTOR, OARS, sweep, ToyBoat } from './boat';
 import { DRIVE, ToyCar } from './car';
@@ -156,7 +157,12 @@ export class Fittings {
     glowAt(this.glow.value, lights.night, braking, this.call, soft);
     const at = { x: b.x, y: b.y, z: b.z, heading: b.heading, pitch: b.pitch };
     const n = b.size.half;
-    if (b instanceof ToyBoat) return;
+    if (b instanceof ToyBoat) {
+      // Afloat: red and green at the bow and a white one astern, or a lantern in a rowing boat.
+      this.tilt.updateWorldMatrix(true, false);
+      const lamps = this.kind === 'rowboat' ? ROW_LAMPS : DRIVEN_LAMPS;
+      return lights.shine(lamps, this.tilt.matrixWorld.elements, 0, { nav: 1, deck: 1 });
+    }
     const [side, up] = LAMPS[this.kind] ?? [b.size.wide * 0.72, 0.8];
     if (b instanceof ToyTram) {
       lights.add(at, n, 0, side, up);

@@ -11,7 +11,7 @@ import { carpet, ceiling, doorway, floor, line, wall, type Paper } from './walls
 const PAPER: Paper = { low: 'pine', stripes: ['meadow', 'pistachio'], trim: 'chestnut', wide: 0.48 };
 export const TEAROOM = { x0: 2.35, x1: 10, z0: -2.05, z1: 10, high: 4.6 } as const;
 const Q = TURN / 4;
-export const TABLE = { at: [8.05, 0, 7.85] as V3, r: 1.0, y: 0.92 } as const;
+export const TABLE = { at: [7.4, 0, 7.35] as V3, r: 1.0, y: 0.92 } as const;
 /** Those at the table: which way round from it (radians from +x towards +z), and what they wear. */
 export const GUESTS = [
   { a: 0.05, wears: 'pearls' },
@@ -20,7 +20,7 @@ export const GUESTS = [
 ] as const;
 export const SITS = { out: 1.42, y: 1.32 } as const;
 /** Where the spider's thread comes from, and how far down it lets itself. */
-export const THREAD = { at: [7.75, 4.5, -0.35] as V3, down: 2.7 } as const;
+export const THREAD = { at: [7.75, 4.5, -0.35] as V3, down: 2.6, size: 1.4 } as const;
 
 export function teaRoomShape(): Coloured {
   const c = new Crayon();

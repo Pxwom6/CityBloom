@@ -18,11 +18,11 @@ const PAPER: Paper = {
 export const BATH = { x0: -10, x1: 2.05, z0: 2.35, z1: 10, high: 4.6 } as const;
 const Q = TURN / 4;
 /** The tub: its middle, and how it stands (radians round); how high its foam is. */
-export const TUB = { at: [-8.1, 0, 7.9] as V3, turn: Q / 2, foam: 0.92 } as const;
+export const TUB = { at: [-7.55, 0, 7.45] as V3, turn: Q / 2, foam: 0.92 } as const;
 /** Where whoever is in it sits, in the tub's own metres (it looks along its +z). */
 export const BATHER: V3 = [0, 1.18, -0.42];
 /** The loo and who is on it: facing −z. */
-export const LOO = { at: [0.1, 0, 8.75] as V3, turn: Math.PI } as const;
+export const LOO = { at: [0.1, 0, 8.4] as V3, turn: Math.PI } as const;
 export const MUMMY = { head: [0, 1.42, 0.06] as V3, paper: [0, 1.02, 0.46] as V3 } as const;
 
 export function bathShape(): Coloured {

@@ -45,7 +45,7 @@ const STEP = { x: -5.05, high: 0.4 } as const;
 const CROUCH = 0.36;
 /** Their own two hands: in their lap (ahead, up and to the side of their hips; m), and thrown into the air. */
 const LAP = [0.62, 0.2, 0.25] as const;
-const THROWN = [0.62, 0.9, 0.66] as const;
+const THROWN = [0.7, 0.92, 0.84] as const;
 /** As far round as a neck goes, and as far as the player's own view goes round by itself (radians). */
 const NECK = { round: 1.25, up: 0.5 } as const;
 const TURNS = { wide: 0.45, tall: 0.75, calm: 0.4 } as const;
@@ -506,7 +506,7 @@ export class HauntedRide implements Ridden {
     const yelps = Math.max(this.booed(0.3), carrier.within ? frightAt(this.was) : 0);
     const time = carrier.steady ? 0 : s.clock;
     // (Thrown up to either side of whatever they look at, not in front of it.)
-    const g = this.glance(s, this.wide)[0];
+    const g = this.glance(s, this.wide)[0] * yelps;
     const apart = this.wide < 1 ? THROWN[2] * 0.5 : THROWN[2];
     for (const [i, out] of [
       [-1, A],
@@ -518,12 +518,13 @@ export class HauntedRide implements Ridden {
         V.y -= 0.05;
         out.lerp(V, smooth(clamp(s.up * 2.2)) * (1 - yelps));
       }
-      V.set(THROWN[0], THROWN[1] + 0.03 * Math.sin(time * 15 + i), i * (apart + 0.03 * Math.sin(time * 13)));
-      V.set(V.x * Math.cos(g) - V.z * Math.sin(g), V.y, V.x * Math.sin(g) + V.z * Math.cos(g));
-      out.lerp(V, yelps);
-      out.set(out.z, out.y - EYE.y, EYE.x - out.x);
+      // (Out of the bed's own metres into those of somebody who looks round so far.)
+      out.x -= EYE.x;
+      out.set(out.z * Math.cos(g) - out.x * Math.sin(g), out.y - EYE.y, -(out.x * Math.cos(g) + out.z * Math.sin(g))); // prettier-ignore
+      const shakes = 0.03 * Math.sin(time * 15 + i);
+      out.lerp(V.set(i * (apart + shakes), THROWN[1] - EYE.y + shakes, -THROWN[0]), yelps);
     }
-    this.own(s).multiply(N.makeRotationY(-Math.PI / 2).setPosition(EYE.x, EYE.y, 0));
+    this.own(s).multiply(N.makeRotationY(-Math.PI / 2 - g).setPosition(EYE.x, EYE.y, 0));
     hands.hold(M, A, B);
   }
   /** They look at whatever there is to see by themselves, a little way: at a ghost before them first of all. */

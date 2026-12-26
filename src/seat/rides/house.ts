@@ -73,9 +73,9 @@ export const SIGHTS: readonly Sight[] = [
   { what: 'judge', at: [-9.94, 2.0, -6.3], ahead: null, back: [8.4, 9.4] },
   { what: 'aunt', at: [-9.94, 2.0, -3.1], ahead: [8.4, 9.4], back: [10.9, 12.1] },
   { what: 'clock', at: [-3.42, 2.3, 0.55], ahead: [10.7, 12.2], back: [12.9, 13.7] },
-  { what: 'bather', at: [-8.1, 1.3, 7.9], ahead: [14.2, 15.6], back: [16.5, 18] },
-  { what: 'mummy', at: [0.1, 1.35, 8.75], ahead: [17.6, 20.1], back: [20.7, 23.1] },
-  { what: 'tea', at: [8.05, 1.25, 7.85], ahead: [23.9, 25.2], back: [26.2, 28.4] },
+  { what: 'bather', at: [-7.7, 1.3, 7.3], ahead: [14.2, 15.6], back: [16.5, 18] },
+  { what: 'mummy', at: [0.1, 1.35, 8.4], ahead: [17.6, 20.1], back: [20.7, 23.1] },
+  { what: 'tea', at: [7.4, 1.25, 7.35], ahead: [23.9, 25.2], back: [26.2, 28.4] },
   { what: 'spider', at: [7.75, 1.9, -0.35], ahead: [28.4, 30.7], back: [31, 32.9] },
   { what: 'sleeper', at: [0, 1.15, -8.4], ahead: [36.6, 40.6], back: [38, 40.6] },
   { what: 'monster', at: [0, 2.2, -8.7], ahead: [42, 46.6], back: [42, 46.6], much: 1.6 },
@@ -322,7 +322,7 @@ export class House {
 
     this.spider(t, time, eye, calm);
     this.sleeper(t, time, calm, selfie);
-    this.eyes(t, time, eye);
+    this.eyes(t, time, eye, room);
 
     // The flap flies up as they run out under it, and swings.
     const flies = during(t, FRIGHT.off + 0.5, FRIGHT.off + 0.95, 48.9, 49.6) + 0.1 * Math.sin(t * 5) * during(t, 49.4, 49.6, 50, 52); // prettier-ignore
@@ -364,12 +364,13 @@ export class House {
   /** It lets itself down on its thread, lifts its hat, and goes up again. */
   private spider(t: number, time: number, eye: Vector3, calm: boolean): void {
     const [x, high, z] = tea.THREAD.at;
+    const { size } = tea.THREAD;
     const down = during(t, 27, 29, 33, 35);
     const y = high - 0.5 - (tea.THREAD.down - 0.5) * down + (calm ? 0 : 0.05 * Math.sin(time * 1.9));
     const turn = Math.atan2(eye.x - x, eye.z - z);
     const face = Math.max(-1.9, Math.min(-0.4, turn)) + 0.08 * Math.sin(time * 0.9);
-    const body = M4.copy(this.put('spider', [x, y, z], face));
-    M.makeScale(1, high + 0.1 - y - 0.2, 1).setPosition(x, y + 0.2, z - 0.0);
+    const body = M4.copy(this.put('spider', [x, y, z], face, M2.makeScale(size, size, size)));
+    M.makeScale(1, high + 0.1 - y - 0.2, 1).setPosition(x, y + 0.2, z);
     this.toy('thread').at(M);
     const hello = during(t, 29.4, 29.8, 32.2, 32.6);
     tea.BOOTS.forEach((_, i) => {
@@ -425,7 +426,7 @@ export class House {
   }
 
   /** Eyes that follow them; and those that open when it is dark. */
-  private eyes(t: number, time: number, eye: Vector3): void {
+  private eyes(t: number, time: number, eye: Vector3, room: number): void {
     let n = 0;
     const put = (at: Vector3, out: Vector3, r: number, open: number, white: boolean) => {
       // (Which way it is to them, no further round than an eye goes.)
@@ -449,7 +450,7 @@ export class House {
       B.set(Math.sin(p.turn), 0, Math.cos(p.turn));
       for (const [x, y] of p.eyes) {
         A.set(p.at[0] + x * Math.cos(p.turn) + 0.098 * B.x, p.at[1] + y, p.at[2] - x * Math.sin(p.turn) + 0.098 * B.z); // prettier-ignore
-        put(A, B, p.r, (time + p.r * 30) % 5.3 < 0.13 ? 0.1 : 1, false);
+        put(A, B, p.r, room > 1 ? 0 : (time + p.r * 30) % 5.3 < 0.13 ? 0.1 : 1, false);
       }
     }
     bedroom.FLUFFS.forEach((f, i) => {

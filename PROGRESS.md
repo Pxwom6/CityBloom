@@ -1,15 +1,27 @@
 # PROGRESS
 
-## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
-From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):
-- **The travelling fair's present**: a city's first theme park costs $5,000 for the gate instead of $12,000, and its first
-  helter-skelter nothing; once in a city's life (`SimState.fair`, `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`). From 1,000
-  residents to the first ride: one to two months instead of five to sixteen (`scripts/dev/firstride.ts`, four towns).
-- Every card of the park's row says its price; whoever goes down second comes out beside a friend who is on foot (`walkDown`).
-- **Protocol 16** (shared with `two-in-a-car`): a rule of the sim. Saves stay at 35, `STREET_PROTOCOL` at 13.
-- Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are at the end of the plan.
-- Still to run, on a quiet machine: `tests/park/haunted`, `tests/park/teacups` and `tests/war/atomWorld`, which ran out of time (60
-  and 120 s) in the whole unit suite beside other work; nothing in them was changed here.
+## Two in one car, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): being joined
+For the update after the one below, from it as it was at 806b3744 (its tip is taken in once it is merged). In it so far:
+- **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
+  a fire (docs/plans/two-in-a-car.md).
+- **`read-next-3`** (261af99d), the room, matches and saving on a phone, read: a quick match's city is kept while it is played, so a
+  phone that goes into a pocket no longer loses the match (`match0` to `match3` in `src/client/saves.ts`); whoever rides along is
+  back in their seat after a line that dropped for a moment.
+- **`night-lights`** (c08306fa): planes, ships, ferries, boats, trains and the forces' aircraft have their lamps at night.
+- **`first-ride`** (82006607; docs/plans/first-ride.md): the travelling fair leaves a city's first theme park its pitch and its old
+  helter-skelter: the gate costs $5,000 instead of $12,000 and the first ride nothing, once in a city's life (`SimState.fair`,
+  `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`), so a town of a thousand has its first ride in one to two months instead of five
+  to sixteen. Every card of the park's row says its price. Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are
+  at the end of the plan.
+- **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
+  drives or sits in somebody's car.
+- **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in, and the first
+  park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
+- **Still to come**: `dodgems`, a game of its own, on protocol 16 as well.
+- **Still to run, once the iMac is free**: the whole unit suite; alone, `tests/park/haunted`, `tests/park/teacups` and
+  `tests/war/atomWorld`, which ran out of time beside other work; in the browser `street-mates`, `mates-inside`, `mates-toys`,
+  `m30-rooms`, `first-ride`, `park-small`, `two-in-a-car`, and four players and two phones peer to peer (in WebKit or the installed
+  Chrome); `npm run xbrowser`.
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

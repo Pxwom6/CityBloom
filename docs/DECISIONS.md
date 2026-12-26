@@ -4569,6 +4569,8 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   nothing a small town still waited months for the gate; for nothing at all it would be no decision (docs/plans/first-ride.md).
 - *Whoever was shown "Free" never pays*: the wish says so (`placeRide.gift`), and is refused if a friend was quicker.
 - *Whoever goes down second comes out beside a friend on foot*, within 400 m of what they look at: further off they mean to go there.
+- *But not beside one who is in a race or hides*: they would have somebody in the way, or be given away by whoever dropped down
+  next to them. Found or home, they are company again.
 - *"Step inside" can be switched in a running city, in its own Settings, and is the host's alone in a shared one.* Whoever is down
   there comes up the way they would by themselves and is told why: out of a room, off a ride, out of the haunted house.
 - *A card never offers what this city hasn't got*: with "Step inside" off, the tutorial's last card speaks of the park and not of a ride.

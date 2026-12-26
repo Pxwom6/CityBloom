@@ -2047,7 +2047,7 @@ export class Game {
         () => this.saveHead(),
         this.pace,
       );
-      this.attachNet(mp);
+      this.attachNet(mp, true);
       await mp.session.start();
       this.toast(
         `Your city is shared: room ${mp.code}. Send friends the invite link from the room button.`,
@@ -2062,7 +2062,8 @@ export class Game {
     }
   }
 
-  attachNet(mp: Multiplayer): void {
+  /** `ours`: this page opened the room. (Its session only knows once the room has answered.) */
+  attachNet(mp: Multiplayer, ours = false): void {
     this.net = mp;
     this.mates.use(new RoomLine(mp.session));
     // (What was said in the last room stays there.)
@@ -2073,7 +2074,8 @@ export class Game {
     mp.session.onPaperNeed = (by, since) => this.life.paper.wanted(by, since);
     // Joining a friend's room for the first time (M42): a short card on how rooms work.
     // (A tip for new players: not for a player who has turned tips off.)
-    if (!this.settings.roomIntro && this.settings.tips && !mp.session.isHost) this.roomIntro = true;
+    const host = ours || mp.session.isHost;
+    if (!this.settings.roomIntro && this.settings.tips && !host) this.roomIntro = true;
     this.workerSpeed = -1;
     this.askedSpeed = null;
     this.client.onPreview = (cmd) => {

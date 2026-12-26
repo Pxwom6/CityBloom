@@ -7,6 +7,7 @@
 import { useGameUpdates } from './hooks';
 import { PERMISSIONS, permsOf } from '../sim/rules';
 import { touchScreen, touchWords } from '../client/touchWords';
+import { isPhone } from '../game';
 
 /** Without the keys on a phone. */
 const say = (text: string): string => (touchScreen() ? touchWords(text) : text);
@@ -21,20 +22,26 @@ export function RoomIntroCard() {
   const mine = rules ? permsOf(rules, s.you) : null;
   const may = s.isHost || !mine ? PERMISSIONS : PERMISSIONS.filter((p) => mine.includes(p.id));
   const mayNot = s.isHost || !mine ? [] : PERMISSIONS.filter((p) => !mine.includes(p.id));
+  // A phone's first look at a friend's city was a wall of words, with "wage war, treaties, defence spending" in it and
+  // the button to be rid of it below the edge.
+  const small = isPhone();
+  const others = may.length ? `, and ${may.map((p) => p.label.toLowerCase()).join(', ')}` : '';
   return (
     <div class="guide panel room-intro" data-testid="room-intro" role="dialog" aria-label="How rooms work">
       <div class="guide-kicker">Playing together</div>
       <h3>{s.isHost ? 'Your room' : `Welcome to ${host ? `${host.name}’s` : 'a shared'} city`}</h3>
       <ul class="room-intro-list">
         <li>
-          <b>Shared:</b> everyone builds on the same map, with the same money and the same clock. The host
-          sets the speed.
+          <b>Shared:</b> everyone builds on the same map, with the same money
+          {small ? '.' : ' and the same clock. The host sets the speed.'}
         </li>
         <li data-testid="room-intro-perms">
           <b>{s.isHost ? 'You’re the host:' : 'You may:'}</b>{' '}
           {s.isHost
             ? 'you decide who may do what (Allow… beside each player in the room panel).'
-            : `build roads, zones and buildings${may.length ? `, and ${may.map((p) => p.label.toLowerCase()).join(', ')}` : ''}.`}
+            : small && !mayNot.length
+              ? 'build, spend and run the city with the others.'
+              : `build roads, zones and buildings${small ? '' : others}.`}
           {mayNot.length > 0 && (
             <>
               {' '}
@@ -43,12 +50,18 @@ export function RoomIntroCard() {
           )}
         </li>
         <li>
-          <b>Talk:</b> the room button by the city’s name opens the chat and who’s here.{' '}
-          {say('Point at a spot with Point in the room panel (Shift+G): the others see it.')}
+          <b>Talk:</b> the button with the green dot, at the top, opens the chat and who’s here.{' '}
+          {!small && say('Point at a spot with Point in the room panel (Shift+G): the others see it.')}
         </li>
+        {game.walks && (
+          <li data-testid="room-intro-meet">
+            <b>Meet:</b> {small ? 'tap Walk' : 'pick Walk and click a street'} to see each other in the
+            street.
+          </li>
+        )}
         <li>
-          <b>Leave:</b> {say('the menu (Esc) → Quit to main menu.')} The city carries on for the others, and
-          you keep a copy.
+          <b>Leave:</b> {say('the menu (Esc) → Quit to main menu.')}{' '}
+          {small ? 'You keep a copy.' : 'The city carries on for the others, and you keep a copy.'}
         </li>
       </ul>
       <div class="guide-actions">

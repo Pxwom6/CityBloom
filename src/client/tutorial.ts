@@ -307,7 +307,7 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'grow150',
     title: 'Grow to 150',
     text: 'Zone more where the bars ask, along new roads. Keep homes near shops and away from industry.',
-    short: 'Zone more where the bars ask, along new roads.',
+    short: 'Tap Roads for another street, then zone along it what the bars ask for.',
     target: 'tool-zone',
     camera: townMiddle,
     done: (g) => pop(g) >= 150,

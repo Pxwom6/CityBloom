@@ -786,6 +786,10 @@ describe('the words on a touch screen (phase 6 end)', () => {
       }
   });
 
+  it('says to a finger how the second road is begun: once built, the first was put down', () => {
+    expect(TUTORIAL.find((s) => s.id === 'grow150')!.short).toMatch(/Tap Roads for another street/);
+  });
+
   it('every tip has a heading of a few words and a short line for a phone', () => {
     for (const t of TIPS) {
       const w = TIP_WORDS[t.id];

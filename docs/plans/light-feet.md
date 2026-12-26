@@ -191,10 +191,20 @@ left out. Triangles in a frame that draws its shadows anew, at three moments of 
 
 A friend beside one is a single drawing of 3,100 triangles, and its shadow.
 
-Tried on a Mac made slow, every drawing done six times over on a screen of sixty: before, the whole ride was at 30 a second;
-after, at 60, once the picture had got coarser (1.25 pixels to one, without shadows). **How near that is to an iPhone 13
-isn't known**: the gears were watched there, not the milliseconds, and no phone has been tried. Dropping the shadows in the
-middle of a ride makes some shaders anew and held that Mac up for a tenth of a second, once.
+Timed on 26 December on a MacBook made slow (the page's CPU held back four times, every drawing done six times over, a
+screen of sixty), the release and `light-feet-2` turn about, three rides each, with a load of 5 to 12 that both met alike:
+
+| A frame every … ms: the middle one, and the slowest of twenty | The release | `light-feet-2` |
+| --- | --- | --- |
+| Standing in the park | 33.2, 33.2, 33.3 (35 to 36) | **17.1, 17.0, 16.7** (19 to 28) |
+| The ride | 33.5, 33.5, 33.3 (44 to 48) | **16.7, 16.7, 16.7** (17 to 19) |
+| Frames in a ride | 866, 873, 881 | **1,800, 1,801, 1,801** |
+| The page's own work in a frame of the ride | 9.4, 11.0, 9.5 (13 to 15) | 7.6, 7.1, 6.3 (9 to 10) |
+
+It gets there with a coarser picture: 1.25 pixels to one without shadows, where the release had 1.6 and shadows at half the
+frames. **How near that Mac is to an iPhone 13 isn't known**, and no phone has been tried: one that keeps up with the finer
+picture stays on it. Dropping the shadows in the middle of a ride makes some shaders anew and held that Mac up for a tenth
+of a second, once.
 
 ## Looked at, and left
 

@@ -307,6 +307,17 @@ export class GameRenderer {
     // PCF is soft-filtered in this three.js (PCFSoftShadowMap is deprecated and falls back to it).
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false;
+    // (Asked for shaders ahead of their picture, three throws where the chip is taken away just then: a city never opened
+    // for it. They are made when it has come back.)
+    const compile = this.renderer.compile.bind(this.renderer);
+    this.renderer.compile = (...of) => {
+      try {
+        if (!this.gone) return compile(...of);
+      } catch (e) {
+        if (!this.gone) throw e;
+      }
+      return new Set();
+    };
 
     this.lighting = new Lighting(this.scene);
     // Seasons and weather (M22): shared uniforms for the ground, roads, buildings and trees.
@@ -610,6 +621,7 @@ export class GameRenderer {
     canvas.addEventListener('webglcontextlost', () => (this.blind = true));
     canvas.addEventListener('webglcontextrestored', () => {
       this.blind = false;
+      this.asked.clear();
       this.redrawReleased();
     });
   }
@@ -623,6 +635,10 @@ export class GameRenderer {
 
   /** The GPU's context has been taken away, and nothing can be drawn until it is given back. */
   blind = false;
+  /** The same at once, before the page has been told. */
+  private get gone(): boolean {
+    return this.renderer.getContext().isContextLost();
+  }
 
   /** Times the GPU's context came back (M49; tests). */
   contextRestores = 0;
@@ -1317,7 +1333,7 @@ export class GameRenderer {
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
     this.water.setLight(l, this.weather.overcast, pxPerMetre);
-    if (this.resting) return;
+    if (this.resting || this.gone) return;
     // (The first picture: what has come into it since.)
     if (!this.lastStats.calls) this.askForShaders();
 

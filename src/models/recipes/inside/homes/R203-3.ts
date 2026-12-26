@@ -482,9 +482,10 @@ const room: RoomRecipe = {
     { p: 'in_pendant', at: [1.25, 0, -1.55], o: { kind: 'cone', drop: 1.7, skin: 'three', power: 1.2 } },
     { nook: 'table', at: [1.25, 0, -1.55] },
     { nook: 'bed', wall: [3, 0] },
-    { nook: 'fond', at: [-1.35, 0, -0.35], deg: 30 },
+    { nook: 'fond', at: [-1.35, 0, -0.1], deg: 30 },
     { nook: 'small', at: [1.05, 0, 2.6] },
     { p: 'in_doormat', at: [0, 0, -3.25] },
+    { nook: 'two', at: [-1.1, 0.02, -1.35] },
   ],
 };
 export default room;

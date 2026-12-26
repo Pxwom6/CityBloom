@@ -141,7 +141,6 @@ export class TowerCarrier implements Carrier {
     this.machine = new Machine(model, picture.plain);
     this.group.add(this.machine.group, this.people.group);
     this.bob = model.turns!.findIndex((q) => !!q.swing);
-    this.machine.shows(this.bob, false);
     this.stood = [...picture.angles(t.id)];
     this.from = this.high(this.stood[this.bob] ?? 0) - RING.low;
     this.town = town ? Math.atan2(town.z, town.x) : -Math.PI / 2;
@@ -179,9 +178,12 @@ export class TowerCarrier implements Carrier {
     const benches = Math.max(1, ...seats.map((s) => benchOf(s) + 1));
     if (!this.ring || benches > this.benches) {
       this.ring?.dispose();
-      this.ring = new Toy(gondolaShape((this.benches = benches)), this.paint);
+      this.benches = benches;
+      this.ring = new Toy(() => gondolaShape(benches), this.paint);
       this.group.add(this.ring.group);
     }
+    // (The city's own ring stays until this one is made.)
+    this.machine.shows(this.bob, !this.ring.here);
     this.ring.at(M.makeRotationY(-Math.PI / 2 - this.faces).setPosition(0, this.y, 0));
 
     const put = (o: Sitter, m: Known) => {
@@ -289,7 +291,7 @@ export class TowerRide implements Ridden {
   constructor(t: ParkThing, picture: ParkPicture, town: { x: number; z: number } | null) {
     this.name = rideName(t);
     this.carrier = new TowerCarrier(t, picture, town);
-    this.handle = new Toy(handleShape(), this.paint);
+    this.handle = new Toy(handleShape, this.paint);
     this.carrier.group.add(this.handle.group);
   }
 

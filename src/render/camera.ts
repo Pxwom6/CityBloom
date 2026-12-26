@@ -35,6 +35,8 @@ const BOUND = 300;
  */
 export const TOUCH = {
   decide: 8,
+  /** As far as a finger wanders (px) and is still tapping, not drawing (`clickSlop`). */
+  tap: 10,
   tilt: 0.004,
   /**
    * How far two fingers must turn (radians, 12 degrees) before the view turns with them: a hand
@@ -335,6 +337,23 @@ export class CameraController {
     return this.ray.ray.intersectPlane(plane, out);
   }
 
+  /**
+   * The finger that draws with a tool, and where the view was on its way to as it came down: the map holds still
+   * under it. (The tutorial flew the view to the end of the highway, and a road drawn from there at once came out a
+   * fifth as long as the stroke, or "outside the city limits".)
+   */
+  private drawer: { id: number; x: number; y: number; to: CameraPose; drew: boolean } | null = null;
+
+  /** Whether a finger is drawing on the map. */
+  get drawnOn(): boolean {
+    return this.drawer !== null;
+  }
+
+  /** The view stays where it stands, wherever it was going. */
+  private stay(): void {
+    Object.assign(this.goal, this.current);
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     // Any press catches a gliding map.
     this.fling = null;
@@ -346,10 +365,14 @@ export class CameraController {
       // manager cancels), the two now move the camera.
       if (this.touches.size === 2) {
         this.drag = null;
+        if (this.drawer) this.stay();
+        this.drawer = null;
         this.beginGesture();
         return;
       }
       if (this.touches.size > 2) return;
+      if (e.button === 0 && !this.leftDragPans && !this.follow && !this.roam)
+        this.drawer = { id: e.pointerId, x: e.clientX, y: e.clientY, to: { ...this.goal }, drew: false };
     }
     const pan = e.button === 1 || (e.button === 0 && this.leftDragPans);
     const rotate = e.button === 2;
@@ -364,6 +387,8 @@ export class CameraController {
   private forgetGone(now: number): void {
     for (const [id, f] of this.touches) if (now - f.t > TOUCH.gone) this.touches.delete(id);
     if (this.touches.size < 2) this.twoFinger = null;
+    // (And what it drew with a tool is over: the map held still under it for ever.)
+    if (this.drawer && !this.touches.has(this.drawer.id)) this.drawer = null;
   }
 
   /** Two fingers came down: remember where they and the camera were. */
@@ -527,6 +552,8 @@ export class CameraController {
       t.x = e.clientX;
       t.y = e.clientY;
       t.t = e.timeStamp;
+      const w = this.drawer;
+      if (w && w.id === e.pointerId && Math.hypot(t.x - w.x, t.y - w.y) > TOUCH.tap) w.drew = true;
       if (this.twoFinger) {
         this.moveGesture();
         if (this.twoFinger.mode === 'move') this.track(e.timeStamp);
@@ -557,6 +584,14 @@ export class CameraController {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    const w = this.drawer;
+    if (w && w.id === e.pointerId) {
+      this.drawer = null;
+      // What was drawn stays under the player's eyes; a tap lets the view go on, and so does a view asked for since.
+      const { to } = w;
+      if (w.drew && (Object.keys(to) as (keyof CameraPose)[]).every((k) => to[k] === this.goal[k]))
+        this.stay();
+    }
     const finger = this.touches.delete(e.pointerId);
     if (finger && this.twoFinger) {
       // One of two fingers lifted: the gesture ends, and the one left carries on panning (where a
@@ -686,6 +721,7 @@ export class CameraController {
       this.eye.place(dt, this);
       return;
     }
+    if (this.drawer) return;
     const k = this.keys;
     const g = this.goal;
     // Back from a roam: the limits close in on the map's (most of the way in a second).

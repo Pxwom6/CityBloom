@@ -232,6 +232,8 @@ export class TutorialRunner {
   check(): void {
     const g = this.g;
     this.noteSeen();
+    // (The next card, and the view it brings, wait for a finger to finish its road and for the answer to its price.)
+    if (g.handsFull) return;
     // A lesson's steps tick themselves off as the tutorial's do (no first-problem lessons in one).
     if (this.lesson) {
       const from = this.lessonStep;

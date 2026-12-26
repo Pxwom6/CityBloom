@@ -9,6 +9,7 @@ import type { CameraPose } from '../render/camera';
 import { CIVIC } from '../data/civic';
 import { PAPER } from '../data/paper';
 import type { NewsItem, Place } from './monthLog';
+import { overMap } from './overMap';
 import { SKY, clearest, standsRound } from './clearView';
 import type { ClientWorld } from './world';
 
@@ -47,10 +48,7 @@ export const steady = (game: Game): boolean => {
     !c.isDragging &&
     !c.fingers &&
     !c.gliding &&
-    !game.photo &&
-    !game.street &&
-    // (On a ride the view is somebody's own, and in the haunted house there is no city in it at all.)
-    !game.seat &&
+    overMap(game) &&
     !game.renderer.resting &&
     !game.makingVideo &&
     !game.timelapse.busy &&

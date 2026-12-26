@@ -49,6 +49,13 @@ top of a building's panel. While you are in, the city goes on at 1× (or stays p
   simply what is nearest: a cup on a table wins over the table it stands on. It stays with the thing it is on until
   another is 0.3 m better, so it never flickers between two, and what was just used is kept until they turn or step away.
   A tap on the thing itself works from further off (1.7 m), as it always did.
+- **What is said** (`src/ui/inside/bubble.ts`, `words.ts`) stands beside what it is about and never over it: the first bubbles
+  hung over the toy, and hid the joke as it happened. When something is said the toys in use are watched through the five seconds
+  to come without drawing them (`stir.ts`), and the words take the nearest place that is clear of all of that and of the buttons:
+  above, else at a side, else below, in a narrower shape if that helps; people and the furniture the toy is part of are kept clear of as
+  far as can be. The name of whoever sits behind it steps aside too (a friend's stays). They stay put while they are read, go with the thing as the room is turned, and move only if something comes under
+  them. It takes about a millisecond a line. `tests/inside/bubble.test.ts` looks through the words at every toy in every room, on a
+  phone either way up and on a laptop; `e2e/inside-words.spec.ts` does the same on the page.
 - **Nobody answers** a door that is still being built, stands empty, is under water or has gone: it says so, kindly.
 
 **For the street's walker.** What a room hands over is `RoomGround` (`ground.ts`), plain numbers in metres: `walls` (a line
@@ -116,7 +123,8 @@ names are in `src/inside/colours.ts` and `src/models/kit/colours.ts`.
 
 **Homes** have *nooks*, filled by the household: `bed` (one for each child or two; none left, a chest of drawers),
 `table` (laid, with a chair each), `fond` (a hobby: a railway, a telescope, forty clocks), `picture`, `small` (a side
-table), `pet`. Give every home a grown-ups' bed, a table nook, a bed nook or two, a fond nook or two and a pet. `when`
+table), `pet`, `two` (a toy for two friends, a mat each: which one goes by the house's place in its street). Give every home a
+grown-ups' bed, a table nook, a bed nook or two, a fond nook or two and a pet, and a `two` if it has no pair of its own. `when`
 puts a piece there only if it holds: `tiny child teen old couple alone many rich poor winter christmas even`, or `!old`.
 
 **Work places** need places for people: a till, a belt, a desk each bring their own (a piece's `m.place`). City Life
@@ -194,6 +202,13 @@ them goes on. `m.of(toy, make)` makes something that goes with a toy that is mad
 and what is in both goes as far as the two of them take it (half way for one, all the way for two; or round one way, round the
 other, and not at all). It is no place for a finger unless the last word is `true`. Give both the same `secs`, six or more, so that
 the second has time to get there. `tests/inside/pair.test.ts` sees to it that the two agree and that their mats stand apart.
+
+**A toy for two off the shelf** (`src/models/kit/shelves/insideTwo.ts`): `{ nook: 'two', at: [0.6, 0, -0.9] }`. All six toys keep to
+the same ground, 0.94 m either side of `at`, 0.93 in front and 0.55 behind, and to 2,800 triangles, so a room that has a place for
+one has a place for all; `roomcheck` tries every one of them in every room. A new toy goes in `FOR_TWO` there, and its endings in
+the ring in `household.ts`, whose length must stay a prime. Both mats have to be in sight from where
+the room is first looked at, whoever lives there: `roomcheck` says if an arcade machine or a table is in the way. Look at one alone with
+`roomshot.mjs out.jpg --furniture in_two_tug:who=goose --tap`.
 
 `then` is what is heard later, each with a note if you like; `hush` puts the rest of the room's lamps down (1 is dark). A
 lamp made inside a cue is lit only then. A lamp of a toy with `off: true` in its cue goes out instead. The best ones have three

@@ -1110,7 +1110,7 @@ const room: RoomRecipe = {
     { p: 'in_c202_2_pour', wall: ['back', 0.35], o: { r: 1.1, h: 1.75 } },
     { p: 'in_c202_2_dunk', at: [-0.1, 0, 1.75], deg: -8, o: { r: 0.5, y: 2.65 } },
     { p: 'in_c202_2_founders', wall: ['back', 3.6, 2.3], o: { s: 0.42, apart: 1.05 } },
-    { p: 'in_c202_2_field', at: [-3.7, 0, 1.95], deg: -6 },
+    { p: 'in_c202_2_field', at: [-3.88, 0, 1.95], deg: -6 },
     { p: 'in_c202_2_table', at: [2.85, 0, -0.35], deg: 4, o: { w: 2.6, skin: 'larch' } },
     { p: 'in_c202_2_cooler', at: [4.75, 0, 3.1], deg: 40 },
     { p: 'in_c202_2_trays', at: [-3.55, 0, -1.65], deg: -24, o: { skin: 'navy' } },

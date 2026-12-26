@@ -1,3 +1,6 @@
+import { LOAN_OPTIONS, annuity } from '../src/data/economy';
+import { shownRates } from '../src/sim/systems/economy';
+import { seenTo } from '../src/client/adviceNotices';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/sim/saveBytes';
@@ -485,6 +488,8 @@ describe('fires and engines', () => {
     light(homes[0]!);
     expect(fires().text).toBe('Engines are on their way.');
     expect(sim.buildingDetails(homes[0]!.id)!.engine).toBe(true);
+    // (So the page needs no second notice beside "Fire!".)
+    expect(seenTo(fires())).toBe(true);
     // More fires than the one station has engines.
     for (let k = 1; k < 10; k++) light(homes[k * 5]!);
     const sent = new Set(
@@ -495,6 +500,7 @@ describe('fires and engines', () => {
     expect(fires().text).toBe(
       `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`,
     );
+    expect(seenTo(fires())).toBe(false);
     const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
     expect(told.length).toBe(sent);
   });
@@ -708,5 +714,68 @@ describe('a business shut for want of one thing', () => {
     expect(label()).toBe('Closed: no power or water');
     b.water = 1;
     expect(label()).toBe('Closed: no power');
+  });
+});
+
+/**
+ * The second hour, played: a town of 1,073 used 257 of its 280 MW and was told "All supplied"; a street of workshops
+ * later 58 buildings were dark, and two months on half its people had gone. And nobody who waited three months for the
+ * price of a landfill was told that there is a bank.
+ */
+describe('a word before it is too late', () => {
+  const town = () => {
+    const sim = newSim({ disasters: false });
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH * 2);
+    return sim;
+  };
+  const say = (sim: Sim, advisor: string, title: RegExp) =>
+    advise(sim).find((a) => a.advisor === advisor && title.test(a.title));
+
+  it('says that power, water or sewage is nearly used up while every building still has it', () => {
+    const sim = town();
+    for (const u of ['power', 'water', 'sewage'] as const) {
+      const stats = sim.state.utilityStats[u];
+      const { demand } = stats;
+      const near = () => say(sim, 'utilities', new RegExp(`^${u} is near its limit$`, 'i'));
+      stats.supply = demand / 0.89;
+      expect(near(), u).toBeUndefined();
+      stats.supply = demand / 0.92;
+      expect(near(), u).toMatchObject({ severity: 1, map: u });
+      const [used, there] = [demand, stats.supply].map((v) => Math.round(v).toLocaleString('en-US'));
+      expect(near()!.text).toContain(`The city uses ${used} of its ${there}`);
+      expect(near()!.text).toMatch(/before you zone more/);
+      expect(say(sim, 'utilities', /^All supplied$/)).toBeUndefined();
+      stats.supply = demand * 4;
+    }
+    expect(say(sim, 'utilities', /near its limit/)).toBeUndefined();
+  });
+
+  it('names a loan to a town that makes good money, has little yet and lacks something', () => {
+    const sim = town();
+    sim.state.totals.population = 900;
+    const loan = () => say(sim, 'finance', /loan/);
+    const net = Object.values(shownRates(sim)).reduce((a, b) => a + b, 0);
+    expect(net).toBeGreaterThan(0);
+    // (It lacks something: there is a use for the money.)
+    expect(advise(sim).some((a) => a.severity > 0 && a.advisor !== 'finance')).toBe(true);
+    sim.state.treasury = 60_000;
+    expect(loan()).toBeUndefined();
+    sim.state.treasury = 4_000;
+    const biggest = LOAN_OPTIONS.filter((o) => annuity(o.amount, o.annualRate, o.months) <= net / 3).at(-1);
+    if (!biggest) throw new Error(`the town makes too little: ${net}`);
+    expect(loan()!.severity).toBe(1);
+    expect(loan()!.text).toContain(`$${biggest.amount.toLocaleString('en-US')} costs $`);
+    // Not in debt, not to a village, and not once it has one.
+    sim.state.treasury = -500;
+    expect(loan()).toBeUndefined();
+    sim.state.treasury = 4_000;
+    sim.state.totals.population = 200;
+    expect(loan()).toBeUndefined();
+    sim.state.totals.population = 900;
+    expect(sim.dispatch({ type: 'takeLoan', amount: 25_000 }).ok).toBe(true);
+    sim.state.treasury = 4_000;
+    expect(loan()).toBeUndefined();
   });
 });

@@ -7,18 +7,25 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
   by balloon; mends to the wheel and the tower (docs/plans/theme-park.md).
 - **`light-start`**: from the icon to playing in less time, most of all in Safari, where a new player's buildings were made nine
   times over (docs/plans/light-feet.md, "From the icon to playing"). `scripts/vite-late.ts` stops a build that would do it again.
-- **`rooms-better`**: twenty rooms made again, things that take two to work, and every toy in every room within reach on foot
-  (docs/plans/inside-rooms.md; `tests/inside/onFoot.test.ts` walks to them all).
+- **`rooms-better`**: twenty-two rooms made again, a shelf of six toys that take two (27 homes have one), every toy in every room
+  within reach on foot, and what is said stands clear of the joke (docs/plans/inside-rooms.md; `tests/inside/onFoot.test.ts` walks
+  to them all).
 - **`first-hour-2`**: the first hour played by touch and mended (docs/plans/first-hour-2.md): the Walk button is there when the card
   speaks of it, a full street says so, dirty water is explained, a theme park from 1,000 residents, and "Step inside" can be switched
-  in a running city.
+  in a running city. The second hour as well: a finger's first road always comes to its question, everyday news wears off, tips take
+  their turn, the park's cards say what a ride costs and which can be ridden, and the advisors speak up before power, water or sewage
+  runs out, and of a loan. Five things there are a matter of taste, and left alone.
 - **`iphone-round`**: everything a phone can do, by finger in Safari's engine (docs/plans/iphone-round.md): a finger the phone takes away
   no longer leaves the stick, a room or a ride stuck; a photo from the street reaches the share sheet; a typed name takes the
   suggested one's place. What only a real phone can show is the list below.
+- **`read-next-2`**, the reading of all of it once joined: a ride with friends ends the same on every page after a computer slept, a
+  phone was put away, a room shut or "Again!" came late (`tests/park/pagesAway.test.ts`); no picture of the city is taken from the
+  street, a ride or photo mode (`src/client/overMap.ts`).
 - **Protocol 15** (`relay/protocol.ts`): `setWalk`, the host's alone, and the park's 1,000 residents. `STREET_PROTOCOL` stays 13,
   saves stay at 35. Weekly challenges are as they were: no week has a park, and `setWalk` is refused while one is played.
 - **Where they meet**: switched off, "Step inside" takes players out of the haunted house as out of a room (`e2e/walk-switch.spec.ts`),
-  and the tutorial's last card offers a ride only where there is one to be had.
+  and the tutorial's last card offers a ride only where there is one to be had. A phone that takes away a finger that draws, or the
+  graphics while the first shaders are asked for, leaves neither the map stuck nor the city shut (`e2e/stopped-city.spec.ts`).
 
 ## To try on the phone: ten things only a real one can show (26 December 2026)
 Everything else has been played by finger in Safari's engine (`docs/plans/iphone-round.md`). On your iPhone, held sideways:

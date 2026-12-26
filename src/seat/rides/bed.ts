@@ -18,7 +18,7 @@ import {
 } from '../../models/park/bed';
 import type { Spot } from './bedway';
 import { BOO, GONE, KINDS, type Kind } from './ghosts';
-import { Toy, type ToyPaint } from './machine';
+import { once, Toy, type ToyPaint } from './machine';
 import { Quilt, SEATS } from './quilt';
 
 /**
@@ -89,17 +89,17 @@ export class Bed {
 
   constructor(into: Group, paint: ToyPaint, shines: ToyPaint) {
     this.quilt = new Quilt(paint.lamps);
-    this.frame = new Toy(bedShape(), paint, true);
-    const [leg, cord] = [legShape(), cordShape()];
+    this.frame = new Toy(bedShape, paint, true);
+    const [leg, cord] = [once(legShape), once(cordShape)];
     this.legs = [0, 1, 2, 3].map(() => new Toy(leg, paint, true));
-    this.foot = new Toy(oddFoot(), paint, true);
-    this.box = new Toy(boxShape(), paint);
+    this.foot = new Toy(oddFoot, paint, true);
+    this.box = new Toy(boxShape, paint);
     this.cords = SEATS.map(() => new Toy(cord, paint));
-    this.bobbles = (['poppy', 'aqua', 'lemon', 'lime'] as const).map((c) => new Toy(bobbleShape(c), paint, true)); // prettier-ignore
-    this.ghost = new Toy(ghostShape(), shines, true);
-    this.wears = KINDS.map((k) => new Toy(ghostWears(k), shines, true));
-    this.spring = new Toy(springShape(), paint);
-    this.blower = new Toy(blowerShape(), shines);
+    this.bobbles = (['poppy', 'aqua', 'lemon', 'lime'] as const).map((c) => new Toy(() => bobbleShape(c), paint, true)); // prettier-ignore
+    this.ghost = new Toy(ghostShape, shines, true);
+    this.wears = KINDS.map((k) => new Toy(() => ghostWears(k), shines, true));
+    this.spring = new Toy(springShape, paint);
+    this.blower = new Toy(blowerShape, shines);
     this.ghost.group.name = 'ghost';
     this.box.group.name = 'box';
     this.frame.group.name = 'bed';
@@ -107,8 +107,13 @@ export class Bed {
     into.add(this.quilt.mesh, ...this.all.map((t) => t.group));
   }
 
+  /** Is all of it there yet (`making`)? */
+  get here(): boolean {
+    return this.blower.here;
+  }
+
   shows(yes: boolean): void {
-    this.quilt.mesh.visible = yes;
+    this.quilt.mesh.visible = yes && this.here;
     for (const t of this.all) t.group.visible = yes;
   }
 

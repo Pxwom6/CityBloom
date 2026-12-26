@@ -78,9 +78,11 @@ export class Riders {
         if (!t || seconds === null || seen.size >= MOST) continue;
         const at = toWorld(f, t.u, t.v);
         if (Math.hypot(at.x - eye.x, at.z - eye.z) > FAR) continue;
-        const left = list.filter((q) => q.state === GONE).map((q) => q.at);
+        // (Whoever set out so long ago that it is over, and hasn't been heard of since, no longer says where it is.)
+        const long = seconds - (mine?.coaster === o.coaster ? IN : 0);
+        const left = list.filter((q) => q.state === GONE && now <= q.at + long * 1000).map((q) => q.at);
         const gone = left.length ? (now - Math.min(...left)) / 1000 : 0;
-        const home = !left.length || gone < 0 || gone > seconds - (mine?.coaster === o.coaster ? IN : 0);
+        const home = !left.length || gone < 0;
         // (Their own station is where the player's train stands; and of a wheel there is only the one.)
         if (mine?.coaster === o.coaster && (home || oneForAll(t))) continue;
         let shown = this.trains.get(key);

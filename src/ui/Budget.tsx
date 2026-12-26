@@ -10,6 +10,7 @@ import {
   ledgerLabel,
   type Dept,
 } from '../data/economy';
+import { tookLoans } from '../client/cityPart';
 import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
@@ -85,6 +86,9 @@ export function BudgetPanel() {
   const [tab, setTab] = useState<Tab>('overview');
   const order = useOneOrder();
   const open = game.panel === 'budget';
+  useEffect(() => {
+    if (open && tookLoans()) setTab('loans');
+  });
   const [changes, setChanges] = useState(0);
   const refresh = () => setChanges((n) => n + 1);
   const b = useAsked<BudgetReport>(game, open ? { type: 'budget' } : null, 700, {

@@ -4546,6 +4546,8 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A card never offers what this city hasn't got*: with "Step inside" off, the tutorial's last card speaks of the park and not of a ride.
 - *The inside of a ride may be a scene of its own* (`GameRenderer.stage`): bigger inside than out, and cheaper than the city round it.
 - *A friend who comes late to a ride floats into the seat*, and never appears out of thin air.
+- *Shaders asked for ahead never throw where the graphics have been taken away* (`GameRenderer`'s `compile`): only a picture may wait
+  for them to come back, and a city always opens.
 - *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
 - *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
   Chromium.

@@ -485,14 +485,17 @@ export function pipe(k: Kit, at: number, n: FairNote, loud: number): void {
 export class SeatSounds {
   private wheels: { rumble: BiquadFilterNode; loud: GainNode; wind: GainNode; air: BiquadFilterNode } | null =
     null;
+  /** The wheels on the rails, joint after joint, on a ride that has any. */
+  private rails: { rattle: BiquadFilterNode; loud: GainNode; joints: OscillatorNode; deep: GainNode } | null =
+    null;
   private going: AudioScheduledSourceNode[] = [];
   private ctx: AudioContext | null = null;
   private nth = 0;
 
   constructor(private readonly bus: () => SeatBus | null) {}
 
-  /** How fast it goes (m/s), every frame. */
-  speed(v: number): void {
+  /** How fast it goes (m/s), every frame; `rails`: on wheels, with a rattle that a phone's small speaker plays as well. */
+  speed(v: number, rails = false): void {
     const b = this.bus();
     if (!b) return this.stop();
     if (this.ctx !== b.ctx || !this.wheels) this.start(b);
@@ -500,11 +503,33 @@ export class SeatSounds {
     const now = b.ctx.currentTime;
     const k = Math.min(1, v / 24);
     const to = (p: AudioParam, x: number) => p.setTargetAtTime(x, now, 0.07);
-    to(w.loud.gain, 0.3 * Math.sqrt(k));
+    to(w.loud.gain, (rails ? 0.24 : 0.3) * Math.sqrt(k));
     to(w.rumble.frequency, 110 + 520 * k);
     // (Half of the way up already: a phone plays nothing of the rumble.)
     to(w.wind.gain, 0.26 * k * k + 0.18 * k * (1 - k));
     to(w.air.frequency, 420 + 1500 * k);
+    if (!rails) return;
+    const r = (this.rails ??= this.wheel(b));
+    const loud = 0.5 * k ** 0.6;
+    to(r.loud.gain, loud);
+    to(r.deep.gain, -0.7 * loud);
+    to(r.rattle.frequency, 620 + 620 * k);
+    // (A joint every other metre, and never so many that it is one note.)
+    to(r.joints.frequency, 1 + 12 * k);
+  }
+
+  /** What rattles: noise in the middle of what a phone plays, that comes with every joint and goes again. */
+  private wheel({ ctx, out }: SeatBus): NonNullable<SeatSounds['rails']> {
+    const [rattle, loud] = this.loop(ctx, out, 'pink', 'bandpass', 620, 1.4);
+    const joints = ctx.createOscillator();
+    joints.type = 'sawtooth';
+    joints.frequency.value = 1;
+    const deep = ctx.createGain();
+    deep.gain.value = 0;
+    joints.connect(deep).connect(loud.gain);
+    joints.start();
+    this.going.push(joints);
+    return { rattle, loud, joints, deep };
   }
 
   /** On a slow ride: the wind, from none on the ground to a breeze as high as it goes (0 to 1). */
@@ -547,24 +572,33 @@ export class SeatSounds {
   private start({ ctx, out }: SeatBus): void {
     this.stop();
     this.ctx = ctx;
-    const make = (colour: 'brown' | 'pink', type: BiquadFilterType, f: number, q: number) => {
-      const s = ctx.createBufferSource();
-      s.buffer = noise(ctx, colour);
-      s.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = type;
-      filter.frequency.value = f;
-      filter.Q.value = q;
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      s.connect(filter).connect(g).connect(out);
-      s.start(0, Math.random() * 1.9);
-      this.going.push(s);
-      return [filter, g] as const;
-    };
-    const [rumble, loud] = make('brown', 'lowpass', 120, 0.8);
-    const [air, wind] = make('pink', 'bandpass', 500, 0.5);
+    const [rumble, loud] = this.loop(ctx, out, 'brown', 'lowpass', 120, 0.8);
+    const [air, wind] = this.loop(ctx, out, 'pink', 'bandpass', 500, 0.5);
     this.wheels = { rumble, loud, wind, air };
+  }
+  /** Noise that goes on and on, through a filter, as loud as it is told. */
+  private loop(
+    ctx: AudioContext,
+    out: AudioNode,
+    colour: 'brown' | 'pink',
+    type: BiquadFilterType,
+    f: number,
+    q: number,
+  ) {
+    // prettier-ignore
+    const s = ctx.createBufferSource();
+    s.buffer = noise(ctx, colour);
+    s.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = f;
+    filter.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    s.connect(filter).connect(g).connect(out);
+    s.start(0, Math.random() * 1.9);
+    this.going.push(s);
+    return [filter, g] as const;
   }
 
   stop(): void {
@@ -574,7 +608,8 @@ export class SeatSounds {
     }
     this.wheels?.loud.disconnect();
     this.wheels?.wind.disconnect();
+    this.rails?.loud.disconnect();
     this.going = [];
-    this.wheels = this.ctx = null;
+    this.wheels = this.rails = this.ctx = null;
   }
 }

@@ -285,6 +285,11 @@ test('in a shared city the host’s alone: whoever is down there comes up, out o
   await expect(samsSwitch).toBeDisabled();
   await expect(sam.locator('.mtoggle', { has: samsSwitch })).toContainText('The host chooses');
   await toCity(sam);
+  // (A guest's room panel has no box for it.)
+  await sam.getByTestId('room-chip').click();
+  await expect(sam.getByTestId('room-leave')).toBeVisible();
+  await expect(sam.getByTestId('room-walk-toggle')).toHaveCount(0);
+  await sam.keyboard.press('Escape');
 
   // Sam is indoors, off the street he walked down.
   const hz = (await ada.evaluate(() => window.__game!.getState())).highwayZ as number;
@@ -307,11 +312,14 @@ test('in a shared city the host’s alone: whoever is down there comes up, out o
   await expect.poll(() => sam.evaluate(() => window.__game!.getInside())).toBeNull();
   await expect.poll(() => phase(sam), { timeout: 60_000 }).toBeNull();
   await expect(sam.getByTestId('tool-walk')).toHaveCount(0);
-  // And on again, for both of them.
-  await adas.click();
+  // And on again, for both of them: from the room's own settings, where a host would look for it too.
+  await toCity(ada);
+  await ada.getByTestId('room-chip').click();
+  await expect(ada.getByTestId('room-walk-toggle')).not.toBeChecked();
+  await ada.getByTestId('room-walk-toggle').click();
+  await expect(ada.getByTestId('room-walk-toggle')).toBeChecked();
   await expect(sam.getByTestId('tool-walk')).toBeVisible({ timeout: 60_000 });
   const hashes = () => Promise.all([ada, sam].map((p) => p.evaluate(() => window.__game!.hash())));
-  await toCity(ada);
   await ada.getByTestId('speed-0').click();
   await expect.poll(async () => new Set(await hashes()).size, { timeout: 60_000 }).toBe(1);
   a.check();

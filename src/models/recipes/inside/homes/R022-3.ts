@@ -744,7 +744,7 @@ const room: RoomRecipe = {
       o: { w: 1.5, l: 1.9, quilt: 'tomato', pattern: 'plain', head: 'square', skin: 'snow' },
     },
     { nook: 'bed', wall: ['right', -0.35] },
-    { nook: 'fond', at: [0.1, 0, -0.95], deg: 15 },
+    { nook: 'fond', at: [-1.35, 0, 1.85], deg: -20 },
     { p: 'in_doormat', at: [-1.4, 0, -2.55], o: { skin: 'coal' } },
   ],
 };

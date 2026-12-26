@@ -39,7 +39,7 @@ import { CIVIC } from '../../data/civic';
 import { capacity, dealStopped } from './region';
 import { noiseMood } from './noise';
 import type { DealResource } from '../../data/region';
-import { ledgerLabel } from '../../data/economy';
+import { LOAN_OPTIONS, annuity, ledgerLabel } from '../../data/economy';
 import { formatInt } from '../dmath';
 import { percent } from '../../data/percent';
 import { plural } from '../words';
@@ -322,6 +322,40 @@ function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string 
   }`;
 }
 
+/** Power, water or sewage used to this share is worth a word, in a town of this many buildings. */
+const NEARLY = { share: 0.9, buildings: 20 };
+
+/** What a town that waits for money is short of: under this much in the bank nothing of it can be bought ($). */
+const SHORT_OF_CASH = 9_000;
+/** A loan is worth a word if its payment is at most this share of what the city makes a month. */
+const EASILY_PAID = 1 / 3;
+
+/**
+ * A town that makes good money, has little of it yet, and needs something: a loan builds that now. (Played side by
+ * side, a town of 1,141 with one was at 2,290 eight minutes later, and without at 1,073.)
+ */
+function loanAdvice(sim: Sim, net: number, out: readonly Advice[]): Advice[] {
+  const s = sim.state;
+  if (s.options.sandbox || s.economy.loans.length || s.treasury < 0 || s.treasury >= SHORT_OF_CASH) return [];
+  if (councilUntil(sim) || s.totals.population < 300) return [];
+  const NEEDS: readonly string[] = ['utilities', 'safety', 'education', 'health'];
+  if (!out.some((a) => a.severity > 0 && NEEDS.includes(a.advisor))) return [];
+  const loan = LOAN_OPTIONS.filter(
+    (o) =>
+      sim.isUnlocked(o.unlockPopulation) && annuity(o.amount, o.annualRate, o.months) <= net * EASILY_PAID,
+  ).at(-1);
+  if (!loan) return [];
+  const monthly = annuity(loan.amount, loan.annualRate, loan.months);
+  return [
+    {
+      advisor: 'finance',
+      severity: 1,
+      title: 'A loan would build it now',
+      text: `${money(loan.amount)} costs ${money(monthly)} a month for ${loan.months} months, and we make ${money(net)}. The Budget panel’s Loans tab has it: build what the town is short of, and the bigger town pays it back.`,
+    },
+  ];
+}
+
 /** Advice from every advisor, most urgent first (DESIGN §5). Pure: reads the state only. */
 export function advise(sim: Sim): Advice[] {
   const out: Advice[] = [];
@@ -449,6 +483,21 @@ export function advise(sim: Sim): Advice[] {
           at: worstSpot(part),
           map: u,
         });
+      } else if (list.length >= NEARLY.buildings) {
+        // The word before the lights go out: a town of 1,100 with 257 of its 280 MW used was told "All supplied",
+        // and lost half its people to one street of workshops (the second hour, played).
+        const { supply, demand } = s.utilityStats[u];
+        if (supply > 0 && demand >= supply * NEARLY.share) {
+          utilOk = false;
+          const mw = u === 'power' ? ' MW' : '';
+          out.push({
+            advisor: 'utilities',
+            severity: 1,
+            title: `${u.charAt(0).toUpperCase()}${u.slice(1)} is near its limit`,
+            text: `The city uses ${formatInt(Math.round(demand))} of its ${formatInt(Math.round(supply))}${mw}. ${utilityBudget(sim, u) ?? `Build ${fix} before you zone more, or some will soon go without.`}`,
+            map: u,
+          });
+        }
       }
       continue;
     }
@@ -1099,6 +1148,7 @@ export function advise(sim: Sim): Advice[] {
   out.push(...ferryAdvice(sim));
   out.push(...weatherAdvice(sim));
   out.push(...regionAdvice(sim));
+  out.push(...loanAdvice(sim, net, out));
   return out.sort((a, b) => b.severity - a.severity);
 }
 

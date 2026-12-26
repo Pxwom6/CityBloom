@@ -269,3 +269,91 @@ describe('keys on a laptop', () => {
     expect(still(cam)).toEqual(at);
   });
 });
+
+/**
+ * The tutorial flew the view to the end of the highway, and a finger quick to draw from there drew on a map that slid
+ * away under it: "outside the city limits", or a road a fifth as long as the stroke, and once, in a test, no question.
+ */
+describe('a finger that draws while the view is on its way somewhere', () => {
+  const pose = (cam: CameraController) => ({ ...cam.current });
+  const flying = () => {
+    const p = phone();
+    p.cam.leftDragPans = false;
+    p.cam.setPose({ x: 2300, z: 1900 });
+    p.run(60);
+    expect(p.cam.current.x).toBeGreaterThan(2010);
+    expect(p.cam.current.x).toBeLessThan(2250);
+    return p;
+  };
+
+  it('has the map still under it, and where it was drawn when it lifts', () => {
+    const { cam, send, run } = flying();
+    const there = pose(cam);
+    send('pointerdown', 1, 100, 300, 0);
+    run(300);
+    expect(pose(cam)).toEqual(there);
+    send('pointermove', 1, 180, 320, 300);
+    run(300);
+    expect(pose(cam)).toEqual(there);
+    send('pointerup', 1, 180, 320, 600);
+    run(1500);
+    expect(pose(cam)).toEqual(there);
+  });
+
+  it('that only tapped lets the view go on to where it was going', () => {
+    const { cam, send, run } = flying();
+    send('pointerdown', 1, 100, 300, 0);
+    send('pointermove', 1, 103, 301, 40);
+    send('pointerup', 1, 103, 301, 80);
+    run(2000);
+    expect(cam.current.x).toBeCloseTo(2300, 0);
+    expect(cam.current.z).toBeCloseTo(1900, 0);
+  });
+
+  it('gets no new view while it is down: a view asked for meanwhile comes once it has lifted', () => {
+    const { cam, send, run } = phone();
+    cam.leftDragPans = false;
+    const there = pose(cam);
+    send('pointerdown', 1, 100, 300, 0);
+    send('pointermove', 1, 180, 320, 40);
+    cam.setPose({ x: 1500, z: 1500, distance: 300 });
+    run(500);
+    expect(pose(cam)).toEqual(there);
+    send('pointerup', 1, 180, 320, 540);
+    run(2500);
+    expect(cam.current.x).toBeCloseTo(1500, 0);
+  });
+
+  it('and a second one: the two move the map from where it stands', () => {
+    const { cam, send, run } = flying();
+    const there = pose(cam);
+    send('pointerdown', 1, 100, 300, 0);
+    send('pointerdown', 2, 250, 300, 20);
+    run(500);
+    expect(cam.current.x).toBeCloseTo(there.x, 3);
+    expect(cam.current.distance).toBeCloseTo(there.distance, 3);
+  });
+
+  it('and that the phone took away without a word holds nothing still any more once another comes down', () => {
+    const { cam, send, run } = flying();
+    send('pointerdown', 1, 100, 300, 0);
+    send('pointermove', 1, 180, 320, 40);
+    expect(cam.drawnOn).toBe(true);
+    // (A call came: no release. The tool is put down meanwhile, and the next finger moves the map.)
+    cam.leftDragPans = true;
+    send('pointerdown', 9, 300, C.y, 3000, true);
+    expect(cam.drawnOn).toBe(false);
+    send('pointerup', 9, 300, C.y, 3050, true);
+    cam.setPose({ x: 1500, z: 1500 });
+    run(2500);
+    expect(cam.current.x).toBeCloseTo(1500, 0);
+  });
+
+  it('is no matter where one finger moves the map: it goes along as ever', () => {
+    const p = phone();
+    p.cam.setPose({ x: 2300, z: 1900 });
+    p.send('pointerdown', 1, 100, 300, 0);
+    p.run(1500);
+    expect(p.cam.current.x).toBeCloseTo(2300, 0);
+  });
+});

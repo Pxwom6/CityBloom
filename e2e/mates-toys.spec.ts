@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { insets, ownersPhone } from './phone';
+import { wordsAreClear } from './words';
 
 /**
  * What two friends do together in a room (docs/plans/inside-rooms.md, "for two"), on two phones held sideways: each has a
@@ -128,6 +129,15 @@ const FOR_TWO = {
   'R202-4': 'the castle page and the dragon page',
   'R221-2': 'both ropes',
   R223: 'this way round and that',
+  R122: 'two cans of water and a bean',
+  'R203-6': 'six pigeons and a boat',
+  // The shelf that any home may have one of (`insideTwo.ts`), whichever this house has.
+  'R001-2': 'a crocodile and a bird',
+  'R001-3': 'two slices',
+  'R002-2': 'two tins and a string',
+  'R003-3': 'a see-saw',
+  R101: 'two hoops and a tub',
+  'R012-3': 'both ends of the rope',
 } as const;
 
 test('what two do together in a room is the same for both: at once, late, and when one goes', async ({
@@ -171,6 +181,8 @@ test('what two do together in a room is the same for both: at once, late, and wh
           await expect
             .poll(async () => lines.includes((await room(p)).said ?? ''), { timeout: 6000, intervals: [100] })
             .toBe(true);
+      // And stands clear of it, on both.
+      if (lines.length) await Promise.all(both.map((p) => wordsAreClear(p, what)));
       for (const [p, who] of [
         [ada, 'ada'],
         [sam, 'sam'],

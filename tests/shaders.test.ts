@@ -16,7 +16,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameRenderer } from '../src/render/renderer';
 import { oneOfEach, Shaders, standIn, wearing } from '../src/render/shaders';
+import { Paints } from '../src/seat/paints';
 
 /** What was asked of three: with which material, into what, in which fog. */
 interface Asked {
@@ -117,5 +119,21 @@ describe('shaders made ahead', () => {
     make.keep();
     make.keep();
     expect(programs.map((p) => p.usedTimes)).toEqual([2, 1]);
+  });
+
+  it('for one ride after another are drawn aside into one and the same thing: nothing stays on the chip of each', async () => {
+    const { asked, scene, renderer } = stage();
+    const picture = new WebGLRenderTarget(2, 2);
+    const r = { renderer, scene, camera: new PerspectiveCamera(), post: { into: picture } };
+    for (let ride = 0; ride < 4; ride++) {
+      const on = new Mesh(box, new MeshLambertMaterial());
+      on.castShadow = true;
+      const paints = new Paints(r as unknown as GameRenderer, on, null as never);
+      await vi.waitFor(() => expect(paints.ready).toBe(true));
+      paints.dispose();
+    }
+    const aside = asked.filter((x) => x.target !== picture).map((x) => x.target);
+    expect(aside.length).toBe(4);
+    expect(new Set(aside).size).toBe(1);
   });
 });

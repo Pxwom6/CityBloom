@@ -819,7 +819,7 @@ const room: RoomRecipe = {
     { p: 'in_chair', at: [0.95, 0, -2.2], deg: -60, o: { skin: 'larch', seat: 'one', back: 'round' } },
     { p: 'in_r013_gull', at: [-1.75, 0, -1.55], deg: 28 },
     { nook: 'bed', wall: [3, 0.1] },
-    { nook: 'fond', at: [-1.2, 0, -2.45], deg: 190 },
+    { nook: 'fond', at: [1.55, 0, 2.55], deg: 29 },
     { p: 'in_globe', at: [2.6, 0, 2.2] },
   ],
 };

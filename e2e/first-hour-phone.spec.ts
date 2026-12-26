@@ -203,6 +203,36 @@ test.describe('upright', () => {
     await expect.poll(() => inReach(page, 'place-septic'), { timeout: 15_000 }).toBe(true);
   });
 
+  test('a short first road fills up: the card, read and folded by then, opens again to say so', async ({
+    page,
+  }) => {
+    test.setTimeout(400_000);
+    const seen = [...GROWING.tutorialSeen, 'firstBadWater'];
+    const z = await open(page, { tutorialStep: 6, tutorialSeen: seen });
+    await page.evaluate(async (z) => {
+      const g = window.__game!;
+      const run = async (cmd: Parameters<typeof g.dispatch>[0]) => {
+        const r = await g.dispatch(cmd);
+        if (!r.ok) throw new Error(r.reason);
+      };
+      const from = { x: 24, z };
+      await run({ type: 'buildRoad', road: 'street', points: [from, { x: 150, z }] });
+      // (The works first: they take the first ground there is, by the highway.)
+      for (const def of ['wind', 'pump', 'septic']) await g.placeCivic(def, { x: 50, z: z + 20 });
+      const area = { kind: 'brush' as const, points: [{ x: 120, z: z - 20 }], radius: 20 };
+      await run({ type: 'zone', zone: 'R', area });
+    }, z);
+    const card = page.getByTestId('tutorial');
+    await expect(card).toHaveAttribute('data-step', 'time', { timeout: 30_000 });
+    await expect(card).toHaveAttribute('data-folded', '', { timeout: 30_000 });
+    await expect(async () => {
+      await page.evaluate(() => window.__game!.advance(240));
+      await expect(card).toContainText('Your homes are full', { timeout: 1_000 });
+    }).toPass({ timeout: 120_000 });
+    await expect(card).not.toHaveAttribute('data-folded', '');
+    expect((await state(page)).population).toBeLessThan(40);
+  });
+
   test('a tap on a street low on the screen opens its sheet, and presses nothing in it', async ({ page }) => {
     test.setTimeout(400_000);
     const errs = watchErrors(page);

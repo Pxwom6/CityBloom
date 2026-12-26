@@ -200,6 +200,39 @@ describe('the first-city tutorial', () => {
     expect(at()).toBe('homes');
   });
 
+  it('asks for more homes when a short first road is full, instead of going on saying to watch', () => {
+    const { f, runner, at, build, game } = setup();
+    const words = () => cardWords(runner.card()!.step, game);
+    runner.start();
+    runner.next();
+    build.road();
+    build.zones();
+    build.civic('wind');
+    build.civic('pump');
+    build.civic('septic');
+    runner.check();
+    expect(at()).toBe('time');
+    // One plot four squares deep, zoned for homes: a house goes up on it.
+    const plot = { zone: [1, 1, 1, 1], valid: [1, 1, 1, 1], bld: [0, 0, 0, 0] };
+    f.world.netState.blocks.clear();
+    f.world.netState.blocks.set(9, plot as never);
+    expect(words().text).toMatch(/^Time is running/);
+    const home = { x: 0, z: 0, flags: 0, zone: 1, state: 0 };
+    f.world.buildings.set(1, home);
+    plot.bld = [1, 1, 0, 0];
+    expect(words().text, 'still being built').toMatch(/^Time is running/);
+    home.state = 1;
+    expect(words()).toMatchObject({ target: 'tool-zone', news: true });
+    expect(words().short).toMatch(/Your homes are full/);
+    // (Left empty for want of power or water, it isn't more homes the town needs.)
+    home.state = 2;
+    expect(words().text).toMatch(/^Time is running/);
+    home.state = 1;
+    // More of it zoned, and there is something to wait for again.
+    f.world.netState.blocks.set(10, { ...plot, bld: [0, 0, 0, 0] } as never);
+    expect(words().text).toMatch(/^Time is running/);
+  });
+
   it('opens a new city still, and time starts at the card that says how to start it', () => {
     const { f, runner, at, build, game } = setup();
     const words = () => cardWords(runner.card()!.step, game);

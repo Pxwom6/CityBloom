@@ -5,7 +5,7 @@ import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
 import { LAND_TERMS } from '../data/lands';
 import { isMac } from './platform';
-import { ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
+import { ROWS, ZONE_C, ZONE_I, ZONE_R } from '../data/zones';
 import { LONG_COMMUTE, TRAM } from '../data/balance';
 import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
@@ -14,6 +14,7 @@ import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
 import { lifeReady } from '../data/cityLife';
 import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
+import { BState } from '../sim/world/buildings';
 import { mayWalk, onPhone, walkTarget } from './wayDown';
 import type { MapPreset } from '../data/world';
 import type { CameraPose } from '../render/camera';
@@ -56,6 +57,8 @@ export interface TutorialStep {
     touch?: string;
     short?: string;
     target?: string;
+    /** What to do has changed: a card folded or read by now opens again to say so. */
+    news?: true;
   }[];
   /** A place on the map to point at, once the tool is in hand (`MapPointer` in Guide.tsx). */
   spot?: (g: Game) => { x: number; z: number } | null;
@@ -76,6 +79,26 @@ export interface TutorialStep {
 function hasZone(g: Game, zone: number): boolean {
   for (const b of g.world.netState.blocks.values()) if (b.zone.includes(zone)) return true;
   return false;
+}
+
+/**
+ * Homes stand, all of them finished and lived in, and there is no zoned ground by a road for another (the smallest wants a square
+ * by the road and the one behind it).
+ */
+function homesFull(g: Game): boolean {
+  let homes = 0;
+  for (const b of g.world.buildings.values()) {
+    if (b.zone !== ZONE_R) continue;
+    if (b.state === BState.Rubble) continue;
+    if (b.state !== BState.Active) return false;
+    homes++;
+  }
+  if (!homes) return false;
+  for (const { zone, valid, bld } of g.world.netState.blocks.values()) {
+    const free = (i: number) => zone[i] === ZONE_R && !!valid[i] && !bld[i];
+    for (let i = 0; i < zone.length; i += ROWS) if (free(i) && free(i + 1)) return false;
+  }
+  return true;
 }
 
 function hasCivic(g: Game, test: (def: string, category: string) => boolean): boolean {
@@ -187,6 +210,7 @@ export const TUTORIAL: TutorialStep[] = [
           'That road doesn’t reach the highway yet, so nobody can move in. Draw a road from the highway’s ' +
           'end to join it.',
         short: 'That road misses the highway. Draw one from the highway’s end to join it.',
+        news: true,
       },
     ],
     done: hasLinkedRoad,
@@ -277,8 +301,20 @@ export const TUTORIAL: TutorialStep[] = [
       'and night is a month.',
     short: 'Press play and watch the first families move in.',
     target: 'speed-1',
+    pick: () => 'zone-R',
     // (A press of the space bar would stop it.)
     instead: [
+      {
+        // (A first road is short: its homes filled at 35 residents, five short of what this step waits for, and the
+        // card went on saying to watch.)
+        when: homesFull,
+        text:
+          'All your homes are full, and more families would come. Zone more homes (green) along the road, or lay ' +
+          'another street for them.',
+        short: 'Your homes are full. Zone more (green), along another street if need be.',
+        target: 'tool-zone',
+        news: true,
+      },
       {
         when: (g) => g.speed > 0,
         text:
@@ -551,7 +587,7 @@ export { touchScreen };
 export function cardWords(
   step: TutorialStep,
   g: Game,
-): { text: string; touch?: string; short?: string; target?: string } {
+): { text: string; touch?: string; short?: string; target?: string; news?: true } {
   const now = step.instead?.find((w) => w.when(g));
   const target = step.aim?.(g) ?? step.target;
   return now ? { target, ...now } : { ...step, target };

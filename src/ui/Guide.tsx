@@ -230,6 +230,7 @@ export function TutorialCard() {
     came: number;
     unread: boolean;
     self?: number;
+    news?: true;
   }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
   /** When a press last began on the card (ms). */
   const pressed = useRef(0);
@@ -261,8 +262,14 @@ export function TutorialCard() {
       window.removeEventListener('pointerdown', press, true);
     };
   }, []);
-  if (fold.current.id !== step?.id)
+  // The same step with something new to do (the homes are full, the road drawn misses the highway) is as good as
+  // another card. (Done, and it goes back to its first words: those have been read.)
+  const news = words?.news;
+  const again = !!news && !fold.current.news;
+  fold.current.news = news;
+  if (fold.current.id !== step?.id || again)
     fold.current = {
+      news,
       id: step?.id,
       tool: game.tools.activeId,
       sheet: false,
@@ -310,6 +317,7 @@ export function TutorialCard() {
   const setOpen = (open: boolean) => {
     const now = performance.now();
     fold.current = {
+      news,
       id: step.id,
       tool: game.tools.activeId,
       sheet,

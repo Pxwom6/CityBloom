@@ -25,6 +25,7 @@ import {
   NECK,
   PACE,
   RISES,
+  Watched,
   type News,
 } from '../../src/seat/rides/gallop';
 import { seated } from '../../src/seat/sit';
@@ -70,10 +71,14 @@ function run(
   each: (g: Gallop, t: number) => void = () => {},
   till: number = CAROUSEL.seconds,
 ) {
-  const g = new Gallop(9, (seat) => seat ^ 1);
+  const g = new Gallop(9);
+  const w = new Watched();
   const news: { t: number; seat: number; what: News }[] = [];
   for (let t = dt; t < till; t += dt) {
-    g.step(dt, t, new Map(seats.map((s) => [s, held(t, s, g)])), () => true, (seat, what) => news.push({ t, seat, what })); // prettier-ignore
+    const riders = seats.map((s) => [s, { player: true, moves: w.moves(s, held(t, s, g), t, undefined, 0) }] as const); // prettier-ignore
+    // (The first of them is this page's own.)
+    const own = { seat: seats[0]!, out: held(t, seats[0]!, g) };
+    g.to(t, new Map(riders), dt, (seat, what) => news.push({ t, seat, what }), own);
     each(g, t);
   }
   return { g, news };

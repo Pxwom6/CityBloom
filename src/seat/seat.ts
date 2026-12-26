@@ -24,6 +24,7 @@ import { oneForAll, roundOf } from './ridable';
 import type { Ridden, Sat } from './ridden';
 import { seated } from './sit';
 import { Together, WAITS } from './together';
+import { DROPS } from './turns';
 import { stand, townFrom } from './town';
 
 /** Seconds: from the map into the seat, sitting there before it goes, and back out. */
@@ -145,6 +146,7 @@ export class ParkSeat implements Sat {
       ((game.lessMotion ? 0 : TIMES.in) + TIMES.sit) * 1000,
       (this.one = oneForAll(t)),
     );
+    this.together.beats = !!on.beats;
     this.board();
 
     const c = r.controller;
@@ -314,7 +316,10 @@ export class ParkSeat implements Sat {
       if (this.handsUp) this.brave += dt;
       const line = on.tells?.();
       if (line) this.said = { text: line, at: performance.now() };
-      if (on.drops?.()) this.setHands(false);
+      if (on.drops?.()) {
+        this.setHands(false);
+        together.later(DROPS);
+      }
       if (!this.photo && !this.shot && was < on.photoAt && this.t >= on.photoAt) this.snap();
     } else if (this.phase !== 'out') {
       // (Friends have it going, and there is only the one: whoever sits in it still goes along.)
@@ -419,7 +424,8 @@ export class ParkSeat implements Sat {
   /** All of it where the clock says. */
   private place(dt: number, eyes = true): void {
     const { sitters: all, t, clock: time, together } = this;
-    this.on.place({ all, t, dt, time, mine: together.seat, eyes, out: this.phase === 'on' });
+    const { at: left, told, seat: mine } = together;
+    this.on.place({ all, t, dt, time, mine, eyes, out: this.phase === 'on', left, told });
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }

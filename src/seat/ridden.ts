@@ -4,6 +4,7 @@ import type { Person } from '../look/person';
 import type { Sitter } from './crew';
 import type { Eyes } from './eyes';
 import type { Hands } from './hands';
+import type { Turn } from './turns';
 
 /**
  * What a seat needs to know of the ride it is on (docs/plans/theme-park.md, "The other rides, sat in"): one of these for
@@ -24,6 +25,9 @@ export interface Aboard {
   eyes?: boolean;
   /** It is on its way round. */
   out?: boolean;
+  /** When it left, since when the player is on it and what they did with their hands (`turns.ts`; the friends' clock, ms). */
+  left?: number;
+  told?: { since: number; turns: readonly Turn[] } | undefined;
 }
 
 /** The part of a ride that carries people, drawn with those who sit in it, in the ride's own metres. */
@@ -66,6 +70,8 @@ export interface Ridden {
   /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
   readonly icon?: 'carrot';
   readonly bare?: boolean;
+  /** It matters to everybody when they press it: it counts from the next beat (`turns.ts`). */
+  readonly beats?: boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;
   /** How far out what they sit in swings (radians), if it does. */

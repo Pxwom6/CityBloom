@@ -224,7 +224,7 @@ export class Mates {
     const riders = (coaster: number): Rider[] =>
       [...this.friends.keys()].flatMap((id) => {
         const k = this.rideOf(id);
-        return k?.[0] === coaster ? [riderOf(id, k)] : [];
+        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...this.friends.get(id)!.turns.all }] : [];
       });
     return {
       get you() {
@@ -305,7 +305,8 @@ export class Mates {
     const { g, sits } = this;
     const all = [...this.friends.keys()].flatMap((id): Seen[] => {
       const k = this.rideOf(id);
-      return k ? [{ ...riderOf(id, k), coaster: k[0], ...this.wearing(id) }] : [];
+      const turns = this.friends.get(id)!.turns.all;
+      return k ? [{ ...riderOf(id, k), ...turns, coaster: k[0], ...this.wearing(id) }] : [];
     });
     if (!all.length && !this.riders.busy.size) return;
     const mine = sits && {

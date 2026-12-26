@@ -5,6 +5,7 @@ import type { Track } from '../sim/park/track';
 import { Balloons, HOLDS, longOf, onTheWay, wayOf, type Way } from './arrive';
 import { isGuest } from './guests';
 import { asSeen } from './neighbour';
+import type { Turn } from './turns';
 import { acrossOf, rowOf, seated, sitIn } from './sit';
 
 /** Friends in a coaster's train, in what they wear (docs/plans/theme-park.md, "Riding together"). */
@@ -13,6 +14,9 @@ export interface Sitter {
   id: number;
   seat: number;
   hands: boolean;
+  /** Since when they are on their way, and when their hands went out and back (ms), as their page told (`Heard`). */
+  since?: number | undefined;
+  turns?: readonly Turn[];
   look: Look;
   shirt: string;
 }

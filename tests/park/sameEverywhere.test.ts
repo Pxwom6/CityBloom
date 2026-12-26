@@ -1,0 +1,315 @@
+import { describe, expect, it } from 'vitest';
+import { cleanStreet, StreetDesk, type StreetNews, type StreetPlace } from '../../relay/street';
+import { FakeClock } from '../../relay/tests/harness';
+import { RoomClock } from '../../src/net/roomClock';
+import { CAROUSEL, Gallop, moveOf, Watched, type News, type Rider } from '../../src/seat/rides/gallop';
+import { GONE, riderOf, Together, type Aboard } from '../../src/seat/together';
+import { beatOf, BEAT, DROPS, Heard, Own, SAID, sayable } from '../../src/seat/turns';
+
+/**
+ * The same bites and the same kisses on every friend's page (src/seat/turns.ts, src/seat/rides/gallop.ts): pages on the real
+ * desk, each with its own clock, its own line and its own pace, and no word between them that wasn't there before.
+ */
+const RIDE = 9;
+const ROUND = CAROUSEL.seconds * 1000;
+
+/** Numbers from 0 to 1, the same ones for the same seed. */
+function dice(seed: number): () => number {
+  let n = Math.imul(seed + 1, 2654435761) >>> 0;
+  return () => {
+    n = (Math.imul(n ^ (n >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
+    return ((n ^ (n >>> 13)) >>> 0) / 2 ** 32;
+  };
+}
+
+interface Kind {
+  /** Milliseconds of its line, one way, now; and of a frame of it. */
+  lag: () => number;
+  frame: () => number;
+  /** When it gets on (ms). */
+  comes: number;
+}
+
+/** One player's page: what `ParkSeat`, `Friend` and the carousel do with it, and nothing to draw. */
+class Page {
+  /** This page's own clock is so far off the room's (it began when the page did). */
+  readonly zero: number;
+  readonly clock: RoomClock;
+  readonly heard = new Map<number, { w: StreetPlace; turns: Heard }>();
+  readonly gallop = new Gallop(RIDE);
+  private readonly watched = new Watched();
+  seat: Together | null = null;
+  t = 0;
+  out = false;
+  next = 0;
+  last = 0;
+  readonly news: { t: number; seat: number; what: News }[] = [];
+
+  constructor(
+    readonly id: number,
+    readonly kind: Kind,
+    roll: () => number,
+    private readonly room: () => number,
+    private readonly say: (p: Page, m: object) => void,
+    private readonly others: () => number,
+  ) {
+    this.zero = room() - Math.floor(roll() * 9e6);
+    // (What time this device thinks it is: out by a little, and one in eight was set by hand.)
+    const out = roll() < 0.125 ? 90_000 * (roll() - 0.5) : 160 * (roll() - 0.5);
+    this.clock = new RoomClock((at) => at + this.zero + out);
+  }
+  own(): number {
+    return this.room() - this.zero;
+  }
+  hears(w: StreetNews): void {
+    if (w.t === 'sg') return this.clock.hear(w.now, this.own());
+    if (w.t !== 'st' || !('from' in w) || 'up' in w) return;
+    if (w.at !== undefined) this.clock.hear(w.at, this.own());
+    const f = this.heard.get(w.from) ?? { w, turns: new Heard() };
+    this.heard.set(w.from, { w, turns: f.turns });
+    f.turns.hear(w.k, w.s[0], w.at);
+  }
+  sits(): void {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const page = this;
+    const line: Aboard = {
+      you: page.id,
+      get others() {
+        return page.others();
+      },
+      sure: true,
+      riders: () =>
+        [...page.heard].flatMap(([id, { w, turns }]) => (w.k ? [{ ...riderOf(id, w.k), ...turns.all }] : [])),
+      now: () => page.clock.now(page.own()),
+      tell: (k) => page.say(page, { t: 'st', s: [Math.round(page.own()), 0, 0, 0, 0, 0, 6], k }),
+    };
+    this.seat = new Together(RIDE, ROUND, () => line, undefined, undefined, true);
+    this.seat.beats = true;
+  }
+  /** A frame of it. `press`: they press the button. */
+  draws(press: boolean): void {
+    const { seat, gallop } = this;
+    if (!seat) return;
+    const now = this.clock.now(this.own());
+    const dt = (this.own() - this.last) / 1000;
+    this.last = this.own();
+    if (press && seat.state === GONE) this.hands(!this.out);
+    seat.frame(now, true, this.own());
+    if (seat.state !== GONE) return;
+    const t = (now - seat.at) / 1000;
+    // (As `ParkSeat.further` does: a little quicker or slower until it is where the others are.)
+    const off = t - (this.t + dt);
+    this.t = Math.abs(off) > 2.5 ? t : this.t + dt * (1 + Math.min(0.3, Math.max(-0.15, off / 1.2)));
+    const riders = new Map<number, Rider>();
+    const on = [{ seat: seat.seat, hands: this.out, ...seat.told }, ...seat.here()];
+    for (const o of on) {
+      const moves = this.watched.moves(o.seat, o.hands, this.t, o.turns, seat.at);
+      const since = o.since === undefined ? undefined : Math.max(0, moveOf({ at: o.since, out: false }, seat.at).tick); // prettier-ignore
+      riders.set(o.seat, { player: true, since, moves });
+    }
+    let drop = false;
+    gallop.to(this.t, riders, dt, (s, what) => {
+      this.news.push({ t: this.t, seat: s, what });
+      if (what === 'kiss' ? s >> 1 === seat.seat >> 1 : what === 'crunch' && s === seat.seat) drop = true;
+    }, { seat: seat.seat, out: this.out }); // prettier-ignore
+    if (!drop) return;
+    this.hands(false);
+    seat.later(DROPS);
+  }
+  private hands(out: boolean): void {
+    this.out = this.seat!.hands = out;
+  }
+}
+
+/** A round with so many friends; `press` decides, frame by frame, who presses their button. */
+function ride(
+  seed: number,
+  kinds: readonly Kind[],
+  press: (p: Page, roll: () => number) => boolean,
+  till: number = CAROUSEL.seconds - 0.5,
+) {
+  const roll = dice(seed);
+  const clock = new FakeClock();
+  const post: { at: number; n: number; go: () => void }[] = [];
+  let n = 0;
+  // (What one connection carries comes in the order it was sent.)
+  const quick = new Map<string, number>();
+  const later = (who: string, ms: number, go: () => void) => {
+    const at = Math.max(clock.now() + ms, quick.get(who) ?? 0);
+    quick.set(who, at);
+    post.push({ at, n: n++, go });
+  };
+  const pages: Page[] = [];
+  const desk = new StreetDesk({ now: () => Math.floor(clock.now()) }, () =>
+    pages.map((p) => ({
+      id: p.id,
+      send: (w: StreetNews) => {
+        const line = JSON.stringify(w);
+        later(`to ${p.id}`, p.kind.lag(), () => p.hears(JSON.parse(line) as StreetNews));
+      },
+    })),
+  );
+  const say = (p: Page, m: object) =>
+    later(`from ${p.id}`, p.kind.lag(), () => {
+      const c = cleanStreet(JSON.parse(JSON.stringify(m)) as Record<string, unknown>);
+      if (c.t !== 'none') desk.message(p.id, c);
+    });
+  kinds.forEach((k, i) =>
+    pages.push(
+      new Page(
+        i + 1,
+        k,
+        roll,
+        () => clock.now(),
+        say,
+        () => kinds.length - 1,
+      ),
+    ),
+  );
+  const began = clock.now();
+  for (const p of pages) {
+    say(p, { t: 'sg', a: 'due' });
+    // (Those in a room know how long their line is; a visitor in a region doesn't.)
+    if (roll() < 0.6) p.clock.trip(p.kind.lag() + p.kind.lag());
+  }
+  while (!pages.every((p) => p.t > till)) {
+    clock.advance(1);
+    expect(clock.now() - began).toBeLessThan(200_000);
+    for (const o of post.splice(0).sort((a, b) => a.at - b.at || a.n - b.n))
+      if (o.at <= clock.now()) o.go();
+      else post.push(o);
+    for (const p of pages) {
+      if (clock.now() < p.next) continue;
+      p.next = clock.now() + p.kind.frame();
+      if (!p.seat && clock.now() - began > 500 + p.kind.comes) p.sits();
+      p.draws(!!p.seat && press(p, roll));
+    }
+  }
+  return pages;
+}
+
+/** Lines and pages as there are: a quick computer, phones at home and on a bus, and one that is hot and slow. */
+function mates(seed: number, count: number): Kind[] {
+  const roll = dice(seed + 500);
+  return Array.from({ length: count }, () => {
+    const [line, shaky, pace] = [
+      8 + roll() * 60,
+      roll() * 25,
+      [8.3, 16.7, 16.7, 33, 90][Math.floor(roll() * 5)]!,
+    ];
+    return {
+      lag: () => line + roll() * shaky,
+      frame: () => pace * (0.8 + roll() * 0.4),
+      comes: roll() * 1500,
+    };
+  });
+}
+
+describe('a turn of somebody’s hands', () => {
+  it('counts from the beat after the one it is said in, by the sender’s time and by the room’s', () => {
+    const left = 1_700_000_000_123;
+    for (let t = 0; t < 3 * BEAT; t += 7) {
+      const at = sayable(left + t, left);
+      expect(at).toBeGreaterThanOrEqual(left + t);
+      expect(at - left - t).toBeLessThanOrEqual(BEAT - SAID.till + SAID.from);
+      expect(sayable(at, left)).toBe(at);
+      // Any line there is that takes less than what is left of the beat, there and back.
+      for (const line of [0, 20, 90, BEAT - SAID.till - 1])
+        expect(beatOf(at + line, left)).toBe(beatOf(at, left));
+    }
+  });
+
+  it('is told before a new one, however soon that comes, once something was taken from their hand', () => {
+    const own = new Own();
+    expect(own.says(true, 1010, 0, true)).toBe(false);
+    expect(own.says(true, 1220, 0, true)).toBe(true);
+    own.later(1300, DROPS);
+    // They hold the next one out at once: the others hear that the hand was empty first, and then of that.
+    const planned = own.turns(true, 1320, 0).map((o) => o.out);
+    expect(planned).toEqual([true, false, true]);
+    const heard: boolean[] = [];
+    for (let t = 1301; t < 4000; t += 11) {
+      const now = own.says(true, t, 0, true);
+      if (now !== (heard.at(-1) ?? true)) heard.push(now);
+      if (heard.length === 1) expect(t).toBeGreaterThanOrEqual(1300 + DROPS);
+    }
+    expect(heard).toEqual([false, true]);
+  });
+
+  it('is put at the time it was said, however long one word was on its way', () => {
+    const h = new Heard();
+    // (Their clock is 5,000 behind the room's, and their quickest word took 30.)
+    h.hear([RIDE, 0, 900, 1, 0], 1000, 6030);
+    h.hear([RIDE, 0, 900, 1, 1], 3000, 8400);
+    h.hear([RIDE, 0, 900, 1, 0], 4000, 9041);
+    expect(h.turns).toEqual([
+      { at: 8030, out: true },
+      { at: 9030, out: false },
+    ]);
+    // The next round, or another ride: all of that is over. And no more is kept than anybody needs.
+    h.hear([RIDE, 0, 9900, 0, 0], 5000, 10_035);
+    expect(h.turns).toEqual([]);
+    for (let i = 0; i < 500; i++) h.hear([RIDE, 0, 9900, 1, i % 2], 6000 + i, 11_031 + i);
+    expect(h.turns.length).toBeLessThan(60);
+    h.hear(undefined, 7000, undefined);
+    expect(h.turns).toEqual([]);
+    expect(h.since).toBeUndefined();
+  });
+});
+
+describe('two friends, and more of them', () => {
+  /** Everybody plays with their button as they like: now a quick one, now for too long, now both at once. */
+  const plays = (p: Page, roll: () => number) => {
+    const { aims, neck } = p.gallop.mount(p.seat!.seat);
+    const often = (every: number) => roll() < p.kind.frame() / 1000 / every;
+    if (!p.out) return often(1.6);
+    return aims ? often(0.45) : neck > 0.45 ? often(1.8) : often(6);
+  };
+  const story = (p: Page) => p.gallop.done.map((o) => `${o.tick} ${o.seat} ${o.what}`);
+
+  it('have the same bites, narrow escapes and kisses on all of their pages, at the same moment of the ride', () => {
+    const all = { crunch: 0, kiss: 0, phew: 0 };
+    let redone = 0;
+    for (let seed = 0; seed < 60; seed++) {
+      const pages = ride(seed, mates(seed, 2 + (seed % 3)), plays);
+      const [first, ...rest] = pages;
+      for (const p of rest) expect(story(p), `round ${seed}, page ${p.id}`).toEqual(story(first!));
+      for (const o of first!.gallop.done) all[o.what]++;
+      redone += pages.reduce((n, p) => n + p.gallop.redone, 0) / pages.length;
+      // What a page has told its player of their own horse is what the others saw of it.
+      for (const p of pages) {
+        const { seat } = p.seat!;
+        const told = p.news.filter((o) => o.seat === seat && o.what === 'crunch').length;
+        expect(told, `round ${seed}, page ${p.id}`).toBe(
+          first!.gallop.done.filter((o) => o.seat === seat && o.what === 'crunch').length,
+        );
+      }
+    }
+    // (There was something to disagree about.)
+    expect(all.crunch).toBeGreaterThan(60);
+    expect(all.kiss).toBeGreaterThan(60);
+    expect(all.phew).toBeGreaterThan(20);
+    // It is reckoned again now and then, never all the time.
+    expect(redone / 60).toBeLessThan(CAROUSEL.seconds * 60);
+  });
+
+  it('kiss on both pages or on neither, whoever takes the carrot back at the very moment', () => {
+    let [kissed, not] = [0, 0];
+    for (let n = 0; n < 40; n++) {
+      // One holds on; the other lets go a little later each time, across the moment their noses would meet.
+      const lets = 9 + 2.2 + n * 0.09;
+      const pages = ride(n % 5, mates(n % 5, 2), (p) => {
+        const at = p.id === 1 ? [9] : [9, lets];
+        const turns = p.news.filter((o) => o.what === 'kiss' || o.what === 'crunch').length;
+        return !turns && (p.out ? p.id === 2 && p.t >= lets : p.t >= at[0]! && p.t < 9.3);
+      }, lets + 5); // prettier-ignore
+      const kisses = pages.map((p) => p.gallop.done.filter((o) => o.what === 'kiss').length);
+      expect(kisses[0], `${n}`).toBe(kisses[1]);
+      expect(story(pages[0]!)).toEqual(story(pages[1]!));
+      if (kisses[0]) kissed++;
+      else not++;
+    }
+    expect(kissed).toBeGreaterThan(4);
+    expect(not).toBeGreaterThan(4);
+  });
+});

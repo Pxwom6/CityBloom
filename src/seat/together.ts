@@ -1,4 +1,5 @@
 import { RIDES, type RideSpot } from '../../relay/street';
+import { Own, type Turn } from './turns';
 
 /**
  * Friends in one train (docs/plans/theme-park.md, "Riding together"). Nobody runs it: every page says which seat its
@@ -45,6 +46,9 @@ export interface Rider {
   at: number;
   state: number;
   hands: boolean;
+  /** Since when they are on their way, and when their hands went out and back (`Heard`; ms). */
+  since?: number | undefined;
+  turns?: readonly Turn[];
 }
 export const riderOf = (id: number, k: RideSpot): Rider => ({
   ...{ id, seat: k[1], at: k[2], state: k[3], hands: k[4] === 1 },
@@ -96,6 +100,9 @@ export class Together {
   /** When it left as this page saw it: what the others say moves that by a moment, however often they say it. */
   private left = 0;
   hands = false;
+  /** It matters on this ride when they are out: said on the beat (`turns.ts`). */
+  beats = false;
+  private readonly own = new Own();
   /** They won't wait any longer. */
   private hurried = false;
   /** Who set out with them. */
@@ -234,6 +241,8 @@ export class Together {
         this.state = GONE;
         this.at = this.left = missed?.at ?? t.leaves;
         this.crew = new Set(missed ? [missed.id] : t.ids);
+        this.own.fresh();
+        this.since = now;
         set = true;
       }
     } else if (this.state === GONE)
@@ -300,7 +309,20 @@ export class Together {
     if (this.state === GONE) for (const id of is) this.crew.add(id);
     for (const id of is) if (!this.here_.has(id)) this.news(id, true);
     for (const id of this.here_) if (!is.has(id)) this.news(id, false);
+    if (is.size && !this.here_.size) this.own.fresh();
     this.here_ = is;
+  }
+
+  private since = 0;
+  /** Since when this player is on it, and what the others reckon they did with their hands (ms); undefined: nobody does. */
+  get told(): { since: number; turns: readonly Turn[] } | undefined {
+    if (!this.here_.size) return undefined;
+    return { since: this.since, turns: this.own.turns(this.hands, this.now(), this.at) };
+  }
+  /** Their hands came back by themselves: the others hear of it so much later (ms). */
+  later(ms: number): void {
+    this.hands = false;
+    this.own.later(this.now(), ms);
   }
 
   /** Somebody new is in the city, or the line is: said again. */
@@ -312,7 +334,10 @@ export class Together {
   private say(now: number, l: Aboard | null): void {
     if (!l) return void (this.sent = null);
     // (Whose hands are up is for whoever sits there with them, and for nobody else.)
-    const hands = this.hands && this.here_.size > 0 ? 1 : 0;
+    const want = this.hands && this.here_.size > 0;
+    const may = !this.sent || now - this.sent.at >= 120;
+    const beats = this.beats && this.state === GONE;
+    const hands = (beats ? this.own.says(want, now, this.at, may) : want) ? 1 : 0;
     const k: RideSpot = [this.coaster, this.seat, Math.round(this.at), this.state, hands];
     const is = k.join();
     const { sent } = this;

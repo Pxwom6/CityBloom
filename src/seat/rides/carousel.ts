@@ -12,7 +12,21 @@ import type { Hands } from '../hands';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW, waveWith } from '../sit';
-import { CAROUSEL, FAR, Gallop, guestDangles, KISSES, PACE, RISES, type News } from './gallop';
+import {
+  CAROUSEL,
+  FAR,
+  Gallop,
+  guestDangles,
+  guestMoves,
+  KISSES,
+  moveOf,
+  PACE,
+  RISES,
+  Watched,
+  type Move,
+  type News,
+  type Rider,
+} from './gallop';
 import { Machine, Toy, ToyPaint } from './machine';
 import {
   APART,
@@ -98,6 +112,8 @@ export class CarouselCarrier implements Carrier {
   private was = 0;
   private begun = false;
   readonly gallop: Gallop;
+  private readonly watched = new Watched();
+  private readonly guests = new Map<number, readonly Move[]>();
   /** There is a player on one of the first two inner horses. */
   private inner = false;
   private readonly deck = new Matrix4();
@@ -124,14 +140,18 @@ export class CarouselCarrier implements Carrier {
     this.hearts.group.visible = false;
     this.group.add(this.machine.group, this.people.group, this.crown.group, this.hearts.group);
     this.nags = STANDS.map((_, seat) => new Nag(seat, this.group, this.paint));
-    this.gallop = new Gallop(t.id, partner);
+    this.gallop = new Gallop(t.id);
   }
 
-  show({ all, t, dt, time, mine = -1, eyes = false }: Aboard): void {
+  show(a: Aboard): void {
+    const { all, t, dt, time, mine = -1, eyes = false } = a;
     const { gallop, nags } = this;
     this.paint.lights();
     this.came = Math.min(1, this.came + dt / COMES);
-    if (t < this.was - 0.5) gallop.again();
+    if (t < this.was - 0.5) {
+      gallop.again();
+      this.watched.again();
+    }
     this.was = t;
     if (dt) this.news = [];
 
@@ -139,19 +159,18 @@ export class CarouselCarrier implements Carrier {
     const players = new Set(all.map((o) => o.seat % 12));
     if (mine >= 0) players.add(mine % 12);
     this.inner = players.has(2) || players.has(3);
-    const held = new Map<number, boolean>();
-    for (const o of all) held.set(o.seat % 12, o.hands);
-    if (mine >= 0) held.set(mine % 12, this.mine);
+    const held = this.riders(a);
     const sits: Sitter[] = [...all];
     for (let seat = 0; seat < STANDS.length; seat++) {
       if (players.has(seat)) continue;
       const before = players.has(partner(seat));
       if (!before && !GUESTS.includes(seat)) continue;
       const hands = before && guestDangles(this.t.id, seat, t);
-      if (before) held.set(seat, hands);
+      if (before) held.set(seat, { player: false, moves: this.guest(seat) });
       sits.push(guest(this.t.id, seat, before ? hands : gallop.all > 0.45 && seat % 3 !== 0));
     }
-    gallop.step(dt, t, held, (seat) => players.has(seat), (seat, what) => this.news.push({ seat, what })); // prettier-ignore
+    const own = mine >= 0 ? { seat: mine % 12, out: this.mine } : null;
+    gallop.to(t, held, dt, (seat, what) => this.news.push({ seat, what }), own);
 
     const late = this.came - this.came ** 2 / 2;
     const turns = this.machine.model.turns!;
@@ -204,6 +223,29 @@ export class CarouselCarrier implements Carrier {
       this.sits(m.p, seat, { up: m.up, time, wave: m.wave, look }, held.has(seat) || !isGuest(o.id));
     };
     this.people.show(sits, dt, put);
+  }
+
+  /** The players on it, and when their carrots were out: the same on every page (`turns.ts`). */
+  private riders({ all, t, mine = -1, left = 0, told }: Aboard): Map<number, Rider> {
+    const out = new Map<number, Rider>();
+    for (const o of mine < 0 ? all : [...all, { seat: mine, hands: this.mine, ...told }]) {
+      const seat = o.seat % 12;
+      const moves = this.watched.moves(seat, o.hands, t, o.turns, left);
+      const since =
+        o.since === undefined ? undefined : Math.max(0, moveOf({ at: o.since, out: false }, left).tick);
+      out.set(seat, { player: true, since, moves });
+    }
+    // (Whoever got on opposite somebody who was on it already took the place of a guest.)
+    for (const [seat, o] of out) {
+      const p = out.get(partner(seat));
+      if (p && o.since && (p.since ?? 0) < o.since) o.before = this.guest(seat);
+    }
+    return out;
+  }
+  private guest(seat: number): readonly Move[] {
+    let moves = this.guests.get(seat);
+    if (!moves) this.guests.set(seat, (moves = guestMoves(this.t.id, seat)));
+    return moves;
   }
 
   /** The hearts over two noses that meet. */
@@ -300,6 +342,7 @@ export class CarouselRide implements Ridden {
   readonly does = ['Carrot!', 'Take it back'] as const;
   readonly icon = 'carrot';
   readonly bare = true;
+  readonly beats = true;
   readonly carrier: CarouselCarrier;
   private seat = 0;
   private tally: Tally = { ran: 0, eaten: 0, saved: 0, kissed: 0 };

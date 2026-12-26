@@ -2,6 +2,7 @@ import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vec
 import { DOINGS, type StreetLook, type StreetNews, type StreetPlace } from '../../../relay/street';
 import { PLAIN, readLook, type Look } from '../../look/look';
 import type { Stranger } from '../../render/roadFlow';
+import { Heard } from '../../seat/turns';
 import type { VehicleLights } from '../../render/vehicleLights';
 import type { Blobs } from '../blobs';
 import { ToyBoat } from '../boat';
@@ -30,6 +31,8 @@ export class Friend {
   heard = -Infinity;
   /** That word itself: a room asks it who is in there with the player (`src/inside/company.ts`). */
   said: { m: StreetPlace; at: number } | null = null;
+  /** What they did with their hands on a ride, and when. */
+  readonly turns = new Heard();
   /** How often they have called the others over; null before their first word. */
   private calls: number | null = null;
   /** Their page isn't in front of them: how much of them is still to be seen (1: all). */
@@ -66,6 +69,7 @@ export class Friend {
     this.track.hear(m.s, now);
     this.heard = now;
     this.said = { m, at: now };
+    this.turns.hear(m.k, m.s[0], m.at);
     const calls = m.c ?? 0;
     // (As with the horn: those from before we came are over.)
     const called = this.calls !== null && calls > this.calls;

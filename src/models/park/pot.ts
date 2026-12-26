@@ -86,11 +86,10 @@ export function potShape(nth: number): Coloured {
   );
   m.part('pot_post', 'accent', (t) => {
     for (const s of [-1, 1]) {
-      rod(t, [0, -0.94, s * 0.95], [0, 0.03, s * 0.95], 0.055, 6);
-      // (Thinner where there is something to see past them.)
-      rod(t, [0, 0.03, s * 0.95], [0, 0.98, s * 0.42], 0.036, 6);
-      // (It hangs by a stub on either side: a bar all the way across would be before everybody's eyes.)
-      rod(t, [0, 0, s * 0.9], [0, 0, s * 1.2], 0.08, 8);
+      // (Ropes, and a stub on either side for a bar: anything thicker would be in the middle of what they look at.)
+      rod(t, [0, -0.94, s * 0.95], [0, 0, s * 0.95], 0.02, 5);
+      rod(t, [0, 0, s * 0.95], [0, 0.98, s * 0.42], 0.016, 5);
+      rod(t, [0, 0, s * 0.91], [0, 0, s * 1.2], 0.05, 8);
     }
   });
   // The roof is a flower looking down: a green cup, and petals round it.

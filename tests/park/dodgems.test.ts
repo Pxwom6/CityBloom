@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanDrive, type RideSpot } from '../../relay/street';
+import { cleanDrive, DRIVES, type RideSpot } from '../../relay/street';
 import { Bump, EACH, HEN, RATE, ROUND } from '../../src/seat/rides/bump';
 import { HeardDrive, NOBODY, OwnWheel, pushed, WAY } from '../../src/seat/rides/wheels';
 import { BEATS, CARS, DODGE, FLOOR, HATS, HOLDS, played, SEATS, seen, storyOf } from './thumbs';
@@ -204,6 +204,8 @@ describe('what a thumb did, in letters', () => {
       for (let ms = 75_000; ms < 80_000; ms += 20) {
         const d = own.word(ms, 1, 1);
         if (d?.[0] === 0) said++;
+        // (No word of it is longer than a region reads.)
+        if (d) expect(d[1].length).toBeLessThanOrEqual(DRIVES.most);
         if (d) heard.hear(k(), d);
       }
       expect(said).toBe(2);
@@ -261,6 +263,7 @@ describe('what a thumb did, in letters', () => {
         [0, 'A A'],
         [0, 'A\n'],
         [700, 'A'.repeat(51)],
+        [0, 'A'.repeat(DRIVES.most + 1)],
         [0, 'é'],
       ],
     ])

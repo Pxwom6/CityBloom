@@ -48,6 +48,8 @@ const A = new Vector3();
 const B = new Vector3();
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** Somebody in the middle of a sentence. (Theo stays Theo.) */
+const within = (name: string) => (name === 'The hen' ? 'the hen' : name);
 
 /** Steps after which nothing about a bump changes any more, on an ordinary line: then something is said of it. */
 const SURE = (HATS_LATE + 1) * (RATE / 10);
@@ -234,9 +236,9 @@ export class DodgemsRide implements Ridden {
     const name = this.who(other);
     if (o.what === 'swap' && (name || !said.swap)) {
       said.swap++;
-      lines.push(`Nose to nose! You swap with ${name === 'The hen' ? 'the hen' : (name ?? 'them')}.`);
+      lines.push(`Nose to nose! You swap with ${name ? within(name) : 'them'}.`);
     } else if (o.what === 'hat' && o.by === seat && o.hat < CARS && o.hat !== seat && this.who(o.hat))
-      lines.push(`That’s ${this.who(o.hat) === 'The hen' ? 'the hen' : this.who(o.hat)}’s own hat. Ha!`);
+      lines.push(`That’s ${within(this.who(o.hat)!)}’s own hat. Ha!`);
     else if (o.what === 'held' && o.of === seat) lines.push('Boing! Not one hat for them.');
   }
   tells(): string | null {
@@ -442,7 +444,7 @@ export class DodgemsRide implements Ridden {
     const has = this.keeper(seat, 0);
     // (A name of any length has to fit under the photo.)
     const name = has === seat ? null : this.who(has);
-    if (name) return `${hats} · ${name.replace('The', 'the')} has my hat`;
+    if (name) return `${hats} · ${within(name)} has my hat`;
     const other = this.bump.pile(seat).find((h) => h < SEATS && h !== seat && this.who(h));
     if (other !== undefined) return `${hats} · one is ${this.who(other)}’s own`;
     return `${hats} · ${this.bumps} bumps`;

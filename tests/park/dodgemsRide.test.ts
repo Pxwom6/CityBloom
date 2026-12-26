@@ -64,7 +64,7 @@ function drives(
   r.dresses(PLAIN, SHIRT);
   const me = seated(bare(PLAIN), SHIRT);
   r.pose(me);
-  const s = { seat: 0, mates, up: 0, handsUp: false, thumb: null as { x: number; y: number } | null, clock: 0, speed: 0, calm, soft: false, nameOf: () => 'Maximiliana von Blum' }; // prettier-ignore
+  const s = { seat: 0, mates, up: 0, handsUp: false, thumb: null as { x: number; y: number } | null, clock: 0, speed: 0, calm, soft: false, nameOf: (id: number) => (id === 3 ? 'Theo' : 'Maximiliana von Blum') }; // prettier-ignore
   const plays = new Player(o.seed ?? 5);
   const dt = 1 / 30;
   r.place({ all: mates, t: 0, dt: 0, time: 0, mine: 0, eyes: true, out: false });
@@ -270,8 +270,10 @@ describe('what is said on the way', () => {
         const cap = r.caption();
         expect(cap.length, cap).toBeLessThanOrEqual(48);
         expect(cap).toMatch(/^\S.* · \S.*$/);
+        // (Only the hen is written small.)
+        expect(cap).not.toMatch(/theo|The hen/);
       });
-      expect(last).toMatch(r.floor().tallest === 0 ? /YOURS\. You win!/ : /^The hen picks (Maximiliana…’s!|somebody else’s\. Next time!)$/); // prettier-ignore
+      expect(last).toMatch(r.floor().tallest === 0 ? /YOURS\. You win!/ : /^The hen picks ((Maximiliana…|Theo)’s!|somebody else’s\. Next time!)$/); // prettier-ignore
       expect(r.words().said.length).toBeLessThanOrEqual(60);
     }
     for (const line of all) expect(line.length, line).toBeLessThanOrEqual(42);

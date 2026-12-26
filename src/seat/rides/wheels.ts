@@ -1,4 +1,4 @@
-import type { DriveWord, RideSpot } from '../../../relay/street';
+import { DRIVES, type DriveWord, type RideSpot } from '../../../relay/street';
 import { DMath } from '../../sim/dmath';
 
 /**
@@ -166,14 +166,16 @@ const SURE = 900;
 /** Six words a second at the most, and fewer the more there are who hear them (ms, and so much more for each);
  * for those who only look on; and in a room that is short of words. */
 const OFTEN = { least: 160, each: 30, looks: 450, slow: 1000 };
+/** All of a round is more than one word may hold (`DRIVES.most`): the next part of it goes so long after the last (ms). */
+const PARTS = 160;
 /** A tenth missed by no more than so many is one a slow picture had no time for. */
 const SLOW = 5;
 
 /** The player's own. */
 export class OwnWheel extends Wheel {
   private sent = { at: -Infinity, till: 0, last: -1 };
-  /** The others are to have all of it: at these times (ms). */
-  private whole: number[] = [];
+  /** The others are to have all of it from that tenth on: at these times (ms). */
+  private whole: { at: number; from: number }[] = [];
   private over = false;
   /** Words so far (tests, and the network budget). */
   count = 0;
@@ -187,7 +189,7 @@ export class OwnWheel extends Wheel {
 
   /** Somebody has come who knows nothing of it yet, or it is over: they are told all of it, at these times. */
   tellAll(...at: number[]): void {
-    this.whole.push(...at);
+    this.whole.push(...at.map((at) => ({ at, from: 0 })));
   }
 
   /** What to say now, if anything. `others` hear it, and `here` of them drive; `slow`: the room asked to be brief. */
@@ -197,20 +199,24 @@ export class OwnWheel extends Wheel {
     // (The bell has rung: whatever anybody missed on the way they have now.)
     if (till === BEATS && !this.over) {
       this.over = true;
-      this.whole = [now + ENDS.first, now + ENDS.again];
+      this.whole = [];
+      this.tellAll(now + ENDS.first, now + ENDS.again);
     }
-    const all = this.whole.findIndex((at) => now >= at);
+    const all = this.whole.find((o) => now >= o.at);
     const last = said[till - 1]!;
-    if (all < 0) {
+    if (!all) {
       const every = slow ? OFTEN.slow : Math.max(here ? OFTEN.least : OFTEN.looks, OFTEN.each * (others + 1));
       if (till === sent.till || now - sent.at < (last === sent.last ? SURE : every)) return null;
-    } else this.whole.splice(all, 1);
-    let from = all < 0 ? Math.max(0, Math.min(sent.till, till - BACK)) : 0;
+    } else this.whole.splice(this.whole.indexOf(all), 1);
+    let from = all ? all.from : Math.max(0, Math.min(sent.till, till - BACK));
     // (Whoever has only just come has driven none of what was before.)
     while (from < till - 1 && said[from] === NOBODY) from++;
-    this.sent = { at: now, till, last };
+    // (As much of it as goes into one word, and the rest in the next.)
+    const to = Math.min(till, from + DRIVES.most);
+    if (to < till) this.whole.push({ at: now + PARTS, from: to });
+    this.sent = to < till ? { ...sent, at: now } : { at: now, till, last };
     this.count++;
-    return [from, Array.from(said.subarray(from, till), (v) => LETTERS[Math.min(v, NOBODY)]).join('')];
+    return [from, Array.from(said.subarray(from, to), (v) => LETTERS[Math.min(v, NOBODY)]).join('')];
   }
 }
 /** After the bell all of it is said once more, and again, in case that was one word too many for the room (ms). */
@@ -227,8 +233,8 @@ export class Driven {
   /** Whoever has had each car, by its seat. */
   readonly cars = new Map<number, Wheel[]>();
   private readonly seats = new Map<Wheel, number>();
-  /** Seats whose drivers have gone, to tell somebody of, and when. */
-  private owes: { at: number; seat: number }[] = [];
+  /** Seats whose drivers have gone, to tell somebody of, from which tenth on, and when. */
+  private owes: { at: number; seat: number; from: number }[] = [];
 
   /** Another round of it. */
   again(): void {
@@ -278,7 +284,8 @@ export class Driven {
     const on = new Set<Wheel | undefined>([this.own, ...here.map((o) => o.drove?.wheel)]);
     let at = now + TELLS.past + nth * TELLS.next;
     for (const [car, all] of this.cars)
-      if (car === seat || all.some((w) => !on.has(w))) this.owes.push({ at: (at += 120), seat: car });
+      if (car === seat || all.some((w) => !on.has(w)))
+        this.owes.push({ at: (at += 120), seat: car, from: 0 });
   }
 
   /** What to say now, if anything. */
@@ -287,12 +294,22 @@ export class Driven {
     if (own) return own;
     const i = this.owes.findIndex((o) => now >= o.at);
     if (i < 0) return null;
-    const { seat } = this.owes.splice(i, 1)[0]!;
+    const { seat, from: next } = this.owes.splice(i, 1)[0]!;
     const all = (this.cars.get(seat) ?? []).filter((w) => w !== this.own);
     const till = Math.max(0, ...all.map((w) => w.till));
     const letters = Array.from({ length: till }, (_, b) => Math.max(...all.map((w) => w.known(b))));
-    const from = letters.findIndex((v) => v >= 0);
-    return from < 0 ? null : [from, letters.slice(from).map((v) => LETTERS[v < 0 ? NOBODY : v]).join(''), seat]; // prettier-ignore
+    const from = letters.findIndex((v, b) => b >= next && v >= 0);
+    if (from < 0) return null;
+    const to = from + DRIVES.most;
+    if (to < till) this.owes.push({ at: now + PARTS, seat, from: to });
+    return [
+      from,
+      letters
+        .slice(from, to)
+        .map((v) => LETTERS[v < 0 ? NOBODY : v])
+        .join(''),
+      seat,
+    ];
   }
 }
 export type Drivers = ReadonlyMap<number, readonly Wheel[]>;

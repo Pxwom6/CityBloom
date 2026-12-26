@@ -359,10 +359,10 @@ export class DodgemsCarrier implements Carrier {
   }
   /** The top of somebody's pile. */
   top(i: number, out: Vector3): Vector3 {
-    return this.over_(i, this.highs(i).top - 0.02, out);
+    return this.onHead(i, this.highs(i).top - 0.02, out);
   }
   /** So high over somebody's head, as their pile sways just now. */
-  private over_(i: number, high: number, out: Vector3): Vector3 {
+  private onHead(i: number, high: number, out: Vector3): Vector3 {
     const c = this.cars[i]!;
     const bend = Math.min(1, high / 2) ** 1.6 * 0.5;
     out.setFromMatrixPosition(c.head);
@@ -378,7 +378,7 @@ export class DodgemsCarrier implements Carrier {
       const c = this.cars[i]!;
       bump.pile(i).forEach((h, k) => {
         const high = highs[k]!;
-        this.over_(i, high, V);
+        this.onHead(i, high, V);
         const sway = Math.sin(time * 5 + k * 0.9 + i) * 0.02 * k * calm;
         const lean = Math.min(0.5, 0.08 + high * 0.18);
         K.set(c.sways.z * lean + sway, 0, -c.sways.x * lean).multiplyScalar(0.6);

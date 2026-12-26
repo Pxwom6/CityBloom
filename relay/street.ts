@@ -80,8 +80,11 @@ export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as 
  * somebody who has got off since, said for whoever has only just come. What the letters mean is for the pages.
  */
 export type DriveWord = [from: number, letters: string, seat?: number];
-/** Tenths there are in a round, and letters there may be. */
-export const DRIVES = { beats: 750, letters: /^[A-Za-z0-9_.-]+$/ } as const;
+/**
+ * Tenths there are in a round, letters there may be, and as many as go into one word: a whole round is said in three. (A
+ * region reads nothing of the street that is as long as 600 characters, `streetWords`, and a look goes along now and then.)
+ */
+export const DRIVES = { beats: 750, most: 250, letters: /^[A-Za-z0-9_.-]+$/ } as const;
 
 /**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
@@ -229,8 +232,8 @@ export function cleanDrive(v: unknown): DriveWord | null {
   if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3)) return null;
   const from = whole(v[0], 0, DRIVES.beats - 1);
   const letters: unknown = v[1];
-  if (from === null || typeof letters !== 'string' || from + letters.length > DRIVES.beats) return null;
-  if (!DRIVES.letters.test(letters)) return null;
+  if (from === null || typeof letters !== 'string' || !DRIVES.letters.test(letters)) return null;
+  if (letters.length > DRIVES.most || from + letters.length > DRIVES.beats) return null;
   if (v.length === 2) return [from, letters];
   const seat = whole(v[2], 0, RIDES.seats - 1);
   return seat === null ? null : [from, letters, seat];

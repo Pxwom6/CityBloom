@@ -82,6 +82,8 @@ async function drag(page: Page, points: [number, number][]): Promise<string | nu
 
 /** Place a building from a toolbar menu, trying spots beside the roads until one takes it. */
 async function place(page: Page, category: string, def: string, spots: [number, number][]): Promise<boolean> {
+  // (Under a milestone's banner is most of the north side: it is read, and goes by itself.)
+  await expect(page.getByTestId('milestone-banner')).toHaveCount(0);
   const s0 = await state(page);
   const button = page.getByTestId(`place-${def}`);
   if (!(await page.getByTestId('place-options').isVisible()) || !(await button.isVisible()))
@@ -243,7 +245,18 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await expect(page.getByTestId('tutorial')).toContainText(/Let time run|What people want/);
   await page.getByTestId('speed-1').click();
   await page.evaluate(() => window.__game!.advance(600));
-  await expect(page.getByTestId('tutorial')).toContainText('What people want', { timeout: 30_000 });
+  // (With the first families comes a card of its own, that they can walk down and say hello: read, and put away.)
+  const guide = page.getByTestId('tutorial');
+  await expect
+    .poll(
+      async () => {
+        if ((await guide.getAttribute('data-step')) === 'firstWalk')
+          await page.getByTestId('tutorial-next').click();
+        return guide.innerText();
+      },
+      { timeout: 30_000 },
+    )
+    .toContain('What people want');
   await page.getByTestId('tutorial-skip').click();
   await expect(page.getByTestId('tutorial')).toHaveCount(0);
   await page.keyboard.press('Space');
@@ -344,6 +357,29 @@ test('playthrough: a first city from the main menu to a thriving town @playthrou
   await expect(page.getByTestId('map-legend')).toBeVisible();
   await shot(page, 'happiness-map');
   await page.getByTestId('map-legend').getByRole('button').click();
+
+  // Every plot is taken and the bars ask for homes: a street up north, and round the corner.
+  await topDown(page, cz);
+  await expect(page.getByTestId('milestone-banner')).toHaveCount(0);
+  await page.getByTestId('tool-road').click();
+  await choose(page, 'road-street');
+  await road([
+    [408, cz - 160],
+    [408, cz - 250],
+  ]);
+  await road([
+    [408, cz - 250],
+    [520, cz - 250],
+  ]);
+  expect(failed, failed.join('\n')).toEqual([]);
+  await page.getByTestId('tool-select').click();
+  await page.getByTestId('tool-zone').click();
+  await fill('R', [
+    [408, cz - 205],
+    [464, cz - 250],
+  ]);
+  await page.getByTestId('tool-select').click();
+  log(`year 2: zoned R ${(await state(page)).zoned.R}`);
 
   // Another year (finishing the services), then a tornado through the edge of town, and the clean-up.
   for (let q = 0; q < 4; q++) {

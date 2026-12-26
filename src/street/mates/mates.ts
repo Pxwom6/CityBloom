@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
-import { GAME, looks, player } from '../../../relay/streetGame';
+import { RoomClock } from './roomClock';
+import { begun, GAME, looks, player } from '../../../relay/streetGame';
 import {
   roomKey,
   type RideSpot,
@@ -66,6 +67,10 @@ const STACK = 30;
 /** A road lies this much over its line (m): `roadStyle.ts`. */
 const ASPHALT = 0.2;
 
+/** What stands over the street: no friend's name lies under any of it. */
+const OVER =
+  '.street-view button, .street-view .jobs-line, .mates-line, .mates-chip, .mates-card, .mates-panel';
+
 const NOWHERE: Standing = { left: 0, warm: null, astray: null };
 
 /**
@@ -86,8 +91,7 @@ export class Mates {
   private readonly tags: Tags;
   private readonly marks = new GameMarks();
   private blobs: Blobs | null = null;
-  /** The room's clock less this page's (ms). */
-  private clock = -Infinity;
+  private clock = new RoomClock();
   private down = false;
   private was: Street | null = null;
   /** Where this player is held till the off. */
@@ -161,7 +165,7 @@ export class Mates {
         with: this.withMe(p.id),
         room: this.roomWords(p.id),
         asleep: !!f?.away,
-        where: at && !this.hides(p.id) ? streetAt(this.g.world, at.x, at.z) : null,
+        where: at && !this.hides(p.id) ? streetAt(this.g.world, at) : null,
         away: at && me && !this.hides(p.id) ? Math.hypot(at.x - me.x, at.z - me.z) : null,
       };
     });
@@ -353,7 +357,7 @@ export class Mates {
       this.company?.dropped();
       this.called = null;
       this.game = null;
-      this.clock = -Infinity;
+      this.clock = new RoomClock();
       this.teller.fresh();
       this.g.notify();
       return;
@@ -561,9 +565,11 @@ export class Mates {
     const w = canvas.clientWidth || innerWidth;
     const h = canvas.clientHeight || innerHeight;
     const now = performance.now();
-    if (now - this.looked > 200) {
+    if (this.named.length && now - this.looked > 200) {
       this.looked = now;
-      this.covers = this.named.length ? coversOn(canvas, w) : [];
+      this.covers = coversOn(canvas, w);
+      const of = canvas.getBoundingClientRect();
+      this.tags.around = [...document.querySelectorAll(OVER)].map((e) => coverOf(e, of));
     }
     this.tags.update(this.named, camera, w, h, now, this.covers);
   }
@@ -817,7 +823,7 @@ export class Mates {
 
   /** The room's clock now (ms). */
   now(): number {
-    return performance.now() + this.clock;
+    return this.clock.at(performance.now());
   }
 
   get me() {
@@ -885,10 +891,13 @@ export class Mates {
     this.say(s, performance.now());
   }
 
-  private told(g: StreetGame | null, room: number, at: number): void {
-    // (The quickest word there has been is nearest the truth; a clock that jumped is a new room's.)
-    const off = room - at;
-    this.clock = Math.abs(off - this.clock) > 5000 ? off : Math.max(this.clock, off);
+  private told(said: StreetGame | null, room: number, at: number): void {
+    this.clock.hear(room, at);
+    this.become(said && begun(said, this.now()));
+  }
+
+  /** The game as it is now, from the room or by the clock. */
+  private become(g: StreetGame | null): void {
     const was = this.game;
     this.game = g;
     const s = this.g.street;
@@ -968,6 +977,9 @@ export class Mates {
 
   /** This player's part in the game, and what it puts in the street. */
   private play(s: Street | null, now: number, dt: number): void {
+    // (On a poor line the word that it is off may be seconds late: it is off for everybody at the same moment.)
+    const due = this.game && begun(this.game, this.now());
+    if (due !== this.game) this.become(due);
     const { game: g, asked } = this;
     this.standing = NOWHERE;
     const down = s && s.phase !== 'up' ? s : null;
@@ -1172,6 +1184,12 @@ function coversOn(canvas: HTMLElement, w: number): Cover[] {
     out.push({ left: a, right: b, top: (bar ? 0 : c.top) - top, bottom: c.bottom - top, thumb });
   }
   return out;
+}
+
+/** Where in the picture (`of`) something of the page's stands. */
+function coverOf(e: Element, of: DOMRect): Cover {
+  const r = e.getBoundingClientRect();
+  return { left: r.left - of.left, top: r.top - of.top, right: r.right - of.left, bottom: r.bottom - of.top };
 }
 
 const NO_DOOR = { x: 0, y: 0, z: 0, heading: 0 };

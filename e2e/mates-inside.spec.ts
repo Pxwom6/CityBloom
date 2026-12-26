@@ -62,7 +62,7 @@ const off = async (page: Page, them: Page) => {
   const [f, r] = [await mate(page), await room(them)];
   return f && r ? Math.hypot(f.x - r.you.x, f.z - r.you.z) : Infinity;
 };
-/** A tap somewhere on the floor that nothing lies over, some way from where they are. */
+/** A tap somewhere on the floor that nothing lies over, clear of the chairs, some way from where they are. */
 const stroll = async (page: Page) => {
   const { you, free } = (await room(page))!;
   await expect(async () => {
@@ -73,8 +73,14 @@ const stroll = async (page: Page) => {
       [0.5, 0.75],
       [0.35, 0.7],
       [0.65, 0.7],
+      [0.3, 0.6],
+      [0.7, 0.6],
+      [0.45, 0.85],
     ]) {
-      await page.touchscreen.tap(free.x + free.w * u!, free.y + free.h * v!);
+      const [x, y] = [free.x + free.w * u!, free.y + free.h * v!];
+      const { seats } = (await room(page))!;
+      if (seats.some((s) => Math.hypot(s.x - x, s.y - y) < 48)) continue;
+      await page.touchscreen.tap(x, y);
       await page.waitForTimeout(900);
       const at = (await room(page))!.you;
       if (Math.hypot(at.x - you.x, at.z - you.z) > 0.7) return;
@@ -251,6 +257,47 @@ test('two friends meet in a room, play with its toys, dance, and one leaves', as
   await expect.poll(async () => (await mate(ada))?.state ?? null, { timeout: 90_000 }).toBe('in');
   await inside(sam);
   await expect.poll(async () => (await mate(sam))?.state ?? null, { timeout: 30_000 }).toBe('in');
+
+  // The house catches fire while they are at one of its toys: both are out on the pavement, laughing, and neither gets in
+  // again before it is out; then the room is as anybody finds it, on both phones.
+  const its = (await room(ada))!.toys;
+  const j = its.findIndex((t) => t.kind !== 'once' && !t.tread && clear(t));
+  const first = j < 0 ? false : await isOn(sam, j);
+  if (j >= 0) {
+    await expect(async () => {
+      const t = (await room(ada))!.toys[j]!;
+      await ada.touchscreen.tap(t.x, t.y);
+      await expect.poll(() => isOn(ada, j), { timeout: 2_000 }).toBe(!first);
+    }).toPass({ timeout: 30_000 });
+    await expect.poll(() => isOn(sam, j)).toBe(!first);
+  }
+  const burn = (fire: number) =>
+    Promise.all(
+      [ada, sam].map((p) => p.evaluate(([id, f]) => window.__game!.showFire(id!, f!), [next.id, fire])),
+    );
+  await burn(0.3);
+  await Promise.all(
+    [ada, sam].map(async (p) => {
+      await expect(p.getByTestId('street-said')).toContainText('Phew, warm in there!', { timeout: 30_000 });
+      await expect(p.getByTestId('inside')).toHaveCount(0);
+      await expect.poll(async () => (await now(p))?.phase).toBe('on');
+    }),
+  );
+  await expect
+    .poll(async () => (await ada.evaluate(() => window.__game!.street.mates()))?.friends[0]?.room ?? null)
+    .toBeNull();
+  await sam.evaluate((id) => window.__game!.goInside({ building: id }, 0), next.id);
+  await expect(sam.getByTestId('inside')).toContainText('Far too warm in there!');
+  await sam.evaluate(() => window.__game!.comeOut());
+  await expect(sam.getByTestId('inside')).toHaveCount(0);
+  await burn(0);
+  for (const p of [ada, sam]) {
+    await p.evaluate((id) => window.__game!.goInside({ building: id }, 0), next.id);
+    await inside(p);
+  }
+  for (const p of [ada, sam])
+    await expect.poll(async () => (await mate(p))?.state ?? null, { timeout: 30_000 }).toBe('in');
+  if (j >= 0) for (const p of [ada, sam]) expect(await isOn(p, j)).toBe(first);
 
   // Out by the button: on Ada's page he walks out of the door and is gone; his name is over no door any more.
   await sam.getByTestId('inside-out').tap();

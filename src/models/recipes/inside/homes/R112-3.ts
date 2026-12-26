@@ -259,6 +259,13 @@ export const more = piece({
       {
         name: 'more shutters',
         sound: 'creak',
+        then: [
+          ['creak', 0.8, 3],
+          ['creak', 1.5, 6],
+          ['creak', 2.1, 9],
+          ['squeak', 2.8, 4],
+          ['brass', 3.6, 7],
+        ],
         says: [
           'Shutters. Shutters. Shutters. …Good evening.',
           '“Do you MIND?” (Click, click, click, click.)',
@@ -277,16 +284,43 @@ export const more = piece({
                 (t) => soft(t, -w / 2 - 0.05, w / 2 + 0.05, -0.05, h + 0.05, z + 0.004, z + 0.03, 0.01),
                 { ...flat },
               );
-            leaves(m, w, h, i ? z : -0.03, c, 0.35 + i * 0.45, i ? 2.5 : 2.15);
+            // One after the other: the smaller they are, the crosser.
+            m.cue({ after: [0, 0.8, 1.5, 2.1][i]! }, () =>
+              leaves(m, w, h, i ? z : -0.03, c, 0.35, i ? 2.5 : 2.15),
+            );
           });
           const [w1, h1] = [w * 0.6, h * 0.6];
           y += (h - h1) * 0.42;
           [w, h] = [w1, h1];
         });
-        show(m, [0, y, 0], () => {
-          m.at({ at: [0, y + 0.02, -0.03], scale: Math.min(0.62, h * 1.9) }, () => mouse(m, 'mist', 'plum'));
-          m.lamp([0, y + 0.2, -0.4], 'flame', 0.5, 2);
-        });
+        m.appear(
+          [0, y, 0],
+          () => {
+            // The person responsible. Seeing that there is a balcony, he sings.
+            m.move({ k: 'swing', axis: [0, 0, 1], at: [0, y, 0], by: 0.16, every: 1.4 }, () =>
+              m.at({ at: [0, y - 0.12, -0.24], scale: Math.min(1.7, h * 7) }, () => mouse(m, 'mist', 'plum')),
+            );
+            m.lamp([0, y + 0.2, -0.4], 'flame', 0.9, 2.4);
+            for (const i of [0, 1, 2])
+              m.move({ k: 'ride', way: [0.35 - i * 0.3, 0.9, -0.3], every: 2.1, phase: i / 3 }, () =>
+                m.part(
+                  ['tomato', 'navy', 'pine'][i]!,
+                  (t) => {
+                    const [x, q] = [-0.2 + i * 0.2, y + 0.42];
+                    ball(t, x, q, -0.3, 0.05, 0.8, 7, 4);
+                    pipe(
+                      t,
+                      [v(x + 0.045, q, -0.3), v(x + 0.045, q + 0.2, -0.3), v(x + 0.13, q + 0.15, -0.3)],
+                      0.014,
+                      4,
+                    );
+                  },
+                  { casts: false },
+                ),
+              );
+          },
+          { after: 2.7 },
+        );
       },
     );
   },

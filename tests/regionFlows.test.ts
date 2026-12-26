@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { ZONE_R } from '../src/data/zones';
 import { Sim } from '../src/sim/sim';
-import { TICKS_PER_MONTH } from '../src/sim/time';
+import { toRubble } from '../src/sim/systems/incidents';
+import { HOURLY_AT, TICKS_PER_MONTH } from '../src/sim/time';
+import { BState } from '../src/sim/world/buildings';
 import { buildTown, connectPoint, placeAlong, serveTown } from './helpers';
 
 /**
@@ -98,5 +101,18 @@ describe('regional commuters, shoppers and visitors (M23)', () => {
     const visit = sim.tripSamples.filter((x) => x.purpose === 'visit');
     expect(visit.length).toBeGreaterThan(0);
     expect(visit.every((x) => x.to === tower && x.legs[0]!.seg === sim.state.highway.segment)).toBe(true);
+  });
+
+  it('nobody commutes to a business flattened while people are being matched to work', () => {
+    const sim = grow('jobs', true, 2);
+    // Half way through a round: its places were counted as it began.
+    while (sim.tick % (2 * 60) !== HOURLY_AT.matcher + 2) sim.step();
+    const works = [...sim.state.buildings.values()].filter(
+      (b) => b.zone !== ZONE_R && b.state === BState.Active,
+    );
+    expect(works.length).toBeGreaterThan(10);
+    for (const b of works) toRubble(sim, b);
+    for (let k = 0; k < 4; k++) sim.step();
+    expect(works.filter((b) => b.pop > 0 || (b.fromRegion ?? 0) > 0).map((b) => b.id)).toEqual([]);
   });
 });

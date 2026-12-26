@@ -1,4 +1,4 @@
-import { noDoor, noEntry, type Door } from '../client/entry';
+import { noDoor, type Door } from '../client/entry';
 import type { Door as Way } from '../models/kit/doors';
 import { INSIDE } from '../ui/parts';
 import type { NearBuilding } from './cityPlace';
@@ -130,12 +130,14 @@ export const doorPart: MakePart = (street) => ({
     }
     if (!best) return null;
     const { b, door, away } = best;
-    // (The rooms' part of the game is fetched while they stand there: the door opens the sooner.)
-    if (!INSIDE.here) void INSIDE.load();
+    // (The rooms' part of the game, and the room behind this door, are fetched while they stand there: it opens the
+    // sooner.)
+    if (INSIDE.here) INSIDE.here.expectRoom(street.designOf(b) ?? '');
+    else void INSIDE.load();
     // (A friend behind it is worth more than its name.)
     const note = street.game.mates.here?.hereWords(b.kind, b.id) ?? street.nameOf(b);
     return {
-      ...{ label: noEntry(street.game, doorOf(b)) ? 'Knock' : 'Go in', note, away },
+      ...{ label: street.shut(b) ? 'Knock' : 'Go in', note, away },
       go: () => street.enter(b, door),
     };
   },

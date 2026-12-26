@@ -135,6 +135,26 @@ export function openToWork(town: Town, id: number): boolean {
 const HOME_REACH = 900;
 const CIVIC_REACH = 2_200;
 
+/** The workplaces round the homes asked about last, for as long as no building changes: a whole block's people ask. */
+const round = new WeakMap<ClientWorld, { version: number; of: Map<string, readonly number[]> }>();
+const HOMES = 40;
+
+/** Where somebody who lives here may work: what is open within reach, or anywhere in a place as small as that. */
+function openRound(town: Town, home: { x: number; z: number }): readonly number[] {
+  const w = town.world;
+  let kept = round.get(w);
+  if (!kept || kept.version !== w.buildingsVersion || kept.of.size >= HOMES)
+    round.set(w, (kept = { version: w.buildingsVersion, of: new Map() }));
+  const key = `${home.x},${home.z}`;
+  let list = kept.of.get(key);
+  if (!list) {
+    const near = w.bldHash.queryPoint(home.x, home.z, HOME_REACH).filter((id) => openToWork(town, id));
+    list = near.length > 2 ? near : [...w.buildings.keys()].filter((id) => openToWork(town, id));
+    kept.of.set(key, list);
+  }
+  return list;
+}
+
 /**
  * A workplace for somebody: one of those within reach of home, the same one for as long as it stands and
  * nothing suits them better (each draws a number for every place, and the highest wins, so a new shop in
@@ -159,9 +179,7 @@ export function workplaceFor(town: Town, p: Person, home: { x: number; z: number
         offer(c.id);
     if (best !== null) return best;
   }
-  const near = w.bldHash.queryPoint(home.x, home.z, HOME_REACH).filter((id) => openToWork(town, id));
-  const from = near.length > 2 ? near : [...w.buildings.keys()].filter((id) => openToWork(town, id));
-  for (const id of from) offer(id);
+  for (const id of openRound(town, home)) offer(id);
   return best;
 }
 

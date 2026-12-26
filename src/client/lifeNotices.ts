@@ -124,7 +124,9 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
   }),
   /** The desert's (feature 6): `hours` until the water comes, and where (`x`, `z`). */
   flashFlood: (i) => ({
-    text: `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
+    text: i.shore
+      ? `A big storm: a flash flood will cover the low ground by the water in about ${count(i.hours)} hours.`
+      : `Storm over the mesas: a flash flood will come down the dry riverbed in about ${count(i.hours)} hours.`,
     tone: 'bad',
     toast: true,
     at: spot(i),

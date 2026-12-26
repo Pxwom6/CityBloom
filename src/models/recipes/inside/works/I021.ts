@@ -1,6 +1,7 @@
 import { pick, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -775,10 +776,12 @@ export const seat = piece({
       m.part(
         o.c,
         (t) => {
-          warp(
-            t,
-            (q) => loop(q, 0, 0, 0, 0.6, 0.1, 26, 8),
-            (x, y, z) => v(s * 0.72 + x, 0.34 + z, y * 0.9),
+          outward(t, (r) =>
+            warp(
+              r,
+              (q) => loop(q, 0, 0, 0, 0.6, 0.1, 26, 8),
+              (x, y, z) => v(s * 0.72 + x, 0.34 + z, y * 0.9),
+            ),
           );
           pipe(
             t,

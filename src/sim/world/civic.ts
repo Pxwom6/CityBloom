@@ -19,7 +19,8 @@ import { pointRectDistance, rectsOverlap, type ORect, type Vec2 } from '../geom'
 import type { Sim } from '../sim';
 import { clearTreesUnder, footprint as zonedFootprint } from './buildings';
 import { sendHome } from '../systems/vehicles';
-import { planPad, reshapeGround, seatHeight, type EarthPlan } from './earthworks';
+import { planPad, reshapeGround, seatHeight, settledHeight, type EarthPlan } from './earthworks';
+import { keyBlock, keyIdx } from './network';
 import { ringOuter } from './roundabout';
 import { JUNCTION, RAIL } from '../../data/balance';
 import { defOn, type LandKind } from '../../data/lands';
@@ -334,13 +335,18 @@ export function findAccess(
   const f = frontPoint(c);
   // Stations face their railway (M20); everything else faces a road.
   const rail = CIVIC.get(c.def)?.track === 'rail';
-  const hit = sim.net.nearestSegment(f, 24, (id) =>
-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access,
-  );
+  const faces = (id: number) =>
+    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
+  const reach = (id: number) => sim.net.halfWidth(id) + 4;
+  const hit = sim.net.nearestSegment(f, 24, faces);
   if (!hit) return null;
-  const reach = sim.net.halfWidth(hit.seg) + 4;
-  if (hit.d > (standing && !rail ? Math.max(reach, WIDEST_KERB) : reach)) return null;
-  return { seg: hit.seg, s: hit.s };
+  if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
+  // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)
+  const kerb = lifeForbids(sim)
+    ? null
+    : sim.net.nearestSegment(f, 24, (id) => faces(id) && sim.net.curve(id).project(f).d <= reach(id));
+  if (kerb) return { seg: kerb.seg, s: kerb.s };
+  return standing && !rail && hit.d <= WIDEST_KERB ? { seg: hit.seg, s: hit.s } : null;
 }
 
 /** How high the ground is where a pier meets its road (City Life), or null if no road there is on dry land. */
@@ -368,6 +374,21 @@ export function civicSeat(sim: Sim, c: Civic): number {
   const dry = seatHeight(h, civicRect(c), true);
   if (def.waterfront !== 'pier' && !def.bank) return dry;
   return dry >= SHORE_HEIGHT ? dry : (pierRoad(sim, c) ?? c.y);
+}
+
+/** Is there water anywhere under a building (or, for one with a quay at its back, under its front half)? */
+function wetWithin(sim: Sim, r: ORect, quay: number): boolean {
+  const [c, s] = [DMath.cos(r.angle), DMath.sin(r.angle)];
+  const steps = (half: number) => Math.max(1, Math.ceil(half / GRID_CELL));
+  const [nu, nv] = [steps(r.hw), steps(r.hd)];
+  for (let j = -nv; j <= nv; j++) {
+    if (quay && j * quay >= 0) continue;
+    for (let i = -nu; i <= nu; i++) {
+      const [u, v] = [(i / nu) * r.hw, (j / nv) * r.hd];
+      if (sim.terrain.heightAt(r.x + u * c - v * s, r.z + u * s + v * c) < SHORE_HEIGHT) return true;
+    }
+  }
+  return false;
 }
 
 export interface PlacementCheck {
@@ -451,6 +472,9 @@ export function checkPlacement(
     lo = Math.min(lo, h);
     hi = Math.max(hi, h);
   }
+  // (Nine points of an airport are 150 m apart, and a river ran through between them. A quay's half may be wet.)
+  if (!pier && !bank && !lifeForbids(sim) && wetWithin(sim, rect, quay))
+    return { ...res, reason: "Can't build on water" };
   // (All of it over the water: it stands as high as the road it starts from.)
   if (from !== null && lo > hi) lo = hi = from;
   if (hi - lo > GRADING.padMax * (def.seaport || def.waterfront ? 2 : 1))
@@ -653,6 +677,34 @@ function joinsZoo(
 }
 
 /**
+ * How many zoned buildings a civic building would clear on a site that will do, for its preview, as building it judges
+ * them: any whose lot it stands on, not only those whose walls it would touch, and those whose lots are too steep once
+ * the ground is levelled for it (tried on the lots for a moment, and put back, as a road's upgrade is).
+ */
+function clears(sim: Sim, site: Site, chk: PlacementCheck): number {
+  const { net, terrain: t } = sim;
+  const out = new Set(chk.demolish);
+  const rect = civicRect(site, 0.3);
+  const r = DMath.hypot(rect.hw, rect.hd);
+  const box = { minX: site.x - r, minZ: site.z - r, maxX: site.x + r, maxZ: site.z + r };
+  for (const k of net.cellHash.query(box)) {
+    const bld = net.st.blocks.get(keyBlock(k))!.bld[keyIdx(k)];
+    if (bld && !out.has(bld) && rectsOverlap(net.cellRect(keyBlock(k), keyIdx(k)), rect)) out.add(bld);
+  }
+  const pad = chk.pad;
+  if (pad?.box) {
+    const was = pad.idx.map((i) => t.heights[i]!);
+    try {
+      pad.idx.forEach((i, n) => (t.heights[i] = settledHeight(t.base[i]!, pad.to[n]!)));
+      for (const id of net.revalidate(pad.box, true)) out.add(id);
+    } finally {
+      pad.idx.forEach((i, n) => (t.heights[i] = was[n]!));
+    }
+  }
+  return out.size;
+}
+
+/**
  * A preview's facts, with what a pump would give there (its output follows the ground water), how many piers a
  * ferry pier's boats would reach, and what an oil well would earn (City Life).
  */
@@ -705,8 +757,11 @@ export function placeCivic(
   if (!chk.ok || !def) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const price = placementPrice(sim.defHere(def));
   const total = price + (earth?.cost ?? 0);
-  if (dryRun)
-    return ok(total, { info: withOutput(sim, { x, z, angle, side, def: defId }, def, info, chk.access) });
+  if (dryRun) {
+    const site = { x, z, angle, side, def: defId };
+    info.demolish = clears(sim, site, chk);
+    return ok(total, { info: withOutput(sim, site, def, info, chk.access) });
+  }
   const s = sim.state;
   const civ: Civic = {
     id: s.nextId++,
@@ -787,10 +842,11 @@ export function moveCivic(
   const info = { demolish: chk.demolish.length, access: !!chk.access, earth, fee };
   if (!chk.ok) return fail(chk.reason ?? 'Invalid placement', { at: { x, z }, info });
   const total = fee + (earth?.cost ?? 0);
-  if (dryRun)
-    return ok(total, {
-      info: withOutput(sim, { x, z, angle, side, def: c.def }, civicDef(c), info, chk.access, id),
-    });
+  if (dryRun) {
+    const site = { x, z, angle, side, def: c.def };
+    info.demolish = clears(sim, site, chk);
+    return ok(total, { info: withOutput(sim, site, civicDef(c), info, chk.access, id) });
+  }
   for (const bid of chk.demolish) sim.removeBuilding(bid);
   sim.relocateCivic(c, { x, z, angle, side, y: chk.y, access: chk.access });
   // Vehicles on their way back head for the new site; those still out find it when they turn home.

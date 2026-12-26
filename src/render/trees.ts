@@ -442,7 +442,8 @@ export class TreeRenderer {
             const iz = Math.round(z / SCENERY_STEP);
             const px = x + hash2(ix, iz, 3) * SCENERY_STEP;
             const pz = z + hash2(ix, iz, 4) * SCENERY_STEP;
-            const h = this.world.heightAt(px, pz);
+            // (The ground as it is drawn: a map from the editor carries its own edge outward.)
+            const h = this.world.ground.h(px, pz);
             if (h < 1.8 || h > 160) continue;
             // Keep the highway corridor clear.
             if (Math.abs(px - gen.params.highway.lineX) < 70) continue;
@@ -452,6 +453,7 @@ export class TreeRenderer {
             const species = this.flora.turns ? (h > 60 || roll < 0.55 ? 0 : 1) : this.flora.pick(h, d, roll);
             lists[species]!.push({
               x: px,
+              y: h - 0.2,
               z: pz,
               s: 1.1 + hash2(ix, iz, 7) * 0.8,
               rot: hash2(ix, iz, 8) * 6.28,
@@ -464,10 +466,9 @@ export class TreeRenderer {
           const list = lists[species]!;
           if (!list.length) continue;
           const mesh = new InstancedMesh(this.geos[species]!, this.materials[species]!, list.length);
-          // Placement heights in the scenery come from the generator.
           for (let k = 0; k < list.length; k++) {
             const p = list[k]!;
-            this.v.set(p.x, gen.height(p.x, p.z) - 0.2, p.z);
+            this.v.set(p.x, p.y!, p.z);
             this.q.setFromAxisAngle(this.up, p.rot);
             this.sc.setScalar(p.s);
             this.m.compose(this.v, this.q, this.sc);

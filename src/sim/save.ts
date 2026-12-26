@@ -1,4 +1,4 @@
-import { repairPark } from './systems/themePark';
+import { repairPark } from './park/repair';
 import type { RunEntry } from './runReplay';
 import { emptyChronicle } from './systems/chronicle';
 import { emptyTotals } from './systems/totals';
@@ -20,10 +20,9 @@ import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import { repairSilly } from './systems/silly';
 import type { Personality } from '../data/war';
+import { SAVE_FORMAT, SAVE_VERSION } from './saveVersion';
 
-/** Bump when the saved state shape changes, and add a migration from the previous version. */
-export const SAVE_VERSION = 35;
-export const SAVE_FORMAT = 'citybloom-save';
+export { SAVE_FORMAT, SAVE_VERSION };
 
 export interface SaveMeta {
   title: string;
@@ -63,11 +62,12 @@ export interface SaveMeta {
   climate?: string;
   /**
    * City Life's page part, written by the page beside the city and never by the sim: the residents the
-   * player follows, with their diaries. (The newspaper's issues stay on the device, under `city` above, and
-   * the sticker book is the player's, not a city's.) Cleaned on opening (`cleanFollowed`); older saves have
-   * none. The copy a region keeps for visitors has the looks its town wears, by their ids (`cleanLooks`).
+   * player follows, with their diaries, and the month in hand for its newspaper (`keptLog.ts`). (The paper's
+   * issues stay on the device, under `city` above, and the sticker book is the player's, not a city's.)
+   * Cleaned on opening (`cleanFollowed`, `takeUpLog`); older saves have none. The copy a region keeps for
+   * visitors has the looks its town wears, by their ids (`cleanLooks`).
    */
-  life?: { people?: unknown; looks?: unknown };
+  life?: { people?: unknown; paper?: unknown; looks?: unknown };
 }
 
 /**

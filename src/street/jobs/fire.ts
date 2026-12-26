@@ -171,6 +171,15 @@ export class Fire implements Job {
     this.events.push({ what: 'changed' }, { what: 'say', words: `Another one! ${where(this.to)}!` });
   }
 
+  back(me: Me): void {
+    this.at = me;
+    if (this.result) return;
+    const { of, took, par } = this;
+    this.clock();
+    if (this.of < of - took) Object.assign(this, { of, took, par });
+    this.events.push({ what: 'say', words: FIRE.back });
+  }
+
   told(): JobEvent[] {
     return this.events.splice(0);
   }

@@ -4,9 +4,10 @@
 // What had to arrive before the page could be used is counted apart from what came behind it (the parts of
 // `src/late/`, which the page brings once a city is on show; what the service worker fetches to keep the
 // whole game for offline play is in neither, but on the line after them).
-// Usage: BASE_PATH=/CityBloom/ npx vite build --outDir dist-m49 && node scripts/dev/download.mjs dist-m49 [--city] [--no-sw]
+// Usage: BASE_PATH=/CityBloom/ npx vite build --outDir dist-m49 && node scripts/dev/download.mjs dist-m49 [--city] [--no-sw] [--metal]
 //   --city also opens a new city (the city's own page, and later the rest); by then the service worker has
-//   nearly everything, so --no-sw shows what a city takes where there is none.
+//   nearly everything, so --no-sw shows what a city takes where there is none. --metal draws on a Mac's own graphics
+//   (drawn in software on a busy Mac the menu may not let go of the page in time).
 import { spawn } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -37,7 +38,11 @@ function gzipped(path) {
   return gz.get(path);
 }
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const browser = await chromium.launch({
+  args: process.argv.includes('--metal')
+    ? ['--use-angle=metal']
+    : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+});
 const ctx = await browser.newContext({
   ...devices['iPhone 13'],
   ...(noWorker ? { serviceWorkers: 'block' } : {}),

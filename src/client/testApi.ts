@@ -240,7 +240,7 @@ export interface TestApi {
   /** Out of it. */
   comeOut(): void;
   /** The room the player is in (null: they are outside). */
-  getInside(): RoomState | null;
+  getInside(finger?: readonly [number, number][]): RoomState | null;
   /** The tool that's out, and the place tool's building (M46: a player's own model by its hash). */
   /** Show a contextual tip, as its moment would (false: there is none by that name). */
   showTip(id: string): boolean;
@@ -760,6 +760,8 @@ export interface TestApi {
   updateWaiting(): void;
   /** Every big project at every construction stage and finished, in rows from `at` (dev, M17). */
   showProjects(at: { x: number; z: number }): void;
+  /** A building burns (0 to 1), or no longer (0), on this page only: for a shared city, where no cheat can light it. */
+  showFire(building: number, fire: number): void;
   /**
    * Levels of detail (phase 3): draw one level everywhere (null: by distance, as in play), what is
    * on show now, and the model each zoned building wears.
@@ -920,7 +922,14 @@ export interface TestApi {
    * Bytes the page keeps for each top-level scene object (M49): geometry arrays still held on the CPU
    * (each geometry once), and what they and the textures take on the GPU; total in MB.
    */
-  memoryBreakdown(): { name: string; cpu: number; gpu: number; geometries: number }[];
+  /** (`objects`: things three.js goes through each frame, and those of them whose place it works out anew each time.) */
+  memoryBreakdown(): {
+    name: string;
+    cpu: number;
+    gpu: number;
+    geometries: number;
+    objects: [all: number, moving: number];
+  }[];
   /**
    * Triangles and draw calls each top-level scene object costs in the colour pass and in the
    * shadow pass of one frame drawn now (phase 3; dev and benchmarks).
@@ -1266,7 +1275,7 @@ export function installTestApi(game: Game): TestApi {
           : { door: on, n },
       ),
     comeOut: () => game.comeOut(),
-    getInside: () => game.insideProbe?.() ?? null,
+    getInside: (finger) => game.insideProbe?.(finger) ?? null,
     getMyBuildings: async () => {
       await game.buildings.ready;
       const inCity = game.looksInCity();
@@ -2089,7 +2098,10 @@ export function installTestApi(game: Game): TestApi {
           h = Math.imul(h ^ b, 0x01000193);
       return (h >>> 0).toString(16).padStart(8, '0');
     },
-    setSpeed: (s) => game.setSpeed(s),
+    setSpeed: (s) => {
+      game.openedStill = false;
+      game.setSpeed(s);
+    },
     getPerf: () => ({
       tickMsAvg: game.perf.tickMsAvg,
       tickMsMax: game.perf.tickMsMax,
@@ -2147,7 +2159,10 @@ export function installTestApi(game: Game): TestApi {
         let cpu = 0;
         let gpu = 0;
         let geometries = 0;
+        const objects: [number, number] = [0, 0];
         o.traverse((m) => {
+          objects[0]++;
+          if (m.matrixAutoUpdate) objects[1]++;
           const mesh = m as Mesh & { instanceMatrix?: { array: ArrayLike<number> & { byteLength: number } } };
           const g = mesh.geometry;
           if (!g || seen.has(g)) return;
@@ -2176,6 +2191,7 @@ export function installTestApi(game: Game): TestApi {
           cpu: Math.round((cpu / MB) * 10) / 10,
           gpu: Math.round((gpu / MB) * 10) / 10,
           geometries,
+          objects,
         };
       });
     },
@@ -2796,6 +2812,10 @@ export function installTestApi(game: Game): TestApi {
       game.updates.waiting = true;
       game.updates.apply = () => location.reload();
       game.notify();
+    },
+    showFire: (building, fire) => {
+      const b = game.world.buildings.get(building);
+      if (b) b.fire = fire;
     },
     showProjects: (at) => {
       const w = game.world;

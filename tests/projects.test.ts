@@ -95,6 +95,17 @@ describe('big projects (M17)', () => {
     expect(projectBlocked(sb, CIVIC.get('launchsite')!)).toBeNull();
   });
 
+  it('say in a sentence what is missing, a building the city hasn’t got too', () => {
+    const sim = newSim({ seed: 'proj' });
+    const why = (def: string) => projectBlocked(sim, CIVIC.get(def)!);
+    expect(why('convention')).toBe('Needs 20,000 residents (0 so far)');
+    sim.state.unlockAll = true;
+    sim.state.totals.eduWorkforce = [1, 1];
+    expect(why('convention')).toBe('Needs a hotel (not yet)');
+    expect(why('launchsite')).toBe('Needs a research park (not yet)');
+    expect(projectRequirements(sim, CIVIC.get('convention')!)[1]!.label).toBe('The city runs a hotel');
+  });
+
   it('are built stage by stage, paying for each as it starts, and open when the last is done', () => {
     const { sim, seg } = projectTown();
     grown(sim, 41_000);

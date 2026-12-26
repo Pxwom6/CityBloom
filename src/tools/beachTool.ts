@@ -5,20 +5,11 @@ import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { cellsNearPath } from '../sim/systems/districts';
 import { sandyAt } from '../sim/systems/waterLeisure';
-import { nextStroke } from './strokes';
+import { DragPath, nextStroke, thinned } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
 const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
-
-/** The most points a stroke may have as a command (`commandCheck.ts`): a room refuses a longer one. */
-export const STROKE_MOST = 64;
-
-/** A stroke short enough to send: every other point goes when it is full, and the brush covers what is between. */
-export function thinned(path: Vec2[]): Vec2[] {
-  if (path.length <= STROKE_MOST) return path;
-  return path.filter((_, i) => i % 2 === 0 || i === path.length - 1);
-}
 
 /**
  * The beach brush (City Life, feature 4): sand painted along a shore, or taken up again. While it is out,
@@ -35,6 +26,11 @@ export class BeachTool implements Tool {
   private painting = false;
   private last: Vec2 | null = null;
   private stroke = 0;
+  /** Where the mouse went down with nothing to change under it: said why if the whole drag changes nothing. */
+  private idle: Vec2 | null = null;
+  /** By mouse, the drag on its way to the city, and how many of its commands haven't been answered. */
+  private readonly drag: DragPath;
+  private sent = 0;
   /** This drag's bill, and the last refusal. */
   private spent = 0;
   private laid = 0;
@@ -48,7 +44,12 @@ export class BeachTool implements Tool {
   private sandy: { key: string; cells: Set<number> } | null = null;
   private held = 0;
 
-  constructor(private game: Game) {}
+  constructor(private game: Game) {
+    this.drag = new DragPath(
+      () => !!game.net,
+      (points) => this.paint(points),
+    );
+  }
 
   activate(): void {
     this.show([]);
@@ -83,6 +84,7 @@ export class BeachTool implements Tool {
 
   setMode(m: 'paint' | 'take'): void {
     this.dropQuestion();
+    this.drag.flush();
     this.mode = m;
     this.game.notify();
     if (this.pointer && this.pointer.type !== 'touch' && this.game.tools.active === this)
@@ -93,6 +95,8 @@ export class BeachTool implements Tool {
   private stop(): void {
     this.painting = false;
     this.path = null;
+    this.idle = null;
+    this.drag.end();
   }
 
   private dropQuestion(): void {
@@ -142,23 +146,29 @@ export class BeachTool implements Tool {
     };
   }
 
-  private paint(points: Vec2[]): void {
-    // (Nothing there to change: the drag has gone off the sand, which is no mistake.)
-    if (!this.take(points).length) return;
+  /** Paint along a line. Returns the commands it took. */
+  private paint(points: Vec2[]): number {
+    // (Nothing there to change: the drag is off the sand, which is no mistake.)
+    if (!this.take(points).length) return 0;
+    this.idle = null;
     const held = this.held;
+    this.sent++;
     void this.game.act(this.command(points)).then((r) => {
+      this.sent--;
       if (r.ok) {
         this.spent += r.cost;
         this.laid += (r.info?.cells as number) ?? 0;
         this.game.audio?.play(this.mode === 'paint' ? 'zone' : 'bulldoze');
-        if (!this.painting && held === this.held) this.bill();
+        if (!this.painting && !this.sent && held === this.held) this.bill();
       } else if (r.reason !== 'Already a beach' && r.reason !== 'No beach here') {
         this.game.audio?.play('error');
         this.game.toast(r.reason, 'bad', 2500);
+        this.drag.drop();
         this.stop();
       }
       if (held === this.held && this.pointer) this.hint(this.pointer);
     });
+    return 1;
   }
 
   /** What a drag came to, once it is over. */
@@ -188,8 +198,8 @@ export class BeachTool implements Tool {
       this.pointerMove(p);
       return;
     }
-    if (this.take([at]).length) this.paint([at]);
-    else this.refuse([at]);
+    this.idle = at;
+    this.drag.start(at);
   }
 
   pointerMove(p: ToolPointer): void {
@@ -203,7 +213,7 @@ export class BeachTool implements Tool {
     const at = { x: g.x, z: g.z };
     if (this.painting && this.last && Math.hypot(at.x - this.last.x, at.z - this.last.z) >= this.radius / 4) {
       if (this.path) this.path = thinned([...this.path, at]);
-      else this.paint([this.last, at]);
+      else this.drag.to(at);
       this.last = at;
     }
     this.hint(p);
@@ -212,9 +222,12 @@ export class BeachTool implements Tool {
   pointerUp(): void {
     if (!this.painting) return;
     const path = this.path;
+    this.drag.flush();
+    const idle = this.idle;
     this.stop();
     if (path) void this.ask(path);
-    else this.bill();
+    else if (idle) this.refuse([idle]);
+    else if (!this.sent) this.bill();
   }
 
   /** What the brush would do here, or why it can't: said beside the pointer. */
@@ -267,9 +280,8 @@ export class BeachTool implements Tool {
     return 'No sand here';
   }
 
-  /** Nothing to paint where the mouse went down: say why, out loud. */
+  /** Nothing to paint where the mouse went down, nor along the drag: say why, out loud. */
   private refuse(points: Vec2[]): void {
-    this.stop();
     void this.game.client.preview(this.command(points)).then((r) => {
       if (r.ok) return;
       this.game.audio?.play('error');
@@ -330,6 +342,7 @@ export class BeachTool implements Tool {
   }
 
   setRadius(m: number): void {
+    this.drag.flush();
     this.radius = Math.max(BEACH.brush.min, Math.min(BEACH.brush.max, m));
     this.game.notify();
     if (this.pointer && this.pointer.type !== 'touch') this.pointerMove(this.pointer);

@@ -40,7 +40,15 @@ export class DistrictView {
   /** The district picked in the tool or panel: drawn stronger than the rest. */
   selected = 0;
   /** The district whose colours are being chosen: its panel shows those alone, and the ground isn't tinted. */
-  painting = 0;
+  get painting(): number {
+    return this.choosing;
+  }
+  set painting(district: number) {
+    this.choosing = district;
+    // (A drag moves the map meanwhile: `DistrictTool.usesLeftDrag`.)
+    this.game.tools.dragging();
+  }
+  private choosing = 0;
 
   constructor(private game: Game) {
     this.labels = document.createElement('div');

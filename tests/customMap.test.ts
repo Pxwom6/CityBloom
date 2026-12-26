@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { Matrix4, Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { decodeMapFile } from '../src/client/maps';
 import { decodeSave } from '../src/client/saves';
 import { ClientWorld } from '../src/client/world';
 import { HEIGHT_RES, HEIGHT_STEP, MAP_PRESETS, MAP_SIZE } from '../src/data/world';
+import { TreeRenderer } from '../src/render/trees';
 import { SAVE_VERSION, migrations, type SaveFile } from '../src/sim/save';
 import { encodeValue } from '../src/sim/serialize';
 import { Sim } from '../src/sim/sim';
@@ -181,6 +183,26 @@ describe('the country beyond a map of the player’s own', () => {
       expect(w.heightAt(MAP_SIZE, s)).toBeCloseTo(6, 1);
       expect(Math.abs(w.heightAt(MAP_SIZE + 0.5, s) - 6)).toBeLessThan(0.7);
       expect(w.heightAt(MAP_SIZE + 420, s)).toBe(g.height(MAP_SIZE + 420, s));
+    }
+  });
+
+  it('has its trees standing on the ground', () => {
+    const flat = mapFromGenerator('a1', 'lakes', 'Flat', true);
+    for (const sim of [Sim.create({ seed: 'a1' }, flat), Sim.create({ seed: 'a1', preset: 'river' })]) {
+      const world = new ClientWorld(sim.snapshot());
+      const at = new Vector3();
+      const m = new Matrix4();
+      let trees = 0;
+      for (const o of new TreeRenderer(world).group.children as InstancedMesh[]) {
+        if (!o.name.startsWith('trees-scenery')) continue;
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m);
+          at.setFromMatrixPosition(m);
+          expect(Math.abs(at.y - world.ground.h(at.x, at.z)), `at ${at.x},${at.z}`).toBeLessThan(0.3);
+          trees++;
+        }
+      }
+      expect(trees).toBeGreaterThan(1000);
     }
   });
 });

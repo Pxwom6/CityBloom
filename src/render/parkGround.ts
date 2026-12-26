@@ -84,7 +84,11 @@ export class ParkGround {
     this.group.add(this.glow);
   }
 
+  /** The fence, and the hedges, poles and tubs along it, in the city's own metres: for whoever walks into them. */
+  readonly standing = new Map<Part, Float32Array>();
+
   private put(which: Part, buf: GeoBuffer): void {
+    if (which === 'fence' || which === 'trim') this.standing.set(which, buf.pos.slice(0, buf.n * 3));
     const old = this.meshes.get(which);
     if (old) {
       this.group.remove(old);

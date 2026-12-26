@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  begun,
   GAME,
   gameAct,
   gameBack,
@@ -200,6 +201,19 @@ describe('a line that drops', () => {
     // The last one's too: the game is gone with them.
     expect(gameTick(gameLost(lost, 1, off + 1000), off + 60_000, f)).toBeNull();
   });
+});
+
+it('is off by the clock: a page that hears nothing begins when the room does, and as it does', () => {
+  for (const kind of ['race', 'hide'] as const) {
+    const room = field({ 1: {}, 2: {} });
+    let g = gameAct(make(kind), 2, { a: 'join' }, T + 1000, room)!;
+    g = gameAct(g, 1, { a: 'start' }, T + 2000, room)!;
+    expect(begun(g, g.until - 1)).toBe(g);
+    // (Its own word comes seconds later, and changes nothing.)
+    const page = begun(g, g.until + 40);
+    expect(page).toEqual(gameTick(g, g.until, room));
+    expect(begun(page, g.until + 9000)).toBe(page);
+  }
 });
 
 it('comes out the same whoever works it out: the same words in, the same game out', () => {

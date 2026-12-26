@@ -36,6 +36,10 @@ interface Tag {
   side: -1 | 1;
 }
 
+/** How high a name is, and how far it keeps from a button (px). */
+const TALL = 27;
+const GAP = 4;
+
 const v = new Vector3();
 /** Room at the picture's edges for what stands there (px): the buttons at the top, thumbs at the sides. */
 const EDGE = { x: 58, top: 74, foot: 46 };
@@ -48,7 +52,7 @@ const NAME = { high: 28, off: 8 };
 /** It steps aside in about so long (s). */
 const STEP = 0.09;
 
-/** Something on the screen that a name would be hidden by (px of the picture). */
+/** Something on the screen that a name would be hidden by: a card, a button (px of the picture). */
 export interface Cover {
   left: number;
   top: number;
@@ -77,6 +81,8 @@ function clear(c: Cover, x: number, y: number, half: number, w: number) {
 export class Tags {
   private readonly layer: HTMLDivElement;
   private readonly tags = new Map<number, Tag>();
+  /** The buttons and cards over the street: no name under any of them. */
+  around: readonly Cover[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
     const host = canvas.parentElement ?? document.body;
@@ -244,7 +250,8 @@ export class Tags {
     el.dataset.edge = out ? '1' : '';
     x = Math.max(side, Math.min(w - side, x));
     y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
-    const to = out ? { x, y } : this.step(t, x, y, half, w, covers);
+    // (A card is stepped round as one, side by side or in a row below it; then off any button.)
+    const to = this.beside(out ? { x, y } : this.step(t, x, y, half, w, covers), half, w, h, covers);
     // (It slides out of the way; but whoever has only just come into the picture is there at once.)
     const k = t.shown && dt > 0 ? 1 - Math.exp(-dt / STEP) : 1;
     t.aside.x += (to.x - x - t.aside.x) * k;
@@ -254,6 +261,30 @@ export class Tags {
     y += t.aside.y;
     t.shown = { x, y };
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+  }
+
+  /** Out from under a button, the shortest way there is, and not under a card there; `y` is the foot of the name. */
+  private beside(at: { x: number; y: number }, half: number, w: number, h: number, covers: readonly Cover[]) {
+    const { around } = this;
+    const under = (all: readonly Cover[], px: number, py: number) =>
+      all.some((b) => px + half > b.left && px - half < b.right && py > b.top && py - TALL < b.bottom);
+    if (!under(around, at.x, at.y)) return at;
+    const cards = covers.filter((c) => !c.thumb);
+    let best = at;
+    let least = Infinity;
+    for (const b of around)
+      for (const [x, y] of [
+        [at.x, b.top - GAP],
+        [at.x, b.bottom + TALL + GAP],
+        [b.left - half - GAP, at.y],
+        [b.right + half + GAP, at.y],
+      ] as const) {
+        const far = Math.hypot(x - at.x, y - at.y);
+        const seen = x > half && x < w - half && y > TALL && y < h;
+        if (far < least && seen && !under(around, x, y) && !under(cards, x, y))
+          [best, least] = [{ x, y }, far];
+      }
+    return best;
   }
 
   /** One of the set reactions, over their name for a moment. False: they have no name on show. */

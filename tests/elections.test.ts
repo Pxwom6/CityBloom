@@ -4,9 +4,9 @@ import { decodeSave } from '../src/client/saves';
 import { ELECTIONS } from '../src/data/elections';
 import { Sim } from '../src/sim/sim';
 import { advise } from '../src/sim/systems/advisors';
-import { campaignOpen, monthsToVote, projectedShare } from '../src/sim/systems/elections';
+import { campaignOpen, monthsToVote, projectedShare, promiseKept } from '../src/sim/systems/elections';
 import { dateOf, TICKS_PER_MONTH } from '../src/sim/time';
-import { buildTown, newSim, serveTown } from './helpers';
+import { buildTown, connectPoint, newSim, placeAlong, road, serveTown } from './helpers';
 
 /** A served town whose next vote is `months` months away (instead of four years). */
 function townBeforeVote(months: number, seed = 'vote') {
@@ -60,6 +60,46 @@ describe('elections (M17)', () => {
     const kept = projectedShare(sim);
     sim.dispatch({ type: 'setTax', zone: 'R', wealth: 0, rate: sim.state.economy.taxes.R[0]! + 1 });
     expect(projectedShare(sim)).toBeCloseTo(kept - ELECTIONS.kept + ELECTIONS.broken, 3);
+  });
+
+  it('a hospital is new if it wasn’t there when it was promised, and runs on a road that reaches the city', () => {
+    const sim = townBeforeVote(4);
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 5_000_000 });
+    const c = connectPoint(sim);
+    const from = { x: c.x + 40, z: c.z - 330 };
+    road(sim, [from, { x: from.x + 500, z: from.z }]);
+    road(sim, [from, { x: from.x, z: c.z - 160 }]);
+    const lane = [...sim.state.net.segments.values()]
+      .filter((s) => s.type === 'street' && sim.isSegmentConnected(s.id))
+      .sort((a, b) => sim.net.curve(b.id).length - sim.net.curve(a.id).length)[0]!;
+    const open = () => sim.state.civics.get(placeAlong(sim, 'hospital', lane.id))!;
+    const promise = () => {
+      sim.dispatch({ type: 'promise', promise: 'hospital', on: false });
+      expect(sim.dispatch({ type: 'promise', promise: 'hospital', on: true }).ok).toBe(true);
+      return sim.state.election.promises.find((p) => p.id === 'hospital')!;
+    };
+    // The old one pulled down and a new one opened: that is a new hospital.
+    const old = open();
+    let p = promise();
+    expect(promiseKept(sim, p)).toBe(false);
+    const older = { ...p, baseline: [1] };
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: old.id } }).ok).toBe(true);
+    expect(promiseKept(sim, p)).toBe(false);
+    const fresh = open();
+    expect(promiseKept(sim, p)).toBe(true);
+    // (An older save’s promise knows only how many there were.)
+    expect(promiseKept(sim, older)).toBe(false);
+    // Shut for repairs when it was promised, and mended: it isn’t.
+    fresh.damage = 10;
+    p = promise();
+    fresh.damage = 0;
+    expect(promiseKept(sim, p)).toBe(false);
+    // And one that nobody can drive to isn’t open.
+    const next = open();
+    expect(promiseKept(sim, p)).toBe(true);
+    next.access = null;
+    expect(promiseKept(sim, p)).toBe(false);
   });
 
   it('a win brings the region’s grant and a year’s goodwill, and the next vote four years on', () => {

@@ -10,6 +10,7 @@ import {
   Mesh,
   NearestFilter,
   NeutralToneMapping,
+  GreaterDepth,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -30,12 +31,15 @@ import {
 } from 'three';
 import { rgbOf, type Paint } from './colours';
 import { BEAT, Disco } from './disco';
-import { figureParts, JOINTS, PIVOT, poseAt, sizeOf, waving, type Build } from './figure';
+import { figureParts, holding, JOINTS, poseAt, sizeOf, waving, type Build } from './figure';
+import { stance } from './stance';
 import {
   BACK_FRAG,
   BACK_VERT,
   DEPTH_FRAG,
   DEPTH_VERT,
+  LOST_FRAG,
+  LOST_VERT,
   HALO_FRAG,
   HALO_VERT,
   LAMPS,
@@ -46,10 +50,12 @@ import {
   ROOM_VERT,
 } from './glsl';
 import type { Part, Pose } from './maker';
+import { Goings, IDENTITY, moves, type Mat } from './motion';
 import { insidePlan } from './plan';
 import type { Built } from './recipe';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
+import { touched } from './touch';
 
 /**
  * A room on the screen: a canvas and a graphics context of its own, as the builder has (the city's picture waits
@@ -85,6 +91,8 @@ export interface Shown {
 }
 
 const FOV = 27;
+/** How far off (as `pick` counts) what a finger is really on is taken to be: only what is small and close by is nearer. */
+const HELD = 55;
 const TILT = { least: 0.24, most: 1.25 };
 const COLOUR_ROWS = 4;
 
@@ -133,7 +141,7 @@ class Body {
   }
 
   /** `gone`: how much of it is not there (0: all of it is). */
-  set(i: number, m: Mat, glow: number, gone = 0): void {
+  set(i: number, m: Readonly<Mat>, glow: number, gone = 0): void {
     const k = i * 16;
     const a = this.moves;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) a[k + r * 4 + c] = m[c * 3 + r]!;
@@ -147,72 +155,17 @@ class Body {
   }
 }
 
-/** Three columns and a shift. */
-type Mat = number[];
-const IDENTITY: Mat = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
-
-function mul(a: Mat, b: Mat): Mat {
-  const o = new Array<number>(12);
-  for (let c = 0; c < 4; c++)
-    for (let r = 0; r < 3; r++)
-      o[c * 3 + r] =
-        a[r]! * b[c * 3]! + a[3 + r]! * b[c * 3 + 1]! + a[6 + r]! * b[c * 3 + 2]! + (c === 3 ? a[9 + r]! : 0);
-  return o;
+/** A number of their own for everybody, so that nobody moves in step. */
+const owns = new Map<string, number>();
+function ownOf(key: string): number {
+  let n = owns.get(key);
+  if (n === undefined) {
+    n = [...key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+    if (owns.size > 500) owns.clear();
+    owns.set(key, n);
+  }
+  return n;
 }
-
-/** A turn of `a` radians about an axis through `p`. */
-function about(axis: readonly number[], p: readonly number[], a: number): Mat {
-  const [x, y, z] = axis as [number, number, number];
-  const [c, s] = [Math.cos(a), Math.sin(a)];
-  const t = 1 - c;
-  const m = [
-    t * x * x + c,
-    t * x * y + s * z,
-    t * x * z - s * y,
-    t * x * y - s * z,
-    t * y * y + c,
-    t * y * z + s * x,
-    t * x * z + s * y,
-    t * y * z - s * x,
-    t * z * z + c,
-    0,
-    0,
-    0,
-  ];
-  for (let r = 0; r < 3; r++) m[9 + r] = p[r]! - (m[r]! * p[0]! + m[3 + r]! * p[1]! + m[6 + r]! * p[2]!);
-  return m;
-}
-const shift = (v: readonly number[], k = 1): Mat => [
-  1,
-  0,
-  0,
-  0,
-  1,
-  0,
-  0,
-  0,
-  1,
-  v[0]! * k,
-  v[1]! * k,
-  v[2]! * k,
-];
-const grow = (p: readonly number[], k: number, ky = k): Mat => [
-  k,
-  0,
-  0,
-  0,
-  ky,
-  0,
-  0,
-  0,
-  k,
-  p[0]! * (1 - k),
-  p[1]! * (1 - ky),
-  p[2]! * (1 - k),
-];
-
-/** What is left of a folded wall: its foot. */
-const STUB = 0.12;
 
 export interface ViewOptions {
   pixelRatio: number;
@@ -268,22 +221,32 @@ export class RoomView {
   private meshes: (Mesh | Points)[] = [];
   private crowdMesh: Mesh | null = null;
   private disco: Disco | null = null;
+  /** The player's head and shoulders, seen only where something tall hides them. */
+  private lost: Mesh | null = null;
+  private readonly lostMaterial: ShaderMaterial;
   private beat = 0;
   private halos: Points | null = null;
   private cast: Shown[] = [];
-  private castKey = '';
-  private castOutfits: Build['outfit'][] = [];
+  /** Whose bodies are made, and in what. */
+  private drawn: ({ key: string } & Pick<Build, 'wear' | 'age' | 'outfit' | 'asleep'>)[] = [];
   room: Built | null = null;
   private when: When = { hour: 12, season: 'summer', weather: 'clear' };
   light: Light = lightAt(this.when);
 
+  private go = new Goings();
   /** Of each toy: whether it is on, how far it has got (0 to 1), how long it has run, and when it stops by itself. */
-  toys: { on: boolean; k: number; ran: number; until: number; touched: boolean }[] = [];
+  get toys(): Goings['toys'] {
+    return this.go.toys;
+  }
+  /** How far a toy has put the lights out. */
+  private hushed = 0;
   /** How far down each wall is folded: 0 up, 1 down. */
   private folds: number[] = [];
   private started = -1;
   private last = 0;
-  time = 0;
+  get time(): number {
+    return this.go.time;
+  }
   /** No swaying, nobody fidgets. */
   calm = false;
 
@@ -364,6 +327,14 @@ export class RoomView {
         fragmentShader: DEPTH_FRAG,
         uniforms: { uMoves: { value: null } },
       });
+    this.lostMaterial = new ShaderMaterial({
+      vertexShader: LOST_VERT,
+      fragmentShader: LOST_FRAG,
+      uniforms: { uMoves: { value: null } },
+      transparent: true,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+    });
     this.depth = deep();
     this.peopleDepth = deep();
     this.paneMaterial = new ShaderMaterial({
@@ -446,13 +417,8 @@ export class RoomView {
     }
     this.addPanes(room);
     this.addHalos(room);
-    this.toys = room.toys.map((t) => ({
-      on: t.on,
-      k: t.on ? 1 : 0,
-      ran: 0,
-      until: Infinity,
-      touched: false,
-    }));
+    this.go = new Goings(room.toys, room.cues);
+    this.hushed = 0;
     this.folds = room.walls.map(() => 0);
     this.shadeFloor(room);
     this.fitLights(room);
@@ -481,9 +447,10 @@ export class RoomView {
     this.crowd?.dispose();
     this.body = this.glass = this.crowd = null;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
+    this.loseYou();
     this.crowdMesh = this.halos = null;
     this.cast = [];
-    this.castKey = '';
+    this.drawn = [];
     this.room = null;
   }
 
@@ -612,12 +579,7 @@ export class RoomView {
   setWhen(w: When): void {
     this.when = w;
     const l = (this.light = lightAt(w));
-    const u = this.uniforms;
-    const dim = 1 - 0.62 * (this.room?.dim ?? 0);
-    (u.uUp!.value as Color).setRGB(...l.up).multiplyScalar(dim);
-    (u.uDown!.value as Color).setRGB(...l.down).multiplyScalar(dim);
-    (u.uKey!.value as Color).setRGB(...l.key).multiplyScalar(dim);
-    (u.uSun!.value as Color).setRGB(...l.sun);
+    this.tint();
     this.aimSun();
     const p = this.paneMaterial.uniforms;
     (p.uSkyTop!.value as Color).setRGB(...l.sky[0]);
@@ -645,6 +607,16 @@ export class RoomView {
       const s = this.toys[i]!;
       if (t.dusk && !s.touched) s.on = l.lamps || this.room!.dim > 0.4;
     });
+  }
+
+  /** The room's own light: lower in one kept dim, and while a toy has put the lights out. */
+  private tint(): void {
+    const { light: l, uniforms: u } = this;
+    const dim = 1 - 0.62 * Math.max(this.room?.dim ?? 0, this.hushed);
+    (u.uUp!.value as Color).setRGB(...l.up).multiplyScalar(dim);
+    (u.uDown!.value as Color).setRGB(...l.down).multiplyScalar(dim);
+    (u.uKey!.value as Color).setRGB(...l.key).multiplyScalar(dim);
+    (u.uSun!.value as Color).setRGB(...l.sun).multiplyScalar(1 - 0.7 * this.hushed);
   }
 
   /** The sun comes in where there is most glass, and goes round with the hour. */
@@ -679,13 +651,19 @@ export class RoomView {
 
   setPeople(list: Shown[]): void {
     this.cast = list;
-    const key = list.map((p) => `${p.key}:${p.build.wear ?? ''}:${p.build.age}`).join('|');
+    const { drawn } = this;
     // (The player's own things, and each friend's, are the same ones until they change.)
-    const worn = list.map((p) => p.build.outfit);
-    if ((key === this.castKey && worn.every((o, i) => o === this.castOutfits[i])) || !this.room) return;
-    this.castKey = key;
-    this.castOutfits = worn;
+    const same = (p: Shown, i: number) => {
+      const [was, b] = [drawn[i]!, p.build];
+      const eyes = !!b.asleep === !!was.asleep;
+      return p.key === was.key && b.wear === was.wear && b.age === was.age && b.outfit === was.outfit && eyes;
+    };
+    if ((list.length === drawn.length && list.every(same)) || !this.room) return;
+    this.drawn = list.map(({ key, build: b }) => ({
+      ...{ key, wear: b.wear, age: b.age, outfit: b.outfit, asleep: b.asleep },
+    }));
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
+    this.loseYou();
     this.crowd?.dispose();
     this.crowd = this.crowdMesh = null;
     if (!list.length) return;
@@ -705,37 +683,50 @@ export class RoomView {
     mesh.frustumCulled = false;
     this.crowdMesh = mesh;
     this.scene.add(mesh);
+    this.findYou(list);
+  }
+
+  private findYou(list: readonly Shown[]): void {
+    const me = list.findIndex((p) => p.key === 'you');
+    if (me < 0) return;
+    const parts = figureParts(list[me]!.build).filter((f) => f.joint < 2);
+    const on = parts.map((f) => me * JOINTS.length + f.joint);
+    const body = new Body(
+      parts.map((f) => f.part),
+      (_, i) => on[i]!,
+      0,
+      this.room!.paint,
+    );
+    // (It moves by the crowd's own table.)
+    body.texture.dispose();
+    this.lostMaterial.uniforms.uMoves!.value = this.crowd!.texture;
+    this.lost = new Mesh(body.geometry, this.lostMaterial);
+    this.lost.frustumCulled = false;
+    this.lost.renderOrder = 4;
+    this.scene.add(this.lost);
+  }
+  private loseYou(): void {
+    if (!this.lost) return;
+    this.scene.remove(this.lost);
+    this.lost.geometry.dispose();
+    this.lost = null;
   }
 
   /** Whoever the player is moves every frame: the list is the same one, its places changed. */
   private stand(): void {
     const crowd = this.crowd;
     if (!crowd) return;
-    this.cast.forEach((p, i) => {
-      const own = [...p.key].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 997, 7);
+    for (let i = 0; i < this.cast.length; i++) {
+      const p = this.cast[i]!;
+      const own = ownOf(p.key);
       const time = p.pose === 'dance' ? this.beat * BEAT : this.time;
       const held = poseAt(p.pose, time, own, p.walk ?? 0, p.phase ?? 0, this.calm);
+      holding(held, p.build.wear, this.time, own, this.calm);
       if (p.wave !== undefined && p.wave >= 0) waving(held, p.wave, this.calm);
       const gone = 1 - (p.seen ?? 1);
-      const k = sizeOf(p.build.age);
-      let root = mul(
-        shift([p.at[0], p.at[1], p.at[2]]),
-        about([0, 1, 0], [0, 0, 0], (p.face * Math.PI) / 180),
-      );
-      const lift = held.up * k;
-      root = mul(root, shift([0, lift, 0]));
-      root = mul(root, grow([0, 0, 0], k));
-      if (held.laid) root = mul(mul(root, shift([0, 0.2, 0.75])), about([1, 0, 0], [0, 0, 0], -Math.PI / 2));
-      const [bx, bz] = held.turns[0]!;
-      const body = mul(root, mul(about([1, 0, 0], PIVOT.body, bx), about([0, 0, 1], PIVOT.body, bz)));
-      JOINTS.forEach((name, j) => {
-        const [x, z] = held.turns[j]!;
-        const on = name === 'legL' || name === 'legR' ? root : body;
-        const own =
-          j === 0 ? body : mul(on, mul(about([1, 0, 0], PIVOT[name], x), about([0, 0, 1], PIVOT[name], z)));
-        crowd.set(i * JOINTS.length + j, own, 1, gone);
-      });
-    });
+      const first = i * JOINTS.length;
+      stance(p.at, p.face, sizeOf(p.build.age), held, (j, m) => crowd.set(first + j, m, 1, gone));
+    }
     crowd.texture.needsUpdate = true;
   }
 
@@ -858,6 +849,9 @@ export class RoomView {
   ): (({ toy: number } | { who: number }) & { far: number }) | null {
     const room = this.room;
     if (!room) return null;
+    // What the finger is really on, whatever else its box reaches over: the swing, not who sits on it. (Something small
+    // beside it can still be meant: a finger is wide.)
+    const on = this.under(px, py);
     let best: (({ toy: number } | { who: number }) & { far: number }) | null = null;
     let least = Infinity;
     const offer = (
@@ -865,15 +859,7 @@ export class RoomView {
       min: readonly number[],
       max: readonly number[],
     ) => {
-      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
-      for (let i = 0; i < 8; i++) {
-        const [x, y] = this.toScreen(
-          i & 1 ? max[0]! : min[0]!,
-          i & 2 ? max[1]! : min[1]!,
-          i & 4 ? max[2]! : min[2]!,
-        );
-        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
-      }
+      const [x0, y0, x1, y1] = this.frameOf(min, max);
       const dx = Math.max(x0 - px, 0, px - x1);
       const dy = Math.max(y0 - py, 0, py - y1);
       const off = Math.hypot(dx, dy);
@@ -881,9 +867,12 @@ export class RoomView {
       // (Of two under the finger, the smaller: the cat, not the bed it is on.)
       const far = Math.hypot((x0 + x1) / 2 - px, (y0 + y1) / 2 - py);
       const score = off * 4 + far * 0.6 + (x1 - x0 + y1 - y0) * 0.25;
-      if (score < least) [least, best] = [score, { ...what, far }];
+      const held =
+        !!on && ('toy' in on ? 'toy' in what && what.toy === on.toy : 'who' in what && what.who === on.who);
+      const much = held ? Math.min(score, HELD) : score;
+      if (much < least) [least, best] = [much, { ...what, far }];
     };
-    room.toys.forEach((t, i) => offer({ toy: i }, t.box.min, t.box.max));
+    room.toys.forEach((t, i) => t.boxes.forEach((b) => offer({ toy: i }, b.min, b.max)));
     this.cast.forEach((p, i) => {
       if (p.key === 'you' || (p.seen ?? 1) < 0.5) return;
       const h = 1.5 * sizeOf(p.build.age);
@@ -891,6 +880,37 @@ export class RoomView {
       offer({ who: i }, [x - 0.25, y, z - 0.25], [x + 0.25, y + h, z + 0.25]);
     });
     return best;
+  }
+
+  /** The toy or the person right under a point of the canvas, if there is one. */
+  private under(px: number, py: number): { toy: number } | { who: number } | null {
+    const room = this.room;
+    if (!room) return null;
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
+    const { origin: o, direction: d } = ray.ray;
+    const now = { hour: this.when.hour, folds: this.folds, h: room.h, calm: this.calm };
+    // (You are looked through: what you stand before is meant, never you.)
+    const people = this.cast.map((p) => ({
+      at: p.at,
+      r: p.key === 'you' ? 0 : 0.2,
+      h: 1.5 * sizeOf(p.build.age),
+    }));
+    return touched(room, this.go, now, [o.x, o.y, o.z], [d.x, d.y, d.z], people);
+  }
+
+  /** The part of the canvas a box is in: left, top, right, bottom. */
+  frameOf(min: readonly number[], max: readonly number[]): [number, number, number, number] {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < 8; i++) {
+      const [x, y] = this.toScreen(
+        i & 1 ? max[0]! : min[0]!,
+        i & 2 ? max[1]! : min[1]!,
+        i & 4 ? max[2]! : min[2]!,
+      );
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    }
+    return [x0, y0, x1, y1];
   }
 
   /** Where on the floor a finger points. */
@@ -905,27 +925,12 @@ export class RoomView {
 
   /** A tap on a toy: turned on or off, or set going for a while. */
   press(i: number): boolean {
-    const t = this.room?.toys[i];
-    const s = this.toys[i];
-    if (!t || !s) return false;
-    s.touched = true;
-    if (t.kind === 'once') {
-      s.on = true;
-      s.ran = 0;
-      s.until = this.time + t.secs;
-    } else s.on = !s.on;
-    return s.on;
+    return this.go.press(i);
   }
 
   /** Somebody else has set it on or off, or going: as `press`, but to how they have it. */
   set(i: number, on: boolean): void {
-    const t = this.room?.toys[i];
-    const s = this.toys[i];
-    if (!t || !s) return;
-    s.touched = true;
-    if (t.kind === 'once') {
-      if (on) Object.assign(s, { on, ran: 0, until: this.time + t.secs });
-    } else s.on = on;
+    this.go.set(i, on);
   }
 
   // ---- a frame
@@ -938,7 +943,6 @@ export class RoomView {
     this.last = now;
     const first = this.started < 0;
     if (first) this.started = now;
-    this.time += dt;
     const ease = first ? 1 : 1 - Math.exp(-dt * 9);
     let turn = this.goal.yaw - this.yaw;
     if (Math.abs(turn) < 1e-4) turn = 0;
@@ -949,15 +953,12 @@ export class RoomView {
     this.aim();
     this.aimKey();
     this.foldWalls(room, dt, first);
-    room.toys.forEach((_, i) => {
-      const s = this.toys[i]!;
-      if (this.time > s.until) {
-        s.on = false;
-        s.until = Infinity;
-      }
-      s.k += ((s.on ? 1 : 0) - s.k) * (first ? 1 : 1 - Math.exp(-dt * 7));
-      if (s.on) s.ran += dt;
-    });
+    this.go.step(dt, first);
+    const hushed = this.go.hush();
+    if (hushed !== this.hushed) {
+      this.hushed = hushed;
+      this.tint();
+    }
     this.moveAll(room);
     this.lightLamps(room);
     this.stand();
@@ -988,65 +989,12 @@ export class RoomView {
 
   private moveAll(room: Built): void {
     const body = this.body!;
-    const t = this.calm ? 0 : this.time;
-    const done: Mat[] = [];
-    room.movers.forEach((v, i) => {
-      const toy = v.toy >= 0 ? this.toys[v.toy]! : null;
-      const time = toy && v.waits ? (this.calm ? 0 : toy.ran) : t;
-      const k = toy ? toy.k : 1;
-      // (A flame goes out with its toy; a sleeping cat breathes whether or not anybody has stroked it.)
-      const size = v.waits ? k : 1;
-      const m = v.m;
-      let own = IDENTITY;
-      switch (m.k) {
-        case 'spin':
-          own = about(m.axis, m.at, time * m.rate * Math.PI * 2);
-          break;
-        case 'swing':
-          own = about(m.axis, m.at, m.by * Math.sin((time / m.every + (m.phase ?? 0)) * Math.PI * 2));
-          break;
-        case 'bob':
-          own = shift(m.way, 0.5 - 0.5 * Math.cos((time / m.every + (m.phase ?? 0)) * Math.PI * 2));
-          break;
-        case 'ride':
-          own = shift(m.way, (((time / m.every + m.phase) % 1) + 1) % 1);
-          break;
-        case 'flicker': {
-          const q = (((t * m.rate + i * 0.37) % 1) + 1) % 1;
-          if (m.rise) own = mul(shift([0, m.rise * q, 0]), grow(m.at, Math.sin(q * Math.PI) * size));
-          else {
-            const f =
-              1 + m.by * (Math.sin(t * m.rate * 6.3 + i) * 0.6 + Math.sin(t * m.rate * 15.7 + i * 2) * 0.4);
-            own = grow(m.at, (0.92 + 0.08 * f) * size, f * size);
-          }
-          break;
-        }
-        case 'hand': {
-          const h = this.when.hour;
-          own = about(m.axis, m.at, (m.of === 'hour' ? h / 12 : h % 1) * Math.PI * 2);
-          break;
-        }
-        case 'open':
-          if (m.axis && m.at) own = about(m.axis, m.at, (m.by ?? 1.5) * k);
-          else if (m.way) own = shift(m.way, k);
-          break;
-        case 'wall': {
-          const f = this.folds[m.wall] ?? 0;
-          if (m.hung) {
-            // (What hangs on it, or stands tall before it, sinks and is gone: flattened, it would be a mess.)
-            own = grow([m.hung[0], 0, m.hung[1]], f > 0.97 ? 0 : 1 - f * 0.5, f > 0.97 ? 0 : 1 - f);
-          } else {
-            own = grow([0, 0, 0], 1, 1 - f * (1 - STUB / room.h));
-          }
-          break;
-        }
-        case 'still':
-          break;
-      }
-      const all = v.on >= 0 ? mul(done[v.on]!, own) : own;
-      done.push(all);
-      body.set(i, all, k);
-    });
+    const { go, folds, calm } = this;
+    const now = { hour: this.when.hour, folds, h: room.h, calm };
+    moves(room.movers, go, now, (i, m, k) =>
+      // (What shines is dark with the rest while a toy has put the lights out, unless it is that toy's own.)
+      body.set(i, m, this.hushed ? k * (1 - go.hush(room.movers[i]!.toy)) : k),
+    );
     body.texture.needsUpdate = true;
   }
 
@@ -1055,15 +1003,24 @@ export class RoomView {
     const col = this.uniforms.uLampCol!.value as Color[];
     const glow = this.halos?.geometry.getAttribute('aGlow') as BufferAttribute | undefined;
     // (By day a lamp hardly shows; in a room kept dim it does.)
-    const dark = 0.28 + 0.72 * Math.max(this.light.night, room.dim);
+    const dark = 0.28 + 0.72 * Math.max(this.light.night, room.dim, this.hushed);
+    const { go } = this;
     const lamps = room.lamps.map((l, i) => {
-      const k = (l.toy >= 0 ? this.toys[l.toy]!.k : 1) * dark;
+      const k = (go.far(l.toy, l.cue)?.k ?? 1) * dark * (this.hushed ? 1 - go.hush(l.toy) : 1);
       const [r, g, b] = rgbOf(l.c, room.paint).map((v) => Math.pow(v / 255, 2.2)) as [number, number, number];
       const f = l.power * k;
       glow?.setXYZW(i, r * f * 0.34, g * f * 0.34, b * f * 0.34, k > 0.02 ? 0.9 + l.power * 0.5 : 0);
       return { l, f, r, g, b };
     });
     if (glow) glow.needsUpdate = true;
+    // A night guard's torch: a pool of light before them, wherever they go.
+    for (const p of this.cast) {
+      if (p.build.wear !== 'guard') continue;
+      const a = (p.face * Math.PI) / 180;
+      const [dx, dz] = [-Math.sin(a), -Math.cos(a)];
+      const at: [number, number, number] = [p.at[0] + dx * 1.15, p.at[1] + 0.75, p.at[2] + dz * 1.15];
+      lamps.push({ l: { at, c: '', power: 1, reach: 3.4, toy: -1 }, f: 1.25 * dark, r: 1, g: 0.86, b: 0.55 });
+    }
     // (The brightest, where there are more than the shader has room for.)
     const lit = lamps.filter((x) => x.f > 0.01).sort((p, q) => q.f * q.l.reach - p.f * p.l.reach);
     lit.slice(0, LAMPS).forEach(({ l, f, r, g, b }, i) => {
@@ -1095,8 +1052,16 @@ export class RoomView {
 
   private empty(): void {
     this.clearRoom();
-    this.toys = [];
-    for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth, this.paneMaterial])
+    this.go = new Goings();
+    for (const m of [
+      this.solid,
+      this.clear,
+      this.people,
+      this.depth,
+      this.peopleDepth,
+      this.paneMaterial,
+      this.lostMaterial,
+    ])
       if (m.uniforms.uMoves) m.uniforms.uMoves.value = null;
     this.shade.dispose();
     for (const l of [this.key, this.sun]) {
@@ -1109,7 +1074,7 @@ export class RoomView {
   dispose(): void {
     this.empty();
     for (const m of [this.solid, this.clear, this.people, this.depth, this.peopleDepth]) m.dispose();
-    for (const m of [this.paneMaterial, this.backMaterial, this.haloMaterial]) m.dispose();
+    for (const m of [this.paneMaterial, this.backMaterial, this.haloMaterial, this.lostMaterial]) m.dispose();
     this.back.geometry.dispose();
     this.renderer.dispose();
     if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();

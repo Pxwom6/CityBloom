@@ -18,6 +18,7 @@ import {
   waitingEmergencies,
   type Incident,
 } from '../src/sim/systems/incidents';
+import { garbageFull, trucksFor } from '../src/sim/systems/garbage';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
 import { moveFee, civicDef } from '../src/sim/world/civic';
 import { BState, type Building } from '../src/sim/world/buildings';
@@ -145,6 +146,25 @@ describe('ambulances', () => {
     // It never says all is well beside it.
     expect(find(list, 'health', /cared for|healthy city/i)).toBeUndefined();
   });
+
+  it('and offers an ambulance bay only where one may be built', () => {
+    // (In a town of 1,331 the bay it asked for was refused: "Unlocks at 2,000 residents".)
+    const sim = load('Saves/Ashton.citybloom');
+    for (const c of clinicsOf(sim)) c.out = 99;
+    sim.state.incidents.clear();
+    call(sim, homesOf(sim)[0]!);
+    const text = () => find(advise(sim), 'health', /waiting for an ambulance/)!.text;
+    const bay = () =>
+      sim.preview({ type: 'addModule', civic: clinicsOf(sim)[0]!.id, module: 'ambulanceBay' }).ok;
+    expect(bay()).toBe(false);
+    expect(text()).toBe(
+      'Every ambulance is out. Build another clinic or hospital, nearest the homes that call most.',
+    );
+    sim.state.progress.peak = 2_000;
+    sim.state.treasury = 100_000;
+    expect(bay()).toBe(true);
+    expect(text()).toMatch(/^Every ambulance is out\. Add an ambulance bay to a clinic or hospital/);
+  });
 });
 
 describe('advice about many buildings', () => {
@@ -195,6 +215,37 @@ describe('the garbage advice', () => {
     sites.forEach((c, i) => (c.stored = room[i]!));
     for (const c of sites) c.access = null;
     expect(text()).toMatch(/can’t reach them\. Connect their streets by road/);
+  });
+});
+
+describe('what the garbage advice offers', () => {
+  it('extra trucks only where a site can take one', () => {
+    const sim = load('Saves/Town20k.citybloom');
+    const sites = [...sim.state.civics.values()].filter((c) => civicDef(c).garbage);
+    expect(sites.length).toBeGreaterThan(2);
+    const text = () => {
+      for (const c of sites) c.out = trucksFor(sim, c);
+      return find(advise(sim), 'utilities', /Garbage piling/)!.text;
+    };
+    const extra = (n: number) => Array.from({ length: n }, () => 'garbageTruck');
+    for (const c of sites) c.modules = [];
+    expect(text()).toMatch(
+      /still can’t keep up\. Buy extra trucks at the landfill \(click it\), or add a site/,
+    );
+    // (One that isn't full: more trucks at a full landfill bring nothing home.)
+    const roomy = sites.find((c) => !garbageFull(c));
+    for (const c of sites) c.modules = extra(c === roomy ? 3 : 4);
+    expect(text()).toMatch(
+      /Buy extra trucks at a site with fewer than 4 of them \(click it\), or add a site/,
+    );
+    // (With all nine at four it went on asking for more, and every one of them said "Already has 4".)
+    for (const c of sites) c.modules = extra(4);
+    expect(
+      sites.map((c) => sim.preview({ type: 'addModule', civic: c.id, module: 'garbageTruck' }).ok),
+    ).not.toContain(true);
+    expect(text()).toMatch(
+      /Every site has all the extra trucks it can take: add a site nearer these streets\.$/,
+    );
   });
 });
 

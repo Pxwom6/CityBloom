@@ -2,12 +2,31 @@
 
 ## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
-Merged: shores and ships, undo, road building and the road planner, the road tool, buses and trains, war, rooms, the
-weekly board and desks, regions and the match, saves and the map editor, homes and shops, part of the streets.
-**Being worked on** (25 December): the rest of the streets, the brushes, goals and diaries, weather and visitors, the
-advisors, what is drawn; and a second agent's review of everything merged.
-**Not run yet on the merged code:** the whole unit suite, any e2e spec, the cross-browser test, bench and balance.
-`relay/tests/lifeRoom.test.ts` failed on the busy machine, with the changes and without: run it alone.
+**Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The
+helpers were cut off by the account's limit before every review was done (see below).
+**The commit to test is 795008dd** (3c81e147, just before it, doesn't build: a merge clash was committed by mistake).
+**For branches that go in after this one:** protocol 12 is this branch's (rules of the sim changed), so everybody in a
+shared city must have reloaded. The save format stays 35, the builder's lists and every challenge week are as on `main`.
+**Reviewed by a second helper:** roads, undo and shores, streets, weather. **Not, or only in part:** online play, buses and
+trains, war (their reviewers were cut off, with what they had mended merged), the brushes, goals and diaries (their rule
+changes read in the main session), the advisors and what is drawn (cut off half way and finished in the main session).
+**The whole unit suite passes on 795008dd:** 8,033 passed, 1 skipped, none failed.
+**Scores already on a challenge's board stay good:** 54 different runs recorded with `main`'s code (24 of week 50, this
+week's, and 30 of ten weeks from 40 to 55; the balance mayor with random building, undoing, upgrading and moving in
+between) all replay here to the same city and score. The other way, 14 of 16 runs recorded here replay on `main`: the
+two others hold an undo and a redo that `main` refuses wrongly. Only a page left open on the old version would see that.
+**City growth is as it was:** ten careful 12-year cities (seeds g1 to g10) end with 53,800 residents on average here and
+52,300 on `main`; single cities swing from 11,000 fewer to 9,000 more. At year six: 53,100 and 50,100.
+**The relay's live tests pass** (26), and the cross-browser test in Chromium, the one engine here (WebKit and Firefox:
+`xbrowser.yml`, or the Mac).
+**Still to run on 795008dd:** the whole browser round, and the cross-browser test in WebKit. (Tests have changed since;
+the game's code hasn't.)
+**A browser test that fails here on `main` as well**, drawn in software: the double click on a tool in `fast-hands`. The
+others that failed did so for their own reasons and are mended: two drew a road through a landfill, which the live game
+allows, one read a hint too early, and one counted houses for a road whose end snaps on to a street nearby.
+**Known and left:** undoing a bulldozed road doesn't bring back garbage trucks that had turned round; garbage trucks back
+up their own one-way street; a big project is mended free after a disaster; a friend's change to Random disasters
+doesn't reach this page's Settings; a duck or saucer already announced comes though disasters are turned off.
 Eight hunts were cut off: the builder (two), panels, phone, seaside play, road play, the worker, extras.
 
 ## Owner key (`OWNER_KEY`): set
@@ -85,16 +104,33 @@ merged (its notes stay below and in git).
 
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
-Joined, one merge at a time: the street, its jobs, its friends, the garage (both rounds), the sounds, the wardrobe, every
-room, the door between street and room, dressing up, the zoo, and shared cities without the delay (both parts). What was
-decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, which goes out first; in it: friends in the street, `inside` among what they
-do there, `l` for what they wear, `setDress`, `zooPen`); saves stay at 35.
-- The bug swarm (281a7ced) is joined in, and how to join more of it is in the plan. Its road tool put the pen back at a new
-  street's start in a shared city: mended here (`e2e/road-pen.spec.ts`), and `main` needs the same.
-- Known: friends don't meet inside the same room; a page the phone has thrown away comes back over the city, not in the street or
-  the room; the first room of a kind is a download of its own (70 to 363 KB); a lot's wall has no steps, one hops up it.
+Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them
+remade), friends in the same room and dancing in time, the door between street and room, dressing up, the zoo, the theme
+park with its front seat and friends in the same train, shared cities without the delay, the first steps (the Walk button,
+What's new, a lesson, six stickers), and three hunts for faults: in the street, online, and in what it all costs a phone.
+What was decided on the way, and why: `docs/plans/join-inside.md`. Protocol 13 (12 is the bug swarm's, live since pull
+request #32); saves stay at 35.
+- **Tested in parts:** the named unit tests near each part, the war, peace and life goldens, the challenge's replays, the
+  relay's live tests, the cross-browser test in Chromium and WebKit, and a browser round after each join, in Chromium only.
+  Everything was run once on fd6743a4: 141 of 143 browser sets and 12,838 unit tests passed; the eleven faults went back to
+  the parts they came from.
+- **The first download is 1,606 KB** (f264c639), 23 KB more than with the swarm alone (1,583); it was 1,677 before `light-feet`
+  made the rooms, the park's sums and most of the kit come when they are wanted. The first door is 135 KB, each after it some 9.
+- **A page of an iPhone's size and quality**, on an iMac (`docs/plans/light-feet.md`): down in the street a town of 20,000 takes
+  409 MB, in a room 492, and up again after ten trips 396; the budget is 700. A city of 100,000 takes 745 above and 824 in a room, more than that.
+- **The final round, on 18cb4ea1:** all 12,982 unit tests, all 144 browser sets (53 of them on that commit, the rest on f264c639 just
+  before it), installing and playing offline, the live relay tests and the cross-browser test in Chromium, WebKit and Firefox on
+  GitHub. Balance (six cities, exactly `main`'s numbers) and bench were run on 2ddb99b1; no rule has changed since. In WebKit 71
+  tests pass and 12 don't: eleven for what that test browser can't do or by a hair in a picture, one a wedged bus that freed
+  itself before the test could press its button.
+- **Added after it, at the owner's wish:** "Step inside" is a switch on the New city screen (`GameOptions.walk`, `Game.walks`;
+  `tests/walkSwitch.test.ts`, `e2e/walk-switch.spec.ts`). What was run again for it is in the pull request.
+- **Not measured on a real phone:** nothing here has been tried between two iPhones.
+- Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
+  steps, one hops up it; two friends' pages dance to the room's clock, 40 ms apart at the most where it was measured; in the
+  front seat of a coaster such a page drew a frame every 25 ms and not every 17, on a busy Mac: to be looked at on a real phone.
 - To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
-  mobile data; a door held upright; the wardrobe with the notch.
+  mobile data; a toy two friends share; a coaster with two friends on it; a door held upright; the wardrobe with the notch.
 
 ## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
 The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city

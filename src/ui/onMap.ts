@@ -4,7 +4,7 @@ import type { Box } from './layout';
 const BARS = '.topbar, .match-bar';
 /** What stands over the map: a hint, a question or the guide's arrow keeps off it. */
 const STANDS =
-  '.guide, .toast, .legend, aside.panel, .phone-sheet, .maps-menu, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .sticker-note, .subbar, .phone-bar, .toolbar, .road-done-row .btn, .run-viewer, .visit-banner, .viewer-bar';
+  '.guide, .toast, .legend, aside.panel, .phone-sheet, .maps-menu, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .milestone-banner, .sticker-note, .subbar, .phone-bar, .toolbar, .road-done-row .btn, .run-viewer, .visit-banner, .viewer-bar, .walk-down';
 
 const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();

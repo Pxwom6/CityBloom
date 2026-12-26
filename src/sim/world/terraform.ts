@@ -6,6 +6,7 @@ import type { Sim } from '../sim';
 import { footprint } from './buildings';
 import { civicRect } from './civic';
 import { parkHere } from '../systems/themePark';
+import { lifeForbids } from '../systems/scenario';
 import type { EarthPlan } from './earthworks';
 import { DMath } from '../dmath';
 
@@ -109,6 +110,8 @@ export function planTerraform(
   let maxX = -Infinity;
   let maxZ = -Infinity;
   const floor = SHORE_HEIGHT + 0.1;
+  // (A weekly challenge from before the change plays, and replays, as it did.)
+  const asItWas = !!lifeForbids(sim);
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const x = i * HEIGHT_STEP;
@@ -150,10 +153,13 @@ export function planTerraform(
           }
         t = cur + (sum / n - cur) * Math.min(1, w * 0.8);
       }
-      // Limits: not into the water table, not too high, not too far from how the map began.
+      // Limits: not into the water table, not too high, not too far from how the map began. (Ground past them
+      // already, as a map of the player's own may have, isn't brought back to them: Raise cut a hill down by 40 m.)
       const base = terrain.base[idx]!;
-      t = Math.min(t, TERRAFORM.maxHeight, base + TERRAFORM.maxChange);
-      t = Math.max(t, base - TERRAFORM.maxChange);
+      const top = Math.min(TERRAFORM.maxHeight, base + TERRAFORM.maxChange);
+      const low = base - TERRAFORM.maxChange;
+      t = Math.min(t, asItWas ? top : Math.max(cur, top));
+      t = Math.max(t, asItWas ? low : Math.min(cur, low));
       if (t < floor) t = Math.max(t, Math.min(cur, floor));
       // Next to held ground, no steeper than 1 in 1 from it.
       for (let v = -reachN; v <= reachN; v++) {

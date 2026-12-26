@@ -24,11 +24,12 @@ const COLOUR: Partial<Record<MapToolMode, string>> = {
 /**
  * The map editor's tool (M24): a round brush along the drag (held still, it keeps working), one
  * undo step per drag; or, for the entries, a click near the west edge to say where the highway or
- * railway comes in.
+ * railway comes in (put down as the button or the finger comes up).
  */
 export class MapTool implements Tool {
   readonly id = 'map';
   readonly usesLeftDrag = true;
+  readonly brush = 'hold';
   mode: MapToolMode = 'raise';
   radius: number = MAP_EDIT.radius.initial;
   strength: number = MAP_EDIT.strength.initial;
@@ -100,16 +101,7 @@ export class MapTool implements Tool {
     if (p.button !== 0 || !p.ground) return;
     const at = { x: p.ground.x, z: p.ground.z };
     if (this.entry) {
-      const entry = this.mode === 'highway' ? 'highway' : 'rail';
-      void this.game.dispatch({ type: 'setMapEntry', entry, z: at.z }).then((r) => {
-        if (!r.ok) {
-          this.game.toast(r.reason, 'bad');
-          this.game.audio?.play('error');
-          return;
-        }
-        this.game.audio?.play('place');
-        this.game.editor?.changed();
-      });
+      this.painting = true;
       return;
     }
     this.stroke = nextStroke();
@@ -157,8 +149,28 @@ export class MapTool implements Tool {
     this.game.setHint({ x: p.clientX, y: p.clientY, text, tone: 'info' });
   }
 
-  pointerUp(): void {
+  pointerUp(p?: ToolPointer): void {
+    const put = this.painting && this.entry;
     this.stop();
+    if (put && p?.ground) this.setEntry(p.ground.z);
+  }
+
+  /** A second finger came down, or the system took the press over: nothing more is painted, and no entry is moved. */
+  pointerCancel(): void {
+    this.stop();
+  }
+
+  private setEntry(z: number): void {
+    const entry = this.mode === 'highway' ? 'highway' : 'rail';
+    void this.game.dispatch({ type: 'setMapEntry', entry, z }).then((r) => {
+      if (!r.ok) {
+        this.game.toast(r.reason, 'bad');
+        this.game.audio?.play('error');
+        return;
+      }
+      this.game.audio?.play('place');
+      this.game.editor?.changed();
+    });
   }
 
   key(e: KeyboardEvent): boolean {

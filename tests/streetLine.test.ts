@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRegionStore, RegionRoom, type RegionConn } from '../relay/region';
 import { PROTOCOL_VERSION } from '../relay/protocol';
-import { DOINGS, ROOM_TOYS, type RoomSpot, type StreetSample } from '../relay/street';
+import { DOINGS, ROOM_TOYS, type RoomSpot, type StreetNews, type StreetSample } from '../relay/street';
 import type { Link } from '../src/net/link';
 import { StreetBox, VisitLine, type StreetWord } from '../src/net/streetLine';
 import { FakeClock } from '../relay/tests/harness';
@@ -164,5 +164,35 @@ describe('the box', () => {
     heard.length = 0;
     box.listen((m) => heard.push(m));
     expect(heard).toEqual([]);
+  });
+});
+
+describe('a fault in drawing the street', () => {
+  it('is reported, and stops neither the line nor what is heard next', async () => {
+    const box = new StreetBox();
+    const heard: string[] = [];
+    let news = 0;
+    box.onNews = () => news++;
+    box.listen((w) => {
+      heard.push(w.t);
+      if (heard.length === 1) throw new Error('no such hat');
+    });
+    const thrown = new Promise((res) => {
+      const later = globalThis.setTimeout;
+      globalThis.setTimeout = ((fn: () => void) => {
+        globalThis.setTimeout = later;
+        try {
+          fn();
+        } catch (e) {
+          res(e);
+        }
+        return 0;
+      }) as never;
+    });
+    const m = { t: 'st', s: [0, 1000, 0, 2000, 0, 0, 0], from: 2 } as unknown as StreetNews;
+    expect(() => box.hear(m, 0)).not.toThrow();
+    box.hear(m, 1);
+    expect(await thrown).toMatchObject({ message: 'no such hat' });
+    expect([heard.length, news]).toEqual([2, 2]);
   });
 });

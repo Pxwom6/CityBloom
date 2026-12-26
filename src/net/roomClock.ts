@@ -13,16 +13,19 @@ const WINDOW = 30_000;
 /** Further out than this (ms), it is put right at once; otherwise it goes a little quicker or slower: so much a second. */
 const JUMP = 120;
 const SLEW = 40;
+/** The last time there is (a date's own bound, ms): a room may be a friend's page, and say anything. */
+const LAST = 8.64e15;
 
 export class RoomClock {
   /** The room's time less this page's, as the quickest word had it: in this half minute, and in the one before. */
   private best: [now: number, before: number] = [-Infinity, -Infinity];
   private since = -Infinity;
+  /** The line has dropped since: the next word may be from a room that has begun again, its clock with it. */
+  private anew = false;
   private trips: number[] = [];
   /** What is added to this page's time now, and when that was last looked at. */
   private on = 0;
   private looked = -Infinity;
-
   /** How often the room has said what time it is. */
   heard = 0;
 
@@ -31,13 +34,20 @@ export class RoomClock {
 
   /** The room said it was `room` (its own ms), and that was heard at `at` (page clock). */
   hear(room: unknown, at: number): void {
-    if (typeof room !== 'number' || !Number.isFinite(room)) return;
+    if (typeof room !== 'number' || !(room >= 0 && room <= LAST)) return;
+    if (this.anew) this.best = [-Infinity, -Infinity];
+    this.anew = false;
     this.heard++;
     if (at - this.since > WINDOW) {
       this.best = [-Infinity, this.best[0]];
       this.since = at;
     }
     this.best[0] = Math.max(this.best[0], room - this.wall(at));
+  }
+
+  /** The line dropped. What was known holds until the room is heard again, and counts for nothing after that. */
+  dropped(): void {
+    this.anew = true;
   }
 
   /** There and back took so long (ms). */

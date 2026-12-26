@@ -29,7 +29,7 @@ import {
   type NewsItem,
   type Place,
 } from './monthLog';
-import { isWarm, lifeNews } from './paperLife';
+import { downTheBed, isWarm, lifeNews } from './paperLife';
 import { capital, inWords, listed, num, some } from './paperWords';
 import type { RoadSegment } from '../sim/world/network';
 import type { StreetNames } from './names';
@@ -155,9 +155,14 @@ export interface MonthNews {
   /** The month that closed (months since the city was founded), and the tick now. */
   month: number;
   tick: number;
-  /** The issue this is for, 1 for the city's first, and what the last one was called. */
+  /** The issue this is for, 1 for the city's first, and how the last one was set. */
   no: number;
-  before: { style: string; population: number } | null;
+  before: {
+    style: string;
+    population: number;
+    /** An issue on the stand is a broadsheet already: the town has shrunk and grown again since. */
+    broadsheet?: boolean;
+  } | null;
   budget: BudgetReport | null;
   /** What happened to the residents the player follows: a sentence each. */
   people: readonly { name: string; line: string; gone: boolean; at?: Place }[];
@@ -234,7 +239,7 @@ export function gatherNews(m: MonthNews): NewsItem[] {
     else add('first', 90, {}, { tone: 'good', ...townView(world) });
   }
   const mast = [...MASTHEADS].reverse().find((x) => s.population >= x.population) ?? MASTHEADS[0]!;
-  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet')
+  if (m.before && m.before.style !== mast.style && mast.style === 'broadsheet' && !m.before.broadsheet)
     add('paper', 52, {}, { tone: 'good', ...townView(world) });
 
   // How the town grew.
@@ -380,9 +385,10 @@ export type Add = (kind: StoryKind, weight: number, facts?: Facts, more?: Partia
 function built(m: MonthNews, add: Add): void {
   const { log, world, known } = m;
   const opened = new Map<string, { n: number; at: Place }>();
-  for (const e of log.of('civicBuilt')) {
+  // (One placed, undone and placed again may have the number the first one had.)
+  for (const id of new Set(log.of('civicBuilt').map((e) => e.id))) {
     // (Undone or bulldozed since: it never opened. A big project opens when its last stage is done.)
-    const c = world.civics.get(e.id);
+    const c = world.civics.get(id);
     const d = c && CIVIC.get(c.def);
     if (!c || !d || 'project' in d) continue;
     // (The ferry's first day is the news, not the piers it goes from.)
@@ -439,23 +445,27 @@ function built(m: MonthNews, add: Add): void {
   const rocket = log.of('launch').at(-1);
   if (rocket) add('launch', 28, {}, { at: rocket.at, span: 220, tone: 'good' });
 
-  const moved = log
-    .of('civicMoved')
-    .filter((e) => world.civics.has(e.id))
-    .at(-1);
-  const to = moved && world.civics.get(moved.id);
+  // (Its first move of the month has where it stood till then: back there, it was undone, and is no news.)
+  const was = new Map<number, Place | undefined>();
+  for (const e of log.of('civicMoved')) if (!was.has(e.id)) was.set(e.id, e.at);
+  const moved = [...was].filter(([id, from]) => {
+    const c = world.civics.get(id);
+    return c && !(from && Math.hypot(c.x - from.x, c.z - from.z) < 1);
+  });
+  const to = world.civics.get(moved.at(-1)?.[0] ?? -1);
   const md = to && CIVIC.get(to.def);
   if (to && md) add('moved', 28, buildingFacts(md), { at: { x: to.x, z: to.z }, span: spanOf(md) });
-  // Taken down by the mayor: one that stood there when the month began.
+  // Taken down by the mayor: one that stood there when the month began, and wasn't put back by an undo.
   const razed = new Set(log.of('civicDestroyed').map((e) => e.id));
   const fresh = new Set(log.of('civicBuilt').map((e) => e.id));
   const gone = log
     .of('civicRemoved')
-    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id))
+    .filter((e) => e.def && !razed.has(e.id) && !fresh.has(e.id) && !world.civics.has(e.id))
     .at(-1);
   const gd = gone && CIVIC.get(gone.def!);
   if (gone && gd) add('closing', 30, buildingFacts(gd), { at: gone.at, span: 130 });
-  const cleared = log.count('demolished');
+  const back = [...log.razed].filter((id) => world.buildings.has(id)).length;
+  const cleared = log.count('demolished') - back;
   if (cleared >= 3) {
     const buildings = some(cleared, 'building');
     add(
@@ -508,7 +518,7 @@ function trouble(m: MonthNews, add: Add): void {
     if (!what) continue;
     const hurt = (Number(e.info.damaged) || 0) + (Number(e.info.roads) || 0);
     // (The desert's river come and gone, and nothing broken: `paperLife.ts` tells it.)
-    if (what === 'flood' && !down && !hurt && log.of('flashFlood').length) continue;
+    if (what === 'flood' && !down && !hurt && log.of('flashFlood').some(downTheBed)) continue;
     add(
       'disaster',
       down ? Math.min(100, 72 + down * 1.5) : hurt ? 64 : 46,
@@ -660,7 +670,9 @@ function fromEvents(m: MonthNews, add: Add): void {
     add('weather', 29, degrees, { tags: ['heat'] });
   if (share('fog') >= 0.3) add('weather', 20, degrees, { tags: ['fog'], span: 90 });
   if (climate === 'arid' && share('rain') >= 0.12) add('weather', 27, degrees, { tags: ['downpour'] });
-  else if (share('rain') >= 0.4) add('weather', 17, degrees, { tags: ['rain'] });
+  // (Most of the month, and what the weather box says of it: a wet month stood beside "Mostly clear".)
+  else if (share('rain') > 0.5 && mainWeather(log) === 'rain')
+    add('weather', 17, degrees, { tags: ['rain'] });
 
   // War. Nobody is hurt in the {paper}: things are broken, and mended.
   for (const e of log.of('battleEnded')) {

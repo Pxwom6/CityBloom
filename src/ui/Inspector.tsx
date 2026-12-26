@@ -27,7 +27,7 @@ import { calendarSpan } from '../sim/time';
 import { moveFee } from '../sim/world/civic';
 import { plural } from '../sim/words';
 import { mineOf } from '../client/ownWork';
-import { IconBuild, IconBulldozer, IconHouse, IconMove, IconWalk, IconWheel } from './icons';
+import { IconBuild, IconBulldozer, IconDoor, IconMove, IconWalk, IconWheel } from './icons';
 import { percent } from '../data/percent';
 import { FERRY } from '../data/waterLife';
 import { BeachInspector, ShoreFigures } from './WaterLife';
@@ -448,7 +448,11 @@ function RoadInspector({ id }: { id: number }) {
       <BoatsTo seg={id} />
       {rt.access && !isRail(seg.type) && game.canGoDown && (
         <footer class="step-inside">
-          <button class="btn" data-testid="walk-here" onClick={() => void game.goDown(nearView(game, curve))}>
+          <button
+            class="btn way-btn"
+            data-testid="walk-here"
+            onClick={() => void game.goDown(nearView(game, curve))}
+          >
             <IconWalk /> Walk here
           </button>
         </footer>
@@ -767,7 +771,7 @@ function CarInspector({ id, walker = false }: { id: number; walker?: boolean }) 
       {!walker && game.canGoDown && (
         <footer class="step-inside">
           <button
-            class="btn"
+            class="btn way-btn"
             data-testid="drive-car"
             onClick={() => void game.goDown({ x: car.x, z: car.z, car: id })}
           >
@@ -823,16 +827,16 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
 /** Inside: every building has a door, and somebody behind it. (A zoo's enclosures have none.) */
 function GoInside({ what }: { what: { building: number } | { civic: number } }) {
   const game = useGame();
-  if (noDoor(game, what)) return null;
+  if (!game.walks || noDoor(game, what)) return null;
   return (
     <div class="inspector-mine inspector-inside">
       <button
-        class="btn"
+        class="btn way-btn door"
         data-testid="inspector-inside"
         title="Go in and have a look round"
         onClick={() => game.goInside({ door: what })}
       >
-        <IconHouse />
+        <IconDoor />
         <span>Go inside</span>
       </button>
     </div>
@@ -960,7 +964,7 @@ function CivicInspector({ id }: { id: number }) {
             {d.garbage.storage > 0 && (
               <>
                 <dt>Landfill used</dt>
-                <dd class={d.garbage.stored >= d.garbage.storage ? 'neg' : ''}>
+                <dd class={Math.round((d.garbage.stored / d.garbage.storage) * 100) >= 100 ? 'neg' : ''}>
                   {Math.round((d.garbage.stored / d.garbage.storage) * 100)}%
                 </dd>
               </>
@@ -1384,9 +1388,11 @@ function BuildingInspector({ id }: { id: number }) {
           On fire ({Math.round(d.fire * 100)}%).{' '}
           {d.engine
             ? 'Fire engines are on their way.'
-            : d.coverage.fire > 0
-              ? 'No fire engine is free to come yet.'
-              : 'No fire station can reach it quickly.'}
+            : d.noCrews
+              ? 'The fire budget is too low to crew an engine.'
+              : d.coverage.fire > 0
+                ? 'No fire engine is free to come yet.'
+                : 'No fire station can reach it quickly.'}
         </div>
       )}
       {d.state === 3 && (

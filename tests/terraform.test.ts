@@ -3,6 +3,8 @@ import { TERRAFORM } from '../src/data/terraform';
 import { HEIGHT_RES, HEIGHT_STEP, SHORE_HEIGHT } from '../src/data/world';
 import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
+import { exportMap } from '../src/sim/actions/mapEdit';
+import { mapFromGenerator } from '../src/sim/terrain/customMap';
 import { TICKS_PER_MONTH } from '../src/sim/time';
 import { groundHeld } from '../src/sim/world/terraform';
 import { buildTown, connectPoint, newSim, serveTown } from './helpers';
@@ -163,6 +165,40 @@ describe('terraforming (M24)', () => {
     expect(worst).toBeLessThanOrEqual(TERRAFORM.nearSlope + 0.02);
     const r = sim.dispatch(tf('raise', c.x + 200, c.z, 16));
     expect(r).toMatchObject({ ok: false, reason: 'Roads and buildings hold the ground here' });
+  });
+
+  it('never pulls a mountain of the player’s own making down to its limits', () => {
+    const editor = Sim.create({ editor: true }, mapFromGenerator('hill', 'highlands', 'Peak'));
+    const at = { x: 1500, z: 1000 };
+    while (editor.terrain.heightAt(at.x, at.z) < 260)
+      expect(
+        editor.dispatch({
+          type: 'editMap',
+          brush: 'raise',
+          points: [at],
+          radius: 256,
+          strength: 3,
+          stroke: 1,
+        }).ok,
+      ).toBe(true);
+    const { map } = exportMap(editor)!;
+    const sim = Sim.create({ seed: 'x' }, map);
+    sim.state.treasury = 5_000_000;
+    const top = sim.terrain.heightAt(at.x, at.z);
+    expect(top).toBeGreaterThan(TERRAFORM.maxHeight + 50);
+    // Raise cut 40 m off it, and charged for that.
+    expect(sim.dispatch(tf('raise', at.x, at.z))).toMatchObject({
+      ok: false,
+      reason: "Can't raise the ground any higher here",
+    });
+    expect(sim.terrain.heightAt(at.x, at.z)).toBe(top);
+    // The others work on it as they do anywhere.
+    expect(sim.dispatch(tf('lower', at.x, at.z)).ok).toBe(true);
+    const now = sim.terrain.heightAt(at.x, at.z);
+    expect(now).toBeLessThan(top);
+    expect(now).toBeGreaterThan(top - 2 * TERRAFORM.step);
+    expect(sim.dispatch(tf('smooth', at.x, at.z)).ok).toBe(true);
+    expect(sim.terrain.heightAt(at.x, at.z)).toBeGreaterThan(now - 2 * TERRAFORM.step);
   });
 
   it('a drag is one undo step that restores the ground and the money exactly', () => {

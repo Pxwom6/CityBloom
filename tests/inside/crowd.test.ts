@@ -87,6 +87,47 @@ describe('an evening at home', () => {
   });
 });
 
+describe('a place that is shut for the night', () => {
+  it.each(['I103', 'C223-3', 'I202-3', 'C121', 'library', 'militaryhq', 'I101'])(
+    '%s has somebody in it, and it isn’t those of the day',
+    (design) => {
+      for (const seed of [1, 2, 3, 4]) {
+        const site = at(design, 23, seed);
+        const { cast } = openSite(site, rooms.get(design) ?? null);
+        expect(cast).toHaveLength(1);
+        const [one] = cast;
+        expect(one!.guest.as).toBe('night');
+        expect(one!.guest.says.length).toBeGreaterThan(5);
+        // Asleep at a desk, or up and about with a mop or a torch.
+        if (one!.guest.asleep) expect(one!.build).toMatchObject({ asleep: true });
+        else expect(['guard', 'cleaner']).toContain(one!.build.wear);
+      }
+    },
+  );
+
+  it('a guard goes on a round, and never through the furniture', () => {
+    for (const seed of Array.from({ length: 12 }, (_, i) => i + 1)) {
+      const site = at('I103', 23, seed);
+      const { ground, cast } = openSite(site, rooms.get('I103') ?? null);
+      if (cast[0]!.guest.asleep) continue;
+      const crowd = new Crowd(ground, cast);
+      let [gone, last] = [0, [...cast[0]!.at]];
+      for (let k = 0; k < 40 * 30; k++) {
+        crowd.step(1 / 30);
+        const p = crowd.shown[0]!;
+        gone += Math.hypot(p.at[0] - last[0]!, p.at[2] - last[2]!);
+        last = [...p.at];
+        expect(blocked(ground, p.at[0], p.at[2], p.at[1], 0.03)).toBe(false);
+      }
+      expect(gone).toBeGreaterThan(4);
+      // With less motion they stand.
+      const still = new Crowd(ground, cast, true);
+      for (let k = 0; k < 20 * 30; k++) still.step(1 / 30);
+      expect(still.shown[0]!.at).toEqual(cast[0]!.at);
+    }
+  });
+});
+
 describe('the player', () => {
   it('stays on the floor and between the walls, wherever they are pushed', () => {
     for (const design of ['R001', 'R213-2', 'C011-2', 'firestation']) {
@@ -128,6 +169,23 @@ describe('the player goes where they are sent', () => {
       }
     },
   );
+
+  it('and up a flight as steep as a ship’s, whose every tread has a higher one right behind it', () => {
+    const { ground } = open('R003-2', 11);
+    const w = walkerIn(ground);
+    // (To the little window, up on the boat.)
+    const way = wayTo(ground, [w.x, 0, w.z], [0.75, 0.9, 0.53], BODY.r)!;
+    const end = way.at(-1)!;
+    expect(end[1]).toBeGreaterThan(0.8);
+    const stroll = new Stroll([...way]);
+    for (let k = 0; k < 60 * 30; k++) {
+      const ask = stroll.ask(w, 1 / 60);
+      if (!ask) break;
+      w.step(new RoomPlace(ground), ask, 1 / 60);
+    }
+    expect(Math.hypot(w.x - end[0], w.z - end[2])).toBeLessThan(0.2);
+    expect(w.y).toBeCloseTo(end[1], 1);
+  });
 });
 
 describe('the sounds of a room', () => {

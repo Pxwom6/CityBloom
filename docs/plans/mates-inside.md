@@ -56,6 +56,16 @@ Everything else that is said in a room goes only to whoever is in it.
   two, the room goes dim, a mirror ball comes down, its spots go round the walls, there is a tune, and the townspeople who stand
   about join in; with every one more the light reaches further. Nobody switches it on: each page makes it of who is dancing, so
   it costs one word. *Hide and seek indoors* was the other idea: a doll's-house room shows everything, so there is nowhere to hide.
+- **They dance in time.** The beat (squares, spots, ball, everybody's bounce, the tune) is taken from one clock, the room's: the
+  relay says what time it is with every word from in a room (`at`, beside `r`; an older page ignores it), and each page keeps
+  how far its own clock is out by the quickest word of the last minute and half the way there and back (`src/net/roomClock.ts`).
+  *Not the city's ticks*, which every page has too: they stop when the city is paused, go two or three times as fast at a
+  higher speed, slow down for a slow phone, and don't exist between a visitor and whose city it is; and each page runs them a
+  few tenths of a second apart. Without a word from the room (an older one, or nobody else here) a page goes by the device's own
+  time, which is the same on most phones to a few hundredths. The tune is played beat by beat, each handed to the loudspeaker
+  a quarter of a second before it is due. A toy that plays when it is touched still does so when the touch is heard of: that is
+  a sound a finger made, not something to keep time with.
+- **A chair behind a toy**: a tap sits down when the finger is nearer the chair than the middle of the toy.
 - **Softened flashes** turn the beat off in the lights; less motion stops ball and spots.
 
 ## Network
@@ -76,11 +86,47 @@ half of what they cost on the pavement. The caps are the street's.
 
 **The first download** is what it was: 1,608 KB before the menu, 2,252 KB with what is kept for offline play.
 
+## In time
+
+`matesinside.mjs … --only beat` has two pages dance for 45 s, each on a line of its own to the relay (so long there and back, in
+order, with jitter) and with its own clock set wrong, and asks each when it plays which beat:
+
+| Lines there and back (ms) | Clocks out by | The same beat, apart: middle, worst | Its notes at the loudspeaker |
+| --- | --- | --- | --- |
+| 10 and 10 | right | 1.5 ms, 7 ms | 1.5 ms |
+| 10 and 90 | 0 and +0.7 s | 2.4 ms, 23 ms | 2.3 ms |
+| 60 and 140 | −0.4 s and +3 s | 11.5 ms, 38 ms | 11.4 ms |
+
+(The worst are of the first seconds, before a page has measured its line.)
+
+## What a full room costs a phone
+
+`npx tsx scripts/dev/roomfriends.ts`: a page at the phone's quality, 844 x 390, in the Mansard store with three townspeople, and
+made-up friends in all sorts of clothes walking round and round in it. A room holds eight players, so seven friends are the most.
+The processor is slowed four times. *Work* is all that the page's own thread does, a frame.
+
+| Friends | Work, before | Work, now | Triangles, both passes | Scripts' memory | The card's memory |
+| --- | --- | --- | --- | --- | --- |
+| none | 1.7 ms | 1.5 ms | 94,000 | 27.1 MB | 37.7 MB |
+| 2 | – | – | 118,000 | +1 MB | +0.5 MB |
+| 4 | – | – | 142,000 | +2 MB | +1.1 MB |
+| 7, walking | 3.0 ms | 2.3 ms | 174,000 | +2.5 MB | +1.9 MB |
+| 7, dancing | 2.3 ms | 2.4 ms | 175,000 | +2.6 MB | +2 MB |
+
+(With two and four the work is about what it is with seven. Before and now: the middle of three runs of each, turn about, on a Mac with other work on, which moves a run by a third. On a
+quieter one it was 1.4 ms alone and 1.9 with seven.) Sixty frames a second throughout. It was the names over their heads that
+cost, not the friends: each time one moves the browser goes over its page again, for two friends as for seven. So a name's place
+and its looks are two elements now, a style is set only when it changes, and names move at half the frames; and everybody's
+joints are worked out without leaving anything for the page to clear up (`src/inside/stance.ts`). The names' own share went from
+0.65 ms a frame to 0.26. **A full room still costs about half as much again as an empty one**, under a millisecond of the
+sixteen a frame has.
+
 ## Weak spots, and what could come next
 
 - **Nobody has tried it on two real iPhones.** Playwright's phones (Chromium and WebKit) did all of it by touch.
-- **The dance tune is each phone's own**: two phones side by side don't play it in time.
-- **A chair right behind a toy** is hard to tap: the toy answers. Its button, once one stands by it, always works.
+- **The tune's timing is measured in browsers on one Mac**, as each page hands it to its loudspeaker: what an iPhone's own sound
+  adds to that (and headphones without a wire, a good deal) is not known. A line that is much slower one way than the other puts
+  a page out by half the difference.
 - **A visitor's copy of the city is as old as their visit**: in a building that has been rebuilt since, they are "indoors" to
   whoever's city it is, and the two don't meet.
 
@@ -92,6 +138,7 @@ half of what they cost on the pavement. The caps are the street's.
 | `src/inside/company.ts` | the friends in a room: in, about, out, faded, and whose toys go |
 | `src/inside/roomTeller.ts`, `toybox.ts` | what is said of a room and when; the toys' counts |
 | `src/inside/disco.ts` | the dance floor and the mirror ball |
+| `src/net/roomClock.ts` | what time it is in the room, for the beat |
 | `src/street/mates/mates.ts` | where friends are, calls, going in after one, a page put away |
 | `src/ui/inside/stage.ts` | the room's frame: friends, seats, waves, dancing |
 | `src/ui/street/MatesInRoom.tsx` | the button and panel in a room |

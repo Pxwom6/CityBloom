@@ -178,13 +178,24 @@ export class ToyCar {
     this.guide = null;
     this.from.x = x;
     this.from.z = z;
-    this.y = place.floor(x, z, up) ?? 0;
+    // (Nothing there so low: the first there is further up. Never under the ground.)
+    let y = place.floor(x, z, up);
+    for (let more = 2; y === null && more <= 64; more *= 2) y = place.floor(x, z, up + more);
+    this.y = y ?? 0;
     this.settle(place, 1);
   }
 
   /** What of it stands on the ground: itself, or each of a tram's cars. */
   get stands(): readonly { x: number; y: number; z: number; heading: number; pitch: number }[] {
     return [this];
+  }
+
+  /** Its blue lights are on: others pull aside for it, and it goes between them. */
+  blue = false;
+
+  /** Has it tried to get round what is in its way, and is still about there? */
+  get tried(): boolean {
+    return (this.x - this.gaveUp.x) ** 2 + (this.z - this.gaveUp.z) ** 2 < 36;
   }
 
   /** So far beside its lane it drives now, to go by something (m to the right). */

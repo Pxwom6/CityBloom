@@ -36,7 +36,7 @@ export function drives(
 ) {
   const { flow, world } = town;
   const place = new CityPlace(town.city);
-  const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide, stuck: false };
+  const me = { x: 0, z: 0, heading: 0, half: b.size.half, wide: b.size.wide, stuck: false, blue: b.blue };
   flow.strangers.length = 0;
   flow.strangers.push(me);
   const p = along(tour(world, { seed, length: 200, by: 'lane' }), 20);
@@ -71,7 +71,7 @@ export function drives(
     why: `h ${b.heading.toFixed(2)} guide ${b.guide?.heading.toFixed(2) ?? '-'} beside ${b.beside} by it ${by().length} rough ${b.rough}`,
   });
   for (let k = 0; k < rate * 60 * minutes; k++) {
-    Object.assign(me, { x: b.x, z: b.z, heading: b.heading, stuck: b.held > AFTER_YOU });
+    Object.assign(me, { x: b.x, z: b.z, heading: b.heading, stuck: b.held > AFTER_YOU, blue: b.blue });
     town.step(8 / rate);
     place.look(b.x, b.z);
     lead(world, flow.shape, b, flow.movers, 8, 1 / rate);

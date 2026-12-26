@@ -155,7 +155,7 @@ import type { RoadTypeId } from './data/roads';
 import { atomBeats, blastSounds } from './render/atomFx';
 import { forceReportNotice, raidOverNotice } from './ui/raidWords';
 import { asSentence, nameInSentence, shelterSentence } from './ui/warWords';
-import { seasonNotice } from './ui/weather';
+import { seasonNotice, weatherNotice } from './ui/weather';
 import type { OverlayResult } from './sim/systems/overlays';
 import { relayHttpBase, reportProblem, type Reporter } from './client/reports';
 import {
@@ -327,6 +327,8 @@ export type Screen =
   | 'builder'
   /** Inside a building (docs/plans/inside.md). */
   | 'inside'
+  /** What's new, once after an update (`src/client/news.ts`). */
+  | 'news'
   /** Send an idea or a building in, my submissions, accepted ideas (M48). */
   | 'submit';
 
@@ -404,6 +406,8 @@ const AFTER_ALL: Partial<Record<Command['type'], string>> = {
 /** Main-thread game glue: owns the client, mirror and renderer; the UI and tools talk to this. */
 export class Game {
   speed: Speed = 1;
+  /** A saved city stands still as it opens, and nobody has set it going or stopped it by hand since: it wakes for whoever goes down into it. */
+  openedStill = false;
   perf: WorkerPerf = { tickMsAvg: 0, tickMsMax: 0, ticksPerSecond: 0, droppedTicks: 0 };
   fps = 0;
   frameMs = 0;
@@ -1294,12 +1298,13 @@ export class Game {
 
   /** The door the player has gone in by, and the open room as the tests read it (`getInside`). */
   insideOn: RoomOpening | null = null;
-  insideProbe: (() => RoomState) | null = null;
+  insideProbe: ((finger?: readonly [number, number][]) => RoomState) | null = null;
   /** The open room's own way of ending: into the street it was come in from. */
   insideLeave: (() => Promise<void>) | null = null;
 
   /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
   goInside(on: RoomOpening): void {
+    if (!this.walks) return;
     this.insideOn = on;
     if (this.screen === 'inside') return this.drawNow();
     const alone = this.mode === 'play' && !this.net && !this.screens.length;
@@ -2448,6 +2453,8 @@ export class Game {
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
     }
     this.renderer.ghost.showSelection(rect);
+    // (What is told about a card comes with it, not two seconds later.)
+    if (!!was !== !!sel) this.checkGuidance();
     // (A building that grew while it is inspected is selected again: nothing opened or closed.)
     if (was?.kind === sel?.kind && was?.id === sel?.id) this.notify();
     else this.drawNow();
@@ -2685,19 +2692,11 @@ export class Game {
         );
       } else if (e.kind === 'season') {
         // Seasons and weather (M22); under a nuclear winter (M40) the warm seasons stay cold.
-        const text = seasonNotice(
-          e.id,
-          this.world.stats.weather.winter > 0,
-          this.world.stats.weather.climate,
-        );
+        const { winter, climate, intensity } = this.world.stats.weather;
+        const text = seasonNotice(e.id, winter > 0, climate, intensity === 0);
         if (text) this.notice('season', text, 'info', undefined, true);
       } else if (e.kind === 'weather') {
-        // Kinds by their index in WEATHER_KINDS: 3 storm, 4 snow, 6 heat.
-        const text = {
-          3: 'A thunderstorm is rolling in: heavy rain, and the water will rise.',
-          4: 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.',
-          6: 'A heatwave: homes and shops use more power and water.',
-        }[e.id as 3 | 4 | 6];
+        const text = weatherNotice(e.id, this.world.stats.weather.mean);
         if (text) this.notice('weather', text, 'info', undefined, true);
       } else if (e.kind === 'roadRepaired')
         this.notice('roadRepaired', 'A damaged road reopened.', 'ok', undefined, false);
@@ -3600,9 +3599,14 @@ export class Game {
   /** Friends down there too. */
   readonly mates = new StreetMates(this);
 
+  /** Is this a city players go down into as a person? (Chosen when it is founded: `GameOptions.walk`.) */
+  get walks(): boolean {
+    return this.world.options.walk !== false;
+  }
+
   /** May the player go down into the street now? */
   get canGoDown(): boolean {
-    return this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
+    return this.walks && this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
   }
 
   /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */
@@ -4080,6 +4084,7 @@ export class Game {
       return;
     }
     this.speed = speed;
+    if (speed > 0) this.openedStill = false;
     if (!this.pageAway.waits) this.client.setSpeed(speed);
     this.notify();
   }

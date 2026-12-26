@@ -1,5 +1,6 @@
 import { good } from '../../../kit/shelves/insideGoods';
 import { count, piece, size, skin } from '../../../../inside/furniture';
+import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
   ball,
@@ -13,11 +14,27 @@ import {
   lathe,
   p,
   pipe,
+  round,
   sin,
   soft,
+  star,
   v,
 } from '../../../../inside/shapes';
 import { around, bedding, cloth, disc, flat, leaf, lit, matt, satin, shiny } from './_tower';
+
+/** The golden duck, her middle at a spot. */
+function golden(m: RoomMaker, x: number, y: number, z: number, k: number): void {
+  m.part(
+    'gold',
+    (t) => {
+      ball(t, x, y, z, 0.16 * k, 0.8, 10, 6);
+      ball(t, x, y + 0.17 * k, z - 0.05 * k, 0.1 * k, 1, 9, 5);
+      ball(t, x, y + 0.16 * k, z - 0.16 * k, 0.045 * k, 0.5, 7, 4);
+      pipe(t, [v(x, y + 0.02, z + 0.1 * k), v(x, y + 0.1 * k, z + 0.24 * k)], [0.07 * k, 0.015], 6);
+    },
+    { gloss: 1, glow: 0.12 },
+  );
+}
 
 /** A row of pillars with a roof on: it came with the flat. (The flat came with it, really.) */
 export const pillars = piece({
@@ -110,12 +127,104 @@ export const pillars = piece({
           const x = -w + 0.17 + i * 0.333;
           soft(t, x - 0.04, x + 0.04, h + 0.075, h + 0.145, -0.65, -0.62, 0.008);
         }
-        // Whoever it is a temple of: a duck, it seems, with wreath.
-        ball(t, 0, h + 0.42, -0.52, 0.12, 0.8, 10, 6);
-        ball(t, -0.1, h + 0.56, -0.53, 0.07, 1, 9, 5);
-        pipe(t, [v(-0.15, h + 0.55, -0.55), v(-0.23, h + 0.54, -0.55)], [0.03, 0.012], 6);
       },
       shiny,
+    );
+    // Whoever it is a temple of: a duck. And in front of a temple, a bath.
+    m.toy(
+      {
+        name: 'golden duck',
+        kind: 'once',
+        secs: 6.2,
+        sound: 'drum',
+        then: [
+          ['whee', 0.9],
+          ['splash', 1.85],
+          ['cheer', 2.7],
+        ],
+        says: [
+          'Two turns and a half, and feet first. FLAT.',
+          'Three thousand years up there, waiting for somebody to say go.',
+          'The judges are ducks. It’s a fix.',
+        ],
+      },
+      () => {
+        const duck = (k: number) => golden(m, 0, h + 0.44, -0.66, k);
+        // A cord to pull, for whoever can't reach a goddess.
+        m.move({ k: 'open', way: [0, -0.16, 0], time: 0.15 }, () => {
+          const x = w - 0.02;
+          m.part('gold', (t) => pipe(t, [v(x, h + 0.1, -0.68), v(x, 1.25, -0.68)], 0.018, 5), shiny);
+          m.part(
+            'tomato',
+            (t) => lathe(t, [p(0, 1.3), p(0.05, 1.27), p(0.09, 1.0), p(0, 0.98)], 9, x, -0.68),
+            satin,
+          );
+        });
+        // Up on her toes first…
+        m.vanish([0, h + 0.3, -0.62], () => duck(1), { after: 0.85, lasts: 4.6, flat: true });
+        // … and off.
+        const [down, out] = [-h + 0.15, -1.36];
+        m.far(() => {
+          m.passes(
+            [-0.5, down, out],
+            () =>
+              m.move({ k: 'spin', axis: [1, 0, 0], at: [0, h + 0.5, -0.62], rate: -2.5 }, () => duck(1.35)),
+            { after: 0.85, lasts: 1, up: 0.75 },
+          );
+          // The splash: a crown of it, and drops as far as the breakfast table.
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * 6.2832;
+            const k = 0.5 + (i % 3) * 0.35;
+            m.passes(
+              [cos(a) * k * 1.5, -0.1, sin(a) * k],
+              () =>
+                m.part(
+                  i % 3 ? 'pool' : 'snow',
+                  (t) => ball(t, -0.5, 0.6, -1.98, 0.09 + (i % 4) * 0.025, 1.15, 7, 5),
+                  {
+                    gloss: 1,
+                  },
+                ),
+              { after: 1.85, lasts: 0.8 + (i % 3) * 0.12, up: 0.9 + (i % 4) * 0.3 },
+            );
+          }
+          // Three judges come up out of the water. Two stars, two stars, and one who has seen better.
+          for (const i of [0, 1, 2])
+            m.appear(
+              [-1.3 + i * 0.8, 0.35, -2.3],
+              () =>
+                m.at({ at: [-1.3 + i * 0.8, 0.4, -2.3], scale: 1.4 }, () => {
+                  m.part(
+                    'sunflower',
+                    (t) => {
+                      ball(t, 0, 0.12, 0, 0.15, 0.8, 9, 5);
+                      ball(t, 0, 0.32, -0.06, 0.11, 1, 9, 5);
+                    },
+                    satin,
+                  );
+                  m.part('marigold', (t) => ball(t, 0, 0.31, -0.18, 0.05, 0.5, 7, 4), satin);
+                  m.part(
+                    'ink',
+                    (t) => {
+                      for (const s of [-1, 1]) ball(t, s * 0.05, 0.36, -0.15, 0.016, 1, 5, 3);
+                    },
+                    shiny,
+                  );
+                  m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.7, phase: i * 0.3 }, () => {
+                    m.part('oak', (t) => pipe(t, [v(0.2, 0.15, -0.02), v(0.2, 0.55, -0.02)], 0.02, 5), satin);
+                    m.part('snow', (t) => board(t, round(14, 0.23, 0.2, 0.74), -0.03, 0.03, 0.006), satin);
+                    m.part(
+                      i === 1 ? 'tomato' : 'gold',
+                      (t) =>
+                        board(t, star(i === 1 ? 4 : 5, 0.17, i === 1 ? 0.04 : 0.075, 0.2, 0.74), -0.05, 0.02),
+                      { gloss: 1, casts: false },
+                    );
+                  });
+                }),
+              { after: 2.7 + i * 0.25, lasts: 2.9 },
+            );
+        });
+      },
     );
   },
 });

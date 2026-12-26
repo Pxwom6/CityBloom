@@ -1,6 +1,7 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import { piece, size, skin, yes } from '../../../../inside/furniture';
 import {
+  outward,
   ball,
   bend,
   board,
@@ -200,7 +201,10 @@ export const trolley = piece({
                   for (const z of [-0.28, 0.28]) {
                     const q: Tris = [];
                     drum(q, 0, 0, -0.025, 0.025, 0.085, 11);
-                    for (let i = 0; i < q.length; i += 3) t.push(q[i + 1]! + x, q[i]! + 0.115, q[i + 2]! + z);
+                    outward(t, (r) => {
+                      for (let i = 0; i < q.length; i += 3)
+                        r.push(q[i + 1]! + x, q[i]! + 0.115, q[i + 2]! + z);
+                    });
                   }
               },
               satin,

@@ -1,19 +1,19 @@
-import { hypot } from '../maths';
 import { ROLES, type Role } from '../roles';
 import { COLOURS, type Colour } from './colours';
-import type { Tris } from './geometry';
+import { bounds, finish } from './finish';
 import { PIECES } from './pieces';
-import { Maker, type KitPart, type Piece } from './piece';
+import { Maker, type KitPart } from './piece';
+import { num, readSettings, snap, SNAP, type Setting } from './settings';
 
 export { colourOf } from './colours';
+export { bounds, finish };
+export { readSettings, SNAP, type Setting };
 
 /**
  * A building as a short list of pieces: plain data, a few kilobytes, that can be saved, sent to a friend or
  * edited by hand. `readRecipe` takes anything (it may have come from a stranger) and gives back a recipe
  * with every value in range, or says what is wrong; `buildRecipe` turns a recipe into named meshes.
  */
-
-export type Setting = number | string | boolean;
 
 export interface Use {
   /** The piece's id. */
@@ -56,28 +56,6 @@ export const RECIPE_LIMITS = {
   height: 140,
   name: 60,
 };
-
-/** Places snap to 5 cm: fine enough to set a window in its bay, coarse enough that pieces meet. */
-export const SNAP = 0.05;
-const snap = (v: number, step: number) => Math.round(Math.round(v / step) * step * 1e4) / 1e4;
-
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-
-/** A piece's settings from anything: unknown ones dropped, the rest brought into range and on to their steps. */
-export function readSettings(piece: Piece, given: unknown): Record<string, Setting> {
-  const from = given && typeof given === 'object' ? (given as Record<string, unknown>) : {};
-  const out: Record<string, Setting> = {};
-  for (const [key, p] of Object.entries(piece.params)) {
-    const v = Object.hasOwn(from, key) ? from[key] : undefined;
-    if (p.kind === 'yes') out[key] = typeof v === 'boolean' ? v : p.def;
-    else if (p.kind === 'pick') out[key] = typeof v === 'string' && p.of.includes(v) ? v : p.def;
-    else {
-      const n = num(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
-      out[key] = p.kind === 'count' ? Math.round(n) : snap(n, p.step);
-    }
-  }
-  return out;
-}
 
 /** Colours by role from anything: only roles and colours the kit has. `no`: told of each that isn't one. */
 export function readPaint(given: unknown, no: (what: string) => void): Partial<Record<Role, Colour>> {
@@ -208,9 +186,6 @@ export function makeUse(m: Maker, u: Use, make: (m: Maker) => void): void {
   );
 }
 
-/** Parts to the millimetre, less the triangles nobody can ever see. */
-export const finish = (m: Maker): KitPart[] => unseen(m.parts.map((p) => ({ ...p, tris: p.tris.map(tidy) })));
-
 /**
  * A recipe's named meshes, each triangle where it stands, less those nobody can ever see. `most`: it stops there
  * (`TooMuch`). Twelve hundred of the kit's biggest piece are thirteen million triangles, and no phone holds those.
@@ -224,100 +199,6 @@ export function buildRecipe(r: Recipe, most = Infinity): KitPart[] {
     makeUse(m, u, () => piece.build(o, m));
   }
   return finish(m);
-}
-
-/** To the millimetre, as the game keeps a model, so every engine makes the same one. */
-const tidy = (v: number) => {
-  const r = Math.round(v * 1000) / 1000;
-  return r === 0 ? 0 : r;
-};
-
-interface Bounds {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-  z0: number;
-  z1: number;
-}
-
-export function bounds(tris: Tris): Bounds {
-  const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
-  for (let i = 0; i < tris.length; i += 3) {
-    b.x0 = Math.min(b.x0, tris[i]!);
-    b.x1 = Math.max(b.x1, tris[i]!);
-    b.y0 = Math.min(b.y0, tris[i + 1]!);
-    b.y1 = Math.max(b.y1, tris[i + 1]!);
-    b.z0 = Math.min(b.z0, tris[i + 2]!);
-    b.z1 = Math.max(b.z1, tris[i + 2]!);
-  }
-  return b;
-}
-
-/** Is it a plain box, all six sides there and square to the lot? */
-const isBox = (tris: Tris, b: Bounds): boolean => {
-  if (tris.length !== 108) return false;
-  for (let i = 0; i < tris.length; i += 3) {
-    if (tris[i] !== b.x0 && tris[i] !== b.x1) return false;
-    if (tris[i + 1] !== b.y0 && tris[i + 1] !== b.y1) return false;
-    if (tris[i + 2] !== b.z0 && tris[i + 2] !== b.z1) return false;
-  }
-  return b.x1 - b.x0 > 0.3 && b.y1 - b.y0 > 0.3 && b.z1 - b.z0 > 0.3;
-};
-
-/**
- * Leaves out the triangles nobody sees: those lying on the ground face down, and those inside a wall block
- * (the foot of a gable, the back of a porch's beam). The blocks themselves are kept whole.
- */
-function unseen(parts: KitPart[]): KitPart[] {
-  const all = parts.map((p) => bounds(p.tris));
-  // (Not a stand-in for a piece seen from far off: it isn't there in the other versions.)
-  const blocks = parts.flatMap((p, i) =>
-    p.on === undefined && !p.turn && isBox(p.tris, all[i]!) ? [{ i, b: all[i]! }] : [],
-  );
-  const out: KitPart[] = [];
-  parts.forEach((p, i) => {
-    // (What turns shows every side of itself in time, and hides nothing for long.)
-    if (p.turn || blocks.some((b) => b.i === i)) return void out.push(p);
-    const near = blocks.filter(
-      ({ b }) =>
-        b.x0 < all[i]!.x1 + 0.1 &&
-        b.x1 > all[i]!.x0 - 0.1 &&
-        b.y0 < all[i]!.y1 + 0.1 &&
-        b.y1 > all[i]!.y0 - 0.1 &&
-        b.z0 < all[i]!.z1 + 0.1 &&
-        b.z1 > all[i]!.z0 - 0.1,
-    );
-    const kept: Tris = [];
-    const t = p.tris;
-    for (let k = 0; k < t.length; k += 9) {
-      // (What lies well below the ground, a dry dock's floor or a ramp, is seen from above.)
-      const lies = [1, 4, 7].every((c) => t[k + c]! < 0.02 && t[k + c]! > -0.25);
-      if (lies) continue;
-      // The space just in front of the face, at each corner.
-      const ux = t[k + 3]! - t[k]!;
-      const uy = t[k + 4]! - t[k + 1]!;
-      const uz = t[k + 5]! - t[k + 2]!;
-      const vx = t[k + 6]! - t[k]!;
-      const vy = t[k + 7]! - t[k + 1]!;
-      const vz = t[k + 8]! - t[k + 2]!;
-      const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-      const l = hypot(n[0]!, n[1]!, n[2]!);
-      if (l < 1e-7) continue;
-      const hidden = near.some(({ b }) =>
-        [0, 3, 6].every((c) => {
-          const x = t[k + c]! + (n[0]! / l) * 0.02;
-          const y = t[k + c + 1]! + (n[1]! / l) * 0.02;
-          const z = t[k + c + 2]! + (n[2]! / l) * 0.02;
-          const e = 1e-3;
-          return x > b.x0 - e && x < b.x1 + e && y > b.y0 - e && y < b.y1 + e && z > b.z0 - e && z < b.z1 + e;
-        }),
-      );
-      if (!hidden) for (let c = 0; c < 9; c++) kept.push(t[k + c]!);
-    }
-    if (kept.length) out.push({ ...p, tris: kept });
-  });
-  return out;
 }
 
 export const triangles = (parts: KitPart[]): number =>

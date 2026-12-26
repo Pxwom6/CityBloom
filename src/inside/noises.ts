@@ -269,6 +269,89 @@ export const NOISES: Record<RoomSound, Noise> = {
       ...[0.15, 0.3, 0.42].map((at, i) => note(p, at, 760 + i * 160, { f1: 1200, dur: 0.2, gain: 0.04 })),
     ),
   ),
+  crash: make((p) =>
+    all(
+      hiss(p, 0, { f0: 2600, q: 0.6, gain: 0.26, dur: 0.16 }),
+      note(p, 0, 150, { f1: 60, dur: 0.2, gain: 0.3 }),
+      ...[0.1, 0.19, 0.31, 0.47].map((at, i) => struck(p, at, 1500 + ((i * 5) % 7) * 210, 0.06, 0.22)),
+      hiss(p, 0.62, { f0: 3400, q: 1.5, gain: 0.05, dur: 0.05 }),
+    ),
+  ),
+  tick: make((p) =>
+    all(
+      hiss(p, 0, { f0: 2800, q: 4, gain: 0.14, dur: 0.02 }),
+      note(p, 0, 1900, { f1: 1500, dur: 0.025, gain: 0.06 }),
+      hiss(p, 0.5, { f0: 2100, q: 4, gain: 0.14, dur: 0.02 }),
+      note(p, 0.5, 1400, { f1: 1100, dur: 0.025, gain: 0.06 }),
+    ),
+  ),
+  oink: make((p) =>
+    all(
+      ...[0, 0.17].map((at, i) =>
+        all(
+          note(p, at, 210 + i * 40, { f1: 330 + i * 60, dur: 0.12, gain: 0.13, type: 'sawtooth', lp: 1100 }),
+          hiss(p, at, { f0: 620, q: 1.6, gain: 0.12, dur: 0.11 }),
+        ),
+      ),
+    ),
+  ),
+  baa: make((p) =>
+    all(
+      ...[0, 0.08, 0.16, 0.24, 0.32, 0.4].map((at, i) =>
+        note(p, at, 392 - i * 6 + p.v * 20, {
+          f1: 372 - i * 7,
+          dur: 0.1,
+          attack: 0.02,
+          gain: 0.1 - i * 0.008,
+          type: 'sawtooth',
+          lp: 1700,
+        }),
+      ),
+    ),
+  ),
+  neigh: make((p) =>
+    all(
+      ...[0, 0.09, 0.18, 0.27, 0.36, 0.45, 0.54].map((at, i) =>
+        note(p, at, 900 - i * 75, { f1: 760 - i * 70, dur: 0.1, gain: 0.08, type: 'sawtooth', lp: 2200 }),
+      ),
+      hiss(p, 0.7, { f0: 700, q: 0.8, gain: 0.12, attack: 0.03, dur: 0.18 }),
+    ),
+  ),
+  snore: make((p) =>
+    all(
+      ...[0, 1, 2, 3, 4, 5].map((i) =>
+        hiss(p, i * 0.075, { colour: 'brown', f0: 380 + i * 22, q: 2, gain: 0.3, dur: 0.07 }),
+      ),
+      hiss(p, 0.75, { f0: 1500, f1: 700, q: 1, gain: 0.08, attack: 0.12, dur: 0.4 }),
+      note(p, 0.78, 880, { f1: 620, dur: 0.32, attack: 0.08, gain: 0.03 }),
+    ),
+  ),
+  giggle: make((p) =>
+    all(
+      ...[0, 0.12, 0.23, 0.33, 0.44].map((at, i) =>
+        note(p, at, 760 - (i % 2) * 90 + p.v * 60, {
+          f1: 620 - (i % 2) * 60,
+          dur: 0.08,
+          gain: 0.09,
+          type: 'triangle',
+        }),
+      ),
+    ),
+  ),
+  // (A whoopee cushion. It is always the chair.)
+  parp: make((p) =>
+    all(
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) =>
+        note(p, i * 0.055, 128 - i * 5 + (i % 2) * 14, {
+          f1: 112 - i * 4,
+          dur: 0.06,
+          gain: 0.17 - i * 0.015,
+          type: 'sawtooth',
+          lp: 620,
+        }),
+      ),
+    ),
+  ),
   gong: make((p) =>
     all(
       note(p, 0, 98, { dur: 2.2, gain: 0.3 }),

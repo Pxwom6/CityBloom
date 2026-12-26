@@ -10,7 +10,10 @@ import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
 import type { Stranger } from '../render/roadFlow';
+import { wearing, type Drawn } from '../render/shaders';
 import type { Car } from '../render/traffic';
+import { noEntry } from '../client/entry';
+import { FLOOR, roadAt } from '../client/roadAt';
 import { ROAD_TYPES } from '../data/roads';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { accentOf, myLook } from '../look/look';
@@ -21,7 +24,8 @@ import { DRIVE, type ToyCar } from './car';
 import { forgetCars, OwnCar } from './cars';
 import { CityPlace, type NearBuilding } from './cityPlace';
 import { Controls } from './controls';
-import { doorPart } from './doors';
+import { doorOf, doorPart } from './doors';
+import { Firsts, type First } from './firsts';
 import { nextCalled } from './garage';
 import { Indoors } from './indoors';
 import { Glide } from './glide';
@@ -31,13 +35,14 @@ import { Lawn } from './lawn';
 import { laneFor } from './rescue';
 import { Stonework } from './stonework';
 import { offTheTrack } from './trains';
-import { Pace, THIRTY } from './pace';
+import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
 import { PARTS, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { lookPast, lookPastNobody } from './seeThrough';
+import { keepWarm, warm } from './ready';
 import { FOLLOW, Shoulder } from './shoulder';
 import { pull, StreetSound, type Bus, type Under } from './sound';
 import { manyPainted, wholeCar, type CarModel } from './toys';
@@ -77,6 +82,19 @@ interface Bystander {
   id: number;
 }
 
+/** What this player has been told down here: the thumbs in a setting of their own, the rest among the tips seen. */
+const toldTo = (game: Game) => ({
+  has: (what: First) =>
+    what === 'walk' || what === 'look'
+      ? game.settings.streetCard
+      : !game.settings.tips || game.settings.seenTips.includes(`street:${what}`),
+  add: (what: First) => {
+    if (what === 'walk') return game.updateSettings({ streetCard: true });
+    if (what === 'look') return;
+    game.updateSettings({ seenTips: [...game.settings.seenTips, `street:${what}`] });
+  },
+});
+
 /** How long it is up, how high it goes (m), and how much of its bounce is left as it lands (`OwnCar.drop`). */
 const TWIRL = { round: { for: 0.7, high: 1.9 }, over: { for: 0.95, high: 4 }, lands: 0.42 };
 interface Pose {
@@ -110,9 +128,14 @@ export class Street implements StreetHost {
   readonly parts: StreetPart[] = [];
   /** At a door, behind it, out of it again (`Game.goInside`). */
   readonly indoors = new Indoors(this);
+  /** What they are told the first time (`firsts.ts`). */
+  readonly firsts: Firsts;
   /** The name of the street they have just come into, and when (page clock, ms), for the sign. */
   sign: { name: string; at: number } | null = null;
   readonly scene = new Group();
+  /** What waits a moment for its shaders (`warm`). */
+  private readonly soon = new Group();
+  private warming = true;
   private readonly figure: Figure;
   private readonly people = new Townsfolk();
   private readonly blobs = new Blobs();
@@ -121,6 +144,8 @@ export class Street implements StreetHost {
   private glide: Glide | null;
   private readonly home: { pose: CameraPose; camera: PerspectiveCamera };
   private readonly speedWas: Speed;
+  /** The city stood still since it was opened, and goes on while they are down in it. */
+  private readonly woke: boolean;
   private wave = -1;
   private clock = 0;
   /** Hopping into a car: from where, and how far through it (s). */
@@ -156,6 +181,7 @@ export class Street implements StreetHost {
     const r = game.renderer;
     const c = r.controller;
     const world = game.world;
+    this.firsts = new Firsts(toldTo(game));
     this.home = { pose: { ...c.goal }, camera: c.camera.clone() };
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
@@ -174,27 +200,29 @@ export class Street implements StreetHost {
       props: (id) => r.streetProps.shapeOf(id),
       lamps: () => ({ at: r.streetLights.places, count: r.streetLights.count }),
       trees: () => r.trees.group.children as InstancedMesh[],
+      park: () => (world.park ? (r.life.park.picture?.stood() ?? null) : null),
       movers: r.traffic.flow.movers,
     });
     this.figure = new Figure({ shirt, look });
     this.blobs.shaded(game.settings.shadows);
     this.sounds = new StreetSound(() => this.sound());
     this.lawn = new Lawn(r.weather.uniforms);
-    this.scene.add(this.figure.group, this.people.group, this.puffs.mesh);
-    this.scene.add(this.lawn.mesh, this.lawn.blooms, ...this.stones.meshes);
-    this.scene.add(this.blobs.mesh);
+    this.soon.add(this.figure.group, this.people.group, this.puffs.mesh);
+    this.soon.add(this.lawn.mesh, this.lawn.blooms, ...this.stones.meshes);
+    this.soon.add(this.blobs.mesh);
+    this.soon.visible = false;
+    this.scene.add(this.soon);
     this.scene.name = 'street';
     r.scene.add(this.scene);
     r.pedestrians.group.visible = false;
-    const dress = {} as Record<CarModel, BufferGeometry>;
-    for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    r.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
     r.setStreet({
       ...{ slice: 3, haze: 0.5, shadows: phone ? SHADE.phone : SHADE.else },
       lamps: (l) => this.car?.light(l, this.braking, r.calm.soft),
     });
 
-    this.pace = phone ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0) : null;
+    this.pace = phone
+      ? new Pace(Math.max(0, lastGear - 1), streetFps(GEARS[0]!, game.settings) <= 30 ? THIRTY : 0)
+      : null;
     this.shift();
 
     const car = at.car === undefined ? undefined : r.traffic.car(at.car);
@@ -210,10 +238,19 @@ export class Street implements StreetHost {
     this.view.set(this.walker, false);
     if (car) this.take(car, false);
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : DOWN.glide, true);
-    if (game.speed > 1 && !game.net) game.setSpeed(1);
+    // (Nobody would move, down in a city that opened standing still. One stopped by hand stays so.)
+    this.woke = game.openedStill && !game.net;
+    if ((game.speed > 1 && !game.net) || this.woke) game.setSpeed(1);
     this.record();
     c.eye = this.eye;
     for (const make of [doorPart, ...PARTS]) this.parts.push(make(this));
+
+    // (The car they are in was on the road already.)
+    this.scene.visible = !!this.car;
+    const [any] = r.traffic.group.children as Drawn[];
+    const cars = any ? [wearing(any, this.paint), wearing(any, this.lorry)] : [];
+    const ready = () => this.appear();
+    void warm(r, this.shade, [this.scene, ...cars]).then(ready, ready);
   }
 
   /** Is the player's hand on it (not while the camera is on its way)? */
@@ -228,7 +265,7 @@ export class Street implements StreetHost {
 
   /** The most frames a second worth drawing here (0: all the screen offers). */
   get fps(): number {
-    return this.pace?.now.fps ?? 0;
+    return streetFps(this.pace?.now ?? null, this.game.settings);
   }
 
   /** The browser's Back, Escape and the button that is always there: up to the city. */
@@ -297,6 +334,9 @@ export class Street implements StreetHost {
       const { yaw: ahead } = this.view;
       const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
       const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
+      const out = led ? null : place.outOf(walker);
+      if (out && walker.put(place, out.x, out.z, walker.y + 3))
+        this.say('Out of the way, something new stands here!');
       if (!led) walker.step(place, ask, dt);
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
       if (!flying && !walker.grounded && walker.vy > 0) this.on('jump');
@@ -313,7 +353,17 @@ export class Street implements StreetHost {
     this.lookFor(dt);
     this.record();
     for (const p of this.parts) p.frame?.(dt);
+    this.tellFirsts(dt);
     this.show(dt);
+  }
+
+  /** (Not while they are led to a door, or the camera is still coming.) */
+  private tellFirsts(dt: number): void {
+    if (!this.live || this.hop) return;
+    const { walker, view, car, self } = this;
+    const way = this.parts.some((p) => p.showsWay?.() ?? false);
+    const seen = { walked: walker.gone, yaw: view.yaw, driving: !!car, speed: self.speed, way };
+    if (this.firsts.frame(dt, seen)) this.game.drawNow();
   }
 
   private side = 0;
@@ -442,7 +492,7 @@ export class Street implements StreetHost {
   /** The road under the wheels, and where it goes on: how fast it may be taken, and the lane ahead. */
   private readRoad(b: ToyCar, dt: number): void {
     const { world, renderer } = this.game;
-    const hit = world.net.nearestSegment(b, 14);
+    const hit = roadAt(world, b, 14);
     const type = hit && ROAD_TYPES[world.netState.segments.get(hit.seg)!.type];
     // A little more than the traffic does on the wide ones: 60 km/h is what a boulevard's cars drive at.
     const quick = type && hit.d < type.width / 2 + 1 && type.lanes > 0 ? type.speed : 0;
@@ -493,13 +543,13 @@ export class Street implements StreetHost {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     const clear = this.car ? this.car.body.size.half + 0.3 : 0.5;
-    const lamps = this.game.renderer.vehicleLights.past.value;
+    const lamps = this.game.renderer.vehicleLights;
     if (this.phase === 'on') {
       lookPast(who.x, who.y, who.z, clear);
-      lamps.set(who.x, who.y, who.z, clear);
+      lamps.past = { eye: { x: cam.position.x, z: cam.position.z }, x: who.x, y: who.y, z: who.z, clear };
     } else {
       lookPastNobody();
-      lamps.y = -1e4;
+      lamps.past = null;
     }
     c.target.set(self.x, self.y + 1.4, self.z);
     for (const pose of [c.goal, c.current])
@@ -510,6 +560,7 @@ export class Street implements StreetHost {
     this.glide = null;
     if (this.phase === 'down') {
       this.phase = 'on';
+      this.appear();
       this.on('down');
       this.game.drawNow();
     } else if (this.phase === 'up') this.game.streetOver();
@@ -677,7 +728,7 @@ export class Street implements StreetHost {
   private call(): void {
     const { walker, game, place } = this;
     const { net, netState } = game.world;
-    const road = net.nearestSegment(walker, 40, (id) => {
+    const road = roadAt(game.world, walker, 40, (id) => {
       const seg = netState.segments.get(id);
       return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
     });
@@ -686,6 +737,8 @@ export class Street implements StreetHost {
     const { half, wide } = car.body.size;
     let at = { x: walker.x + Math.cos(this.view.yaw) * 5, z: walker.z + Math.sin(this.view.yaw) * 5 };
     let heading = this.view.yaw;
+    // (A road down in a dip or up on a bank is not as high as they are.)
+    let high = walker.y + 2.5;
     if (road) {
       const curve = net.curve(road.seg);
       const type = ROAD_TYPES[netState.segments.get(road.seg)!.type];
@@ -706,16 +759,17 @@ export class Street implements StreetHost {
         at = { x: p.x - t.z * off, z: p.z + t.x * off };
         const way = netState.segments.get(road.seg)!.oneway || side;
         heading = Math.atan2(t.z * way, t.x * way);
-        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         const nose = half + 0.4;
         const front = { x: at.x + Math.cos(heading) * nose, z: at.z + Math.sin(heading) * nose };
-        const y = walker.y;
+        const y = game.world.roadHeight(road.seg, s, at.x, at.z);
+        high = y + 1.5;
+        if (flow.movers.some((m) => Math.hypot(m.x - at.x, m.z - at.z) < half + 5)) continue;
         around.gather(place, front.x, front.z, 5, y + 0.5, y + 1.4);
         if (around.clearance(front.x, front.z, 5) > wide + 0.18) break;
       }
     }
     place.look(at.x, at.z);
-    car.body.put(place, at.x, at.z, walker.y + 4, heading);
+    car.body.put(place, at.x, at.z, high, heading);
     car.drop = 0;
     car.settle(place);
     car.show(0, true);
@@ -735,10 +789,11 @@ export class Street implements StreetHost {
   }
 
   private nearOwn(reach: number): OwnCar | null {
-    const { x, z } = this.walker;
+    const { x, y, z } = this.walker;
     let best: OwnCar | null = null;
     let d = reach;
     for (const c of this.left) {
+      if (Math.abs(c.body.y - y) > FLOOR) continue;
       const a = c.away(x, z);
       if (a < d) [best, d] = [c, a];
     }
@@ -811,8 +866,19 @@ export class Street implements StreetHost {
     this.indoors.enter(b, door);
   }
 
+  shut(b: NearBuilding): string | null {
+    const no = noEntry(this.game, doorOf(b));
+    return no ?? this.parts.reduce<string | null>((why, p) => why ?? p.shut?.(b) ?? null, null);
+  }
+
   nameOf(b: NearBuilding): string {
     return placeName(this.game, b.kind, b.id);
+  }
+
+  /** The design it wears (`C011-2`, `firestation`), if it wears one: whose room is behind its door. */
+  designOf(b: NearBuilding): string | null {
+    const { world, renderer } = this.game;
+    return stoodAs(world, renderer.buildings, b.kind, b.id)?.design ?? null;
   }
 
   /** They are back from indoors: the picture that rested meanwhile is made anew, which is not the phone's fault. */
@@ -852,7 +918,7 @@ export class Street implements StreetHost {
     const best = this.parts.flatMap((p) => p.offer?.() ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
     if (best?.label !== this.offer?.label || best?.note !== this.offer?.note) this.game.drawNow();
     this.offer = best;
-    const name = streetAt(this.game.world, this.self.x, this.self.z);
+    const name = streetAt(this.game.world, this.self);
     this.self.street = name;
     // (Over a junction the names come and go: a new one counts once they have been on it for a moment.)
     this.onIt = name === this.wasOn ? this.onIt + 0.15 : 0;
@@ -888,7 +954,7 @@ export class Street implements StreetHost {
               : self.speed < 3.2
                 ? 'walk'
                 : 'run';
-    Object.assign(this.foot, { x: walker.x, z: walker.z, heading: walker.heading });
+    Object.assign(this.foot, { x: walker.x, y: walker.y, z: walker.z, heading: walker.heading });
     const size = car ? car.body.size : FOOT;
     Object.assign(this.me, {
       ...{ x: self.x, z: self.z, heading: self.heading, speed: self.speed },
@@ -983,14 +1049,29 @@ export class Street implements StreetHost {
     this.shift();
   }
 
+  /** Does the sun throw shadows down here? Whatever the city does, on a phone in all but the slowest gear. */
+  private get shade(): boolean {
+    return !!this.pace?.now.shade || this.game.settings.shadows;
+  }
+
   /** The picture as fine as the gear a phone is in: sharpness, and shadows (soft patches in their place). */
   private shift(): void {
     if (!this.pace) return;
-    const { sharp, shade } = this.pace.now;
     const { renderer, settings } = this.game;
-    renderer.sharpness(sharp);
-    renderer.setShadows(shade || settings.shadows);
-    this.blobs.shaded(shade || settings.shadows);
+    renderer.sharpness(this.pace.now.sharp);
+    renderer.setShadows(this.warming ? settings.shadows : this.shade);
+    this.blobs.shaded(this.shade);
+  }
+
+  /** The shadows, and what is only there for somebody in the street: once it can be drawn, or as they set foot in it. */
+  private appear(): void {
+    if (!this.warming) return;
+    this.warming = false;
+    this.soon.visible = this.scene.visible = true;
+    const dress = {} as Record<CarModel, BufferGeometry>;
+    for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
+    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
+    this.shift();
   }
 
   /** The whole of it is put away, and the map's camera is where it was. */
@@ -998,6 +1079,8 @@ export class Street implements StreetHost {
     const { game, home } = this;
     const r = game.renderer;
     const c = r.controller;
+    if (!this.warming) keepWarm(r);
+    this.warming = false;
     for (const p of this.parts) p.dispose?.();
     c.eye = null;
     r.setStreet(null);
@@ -1014,7 +1097,7 @@ export class Street implements StreetHost {
     for (const o of [this.car, ...this.left]) o?.dispose();
     forgetCars();
     lookPastNobody();
-    r.vehicleLights.past.value.y = -1e4;
+    r.vehicleLights.past = null;
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();
@@ -1023,7 +1106,8 @@ export class Street implements StreetHost {
     this.sounds.dispose();
     this.blobs.dispose();
     this.place.clear();
-    if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
+    if ((this.speedWas > 1 || this.woke) && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
+    game.openedStill ||= this.woke && game.speed === 0;
   }
 }
 

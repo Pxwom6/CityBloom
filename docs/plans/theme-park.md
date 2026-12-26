@@ -385,7 +385,8 @@ Once up is a view, so it is slow: as fast at the rim as somebody strolls. It goe
 the queue, up again and stands a while at the very top, where the photo is taken; 69 seconds in all (`WHEEL` in `rides/way.ts`).
 
 - **Two to a pot, opposite each other,** each a little to the side, so that there is a face on the right and the town on the
-  left. The next two get the pot behind, and so on: ten in five pots. Whoever sits down has the pot that comes round next.
+  left. They sit across the wheel, not along it, and look out past its rims: along it, one of the two always had a wall of
+  petals before them (more than half of the picture for a third of the way; now a third of it at the worst moment). The next two get the pot behind, and so on: ten in five pots. Whoever sits down has the pot that comes round next.
 - **A pot of one's own has one better: they slide round the bench** as it goes over the top and at the foot, and so look out
   of the wheel up the one side and down the other. (Straight on, half the way is a look into the back of the petals.)
 - **The button rocks it.** Leaning moves where the pot would hang still, so leaning in time makes it swing further, and out of
@@ -401,8 +402,9 @@ the queue, up again and stands a while at the very top, where the photo is taken
 - **The pot is its own model** (`src/models/park/pot.ts`): the wheel's are made to be seen from the path, with toy people
   whose heads touch the roof. This one has a floor, a bench, a little table, a lantern, and petals for a roof with room for a
   top hat. The toy pot in its place, and who sits in it, is out of sight meanwhile.
-- **Opposite a friend** the player sits further back and sees both them and the view, and keeps their right arm out past the
-  table: it neither goes through that nor across the friend's face. Pictures: `docs/screenshots/park-rides/first.jpg`.
+- **Opposite a friend** the player sits further back and a little higher, more so on a phone held upright, so that a friend is
+  never a third of the picture whatever they have on; and keeps their right arm out past the table: it neither goes through
+  that nor across the friend's face. The pot hangs on ropes, not posts: a post stood in the middle of the view. Pictures: `docs/screenshots/park-rides/first.jpg`.
 - **On the photo** nothing nearer than the pot is drawn, or the wheel's own rim and petals would be all there is of it; both
   turn their heads to the camera, whose side is the one away from the town; and an arm in the air stays out of a face's way.
 - **To hear:** an organ at its foot, a waltz of the park's own (`src/audio/fairTune.ts`), fainter the higher one is; a
@@ -410,9 +412,36 @@ the queue, up again and stands a while at the very top, where the photo is taken
 - **What it costs:** nothing in the save, the protocol or the sim. A wheel with somebody on it is nine meshes and one more for
   each pot in use, instead of none.
 
+### The Drop tower
+
+Slowly up, once round for a look at everything, a held breath at the very top, a clunk and a hand's breadth down that isn't it
+yet; and then it is. 14.4 metres in 1.7 seconds, a cushion of air that throws the ring up again by four metres and then by one,
+and let down to where it began: 35 seconds in all (`rides/drop.ts`, pure, so every page has it at the same height).
+
+- **Four abreast on a bench, nothing under their feet.** The tower's own ring is made to be seen from the path; this one is
+  square (`src/models/park/gondola.ts`), so that friends sit in one line and see each other. The first two are side by side in
+  the middle. Ten players fill three benches; on the others sit the park's own guests, who make room a bench at a time.
+- **It begins and ends facing the town,** and stands still as it falls: whatever turns then turns a stomach.
+- **Their legs fly up,** and one's own are to be seen, in the shoes one has on (`Person` with only its legs). In the air that
+  catches them they are pressed down again.
+- **Up there friends look at each other** for a second and a half, by themselves, before it so much as clunks: that is the
+  moment one remembers. A finger on the screen has the say as ever. The arm that would be across a face comes down for it.
+- **Whoever asked for less movement** goes up without the turn, looks straight ahead and isn't moved about in the seat. The
+  fall is the ride, and nobody is on it who didn't press "Ride it!".
+- **Friends hop on while it stands** (seven seconds and a half, or until somebody presses "Go!"), and after that for as long as
+  it climbs: there is only one tower, and nobody likes to be left behind at its foot. Just before the clunk at the top it is too late.
+- **The photo** is taken well into the fall, from under everybody's feet.
+- **To hear:** the clack of the climb, the wind, "ooh" at the clunk, everybody at the drop, and a spring at each bounce.
+- **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/tower.jpg`.
+
+### A city nobody goes down into
+
+"Step inside" is a switch on the new-city screen (`game.walks`). With it off nobody is a person there, so no ride asks anybody
+aboard: not on its card, not in the row, not in a friend's card on the map. The rides go round for the park's guests as ever.
+
 ### Next
 
-- **In this order:** the drop tower, the swing ship, the carousel and the teacups. Each is a file in `src/seat/rides` and a way
+- **In this order:** the swing ship, the carousel and the teacups. Each is a file in `src/seat/rides` and a way
   to go (`Way`). The dodgems are a game of their own: cars one steers, not a place one sits in.
 - **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
   Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and

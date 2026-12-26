@@ -71,6 +71,12 @@ export interface GameOptions {
    * run's replay needs nothing more than these and its commands); `Sim.create` starts it.
    */
   challenge?: ChallengeDef;
+  /**
+   * May players go down into this city as a person: walk, drive, go in at a door, ride the coasters? Yes unless set
+   * false when it is founded; any other city's options have no such key, so its saves are as before. The city
+   * itself plays the same either way.
+   */
+  walk?: boolean;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {

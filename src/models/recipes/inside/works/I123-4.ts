@@ -109,8 +109,17 @@ export const bigShoe = piece({
       {
         name: 'big magnet',
         kind: 'once',
-        secs: 4.4,
-        sound: 'gong',
+        secs: 7,
+        sound: 'clunk',
+        then: [
+          ['crash', 0.4],
+          ['boing', 0.75, -3],
+          ['hum', 2.4],
+          ['gong', 3.0],
+          ['clunk', 3.3, 4],
+          ['clunk', 3.6, 7],
+          ['honk', 3.95],
+        ],
         says: [
           'OFF! …ON! Thank you. I had an itch.',
           'He’s got metal buttons. He’s not getting down till he’s got wooden ones.',
@@ -120,7 +129,42 @@ export const bigShoe = piece({
       },
       () => {
         // The foreman, by his buttons, head down, with his tea still in the cup (it is a magnetic cup).
-        m.move({ k: 'bob', way: [0, -0.34, 0], every: 1.1 }, () =>
+        // Off: down it all comes. On: up it goes again, with whatever was nearby.
+        const falls = (by: number, make: () => void) =>
+          m.cue({ after: 0.12, lasts: 2.75 }, () => m.move({ k: 'open', way: [0, -by, 0] }, make));
+        m.far(() => {
+          for (let i = 0; i < 10; i++) {
+            const [c, s] = [cos(i * 0.628 + 0.3), sin(i * 0.628 + 0.3)];
+            const [px, pz] = [c * (2.6 + 0.3 * (i % 3)), s * 1.9 - 0.6];
+            const [ex, ez] = [(i % 2 ? 1 : -1) * 1.04 + c * 0.3, s * 0.25];
+            const thing = () => {
+              const k = i % 4;
+              m.part(
+                ['chrome', 'gold', 'lagoon', 'sunflower'][k]!,
+                (t) => {
+                  if (k === 0) {
+                    rod(t, v(0, 0, -0.2), v(0, 0, 0.1), 0.022, 5);
+                    ball(t, 0, 0, 0.17, 0.08, 0.5, 8, 4);
+                  } else if (k === 1) {
+                    rod(t, v(0, 0, -0.18), v(0, 0, 0.08), 0.026, 6);
+                    ball(t, 0, 0, 0.16, 0.1, 0.4, 8, 4);
+                    bx(t, 0.06, -0.02, -0.14, 0.1, 0.04, 0.05, 0.006);
+                  } else drum(t, 0, 0, -0.09, 0.12, 0.09, 12, 0.012);
+                },
+                shiny,
+              );
+            };
+            m.passes([ex - px, y - 0.12, ez - pz], () => m.at({ at: [px, 0.1, pz], deg: i * 50 }, thing), {
+              after: 2.95 + (i % 5) * 0.09,
+              lasts: 0.45,
+            });
+            m.appear([ex, y - 0.05, ez], () => m.at({ at: [ex, y - 0.02, ez], deg: i * 50 }, thing), {
+              after: 3.4 + (i % 5) * 0.09,
+              flat: true,
+            });
+          }
+        });
+        falls(y - 1.72, () =>
           m.move({ k: 'swing', axis: [0, 0, 1], at: [1.04, y, 0], by: 0.07, every: 2.4 }, () =>
             m.at({ at: [1.04, y + 0.02, 0], tip: 180 }, () =>
               bod(m, {
@@ -162,7 +206,7 @@ export const bigShoe = piece({
         // The cutlery, the watch, the colander, the key; and a horseshoe, visiting.
         const x = -1.04;
         for (const k of [0, 1])
-          m.move({ k: 'bob', way: [0, k ? -0.75 : -1.1, 0], every: k ? 0.9 : 1.1 }, () => {
+          falls(y - (k ? 0.72 : 0.95), () => {
             m.at({ at: [x, y, 0] }, () => {
               if (k) {
                 m.part(

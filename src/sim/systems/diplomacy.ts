@@ -14,6 +14,7 @@ import { ATOM } from '../../data/atom';
 import {
   cleanTerm,
   DIPLOMACY,
+  downPayment,
   DIPLOMATS,
   QUARTERS,
   raidVerdictWhy,
@@ -1159,7 +1160,8 @@ export function answerProposal(sim: Sim, id: number, accept: boolean, dryRun: bo
     if (p.terms.some((t) => t.k === 'reparations' && t.payer === 'us' && t.amount > sim.state.treasury))
       return fail('The city can’t pay that much now');
   }
-  if (dryRun) return ok(0);
+  const cost = accept ? downPayment(p.terms) : 0;
+  if (dryRun) return ok(cost);
   const n = neighbourOf(sim, p.with)!;
   d.proposals = d.proposals.filter((x) => x !== p);
   if (accept) sign(sim, n, p.terms, false);
@@ -1167,7 +1169,7 @@ export function answerProposal(sim: Sim, id: number, accept: boolean, dryRun: bo
     if (n.rival) n.rival.relation = clamp(n.rival.relation - 2, -100, 100);
     note(sim, n.id, 'rejected', `The city turns down ${n.name}’s proposal`);
   }
-  return ok(0);
+  return ok(cost);
 }
 
 export function withdrawProposal(sim: Sim, id: number, dryRun: boolean): CommandResult {

@@ -448,7 +448,13 @@ export async function composeIssue(
     month: about.month,
     tick: about.tick,
     no: about.no,
-    before: last ? { style: last.style, population: last.population } : null,
+    before: last
+      ? {
+          style: last.style,
+          population: last.population,
+          broadsheet: about.before.some((i) => i.style === 'broadsheet'),
+        }
+      : null,
     budget,
     people: about.people,
     festivals,

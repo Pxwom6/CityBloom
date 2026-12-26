@@ -3166,7 +3166,7 @@ and uncovered. One line a finding:
 - *Zone paint that never grew*: lots grow only from the row of cells against the kerb, and a brush stroke painted
   a little way off a road (as a finger paints, beside the street) zoned the rows behind it; the town on a phone
   stalled at 44–117 with homes in demand. The zone tool now paints the front row in front of such a stroke as part of
-  the same stroke (`kerbPoint`, `ZoneTool.paintKerb`): the sim's rules are unchanged, so replays, shared cities and
+  the same stroke (`kerbLines` now): the sim's rules are unchanged, so replays, shared cities and
   challenge runs aren't touched (`tests/zoneKerb.test.ts`: the brush alone grows nothing, with the front row homes
   grow). A sim-side answer (a brush always zoning down to the kerb) would have changed every recorded run's replay.
 - *Zones painted blind over a data map*: a player who'd opened the fire coverage map, as the tutorial asks, then
@@ -4032,3 +4032,222 @@ Each fault is in `docs/plans/swarm-finds/`.
 - *A curve's bend snaps to the angles and the grid the line showed, never to roads near it*.
 - *The pen is lifted when the road it stands on goes, whoever took it*.
 - *Roads snap only to roads, and railways to railways*.
+
+**Roads, looked at again**
+
+- A road that joins the same street twice within 3 m joins it once: two junctions that close left a scrap of street
+  between them. Not in weekly challenges before week 56.
+- A free-hand loop that comes back to within snapping reach of its start closes on it, once it has been well away from
+  it; Alt turns this off, as it does all snapping.
+- A roundabout is a junction for a railway even where only one street runs through it, so track can't cross it.
+
+**Shores and undo, looked at again**
+
+- *The pump tool keeps to the mouse's side of the road in a weekly challenge from before week 56*: the sim keeps its
+  old rule there (all of a pump on dry land), so turning it to the water only got it refused.
+- *A river pump over the water is under a flood when the water is over its deck*, as a pier is; challenges before week
+  56 keep the river bed's height.
+- *A road let go in the water is still refused, but says to stop at the shore or go right across*: somebody a few
+  metres past the shore did not want a bridge.
+- *What a friend has put on the ground since an edit is known by newer ids and by a list of older ones* (brought back
+  by an undo, widened, moved): newer ids alone missed what came back with its old number.
+- *A seaport or naval yard keeps its rule (on land but for its quay) and its refusal gives the distance*, about as
+  many metres back from the shore as the building is deep.
+- *The fuzzer accepts an undo that differs only by who is out driving*, except after building or moving something,
+  since vehicles now drive on by the new way.
+
+**Market Town**
+
+- *Its goal is 1,900 vehicles a day, not 2,000*: the back road alone, which isn't meant to be enough, won 3 tries in 20
+  by luck, on `main` as on this branch (homes that burn down take their traffic with them). At 1,900 it won 1 in 40, and the
+  back road with the ban still wins every time, in as many months and with the same stars.
+
+**The rest of the streets**
+
+- *A road split or put back whole is driven on along; one taken up for good turns vehicles back as ever*: the find was
+  about splits, and the goldens' towns have a street bulldozed under their trucks.
+- *One-way streets bind engines, patrol cars and ambulances, not pupils and people off to the park*: those walk.
+- *A school with places left takes in children from up a one-way street after everyone else*: the map showed them
+  covered, and nobody who had a place loses it.
+- *The station that would be there soonest answers a call*: by today's traffic, the arrows and how far along its
+  street it stands; the first one met on the way out had been sent, however far off.
+- *Engines, patrol cars and ambulances go up a one-way street against the arrows only where there is no way round*:
+  late is better than nobody at all. Garbage trucks still back up their own street.
+- *A landfill's or plant's trucks fetch no more than it has room for*: a deal clearing a few tonnes a day had made a
+  full landfill bottomless.
+- *A garbage truck doesn't go where it can't come back from*: its load vanished and nothing said why; now the piles
+  show it and the advisor says so.
+- *Both halves of a split road are as busy as the whole was*: a street joined to a jam isn't a cure for it.
+- *Cars keep off closed and one-way roads as a matter of drawing*: how people are matched to work is unchanged, so no
+  challenge is affected.
+- *All these sim changes keep out of weekly challenges before week 56*: through lifeForbids, or sim.asRecorded for the
+  systems scenario.ts is built on. The commuters from a neighbour need no gate: a challenge has no neighbours.
+
+**The streets, looked at again**
+
+- *A home counts as reached by garbage trucks only where one can drive there and back*: with the landfill's street
+  one-way towards it none could set out, and the advisor said they were working through it.
+- *A landfill with less room than a pile worth fetching reads as full in the Region panel too*: a deal clears a unit
+  or so an hour, and the panel said 'room for about 1 hour' day after day.
+
+**Weather, disasters and visitors**
+
+- *With the weather off, the land gets its water back*: it never rains there, so nothing could ever end a dry spell;
+  dryness falls away in about two days, in old cities too.
+- *Turning disasters or the weather off calls off a flash flood already warned of*: a player who turns them off is
+  promised that no home is lost to them.
+- *A heatwave needs a day no home is heating (14 °C), except where the climate sets its own floor*: Lakelands called
+  one at 11 °C in March; challenges before week 56 keep their weather.
+- *A spell too cool for a heatwave is fine weather under a nuclear winter as well*: otherwise it drew once more from
+  the weather's dice there, and every later spell moved.
+- *A heatwave too mild for cooling says the land is drying out*: in the mountains it adds no power or water use, so
+  the notice and the tip no longer claim it does.
+- *A duck that comes up where the last one still floats is that duck*: two in one spot were drawn as one with two
+  heads and both drew visitors; the same goes for eggs.
+- *Ducks swim 30 m clear of roads, rails and city buildings, up to 400 m farther on, and only then in the old spot*: a
+  bridge often crosses the nearest water, and a duck under a bridge is still better than none.
+- *The saucer takes only homes for houses*: the card tells of a family waving, and a corner shop has none.
+- *A visit from the duck or the saucer is no emergency for a festival*: a festival called off is gone for the year,
+  and everybody is out of doors looking anyway.
+- *A city building needs dry land all over, looked at every 16 m, except piers, river banks and the quay half of a
+  seaport*: nine points of an airport are 150 m apart and a river ran between them; challenges before week 56 keep the
+  nine points.
+- *A building at a corner faces the road whose kerb it touches, not the closest middle line*: the narrow side street's
+  line can be nearer and still out of reach; challenges before week 56 keep the old rule.
+- *Sand under a house still counts as beach for the homes around it*: it is somebody's garden; only roads, city
+  buildings and raised ground take it away.
+
+**Weather, looked at again**
+
+- *A flash flood on a map without a dry riverbed keeps the desert's own height (4.6 to 5.8 m), and comes only where a
+  home by the water stands lower*: as high as a river's worst flood, it put a whole flat town with a lake under water
+  about twice in three years.
+- *A festival chosen late is 'any minute now' only if the city's next look at its calendar would still open it*: that
+  look comes once an hour, and the last minutes before the limit are past it.
+
+**The brushes and placing**
+
+- *By touch a brush has its press only once the finger has moved or come up*, and the map editor's, which works on the
+  ground it is held over, also after a fifth of a second held still: a second finger before that makes it a pinch, and
+  nothing is painted.
+- *The map editor's highway and railway go down as the button or finger comes up*, not as it goes down: a pinch moved
+  them.
+- *A zone stroke zones every column of plots it covers down to its kerb, on each street it reaches* (`kerbLines`, in
+  place of `kerbPoint`), except where another zone or a building is in front, or where it only just reaches the back
+  of the next street's lots with a street nearer: the player meant those as they are.
+- *Dezone takes the front row with it only where what is left in front is too shallow for that zone's smallest lot*:
+  lots may be meant to be kept, only shallower, and a corner shop fits on one row.
+- *In a shared city a drag's first second of commands goes at once, and the rest is gathered to five a second*
+  (`DragPath`), half of what the room takes: the player's other orders never wait behind the paint. Alone nothing is
+  gathered.
+- *A placement's preview counts what building it would clear by building's own test*, the levelled ground laid for a
+  moment and put back, as a road's upgrade is.
+- *The terrain tool's limits stop it going further and never bring ground back to them*: the map editor builds to 290
+  m. Challenges before week 56 keep the old rule (`lifeForbids`).
+- *The second press of a double click places nothing*, whether or not the first one could.
+- *A drag of the beach brush says why nothing was laid as it ends*, and only if all of it laid nothing.
+- *Upright on a phone the Districts panel keeps to 30 % of the height while its brush is in hand*, and scrolls.
+
+**Goals, diaries and the paper**
+
+- *The month in hand goes in the save's head beside the diaries (`SaveMeta.life.paper`), not in the sim's state*: the
+  paper is the page's own, so no save version moves; an older save has none, and its first paper is as it was.
+- *Work taken back with Undo is looked for as the month closes, not told by an event*: an undo sends none and gives
+  the same ids back, so what stands at the month's end is the truth.
+- *A diary keeps which school somebody has started at (`Followed.started`)*: a home at the edge of a full school loses
+  its places and gets them back all the time, and only the first is a first day.
+- *Being laid off is told after four months' rest, not six*: somebody can lose a job again five months on, and the
+  line about getting it back needs the one before it.
+- *The Courier's new name is told only if no paper still on the stand was a Courier*: a town that drops under 5,000
+  and grows back has not got a new paper.
+- *A wet month is over half rain, and the paper's weather box has to agree*: four days in ten read as 'most of the
+  month' beside 'Mostly clear'.
+- *A paint on trial holds the timelapse's frame back, and the paper waits twenty seconds and then goes without a
+  picture*: both are kept for good, and the town was never that colour. The pause menu's photo card still shows it, as
+  it shows what is on the screen.
+- *Green grid counts the solar tower as sun and leaves out plants being built; Skyline counts finished landmarks
+  only*: the text promises wind and sun, and three landmarks built.
+- *A promised hospital is judged by which hospitals stood there, not by how many were running*: repairs, a replacement
+  and a road to nowhere all fooled the count. A promise in an older save still goes by its count.
+- *A month with nobody living in the city, or nobody going to work, doesn't count towards a scenario's goal for clean
+  air or a short commute*: nothing measured is not a thing done well.
+- *Market Town's goal is measured on the ground Old Market covered when the scenario began (`ScenarioState.area`)*: a
+  district can be dissolved, rubbed out or drawn again in a field. A game already in play goes by the district as
+  before, but one with no road in it can't meet the goal.
+- *A new district takes the colour that the fewest wear, the lowest on a tie*: the first twelve are as they were, and
+  the thirteenth starts again.
+- *Each of these rule changes (achievements, scenario goals, district colours, the hospital promise) keeps out of
+  challenges before week 56 through `lifeForbids`*: their runs are replayed by the rule they were played to.
+
+**The advisors and what is drawn** (finished in the main session: the helpers were cut off)
+
+- *An advisor tells a player to build another station only where one would help*: with a budget cut too low to crew
+  what stands, it names the budget; with every garbage site at its four extra trucks, it asks for a site.
+- *What the recycling centres earn shows in the budget and the top bar, from the last day's sales*: it is booked as each
+  truck unloads, so it was in the treasury and in no figure.
+- *"In care" counts only the sick who have a bed.*
+- *A car with a roundabout's island built over it is taken off the road*, as one whose road is rebuilt under it is: the
+  nearest place on the ring is seven metres away.
+- *A base's units go out in turn by the clock, a few to each place*, so that a new unit never puts another back in its
+  stand half way round.
+- *A festival is where its park is now*, stalls and good cheer both, should the park be moved in the middle of it.
+
+## Step Inside (going down into the city, December 2026)
+
+All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `street-jobs.md`, `street-mates.md`, `street-looks.md`,
+`street-sounds.md`, `inside.md`, `inside-rooms.md`, `mates-inside.md`, `zoo.md`, `theme-park.md`, `first-steps.md`, `street-hunt.md`,
+`light-feet.md`, and what joining them settled in `join-inside.md`. The ones that bind later work:
+
+**In the street**
+
+- *Nothing down there is a command*: walking, driving, jobs, coins and friends are the page's own, and the city never hears of
+  them. So nothing in the street can put two friends' cities out of step, and a job goes on in a paused city.
+- *With Go held and nobody steering, a car keeps to its lane, behind whoever is in front, and finds its own way out*: a child who
+  only holds one button gets a tour of the town. The stick has the last word at once.
+- *In a queue it waits nine seconds, then goes round* (fourteen before): longer than that reads as broken.
+- *Nobody is ever hurt*: traffic brakes for walkers, trains are hopped away from, the robber is tagged and says sorry, flames
+  have faces.
+- *Coins, not dollars*, for jobs: nobody takes pocket money for the city's.
+- *A street and what goes over it are two floors*: whoever drives, walks or calls a car looks for a road at their own height.
+- *Whoever something is built over is set down beside it, and told*: a ride, a stall, a hedge, a zoo pen, a house.
+- *It can be switched off for a city, when it is founded* (the owner's idea: "Step inside" on the New city screen, on unless it is
+  tapped; `GameOptions.walk`, there only when it is false, so saves stay at 35 and every older city lets people down). Off means
+  all of being a person: the street, the rooms and the rides. The zoo and the theme park are still built, and seen from above.
+  In a shared city it is the city's, so it goes for everybody in it. It isn't remembered for the next city, as rival neighbours
+  aren't, and can't be changed afterwards. Whatever new part takes a player down asks `Game.walks` (`canGoDown` does).
+
+**Behind the doors**
+
+- *A doll's house, seen from outside, and not a first-person room*: all of it and everybody in it are on a phone at once.
+- *A room is data, read as a stranger's* (`readRoom`), and a file of its own, fetched as somebody comes up to its door.
+- *Opening any building uses the people the city says live or work there*; a friend's page finds the same ones.
+
+**With friends**
+
+- *Friends walk through each other, and make room*: one who could block another could spoil the game.
+- *The room referees races and hide and seek; a room's toys have no referee*, only a count that every page settles alike: a
+  journey there and back would be felt at each tap.
+- *Riding together has no driver*: everybody says when they are ready, and each page works out the same moment to leave, so
+  nobody's bad line can hold a train.
+- *What is timed together goes by the room's clock*, never by the city's ticks, which stop with a pause.
+- *Nothing a player types is shown*: looks are numbers, names of stars, coasters and parks come from lists.
+- *Doing something again is held to the host's rules as they are by then; taking it back never is.* What a treaty costs at once
+  counts against the spending limit, for whoever proposes it and whoever signs.
+- *Protocol 13*: the room passes on places in the street, rooms, toys, seats on a train and the room's time.
+
+**The zoo and the theme park**
+
+- *One of each to a city, with one gate*: one crowd and one price are easier to understand than three.
+- *A zoo's pieces are buildings, a park's rides are not*: pens then get price, undo and a friend's checks for nothing, while a park
+  of forty things on a 4 m grid would have cost the city a building each. A park is a layer of its own beside the city.
+- *A coaster is a line drawn with a finger, kept as a ring of corners*, not as pieces: it always meets itself, and what is wrong
+  with it is one thing that can be said in words.
+- *Neither is in scenarios, weekly challenges or their replays*: those were made without them, and no recorded score moves.
+- *Nothing sad happens in a zoo, and no ride is scary.*
+
+**What it may cost**
+
+- *The first download stays about what it was before the update* (1,606 KB, 23 more): whole features are late parts, and a build stops where one of them
+  comes back into it (`scripts/vite-late.ts`, `tests/firstDownload.test.ts`).
+- *A rule of the city is never fetched late, but for the sums that only drawing needs*: two players' cities could disagree about it.
+- *Saves stay at version 35*: whatever is new in one is absent until it is used.

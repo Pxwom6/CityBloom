@@ -6,6 +6,7 @@ import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type St
 import { FIRST, short, TAXI, where } from './words';
 
 const R = RULES.taxi;
+const capital = (words: string) => words[0]!.toUpperCase() + words.slice(1);
 
 /** Somebody wants to go somewhere: fetch them, take them there, quickly and without spilling them. */
 export class Taxi implements Job {
@@ -99,7 +100,7 @@ export class Taxi implements Job {
   }
 
   private say(words: string): void {
-    this.events.push({ what: 'say', words: words[0]!.toUpperCase() + words.slice(1) });
+    this.events.push({ what: 'say', words: capital(words) });
   }
 
   private finish(): void {
@@ -135,6 +136,15 @@ export class Taxi implements Job {
     this.clock(from);
     this.events.push({ what: 'changed' });
     this.say(`Oh! The road’s gone. ${where(to)}, then!`);
+  }
+
+  back(me: Me): void {
+    this.at = me;
+    if (this.result) return;
+    if (!this.aboard) return this.say(`${this.who} is still waiting for you!`);
+    const way = this.map.route(me, this.to)?.seconds ?? 20;
+    if ((way + RULES.setOff) * R.slack > this.left!) this.clock(me);
+    this.say(pick(TAXI.back, this.roll).replace('{place}', capital(where(this.to))));
   }
 
   private giveIn(words: string): void {

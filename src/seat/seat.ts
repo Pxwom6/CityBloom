@@ -10,7 +10,7 @@ import type { CameraController } from '../render/camera';
 import { STAND_IN } from '../sim/ahead';
 import { frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
-import { beside, stationsOf } from '../street/coasters';
+import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
 import { Pace, THIRTY } from '../street/pace';
 import type { Sitter } from './crew';
@@ -277,7 +277,10 @@ export class ParkSeat implements Sat {
       this.seen = game.world.parkVersion;
       const t = game.world.park?.things.get(this.id);
       if (!t || where(t) !== this.stood) {
-        game.toast('Somebody is at work on this ride. Off you hop!', 'info', 3500);
+        const why = 'Somebody is at work on this ride. Off you hop!';
+        // (Down in the street the map's notices aren't drawn.)
+        if (game.street) game.street.say(why);
+        else game.toast(why, 'info', 3500);
         return game.seatOver();
       }
     }

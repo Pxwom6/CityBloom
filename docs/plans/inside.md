@@ -18,7 +18,7 @@ picture. A wall between you and the room folds down to its skirting board, and w
 | | |
 | --- | --- |
 | `site.ts` `Site` | a door: which design the building wears, its colours, who is in, the hour, the season, the weather |
-| `rooms.ts` | the design's own recipe, from its zone's late file (`src/late/rooms-<zone>.ts`), fetched when a door of that kind is first opened |
+| `rooms.ts` | the design's own recipe, a file for each room, fetched as somebody comes up to its door |
 | `dress.ts`, `trades.ts` | no recipe yet: one of two dozen plain layouts, dressed for the building's trade. So every door has opened from the first day |
 | `household.ts` | a home's nooks are filled by who lives there: beds for its children, the thing each of them is fond of, the table laid for as many as they are |
 | `paint.ts` | the pots of paint the recipe leaves open are filled from the building's own colours (a flat: from whoever lives in it) |
@@ -159,6 +159,37 @@ when it is walked on; `note: 7` puts its sound up seven semitones, so that a row
 (and one with a setting called `over` may stand over a belt).
 No `Math.sin`, `Math.cos` or `**` (engines differ in the last digit): use `sin` and `cos` from `shapes`. The sounds a toy can make are in `src/inside/sounds.ts`: choose from those.
 
+**A toy that tells a story** (`src/inside/motion.ts` works it out). A tap can start a scene, up to a dozen seconds long
+(`kind: 'once', secs: 9`), with its turns in it. Times are in seconds from the tap:
+
+```ts
+m.toy({ name: 'pie', kind: 'once', secs: 8, sound: 'chime', then: [['pop', 1], ['cheer', 6, 3]], hush: 0.8, says: [] }, () => {
+  m.vanish([0, 1, 0], () => pie(), { after: 1, lasts: 6 });          // there until then, and again afterwards
+  m.appear([0, 1, 0], () => crumbs(), { after: 1 });                 // not there until then (`flat: true`: in a blink)
+  m.passes([2, 0, 0], () => fork(), { after: 0.5, lasts: 0.5, up: 1 }); // seen only on its way, in an arc `up` high
+  m.cue({ after: 6, lasts: 1 }, () => m.move({ k: 'open', way: [0, 1, 0] }, () => mouse())); // any motion, in its turn
+  m.far(() => puddle());                                             // too far off to be where a finger finds the toy
+});
+```
+
+`then` is what is heard later, each with a note if you like; `hush` puts the rest of the room's lamps down (1 is dark). A
+lamp made inside a cue is lit only then. A lamp of a toy with `off: true` in its cue goes out instead. The best ones have three
+beats: something starts, something goes wrong, and somebody small turns out to be behind it. A toy that moves less
+than 11 cm, or lights up no more than the glint in an eye, hops when it is tapped (14 to 26 cm), so that every tap is
+answered where it can be seen from a phone. A finger is on what it really touches (`src/inside/touch.ts`: the swing, not
+whoever sits on it), unless something small stands close by; round that it finds a toy by its *things*, a box for each, so
+a wide toy doesn't swallow what stands between its parts. `coins(m)` (`insideGoods.ts`) is a till's change, all at once.
+
+**Which way out.** `lathe` turns a closed outline the right way out by itself; for a shape bent by hand (`warp`, a mirror
+image) wrap it in `outward(t, (q) => …)`. `roomcheck` finds what is inside out.
+
+**People and animals by themselves**: `in_somebody` and `in_animal` stand, sit, wave and wear hats; `person` and `folk`
+(`src/models/kit/shelves/insideFolk.ts`) are the same without a toy, for a story of your own. `in_curved_sofa`,
+`in_steps`, `in_arch`, `in_awning` and `in_column` build corners a box can't.
+
+**At night** an office, a works or a hall that is shut has one or two in it all the same: a guard on a round with a torch,
+a cleaner, or somebody asleep at a desk (`who.ts`, `crowd.ts`). A room needs nothing for it but floor to walk on.
+
 ## What a good room has
 
 1. **The building's idea, carried on inside, big.** Not a workshop in a building shaped like a kettle: the *inside of a
@@ -203,6 +234,8 @@ eight at a time throw light on the room: the strongest that are on. Never a text
   Three of the first eight had it wrong, and half of the plain layouts.
 - **A lamp in front of what glows** bleaches it: a strong `m.lamp` just before a coloured bulb or a neon makes it white. Put
   the lamp inside the glowing part or behind it, or turn it down.
+- **A stage with nobody's box.** What flies off, spills or comes in from the side goes in `m.far`, or the whole floor is the toy.
+- **Custard on a yellow floor.** What a toy throws about has to be another colour than what it lands on.
 - **Too small.** From where the player is, a cup is six pixels. Goods are half as big again as life, jokes three times.
 
 ## Looking at it
@@ -216,6 +249,8 @@ node scripts/dev/roomshot.mjs out.jpg I003-3 --phone           as an iPhone held
 node scripts/dev/roomshot.mjs out.jpg R112-2 --seeds 1,2,3,4   the same home with four different households
 node scripts/dev/roomshot.mjs out.jpg I003-3 --near 2 --yaw 0.6    closer, and from further round
 node scripts/dev/roomshot.mjs out.jpg --furniture in_i003_3_spout,pets     furniture by itself, or a whole shelf
+node scripts/dev/roomshot.mjs out.jpg I003-3 --tap=spout --after 1.2      with a toy tapped, so long ago (`--tap` alone: them all)
+node scripts/dev/roomwalk.mjs --rooms I003-3                   in the game, by touch: a finger on every toy, a walk in from the mat
 ```
 
 `--season winter`, `--weather rain`, `--high 0.8` (how far up its tower it is: the town below), `--empty` (nobody in),
@@ -241,8 +276,8 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **Plain layouts first, then rooms by hand.** Every door opens from the first day, and each room made by hand replaces
   one plain one without a line changed anywhere else.
 - **A home's furniture comes from its people**, so 88 recipes give thousands of flats, and the flat next door is another.
-- **Rooms come by kind, five files**, not one a door: the first café takes a moment, the next opens at once, and works
-  without a connection from then on.
+- **Every room is a file of its own** (it was five, one a kind of building: as much as 350 KB for one door), fetched as
+  somebody comes up to its door, and there without a connection from then on (docs/plans/light-feet.md).
 - **Its own figures**, with City Life's faces: a room's people sit, lie, cook and dance, which the street's walkers don't.
 - **Extra wings (`annex-…`) have no rooms of their own**: a door of the hospital's new ward is the hospital's.
 - **The city goes on at 1× at the most while you are inside** (a shared one at its own speed): an hour is seven seconds, long
@@ -252,6 +287,12 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **Out by the button or by the door**: walking back through the door you came in at leaves, as it should.
 - **Nights are dark enough for lamps.** At first a room lit itself as well at night as by day; now the lamps do it, and dusk
   has colours of its own, lilac over rose.
+- **The zoo's animals come in to us.** Nobody goes in to theirs (see `join-inside.md`), so they are behind the gate getting
+  ready, helping out the back of the snack stall, and at the keeper's, watching people on the telly. The other animals' toys
+  (a turtle with jets, flamingos at the barre, a panda off its tyre, an echidna's balloons) are in the history: 747111b6.
+- **A floor is walked once.** Opening a room took a phone a sine for every chair at every square of the floor, twice over; now
+  the walk is kept (`RoomGround.spots`), turns are remembered, and corners are matched in a table of plain numbers. The same
+  rooms to the last digit, in about two thirds of the time.
 - **Players' own buildings** open on the plain lodge for now. A recipe is data that is read as a stranger's (`readRoom`),
   so the builder can furnish one later; `says` from anybody but us is never shown.
 
@@ -279,6 +320,7 @@ hundred kinds in `insideGoods.ts`; "colour" is any pot or colour. The usual sett
 - `in_office_chair` Swivel chair, middle. skin: colour (one)
 - `in_bench` Bench, middle. w: 0.8–4 (1.5); skin: colour (wood); back: no
 - `in_seats` Rows of seats, middle. n: 1–14 (5); rows: 1–6 (2); skin: colour (two); kind: **cinema**/pews/bleachers/waiting/bus; rise: 0–0.5 (0)
+- `in_curved_sofa` Seat that goes round, middle. r: 0.9–3.5 (1.5); deg: 40–300 (110); skin: colour (one); pillow: colour (two); kind: **sofa**/bench; use: **rest**/eat/watch
 
 **beds**
 
@@ -308,6 +350,9 @@ hundred kinds in `insideGoods.ts`; "colour" is any pot or colour. The usual sett
 - `in_rug` Rug, middle. w: 0.6–9 (2.2); d: 0.5–7 (1.5); kind: **border**/stripes/rings/check/dots/heart/plain/star; round: no; a: colour (two); b: colour (trim)
 - `in_screen` Big screen, wall. w: 0.5–6 (1.4); h: 0.3–3 (0.8); of: sea/**boat**/flowers/cat/moon/mountain/heart/fish/rocket/hen/star/fruit/chart/map; stand: no
 - `in_flag` Flags, wall. w: 0.8–10 (3); kind: **bunting**/banners
+- `in_arch` Arch, middle. w: 0.7–6 (1.4); h: 1.2–5 (2.4); thick: 0.1–0.8 (0.26); deep: 0.1–1.4 (0.34); skin: colour (one); and: colour (trim); kind: **stones**/plain/balloons/lights
+- `in_awning` Awning, wall. w: 0.8–12 (2.4); out: 0.3–2 (0.8); a: colour (one); b: colour (snow)
+- `in_column` Column, middle. h: 0.6–5.5 (3); r: 0.08–0.5 (0.17); skin: colour (ivory); n: 6–20 (14)
 
 **kitchen**
 
@@ -355,6 +400,9 @@ hundred kinds in `insideGoods.ts`; "colour" is any pot or colour. The usual sett
 - `in_dinosaur` Dinosaur bones, middle. s: 0.5–2 (1); hat: yes
 - `in_platform` Upstairs, back. w: 1.4–12 (3); d: 0.9–5 (1.8); h: 0.6–3 (1.7); skin: colour (wood); up: stairs left/**stairs right**/nothing; hole: no; rails: yes; fence: colour (trim)
 - `in_telescope` Telescope, middle. s: 0.6–3 (1); skin: colour (brass)
+- `in_animal` Animal on its hind legs, middle. kind: **bear**/panda/rabbit/cat/fox/dog/mouse/pig; s: 0.3–3 (1); arms: **down**/front/up/wave; hat: **nothing**/top hat/chef/crown/cap/glasses; bow: no; skin: colour (two); sit: no; asleep: no
+- `in_somebody` Somebody standing, middle. who: 0–23 (0); pose: **stand**/wave/cheer/point/hold/shrug; wear: **none**/apron/overalls/fire/chef/coat/gown/guard/cleaner; age: 5–80 (34); s: 0.3–3 (1); taps: yes
+- `in_steps` Steps, middle. w: 0.6–5 (1.4); h: 0.2–2.8 (0.6); d: 0.3–4 (0.9); top: 0–4 (0.8); skin: colour (wood); carpet: colour (two); laid: yes; rails: no
 
 **shop**
 

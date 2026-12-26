@@ -28,6 +28,8 @@ export interface Stop {
 /** The player as the rules see them, a frame at a time. */
 export interface Me {
   x: number;
+  /** How high: a flyover is another road than the street under it. */
+  y?: number;
   z: number;
   heading: number;
   /** Metres a second. */
@@ -92,6 +94,8 @@ export interface Job {
   told(): JobEvent[];
   /** The roads or the buildings have changed: swap what isn't there any more. */
   changed(): void;
+  /** They were up in the city for a while and are down again, wherever that is: time enough from there. */
+  back(me: Me): void;
 }
 
 /** Dice: 0 up to 1. */

@@ -9,9 +9,14 @@ export const park = (page: Page) => page.evaluate(() => window.__game!.getPark()
 export const seat = async (page: Page) => (await park(page)).seat;
 export const phase = async (page: Page) => (await seat(page))?.phase ?? null;
 
-/** A small park by the avenue with this ride in it; the ride's number. */
-export async function rideIn(page: Page, kind: 'wheel' | 'tower', touch: boolean): Promise<number> {
-  await openGame(page, '&seed=together&preset=river&name=Twinbrook');
+/** A small park by the avenue with this ride in it; the ride's number. `also`: more of the address it is founded by. */
+export async function rideIn(
+  page: Page,
+  kind: 'wheel' | 'tower',
+  touch: boolean,
+  also = '',
+): Promise<number> {
+  await openGame(page, `&seed=together&preset=river&name=Twinbrook${also}`);
   await page.evaluate(async () => {
     const g = window.__game!;
     const z = (await g.getState()).highwayZ;

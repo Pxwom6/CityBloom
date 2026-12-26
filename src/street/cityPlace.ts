@@ -3,10 +3,12 @@ import type { ClientWorld } from '../client/world';
 import { MAP_SIZE } from '../data/world';
 import type { ModelData } from '../render/assets/builder';
 import { buildingYaw } from '../render/buildings';
+import type { ParkPicture } from '../render/parkPicture';
 import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { Door } from '../models/kit/doors';
 import { doorsAt, type Stood, type StreetDoor } from './doors';
+import { outOfPen, rideSolid, wayOut } from './parkSolid';
 import { Standing, type Place } from './place';
 import { Solid, type Post, type Wall } from './solid';
 
@@ -26,6 +28,8 @@ export interface CityShapes {
   lamps(): { at: Float32Array; count: number };
   /** The woods and gardens, a mesh for each region (`TreeRenderer`). */
   trees(): readonly InstancedMesh[];
+  /** The theme park's rides, stalls, fence and hedges, if there is one. */
+  park?(): ReturnType<ParkPicture['stood']> | null;
   /** Everything on the roads. */
   readonly movers: readonly Mover[];
 }
@@ -101,7 +105,7 @@ export class CityPlace implements Place {
   /** Once a frame, before anybody moves: what is near (x, z). */
   look(x: number, z: number): void {
     const w = this.city.world;
-    const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}`;
+    const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}/${w.parkVersion}`;
     const far = Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.z));
     if (far < STIR && seen === this.seen && ++this.age < AGAIN) {
       this.waiting.pop()?.();
@@ -113,8 +117,12 @@ export class CityPlace implements Place {
     this.waiting = [];
     this.parts = [];
     this.buildings = [];
+    this.rides = [];
+    this.pens = [];
+    this.looked = true;
     this.gatherBuildings(x, z);
     this.gatherRoads(x, z);
+    this.gatherPark(x, z);
     this.gatherPosts(x, z);
   }
 
@@ -170,6 +178,10 @@ export class CityPlace implements Place {
       if (!c) continue;
       const model = this.city.civic(c);
       this.stand('civic', c, model, true, 0);
+      // (A fence all round, too high to jump: only out over it, if it went up round them.)
+      if (!c.def.startsWith('zoo_')) continue;
+      this.pens.push(this.parts.at(-1) as Standing);
+      this.looked = false;
     }
   }
 
@@ -191,8 +203,52 @@ export class CityPlace implements Place {
     }
   }
 
-  private lay(pos: Float32Array): void {
-    this.parts.push(new Standing(solidOf(pos), { x: 0, y: 0, z: 0, yaw: 0 }));
+  /** The theme park's things near by, and whether anybody has looked yet if one of them was built over them. */
+  private rides: Standing[] = [];
+  /** And the zoo's pens. */
+  private pens: Standing[] = [];
+  private looked = true;
+
+  /** Out of a ride or stall that was built over them: where to; null, as good as always: nothing shuts them in. */
+  outOf(at: { x: number; y: number; z: number }): { x: number; z: number } | null {
+    if (this.looked || this.waiting.length) return null;
+    this.looked = true;
+    for (const s of this.rides) {
+      const out = wayOut(s, at.x, at.y, at.z);
+      if (out) return out;
+    }
+    for (const s of this.pens) {
+      const out = outOfPen(s, this.pens, at.x, at.y, at.z);
+      if (out) return out;
+    }
+    return null;
+  }
+
+  private gatherPark(x: number, z: number): void {
+    const park = this.city.park?.();
+    if (!park) return;
+    this.looked = false;
+    for (const t of park.things) {
+      const far = Math.hypot(t.x - x, t.z - z) - t.reach;
+      if (far > NEAR) continue;
+      const put = () => {
+        const s = new Standing(rideSolid(t.model, t.gate), t);
+        this.parts.push(s);
+        this.rides.push(s);
+      };
+      if (far < STIR + 3) put();
+      else this.waiting.push(put);
+    }
+    // (In a hedge, too.)
+    for (const pos of park.edge) this.rides.push(this.lay(pos));
+    // (Built just now, and not drawn yet: soon again.)
+    if (park.things.length < this.city.world.park!.things.size) this.age = AGAIN - 5;
+  }
+
+  private lay(pos: Float32Array): Standing {
+    const s = new Standing(solidOf(pos), { x: 0, y: 0, z: 0, yaw: 0 });
+    this.parts.push(s);
+    return s;
   }
 
   private gatherPosts(x: number, z: number): void {

@@ -8,6 +8,7 @@ import type { Command, CommandResult } from '../../src/sim/commands';
 import { checkInvariants } from '../../src/sim/invariants';
 import {
   boxOf,
+  fineKey,
   frameOf,
   landAt,
   landKey,
@@ -134,6 +135,35 @@ describe('its field and its rides', () => {
     did(sim, 2, { type: 'undo' });
     did(sim, 1, { type: 'undo' });
     expect(sim.state.park!.land[more]).toBe(0);
+  });
+
+  it('grass stays under a friend’s path', () => {
+    const sim = shared();
+    gate(sim, 1);
+    const more = landKey(0, landAt(back(sim))[1] + 1);
+    did(sim, 1, { type: 'paintPark', on: true, squares: [more] });
+    const [i, j] = landAt(more);
+    const path = fineKey(4 * i + 1, 4 * j + 1);
+    did(sim, 2, { type: 'paintPath', on: true, squares: [path] });
+    refused(sim, () => undo(sim, 1), /the park has changed there since/);
+    // (Theirs taken up again, it goes.)
+    did(sim, 2, { type: 'undo' });
+    did(sim, 1, { type: 'undo' });
+    expect(sim.state.park!.land[more]).toBe(0);
+  });
+
+  it('a ride comes back beside a friend’s path, never on it', () => {
+    const sim = shared();
+    gate(sim, 1);
+    const at = spot(sim);
+    const id = carousel(sim, 1, at);
+    did(sim, 1, { type: 'removeRide', id });
+    const [k] = squaresOf(boxOf({ kind: 'carousel', ...at }));
+    did(sim, 2, { type: 'paintPath', on: true, squares: [k!] });
+    refused(sim, () => undo(sim, 1), /the park has changed there since/);
+    did(sim, 2, { type: 'undo' });
+    did(sim, 1, { type: 'undo' });
+    expect(sim.state.park!.things.has(id)).toBe(true);
   });
 
   it('a path comes back beside what a friend has set down there, never under it', () => {

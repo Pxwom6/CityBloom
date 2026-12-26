@@ -199,6 +199,25 @@ test('from the street, by keys: through the gate, along to the station, on, off 
     })
     .toBeGreaterThan(gate!.through);
   await page.keyboard.up('KeyW');
+  // Straight at one of its towers they are stopped: the park stands in the way of whoever walks.
+  const aside = {
+    x: gate!.out.x - Math.sin(gate!.heading) * 5.7,
+    z: gate!.out.z + Math.cos(gate!.heading) * 5.7,
+  };
+  await page.evaluate(
+    ([x, z, h]) => window.__game!.street.put(x!, z!, h!),
+    [aside.x, aside.z, gate!.heading],
+  );
+  await page.keyboard.down('KeyW');
+  let last = (await street())!;
+  for (let k = 0, still = 0; k < 60 && still < 2; k++) {
+    await page.evaluate(() => window.__game!.waitFrames(10));
+    const s = (await street())!;
+    still = Math.hypot(s.x - last.x, s.z - last.z) < 0.02 ? still + 1 : 0;
+    last = s;
+  }
+  await page.keyboard.up('KeyW');
+  expect(Math.hypot(last.x - aside.x, last.z - aside.z)).toBeLessThan(gate!.through);
   // By the station there is a button for it.
   const at = await page.evaluate(
     (id) => window.__game!.getPark().then((p) => p.stations.find((s) => s.id === id)!),

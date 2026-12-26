@@ -25,6 +25,7 @@ import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
 import { MapEditor } from './client/editor';
+import { isZoo } from './sim/world/zooPlan';
 import { openFriendMap } from './client/mapDoor';
 import { mapFromGenerator, type MapData } from './sim/terrain/customMap';
 import { AudioEngine } from './audio/engine';
@@ -69,9 +70,8 @@ import { fetchWhole } from './client/fetchWhole';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
-import { challengeOptions } from './data/challenges';
+import { challengeOptions, CHALLENGE_TOWN } from './data/challenges';
 import { placeOwn } from './ui/ownBuildings';
-import { CHALLENGE_TOWN } from './sim/runReplay';
 
 /** The map behind the main menu, if the demo town can't be opened. */
 const BACKDROP: Partial<GameOptions> = { seed: 'citybloom', preset: 'river' };
@@ -137,6 +137,8 @@ function optionsFrom(params: URLSearchParams): Partial<GameOptions> {
   if (name) o.cityName = name.slice(0, 40);
   // Rival neighbours (M34): war on for this city. Off unless asked for.
   if (params.get('rivals') === '1') o.rivals = true;
+  // Nobody goes down into this one as a person. They may, unless it is switched off.
+  if (params.get('walk') === '0') o.walk = false;
   return o;
 }
 
@@ -509,6 +511,11 @@ async function boot(): Promise<void> {
   renderer.raise();
   whenModelsCome((all) => renderer.modelsCame(all));
   const game = new Game(client, world, renderer, install);
+  // (The zoo's enclosures are made, and their part of the kit fetched, for a city that has a piece of one or is about to.)
+  const zoo = () => [...world.civics.values()].some((c) => isZoo(c.def)) && designs.wantZoo();
+  zoo();
+  world.onCivics(zoo);
+  game.subscribe(() => isZoo(game.tools.place.def) && designs.wantZoo());
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();
@@ -698,6 +705,7 @@ async function boot(): Promise<void> {
   } else {
     // A loaded city opens paused, so the player can get their bearings; a new one starts running.
     game.setSpeed(params.get('paused') === '1' || save ? 0 : 1);
+    game.openedStill = !!save && params.get('paused') !== '1';
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);

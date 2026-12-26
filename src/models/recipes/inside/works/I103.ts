@@ -2,6 +2,7 @@ import { piece, size, skin } from '../../../../inside/furniture';
 import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  star,
   ball,
   board,
   box,
@@ -18,7 +19,8 @@ import {
   type P2,
 } from '../../../../inside/shapes';
 import { steam } from '../../../kit/shelves/insideHome';
-import { appears, beltOf, flat, mouse, sandwich, shiny, someone, TAU } from './_works-one';
+import { folk } from '../../../kit/shelves/insideFolk';
+import { appears, beltOf, flat, lit, mouse, sandwich, shiny, someone, TAU } from './_works-one';
 
 /** The bottle works: ten green ones on a wall, a ship in the biggest, and a man who blew one too large and went with it. */
 
@@ -429,6 +431,201 @@ export const blower = piece({
   },
 });
 
+/** One of the older bottles. It has been a while since anybody took the cork out, and he had just got off to sleep. */
+export const genie = piece({
+  id: 'in_i103_genie',
+  name: 'Bottle with somebody in it',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('lagoon', 'Who is in it'), s: size('How big he is', 1.9, 1, 2.6, 0.05) },
+  build(o, m) {
+    m.part('oak', (t) => {
+      drum(t, 0, 0, 0, 0.12, 0.42, 16, 0.03);
+      for (let i = 0; i < 3; i++)
+        ball(t, cos(i * 2.094) * 0.34, 0.03, sin(i * 2.094) * 0.34, 0.07, 0.8, 7, 4);
+    });
+    m.part('plum', (t) => drum(t, 0, 0, 0.12, 0.17, 0.36, 16, 0.02), shiny);
+    // Round, with a very long neck.
+    m.part(
+      'violet',
+      (t) =>
+        lathe(
+          t,
+          [
+            p(0.12, 0.17),
+            p(0.27, 0.22),
+            p(0.33, 0.38),
+            p(0.26, 0.55),
+            p(0.1, 0.68),
+            p(0.065, 0.95),
+            p(0.1, 1.0),
+          ],
+          18,
+        ),
+      { gloss: 1, clear: true, glow: 0.35, casts: true },
+    );
+    m.part(
+      'gold',
+      (t) => {
+        hoop(t, 0, 0.69, 0, 0.1, 0.026, 14, 6);
+        hoop(t, 0, 0.98, 0, 0.085, 0.024, 14, 6);
+        for (let i = 0; i < 7; i++)
+          ball(t, cos(i * 0.898) * 0.33, 0.38, sin(i * 0.898) * 0.33, 0.035, 1, 7, 4);
+      },
+      shiny,
+    );
+    const talk = 2.0;
+    m.toy(
+      {
+        name: 'old bottle',
+        kind: 'once',
+        secs: 12,
+        sound: 'pop',
+        hush: 0.6,
+        then: [
+          ['steam', 0.2],
+          ['gong', 1.1, 3],
+          ['chime', talk + 0.6, 7],
+          ['chime', talk + 2.2, 9],
+          ['chime', talk + 3.8, 11],
+          ['snore', talk + 5.8],
+          ['pop', 11.2, -4],
+        ],
+        says: [
+          'You have three wishes. That was one of them. Sorry.',
+          'A thousand years! In THERE! With no window!',
+          'Wish number one: tea. Wish two: a biscuit. Anyone got a three?',
+          'He says he can do anything. Not Mondays.',
+          'He only wanted somebody to rub the other side.',
+        ],
+      },
+      () => {
+        m.far(() => {
+          // The cork leaves.
+          m.passes(
+            [1.9, -0.9, -0.7],
+            () => m.part('waffle', (t) => drum(t, 0, 0, 0.98, 1.14, 0.075, 10, 0.02)),
+            {
+              after: 0,
+              lasts: 1.2,
+              up: 1.6,
+            },
+          );
+          // Out he comes, thin end first.
+          const s = o.s;
+          const body = () =>
+            m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 1, 0], by: 0.07, every: 3.2 }, () =>
+              m.move({ k: 'bob', way: [0, 0.14, 0], every: 2.6 }, () => {
+                m.part(
+                  o.skin,
+                  (t) =>
+                    pipe(
+                      t,
+                      [
+                        v(0, 0.98, 0),
+                        v(0.16, 1.12, 0.03),
+                        v(0.06, 1.3, 0.06),
+                        v(-0.18, 1.42, 0.02),
+                        v(-0.04, 1.6, 0),
+                      ],
+                      [0.05, 0.09, 0.14, 0.22, 0.2 * s],
+                      12,
+                    ),
+                  { gloss: 0.3, glow: 0.35, casts: false },
+                );
+                m.at({ at: [0, 1.42, 0], scale: s }, () => {
+                  folk(m, {
+                    ...{ c: o.skin, belly: 'pool', ear: 'cat', inner: 'pool', muzzle: 'pool', nose: 'plum' },
+                    ...{ arms: 'front', tail: 'none', fat: 1.05, feet: o.skin },
+                    body: () => {
+                      m.part(
+                        'plum',
+                        (t) => {
+                          for (const q of [-1, 1])
+                            pipe(
+                              t,
+                              [v(q * 0.13, 0.5, -0.02), v(q * 0.2, 0.32, -0.02), v(q * 0.17, 0.14, -0.03)],
+                              [0.055, 0.05, 0.035],
+                              7,
+                            );
+                        },
+                        shiny,
+                      );
+                      m.part(
+                        'gold',
+                        (t) => {
+                          hoop(t, 0, 0.13, 0, 0.21, 0.026, 18, 6);
+                          for (const q of [-1, 1]) ball(t, q * 0.13, 0.34, -0.25, 0.066, 0.7, 8, 4);
+                        },
+                        shiny,
+                      );
+                    },
+                    head: () => {
+                      m.part('gold', (t) => ball(t, 0, 0.13, -0.185, 0.032, 1, 8, 5), lit);
+                      // Eyebrows. He has been practising them.
+                      m.part('plum', (t) => {
+                        for (const q of [-1, 1])
+                          pipe(
+                            t,
+                            [v(q * 0.04, 0.1, -0.2), v(q * 0.09, 0.125, -0.19), v(q * 0.14, 0.105, -0.17)],
+                            0.014,
+                            5,
+                          );
+                      });
+                    },
+                  });
+                });
+              }),
+            );
+          m.appear([0, 1, 0], body, { after: 0.55, lasts: 10.3 });
+          m.cue({ after: 0.5, lasts: 10.5 }, () => m.lamp([0, 2.1, -1.1], 'aqua', 2.4, 5.5));
+          // Three wishes: three stars; each does what it can.
+          for (const i of [0, 1, 2])
+            m.appear(
+              [0, 1.9, -0.6],
+              () =>
+                m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.16 }, () =>
+                  m.move(
+                    {
+                      k: 'swing',
+                      axis: [0, 0, 1],
+                      at: [cos(i * 2.094) * 0.95, 2.0, sin(i * 2.094) * 0.95],
+                      by: 0.5,
+                      every: 1.3,
+                    },
+                    () =>
+                      m.at({ at: [cos(i * 2.094) * 0.95, 2.0, sin(i * 2.094) * 0.95] }, () => {
+                        const c = ['sunflower', 'rose', 'mint'][i]!;
+                        for (const deg of [0, 90])
+                          m.at({ deg }, () =>
+                            m.part(c, (t) => board(t, star(5, 0.17, 0.075), -0.02, 0.04), lit),
+                          );
+                      }),
+                  ),
+                ),
+              { after: talk + 0.6 + i * 1.6, lasts: 9 - i * 1.6 - 0.9 },
+            );
+          for (let i = 0; i < 9; i++)
+            m.passes(
+              [cos(i * 2.4) * 0.7, 0.9, sin(i * 2.4) * 0.7],
+              () =>
+                m.part(i % 2 ? 'pool' : o.skin, (t) => ball(t, 0, 1.05, 0, 0.1 + 0.03 * (i % 3), 0.9, 8, 5), {
+                  glow: 0.3,
+                  casts: false,
+                }),
+              { after: 0.1 + i * 0.09, lasts: 0.9, up: 0.3 },
+            );
+        });
+        m.vanish([0, 1.02, 0], () => m.part('waffle', (t) => drum(t, 0, 0, 0.98, 1.14, 0.075, 10, 0.02)), {
+          flat: true,
+        });
+      },
+    );
+    m.solidRound(0, 0, 0.42, 1.1);
+  },
+});
+
 /** The furnace: round, white hot in every hole, with its cone up through the roof. */
 export const furnace = piece({
   id: 'in_i103_furnace',
@@ -681,6 +878,7 @@ const room: RoomRecipe = {
     { p: 'in_i103_ten', at: [-3.7, 0, 3.05], o: { w: 5 } },
     { p: 'in_i103_ship', at: [3.95, 0, 0.75], deg: 10, flip: true, o: { l: 4.4 } },
     { p: 'in_i103_blower', at: [-0.7, 0, -0.55], deg: 8 },
+    { p: 'in_i103_genie', at: [1.75, 0, -1.5] },
     { p: 'in_i103_belt', at: [-3.9, 0, -1.0], deg: 5, o: { w: 4 } },
     { p: 'in_i103_lunch', at: [3.2, 0, -2.4] },
     { p: 'in_w1_lamp', at: [3.6, 0, -1.4], o: { drop: 0.8, skin: 'three' } },

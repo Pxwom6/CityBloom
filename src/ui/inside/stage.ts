@@ -2,7 +2,9 @@ import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
-import { noEntry, type Door } from '../../client/entry';
+import { burns, noEntry, type Door } from '../../client/entry';
+import { HIGH } from '../../inside/ground';
+import type { Box } from '../../inside/maker';
 import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
 import { BEAT, TUNE } from '../../inside/disco';
@@ -71,9 +73,21 @@ export interface RoomState {
   party: number;
   /** The last beat of the tune, and when (this device's own time, ms). */
   tune: { beat: number; at: number };
-  toys: { name: string; kind: string; on: boolean; tread: boolean; reached: boolean; x: number; y: number }[];
+  /** `spots`: where on the canvas each of its things is: left, top, right, bottom. */
+  toys: {
+    name: string;
+    kind: string;
+    on: boolean;
+    tread: boolean;
+    reached: boolean;
+    x: number;
+    y: number;
+    spots: [number, number, number, number][];
+  }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
+  /** The toy (its number) a finger finds at each spot asked about, or -1. */
+  found: number[];
   said: string | null;
   /** Friends in here, as this page shows them, by their numbers in the city. */
   friends: ({
@@ -86,8 +100,17 @@ export interface RoomState {
   } & Pose)[];
   /** What the player is at, where they aren't simply on their feet. */
   doing: 'sit' | 'lie' | 'dance' | 'wave' | null;
-  /** Everywhere one can sit or lie, and whether somebody does. */
-  seats: { pose: string; at: number[]; taken: boolean; x: number; y: number }[];
+  /** Everywhere one can sit or lie, whether somebody does, and which toy a finger there is on besides. */
+  seats: {
+    pose: string;
+    at: number[];
+    taken: boolean;
+    x: number;
+    y: number;
+    before: { toy: number; far: number } | null;
+  }[];
+  /** Whoever or whatever said it, and how many lines there have been. */
+  by: { name: string; n: number } | null;
   free: Rect;
   view: {
     frames: number;
@@ -115,6 +138,10 @@ const AGE = 16;
 const STEP = 0.8;
 /** How long a line stays up (ms), and a toy's. */
 const SAID = 5_200;
+/** How far from a box somebody is, over the floor (m); 0 on it. */
+const beside = ({ min, max }: Box, at: Readonly<{ x: number; z: number }>): number =>
+  Math.hypot(Math.max(min[0] - at.x, 0, at.x - max[0]), Math.max(min[2] - at.z, 0, at.z - max[2]));
+
 /** How near a toy or a person is within reach (m). */
 const REACH = 0.95;
 /** (A thing on a chair, or somebody by it, comes before the chair.) */
@@ -167,6 +194,8 @@ export class RoomStage {
   private greeted = new Set<string>();
   private turns = new Map<string, number>();
   private saidUntil = 0;
+  /** Sounds still to come of toys that are on, by the view's clock. */
+  private due: { toy: number; at: number; sound: RoomSound; note: number }[] = [];
   /** Out through the door: not until they have come away from it once. */
   private away = false;
   private readonly calm = prefersReducedMotion();
@@ -302,6 +331,7 @@ export class RoomStage {
     }
     this.on.clear();
     this.greeted.clear();
+    this.due = [];
     this.away = false;
     this.gather(site.door);
     if (this.phase === 'coming') this.phase = 'open';
@@ -321,9 +351,8 @@ export class RoomStage {
     const room = 'building' in door ? ([0, door.building, n] as const) : ([1, door.civic, n] as const);
     const ear: CompanyEar = {
       toy: (i, on) => {
-        const toy = this.opened!.built.toys[i]!;
-        this.view?.set(i, on);
-        this.sound(toy.sound, toy.note);
+        this.view!.set(i, on);
+        this.heard(i, on);
       },
       heard: (what) => {
         if (what === 'wave') game.street?.sounds.play('wave');
@@ -594,6 +623,7 @@ export class RoomStage {
     this.view.setPeople([...town, ...(this.company?.shown ?? []), you]);
     this.view.follow(you.at[0], you.at[2]);
     this.view.draw(now);
+    this.ring();
     if (this.said && now > this.saidUntil) {
       this.said = null;
       this.notify();
@@ -675,10 +705,7 @@ export class RoomStage {
   ) {
     this.opened!.built.toys.forEach((t, i) => {
       if (!t.tread) return;
-      const { min, max } = t.box;
-      const there =
-        at.x > min[0] - 0.02 && at.x < max[0] + 0.02 && at.z > min[2] - 0.02 && at.z < max[2] + 0.02;
-      const here = there && Math.abs(at.y - max[1]) < 0.4;
+      const here = t.boxes.some((b) => beside(b, at) < 0.02 && Math.abs(at.y - b.max[1]) < 0.4);
       if (here && !on.has(i)) set(i);
       if (here) on.add(i);
       else on.delete(i);
@@ -691,9 +718,7 @@ export class RoomStage {
    */
   private step(i: number): void {
     const toy = this.opened!.built.toys[i]!;
-    if (toy.kind !== 'once') return;
-    this.view!.press(i);
-    this.sound(toy.sound, toy.note);
+    if (toy.kind === 'once') this.heard(i, this.view!.press(i));
   }
 
   /** What is underfoot, what is within reach, and who. */
@@ -705,14 +730,13 @@ export class RoomStage {
     if (this.seat !== null) return this.reach({ seat: this.seat });
     this.treads(this.on, w, (i) => (built.toys[i]!.kind === 'once' ? this.step(i) : this.use(i, false)));
     built.toys.forEach((t, i) => {
-      if (t.tread) return;
-      const { min, max } = t.box;
-      const dx = Math.max(min[0] - w.x, 0, w.x - max[0]);
-      const dz = Math.max(min[2] - w.z, 0, w.z - max[2]);
-      const d = Math.hypot(dx, dz);
-      // (Upstairs is out of reach from under it.)
-      if (min[1] > w.y + 1.9 || max[1] < w.y - 0.4 || !ground.toys[i]?.from) return;
-      if (d < least) [hand, least] = [{ toy: i }, d];
+      if (t.tread || !ground.toys[i]?.from) return;
+      for (const b of t.boxes) {
+        // (Upstairs is out of reach from under it.)
+        if (b.min[1] > w.y + HIGH || b.max[1] < w.y - 0.4) continue;
+        const d = beside(b, w);
+        if (d < least) [hand, least] = [{ toy: i }, d];
+      }
     });
     for (const p of this.crowd!.shown) {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.2;
@@ -737,6 +761,13 @@ export class RoomStage {
   private time(): void {
     const { site, view } = this;
     if (!site || !view || 'pretend' in this.to) return;
+    if (this.phase === 'open' && 'door' in this.to && burns(this.game, this.to.door)) {
+      // (Nobody is ever hurt: they are out on the pavement before it is more than warm.)
+      const words = 'Phew, warm in there! Everybody’s out.';
+      if (this.game.street) this.game.street.say(words);
+      else this.game.toast(words);
+      return this.onOut();
+    }
     site.when = whenOf(this.game, site.when.high);
     view.setWhen(site.when);
     const { hour } = site.when;
@@ -810,10 +841,29 @@ export class RoomStage {
     if (p) this.greet(p);
   }
 
+  /** What is due to be heard by now, of toys that are still on. */
+  private ring(): void {
+    if (!this.due.length) return;
+    const { time, toys } = this.view!;
+    const now = this.due.filter((d) => d.at <= time);
+    if (now.length) this.due = this.due.filter((d) => d.at > time);
+    for (const d of now) if (toys[d.toy]?.on) this.sound(d.sound, d.note);
+  }
+
+  /** A toy has just been set on or off, by this player or a friend: its sound, and those that follow while it is on. */
+  private heard(i: number, on: boolean): void {
+    const toy = this.opened!.built.toys[i]!;
+    this.sound(toy.sound, toy.note);
+    this.due = this.due.filter((d) => d.toy !== i);
+    if (on)
+      for (const [sound, after, note = 0] of toy.then ?? [])
+        this.due.push({ toy: i, at: this.view!.time + after, sound, note });
+  }
+
   private use(i: number, aloud = true): void {
     const toy = this.opened!.built.toys[i]!;
     const on = this.view!.press(i);
-    this.sound(toy.sound, toy.note);
+    this.heard(i, on);
     this.company?.touched(i, on);
     if (toy.says.length && (on || toy.kind === 'once') && aloud)
       this.say({ toy: i }, '', this.next(`toy:${toy.name}`, toy.says));
@@ -878,7 +928,12 @@ export class RoomStage {
     const { view, opened, crowd } = this;
     if (!view || !opened || !crowd) return null;
     if ('toy' in h) {
-      const { min, max } = opened.built.toys[h.toy]!.box;
+      // (Over the part of it that is nearest.)
+      const w = this.walker;
+      const off = ({ min, max }: Box) =>
+        w ? Math.hypot((min[0] + max[0]) / 2 - w.x, (min[2] + max[2]) / 2 - w.z) : 0;
+      const boxes = opened.built.toys[h.toy]!.boxes;
+      const { min, max } = boxes.reduce((a, b) => (off(b) < off(a) ? b : a));
       return view.toScreen((min[0] + max[0]) / 2, Math.min(max[1], 2.6), (min[2] + max[2]) / 2);
     }
     if ('seat' in h) {
@@ -913,15 +968,21 @@ export class RoomStage {
           : `${site.house!.people[0]!.first} ${family}`;
       return n ? who : `${who}: nobody in just now`;
     }
-    if (n || openAt(site, site.when.hour)) return site.where ?? '';
+    if (site.guests.some((g) => g.as !== 'night') || openAt(site, site.when.hour)) return site.where ?? '';
     return 'Closed for the night. The door was open.';
   }
 
-  state(): RoomState {
+  /** `finger`: spots of the canvas to say what a finger there would find (`found`). */
+  state(finger: readonly [number, number][] = []): RoomState {
     const { site, opened, view, walker } = this;
     const at = (h: Hand) => {
       const p = this.over(h) ?? [0, 0];
       return { x: Math.round(p[0]), y: Math.round(p[1]) };
+    };
+    const before = (seat: number) => {
+      const p = at({ seat });
+      const hit = view?.pick(p.x, p.y, 24);
+      return hit && 'toy' in hit ? { toy: hit.toy, far: hit.far } : null;
     };
     const start = opened?.ground.start;
     const mat = (start && view?.toScreen(start.x, 0, start.z)) ?? [0, 0];
@@ -940,10 +1001,8 @@ export class RoomStage {
       party: view?.party ?? 0,
       tune: { beat: this.tune.beat, at: performance.timeOrigin + this.tune.at },
       toys: (opened?.built.toys ?? []).map((t, i) => {
-        const { min, max } = t.box;
-        const p = view?.toScreen((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2) ?? [
-          0, 0,
-        ];
+        const m = opened!.ground.toys[i]!;
+        const p = view?.toScreen(m.x, m.y, m.z) ?? [0, 0];
         return {
           name: t.name,
           kind: t.kind,
@@ -952,6 +1011,7 @@ export class RoomStage {
           reached: !!opened!.ground.toys[i]?.from,
           x: Math.round(p[0]),
           y: Math.round(p[1]),
+          spots: view ? t.boxes.map((b) => view.frameOf(b.min, b.max)) : [],
         };
       }),
       people: this.people.map((p) => ({
@@ -962,6 +1022,10 @@ export class RoomStage {
         ...at({ who: p.key }),
       })),
       hand: this.handWords,
+      found: finger.map(([x, y]) => {
+        const hit = view?.pick(x, y, 24);
+        return hit && 'toy' in hit ? hit.toy : -1;
+      }),
       said: this.said?.text ?? null,
       friends: [...(this.company?.here.values() ?? [])].map((f) => ({
         ...f.at,
@@ -979,9 +1043,13 @@ export class RoomStage {
             : null,
       seats: (opened?.ground.places ?? []).flatMap((p, i) =>
         p.pose === 'sit' || p.pose === 'lie'
-          ? [{ pose: p.pose, at: [...p.at], taken: !this.seatable(i), ...at({ seat: i }) }]
+          ? [{ pose: p.pose, at: [...p.at], taken: !this.seatable(i), ...at({ seat: i }), before: before(i) }]
           : [],
       ),
+      by: this.said && {
+        name: 'toy' in this.said.over ? opened!.built.toys[this.said.over.toy]!.name : this.said.title,
+        n: this.said.n,
+      },
       free: this.free,
       view: {
         ...(view?.stats ?? { frames: 0, calls: 0, tris: 0, ms: 0 }),

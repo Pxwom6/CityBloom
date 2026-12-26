@@ -66,7 +66,8 @@ street already sent and the relay already checks and caps: `inside`, last of `DO
   of 442 walked up to in three towns 358 could be gone in at, now 431. They hop up on to the lawn and run to the door, and a
   door that can be walked to always comes first. (Real steps in those walls would be better still; they'd be the lots' own.)
 - **Nobody goes in to a zoo's animals** (`noDoor` in `src/client/entry.ts`): no button by an enclosure, in the street or in
-  its card. The gate is the zoo's gift shop inside, the keeper has a seal in the tub, and the stall sells ices.
+  its card. The animals come in to us instead: getting ready behind the gate, helping at the snack stall, and
+  at the keeper's house, where they were told once that they could pop in (`town/zoogate.ts`, `zoosnacks.ts`, `zookeeper.ts`).
 - **A page has to be up to date to visit a city in a region** (it may have a zoo in it, which an older page has never heard
   of): it is told to reload, in the words a shared city uses. An older page's own city there goes on as ever.
 
@@ -108,6 +109,36 @@ is **13**. More of it will come: `git merge` it again, and settle what clashes l
   a friend's ride stands behind it (`within` in `Stakes`): the whole park goes with the gate.
 - **Roads go round civic buildings** now, never through them: a browser test that wants a street in the test town keeps to
   the west of the landfill.
+
+**The second round** (`bug-swarm` 6a8bbc4d, the very commit that goes into `main`): the brushes send their strokes gathered
+(`src/tools/strokes.ts`), and ours show them at the press (`Game.act` where the swarm has `dispatch`), so a tool's stand-in
+for the game in a test needs both. `onNextFrame` is there once.
+
+## Two friends in a room, and what is remade in it
+
+- **A toy goes the same on both pages**: a friend's touch runs through `Goings.set` (`src/inside/motion.ts`), which is a tap
+  whose outcome is known, so what has its turn later, stops by itself or puts the others' lights out does so for both. The
+  sounds that follow a tap are queued by one function for one's own tap, a step on a floor key and a friend's touch
+  (`heard` in `src/ui/inside/stage.ts`).
+- **A house on fire** puts both of them out on the pavement, each page by its own copy of the city, which is the same one. The
+  room is as anybody finds it when they go in again: a room's toys are kept by nobody. (`e2e/mates-inside.spec.ts`; no cheat
+  can light a house in a shared city, so the test does it on both pages with `showFire`.)
+- **Blue lights on a one-way street**: both its lanes went over to the right, into the way of the fire engine between them.
+  Each goes to its own side now (`pullOver` in `src/render/roadFlow.ts`), for the city's own engines too.
+- **What's new** has a card for the theme park, and the one for doors says that friends can come. Friends in a room have no
+  card of their own: somebody who is alone has nowhere to be sent by it.
+
+## The last joins (the evening of 25 December)
+
+- **Two clocks of one room.** Dancing in time and riding together go by the clock in `src/net/roomClock.ts` (it goes there
+  gently, and knows how long a word takes on its way); races and hide and seek by the one in `src/street/mates/roomClock.ts`
+  (it must never go back, or a race would begin twice). *Each is right for what it is for, so both stay.*
+- **The spending limit** counts what a treaty costs there and then, for whoever proposes it and whoever signs; and doing
+  something again is held to the host's rules as they are by then, taking it back never is (`hostSays` in `src/sim/sim.ts`).
+- **How wide awake somebody is** (`asleep` in a body's build) is compared as yes or no, so that a friend whose page says
+  nothing about it isn't made again at every word.
+- **Friends in the same train or room have no card in What's new:** the cards for the theme park and for doors say it, as both
+  have somewhere to send a player who is alone.
 
 ## What it costs a phone
 

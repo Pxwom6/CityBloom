@@ -1,0 +1,167 @@
+/* The ways down into the city, and what is told the first time (docs/plans/first-steps.md). */
+
+/* A phone's round button, in the corner where the street has its own: yellow, as "Hop in" is down there. */
+.walk-down {
+  position: absolute;
+  right: calc(var(--edge-right) + 0.35rem);
+  bottom: calc(var(--toolbar-height) + var(--space-3));
+  z-index: var(--z-hud);
+  width: 76px;
+  height: 76px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffd257;
+  color: var(--color-text);
+  box-shadow:
+    0 3px 0 #c9931f,
+    var(--shadow-md);
+  font: var(--font-weight-bold) var(--font-size-sm) / 1 var(--font-display);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: walk-down-in 0.34s var(--ease-out);
+}
+.walk-down svg {
+  width: 44px;
+  height: 44px;
+  margin-bottom: -1px;
+}
+.walk-down:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 #c9931f;
+}
+#ui[data-phone][data-orient='landscape'] .walk-down {
+  bottom: calc(var(--foot) + var(--space-1));
+}
+/* (The notices under the top bar end above it.) */
+#ui[data-phone][data-orient='landscape']:has(.walk-down) .under-bar > .toasts {
+  max-height: calc(100% - 76px - var(--space-3));
+}
+/* Until they have been down: two small hops and a long rest, three times over. (For good, it kept a still phone drawing.) */
+.walk-down[data-new] svg {
+  animation: walk-down-hop 7s ease-in-out 1.2s 3;
+}
+@keyframes walk-down-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes walk-down-hop {
+  0%,
+  12%,
+  100% {
+    transform: none;
+  }
+  3%,
+  9% {
+    transform: translateY(-7px) rotate(-4deg);
+  }
+  6% {
+    transform: none;
+  }
+}
+/* Among the tools (a laptop's bar, a phone's More): the same yellow, so that it is one thing everywhere. */
+#ui .tool-btn[data-testid='tool-walk']:not(.active) {
+  background: #ffd257;
+}
+@media (prefers-reduced-motion: reduce) {
+  .walk-down,
+  .walk-down[data-new] svg {
+    animation: none;
+  }
+}
+/* On a building's card, a street's and a car's: the way in, down and to the wheel, before anything else on it. */
+#ui .btn.way-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #ffd257;
+  color: var(--color-text);
+  box-shadow: 0 3px 0 #c9931f;
+  font: var(--font-weight-bold) var(--font-size-md) / 1.1 var(--font-display);
+}
+#ui .btn.way-btn svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#ui .btn.way-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #c9931f;
+}
+.inspector .inspector-inside {
+  padding: var(--space-1) 0 var(--space-2);
+}
+/* A door is blue, here as in the street. */
+#ui .btn.way-btn.door {
+  background: #7fd0ff;
+  box-shadow: 0 3px 0 #3f93c4;
+}
+#ui .btn.way-btn.door:active {
+  box-shadow: 0 1px 0 #3f93c4;
+}
+@media (hover: hover) {
+  .walk-down:hover,
+  #ui .btn.way-btn:hover {
+    filter: brightness(1.04);
+  }
+}
+
+/* The lesson that goes on down in the street: its card between the buttons at the top, and under a job's line. */
+.street-lesson {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  z-index: var(--z-panel);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.street-lesson .guide {
+  position: relative;
+  inset: auto;
+  pointer-events: auto;
+}
+.street-lesson .guide:not(.guide-folded) {
+  width: min(21rem, calc(100% - 2 * var(--space-3)));
+}
+#ui[data-phone] .street-lesson .guide-small {
+  width: min(15.5rem, calc(100% - 2 * var(--space-3)));
+  padding: var(--space-2) var(--space-3);
+}
+#ui[data-orient='portrait'] .street-lesson,
+#ui:has(.street-view[data-job]) .street-lesson {
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + 3.6rem);
+}
+#ui[data-orient='portrait']:has(.street-view[data-job]) .street-lesson {
+  top: calc(max(var(--space-3), env(safe-area-inset-top)) + 7.2rem);
+}
+#ui:has(.street-lesson .guide) :is(.street-sign, .street-word.way) {
+  display: none;
+}
+/* (The jobs, or how one went, are what the player is reading: upright the card lay on the first of them.) */
+#ui:has(.jobs-list, .jobs-end) .street-lesson {
+  display: none;
+}
+/* (With a door's button over the car's, the arrow at one lies on the other's words: the ring says it.) */
+#ui:has([data-testid='street-offer']) .street-lesson .guide-pointer {
+  display: none;
+}
+
+/* A tip with a button of its own has three of them in a row. */
+#ui:not([data-phone]) .guide.tip-card:has([data-testid='tip-go']) {
+  width: 21rem;
+}

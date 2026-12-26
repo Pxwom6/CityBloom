@@ -44,6 +44,8 @@ export class Later<T> {
     /** Its file's name in `src/late/`. */
     readonly name: string,
     private readonly bring: () => Promise<T>,
+    /** The files it is made of, where they aren't in the list by its name (a room's: `src/inside/rooms.ts`). */
+    private readonly files?: readonly string[],
   ) {}
 
   /** Bring it, however long it takes: the same promise however often it is asked. It never rejects. */
@@ -66,7 +68,7 @@ export class Later<T> {
   private async fetchIt(): Promise<T> {
     for (let tries = 0; ; tries++) {
       try {
-        await Promise.all(filesOf(this.name).map(fetchFile));
+        await Promise.all((this.files ?? filesOf(this.name)).map(fetchFile));
         this.here = await this.bring();
         this.failed = false;
         this.tell();

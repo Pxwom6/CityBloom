@@ -135,7 +135,7 @@ export function ParkOptions() {
         </>
       ) : (
         [
-          tab === 'coasters' && newest && (
+          tab === 'coasters' && newest && game.walks && (
             <button
               key="ride"
               class="park-card park-ride-now"
@@ -640,7 +640,7 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
         </div>
       )}
       {t.kind === 'coaster' && <CoasterFacts t={t} />}
-      {roundOf(t) !== null && (
+      {roundOf(t) !== null && game.walks && (
         <button
           class="btn active park-ride"
           data-testid="park-ride"

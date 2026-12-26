@@ -21,7 +21,7 @@ export function covered() {
   const FULL = '.shell, .modal-backdrop, .shortcut-sheet';
   /** What stands over the map, each in a place of its own. */
   const PLACED =
-    '.topbar, .phone-bar, .subbar, .match-bar, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toast, .legend, aside.panel, .phone-sheet, .maps-menu, .visit-banner, .viewer-bar, .run-viewer, .milestone-banner, .atom-after, .fallen, .match-lobby, .rci-pop, .weather-pop, .topbar-panels.open, .tool-question, .sticker-note';
+    '.topbar, .phone-bar, .subbar, .match-bar, .battle-bar, .atom-countdown, .cleanup-bar, .banner, .backup-card, .guide, .toast, .legend, aside.panel, .phone-sheet, .maps-menu, .visit-banner, .viewer-bar, .run-viewer, .milestone-banner, .atom-after, .fallen, .match-lobby, .rci-pop, .weather-pop, .topbar-panels.open, .tool-question, .sticker-note, .walk-down';
   const name = (el) =>
     el
       ? (el.dataset?.testid ??

@@ -621,6 +621,17 @@ export const camera = piece({
         ],
       },
       () => {
+        // Hold still… FLASH.
+        for (const after of [0.9, 1.9])
+          m.cue({ after, lasts: 0.3 }, () => {
+            m.lamp([0, 1.6, -1.1], 'snow', 2.2, 6);
+            m.move({ k: 'show', at: [0, 1.95, -0.6] }, () =>
+              m.part('bulb', (t) => board(t, star(9, 0.42, 0.2, 0, 1.95), -0.64, 0.05), {
+                glow: 1.6,
+                casts: false,
+              }),
+            );
+          });
         m.part(
           'brass',
           (t) => {
@@ -1184,7 +1195,7 @@ const room: RoomRecipe = {
     { p: 'in_c012_2_trays', wall: ['left', -0.35], o: { w: 1.7 } },
     { p: 'in_c012_2_line', wall: ['left', 0.1, 2.75], o: { w: 3.9, n: 6, seed: 1 } },
     { p: 'in_c012_2_line', wall: [4, 0, 3.1], o: { w: 1.9, n: 3, seed: 2 } },
-    { p: 'in_c012_2_instant', at: [2.35, 0, -1.55], deg: 16, o: { skin: 'butter' } },
+    { p: 'in_c012_2_instant', at: [0.7, 0, -1.8], deg: 16, o: { skin: 'butter' } },
     { p: 'in_beanbag', at: [-3.3, 0, -1.6], deg: 60, o: { skin: 'tomato' } },
     { p: 'in_pendant', at: [2.3, 0, 0.7], o: { kind: 'cone', skin: 'tomato', drop: 0.9 } },
     { p: 'in_pendant', at: [-1.7, 0, -0.9], o: { kind: 'cone', skin: 'sunflower', drop: 0.8 } },

@@ -139,6 +139,17 @@ const crow = (a: readonly number[], to: readonly [number, number]) =>
 /** How long a race may take before it is called (ms). */
 export const raceTime = (len: number): number => GAME.spare + len * GAME.slowest * 1000;
 
+/** The count is over at the moment everybody was told beforehand: no page waits for the room to say so. */
+export const begun = (g: StreetGame, now: number): StreetGame =>
+  g.phase === 'ready' && now >= g.until
+    ? {
+        ...g,
+        phase: 'go',
+        began: g.until,
+        until: g.until + (g.kind === 'race' ? raceTime(g.len) : GAME.seek),
+      }
+    : g;
+
 function off(g: StreetGame, now: number, room: GameRoom): StreetGame {
   const all = playing(g);
   const next = all.find((p) => p.id === g.seeker) ?? all[Math.floor(room.roll() * all.length)] ?? all[0]!;
@@ -165,7 +176,8 @@ export function gameAct(
   switch (m.a) {
     case 'join':
       if (me || g.phase !== 'gather' || playing(g).length >= GAME.most) return g;
-      return { ...g, players: [...g.players.filter((p) => p.id !== who), { id: who, state: 'in' }] };
+      // (Whoever left before it began was never in it: a list that kept them could be made any length.)
+      return { ...g, players: [...playing(g), { id: who, state: 'in' }] };
     case 'leave':
       return me ? gameTick(change(g, who, { state: 'out' }), now, room) : g;
     case 'start':
@@ -263,16 +275,7 @@ export function gameTick(g: StreetGame, now: number, room: GameRoom): StreetGame
       if (all.length < least(next.kind) || (next.kind === 'hide' && !all.some((p) => p.id === next.seeker)))
         return null;
       if (!due) return next;
-      return gameTick(
-        {
-          ...next,
-          phase: 'go',
-          began: next.until,
-          until: next.until + (next.kind === 'race' ? raceTime(next.len) : GAME.seek),
-        },
-        now,
-        room,
-      );
+      return gameTick(begun(next, now), now, room);
     case 'go': {
       if (next.kind === 'race') return due || all.every((p) => p.state === 'done') ? finish(next, now) : next;
       const looking = all.some((p) => looks(next, p));

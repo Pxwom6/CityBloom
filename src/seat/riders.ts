@@ -39,8 +39,8 @@ export class Riders {
 
   constructor(
     private readonly world: ClientWorld,
-    /** The park as it is drawn, once it is: a wheel is turned by hand there. */
-    private readonly picture: () => ParkPicture | null,
+    /** The park as it is drawn, once it is (never, on a page without a screen): a wheel is turned by hand there. */
+    private readonly picture: () => ParkPicture | null = () => null,
   ) {
     this.group.name = 'riders';
   }

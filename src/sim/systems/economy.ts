@@ -26,7 +26,7 @@ import { BRIDGE } from '../world/bridge';
 import { HOURS_PER_DAY } from '../time';
 import { BState, type Building } from '../world/buildings';
 import { districtAt, districtFigures } from './districts';
-import { civicDef, civicUpkeep } from '../world/civic';
+import { civicDef, civicOnline, civicUpkeep } from '../world/civic';
 import type { DistrictReport } from '../protocol';
 import { formatInt } from '../dmath';
 import { bondRates, forcesUpkeep } from './war';
@@ -276,6 +276,31 @@ export function monthlyRates(
     // The war economy (M38): dividends from stakes, allies' loan instalments and aid sent.
     if (s.war.economy) for (const [k, v] of Object.entries(warEconomyRates(sim, out))) add(k, v);
   }
+  return out;
+}
+
+/**
+ * What the recycling centres earn a month (a month is a day, and this one or the last has shown it). It is booked
+ * as each truck unloads, so it is no part of `monthlyRates`, which `economyHour` books: it would be paid twice.
+ */
+function recyclingIncome(sim: Sim): number {
+  let n = 0;
+  for (const c of sim.state.civics.values()) {
+    const each = civicDef(c).garbage?.revenuePerUnit;
+    if (each && c.collection && civicOnline(c))
+      n += each * Math.max(c.collection.last.units, c.collection.today.units);
+  }
+  return n;
+}
+
+/**
+ * The monthly rates as the player is told them (top bar, budget, advisor): with what a matching round is busy
+ * placing as it was before (`Sim.figures`), and with what the recycling centres earn.
+ */
+export function shownRates(sim: Sim): Record<string, number> {
+  const out = monthlyRates(sim, sim.figures);
+  const sorted = recyclingIncome(sim);
+  if (sorted) out.trade = (out.trade ?? 0) + sorted;
   return out;
 }
 

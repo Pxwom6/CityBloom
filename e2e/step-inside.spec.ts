@@ -91,12 +91,10 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await down(page);
       expect(fetched()).toBeGreaterThan(0);
 
-      // The card, the first time only.
+      // A word where each thumb goes, the first time only. Nothing to press away: the street is there under it.
       const card = page.getByTestId('street-card');
       await expect(card).toBeVisible();
-      expect(await phoneProblems(page, '[data-testid="street"]')).toEqual([]);
-      await page.getByTestId('street-card-go').tap();
-      await expect(card).toHaveCount(0);
+      await expect(card).toContainText('Push to walk');
       expect(await phoneProblems(page, '[data-testid="street"]')).toEqual([]);
 
       // The left thumb walks on while the right one looks round; the page itself never zooms.
@@ -126,6 +124,11 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await send('touchEnd', []);
       await expect.poll(async () => (await now(page))!.speed, { timeout: 15_000 }).toBeLessThan(0.1);
       expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+
+      // They have walked, and looked: nothing more is said of it, and the rest of the buttons are here.
+      await expect(card).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.getByTestId('jobs-open')).toBeVisible();
+      expect(await phoneProblems(page, '[data-testid="street"]')).toEqual([]);
 
       // A car: whichever is nearest, or one called for.
       for (let tries = 0; tries < 4 && (await now(page))!.doing !== 'drive'; tries++) {

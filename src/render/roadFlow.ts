@@ -1,3 +1,4 @@
+import { FLOOR, roadAt } from '../client/roadAt';
 import type { ClientWorld } from '../client/world';
 import { TRAFFIC } from '../data/balance';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
@@ -255,13 +256,20 @@ const NOT_BY = 14;
  */
 export interface Stranger {
   x: number;
+  /** How high: nobody on the street minds who is on the flyover over it. */
+  y?: number;
   z: number;
   heading: number;
   half: number;
   wide: number;
   /** It gets nowhere, though it tries to: a car nose to nose with it turns off, so that neither waits for ever. */
   stuck?: boolean;
+  /** At the wheel of something with its blue lights on: they pull aside for it as for the city's own. */
+  blue?: boolean;
 }
+
+/** Is somebody on another road than one so high, over it or under it? */
+const floors = (y: number, s: Stranger): boolean => s.y !== undefined && Math.abs(s.y - y) > FLOOR;
 
 export class RoadFlow {
   readonly shape: RoadShape;
@@ -367,6 +375,9 @@ export class RoadFlow {
     m.queue = this.laneAt(m.key);
     m.roadAt = -1;
     m.still = false;
+    // The road it was to take next has gone since it set out (split, rebuilt or taken up): its trip ends on this one.
+    if (m.kind === 'car' && m.leg + 1 < m.legs.length && !s.has(m.legs[m.leg + 1]!.seg))
+      m.legs = m.legs.slice(0, m.leg + 1);
     m.into = m.leg > 0 || m.loop ? this.joinAfter(m, m.leg - 1) : null;
     m.out = this.joinAfter(m, m.leg);
     if (m.kind === 'car' && m.out && this.closedStreets.has(m.out.b.seg)) {
@@ -443,28 +454,37 @@ export class RoadFlow {
         if (m.legs.some((l) => !this.shape.has(l.seg))) m.gone = true;
         continue;
       }
-      const was = m.join;
-      const served = m.served;
-      m.go = -1;
-      // A car on a road just rebuilt or split is dropped (phase 6 end: reading the gone road's curve
-      // threw in the render loop).
-      if (m.legs.some((l, i) => i >= m.leg && i <= m.leg + 1 && !this.shape.has(l.seg))) {
+      // A car on a road just rebuilt or split, or turning into one, is dropped (phase 6 end: reading the gone
+      // road's curve threw in the render loop).
+      const to = m.leg + (m.kind === 'car' && !m.join ? 0 : 1);
+      if (m.legs.some((l, i) => i >= m.leg && i <= to && !this.shape.has(l.seg))) {
         m.gone = true;
         continue;
       }
-      this.settle(m);
-      m.served = served;
-      if (was) {
-        if (m.out?.kind === was.kind) {
-          m.jt = Math.min(m.jt, m.out.length);
-          m.join = m.out;
-          m.go = m.info ? m.info.id : -1;
-        } else {
-          m.join = null;
-          m.t = m.end;
-        }
-      }
+      // On a junction that is a roundabout now, or one no longer, or with nowhere left to go along its road: it
+      // turns off where it is. (Put back at the line, a dozen off one roundabout stood in one another there.)
+      if (!this.carryOn(m) || (!m.join && m.t > (m.out ? m.end + 1 : m.len - FADE_METRES))) m.leaving = true;
+      // (Just past a junction whose roundabout has its island there now: there's no place for it to be.)
+      if (m.kind === 'car' && !m.join && m.t < m.start - 1) m.gone = true;
     }
+  }
+
+  /**
+   * The roads changed: a vehicle's leg and its way over a junction as they are now, itself where it was. False if
+   * the junction it is crossing is another sort now, so there is no such place.
+   */
+  carryOn(m: Mover): boolean {
+    const { join: was, served, spread } = m;
+    m.go = -1;
+    this.settle(m);
+    m.served = served;
+    m.spread = spread;
+    if (!was) return true;
+    if (m.out?.kind !== was.kind) return false;
+    m.jt = Math.min(m.jt, m.out.length);
+    m.join = m.out;
+    m.go = m.info ? m.info.id : -1;
+    return true;
   }
 
   // Looking along the road --------------------------------------------------------------------------
@@ -593,7 +613,7 @@ export class RoadFlow {
       }
       for (let i = 0; i < lane.n; i++) if (e[i]!.main) e[i]!.m.at = i;
     }
-    if (this.blues || this.parkedCount) this.makeWay();
+    if (this.blues || this.parkedCount || this.strangers.some((s) => s.blue)) this.makeWay();
   }
 
   private clearOf(j: Join): number | undefined {
@@ -654,10 +674,19 @@ export class RoadFlow {
 
   /** Cars pull aside for blue lights, and round what stands at the kerb. */
   private makeWay(): void {
+    const { net } = this.world;
+    for (const s of this.strangers) {
+      const hit = s.blue ? roadAt(this.world, s, 8) : null;
+      if (!hit) continue;
+      const curve = net.curve(hit.seg);
+      const t = curve.tangentAt(hit.s);
+      const fwd = Math.cos(s.heading) * t.x + Math.sin(s.heading) * t.z >= 0;
+      this.pullOver(hit.seg, fwd, fwd ? hit.s : curve.length - hit.s, s.half, null);
+    }
     for (const m of this.movers) {
       const stands = m.parked || m.kerb;
       if (m.gone || m.join || (!m.blue && !stands && !this.between(m))) continue;
-      const lanes = this.shape.lanes(m.legs[m.leg]!.seg).length;
+      const { seg } = m.legs[m.leg]!;
       const u = m.base + m.t;
       if (!m.blue || stands) {
         // In to the kerb, or back into its lane, once there is nobody beside it there; until then they
@@ -673,29 +702,40 @@ export class RoadFlow {
         }
         continue;
       }
-      let near = false;
-      let tight = false;
-      const fwd = (m.key & 2) !== 0;
-      const len = m.curve!.length;
-      for (const key of this.shape.lanes(m.legs[m.leg]!.seg)) {
-        const same = ((key & 2) !== 0) === fwd;
-        const at = same ? u : len - u;
-        const lane = this.lane(key);
-        for (let i = 0; i < lane.n; i++) {
-          const e = lane.list[i]!;
-          if (e.m === m) continue;
-          if (same ? e.front < at - m.half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
-          if (e.m.kind !== 'car') {
-            // No room to pass between a tram or a bus and the rest: it keeps behind.
-            if (same && lanes > 2) tight = true;
-            continue;
-          }
-          if (same) near = true;
-          e.m.want = lanes > 2 && !(key & 1) ? -0.35 : 1.25;
-        }
-      }
-      if (near && !tight) m.want = (lanes > 2 ? 4.1 : 0.1) - m.off;
+      if (this.pullOver(seg, (m.key & 2) !== 0, u, m.half, m)) m.want = this.shape.between(seg) - m.off;
     }
+  }
+
+  /**
+   * Whoever is near blue lights `u` metres along their way of a road, going the same way or coming, goes over to the
+   * side. Is there somebody to pass, and room to pass between them?
+   */
+  private pullOver(seg: number, fwd: boolean, u: number, half: number, but: Mover | null): boolean {
+    let near = false;
+    let tight = false;
+    const len = this.world.net.curve(seg).length;
+    const keys = this.shape.lanes(seg);
+    const lanes = keys.length;
+    const arrows = lanes > 1 && !!this.world.netState.segments.get(seg)?.oneway;
+    for (const key of keys) {
+      const same = ((key & 2) !== 0) === fwd;
+      const at = same ? u : len - u;
+      const lane = this.lane(key);
+      for (let i = 0; i < lane.n; i++) {
+        const e = lane.list[i]!;
+        if (e.m === but) continue;
+        if (same ? e.front < at - half - 1 || e.rear > at + 45 : Math.abs(e.rear - at) > 45) continue;
+        if (e.m.kind !== 'car') {
+          // No room to pass between a tram or a bus and the rest: it keeps behind.
+          if (same && lanes > 2) tight = true;
+          continue;
+        }
+        if (same) near = true;
+        // (On a one-way street those in the left-hand lane go over to the left: the middle lies between the two.)
+        e.m.want = key & 1 ? 1.25 : lanes > 2 ? -0.35 : arrows ? -1.25 : 1.25;
+      }
+    }
+    return near && !tight;
   }
 
   /** Is there room to put a vehicle down `t` metres along a leg, with nothing there or about to be? */
@@ -723,7 +763,12 @@ export class RoadFlow {
     if (this.strangers.length) {
       const p = this.world.net.curve(l.seg).pointAt(at);
       for (const s of this.strangers)
-        if (Math.abs(s.x - p.x) < NOT_BY + half && Math.abs(s.z - p.z) < NOT_BY + half) return false;
+        if (
+          Math.abs(s.x - p.x) < NOT_BY + half &&
+          Math.abs(s.z - p.z) < NOT_BY + half &&
+          !floors(this.shape.heightOn(l.seg, at, p.x, p.z), s)
+        )
+          return false;
     }
     // Nor in front of someone crossing the road.
     return !this.crossed(l.seg, at - half, at + half);
@@ -1003,7 +1048,7 @@ export class RoadFlow {
   /** Does it stand before a stranger who can't get by for it? */
   private noseToNose(m: Mover): boolean {
     for (const s of this.strangers) {
-      if (!s.stuck) continue;
+      if (!s.stuck || floors(m.y, s)) continue;
       const [c, q] = [Math.cos(s.heading), Math.sin(s.heading)];
       const [dx, dz] = [m.x - s.x, m.z - s.z];
       const along = dx * c + dz * q;
@@ -1018,7 +1063,7 @@ export class RoadFlow {
     let room = Infinity;
     for (const s of this.strangers) {
       const far = look + m.half + s.half + 4;
-      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far) continue;
+      if (Math.abs(s.x - m.x) > far || Math.abs(s.z - m.z) > far || floors(m.y, s)) continue;
       const c = Math.cos(s.heading);
       const q = Math.sin(s.heading);
       const p = this.a;

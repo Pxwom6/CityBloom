@@ -92,6 +92,11 @@ export class Fittings {
     if (partsFor(this.kind).beacons) this.call = 0;
   }
 
+  /** Are its blue lights going round? */
+  get lit(): boolean {
+    return this.call !== null;
+  }
+
   /** Nobody at the wheel: dark. */
   off(): void {
     this.glow.value.fill(0);

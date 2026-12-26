@@ -72,7 +72,7 @@ export class Sewing {
     this.parts.push({
       ...{ c, t: out, n: smoothed(out, crease ? cos(rad(crease)) : 2) },
       ...{ gloss: o.gloss ?? 0.15, glow: o.glow ?? 0, clear: o.clear ?? false },
-      ...{ casts: o.casts ?? !(o.glow || o.clear), mover: 0, of: -1 },
+      ...{ casts: o.casts ?? !(o.glow || o.clear), mover: 0, of: -1, toy: -1 },
     });
   }
 }

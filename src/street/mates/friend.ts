@@ -118,7 +118,7 @@ export class Friend {
     const { car } = this;
     // About as tall as a name on the screen, from any height.
     this.scale = far === null ? 1 : Math.max(1, Math.min(car ? 16 : 26, far / (car ? 62 : 40)));
-    Object.assign(this.stranger, { x: p.x, z: p.z, heading: p.heading });
+    Object.assign(this.stranger, { x: p.x, y: p.y, z: p.z, heading: p.heading });
     if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
     this.group.position.set(p.x, p.y, p.z);
     this.group.scale.setScalar(this.scale * this.there * this.there);

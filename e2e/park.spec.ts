@@ -148,6 +148,30 @@ test.describe('on an iPhone held sideways', () => {
     const again = await park(page);
     expect(again.things).toEqual(kept.things);
     expect([again.land, again.paths]).toEqual([kept.land, kept.paths]);
+
+    // With nothing in hand the Walk button has its corner of the map; a ride's card, and the park's row, have it to
+    // themselves.
+    const walk = page.getByTestId('walk-down');
+    await expect(walk).toBeVisible();
+    await nothingCovered(page, 'the map with a park on it');
+    const ride = again.things.find((t) => t.kind === 'carousel')!;
+    await page.evaluate(
+      ({ x, z }) => window.__game!.setCamera({ x, z, distance: 260, tilt: 0.3 }),
+      again.mid!,
+    );
+    await still(page);
+    const at = await spot(page, ride.u, ride.v);
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.getByTestId('inspector')).toContainText('Carousel');
+    await expect(walk).toHaveCount(0);
+    await nothingCovered(page, 'a ride’s card');
+    await page.getByTestId('inspector').getByLabel('Close').tap();
+    await expect(walk).toBeVisible();
+    await tap('tool-build');
+    await tap('tool-park');
+    await expect(page.getByTestId('park-tab-rides')).toBeVisible();
+    await expect(walk).toHaveCount(0);
+    await nothingCovered(page, 'the park’s row, come back to');
     expect(price(again)).toBe(6);
     errs.check();
   });
@@ -267,6 +291,8 @@ test('with a mouse and keys on a laptop, and the spade', async ({ page }) => {
   await page.getByTestId('park-tab-stalls').click();
   await page.getByTestId('park-popcorn').click();
   await expect.poll(async () => (await park(page)).tool?.hand?.kind).toBe('popcorn');
+  // (The view is still on its way to the new park.)
+  await still(page);
   const p = await spot(page, 26, 34);
   await page.mouse.move(p.x, p.y, { steps: 4 });
   await expect.poll(async () => (await park(page)).tool!.hand!.u).toBeGreaterThan(20);

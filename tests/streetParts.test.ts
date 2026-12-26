@@ -5,7 +5,7 @@ import { DRIVE, steerOf, ToyCar } from '../src/street/car';
 import { OwnCar } from '../src/street/cars';
 import { Controls } from '../src/street/controls';
 import { Glide } from '../src/street/glide';
-import { GEARS, Pace, THIRTY } from '../src/street/pace';
+import { GEARS, Pace, streetFps, THIRTY } from '../src/street/pace';
 import { SolidPlace, Standing, type Place } from '../src/street/place';
 import { FOLLOW, Shoulder } from '../src/street/shoulder';
 import { Solid } from '../src/street/solid';
@@ -322,6 +322,15 @@ describe('the picture a phone keeps up with', () => {
     expect(p.gear).toBe(THIRTY);
     expect(p.now.sharp).toBe(GEARS[0]!.sharp);
     expect(new Pace(0, THIRTY).now.fps).toBe(30);
+  });
+
+  it('is never drawn oftener than the player allows, on a phone or off it', () => {
+    const [sixty, thirty] = [GEARS[0]!, GEARS[THIRTY]!];
+    const free = { fpsCap: 0, batterySaver: false };
+    expect([sixty, thirty, null].map((g) => streetFps(g, free))).toEqual([60, 30, 0]);
+    expect([sixty, thirty, null].map((g) => streetFps(g, { ...free, fpsCap: 30 }))).toEqual([30, 30, 30]);
+    expect([sixty, thirty, null].map((g) => streetFps(g, { ...free, fpsCap: 60 }))).toEqual([60, 30, 60]);
+    expect([sixty, null].map((g) => streetFps(g, { fpsCap: 60, batterySaver: true }))).toEqual([30, 30]);
   });
 
   it('takes no notice of the page having been away', () => {

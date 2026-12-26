@@ -97,3 +97,14 @@ test('with a mate: side by side, up together, and down at the same moment', asyn
   await expect.poll(async () => (await park(ada)).riding).toEqual([]);
   for (const e of errs) e.check();
 });
+
+test('in a city nobody goes down into as a person, no ride asks anybody aboard', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errs = watchErrors(page);
+  const id = await rideIn(page, 'tower', false, '&walk=0');
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  // Its card is there with everything else on it, but for the one button.
+  await expect(page.getByTestId('park-move')).toBeVisible();
+  await expect(page.getByTestId('park-ride')).toHaveCount(0);
+  errs.check();
+});

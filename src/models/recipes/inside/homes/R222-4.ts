@@ -16,7 +16,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { around, cloth, disc, eyes, flat, matt, rope, satin, shiny } from './_tower';
+import { around, cloth, disc, eyes, flat, matt, rope, satin, shiny, TAU } from './_tower';
 
 /** Somebody swimming, seen from below: face down, arms out, legs going, along −x. Made at y 0. */
 function swimmer(m: RoomMaker, skinTone: string, trunks: string, cap: string): void {
@@ -229,6 +229,259 @@ export const pool = piece({
     );
   },
 });
+
+/** The plug. It has a chain, and the chain is just low enough. */
+export const plug = piece({
+  id: 'in_r222_4_plug',
+  name: 'Bath plug in the ceiling',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    y: size('The pool’s underside', 2.45, 2, 4, 0.05),
+    chain: size('How long the chain is', 0.75, 0.3, 1.4, 0.05),
+    from: size('Who comes to look, from', 5, 1, 10, 0.1),
+    way: size('And as far as', 8, 2, 14, 0.1),
+  },
+  build(o, m) {
+    const { y, chain } = o;
+    m.part('chrome', (t) => drum(t, 0, 0, y - 0.03, y + 0.02, 0.24, 18, 0.01), shiny);
+    m.toy(
+      {
+        name: 'the plug',
+        kind: 'once',
+        secs: 10,
+        sound: 'pop',
+        then: [
+          ['water', 0.35],
+          ['quack', 1.5],
+          ['splash', 1.65],
+          ['bubbles', 3.4],
+          ['pop', 4.4, -5],
+          ['quack', 8.2, 3],
+        ],
+        says: [
+          'Don’t pull the… oh, you’ve pulled the plug.',
+          'So THAT’s where the duck went.',
+          'Look up. No, up. He’s come to see who did it.',
+          'That’s Ray. He’s smiling. He’s always smiling, it’s his tummy.',
+        ],
+      },
+      () => {
+        m.cue({ after: 0.1, lasts: 4.2 }, () =>
+          m.move({ k: 'open', axis: [0, 0, 1], at: [0.22, y - 0.02, 0], by: 1.25 }, () => {
+            m.part('ink', (t) => drum(t, 0, 0, y - 0.09, y - 0.03, 0.17, 16, 0.02), satin);
+            m.part(
+              'chrome',
+              (t) => {
+                for (let i = 0; i < Math.round(chain / 0.07); i++)
+                  ball(t, 0, y - 0.13 - i * 0.07, 0, 0.026, 1, 6, 3);
+                pipe(
+                  t,
+                  Array.from({ length: 13 }, (_, i) =>
+                    v(cos(i * 0.5236) * 0.09, y - 0.2 - chain + sin(i * 0.5236) * 0.09, 0),
+                  ),
+                  0.02,
+                  5,
+                );
+              },
+              shiny,
+            );
+          }),
+        );
+        // Down it comes.
+        m.appear(
+          [0, y, 0],
+          () => {
+            m.part('pool', (t) => lathe(t, [p(0.13, 0.02), p(0.09, y * 0.45), p(0.14, y - 0.02)], 12), {
+              gloss: 1,
+              glow: 0.15,
+              casts: false,
+            });
+            for (let i = 0; i < 6; i++)
+              m.move(
+                {
+                  k: 'ride',
+                  way: [cos(i * 1.05) * 0.5, -0.1, sin(i * 1.05) * 0.5],
+                  every: 0.55,
+                  phase: i / 6,
+                },
+                () =>
+                  m.move({ k: 'bob', way: [0, 0.3, 0], every: 0.55, phase: i / 6 }, () =>
+                    m.part(
+                      'ice',
+                      (t) => ball(t, cos(i * 1.05) * 0.16, 0.12, sin(i * 1.05) * 0.16, 0.05, 1.1, 6, 4),
+                      {
+                        gloss: 1,
+                        casts: false,
+                      },
+                    ),
+                  ),
+              );
+          },
+          { after: 0.3, lasts: 4 },
+        );
+        m.appear(
+          [0, 0.02, 0],
+          () => {
+            m.part(
+              'pool',
+              (t) => {
+                const n = 26;
+                const at = (i: number): V3 => {
+                  const a = (i / n) * TAU;
+                  const r = 0.78 + 0.09 * sin(a * 3 + 1) + 0.06 * sin(a * 5);
+                  return v(cos(a) * r, 0.028, sin(a) * r * 0.8);
+                };
+                for (let i = 0; i < n; i++) facing(t, [v(0, 0.028, 0), at(i), at(i + 1)], [0, 1, 0]);
+              },
+              { ...flat, gloss: 1 },
+            );
+          },
+          { after: 0.55 },
+        );
+        // And what was in the pipe.
+        const duck = (at: V3) =>
+          m.at({ at, deg: 24, scale: 1.5 }, () => {
+            m.part(
+              'sunflower',
+              (t) => {
+                ball(t, 0, 0.1, 0.02, 0.125, 0.8, 11, 6);
+                ball(t, 0, 0.245, -0.05, 0.085, 0.95, 10, 6);
+                lathe(t, [p(0, 0.09), p(0.04, 0.12), p(0, 0.24)], 6, 0, 0.13);
+              },
+              shiny,
+            );
+            m.part('marigold', (t) => ball(t, 0, 0.232, -0.14, 0.036, 0.45, 8, 4), shiny);
+            m.part(
+              'ink',
+              (t) => {
+                for (const s of [-1, 1]) ball(t, s * 0.04, 0.272, -0.118, 0.013, 1.2, 5, 3);
+              },
+              shiny,
+            );
+          });
+        m.passes([0.35, -y + 0.35, -0.3], () => duck([0, y - 0.38, 0]), { after: 1.15, lasts: 0.5 });
+        m.appear(
+          [0.35, 0, -0.3],
+          () =>
+            m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, -0.08], rate: 0.09 }, () =>
+              m.move({ k: 'bob', way: [0, 0.03, 0], every: 1.1 }, () => duck([0.35, 0, -0.3])),
+            ),
+          { after: 1.63, flat: true },
+        );
+        // Somebody large has noticed the draught.
+        m.far(() =>
+          m.passes(
+            [-o.way, 0, 0],
+            () => {
+              m.at({ at: [o.from, 0, 0] }, () => {
+                ray(m, y + 0.14);
+                m.part(
+                  'pool-',
+                  (t) =>
+                    facing(
+                      t,
+                      RAY.map(([a, b]) => v(a, 0.045, b - 1.4)),
+                      [0, 1, 0],
+                    ),
+                  { ...flat, gloss: 0 },
+                );
+              });
+            },
+            { after: 2.6, lasts: 6.6 },
+          ),
+        );
+      },
+    );
+  },
+});
+/** Seen from under: his outline, his nose to −x. */
+const RAY = [
+  [-0.62, -0.16],
+  [-0.38, -0.34],
+  [0.02, -0.84],
+  [0.34, -0.98],
+  [0.3, -0.6],
+  [0.5, -0.2],
+  [0.56, 0],
+  [0.5, 0.2],
+  [0.3, 0.6],
+  [0.34, 0.98],
+  [0.02, 0.84],
+  [-0.38, 0.34],
+  [-0.62, 0.16],
+] as const;
+function ray(m: RoomMaker, y: number): void {
+  // Both wings go up and down; his smile stays where it is.
+  for (const s of [-1, 1])
+    m.move({ k: 'swing', axis: [1, 0, 0], at: [0, y + 0.1, s * 0.2], by: 0.13 * s, every: 1.6 }, () => {
+      const half = [
+        v(-0.56, y, 0),
+        ...RAY.filter(([, b]) => b * s > 0).map(([a, b]) => v(a, y, b)),
+        v(0.56, y, 0),
+      ];
+      const mid = v(0, y, s * 0.3);
+      m.part(
+        'icing',
+        (t) => {
+          for (let i = 0; i + 1 < half.length; i++) facing(t, [mid, half[i]!, half[i + 1]!], [0, -1, 0]);
+        },
+        { ...flat, gloss: 0.6 },
+      );
+      m.part(
+        'violet',
+        (t) => {
+          for (let i = 0; i + 1 < half.length; i++)
+            facing(t, [v(0, y + 0.16, s * 0.1), half[i]!, half[i + 1]!], [0, 1, 0]);
+        },
+        { ...flat, gloss: 0.6 },
+      );
+    });
+  m.part(
+    'periwinkle',
+    (t) =>
+      pipe(t, [v(0.5, y + 0.04, 0), v(1.0, y + 0.06, 0.05), v(1.5, y + 0.05, -0.05)], [0.05, 0.03, 0.01], 6),
+    satin,
+  );
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, -0.4, y - 0.01, s * 0.14, 0.04, 0.5, 8, 4);
+      pipe(
+        t,
+        Array.from({ length: 7 }, (_, i) =>
+          v(-0.2 + 0.075 * sin((i / 6) * 3.1416), y - 0.015, -0.17 + (i / 6) * 0.34),
+        ),
+        0.018,
+        5,
+      );
+    },
+    shiny,
+  );
+  // (And from above, where most people look from: eyes on stalks.)
+  m.part(
+    'snow',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, -0.4, y + 0.17, s * 0.12, 0.075, 1.1, 9, 5);
+    },
+    shiny,
+  );
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, -0.455, y + 0.19, s * 0.12, 0.04, 1.2, 7, 4);
+    },
+    shiny,
+  );
+  m.part(
+    'blush',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, -0.27, y - 0.004, s * 0.26, 0.05, 0.2, 8, 3);
+    },
+    matt,
+  );
+}
 
 /** Flippers, by the bed, in case it is morning. */
 export const flippers = piece({
@@ -582,6 +835,7 @@ const room: RoomRecipe = {
       wall: ['back', -3.5],
       o: { w: 1.6, l: 1.9, quilt: 'lagoon', pattern: 'stripes', head: 'round', skin: 'birch' },
     },
+    { p: 'in_r222_4_plug', at: [0.45, 0, 1.75], o: { y: 2.45, from: 2.55, way: 6 } },
     { p: 'in_r222_4_flippers', at: [2.25, 0, 1.55], deg: 10 },
     { p: 'in_sofa', wall: ['back', -0.15], o: { w: 2.1, skin: 'coral', pillow: 'three' } },
     { p: 'in_rug', at: [0.15, 0, 0.75], o: { w: 2.4, d: 1.5, kind: 'border', a: 'powder', b: 'coral' } },

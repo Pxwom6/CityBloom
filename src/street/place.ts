@@ -6,6 +6,11 @@ import type { Post, Solid, Wall } from './solid';
  */
 export interface Place {
   /**
+   * What is low here is there to be stepped on, always (a room's stairs, its plinths): nothing in it is the rim of a
+   * planter with the hedge right behind it, where feet stop (`Around.stepOver`).
+   */
+  readonly treads?: true;
+  /**
    * The floor under (x, z) for feet that can reach up to `up`: the highest there is at or below it. Null where
    * nobody can stand (deep water, off the edge of the world).
    */

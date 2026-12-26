@@ -621,6 +621,163 @@ const at = (deg: number, r: number, k = 0.88): [number, number, number] => [
   Math.round(cos((deg / 360) * TAU) * r * k * 100) / 100,
 ];
 
+/** What the ear has been hearing all morning. It is getting nearer. It is getting MUCH nearer. */
+export const steps = piece({
+  id: 'in_radar_steps',
+  name: 'A glass of water, and what is coming',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { x: size('The table, along', 1.55, -4, 4, 0.05), z: size('The table, out', -1.7, -4, 4, 0.05) },
+  build(o, m) {
+    m.part(
+      'snow',
+      (t) => {
+        drum(t, o.x, o.z, 0, 0.05, 0.24, 16, 0.02);
+        drum(t, o.x, o.z, 0.05, 0.62, 0.05, 8);
+        drum(t, o.x, o.z, 0.62, 0.68, 0.34, 20, 0.02);
+      },
+      shiny,
+    );
+    m.solidRound(o.x, o.z, 0.32, 1.1);
+    // From the door, all the way round, to here.
+    const WAY = [
+      [0.15, -3.3],
+      [-0.55, -3.0],
+      [-1.25, -2.75],
+      [-1.75, -2.25],
+      [-1.45, -1.75],
+      [-0.8, -1.75],
+      [-0.15, -1.95],
+      [0.5, -2.1],
+    ] as const;
+    const STEP = 0.72;
+    const last = 0.5 + (WAY.length - 1) * STEP;
+    m.toy(
+      {
+        name: 'glass of water',
+        kind: 'once',
+        secs: last + 5,
+        sound: 'chime',
+        note: 7,
+        hush: 0.93,
+        then: [
+          ...WAY.map((_, i): ['thump', number, number] => ['thump', 0.5 + i * STEP, 6 - i * 2]),
+          ['squeak', last + 1.1, 9],
+          ['giggle', last + 2],
+        ],
+        says: [
+          '“Sorry. They’re my dad’s.”',
+          'It’s coming. It’s BIG. It’s… oh. Hello, Pip.',
+          'Size forty-four. He’s a size nought.',
+          'You can hear him in the next town. Can’t you, Ear?',
+        ],
+      },
+      () => {
+        // It shivers at every step, and more each time.
+        const glassful = () => {
+          m.part(
+            'ice',
+            (t) => {
+              const n = 14;
+              for (let i = 0; i < n; i++) {
+                const q = (k: number, y: number, r: number): V3 => [
+                  o.x + cos((k / n) * TAU) * r,
+                  y,
+                  o.z + sin((k / n) * TAU) * r,
+                ];
+                facing(
+                  t,
+                  [q(i, 0.68, 0.1), q(i + 1, 0.68, 0.1), q(i + 1, 1.02, 0.135), q(i, 1.02, 0.135)],
+                  [cos(((i + 0.5) / n) * TAU), 0, sin(((i + 0.5) / n) * TAU)],
+                );
+              }
+            },
+            { clear: true, gloss: 1 },
+          );
+          m.part('aqua', (t) => drum(t, o.x, o.z, 0.69, 0.92, 0.112, 14, 0.01), { gloss: 1, glow: 0.35 });
+        };
+        m.move({ k: 'bob', way: [0, 0.035, 0], every: STEP }, () =>
+          m.move({ k: 'swing', axis: [0, 0, 1], at: [o.x, 0.68, o.z], by: 0.06, every: STEP / 3 }, glassful),
+        );
+        m.far(() => {
+          for (const [i, [x, z]] of WAY.entries()) {
+            const [nx, nz] = WAY[Math.min(WAY.length - 1, i + 1)]!;
+            const [px, pz] = WAY[Math.max(0, i - 1)]!;
+            const l = Math.sqrt((nx - px) * (nx - px) + (nz - pz) * (nz - pz));
+            const [dx, dz] = [(nx - px) / l, (nz - pz) / l];
+            const s = i % 2 ? 0.17 : -0.17;
+            const y = 0.05;
+            m.appear(
+              [x, y, z],
+              () =>
+                m.part(
+                  'plum',
+                  (t) => {
+                    const blob = (a: number, r: number, k: number) => {
+                      const n = 14;
+                      facing(
+                        t,
+                        Array.from({ length: n }, (_, q) => {
+                          const [c, e] = [cos((q / n) * TAU) * r * k + a, sin((q / n) * TAU) * r];
+                          return v(x + dx * c - dz * (e + s), y, z + dz * c + dx * (e + s));
+                        }),
+                        [0, 1, 0],
+                      );
+                    };
+                    blob(0.1, 0.15, 1.35);
+                    blob(-0.2, 0.115, 1);
+                  },
+                  flat,
+                ),
+              { after: 0.5 + i * STEP, flat: true },
+            );
+          }
+          const [x, z] = WAY[WAY.length - 1]!;
+          // And here he is.
+          m.appear(
+            [x, 0.04, z],
+            () =>
+              m.at({ at: [x, 0.04, z], deg: -8 }, () => {
+                m.part(
+                  'sunflower',
+                  (t) => {
+                    for (const q of [-1, 1]) {
+                      pipe(
+                        t,
+                        [v(q * 0.17, 0.02, 0.02), v(q * 0.17, 0.12, 0.02), v(q * 0.16, 0.52, 0.03)],
+                        [0.16, 0.15, 0.17],
+                        12,
+                      );
+                      egg(t, [q * 0.17, 0.09, -0.16], 0.155, 0.1, 0.2, 12, 6);
+                    }
+                  },
+                  shiny,
+                );
+                m.part('ink', (t) => {
+                  for (const q of [-1, 1]) bx(t, q * 0.17, 0, -0.08, 0.31, 0.04, 0.5, 0.015);
+                });
+                m.move({ k: 'bob', way: [0, 0.09, 0], every: 0.45 }, () =>
+                  m.at({ at: [0, 0.46, 0.02], scale: 1.9 }, () => mouse(m)),
+                );
+              }),
+            { after: last + 0.75, flat: false },
+          );
+          for (let i = 0; i < 8; i++)
+            m.passes(
+              [cos(i * 0.785) * 0.8, 0.15, sin(i * 0.785) * 0.8],
+              () => m.part('snow', (t) => ball(t, x, 0.1, z, 0.09, 0.8, 6, 4), { casts: false }),
+              {
+                after: last + 0.7,
+                lasts: 0.5,
+              },
+            );
+        });
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'radar',
@@ -653,6 +810,7 @@ const room: RoomRecipe = {
     { p: 'in_radar_bones', at: [-2.5, 0, 1.75], deg: -28 },
     { p: 'in_radar_scope', at: [-0.4, 0, -0.45] },
     { p: 'in_radar_trumpet', at: [2.45, 0, 0.2], deg: 38 },
+    { p: 'in_radar_steps', at: [0, 0, 0] },
     { p: 'in_radar_wool', wall: [9, 0, 1.75] },
     { p: 'in_radar_snail', at: [-3.35, 0, -1.0], deg: 65 },
     { p: 'in_radar_bud', at: at(-52, 4.15), o: { h: 2.2 } },

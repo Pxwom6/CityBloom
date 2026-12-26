@@ -151,6 +151,11 @@ export class Paintwork {
     return this.queue.length > 0;
   }
 
+  /** Is the town on show in a paint only being tried, or that is still coming off it? Nobody else sees it so. */
+  get trying(): boolean {
+    return !!this.trial || this.trial !== this.seenTrial || this.busy;
+  }
+
   /** Does the city wear a trial's paint by now? */
   private agreed({ paint, district }: Trial): boolean {
     const own = district === undefined ? undefined : this.world.districts.get(district)?.paint;

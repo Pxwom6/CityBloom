@@ -160,7 +160,12 @@ export class AudioEngine {
     const now = ctx.currentTime;
     if (now - (this.last.get(name) ?? -1e9) < 0.05) return false;
     this.last.set(name, now);
-    make(ctx, this.sfx, at === undefined ? now + 0.01 : Math.max(now + 0.005, heardAt(ctx, at)), Math.random());
+    make(
+      ctx,
+      this.sfx,
+      at === undefined ? now + 0.01 : Math.max(now + 0.005, heardAt(ctx, at)),
+      Math.random(),
+    );
     this.played[name] = (this.played[name] ?? 0) + 1;
     return true;
   }

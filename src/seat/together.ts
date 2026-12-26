@@ -93,6 +93,8 @@ export class Together {
   seat = 0;
   /** When this player is ready to go; once gone, when the train left (the room's clock, ms). */
   at = Infinity;
+  /** When it left as this page saw it: what the others say moves that by a moment, however often they say it. */
+  private left = 0;
   hands = false;
   /** They won't wait any longer. */
   private hurried = false;
@@ -206,6 +208,7 @@ export class Together {
     if (Math.abs(by) < 400 || this.here_.size) return;
     this.at += by;
     this.floor += by;
+    this.left += by;
     if (this.began !== null) this.began += by;
   }
 
@@ -229,13 +232,15 @@ export class Together {
       const missed = this.all.find((o) => o.state === GONE && now >= o.at && now - o.at < late);
       if (missed ? ready || this.one : ready && now >= t.leaves) {
         this.state = GONE;
-        this.at = missed?.at ?? t.leaves;
+        this.at = this.left = missed?.at ?? t.leaves;
         this.crew = new Set(missed ? [missed.id] : t.ids);
         set = true;
       }
     } else if (this.state === GONE)
       // (Heard at different moments, it left when the first of them says it did.)
-      for (const o of this.all) if (o.state === GONE && this.shares(o)) this.at = Math.min(this.at, o.at);
+      for (const o of this.all)
+        if (o.state === GONE && this.shares(o))
+          this.at = Math.min(this.at, Math.max(o.at, this.left - TIMES.same));
     this.look();
     this.say(now, l);
     return set;

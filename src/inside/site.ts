@@ -88,6 +88,45 @@ export function openAt(s: Pick<Site, 'design' | 'kind'>, hour: number): boolean 
   return from(hour, [7, 22]);
 }
 
+/** Who is in a place that is shut for the night: a guard on their round, a cleaner, or somebody who nodded off. */
+const NIGHTS = [
+  {
+    role: 'Night guard',
+    wear: 'guard',
+    says: [
+      'All quiet. Too quiet. No, just quiet.',
+      'I’ve checked the biscuits. Twice.',
+      'If you hear footsteps, that’s me.',
+      'Nobody gets past me. Well, you did. Well done.',
+      'The torch isn’t for seeing. It’s for looking important.',
+    ],
+  },
+  {
+    role: 'Cleaner',
+    wear: 'cleaner',
+    says: [
+      'Mind the wet bit. It’s all wet bits.',
+      'I found four pens, a sandwich and a sock.',
+      'Every night I clean it. Every day they come back.',
+      'You should see under there. No, you shouldn’t.',
+      'It’s nicest at night. It hums a bit.',
+    ],
+  },
+  {
+    role: 'Works late',
+    wear: undefined,
+    says: ['Zzz. Just resting my eyes. Zzz.', 'Zzz. Not the stapler. Zzz.', 'Zzz. Five more minutes. Zzz.'],
+  },
+] as const;
+/** `roll`: the building's own number for this night. */
+export function nightGuest(person: Person, roll: number): Guest {
+  const n = NIGHTS[roll % NIGHTS.length]!;
+  return guestOf(person, 'night', n.says[Math.floor(roll / 7) % n.says.length]!, {
+    role: n.role,
+    ...(n.wear ? { wear: n.wear } : { asleep: true }),
+  });
+}
+
 /** What people have on for work, by the building and what they do there. */
 export function wearFor(design: string, role = ''): Wear {
   if (/chef|baker|cook/i.test(role)) return 'chef';

@@ -1,6 +1,7 @@
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import {
+  type V3,
   ball,
   bend,
   board,
@@ -34,6 +35,7 @@ import {
   slab,
   TAU,
 } from './_works-two';
+import { looks, person } from '../../../kit/shelves/insideFolk';
 
 /** The cement works: whatever you do, keep walking. Whatever stood still is still here. */
 
@@ -656,6 +658,131 @@ export const pigeon = piece({
   },
 });
 
+/** The other statue. It has never moved. Everybody agrees that it has never moved while they were looking. */
+export const sly = piece({
+  id: 'in_i202_3_sly',
+  name: 'Statue that never moves',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { s: size('How big', 1.15, 0.7, 1.8, 0.05) },
+  build(o, m) {
+    m.part(
+      'slate',
+      (t) => {
+        soft(t, -0.46, 0.46, 0, 0.14, -0.46, 0.46, 0.02);
+        soft(t, -0.36, 0.36, 0.14, 0.5, -0.36, 0.36, 0.03);
+      },
+      matt,
+    );
+    m.part('gold', (t) => slab(t, 0, 0.32, -0.363, 0.42, 0.16, 0.01), satin);
+    // Each time the lights come back he is up to something else.
+    const LOOKS: [
+      stance: Parameters<typeof person>[2],
+      after: number,
+      lasts: number,
+      y: number,
+      extra?: () => void,
+    ][] = [
+      [{ armL: [168, 24], armR: [30, -32], legR: [-26, 0], head: [0, 12] }, 1.3, 1.5, 0],
+      [{ armL: [165, 26], armR: [165, -26], legL: [0, 26], legR: [0, -26], head: [-10, 0] }, 3.2, 1.5, -0.04],
+      [
+        { armL: [84, -10], armR: [84, 10], head: [18, 0] },
+        ...([5.1, 1.7, 0] as const),
+        () => {
+          // Whose is that? It isn't his.
+          m.part(
+            'sunflower',
+            (t) => {
+              ball(t, 0, 0.98, -0.5, 0.14, 0.8, 10, 6);
+              ball(t, 0, 1.14, -0.55, 0.095, 0.95, 9, 6);
+            },
+            shiny,
+          );
+          m.part('marigold', (t) => ball(t, 0, 1.125, -0.65, 0.04, 0.45, 7, 4), shiny);
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of SIDES) ball(t, s * 0.045, 1.17, -0.63, 0.014, 1.2, 5, 3);
+            },
+            shiny,
+          );
+        },
+      ],
+    ];
+    const at = (make: () => void, y = 0) => m.at({ at: [0, 0.5 + y, 0], scale: o.s }, make);
+    const stone = (stance: Parameters<typeof person>[2]) =>
+      person(m, { ...looks(4), wear: 'none' }, stance, {}, false, () => 'mist');
+    m.toy(
+      {
+        name: 'statue',
+        kind: 'once',
+        secs: 8.6,
+        sound: 'click',
+        hush: 0.97,
+        then: [
+          ['click', 1.3, 3],
+          ['giggle', 1.7],
+          ['click', 2.8],
+          ['click', 3.2, 3],
+          ['boing', 3.5],
+          ['click', 4.7],
+          ['click', 5.1, 3],
+          ['quack', 5.5],
+          ['click', 6.8],
+        ],
+        says: [
+          'It never moves. I’ve watched it for years. I blink a bit.',
+          'It’s the wiring. It’s DEFINITELY the wiring.',
+          'Was he… did he… put the lights on. PUT THE LIGHTS ON.',
+          'He’s very good at it. He’s been at it since 1911.',
+        ],
+      },
+      () => {
+        const still = { armL: [4, 9], armR: [70, 14], head: [4, 0] } as const;
+        // (Dark in between, for just as long as it takes.)
+        m.vanish([0, 0, 0], () => at(() => stone(still)), { after: 0.9, lasts: 6.6, flat: true });
+        m.far(() => {
+          for (const [stance, after, lasts, y, extra] of LOOKS) {
+            m.appear([0, 0, 0], () => at(() => (stone(stance), extra?.()), y), {
+              after: after - 0.25,
+              lasts: lasts + 0.35,
+              flat: true,
+            });
+            m.cue({ after, lasts }, () => {
+              m.lamp([0, 2.7, -1.5], 'bulb', 2.3, 5);
+            });
+            m.appear(
+              [0, 3.2, 0],
+              () =>
+                m.part(
+                  'bulb',
+                  (t) => {
+                    const n = 18;
+                    const q = (i: number, r: number, h: number): V3 => [
+                      cos((i / n) * TAU) * r,
+                      h,
+                      sin((i / n) * TAU) * r,
+                    ];
+                    for (let i = 0; i < n; i++)
+                      facing(
+                        t,
+                        [q(i, 0.12, 3.2), q(i + 1, 0.12, 3.2), q(i + 1, 0.95, 0.02), q(i, 0.95, 0.02)],
+                        [cos(((i + 0.5) / n) * TAU), 0.2, sin(((i + 0.5) / n) * TAU)],
+                      );
+                  },
+                  { clear: true, glow: 0.12, casts: false },
+                ),
+              { after, lasts, flat: true },
+            );
+          }
+        });
+      },
+    );
+    m.solid(-0.46, 0.46, -0.46, 0.46, 2);
+  },
+});
+
 /** Soft until about four o'clock. */
 export const bags = piece({
   id: 'in_i202_3_bags',
@@ -788,6 +915,7 @@ const room: RoomRecipe = {
     { p: 'in_i202_3_wet', at: [-0.4, 0, -0.75], o: { w: 2.9, d: 2.0 } },
     { p: 'in_i202_3_walkers', at: [-0.4, 0, -0.75], o: { w: 4.7, d: 4.7, n: 4 } },
     { p: 'in_i202_3_pigeon', at: [-3.9, 0, 2.2], deg: -20 },
+    { p: 'in_i202_3_sly', at: [-0.6, 0, 3.2], deg: 4 },
     { p: 'in_i202_3_boots', at: [4.1, 0, -1.3], deg: 18 },
     { p: 'in_i202_3_bags', at: [-4.9, 0, -1.6], deg: -30 },
     { p: 'in_w2_lunch', at: [5.4, 0, -2.8], deg: 24, o: { skin: 'three' } },

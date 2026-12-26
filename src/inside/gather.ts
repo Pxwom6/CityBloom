@@ -2,9 +2,9 @@ import { FURNITURE, furnish } from './pieces';
 import type { RoomRecipe } from './recipe';
 
 /**
- * The rooms of a zone (`src/late/rooms-<zone>.ts`), from its folder's files as they are: a file's default export is a
- * room, any furniture it exports besides is put with the rest, and a file whose name begins with `_` is furniture
- * alone. Nobody has to write a new room into a list.
+ * All the rooms at once, from their files as they are, for the tests and the tools (the game opens one at a time:
+ * `rooms.ts`): a file's default export is a room, any furniture it exports besides is put with the rest, and a file
+ * whose name begins with `_` is furniture alone. Nobody has to write a new room into a list.
  */
 export function gather(files: Record<string, unknown>): ReadonlyMap<string, RoomRecipe> {
   const rooms = new Map<string, RoomRecipe>();

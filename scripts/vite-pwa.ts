@@ -38,6 +38,8 @@ export const EXTRAS = [
   /^scenarios\//,
   /^lessons\//,
   /^workshop\//,
+  // The pictures of what's new: for whoever had the game before it, once.
+  /^news\//,
   /^assets\/(battleWorker|runCheckWorker)-[\w-]+\.js$/,
   // The builder, with every piece of the kit: somebody who never opens it never needs it.
   /^assets\/(late-)?builder-[\w-]+\.(js|css)$/,
@@ -47,8 +49,10 @@ export const EXTRAS = [
   /^assets\/(late-)?seat-[\w-]+\.(js|css)$/,
   // Down in the street, on foot and at the wheel, its sounds and the friends there: the same.
   /^assets\/(late-)?(street(Sounds|Check)?|mates)-[\w-]+\.(js|css)$/,
-  // The rooms inside the buildings, and the furniture: from the first door somebody opens.
-  /^assets\/(late-)?(inside|rooms)-[\w-]+\.(js|css)$/,
+  // The rooms inside the buildings, and the furniture: from the first door somebody opens, a room at a time.
+  /^assets\/((late-)?inside|room)-[\w-]+\.(js|css)$/,
+  // The kit's tanks and radars: the game's own buildings use none of them, only what players build.
+  /^assets\/war-[\w-]+\.js$/,
   // What buildings are dressed up with: only a town that is, or somebody choosing.
   /^assets\/(late-)?dress-[\w-]+\.js$/,
 ];
@@ -64,22 +68,44 @@ export interface BuiltFile {
 /**
  * The bundle's files that belong to the extras: those of that name, and whatever only they need. (What two of them
  * share, the street and the rooms behind its doors say, the bundler puts in a file of its own and names as it likes.)
+ * Whatever its name, a file that one of the others can't run without is none: kept with them, or they fail offline.
  */
 export function extrasOf(files: readonly BuiltFile[]): Set<string> {
-  const extra = new Set(files.map((f) => f.fileName).filter((f) => EXTRAS.some((re) => re.test(f))));
   const by = new Map<string, string[]>();
   for (const f of files)
     for (const to of [...f.imports, ...f.dynamicImports]) by.set(to, [...(by.get(to) ?? []), f.fileName]);
-  for (let more = true; more;) {
-    more = false;
-    for (const f of files) {
-      const users = by.get(f.fileName);
-      if (f.isEntry || !users || extra.has(f.fileName) || !users.every((u) => extra.has(u))) continue;
-      extra.add(f.fileName);
-      more = true;
+  const needed = new Set<string>();
+  for (;;) {
+    const extra = new Set(
+      files.map((f) => f.fileName).filter((f) => !needed.has(f) && EXTRAS.some((re) => re.test(f))),
+    );
+    for (let more = true; more;) {
+      more = false;
+      for (const f of files) {
+        const users = by.get(f.fileName);
+        if (f.isEntry || needed.has(f.fileName) || !users || extra.has(f.fileName)) continue;
+        if (!users.every((u) => extra.has(u))) continue;
+        extra.add(f.fileName);
+        more = true;
+      }
     }
+    const short = files
+      .filter((f) => !extra.has(f.fileName))
+      .flatMap((f) => f.imports.filter((i) => extra.has(i)));
+    if (!short.length) return extra;
+    for (const f of short) needed.add(f);
   }
-  return extra;
+}
+
+/**
+ * Is this file of the build one of the extras? Of the bundle's own it is known what needs what, and only the rest (the
+ * workers, the styles, the towns) go by their names alone: the game's `builder.ts`, which every building is drawn
+ * with, was once taken for the builder's part and left out of the copy kept for offline play.
+ */
+export function extrasAmong(bundle: readonly BuiltFile[]): (file: string) => boolean {
+  const known = new Set(bundle.map((f) => f.fileName));
+  const extra = extrasOf(bundle);
+  return (f) => (known.has(f) ? extra.has(f) : EXTRAS.some((re) => re.test(f)));
 }
 
 /** What a first visit downloads, gzipped as Pages sends it (bytes): every file but the extras. */
@@ -112,7 +138,7 @@ export interface PwaOptions {
 
 export function pwa(opts: PwaOptions = {}): Plugin {
   let config: ResolvedConfig;
-  let shared = new Set<string>();
+  let extra: (file: string) => boolean = () => false;
   return {
     name: 'citybloom-pwa',
     apply: 'build',
@@ -135,13 +161,12 @@ export function pwa(opts: PwaOptions = {}): Plugin {
       return { html, tags };
     },
     generateBundle(_, bundle) {
-      shared = extrasOf(Object.values(bundle).filter((c) => c.type === 'chunk'));
+      extra = extrasAmong(Object.values(bundle).filter((c) => c.type === 'chunk'));
     },
     closeBundle() {
       const out = resolve(config.root, config.build.outDir);
       // (The build failed: its own reason is the one to read, not that there are no files.)
       if (!existsSync(join(out, 'index.html'))) return;
-      const extra = (f: string) => shared.has(f) || EXTRAS.some((re) => re.test(f));
       mkdirSync(join(out, 'icons'), { recursive: true });
       for (const [w, h, ratio] of LAUNCH_SCREENS)
         writeFileSync(join(out, launchFile(w, h, ratio)), launchPicture(w * ratio, h * ratio));

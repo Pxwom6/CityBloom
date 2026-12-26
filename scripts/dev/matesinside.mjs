@@ -316,7 +316,9 @@ try {
         return at + middle(late.map((t) => ((((t - at + 125) % 250) + 250) % 250) - 125));
       });
       const apart = quarter.map((t) => Math.abs(((((t - quarter[0] + 125) % 250) + 250) % 250) - 125));
-      console.log(`${tag} heard: ${heard.map((l) => l.length)} notes, ${apart.map((d) => d.toFixed(1))} apart`);
+      console.log(
+        `${tag} heard: ${heard.map((l) => l.length)} notes, ${apart.map((d) => d.toFixed(1))} apart`,
+      );
     }
     if (only.includes('panel')) {
       await ada.getByTestId('inside-mates').click();

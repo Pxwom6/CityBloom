@@ -614,6 +614,166 @@ export const nosebag = piece({
   },
 });
 
+/** The second well. They were hoping for oil. They are not cross about it. */
+export const custard = piece({
+  id: 'in_oilwell_custard',
+  name: 'Little well, just in case',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: {
+    h: size('How tall', 1.7, 1.2, 2.2, 0.05),
+    skin: skin('tomato'),
+    up: size('How far it goes up', 3, 2, 4, 0.1),
+  },
+  build(o, m) {
+    m.part(
+      o.skin,
+      (t) => {
+        for (const [a, b] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ] as const) {
+          rod(t, v(a * 0.52, 0, b * 0.52), v(a * 0.17, o.h, b * 0.17), 0.035, 6);
+          for (const k of [0.33, 0.66]) {
+            const [r, y] = [0.52 - 0.35 * k, o.h * k];
+            rod(t, v(a * r, y, b * r), a * b > 0 ? v(-a * r, y, b * r) : v(a * r, y, -b * r), 0.022, 5);
+          }
+        }
+        board(
+          t,
+          [
+            [-0.22, o.h],
+            [0.22, o.h],
+            [0.22, o.h + 0.05],
+            [-0.22, o.h + 0.05],
+          ],
+          -0.22,
+          0.44,
+          0.01,
+        );
+      },
+      half,
+    );
+    m.part(
+      'steel',
+      (t) => {
+        drum(t, 0, 0, 0, 0.16, 0.24, 16, 0.02);
+        drum(t, 0, 0, 0.16, 0.24, 0.17, 14, 0.02);
+      },
+      shiny,
+    );
+    m.solid(-0.5, 0.5, -0.5, 0.5, 1.6);
+    const START = 1.3;
+    const DONE = 7.4;
+    const duck = (c: string) => {
+      m.part(
+        c,
+        (t) => {
+          egg(t, 0, 0.12, 0.02, 0.15, 0.12, 0.2, 11, 6);
+          ball(t, 0, 0.3, -0.1, 0.1, 1, 10, 6);
+        },
+        half,
+      );
+      m.part('marigold', (t) => egg(t, 0, 0.285, -0.21, 0.05, 0.022, 0.06, 8, 4), half);
+      m.part('ink', (t) => {
+        for (const s of [-1, 1]) ball(t, s * 0.05, 0.33, -0.175, 0.014, 1.2, 5, 3);
+      });
+    };
+    m.toy(
+      {
+        name: 'little well',
+        kind: 'once',
+        secs: 10.5,
+        sound: 'glug',
+        then: [
+          ['glug', 0.5, 3],
+          ['drum', 0.9, 3],
+          ['pop', START],
+          ['splash', START + 0.15],
+          ['bubbles', START + 0.8],
+          ['quack', START + 1.6],
+          ['cheer', START + 2.2],
+          ['splash', START + 3.4, 3],
+          ['glug', DONE],
+          ['parp', DONE + 0.8, 4],
+        ],
+        says: [
+          'We’ve struck… custard! CUSTARD! Fetch a spoon! Fetch a BIGGER spoon!',
+          'It’s not oil. Nobody tell them. Has anyone got a crumble?',
+          'That’s the third time this week. We’ve had it on everything.',
+          'Lumps and all. That lump’s a duck.',
+        ],
+      },
+      () => {
+        // The lid. Off it goes; it lands where it started, for once.
+        const top = () => m.part('brass', (t) => drum(t, 0, 0, 0.24, 0.3, 0.19, 14, 0.015), shiny);
+        m.vanish([0, 0.24, 0], top, { after: START, lasts: DONE + 0.9 - START, flat: true });
+        m.passes([0, 0, 0], top, { after: DONE, lasts: 0.92, up: 2.6 });
+        const custardy = { gloss: 0.9, glow: 0.18 };
+        m.cue({ after: START, lasts: DONE - START }, () => {
+          m.move({ k: 'show', at: [0, 0.2, 0] }, () => {
+            m.part(
+              'sunflower',
+              (t) =>
+                pipe(
+                  t,
+                  [v(0, 0.2, 0), v(0, 0.6, 0), v(0, o.up * 0.75, 0), v(0, o.up, 0)],
+                  [0.15, 0.12, 0.13, 0.2],
+                  12,
+                ),
+              custardy,
+            );
+            m.move({ k: 'bob', way: [0, 0.16, 0], every: 0.5 }, () => {
+              m.part(
+                'sunflower',
+                (t) => {
+                  egg(t, 0, o.up, 0, 0.42, 0.17, 0.42, 14, 6);
+                  for (let i = 0; i < 6; i++)
+                    ball(t, cos(i * 1.047) * 0.38, o.up - 0.1, sin(i * 1.047) * 0.38, 0.14, 1.1, 8, 5);
+                },
+                custardy,
+              );
+              m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.25 }, () =>
+                m.at({ at: [0, o.up + 0.13, 0], scale: 1.15 }, () => duck('snow')),
+              );
+            });
+          });
+        });
+        m.far(() => {
+          // Lumps of it, everywhere; and where they land they stay, for a while.
+          for (let i = 0; i < 14; i++) {
+            const a = i * 2.4;
+            const r = 0.7 + 0.14 * (i % 5);
+            const [x, z] = [cos(a) * r, sin(a) * r];
+            const at = START + 0.25 + i * 0.36;
+            m.passes(
+              [x, 0.05 - o.up, z],
+              () => m.part('sunflower', (t) => ball(t, 0, o.up, 0, 0.1 + 0.02 * (i % 3), 1, 7, 5), custardy),
+              { after: at, lasts: 0.7, up: 0.5 },
+            );
+            m.appear(
+              [x, 0.05, z],
+              () =>
+                m.part(
+                  'sunflower',
+                  (t) => {
+                    disc(t, x, 0.05 + (i % 4) * 0.004, z, 0.2 + 0.05 * (i % 3), 14);
+                    ball(t, x, 0.045, z, 0.1, 0.5, 8, 4);
+                  },
+                  custardy,
+                ),
+              { after: at + 0.68, lasts: 10.4 - at - 0.68 },
+            );
+          }
+        });
+      },
+    );
+  },
+});
+
 const room: RoomRecipe = {
   v: 1,
   id: 'oilwell',
@@ -655,6 +815,7 @@ const room: RoomRecipe = {
     { p: 'in_oilwell_bales', wall: ['right', 0.2], o: { w: 2.4, rug: 'periwinkle' } },
     { p: 'in_oilwell_nosebag', wall: ['back', -3.05, 1.9] },
     { p: 'in_oilwell_barrels', at: [3.6, 0, 2.2], deg: 20, o: { r: 0.36 } },
+    { p: 'in_oilwell_custard', at: [-2.45, 0, -1.95], deg: 10 },
     { p: 'in_pegs', wall: ['right', 2.4, 1.6], o: { n: 2, of: 'coats', boots: true } },
     { p: 'in_rug', at: [-2.3, 0, -0.3], o: { w: 1.7, d: 2, kind: 'stripes', a: 'periwinkle', b: 'snow' } },
     { p: 'in_pallet', at: [3.75, 0, -1.15], deg: 80, o: { n: 5, of: 'none', shape: 'sacks' } },

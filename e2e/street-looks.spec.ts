@@ -20,7 +20,11 @@ const PHONE = ownersPhone('landscape');
 const UPRIGHT = ownersPhone('portrait');
 
 async function player(browser: Browser, name: string, color: number, as: typeof PHONE | null, plain = {}) {
-  const ctx = await newContext(browser, as ? as.use : { viewport: { width: 1000, height: 640 } });
+  // (No service worker: in WebKit it hands out the style sheets before the notch is written into them.)
+  const ctx = await newContext(
+    browser,
+    as ? { ...as.use, serviceWorkers: 'block' } : { viewport: { width: 1000, height: 640 } },
+  );
   await ctx.addInitScript(
     ([n, c, more]) => {
       localStorage.setItem('citybloom.player', JSON.stringify({ name: n, color: c }));

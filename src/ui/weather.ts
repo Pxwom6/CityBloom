@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { WINTER, WINTER_YEARS } from '../data/atom';
-import { CLIMATES, WEATHER, type ClimateId, type WeatherKind } from '../data/climate';
+import { CLIMATES, WEATHER, WEATHER_KINDS, type ClimateId, type WeatherKind } from '../data/climate';
 import { weatherUse, type WeatherSummary } from '../sim/systems/weather';
 import { IconCloud, IconFog, IconHeat, IconRain, IconSnow, IconStorm, IconSun } from './icons';
 import { percent } from '../data/percent';
@@ -60,13 +60,16 @@ export function winterBadgeText(w: WeatherSummary): { long: string; short: strin
   return w.winter > 0 ? { long: winterBadge(w), short: winterBadgeShort(w) } : null;
 }
 
-/** Why the weather matters right now, for the top bar's tooltip. */
-export function weatherLines(w: WeatherSummary): string[] {
+/**
+ * Why the weather matters right now, for the top bar's tooltip: at `tick` (a city new to seasons is spared their
+ * heating for a while), and with random disasters on or off (off, no home floods).
+ */
+export function weatherLines(w: WeatherSummary, tick?: number, disasters = true): string[] {
   const out = [
     `${w.seasons ? cap(w.season) : 'Seasons off'} · ${weatherName(w.kind, w.strength)} · ${Math.round(w.temp)}\u00a0°C (the day’s mean ${Math.round(w.mean)}\u00a0°C)`,
     `${CLIMATES[w.climate].name} climate: ${CLIMATES[w.climate].blurb}`,
   ];
-  const use = weatherUse(w);
+  const use = weatherUse(w, tick);
   if (use.power.R > 1.02)
     out.push(
       w.mean < 14
@@ -85,10 +88,12 @@ export function weatherLines(w: WeatherSummary): string[] {
   if (w.river > 0.3)
     out.push(
       // (Only some lands have a river.)
-      `The water is ${w.river.toFixed(1)} m above normal${w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
+      `The water is ${w.river.toFixed(1)} m above normal${disasters && w.river > WEATHER.floodRise ? ': homes beside it may flood' : ''}.`,
     );
   if (w.flash)
-    out.push('Flash flood warning: water is on its way down the dry riverbed. The high ground is safe.');
+    out.push(
+      `Flash flood warning: water is on its way ${w.flash.shore ? 'to the low ground by the shore' : 'down the dry riverbed'}. The high ground is safe.`,
+    );
   if (w.intensity === 0) out.push('Weather is off in Settings.');
   return out;
 }
@@ -114,12 +119,14 @@ function winterLine(w: WeatherSummary): string {
 /**
  * The notice a new season gives (M22), by its index (spring, summer, autumn, winter). Under a nuclear
  * winter the warm seasons don't come as they would (phase 5 end: "Autumn: winter is three months away"
- * popped up under heavy snow and an ash sky), so they say so.
+ * popped up under heavy snow and an ash sky), so they say so. With the weather `off` in Settings the sky is always
+ * clear: no notice then speaks of snow, storms or heatwaves.
  */
 export function seasonNotice(
   season: number,
   nuclearWinter: boolean,
   climate: ClimateId = 'temperate',
+  off = false,
 ): string | null {
   if (nuclearWinter && season >= 0 && season <= 2)
     return [
@@ -127,6 +134,19 @@ export function seasonNotice(
       'Summer under the ash: the sun is dimmed, solar plants give less, and it stays cold.',
       'Autumn under the ash: the cold of the nuclear winter stays, and heating keeps power demand up.',
     ][season]!;
+  if (off && (climate !== 'arid' || nuclearWinter))
+    return (
+      [
+        'Spring has come.',
+        'Summer is here.',
+        climate === 'tropical'
+          ? 'Autumn has come, and it is as warm as ever.'
+          : 'Autumn: winter is three months away, and heating will push up power demand.',
+        climate === 'tropical' && !nuclearWinter
+          ? 'Winter has come, and nobody has noticed: it stays warm.'
+          : 'Winter has come: heating raises power demand.',
+      ][season] ?? null
+    );
   // (City Life's lands: no snow falls on either, and the islands need no heating.)
   if (climate === 'tropical' && !nuclearWinter)
     return (
@@ -154,4 +174,23 @@ export function seasonNotice(
       'Winter has come: heating raises power demand, and snow slows traffic until it is ploughed.',
     ][season] ?? null
   );
+}
+
+/**
+ * The notice for weather worth one, by its place in `WEATHER_KINDS` (a storm, snow or heat), on a day of this mean
+ * temperature: in the mountains a heatwave is seldom hot enough for anybody to want cooling.
+ */
+export function weatherNotice(kind: number, mean: number): string | null {
+  switch (WEATHER_KINDS[kind]) {
+    case 'storm':
+      return 'A thunderstorm is rolling in: heavy rain, and the water will rise.';
+    case 'snow':
+      return 'Heavy snow is falling: it will slow traffic until ploughs clear it or it melts.';
+    case 'heat':
+      return mean > WEATHER.coolAbove
+        ? 'A heatwave: homes and shops use more power and water.'
+        : 'A heatwave: the land is drying out, and groundwater pumps will give a little less.';
+    default:
+      return null;
+  }
 }

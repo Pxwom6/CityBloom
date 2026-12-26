@@ -441,12 +441,12 @@ export const TUTORIAL: TutorialStep[] = [
     title: 'A thousand people!',
     text:
       'Well done, Mayor. You may open a theme park now (Theme park, under Parks) and ride in it yourself. ' +
-      'Bigger buildings unlock as you grow. Under Play on the main menu there are Scenarios, and Learn with ' +
-      'its short lessons.',
+      'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
+      'the main menu).',
     touch:
       'Well done, Mayor. You may open a theme park now (Theme park, under Build) and ride in it yourself. ' +
-      'Bigger buildings unlock as you grow. Under Play on the main menu there are Scenarios, and Learn with ' +
-      'its short lessons.',
+      'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
+      'the main menu).',
     instead: [
       {
         when: (g) => onLand(g, 'islands'),

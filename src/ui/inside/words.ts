@@ -9,7 +9,7 @@ const CORNER = 0.02;
 const BUTTONS = '.ins-top > :not(.ins-gap), .ins-stick, .ins-row > *, .ins-act, .ins-how';
 /** And no nearer than this do they go to any of that as the room is turned (px). */
 const NEAR = 4;
-/** Above the big button there is room kept for the one that comes and goes: what is in reach (px). */
+/** Above the big button there is room kept for the one that comes and goes, and is as wide as its words: what is in reach (px). */
 const ACT = { w: 224, h: 64 };
 
 /** Puts what is said on the page: near what it is about, clear of whatever is in use, and there it stays while it is read. */
@@ -97,7 +97,7 @@ export class Words {
     ];
     const keep = [...this.root.querySelectorAll(BUTTONS)].map((b) => frame(b.getBoundingClientRect()));
     const row = this.root.querySelector('.ins-row');
-    if (row && !this.root.querySelector('.ins-act')) {
+    if (row) {
       const [l, t, r] = frame(row.getBoundingClientRect());
       const left = this.root.dataset.side === 'right';
       keep.push(left ? [l, t - ACT.h, l + ACT.w, t] : [r - ACT.w, t - ACT.h, r, t]);

@@ -44,8 +44,8 @@ function room(act: Box | null) {
 
 it('what is said in a room goes with its toy, and never on to a button', () => {
   for (const act of [null, [780, 224, 848, 276] as Box]) {
-    // (Nothing is there yet: the place it will have is kept free.)
-    const kept: Box = act ?? [848 - 224, 288 - 64, 848, 288];
+    // (Nothing is there yet, or a short word, and a long one may come: the place it will have is kept free.)
+    const kept: Box = [848 - 224, 288 - 64, 848, 288];
     const { words, stage, el, spot, taken } = room(act);
     const first = words.place(stage, el)!;
     let went = 0;

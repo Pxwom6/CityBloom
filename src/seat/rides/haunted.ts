@@ -292,7 +292,9 @@ export class HauntedCarrier implements Carrier {
       // (On the quilt; up at the cord; or both of them right up.)
       const swing = 0.92 + (2.15 - 0.35 * clamp((cord - 0.45) / 0.55) - 0.92) * smooth(clamp(cord * 2));
       const wide = s * (0.05 + 0.12 * cord);
-      p.joint(arm, swing + (2.8 - swing) * aghast + shakes, wide + (s * 0.36 - wide) * aghast);
+      // (Towards whoever sits beside them an arm goes straight up: it was before their eyes.)
+      const apart = s * (s === side ? 0.36 : 0.1);
+      p.joint(arm, swing + (2.8 - swing) * aghast + shakes, wide + (apart - wide) * aghast);
     }
     if (o.wave && !aghast) waveWith(p, side > 0 ? -1 : 1, o.wave);
     const [round, high] = this.looks(seat, t);

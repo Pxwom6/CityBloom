@@ -512,7 +512,7 @@ export function placeRide(
     fun: t.fun ?? info!.fun,
     earth: flat.pad?.cost ?? 0,
   };
-  if (poor(sim, cost)) return fail('Not enough money', { at, info: say });
+  if (poor(sim, cost)) return fail('Not enough money', { at, info: { ...say, cost } });
   if (dryRun) return ok(cost, { info: say });
   t.id = s.nextId++;
   place(sim, f, t, way);
@@ -550,7 +550,7 @@ export function moveRide(
   const way = pathsWith(park, to);
   const cost = (flat.pad?.cost ?? 0) + way.laid.length * PARK.path;
   const say = { way: way.laid, joined: way.joined, cut: way.cut, earth: flat.pad?.cost ?? 0 };
-  if (poor(sim, cost)) return fail('Not enough money', { at, info: say });
+  if (poor(sim, cost)) return fail('Not enough money', { at, info: { ...say, cost } });
   if (dryRun) return ok(cost, { info: say });
   place(sim, f, to, way);
   if (way.laid.length) sim.spend(way.laid.length * PARK.path, 'construction');
@@ -631,7 +631,7 @@ export function setCoaster(
     if (flat.why) return fail(flat.why);
     const way = pathsWith(park, to);
     const more = (flat.pad?.cost ?? 0) + way.laid.length * PARK.path;
-    if (poor(sim, cost + more)) return fail('Not enough money');
+    if (poor(sim, cost + more)) return fail('Not enough money', { info: { cost: cost + more } });
     const info = { fun: to.fun, score: to.score, way: way.laid, joined: way.joined };
     if (dryRun) return ok(cost + more, { info });
     to.born = sim.state.tick;

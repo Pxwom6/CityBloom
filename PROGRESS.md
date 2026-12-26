@@ -12,7 +12,9 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
   to them all).
 - **`first-hour-2`**: the first hour played by touch and mended (docs/plans/first-hour-2.md): the Walk button is there when the card
   speaks of it, a full street says so, dirty water is explained, a theme park from 1,000 residents, and "Step inside" can be switched
-  in a running city.
+  in a running city. The second hour as well: a finger's first road always comes to its question, everyday news wears off, tips take
+  their turn, the park's cards say what a ride costs and which can be ridden, and the advisors speak up before power, water or sewage
+  runs out, and of a loan. Five things there are a matter of taste, and left alone.
 - **`iphone-round`**: everything a phone can do, by finger in Safari's engine (docs/plans/iphone-round.md): a finger the phone takes away
   no longer leaves the stick, a room or a ride stuck; a photo from the street reaches the share sheet; a typed name takes the
   suggested one's place. What only a real phone can show is the list below.

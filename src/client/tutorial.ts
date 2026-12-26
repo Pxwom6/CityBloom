@@ -11,7 +11,9 @@ import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
+import { openAdvisor, openLoans } from './cityPart';
 import { festivalsTold } from './festivalsTold';
+import { takeToPark } from './roomForPark';
 import { lifeReady } from '../data/cityLife';
 import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
 import { BState } from '../sim/world/buildings';
@@ -640,6 +642,11 @@ export interface Tip {
    * general one still waiting its turn (phase 5 end: the Diplomacy tip came up as a bomb landed).
    */
   urgent?: true;
+  /**
+   * News and ideas, no trouble: it waits for empty hands, and for a while after the last tip has gone (the second hour,
+   * played: at the tutorial's end six of them, each a second after the "Got it" before, beside "No more tips").
+   */
+  canWait?: true;
   /** The button or the row it is about, by test id: a ring round it, and an arrow (as a tutorial's card has). */
   target?: (g: Game) => string;
   /** It is about the card of what was tapped, and stands beside it (a phone's tips wait for that to go). */
@@ -661,9 +668,23 @@ const wintry = (g: Game): boolean =>
   g.world.stats.weather.seasons && g.world.stats.weather.season === 'winter' && !g.world.stats.war?.diplomacy;
 
 export const TIPS: Tip[] = [
+  {
+    // (First of all that wait their turn: it is news, and the general ones have waited longer.)
+    id: 'parkOpens',
+    canWait: true,
+    text:
+      'A thousand people, and room for a theme park. It is under Parks in the toolbar: draw a rollercoaster, ' +
+      'then go down and ride it.',
+    touch:
+      'A thousand people, and room for a theme park (Build, then Theme park). Draw a rollercoaster, and ride it.',
+    when: (g) => !!g.parkOpens?.now,
+    done: (g) => g.tools.activeId === 'park',
+    go: { label: 'Show me', run: takeToPark },
+  },
   ...STEP_TIPS,
   {
     id: 'shared',
+    canWait: true,
     text:
       'This city is shared: everyone builds on the same map and money. The room button by the city name ' +
       'shows who is here, the invite link and the chat; its Point button (or Shift+G over the map) shows ' +
@@ -671,7 +692,8 @@ export const TIPS: Tip[] = [
     touch:
       'This city is shared: everyone builds on the same map and money. The room button by the city name ' +
       'shows who is here, the invite link and the chat; its Point button shows the others a spot.',
-    when: (g) => !!g.net && g.net.session.state === 'playing',
+    // (Who joins has the card on how rooms work, which says the same.)
+    when: (g) => !!g.net && g.net.session.state === 'playing' && g.net.session.isHost,
   },
   {
     // (Its own id: 'region' is the neighbours' tip below, and a tip seen hides the one sharing its id.)
@@ -684,6 +706,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'sharedHost',
+    canWait: true,
     text:
       'You are the host: from the room button you can lock the room, choose what each player may do ' +
       '(taxes, policies, bulldozing others’ work, big spending) and turn the chat off.',
@@ -1009,6 +1032,45 @@ export const TIPS: Tip[] = [
     },
   },
   {
+    // Before the lights go out, once: the advisors say it every time.
+    id: 'nearLimit',
+    text:
+      'The town is outgrowing its power, water or sewage: one of them is nearly used up. The advisors say which. ' +
+      'Build more of it before you zone more, or buildings go without.',
+    when: (g) => {
+      const { population, utilities: u } = g.world.stats;
+      return (
+        population >= 300 &&
+        [u.power, u.water, u.sewage].some(
+          (x) => x.supply > 0 && x.unserved === 0 && x.demand >= x.supply * 0.9,
+        )
+      );
+    },
+    go: { label: 'Show me', run: (g) => openAdvisor(g, 'utilities') },
+  },
+  {
+    // A town that makes good money and has little of it yet: nobody waiting for a landfill had heard of the bank.
+    id: 'loan',
+    canWait: true,
+    text:
+      'Waiting for money to build what the town needs? The Budget panel’s Loans tab lends you some now, and you pay ' +
+      'it back a little every month.',
+    when: (g) => {
+      const { population, treasury, netMonthly, loans, scenario } = g.world.stats;
+      return (
+        population >= 500 &&
+        treasury < 9_000 &&
+        netMonthly >= 1_500 &&
+        !loans &&
+        !scenario &&
+        !g.match?.active &&
+        !g.world.options?.sandbox &&
+        !['landfill', 'police', 'primary'].every((def) => hasCivic(g, (d) => d === def))
+      );
+    },
+    go: { label: 'Show me', run: openLoans },
+  },
+  {
     id: 'money',
     text:
       'The city spends more than it earns. Open the budget (M) to raise taxes a little, fund services ' +
@@ -1035,6 +1097,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'traffic',
+    canWait: true,
     text:
       'Commutes are getting long. The traffic map (layers button) shows the busiest roads: add a parallel ' +
       'street, upgrade to an avenue, or start a bus line.',
@@ -1043,6 +1106,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'junctions',
+    canWait: true,
     text:
       'A junction is jammed at the rush hour (the traffic map shows junctions as discs). A roundabout ' +
       'passes far more traffic: pick Roundabout in the road tool, or click one of its roads. One-way ' +
@@ -1055,6 +1119,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'cityHighway',
+    canWait: true,
     text:
       'City highways unlocked: four fast lanes with no junctions or zoning. They pass over the roads they ' +
       'cross and join them by one-way ramps; start one from the regional highway to take through traffic ' +
@@ -1063,6 +1128,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'rail',
+    canWait: true,
     text:
       'Trams and trains unlocked. Lay tram track along busy streets (Roads → Tram track) and add a tram ' +
       'depot and tram stops; or build a railway (Roads → Railway) with two stations. The regional railway ' +
@@ -1073,6 +1139,7 @@ export const TIPS: Tip[] = [
   {
     // The desert, once there are pumps, or nobody has any water yet.
     id: 'desertWater',
+    canWait: true,
     text:
       'There is little water under a desert, and less after a dry spell. A river pump on the ' +
       'river’s bank gives as much as several ground pumps, and minds no drought. Watch the forecast ' +
@@ -1085,6 +1152,7 @@ export const TIPS: Tip[] = [
   {
     // On the islands, once there is a town to spread out from.
     id: 'nextIsland',
+    canWait: true,
     text:
       'The next island is yours to settle. A bridge carries everything to it. A ferry carries people and vans: ' +
       'run a road down to each shore, and a pier (Transit) goes on at its end. Homes and shops grow over there ' +
@@ -1098,6 +1166,7 @@ export const TIPS: Tip[] = [
   {
     // The desert's own trade, as soon as it opens there.
     id: 'desertOil',
+    canWait: true,
     text:
       'There is oil under this desert, and the town is big enough to pump it. The data maps’ Ore and oil shows ' +
       'where: take an oil well (Trade, research and ports) to the darkest blue, by a road and away from pumps ' +
@@ -1110,6 +1179,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'region',
+    canWait: true,
     text:
       'Your city has neighbours along the highway. Their people commute in to jobs you can’t fill, yours ' +
       'take jobs there, and they’ll buy or sell power, water and garbage processing: see the Region panel ' +
@@ -1130,6 +1200,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'airport',
+    canWait: true,
     text:
       'An airport brings visitors by the planeload and business for the shops, but its planes are loud along ' +
       'the runway’s line: check the noise map before you zone homes there.',
@@ -1137,6 +1208,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'snow',
+    canWait: true,
     text:
       'Snow slows every car on the roads it lies on until it melts. A public works depot (in the Garbage ' +
       'and snow bar) sends ploughs out to clear the busiest roads first. Hover the date for the weather.',
@@ -1148,6 +1220,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'winter',
+    canWait: true,
     text:
       'Winter is coming: heating pushes up power demand, most of all in homes. The advisors say how much ' +
       'power midwinter will need; the date in the top bar shows the season and the temperature.',
@@ -1160,6 +1233,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'heat',
+    canWait: true,
     text:
       'A heatwave: homes and shops use more power for cooling and more water, and a long dry spell ' +
       'lowers what groundwater pumps can give.',
@@ -1171,6 +1245,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'districts',
+    canWait: true,
     text:
       'Parts of a city want different things. The district tool (I) paints named districts, and in the ' +
       'Districts panel each gets its own policies and figures: a heavy-traffic ban round the homes, a ' +
@@ -1180,6 +1255,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'raillink',
+    canWait: true,
     text:
       'This city has no link to the regional railway: its west edge was built up before rail arrived. ' +
       'Place a Regional rail link (Transit) on the west edge, at least 160 m from the highway, and lay ' +
@@ -1212,11 +1288,13 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'milestone',
+    canWait: true,
     text: 'New buildings, policies and a bigger loan unlocked. The city panel (P) shows them and what comes next.',
     when: (g) => g.world.stats.milestone >= 1,
   },
   {
     id: 'history',
+    canWait: true,
     text:
       'Two years in: the city history (Y) charts population, money, jobs, pollution, crime and commutes ' +
       'month by month, with milestones and disasters marked.',
@@ -1224,6 +1302,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'photo',
+    canWait: true,
     text:
       'A town worth a picture: photo mode (K, or the camera button) hides the interface, brings the camera ' +
       'down to the street and saves a PNG, with its own light, lens and colours.',
@@ -1231,6 +1310,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'projects',
+    canWait: true,
     text:
       'Big projects unlocked (the crane button): a stadium, a solar tower and a convention centre. Each is ' +
       'built in stages over months, paid for as each stage starts, and gives the city a lasting perk.',
@@ -1240,6 +1320,7 @@ export const TIPS: Tip[] = [
   {
     // A street's worth of people, and nobody followed yet.
     id: 'people',
+    canWait: true,
     text:
       'Everybody here has a name. Click a home, a car or somebody in the street to meet them, and press ' +
       'Follow: they keep a diary, and you are in it.',
@@ -1252,6 +1333,7 @@ export const TIPS: Tip[] = [
   {
     // An issue is out and hasn't been opened (whoever has read one needs no telling).
     id: 'paper',
+    canWait: true,
     text:
       'Your town has a newspaper. It comes out at the end of every month, and prints only what really ' +
       'happened, biscuits aside. The newspaper button in the top bar opens it; Share makes a picture of the page.',
@@ -1260,6 +1342,7 @@ export const TIPS: Tip[] = [
   {
     // Big enough to hold a festival, somewhere to hold it, and none chosen.
     id: 'festivals',
+    canWait: true,
     text:
       'The town is big enough to celebrate. The City panel’s Festivals tab (P) has the year: choose one, ' +
       'small or big, and the park to hold it in. It comes round every year after that, and the neighbours ' +
@@ -1274,6 +1357,7 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'team',
+    canWait: true,
     text:
       'Your stadium has a team. It plays six times a year, for the league and then for a cup, and the ' +
       'results are in the City panel’s Festivals tab (P). Back the team there and it plays better, and ' +
@@ -1286,6 +1370,7 @@ export const TIPS: Tip[] = [
   {
     // One pier, and no line yet.
     id: 'ferry',
+    canWait: true,
     text:
       'A ferry needs somewhere to go: build a second pier on the same water, and the boats start by ' +
       'themselves. They carry people and vans, so homes and shops grow on an island with no bridge. Give it ' +
@@ -1294,23 +1379,16 @@ export const TIPS: Tip[] = [
   },
   {
     id: 'beach',
+    canWait: true,
     text:
       `Your beach is open. It fills up on dry days over ${BEACH.warm}°C, and people like to live near it. ` +
       'Keep sewage outflows, factories and landfills away from the sand: dirty water shuts it.',
     when: (g) => !!g.world.beach,
   },
   {
-    // Hearing about problems (M41): once a player has been at it a while, where to say something's wrong.
-    id: 'reportProblem',
-    text:
-      'Something not working as it should? Pause (Escape) → Report a problem sends a short note, and a ' +
-      'picture of the game if you like, to Citybloom’s maker. Crash reports go by themselves (never your ' +
-      'name, cities or chat) unless you switch them off in Settings → Game.',
-    when: (g) => g.mode === 'play' && !g.readOnly && !g.net && g.world.stats.tick > 2 * 24 * 60,
-  },
-  {
     // The timelapse (M45): once a city has a year or two behind it, where its video is made.
     id: 'timelapse',
+    canWait: true,
     text:
       'Your city has been recording a timelapse as it grows. City history (Y) → Make timelapse turns it ' +
       'into a short video, with its name, the date and its milestones on it, to keep or send to friends.',
@@ -1322,6 +1400,7 @@ export const TIPS: Tip[] = [
   {
     // Paints: once there is a town to see one on.
     id: 'paints',
+    canWait: true,
     text:
       'Your town can wear its own colours. City (P) → Paint has sets of them, from Seaside to Neon ' +
       'Night: try one on, and keep it if you like it. It’s free, and a district can have its own.',
@@ -1338,6 +1417,7 @@ export const TIPS: Tip[] = [
   {
     // Dressing up: a while after the colours, which it stands beside.
     id: 'dressUp',
+    canWait: true,
     text:
       'Your town can dress up: lights in winter, pumpkins in October, bunting for a summer fête. City (P) → ' +
       'Paint → Dressing up. Choose By the season, and it changes by itself all year.',
@@ -1365,27 +1445,41 @@ export const TIPS: Tip[] = [
   {
     // A challenge's board (M44): once a score is posted, the friends board.
     id: 'challengeFriends',
+    canWait: true,
     text:
       'Want a board just for you and your friends? On the challenge screen, Friends → Make a group gives ' +
       'a code to share; scores you post from then on show on that group’s board too.',
     when: (g) => g.mode === 'play' && !!g.challengeDef && g.challengePost.reply?.ok === true,
+  },
+  {
+    // Hearing about problems (M41): once a player has been at it a while, where to say something's wrong.
+    id: 'reportProblem',
+    canWait: true,
+    text:
+      'Something not working as it should? Pause (Escape) → Report a problem sends a short note, and a ' +
+      'picture of the game if you like, to Citybloom’s maker. Crash reports go by themselves (never your ' +
+      'name, cities or chat) unless you switch them off in Settings → Game.',
+    when: (g) => g.mode === 'play' && !g.readOnly && !g.net && g.world.stats.tick > 2 * 24 * 60,
   },
 ];
 
 /**
  * The tip to show (P15): one at a time, chosen only when nothing hides it, and dropped if it is
  * still waiting behind a panel when its moment passes, so it never contradicts the numbers. A tip
- * on screen stays until the player dismisses it. An urgent tip goes before the general ones.
+ * on screen stays until the player dismisses it. An urgent tip goes before the general ones. `soon`: the last one has
+ * only just gone, and those that can wait do (`TIP_REST`).
  */
 export function pickTip(
   g: Game,
   current: Tip | null,
   hidden: boolean,
   seen: ReadonlySet<string>,
+  soon = false,
 ): Tip | null {
   if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
   // (Nor on top of a friend's first card, on how rooms work.)
   if (hidden || g.roomIntro) return null;
-  const due = (t: Tip) => !seen.has(t.id) && t.when(g);
+  const later = soon || (g.tools?.activeId ?? 'select') !== 'select';
+  const due = (t: Tip) => !(t.canWait && later) && !seen.has(t.id) && t.when(g);
   return TIPS.find((t) => t.urgent && due(t)) ?? TIPS.find(due) ?? null;
 }

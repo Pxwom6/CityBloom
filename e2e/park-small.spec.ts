@@ -89,3 +89,79 @@ for (const orient of ['landscape', 'portrait'] as const) {
     });
   });
 }
+
+/**
+ * The second hour, played: with $20,857 in hand an $18,040 carousel stayed "Not enough money", its button dead until it
+ * was dragged; what it costs was never said; and the first ride a town can pay for was one the player can't get on.
+ */
+test.describe('while the money comes in', () => {
+  const held = ownersPhone('landscape');
+  test.use({ ...held.use, serviceWorkers: 'block', actionTimeout: 30_000 });
+  test.beforeEach(({ page }) => insets(page, held.insets));
+  const more = (page: Page, amount: number) =>
+    page.evaluate((amount) => window.__game!.dispatch({ type: 'cheat', cheat: 'addMoney', amount }), amount);
+
+  test('a card says what it waits for, and its button wakes by itself', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await open(page, town(3_000, 6_000));
+    const say = page.getByTestId('park-say');
+    await page.getByTestId('tool-park').tap();
+    await expect(say).toHaveText('Not yet. The gate and a field cost $12,000, and the city has $6,000.');
+    await expect(page.getByTestId('park-gate')).toBeDisabled();
+    await more(page, 12_271);
+    await expect(say).toContainText('Your park here?');
+    await expect(page.getByTestId('park-gate')).toBeEnabled();
+    await page.getByTestId('park-gate').tap();
+    // (It leaves too little for a ride: asked, and meant.)
+    await page.getByTestId('tool-question-yes').tap();
+    await expect.poll(() => things(page)).toBe(1);
+
+    await page.getByTestId('park-carousel').tap();
+    await expect(say).toHaveText(/^Carousel costs \$18,\d{3}, and the city has \$6,271\.$/);
+    await expect(page.getByTestId('park-build')).toBeDisabled();
+    await more(page, 5_000);
+    await expect(say).toHaveText(/, and the city has \$11,271\.$/);
+    await expect(page.getByTestId('park-build')).toBeDisabled();
+    await more(page, 9_000);
+    await expect(page.getByTestId('park-build')).toHaveText(/^Build \$18,\d{3}$/);
+    await page.getByTestId('park-build').tap();
+    await expect.poll(() => things(page)).toBe(2);
+    errs.check();
+  });
+
+  test('the rides the player can get on come first and say so, and a new one is offered at once', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await open(page, town(3_000, 90_000));
+    await page.getByTestId('tool-park').tap();
+    await page.getByTestId('park-gate').tap();
+    await expect.poll(() => things(page)).toBe(1);
+    const row = page.getByTestId('park-options');
+    const rides = ['wheel', 'tower', 'carousel', 'slide', 'teacups', 'dodgems', 'haunted', 'ship'];
+    const at = await Promise.all(
+      rides.map(async (k) => (await page.getByTestId(`park-${k}`).boundingBox())!.x),
+    );
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    await expect(row.locator('.park-sits')).toHaveCount(2);
+    for (const k of ['wheel', 'tower'])
+      await expect(page.getByTestId(`park-${k}`).locator('.park-sits')).toBeInViewport();
+
+    await page.getByTestId('park-carousel').tap();
+    await expect(page.getByTestId('park-say')).not.toContainText('ride it yourself');
+    await page.getByTestId('park-build').tap();
+    await expect.poll(() => things(page)).toBe(2);
+    await expect(page.getByTestId('park-ride-now')).toHaveCount(0);
+
+    await page.getByTestId('park-wheel').tap();
+    await expect(page.getByTestId('park-say')).toContainText('Then ride it yourself.');
+    await page.getByTestId('park-build').tap();
+    await expect.poll(() => things(page)).toBe(3);
+    await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the sunflower wheel');
+    await page.getByTestId('park-ride-now').tap();
+    await expect(page.getByTestId('seat-out')).toBeVisible({ timeout: 60_000 });
+    errs.check();
+  });
+});

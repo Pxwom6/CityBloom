@@ -29,9 +29,16 @@ export function gateRisk(
   return { words, bad: false };
 }
 
+/** What the city says to whoever can't pay. */
+export const POOR = 'Not enough money';
+
+/** "… costs $18,040, and the city has $6,271": what there is to wait for, where it is the money that is missing. */
+export const tooDear = (cost: number, treasury: number): string =>
+  `costs ${money(cost)}, and the city has ${money(treasury)}`;
+
 /** Why there can be no gate here; or not yet (`yet`), where it is the money that is missing and not the room. */
 export function gateNo(reason: string, treasury: number): { yet: boolean; why: string } {
-  return reason === 'Not enough money'
+  return reason === POOR
     ? { yet: true, why: `The gate and a field cost ${money(PARK.cost)}, and the city has ${money(treasury)}` }
     : { yet: false, why: reason };
 }

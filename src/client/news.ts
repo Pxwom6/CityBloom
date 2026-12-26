@@ -1,7 +1,7 @@
 import type { Game } from '../game';
 import { CIVIC } from '../data/civic';
 import { PARK } from '../data/park';
-import { PARK_PART } from '../render/parkShow';
+import { takeToPark } from './roomForPark';
 import { openWardrobe } from '../ui/look/open';
 import { PANELS } from '../ui/parts';
 import type { Jobs } from '../street/jobs/jobs';
@@ -81,10 +81,7 @@ export const NEWS_CARDS: readonly NewsCard[] = [
     words: 'Draw your own rollercoaster, then ride it with a friend beside you.',
     go: 'Build it',
     not: (g) => fromSo(g, PARK.unlockPopulation),
-    run: (g) => {
-      void PARK_PART.load();
-      g.tools.use('park');
-    },
+    run: takeToPark,
   },
 ];
 

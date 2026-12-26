@@ -570,7 +570,9 @@ const CHECKS: Record<CommandType, Check> = {
     const at = parkSpot(c);
     if (!at || typeof c.kind !== 'string') return BAD;
     if (c.kind !== 'coaster')
-      return PARK_THING.has(c.kind) ? { type: 'placeRide', kind: c.kind as ParkKind, ...at } : BAD;
+      return PARK_THING.has(c.kind)
+        ? { type: 'placeRide', kind: c.kind as ParkKind, ...at, ...(c.gift === true ? { gift: true } : {}) }
+        : BAD;
     const coaster = isObj(c.coaster) ? coasterWish(c.coaster) : null;
     return coaster && (coaster.ready || coaster.ring)
       ? { type: 'placeRide', kind: 'coaster', ...at, coaster }

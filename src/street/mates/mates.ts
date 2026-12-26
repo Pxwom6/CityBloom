@@ -26,7 +26,7 @@ import { Around, slide, type Moved } from '../body';
 import { OwnCar } from '../cars';
 import { doorstep } from '../doors';
 import { Along } from './along';
-import { landing, streetAt } from '../landing';
+import { beside, streetAt } from '../landing';
 import { inThe } from '../inThe';
 import { placeName } from '../placeName';
 import type { Street } from '../street';
@@ -812,6 +812,22 @@ export class Mates {
 
   // ------------------------------------------------------------------ getting about
 
+  /**
+   * The nearest friend on foot out in the street, and awake, no further than `reach` (m) from there; null: nobody. (Not
+   * whoever is racing, who would have somebody in the way; nor whoever hides, who would be given away.)
+   */
+  near(at: { x: number; z: number }, reach: number): number | null {
+    let best: number | null = null;
+    for (const [id, f] of this.friends) {
+      const p = f.track.last;
+      if (!p || f.car || f.inside || f.away || this.hides(id) || this.rideOf(id)) continue;
+      if (this.on && player(this.game, id)?.state === 'in') continue;
+      const d = Math.hypot(p.x - at.x, p.z - at.z);
+      if (d <= reach) [best, reach] = [id, d];
+    }
+    return best;
+  }
+
   /** Where a friend is by the last that was heard: in somebody's car, where that is. */
   private placeOf(id: number): Pose | null {
     const f = this.friends.get(id);
@@ -840,11 +856,7 @@ export class Mates {
     const room = this.roomOf(id);
     const since = performance.now();
     this.after = room && { room, x: now.x, z: now.z, since, till: since + LOOK };
-    // On the pavement near them, looking their way; or right beside them where that is another floor (a bridge, a hill).
-    const l = landing(g.world, now.x, now.z, g.renderer.controller.goal.yaw);
-    const same = Math.hypot(l.x - now.x, l.z - now.z) < 25 && Math.abs(l.y - now.y) < 1.5;
-    const near = same ? l : { x: now.x - Math.cos(now.heading) * 2, z: now.z - Math.sin(now.heading) * 2 };
-    this.put(s, { ...near, heading: Math.atan2(now.z - near.z, now.x - near.x) }, now.y + 1.2);
+    this.put(s, beside(g.world, now, g.renderer.controller.goal.yaw), now.y + 1.2);
   }
 
   /** In at the door of the friend they are after, from its step. */

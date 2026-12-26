@@ -246,7 +246,7 @@ export class ClientWorld {
       const old = was?.get(t.id)?.ring;
       if (t.ring && old && JSON.stringify(old) === JSON.stringify(t.ring)) t.ring = old;
     }
-    this.park = p ? { things: new Map(p.things.map((t) => [t.id, t])), land: p.land, paths: p.paths } : null;
+    this.park = p ? { ...p, things: new Map(p.things.map((t) => [t.id, t])) } : null;
     this.parkVersion++;
   }
 

@@ -442,11 +442,13 @@ export const TUTORIAL: TutorialStep[] = [
     id: 'finish',
     title: 'A thousand people!',
     text:
-      'Well done, Mayor. You may open a theme park now (Theme park, under Parks) and ride in it yourself. ' +
+      'Well done, Mayor. Open a theme park now (Theme park, under Parks), and ride the helter-skelter the ' +
+      'travelling fair left you. ' +
       'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
       'the main menu).',
     touch:
-      'Well done, Mayor. You may open a theme park now (Theme park, under Build) and ride in it yourself. ' +
+      'Well done, Mayor. Open a theme park now (Theme park, under Build), and ride the helter-skelter the ' +
+      'travelling fair left you. ' +
       'Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short lessons (both under Play on ' +
       'the main menu).',
     instead: [
@@ -468,15 +470,17 @@ export const TUTORIAL: TutorialStep[] = [
         // ("Step inside" is off: they see the park from above, like the rest of this city.)
         when: (g) => !g.walks,
         text:
-          'Well done, Mayor. You may open a theme park now (Theme park, under Parks). Bigger buildings unlock as ' +
-          'you grow. Try Scenarios too, or Learn for short lessons (both under Play on the main menu).',
+          'Well done, Mayor. Open a theme park now (Theme park, under Parks), for the helter-skelter the ' +
+          'travelling fair left you. Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short ' +
+          'lessons (both under Play on the main menu).',
         touch:
-          'Well done, Mayor. You may open a theme park now (Theme park, under Build). Bigger buildings unlock as ' +
-          'you grow. Try Scenarios too, or Learn for short lessons (both under Play on the main menu).',
-        short: 'Well done, Mayor. You may open a theme park now (under Build).',
+          'Well done, Mayor. Open a theme park now (Theme park, under Build), for the helter-skelter the ' +
+          'travelling fair left you. Bigger buildings unlock as you grow. Try Scenarios too, or Learn for short ' +
+          'lessons (both under Play on the main menu).',
+        short: 'Open a theme park now (under Build), for the slide the travelling fair left you.',
       },
     ],
-    short: 'Well done, Mayor. You may open a theme park now (under Build), and ride in it.',
+    short: 'Open a theme park now (under Build), and ride the slide the travelling fair left you.',
     pause: true,
   },
 ];
@@ -673,10 +677,11 @@ export const TIPS: Tip[] = [
     id: 'parkOpens',
     canWait: true,
     text:
-      'A thousand people, and room for a theme park. It is under Parks in the toolbar: draw a rollercoaster, ' +
-      'then go down and ride it.',
+      'A thousand people! The travelling fair has left you its old helter-skelter. Open a theme park for it ' +
+      '(under Parks in the toolbar, $5,000), then ride it yourself.',
     touch:
-      'A thousand people, and room for a theme park (Build, then Theme park). Draw a rollercoaster, and ride it.',
+      'A thousand people! The travelling fair has left you its old helter-skelter. Open a theme park for it ' +
+      '(under Build, $5,000), then ride it yourself.',
     when: (g) => !!g.parkOpens?.now,
     done: (g) => g.tools.activeId === 'park',
     go: { label: 'Show me', run: takeToPark },

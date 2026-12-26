@@ -21,6 +21,7 @@ import {
   COASTER_FIRST,
   COASTER_LAST,
   coasterName,
+  FUNFAIR,
   PARK,
   PARK_NAMES,
   PARK_THING,
@@ -40,6 +41,7 @@ import {
   landOf,
   lineOf,
   nameOf,
+  billOf,
   passageOf,
   pathFits,
   rectOf,
@@ -87,6 +89,8 @@ interface Said {
   joined: boolean;
   /** What people couldn't get to any more. */
   cut: number[];
+  /** The travelling fair's present. */
+  gift?: true;
 }
 
 const OK = '#5fdc93';
@@ -127,6 +131,13 @@ function ringOf(id: CoasterLookId): Ring {
   return r;
 }
 const points = (l: readonly Vec2[]): P2[] => l.map((p) => [p.x, p.z]);
+const bills = new Map<CoasterLookId, number>();
+/** What the row says a thing costs (the ground made level and its path come to it where it is put). */
+export function priceOfWish(w: Wish): number {
+  if (w.kind !== 'coaster') return PARK_THING.get(w.kind)!.cost;
+  if (!bills.has(w.ready)) bills.set(w.ready, billOf(ringOf(w.ready)).cost);
+  return bills.get(w.ready)!;
+}
 export const nameOfWish = (w: Wish): string =>
   w.kind === 'coaster' ? READY_COASTERS.find((r) => r.id === w.ready)!.name : PARK_THING.get(w.kind)!.name;
 
@@ -154,6 +165,8 @@ export class ParkHands {
     /** How much field it would have, and how many buildings would go. */
     squares: number;
     homes: number;
+    /** The travelling fair leaves a ride behind for it. */
+    present: boolean;
   } | null = null;
   private gateSeq = 0;
   /** A finger has hold of what is in hand: how far from its middle. */
@@ -492,7 +505,12 @@ export class ParkHands {
     const w = hand.wish!;
     return w.kind === 'coaster'
       ? { type: 'placeRide', kind: 'coaster', u, v, turn, coaster: { ready: w.ready } }
-      : { type: 'placeRide', kind: w.kind, u, v, turn };
+      : { type: 'placeRide', kind: w.kind, u, v, turn, ...(this.free(w) ? { gift: true } : {}) };
+  }
+
+  /** The travelling fair's present, still to be put up: the row gives it for nothing. */
+  free(w: Wish): boolean {
+    return w.kind === FUNFAIR.ride && !!this.game.world.park?.present;
   }
 
   /** It stands somewhere else: its picture at once, its price when the city has worked it out. */
@@ -569,6 +587,7 @@ export class ParkHands {
       way: (r.info?.way as number[]) ?? [],
       joined: r.info?.joined !== false,
       cut: (r.info?.cut as number[]) ?? [],
+      ...(r.ok && r.info?.gift ? { gift: true } : {}),
     };
     this.mark();
     this.hint();
@@ -583,7 +602,9 @@ export class ParkHands {
     this.game.setHint({
       x: pointer.clientX,
       y: pointer.clientY,
-      text: said.ok ? `${name} · $${said.cost.toLocaleString('en-US')} · R turns it` : said.why,
+      text: said.ok
+        ? `${name} · ${said.gift ? 'free' : `$${said.cost.toLocaleString('en-US')}`} · R turns it`
+        : said.why,
       tone: said.ok ? 'ok' : 'bad',
     });
   }
@@ -606,8 +627,10 @@ export class ParkHands {
     if (hand.own) this.admire(hand);
     if (hand.rev !== undefined) game.toast(`${name} has a new way round`, 'ok', 3000);
     if (hand.moving === null) game.toast(joined ? `${name} is open` : `${name} is built, but no path goes to it: draw one`, joined ? 'ok' : 'info', 3000); // prettier-ignore
-    // A mouse goes on with another of the same (a bench, a stall); a finger puts it down.
-    if (this.byTouch || hand.moving !== null || hand.own || hand.wish?.kind === 'coaster') this.letGo();
+    // A mouse goes on with another of the same (a bench, a stall); a finger puts it down. (After the fair's present the
+    // next one costs what a ride costs: nobody buys that with a second click.)
+    if (this.byTouch || hand.moving !== null || hand.own || hand.wish?.kind === 'coaster' || r.info?.gift)
+      this.letGo();
     else {
       this.said = null;
       this.shown();
@@ -879,10 +902,11 @@ export class ParkHands {
       ...at,
       ok: r.ok,
       why: r.ok ? '' : r.reason,
-      cost: r.ok ? r.cost : PARK.cost,
+      cost: r.ok ? r.cost : Number(r.info?.cost ?? PARK.cost),
       at: f,
       squares: (r.info?.squares as number[])?.length ?? 0,
       homes: (r.info?.demolish as number) ?? 0,
+      present: r.info?.present === true,
     };
     this.picture?.marks.show(f, f ? [{ keys: (r.info?.squares as number[]) ?? [], land: true, colour: r.ok ? GROW : BAD }] : []); // prettier-ignore
     this.game.renderer.ghost.showFootprint(
@@ -905,7 +929,7 @@ export class ParkHands {
       this.game.setHint({
         x: p.clientX,
         y: p.clientY,
-        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : gateNo(r.reason, this.game.world.stats.treasury).why, // prettier-ignore
+        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${this.gate!.present ? ' · a helter-skelter comes with it' : ''}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : gateNo(r.reason, this.game.world.stats.treasury, this.gate!.cost).why, // prettier-ignore
         tone: r.ok ? 'ok' : 'bad',
       });
   }
@@ -916,7 +940,8 @@ export class ParkHands {
     if (!gate) return;
     const { treasury, netMonthly } = game.world.stats;
     const { sandbox } = game.world.options;
-    const risk = !sure && gate.ok ? gateRisk({ treasury, netMonthly, sandbox }, gate.cost) : null;
+    const risk =
+      !sure && gate.ok ? gateRisk({ treasury, netMonthly, sandbox }, gate.cost, gate.present) : null;
     if (risk)
       return game.ask({
         x: innerWidth / 2,
@@ -942,7 +967,8 @@ export class ParkHands {
     this.tab = 'rides';
     this.game.tools.dragging();
     const name = PARK_NAMES[gateOf(game.world.park)?.name ?? 0]!;
-    game.toast(`Welcome to ${name}! Now it wants a ride`, 'ok', 5000);
+    // (With a present there is the fair's own line, which everybody in the city is told: `lifeNotices.ts`.)
+    if (!r.info?.present) game.toast(`Welcome to ${name}! Now it wants a ride`, 'ok', 5000);
     this.look(true);
     this.game.drawNow();
   }

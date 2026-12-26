@@ -1,5 +1,16 @@
 # PROGRESS
 
+## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
+From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):
+- **The travelling fair's present**: a city's first theme park costs $5,000 for the gate instead of $12,000, and its first
+  helter-skelter nothing; once in a city's life (`SimState.fair`, `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`). From 1,000
+  residents to the first ride: one to two months instead of five to sixteen (`scripts/dev/firstride.ts`, four towns).
+- Every card of the park's row says its price; whoever goes down second comes out beside a friend who is on foot (`walkDown`).
+- **Protocol 16** (shared with `two-in-a-car`): a rule of the sim. Saves stay at 35, `STREET_PROTOCOL` at 13.
+- Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are at the end of the plan.
+- Still to run, on a quiet machine: `tests/park/haunted`, `tests/park/teacups` and `tests/war/atomWorld`, which ran out of time (60
+  and 120 s) in the whole unit suite beside other work; nothing in them was changed here.
+
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:
 - **`park-rides-2`**: five more rides to sit on, alone and with friends: the swing ship, the carousel, the teacups, the haunted

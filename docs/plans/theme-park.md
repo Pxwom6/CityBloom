@@ -87,6 +87,8 @@ photo*. On foot, the same button comes up by a coaster's station, in through the
 
 ## 2. What it earns and costs
 
+(A city's first park costs less, and its first helter-skelter nothing: first-ride.md.)
+
 A mayor should build it for fun and be glad of it in the books. Numbers to begin with; the balance mayors tune them.
 
 | | Price | A month | Fun |

@@ -4479,6 +4479,7 @@ export class Game {
 
   /** Is a frame due at `now` (the animation frame's time)? The first-launch check times every frame. */
   frameDue(now: number): boolean {
+    (this.seat?.gears ?? this.street)?.offered(now);
     const cap = this.graphicsCheck ? 0 : this.frameLimit(now);
     if (!frameDue(now, this.frameAt, cap)) return false;
     this.frameAt = frameTurn(now, this.frameAt, cap);

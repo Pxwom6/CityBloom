@@ -928,6 +928,8 @@ export class GameRenderer {
     this.hideMarks(!!look);
     this.lighting.closeUp(!!look);
     this.weather.street = !!look;
+    const { view } = this;
+    this.traffic.view = look && { eye: this.camera.position, sees: (x, y, z, r) => view.sees(x, y, z, r) };
     for (const c of [this.buildings.chunks, this.civics.chunks]) c.slice = look?.slice ?? 0;
     if (!look) this.camera.fov = DEFAULT_FOV;
     this.sharpness(null);

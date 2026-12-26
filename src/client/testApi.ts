@@ -932,9 +932,9 @@ export interface TestApi {
   }[];
   /**
    * Triangles and draw calls each top-level scene object costs in the colour pass and in the
-   * shadow pass of one frame drawn now (phase 3; dev and benchmarks).
+   * shadow pass of one frame drawn now (phase 3; dev and benchmarks); `within` one of them, each of its parts.
    */
-  passBreakdown(): {
+  passBreakdown(within?: string): {
     name: string;
     colour: number;
     shadow: number;
@@ -2233,16 +2233,23 @@ export function installTestApi(game: Game): TestApi {
     setHour: (hour) => {
       game.renderer.studioHour = hour;
     },
-    passBreakdown: () => {
+    passBreakdown: (within) => {
       const r = game.renderer;
       const three = r.renderer;
       const scene = r.scene;
-      const kids = scene.children;
+      const { shadow: sun } = r.lighting;
+      // (One group's own parts: alone in the scene, with the lights and the sky.)
+      const one = within ? scene.children.find((o) => o.name === within) : null;
+      if (within && !one) return [];
+      const rest = one ? scene.children.filter((o) => o !== one && o.visible) : [];
+      const light = (o: { name: string }) => !!(o as { isLight?: boolean }).isLight || o.name === 'sky';
+      for (const o of rest) o.visible = light(o);
+      const kids = (one ?? scene).children;
       const was = kids.map((k) => k.visible);
       const auto = three.shadowMap.autoUpdate;
       const draw = (shadow: boolean) => {
         three.shadowMap.autoUpdate = false;
-        three.shadowMap.needsUpdate = shadow;
+        three.shadowMap.needsUpdate = sun.needsUpdate = shadow;
         three.info.reset();
         three.render(scene, r.camera);
         return { tris: three.info.render.triangles, calls: three.info.render.calls };
@@ -2273,8 +2280,9 @@ export function installTestApi(game: Game): TestApi {
         });
       } finally {
         kids.forEach((k, i) => (k.visible = was[i]!));
+        for (const o of rest) o.visible = true;
         three.shadowMap.autoUpdate = auto;
-        three.shadowMap.needsUpdate = true;
+        three.shadowMap.needsUpdate = sun.needsUpdate = true;
       }
       return out.filter((o) => o.colour || o.shadow);
     },

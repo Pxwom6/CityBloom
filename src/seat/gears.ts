@@ -41,7 +41,12 @@ export class RideGears {
     return this.pace.gear;
   }
   get fps(): number {
-    return streetFps(this.pace.now, this.game.settings);
+    return streetFps(this.pace, this.game.settings);
+  }
+
+  /** The screen offers a frame, drawn or not. */
+  offered(now: number): void {
+    this.pace.offered(now);
   }
 
   /** A frame took so long: the picture is made to fit. */

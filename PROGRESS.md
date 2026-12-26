@@ -118,8 +118,14 @@ request #32); saves stay at 35.
   made the rooms, the park's sums and most of the kit come when they are wanted. The first door is 135 KB, each after it some 9.
 - **A page of an iPhone's size and quality**, on an iMac (`docs/plans/light-feet.md`): down in the street a town of 20,000 takes
   409 MB, in a room 492, and up again after ten trips 396; the budget is 700. A city of 100,000 takes 745 above and 824 in a room, more than that.
-- **The final round** on the last commit (the whole unit suite, all browser sets, WebKit, cross-browser, the live relay tests, bench,
-  balance, the phone's memory): under way; its numbers go here and into the pull request.
+- **The final round, on 18cb4ea1:** all 12,982 unit tests, all 144 browser sets (53 of them on that commit, the rest on f264c639 just
+  before it), installing and playing offline, the live relay tests and the cross-browser test in Chromium, WebKit and Firefox on
+  GitHub. Balance (six cities, exactly `main`'s numbers) and bench were run on 2ddb99b1; no rule has changed since. In WebKit 71
+  tests pass and 12 don't: eleven for what that test browser can't do or by a hair in a picture, one a wedged bus that freed
+  itself before the test could press its button.
+- **Added after it, at the owner's wish:** "Step inside" is a switch on the New city screen (`GameOptions.walk`, `Game.walks`;
+  `tests/walkSwitch.test.ts`, `e2e/walk-switch.spec.ts`). What was run again for it is in the pull request.
+- **Not measured on a real phone:** nothing here has been tried between two iPhones.
 - Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
   steps, one hops up it; two friends' pages dance to the room's clock, 40 ms apart at the most where it was measured; in the
   front seat of a coaster such a page drew a frame every 25 ms and not every 17, on a busy Mac: to be looked at on a real phone.

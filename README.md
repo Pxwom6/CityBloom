@@ -330,6 +330,7 @@ Shift+I) and you're standing in the street you built.
 - **Do a job.** Press **Jobs**, or stop for somebody waiting at the kerb: drive a taxi, take pizzas round, put out a
   fire, or catch a robber. Follow the yellow arrows.
 - **Dress up.** The shirt button is your wardrobe: hair, hats, and a dinosaur suit. Your friends see what you have on.
+- **Or stay up above.** Turn **Step inside** off on the New city screen, and nobody goes down into that city.
 - **Meet your friends.** In a shared city, or in a region, everyone who goes down is in the same street. The friends
   button starts a race or a game of hide and seek. Go into a room together and you see each other sit, wave and dance,
   and what one of you switches on goes for everybody.

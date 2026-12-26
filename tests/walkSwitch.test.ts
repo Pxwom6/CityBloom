@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSave, encodeSave } from '../src/sim/saveBytes';
 import { Sim } from '../src/sim/sim';
 import { partHashes } from '../src/sim/sync';
-import { TICKS_PER_DAY } from '../src/sim/time';
+import { TICKS_PER_MONTH } from '../src/sim/time';
 
 /**
  * "Step inside", the new-city switch: a city founded with it off is seen from above only. It is kept with the city,
@@ -24,7 +24,8 @@ describe('a city nobody goes down into', () => {
   it('plays to the same city, whichever way the switch stands', () => {
     const [on, off] = [{}, { walk: false }].map((o) => {
       const sim = Sim.create({ seed: 'w', ...o });
-      sim.advance(TICKS_PER_DAY * 2);
+      sim.advance(TICKS_PER_MONTH);
+      expect(sim.tick).toBeGreaterThan(0);
       const { options, ...rest } = partHashes(sim);
       return { options, rest };
     });

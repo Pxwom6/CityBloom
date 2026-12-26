@@ -386,7 +386,7 @@ export function NewGame() {
           <Toggle
             icon={IconWalk}
             label="Step inside"
-            hint="Be a person in your city: walk, drive, go indoors, ride the coasters"
+            hint="Walk, drive and go indoors as a person"
             on={walk}
             set={setWalk}
             testid="new-walk"

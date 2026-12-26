@@ -27,6 +27,14 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
   and the tutorial's last card offers a ride only where there is one to be had. A phone that takes away a finger that draws, or the
   graphics while they are asked for (`src/render/chip.ts`) or the first shaders are, leaves neither the map stuck nor the city shut
   (`e2e/stopped-city.spec.ts`). A room between two browsers goes on for the others when one page is gone (`src/net/link.ts`).
+- **Checked** (27 December 2026, all on the iMac; each file counted by its last run): the whole unit suite (13,837 passed, 1 skipped; two
+  of them ran out of time beside the browsers and passed apart), the cross-browser test in Chromium and WebKit, 165 browser files in
+  Chromium and the playthroughs, 52 files in WebKit. Six balance cities and the bench's end as on the release. The first download is
+  1,622 KB (1,616 there). Street, a room and a ride: 59 to 60 pictures a second on both, in both engines.
+- **What fails there and isn't the game's:** in Chromium on the iMac, tests that join two browsers directly (its firewall doesn't let that
+  browser through: all six files pass in WebKit); in WebKit, 12 tests of `menu-tidy`, `menu-settings`, `menu-challenge` and
+  `owner-phone`, as on the release.
+- **Not run:** `soak`, Firefox on the Macs, and anything on a real phone.
 
 ## To try on the phone: ten things only a real one can show (26 December 2026)
 Everything else has been played by finger in Safari's engine (`docs/plans/iphone-round.md`). On your iPhone, held sideways:

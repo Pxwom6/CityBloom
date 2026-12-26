@@ -597,7 +597,7 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
   round a tower, but what makes one dizzy is the town that flies past. So with it on they look down at the slide before them, that goes
   along with them, and see less at the edges; no lean into the bends, no rush as it gets quicker, and slowly round to the others at
   the end. The soap ahead is as easy to see. It comes and goes within a little over half a second; for the friends nothing changes.
-- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
+- **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in is told above ("Made while they get on"), and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
 ### All eight, one after another
@@ -658,8 +658,12 @@ All of it is there after about a second, and the camera takes 1.7 to get there.
 
 Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
 frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47
-ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258. What is left at the press is the
-bed itself, the part of the page that has the rides in it, and the first picture with them.
+ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258.
+
+With one thing for one picture (old and new turn about on the iMac while others were at work there, its processor slowed down till it was as slow as
+the laptop's at five times; the least of three or four): coaster 137 to 73 ms, wheel 187 to 81, tower 198 to 71, ship 288 to 82,
+carousel 383 to 83, teacups 347 to 81, haunted house 377 to 78, helter-skelter 337 to 85. What is left is one person being
+dressed, and the picture itself (18 to 25).
 
 ### The same on every page
 

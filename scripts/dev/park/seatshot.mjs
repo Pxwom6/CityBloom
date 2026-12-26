@@ -1,6 +1,7 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups|haunted|slide] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
 //        [--map distance,yaw,tilt] (nobody rides: the ride on the map, --moments 8 of them, --every 1.6 seconds)
+//        [--steady] (somebody who has said "Dizzy?")
 //        [--hitch 5] (the longest frames from "Ride it!" on for --till 12 seconds of the round, the page's processor so many times slower; --profile: and what they were at)
 //        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
@@ -76,8 +77,10 @@ try {
           return got;
         };
     });
-  await page.addInitScript(() =>
-    localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
+  await page.addInitScript(
+    (steadySeat) =>
+      localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true, steadySeat })), // prettier-ignore
+    args.includes('--steady'),
   );
   await page.goto(`http://127.0.0.1:${port}/`);
   await clickMain(page, 'main-load', { tap: touch });

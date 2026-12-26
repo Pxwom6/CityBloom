@@ -182,9 +182,12 @@ export class Toy {
     made?: (g: BufferGeometry) => void,
   ) {
     this.group.matrixAutoUpdate = false;
+    // (Its shape first, and then what it is drawn with: a cup's two were too much for one picture.)
+    let shape: Coloured;
+    making.do(() => void (this.gone || (shape = typeof c === 'function' ? c() : c)));
     making.do(() => {
       if (this.gone) return;
-      this.make(typeof c === 'function' ? c() : c, paint, round);
+      this.make(shape, paint, round);
       made?.((this.group.children[0] as Mesh).geometry as BufferGeometry);
     });
   }

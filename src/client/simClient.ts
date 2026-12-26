@@ -14,11 +14,12 @@ import type {
 import type { Stamped } from '../sim/lockstep';
 import type { SimDriver } from '../net/driver';
 import type { PackedSave, SaveFile, SaveMeta } from '../sim/save';
-import type { GameOptions } from '../sim/state';
+import type { GameOptions, SimState } from '../sim/state';
 import type { MapData } from '../sim/terrain/customMap';
 import type { Speed } from '../sim/time';
 import type { DesyncLogData } from '../sim/desyncLog';
 import { NotDownloaded } from './bootProblem';
+import { LandBeyond } from './landBeyond';
 
 type FrameListener = (diff: FrameDiff, perf: WorkerPerf, speed: Speed) => void;
 /** What a shared city's worker reports (M29): applied events, checksums, snapshots, late events. */
@@ -183,12 +184,31 @@ export class SimClient implements SimDriver {
   }
 
   init(options: Partial<GameOptions>, testMode = false, map: MapData | null = null): Promise<Snapshot> {
-    return this.city({ type: 'init', options, testMode, map });
+    const city = this.city({ type: 'init', options, testMode, map });
+    this.begin(options, map);
+    return city;
   }
 
   /** Open a saved city; rejects if the save can't be read (the worker is then empty). */
   load(save: SaveFile, testMode = false): Promise<Snapshot> {
-    return this.city({ type: 'load', save, testMode });
+    const city = this.city({ type: 'load', save, testMode });
+    const state = save.state as Partial<SimState> | null;
+    this.begin(state?.options ?? {}, state?.map);
+    return city;
+  }
+
+  /** The country round the city being opened, which the page works on while the worker is at the rest (`ClientWorld`). */
+  beyond: LandBeyond | null = null;
+  private begin({ seed, preset, terrain }: Partial<GameOptions>, map?: MapData | null): void {
+    this.beyond?.want();
+    this.beyond = null;
+    if (!seed || !preset) return;
+    try {
+      this.beyond = LandBeyond.of({ seed, preset, terrain }, map);
+      this.beyond.ahead();
+    } catch {
+      // (A save that isn't what it says: the worker says so.)
+    }
   }
 
   onFrame(l: FrameListener): () => void {

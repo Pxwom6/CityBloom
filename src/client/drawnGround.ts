@@ -37,7 +37,8 @@ export class DrawnGround implements Ground {
 
   constructor(
     private heights: Float32Array,
-    private beyond: (x: number, z: number) => number,
+    /** The height off the map; `k`: at this point of the scenery's grid. */
+    private beyond: (x: number, z: number, k?: number) => number,
     /** How far beyond the map this land's shores are drawn finer (m): not at all, on most. */
     private readonly reach = 0,
   ) {}
@@ -87,7 +88,7 @@ export class DrawnGround implements Ground {
     const k = j * SCENERY_RES + i;
     let v = this.scenery[k]!;
     if (v !== v) {
-      v = this.beyond(SCENERY_START + i * SCENERY_STEP, SCENERY_START + j * SCENERY_STEP);
+      v = this.beyond(SCENERY_START + i * SCENERY_STEP, SCENERY_START + j * SCENERY_STEP, k);
       v = this.scenery[k] = Math.fround(v);
     }
     return v;

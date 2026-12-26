@@ -1,5 +1,19 @@
 # PROGRESS
 
+## To try on the phone: ten things only a real one can show (26 December 2026)
+Everything else has been played by finger in Safari's engine (`docs/plans/iphone-round.md`). On your iPhone, held sideways:
+1. Put it on the Home Screen: Share (it may be behind Safari's three dots), Add to Home Screen. Its icon, its name, no bars.
+2. Drive for ten minutes in your biggest city: still smooth and sharp, and the phone only warm?
+3. Sound: after the first tap, in the street, through a door, on the coaster; and with headphones.
+4. Both thumbs at once: walk and look, drive and steer. Pull down the notifications with a thumb on the stick: you walk on after.
+5. The camera button in the street: the share sheet opens, with Save Image in it.
+6. Type with the keyboard up (a town's name, a friend's code, a building's name): the field in sight, and all in place after.
+7. Turn the phone in the city, the street, a room, on a ride and in the builder, and from one side to the other: nothing is
+   under the camera's island.
+8. Pinch, twist and flick the map: it ends where your fingers put it, and glides as far as you'd like.
+9. Leave for another app in the street, wait ten minutes, come back: the city is there, as you left it.
+10. With a mate on mobile data: build together, race, ride one train; one puts the phone away for a minute.
+
 ## After Step Inside (branch `after-inside`, 26 December 2026): joined and tested
 For the update after that one, with `main` as it went live (4a1a9423) in it. Nine parts, joined on 18cb4ea1:
 - **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
@@ -220,8 +234,7 @@ request #32); saves stay at 35.
 - Known: a page the phone has thrown away comes back over the city, not in the street or the room; a lot's wall has no
   steps, one hops up it; two friends' pages dance to the room's clock, 40 ms apart at the most where it was measured; in the
   front seat of a coaster such a page drew a frame every 25 ms and not every 17, on a busy Mac: to be looked at on a real phone.
-- To try on the phone: sound indoors and out; how warm it gets after ten minutes in the street; a race with a friend on
-  mobile data; a toy two friends share; a coaster with two friends on it; a door held upright; the wardrobe with the notch.
+- To try on the phone: the ten things at the top.
 
 ## Shared cities without the delay (branch `smooth-coop`, 25 December 2026): ready to merge
 The new buildings are live (pull request #30). This is a small update of its own: what a player builds in a shared city
@@ -300,7 +313,6 @@ its next deploy: nothing to set up, but another branch that adds a migration has
   land turn, names it, then keeps it or plays. Kept maps need no internet
 - [x] Nothing the maker wrote travels; a map from somebody else is checked on the relay and again in the page
 - [x] The owner sees the maps in the owner area, and can take one down for good
-- To try on the phone: "Send it…" opens the iPhone's own share sheet (the emulation has none)
 
 ## City Life (December 2026)
 Merged in pull request #29 (24 December 2026). The brief is `docs/plans/city-life.md`, how the work was split
@@ -382,7 +394,7 @@ real one.
 - A crime the police miss is never gone back to. A few people give up at the busiest kerbs and disappear. Buses turn
   round in the road where their route turns back.
 - Colours laid over roads (maps, districts) are flat strips on steep ground.
-- Nothing here was tried on a real iPhone or in Safari itself: see "To try on the phone" below, and look at the new menus.
+- Nothing here was tried on a real iPhone or in Safari itself: see "To try on the phone" at the top, and look at the new menus.
 
 ## A real phone (after phase 6): fixed in the emulation, to try on the phone
 The owner plays on an **iPhone in Safari** and found the camera, building by touch and the layout "funky"
@@ -418,36 +430,7 @@ Layout:
   sideways with the orders below the fold (upright the sheet now fills the room between the bars, picture 282 px
   on an iPhone 13; sideways the picture is down the left, 308 x 220, with the orders beside it)
 
-**To try on the phone** (iPhone, Safari; nothing here can be checked in the VM):
-- Step inside (More → Walk, then tap a street), held sideways: put the left thumb down while the camera is still coming
-  and push: you walk off at once. Both thumbs together: walk and look, then drive and steer. After five minutes of
-  driving in the biggest city, is the picture still smooth and sharp, and is the phone only warm? (Sharpness and
-  shadows give way by themselves: `src/street/pace.ts`.)
-- New buildings: build something in the builder with the real keyboard up (its name, a friend's code); put a second finger
-  down in the middle of a drag; let the phone sleep with the builder open and come back: the building is there and drawn.
-- Save one photo in photo mode: the share sheet should open, with Save Image in it.
-- Does the phone feel slower or warmer than before? Towns have about a tenth more triangles.
-- Set the duck and the saucer loose (the disasters menu): Watch it, Put out bread, Lights out, held both ways.
-- Pinch and twist the map: smooth, no stutter, and it ends where the fingers put it. A pinch alone doesn't turn
-  the map; a deliberate twist does. Flick the map: it glides and settles (too far, too short? `TOUCH.glide`).
-- Pinch and double-tap on the bottom bar, the top bar and an open panel: the page doesn't zoom. Tap a text field
-  (a save's name, a city's name, a join code): no zoom in, and the page is where it was when the keyboard closes.
-- Swipe in from the left edge while moving the map: the map moves (or, if Safari still takes the swipe, the tool
-  is put away, a panel closes or the pause menu opens; a second swipe closes it); the city never closes. The same
-  installed to the Home Screen.
-- Leave Safari for another app with a city open, wait, come back (or let iOS close the tab): Load city shows an
-  autosave from when you left.
-- Tap Roads, Zones, Build: the button stays blue with its name readable. Held sideways, text is its usual size.
-- Build → Power → Wind turbines, tap beside a road: the footprint shows and a card asks with the price; Build it
-  builds. Clear, tap a road: it asks first. Select, tap just beside a small building: it's picked.
-- Draw a road by taps: Done is above the options row. Drag the options row sideways: its faded end shows more.
-- Hold the phone sideways: the tools are at the bottom left, Build opens beside them, and the map keeps its height.
-  In Safari (not installed) check the rail's eight buttons all show above the home bar.
-- Open a quick match's lobby and the photo panel in Safari: their last buttons are above Safari's bottom bar.
-- Open a scenario and hold the phone sideways: the top bar ends on the screen, with the menu button at its right.
-- In a live battle (a war city, Command on the battle bar): upright, the map's picture is most of the sheet and
-  All, None and the four orders are under it; sideways, the picture is on the left and the orders beside it, none
-  below the screen's edge. Choose units by tapping them, drag the picture when zoomed in.
+**To try on the phone:** the ten things at the top of this file.
 
 **Checked in the cloud VM** (19 December 2026, Playwright's Chromium on SwiftShader; phone emulation, not Safari):
 - `npm run typecheck`, `npm run lint` clean; `npm test` 2,215 of 2,215 (216 files).

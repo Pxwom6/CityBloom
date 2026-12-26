@@ -66,9 +66,10 @@ export class Later<T> {
   }
 
   private async fetchIt(): Promise<T> {
+    const files = this.files ?? filesOf(this.name);
     for (let tries = 0; ; tries++) {
       try {
-        await Promise.all((this.files ?? filesOf(this.name)).map(fetchFile));
+        await Promise.all(files.map(fetchFile));
         this.here = await this.bring();
         this.failed = false;
         this.tell();
@@ -77,6 +78,7 @@ export class Later<T> {
         console.warn(`Part of the game (${this.name}) didn’t come; trying again.`, e);
         this.failed = true;
         this.tell();
+        for (const f of files) had.delete(f);
         await wait(AGAIN[Math.min(tries, AGAIN.length - 1)]!);
       }
     }
@@ -87,7 +89,19 @@ export class Later<T> {
   }
 }
 
+/**
+ * What has come on this visit, or is on its way. The parts share many of their files (83 of them, asked for 194
+ * times), and each part fetched all of its own again behind every city that opened.
+ */
+const had = new Map<string, Promise<true>>();
+
 /** Into the browser's own copy: what is in it is the import's to read. */
-async function fetchFile(file: string): Promise<void> {
-  await fetchWhole(`${import.meta.env.BASE_URL}${file}`);
+function fetchFile(file: string): Promise<true> {
+  let coming = had.get(file);
+  if (!coming) {
+    // (That it came, and not its bytes, which nobody here reads.)
+    coming = fetchWhole(`${import.meta.env.BASE_URL}${file}`).then(() => true as const);
+    had.set(file, coming);
+  }
+  return coming;
 }

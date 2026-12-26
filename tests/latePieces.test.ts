@@ -1,6 +1,14 @@
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fewerPieces, fileOf, filesOfPart, roomName, tooEarly } from '../scripts/vite-late';
+import {
+  asksForFirst,
+  besideWorker,
+  fewerPieces,
+  fileOf,
+  filesOfPart,
+  roomName,
+  tooEarly,
+} from '../scripts/vite-late';
 import { loadRecipes } from '../scripts/kit/recipes';
 import { bringPieces, PIECES as few } from '../src/models/kit/latePieces';
 import { bringPieces as noWait, PIECES } from '../src/models/kit/pieces';
@@ -113,6 +121,35 @@ describe('the built files', () => {
     expect(early({})).toEqual([]);
     expect(early({ 'src/street/street.ts': 9 })).toEqual(['/game/src/street/street.ts']);
     expect(early({}, ['parkSums'])).toEqual(['/game/src/sim/park/track.ts']);
+  });
+});
+
+describe('a worker with files that come later', () => {
+  const file = (name: string, imports: string[] = [], isEntry = false) => ({
+    ...{ fileName: `assets/${name}.js`, isEntry },
+    imports: imports.map((f) => `assets/${f}.js`),
+  });
+
+  it('has none that asks for the file it was started with: an iPhone would run that a second time', () => {
+    expect(asksForFirst([file('worker', ['kit'], true), file('kit'), file('zoo', ['kit'])])).toEqual([]);
+    expect(
+      asksForFirst([file('worker', [], true), file('zoo', ['worker']), file('war', ['worker'])]),
+    ).toEqual(['assets/zoo.js', 'assets/war.js']);
+  });
+
+  it('has what it is made of beside that file, and the shelves in files of their own', () => {
+    const at = (id: string) => resolve(import.meta.dirname, '..', id);
+    const having = (first: string) => ({
+      getModuleInfo: (id: string) => (id === at(first) ? { importedIds: [] } : null),
+    });
+    const designs = having('src/client/designWorker.ts');
+    expect(besideWorker(at('src/client/designWorker.ts'), designs)).toBeNull();
+    expect(besideWorker(at('src/models/kit/pack.ts'), designs)).toBe('kit');
+    expect(besideWorker(at('src/models/kit/shelves/houses.ts'), designs)).toBe('kit');
+    for (const shelf of ['transport', 'war', 'zoo'])
+      expect(besideWorker(at(`src/models/kit/shelves/${shelf}.ts`), designs)).toBeNull();
+    // (The other workers have nothing that comes later, and are one file as ever.)
+    expect(besideWorker(at('src/sim/sim.ts'), having('src/sim/worker.ts'))).toBeNull();
   });
 });
 

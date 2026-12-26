@@ -76,6 +76,46 @@ export function fewerPieces(): Plugin {
 }
 
 /**
+ * And for a worker with files that come later (that one is the only one): what it is made of is a file of its own beside
+ * its first, which only starts it. The bundler puts what the late files share with the first one *in* the first one, and
+ * an iPhone doesn't know a worker's own file when something it runs asks for it: it runs it a second time, and the new
+ * one, which has been given nothing, takes the page's messages from then on. Every shelf of the kit that came cost Safari
+ * its worker, eight of them behind a new player's first city.
+ */
+export function besideWorker(id: string, modules: Modules): string | null {
+  const first = resolve(import.meta.dirname, '../src/client/designWorker.ts');
+  return id !== first && modules.getModuleInfo(first) && !LATE_SHELF.test(id) ? 'kit' : null;
+}
+/** The shelves that come later (`latePieces.ts`): files of their own. */
+const LATE_SHELF = /[\\/]kit[\\/]shelves[\\/](transport|war|zoo)\.ts$/;
+
+/** A worker's files that ask for the one it was started with. */
+export function asksForFirst(chunks: Iterable<Pick<Chunk, 'fileName' | 'isEntry' | 'imports'>>): string[] {
+  const all = [...chunks];
+  const first = new Set(all.filter((c) => c.isEntry).map((c) => c.fileName));
+  return all.filter((c) => c.imports.some((i) => first.has(i))).map((c) => c.fileName);
+}
+
+/** For the workers: a build stops where one of their late files asks for the file the worker was started with. */
+export function workersOnce(): Plugin {
+  return {
+    name: 'citybloom-workers-once',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_opts, bundle) {
+      const chunks = Object.values(bundle).flatMap((c) =>
+        c.type === 'chunk' ? [c as unknown as Chunk] : [],
+      );
+      const again = asksForFirst(chunks);
+      if (again.length)
+        this.error(
+          `${again.join(', ')}: asks for the worker's own file, which Safari then runs twice (besideWorker)`,
+        );
+    },
+  };
+}
+
+/**
  * The city's rules and figures, but for the few files that act when they are loaded (who drives a plough, a fire engine,
  * a garbage truck; the list of a town's buildings put together; the paper's stories): one the page wants nothing of is
  * left out of it whole. The bundler can't tell by itself that a list made at the top of a file (`DEPTS.map(…)`) is

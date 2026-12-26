@@ -4,7 +4,7 @@ import {
   Group,
   NeutralToneMapping,
   NoToneMapping,
-  type Object3D,
+  Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
@@ -36,6 +36,7 @@ import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
 import { atRest } from './atRest';
+import type { Drawn } from './shaders';
 import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
@@ -1117,6 +1118,27 @@ export class GameRenderer {
     turns.tell();
   }
 
+  /**
+   * The shaders the first picture is drawn with, asked for together while the city's blocks are put together. three
+   * asks for one, holds the page still until the chip has it, and only then asks for the next, 25 times over.
+   */
+  private readonly asked = new Set<string>();
+  askForShaders(): void {
+    const list: Drawn[] = [];
+    this.scene.traverseVisible((o: Drawn) => {
+      // (What has no shape yet, or none of it to show, is asked for when it has.)
+      const g = o.geometry;
+      if (!g?.attributes.position || !g.drawRange.count || !o.material || o.count === 0) return;
+      const kind = [...[o.material].flat().map((m) => m.uuid), !!o.isInstancedMesh, !!o.instanceColor].join();
+      if (this.asked.has(kind)) return;
+      this.asked.add(kind);
+      list.push(o);
+    });
+    const all = new Object3D();
+    all.traverse = (fn) => list.forEach(fn);
+    this.renderer.compile(all, this.camera, this.scene);
+  }
+
   frame(dt: number): void {
     this.time += dt;
     const p = this.photo;
@@ -1289,6 +1311,8 @@ export class GameRenderer {
     this.water.update(this.time);
     this.water.setLight(l, this.weather.overcast, pxPerMetre);
     if (this.resting) return;
+    // (The first picture: what has come into it since.)
+    if (!this.lastStats.calls) this.askForShaders();
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.

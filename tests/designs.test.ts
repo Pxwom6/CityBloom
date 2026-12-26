@@ -169,6 +169,29 @@ describe('the kit’s buildings on a device', () => {
     expect(shop.seen.open).toBe(0);
   });
 
+  it('start no worker for whoever comes back to a city without a zoo', async () => {
+    const shelf = new Shelf();
+    const a = new Designs(shelf, workshop().start);
+    const models = a.open(FILE);
+    await a.rest();
+    await whole(a);
+    await vi.waitFor(
+      () => expect(shelf.kept.size).toBe(MADE.filter((m) => !isZoo(m.made.def)).length),
+      PATIENT,
+    );
+    // (The zoo's are missing, and always will be: it is no reason to have the whole kit read again.)
+    const shop = workshop();
+    const b = new Designs(shelf, shop.start);
+    const again = b.open(FILE);
+    await b.bring([again[models.findIndex((m) => !isZoo(m.def))]!]);
+    await b.rest();
+    expect(b.state()).toMatchObject({ made: 0, whole: true });
+    expect(shop.seen.started).toBe(0);
+    // Its first piece is laid: now there is something to make.
+    b.wantZoo();
+    await vi.waitFor(() => expect(shop.seen.started).toBeGreaterThan(0));
+  });
+
   it('are made again when the kit or a recipe changes, and the old ones cleared away', async () => {
     const shelf = new Shelf();
     shelf.kept.set(named(0), designOf(0));

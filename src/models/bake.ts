@@ -427,16 +427,24 @@ const STAYS = new Set(['glass', 'shop_glass', 'wall', 'wall_alt', 'roof']);
  */
 function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null {
   const n = tris.length / 9;
-  const faces = new Map<string, { area: number; of: number[] }>();
+  const faces = new Map<number, { area: number; of: number[] }>();
   for (let t = 0; t < n; t++) {
     const a = t * 9;
-    const u = [0, 1, 2].map((k) => tris[a + 3 + k]! - tris[a + k]!) as V;
-    const v = [0, 1, 2].map((k) => tris[a + 6 + k]! - tris[a + k]!) as V;
-    const c: V = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const l = hypot(...c);
+    const [ax, ay, az] = [tris[a]!, tris[a + 1]!, tris[a + 2]!];
+    const [ux, uy, uz] = [tris[a + 3]! - ax, tris[a + 4]! - ay, tris[a + 5]! - az];
+    const [vx, vy, vz] = [tris[a + 6]! - ax, tris[a + 7]! - ay, tris[a + 8]! - az];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const l = hypot(cx, cy, cz);
     if (l < 1e-9) continue;
-    const d = (c[0] * tris[a]! + c[1] * tris[a + 1]! + c[2] * tris[a + 2]!) / l;
-    const key = `${c.map((x) => Math.round((x / l) * 200)).join(',')}|${Math.round(d * 200)}`;
+    const d = (cx * ax + cy * ay + cz * az) / l;
+    // (Its plane as one number: the way it faces, a two hundredth each way, and how far out it lies.)
+    const facing =
+      ((Math.round((cx / l) * 200) + 200) * 401 + Math.round((cy / l) * 200) + 200) * 401 +
+      Math.round((cz / l) * 200) +
+      200;
+    const key = facing * 0x1000000 + Math.round(d * 200) + 0x800000;
     let f = faces.get(key);
     if (!f) faces.set(key, (f = { area: 0, of: [] }));
     f.area += l / 2;
@@ -463,8 +471,6 @@ function littleFaces(tris: ArrayLike<number>, stays: boolean): Uint8Array | null
   }
   return out;
 }
-type V = [number, number, number];
-
 /** A lawn's green, as a part's colour is given. */
 const GRASS = [0.1, 0.25, 0.03] as const;
 
@@ -785,40 +791,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   const farOf = src.map(() => 0);
   /** … and would have there if it were kept: without the little faces at its edges, which are only drawn nearer. */
   const wouldOf = src.map(() => 0);
-  const emit = (p: GlbPart, pi: number) => {
-    const r = ROLE_INDEX.get(p.material) ?? 0;
-    colors[r] ??= p.color;
-    const wears = ownOf(p.own);
-    if (p.rim && !rimOf.has(p)) {
-      // (A window in a frame of its own colour says so at the end of its row.)
-      const framed = ownOf(p.rim.own);
-      const row = [ROLE_INDEX.get(p.rim.role) ?? 0, ...p.rim.at.map((v) => Math.round(v * 1e4) / 1e4)];
-      rimOf.set(p, rims.push(framed ? [...row, framed] : row));
-    }
-    const { ext, ground, u, frame } = info[pi]!;
-    const [farPart, skyPart] = info[pi]!.keep as [boolean, boolean];
-    // Which way a pane faces: its thinnest direction.
-    const thin = ext[0] <= ext[1] && ext[0] <= ext[2] ? 0 : ext[2] <= ext[1] ? 2 : 1;
-    const turning = turnNumber(p.turn);
-    const driven = DRIVEN_GROUPS.findIndex((g) => under(p, g)) + 1;
-    const tally = options.tally && (options.tally.get(p) ?? [0, 0, 0, areas[pi]!]);
-    if (tally) options.tally!.set(p, tally);
-    const put = (v: ArrayLike<number>, at: number, f: number, un: number) => {
-      for (let k = 0; k < 9; k++) pos.push(v[at + k]! + (k % 3 === 1 && ground ? lift : 0));
-      role.push(r);
-      group.push(driven);
-      own.push(wears);
-      flags.push(f);
-      unit.push(un);
-      rim.push(rimOf.get(p) ?? 0);
-      turn.push(turning);
-      if (f & TRI_SKY) skyOf[pi]!++;
-      if (f & TRI_FAR) farOf[pi]!++;
-      if (tally) for (const [k, l] of LEVELS) if (f & l) tally[k]++;
-    };
-    const near = drawnIn(p, TRI_NEAR);
-    const edge = edges[pi];
-    // The solid boxes that could hide any of its faces: those it touches.
+  // The solid boxes that could hide any of a part's faces: those it touches.
+  const overs = src.map((p, pi) => {
     const mine = boxes[pi]!;
     const over: number[] = [];
     for (let o = 0; o < src.length; o++) {
@@ -830,6 +804,55 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
         meets = mine.min[k]! <= ob.max[k]! + REACH && mine.max[k]! >= ob.min[k]! - REACH;
       if (meets) over.push(o);
     }
+    return over;
+  });
+  /**
+   * What each part gives, and what that was made for (`madeFor`): fitting a skyline to its budget asks for the whole
+   * building again and again with a part or two changed, and the rest are as they were.
+   */
+  const drawn: { by: string; pos: number[]; flags: number[]; unit: number[] }[] = [];
+  const stands = (pi: number) => (info[pi]!.keep[0] ? 1 : 0) + (info[pi]!.keep[1] ? 2 : 0);
+  /** All that changes between one time and the next of what a part's triangles come from. */
+  const madeFor = (pi: number) => {
+    let by = `${stands(pi) + (outlined.has(pi) ? 4 : 0) + (broad.has(pi) ? 8 : 0)}:`;
+    for (const o of overs[pi]!) by += stands(o);
+    return by;
+  };
+  const emit = (p: GlbPart, pi: number) => {
+    const by = madeFor(pi);
+    if (drawn[pi]?.by === by) return;
+    const pos: number[] = [];
+    const flags: number[] = [];
+    const unit: number[] = [];
+    drawn[pi] = { by, pos, flags, unit };
+    skyOf[pi] = farOf[pi] = wouldOf[pi] = 0;
+    const r = ROLE_INDEX.get(p.material) ?? 0;
+    colors[r] ??= p.color;
+    ownOf(p.own);
+    if (p.rim && !rimOf.has(p)) {
+      // (A window in a frame of its own colour says so at the end of its row.)
+      const framed = ownOf(p.rim.own);
+      const row = [ROLE_INDEX.get(p.rim.role) ?? 0, ...p.rim.at.map((v) => Math.round(v * 1e4) / 1e4)];
+      rimOf.set(p, rims.push(framed ? [...row, framed] : row));
+    }
+    const { ext, ground, u, frame } = info[pi]!;
+    const [farPart, skyPart] = info[pi]!.keep as [boolean, boolean];
+    // Which way a pane faces: its thinnest direction.
+    const thin = ext[0] <= ext[1] && ext[0] <= ext[2] ? 0 : ext[2] <= ext[1] ? 2 : 1;
+    turnNumber(p.turn);
+    const tally = options.tally && ([0, 0, 0, areas[pi]!] as [number, number, number, number]);
+    if (tally) options.tally!.set(p, tally);
+    const put = (v: ArrayLike<number>, at: number, f: number, un: number) => {
+      for (let k = 0; k < 9; k++) pos.push(v[at + k]! + (k % 3 === 1 && ground ? lift : 0));
+      flags.push(f);
+      unit.push(un);
+      if (f & TRI_SKY) skyOf[pi]!++;
+      if (f & TRI_FAR) farOf[pi]!++;
+      if (tally) for (const [k, l] of LEVELS) if (f & l) tally[k]++;
+    };
+    const near = drawnIn(p, TRI_NEAR);
+    const edge = edges[pi];
+    const over = overs[pi]!;
     // A long window's faces, kept to cut into its runs once the part is done.
     const cut = runs.get(u);
     const pending: { v: number[]; f: number; n: [number, number, number] }[] = [];
@@ -972,15 +995,8 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
   };
   src.forEach(emit);
   const skyline = () => skyOf.reduce((s, n) => s + n, 0);
-  // (Made again after each change: a part gone may uncover a face of another, or leave what it carried behind.)
-  const again = () => {
-    for (const list of [pos, role, group, own, flags, unit, rim, turn]) list.length = 0;
-    options.tally?.clear();
-    skyOf.fill(0);
-    farOf.fill(0);
-    wouldOf.fill(0);
-    src.forEach(emit);
-  };
+  // (After each change: a part gone may uncover a face of another, or leave what it carried behind.)
+  const again = () => src.forEach(emit);
   /** Windows of a kind on one side of the building come and go together. */
   const kindOf = (pi: number) => {
     const [{ ext }, { min }, p] = [info[pi]!, boxes[pi]!, src[pi]!];
@@ -1271,6 +1287,24 @@ export function bakeModel(file: GlbFile, report: BakeReport, options: BakeOption
       again();
     }
   }
+
+  // All of them, part by part.
+  src.forEach((p, pi) => {
+    const d = drawn[pi]!;
+    const r = ROLE_INDEX.get(p.material) ?? 0;
+    const driven = DRIVEN_GROUPS.findIndex((g) => under(p, g)) + 1;
+    const [wears, turning, framed] = [ownOf(p.own), turnNumber(p.turn), rimOf.get(p) ?? 0];
+    for (const v of d.pos) pos.push(v);
+    d.flags.forEach((f, k) => {
+      role.push(r);
+      group.push(driven);
+      own.push(wears);
+      flags.push(f);
+      unit.push(d.unit[k]!);
+      rim.push(framed);
+      turn.push(turning);
+    });
+  });
 
   // Weld equal corners so the shipped data is small; normals are rebuilt from the winding.
   const { index, unique } = weld(pos);

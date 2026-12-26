@@ -150,7 +150,8 @@ export class Designs {
     this.known = Promise.race([looked, new Promise((done) => setTimeout(done, STORE_WAIT))]);
     // A first visit (or a new kit): a worker gets itself ready while the city is still being opened.
     void this.known.then(() => {
-      if (!this.hands.length && this.list.some((d) => !d.kept)) this.hire();
+      // (Not for a zoo's: in a city without one they are never made, and each visit started one for nothing.)
+      if (!this.hands.length && this.list.some((d) => !d.kept && !this.spare(d))) this.hire();
     });
     return this.list.map((d) => d.model);
   }

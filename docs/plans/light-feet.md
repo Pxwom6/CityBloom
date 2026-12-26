@@ -219,6 +219,70 @@ most of its frames come late, not when a fifth do. Six cold rides of six were at
 the page's work in a frame 2.2 ms before and after over the city, 5.9 before and 6.2 after in the street, which is the
 noise; both at sixty in the street at the finest picture, with a quarter fewer triangles after (0.86 million for 1.14).
 
+## From the icon to playing (`light-start`, after the update of 26 December)
+
+What a player waits for between the tap on the icon and a city under their thumb, in WebKit as well as Chromium: two
+engines, and two of the finds below were in one of them only.
+
+**What was found, the biggest first**
+
+- **Safari made a new player's buildings nine times over.** The kit's three late shelves (transport, war, zoo) imported the
+  worker's own first file. WebKit runs that file a second time when a late one asks for it, and the empty copy took over the
+  worker's messages, so the worker died with the first shelf that came and the page started another, eight times. Now all of
+  the worker but its entry is a file beside it (`besideWorker` in `scripts/vite-late.ts`), and the build stops if a late
+  file of **any** worker asks for that worker's first file (`workersOnce`). No other worker has late files today.
+- **A building was fitted to its skyline's budget by working all of it out again after every change**, 3.8 times each part and
+  up to six. `bakeModel` now keeps what each part gave and does again only what a change touches (1.1 times), to the same
+  bytes: all 337 designs, the hand-made models and the war's hash as before.
+- **The country beyond the map was worked out after the city had come**, twice for each point. It is begun while the page
+  waits for the sim (`src/client/landBeyond.ts`), in slices of 8 ms, and is the same to the last bit on 13 maps.
+- **The first picture's shaders were asked for and waited for one after another**, 24 of them. They are asked for together
+  while the scene is put together (`GameRenderer.askForShaders`): 20 before the first wait, on a phone's graphics.
+- **Coming back to any city started the design worker**, with the whole kit to read, though everything was on the device: a
+  zoo's fifteen designs are never made without a zoo, and counted as missing on every visit.
+- **83 files behind a city were fetched 194 times**, as the late parts share them (`had` in `src/client/later.ts`).
+- **The town behind the menu came down twice on a first visit** (266 KB): the service worker fetched it past the browser's
+  own copy. It asks whether the file is still the same.
+
+**The way, step by step** (medians, A the live game and B this; turn about, three each; a page of 874 × 402 with a phone's
+graphics on an M5 at a load under 5; to the first picture, in ms)
+
+| Step | WebKit A | WebKit B | Chromium A | Chromium B |
+| --- | --- | --- | --- | --- |
+| Icon to the menu, first visit | 1,198 | 948 | 752 | 700 |
+| … over a line of 12 Mbit/s, 60 ms there and back | 2,865 | 2,810 | 2,588 | 2,420 |
+| Icon to the menu, another day | 942 | 794 | 641 | 491 |
+| Menu to a city of 20,000 | 778 | 631 | 645 | 505 |
+| Every building of a new city made | 6,976 | 2,954 | 3,350 | 2,896 |
+| … workers started for it | 9 | 1 | 1 | 1 |
+| Coming back to that city, all there | 627 | 465 | 448 | 364 |
+| … workers started for it | 1 | 0 | 1 | 0 |
+
+With the browsers held to the Mac's slow cores (two each, and they scatter, so a direction only): another day 4.6 to 2.8 s
+in WebKit and level in Chromium (2.5 and 2.6), the first visit 5.4 to 4.4 and 3.5 to 3.0, the city 3.2 to 3.0 and 2.8 to 2.3.
+
+A whole first visit in the iPhone simulator's own Safari: 2,690 to 2,416 KB. What has to come before the menu is as it was
+(1,694 and 1,695 KB).
+
+The street and a room were timed too: 1.74 s from the tap to the pavement the first time, of which the flight down is 1.7
+by design (the street is made 0.1 s after the tap, 0.03 the next time); 1.26 s through a door, of which the walk in is 1.0;
+0.46 out again and 1.1 up. Nothing is waited for there that is worth a change.
+
+**Tried, and left**
+
+- *The sim's worker started by the page's first line*, before its own code had come. It saved a round trip on a first visit
+  and cost it on every later one in WebKit: the service worker hands files out one after another there, and the worker's
+  1 MB went ahead of the page's own code (step one 25 ms, then 100 to 160). Taken back.
+- *The map's own colours worked out ahead*: about 1 % of the way.
+- *Making the sim's ground faster* (60 ms of a city's 780): it is the sim's, and has to stay as it is to the bit.
+- *The street fetched behind every city*: its 125 KB are asked for as the finger goes down on Walk already, and most
+  cities on a first visit never use them.
+
+Kept by counts: `e2e/first-designs.spec.ts` (one worker makes every building; none on coming back), `e2e/quick-start.spec.ts`
+(shaders asked for before the first wait, the country begun, no late file twice, one sim worker), and in `tests/`
+`latePieces`, `landBeyond`, `later`, `offline`, `designs`, `kitDesigns`. Run the two browser specs in WebKit as well
+(`playwright.webkit.config.ts`): the first find can't be seen in Chromium.
+
 ## Looked at, and left
 
 - What every building looks like stays in the page's memory once made: giving it back would mean making it again at the

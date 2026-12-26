@@ -476,7 +476,8 @@ async function boot(): Promise<void> {
             (await client.init(menu || joinError ? BACKDROP : optionsFrom(params), IS_TEST_BUILD, cityMap));
   bootStatus('Building the scene…');
   bootStep(3);
-  const world = new ClientWorld(snap);
+  const world = new ClientWorld(snap, client.beyond);
+  client.beyond = null;
   await models;
   // Every building's look is chosen now, and what it wears is here before any of it is on show.
   const looks = new Looks(world);
@@ -519,6 +520,7 @@ async function boot(): Promise<void> {
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();
+  renderer.askForShaders();
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);

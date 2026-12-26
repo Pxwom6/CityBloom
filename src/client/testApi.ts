@@ -87,6 +87,7 @@ import { listSlots, readSlot, type SlotInfo } from './saves';
 import type { DesignsState } from './designs';
 import { streetTests } from '../street/testStreet';
 import { designs, loadWarModels, warModelsAsked } from './models';
+import { SCENERY_RES } from './drawnGround';
 import type { UnitShown } from '../render/units';
 import { MILITARY_SITES } from '../render/assets/militaryModels';
 import { buildCivicModel } from '../render/assets/civicModels';
@@ -729,6 +730,8 @@ export interface TestApi {
   street: ReturnType<typeof streetTests>;
   /** The kit's buildings: how many are made, kept on the device, drawn with, and waited for. */
   getDesigns(): DesignsState;
+  /** The share of the country round the map that was worked out while the page waited for its city (0 to 1). */
+  landAhead(): number;
   errors: string[];
   /**
    * Dev gallery: show client-side copies of zoned buildings (no sim state) in rows from `at`, one
@@ -2131,6 +2134,7 @@ export function installTestApi(game: Game): TestApi {
       });
     },
     getDesigns: () => designs.state(),
+    landAhead: () => game.world.beyond.at / SCENERY_RES ** 2,
     errors: [],
     renderSounds,
     pickAt: (x, y) => game.renderer.pick(x, y),

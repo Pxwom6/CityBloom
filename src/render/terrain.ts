@@ -18,7 +18,8 @@ import {
 } from 'three';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
 import { FINE_SHORE, SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
-import { Noise2D, clamp, smoothstep } from '../sim/terrain/noise';
+import { LandBeyond, broadNoise, patchNoise } from '../client/landBeyond';
+import { clamp, smoothstep } from '../sim/terrain/noise';
 import type { ClientWorld } from '../client/world';
 import type { RoadTypeId } from '../data/roads';
 import { PAL } from './palette';
@@ -75,7 +76,6 @@ export class TerrainRenderer {
   readonly uniforms: TerrainUniforms;
   /** Season, snow and wet ground (M22); set by the renderer before the first frame. */
   weather: WeatherUniforms | null = null;
-  private noise = new Noise2D('terrain-colour');
   /** How much of a town each 8 m of the map is (0 open country … 255 by a road). */
   private urbanData: Uint8Array;
   private urbanDirty = true;
@@ -386,9 +386,16 @@ ${LIMIT_GLSL}`,
     this.buildScenery();
   }
 
-  private colourAt(x: number, z: number, h: number, slope: number, forest: number, out: Color): Color {
-    const n1 = this.noise.fbm(x / 160, z / 160, 3) * 0.5 + 0.5;
-    const n2 = this.noise.fbm(x / 47 + 30, z / 47, 2) * 0.5 + 0.5;
+  private colourAt(
+    x: number,
+    z: number,
+    h: number,
+    slope: number,
+    forest: number,
+    out: Color,
+    n1 = broadNoise(x, z),
+    n2 = patchNoise(x, z),
+  ): Color {
     const G = this.land.ground;
     if (h < 0.4) {
       const depth = clamp(-h / this.land.water.bed, 0, 1);
@@ -606,6 +613,7 @@ ${LIMIT_GLSL}`,
       }
     }
     const c = new Color();
+    const far = this.world.beyond;
     for (let j = 0; j < vx; j++) {
       for (let i = 0; i < vx; i++) {
         const v = j * vx + i;
@@ -618,12 +626,14 @@ ${LIMIT_GLSL}`,
         pos[v * 3] = x;
         pos[v * 3 + 1] = h;
         pos[v * 3 + 2] = z;
-        this.colourAt(x, z, h, slope, this.forestAt(x, z), c);
+        if (LandBeyond.off(v)) this.colourAt(x, z, h, slope, far.forest(v), c, far.broad(v), far.patch(v));
+        else this.colourAt(x, z, h, slope, this.forestAt(x, z), c);
         col[v * 3] = c.r;
         col[v * 3 + 1] = c.g;
         col[v * 3 + 2] = c.b;
       }
     }
+    far.forget();
     // (Square by square: a square is a stretch of the whole's triangles, `inSquares`.)
     const parts = Array.from({ length: SECTORS * SECTORS }, (): number[] => []);
     const partAt = (i: number, j: number) =>

@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { QUIET, fewerPieces, fileOf, late, roomName } from './scripts/vite-late';
+import { QUIET, besideWorker, fewerPieces, fileOf, late, roomName, workersOnce } from './scripts/vite-late';
 import { models } from './scripts/vite-models';
 import { pwa } from './scripts/vite-pwa';
 
@@ -36,7 +36,13 @@ export default defineConfig({
   base: process.env.BASE_PATH || '/',
   define: { __BUILD_ID__: JSON.stringify(buildId()), __BUILD_TIME__: JSON.stringify(buildTime()) },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  worker: { format: 'es', plugins: () => [fewerPieces()] },
+  worker: {
+    format: 'es',
+    plugins: () => [fewerPieces(), workersOnce()],
+    rolldownOptions: {
+      output: { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: besideWorker }] } },
+    },
+  },
   build: {
     target: 'es2022',
     sourcemap: true,

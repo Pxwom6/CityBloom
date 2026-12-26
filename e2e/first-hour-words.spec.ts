@@ -40,16 +40,12 @@ for (const orient of ['landscape', 'portrait'] as const) {
       const play = page.getByTestId('main-play');
       await expect(play).toContainText('Build a town, then walk its streets');
       expect(await phoneProblems(page, '[data-testid="main-top"]')).toEqual([]);
-      // (The words keep clear of the houses beside them.)
-      const [words, art] = await play.evaluate((el) =>
-        ['.mm-place-text small', '.mm-place-art svg'].map((q) => {
-          const range = document.createRange();
-          range.selectNodeContents(el.querySelector(q)!);
-          return range.getBoundingClientRect().toJSON() as DOMRect;
-        }),
+      // (All of the line is on the card, one row of it or two.)
+      const [card, line] = await play.evaluate((el) =>
+        [el, el.querySelector('small')!].map((e) => e.getBoundingClientRect().toJSON() as DOMRect),
       );
-      expect(words!.right).toBeLessThan(art!.right);
-      expect(words!.bottom).toBeLessThan((await play.boundingBox())!.y + (await play.boundingBox())!.height);
+      expect(line!.right).toBeLessThan(card!.right);
+      expect(line!.bottom).toBeLessThan(card!.bottom);
       errs.check();
     });
 

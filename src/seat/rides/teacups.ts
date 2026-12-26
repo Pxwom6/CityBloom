@@ -192,7 +192,8 @@ export class TeacupsCarrier implements Carrier {
       c.place(this.deck, angles[k]!, stir.round(i), stir.bubbles(i));
       if (i === 0) foam.begin();
       foam.cup(c.at, stir.bubbles(i), ago, stir.round(i), time);
-      if (has(this.threw(i), 'ducks')) foam.flock(c.at, i, ago, stir.round(i), time);
+      const eyesAt = i === own ? (QUARTERS[mine % TO_A_CUP]! * TAU) / 4 : null;
+      if (has(this.threw(i), 'ducks')) foam.flock(c.at, i, ago, stir.round(i), time, eyesAt);
       foam.floats(c.at, i, ago);
     });
     this.machine.set(angles);

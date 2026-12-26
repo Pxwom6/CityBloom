@@ -1,4 +1,11 @@
-import { MeshBasicMaterial, PerspectiveCamera, Vector3, type InstancedMesh, type Object3D } from 'three';
+import {
+  Matrix4,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  Vector3,
+  type InstancedMesh,
+  type Object3D,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { dressed } from '../../src/client/parkModels';
 import { parseSettings } from '../../src/client/settings';
@@ -492,6 +499,30 @@ describe('what there is to see from a cup', () => {
     expect(ducks.slice(1)).toEqual([0, 0, ducks[4], ducks[3]]);
     expect(ducks[3]).toBeGreaterThanOrEqual(4 + 3);
     expect(foam[4]).toBeGreaterThan(foam[2]!);
+    r.dispose();
+  });
+
+  it('has no duck swim into the player’s eyes', () => {
+    const mates = [1, 2, 3].map((q) => sitter(q + 1, q, false));
+    const [at, m] = [new Vector3(), new Matrix4()];
+    const all = (t: number, q: TeacupsRide) => {
+      for (const m of mates) m.hands = always(t, m.seat, q.carrier.stir);
+      return always(t, 0, q.carrier.stir);
+    };
+    let least = Infinity;
+    let seen = 0;
+    const r = sits({ mates }, (q, cam) => {
+      const ducks = named(q.carrier.group, 'ducks')[0] as InstancedMesh;
+      if (!ducks.visible) return;
+      for (let i = 0; i < ducks.count; i++) {
+        ducks.getMatrixAt(i, m);
+        least = Math.min(least, at.setFromMatrixPosition(m).applyMatrix4(ducks.matrixWorld).distanceTo(cam.position)); // prettier-ignore
+        seen++;
+      }
+    }, all); // prettier-ignore
+    expect(seen).toBeGreaterThan(100);
+    // (From their middles: a duck’s head is 0.4 m from it.)
+    expect(least).toBeGreaterThan(0.73);
     r.dispose();
   });
 

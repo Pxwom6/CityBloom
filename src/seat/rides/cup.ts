@@ -203,18 +203,23 @@ export class Foam {
       .premultiply(at);
     this.ducks.setMatrixAt(this.swims++, M);
   }
-  /** They come up through the foam of a cup all at once, bob about in it and go under again as it settles. */
-  flock(at: Matrix4, seed: number, ago: number, spun: number, time: number): void {
+  /**
+   * They come up through the foam of a cup all at once, bob about in it and go under again as it settles. `own`: where in
+   * it the player sits (radians), if they do: there they keep a little lower and farther in, out of their eyes.
+   */
+  flock(at: Matrix4, seed: number, ago: number, spun: number, time: number, own: number | null = null): void {
     for (let i = 0; i < DUCKS; i++) {
       const [p, q] = [chance(i, seed + 51), chance(i, seed + 52)];
       const t = ago - 0.25 - i * 0.16;
       const up = smooth(clamp(t / 0.35)) * smooth(clamp((HATS.till - 1 - ago - p) / 0.8));
       if (up <= 0) continue;
       const a = ((i + 0.3 * p) * TAU) / DUCKS - spun * STIRRED * 0.8;
-      const r = 0.74 + 0.2 * q;
-      const leap = Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI)) * 0.4;
+      const off = own === null ? Math.PI : Math.abs(Math.atan2(Math.sin(a - own), Math.cos(a - own)));
+      const near = smooth(clamp((1.25 - off) / 0.6));
+      const r = (0.74 + 0.2 * q) * (1 - near) + 0.5 * near;
+      const leap = Math.max(0, Math.sin(clamp(t / 0.6) * Math.PI)) * (0.4 - 0.3 * near);
       const y =
-        CUP.tea + 0.02 + 0.42 * overAt(ago) + leap + 0.03 * Math.sin(time * 4 + i * 2) - (1 - up) * 0.4;
+        CUP.tea + 0.02 + 0.42 * overAt(ago) + leap + 0.03 * Math.sin(time * 4 + i * 2) - (1 - up) * 0.4 - 0.08 * near;
       V.set(Math.cos(a) * r, y, Math.sin(a) * r);
       this.swim(
         at,

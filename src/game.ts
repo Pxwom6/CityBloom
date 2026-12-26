@@ -2242,6 +2242,7 @@ export class Game {
   private setPanel(p: Game['panel']): void {
     const was = this.panel;
     this.panel = p;
+    if (p === 'advisors') void this.refreshAdvice();
     this.panelBefore = was;
     // (The zone tool's hint lay across the budget's title.)
     if (p) this.setHint(null);

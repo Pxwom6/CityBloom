@@ -38,13 +38,19 @@ const TONE_LABEL = ['All good', 'Worth a look', 'Needs attention', 'Urgent'];
 /** Advisors: each names what's wrong in their area, what to do, and flies the camera there. */
 export function AdvisorsPanel() {
   const game = useGameUpdates(500);
-  const order = useRef<AdvisorId[]>([]);
+  const open = useRef<{ order: AdvisorId[]; first: Advice[]; firm: boolean } | null>(null);
   if (game.panel !== 'advisors') {
-    order.current = [];
+    open.current = null;
     return null;
   }
   const all = game.advice;
-  order.current = adviceOrder(order.current, IDS, all);
+  const list = (open.current ??= { order: [], first: all, firm: false });
+  // (They are asked anew as the list opens, and by that answer they stand.)
+  if (!list.firm) {
+    list.order = [];
+    list.firm = all !== list.first;
+  }
+  list.order = adviceOrder(list.order, IDS, all);
   return (
     <aside class="advisors panel" data-testid="advisors">
       <header>
@@ -54,7 +60,7 @@ export function AdvisorsPanel() {
         </button>
       </header>
       <div class="advisors-list">
-        {order.current.map((id) => {
+        {list.order.map((id) => {
           const { name, Icon } = ADVISORS.find((a) => a.id === id)!;
           const items = all.filter((a) => a.advisor === id).slice(0, 3);
           if (!items.length) return null;

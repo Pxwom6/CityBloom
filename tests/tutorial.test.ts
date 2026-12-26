@@ -523,6 +523,25 @@ describe('the first-city tutorial', () => {
     expect(here({ world: { stats: { ...f.world.stats, scenario: { id: 'market' } } } })).toBe(false);
   });
 
+  it('belongs to the town it was begun in: a second city has no card of it, and may have its own', () => {
+    const { g, f } = real();
+    const own = (id: string) => ({ id, start: 0, opened: null, wrote: null });
+    const page = (id: string) => Object.assign(Object.create(g), { city: own(id) }) as Game;
+    const first = page('c1');
+    new TutorialRunner(first).start();
+    f.settings.tutorialStep = 16;
+    expect(first.tutorialHere).toBe(true);
+    // A sandbox founded beside it, with the tutorial switched off, opened with "Step 17 of 18: Grow to 1,000".
+    const second = page('c2');
+    expect(second.tutorialHere).toBe(false);
+    expect(second.tutorialMay, 'started from Settings, it can be').toBe(true);
+    new TutorialRunner(second).start();
+    expect([second.tutorialHere, first.tutorialHere]).toEqual([true, false]);
+    // (One begun before the game knew whose it was goes on wherever they play.)
+    (f.settings as { tutorialCity?: string }).tutorialCity = '';
+    expect([second.tutorialHere, first.tutorialHere]).toEqual([true, true]);
+  });
+
   it('while it waits, the tips it would hold back come: a scenario’s or a match’s own among them', () => {
     const { g, f } = real();
     f.settings.tutorialStep = 2;

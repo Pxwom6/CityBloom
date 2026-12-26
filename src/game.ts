@@ -4023,9 +4023,15 @@ export class Game {
    * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
    * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
    */
-  get tutorialHere(): boolean {
+  get tutorialMay(): boolean {
     if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
     return !this.match.active && !this.world.stats.scenario;
+  }
+
+  /** And it is this one's: a second city, founded without it, opened with the first one's step on show. */
+  get tutorialHere(): boolean {
+    const whose = this.settings.tutorialCity;
+    return this.tutorialMay && (!whose || whose === this.city.id);
   }
 
   startTutorial(): void {

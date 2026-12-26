@@ -175,7 +175,7 @@ function Tip(props: { tip: TipContent; quiet?: boolean; shut?: boolean; children
         const p = press.current;
         if (p && (shut || e.timeStamp - p.at >= LONG_PRESS_MS)) {
           opened.current = true;
-          holdTip(e.currentTarget, tip);
+          holdTip(e.currentTarget, tip, true);
         } else if (opened.current && e.timeStamp - downAt.current < LONG_PRESS_MS) {
           // And a quick tap, heard after the timer had run, is a tap.
           opened.current = false;

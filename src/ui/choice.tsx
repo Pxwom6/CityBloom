@@ -140,12 +140,12 @@ export function TipBody({ tip, touch }: { tip: TipContent; touch?: boolean }) {
 }
 
 /** What a finger is held on now, or was until a moment ago. */
-let held: { tip: TipContent; el: HTMLElement } | null = null;
+let held: { tip: TipContent; el: HTMLElement; up: boolean } | null = null;
 let tell: (() => void) | null = null;
 
-/** A finger has been held on a button: show its card. */
-export function holdTip(el: HTMLElement, tip: TipContent): void {
-  held = { tip, el };
+/** A finger has been held on a button: show its card. `up`: it has let go already, so the card's time runs from now. */
+export function holdTip(el: HTMLElement, tip: TipContent, up = false): void {
+  held = { tip, el, up };
   tell?.();
 }
 
@@ -187,6 +187,7 @@ export function HeldTip() {
     window.addEventListener('pointerdown', close, true);
     window.addEventListener('pointerup', lifted, true);
     window.addEventListener('pointercancel', lifted, true);
+    if (now.up) lifted();
     return () => {
       if (late) clearTimeout(late);
       window.removeEventListener('pointerdown', close, true);

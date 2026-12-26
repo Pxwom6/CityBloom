@@ -42,6 +42,8 @@ export const TOUCH = {
    * the fingers from where they are then (no jump).
    */
   twist: 0.21,
+  /** A finger not heard from for this long (ms) as another comes down alone has gone. */
+  gone: 500,
   /**
    * The glide after a finger lets go of the map while moving (a flick): the speed is read over the
    * last `window` ms, a finger still for `rest` ms before lifting leaves the map where it is, and
@@ -51,6 +53,13 @@ export const TOUCH = {
    */
   glide: { window: 110, rest: 70, tau: 0.32, min: 0.12, max: 5, stop: 0.012, zoomed: 0.04, turned: 0.03 },
 };
+
+/** A finger on the map: where it is, and when it was last heard from. */
+interface Finger {
+  x: number;
+  y: number;
+  t: number;
+}
 
 /** An angle's difference brought into (-pi, pi]. */
 function wrapAngle(a: number): number {
@@ -137,7 +146,7 @@ export class CameraController {
     id: number;
   } | null = null;
   /** Fingers on the map (M49), by pointer id: where each is now. */
-  private touches = new Map<number, { x: number; y: number }>();
+  private touches = new Map<number, Finger>();
   /**
    * Two fingers on the map (M49): a pinch zooms, a twist turns, and both fingers sliding up or down
    * together tilt. Which of the two it is is decided once the fingers have moved a little: `null`
@@ -330,8 +339,9 @@ export class CameraController {
     // Any press catches a gliding map.
     this.fling = null;
     if (e.pointerType === 'touch') {
+      if (e.isPrimary) this.forgetGone(e.timeStamp);
       if (this.touches.size === 0) this.trail.length = 0;
-      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
       // A second finger: whatever the first was doing (a pan, or a tool's stroke, which the tool
       // manager cancels), the two now move the camera.
       if (this.touches.size === 2) {
@@ -347,13 +357,19 @@ export class CameraController {
     this.beginDrag(pan ? 'pan' : 'rotate', e.clientX, e.clientY, e.pointerId);
   };
 
+  /**
+   * The first finger on the glass, while others are still counted: they went without a word (`loneFinger`, ui/touch.ts),
+   * and one finger alone went on pinching with one long gone. (One heard from a moment ago is a real pinch's.)
+   */
+  private forgetGone(now: number): void {
+    for (const [id, f] of this.touches) if (now - f.t > TOUCH.gone) this.touches.delete(id);
+    if (this.touches.size < 2) this.twoFinger = null;
+  }
+
   /** Two fingers came down: remember where they and the camera were. */
   private beginGesture(): void {
     this.userMoves++;
-    const [[ia, a], [ib, b]] = [...this.touches.entries()] as [
-      [number, { x: number; y: number }],
-      [number, { x: number; y: number }],
-    ];
+    const [[ia, a], [ib, b]] = [...this.touches.entries()] as [[number, Finger], [number, Finger]];
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;
     const grab = this.screenToGround(mx, my) ?? this.target.clone();
@@ -510,6 +526,7 @@ export class CameraController {
     if (t) {
       t.x = e.clientX;
       t.y = e.clientY;
+      t.t = e.timeStamp;
       if (this.twoFinger) {
         this.moveGesture();
         if (this.twoFinger.mode === 'move') this.track(e.timeStamp);

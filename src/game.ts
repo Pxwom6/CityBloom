@@ -4056,6 +4056,8 @@ export class Game {
 
   openRoomIntro(): void {
     this.roomIntro = true;
+    // (On a phone the room's panel, whose button this is, would lie over it.)
+    this.oneSheet('card');
     this.notify();
   }
 

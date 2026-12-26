@@ -1004,6 +1004,7 @@ body {
 #ui[data-phone] .room-intro-list {
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #ui[data-phone] .room-intro > :not(.room-intro-list) {
   flex-shrink: 0;

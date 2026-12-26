@@ -34,7 +34,7 @@ function phone() {
   const cam = new CameraController(camera, canvas as unknown as HTMLElement, () => 0);
   cam.setPose({ x: 2000, z: 2000, distance: 600, yaw: 0, tilt: 0.6 }, true);
   camera.updateMatrixWorld(true);
-  const send = (type: string, id: number, x: number, y: number, t: number) => {
+  const send = (type: string, id: number, x: number, y: number, t: number, first = id === 1) => {
     const e = {
       type,
       pointerType: 'touch',
@@ -42,7 +42,7 @@ function phone() {
       clientX: x,
       clientY: y,
       button: 0,
-      isPrimary: id === 1,
+      isPrimary: first,
       timeStamp: t,
       preventDefault: () => {},
     };
@@ -182,6 +182,18 @@ describe('one finger flicks the map', () => {
     q.cam.inputEnabled = false;
     q.run(32);
     expect(q.cam.gliding).toBe(false);
+  });
+
+  it('a finger the phone took away without a word is forgotten: the next one alone moves the map', () => {
+    const p = phone();
+    p.send('pointerdown', 1, 100, C.y, 0);
+    p.send('pointermove', 1, 120, C.y, 16);
+    // (Its share sheet, a call, the way home: no release ever comes.)
+    const was = { ...p.cam.goal };
+    p.send('pointerdown', 9, 300, C.y, 3000, true);
+    for (let k = 1; k <= 8; k++) p.send('pointermove', 9, 300 - 15 * k, C.y, 3000 + k * 16, true);
+    expect(p.cam.goal.distance, 'it pinches with nobody').toBe(was.distance);
+    expect(Math.hypot(p.cam.goal.x - was.x, p.cam.goal.z - was.z)).toBeGreaterThan(20);
   });
 
   it('a touch the browser took back (cancelled) glides nowhere', () => {

@@ -499,6 +499,8 @@ export function TipCard() {
     game.mode === 'play' &&
     !game.screen &&
     !game.panel &&
+    // (Nor beside the card on how a friend's room works: both teach, and they stood in one place.)
+    !(game.roomIntro && game.net) &&
     !(phone && ((game.selected && !tip.beside) || game.popup || game.question));
   const target = shown ? tip.target?.(game) : undefined;
   useHighlight(target);

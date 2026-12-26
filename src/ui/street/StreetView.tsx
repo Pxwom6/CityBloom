@@ -5,6 +5,7 @@ import type { Press } from '../../street/controls';
 import type { Street } from '../../street/street';
 import { useGameUpdates } from '../hooks';
 import { tapsOfAnyFinger } from '../taps';
+import { loneFinger } from '../touch';
 import { IconTop } from '../look/icons';
 import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
@@ -118,11 +119,22 @@ function Pad({ street: s, touched }: { street: Street; touched: (touch: boolean)
       controls.stick.y = -dy / EDGE;
       show(dx, dy);
     };
+    const letGo = () => {
+      if (!stick) return;
+      stick = null;
+      controls.stick.x = controls.stick.y = 0;
+      controls.stick.held = false;
+      delete ring.current?.dataset.on;
+    };
     const down = (e: PointerEvent) => {
       const mouse = e.pointerType === 'mouse';
       // (A thumb set down while the street is still coming walks them off as soon as they stand in it.)
       if (s.phase === 'up' || (mouse && s.phase !== 'on')) return;
       touched(!mouse);
+      if (loneFinger(e)) {
+        letGo();
+        looks.clear();
+      }
       const r = el.getBoundingClientRect();
       const left = e.clientX - r.left < r.width * 0.46;
       const mine = s.game.settings.leftHanded ? !left : left;
@@ -151,13 +163,7 @@ function Pad({ street: s, touched }: { street: Street; touched: (touch: boolean)
       l.y = e.clientY;
     };
     const up = (e: PointerEvent) => {
-      if (stick?.id === e.pointerId) {
-        stick = null;
-        controls.stick.x = controls.stick.y = 0;
-        controls.stick.held = false;
-        delete ring.current?.dataset.on;
-        return;
-      }
+      if (stick?.id === e.pointerId) return letGo();
       const l = looks.get(e.pointerId);
       looks.delete(e.pointerId);
       if (!l || e.type !== 'pointerup') return;
@@ -312,7 +318,14 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
           <IconTop />
           {!touch && <kbd>C</kbd>}
         </button>
-        <Big id="photo" class="small" label="Take a photo" hint={key('P')} press={press('photo')}>
+        <Big
+          id="photo"
+          class="small"
+          label="Take a photo"
+          hint={key('P')}
+          press={press('photo')}
+          hold={(on) => s.shutter(on)}
+        >
           <IconSnap />
         </Big>
         {s.car ? (

@@ -50,6 +50,8 @@ import { manyPainted, wholeCar, type CarModel } from './toys';
 import { underfoot } from './underfoot';
 import { WALK, Walker } from './walker';
 
+/** How long after a finger is up the phone has counted it as a press (ms): its share sheet opens for one, not before. */
+const SHUTTER_MS = 60;
 /** How far off a car may be to hop into (m): the button shows within the first, a press reaches to the second. */
 const HOP_IN = 6.5;
 const HOP_REACH = 11;
@@ -855,9 +857,26 @@ export class Street implements StreetHost {
     return true;
   }
 
-  /** A picture of what they see, without a button in it, handed over as the game's photos are. */
+  /** The finger on the camera button: settled once it is up, null when none is on it. */
+  private pressed: { up: Promise<void>; lift: () => void } | null = null;
+
+  shutter(on: boolean): void {
+    this.pressed?.lift();
+    this.pressed = null;
+    if (!on) return;
+    let lift = () => {};
+    const up = new Promise<void>((done) => (lift = done));
+    this.pressed = { up, lift };
+  }
+
+  /**
+   * A picture of what they see, without a button in it, handed over as the game's photos are. Taken as the finger
+   * comes down, and handed over once it is up: an iPhone opens its share sheet for a finger lifted, and for one still
+   * on the glass it opens nothing, so the photo came as a file to download instead.
+   */
   private async snap(): Promise<void> {
     const { game } = this;
+    const { up } = this.pressed ?? {};
     this.on('photo');
     this.flash = performance.now();
     game.drawNow();
@@ -865,6 +884,11 @@ export class Street implements StreetHost {
     const shot = game.renderer.capture(1);
     const blob = await shot.blob;
     if (!blob) return;
+    if (up) {
+      await up;
+      // (The phone counts the lifting itself just after it has told the page of it.)
+      await new Promise((r) => setTimeout(r, SHUTTER_MS));
+    }
     const { cityName } = game.world.stats;
     const where = this.self.street ? `-${this.self.street.replace(/[^a-z0-9]+/gi, '_')}` : '';
     await shareOrDownload(blob, fileName(cityName, `street${where}.png`), `Down in ${cityName}`);

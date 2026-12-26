@@ -26,6 +26,8 @@ export function wayTo(
   to: readonly [number, number, number],
   /** How wide whoever goes there is (m). */
   r = WALKER.r - 0.07,
+  /** How near it they must come (m). */
+  near = NEAR,
 ): [number, number, number][] | null {
   type Square = [i: number, j: number, y: number];
   /** How far a square is from a spot (squared), a step up or down counting half. */
@@ -65,7 +67,7 @@ export function wayTo(
         back.push(n);
       }
     }
-    if (least > NEAR * NEAR) continue;
+    if (least > near * near) continue;
     for (let n = found; n >= 0; n = back[n]!)
       way.push([cells[n]![0] * CELL, cells[n]![2], cells[n]![1] * CELL]);
     break;

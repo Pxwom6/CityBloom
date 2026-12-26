@@ -28,6 +28,15 @@ export function atScreenEdge(x: number, width: number): boolean {
  */
 export const loneFinger = (e: PointerEvent): boolean => e.pointerType === 'touch' && e.isPrimary;
 
+/** A press stays the element's own wherever the finger slides; one that is over already is still a press. */
+export function hold(el: Element, id: number): void {
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    // (The browser knows no such pointer any more, or it was made by a page: it counts all the same.)
+  }
+}
+
 /**
  * Keep the browser's own touch gestures off the game (phones, Safari above all):
  * - a pinch anywhere zooms the map or nothing, never the page (Safari asks first with `gesturestart`;

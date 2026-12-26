@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../client/keys';
 import { SAYS, type ParkSeat } from '../seat/seat';
 import { useGameUpdates } from './hooks';
-import { loneFinger } from './touch';
+import { hold, loneFinger } from './touch';
 
 /** Radians the head turns for each px a thumb or a mouse goes. */
 const NECK = { touch: 0.0062, mouse: 0.0042 };
@@ -254,14 +254,6 @@ function Neck({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => v
     };
   }, [s]);
   return <div class="seat-neck" ref={ref} data-testid="seat-neck" />;
-}
-
-function hold(el: HTMLElement, id: number): void {
-  try {
-    el.setPointerCapture(id);
-  } catch {
-    // (A pointer the browser no longer knows: the press counts all the same.)
-  }
 }
 
 /** A press or a hold that puts both hands up: whichever of the two feels right is right. */

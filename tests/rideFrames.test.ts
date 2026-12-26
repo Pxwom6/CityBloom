@@ -133,27 +133,36 @@ describe('from down there', () => {
     expect((traffic.group.children[0] as Mesh).geometry).toBe(shape);
   });
 
-  it('the country round the city is in squares, each known by where it is, and all of it is there', () => {
+  it('from the ground the country is in squares, each known by where it is; from above it is one', () => {
     const t = new TerrainRenderer(worldOf(newSim({ seed: 'hill', preset: 'highlands' })));
-    const parts = (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
+    const country = () => (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
+    const [whole, ...more] = country();
+    expect(more).toEqual([]);
+    const others = t.group.children.length - 1;
+    t.inSquares(true);
+    const parts = country();
     expect(parts.length).toBeGreaterThan(8);
-    const seen = new Set<string>();
+    expect(t.group.children.length).toBe(others + parts.length);
+    const idx = whole!.geometry.getIndex()!;
+    const pos = whole!.geometry.getAttribute('position');
     const at = new Vector3();
+    let next = 0;
     for (const { geometry: g } of parts) {
-      const idx = g.getIndex()!;
-      const pos = g.getAttribute('position');
+      // (One set of corners and triangles on the graphics chip for all of them.)
+      expect([g.getIndex(), g.getAttribute('position')]).toEqual([idx, pos]);
+      expect(g.getIndex()).toBe(idx);
+      const { start, count } = g.drawRange;
+      expect(start, 'each goes on where the last ended').toBe(next);
+      next += count;
       const box = new Box3();
-      for (let k = 0; k < idx.count; k += 3) seen.add([0, 1, 2].map((d) => idx.getX(k + d)).join());
-      for (let k = 0; k < idx.count; k++)
-        box.expandByPoint(at.fromBufferAttribute(pos as never, idx.getX(k)));
+      for (let k = start; k < next; k++) box.expandByPoint(at.fromBufferAttribute(pos as never, idx.getX(k)));
       const ball = box.getBoundingSphere(new Sphere());
       expect(g.boundingSphere!.radius).toBeCloseTo(ball.radius, 3);
       expect(g.boundingSphere!.center.distanceTo(ball.center)).toBeLessThan(1e-3);
-      // (One set of corners on the graphics chip for all of them.)
-      expect(pos).toBe(parts[0]!.geometry.getAttribute('position'));
     }
-    const total = parts.reduce((n, p) => n + p.geometry.getIndex()!.count / 3, 0);
-    expect(seen.size, 'nothing twice').toBe(total);
-    expect(total).toBeGreaterThan(SCENERY_RES * SCENERY_RES);
+    expect(next, 'and together they are all of it').toBe(idx.count);
+    expect(idx.count / 3).toBeGreaterThan(SCENERY_RES * SCENERY_RES);
+    t.inSquares(false);
+    expect(country()).toEqual([whole]);
   });
 });

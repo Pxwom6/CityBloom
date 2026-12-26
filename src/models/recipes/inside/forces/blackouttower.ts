@@ -142,8 +142,8 @@ export const bed = piece({
         ],
       },
       () => {
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [0.55, 0.7, 0], by: 0.05, every: 2 }, () =>
-          m.at({ at: [0.55, 0.62, -0.95], deg: 6, lean: 28, scale: 3.5 }, () => teddy(m)),
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [x - 1.2, 0.7, 0], by: 0.05, every: 2 }, () =>
+          m.at({ at: [x - 1.2, 0.62, -0.95], deg: 6, lean: 28, scale: 3.5 }, () => teddy(m)),
         );
         snores(m, -0.2, 2.1, -0.9, 1.4, 'butter');
       },
@@ -154,7 +154,7 @@ export const bed = piece({
       (t) => {
         bx(t, 0, 0.58, -o.l * 0.62, o.w + 0.1, 0.3, o.l * 0.74, 0.14);
         egg(t, [-x * 0.45, 0.84, -o.l * 0.62], 0.75, 0.24, 0.62, 12, 6);
-        egg(t, [0.55, 0.84, -o.l * 0.66], 0.62, 0.3, 0.9, 12, 6);
+        egg(t, [x - 1.2, 0.84, -o.l * 0.66], 0.62, 0.3, 0.9, 12, 6);
       },
       matt,
     );
@@ -524,7 +524,7 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 9, along: 0, w: 1.1, h: 1.4, up: 1.4, top: 'arch', bars: 'cross' },
   ],
   pieces: [
-    { p: 'in_blackouttower_bed', at: [0.2, 0, 3.75], o: { w: 4.2, l: 3.4 } },
+    { p: 'in_blackouttower_bed', at: [0.2, 0, 3.75], o: { w: 3.9, l: 3.4 } },
     { p: 'in_blackouttower_sheep', at: [-1.7, 0, -1.75], deg: 8, o: { l: 3.4 } },
     { p: 'in_blackouttower_caps', wall: [10, 0, 2.6], o: { n: 4, s: 0.62 } },
     { p: 'in_blackouttower_slippers', at: [2.2, 0, -1.55], deg: 24, o: { l: 1.35 } },

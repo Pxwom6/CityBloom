@@ -1,4 +1,5 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
+import type { RoomMaker } from '../../../../inside/maker';
 import { count, piece, size, skin } from '../../../../inside/furniture';
 import {
   ball,
@@ -7,6 +8,7 @@ import {
   cos,
   drum,
   facing,
+  heart,
   lathe,
   p,
   pipe,
@@ -17,7 +19,9 @@ import {
   v,
   type P2,
   type Tris,
+  type V3,
 } from '../../../../inside/shapes';
+import { mat } from './_pair';
 import {
   shiny,
   satin,
@@ -26,15 +30,21 @@ import {
   TAU,
   rod,
   around,
-  disc,
   laidOut,
-  ring,
   blot,
+  duckling,
   lamp,
   sheet,
 } from './_terraces';
 
 const away = (x: number, y: number): number => x * x + y * y;
+/** A flat pattern on a wall, facing the street. */
+const laidOnWall = (t: Tris, q: readonly P2[], z: number): void =>
+  facing(
+    t,
+    q.map(([a, b]) => v(a, b, z)),
+    [0, 0, -1],
+  );
 /** A horseshoe arch, with stripes on, for looking at a wall through. */
 const shoe = (r: number, n = 22): P2[] =>
   Array.from({ length: n + 1 }, (_, i) => {
@@ -83,7 +93,7 @@ export const arches = piece({
             for (let i = -1; i <= 1; i++) {
               const [a, b] = [x + (i + (j % 2 ? 0.5 : 0)) * 0.42, 0.3 + j * 0.3];
               if (b > h && away(a - x, b - h) > away(R - 0.1, 0)) continue;
-              if (Math.abs(a - x) < R * 0.75) board(t, star(8, 0.07, 0.04, a, b), -0.036, 0.012);
+              if (Math.abs(a - x) < R * 0.75 && (i + j) % 2) laidOnWall(t, star(8, 0.11, 0.06, a, b), -0.03);
             }
       },
       { ...flat, gloss: 0.8 },
@@ -145,7 +155,6 @@ export const arches = piece({
             ],
             -0.36,
             0.1,
-            0.012,
           );
         }
       },
@@ -154,10 +163,272 @@ export const arches = piece({
   },
 });
 
-/** Three metres of the sea, indoors. The flamingo came with it. */
+/** Half of a heart, from its foot to its dip, for a neck: how far along (0 to 1), and which half. */
+const half = (k: number, s: number): P2 => {
+  const a = 2.98 - k * 2.72;
+  const q = sin(a);
+  return [s * 0.5 * q * q * q, 1.62 + 0.031 * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a))];
+};
+
+/** One of the two, up to one knee in the pool: asleep, or with its half of what they do together. */
+function flamingo(m: RoomMaker, s: 1 | -1): void {
+  const chest = v(s * 0.1, 1.12, 0);
+  m.part(
+    'flamingo',
+    (t) => {
+      rod(t, v(s * 0.44, 0.12, 0), v(s * 0.42, 0.95, 0), 0.026, 6);
+      pipe(t, [v(s * 0.5, 0.98, 0.03), v(s * 0.52, 0.66, 0.04), v(s * 0.3, 0.6, 0.02)], 0.024, 6);
+      const q: Tris = [];
+      ball(q, 0, 0, 0, 0.25, 0.86, 13, 8);
+      for (let i = 0; i < q.length; i += 3) t.push(q[i]! * 1.45 + s * 0.42, q[i + 1]! + 1.08, q[i + 2]!);
+      pipe(t, [v(s * 0.7, 1.12, 0), v(s * 0.98, 1.2, 0)], [0.13, 0.02], 7);
+    },
+    matt,
+  );
+  m.part(
+    'rose',
+    (t) => {
+      for (const z of [-1, 1]) {
+        const q: Tris = [];
+        ball(q, 0, 0, 0, 0.17, 0.8, 10, 6);
+        for (let i = 0; i < q.length; i += 3)
+          t.push(q[i]! * 1.6 + s * 0.48, q[i + 1]! + 1.12, q[i + 2]! * 0.45 + z * 0.2);
+      }
+    },
+    matt,
+  );
+  const face = (x: number, y: number, to: V3, shut: boolean) => {
+    m.part('flamingo', (t) => ball(t, x, y, 0, 0.085, 0.95, 10, 6), matt);
+    m.part(
+      'snow',
+      (t) =>
+        pipe(
+          t,
+          [v(x + to[0] * 0.05, y + to[1] * 0.05, 0), v(x + to[0] * 0.13, y + to[1] * 0.13, 0)],
+          [0.05, 0.04],
+          7,
+        ),
+      matt,
+    );
+    m.part('ink', (t) => {
+      pipe(
+        t,
+        [v(x + to[0] * 0.13, y + to[1] * 0.13, 0), v(x + to[0] * 0.2, y + to[1] * 0.2 - 0.02, 0)],
+        [0.041, 0.012],
+        7,
+      );
+      if (shut) rod(t, v(x - 0.025, y + 0.015, -0.08), v(x + 0.03, y + 0.01, -0.08), 0.008, 4);
+      else ball(t, x + s * 0.01, y + 0.02, -0.075, 0.017, 1.1, 6, 4);
+    });
+  };
+  m.vanish(chest, () => {
+    m.part(
+      'flamingo',
+      (t) =>
+        pipe(
+          t,
+          bend(chest, [s * -0.06, 1.62, -0.02], [s * 0.3, 1.52, 0], 7),
+          [0.1, 0.075, 0.06, 0.055, 0.055, 0.055, 0.055, 0.06],
+          8,
+        ),
+      matt,
+    );
+    m.at({ at: [s * 0.34, 1.46, 0] }, () => face(0, 0, [s * 0.75, -0.65, 0], true));
+    // (A nightcap. It wasn't its idea.)
+    m.part(
+      'navy',
+      (t) => {
+        lathe(t, [p(0.095, 1.5), p(0.075, 1.58), p(0, 1.61)], 9, s * 0.33, 0);
+        pipe(
+          t,
+          [v(s * 0.33, 1.6, 0), v(s * 0.22, 1.6, -0.05), v(s * 0.13, 1.46, -0.06)],
+          [0.05, 0.035, 0.01],
+          6,
+        );
+        ball(t, s * 0.13, 1.44, -0.06, 0.035, 1, 7, 4);
+      },
+      matt,
+    );
+  });
+  m.appear(
+    chest,
+    () => {
+      m.part(
+        'flamingo',
+        (t) =>
+          pipe(
+            t,
+            Array.from({ length: 15 }, (_, i) => {
+              const [x, y] = half(i / 14, s);
+              return v(x, y, 0);
+            }),
+            Array.from({ length: 15 }, (_, i) => 0.1 - Math.min(0.045, i * 0.012)),
+            8,
+          ),
+        matt,
+      );
+      const [x, y] = half(1, s);
+      face(x + s * 0.03, y - 0.03, [-s * 0.3, -0.95, 0], false);
+    },
+    { after: 0.1, lasts: 5.4 },
+  );
+}
+
+/** A lamp that wants a rub. He was in the bath. He's always in the bath. */
+export const genie = piece({
+  id: 'in_r123_genie',
+  name: 'Lamp with somebody in it',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('verdigris', 'Table') },
+  build(o, m) {
+    m.solidRound(0, 0, 0.34, 1.0);
+    m.part(
+      o.skin,
+      (t) => {
+        drum(t, 0, 0, 0, 0.06, 0.26, 14, 0.02);
+        drum(t, 0, 0, 0.05, 0.6, 0.07, 10);
+        drum(t, 0, 0, 0.58, 0.66, 0.34, 16, 0.02);
+      },
+      satin,
+    );
+    m.toy(
+      {
+        name: 'magic lamp',
+        kind: 'once',
+        secs: 6.5,
+        sound: 'squeak',
+        then: [
+          ['steam', 0.3],
+          ['pop', 0.6],
+          ['quack', 1.6],
+          ['swish', 6.1],
+        ],
+        says: [
+          '“Your wish is my… hang on, soap in my eye.”',
+          'Three wishes. You’ve had one: it was a towel.',
+          'He was in the bath. He’s always in the bath.',
+          '“Rubber ducks I can do. Anything else is Tuesdays.”',
+        ],
+      },
+      () => {
+        m.part(
+          'gold',
+          (t) => {
+            lathe(
+              t,
+              [
+                p(0, 0.66),
+                p(0.1, 0.66),
+                p(0.07, 0.7),
+                p(0.2, 0.78),
+                p(0.19, 0.84),
+                p(0.09, 0.9),
+                p(0.03, 0.93),
+                p(0, 0.98),
+              ],
+              14,
+            );
+            pipe(
+              t,
+              bend([0.16, 0.8, 0], [0.32, 0.78, 0], [0.38, 0.94, 0], 5),
+              [0.06, 0.05, 0.04, 0.034, 0.03, 0.034],
+              7,
+            );
+            pipe(t, bend([-0.17, 0.84, 0], [-0.38, 0.9, 0], [-0.17, 0.74, 0], 6), 0.018, 5);
+          },
+          shiny,
+        );
+        m.appear(
+          [0.38, 0.94, 0],
+          () =>
+            m.move({ k: 'swing', axis: [0, 0, 1], at: [0.38, 0.94, 0], by: 0.05, every: 2.6 }, () => {
+              m.part(
+                'blue',
+                (t) => {
+                  pipe(
+                    t,
+                    [
+                      v(0.38, 0.95, 0),
+                      v(0.44, 1.08, 0),
+                      v(0.3, 1.24, 0),
+                      v(0.12, 1.4, 0),
+                      v(0.1, 1.62, 0),
+                      v(0.12, 1.88, 0),
+                      v(0.13, 1.98, 0),
+                    ],
+                    [0.02, 0.06, 0.12, 0.22, 0.29, 0.24, 0.12],
+                    12,
+                  );
+                  ball(t, 0.14, 2.14, -0.02, 0.23, 0.95, 14, 8);
+                  for (const q of [-1, 1]) {
+                    pipe(
+                      t,
+                      bend(
+                        [0.12 + q * 0.2, 1.84, 0],
+                        [0.12 + q * 0.46, 1.72, -0.05],
+                        [0.12 + q * (q > 0 ? 0.42 : 0.34), q > 0 ? 2.12 : 1.6, -0.2],
+                        4,
+                      ),
+                      [0.09, 0.08, 0.07, 0.065, 0.07],
+                      8,
+                    );
+                    ball(t, 0.14 + q * 0.23, 2.12, 0, 0.055, 1, 7, 4);
+                  }
+                },
+                { gloss: 0.4 },
+              );
+              // A towel, a shower cap, a beard of bubbles.
+              m.part(
+                'snow',
+                (t) => {
+                  lathe(t, [p(0.24, 1.36), p(0.31, 1.44), p(0.32, 1.64), p(0.29, 1.66)], 14, 0.11, 0);
+                  for (let i = 0; i < 7; i++)
+                    ball(
+                      t,
+                      0.14 + cos(3.4 + i * 0.5) * 0.17,
+                      2.02 + sin(3.4 + i * 0.5) * 0.09,
+                      -0.16,
+                      0.055,
+                      1,
+                      7,
+                      4,
+                    );
+                },
+                matt,
+              );
+              m.part(
+                'icing',
+                (t) => {
+                  ball(t, 0.14, 2.24, 0.02, 0.24, 0.72, 13, 7);
+                  around(10, (_, c, n) => ball(t, 0.14 + c * 0.225, 2.2, 0.01 + n * 0.225, 0.045, 0.8, 6, 3));
+                },
+                satin,
+              );
+              m.part(
+                'ink',
+                (t) => {
+                  for (const q of [-1, 1]) ball(t, 0.14 + q * 0.08, 2.13, -0.235, 0.026, 1.25, 7, 4);
+                },
+                shiny,
+              );
+              // The duck, for his wish.
+              m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.8 }, () =>
+                m.at({ at: [0.56, 2.16, -0.2] }, () => duckling(m, 'sunflower', 0.85)),
+              );
+            }),
+          { after: 0.45, lasts: 5.7 },
+        );
+      },
+    );
+  },
+});
+
+/** Three metres of the sea, indoors. The flamingos came with it. */
 export const pool = piece({
   id: 'in_r123_pool',
-  name: 'Pool with a flamingo asleep in it',
+  name: 'Pool with two flamingos',
   shelf: 'show',
   zero: 'middle',
   solid: 'own',
@@ -260,162 +531,68 @@ export const pool = piece({
         satin,
       );
     }
-    m.toy(
+    const two = ([1, -1] as const).map((s) =>
+      m.toy(
+        {
+          name: s > 0 ? 'one flamingo' : 'the other flamingo',
+          kind: 'once',
+          secs: 6,
+          sound: 'honk',
+          tread: true,
+          note: s > 0 ? 0 : 4,
+          then: [
+            ['swish', 0.2],
+            ['splash', 5.6],
+          ],
+          says: [
+            'Half a heart. The other half is asleep.',
+            '“I wasn’t asleep. I was being elegant.”',
+            'They came with the flat. They’re on the lease.',
+            'A mat each, and they’ll show you the thing they do.',
+          ],
+        },
+        () => {
+          mat(m, s * 1.08, -1.52, s > 0 ? 'sunflower' : 'lagoon', { mark: 'heart' });
+          m.at({ scale: 1.28 }, () => flamingo(m, s));
+        },
+      ),
+    );
+    // What they do, when both of them are up.
+    m.pair(
+      two[0]!,
+      two[1]!,
       {
-        name: 'flamingo',
-        kind: 'once',
-        secs: 2.8,
-        sound: 'honk',
+        at: [0, 1.7, 0],
+        after: 0.35,
+        then: [
+          ['musicbox', 0.4],
+          ['cheer', 1],
+        ],
         says: [
-          'Zzz. …other leg. Zzz.',
-          '“I wasn’t asleep. I was being elegant.”',
-          'It came with the flat. It’s on the lease.',
-          'Shh. If it puts the other foot down, it’ll wake up.',
+          'There. It takes two necks.',
+          'They’ve been practising since the pool went in.',
+          'Awww. Don’t look at them, they’ll stop.',
         ],
       },
-      () =>
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [r * 0.16, 0.25, 0.05], by: 0.09, every: 1.6 }, () =>
-          m.at({ at: [r * 0.16, 0.24, 0.05], deg: 62, scale: 1.12 }, () => {
-            m.part(
-              'flamingo',
-              (t) => {
-                rod(t, v(0, 0, 0), v(0, 0.72, 0), 0.022, 6);
-                pipe(t, [v(0.05, 0.74, 0), v(0.06, 0.52, 0.02), v(0.03, 0.46, -0.16)], 0.022, 6);
-                const q: Tris = [];
-                ball(q, 0, 0, 0, 0.24, 0.86, 13, 8);
-                for (let i = 0; i < q.length; i += 3) t.push(q[i]!, q[i + 1]! + 0.9, q[i + 2]! * 1.35 + 0.02);
-                pipe(t, [v(0, 0.98, 0.28), v(0, 0.99, 0.46)], [0.11, 0.02], 7);
-                pipe(
-                  t,
-                  bend([0, 0.96, -0.24], [0, 1.28, -0.52], [0.02, 1.5, -0.26], 6),
-                  [0.085, 0.062, 0.05, 0.045, 0.045, 0.045, 0.05],
-                  8,
-                );
-                pipe(
-                  t,
-                  bend([0.02, 1.5, -0.26], [0.04, 1.6, -0.06], [0.06, 1.28, 0.0], 5),
-                  [0.05, 0.05, 0.05, 0.055, 0.07, 0.075],
-                  8,
-                );
-              },
-              matt,
-            );
-            m.part(
-              'rose',
-              (t) => {
-                for (const s of [-1, 1]) {
-                  const q: Tris = [];
-                  ball(q, 0, 0, 0, 0.17, 0.75, 10, 6);
-                  for (let i = 0; i < q.length; i += 3)
-                    t.push(q[i]! * 0.42 + s * 0.2, q[i + 1]! + 0.94, q[i + 2]! * 1.5 + 0.06);
-                }
-              },
-              matt,
-            );
-            m.part(
-              'ink',
-              (t) => {
-                pipe(t, [v(0.07, 1.24, 0.01), v(0.09, 1.12, 0.03)], [0.045, 0.012], 6);
-                for (const s of [-1, 1])
-                  pipe(
-                    t,
-                    [
-                      v(0.06 + s * 0.07, 1.33, -0.05),
-                      v(0.06 + s * 0.082, 1.315, -0.015),
-                      v(0.06 + s * 0.07, 1.33, 0.02),
-                    ],
-                    0.008,
-                    3,
-                  );
-              },
-              flat,
-            );
-            m.part(
-              'navy',
-              (t) => {
-                lathe(t, [p(0.085, 1.5), p(0.07, 1.58), p(0, 1.6)], 9, 0.03, -0.15);
-                pipe(
-                  t,
-                  [v(0.03, 1.59, -0.15), v(0.12, 1.55, -0.05), v(0.18, 1.4, -0.03)],
-                  [0.05, 0.035, 0.01],
-                  6,
-                );
-                ball(t, 0.18, 1.38, -0.03, 0.035, 1, 7, 4);
-              },
-              matt,
-            );
+      () => {
+        m.move({ k: 'bob', way: [0, 0.09, 0], every: 1.1 }, () =>
+          m.part('poppy', (t) => board(t, heart(0.42, 0, 2.12), -0.06, 0.12, 0.02), {
+            glow: 0.55,
+            casts: false,
           }),
-        ),
-    );
-  },
-});
-
-/** The plug. It's on the cushion because of what happened last time. */
-export const plug = piece({
-  id: 'in_r123_plug',
-  name: 'Gold plug on a cushion',
-  shelf: 'show',
-  zero: 'middle',
-  solid: 'own',
-  params: { skin: skin('plum', 'Cushion') },
-  build(o, m) {
-    m.solidRound(0, 0, 0.3, 1.0);
-    m.part(
-      'snow',
-      (t) => {
-        drum(t, 0, 0, 0, 0.1, 0.27, 14, 0.02);
-        drum(t, 0, 0, 0.1, 0.72, 0.16, 12);
-        drum(t, 0, 0, 0.7, 0.8, 0.28, 14, 0.02);
+        );
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2.4;
+          m.move({ k: 'ride', way: [0, 1.5, 0], every: 1.7 + (i % 3) * 0.35, phase: i / 9 }, () =>
+            m.part(
+              i % 2 ? 'icing' : 'poppy',
+              (t) => laidOnWall(t, heart(0.09, cos(a) * (0.45 + (i % 4) * 0.2), 0.75), sin(a) * 0.7 - 0.1),
+              { crease: 0, glow: 0.4, casts: false },
+            ),
+          );
+        }
+        m.lamp([0, 2.1, -0.7], 'flamingo', 1.4, 4);
       },
-      { gloss: 0.6 },
-    );
-    m.part(o.skin, (t) => soft(t, -0.25, 0.25, 0.8, 0.93, -0.25, 0.25, 0.06), matt);
-    m.part(
-      'gold',
-      (t) => {
-        for (const x of [-0.25, 0.25])
-          for (const z of [-0.25, 0.25]) {
-            ball(t, x, 0.87, z, 0.04, 1, 7, 4);
-          }
-      },
-      satin,
-    );
-    m.toy(
-      {
-        name: 'bath plug',
-        kind: 'once',
-        secs: 2.6,
-        sound: 'glug',
-        says: [
-          'Glug. …Put it BACK.',
-          'Eighteen carats. It came with the taps.',
-          'It’s why the people downstairs have a pool too.',
-        ],
-      },
-      () =>
-        m.move({ k: 'bob', way: [0, 0.14, 0], every: 1.3 }, () =>
-          m.part(
-            'gold',
-            (t) => {
-              lathe(
-                t,
-                [p(0, 0.93), p(0.1, 0.93), p(0.14, 1.03), p(0.16, 1.04), p(0.16, 1.08), p(0, 1.09)],
-                16,
-              );
-              pipe(
-                t,
-                Array.from({ length: 13 }, (_, i) =>
-                  v(cos((i * TAU) / 12) * 0.045, 1.13 + sin((i * TAU) / 12) * 0.045, 0),
-                ),
-                0.012,
-                5,
-              );
-              for (let i = 0; i < 7; i++)
-                ball(t, 0.05 + i * 0.045, 1.17 - i * i * 0.0065, -0.02 - i * 0.012, 0.021, 1, 6, 3);
-            },
-            shiny,
-          ),
-        ),
     );
   },
 });
@@ -558,67 +735,6 @@ export const carpet = piece({
             }),
           ),
         ),
-    );
-  },
-});
-
-/** Pointed gold slippers. The marble's very soft in the middle. */
-export const slippers = piece({
-  id: 'in_r123_slippers',
-  name: 'Slippers, sinking slowly',
-  shelf: 'storage',
-  zero: 'middle',
-  solid: 'none',
-  params: { skin: skin('gold') },
-  build(o, m) {
-    m.part(
-      'drizzle',
-      (t) => {
-        ring(t, 0, 0.007, 0, 0.26, 0.29, 24);
-        ring(t, 0, 0.007, 0, 0.36, 0.38, 24);
-      },
-      flat,
-    );
-    m.toy(
-      {
-        name: 'slippers',
-        kind: 'once',
-        secs: 3,
-        sound: 'bubbles',
-        says: [
-          'Bloop. That’s the good pair.',
-          'Don’t stand there. It’s wet marble.',
-          'They come up again on Thursdays.',
-        ],
-      },
-      () => {
-        for (const s of [-1, 1])
-          m.move({ k: 'bob', way: [0, -0.1, 0], every: 1.5, phase: s > 0 ? 0 : 0.25 }, () =>
-            m.at({ at: [s * 0.1, s > 0 ? 0 : -0.05, s * 0.04], deg: s * 7, lean: s > 0 ? 0 : 14 }, () => {
-              m.part(
-                o.skin,
-                (t) => {
-                  pipe(
-                    t,
-                    [
-                      v(0, 0.05, 0.17),
-                      v(0, 0.06, 0.02),
-                      v(0, 0.065, -0.13),
-                      v(0, 0.1, -0.24),
-                      v(0, 0.2, -0.28),
-                      v(0, 0.22, -0.23),
-                    ],
-                    [0.05, 0.065, 0.075, 0.045, 0.02, 0.014],
-                    8,
-                  );
-                  ball(t, 0, 0.21, -0.215, 0.028, 1, 6, 4);
-                },
-                shiny,
-              );
-              m.part('jam', (t) => disc(t, 0, 0.128, 0.07, 0.045, 9, 1.8), flat);
-            }),
-          );
-      },
     );
   },
 });
@@ -785,7 +901,7 @@ const room: RoomRecipe = {
   yaw: -0.22,
   floor: 'check',
   dim: 0.42,
-  paint: { floor: 'snow', floor2: 'shell', wood: 'mahogany', trim: 'snow', wall: 'snow' },
+  paint: { floor: 'wine', floor2: 'jam', wood: 'mahogany', trim: 'gold', wall: 'flamingo' },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.6, h: 2.5, top: 'round', c: 'navy' },
     { kind: 'window', wall: 'right', along: -0.4, w: 1.1, h: 1.6, up: 1.1, top: 'round', bars: 'cross' },
@@ -793,14 +909,13 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_r123_arches', wall: ['back', 0], o: { n: 4, w: 1.85, h: 1.85 } },
-    { p: 'in_r123_pool', at: [-0.25, 0, 0.55], o: { r: 1.3 } },
+    { p: 'in_r123_pool', at: [0.15, 0, 0.5], o: { r: 1.3 } },
     { p: 'in_r123_carpet', at: [-2.75, 0, 1.55], deg: 8 },
-    { p: 'in_r123_plug', at: [1.75, 0, 2.15] },
+    { p: 'in_r123_genie', at: [1.95, 0, 1.75], deg: -10 },
     { p: 'in_r123_stars', at: [-1.45, 0, 1.9], o: { n: 3, drop: 0.95 } },
     { p: 'in_r123_stars', at: [2.9, 0, 1.9], o: { n: 2, drop: 0.95, skin: 'peach' } },
     { p: 'in_r123_palm', at: [-4.1, 0, 2.15], o: { h: 2.3 } },
     { p: 'in_r123_palm', at: [4.1, 0, 2.2], deg: 180, o: { h: 2.2, skin: 'gold' } },
-    { p: 'in_r123_slippers', at: [0.95, 0, -1.55], deg: -160 },
     { p: 'in_counter', wall: ['right', 1.1], o: { w: 2, skin: 'navy', has: 'both', top: 'snow' } },
     { p: 'in_terrace_sconce', wall: ['right', 2.5, 1.8], o: { kind: 'shade', skin: 'amber', arm: 'gold' } },
     { nook: 'fond', at: [2.35, 0, -1.75], deg: 75 },

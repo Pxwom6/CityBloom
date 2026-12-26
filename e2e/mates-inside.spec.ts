@@ -65,21 +65,17 @@ const off = async (page: Page, them: Page) => {
 /** A tap somewhere on the floor that nothing lies over, clear of the chairs, some way from where they are. */
 const stroll = async (page: Page) => {
   const { you, free } = (await room(page))!;
+  // (The middle first: from the near edge of the floor to halfway in.)
+  const spots = [0.62, 0.55, 0.75, 0.7, 0.6, 0.85, 0.8, 0.66].flatMap((v) =>
+    [0.5, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.45, 0.55].map((u): [number, number] => [
+      free.x + free.w * u,
+      free.y + free.h * v,
+    ]),
+  );
   await expect(async () => {
-    for (const [u, v] of [
-      [0.5, 0.62],
-      [0.4, 0.55],
-      [0.6, 0.55],
-      [0.5, 0.75],
-      [0.35, 0.7],
-      [0.65, 0.7],
-      [0.3, 0.6],
-      [0.7, 0.6],
-      [0.45, 0.85],
-    ]) {
-      const [x, y] = [free.x + free.w * u!, free.y + free.h * v!];
-      const { seats } = (await room(page))!;
-      if (seats.some((s) => Math.hypot(s.x - x, s.y - y) < 48)) continue;
+    const { seats, found } = (await page.evaluate((at) => window.__game!.getInside(at), spots))!;
+    for (const [i, [x, y]] of spots.entries()) {
+      if (found[i] !== -1 || seats.some((s) => Math.hypot(s.x - x, s.y - y) < 48)) continue;
       await page.touchscreen.tap(x, y);
       await page.waitForTimeout(900);
       const at = (await room(page))!.you;

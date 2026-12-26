@@ -122,12 +122,26 @@ export class Goings {
     return s.on;
   }
 
-  /** Somebody else has set it on or off, or going: from here on it goes as it does for them. */
-  set(i: number, on: boolean): void {
+  /** Somebody else has set it on or off, or going, `ago` seconds since: from here on it goes as it does for them. */
+  set(i: number, on: boolean, ago = 0): void {
     const [t, s] = [this.of[i], this.toys[i]];
     if (!t || !s || (t.kind === 'once' && !on)) return;
     if (t.kind === 'switch') s.on = !on;
     this.press(i);
+    if (t.kind !== 'once' || !(ago > 0)) return;
+    // (We come in on the middle of it: it is as far on as it is for whoever was here.)
+    s.k = 1;
+    s.ran = s.since = s.tapped = ago;
+    s.until = this.time + t.secs - ago;
+    this.turns.forEach((q, k) => {
+      if (q.toy !== i) return;
+      const c = this.cues[k]!;
+      const from = q.after ?? 0;
+      const its = ago >= from && ago < from + (q.lasts ?? Infinity);
+      c.on = q.off ? !its : its;
+      c.k = c.on ? 1 : 0;
+      c.ran = its && !q.off ? ago - from : 0;
+    });
   }
 
   /** `dt` seconds on. `now`: whatever is on its way is there at once. */

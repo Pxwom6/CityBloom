@@ -113,12 +113,22 @@ export interface Toy {
   dusk?: boolean;
   /** Goes when somebody steps on it, as well as when it is tapped: a piano's key in the floor. */
   tread?: boolean;
+  /** Of one that goes when it is stepped on: where to step, if that isn't all of it (`pad`). */
+  pads?: Box[];
   /** Semitones its sound is up (or, below 0, down): a row of them plays a tune. */
   note?: number;
   /** What is heard after that, while it is still on: which sound, after how many seconds, how many semitones up. */
   then?: [sound: RoomSound, after: number, note?: number][];
   /** How far the room's other lights go out while it is on: 0 not at all, 1 altogether. */
   hush?: number;
+  /** One of two that come to something together (`pair`): the other's number, and what is heard and said when both are on. */
+  pair?: Pair & { with: number };
+}
+
+/** What two things come to while both of them are on. */
+export interface Pair {
+  then?: [sound: RoomSound, after: number, note?: number][];
+  says: string[];
 }
 
 export type Pose = 'stand' | 'sit' | 'lie' | 'work' | 'serve' | 'dance' | 'float' | 'doze';
@@ -177,6 +187,8 @@ export interface PartOptions {
   casts?: boolean;
   /** It is of its toy, but no place to put a finger: a cork by the far wall. */
   far?: boolean;
+  /** It is what has to be stepped on of a toy that is more than that: the pedal, not the hill it sends up. */
+  pad?: boolean;
 }
 
 /** Rotation (three columns) and shift. */
@@ -333,6 +345,16 @@ export class RoomMaker {
         }
         [toy.box.min[a], toy.box.max[a]] = [lo, hi];
       }
+    if (toy && o.pad) {
+      const of = (a: number) => {
+        const q = [Infinity, -Infinity] as [number, number];
+        for (let i = a; i < out.length; i += 3)
+          [q[0], q[1]] = [Math.min(q[0], out[i]!), Math.max(q[1], out[i]!)];
+        return q;
+      };
+      const [x, y, z] = [of(0), of(1), of(2)];
+      (toy.pads ??= []).push({ min: [x[0], y[0], z[0]], max: [x[1], y[1], z[1]] });
+    }
     let mover = this.mover;
     // What glows while a toy is on needs a mover of its toy's, to be told by.
     const of = this.movers[mover]!;
@@ -393,11 +415,11 @@ export class RoomMaker {
     );
   }
 
-  /** What is made inside answers a tap. */
+  /** What is made inside answers a tap. (Its number: for `of` and `pair`.) */
   toy(
-    o: Partial<Omit<Toy, 'box' | 'boxes' | 'id'>> & { name: string; says?: string[] },
+    o: Partial<Omit<Toy, 'box' | 'boxes' | 'id' | 'pair'>> & { name: string; says?: string[] },
     make: () => void,
-  ): void {
+  ): number {
     const before = [this.toyNow, this.cueNow] as const;
     this.toys.push({
       id: `${this.piece}.${this.toys.length}`,
@@ -447,7 +469,7 @@ export class RoomMaker {
     ) {
       const at: V3 = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2];
       this.movers[hop]!.m = { k: 'hop', at, up: Math.min(0.26, 0.14 + (max[1] - min[1]) * 0.1) };
-      return;
+      return mine;
     }
     // (It has something of its own to show: as if there had never been a hop.)
     this.movers.splice(hop, 1);
@@ -455,6 +477,30 @@ export class RoomMaker {
     for (const m of this.movers.slice(hop))
       if (m.on >= hop) m.on = m.on === hop && mover === 0 ? -1 : less(m.on);
     for (const p of this.parts.slice(part)) p.mover = less(p.mover);
+    return mine;
+  }
+
+  /** What is made inside goes with a toy that is made already; a place to put a finger as well only if it is `near`. */
+  of(toy: number, make: () => void, near = false): void {
+    const before = [this.toyNow, this.cueNow, this.afar] as const;
+    [this.toyNow, this.cueNow, this.afar] = [toy, undefined, !near];
+    make();
+    [this.toyNow, this.cueNow, this.afar] = before;
+  }
+
+  /**
+   * Two toys that come to something together. What is made inside is there only while both are on, `after` so many
+   * seconds of the one set going last; `says` and `then` are said and heard when the second of them is.
+   */
+  pair(a: number, b: number, o: Pair & { at?: V3; after?: number }, make?: () => void): void {
+    const { at, after, ...pair } = o;
+    this.toys[a]!.pair = { ...pair, with: b };
+    this.toys[b]!.pair = { ...pair, with: a };
+    if (!make) return;
+    const how = { flat: !at, ...(after ? { after } : {}) };
+    this.of(a, () =>
+      this.appear(at ?? [0, 0, 0], () => this.of(b, () => this.appear(at ?? [0, 0, 0], make, how)), how),
+    );
   }
 
   /**

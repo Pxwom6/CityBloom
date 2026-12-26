@@ -1,4 +1,4 @@
-import { blocked, floorUnder, spotKey, WALKER, type RoomGround } from './ground';
+import { blocked, floorUnder, offTheEdge, spotKey, WALKER, type RoomGround } from './ground';
 import { personKey } from '../client/peopleWho';
 import { mealtimeAt, placeAll, spotsOf, type Guest, type InRoom } from './who';
 
@@ -73,12 +73,15 @@ export function wayTo(
   if (!way.length) return null;
   way.reverse();
   // Corners cut: each point is the middle of its neighbours, so nobody walks in steps like a rook.
-  const out = way.map((q, n) => {
+  const out = way.map((q, n): [number, number, number] => {
     const [lo, hi] = [way[Math.max(0, n - 3)]!, way[Math.min(way.length - 1, n + 3)]!];
     const [x, z] = [(lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2];
     // (Not on a stair, which is gone up tread by tread, nor a corner with a chair in it.)
-    if (lo[1] !== q[1] || hi[1] !== q[1]) return q;
-    return (blocked(g, x, z, q[1], 0.1) ? q : [x, q[1], z]) as [number, number, number];
+    if (lo[1] !== q[1] || hi[1] !== q[1]) {
+      const [x, z] = offTheEdge(g, ...q);
+      return blocked(g, x, z, q[1], r) ? q : [x, q[1], z];
+    }
+    return blocked(g, x, z, q[1], 0.1) ? q : [x, q[1], z];
   });
   const level = (n: number) => out[n - 1]?.[1] === out[n]![1] && out[n]![1] === out[n + 1]?.[1];
   return out.filter((_, n) => n % 2 === 0 || !level(n));

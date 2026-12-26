@@ -1,7 +1,7 @@
 import type { Place } from '../street/place';
 import type { Post, Wall } from '../street/solid';
 import { Walker } from '../street/walker';
-import { floorUnder, WALKER, type RoomGround } from './ground';
+import { BOARDS, floorUnder, WALKER, type RoomGround } from './ground';
 import type { Solid, Step } from './maker';
 import { cos, rad, sin } from './shapes';
 
@@ -10,9 +10,8 @@ import { cos, rad, sin } from './shapes';
  * and the same jump indoors and out, on what the room says of its floor and its furniture (`RoomGround`).
  */
 
-/** A slope is so many flat pieces to whoever bumps into its side, and so thick under its boards (m). */
+/** A slope is so many flat pieces to whoever bumps into its side. */
 const PIECES = 14;
-const BOARDS = 0.24;
 /** What is no higher than this can be stood on, once they have jumped up on it (m): a stool, a bed, a table. */
 const PERCH = 1.1;
 
@@ -52,13 +51,22 @@ export class RoomPlace implements Place {
     });
   }
 
-  /** The body of a flight of stairs or a slide: walked under where it is high enough, and up where it is low. */
+  /**
+   * The body of a flight of stairs or a slide: walked under where it is high enough, and up where it is low. Of a ladder
+   * the treads a body's breadth ahead are higher than any step: whoever comes up it from its foot isn't stopped by those.
+   */
   private slope(s: Step, to: number): void {
+    const ahead = (BODY.r * Math.abs(to - s.y)) / s.d;
     for (let k = 0; k < PIECES; k++) {
       const [v0, v1] = [k / PIECES - 0.5, (k + 1) / PIECES - 0.5];
       const h = [v0, v1].map((v) => s.y + (to - s.y) * (v + 0.5));
-      const [lo, hi] = [Math.min(...h), Math.max(...h)];
-      this.box(corners(s, -s.w / 2, s.w / 2, v0 * s.d, v1 * s.d), lo - BOARDS, hi);
+      const [lo, hi] = [Math.min(...h) - BOARDS, Math.max(...h)];
+      corners(s, -s.w / 2, s.w / 2, v0 * s.d, v1 * s.d).forEach(([ax, az], n, c) => {
+        const [bx, bz] = c[(n + 1) % 4]!;
+        // (The first and the third side of it go across the flight.)
+        const y1 = n % 2 ? hi : Math.max(lo, hi - ahead);
+        this.sides.push({ ax, az, bx, bz, y0: lo, y1 });
+      });
     }
   }
 

@@ -685,9 +685,9 @@ const room: RoomRecipe = {
     { p: 'in_rug', at: [-0.9, 0, -0.15], o: { w: 2.3, d: 1.5, kind: 'check', a: 'tomato', b: 'cream2' } },
     { p: 'in_r013_3_alphorn', at: [-2.2, 0, -2.6], deg: 0 },
     { p: 'in_r013_3_boots', at: [0.95, 0, -2.55] },
-    { nook: 'table', at: [2.15, 0, -1.2] },
+    { nook: 'table', at: [1.7, 0, -1.2] },
     { nook: 'bed', wall: ['right', 1.35] },
-    { nook: 'fond', at: [-3.1, 0, 1.95], deg: 25 },
+    { nook: 'fond', at: [-3.32, 0, 1.95], deg: 25 },
     { nook: 'pet', at: [-1, 0.02, 0.1], deg: 30 },
   ],
 };

@@ -697,7 +697,7 @@ const room: RoomRecipe = {
     { p: 'in_r203_5_bed', wall: ['back', 3.35], o: { quilt: 'sunflower' } },
     { p: 'in_r203_5_desk', wall: ['left', 0.35], o: { w: 2.8 } },
     { p: 'in_r203_5_tub', at: [2.95, 0, 2.3] },
-    { p: 'in_pipes', wall: ['back', -3.1, 2.4], o: { w: 2.8, a: 'verdigris', b: 'tomato', cogs: false } },
+    { p: 'in_pipes', wall: ['back', -2.0, 2.25], o: { w: 2.8, a: 'verdigris', b: 'tomato', cogs: false } },
     { p: 'in_sofa', at: [0.35, 0, 2.55], deg: 0, o: { w: 2, skin: 'lagoon', pillow: 'two' } },
     { p: 'in_r203_5_table', at: [0.35, 0, 0.75] },
     { p: 'in_r203_5_generator', at: [-1.35, 0, -0.1], deg: 72 },

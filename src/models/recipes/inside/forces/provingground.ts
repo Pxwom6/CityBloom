@@ -37,6 +37,7 @@ import {
   shiny,
   warp,
 } from './_toys';
+import '../../../kit/shelves/insideHide';
 
 /** Cardboard, all of it: a castle, a moon, a very good shark. Knock one down; it gets up. Mind the paint. */
 
@@ -919,6 +920,7 @@ const room: RoomRecipe = {
     { p: 'in_provingground_stall', at: [2.6, 0, -1.9], deg: -4 },
     { p: 'in_provingground_paint', at: [-4.1, 0, 1.75], deg: 20 },
     { p: 'in_provingground_track', at: [-3.8, 0, -1.9] },
+    { p: 'in_see_through', at: [-0.4, 0, -0.75], deg: 12, o: { of: 'car', skin: 'violet', s: 1.1 } },
     { p: 'in_toys_lantern', at: [2.6, 0, 0.2], o: { drop: 0, skin: 'poppy', power: 3.3, s: 1.6 } },
     { p: 'in_toys_lantern', at: [-2.9, 0, 0.0], o: { drop: 0, skin: 'poppy', power: 3.3, s: 1.6 } },
     { p: 'in_doormat', at: [0.4, 0, -3.85], o: { w: 1.4, skin: 'poppy' } },

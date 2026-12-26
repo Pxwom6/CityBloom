@@ -19,6 +19,7 @@ import {
   v,
 } from '../../../../inside/shapes';
 import { TAU, bx, egg, flat, half, lit, plate, rod, shiny } from './_town';
+import '../../../kit/shelves/insideHide';
 
 /** The high school: a chemistry lesson behind the great clock, which has said five past twelve since lunch. */
 
@@ -773,6 +774,8 @@ const room: RoomRecipe = {
     { p: 'in_highschool_track', at: [0, 0, -3.02], o: { w: 11.1, d: 1.2 } },
     { p: 'in_lockers', wall: ['right', 0.2], o: { n: 6, high: 1.2, skin: 'three' } },
     { p: 'in_globe', at: [-4.7, 0, 2.7], o: { r: 0.4 } },
+    // The physics project. It was meant to be for spectacles.
+    { p: 'in_see_through', at: [-3.7, 0, 1.3], deg: 20, o: { of: 'dog', skin: 'violet' } },
     { p: 'in_giant', at: [4.7, 0, -2.2], o: { of: 'balls', s: 3, i: 2 } },
     { p: 'in_pendant', at: [2.9, 0, -0.9], o: { skin: 'one', drop: 0.5, power: 1.4 } },
     { p: 'in_pendant', at: [-2.6, 0, -0.9], o: { skin: 'one', drop: 0.5, power: 1.4 } },

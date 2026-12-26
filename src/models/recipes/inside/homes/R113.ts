@@ -1,6 +1,6 @@
 import type { RoomRecipe } from '../../../../inside/recipe';
 import type { RoomMaker } from '../../../../inside/maker';
-import { piece, size, skin } from '../../../../inside/furniture';
+import { count, pick, piece, size, skin } from '../../../../inside/furniture';
 import {
   outward,
   ball,
@@ -145,13 +145,13 @@ export const strip = piece({
     );
     const walk = (z: number, dir: 1 | -1, every: number, phase: number, make: () => void) =>
       m.move({ k: 'ride', way: [-dir * (o.l - 1.7), 0, 0], every, phase }, () =>
-        m.at({ at: [dir * (l - 0.85), 0, z], deg: dir > 0 ? 0 : 180, scale: 1.3 }, make),
+        m.at({ at: [dir * (l - 0.85), 0, z], deg: dir > 0 ? 0 : 180, scale: 1.75 }, make),
       );
     walk(w - 0.21, 1, 15, 0.02, () => above(m, 'tomato', 'navy', 'hat', 0.01));
-    walk(w - 0.21, 1, 15, 0.3, () => above(m, 'sunflower', 'plum', 'umbrella', 0.012));
-    walk(w - 0.2, 1, 15, 0.52, () => above(m, 'crust', 'oak', 'dog', 0.01));
+    walk(w - 0.21, 1, 15, 0.27, () => above(m, 'sunflower', 'plum', 'umbrella', 0.012));
+    walk(w - 0.2, 1, 15, 0.5, () => above(m, 'crust', 'oak', 'dog', 0.01));
     walk(w - 0.21, 1, 15, 0.57, () => above(m, 'ink', 'tomato', 'bald', 0.01));
-    walk(w - 0.21, 1, 15, 0.78, () => above(m, 'leaf', 'coral', 'pram', 0.01));
+    walk(w - 0.21, 1, 15, 0.8, () => above(m, 'leaf', 'coral', 'pram', 0.01));
     walk(-w + 0.17, -1, 19, 0.12, () => above(m, 'plum', 'sunflower', 'hat', 0.01));
     walk(-w + 0.17, -1, 19, 0.4, () => above(m, 'lagoon', 'tomato', 'umbrella', 0.012));
     walk(-w + 0.17, -1, 19, 0.7, () => above(m, 'coral', 'pine', 'hat', 0.01));
@@ -188,15 +188,22 @@ export const strip = piece({
   },
 });
 
-/** For whatever they drop. It has a hat on it now. The hat has somebody holding on to it. */
+/**
+ * For whatever they drop. It has a hat on it now. The hat has somebody holding on to it. There are two of them, a mat
+ * before each: whoever stands on one winds it in, so two people have a fishing match.
+ */
 export const rodAndLine = piece({
   id: 'in_r113_rod',
   name: 'Fishing rod over the street',
   shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: {},
-  build(_o, m) {
+  params: {
+    end: pick('On the end', ['hat', 'swan'], 'hat'),
+    skin: skin('tomato'),
+    note: count('Note', 0, 0, 12),
+  },
+  build(o, m) {
     m.solidRound(0, 0, 0.3, 0.6);
     m.part(
       'oak',
@@ -212,7 +219,7 @@ export const rodAndLine = piece({
       },
       satin,
     );
-    m.part('tomato', (t) => soft(t, -0.16, 0.16, 0.34, 0.41, -0.16, 0.16, 0.03), matt);
+    m.part(o.skin, (t) => soft(t, -0.16, 0.16, 0.34, 0.41, -0.16, 0.16, 0.03), matt);
     m.place([0, 0.38, 0], 'play', 'sit');
     m.part('gunmetal', (t) => ring(t, 0, 0.058, -0.98, 0.26, 0.34, 18), { ...flat, gloss: 0.6 });
     m.part('ink', (t) => disc(t, 0, 0.056, -0.98, 0.27, 18), flat);
@@ -222,14 +229,30 @@ export const rodAndLine = piece({
         kind: 'once',
         secs: 3.2,
         sound: 'splash',
-        says: [
-          'A hat! …And Mr Bibby. “Do you MIND?”',
-          '“That’s the third time this week.”',
-          'Put him back. He’s under size.',
-          'We only wanted the sandwich.',
+        tread: true,
+        note: o.note,
+        then: [
+          ['zap', 0.1, o.note],
+          [o.end === 'hat' ? 'squeak' : 'honk', 1.1],
         ],
+        says:
+          o.end === 'hat'
+            ? [
+                'A hat! …And Mr Bibby. “Do you MIND?”',
+                '“That’s the third time this week.”',
+                'Put him back. He’s under size.',
+                'A rod each. Biggest catch wins!',
+              ]
+            : [
+                'A swan! That beats a hat.',
+                'She isn’t cross. That’s just her face.',
+                'We only wanted the sandwich.',
+                'A rod each. Biggest catch wins!',
+              ],
       },
       () => {
+        m.part('snow', (t) => soft(t, 0.62, 1.42, 0, 0.022, -0.42, 0.38, 0.008), { ...matt, pad: true });
+        m.part(o.skin, (t) => soft(t, 0.69, 1.35, 0.018, 0.03, -0.35, 0.31, 0.006), matt);
         m.move({ k: 'swing', axis: [1, 0, 0], at: [0.36, 0.3, 0.1], by: 0.04, every: 0.5 }, () => {
           m.part(
             'larch',
@@ -265,7 +288,8 @@ export const rodAndLine = piece({
         m.move({ k: 'open', way: [0, 1.0, 0], time: 0.7 }, () =>
           show(m, [0, 0.1, -0.98], () =>
             m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.7, -0.98], by: 0.12, every: 0.8 }, () =>
-              m.at({ at: [0, 0.04, -0.98] }, () => {
+              m.at({ at: [0, 0.04, -0.98], scale: 1.25 }, () => {
+                if (o.end === 'swan') return swan(m);
                 m.part(
                   'chrome',
                   (t) =>
@@ -347,6 +371,73 @@ export const rodAndLine = piece({
     );
   },
 });
+
+/** She was only looking at the sandwich. Hung by the beak, her feet at 0. */
+function swan(m: RoomMaker): void {
+  m.part(
+    'snow',
+    (t) => {
+      ball(t, 0, -0.02, 0.12, 0.2, 1.05, 12, 7);
+      lathe(t, [p(0, -0.32), p(0.1, -0.22), p(0.15, 0)], 9, 0, 0.18);
+      pipe(
+        t,
+        bend([0, 0.08, 0.04], [0, 0.34, 0.16], [0, 0.46, -0.02], 6),
+        [0.09, 0.07, 0.06, 0.055, 0.055, 0.06],
+        8,
+      );
+      ball(t, 0, 0.47, -0.05, 0.085, 0.95, 10, 6);
+    },
+    matt,
+  );
+  for (const s of [-1, 1])
+    m.move(
+      {
+        k: 'swing',
+        axis: [0, 0, 1],
+        at: [s * 0.15, 0.04, 0.12],
+        by: 0.55,
+        every: 0.35,
+        phase: s > 0 ? 0 : 0.5,
+      },
+      () =>
+        m.part(
+          'snow',
+          (t) => {
+            for (let i = 0; i < 4; i++)
+              pipe(
+                t,
+                [
+                  v(s * 0.14, 0.05 - i * 0.02, 0.06 + i * 0.05),
+                  v(s * (0.6 - i * 0.09), 0.14 - i * 0.07, 0.1 + i * 0.07),
+                ],
+                [0.06, 0.025],
+                6,
+              );
+          },
+          matt,
+        ),
+    );
+  m.part(
+    'tangerine',
+    (t) => {
+      pipe(t, [v(0, 0.47, -0.12), v(0, 0.52, -0.24)], [0.045, 0.02], 7);
+      for (const s of [-1, 1]) {
+        pipe(t, [v(s * 0.08, -0.18, 0.1), v(s * 0.09, -0.36, 0.06)], 0.018, 5);
+        soft(t, s * 0.09 - 0.06, s * 0.09 + 0.06, -0.38, -0.355, -0.06, 0.08, 0.01);
+      }
+    },
+    satin,
+  );
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, s * 0.06, 0.5, -0.1, 0.018, 1.2, 6, 4);
+      pipe(t, [v(-0.09, 0.545, -0.08), v(-0.03, 0.515, -0.13)], 0.012, 4);
+      pipe(t, [v(0.09, 0.545, -0.08), v(0.03, 0.515, -0.13)], 0.012, 4);
+    },
+    shiny,
+  );
+}
 
 /** Two towers and a cable, in case anybody forgets what they live on. The lights are for the boats. */
 export const cables = piece({
@@ -446,129 +537,130 @@ export const troll = piece({
   shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: { skin: skin('moss') },
-  build(o, m) {
-    m.solid(-0.42, 0.42, -0.36, 0.4, 1.2);
-    m.part(
-      'pine',
-      (t) => {
-        soft(t, -0.42, 0.42, 0, 0.62, -0.34, 0.36, 0.02);
-        for (const s of [-1, 1]) soft(t, s * 0.38 - 0.03, s * 0.38 + 0.03, 0.6, 1.32, 0.28, 0.34, 0.01);
-      },
-      satin,
-    );
-    m.part('larch', (t) => soft(t, -0.48, 0.48, 0.62, 0.68, -0.42, 0.4, 0.012), satin);
-    for (const [c, odd] of [
-      ['tomato', 0],
-      ['snow', 1],
-    ] as const)
+  params: { skin: skin('moss'), s: size('How big', 1.4, 0.8, 1.6, 0.05) },
+  build: (o, m) =>
+    m.at({ scale: o.s }, () => {
+      m.solid(-0.42, 0.42, -0.36, 0.4, 1.2);
       m.part(
-        c,
+        'pine',
         (t) => {
-          for (let i = odd; i < 8; i += 2) {
-            const x = -0.52 + i * 0.13;
-            facing(
-              t,
-              [v(x, 1.5, 0.3), v(x + 0.13, 1.5, 0.3), v(x + 0.13, 1.28, -0.28), v(x, 1.28, -0.28)],
-              [0, 1, -0.4],
-            );
-            facing(
-              t,
-              [v(x, 1.28, -0.28), v(x + 0.13, 1.28, -0.28), v(x + 0.13, 1.18, -0.28), v(x, 1.18, -0.28)],
-              [0, 0, -1],
-            );
-          }
+          soft(t, -0.42, 0.42, 0, 0.62, -0.34, 0.36, 0.02);
+          for (const s of [-1, 1]) soft(t, s * 0.38 - 0.03, s * 0.38 + 0.03, 0.6, 1.32, 0.28, 0.34, 0.01);
         },
-        { crease: 0 },
+        satin,
       );
-    m.part(
-      'sunflower',
-      (t) => {
-        drum(t, 0.27, -0.24, 0.68, 0.8, 0.075, 10, 0.01);
-      },
-      satin,
-    );
-    m.toy(
-      {
-        name: 'toll troll',
-        kind: 'once',
-        secs: 3,
-        sound: 'bell',
-        says: [
-          '“That’ll be one biscuit.”',
-          '“Goats is extra.”',
-          'Up she goes. “Mind the gap. I LIVE in the gap.”',
-          '“Trip-trap yourself.”',
-        ],
-      },
-      () => {
-        m.move({ k: 'bob', way: [0, 0.06, 0], every: 0.7 }, () =>
-          m.at({ at: [0, 0.68, 0.06], scale: 0.95 }, () => {
-            m.part(
-              o.skin,
-              (t) => {
-                ball(t, 0, 0.2, 0, 0.24, 0.92, 12, 7);
-                for (const s of [-1, 1]) {
-                  pipe(t, [v(s * 0.2, 0.22, 0), v(s * 0.36, 0.3, 0.02)], [0.07, 0.012], 6);
-                  pipe(
-                    t,
-                    [v(s * 0.2, 0.06, -0.06), v(s * 0.26, 0.02, -0.2), v(s * 0.16, 0.03, -0.28)],
-                    [0.05, 0.05, 0.055],
-                    6,
-                  );
-                }
-              },
-              matt,
-            );
-            m.part(`${o.skin}+`, (t) => ball(t, 0, 0.17, -0.23, 0.075, 0.9, 9, 5), satin);
-            eyes(m, 0, 0.27, -0.19, 0.075, 0.042);
-            m.part(
-              'snow',
-              (t) => {
-                for (const s of [-1, 1]) lathe(t, [p(0.022, 0.09), p(0, 0.15)], 5, s * 0.06, -0.225);
-              },
-              satin,
-            );
-            m.part(
-              'ink',
-              (t) => pipe(t, bend([-0.11, 0.1, -0.21], [0, 0.07, -0.25], [0.11, 0.1, -0.21], 5), 0.009, 4),
-              flat,
-            );
-            m.part(
-              'navy',
-              (t) => {
-                drum(t, 0, 0.0, 0.38, 0.49, 0.19, 13, 0.03);
-                soft(t, -0.13, 0.13, 0.37, 0.395, -0.29, -0.12, 0.01);
-              },
-              satin,
-            );
-            m.part('brass', (t) => ball(t, 0, 0.44, -0.19, 0.03, 0.9, 7, 4), shiny);
-          }),
+      m.part('larch', (t) => soft(t, -0.48, 0.48, 0.62, 0.68, -0.42, 0.4, 0.012), satin);
+      for (const [c, odd] of [
+        ['tomato', 0],
+        ['snow', 1],
+      ] as const)
+        m.part(
+          c,
+          (t) => {
+            for (let i = odd; i < 8; i += 2) {
+              const x = -0.52 + i * 0.13;
+              facing(
+                t,
+                [v(x, 1.5, 0.3), v(x + 0.13, 1.5, 0.3), v(x + 0.13, 1.28, -0.28), v(x, 1.28, -0.28)],
+                [0, 1, -0.4],
+              );
+              facing(
+                t,
+                [v(x, 1.28, -0.28), v(x + 0.13, 1.28, -0.28), v(x + 0.13, 1.18, -0.28), v(x, 1.18, -0.28)],
+                [0, 0, -1],
+              );
+            }
+          },
+          { crease: 0 },
         );
-        m.move({ k: 'open', axis: [0, 0, 1], at: [-0.48, 0.86, -0.1], by: -1.2, time: 0.5 }, () => {
-          for (const [c, odd] of [
-            ['tomato', 0],
-            ['snow', 1],
-          ] as const)
-            m.part(
-              c,
-              (t) => {
-                for (let i = odd; i < 6; i += 2)
-                  rod(t, v(-0.42 - i * 0.22, 0.86, -0.1), v(-0.64 - i * 0.22, 0.86, -0.1), 0.034, 7);
-              },
-              satin,
-            );
-        });
-      },
-    );
-    m.part(
-      'gunmetal',
-      (t) => {
-        rod(t, v(-0.52, 0, -0.1), v(-0.52, 0.9, -0.1), 0.045, 7);
-      },
-      satin,
-    );
-  },
+      m.part(
+        'sunflower',
+        (t) => {
+          drum(t, 0.27, -0.24, 0.68, 0.8, 0.075, 10, 0.01);
+        },
+        satin,
+      );
+      m.toy(
+        {
+          name: 'toll troll',
+          kind: 'once',
+          secs: 3,
+          sound: 'bell',
+          says: [
+            '“That’ll be one biscuit.”',
+            '“Goats is extra.”',
+            'Up she goes. “Mind the gap. I LIVE in the gap.”',
+            '“Trip-trap yourself.”',
+          ],
+        },
+        () => {
+          m.move({ k: 'bob', way: [0, 0.06, 0], every: 0.7 }, () =>
+            m.at({ at: [0, 0.68, 0.06], scale: 0.95 }, () => {
+              m.part(
+                o.skin,
+                (t) => {
+                  ball(t, 0, 0.2, 0, 0.24, 0.92, 12, 7);
+                  for (const s of [-1, 1]) {
+                    pipe(t, [v(s * 0.2, 0.22, 0), v(s * 0.36, 0.3, 0.02)], [0.07, 0.012], 6);
+                    pipe(
+                      t,
+                      [v(s * 0.2, 0.06, -0.06), v(s * 0.26, 0.02, -0.2), v(s * 0.16, 0.03, -0.28)],
+                      [0.05, 0.05, 0.055],
+                      6,
+                    );
+                  }
+                },
+                matt,
+              );
+              m.part(`${o.skin}+`, (t) => ball(t, 0, 0.17, -0.23, 0.075, 0.9, 9, 5), satin);
+              eyes(m, 0, 0.27, -0.19, 0.075, 0.042);
+              m.part(
+                'snow',
+                (t) => {
+                  for (const s of [-1, 1]) lathe(t, [p(0.022, 0.09), p(0, 0.15)], 5, s * 0.06, -0.225);
+                },
+                satin,
+              );
+              m.part(
+                'ink',
+                (t) => pipe(t, bend([-0.11, 0.1, -0.21], [0, 0.07, -0.25], [0.11, 0.1, -0.21], 5), 0.009, 4),
+                flat,
+              );
+              m.part(
+                'navy',
+                (t) => {
+                  drum(t, 0, 0.0, 0.38, 0.49, 0.19, 13, 0.03);
+                  soft(t, -0.13, 0.13, 0.37, 0.395, -0.29, -0.12, 0.01);
+                },
+                satin,
+              );
+              m.part('brass', (t) => ball(t, 0, 0.44, -0.19, 0.03, 0.9, 7, 4), shiny);
+            }),
+          );
+          m.move({ k: 'open', axis: [0, 0, 1], at: [-0.48, 0.86, -0.1], by: -1.2, time: 0.5 }, () => {
+            for (const [c, odd] of [
+              ['tomato', 0],
+              ['snow', 1],
+            ] as const)
+              m.part(
+                c,
+                (t) => {
+                  for (let i = odd; i < 6; i += 2)
+                    rod(t, v(-0.42 - i * 0.22, 0.86, -0.1), v(-0.64 - i * 0.22, 0.86, -0.1), 0.034, 7);
+                },
+                satin,
+              );
+          });
+        },
+      );
+      m.part(
+        'gunmetal',
+        (t) => {
+          rod(t, v(-0.52, 0, -0.1), v(-0.52, 0.9, -0.1), 0.045, 7);
+        },
+        satin,
+      );
+    }),
 });
 
 /** The foghorn. Everybody has been asked not to. In comes the weather, and then whoever was waiting for it. */
@@ -822,38 +914,49 @@ const room: RoomRecipe = {
   id: 'R113',
   name: 'Bridge flats',
   w: 10,
-  d: 5.8,
+  d: 6.2,
   h: 3.4,
   yaw: -0.22,
   floor: 'boards',
-  dim: 0.42,
-  paint: { floor: 'larch', floor2: 'honey', wood: 'oak', trim: 'cream2', wall: 'lagoon' },
+  paper: 'half',
+  dim: 0.25,
+  paint: {
+    floor: 'honey',
+    floor2: 'sunflower',
+    wood: 'oak',
+    trim: 'snow',
+    wall: 'pool',
+    wall2: 'navy',
+    one: 'tomato',
+    two: 'teal',
+    three: 'sunflower',
+  },
   openings: [
-    { kind: 'door', wall: 'front', along: 2.1, w: 1.25, h: 2.3, c: 'teal' },
+    { kind: 'door', wall: 'front', along: 2.1, w: 1.25, h: 2.3, c: 'tomato' },
     { kind: 'window', wall: 'front', along: -1.8, w: 2.2, h: 1.4, up: 0.9 },
-    { kind: 'window', wall: 'back', along: 1.35, w: 1.9, h: 1.5, up: 1.0, top: 'flat', bars: 'middle' },
-    { kind: 'window', wall: 'back', along: -1.35, w: 1.9, h: 1.5, up: 1.0, top: 'flat', bars: 'middle' },
+    { kind: 'window', wall: 'back', along: 0, w: 2.6, h: 1.5, up: 1.35, top: 'flat', bars: 'middle' },
     { kind: 'window', wall: 'right', along: 1.1, w: 1.1, h: 1.2, up: 1.2 },
   ],
   pieces: [
     { p: 'in_r113_cables', wall: ['back', 0], o: { w: 7.2, h: 3.2 } },
-    { p: 'in_r113_strip', at: [0, 0, 0.75], o: { l: 9.9, w: 1.7 } },
-    { p: 'in_r113_rod', at: [-0.55, 0, 2.05], deg: 0 },
-    { p: 'in_r113_fog', at: [0.5, 0, -2.1], o: { w: 8.7, d: 4.3, x: -0.5, z: 2.1, turn: 168 } },
-    { p: 'in_r113_troll', at: [2.05, 0, 2.05], deg: -8 },
-    { p: 'in_sofa', at: [-2.35, 0, 2.35], o: { w: 1.8, skin: 'sunflower', pillow: 'tomato' } },
-    { p: 'in_r113_lamp', at: [-4.4, 0, 2.3], o: { h: 2 } },
-    { p: 'in_r113_lamp', at: [2.9, 0, -0.62], o: { h: 1.75, skin: 'tomato' } },
-    { p: 'in_counter', wall: ['right', 1.35], o: { w: 1.9, skin: 'teal', has: 'both' } },
-    { nook: 'table', at: [-2.2, 0, -1.62] },
+    { p: 'in_r113_strip', at: [0, 0, 0.5], o: { l: 9.9, w: 2.1 } },
+    { p: 'in_r113_rod', at: [-0.35, 0, 2.05], deg: 0, o: { end: 'hat', skin: 'tomato' } },
+    { p: 'in_r113_rod', at: [0.95, 0, -1.1], deg: 180, o: { end: 'swan', skin: 'navy', note: 5 } },
+    { p: 'in_r113_fog', at: [-1.3, 0, -2.45], o: { w: 8.7, d: 4.6, x: 1.3, z: 2.4, turn: 168 } },
+    { p: 'in_r113_troll', at: [1.95, 0, 2.2], deg: -8, o: { s: 1.4 } },
+    { p: 'in_sofa', at: [-2.35, 0, 2.5], o: { w: 1.8, skin: 'sunflower', pillow: 'tomato' } },
+    { p: 'in_r113_lamp', at: [-4.5, 0, 2.6], o: { h: 2, skin: 'tomato' } },
+    { p: 'in_r113_lamp', at: [4.5, 0, -0.35], o: { h: 1.75, skin: 'tomato' } },
+    { p: 'in_counter', wall: ['right', 1.35], o: { w: 1.9, skin: 'tomato', has: 'both' } },
+    { nook: 'table', at: [-3.0, 0, -1.75] },
     {
       p: 'in_bed',
-      wall: ['left', 1.55],
+      wall: ['left', 1.95],
       o: { w: 1.5, l: 1.9, quilt: 'teal', pattern: 'stripes', head: 'bars', skin: 'brass' },
     },
-    { nook: 'bed', wall: ['left', -1.55] },
-    { nook: 'fond', at: [-0.35, 0, -1.75], deg: 25 },
-    { p: 'in_doormat', at: [2.1, 0, -2.5], o: { skin: 'teal' } },
+    { nook: 'bed', wall: ['left', -1.85] },
+    { nook: 'fond', at: [-0.1, 0, -1.95], deg: 25 },
+    { p: 'in_doormat', at: [2.1, 0, -2.7], o: { skin: 'tomato' } },
   ],
 };
 export default room;

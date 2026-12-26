@@ -3,8 +3,8 @@ import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
-import { HIGH } from '../../inside/ground';
-import type { Box } from '../../inside/maker';
+import { aside, HOLD, inHand, soles, steppedOn, Used } from '../../inside/hand';
+import type { Box, Pair } from '../../inside/maker';
 import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
 import { BEAT, TUNE } from '../../inside/disco';
@@ -41,6 +41,8 @@ export type RoomOpening = (
       n?: number;
       /** Where there are several, the bells are looked at first. */
       bells?: boolean;
+      /** Test builds: another design's room behind that door, so that friends can meet in any of them. */
+      pretend?: Pretend;
     }
   | { pretend: Pretend }
 ) & {
@@ -78,7 +80,13 @@ export interface RoomState {
     name: string;
     kind: string;
     on: boolean;
+    /** When it was last set going (this device's own time, ms), as this page has it; 0: it isn't. */
+    since: number;
     tread: boolean;
+    /** Where to step, if it goes by foot. */
+    pads: { x: number; z: number }[];
+    /** What is said when another thing is on as well, and the two come to something. */
+    both: readonly string[];
     reached: boolean;
     x: number;
     y: number;
@@ -138,18 +146,17 @@ const AGE = 16;
 const STEP = 0.8;
 /** How long a line stays up (ms), and a toy's. */
 const SAID = 5_200;
-/** How far from a box somebody is, over the floor (m); 0 on it. */
-const beside = ({ min, max }: Box, at: Readonly<{ x: number; z: number }>): number =>
-  Math.hypot(Math.max(min[0] - at.x, 0, at.x - max[0]), Math.max(min[2] - at.z, 0, at.z - max[2]));
 
-/** How near a toy or a person is within reach (m). */
-const REACH = 0.95;
+/** How near a person or a chair is within reach (m); a toy: `hand.ts`. */
+const NEAR = 0.95;
 /** (A thing on a chair, or somebody by it, comes before the chair.) */
 const SEAT = 0.2;
 /** How near a seat a finger must be to mean it (px). */
 const ON_SEAT = { touch: 26, mouse: 14 };
 /** How long what somebody sends stands over their head (ms). */
 const EMOTE = 3200;
+/** Things a friend touched in one word are heard so far apart (s). */
+const RUN = 0.05;
 /** A beat of the tune is handed to the loudspeaker so long before it is due (ms). */
 const AHEAD = 260;
 
@@ -167,6 +174,7 @@ export class RoomStage {
   own = false;
   view: RoomView | null = null;
   hand: Hand | null = null;
+  private readonly used = new Used();
   said: Said | null = null;
   /** The street's own hands, if they walked in from there. */
   readonly controls: Controls;
@@ -280,9 +288,11 @@ export class RoomStage {
   // ---- coming in
 
   private siteFor(n: number): Promise<Site | null> {
-    return 'pretend' in this.to
+    return 'pretend' in this.to && this.to.pretend
       ? Promise.resolve(pretend(this.to.pretend))
-      : siteAt(this.game, this.to.door, n);
+      : 'door' in this.to
+        ? siteAt(this.game, this.to.door, n)
+        : Promise.resolve(null);
   }
 
   /** To the door: where there are several bells and none is asked for, those first. */
@@ -293,8 +303,9 @@ export class RoomStage {
     this.dancing = false;
     this.phase = 'coming';
     this.said = this.hand = null;
+    this.used.forget();
     this.notify();
-    const no = 'door' in this.to ? noEntry(this.game, this.to.door) : null;
+    const no = 'door' in this.to && !this.to.pretend ? noEntry(this.game, this.to.door) : null;
     if (n === undefined && !no && 'door' in this.to && this.to.bells) {
       this.bells = await bellsOf(this.game, this.to.door).catch(() => []);
       if (ask !== this.asking) return;
@@ -350,9 +361,12 @@ export class RoomStage {
     const { door } = to;
     const room = 'building' in door ? ([0, door.building, n] as const) : ([1, door.civic, n] as const);
     const ear: CompanyEar = {
-      toy: (i, on) => {
-        this.view!.set(i, on);
-        this.heard(i, on);
+      toy: (i, on, ago, nth) => {
+        this.view!.set(i, on, ago);
+        this.heard(i, on, ago, nth);
+        // (The two of us have done it: that is said on both pages.)
+        const words = on && ago < 1 ? this.paired(i) : undefined;
+        if (words) this.say({ toy: i }, '', this.next(`pair:${i}`, words.says));
       },
       heard: (what) => {
         if (what === 'wave') game.street?.sounds.play('wave');
@@ -375,8 +389,6 @@ export class RoomStage {
       here?.indoors(company, this.doorOut());
     }
     company.frame(now, dt, this.pose());
-    for (const f of company.here.values())
-      if (f.state === 'in' && !f.away) this.treads(f.on, f.at, (i) => this.step(i));
     for (const [who, e] of company.emotes) if (now - e.at > EMOTE) company.emotes.delete(who);
     // Somebody came or went, or has something over their head: the names over them are drawn again.
     const crew =
@@ -697,56 +709,36 @@ export class RoomStage {
   private readonly around = new Around();
   private readonly moved: Moved = { x: 0, z: 0, nx: 0, nz: 0, hit: false };
 
-  /** The things in the floor that somebody has just stepped on: `on` is what they stood on before. */
-  private treads(
-    on: Set<number>,
-    at: Readonly<{ x: number; y: number; z: number }>,
-    set: (i: number) => void,
-  ) {
-    this.opened!.built.toys.forEach((t, i) => {
-      if (!t.tread) return;
-      const here = t.boxes.some((b) => beside(b, at) < 0.02 && Math.abs(at.y - b.max[1]) < 0.4);
-      if (here && !on.has(i)) set(i);
-      if (here) on.add(i);
-      else on.delete(i);
-    });
-  }
-
-  /**
-   * Somebody steps on a thing in the floor. One that plays once does so for whoever is seen to step on it, each on
-   * their own page: a friend's steps are heard of anyway. One that stays on or off is told of, as a tap is.
-   */
-  private step(i: number): void {
-    const toy = this.opened!.built.toys[i]!;
-    if (toy.kind === 'once') this.heard(i, this.view!.press(i));
-  }
-
   /** What is underfoot, what is within reach, and who. */
   private look(): void {
     const { built, ground } = this.opened!;
     const w = this.walker!;
-    let hand: Hand | null = null;
-    let least = REACH;
     if (this.seat !== null) return this.reach({ seat: this.seat });
-    this.treads(this.on, w, (i) => (built.toys[i]!.kind === 'once' ? this.step(i) : this.use(i, false)));
-    built.toys.forEach((t, i) => {
-      if (t.tread || !ground.toys[i]?.from) return;
-      for (const b of t.boxes) {
-        // (Upstairs is out of reach from under it.)
-        if (b.min[1] > w.y + HIGH || b.max[1] < w.y - 0.4) continue;
-        const d = beside(b, w);
-        if (d < least) [hand, least] = [{ toy: i }, d];
-      }
-    });
+    // (Told of as a tap is: what goes for one goes for all, whoever's foot it was.)
+    for (const i of steppedOn(built.toys, this.on, w)) this.use(i, false);
+    // The nearest of all, by the way they look: things first. (What they have in hand stays, if it is a near thing.)
+    const had = this.hand;
+    const used = this.used.at(w);
+    const toy =
+      used >= 0
+        ? { toy: used, far: -Infinity }
+        : inHand(built.toys, ground, w, had && 'toy' in had ? had.toy : -1);
+    let hand: Hand | null = toy && { toy: toy.toy };
+    let least = toy?.far ?? Infinity;
     for (const p of this.crowd!.shown) {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.2;
-      if (Math.abs(p.at[1] - w.y) > 1 || d > REACH) continue;
-      if (d < least) [hand, least] = [{ who: p.key }, d];
+      if (Math.abs(p.at[1] - w.y) > 1 || d > NEAR) continue;
+      const held = had && 'who' in had && had.who === p.key;
+      const far = d + aside(w, p.at[0], p.at[2]) - (held ? HOLD : 0);
+      if (far < least) [hand, least] = [{ who: p.key }, far];
       if (!this.greeted.has(p.key) && !this.said && this.away && d < 0.7) this.greet(p);
     }
     ground.places.forEach((p, i) => {
       const d = Math.hypot(p.at[0] - w.x, p.at[2] - w.z) - 0.3 + SEAT;
-      if (d < least && Math.abs(p.at[1] - w.y) < 1.2 && this.seatable(i)) [hand, least] = [{ seat: i }, d];
+      if (d >= NEAR || Math.abs(p.at[1] - w.y) >= 1.2 || !this.seatable(i)) return;
+      const held = had && 'seat' in had && had.seat === i;
+      const far = d + aside(w, p.at[0], p.at[2]) - (held ? HOLD : 0);
+      if (far < least) [hand, least] = [{ seat: i }, far];
     });
     this.reach(hand);
   }
@@ -760,7 +752,7 @@ export class RoomStage {
   /** The city's clock goes on out there: the light with it, and on the hour, whoever is in. */
   private time(): void {
     const { site, view } = this;
-    if (!site || !view || 'pretend' in this.to) return;
+    if (!site || !view || ('pretend' in this.to && this.to.pretend)) return;
     if (this.phase === 'open' && 'door' in this.to && burns(this.game, this.to.door)) {
       // (Nobody is ever hurt: they are out on the pavement before it is more than warm.)
       const words = 'Phew, warm in there! Everybody’s out.';
@@ -830,6 +822,7 @@ export class RoomStage {
     if (!hand) return;
     if ('seat' in hand) return this.seat === null ? this.sit(hand.seat) : this.getUp();
     if ('toy' in hand) {
+      this.used.use(hand.toy, this.walker!);
       this.use(hand.toy, !this.dresses(hand.toy));
       if (this.dresses(hand.toy)) {
         this.controls.release();
@@ -850,14 +843,29 @@ export class RoomStage {
     for (const d of now) if (toys[d.toy]?.on) this.sound(d.sound, d.note);
   }
 
-  /** A toy has just been set on or off, by this player or a friend: its sound, and those that follow while it is on. */
-  private heard(i: number, on: boolean): void {
+  /**
+   * A toy has just been set on or off, by this player or a friend: its sound, and those that follow while it is on.
+   * `ago`: it has been going for so long (s) where they are, so what was heard before then isn't heard now. `nth`: so many
+   * were touched just before it: one after the other, a tune stays a tune.
+   */
+  private heard(i: number, on: boolean, ago = 0, nth = 0): void {
     const toy = this.opened!.built.toys[i]!;
-    this.sound(toy.sound, toy.note);
     this.due = this.due.filter((d) => d.toy !== i);
+    if (!ago && on && nth > 0)
+      this.due.push({ toy: i, at: this.view!.time + nth * RUN, sound: toy.sound, note: toy.note ?? 0 });
+    else if (!ago) this.sound(toy.sound, toy.note);
     if (on)
       for (const [sound, after, note = 0] of toy.then ?? [])
+        if (after >= ago) this.due.push({ toy: i, at: this.view!.time + after - ago, sound, note });
+    if (on && ago < 1)
+      for (const [sound, after, note = 0] of this.paired(i)?.then ?? [])
         this.due.push({ toy: i, at: this.view!.time + after, sound, note });
+  }
+
+  /** What it comes to together with another thing, if that is on as well. */
+  private paired(i: number): Pair | undefined {
+    const { pair } = this.opened!.built.toys[i]!;
+    return pair && this.view!.toys[pair.with]?.on ? pair : undefined;
   }
 
   private use(i: number, aloud = true): void {
@@ -865,7 +873,10 @@ export class RoomStage {
     const on = this.view!.press(i);
     this.heard(i, on);
     this.company?.touched(i, on);
-    if (toy.says.length && (on || toy.kind === 'once') && aloud)
+    const both = on ? this.paired(i) : undefined;
+    // (By foot nothing is said, but for what two have done together.)
+    if (both) this.say({ toy: i }, '', this.next(`pair:${i}`, both.says));
+    else if (toy.says.length && (on || toy.kind === 'once') && aloud)
       this.say({ toy: i }, '', this.next(`toy:${toy.name}`, toy.says));
     else if (aloud) this.notify();
   }
@@ -1007,7 +1018,14 @@ export class RoomStage {
           name: t.name,
           kind: t.kind,
           on: !!view?.toys[i]?.on,
+          since: view?.toys[i]?.on
+            ? performance.timeOrigin + performance.now() - view.toys[i]!.since * 1000
+            : 0,
           tread: !!t.tread,
+          pads: t.tread
+            ? soles(t).map((b) => ({ x: (b.min[0] + b.max[0]) / 2, z: (b.min[2] + b.max[2]) / 2 }))
+            : [],
+          both: t.pair?.says ?? [],
           reached: !!opened!.ground.toys[i]?.from,
           x: Math.round(p[0]),
           y: Math.round(p[1]),

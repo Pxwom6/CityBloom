@@ -1,4 +1,4 @@
-import { count, piece, size, skin } from '../../../../inside/furniture';
+import { piece, size, skin } from '../../../../inside/furniture';
 import type { RoomRecipe } from '../../../../inside/recipe';
 import type { RoomMaker } from '../../../../inside/maker';
 import {
@@ -15,7 +15,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { around, bedding, bird, disc, eyes, flat, leaf, lit, matt, satin, shiny } from './_tower';
+import { around, bedding, disc, flat, leaf, lit, matt, satin, shiny } from './_tower';
 
 /** A box wider at the top than at the bottom, both ways: half widths `a` below and `b` above. */
 function wedge(
@@ -178,129 +178,225 @@ export const chair = piece({
   },
 });
 
-/** The lifter. He is a mouse, and he is lifting two geraniums. */
-export const lifter = piece({
-  id: 'in_r222_2_lifter',
-  name: 'Mouse who lifts',
-  shelf: 'pets',
+/**
+ * Bruno. All shoulders, very small feet, and a cup of tea on his head that has never once been spilt. Tapped, he lifts
+ * the two trees over it; the mouse on the bar is his trainer, and has not been told how high it goes.
+ */
+export const bruno = piece({
+  id: 'in_r222_2_bruno',
+  name: 'Bear with broad shoulders',
+  shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: { skin: skin('mist') },
+  params: {
+    s: size('How big', 1, 0.6, 1.5, 0.05),
+    fur: skin('chestnut', 'Fur'),
+    vest: skin('tomato', 'Vest'),
+  },
   build(o, m) {
-    m.solid(-0.55, 0.55, -0.45, 0.45, 0.3);
-    // Three steps for the winner; he is all three.
-    m.part(
-      'snow',
-      (t) => {
-        wedge(t, 0, 0.3, 0.42, 0.55, -0.36, 0.42, 0.06);
-      },
-      { ...satin, crease: 0 },
-    );
-    m.part(
-      'sunflower',
-      (t) => {
-        disc(t, 0, 0.306, 0.02, 0.33, 18);
-      },
-      flat,
-    );
-    m.toy(
-      {
-        name: 'weight lifter',
-        sound: 'cheer',
-        says: [
-          'Hup! …And the geraniums live to see another day.',
-          'He’s lifting for two.',
-          'It’s all in the whiskers.',
-        ],
-      },
-      () => {
-        const r = 'peach';
-        m.at({ at: [0, 0.3, 0], scale: 1.15 }, () => {
-          // Broad at the top, of course. In a striped vest.
+    m.solidRound(0, 0, 0.72 * o.s, 2);
+    m.part('snow', (t) => drum(t, 0, 0, 0, 0.16, 1.16, 30, 0.04), satin);
+    m.part('tomato', (t) => disc(t, 0, 0.165, 0, 1.02, 30), flat);
+    m.at({ at: [0, 0.16, 0], scale: o.s }, () =>
+      m.toy(
+        {
+          name: 'Bruno',
+          kind: 'once',
+          secs: 7,
+          sound: 'creak',
+          then: [
+            ['cheer', 0.6],
+            ['squeak', 1.1, 5],
+            ['pop', 2.2],
+            ['pop', 2.6, 4],
+            ['pop', 3, 7],
+            ['glug', 4.6],
+          ],
+          says: [
+            'Hup! Not a drop. He does the washing up like that as well.',
+            'Two apple trees and a mouse: a personal best.',
+            'Pinkies out. That’s the hard part.',
+            'He was a small bear. Then he took up gardening.',
+          ],
+        },
+        () => {
           m.part(
-            o.skin,
+            o.fur,
             (t) => {
-              for (const s of [-1, 1]) {
-                pipe(t, [v(s * 0.07, 0.02, 0), v(s * 0.05, 0.2, 0.01)], [0.045, 0.05], 7);
-                ball(t, s * 0.075, 0.025, -0.04, 0.045, 0.6, 7, 4);
+              for (const q of [-1, 1]) {
+                pipe(t, [v(q * 0.13, 0.08, 0), v(q * 0.12, 0.42, 0)], [0.1, 0.13], 8);
+                ball(t, q * 0.13, 0.05, -0.08, 0.11, 0.55, 8, 4);
+                // Shoulders, and the shoulders on them.
+                ball(t, q * 0.6, 1.24, 0, 0.27, 0.95, 11, 7);
+                ball(t, q * 0.21, 1.93, 0.02, 0.11, 1, 9, 5);
               }
-              ball(t, 0, 0.68, -0.03, 0.12, 1, 12, 7);
-              for (const s of [-1, 1]) ball(t, s * 0.12, 0.8, 0.01, 0.075, 1, 9, 5);
-              pipe(t, bend([0, 0.2, 0.08], [0.1, 0.1, 0.34], [0.26, 0.24, 0.3], 6), 0.013, 5);
+              ball(t, 0, 1.28, 0.05, 0.5, 0.55, 12, 6);
+              ball(t, 0, 1.68, -0.02, 0.32, 0.92, 14, 8);
             },
             matt,
           );
           for (const q of [0, 1])
             m.part(
-              q ? 'snow' : 'tomato',
+              q ? 'snow' : o.vest,
               (t) => {
-                for (let i = q; i < 6; i += 2) {
-                  const k = i / 6;
-                  drum(
-                    t,
-                    0,
-                    0,
-                    0.18 + i * 0.065,
-                    0.247 + i * 0.065,
-                    0.09 + 0.1 * (k + 1 / 6),
-                    12,
-                    0.006,
-                    0.09 + 0.1 * k,
-                  );
+                for (let i = q; i < 7; i += 2) {
+                  const [r0, r1] = [0.27 + i * 0.055, 0.27 + (i + 1) * 0.055];
+                  drum(t, 0, 0, 0.32 + i * 0.128, 0.32 + (i + 1) * 0.128, r1, 16, 0.006, r0);
                 }
               },
               matt,
             );
           m.part(
-            'icing',
+            'oat',
             (t) => {
-              for (const s of [-1, 1]) ball(t, s * 0.12, 0.8, -0.045, 0.045, 1, 7, 4);
-              ball(t, 0, 0.665, -0.155, 0.025, 1, 7, 4);
+              ball(t, 0, 1.6, -0.27, 0.15, 0.78, 10, 6);
+              for (const q of [-1, 1]) ball(t, q * 0.21, 1.93, -0.045, 0.07, 1, 7, 4);
             },
             matt,
           );
-          eyes(m, 0.045, 0.71, -0.135, 0.02);
           m.part(
             'ink',
             (t) => {
-              for (const s of [-1, 1])
+              ball(t, 0, 1.67, -0.41, 0.05, 0.75, 8, 5);
+              for (const q of [-1, 1]) {
+                ball(t, q * 0.12, 1.76, -0.29, 0.034, 1.25, 7, 5);
+                // His moustache is broad at the top too.
                 pipe(
                   t,
-                  bend([0, 0.635, -0.15], [s * 0.06, 0.6, -0.16], [s * 0.11, 0.66, -0.13], 4),
-                  [0.018, 0.016, 0.012, 0.008, 0.004],
+                  bend([0, 1.6, -0.41], [q * 0.14, 1.52, -0.4], [q * 0.25, 1.66, -0.33], 4),
+                  [0.045, 0.04, 0.03, 0.018, 0.006],
                   5,
                 );
+              }
             },
             satin,
           );
-          m.move({ k: 'open', way: [0, 0.52, 0] }, () => {
+          // The tea, on his head, where it is safest.
+          m.at({ at: [0, 1.965, 0], scale: 2.6 }, () => {
             m.part(
-              r,
+              'snow',
               (t) => {
-                for (const s of [-1, 1]) ball(t, s * 0.27, 0.52, -0.12, 0.035, 1, 7, 4);
+                lathe(t, [p(0, 0), p(0.05, 0), p(0.09, 0.015), p(0, 0.01)], 14);
+                lathe(
+                  t,
+                  [p(0, 0.015), p(0.02, 0.015), p(0.05, 0.045), p(0.055, 0.09), p(0.048, 0.09), p(0, 0.05)],
+                  12,
+                );
+                pipe(t, bend([-0.05, 0.08, 0], [-0.1, 0.07, 0], [-0.045, 0.04, 0], 4), 0.008, 4);
               },
-              matt,
+              shiny,
             );
-            m.part('chrome', (t) => pipe(t, [v(-0.72, 0.52, -0.12), v(0.72, 0.52, -0.12)], 0.02, 7), shiny);
-            for (const s of [-1, 1])
-              m.at({ at: [s * 0.66, 0.52, -0.12] }, () => weight(m, s > 0 ? 'icing' : 'tomato', 1));
-          });
-          // Arms: down by the bar, or up with it.
-          m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.52, 0], by: 0.95 }, () =>
             m.part(
-              o.skin,
-              (t) => {
-                for (const s of [-1, 1])
-                  pipe(t, [v(s * 0.18, 0.54, 0), v(s * 0.25, 0.53, -0.09)], [0.05, 0.035], 7);
-              },
-              matt,
-            ),
+              'tomato',
+              (t) => around(6, (c, n) => ball(t, c * 0.053, 0.066, n * 0.053, 0.011, 1, 5, 3)),
+              flat,
+            );
+            m.part('coffee', (t) => disc(t, 0, 0.082, 0, 0.047, 10), shiny);
+            m.move(
+              { k: 'flicker', at: [0, 0.12, 0], by: 0, rate: 0.5, rise: 0.16 },
+              () => m.part('snow', (t) => ball(t, 0, 0.13, 0, 0.022, 1.3, 6, 4), { gloss: 0, casts: false }),
+              false,
+            );
+          });
+          // His arms: by the bar, or up with it.
+          m.vanish(
+            [0, 1.2, 0],
+            () =>
+              m.part(
+                o.fur,
+                (t) => {
+                  for (const q of [-1, 1]) {
+                    pipe(
+                      t,
+                      [v(q * 0.68, 1.2, 0), v(q * 0.82, 0.92, -0.2), v(q * 0.6, 0.86, -0.56)],
+                      [0.2, 0.17, 0.11],
+                      9,
+                    );
+                    ball(t, q * 0.6, 0.86, -0.6, 0.13, 1, 9, 5);
+                  }
+                },
+                matt,
+              ),
+            { after: 0.05, lasts: 6.6, flat: true },
           );
-        });
-      },
+          m.appear(
+            [0, 1.2, 0],
+            () =>
+              m.part(
+                o.fur,
+                (t) => {
+                  for (const q of [-1, 1]) {
+                    pipe(
+                      t,
+                      [v(q * 0.66, 1.28, 0), v(q * 0.86, 1.62, -0.14), v(q * 0.62, 2.2, -0.2)],
+                      [0.2, 0.17, 0.11],
+                      9,
+                    );
+                    ball(t, q * 0.6, 2.24, -0.2, 0.13, 1, 9, 5);
+                  }
+                },
+                matt,
+              ),
+            { after: 0.05, lasts: 6.6, flat: true },
+          );
+          m.cue({ after: 0.05, lasts: 6.4 }, () =>
+            m.move({ k: 'open', way: [0, 1.42, 0.38], time: 0.28 }, () => {
+              m.part('chrome', (t) => pipe(t, [v(-1.2, 0.86, -0.6), v(1.2, 0.86, -0.6)], 0.04, 8), shiny);
+              for (const q of [-1, 1])
+                m.at({ at: [q * 1.2, 0.86, -0.6] }, () => {
+                  weight(m, q > 0 ? 'icing' : 'snow', 1.5);
+                  // (Up there it is warmer: they come out in apples.)
+                  m.appear(
+                    [0, 0.4, 0],
+                    () =>
+                      m.part(
+                        'tomato',
+                        (t) =>
+                          around(5, (c, n, i) =>
+                            ball(t, c * 0.3, 0.42 + (i % 2) * 0.12, n * 0.3, 0.085, 0.95, 8, 5),
+                          ),
+                        shiny,
+                      ),
+                    { after: q > 0 ? 2.2 : 2.6 },
+                  );
+                });
+              m.at({ at: [0, 0.9, -0.6], scale: 1.5 }, () => trainer(m));
+            }),
+          );
+        },
+      ),
     );
+    m.place([0, 0, -1.75], 'watch', 'stand', 180);
   },
 });
+
+/** The mouse on the bar: a whistle, a headband, and no fear so far. */
+function trainer(m: RoomMaker): void {
+  m.part(
+    'mist',
+    (t) => {
+      lathe(t, [p(0, 0), p(0.1, 0.01), p(0.1, 0.1), p(0.05, 0.2), p(0, 0.2)], 9);
+      ball(t, 0, 0.25, -0.02, 0.09, 0.95, 10, 6);
+      for (const q of [-1, 1]) {
+        ball(t, q * 0.085, 0.335, 0, 0.055, 1, 8, 4);
+        pipe(t, [v(q * 0.07, 0.15, -0.02), v(q * 0.02, 0.1, -0.11)], 0.024, 5);
+      }
+      pipe(t, bend([0, 0.03, 0.08], [0.2, 0.0, 0.16], [0.24, 0.2, 0.1], 5), 0.012, 4);
+    },
+    matt,
+  );
+  m.part('tomato', (t) => drum(t, 0, -0.02, 0.27, 0.3, 0.094, 12, 0.006), matt);
+  m.part(
+    'ink',
+    (t) => {
+      for (const q of [-1, 1]) ball(t, q * 0.036, 0.255, -0.1, 0.013, 1.2, 5, 3);
+      ball(t, 0, 0.228, -0.115, 0.016, 1, 5, 3);
+    },
+    shiny,
+  );
+  m.part('gold', (t) => ball(t, 0, 0.14, -0.115, 0.028, 1, 6, 4), shiny);
+}
+
 /** A weight: a flower pot either side of its own rim, with what grows in it. */
 function weight(m: RoomMaker, c: string, k: number): void {
   m.at({ scale: k }, () => {
@@ -337,69 +433,114 @@ function weight(m: RoomMaker, c: string, k: number): void {
   });
 }
 
-/** The rack: barbells by size, each with something growing at both ends. */
-export const rack = piece({
-  id: 'in_r222_2_rack',
-  name: 'Rack of flower-pot weights',
+/**
+ * A barbell for two. Stand at one end and that end comes up; one at each and the whole of it does, with the hen on it.
+ */
+export const twoHander = piece({
+  id: 'in_r222_2_two',
+  name: 'Barbell for two',
   shelf: 'fun',
-  zero: 'back',
-  params: { n: count('Barbells', 3, 1, 4) },
+  zero: 'middle',
+  solid: 'none',
+  params: { w: size('Length', 3, 2, 5, 0.1), a: skin('sunflower'), b: skin('coral', 'And') },
   build(o, m) {
-    m.part(
-      'navy',
-      (t) => {
-        for (const s of [-1, 1]) {
-          pipe(t, [v(s * 0.4, 0, -0.5), v(s * 0.55, 0.35 + o.n * 0.42, -0.1)], 0.045, 7);
-          pipe(t, [v(s * 0.4, 0, -0.06), v(s * 0.55, 0.35 + o.n * 0.42, -0.1)], 0.035, 6);
-        }
-      },
-      satin,
-    );
-    m.toy(
-      {
-        name: 'barbells',
-        kind: 'once',
-        secs: 2,
-        sound: 'clunk',
-        says: [
-          'Light: daisies. Medium: tulips. Heavy: a tree.',
-          'Water before lifting.',
-          'Three sets of ten petals.',
-        ],
-      },
-      () => {
-        for (let i = 0; i < o.n; i++) {
-          const [y, z] = [0.42 + i * 0.42, -0.5 + i * 0.13];
-          const w = 0.72 + i * 0.12;
-          m.move({ k: 'bob', way: [0, 0.07, 0], every: 0.5, phase: i / 3 }, () => {
-            m.part('chrome', (t) => pipe(t, [v(-w, y, z), v(w, y, z)], 0.022, 7), shiny);
-            for (const s of [-1, 1])
-              m.at({ at: [s * (w - 0.05), y, z] }, () =>
-                weight(m, ['snow', 'icing', 'sunflower', 'tomato'][i]!, 0.72 + i * 0.16),
-              );
+    const W = o.w / 2;
+    const [y, up] = [0.3, 0.72];
+    const lift = (s: 1 | -1, inner: () => void) =>
+      m.toy(
+        {
+          name: s > 0 ? 'left end' : 'right end',
+          kind: 'once',
+          secs: 5,
+          sound: 'creak',
+          tread: true,
+          note: s > 0 ? 0 : 5,
+          then: [['cluck', 0.5]],
+          says: [
+            'It takes two. One at each end!',
+            'One end up! Now, quick, the other!',
+            'And hold it… and the hen’s asleep.',
+          ],
+        },
+        () => {
+          m.part(s > 0 ? o.a : o.b, (t) => disc(t, s * (W - 0.35), 0.014, -0.72, 0.36, 20), {
+            ...flat,
+            glow: 0.7,
           });
-        }
-      },
-    );
-    m.part(
-      'navy',
-      (t) => {
-        for (let i = 0; i < o.n; i++)
-          for (const s of [-1, 1])
-            pipe(
-              t,
-              [
-                v(s * (0.42 + i * 0.05), 0.36 + i * 0.42, -0.4 + i * 0.13),
-                v(s * (0.42 + i * 0.05), 0.385 + i * 0.42, -0.58 + i * 0.13),
-              ],
-              0.02,
-              5,
+          // (One end goes up about the other: with both, it is level again, and off the floor.)
+          m.move({ k: 'open', axis: [0, 0, 1], at: [-s * W, y, 0], by: (s * up) / o.w, time: 0.4 }, inner);
+        },
+      );
+    const ends = m.toys.length;
+    lift(1, () =>
+      lift(-1, () =>
+        m.toy(
+          {
+            name: 'hen on a barbell',
+            kind: 'once',
+            secs: 1.6,
+            sound: 'cluck',
+            says: ['She was sitting there before it was a gym.', 'She’s the last two kilos.'],
+          },
+          () => {
+            m.part('chrome', (t) => pipe(t, [v(-W, y, 0), v(W, y, 0)], 0.045, 8), shiny);
+            for (const s of [-1, 1]) {
+              m.part(
+                s > 0 ? o.a : o.b,
+                (t) => {
+                  pipe(t, [v(s * (W - 0.02), y, 0), v(s * (W - 0.16), y, 0)], 0.29, 18);
+                  pipe(t, [v(s * (W - 0.19), y, 0), v(s * (W - 0.29), y, 0)], 0.21, 16);
+                },
+                satin,
+              );
+              m.part(
+                'snow',
+                (t) => pipe(t, [v(s * (W + 0.05), y, 0), v(s * (W - 0.02), y, 0)], 0.09, 10),
+                satin,
+              );
+            }
+            m.move({ k: 'bob', way: [0, 0.16, 0], every: 0.8 }, () =>
+              m.at({ at: [0.08, y + 0.03, 0], deg: 20, scale: 1.25 }, () => hen(m)),
             );
-      },
-      satin,
+          },
+        ),
+      ),
     );
+    m.pair(ends, ends + 1, {
+      then: [['cheer', 0.4]],
+      says: [
+        'Both ends! A hundred kilos and a hen!',
+        'That’s how it’s done. She never even woke up.',
+        'Level! Hold it… hold it… and there’s an egg.',
+      ],
+    });
+    for (const s of [1, -1]) m.place([s * (W - 0.35), 0, -0.72], 'play', 'stand', 180);
   },
 });
+/** She was sitting there before the gym was. */
+function hen(m: RoomMaker): void {
+  m.part(
+    'snow',
+    (t) => {
+      ball(t, 0, 0.16, 0, 0.18, 0.9, 11, 7);
+      ball(t, 0, 0.37, -0.11, 0.095, 1.1, 9, 6);
+      lathe(t, [p(0, 0.16), p(0.07, 0.2), p(0, 0.42)], 6, 0, 0.17);
+    },
+    matt,
+  );
+  m.part('tomato', (t) => {
+    for (const k of [-0.03, 0.02, 0.07]) ball(t, 0, 0.49 - k * 0.2, -0.13 + k, 0.03, 1.2, 6, 4);
+    ball(t, 0, 0.3, -0.195, 0.022, 1.4, 6, 4);
+  });
+  m.part('marigold', (t) => pipe(t, [v(0, 0.37, -0.19), v(0, 0.355, -0.27)], [0.03, 0.005], 5), satin);
+  m.part(
+    'ink',
+    (t) => {
+      for (const q of [-1, 1]) ball(t, q * 0.05, 0.4, -0.185, 0.014, 1.2, 5, 3);
+    },
+    shiny,
+  );
+}
 
 /** Try your strength: a mallet, a tower of lamps, and a bell at the top that only the mouse has ever rung. */
 export const striker = piece({
@@ -766,48 +907,6 @@ export const struts = piece({
   },
 });
 
-/** The crane who brings the tea: thin at the top, for a change. */
-export const waiter = piece({
-  id: 'in_r222_2_bird',
-  name: 'Gull with a towel',
-  shelf: 'pets',
-  zero: 'middle',
-  solid: 'round',
-  params: {},
-  build(_o, m) {
-    m.toy(
-      {
-        name: 'trainer',
-        kind: 'once',
-        secs: 2,
-        sound: 'honk',
-        says: ['“And one! And two! And biscuit!”', 'She’s never lifted anything. She lifts spirits.'],
-      },
-      () =>
-        m.move({ k: 'bob', way: [0, 0.09, 0], every: 0.5 }, () =>
-          m.at({ deg: 0, scale: 1.9 }, () => {
-            bird(m, 'snow', { belly: 'snow', wing: 'steel', tail: 'ink', beak: 'sunflower' });
-            m.part(
-              'tomato',
-              (t) => {
-                pipe(
-                  t,
-                  Array.from({ length: 11 }, (_, i) =>
-                    v(cos(i * 0.6283) * 0.075, 0.27 + 0.02 * sin(i), -0.02 + sin(i * 0.6283) * 0.07),
-                  ),
-                  0.022,
-                  5,
-                );
-              },
-              matt,
-            );
-            m.part('chrome', (t) => pipe(t, [v(0.02, 0.33, -0.17), v(0.05, 0.31, -0.22)], 0.02, 6), shiny);
-          }),
-        ),
-    );
-  },
-});
-
 /** Broad shoulders: narrow at the bottom, wide at the top, and very gentle with the china. */
 const room: RoomRecipe = {
   v: 1,
@@ -816,45 +915,44 @@ const room: RoomRecipe = {
   w: 9.2,
   d: 6.4,
   h: 3.3,
-  floor: 'boards',
+  floor: 'carpet',
   paper: 'stripes',
+  dim: 0.2,
   paint: {
-    wall: 'powder',
-    floor: 'birch',
-    floor2: 'larch',
+    wall: 'sunflower',
+    wall2: 'honey',
+    floor: 'navy',
+    floor2: 'denim',
     trim: 'snow',
     wood: 'oak',
-    one: 'navy',
+    one: 'tomato',
     two: 'lagoon',
-    three: 'sunflower',
+    three: 'butter',
   },
   openings: [
     { kind: 'door', wall: 'front', along: 0.6, w: 1.3, h: 2.4, c: 'navy' },
     { kind: 'window', wall: 'front', along: 3.2, w: 1.6, h: 1.3 },
-    { kind: 'window', wall: 'back', along: -0.75, w: 1.9, h: 1.6, up: 1.1, bars: 'middle' },
+    { kind: 'window', wall: 'back', along: -0.35, w: 2.3, h: 1.7, up: 1.1, bars: 'middle' },
     { kind: 'window', wall: 'left', along: -0.6, w: 1.4, h: 1.2, up: 1.3, bars: 'middle' },
   ],
   pieces: [
-    { p: 'in_r222_2_struts', wall: ['back', -2.05, 0] },
-    { p: 'in_r222_2_struts', wall: ['back', 0.55, 0] },
+    { p: 'in_r222_2_struts', wall: ['back', -2.0, 0], o: { skin: 'tomato' } },
+    { p: 'in_r222_2_struts', wall: ['back', 1.3, 0], o: { skin: 'tomato' } },
     { p: 'in_r222_2_cupboard', wall: ['back', -3.35], o: { h: 2.2, a: 0.8, b: 1.85 } },
-    { p: 'in_r222_2_rack', wall: ['back', -0.75], o: { n: 3 } },
-    { p: 'in_r222_2_bed', wall: ['back', 2.7], o: { quilt: 'lagoon' } },
-    { p: 'in_rug', at: [-0.95, 0, 0.3], o: { w: 2.9, d: 2, kind: 'border', a: 'navy', b: 'three' } },
-    { p: 'in_r222_2_lifter', at: [-0.75, 0, 0.35], deg: -8 },
-    { p: 'in_r222_2_bird', at: [-1.75, 0, 0.35], deg: -60 },
-    { p: 'in_r222_2_chair', at: [2.2, 0, 1.05], deg: 12 },
-    { p: 'in_r222_2_tea', at: [2.15, 0, 0.05], deg: 8 },
-    { p: 'in_r222_2_lamp', at: [1.05, 0, 1.55], o: { h: 1.75 } },
-    { p: 'in_r222_2_lamp', at: [-3.95, 0, 0.85], o: { h: 1.2 } },
+    { p: 'in_r222_2_bruno', at: [0.35, 0, 1.75], deg: 4 },
+    { p: 'in_r222_2_bed', wall: ['back', 2.9], o: { quilt: 'coral' } },
+    { p: 'in_r222_2_two', at: [-0.7, 0, -0.35], deg: -4, o: { w: 2.8 } },
+    { p: 'in_r222_2_chair', at: [2.55, 0, 1.4], deg: 12, o: { skin: 'tomato' } },
+    { p: 'in_r222_2_tea', at: [2.5, 0, 0.35], deg: 8 },
+    { p: 'in_r222_2_lamp', at: [1.75, 0, 2.6], o: { h: 1.75 } },
+    { p: 'in_r222_2_lamp', at: [-4.05, 0, 0.7], o: { h: 1.2 } },
     { p: 'in_counter', wall: ['left', -0.95], o: { w: 1.7, skin: 'two', has: 'both' } },
-    { p: 'in_r222_2_striker', at: [-3.1, 0, -1.72], deg: 26 },
+    { p: 'in_r222_2_striker', at: [-3.1, 0, -1.85], deg: 26, o: { skin: 'tomato' } },
     { nook: 'table', at: [2.35, 0, -1.75] },
-    { p: 'in_pendant', at: [2.35, 0, -1.75], o: { kind: 'ball', drop: 1.4, skin: 'bulb', power: 1.1 } },
     { nook: 'bed', wall: ['right', 0.65] },
-    { nook: 'fond', at: [-1.3, 0, -1.5], deg: 12 },
-    { nook: 'pet', at: [0.55, 0, -1.0], deg: 15 },
-    { p: 'in_doormat', at: [0.6, 0, -2.75] },
+    { nook: 'fond', at: [-1.2, 0, -2.05], deg: 12 },
+    { nook: 'pet', at: [1.45, 0, -0.75], deg: 15 },
+    { p: 'in_doormat', at: [0.6, 0, -2.75], o: { skin: 'sunflower' } },
   ],
 };
 export default room;

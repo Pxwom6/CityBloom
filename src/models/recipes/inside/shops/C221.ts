@@ -74,7 +74,7 @@ export const abacus = piece({
     );
     const wide = 0.36;
     ROWS.forEach(([c, stay, note, gone], i) => {
-      const y = 0.62 + i * 0.55;
+      const y = 0.58 + i * 0.5;
       m.part('brass', (t) => rod(t, v(-half + 0.1, y, z), v(half - 0.1, y, z), 0.035, 7), shiny);
       const far = o.w - 0.36 - BEADS * wide;
       m.part(

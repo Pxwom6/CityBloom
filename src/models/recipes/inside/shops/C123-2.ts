@@ -98,7 +98,7 @@ export const puffer = piece({
       },
       () => {
         m.move({ k: 'bob', way: [0, -0.12, 0], every: 0.9 }, () => {
-          m.part(o.bulb, (t) => ball(t, bx, 0.34, bz, 0.52, 0.68, 18, 10), { gloss: 0.2 });
+          m.part(o.bulb, (t) => ball(t, bx, 0.24, bz, 0.52, 0.46, 18, 10), { gloss: 0.2 });
           m.part(
             'gold',
             (t) => {
@@ -107,16 +107,16 @@ export const puffer = piece({
                 pipe(
                   t,
                   bend(
-                    [bx + cos(a) * 0.12, 0.69, bz + sin(a) * 0.12],
-                    [bx + cos(a) * 0.42, 0.66, bz + sin(a) * 0.42],
-                    [bx + cos(a) * 0.53, 0.34, bz + sin(a) * 0.53],
+                    [bx + cos(a) * 0.12, 0.485, bz + sin(a) * 0.12],
+                    [bx + cos(a) * 0.42, 0.46, bz + sin(a) * 0.42],
+                    [bx + cos(a) * 0.53, 0.24, bz + sin(a) * 0.53],
                     4,
                   ),
                   0.012,
                   4,
                 );
               }
-              drum(t, bx, bz, 0.68, 0.72, 0.13, 12, 0.012);
+              drum(t, bx, bz, 0.475, 0.51, 0.13, 12, 0.012);
             },
             shiny,
           );
@@ -167,8 +167,8 @@ export const puffer = piece({
       },
     );
     m.solidRound(0, 0, 1.0, 2);
-    m.solidRound(bx, bz, 0.5, 0.62);
-    m.place([bx, 0.63, bz], 'rest', 'sit', -10);
+    m.step(bx - 0.36, bx + 0.36, bz - 0.36, bz + 0.36, 0.29);
+    m.place([bx, 0.44, bz], 'rest', 'sit', -10);
     m.place([-1.45, 0, -0.75], 'watch', 'stand', 240);
   },
 });

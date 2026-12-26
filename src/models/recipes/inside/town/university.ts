@@ -37,6 +37,7 @@ import {
   shiny,
   warp,
 } from './_rest';
+import '../../../kit/shelves/insideHide';
 
 /** The reading room. The owl knows. She isn't saying. */
 
@@ -759,6 +760,7 @@ const room: RoomRecipe = {
     { p: 'in_university_owl', at: [-0.7, 0, 2.55], deg: 6 },
     { p: 'in_university_telescope', at: [3.5, 0, 1.9], deg: 150 },
     { p: 'in_university_cake', at: [-3.3, 0, 0.35] },
+    { p: 'in_see_through', at: [3.6, 0, -2.1], deg: -14, o: { of: 'bath', skin: 'violet' } },
     { p: 'in_university_apple', at: [-3.0, 0, -2.1], deg: 14 },
     { p: 'in_rest_lantern', at: [-2.4, 0, 0.9], o: { drop: 0, skin: 'gold', power: 2, s: 1.5 } },
     { p: 'in_doormat', at: [0, 0, -4.3], o: { w: 1.4, skin: 'leaf' } },

@@ -821,8 +821,8 @@ const room: RoomRecipe = {
   ],
   pieces: [
     { p: 'in_i023_4_long', at: [0, 0, 0] },
-    { p: 'in_i023_4_map', wall: ['back', 1.9, 1.6], o: { w: 4.6, h: 1.75 } },
-    { p: 'in_i023_4_stand', wall: ['back', 1.9], o: { n: 5 } },
+    { p: 'in_i023_4_map', wall: ['back', 0, 1.6], o: { w: 4.6, h: 1.75 } },
+    { p: 'in_i023_4_stand', wall: ['back', 3.0], o: { n: 5 } },
     { p: 'in_i023_4_moon', at: [-4.0, 0, 1.15], o: { r: 0.62 } },
     { p: 'in_i023_4_tester', at: [-2.35, 0, 0.05], deg: -14, o: { c: 'ginger' } },
     { p: 'in_i023_4_grinder', at: [3.95, 0, 0.35], deg: 62, o: { w: 2 } },

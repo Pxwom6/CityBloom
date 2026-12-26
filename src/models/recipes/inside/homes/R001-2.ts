@@ -506,7 +506,7 @@ const room: RoomRecipe = {
     { p: 'in_r001_2_hat_lamp', at: [-1.95, 0, -0.2], o: { drop: 0.7, band: 'teal' } },
     { p: 'in_r001_2_bucket', at: [-1.35, 0, -1.95] },
     { nook: 'bed', wall: ['right', 1.45] },
-    { nook: 'fond', at: [-0.5, 0, 1.9] },
+    { nook: 'fond', at: [-0.8, 0, 1.9] },
     { nook: 'pet', at: [0.35, 0.02, -0.25], deg: 30 },
   ],
 };

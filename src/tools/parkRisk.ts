@@ -5,6 +5,8 @@ const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const RIDE = Math.min(...PARK_INFO.filter((i) => i.what === 'ride').map((i) => i.cost));
 /** Money that runs out within so many months is worth a word before more of it is spent. */
 const SOON = 12;
+/** So many months' takings more, and the first ride can be had: nothing to wait for. */
+const WAIT = 3;
 
 /**
  * What a town ought to hear before it buys the gate: a park opens at a thousand residents, and there its price can be
@@ -13,17 +15,18 @@ const SOON = 12;
 export function gateRisk(
   city: { treasury: number; netMonthly: number; sandbox: boolean },
   cost: number,
-): string | null {
+): { words: string; bad: boolean } | null {
   if (city.sandbox) return null;
   const left = city.treasury - cost;
   const months = city.netMonthly < 0 ? Math.floor(left / -city.netMonthly) : Infinity;
   if (months < SOON) {
     const long = months < 1 ? 'less than a month' : `${months} month${months > 1 ? 's' : ''}`;
-    return `The city loses ${money(-city.netMonthly)} a month. With ${money(left)} left, that lasts ${long}.`;
+    const words = `The city loses ${money(-city.netMonthly)} a month. With ${money(left)} left, that lasts ${long}.`;
+    return { words, bad: true };
   }
-  return left < RIDE
-    ? `That leaves ${money(left)}. Nobody comes to a park without a ride, and the cheapest costs ${money(RIDE)}.`
-    : null;
+  if (left + WAIT * Math.max(0, city.netMonthly) >= RIDE) return null;
+  const words = `That leaves ${money(left)}. Nobody comes to a park without a ride, and the cheapest costs ${money(RIDE)}.`;
+  return { words, bad: false };
 }
 
 /** Why there can be no gate here; or not yet (`yet`), where it is the money that is missing and not the room. */

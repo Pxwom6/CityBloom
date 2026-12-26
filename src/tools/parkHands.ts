@@ -917,10 +917,10 @@ export class ParkHands {
       return game.ask({
         x: innerWidth / 2,
         y: innerHeight / 2,
-        text: `The gate and a field cost $${gate.cost.toLocaleString('en-US')}. ${risk}`,
+        text: `The gate and a field cost $${gate.cost.toLocaleString('en-US')}. ${risk.words}`,
         yes: 'Build it',
         no: 'Not yet',
-        danger: true,
+        danger: risk.bad,
         about: [{ x: gate.x, z: gate.z }],
         onYes: () => void this.buildGate(true),
         onNo: () => {},

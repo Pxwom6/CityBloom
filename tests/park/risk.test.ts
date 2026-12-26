@@ -15,16 +15,20 @@ describe('the gate of a theme park, bought by a small town', () => {
   it('says that nobody comes without a ride, where no ride could follow', () => {
     const least = Math.min(...PARK_INFO.filter((i) => i.what === 'ride').map((i) => i.cost));
     expect(least).toBe(12_000);
-    expect(ask({ treasury: 19_637 })).toBe(
-      'That leaves $7,637. Nobody comes to a park without a ride, and the cheapest costs $12,000.',
-    );
+    expect(ask({ treasury: 19_637 })).toEqual({
+      words: 'That leaves $7,637. Nobody comes to a park without a ride, and the cheapest costs $12,000.',
+      bad: false,
+    });
+    // (A town that earns well has the money for one in a month or two.)
+    expect(ask({ treasury: 19_637, netMonthly: 4_200 })).toBeNull();
   });
 
   it('says how long the money would last a town that loses some every month', () => {
-    expect(ask({ treasury: 14_000, netMonthly: -400 })).toBe(
-      'The city loses $400 a month. With $2,000 left, that lasts 5 months.',
-    );
-    expect(ask({ treasury: 12_300, netMonthly: -400 })).toBe(
+    expect(ask({ treasury: 14_000, netMonthly: -400 })).toEqual({
+      words: 'The city loses $400 a month. With $2,000 left, that lasts 5 months.',
+      bad: true,
+    });
+    expect(ask({ treasury: 12_300, netMonthly: -400 })?.words).toBe(
       'The city loses $400 a month. With $300 left, that lasts less than a month.',
     );
     // (Two years off is time enough to mend it: only the ride is spoken of, or nothing.)

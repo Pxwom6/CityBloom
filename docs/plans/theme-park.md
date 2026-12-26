@@ -426,13 +426,42 @@ and let down to where it began: 35 seconds in all (`rides/drop.ts`, pure, so eve
   catches them they are pressed down again.
 - **Up there friends look at each other** for a second and a half, by themselves, before it so much as clunks: that is the
   moment one remembers. A finger on the screen has the say as ever. The arm that would be across a face comes down for it.
+  Whatever the friend has on, they are less than a third of that picture. On the way up a player looks a little towards their
+  friend (on a phone held upright the friend also leans on the bar), so they are in sight all the way: 9 to 16 % of it upright.
 - **Whoever asked for less movement** goes up without the turn, looks straight ahead and isn't moved about in the seat. The
   fall is the ride, and nobody is on it who didn't press "Ride it!".
 - **Friends hop on while it stands** (seven seconds and a half, or until somebody presses "Go!"), and after that for as long as
   it climbs: there is only one tower, and nobody likes to be left behind at its foot. Just before the clunk at the top it is too late.
+- **Nobody appears out of thin air** (`src/seat/arrive.ts`, on every ride with friends in it). While a ride stands friends hop
+  into their seat and out of it. Once it is on its way under the open sky they come down into it by a bunch of balloons, which
+  then goes its own way, and by balloons they leave it: "Sam floated in!".
 - **The photo** is taken well into the fall, from under everybody's feet.
 - **To hear:** the clack of the climb, the wind, "ooh" at the clunk, everybody at the drop, and a spring at each bounce.
 - **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/tower.jpg`.
+
+### The Swing ship
+
+HMS Quack, to and fro and a bit higher every time, until whoever sits at an end is up at 8 metres and weighs an eighth of
+what they do; six times as high as that, and then slower and lower: 52 seconds (`rides/sway.ts`, pure). As something swings
+that hangs seven metres down: 5.4 seconds to and fro, 31 km/h through the middle.
+
+- **Friends sit at opposite ends and look at each other.** That is what only this ride has: the one is up in the sky as the
+  other is down by the grass, and they swap. The third sits beside the first, the fourth beside the second; five at each end.
+- **She is a boat one sits down in** (`src/models/park/boat.ts`). The city's own is shut at the rail, with toys standing on its
+  lid; this one has a deck, benches and rails, and the same outline, axle and duck, so nothing leaps as somebody gets on. Only
+  her arms go up from between the front benches and not beside the back ones, or they would be before everybody's face.
+- **The park's guests on the free back places are real people** (`src/seat/guests.ts`): one looks them in the face all the
+  way, and a toy's head without a face was no company. In holiday clothes and never in a costume, so that nobody takes them for
+  a friend; the same ones on every page. Whichever end goes up throws its hands in the air. They make room for players.
+- **Everybody has a little ship's wheel** to hold on to. It steers nothing, goes round by itself, and spins as they let go.
+- **Their neck takes back two fifths of what she pitches,** so that from up there one sees the park over the duck's hat, and
+  from down there the friend and the sky. Whoever asked for less movement has half of it taken back, and nothing else moves them.
+- **The photo is two in one** when there are friends at both ends, torn down the middle: from any one place there would only be
+  backs of heads in it. One's own end is at its highest, theirs at its lowest, and every face is in it. Alone it is one picture.
+- **To hear:** she creaks where she turns back, whoever is up there cheers (the far end from further off), Quack has a word to
+  say now and then when she is as high as she goes, and there is wind in the middle.
+- **What it costs:** nothing in the save, the protocol or the sim. Up to five guests and the boat are drawn while somebody is on
+  her. Pictures: `docs/screenshots/park-rides/ship.jpg`.
 
 ### A city nobody goes down into
 
@@ -441,7 +470,7 @@ aboard: not on its card, not in the row, not in a friend's card on the map. The 
 
 ### Next
 
-- **In this order:** the swing ship, the carousel and the teacups. Each is a file in `src/seat/rides` and a way
+- **In this order:** the carousel and the teacups. Each is a file in `src/seat/rides` and a way
   to go (`Way`). The dodgems are a game of their own: cars one steers, not a place one sits in.
 - **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
   Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and

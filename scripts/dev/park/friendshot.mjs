@@ -1,6 +1,7 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
 //   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship] [--coaster dipper] [--at 0.12,0.36,…]
+//   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
 //   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -164,6 +165,19 @@ try {
   await shot(others[0], 'card');
   if (map) await shot(map, 'map-card');
   await shot(ada, 'waits');
+  if (args.includes('--late')) {
+    await press(ada, 'seat-go');
+    await until(ada, (o) => o.seat.t >= Number(opt('late', '5')), 'the ride to be on its way');
+    await press(others[0], 'mates-ride-go');
+    await until(ada, (o) => o.seat.mates.length, 'whoever comes late');
+    for (let k = 0; k < 14; k++) {
+      await Promise.all(
+        [ada, ...(map ? [map] : [])].map((p) => shot(p, `late-${k}-${p === map ? 'map' : 'Ada'}`)),
+      );
+      await ada.waitForTimeout(120);
+    }
+    throw new Error('that was all of it');
+  }
   // (All at once: the train stands there for a few seconds only.)
   await Promise.all(others.map((p) => p.getByTestId('mates-ride-go').waitFor().then(() => press(p, 'mates-ride-go')))); // prettier-ignore
   for (const p of riders)

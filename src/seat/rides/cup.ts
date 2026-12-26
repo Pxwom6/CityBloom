@@ -5,7 +5,6 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
-  type Mesh,
   MeshLambertMaterial,
   Points,
   PointsMaterial,
@@ -28,7 +27,7 @@ import {
 } from '../../models/park/teacup';
 import type { Coloured } from '../../models/park/train';
 import type { Role } from '../../models/roles';
-import { Toy, type ToyPaint } from './machine';
+import { Toy, unmade, type ToyPaint } from './machine';
 import { CUPS, OVER, SETTLES, TO_A_CUP, type Surprise } from './stir';
 
 /** What there is to see of the teacups from inside one (docs/plans/theme-park.md, "The teacups"): cup, foam and pot. */
@@ -66,7 +65,7 @@ export class Cup {
     /** What the other cups are made of already: all of them have the same wheel. */
     had: Map<string, Coloured>,
   ) {
-    const same = (what: string, make: () => Coloured): Coloured => {
+    const same = (what: string, make: () => Coloured) => (): Coloured => {
       const shape = had.get(what) ?? make();
       had.set(what, shape);
       return shape;
@@ -82,6 +81,11 @@ export class Cup {
     this.cup.group.name = 'cup';
     this.turner.group.name = 'wheel';
     this.tea.group.name = 'tea';
+  }
+
+  /** Is it there yet (`making`)? */
+  get here(): boolean {
+    return this.cup.here;
   }
 
   /** `turned`: how far round it is; `spun`: how much of that its wheel has done; `full`: of bubbles (0 to 1). */
@@ -151,17 +155,16 @@ export class Foam {
     paint: ToyPaint,
     private readonly soap = bubblePaint(),
   ) {
-    this.toy = new Toy(foamShape(), paint, true);
-    const { geometry } = this.toy.group.children[0] as InstancedMesh;
-    this.blobs = new InstancedMesh(geometry, this.white, BLOBS);
+    this.blobs = new InstancedMesh(unmade(), this.white, BLOBS);
+    this.toy = new Toy(foamShape, paint, true, (g) => (this.blobs.geometry = g));
     this.blobs.frustumCulled = false;
     this.blobs.castShadow = this.blobs.receiveShadow = false;
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(CUPS * FLOATS * 3), 3));
     this.air = new Points(g, soap);
     this.air.frustumCulled = false;
-    this.duck = new Toy(duckShape(), paint, true);
-    this.ducks = new InstancedMesh((this.duck.group.children[0] as Mesh).geometry, paint.lit, CUPS * (DUCKS + TO_A_CUP) + 1); // prettier-ignore
+    this.ducks = new InstancedMesh(unmade(), paint.lit, CUPS * (DUCKS + TO_A_CUP) + 1);
+    this.duck = new Toy(duckShape, paint, true, (g) => (this.ducks.geometry = g));
     this.ducks.frustumCulled = false;
     this.ducks.name = 'ducks';
     into.add(this.blobs, this.air, this.ducks);
@@ -409,10 +412,12 @@ export class Pot {
   private wide = 1;
 
   constructor(into: Group, paint: ToyPaint, cups: readonly { x: number; z: number }[]) {
-    this.face = new Toy(potFace(), paint, true);
-    this.eyes = [-1, 1].map(() => new Toy(potEye(), paint, true));
+    this.face = new Toy(potFace, paint, true);
+    this.eyes = [-1, 1].map(() => new Toy(potEye, paint, true));
     const down = NOSE.y - FLOOR - CUP.tea;
-    this.pours = cups.map(({ x, z }) => new Toy(pourShape(Math.hypot(x - NOSE.x, z), down), paint, true));
+    this.pours = cups.map(
+      ({ x, z }) => new Toy(() => pourShape(Math.hypot(x - NOSE.x, z), down), paint, true),
+    );
     into.add(this.face.group, ...[...this.eyes, ...this.pours].map((t) => t.group));
     for (const t of [this.face, ...this.eyes]) t.group.name = 'pot';
     for (const t of this.pours) t.group.name = 'pour';

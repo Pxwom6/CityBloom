@@ -592,8 +592,11 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **Inside it is a rainbow:** another colour every two metres, lamps along the wall and pictures of former winners. It is only drawn
   for whoever is on the stairs.
 - **The photo** is taken in the air over the cushions, with everybody who is down already looking at the camera.
-- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same;
-  there is no "Dizzy?" here, for there is no way to hold a slide still that goes round a tower.
+- **Less movement** (the system's own setting): no bob on the stairs, no jolt from a bump, and one doesn't turn round to bop. It goes round all the same.
+- **"Dizzy?"** does the same for whoever asks for it with the button, and more: there is no way to hold a slide still that goes
+  round a tower, but what makes one dizzy is the town that flies past. So with it on they look down at the slide before them, that goes
+  along with them, and see less at the edges; no lean into the bends, no rush as it gets quicker, and slowly round to the others at
+  the end. The soap ahead is as easy to see. It comes and goes within a little over half a second; for the friends nothing changes.
 - **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
@@ -603,7 +606,7 @@ One look at all of them as somebody has who tries one after the other (26 Decemb
 that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a round on each; a new ride goes on its list.
 
 - **One place for everything,** since the seat draws it and not the ride: "Get off" top left, the number top right, the one
-  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride spins.
+  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride goes round (three of them).
 - **The button says what it does, with an exclamation mark, and what stops it without one:** "Hands up!" and "Hold on",
   "Rock it!" and "Sit back", "Spin!" and "Let go". Twelve letters at the most. "Hands up!" is the same thing wherever it stands.
 - **Everybody is told once what there is to do.** The coaster was the only one that said nothing.
@@ -646,6 +649,12 @@ the graphics card to make a program for, then every mesh drawn once into one dot
 are in there already gets the rest at once. For every ride: guests are dressed one after another (`dressing` in `crew.ts`),
 and so is the player as the camera by the track sees them; toys of one shape share it (`Toy`), and rounding their edges takes
 two fifths of the time it did.
+
+For all eight (`making` in `machine.ts`, `src/seat/paints.ts`): **one thing for one picture.** The card goes away in the first, the
+seat is there in the second, with nothing of its own but what goes round; then the graphics chip is asked for its programs, and
+only when it has them comes the first toy: a shape or two with every picture, their own hands, their legs, and then the others,
+one of them at a time. Until its boat, ring, cup, horses or bed is made the city's own stands there, so nothing is ever gone.
+All of it is there after about a second, and the camera takes 1.7 to get there.
 
 Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
 frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47

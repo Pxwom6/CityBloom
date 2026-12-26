@@ -43,6 +43,39 @@ try {
   page.on('console', (m) => m.type() === 'error' && console.log('console error:', m.text()));
   page.on('pageerror', (e) => console.log('page error:', String(e.stack ?? e).slice(0, 600)));
   if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+  if (args.includes('--hitch'))
+    await page.addInitScript(() => {
+      // Every program that is made, what for, and how long the page stood still for it.
+      const w = (window.__made = []);
+      const src = new WeakMap();
+      const { shaderSource, linkProgram, attachShader, getProgramParameter, getProgramInfoLog } = WebGL2RenderingContext.prototype; // prettier-ignore
+      const of = new WeakMap();
+      WebGL2RenderingContext.prototype.shaderSource = function (sh, text) {
+        src.set(sh, text);
+        return shaderSource.call(this, sh, text);
+      };
+      WebGL2RenderingContext.prototype.attachShader = function (p, sh) {
+        const text = src.get(sh) ?? '';
+        const o = of.get(p) ?? { at: 0, waited: 0, name: '' };
+        if (!o.name) o.name = `${/#define SHADER_TYPE (\w+)/.exec(text)?.[1]}${['USE_SKINNING', 'USE_INSTANCING ', 'USE_COLOR ', 'uLamps', 'USE_SHADOWMAP ', 'USE_FOG', 'DOUBLE_SIDED', 'USE_MAP '].filter((d) => text.includes(d.includes('USE') || d.includes('SIDED') ? `#define ${d.trim()}` : d)).map((d) => ` ${d.replace('USE_', '').trim().toLowerCase()}`).join('')}`; // prettier-ignore
+        of.set(p, o);
+        return attachShader.call(this, p, sh);
+      };
+      WebGL2RenderingContext.prototype.linkProgram = function (p) {
+        const o = of.get(p);
+        o.at = performance.now();
+        w.push(o);
+        return linkProgram.call(this, p);
+      };
+      for (const [name, f] of Object.entries({ getProgramParameter, getProgramInfoLog }))
+        WebGL2RenderingContext.prototype[name] = function (p, q) {
+          const from = performance.now();
+          const got = f.call(this, p, q);
+          const o = of.get(p);
+          if (o) o.waited += performance.now() - from;
+          return got;
+        };
+    });
   await page.addInitScript(() =>
     localStorage.setItem('citybloom.settings', JSON.stringify({ tips: false, graphicsChecked: true })),
   );
@@ -195,6 +228,8 @@ try {
     const sorted = got.all.map((q) => q[1]).sort((a, b) => a - b);
     console.log(`frames ${sorted.length}, median ${sorted[sorted.length >> 1].toFixed(1)} ms; the longest (at so many seconds of the round): ${top(got.all)}`); // prettier-ignore
     console.log(`tasks: ${top(got.tasks)}`);
+    const made = await page.evaluate(() => window.__made.filter((o) => o.at > window.__long.from).map((o) => [o.at - window.__long.from, o.waited, o.name])); // prettier-ignore
+    for (const [at, ms, name] of made) console.log(`  a program at ${((at - got.zero) / 1000).toFixed(2)}, waited ${ms.toFixed(0)} ms: ${name}`); // prettier-ignore
     await browser.close();
     process.kill(-server.pid);
     process.exit(0);

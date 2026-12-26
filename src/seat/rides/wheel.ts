@@ -186,7 +186,6 @@ export class WheelCarrier implements Carrier {
     );
     this.machine.set(this.angles);
     this.picture.carry(this.t.id, this, this.angles);
-    this.cabins.forEach((c, i) => this.machine.shows(c.turn, ![...rows].some((r) => this.cabinOf(r) === i)));
     for (const [row, pot] of this.pots)
       if (!rows.has(row)) {
         pot.toy.dispose();
@@ -209,6 +208,9 @@ export class WheelCarrier implements Carrier {
       pot.at.makeRotationZ(pot.hangs.out).setPosition(pot.bar);
       pot.toy.at(pot.at);
     }
+    // (The city's own pot stays until the one in its place is made.)
+    const taken = (i: number) => [...rows].some((r) => this.cabinOf(r) === i && this.pots.get(r)!.toy.here);
+    this.cabins.forEach((c, i) => this.machine.shows(c.turn, !taken(i)));
     this.people.show(all, dt, (o, m) => {
       const { at } = this.pots.get(rowOf(o.seat))!;
       // (Somebody who sits there looks about them; opposite the player, mostly at the player.)
@@ -244,7 +246,7 @@ export class WheelCarrier implements Carrier {
   private pot(row: number): Pot {
     let pot = this.pots.get(row);
     if (!pot) {
-      const toy = new Toy(potShape(row), this.paint);
+      const toy = new Toy(() => potShape(row), this.paint);
       pot = { toy, hangs: new Pendulum(), bar: new Vector3(), at: new Matrix4(), alone: -1 };
       this.pots.set(row, pot);
       this.group.add(toy.group);

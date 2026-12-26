@@ -66,6 +66,12 @@ export function dig(street: StreetHost): StreetPart {
       const friends = [...(game.mates.here?.friends.values() ?? [])].flatMap((f) => (f.at ? [f.at] : []));
       watching.frame(dt, { army, at, camera: game.renderer.camera, me: street.self, friends, busy: !!lens });
     },
+    noCar() {
+      const e = here();
+      if (!e) return false;
+      const me = toLot(e.at!, street.self.x, street.self.z);
+      return floorAt(e.army!.state, me.x, me.z) !== null;
+    },
     offer(): Offer | null {
       const e = here();
       const d = e?.pit?.dig;

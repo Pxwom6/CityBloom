@@ -88,6 +88,10 @@ export const EARTH = {
   yellow: C('#f0b93a'),
   dark: C('#3a3f45'),
   lamp: C('#fff2c4'),
+  hat: C('#d8362a'),
+  root: C('#5a4030'),
+  worm: C('#ef9aa2'),
+  worm2: C('#dd7f8a'),
 };
 
 type P = [number, number, number];
@@ -370,6 +374,78 @@ function light(b: ModelBuilder, x: number, z: number, y = 0): void {
   );
 }
 
+/** Where the lamps stand in each state, on the lawn beside the hole. */
+export const LAMPS: readonly (readonly (readonly [number, number])[])[] = [
+  [[8.6, 17.4]],
+  [[16.6, 0.2], [-12.4, 15.6]],
+  [[20, -8.4], [20, 19], [-18.5, 19]],
+  [[22.6, -13], [22.6, 19.3], [-22.3, 19.3]],
+]; // prettier-ignore
+
+/**
+ * What sticks out of the walls: stones, all sorts, a root or two under the lawn, and a worm who lives there. Along the
+ * back wall and both sides, where one looks; the front one is behind whoever comes down.
+ */
+function odds(b: ModelBuilder, state: number): void {
+  const r = modelRng(500 + state);
+  const f = cellsOf(state)[state > 2 ? 2 : 1]!;
+  const ledge = state > 2 ? (state > 3 ? 1.8 : 1.5) : 0;
+  const top = state > 2 ? cellsOf(state)[3]!.y0 : 0;
+  /** A place on a wall: so far along it (0 to 1), how high, and out of it by so much. */
+  const walls: ((t: number, out: number) => readonly [number, number])[] = [
+    (t, o) => [f.x0 + 1 + (f.x1 - f.x0 - 2) * t, f.z1 - o],
+    (t, o) => [f.x1 - o, f.z0 + 1 + (f.z1 - f.z0 - 2) * t],
+  ];
+  const n = state < 2 ? 7 : 15;
+  for (let k = 0; k < n; k++) {
+    const side = k % 3 === 2 ? 1 : 0;
+    // (Below the step, or above it and as far back as it is wide.)
+    const over = ledge > 0 && k % 4 === 1;
+    const y = over ? top * (0.35 + r() * 0.35) : top + (f.y0 - top) * (0.25 + r() * 0.55);
+    const [x, z] = walls[side]!((k + 0.2 + r() * 0.6) / n, over ? -ledge : 0);
+    const s = 0.1 + r() * 0.17;
+    stone(b, x, y, z, s * (1 + r() * 0.7), s, side, STONES[Math.floor(r() * STONES.length)]!);
+  }
+  // Roots, from the lawn down.
+  for (const t of [0.18, 0.62]) {
+    const [x, z] = walls[0]!(t, 0.03 - ledge);
+    beam(b, [x, -0.12, z], [x + 0.3, -0.62, z - 0.12], 0.035, EARTH.root);
+    beam(b, [x + 0.3, -0.62, z - 0.12], [x + 0.22, -0.98, z - 0.06], 0.022, EARTH.root);
+    beam(b, [x + 0.3, -0.62, z - 0.12], [x + 0.62, -0.84, z - 0.1], 0.02, EARTH.root);
+  }
+  // The worm: he looks to the left, and has seen it all before.
+  const [x, z] = walls[0]!(0.42, 0);
+  const y = top + (f.y0 - top) * 0.42;
+  const at: P[] = [[x, y, z + 0.05], [x, y + 0.02, z - 0.2], [x - 0.02, y + 0.16, z - 0.34], [x - 0.13, y + 0.24, z - 0.38]]; // prettier-ignore
+  for (let k = 0; k < 3; k++) beam(b, at[k]!, at[k + 1]!, 0.055, k === 1 ? EARTH.worm2 : EARTH.worm);
+  block(b, x - 0.15, y + 0.29, z - 0.4, 0.035, 0.05, 0.035, EARTH.dark);
+}
+
+const STONES = ['#a9a49a', '#8f8a80', '#c9bfa8', '#b8a07c', '#9aa3a8'].map(C);
+
+/** A stone, half in the wall: `side` 0 in the back wall, 1 in the right one. */
+function stone(
+  b: ModelBuilder,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  side: number,
+  col: Color,
+): void {
+  const out = h * 0.8;
+  const at = (u: number, v: number, o: number): P => (side ? [x - o, y + v, z + u] : [x + u, y + v, z - o]);
+  const ring = [at(-w, -h * 0.3, 0), at(-w * 0.5, h, 0), at(w * 0.6, h * 0.8, 0), at(w, -h * 0.2, 0), at(w * 0.2, -h, 0)]; // prettier-ignore
+  const tip = at(w * 0.1, h * 0.1, out);
+  for (let k = 0; k < 5; k++) {
+    const [p, q] = [ring[k]!, ring[(k + 1) % 5]!];
+    const m = normal(p, q, tip);
+    const s = (side ? -m[0] : -m[2]) < 0 ? -1 : 1;
+    face(b, [p, q, tip, tip], [m[0] * s, m[1] * s, m[2] * s], col);
+  }
+}
+
 /** Planks across the way down, every so often, so that nobody slides. */
 function treads(b: ModelBuilder, c: Cell): void {
   const run = c.z1 - c.z0;
@@ -398,30 +474,82 @@ function strings(b: ModelBuilder, f: Cell, xs: readonly number[], zs: readonly n
 const every = (from: number, to: number, step: number): number[] =>
   Array.from({ length: Math.floor((to - from) / step + 1.001) }, (_, k) => from + k * step);
 
-/** Scaffold all round, and the bones of a roof: the hall is going up. */
+/** Scaffold all round, and in its middle the bones of the roof, which is a hat (`recipes/dighall.ts`). */
+export const SCAFFOLD = { w: 22.6, d: 18.9, decks: [2.4, 4.7] as const, h: 5.8 };
+const HAT = { r: 12, z: 3, y: 7, h: 21, leans: 6.5, ribs: 10 };
+/** Where the ribs stand on the pit's floor, clear of everybody down there. */
+const LEGS = [0, 1, 3, 4, 6, 8];
+
 function scaffold(b: ModelBuilder): void {
-  const [w, d, h] = [22.6, 18.9, 7.2];
+  const { w, d, h, decks } = SCAFFOLD;
   const post = (x: number, z: number) => block(b, x, 0, z, 0.16, h, 0.16, EARTH.steel);
   for (const x of every(-w, w, 7.533)) for (const z of [-d, d]) post(x, z);
   for (const z of every(-d + 7.56, d - 7.56, 7.56)) for (const x of [-w, w]) post(x, z);
-  for (const y of [2.4, 4.8, 7.1]) {
+  for (const y of decks) {
     for (const z of [-d, d]) b.box(-w - 0.5, w + 0.5, y, y + 0.1, z - 0.45, z + 0.45, EARTH.plank);
     for (const x of [-w, w]) b.box(x - 0.45, x + 0.45, y, y + 0.1, -d, d, EARTH.plank);
   }
-  // Four ribs to a point.
-  for (const [x, z] of [
-    [-w, -d],
-    [w, -d],
-    [w, d],
-    [-w, d],
+  const us = [0, 0.2, 0.42, 0.62, 0.8, 1];
+  // Up its middle: it leans over to one side towards its tip.
+  const at = (u: number, k: number): P => {
+    const s = Math.max(0, (u - 0.3) / 0.7);
+    const a = ((k + 0.5) / HAT.ribs) * Math.PI * 2;
+    const r = HAT.r * (1 - u * 0.97) * (1 - 0.18 * Math.sin(u * Math.PI));
+    return [
+      HAT.leans * s * s + Math.cos(a) * r,
+      HAT.y + HAT.h * u - 1.9 * s * s * s - Math.cos(a) * r * s * 0.35,
+      HAT.z + Math.sin(a) * r,
+    ];
+  };
+  b.detail(IN_FAR, () => {
+    for (let k = 0; k < HAT.ribs; k++) {
+      for (let j = 0; j + 1 < us.length; j++) {
+        beam(b, at(us[j]!, k), at(us[j + 1]!, k), 0.13, EARTH.pole);
+        beam(b, at(us[j]!, k), at(us[j]!, k + 1), 0.1, EARTH.plank);
+      }
+      if (!LEGS.includes(k)) continue;
+      const [x, y, z] = at(0, k);
+      beam(b, [x, DEEPEST, z], [x, y, z], 0.14, EARTH.pole);
+    }
+  });
+  // They have begun to sew it on.
+  for (const [k, to] of [
+    [6, 3],
+    [7, 4],
+    [8, 2],
   ] as const)
     // prettier-ignore
-    for (let k = 0; k < 8; k++) {
-      const [t0, t1] = [k / 8, (k + 1) / 8];
-      const at = (t: number): P => [x * (1 - t), h + 13 * t, z * (1 - t)];
-      const [p, q] = [at(t0), at(t1)];
-      b.box(Math.min(p[0], q[0]) - 0.1, Math.max(p[0], q[0]) + 0.1, p[1], p[1] + 0.22, Math.min(p[2], q[2]) - 0.1, Math.max(p[2], q[2]) + 0.1, EARTH.pole); // prettier-ignore
+    for (let j = 0; j < to; j++) {
+      const p = [at(us[j]!, k), at(us[j + 1]!, k), at(us[j + 1]!, k + 1), at(us[j]!, k + 1)] as const;
+      const n = normal(p[0], p[1], p[2]);
+      const out = n[2] * (p[0][2] - HAT.z) + n[0] * p[0][0] > 0 ? 1 : -1;
+      for (const s of [out, -out]) face(b, p, [n[0] * s, n[1] * s, n[2] * s], EARTH.hat);
     }
+}
+
+/** A square beam from p to q, half as thick as `r` says. */
+function beam(b: ModelBuilder, p: P, q: P, r: number, col: Color): void {
+  const w = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
+  const l = Math.hypot(...w) || 1;
+  const flat = Math.hypot(w[0], w[2]);
+  // Its two ways across: level, and square to that.
+  const u: P = flat < 1e-6 ? [1, 0, 0] : [w[2] / flat, 0, -w[0] / flat];
+  const v: P = [(w[1] * u[2]) / l, (w[2] * u[0] - w[0] * u[2]) / l, (-w[1] * u[0]) / l];
+  const side = (c: P, i: number, j: number): P =>
+    [0, 1, 2].map((k) => c[k]! + (u[k]! * i + v[k]! * j) * r) as P;
+  for (const [i, j, m, n] of [
+    [1, -1, 1, 1],
+    [1, 1, -1, 1],
+    [-1, 1, -1, -1],
+    [-1, -1, 1, -1],
+  ] as const)
+    // prettier-ignore
+    face(
+      b,
+      [side(p, i, j), side(q, i, j), side(q, m, n), side(p, m, n)],
+      [0, 1, 2].map((k) => (u[k]! * (i + m) + v[k]! * (j + n)) / 2) as P,
+      col,
+    );
 }
 
 /** What stands about in a state, beside the hole. */
@@ -429,7 +557,11 @@ function things(b: ModelBuilder, state: number): void {
   const cells = cellsOf(state);
   const ramp = cells[0]!;
   const floor = cells[state > 2 ? 2 : 1]!;
-  b.detail(NEAR_ONLY, () => treads(b, ramp));
+  b.detail(NEAR_ONLY, () => {
+    treads(b, ramp);
+    odds(b, state);
+  });
+  const lamps = () => LAMPS[Math.min(state, PIT_STATES) - 1]!.forEach(([x, z]) => light(b, x, z));
   if (state === 1) {
     heap(b, 13.5, 11, 3.4, 4, 1.5, 11);
     b.detail(IN_FAR, () => {
@@ -438,6 +570,7 @@ function things(b: ModelBuilder, state: number): void {
       bucket(b, 5.9, floor.y0, 15.6);
       bucket(b, 8, RIM, 16.6, false);
       b.box(-0.2, 7, RIM, RIM + 0.06, 6.6, 7.2, EARTH.plank);
+      lamps();
     });
     return;
   }
@@ -448,8 +581,7 @@ function things(b: ModelBuilder, state: number): void {
       spade(b, 9.4, 1.9, -7);
       barrow(b, 3.2, RIM, -4.2);
       bucket(b, 14, floor.y0, 15.8);
-      light(b, 16.6, 0.2);
-      light(b, -12.4, 15.6);
+      lamps();
     });
   } else {
     const last = state > 3;
@@ -458,9 +590,7 @@ function things(b: ModelBuilder, state: number): void {
     if (last) tent(b, 2.5, -16.8);
     else tent(b, -4.6, -13.6);
     b.detail(IN_FAR, () => {
-      light(b, last ? 22.6 : 20, last ? -13 : -8.4);
-      light(b, last ? 22.6 : 20, last ? 19.3 : 19);
-      light(b, last ? -22.3 : -18.5, last ? 19.3 : 19);
+      lamps();
       // A ladder against the back wall, for whoever forgot his sandwiches.
       const [lx, back] = [last ? -13 : -10, floor.z1];
       for (const u of [-0.24, 0.24])

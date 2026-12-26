@@ -29,13 +29,19 @@ export function runDigSection(note: (cmd: Command, r: CommandResult) => CommandR
     sim.advance(24 * TICKS_PER_HOUR);
     return { sim, go };
   };
-  for (const preset of ['coast', 'lakes', 'highlands'] as const)
-    out.push(`${preset} ${JSON.stringify(digSpot(town(preset).sim))}`);
+  for (const preset of ['coast', 'lakes', 'highlands'] as const) {
+    const { sim } = town(preset);
+    out.push(`${preset} ${JSON.stringify(digSpot(sim))}`);
+    // And where everything beside a road is wanted for something else.
+    for (const b of sim.state.net.blocks.values())
+      for (let i = 0; i < b.zone.length; i++) if (b.valid[i] && !b.zone[i]) b.zone[i] = 1;
+    out.push(`${preset}, zoned ${JSON.stringify(digSpot(sim))}`);
+  }
   const { sim, go } = town('river');
   const at = digSpot(sim);
   out.push(`river ${JSON.stringify(at)}`);
   if (!at) return out;
-  const { cost: _, ...spot } = at;
+  const { cost: _, on: __, ...spot } = at;
   go({ type: 'placeBuilding', def: 'dig', ...spot });
   const pit = () => digIn(sim.state)!;
   const say = () => out.push(`${sim.state.tick} ${pit().def} ${JSON.stringify(pit().dig)} ${checksum(sim)}`);

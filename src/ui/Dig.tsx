@@ -9,7 +9,7 @@ import type { Command } from '../sim/commands';
 import { dugOut, digPrice, piecesIn } from '../sim/systems/dig';
 import { clearAway } from './Inspector';
 import { formatMoney, useGameUpdates, useOneOrder } from './hooks';
-import { IconDoor } from './icons';
+import { IconDoor, IconSpade } from './icons';
 
 /**
  * The card of something under the hill (docs/plans/the-dig.md): the flag's, with what the first hole costs, and the
@@ -22,7 +22,7 @@ export function DigCard({ id }: { id?: number }) {
   if (pit?.dig) return <PitCard game={game} c={pit} />;
   const { spot } = game.dig;
   if (!spot) return null;
-  const { cost: _, ...at } = spot;
+  const { cost: _, on, ...at } = spot;
   return (
     <Card game={game} title={FLAG_WORDS.title} at={spot} text={FLAG_WORDS.text}>
       <Order
@@ -32,6 +32,11 @@ export function DigCard({ id }: { id?: number }) {
         cost={spot.cost}
         cmd={{ type: 'placeBuilding', def: 'dig', ...at }}
       />
+      {on && (
+        <p class="sub" data-testid="dig-where">
+          {FLAG_WORDS.on[on]}
+        </p>
+      )}
     </Card>
   );
 }
@@ -179,6 +184,7 @@ function Order({
           })
         }
       >
+        <IconSpade />
         {label}
         <b>{sandbox ? 'free' : formatMoney(cost)}</b>
       </button>

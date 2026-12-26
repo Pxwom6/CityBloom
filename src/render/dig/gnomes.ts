@@ -198,14 +198,17 @@ export function crust(g: Gnome, e: Earth, y: number, a: number): number {
 
 const EARTHS = ['#7d5336', '#8d6040', '#9c6d49'].map(C);
 
-/** The earth on him as it is drawn from the map and by whoever walks past. */
-export function earthSoup(e: Earth): Soup {
+/** The earth on him as it is drawn from the map and by whoever walks past; `coarse`: on a phone. */
+export function earthSoup(e: Earth, coarse = false): Soup {
   const g = GNOMES[e.gnome]!;
   const s = new Soup();
   const full = e.y1 >= tall(g) - 0.01;
   const whole = e.a1 - e.a0 > 6;
-  const sides = whole ? 11 : Math.max(4, Math.round((e.a1 - e.a0) * 2));
-  const rows = Math.max(2, Math.min(6, Math.round((e.y1 - e.y0) / 0.24) + 1));
+  const sides = whole ? (coarse ? 7 : 11) : Math.max(4, Math.round((e.a1 - e.a0) * 2));
+  const rows = Math.max(
+    2,
+    Math.min(6, Math.round((e.y1 - e.y0) / (coarse ? 0.45 : 0.24)) + (coarse ? 0 : 1)),
+  );
   const at = (i: number, j: number): P => {
     const a = e.a0 + ((e.a1 - e.a0) * (whole ? i % sides : i)) / sides;
     const y = e.y0 + ((e.y1 - e.y0) * j) / rows;
@@ -360,6 +363,29 @@ export function plainGnome(g: Gnome, props = true): Soup {
   return out;
 }
 
+/** Him on a phone from a few steps off and further: all that a hundred and some triangles can say of him. */
+export function slimGnome(g: Gnome, props = true): Soup {
+  const k = g.size;
+  const { hat, coat, beard, trousers } = g.colours;
+  const body = new Soup(5);
+  // (His boots are where his trousers grow dark; his face is all he has of a head.)
+  body.lathe([0, 0, 0], [[0.37, 0], [0.46, 0.46]], 5, (y) => (y < 0.1 ? BOOT : trousers), { squash: 0.9 }); // prettier-ignore
+  body.lathe([0, 0, 0], [[0.54, 0.44], [0.52, 0.86], [0.24, 1.25]], 5, coat, { squash: 0.88 }); // prettier-ignore
+  for (const u of [-1, 1] as const)
+    body.pipe([u * 0.42, 1, 0], HOLDS[g.hobby][u < 0 ? 0 : 1], 0.085, coat, 6);
+  body.dot([0, 1.14, -0.32], 0.56, 0.3, SKIN);
+  for (const u of [-1, 1]) body.dot([u * 0.125, 1.225, -0.335], 0.06, 0.085, INK);
+  body.egg([0, 1.13, -0.37], [0.1, 0.09, 0.1], NOSE, 4, 2);
+  body.egg([0, 0.88, -0.29], [0.32, 0.36, 0.22], beard, 4, 3, 0.75);
+  if (props) HOBBY[g.hobby](body);
+  const out = new Soup().add(body, k);
+  const brim = BRIM * k;
+  const shape = [0, 0.45, 1].map((t): [number, number] => [0.45 * k * Math.pow(1 - t, 0.85), t * g.hat]);
+  out.lathe([0, brim, 0], shape, 5, hat, { lean: (y) => [lean(g, y + brim), 0] });
+  out.lathe([0, brim, 0], [[0.47 * k, -0.06 * k], [0.45 * k, 0.09 * k]], 5, band(hat)); // prettier-ignore
+  return out;
+}
+
 /** Him from the map: a hat, a coat and a beard. */
 export function farGnome(g: Gnome): Soup {
   const k = g.size;
@@ -397,7 +423,7 @@ const HOBBY: Record<Hobby, (s: Soup) => void> = {
       const [from, to] = [(k / 8) * Math.PI * 2, ((k + 1) / 8) * Math.PI * 2];
       const col = k % 2 ? WHITE : RED;
       s.lathe([0.5, 2.12, -0.34], [[0.95, 0], [0.62, 0.26], [0, 0.4]], 1, col, { from, to }); // prettier-ignore
-      s.lathe([0.5, 2.11, -0.34], [[0, 0.38], [0.62, 0.24], [0.95, 0]], 1, col, { from, to }); // prettier-ignore
+      if (!s.coarse) s.lathe([0.5, 2.11, -0.34], [[0, 0.38], [0.62, 0.24], [0.95, 0]], 1, col, { from, to }); // prettier-ignore
     }
   },
   fishing: (s) => {
@@ -420,11 +446,16 @@ const HOBBY: Record<Hobby, (s: Soup) => void> = {
     s.pipe([0.64, 0.44, -0.32], [0.62, 0.58, -0.3], 0.03, GREEN);
   },
   tea: (s) => {
-    s.lathe([0, 0.8, -0.62], [[0, 0], [0.2, 0.01], [0.21, 0.04]], 9, WHITE); // prettier-ignore
+    if (!s.coarse) s.lathe([0, 0.8, -0.62], [[0, 0], [0.2, 0.01], [0.21, 0.04]], 9, WHITE); // prettier-ignore
     s.lathe([0, 0.84, -0.62], [[0.07, 0], [0.13, 0.08], [0.14, 0.16]], 9, BLUE); // prettier-ignore
     s.lathe([0, 0.97, -0.62], [[0.13, 0], [0, 0.005]], 8, C('#8a4f28')); // prettier-ignore
   },
   book: (s) => {
+    if (s.coarse) {
+      s.box([0, 0.84, -0.6], [0.7, 0.05, 0.42], BLUE);
+      s.box([0, 0.872, -0.6], [0.62, 0.03, 0.36], WHITE);
+      return;
+    }
     for (const u of [-1, 1]) {
       s.box([u * 0.17, 0.84, -0.6], [0.34, 0.05, 0.42], BLUE, u * 0.12, BLUE);
       s.box([u * 0.165, 0.872, -0.6], [0.3, 0.03, 0.36], WHITE, u * 0.12);
@@ -440,7 +471,8 @@ const HOBBY: Record<Hobby, (s: Soup) => void> = {
     s.pipe([0.6, 0.58, -0.3], [0.7, 0.2, -0.95], 0.01, RED, 3);
     s.egg([0.7, 0.07, -1.15], [0.1, 0.07, 0.3], PINK, 7, 4);
     s.egg([0.7, 0.24, -1.08], [0.11, 0.19, 0.19], ORANGE, 8, 5);
-    for (const u of [-0.05, 0.05]) s.pipe([0.7 + u, 0.1, -1.4], [0.7 + u * 1.6, 0.27, -1.46], 0.015, PINK, 4);
+    for (const u of s.coarse ? [] : [-0.05, 0.05])
+      s.pipe([0.7 + u, 0.1, -1.4], [0.7 + u * 1.6, 0.27, -1.46], 0.015, PINK, 4);
   },
   telescope: (s) => {
     s.pipe([0.12, 1.22, -0.34], [0.1, 1.3, -0.7], 0.055, GOLD, 7);
@@ -458,24 +490,25 @@ const HOBBY: Record<Hobby, (s: Soup) => void> = {
       [0.32, PINK, 0.06],
       [0.22, WHITE, 0.075],
       [0.12, PINK, 0.09],
-    ] as const)
+    ].slice(s.coarse ? 2 : 0) as [number, Color, number][])
       // prettier-ignore
-      s.pipe([0.56, 1.72, -0.38 + w / 2], [0.56, 1.72, -0.38 - w / 2], r, col, 11);
+      s.pipe([0.56, 1.72, -0.38 + w / 2], [0.56, 1.72, -0.38 - w / 2], s.coarse ? 0.32 : r, col, 11);
   },
   duck: (s) => {
     s.egg([0.1, 0.72, -0.64], [0.24, 0.17, 0.2], YELLOW, 9, 5);
     s.egg([-0.08, 0.95, -0.66], [0.13, 0.13, 0.13], YELLOW, 8, 5);
-    s.egg([-0.24, 0.93, -0.66], [0.09, 0.03, 0.07], ORANGE, 6, 3);
-    s.egg([-0.13, 0.99, -0.77], [0.02, 0.025, 0.02], INK, 5, 3);
+    s.egg([-0.24, 0.93, -0.66], [0.09, 0.03, 0.07], ORANGE, s.coarse ? 4 : 6, s.coarse ? 2 : 3);
+    if (!s.coarse) s.egg([-0.13, 0.99, -0.77], [0.02, 0.025, 0.02], INK, 5, 3);
   },
   flower: (s) => {
-    s.lathe([0, 0.56, -0.66], [[0, 0], [0.12, 0], [0.18, 0.26], [0.2, 0.26], [0.2, 0.32]], 8, ORANGE); // prettier-ignore
+    s.lathe([0, 0.56, -0.66], s.coarse ? [[0.12, 0], [0.2, 0.32]] : [[0, 0], [0.12, 0], [0.18, 0.26], [0.2, 0.26], [0.2, 0.32]], 8, ORANGE); // prettier-ignore
     s.pipe([0, 0.86, -0.66], [0.02, 1.36, -0.72], 0.02, GREEN, 4);
-    for (let k = 0; k < 6; k++) {
+    if (s.coarse) s.egg([0.02, 1.42, -0.73], [0.2, 0.2, 0.04], WHITE, 5, 3);
+    for (let k = 0; k < (s.coarse ? 0 : 6); k++) {
       const a = (k / 6) * Math.PI * 2;
       s.egg([0.02 + Math.cos(a) * 0.13, 1.42 + Math.sin(a) * 0.13, -0.74], [0.075, 0.075, 0.03], WHITE, 6, 3);
     }
-    s.egg([0.02, 1.42, -0.76], [0.07, 0.07, 0.04], YELLOW, 6, 4);
+    if (!s.coarse) s.egg([0.02, 1.42, -0.76], [0.07, 0.07, 0.04], YELLOW, 6, 4);
   },
   ladle: (s) => {
     // (What a general points with.)

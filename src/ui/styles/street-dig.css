@@ -59,6 +59,17 @@
     transform: translateY(-6px) scale(0.96);
   }
 }
+/* A phone held sideways has no height to spare: what is said stands beside him, not on his hat. */
+#ui[data-phone][data-orient='landscape'] .brush-top {
+  left: max(var(--space-4), env(safe-area-inset-left));
+  transform: none;
+  width: 32vw;
+  align-items: flex-start;
+}
+#ui[data-phone][data-orient='landscape'] .brush-said {
+  border-radius: 1.3rem;
+  text-align: left;
+}
 .brush-foot {
   position: absolute;
   left: 50%;

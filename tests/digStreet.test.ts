@@ -19,7 +19,7 @@ import type { StreetHost } from '../src/street/parts';
  * on a phone either way up in a few strokes, and that the gnomes move only while nobody looks.
  */
 
-const COST = { clods: 60, shadows: false };
+const COST = { clods: 60, shadows: false, close: { most: 9, within: 13, plain: 60 }, slim: false };
 const AT = { x: 412, y: 12, z: 233, yaw: 0.7 };
 const pitOf = (state: number, free = 0): CivicData =>
   ({ id: 7, def: 'dig', x: AT.x, y: AT.y, z: AT.z, angle: -AT.yaw, side: -1, dig: { find: 'gnomes', state, free } }) as unknown as CivicData; // prettier-ignore
@@ -138,9 +138,10 @@ describe('a brush in the hand', () => {
   });
 
   it('begins where the others have left off, and whoever goes down stands before it', () => {
+    const cramped: string[] = [];
     for (let state = 1; state <= PIT_STATES; state++) {
       const all = FINDS.gnomes.pieces[state - 1]!;
-      for (let free = 0; free < 1 << all; free += 7) {
+      for (let free = 0; free < 1 << all; free += state > 2 ? 7 : 1) {
         const pit = pitOf(state, free);
         const by = standBy(pit);
         const lot = toLot(AT, by.x, by.z);
@@ -150,12 +151,19 @@ describe('a brush in the hand', () => {
         expect(free & (1 << next.piece)).toBe(0);
         const g = GNOMES[next.earth.gnome]!;
         expect(Math.hypot(g.x - lot.x, g.z - lot.z)).toBeLessThan(3.2);
-        // He looks at it.
+        // He looks at it, a little to one side: from behind him it isn't behind his back.
         const it = toCity(AT, g.x, g.z);
         const way = Math.atan2(it.z - by.z, it.x - by.x);
-        expect(Math.cos(way - by.facing)).toBeGreaterThan(0.99);
+        const past = Math.atan2(Math.sin(by.facing - way), Math.cos(by.facing - way));
+        expect(Math.abs(past)).toBeGreaterThan(0.3);
+        expect(Math.abs(past)).toBeLessThan(0.45);
+        // And there is room behind him for the view, down in the pit: no wall stands before it.
+        const back = state > 1 ? 4.2 : 3.4;
+        const eye = toLot(AT, by.x - Math.cos(by.facing) * back, by.z - Math.sin(by.facing) * back);
+        if (floorAt(state, eye.x, eye.z) === null) cramped.push(`state ${state}, piece ${next.piece}`);
       }
     }
+    expect([...new Set(cramped)]).toEqual([]);
   });
 });
 

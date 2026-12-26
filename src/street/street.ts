@@ -962,7 +962,7 @@ export class Street implements StreetHost {
     else if (this.nearOwn(HOP_REACH) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;
-    } else if (this.clock - this.actAt > 0.7) this.act = 'call';
+    } else if (this.clock - this.actAt > 0.7) this.act = this.parts.some((p) => p.noCar?.()) ? null : 'call';
     const best = this.parts.flatMap((p) => p.offer?.() ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
     if (best?.label !== this.offer?.label || best?.note !== this.offer?.note) this.game.drawNow();
     this.offer = best;

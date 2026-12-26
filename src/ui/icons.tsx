@@ -63,6 +63,11 @@ export const IconDoor = (p: P) => (
     <path d="M5 21V4.500A1.500 1.500 0 0 1 6.500 3h11A1.500 1.500 0 0 1 19 4.500V21M3 21h18M5 4l8 3v14.500M10 14v.500" />
   </svg>
 );
+export const IconSpade = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M9 3h6M12 3v10M7.500 13h9v3.500a4.500 4.500 0 0 1-9 0z" />
+  </svg>
+);
 export const IconShop = (p: P) => (
   <svg {...base} {...p}>
     <path d="M4 9h16l-1.5-5h-13zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 3 3M5 12v8h14v-8M10 20v-5h4v5" />

@@ -7,6 +7,12 @@ export type P = readonly [number, number, number];
 export type Paint = Color | ((y: number) => Color);
 
 export class Soup {
+  /** `most`: so many sides at most to anything round, and nothing on it that shows only from close by. */
+  constructor(private readonly most = 99) {}
+  get coarse(): boolean {
+    return this.most < 99;
+  }
+
   readonly pos: number[] = [];
   readonly nrm: number[] = [];
   readonly col: number[] = [];
@@ -22,7 +28,7 @@ export class Soup {
   }
 
   /** Four corners in a round, each with the way it looks; what has no width is left out. */
-  patch(p: readonly [P, P, P, P], n: readonly [P, P, P, P], c: readonly [Color, Color, Color, Color]): void {
+  patch(p: readonly [P, P, P, P], n: readonly [P, P, P, P], c: readonly [Color, Color, Color, Color]): this {
     for (const [i, j, k] of [
       [0, 1, 2],
       [0, 2, 3],
@@ -33,6 +39,7 @@ export class Soup {
       this.corner(b, n[j]!, c[j]!);
       this.corner(d, n[k]!, c[k]!);
     }
+    return this;
   }
 
   /**
@@ -47,6 +54,7 @@ export class Soup {
     o: { lean?: (y: number) => readonly [number, number]; squash?: number; from?: number; to?: number } = {},
   ): this {
     const lean = o.lean ?? (() => [0, 0] as const);
+    sides = Math.min(sides, this.most);
     const [from, to] = [o.from ?? 0, o.to ?? Math.PI * 2];
     const deep = o.squash ?? 1;
     const point = (r: number, y: number, a: number): P => {
@@ -78,6 +86,7 @@ export class Soup {
 
   /** An egg: its middle, its three half-widths, and how much slimmer it is at its foot (`taper`, 0 to 1). */
   egg(at: P, r: P, paint: Paint, across = 8, down = 5, taper = 0): this {
+    if (across > this.most) [across, down] = [this.most, Math.min(down, 3)];
     const p = (i: number, j: number): [P, P] => {
       const a = (i / across) * Math.PI * 2;
       const b = (j / down) * Math.PI;
@@ -107,6 +116,10 @@ export class Soup {
   pipe(p: P, q: P, r: number, paint: Color, sides = 5, end = r): this {
     const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
     const l = Math.hypot(...d) || 1;
+    // (Of a coarse one a stick has three sides, and only what is thick has ends.)
+    const thick = Math.max(r, end) > 0.09;
+    const shut = sides <= this.most || thick;
+    if (sides > this.most) sides = thick ? this.most : 3;
     const w: P = [d[0] / l, d[1] / l, d[2] / l];
     const other: P = Math.abs(w[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
     const u = unit(cross(w, other));
@@ -119,12 +132,29 @@ export class Soup {
     for (let k = 0; k < sides; k++) {
       const [a, b, c, e] = [ring(p, k, r), ring(q, k, end), ring(q, k + 1, end), ring(p, k + 1, r)];
       this.patch([a[0], b[0], c[0], e[0]], [a[1], b[1], c[1], e[1]], [paint, paint, paint, paint]);
+      if (!shut) continue;
       // (Its ends, shut.)
       const back: P = [-w[0], -w[1], -w[2]];
       this.patch([p, a[0], e[0], p], [back, back, back, back], [paint, paint, paint, paint]);
       this.patch([q, c[0], b[0], q], [w, w, w, w], [paint, paint, paint, paint]);
     }
     return this;
+  }
+
+  /** A flat mark that looks at −z: an eye, from further off than its corners show. */
+  dot(at: P, w: number, h: number, paint: Color): this {
+    const [x, y, z] = at;
+    const n: P = [0, 0, -1];
+    return this.patch(
+      [
+        [x - w / 2, y - h / 2, z],
+        [x - w / 2, y + h / 2, z],
+        [x + w / 2, y + h / 2, z],
+        [x + w / 2, y - h / 2, z],
+      ],
+      [n, n, n, n],
+      [paint, paint, paint, paint],
+    );
   }
 
   /** A box round a middle, turned about the y axis. */

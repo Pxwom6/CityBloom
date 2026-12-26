@@ -4562,9 +4562,18 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   always spare a little, and each bite shows a bit more (docs/plans/the-dig.md).
 - *The flag is no part of the city*: it is worked out when a page asks where it stands, on ground nobody has zoned or built on. Build there, and
   it stands somewhere else. So a city that never digs is the same city to the bit.
+- *Everybody gets a flag in the end*: with no free land by a road it stands on an empty lot somebody has zoned (the zone gives way when the hole is
+  dug, as under any building), and with every lot built on, in the fields behind the houses, with a path. Nothing is ever pulled down for it.
+- *Only something under the hill may lie 122 m from its road* (`findAccess`): the hall that ends there wants visitors, and a path is enough for them.
 - *The pit is cut out of the lawn, not pressed into it*: the land is known every eight metres, and a hole of that would be a bowl.
 - *A piece brushed free is a command like any other*, so friends see it, a save keeps it, and no new message goes through the street.
 - *The diggers begin with the last piece and whoever comes down to help with the first*, so that nobody stands in anybody's way.
 - *A gnome moves only while neither the player nor a friend has him in sight*, and on each page for itself: two friends can hold them all, and
   nothing of it needs to be sent.
 - *Nobody buys a hole*: filling one in pays nothing, and says so before it does it.
+- *The flag grows with the distance*: at its own size it was a red dot from as high as one plays.
+- *Whoever goes down is set down along the front rank, not with their back to the wall*: the pit's edge filled a third of a phone held upright.
+- *A phone draws forty gnomes in 2,000 triangles from the map* (3,600 with the earth on them), and only the two nearest with every button when
+  somebody stands among them.
+- *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
+  somebody in an open pit was told that something new stands there, and set down outside.

@@ -28,14 +28,18 @@ export const DIG = {
   /** How far from the middle of the town the flag stands (m): in sight of it, and at its edge. */
   near: [80, 600] as const,
   far: 1_500,
+  /** With no room by a road: so far behind the houses (m from the kerb to the lot), and a path that far to it. */
+  behind: [20, 44, 68, 92, 116] as readonly number[],
+  path: 122,
   /** Homes, shops and works a town has before it has a middle. */
   town: 20,
-  /** Levelling the plot costs no more than this ($): a flag on a slope is no present. */
+  /** Levelling the plot costs no more than this ($): a flag on a slope is no present. In hills, no more than the other. */
   level: 1_500,
+  steep: 6_000,
   /** It lies this high over the water (m), or the pit's floor would be wet. */
   dry: 5.2,
-  /** So many plots nobody has asked for are looked at closely before it is given up for the day. */
-  tries: 400,
+  /** So many plots of a kind are looked at closely before it is given up for the day. */
+  tries: 300,
 } as const;
 
 /** The states with a hole; the one after is the hall going up. */

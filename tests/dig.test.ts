@@ -66,7 +66,7 @@ const why = (sim: Sim, cmd: Command, by = 0): string => {
 };
 /** Where the flag is, as the page would order it. */
 const clonk = (sim: Sim): Command => {
-  const { cost: _, ...at } = digSpot(sim)!;
+  const { cost: _, on: __, ...at } = digSpot(sim)!;
   return { type: 'placeBuilding', def: 'dig', ...at };
 };
 /** A lane somebody lays over the place, and doesn't ask. */
@@ -77,6 +77,11 @@ const across = (sim: Sim, at: { x: number; z: number; angle: number }, by = 0): 
     { x: at.x + dx, z: at.z + dz },
   ];
   must(sim, { type: 'buildRoad', road: 'street', points }, by);
+};
+/** Every lot there is, wanted. */
+const zoneAll = (sim: Sim): void => {
+  for (const b of sim.state.net.blocks.values())
+    for (let i = 0; i < b.zone.length; i++) if (b.valid[i] && !b.zone[i]) b.zone[i] = 1;
 };
 const begin = (sim: Sim, by = 0): Civic => sim.state.civics.get(must(sim, clonk(sim), by).created![0]!)!;
 const pit = (sim: Sim): Civic & { dig: Dig } => digIn(sim.state) as Civic & { dig: Dig };
@@ -152,6 +157,67 @@ describe('the flag', () => {
     across(sim, next);
     const third = digSpot(sim)!;
     expect(Math.hypot(third.x - next.x, third.z - next.z)).toBeGreaterThan(20);
+  });
+
+  it('is on an empty lot where every place by a road is zoned: the hole takes the zone’s place', () => {
+    const sim = open();
+    zoneAll(sim);
+    const at = digSpot(sim)!;
+    expect(at.on).toBe('lot');
+    expect(digSpot(sim)).toEqual(at);
+    const zones = () => {
+      let n = 0;
+      for (const b of sim.state.net.blocks.values()) for (const z of b.zone) if (z) n++;
+      return n;
+    };
+    const homes = sim.state.buildings.size;
+    const before = zones();
+    const c = begin(sim);
+    expect(sim.state.buildings.size).toBe(homes);
+    expect(zones()).toBeLessThan(before);
+    expect(CIVIC.get(c.def)!.dig).toBe('pit');
+    // Undone, the lot is as it was, and the flag stands on it again.
+    must(sim, { type: 'undo' });
+    expect(zones()).toBe(before);
+    expect(digSpot(sim)).toEqual(at);
+  });
+
+  it('is in the fields behind the houses where every lot is built on, with a path to the road', () => {
+    const sim = open();
+    zoneAll(sim);
+    const like = [...sim.state.buildings.values()][0]!;
+    let id = 9_000_000;
+    for (const b of sim.state.net.blocks.values())
+      for (let i = 0; i < b.zone.length; i++) {
+        if (!b.valid[i]) continue;
+        const { x, z } = sim.net.cellCenter(b.id, i);
+        sim.state.buildings.set(++id, { ...like, id, x, z });
+        sim.bldHash.insert(id, { minX: x - 8, minZ: z - 8, maxX: x + 8, maxZ: z + 8 });
+      }
+    const at = digSpot(sim)!;
+    expect(at.on).toBe('field');
+    expect(digSpot(sim)).toEqual(at);
+    const { cost: _, on: __, ...place } = at;
+    const r = sim.dispatch({ type: 'placeBuilding', def: 'dig', ...place });
+    expect(r).toMatchObject({ ok: true, cost: at.cost, info: { demolish: 0, access: true } });
+    const c = pit(sim);
+    const road = sim.net.curve(c.access!.seg).pointAt(c.access!.s);
+    const far = Math.hypot(road.x - c.x, road.z - c.z);
+    expect(far).toBeGreaterThan(DIG.d / 2 + 16);
+    expect(far).toBeLessThan(DIG.d / 2 + DIG.path + 16);
+    // It is dug and roofed like any other, and its hall has a road to be come to by.
+    for (; id > 9_000_000; id--) {
+      sim.state.buildings.delete(id);
+      sim.bldHash.remove(id);
+    }
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 200_000 });
+    for (let state = 1; state < 5; state++) {
+      dig(sim);
+      expect(sim.dispatch({ type: 'digOn', civic: pit(sim).id }).ok).toBe(true);
+    }
+    hours(sim, DIG.hours + 1);
+    expect(pit(sim).def).toBe('dighall');
+    expect(pit(sim).access).not.toBeNull();
   });
 
   it('is not there in a village, in a match, a scenario, a challenge or the map editor', () => {

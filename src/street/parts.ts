@@ -33,6 +33,8 @@ export interface StreetPart {
   called?(): void;
   /** Why nobody goes in at a building just now, in a few words; null: nothing of this part's is in the way. */
   shut?(b: NearBuilding): string | null;
+  /** Is where they stand no place for a car to come to? */
+  noCar?(): boolean;
   /** Does it show the player a way to go now, with arrows on the road? (`firsts.ts` says so the first time.) */
   showsWay?(): boolean;
   /** Drawn over the view, between the two top corners: keep it small, and under 44 px high on a phone. */

@@ -14,6 +14,7 @@ import {
   GNOMES,
   gnomeSoup,
   plainGnome,
+  slimGnome,
   tall,
 } from '../src/render/dig/gnomes';
 import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
@@ -21,6 +22,7 @@ import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/
 import { Soup } from '../src/render/dig/soup';
 import type { Place } from '../src/street/place';
 import { Standing } from '../src/street/place';
+import { ShutIn } from '../src/street/shutIn';
 import { solidOf } from '../src/street/cityPlace';
 import { Walker } from '../src/street/walker';
 
@@ -150,6 +152,35 @@ describe('the hole', () => {
       expect(go(u, -DIG.d / 2 + 0.2), `up out of ${s}`).toBeLessThan(0.3);
       expect(w.y).toBeGreaterThan(-0.1);
     }
+  });
+});
+
+describe('nobody is shut in it', () => {
+  it('there is a way out from all over its floor, past whoever stands there', () => {
+    const shut: string[] = [];
+    for (const s of [...STATES, 5]) {
+      const all = GNOMES.filter((g) => firstSeen(g) <= s);
+      const posts: Place['posts'] = (x, z, r, lo, hi, each) => {
+        for (const g of all) {
+          const p = { x: g.x, z: g.z, r: 0.5 * g.size, y0: DEEPEST, y1: DEEPEST + tall(g) };
+          if (p.y1 > lo && p.y0 < hi && Math.hypot(p.x - x, p.z - z) < p.r + r) each(p);
+        }
+      };
+      const place: Place = { ...placeOf(s), posts };
+      const standing = new Standing(solidOf(pitModel(s)), { x: 0, y: 0, z: 0, yaw: 0 });
+      const lost: string[] = [];
+      for (let x = -20; x <= 20; x += 2.6)
+        for (let z = -18; z <= 18; z += 2.6) {
+          const floor = floorAt(s, x, z);
+          if (floor === null) continue;
+          const w = new Walker();
+          if (!w.put(place, x, z, floor + 0.6)) continue;
+          const search = new ShutIn(place, [{ standing }], { x: w.x, y: w.y, z: w.z });
+          if (!search.look(Infinity)) lost.push(`${w.x.toFixed(1)}, ${w.y.toFixed(1)}, ${w.z.toFixed(1)}`);
+        }
+      shut.push(...lost.map((l) => `state ${s}: ${l}`));
+    }
+    expect(shut).toEqual([]);
   });
 });
 
@@ -308,12 +339,18 @@ describe('the gnomes', () => {
 
   it('are no more than a phone can draw', () => {
     const count = (make: (g: (typeof GNOMES)[number]) => Soup) => GNOMES.map((g) => make(g).triangles);
-    const [near, mid, far] = [count(gnomeSoup), count(plainGnome), count(farGnome)];
+    const [near, mid, slim, far] = [gnomeSoup, plainGnome, slimGnome, farGnome].map(count) as number[][] as [number[], number[], number[], number[]]; // prettier-ignore
     const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
     expect(Math.max(...near)).toBeLessThan(1_900);
     expect(sum(mid)).toBeLessThan(16_000);
+    // (On a phone: all forty-one of them, and what is left of the earth on them.)
+    expect(sum(slim)).toBeLessThan(5_700);
     expect(sum(far)).toBeLessThan(3_000);
-    for (const s of STATES) expect(sum(earthOf(s).map((e) => earthSoup(e).triangles))).toBeLessThan(6_500);
+    const earth = (s: number, coarse: boolean) => sum(earthOf(s).map((e) => earthSoup(e, coarse).triangles));
+    for (const s of STATES) {
+      expect(earth(s, false)).toBeLessThan(6_500);
+      expect(earth(s, true)).toBeLessThan(2_600);
+    }
   });
 });
 

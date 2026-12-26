@@ -33,13 +33,24 @@ player says so; nothing is ever taken by itself.
 
 ## Where the flag stands
 
-A plot of 48 × 40 m beside a road that reaches the highway, dry (5 m above the water, or the pit would be a pond), fairly level, not zoned, with nothing on it, 80 to 600 m
-from the middle of the town. *Ground nobody has asked for: the edge of town, in sight.* Of all such places the city's seed
-picks one, always the same one as long as it is free.
+A plot of 48 × 40 m beside a road that reaches the highway, dry (5 m above the water, or the pit would be a pond), fairly
+level, with nothing on it, 80 to 600 m from the middle of the town. Of all such places the city's seed picks one, always the
+same one as long as it is free. The first of these that a city has:
+
+1. **Free land by a road**, zoned for nothing. *Ground nobody has asked for: the edge of town, in sight.*
+2. **An empty lot that is zoned.** The card says so ("You zoned this lot, and it is empty. A hole here takes its place."), and the zone gives way when the
+   first hole is dug, as under any building. *Somebody who zones everything at once would never have had a flag; and an empty lot is
+   waiting for somebody anyway.*
+3. **A field behind the houses**, up to five plots deep, with a trodden path from the road to it, through nobody's kitchen if that can be.
+   *A city built up to the last lot still has an edge. The path is there because a hall wants visitors, and visitors want a road.*
+
+Then the same three again, further out and on steeper ground. **Never under a house, a park or a road: nothing is pulled down for
+it.** Ten saved cities were tried as they are and with every lot zoned (`scripts/dev/digspots.ts`): each has its flag. Only an island built up to
+the shore has none.
 
 **Nothing is in its way, and it is in nobody's.** The flag is a word, not a building: it takes no ground. Whoever zones,
 builds or lays a road there does so, unasked, and the flag is somewhere else next morning ("It goes on further than we
-thought."). With no such place in town there is no flag until there is one.
+thought.").
 
 | | |
 | --- | --- |
@@ -156,6 +167,22 @@ the thing in that room that answers a tap, and has a half for each of two.
 - **The find** is a list of pieces, each with its place, its state and its earth (`src/data/dig.ts` says how many, `src/render/dig/` how
   they look). The same pieces from the map and from down there; the earth on them is one mesh more, and falls off piece by piece.
 - **A late part** (`src/late/dig.ts`), fetched by a city with a flag or a pit. Nothing in the first download.
+- **The flag** grows with the distance and turns to whoever looks, so it is seen from as high as one plays. *At its own size it was a red dot.*
+- **After dark** there are lamps on the corners, as on any building site, and their light on the floor: the gnomes are at their best at night.
+- **The scaffold** in the fifth state is the hat's bones, with the first red cloth on it. *Planks alone said "building site"; this says "what?".*
+
+**What it costs a phone** (its own quality, against the same view with the gnomes taken away, 27 December 2026):
+
+| | Draw calls | Triangles |
+| --- | --- | --- |
+| from the map, near (60 m), all out | 2 | 5,600 |
+| the same with the earth still on them | 2 | 7,200 |
+| middle distance and far (90 to 420 m), all out | 1 | 2,050 |
+| the same with the earth still on them | 2 | 3,600 |
+| on foot among them | 8 to 10 | 6,700 to 8,900 |
+
+The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the army is about one part in a hundred. On foot the two nearest have every
+button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
 
 ## The order
 

@@ -13,6 +13,7 @@ import {
 import { MODULE } from '../../data/modules';
 import { CIVIC, MOVE, SPECIALISATION, UTILITIES, type CivicDef } from '../../data/civic';
 import { GRADING, ROAD_RULES, ROAD_TYPES, isRail, roadHalfWidth } from '../../data/roads';
+import { DIG } from '../../data/dig';
 import { MAP_SIZE, SHORE_HEIGHT, GRID_CELL, GRID_RES } from '../../data/world';
 import { fail, ok, type CommandResult } from '../commands';
 import { pointRectDistance, rectsOverlap, type ORect, type Vec2 } from '../geom';
@@ -353,8 +354,10 @@ export function findAccess(
   const rail = CIVIC.get(c.def)?.track === 'rail';
   const faces = (id: number) =>
     rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
-  const reach = (id: number) => sim.net.halfWidth(id) + 4;
-  const hit = sim.net.nearestSegment(f, 24, faces);
+  // (Something under the hill may lie behind the houses, a path away: `digSpot`.)
+  const path = CIVIC.get(c.def)?.dig ? DIG.path : 0;
+  const reach = (id: number) => sim.net.halfWidth(id) + Math.max(4, path);
+  const hit = sim.net.nearestSegment(f, Math.max(24, path + 12), faces);
   if (!hit) return null;
   if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
   // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)

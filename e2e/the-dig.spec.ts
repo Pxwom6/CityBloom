@@ -75,9 +75,9 @@ for (const orient of ['landscape', 'portrait'] as const) {
 
       await page.getByTestId('dig-down').tap();
       await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
-      const act = page.getByTestId('street-act');
+      const act = page.getByTestId('street-offer');
       await expect(act).toHaveText(/Brush/, { timeout: 60_000 });
-      await finger.tap(await middle(page, 'street-act'));
+      await finger.tap(await middle(page, 'street-offer'));
       await expect(page.getByTestId('brush-said')).toHaveText('Rub the earth off');
       await expect(page.getByTestId('street-pad')).toHaveCount(0);
       const w = page.viewportSize()!.width;
@@ -114,7 +114,7 @@ test('by a mouse and by the space bar, and Escape gets up before it leaves the s
   await page.getByTestId('dig-begin').click();
   await page.getByTestId('dig-down').click();
   await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
-  await expect(page.getByTestId('street-act')).toHaveText(/Brush/, { timeout: 60_000 });
+  await expect(page.getByTestId('street-offer')).toHaveText(/Brush/, { timeout: 60_000 });
   await page.keyboard.press('e');
   await expect(page.getByTestId('brush')).toBeVisible();
   await page.keyboard.down('Space');
@@ -139,7 +139,7 @@ test('two friends: what one of them brushes free is free for both', async ({ bro
   await flag(ada);
   await ada.evaluate(async () => {
     const g = window.__game!;
-    const { cost: _, ...at } = g.getDig().spot!;
+    const { cost: _, on: __, ...at } = g.getDig().spot!;
     await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
   });
   await ada.keyboard.press('Escape');
@@ -157,7 +157,7 @@ test('two friends: what one of them brushes free is free for both', async ({ bro
   await sam.evaluate((id) => window.__game!.street.game().select({ kind: 'civic', id }), id);
   await sam.getByTestId('dig-down').tap();
   await on(sam);
-  await sam.getByTestId('street-act').tap();
+  await sam.getByTestId('street-offer').tap();
   // The first is out already: the brush is at the second.
   await expect.poll(async () => (await seen(sam)).brush?.piece, { timeout: 60_000 }).toBe(1);
   for (const e of errs) e.check();

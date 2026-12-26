@@ -11,6 +11,7 @@ import {
   gnomeSoup,
   lean,
   plainGnome,
+  slimGnome,
   type Earth,
 } from './gnomes';
 import { DEEPEST, floorAt, RIM } from './pit';
@@ -21,10 +22,22 @@ import type { Soup } from './soup';
  * comes near, the earth on them in another, and the clods that fall off. In the lot's own metres.
  */
 
-/** How many of them are drawn with every button, and from how near (m). */
-const CLOSE = { most: 9, within: 13 };
 /** Between one gnome of a piece shaking himself clean and the next (s). */
 const NEXT = 0.16;
+
+/** What a picture has room for. */
+export interface ArmyCost {
+  /** Clods in the air at most. */
+  clods: number;
+  shadows: boolean;
+  /**
+   * For somebody down there, by how near they stand (m): so many with every button; on a phone so many more as a computer
+   * draws the crowd; and past `plain` as from the map.
+   */
+  close: { most: number; within: number; more?: { most: number; within: number }; plain: number };
+  /** The others, and the earth on all of them, with as few triangles as they can do with: a phone. */
+  slim: boolean;
+}
 
 /** Where one of them is: he may have moved. */
 export interface Stood {
@@ -33,17 +46,20 @@ export interface Stood {
   yaw: number;
 }
 
-/** One mesh of many things, each of which can be moved or left out by itself. */
+/** One mesh of many things, each of which can be moved or left out by itself: what is left out costs nothing. */
 class Bunch {
   readonly mesh: Mesh;
-  private readonly from: { soup: Soup; start: number }[] = [];
+  private readonly from: { soup: Soup; start: number; on: boolean }[] = [];
+  private readonly index: BufferAttribute;
+  /** Something has come or gone since the list of corners was made. */
+  private stale = true;
   private readonly pos: BufferAttribute;
   private readonly nrm: BufferAttribute;
 
   constructor(soups: readonly Soup[], material: MeshLambertMaterial, name: string) {
     let n = 0;
     for (const soup of soups) {
-      this.from.push({ soup, start: n });
+      this.from.push({ soup, start: n, on: false });
       n += soup.pos.length;
     }
     const geo = new BufferGeometry();
@@ -52,6 +68,9 @@ class Bunch {
     geo.setAttribute('position', this.pos);
     geo.setAttribute('normal', this.nrm);
     geo.setAttribute('color', new BufferAttribute(Float32Array.from(soups.flatMap((s) => s.col)), 3));
+    this.index = new BufferAttribute(new Uint32Array(n / 3), 1).setUsage(DynamicDrawUsage);
+    geo.setIndex(this.index);
+    geo.setDrawRange(0, 0);
     this.mesh = new Mesh(geo, material);
     this.mesh.name = name;
     this.mesh.frustumCulled = false;
@@ -59,33 +78,51 @@ class Bunch {
     this.mesh.receiveShadow = true;
   }
 
+  /** As many as are drawn. */
   get triangles(): number {
-    return this.pos.count / 3;
+    this.send();
+    return this.mesh.geometry.drawRange.count / 3;
   }
 
   /** Put one of them somewhere, or (null) nowhere. */
   put(k: number, at: Stood | null): void {
-    const { soup, start } = this.from[k]!;
+    const o = this.from[k]!;
+    if (o.on !== !!at) this.stale = true;
+    o.on = !!at;
+    if (!at) return;
+    const { soup, start } = o;
     const [p, n] = [this.pos.array as Float32Array, this.nrm.array as Float32Array];
     const len = soup.pos.length;
-    if (!at) p.fill(0, start, start + len);
-    else {
-      const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
-      for (let i = 0; i < len; i += 3) {
-        const [x, y, z] = [soup.pos[i]!, soup.pos[i + 1]!, soup.pos[i + 2]!];
-        p[start + i] = at.x + x * c + z * s;
-        p[start + i + 1] = DEEPEST + y;
-        p[start + i + 2] = at.z - x * s + z * c;
-        const [u, v, w] = [soup.nrm[i]!, soup.nrm[i + 1]!, soup.nrm[i + 2]!];
-        n[start + i] = u * c + w * s;
-        n[start + i + 1] = v;
-        n[start + i + 2] = -u * s + w * c;
-      }
+    const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
+    for (let i = 0; i < len; i += 3) {
+      const [x, y, z] = [soup.pos[i]!, soup.pos[i + 1]!, soup.pos[i + 2]!];
+      p[start + i] = at.x + x * c + z * s;
+      p[start + i + 1] = DEEPEST + y;
+      p[start + i + 2] = at.z - x * s + z * c;
+      const [u, v, w] = [soup.nrm[i]!, soup.nrm[i + 1]!, soup.nrm[i + 2]!];
+      n[start + i] = u * c + w * s;
+      n[start + i + 1] = v;
+      n[start + i + 2] = -u * s + w * c;
     }
     for (const a of [this.pos, this.nrm]) {
       a.addUpdateRange(start, len);
       a.needsUpdate = true;
     }
+  }
+
+  /** Before it is drawn: the list of the corners of whoever is there. */
+  send(): void {
+    if (!this.stale) return;
+    this.stale = false;
+    const list = this.index.array as Uint32Array;
+    let n = 0;
+    for (const { soup, start, on } of this.from)
+      if (on) for (let i = start / 3; i < (start + soup.pos.length) / 3; i++) list[n++] = i;
+    this.index.clearUpdateRanges();
+    this.index.addUpdateRange(0, n);
+    this.index.needsUpdate = true;
+    this.mesh.geometry.setDrawRange(0, n);
+    this.mesh.visible = n > 0;
   }
 
   dispose(): void {
@@ -103,6 +140,7 @@ export class Army {
   readonly earth: readonly Earth[];
   /** How near they are drawn as more than hats and coats (m). */
   near = 180;
+  private readonly most: ArmyCost['close'];
   /** The piece somebody is brushing: its first gnome's earth is theirs to draw. */
   private inHand: Earth | null = null;
 
@@ -122,32 +160,46 @@ export class Army {
   constructor(
     readonly state: number,
     free: number,
-    quality: { clods: number; shadows: boolean },
+    quality: ArmyCost,
   ) {
+    this.most = quality.close;
     const seen = Math.min(state, PIT_STATES);
     this.shown = GNOMES.map((_, k) => k).filter((k) => firstSeen(GNOMES[k]!) <= seen);
     this.earth = earthOf(state);
     this.free = free;
     const props = state >= PIT_STATES;
-    this.mid = new Bunch(this.shown.map((k) => plainGnome(GNOMES[k]!, props)), this.material, 'dig-gnomes'); // prettier-ignore
+    const make = quality.slim ? slimGnome : plainGnome;
+    this.mid = new Bunch(
+      this.shown.map((k) => make(GNOMES[k]!, props)),
+      this.material,
+      'dig-gnomes',
+    );
     this.far = new Bunch(
       this.shown.map((k) => farGnome(GNOMES[k]!)),
       this.material,
       'dig-gnomes-far',
     );
-    this.crusts = new Bunch(this.earth.map(earthSoup), this.material, 'dig-earth');
+    this.crusts = new Bunch(
+      this.earth.map((e) => earthSoup(e, quality.slim)),
+      this.material,
+      'dig-earth',
+    );
     this.bare = this.earth.map((e) => (free & (1 << e.piece)) !== 0);
     this.clods = new Clods(quality.clods, (x, z) => floorAt(state, x, z) ?? RIM);
-    this.shown.forEach((_, i) => this.put(i));
+    this.shown.forEach((_, i) => {
+      this.small.push(false);
+      this.put(i);
+    });
     this.earth.forEach((e, k) => this.crusts.put(k, this.bare[k] ? null : GNOMES[e.gnome]!));
     for (const b of [this.mid, this.far, this.crusts]) b.mesh.castShadow = quality.shadows;
     this.group.add(this.mid.mesh, this.far.mesh, this.crusts.mesh, this.clods.mesh);
   }
 
+  /** As many as are drawn now, the earth on them and all. */
   get triangles(): number {
-    let n = this.mid.mesh.visible ? this.mid.triangles : this.far.triangles;
+    let n = this.mid.triangles + this.far.triangles + this.crusts.triangles;
     for (const m of this.close.values()) n += m.geometry.getAttribute('position').count / 3;
-    return n + this.crusts.triangles;
+    return n;
   }
 
   private put(i: number): void {
@@ -158,8 +210,27 @@ export class Army {
       close.position.set(at.x, DEEPEST, at.z);
       close.rotation.y = at.yaw;
     }
-    this.mid.put(i, close ? null : at);
-    this.far.put(i, at);
+    const small = this.small[i]!;
+    this.mid.put(i, close || small ? null : at);
+    this.far.put(i, !close && small ? at : null);
+  }
+
+  /** Is each of them far enough off to be a hat and a coat? */
+  private readonly small: boolean[] = [];
+  /** The player down there, in the lot's metres; null: nobody is, and the map's camera is as far from all of them. */
+  private who: { x: number; z: number } | null = null;
+  private sort(off: number): void {
+    const { who } = this;
+    this.shown.forEach((k, i) => {
+      const s = this.stood[k]!;
+      const d = who ? Math.hypot(s.x - who.x, s.z - who.z) / GNOMES[k]!.size : off;
+      const from = who ? this.most.plain : this.near;
+      // (Not to and fro for a step.)
+      const small = d > from * (this.small[i] ? 0.92 : 1);
+      if (small === this.small[i]) return;
+      this.small[i] = small;
+      this.put(i);
+    });
   }
 
   /** Somebody has moved since this was last put back. */
@@ -180,16 +251,21 @@ export class Army {
 
   /** Whoever stands near `at` (the lot's metres), down in the pit, is drawn with every button; null: nobody is there. */
   lookFrom(at: { x: number; z: number } | null): void {
-    const want = new Set<number>();
+    this.who = at;
+    const want = new Map<number, BufferGeometry>();
     if (at) {
+      const { most, within, more } = this.most;
       const far = (k: number) => Math.hypot(this.stood[k]!.x - at.x, this.stood[k]!.z - at.z);
       // (The general is a good deal bigger.)
       this.shown
         .map((k) => ({ k, d: far(k) / GNOMES[k]!.size }))
-        .filter((o) => o.d < CLOSE.within)
+        .filter((o) => o.d < Math.max(within, more?.within ?? 0))
         .sort((a, b) => a.d - b.d)
-        .slice(0, CLOSE.most)
-        .forEach((o) => want.add(o.k));
+        .slice(0, most + (more?.most ?? 0))
+        .forEach(({ k, d }, i) => {
+          const fine = i < most && d < within;
+          if (fine || more) want.set(k, this.geometry(k, fine));
+        });
     }
     for (const [k, mesh] of this.close)
       if (!want.has(k)) {
@@ -197,9 +273,13 @@ export class Army {
         this.close.delete(k);
         this.put(this.shown.indexOf(k));
       }
-    for (const k of want) {
-      if (this.close.has(k)) continue;
-      const mesh = new Mesh(this.geometry(k), this.material);
+    for (const [k, geo] of want) {
+      const there = this.close.get(k);
+      if (there) {
+        there.geometry = geo;
+        continue;
+      }
+      const mesh = new Mesh(geo, this.material);
       mesh.castShadow = this.mid.mesh.castShadow;
       mesh.receiveShadow = true;
       this.close.set(k, mesh);
@@ -208,10 +288,11 @@ export class Army {
     }
   }
 
-  private geometry(k: number): BufferGeometry {
-    let g = this.fine.get(k);
+  private geometry(k: number, fine: boolean): BufferGeometry {
+    const id = fine ? k : k + GNOMES.length;
+    let g = this.fine.get(id);
     if (!g) {
-      const soup = gnomeSoup(GNOMES[k]!, this.state >= PIT_STATES);
+      const soup = (fine ? gnomeSoup : plainGnome)(GNOMES[k]!, this.state >= PIT_STATES);
       g = new BufferGeometry();
       for (const [name, list] of [
         ['position', soup.pos],
@@ -220,7 +301,7 @@ export class Army {
       ] as const)
         // prettier-ignore
         g.setAttribute(name, new BufferAttribute(Float32Array.from(list), 3));
-      this.fine.set(k, g);
+      this.fine.set(id, g);
     }
     return g;
   }
@@ -280,8 +361,13 @@ export class Army {
     this.clods.update(dt);
     camera.getWorldPosition(this.eye);
     const off = this.eye.distanceTo(this.group.getWorldPosition(new Vector3()));
-    this.mid.mesh.visible = off < this.near;
-    this.far.mesh.visible = !this.mid.mesh.visible;
+    this.sort(off);
+    for (const b of [this.mid, this.far, this.crusts]) b.send();
+  }
+
+  /** The lamps are on (0 to 1): what stands under them is brighter than the night, and warmer. */
+  lit(on: number): void {
+    this.material.color.setRGB(1 + 1.5 * on, 1 + 1.15 * on, 1 + 0.6 * on);
   }
 
   /** Is it all out, and has all of it come to rest? */

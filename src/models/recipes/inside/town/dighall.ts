@@ -199,7 +199,7 @@ export const army = piece({
             m.part(
               'butter',
               (t) => {
-                for (const s of [-1, 1]) ball(t, s * 0.08, 0.98, -0.2, 0.034, 1.15, 5, 3);
+                for (const s of [-1, 1]) ball(t, s * 0.1, 0.98, -0.22, 0.058, 1.2, 6, 3);
               },
               lit,
             ),

@@ -1,15 +1,17 @@
 import { CIVIC } from '../../data/civic';
 import { DIG, FIND_IDS, FINDS, PIT_STATES, type FindId } from '../../data/dig';
 import { ROAD_TYPES } from '../../data/roads';
+import { MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { TICKS_PER_HOUR } from '../time';
 import { fail, ok, type CommandResult } from '../commands';
 import { DMath } from '../dmath';
-import { pointRectDistance, type ORect } from '../geom';
+import { pointRectDistance } from '../geom';
 import { fnv1a } from '../hash';
 import { Rng } from '../rng';
 import type { Sim } from '../sim';
 import type { SimState } from '../state';
-import { checkPlacement, civicOnline, roadsidePose, type Civic } from '../world/civic';
+import { footprint as zonedFootprint } from '../world/buildings';
+import { checkPlacement, civicOnline, civicRect, frontPoint, roadsidePose, type Civic } from '../world/civic';
 import { chronicleEvent } from './chronicle';
 import { challengeDef } from './scenario';
 
@@ -84,7 +86,11 @@ export interface DigSpot {
   side: 1 | -1;
   /** What the first state costs there, its ground made level. */
   cost: number;
+  /** An empty lot somebody has zoned, or a field behind the houses; nothing: free land by a road. */
+  on?: 'lot' | 'field';
 }
+
+type Place = Pick<DigSpot, 'x' | 'z' | 'angle' | 'side'>;
 
 /** More than any place's own number. */
 const FAR = 0x2_0000_0000;
@@ -94,9 +100,11 @@ const lot = (seed: string, x: number, z: number): number =>
   parseInt(fnv1a(`${seed}:clonk:${Math.round(x / 8)}:${Math.round(z / 8)}`).slice(0, 8), 16);
 
 /**
- * Where the flag stands: beside a road that leads somewhere, on ground nobody has asked for (no zone, no building,
- * nothing to clear, nearly level), near the middle of the town but not in it. Of all such places the city's seed picks
- * one. Null: a town too small for it, one that digs or has dug, or no such place.
+ * Where the flag stands: on ground nobody has asked for (no zone, no building, nothing to clear, nearly level), beside a
+ * road that leads somewhere, near the middle of the town but not in it. A city with no such place left has it on an
+ * empty lot somebody has zoned; one without those either, in the fields behind its houses, a path away from the road:
+ * sooner or later everybody has one. Of the places of a kind the city's seed picks one. Null: a town too small for it,
+ * one that digs or has dug, or an island full to the shore.
  */
 export function digSpot(sim: Sim): DigSpot | null {
   const s = sim.state;
@@ -105,57 +113,129 @@ export function digSpot(sim: Sim): DigSpot | null {
   for (const b of s.buildings.values()) [n, mx, mz] = [n + 1, mx + b.x, mz + b.z];
   if (n < DIG.town) return null;
   [mx, mz] = [mx / n, mz / n];
-  const places: { x: number; z: number; angle: number; side: 1 | -1; by: number }[] = [];
-  for (const id of [...s.net.segments.keys()].sort((a, b) => a - b)) {
-    if (!ROAD_TYPES[s.net.segments.get(id)!.type].access || !sim.isSegmentConnected(id) || sim.deck(id))
+  const near: (Place & { by: number; seg: number; at: number })[] = [];
+  const far: typeof near = [];
+  for (const seg of [...s.net.segments.keys()].sort((a, b) => a - b)) {
+    if (!ROAD_TYPES[s.net.segments.get(seg)!.type].access || !sim.isSegmentConnected(seg) || sim.deck(seg))
       continue;
-    const long = sim.net.curve(id).length;
-    if (long < DIG.w) continue;
-    for (let at = DIG.w / 2; at <= long - DIG.w / 2; at += 16)
+    const long = sim.net.curve(seg).length;
+    // (A block's street is shorter than the plot is wide: past its corner there may be nobody, all the same.)
+    const from = Math.min(DIG.w / 2, long / 2);
+    for (let at = from; at <= long - from + 0.01; at += 16)
       for (const side of [1, -1] as const) {
-        const pose = roadsidePose(sim.net, id, at, side, DIG.d);
+        const pose = roadsidePose(sim.net, seg, at, side, DIG.d);
         const away = DMath.hypot(pose.x - mx, pose.z - mz);
-        if (away < DIG.near[0] || away > DIG.far) continue;
+        if (away < DIG.near[0]) continue;
         // (Whatever is in sight of the town comes before whatever isn't.)
-        places.push({ ...pose, by: lot(s.options.seed, pose.x, pose.z) + (away > DIG.near[1] ? FAR : 0) });
+        const by = lot(s.options.seed, pose.x, pose.z) + (away > DIG.near[1] ? FAR : 0);
+        (away > DIG.far ? far : near).push({ ...pose, by, seg, at });
       }
   }
-  places.sort((a, b) => a.by - b.by || a.x - b.x || a.z - b.z);
-  const blocks = blocksBySegment(s);
-  let tried = 0;
-  for (const p of places) {
-    const rect: ORect = { x: p.x, z: p.z, hw: DIG.w / 2, hd: DIG.d / 2, angle: p.angle };
-    if (zoned(sim, rect, blocks)) continue;
-    // (A great city with no room left is let be for today.)
-    if (++tried > DIG.tries) break;
-    // (It stands there for a city without a dollar, too: the card says what it wants.)
-    const chk = checkPlacement(sim, 'dig', p.x, p.z, p.angle, p.side, 0, -Infinity);
-    const level = chk.pad?.cost ?? 0;
-    if (chk.ok && !chk.demolish.length && level <= DIG.level && chk.y >= DIG.dry)
-      return { x: p.x, z: p.z, angle: p.angle, side: p.side, cost: DIG.costs[0]! + level };
+  const cells = askedFor(sim);
+  for (const [places, level] of [
+    [near, DIG.level],
+    [near.concat(far), DIG.steep],
+  ] as const) {
+    places.sort((a, b) => a.by - b.by || a.x - b.x || a.z - b.z);
+    const found = freeSpot(sim, places, level, cells);
+    if (found) return found;
   }
   return null;
 }
 
-function blocksBySegment(s: SimState): Map<number, number[]> {
-  const out = new Map<number, number[]>();
-  for (const b of s.net.blocks.values()) {
-    const list = out.get(b.seg);
-    if (list) list.push(b.id);
-    else out.set(b.seg, [b.id]);
+/** The first of these places there is room at: free land, an empty lot, a field behind. */
+function freeSpot(
+  sim: Sim,
+  places: readonly (Place & { seg: number; at: number })[],
+  level: number,
+  cells: Uint8Array,
+): DigSpot | null {
+  const lots: Place[] = [];
+  let tried = 0;
+  for (const p of places) {
+    const is = asked(cells, p);
+    if (is) {
+      if (is === ZONED && lots.length < DIG.tries) lots.push(p);
+    } else if (tried++ < DIG.tries) {
+      const at = fits(sim, p, level);
+      if (at) return at;
+    }
+    if (tried >= DIG.tries && lots.length >= DIG.tries) break;
   }
-  return out;
+  for (const p of lots) {
+    const at = fits(sim, p, level);
+    if (at) return { ...at, on: 'lot' };
+  }
+  // (One whose path would go through somebody's kitchen is better than none.)
+  let behind: DigSpot | null = null;
+  tried = 0;
+  for (const back of DIG.behind)
+    for (const o of places) {
+      const p = roadsidePose(sim.net, o.seg, o.at, o.side, DIG.d + 2 * back);
+      if (asked(cells, p)) continue;
+      if (++tried > DIG.tries) return behind;
+      const at = fits(sim, p, level);
+      if (at && pathClear(sim, p)) return { ...at, on: 'field' };
+      if (at) behind ??= { ...at, on: 'field' };
+    }
+  return behind;
 }
 
-/** Somebody has asked for a corner of it: a zone is painted there. */
-function zoned(sim: Sim, r: ORect, blocks: Map<number, number[]>): boolean {
-  for (const seg of sim.net.segHash.queryPoint(r.x, r.z, DMath.hypot(r.hw, r.hd) + 48))
-    for (const id of blocks.get(seg) ?? []) {
-      const b = sim.state.net.blocks.get(id)!;
-      for (let i = 0; i < b.zone.length; i++)
-        if (b.zone[i] && b.valid[i] && pointRectDistance(sim.net.cellCenter(id, i), r) < 4) return true;
-    }
-  return false;
+/** The flag may stand there: nothing to clear, dry, a road to it, and level enough for the money. */
+function fits(sim: Sim, p: Place, level: number): DigSpot | null {
+  // (It stands there for a city without a dollar, too: the card says what it wants.)
+  const chk = checkPlacement(sim, 'dig', p.x, p.z, p.angle, p.side, 0, -Infinity);
+  const cost = chk.pad?.cost ?? 0;
+  if (!chk.ok || chk.demolish.length || cost > level || chk.y < DIG.dry) return null;
+  if (!sim.isSegmentConnected(chk.access!.seg)) return null;
+  return { x: p.x, z: p.z, angle: p.angle, side: p.side, cost: DIG.costs[0]! + cost };
+}
+
+/** Does the path from a plot behind the houses to its road go through nobody's house, and not into the water? */
+function pathClear(sim: Sim, p: Place): boolean {
+  const from = frontPoint({ ...p, def: 'dig' });
+  const to = sim.net.nearestSegment(from, DIG.path + 8, (id) => ROAD_TYPES[sim.net.segment(id).type].access);
+  if (!to) return false;
+  const steps = Math.ceil(to.d / 4);
+  for (let k = 0; k <= steps; k++) {
+    const q = { x: from.x + ((to.x - from.x) * k) / steps, z: from.z + ((to.z - from.z) * k) / steps };
+    if (sim.terrain.heightAt(q.x, q.z) < SHORE_HEIGHT) return false;
+    for (const id of sim.bldHash.queryPoint(q.x, q.z, 6))
+      if (pointRectDistance(q, zonedFootprint(sim.state.buildings.get(id)!)) < 1.4) return false;
+    for (const id of sim.civHash.queryPoint(q.x, q.z, 6))
+      if (pointRectDistance(q, civicRect(sim.state.civics.get(id)!)) < 1.4) return false;
+  }
+  return true;
+}
+
+/** What has been asked of every 8 m of the map: a zone is painted there, somebody has built there. */
+const CELLS = MAP_SIZE / 8;
+const [ZONED, BUILT] = [1, 2];
+function askedFor(sim: Sim): Uint8Array {
+  const out = new Uint8Array(CELLS * CELLS);
+  const mark = (p: { x: number; z: number }, what: number) => {
+    const k = cellOf(p.x, p.z);
+    if (k >= 0) out[k]! |= what;
+  };
+  for (const b of sim.state.net.blocks.values())
+    for (let i = 0; i < b.zone.length; i++)
+      if (b.zone[i] && b.valid[i]) mark(sim.net.cellCenter(b.id, i), ZONED);
+  for (const b of sim.state.buildings.values()) mark(b, BUILT);
+  return out;
+}
+const cellOf = (x: number, z: number): number => {
+  const [i, j] = [Math.floor(x / 8), Math.floor(z / 8)];
+  return i < 0 || j < 0 || i >= CELLS || j >= CELLS ? -1 : j * CELLS + i;
+};
+
+/** What has been asked of a plot, and of a hand's breadth round it. (A quick look: `checkPlacement` has the last word.) */
+function asked(cells: Uint8Array, p: Place): number {
+  const [c, s] = [DMath.cos(p.angle), DMath.sin(p.angle)];
+  let out = 0;
+  for (let u = -DIG.w / 2; u <= DIG.w / 2; u += 6)
+    for (let v = -DIG.d / 2; v <= DIG.d / 2; v += 5)
+      out |= cells[cellOf(p.x + u * c - v * s, p.z + u * s + v * c)] ?? 0;
+  return out;
 }
 
 // ---------------------------------------------------------------- the digging

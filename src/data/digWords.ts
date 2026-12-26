@@ -17,6 +17,11 @@ interface StateWords {
 export const FLAG_WORDS = {
   title: 'Something is down there',
   text: 'Somebody’s spade went clonk. Nobody knows what it is. It isn’t a pipe.',
+  /** Under a zoned lot nobody has built on, and in the fields behind the houses (`DigSpot.on`). */
+  on: {
+    lot: 'You zoned this lot, and it is empty. A hole here takes its place.',
+    field: 'It lies behind the houses. They will tread a path to it from the road.',
+  },
 } as const;
 
 export const PIT_WORDS: Record<FindId, readonly StateWords[]> = {

@@ -50,7 +50,7 @@ export function RoomIntroCard() {
           )}
         </li>
         <li>
-          <b>Talk:</b> the button with the green dot, at the top, opens the chat and who’s here.{' '}
+          <b>Talk:</b> the button with the coloured dots, at the top, opens the chat and who’s here.{' '}
           {!small && say('Point at a spot with Point in the room panel (Shift+G): the others see it.')}
         </li>
         {game.walks && (

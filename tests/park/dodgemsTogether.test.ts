@@ -99,7 +99,7 @@ describe('the dodgems with friends', () => {
     for (const ms of [0, 100, 300])
       for (const count of [2, 4, 8]) {
         const rounds = Number(process.env.ROUNDS) || (count === 8 ? 1 : 2);
-        let [bell, bells, off, all, pages_, most] = [0, 0, 0, 0, 0, 0];
+        let [bell, bells, off, all, pages_, most, longest] = [0, 0, 0, 0, 0, 0, 0];
         for (let seed = 0; seed < rounds; seed++) {
           const pages = round(
             seed + ms,
@@ -112,11 +112,17 @@ describe('the dodgems with friends', () => {
             bell += at;
             most = Math.max(most, at);
             if (at) bells++;
+            const long = new Uint8Array(HATS);
             for (let k = 40; k < 780; k++) {
               const s = p.shown.get(k);
               if (s === undefined) continue;
               all++;
               if (wrong(s, is.shown.get(k)!)) off++;
+              const [sees, true_] = [headOf(s), headOf(is.shown.get(k)!)];
+              for (let h = 0; h < HATS; h++) {
+                long[h] = sees[h] === true_[h] ? 0 : long[h]! + 1;
+                longest = Math.max(longest, long[h]!);
+              }
             }
           }
         }
@@ -125,9 +131,13 @@ describe('the dodgems with friends', () => {
         const as = `${count} at ${ms} ms`;
         expect(bells / pages_, as).toBeLessThanOrEqual(ms < 300 ? 0.25 : 0.5);
         expect(most, as).toBeLessThanOrEqual(ms ? 2 : 0);
-        // On the way it comes and goes: with no delay at all a word is still up to a sixth of a second old when it is said.
+        // On the way it comes and goes. With no delay at all, too: a thumb is said six times a second, not sixty, and till the
+        // next word it is thought to push as it did. If somebody is bumped just then, a hat may set out for another head than
+        // it should: about once in two rounds, for a tenth or two. Nobody sees it. It takes six tenths to get there, and in
+        // the first four it only comes down somewhere else (`Flights.goes`).
+        if (!ms) expect(longest, as).toBeLessThanOrEqual(4);
         expect(off / all, as).toBeLessThan(ms < 100 ? 0.005 : ms < 300 ? 0.04 : 0.3);
-        out.push(`${count} players, ${ms} ms: at the bell ${bells} of ${pages_} pages had a hat out of place (${(bell / pages_).toFixed(2)} hats a page, ${most} at the most); on the way ${((100 * off) / all).toFixed(1)} % of the time`); // prettier-ignore
+        out.push(`${count} players, ${ms} ms: at the bell ${bells} of ${pages_} pages had a hat out of place (${(bell / pages_).toFixed(2)} hats a page, ${most} at the most); on the way ${((100 * off) / all).toFixed(1)} % of the time, ${longest} tenths at the longest`); // prettier-ignore
       }
     console.info(out.join('\n'));
   }, 600_000);

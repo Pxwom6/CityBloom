@@ -106,6 +106,8 @@ test.describe('on an iPhone held sideways', () => {
 
     await skip(page, 82.5);
     await expect.poll(async () => (await seat(page))!.photo).toBe(true);
+    // (Nothing to hold on to any more: that button isn't before the hen.)
+    await expect(hands).toHaveCount(0);
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe('home');
     const home = page.getByTestId('seat-home');
     await expect(home).toContainText(

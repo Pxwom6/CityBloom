@@ -640,8 +640,9 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
   yellow arrow over its hats for the first six seconds and after every swap (looking on from the side: all the time). The view steps
   aside for a post of the roof and for whoever comes between with a pile of hats, no faster than one can look. Everybody
   drives in the colour their name has, and no guest in one like it; a friend's name is over their hats.
-- **And the hen is seen to sit down.** As the cars roll out the view goes over to the winner, to where no post and nobody's pile is
-  before them, with all of the pile and the hen in the picture; for a moment nobody asks whose car is whose.
+- **And the hen is seen to sit down.** As the cars roll out the view goes round to the winner's face, to where no post and nobody's
+  pile is before them, with all of the pile and the hen in the picture; for a moment nobody asks whose car is whose. (Round, and
+  not straight: whoever won themselves was looked at from right above on the way.) "Hats on!" is gone by then, there is nothing to hold on to.
 - **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
   looks at the floor from one side and above, where one sees nearly all of it, and the thumb still pushes the way one sees.
 
@@ -657,6 +658,8 @@ thumb pushed in each tenth of a second. It is the way of the carousel ("The same
   are within a fifth of a second.
 - **It agrees within a moment.** Bouncing is for at once, hats are for a quarter of a second later: they are in the air for that long
   anyway, and by then a word on an ordinary line has come. A hat always flies to where the rule has it *now*, so nothing is ever taken back by a jump.
+  (Even with no delay at all a hat sets out for the wrong head about once in two rounds: a thumb is said six times a second, and till
+  the next word it is thought to push as it did. It is put right in one to four tenths, with the hat still in the air.)
 - **The same score at the end.** After the bell every page says its whole round once more, 750 letters in three words (a region's
   street reads no word of 600 characters, and closes the line on one). Whatever a page missed on the way, it has then, and reckons the round once more before the hen has sat down.
 - **A thumb nobody has heard of for two seconds** (a line that dropped, a phone put away) has no one at the wheel: a guest drives the

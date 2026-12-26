@@ -115,6 +115,8 @@ export interface Ridden {
   counts?(t: number): string | null;
   /** It spins: whoever wants to sit still while it does says so with a button of its own. */
   steady?: boolean;
+  /** There is nothing to press that button for any more: it is gone. */
+  rests?(t: number): boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;
   /** How far out what they sit in swings (radians), if it does. */

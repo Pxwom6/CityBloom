@@ -270,6 +270,38 @@ describe('which car is mine', () => {
     }
   }, 120_000);
 
+  it('goes round to whoever has won: never over their heads, never in a spin, and not through a post or a pile of hats', () => {
+    const [look, was, at] = [new Vector3(), new Vector3(), new Vector3()];
+    const won = new Set<boolean>();
+    for (let seed = 0; seed < 8; seed++)
+      for (const [held, aspect] of Object.entries(HELD)) {
+        const as = `${held}, round ${seed}`;
+        let [down, turns, post, hats] = [0, 0, 99, 99];
+        drives({ aspect, seed, till: 82 }, (r, cam, t) => {
+          cam.getWorldDirection(look);
+          if (t > DODGE.bell) {
+            const by = Math.atan2(was.z, was.x) - Math.atan2(look.z, look.x);
+            turns = Math.max(turns, Math.abs(by - 2 * Math.PI * Math.round(by / (2 * Math.PI))) * 30);
+            down = Math.max(down, -look.y);
+            const p = cam.position;
+            for (const x of [-10, 0, 10])
+              for (const z of [-6.15, 6.15]) post = Math.min(post, Math.hypot(p.x - x, p.z - z));
+            for (let i = 0; i < CARS; i++)
+              if (r.carrier.top(i, at).y > p.y - 0.1)
+                hats = Math.min(hats, Math.hypot(p.x - at.x, p.z - at.z));
+          }
+          was.copy(look);
+          won.add(r.floor().tallest === 0);
+        });
+        // (Straight down is 1. A thing nearer than that would be larger than the glass.)
+        expect(down, as).toBeLessThan(0.6);
+        expect(turns, as).toBeLessThan(3.2);
+        expect(post, as).toBeGreaterThan(0.8);
+        expect(hats, as).toBeGreaterThan(0.6);
+      }
+    expect(won.size).toBe(2);
+  }, 60_000);
+
   it('sees the hen sit down, with no post before her, whoever has won', () => {
     // The posts of its roof, from the kerb up to the rim, and all the rest of what stands there.
     const [posts, rest_] = [new Mesh(roof.geometry.clone()), new Mesh(roof.geometry.clone())];

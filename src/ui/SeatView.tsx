@@ -127,7 +127,7 @@ export function SeatView() {
       )}
       <Waits seat={s} />
       <Said seat={s} />
-      {s.riding && <HandsUp seat={s} touch={touch} />}
+      {s.riding && !s.on.rests?.(s.t) && <HandsUp seat={s} touch={touch} />}
       {s.riding && s.on.steady !== undefined && <Steady seat={s} />}
       {s.riding && s.rounds < 2 && s.t < first && (steers || !s.mates.length) && (
         <p class="seat-hint">{(touch ? LOOKS.touch : LOOKS.keys)[steers ? 1 : 0]}</p>

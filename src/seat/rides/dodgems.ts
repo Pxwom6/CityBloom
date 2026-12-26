@@ -47,10 +47,10 @@ const PAST = { post: { by: 0.95, most: 2.6 }, car: { by: 1.5, most: 1.3 }, speed
 /** Somebody right behind them, hats and all: they look over those, from nearer and higher up (m). */
 const OVER = { back: 3.35, up: 3.36, aside: 2 };
 /**
- * Once it is over (s) they go to where they see whoever the hen likes best: so far off at the least and so high up (m),
- * and so wide (degrees), with her at the top of the picture and nothing before her.
+ * Once it is over (s) they go round to where they see whoever the hen likes best: so far off at the least and so high up
+ * (m), and so wide (degrees), with her at the top of the picture and nothing before her.
  */
-const LOOKS = { from: DODGE.bell + 0.9, till: DODGE.bell + 2.5, far: 4, up: 2.9, fov: { wide: 56, tall: 70 } } as const; // prettier-ignore
+const LOOKS = { from: DODGE.bell + 0.5, till: DODGE.bell + 2.9, far: 4, up: 2.9, fov: { wide: 56, tall: 70 } } as const; // prettier-ignore
 
 const UP = new Vector3(0, 1, 0);
 const A = new Vector3();
@@ -90,11 +90,12 @@ export class DodgemsRide implements Ridden {
   private rises = 0;
   private readonly by = new Vector3();
   private high = 0;
-  /** Where they stand to see the hen sit down, and before whom; and how far they have got there (0 to 1). */
-  private readonly stand = new Vector3();
+  /** Where they are to stand to see the hen sit down, and before whom; and how far they have got there (0 to 1). */
   private readonly goal = new Vector3();
   private before = -1;
   private over = 0;
+  /** That place as one goes there: round somebody's car, so far off and so high up, and so far round from where they were. */
+  private readonly stand = { x: 0, z: 0, far: 0, up: 0, a: 0, turn: 0 };
   private begun = false;
   private seat = 0;
   private s: Sat | null = null;
@@ -184,7 +185,11 @@ export class DodgemsRide implements Ridden {
       if (a.t > DODGE.nest) this.keeps();
     }
     // (That arm is worn out: it lets go by itself.)
-    if (carrier.car(this.seat).is.spent && this.s?.handsUp) this.drop = true;
+    if ((carrier.car(this.seat).is.spent || this.rests(a.t)) && this.s?.handsUp) this.drop = true;
+  }
+  /** Nobody takes a hat any more after the bell. */
+  rests(t: number): boolean {
+    return t > DODGE.bell;
   }
   private again(): void {
     this.lines = [];
@@ -313,7 +318,7 @@ export class DodgemsRide implements Ridden {
     const best = this.bump.tallest();
     const won = carrier.car(best);
     if (over) {
-      A.lerp(this.stand, over);
+      this.goesRound(A, over);
       B.lerp(e.up.set(won.x, this.midst(best), won.z), over);
     }
     if (this.aside > 0) {
@@ -344,8 +349,31 @@ export class DodgemsRide implements Ridden {
       const far = Math.max(LOOKS.far, half / Math.tan((fov * Math.PI) / 360));
       this.clear(best, far, LOOKS.up, from, this.goal);
     }
-    this.stand.lerp(this.goal, first || !dt ? 1 : 1 - Math.exp(-dt * 4));
     this.before = best;
+    const { stand: s, goal: g } = this;
+    const { x, z } = this.carrier.car(best);
+    const k = first || !dt ? 1 : 1 - Math.exp(-dt * 4);
+    s.x += (x - s.x) * k;
+    s.z += (z - s.z) * k;
+    s.far += (Math.hypot(g.x - x, g.z - z) - s.far) * k;
+    s.up += (g.y - s.up) * k;
+    s.a += wrap(Math.atan2(g.z - z, g.x - x) - s.a) * k;
+    if (first) s.turn = 0;
+  }
+  /** From behind their own car to there: round the cars, and never over anybody's head, where one would look straight down. */
+  private goesRound(at: Vector3, u: number): void {
+    const { stand: s, by } = this;
+    const [dx, dz] = [at.x - by.x, at.z - by.z];
+    const from = Math.atan2(dz, dx);
+    // (The shorter way; and then on the same way, whatever moves meanwhile.)
+    s.turn += wrap(s.a - from - s.turn);
+    const a = from + s.turn * u;
+    const far = Math.hypot(dx, dz) * (1 - u) + s.far * u;
+    at.set(
+      by.x + (s.x - by.x) * u + Math.cos(a) * far,
+      at.y + (s.up - at.y) * u,
+      by.z + (s.z - by.z) * u + Math.sin(a) * far,
+    );
   }
   /** Where to look at, with somebody's face, their hats and a hen on top in the picture. */
   private midst(i: number): number {
@@ -353,7 +381,7 @@ export class DodgemsRide implements Ridden {
   }
   /**
    * A place so far from somebody's car, and so high up, from where nothing is before them: no post, no other car's hats.
-   * As straight before their face as there is one; and, if one stands somewhere already, not on the other side of the floor.
+   * As straight before their face as there is one; and, of two as good, the nearer one to where one stands already.
    */
   private clear(i: number, far: number, up: number, from: Vector3 | null, out: Vector3): void {
     const { carrier } = this;
@@ -370,11 +398,11 @@ export class DodgemsRide implements Ridden {
         const along = dx * ax + dz * az;
         if (along > 0 && along < far + 0.6) bad += Math.max(0, room - Math.abs(dz * ax - dx * az)) * k;
       };
-      for (const [px, pz] of POSTS) past(px, pz, 1.2, 4);
+      for (const [px, pz] of POSTS) past(px, pz, 1.5, 4);
       for (let j = 0; j < CARS; j++) if (j !== i) past(carrier.car(j).x, carrier.car(j).z, 1.6, 1.6);
       // (Out beyond the rim of its roof there are other rides, and the rim is in the way.)
       bad += Math.max(0, Math.abs(x) - 9.6) * 2 + Math.max(0, Math.abs(z) - 5.8) * 2;
-      if (from) bad += Math.hypot(x - from.x, z - from.z) * 0.16;
+      if (from) bad += Math.hypot(x - from.x, z - from.z) * 0.05;
       if (bad >= best) continue;
       best = bad;
       out.set(x, DECK + up, z);

@@ -204,6 +204,9 @@ type Listener = () => void;
 
 /** How long a tool's hint stays after a finger's last touch (ms). */
 const TOUCH_HINT_MS = 6000;
+/** Tips that are no trouble come this far apart (ms): long enough to try what the last one said. */
+const TIP_REST = 45_000;
+
 /** Nobody has read a question that has been up for less than this (ms). */
 const UNREAD_MS = 700;
 
@@ -545,6 +548,8 @@ export class Game {
   private saveDone: Promise<void> = Promise.resolve();
   /** Contextual tip on screen, if any. */
   tip: Tip | null = null;
+  /** When the last one went (ms). */
+  private tipGone = -Infinity;
   readonly tools: ToolManager;
   readonly overlay: OverlayController;
   /** Districts on the map while the district tool or panel is open (M21). */
@@ -4143,9 +4148,14 @@ export class Game {
     // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
     const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
     this.parkOpens.look(this.world.stats, taught, parkMay(this) && !this.readOnly);
-    if (!this.settings.tips || taught || this.tutorial.card()) return;
-    const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
+    if (!this.settings.tips) return;
+    // (Its last card is one thing to read, too.)
+    if (taught || this.tutorial.card()) return void (this.tipGone = performance.now());
+    const hidden = !!this.screen || !!this.panel;
+    const soon = performance.now() - this.tipGone < TIP_REST;
+    const tip = this.pickTip(this, this.tip, hidden, new Set(this.settings.seenTips), soon);
     if (tip === this.tip) return;
+    if (this.tip) this.tipGone = performance.now();
     this.tip = tip;
     if (tip && !this.settings.seenTips.includes(tip.id))
       this.updateSettings({ seenTips: [...this.settings.seenTips, tip.id] });
@@ -4153,6 +4163,7 @@ export class Game {
   }
 
   dismissTip(turnOff = false): void {
+    if (this.tip) this.tipGone = performance.now();
     this.tip = null;
     if (turnOff) this.updateSettings({ tips: false });
     else this.notify();

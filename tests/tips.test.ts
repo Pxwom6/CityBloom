@@ -320,6 +320,52 @@ describe('the README on what the region refuses a friend’s raid for', () => {
 });
 
 /** City Life's tips: each comes at the first of its thing, and none before. */
+/** The second hour, played: six tips in a row at the tutorial's end, ten for a friend who joined, two over a park being laid. */
+describe('tips that can wait', () => {
+  const town = (tool = 'select', stats: Partial<CityStats> = {}) => {
+    const g = gameWith({ netMonthly: 900, population: 1_140, peak: 1_140, milestone: 1, ...stats });
+    Object.assign(g.world, { options: {} });
+    return Object.assign(g, {
+      ...{ mode: 'play', readOnly: false, tools: { activeId: tool, road: {} } },
+      ...{ life: { people: { followed: [] }, paper: {} }, timelapse: { info: () => null } },
+      renderer: { controller: {} },
+    });
+  };
+  const next = (g: Game, soon = false, seen = ['services']) =>
+    pickTip(g, null, false, new Set(seen), soon)?.id ?? null;
+
+  it('come a while after the last, and into empty hands', () => {
+    expect(next(town())).toBe('milestone');
+    expect(next(town(), true)).toBeNull();
+    expect(next(town('park'))).toBeNull();
+    expect(next(town('road'))).toBeNull();
+  });
+
+  it('give way to trouble, which comes at once', () => {
+    const { utilities } = base;
+    const dark = { utilities: { ...utilities, power: { ...utilities.power, unserved: 9 } } };
+    expect(next(town('select', dark), true)).toBe('noPower');
+    expect(next(town('park', dark), true)).toBe('noPower');
+    expect(tip('raidComing').canWait).toBeUndefined();
+    expect(TIPS.filter((t) => t.urgent && t.canWait)).toEqual([]);
+  });
+
+  it('that is about the tool in hand comes with it', () => {
+    expect(next(town('terrain'), true)).toBe('terrain');
+  });
+
+  it('say last of all how to report a problem', () => {
+    expect(TIPS.at(-1)!.id).toBe('reportProblem');
+  });
+
+  it('are not a second card on how rooms work, for whoever has just joined and closed the first', () => {
+    const inRoom = (isHost: boolean) =>
+      Object.assign(town(), { net: { session: { state: 'playing', isHost, players: [], you: 1 } } });
+    expect(tip('shared').when(inRoom(true))).toBe(true);
+    expect(tip('shared').when(inRoom(false))).toBe(false);
+  });
+});
+
 describe('the theme park, open at a thousand', () => {
   const looks = (peaks: number[], o: { taught?: boolean; may?: boolean; all?: boolean } = {}) => {
     const p = new ParkOpens();

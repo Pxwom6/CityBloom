@@ -7,13 +7,15 @@ import { HATS, SUITS } from '../../src/look/wardrobe';
 import { makeDesign } from '../../src/models/kit/design';
 import '../../src/models/kit/parkPieces';
 import { readRecipe } from '../../src/models/kit/recipe';
+import { HANGS } from '../../src/models/park/galloper';
 import recipe from '../../src/models/recipes/park/carousel';
 import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
 import { Hands } from '../../src/seat/hands';
 import { oneForAll, rideName, roundOf } from '../../src/seat/ridable';
 import { Riders, type Seen as SeenRider } from '../../src/seat/riders';
-import { CarouselCarrier, CarouselRide, HORSES, STANDS } from '../../src/seat/rides/carousel';
+import { CarouselCarrier, CarouselRide } from '../../src/seat/rides/carousel';
+import { HORSES, STANDS } from '../../src/seat/rides/nag';
 import {
   CAROUSEL,
   CREEPS,
@@ -284,6 +286,30 @@ describe('the horses', () => {
       for (const p of c.group.children[1]!.children)
         expect(v.set(0, 1.95, 0).applyMatrix4(p.matrix).y).toBeLessThan(4.9);
     }
+    c.dispose();
+  });
+
+  it('hold a carrot they have bitten in their mouth, and there is less of it with every bite', () => {
+    const c = new CarouselCarrier(thing, drawn().picture);
+    const nag = c.nag(0);
+    const sizes: number[] = [];
+    const spot = new Vector3();
+    for (let t = 1 / 60; t < 20; t += 1 / 60) {
+      c.mine = t > 9;
+      nag.stick = c.mine ? 1 : 0;
+      c.show({ all: [sitter(2, 1)], t, dt: 1 / 60, time: t, mine: 0, out: true });
+      if (!c.gallop.mount(0).chews) continue;
+      const { group } = nag.pieces!.carrot;
+      if (!group.visible) continue;
+      sizes.push(group.matrix.getMaxScaleOnAxis());
+      // The middle of the carrot, from the middle of the head: where the lips are.
+      spot.set(0, -HANGS, 0).applyMatrix4(group.matrix);
+      spot.applyMatrix4(nag.pieces!.head.group.matrix.clone().invert());
+      expect(spot.distanceTo(new Vector3(0.5, -0.13, 0))).toBeLessThan(0.01);
+    }
+    expect(sizes.length).toBeGreaterThan(30);
+    expect(sizes[0]).toBeCloseTo(1, 5);
+    expect(sizes.at(-1)).toBeLessThan(0.3);
     c.dispose();
   });
 

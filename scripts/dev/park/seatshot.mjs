@@ -1,6 +1,6 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -144,6 +144,7 @@ try {
       await page.waitForTimeout(hold * 1000);
       await shot(`at-${Math.round(k * 100)}`);
       if (hold && (await park()).seat.hands) await press('seat-hands');
+      if (args.includes('--perf')) for (const [what, all] of Object.entries(await page.evaluate(() => window.__game.recordFrames(3000)))) { const s = all.sort((a, b) => a - b); console.log(`${what}: ${(s.reduce((a, b) => a + b, 0) / s.length).toFixed(1)} ms, 95 of 100 under ${s[Math.floor(s.length * 0.95)]?.toFixed(1)} (${s.length} frames)`); } // prettier-ignore
     }
   await page.evaluate(() => window.__game.seatAt(null));
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'home'), null, 180_000);

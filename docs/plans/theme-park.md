@@ -463,6 +463,32 @@ that hangs seven metres down: 5.4 seconds to and fro, 31 km/h through the middle
 - **What it costs:** nothing in the save, the protocol or the sim. Up to five guests and the boat are drawn while somebody is on
   her. Pictures: `docs/screenshots/park-rides/ship.jpg`.
 
+### The carousel
+
+Everybody sits on a horse of their own and has a carrot on a stick. Hold it before the horse's nose, and the horse runs; its
+neck grows longer and longer after the carrot; and the more of them run, the faster the whole thing turns, organ and all.
+A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
+
+- **The one game in it: how long do you dare?** Left there too long the carrot is gone, and the horse stands and chews. No two
+  carrots take equally long, but the horse gives itself away: its ears go flat half a second before it snaps ("Watch those
+  ears!"). Losing it is as funny as saving it, so there is a line for either at the end, and no score.
+- **Friends face each other.** On a real carousel one looks at a friend's back. Here the second one's horse turns round on its
+  pole to look at the first one's, nose to nose; the next two do the same on the inner horses beside them, so that four friends
+  are one group. **Both carrots out at once, and the horses forget them and kiss.** The first one waits for the second, so it
+  works for whoever is a second late or has a slow line.
+- **Nothing is said about it between the pages:** each works it out from who holds their carrot out, which they knew before.
+  They may differ by a moment (tested with one that hears of it 0.15 s later and one with nine pictures a second).
+- **Alone there is somebody opposite too,** one of the park's guests, who holds a carrot out now and then and once for too long.
+- **The horses are the city's, seen from near** (`src/models/park/galloper.ts`): they stand where the city has them, in its
+  colours, and go up and down as it has them do. They have faces, names (Biscuit and Noodle are the first two), necks and jaws
+  that move; those nobody rides are one mesh each. The pole is behind their rider's back and not before their nose.
+- **Under the tent** there are lamps, lit by day as well, stripes, a painted floor and an organ with its pipes in the middle:
+  the city's own has none of it, and from in there it was brown and grey.
+- **The photo** is taken from the paving before the pair, both faces to the camera; from a little further round if somebody is
+  on the inner horses, where no pole stands before anybody (looked for by reckoning, `tests/park/carousel.test.ts`).
+- **For whoever asked for less movement** the horse goes up and down by two fifths and doesn't rock.
+- **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/carousel.jpg`.
+
 ### A city nobody goes down into
 
 "Step inside" is a switch on the new-city screen (`game.walks`). With it off nobody is a person there, so no ride asks anybody
@@ -470,7 +496,7 @@ aboard: not on its card, not in the row, not in a friend's card on the map. The 
 
 ### Next
 
-- **In this order:** the carousel and the teacups. Each is a file in `src/seat/rides` and a way
+- **Next:** the teacups, whose cup spins faster for whoever turns the wheel in its middle, friends together. Each ride is a file in `src/seat/rides` and a way
   to go (`Way`). The dodgems are a game of their own: cars one steers, not a place one sits in.
 - **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
   Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and

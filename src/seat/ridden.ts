@@ -1,4 +1,4 @@
-import type { Group, PerspectiveCamera, Vector3 } from 'three';
+import type { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { SeatSounds } from '../audio/seatSounds';
 import type { Person } from '../look/person';
 import type { Sitter } from './crew';
@@ -55,6 +55,17 @@ export interface Sat {
   /** They asked for less movement; and for nothing that flashes or shakes. */
   readonly calm: boolean;
   readonly soft: boolean;
+  /** What a friend is called. */
+  nameOf?(id: number): string;
+}
+
+/** Somewhere a ride goes through that isn't the city: drawn in its place while the player is in there. */
+export interface Stage {
+  readonly scene: Scene;
+  /** Are the eyes of whoever has this seat in there, so many seconds into the round? */
+  holds(t: number, seat: number): boolean;
+  /** All of the ride is in that scene from now on, or back in the city. */
+  within(yes: boolean): void;
 }
 
 export interface Ridden {
@@ -68,7 +79,7 @@ export interface Ridden {
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
   /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
-  readonly icon?: 'carrot' | 'wheel';
+  readonly icon?: 'carrot' | 'wheel' | 'ghost';
   readonly bare?: boolean;
   /** It matters to everybody when they press it: it counts from the next beat (`turns.ts`). */
   readonly beats?: boolean;
@@ -81,6 +92,7 @@ export interface Ridden {
   /** What somebody on it for the first time is told, and until when (s into the round). */
   readonly hint?: { text: string; till: number };
   readonly carrier: Carrier;
+  readonly stage?: Stage;
   /** Metres a second, so many seconds into the round. */
   speedAt(t: number): number;
   /** The number in the corner, and what it counts. */

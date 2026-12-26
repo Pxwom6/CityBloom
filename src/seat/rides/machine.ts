@@ -182,11 +182,13 @@ export function rounded(at: Float32Array): Float32Array {
 
 /** The two paints of such toys. */
 export class ToyPaint {
-  private readonly lamps = { value: 0 };
+  /** How bright its lamps are: its own, or the park's. */
+  readonly lamps: { value: number };
   readonly lit: MeshLambertMaterial;
   /** `shade`: it stands under a roof, with lamps lit by day as well, so bright (0 to 1). */
   constructor(private readonly shade = 0) {
-    this.lit = lampLit({ vertexColors: true }, shade ? this.lamps : byLamps);
+    this.lamps = shade ? { value: 0 } : byLamps;
+    this.lit = lampLit({ vertexColors: true }, this.lamps);
   }
   /** Before every picture, for one with lamps of its own. */
   lights(): void {

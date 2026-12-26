@@ -39,27 +39,34 @@ export interface FairNote {
 }
 const hertz = (n: number): number => 440 * 2 ** ((n - 69) / 12);
 
-export const FAIR_NOTES: readonly FairNote[] = TUNE.flatMap((bar, i): FairNote[] => {
-  const out: FairNote[] = [];
-  let b = i * 3;
-  for (const [n, beats] of bar) {
-    out.push({ at: b * BEAT, long: beats * BEAT, f: hertz(n), of: 'tune' });
-    b += beats;
-  }
-  const [bass, lo, hi] = UNDER[i]!;
-  out.push({ at: i * 3 * BEAT, long: BEAT, f: hertz(bass), of: 'bass' });
-  for (const k of [1, 2])
-    for (const n of [lo, hi]) out.push({ at: (i * 3 + k) * BEAT, long: BEAT * 0.5, f: hertz(n), of: 'pah' });
-  return out;
-});
+/** As it is played in a haunted house: every B and E of it a little lower, which makes it sad in a funny way. */
+const sadly = (n: number): number => (n % 12 === 11 || n % 12 === 4 ? n - 1 : n);
+
+const written = (as: (n: number) => number): readonly FairNote[] =>
+  TUNE.flatMap((bar, i): FairNote[] => {
+    const out: FairNote[] = [];
+    let b = i * 3;
+    for (const [n, beats] of bar) {
+      out.push({ at: b * BEAT, long: beats * BEAT, f: hertz(as(n)), of: 'tune' });
+      b += beats;
+    }
+    const [bass, lo, hi] = UNDER[i]!;
+    out.push({ at: i * 3 * BEAT, long: BEAT, f: hertz(as(bass)), of: 'bass' });
+    for (const k of [1, 2])
+      for (const n of [lo, hi])
+        out.push({ at: (i * 3 + k) * BEAT, long: BEAT * 0.5, f: hertz(as(n)), of: 'pah' });
+    return out;
+  });
+export const FAIR_NOTES = written((n) => n);
+export const SAD_NOTES = written(sadly);
 export const FAIR_LONG = TUNE.length * 3 * BEAT;
 
 /** The notes that begin after `from` and up to `to` (seconds of the ride), and how long before `to` each of them does. */
-export function notesIn(from: number, to: number): { note: FairNote; late: number }[] {
+export function notesIn(from: number, to: number, notes = FAIR_NOTES): { note: FairNote; late: number }[] {
   // (A leap is no tune.)
   if (!(to > from) || to - from > 1) return [];
   const at = to % FAIR_LONG;
-  return FAIR_NOTES.flatMap((note) => {
+  return notes.flatMap((note) => {
     const late = (at - note.at + FAIR_LONG) % FAIR_LONG;
     return late < to - from ? [{ note, late }] : [];
   });

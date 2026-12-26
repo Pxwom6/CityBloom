@@ -51,6 +51,9 @@ export interface BedNow {
   s: number;
   v: number;
   time: number;
+  /** The floor is so far up there (m), and goes up so steeply (radians). */
+  up?: number;
+  climbs?: number;
   /** So much lower than it stands (m), to get in at the mouth; and lying down (0 to 1). */
   ducks: number;
   sleeps: number;
@@ -72,7 +75,7 @@ export class Bed {
   readonly body = new Matrix4();
   readonly even = new Matrix4();
   private readonly frame: Toy;
-  private readonly quilt = new Quilt();
+  private readonly quilt: Quilt;
   private readonly legs: Toy[];
   private readonly foot: Toy;
   private readonly box: Toy;
@@ -85,6 +88,7 @@ export class Bed {
   private readonly all: Toy[];
 
   constructor(into: Group, paint: ToyPaint, shines: ToyPaint) {
+    this.quilt = new Quilt(paint.lamps);
     this.frame = new Toy(bedShape(), paint, true);
     this.legs = [0, 1, 2, 3].map(() => new Toy(legShape(), paint, true));
     this.foot = new Toy(oddFoot(), paint, true);
@@ -111,8 +115,9 @@ export class Bed {
     const { at, s, v, time, calm } = o;
     const walks = clamp(v / 0.8);
     const phase = (s / STEP) * Math.PI;
-    this.ground.makeRotationY(-at.way).setPosition(at.x, 0, at.z);
-    // Asleep it lies down; on its way up it stretches, as anybody does.
+    this.ground.makeRotationY(-at.way).setPosition(at.x, o.up ?? 0, at.z);
+    if (o.climbs) this.ground.multiply(M.makeRotationZ(o.climbs));
+    // Asleep it lies down, its slippers up before it.
     const low = o.ducks + 0.17 * smooth(o.sleeps);
     const breath = o.sleeps * 0.012 * Math.sin(time * 1.6);
     this.even.copy(this.ground).multiply(M.makeTranslation(0, -low + breath, 0));
@@ -129,7 +134,10 @@ export class Bed {
       const p = phase + ((i === 0 || i === 3 ? 0 : 1) + 0.12 * i) * Math.PI;
       const swing = walks * SWINGS * Math.sin(p) * (calm ? 0.7 : 1);
       const lift = walks * 0.07 * Math.max(0, Math.cos(p));
-      M.makeRotationZ(swing).setPosition(x, LEG.y + lift, z);
+      // (As low as it is, as far forward are its feet.)
+      const high = Math.max(0.05, LEG.y - low);
+      const lies = Math.acos(Math.min(1, high / LEG.y));
+      M.makeRotationZ(swing + lies).setPosition(x, high + lift, z);
       leg.at(M.premultiply(this.ground));
     });
 

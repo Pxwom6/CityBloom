@@ -33,8 +33,9 @@ export class Quilt {
   private readonly at: BufferAttribute;
   private readonly grid = new Float32Array((ALONG + 1) * (ACROSS + 1) * 3);
 
-  constructor() {
-    this.mat = lampLit({ vertexColors: true, side: DoubleSide });
+  /** `lamps`: how bright those are that shine on it. */
+  constructor(lamps: { value: number }) {
+    this.mat = lampLit({ vertexColors: true, side: DoubleSide }, lamps);
     const g = new BufferGeometry();
     const n = ALONG * ACROSS * 6;
     this.at = new BufferAttribute(new Float32Array(n * 3), 3);

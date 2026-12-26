@@ -1,5 +1,5 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
-// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups|haunted] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
 //        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -12,7 +12,7 @@ const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1
 const kind = opt('held', 'side');
 const coaster = opt('coaster', 'dipper');
 /** Where to stop for a picture: shares of the round. */
-const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95', teacups: '0.1,0.2,0.24,0.3,0.6,0.95', ship: '0.1,0.234,0.39,0.44,0.468,0.493,0.52,0.545,0.65,0.95', carousel: '0.12,0.2,0.27,0.34,0.41,0.5,0.6,0.72,0.95' }; // prettier-ignore
+const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95', teacups: '0.1,0.2,0.24,0.3,0.6,0.95', haunted: '0.01,0.07,0.092,0.14,0.193,0.215,0.3,0.365,0.4,0.474,0.54,0.62,0.722,0.752,0.768,0.8,0.838,0.87', ship: '0.1,0.234,0.39,0.44,0.468,0.493,0.52,0.545,0.65,0.95', carousel: '0.12,0.2,0.27,0.34,0.41,0.5,0.6,0.72,0.95' }; // prettier-ignore
 const port = Number(process.env.PORT ?? 4273);
 const HELD = {
   side: { use: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 47, right: 47, bottom: 21, top: 0 } }, // prettier-ignore
@@ -94,7 +94,7 @@ try {
     if (!touch && (await park()).tool?.hand) await page.keyboard.press('Escape');
   };
   await put('coasters', coaster);
-  for (const [t, r] of [['rides', ['tower', 'ship', 'teacups'].includes(opt('ride', '')) ? opt('ride', '') : 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
+  for (const [t, r] of [['rides', ['tower', 'ship', 'teacups', 'haunted'].includes(opt('ride', '')) ? opt('ride', '') : 'wheel'], ['rides', 'carousel'], ['stalls', 'icecream']]) await put(t, r).catch(async (e) => { console.log(r, String(e).slice(0, 120), JSON.stringify((await park()).tool)); await page.screenshot({ path: `${out}/failed-${r}.png` }); }); // prettier-ignore
   await until(() => window.__game.getPark().then((p) => !p.drawn.waiting));
   await page.evaluate((h) => window.__game.setHour(h), Number(opt('hour', '13')));
   if (args.includes('--winter'))

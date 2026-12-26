@@ -395,6 +395,12 @@ export function flapShape(): Coloured {
   });
   return c.done();
 }
+/** Its frame alone, for the side of the house where they come out. */
+export function flapFrameShape(): Coloured {
+  const c = new Crayon();
+  flapFrame(c);
+  return c.done();
+}
 function flapFrame(c: Crayon): void {
   const { x, z, wide, high } = FLAP;
   c.part('snow', (t) => {

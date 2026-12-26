@@ -163,6 +163,7 @@ export class ParkSeat implements Sat {
     }
     this.gears = phone ? new RideGears(game) : null;
     this.place(0);
+    this.warm();
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : TIMES.in, true);
     c.eye = this.eye;
   }
@@ -187,6 +188,9 @@ export class ParkSeat implements Sat {
   }
   get soft(): boolean {
     return this.game.renderer.calm.soft;
+  }
+  nameOf(id: number): string {
+    return this.game.mates.here?.name(id) ?? 'a friend';
   }
   get name(): string {
     return this.on.name;
@@ -224,6 +228,7 @@ export class ParkSeat implements Sat {
   leave(): void {
     if (this.phase === 'out') return;
     this.phase = 'out';
+    this.goes(false);
     this.sounds.stop();
     this.handsUp = false;
     // (The others see an empty seat from here on.)
@@ -417,9 +422,30 @@ export class ParkSeat implements Sat {
   }
   /** All of it where the clock says. */
   private place(dt: number, eyes = true): void {
+    this.goes(!this.glide && !!this.on.stage?.holds(this.t, this.seat));
     this.on.place({ ...this.aboard(), dt, eyes, out: this.phase === 'on' });
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
+  }
+
+  /** Into a place of the ride's own that is drawn in place of the city, or out of it again (`Stage`). */
+  private goes(within: boolean): void {
+    const { on, game } = this;
+    const r = game.renderer;
+    if (!on.stage || within === !!r.stage) return;
+    (within ? on.stage.scene : r.scene).add(this.root);
+    r.stage = within ? on.stage.scene : null;
+    on.stage.within(within);
+  }
+  /** All that is in there is made ready while they get on, so that nothing stops at its door. */
+  private warm(): void {
+    if (!this.on.stage) return;
+    const { renderer: r } = this.game;
+    this.goes(true);
+    this.on.place({ ...this.aboard(), dt: 0 });
+    r.renderer.compile(this.on.stage.scene, r.controller.camera);
+    this.goes(false);
+    this.place(0);
   }
 
   /** Which half of a photo that is two in one is taken just now. */
@@ -543,6 +569,7 @@ export class ParkSeat implements Sat {
     const r = game.renderer;
     const c = r.controller;
     this.gone = true;
+    this.goes(false);
     this.sounds.stop();
     this.forget();
     c.eye = this.before;

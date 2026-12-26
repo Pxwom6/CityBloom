@@ -1,4 +1,4 @@
-import { notesIn, type FairNote } from './fairTune';
+import { FAIR_NOTES, notesIn, SAD_NOTES, type FairNote } from './fairTune';
 import { Kit, line } from './streetKit';
 import { noise } from './synth';
 
@@ -33,7 +33,15 @@ export type SeatSound =
   | 'mwah'
   | 'pop'
   | 'froth'
-  | 'sneeze';
+  | 'sneeze'
+  | 'pad'
+  | 'boo'
+  | 'cuckoo'
+  | 'teeth'
+  | 'slurp'
+  | 'snore'
+  | 'yell'
+  | 'miaow';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -260,6 +268,118 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
       d: 0.3,
     });
   },
+  /** A slipper that is a rabbit, on a carpet. */
+  pad(k) {
+    const f = k.about(k.nth % 2 ? 190 : 230, 0.06);
+    k.puff(0, {
+      colour: 'pink',
+      filter: 'bandpass',
+      f: 620,
+      q: 0.9,
+      gain: 0.16 + 0.12 * k.how,
+      a: 0.008,
+      d: 0.07,
+    });
+    k.tone(0, {
+      f: line(0, f * 1.5, 0.06, f),
+      type: 'triangle',
+      gain: 0.07 + 0.04 * k.how,
+      a: 0.004,
+      d: 0.07,
+    });
+  },
+  /** A lid, a spring, and a small ghost that is delighted: "Boo!" */
+  boo(k) {
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: 2400, q: 2, gain: 0.16 * k.how, a: 0.002, d: 0.03 });
+    for (let i = 0; i < 5; i++)
+      k.tone(0.02 + i * 0.075, { f: line(0, 520 + i * 60, 0.05, 780 + i * 60), type: 'triangle', gain: 0.1 * k.how * (1 - i * 0.16), a: 0.004, d: 0.07 }); // prettier-ignore
+    k.sing(0.06, {
+      f: line(0, 330, 0.1, 620, 0.3, 560, 0.75, 480),
+      say: [
+        [0, 'o'],
+        [0.12, 'u'],
+      ],
+      gain: 0.62 * k.how,
+      a: 0.02,
+      hold: 0.4,
+      d: 0.35,
+      mouth: 1.35,
+      breath: 0.2,
+      vib: [7.5, 0.05],
+    });
+  },
+  /** A bat that thinks it is one of those: "cuck-oo". */
+  cuckoo(k) {
+    for (const [at, f] of [
+      [0, 1245],
+      [0.26, 988],
+    ] as const)
+      k.sing(at, { f: line(0, f, 0.16, f * 0.97), say: [[0, 'u']], gain: 0.3 * k.how, a: 0.012, hold: 0.1, d: 0.1, mouth: 1.7, breath: 0.12 }); // prettier-ignore
+  },
+  /** A set of them, in a glass, with nobody round them. */
+  teeth(k) {
+    for (let i = 0; i < 7; i++) {
+      const f = k.about(i % 2 ? 1650 : 1950, 0.05);
+      k.tone(i * 0.075, {
+        f: line(0, f, 0.02, f * 0.7),
+        type: 'triangle',
+        gain: 0.17 * k.how,
+        a: 0.001,
+        d: 0.028,
+      });
+      k.puff(i * 0.075, { colour: 'white', filter: 'bandpass', f: 3100, q: 2.5, gain: 0.2 * k.how, a: 0.001, d: 0.016 }); // prettier-ignore
+    }
+  },
+  /** Tea, and where it goes. */
+  slurp(k) {
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: line(0, 900, 0.45, 2900), q: 3.2, gain: 0.34 * k.how, a: 0.06, hold: 0.25, d: 0.16 }); // prettier-ignore
+    for (let i = 0; i < 6; i++) {
+      const f = k.about(900 - i * 60, 0.2);
+      k.tone(0.75 + i * 0.09 + k.r() * 0.04, { f: line(0, f, 0.04, f * 1.7), gain: 0.1 * k.how, a: 0.003, d: 0.05 }); // prettier-ignore
+    }
+  },
+  /** In, with a rattle; and out, with a whistle. */
+  snore(k) {
+    k.sing(0, { f: line(0, 95, 0.6, 118, 0.9, 100), say: [[0, 'o']], gain: 0.3 * k.how, a: 0.18, hold: 0.5, d: 0.25, mouth: 0.62, breath: 0.9, vib: [24, 0.16] }); // prettier-ignore
+    k.puff(0, { colour: 'pink', filter: 'bandpass', f: line(0, 420, 0.9, 760), q: 1.6, gain: 0.5 * k.how, a: 0.25, hold: 0.4, d: 0.25 }); // prettier-ignore
+    k.tone(1.25, { f: line(0, 900, 0.3, 1350, 0.9, 620), gain: 0.07 * k.how, a: 0.12, hold: 0.4, d: 0.4 });
+  },
+  /** Somebody very large with a very small voice, who has just seen people: "Aaaah!" */
+  yell(k) {
+    k.sing(0.05, {
+      f: line(0, 420, 0.16, 930, 0.6, 1010, 1.1, 890, 1.7, 520),
+      say: [
+        [0, 'a'],
+        [1.2, 'o'],
+      ],
+      gain: 0.62 * k.how,
+      a: 0.04,
+      hold: 0.95,
+      d: 0.6,
+      mouth: 0.88,
+      breath: 0.22,
+      vib: [8.5, 0.06],
+    });
+    k.puff(0, { colour: 'pink', filter: 'lowpass', f: line(0, 700, 0.3, 200), q: 0.7, gain: 0.3 * k.how, a: 0.01, d: 0.3 }); // prettier-ignore
+  },
+  /** Whose door that was. */
+  miaow(k) {
+    k.sing(0, {
+      f: line(0, 560, 0.16, 860, 0.5, 780, 0.8, 480),
+      say: [
+        [0, 'i'],
+        [0.18, 'a'],
+        [0.5, 'u'],
+      ],
+      gain: 0.42 * k.how,
+      a: 0.05,
+      hold: 0.4,
+      d: 0.3,
+      mouth: 1.5,
+      breath: 0.15,
+      vib: [6, 0.03],
+    });
+  },
   /** A pot on its bar, where it turns back. */
   creak(k) {
     const f = k.about(k.nth % 2 ? 310 : 365, 0.06);
@@ -324,9 +444,9 @@ export class SeatSounds {
     w.air.frequency.setTargetAtTime(420 + 260 * high, now, 0.4);
   }
 
-  /** The organ, from one moment of its waltz to the next; `loud` 0 to 1, `high`: so much higher than written. */
-  tune(from: number, to: number, loud: number, high = 1): void {
-    const notes = notesIn(from, to);
+  /** The organ, from one moment of its waltz to the next; `loud` 0 to 1, `high`: so much higher than written; `sad`: as in a haunted house. */
+  tune(from: number, to: number, loud: number, high = 1, sad = false): void {
+    const notes = notesIn(from, to, sad ? SAD_NOTES : FAIR_NOTES);
     const b = notes.length ? this.bus() : null;
     if (!b) return;
     // (Every note as long after its moment as the next, however far apart the pictures are: a waltz limps otherwise.)

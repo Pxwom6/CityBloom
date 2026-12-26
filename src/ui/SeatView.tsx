@@ -46,6 +46,15 @@ const IconWheel = () => (
     <path d="M12 7.800v4M7.500 15.600l3.400-2M16.500 15.600l-3.400-2M3.200 11.500A9 9 0 0 1 17.600 5.800M18.400 2.200l-.6 3.900-3.900-.5" />
   </svg>
 );
+/** A ghost that says so. */
+const IconGhost = () => (
+  <svg {...line}>
+    <path d="M5 20.500V11a7 7 0 0 1 14 0v9.500l-2.400-1.900-2.300 1.900-2.300-1.900-2.300 1.900-2.300-1.900Z" />
+    <path d="M9.500 9.800v.9M14.500 9.800v.9" />
+    <circle cx="12" cy="14.200" r="1.4" />
+  </svg>
+);
+const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost };
 /** An eye with a horizon that stays level. */
 const IconSteady = () => (
   <svg {...line}>
@@ -269,6 +278,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
     const id = setInterval(() => ref.current?.toggleAttribute('data-now', s.phase === 'on' && s.on.now!(s)), 50); // prettier-ignore
     return () => clearInterval(id);
   }, [s]);
+  const Icon = s.on.icon ? ICONS[s.on.icon] : null;
   return (
     <button
       type="button"
@@ -290,7 +300,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
     >
-      {s.on.icon === 'carrot' ? <IconCarrot /> : s.on.icon ? <IconWheel /> : <IconHands up={s.handsUp} />}
+      {Icon ? <Icon /> : <IconHands up={s.handsUp} />}
       <span>{s.on.does[s.handsUp ? 1 : 0]}</span>
       {!touch && <kbd>Space</kbd>}
     </button>

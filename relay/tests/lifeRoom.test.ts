@@ -55,10 +55,11 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     expect(town.sim.state.beach).toBeUndefined();
     const pier = town.sim.state.civics.get(second!)!;
     const place = { def: pier.def, x: pier.x, z: pier.z, angle: pier.angle, side: pier.side };
+    // (Not where the pier goes: no sand is laid under a building, and either of them may come first.)
+    const sand = allTheSand(town.sim).filter((c) => town.sim.preview(c).ok);
     town.sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: second! } });
     // April's morning, an hour before Blossom Day.
     runTo(town.sim, 3, 8);
-    const sand = allTheSand(town.sim);
 
     const room = makeRoom('ABCDEF');
     const connect = loopTo(room);

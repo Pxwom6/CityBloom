@@ -168,6 +168,32 @@ describe('names in the street', () => {
     expect(Object.keys(seven)[0]).toBe('1');
   });
 
+  it('two who stand side by side: one name over the other, and the same one however they shuffle', () => {
+    const { show } = picture();
+    const one = show([[12, 0]])[1]!;
+    for (const [near, far] of [
+      [12, 12.2],
+      [12.2, 12],
+    ] as const) {
+      const at = show([
+        [near, -0.3],
+        [far, 0.3],
+        [12.1, 0],
+      ]);
+      const ys = [at[1]!.y, at[2]!.y, at[3]!.y];
+      // (The first where it always is.)
+      expect(ys[0]).toBeCloseTo(one.y, -1);
+      expect(ys[0]! - ys[1]!).toBeGreaterThan(27);
+      expect(ys[1]! - ys[2]!).toBeGreaterThan(27);
+    }
+    // Apart again, each over whom it belongs to.
+    const apart = show([
+      [12, -5],
+      [12, 5],
+    ]);
+    expect(Math.abs(apart[1]!.y - apart[2]!.y)).toBeLessThan(3);
+  });
+
   it('never lie under a button, wherever their friend goes', () => {
     const { show, tags } = picture();
     // The big buttons of an iPhone held sideways, driver at the wheel: two small ones, an offer, Hop out, the pedals.

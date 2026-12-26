@@ -29,6 +29,8 @@ interface Tag {
   wide: number;
   said: string;
   shown: { x: number; y: number } | null;
+  /** In the picture, over whom it belongs and clear of the names round it; null: at its edge, or not at all. */
+  over: { x: number; y: number } | null;
   /** Where it is on its way to, and how far it stands from where it would without a card in the way (eased). */
   at: { x: number; y: number };
   aside: { x: number; y: number };
@@ -77,6 +79,17 @@ function clear(c: Cover, x: number, y: number, half: number, w: number) {
   return at === undefined ? { x, y: c.bottom + off + high, below: true } : { x: at, y, below: false };
 }
 
+/** Where somebody is as the camera sees them (`v`, in its own terms), and out of the picture or not. */
+function seen(at: { x: number; y: number; z: number }, camera: PerspectiveCamera) {
+  v.set(at.x, at.y, at.z).applyMatrix4(camera.matrixWorldInverse);
+  const behind = v.z > -0.3;
+  const depth = Math.max(0.3, Math.abs(v.z));
+  const up = Math.tan((camera.fov * Math.PI) / 360);
+  const nx = v.x / (depth * up * camera.aspect);
+  const ny = v.y / (depth * up);
+  return { behind, nx, ny, out: behind || Math.abs(nx) > 1 || Math.abs(ny) > 1 };
+}
+
 /** Friends' names over the street and the city, as the page's own words (never as markup). */
 export class Tags {
   private readonly layer: HTMLDivElement;
@@ -105,7 +118,7 @@ export class Tags {
     };
     t = {
       ...{ el, arrow: make('arrow'), name: make('name'), note: make('note') },
-      ...{ emote: null, wide: 0, said: '', shown: null, side: 1 },
+      ...{ emote: null, wide: 0, said: '', shown: null, over: null, side: 1 },
       ...{ at: { x: 0, y: 0 }, aside: { x: 0, y: 0 } },
     };
     el.style.display = 'none';
@@ -127,7 +140,8 @@ export class Tags {
     this.last = now;
     const keep = new Set<number>();
     const taken: Record<-1 | 1, number[]> = { [-1]: [], 1: [] };
-    for (const want of [...wants].sort((a, b) => a.off - b.off)) {
+    const near = [...wants].sort((a, b) => a.off - b.off);
+    for (const want of near) {
       keep.add(want.id);
       const t = this.tag(want);
       const said = `${want.name}|${want.note ?? ''}|${want.colour}`;
@@ -139,6 +153,10 @@ export class Tags {
         t.el.style.setProperty('--player', want.colour);
         t.wide = 0;
       }
+    }
+    this.hang(wants, camera, w, h);
+    for (const want of near) {
+      const t = this.tags.get(want.id)!;
       this.place(t, want, camera, w, h, taken, covers, dt);
       if (t.emote && now > t.emote.until) {
         t.emote.el.remove();
@@ -165,6 +183,40 @@ export class Tags {
       y = on.at.y + APART;
     }
     return y;
+  }
+
+  /** Over their heads. Two who stand side by side have one name over the other, and always the same one on top. */
+  private hang(wants: readonly TagWants[], camera: PerspectiveCamera, w: number, h: number): void {
+    const hung: Tag[] = [];
+    for (const want of [...wants].sort((a, b) => a.id - b.id)) {
+      const t = this.tags.get(want.id)!;
+      const { out, nx, ny } = seen(want, camera);
+      t.over = null;
+      if (out) continue;
+      if (t.el.style.display) t.el.style.display = '';
+      const half = this.half(t);
+      const side = Math.min(w / 2, EDGE.x + half);
+      const x = Math.max(side, Math.min(w - side, ((nx + 1) / 2) * w));
+      const own = Math.max(EDGE.top, Math.min(h - EDGE.foot, ((1 - ny) / 2) * h - (want.up ?? 0)));
+      const round = hung.filter((o) => Math.abs(o.over!.x - x) < half + o.wide / 2);
+      const clear = (way: 1 | -1) => {
+        let y = own;
+        for (let k = 0; k <= round.length; k++) {
+          const on = round.find((o) => Math.abs(o.over!.y - y) < NAME.high);
+          if (!on) break;
+          y = on.over!.y + way * APART;
+        }
+        return y;
+      };
+      const up = clear(-1);
+      t.over = { x, y: up < EDGE.top ? clear(1) : up };
+      hung.push(t);
+    }
+  }
+
+  private half(t: Tag): number {
+    if (!t.wide) t.wide = t.el.offsetWidth || 60;
+    return t.wide / 2;
   }
 
   /** Out from under whatever is over it: beside that or below, and there not on another's name. */
@@ -195,13 +247,7 @@ export class Tags {
     covers: readonly Cover[],
     dt: number,
   ): void {
-    v.set(want.x, want.y, want.z).applyMatrix4(camera.matrixWorldInverse);
-    const behind = v.z > -0.3;
-    const depth = Math.max(0.3, Math.abs(v.z));
-    const up = Math.tan((camera.fov * Math.PI) / 360);
-    const nx = v.x / (depth * up * camera.aspect);
-    const ny = v.y / (depth * up);
-    const out = behind || Math.abs(nx) > 1 || Math.abs(ny) > 1;
+    const { out, behind, nx, ny } = seen(want, camera);
     const { el } = t;
     if (out && !want.edge) {
       if (el.style.display !== 'none') el.style.display = 'none';
@@ -210,10 +256,8 @@ export class Tags {
     }
     if (el.style.display) el.style.display = '';
     el.dataset.dim = want.dim ? '1' : '';
-    if (!t.wide) t.wide = el.offsetWidth || 60;
-    const half = t.wide / 2;
-    let x = ((nx + 1) / 2) * w;
-    let y = ((1 - ny) / 2) * h;
+    const half = this.half(t);
+    let { x, y } = t.over ?? { x: 0, y: 0 };
     const side = Math.min(w / 2, EDGE.x + half);
     if (out) {
       // At the side they are nearer by (it doesn't flutter for one straight behind), above the player's thumbs. The arrow
@@ -248,8 +292,6 @@ export class Tags {
       spots.push(y);
     }
     el.dataset.edge = out ? '1' : '';
-    x = Math.max(side, Math.min(w - side, x));
-    y = Math.max(EDGE.top, Math.min(h - EDGE.foot, y - (out ? 0 : (want.up ?? 0))));
     // (A card is stepped round as one, side by side or in a row below it; then off any button.)
     const to = this.beside(out ? { x, y } : this.step(t, x, y, half, w, covers), half, w, h, covers);
     // (It slides out of the way; but whoever has only just come into the picture is there at once.)

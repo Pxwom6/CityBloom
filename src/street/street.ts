@@ -649,6 +649,8 @@ export class Street implements StreetHost {
     const { walker, view, figure } = this;
     const { x, y, z, heading, speed } = at;
     this.place.look(x, z);
+    // (Round behind the car as they get in, whichever way they came: that is where it will go.)
+    if (!this.lift) view.face(heading);
     this.lift = { car, at: { x, y, z, heading, speed } };
     view.car = car.view ?? FOLLOW.car;
     view.half = car.body.size.half;

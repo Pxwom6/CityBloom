@@ -151,7 +151,7 @@ export class Shoulder {
     if (this.to !== null) {
       const off = wrap(this.to - this.yaw);
       this.yaw = wrap(this.yaw + off * (1 - Math.exp(-dt / 0.2)));
-      if (Math.abs(off) < 0.05 || this.driving) this.to = null;
+      if (Math.abs(off) < 0.05 || (this.driving && !this.carried)) this.to = null;
     }
 
     if (Number.isNaN(this.height) || Math.abs(who.y - this.height) > 4) this.height = who.y;

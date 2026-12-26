@@ -146,6 +146,8 @@ try {
       const s = window.__game.street.now();
       return s.doing === 'drive' && Math.abs(s.speed) < 0.4;
     });
+    // (While she hops in she is still on her way to it.)
+    await ada.waitForTimeout(1200);
     for (let k = 0; k < 8; k++) {
       await beside(sam, ada, 0.4, 2.3);
       const there = await until(

@@ -124,9 +124,13 @@ test('M39: the region’s war history lists a live battle, and Watch plays it ag
     // Back in its city, still in the region, with the history and the replay in hand.
     await fay.getByTestId('viewer-back').click();
     await fay.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
-    // (The page it leaves may still be there to answer, and then for a moment neither is.)
+    // (The page it leaves may still be there to answer, and then for a moment neither is; a question asked as it leaves
+    // is never answered.)
     await expect
-      .poll(async () => (await fay.evaluate(() => window.__game?.getRegion()))?.state, { timeout: 300_000 })
+      .poll(
+        () => fay.evaluate(() => window.__game?.getRegion()?.state).catch(() => 'on its way'),
+        { timeout: 300_000 },
+      )
       .toBe('in');
     await expect.poll(async () => (await known(fay)).kept.length, { timeout: 60_000 }).toBe(1);
     errs.check();

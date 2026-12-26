@@ -82,7 +82,7 @@ export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as 
  */
 export type AlongSpot = [driver: number, seat: number, throws: number, hose: number];
 /** Places in a car besides the driver's; and as much of a job as whoever rides along is told (whole numbers). */
-export const ALONG = { seats: 3, hose: 14, job: 64, most: 1e7 } as const;
+export const ALONG = { seats: 3, hose: 14, job: 64, most: 1e7, thrown: 3 } as const;
 
 /**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
@@ -100,8 +100,9 @@ export const LOOK = { slots: 24, most: 99 } as const;
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
  * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); in a friend's car `a`, whose, with
- * `h` as in a room (`s` is where the car was when they last said something); from whoever drives one `j`, the job they are
- * on, for those who ride along; and from anywhere `c`, how often they have called the others over.
+ * `h` as in a room (`s` is where the car was when they last said something) and `o`, the last things they threw out of it;
+ * from whoever drives one `j`, the job they are on, for those who ride along; and from anywhere `c`, how often they have
+ * called the others over.
  */
 export interface StreetPlace {
   t: 'st';
@@ -111,6 +112,8 @@ export interface StreetPlace {
   r?: RoomSpot;
   k?: RideSpot;
   a?: AlongSpot;
+  /** To whom, the newest last: the home's number twice, and one more for a great throw. The driver's page judges it. */
+  o?: number[];
   j?: number[];
   y?: RoomToys;
   h?: number;
@@ -236,6 +239,13 @@ export function cleanAlong(v: unknown): AlongSpot | null {
   ];
   return out.every((n) => n !== null) ? (out as AlongSpot) : null;
 }
+/** What was thrown out of a car, and to whom: a few whole numbers, or null. */
+export function cleanThrown(v: unknown): number[] | null {
+  if (!Array.isArray(v) || !v.length || v.length > ALONG.thrown) return null;
+  const fine = (n: unknown) =>
+    Number.isInteger(n) && (n as number) >= 0 && (n as number) <= ALONG.most * 2 + 1;
+  return v.every(fine) ? (v as number[]) : null;
+}
 /** A driver's job, for whoever rides along: whole numbers, and only so many. What they mean is for the page to judge. */
 export function cleanJob(v: unknown): number[] | null {
   if (!Array.isArray(v) || v.length > ALONG.job) return null;
@@ -282,6 +292,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     const a = along && along[1] >= 0 === within ? along : null;
     const [y, h] = [r && cleanToys(m.y), r || a ? times(m.h) : null];
     const j = DOINGS[s[6]] === 'away' || within ? null : cleanJob(m.j);
+    const o = a && within ? cleanThrown(m.o) : null;
     return {
       t: 'st',
       s,
@@ -290,6 +301,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       ...(r ? { r } : {}),
       ...(k ? { k } : {}),
       ...(a ? { a } : {}),
+      ...(o ? { o } : {}),
       ...(j ? { j } : {}),
       ...(y ? { y } : {}),
       ...(h !== null ? { h } : {}),
@@ -469,7 +481,7 @@ export class StreetDesk {
       (!!was && c !== was.c) ||
       a?.[0] !== was?.a?.[0] ||
       a?.[1] !== was?.a?.[1];
-    const { k: _, a: __, j, ...rest } = m;
+    const { k: _, a: __, j, o, ...rest } = m;
     const said = { ...rest, ...(k ? { k } : {}), ...(a ? { a } : {}) };
     const here = this.spot(me.down)!;
     for (const p of this.peers()) {
@@ -481,7 +493,9 @@ export class StreetDesk {
       to.told.set(from, now);
       // (The job is for those who are along with them and for nobody else: it is most of the word.)
       const job = j && to.down?.a?.[0] === from ? { j } : {};
-      p.send({ ...said, ...job, from, ...(r || k ? { at: now } : {}) });
+      // (And what they throw is for whoever drives them: that page says whether it was caught.)
+      const out = o && a?.[0] === p.id ? { o } : {};
+      p.send({ ...said, ...job, ...out, from, ...(r || k ? { at: now } : {}) });
     }
     if (this.game) this.set(gameMoved(this.game, from, now, this.rules), now);
     this.count(now);

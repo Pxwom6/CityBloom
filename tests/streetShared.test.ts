@@ -8,12 +8,13 @@ import { Sim } from '../src/sim/sim';
 import { Chase } from '../src/street/jobs/chase';
 import { fareNear, shopNear } from '../src/street/jobs/choose';
 import { CityMap, Follow } from '../src/street/jobs/cityMap';
-import { Delivery } from '../src/street/jobs/delivery';
+import { Delivery, type Been } from '../src/street/jobs/delivery';
 import { Fire } from '../src/street/jobs/fire';
 import type { Flame } from '../src/street/jobs/hose';
+import { RULES } from '../src/street/jobs/rules';
 import { readJob, wordOf, type Shown } from '../src/street/jobs/shared';
 import { Taxi } from '../src/street/jobs/taxi';
-import type { Job, JobEvent, Me, Stop } from '../src/street/jobs/types';
+import type { Job, JobEvent, Me, Stop, Thrown } from '../src/street/jobs/types';
 
 /** One job, two pages (docs/plans/two-in-a-car.md): the driver's plays it, the other shows it from a few numbers. */
 function dice(seed: number): () => number {
@@ -136,24 +137,147 @@ describe('the same job on the passenger’s page', () => {
       const roll = dice(4);
       const shop = shopNear(theirs, start.x, start.z, NONE, roll)!;
       const job = Delivery.make(theirs, shop.stop, shop.goods, roll)!;
-      let due: number[] = [];
+      let due: { at: number; what: Thrown }[] = [];
+      const been: Been[] = [];
       let threw = 0;
       const { shown, count } = both(job, 12, (m, t, mine) => {
         if (who === 'driver') return void (job.inReach(m) && job.throwTo(m));
         // Theirs: it is on its way at once here, and there a moment later.
-        if ((mine as Delivery).throwTo(m)) {
-          due.push(t + 0.2);
+        been.push({ ...m });
+        if (been.length > 60) been.shift();
+        const what = (mine as Delivery).throwTo(m);
+        if (what) {
+          due.push({ at: t + 0.2, what });
           threw++;
           expect((mine as Delivery).result).toBeNull();
         }
-        const now = due.filter((d) => d <= t);
-        due = due.filter((d) => d > t);
-        for (let k = 0; k < now.length; k++) expect(job.throwTo(m, 9)).toBe(true);
+        const now = due.filter((d) => d.at <= t);
+        due = due.filter((d) => d.at > t);
+        for (const d of now) expect(job.caught(d.what, been)).toBe(true);
       });
       expect((shown as Delivery).given).toBe(3);
       expect(count('thrown'), who).toBe(3);
       if (who === 'passenger') expect(threw).toBe(3);
     }
+  });
+
+  it('a good press lands, however late the driver’s page hears of it, on whom the thrower saw it land', () => {
+    // Past them all at full tilt; the car on the thrower's screen a quarter of a second behind, and their word half a
+    // second more on its way.
+    const [late, on, v] = [0.25, 0.5, 22];
+    let [presses, great, past] = [0, 0, 0];
+    for (const seed of [4, 11, 23, 40]) {
+      const roll = dice(seed);
+      const shop = shopNear(theirs, start.x, start.z, NONE, roll)!;
+      const job = Delivery.make(theirs, shop.stop, shop.goods, roll)!;
+      for (let k = 0; k < 60 && !job.loaded; k++) job.step(at(shop.stop), 0.1);
+      const m = { ...at(shop.stop), speed: v };
+      const been: (Me & { t: number })[] = [];
+      const events: JobEvent[] = [];
+      const post: { at: number; w: number[] }[] = [];
+      const p = { x: 0, y: 0, z: 0, heading: 0 };
+      let mine = readJob(ours, posted(job, 3), null, roll) as Delivery & Shown;
+      let due: { at: number; what: Thrown }[] = [];
+      let was: { m: Me; to: number } | null = null;
+      let t = 0;
+      const moment = () => {
+        t += DT;
+        been.push({ ...m, t });
+        while (been[0]!.t < t - 3) been.shift();
+        for (const { what } of due.filter((d) => d.at <= t)) {
+          const to = job.goals.find((g) => g.id === what.id)!;
+          past = Math.max(past, Math.hypot(m.x - to.px, m.z - to.pz));
+          expect(job.caught(what, been)).toBe(true);
+          expect(job.goals.some((g) => g.id === what.id)).toBe(false);
+        }
+        due = due.filter((d) => d.at > t);
+        job.step(m, DT);
+        job.told();
+        if (Math.round(t / DT) % 5 === 0) post.push({ at: t + 0.15, w: posted(job, 3) });
+        while (post[0] && post[0].at <= t)
+          mine = readJob(ours, post.shift()!.w, mine, roll) as Delivery & Shown;
+        mine.drift(m, DT);
+        events.push(...mine.told());
+        const saw = been.findLast((b) => b.t <= t - late);
+        const to = saw && mine.inReach(saw);
+        // The very last moment the button is there: one frame more, and it is gone.
+        const what = was && to?.id !== was.to ? mine.throwTo(was.m) : null;
+        if (what) {
+          expect(what.id).toBe(was!.to);
+          due.push({ at: t + on, what });
+          presses++;
+          great += +what.great;
+        }
+        const next = saw && mine.inReach(saw);
+        was = next ? { m: { ...saw }, to: next.id } : null;
+      };
+      for (const to of [...job.goals, shop.stop]) {
+        const way = theirs.route(m, to);
+        if (!way) continue;
+        const follow = new Follow(way);
+        for (
+          let gone = v * DT;
+          follow.ahead(gone, p) && Math.hypot(p.x - to.x, p.z - to.z) > 2;
+          gone += v * DT
+        ) {
+          Object.assign(m, { x: p.x, z: p.z, heading: p.heading });
+          moment();
+          if (job.result) break;
+        }
+      }
+      const ids = events.flatMap((e) => (e.what === 'thrown' ? [e.to.id] : []));
+      expect(new Set(ids).size, 'nobody is thrown to twice').toBe(ids.length);
+    }
+    console.log(
+      `${presses} presses at the last moment, ${great} great, the car up to ${past.toFixed(0)} m past them`,
+    );
+    expect(presses).toBeGreaterThan(5);
+    expect(great).toBe(presses);
+    // (Judged by where the car is as the word comes, those would have been out of reach.)
+    expect(past).toBeGreaterThan(RULES.delivery.reach + 9);
+  });
+
+  it('what was thrown to somebody the car was never near is not caught, nor twice, nor when it is over', () => {
+    const roll = dice(4);
+    const shop = shopNear(theirs, start.x, start.z, NONE, roll)!;
+    const job = Delivery.make(theirs, shop.stop, shop.goods, roll)!;
+    const by = (s: Stop, speed = 0): Been[] => [{ x: s.px, z: s.pz + 5, speed }];
+    const [first] = theirs.world.buildings.keys();
+    expect(job.caught({ id: job.tells()[7]!, great: false }, by(shop.stop)), 'nothing aboard yet').toBe(
+      false,
+    );
+    for (let k = 0; k < 60 && !job.loaded; k++) job.step(at(shop.stop), 0.1);
+    const [a, b] = job.goals as [Stop, Stop];
+    expect(job.caught({ id: a.id, great: false }, [])).toBe(false);
+    expect(job.caught({ id: a.id, great: false }, [{ x: a.px + 40, z: a.pz, speed: 9 }])).toBe(false);
+    expect(job.caught({ id: -first!, great: false }, by(a))).toBe(false);
+    expect(job.given).toBe(0);
+    // Great is only what was fast.
+    expect(job.caught({ id: a.id, great: true }, by(a))).toBe(true);
+    expect(job.great).toBe(0);
+    expect(job.caught({ id: a.id, great: true }, by(a))).toBe(false);
+    expect(job.caught({ id: b.id, great: true }, by(b, 12))).toBe(true);
+    expect([job.given, job.great]).toEqual([2, 1]);
+  });
+
+  it('the time is up, and what is still in the air counts', () => {
+    const go = (helped: boolean, wait: number) => {
+      const roll = dice(4);
+      const shop = shopNear(theirs, start.x, start.z, NONE, roll)!;
+      const job = Delivery.make(theirs, shop.stop, shop.goods, roll)!;
+      const far = at(shop.stop);
+      for (let k = 0; k < 60 && !job.loaded; k++) job.step(far, 0.1);
+      job.helped = helped;
+      const away = { ...far, speed: 5 };
+      while (job.left! > 0) job.step(away, 0.05);
+      for (let t = 0; t < wait; t += 0.05) job.step(away, 0.05);
+      const [door] = job.goals;
+      return !!door && job.caught({ id: door.id, great: false }, [{ x: door.px, z: door.pz, speed: 9 }]);
+    };
+    expect(go(true, 0.6)).toBe(true);
+    expect(go(true, 1)).toBe(false);
+    // Whoever is alone has nobody to wait for.
+    expect(go(false, 0)).toBe(false);
   });
 
   it('a throw the driver’s page never took comes back to be thrown again', () => {
@@ -164,11 +288,15 @@ describe('the same job on the passenger’s page', () => {
     for (let k = 0; k < 60 && !job.tells()[0]; k++) job.step(at(shop.stop), 0.1);
     let mine = readJob(ours, posted(job, 1), null, roll) as Delivery & Shown;
     const door = mine.goals[0]!;
-    expect(mine.throwTo(at(door))).toBe(true);
+    expect(mine.throwTo(at(door))).toEqual({ id: door.id, great: false });
     expect(mine.given).toBe(1);
     mine = readJob(ours, posted(job, 1), mine, roll) as Delivery & Shown;
     expect(mine.given).toBe(1);
-    for (let k = 0; k < 50; k++) mine.drift(at(door), 0.05);
+    // (Not before their page could still say that it has: it would be thrown to twice.)
+    for (let k = 0; k < 60; k++) mine.drift(at(door), 0.05);
+    mine = readJob(ours, posted(job, 1), mine, roll) as Delivery & Shown;
+    expect(mine.given).toBe(1);
+    for (let k = 0; k < 20; k++) mine.drift(at(door), 0.05);
     mine = readJob(ours, posted(job, 1), mine, roll) as Delivery & Shown;
     expect(mine.given).toBe(0);
     expect(mine.goals.map((g) => g.id)).toContain(door.id);

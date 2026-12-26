@@ -12,6 +12,7 @@ import {
   type Result,
   type Roll,
   type Stop,
+  type Thrown,
 } from './types';
 import { DELIVERY, GOODS, short, type Goods } from './words';
 
@@ -19,6 +20,13 @@ const R = RULES.delivery;
 /** Which home is nearest is asked again this often (s): the road ahead decides, not the order they were rung up in. */
 const AGAIN = 1.2;
 const KINDS = Object.keys(GOODS) as Goods[];
+
+/** Where the car was, and how fast it went (m/s). */
+export interface Been {
+  x: number;
+  z: number;
+  speed: number;
+}
 
 /** Fetch what a shop sends out and throw it to whoever ordered it, before it goes cold. */
 export class Delivery implements Job {
@@ -39,6 +47,9 @@ export class Delivery implements Job {
   private flying: { id: number; t: number }[] = [];
   private ask = 0;
   private hurried = false;
+  /** Somebody rides along: a throw of theirs may still be on its way when the time is up (`caught`). */
+  helped = false;
+  private late = 0;
   private events: JobEvent[] = [{ what: 'start' }];
   private readonly arrive = new Arrive();
   private at: Me | null = null;
@@ -72,11 +83,13 @@ export class Delivery implements Job {
     return `${n > 1 ? `${n} ${g.many}` : `Last ${g.one}`} · ${short(this.doors[0]!)}`;
   }
 
-  /** The home near enough to throw to, if there is one. (`more`: so much further, by the reckoning of another page.) */
-  inReach(me: Me, more = 0): Stop | null {
+  /** The home near enough to throw to, if there is one. */
+  inReach(me: Me): Stop | null {
     if (!this.loaded || this.result) return null;
+    // (A friend's go whose time is up on this page is up, though theirs still waits for what was thrown before.)
+    if (this.theirs && !this.left) return null;
     let best: Stop | null = null;
-    let d: number = (me.driving ? R.reach : R.onFoot) + more;
+    let d: number = me.driving ? R.reach : R.onFoot;
     for (const s of this.doors) {
       const a = Math.hypot(me.x - s.px, me.z - s.pz);
       if (a < d) [best, d] = [s, a];
@@ -84,11 +97,27 @@ export class Delivery implements Job {
     return best;
   }
 
-  /** The big button: over to them it flies. */
-  throwTo(me: Me, more = 0): boolean {
-    const to = this.inReach(me, more);
+  /** The big button: over to them it flies. Null: there is nobody near enough. */
+  throwTo(me: Me): Thrown | null {
+    const to = this.inReach(me);
+    if (!to) return null;
+    return this.toss(to, me.driving && Math.abs(me.speed) >= R.fly, me);
+  }
+
+  /**
+   * A throw of a friend's who rides along: it goes to whom they saw it go to, as well as they saw it go, if the car
+   * was there a moment ago (`been`: where, and how fast, in the last `RULES.delivery.ago` seconds).
+   */
+  caught({ id, great }: Thrown, been: readonly Been[]): boolean {
+    const to = this.loaded && !this.result ? this.doors.find((s) => s.id === id) : undefined;
     if (!to) return false;
-    const great = me.driving && Math.abs(me.speed) >= R.fly;
+    const near = been.filter((p) => Math.hypot(p.x - to.px, p.z - to.pz) < R.reach + R.spare);
+    if (!near.length) return false;
+    this.toss(to, great && near.some((p) => Math.abs(p.speed) >= R.fly * 0.8), near.at(-1)!);
+    return true;
+  }
+
+  private toss(to: Stop, great: boolean, me: { x: number; z: number }): Thrown {
     this.doors = this.doors.filter((s) => s !== to);
     this.given++;
     this.coins += R.each + (great ? R.great : 0);
@@ -96,9 +125,10 @@ export class Delivery implements Job {
     this.events.push({ what: 'thrown', n: this.given, from: { x: me.x, z: me.z }, to, good: great });
     this.events.push({ what: 'say', words: pick(great ? DELIVERY.great : DELIVERY.caught, this.roll) });
     this.ask = 0;
-    if (this.theirs) this.flying.push({ id: to.id, t: 2 });
+    // (Longer than their page may take over it: or the door came back and was thrown to twice.)
+    if (this.theirs) this.flying.push({ id: to.id, t: R.ago + R.waits });
     else if (!this.doors.length) this.finish();
-    return true;
+    return { id: to.id, great };
   }
 
   step(me: Me, dt: number): void {
@@ -121,7 +151,8 @@ export class Delivery implements Job {
       this.hurried = true;
       this.events.push({ what: 'hurry' });
     }
-    if (this.left! <= 0) this.finish();
+    this.late = this.left! > 0 ? 0 : this.late + dt;
+    if (this.late > (this.helped ? R.waits : 0)) this.finish();
   }
 
   /** The nearest over the roads first; the one the arrows lead to stays unless another is a good deal nearer. */

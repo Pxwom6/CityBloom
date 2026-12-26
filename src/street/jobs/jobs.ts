@@ -12,7 +12,7 @@ import { cityShape } from './front';
 import { earn, keepPurse, readPurse, type Purse } from './best';
 import { Chase } from './chase';
 import { CityMap, Follow } from './cityMap';
-import { Delivery } from './delivery';
+import { Delivery, type Been } from './delivery';
 import { Fire } from './fire';
 import { sack, scooter, Someone, type Mood, type Role } from './folk';
 import { aim, type P3 } from './hose';
@@ -38,8 +38,8 @@ const DROP = 0.85;
 /** How far the engine rolls on once they are out at a fire (m). */
 const ROLL = 8;
 const LOST = { far: 14, long: 0.9 };
-/** So much further than one's own a friend's throw may go (m). */
-const BY_FRIEND = 9;
+/** How often it is noted where the car is, for the throws of whoever rides along (s). */
+const NOTED = 0.05;
 /** The nearest the button for somebody by the kerb shows (m), at the wheel and on foot. */
 const BESIDE = { car: 10, foot: 5.5 };
 
@@ -92,6 +92,8 @@ export class Jobs implements StreetPart {
   follow: Follow | null = null;
   private to: Stop | null = null;
   private lost = 0;
+  /** Where the car has been lately, the oldest first, and how long ago (s): `Delivery.caught`. */
+  private readonly been: (Been & { ago: number })[] = [];
   private look = 0;
   private hat: { hat: Hat | null; car: OwnCar } | null = null;
   private coming: { car: OwnCar; t: number; gone: () => void } | null = null;
@@ -501,7 +503,7 @@ export class Jobs implements StreetPart {
         this.hose(step);
         if (shared) shared.drift(me, step);
         else {
-          this.friendsHelp(me);
+          this.friendsHelp(me, step);
           this.job.step(me, step);
         }
         this.tell(this.job.told());
@@ -575,7 +577,8 @@ export class Jobs implements StreetPart {
     const { shared: job } = this;
     if (!this.live || this.card || !(job instanceof Delivery) || !job.inReach(this.me)) return null;
     const go = () => {
-      if (job.throwTo(this.me)) this.along?.threw();
+      const thrown = job.throwTo(this.me);
+      if (thrown) this.along?.threw(thrown);
     };
     return { label: 'Throw it!', note: `the ${GOODS[job.goods].one}`, away: 0, go };
   }
@@ -585,11 +588,17 @@ export class Jobs implements StreetPart {
   }
 
   /** What friends do for the player's own job: the throwing on a delivery, a hose each at a fire. */
-  private friendsHelp(me: Me): void {
-    const { job, along } = this;
-    const throws = along?.takeThrows() ?? 0;
-    // (They see the car a moment later than it is: what was near enough for them is near enough.)
-    if (job instanceof Delivery) for (let k = 0; k < throws; k++) job.throwTo(me, BY_FRIEND);
+  private friendsHelp(me: Me, dt: number): void {
+    const { job, along, been } = this;
+    const throws = along?.takeThrows() ?? [];
+    if (job instanceof Delivery) {
+      for (const p of been) p.ago += dt;
+      while (been[0] && been[0].ago > RULES.delivery.ago) been.shift();
+      if (!been.length || been.at(-1)!.ago >= NOTED) been.push({ x: me.x, z: me.z, speed: me.speed, ago: 0 });
+      job.helped = !!along?.full;
+      // (They saw the car a moment later than it was, and it is a moment more since they pressed.)
+      for (const t of throws) job.caught(t, been);
+    } else been.length = 0;
     if (!(job instanceof Fire)) return;
     const hoses = along?.fellows.filter((f) => f.seat < 0 && f.hose > 0) ?? [];
     job.helped = hoses.length > 0;

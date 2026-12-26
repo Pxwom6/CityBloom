@@ -133,6 +133,10 @@ export class Friend {
   get along(): AlongSpot | null {
     return (!this.away && this.said?.m.a) || null;
   }
+  /** What they last threw out of it, and to whom (`StreetPlace.o`). */
+  get thrown(): readonly number[] {
+    return (!this.away && this.said?.m.o) || [];
+  }
   /** Whose car they sit in; null: nobody's. */
   get rides(): number | null {
     return ridesWith(this.along);

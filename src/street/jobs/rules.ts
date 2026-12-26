@@ -34,6 +34,15 @@ export const RULES = {
     reach: 17,
     onFoot: 7,
     fly: 8,
+    /**
+     * A throw of a friend's from the seat beside is judged by where the car has been in the last few seconds, not by
+     * where it is as this page hears of it: near enough to that home at any moment of them, and so much to spare (m)
+     * for a car that is drawn a little beside its way on another's screen. And with the time up, a throw that is still
+     * on its way to this page is waited for (s).
+     */
+    ago: 3,
+    spare: 6,
+    waits: 0.8,
     each: 20,
     great: 5,
     /** For what is left on the clock at the end, out of all of it. */

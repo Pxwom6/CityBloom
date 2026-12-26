@@ -59,6 +59,14 @@ describe('what a page says of riding along', () => {
     expect(cleanStreet({ ...rides(2), r })).toEqual({ t: 'st', s: rides(2).s, r });
   });
 
+  it('what is thrown out of a car is a few whole numbers, and only from somebody who sits in one', () => {
+    expect(cleanStreet({ ...rides(2), o: [82, 19_999_999] })).toEqual({ ...rides(2), o: [82, 19_999_999] });
+    for (const o of ['x', {}, [], [1.5], ['1'], [null], [-1], [ALONG.most * 2 + 2], [1, 2, 3, 4], [Infinity]])
+      expect(cleanStreet({ ...rides(2), o }), JSON.stringify(o)).toEqual(rides(2));
+    expect(cleanStreet({ ...rides(2, -1), o: [1] })).toEqual(rides(2, -1));
+    expect(cleanStreet({ t: 'st', s: at(0), o: [1] })).toEqual({ t: 'st', s: at(0) });
+  });
+
   it('a job is so many whole numbers and never a word', () => {
     const word = { t: 'st', s: at(0) };
     expect(cleanStreet({ ...word, j: [0, 1, -30, 400_000] })).toEqual({ ...word, j: [0, 1, -30, 400_000] });
@@ -129,6 +137,19 @@ describe('who hears of it', () => {
     expect(of(1)).toEqual([{ t: 'st', s: at(1), j, from: 2 }]);
     expect(of(4)).toEqual([{ t: 'st', s: at(1), j, from: 2 }]);
     expect(of(3)).toEqual([{ t: 'st', s: at(1), from: 2 }]);
+  });
+
+  it('what is thrown is for whoever drives and for nobody else, and is not said again to those who come later', () => {
+    const { d, of, say } = desk([1, 2, 3, 4]);
+    say(2, { t: 'st', s: at(0) });
+    say(3, rides(2, 1));
+    say(1, rides(2));
+    for (const id of [2, 3, 4]) of(id);
+    say(1, { ...rides(2, 0, 1), o: [82] });
+    expect(of(2)).toEqual([{ ...rides(2, 0, 1), o: [82], from: 1 }]);
+    expect(of(3)).toEqual([{ ...rides(2, 0, 1), from: 1 }]);
+    d.came(4);
+    expect(of(4).some((m) => m.o)).toBe(false);
   });
 
   it('whoever comes later hears who sits with whom', () => {

@@ -105,5 +105,11 @@ export interface Clock {
 }
 
 /** Dice: 0 up to 1. */
+/** A throw as whoever threw it saw it: to which home, and whether it was a great one. */
+export interface Thrown {
+  id: number;
+  great: boolean;
+}
+
 export type Roll = () => number;
 export const pick = <T>(list: readonly T[], roll: Roll): T => list[Math.floor(roll() * list.length)]!;

@@ -3,7 +3,7 @@ import type { OwnCar } from '../cars';
 import { isGarageKind, VEHICLES } from '../garage';
 import type { Lift, Offer } from '../parts';
 import type { Street } from '../street';
-import { JOBS } from '../jobs/types';
+import { JOBS, type Thrown } from '../jobs/types';
 import type { CarModel } from '../toys';
 import type { Friend } from './friend';
 import type { Mates } from './mates';
@@ -22,6 +22,8 @@ const AGAIN = 4000;
 const LOOK = 30_000;
 /** The least between two words from a seat, and between two of the driver's job (ms; `STREET_LIMITS.rate`). */
 const APART = { word: 130, job: 250, slow: 1000, same: 1500 };
+/** For how long after a throw every word says to whom it was (ms), in case one of them is lost on the way. */
+const THROWN = 3000;
 /** A line that drops holds them in the seat for so long (ms). */
 const HOLDS = 6000;
 /** This far from whoever drove them there, they are no longer at the same fire (m). */
@@ -43,6 +45,9 @@ export class Along implements Lift {
   /** Whom they are out at a fire with. */
   private by: number | null = null;
   private throws = 0;
+  /** To whom the last of them were (`StreetPlace.o`), and when the last one was. */
+  private readonly out: number[] = [];
+  private outAt = -Infinity;
   private waves = 0;
   /** This player's own hose, as `Fellow.hose`. */
   private hose_ = 0;
@@ -56,7 +61,7 @@ export class Along implements Lift {
   private job: { key: string; at: number } | null = null;
   /** Who sits in the player's own car, and how often each of them has thrown something. */
   private readonly aboard = new Map<number, { seat: number; throws: number }>();
-  private thrown = 0;
+  private thrown: Thrown[] = [];
 
   constructor(private readonly m: Mates) {}
 
@@ -181,9 +186,15 @@ export class Along implements Lift {
   wave(): void {
     this.waves++;
   }
-  /** Something out of the window: the driver's page throws it (`Jobs`). */
-  threw(): void {
+  /**
+   * Something out of the window, to somebody who stood near enough on this page: the driver's page, where the car is a
+   * moment further on, goes by that and not by where it is itself when it hears of it (`Delivery.caught`).
+   */
+  threw({ id, great }: Thrown): void {
     this.throws++;
+    this.outAt = performance.now();
+    this.out.push(id * 2 + +great);
+    if (this.out.length > ALONG.thrown) this.out.shift();
   }
 
   over(): void {
@@ -220,6 +231,7 @@ export class Along implements Lift {
     m.tellAll({
       ...{ t: 'st', s: toSample({ ...s.self, speed: 0, doing: 'inside' }, now) },
       a: [in_.id, in_.seat, this.throws, 0],
+      ...(now - this.outAt < THROWN ? { o: [...this.out] } : {}),
       ...(this.waves ? { h: this.waves } : {}),
       ...(b ? { b } : {}),
       ...(wears ? { w } : {}),
@@ -290,11 +302,9 @@ export class Along implements Lift {
     this.m.teller.nudge();
   }
 
-  /** How often something was thrown out of the player's own car since last asked. */
-  takeThrows(): number {
-    const n = this.thrown;
-    this.thrown = 0;
-    return n;
+  /** What was thrown out of the player's own car since last asked. */
+  takeThrows(): Thrown[] {
+    return this.thrown.splice(0);
   }
 
   /** Who is along with this player, or with the same driver as they are; and that driver, at a fire. */
@@ -368,12 +378,16 @@ export class Along implements Lift {
         if (s?.car && m.friends.has(id)) this.says(s, `${m.name(id)} hopped out`);
       }
     for (const { id, seat } of mine) {
-      const throws = this.friend(id)!.along![2];
+      const f = this.friend(id)!;
+      const throws = f.along![2];
       const was = aboard.get(id);
       if (!was) this.says(s!, `${m.name(id)} hopped in!`);
-      else if (throws > was.throws) this.thrown = Math.min(3, this.thrown + throws - was.throws);
+      else if (throws > was.throws)
+        for (const n of f.thrown.slice(was.throws - throws))
+          this.thrown.push({ id: n >> 1, great: n % 2 > 0 });
       aboard.set(id, { seat, throws });
     }
+    this.thrown.splice(0, this.thrown.length - ALONG.thrown * ALONG.seats);
   }
   private says(s: Street, words: string): void {
     s.say(words);

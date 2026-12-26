@@ -149,11 +149,25 @@ describe('what a passenger does', () => {
   it('what they throw is for the driver’s page to throw', () => {
     together();
     expect(ada.mates.along.full).toBe(true);
-    expect(ada.mates.along.takeThrows()).toBe(0);
-    sam.mates.along.threw();
+    const thrown = () => ada.mates.along.takeThrows();
+    expect(thrown()).toEqual([]);
+    sam.mates.along.threw({ id: 41, great: true });
     town.run(0.4);
-    expect(ada.mates.along.takeThrows()).toBe(1);
-    expect(ada.mates.along.takeThrows()).toBe(0);
+    expect(thrown()).toEqual([{ id: 41, great: true }]);
+    expect(thrown()).toEqual([]);
+    // Two at once, in one word: both of them, and each to whom it went.
+    sam.mates.along.threw({ id: 7, great: false });
+    sam.mates.along.threw({ id: 9_999_999, great: true });
+    town.run(0.4);
+    expect(thrown()).toEqual([
+      { id: 7, great: false },
+      { id: 9_999_999, great: true },
+    ]);
+    // Said again from the seat, it is no new one; and it is said to nobody but the driver.
+    town.run(5);
+    expect(thrown()).toEqual([]);
+    expect(mia.friend(2)!.said!.m.o).toBeUndefined();
+    expect(town.words.findLast((w) => w.from === 2)!.m.o).toBeUndefined();
   });
 
   it('costs few words, and never more than a room takes of one', () => {

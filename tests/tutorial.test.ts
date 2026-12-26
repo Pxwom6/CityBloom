@@ -769,6 +769,26 @@ describe('a lesson and the panels it uses', () => {
     expect(cardWords(step('water'), on('desert', 'arid')).text).toMatch(/old well by the highway/);
     expect(cardWords(step('water'), on('river', 'arid', { name: 'Mine' })).text).toMatch(/river pump/);
   });
+
+  it('the last card offers the theme park, and a ride in it only where players may go down into the city', () => {
+    const finish = TUTORIAL.find((t) => t.id === 'finish')!;
+    const on = (walks: boolean) =>
+      ({
+        walks,
+        world: {
+          options: { preset: 'river' },
+          gen: { params: {} },
+          stats: { map: null, weather: { climate: 'continental' } },
+        },
+      }) as unknown as Game;
+    for (const walks of [true, false]) {
+      const w = cardWords(finish, on(walks));
+      for (const words of [wordsFor(w, false), wordsFor(w, true), w.short!]) {
+        expect(words).toMatch(/theme park now/);
+        expect(/\bride\b/.test(words), words).toBe(walks);
+      }
+    }
+  });
 });
 
 describe('the words on a touch screen (phase 6 end)', () => {

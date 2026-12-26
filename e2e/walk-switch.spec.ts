@@ -11,6 +11,7 @@ import {
   watchErrors,
 } from './helpers';
 import { insets, ownersPhone, phoneProblems, phoneShot } from './phone';
+import { phase as riding, rideIn, seat, skip } from './rides';
 import { frames, pauseMenu, settings } from './ui';
 
 closeContextsAfterEach();
@@ -199,6 +200,32 @@ test.describe('switched in a running city', () => {
     await expect(down).toBeVisible();
     errs.check();
   });
+});
+
+test('switched off under somebody in the haunted house: out of it, off the ride, and the city is there again', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  const id = await rideIn(page, 'haunted', false);
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  await page.getByTestId('park-ride').click();
+  await expect.poll(() => riding(page)).toBe('on');
+  await skip(page, 25);
+  // (In there the house is drawn in place of the city.)
+  await expect.poll(async () => (await seat(page))!.inside).toBe(true);
+  await page.evaluate(() => window.__game!.dispatch({ type: 'setWalk', on: false }));
+  await expect(
+    page.getByTestId('toast').filter({ hasText: '“Step inside” is off for this city' }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => riding(page), { timeout: 30_000 }).toBeNull();
+  await expect(page.getByTestId('tool-select')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__game!.drawnPixels('terrain'))).toBeGreaterThan(1000);
+  // Its card is there as before, and offers no seat in it now.
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  await expect(page.getByTestId('park-queue')).toBeVisible();
+  await expect(page.getByTestId('park-ride')).toHaveCount(0);
+  errs.check();
 });
 
 test('in a shared city the host’s alone: whoever is down there comes up, out of a room too, and is told', async ({

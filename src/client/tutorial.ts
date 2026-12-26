@@ -462,6 +462,17 @@ export const TUTORIAL: TutorialStep[] = [
           '(Trade, research and ports) on the darkest blue and it pays over $1,000 a month, for years.',
         short: 'Well done, Mayor. Next, the oil: put a well on the darkest blue of the oil map.',
       },
+      {
+        // ("Step inside" is off: they see the park from above, like the rest of this city.)
+        when: (g) => !g.walks,
+        text:
+          'Well done, Mayor. You may open a theme park now (Theme park, under Parks). Bigger buildings unlock as ' +
+          'you grow. Try Scenarios too, or Learn for short lessons (both under Play on the main menu).',
+        touch:
+          'Well done, Mayor. You may open a theme park now (Theme park, under Build). Bigger buildings unlock as ' +
+          'you grow. Try Scenarios too, or Learn for short lessons (both under Play on the main menu).',
+        short: 'Well done, Mayor. You may open a theme park now (under Build).',
+      },
     ],
     short: 'Well done, Mayor. You may open a theme park now (under Build), and ride in it.',
     pause: true,

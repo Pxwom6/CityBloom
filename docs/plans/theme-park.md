@@ -91,7 +91,7 @@ A mayor should build it for fun and be glad of it in the books. Numbers to begin
 
 | | Price | A month | Fun |
 | --- | --- | --- | --- |
-| Gate and the first field (from 5,000 residents; at once in a sandbox) | 12,000 | 90 | |
+| Gate and the first field (from 1,000 residents; at once in a sandbox) | 12,000 | 90 | |
 | Helter-skelter, teacups, carousel | 12,000, 16,000, 18,000 | 90 to 130 | 12, 14, 16 |
 | Dodgems, ghost house, swing ship, sunflower wheel | 22,000 to 28,000 | 160 to 210 | 20 to 24 |
 | Drop tower | 34,000 | 260 | 28 |

@@ -1,5 +1,7 @@
+import { useRef } from 'preact/hooks';
 import type { Game } from '../game';
 import type { Advice, AdvisorId } from '../sim/systems/advisors';
+import { adviceOrder } from './adviceOrder';
 import { useGameUpdates } from './hooks';
 import {
   IconAdvisor,
@@ -28,14 +30,21 @@ const ADVISORS: { id: AdvisorId; name: string; Icon: typeof IconBolt }[] = [
   { id: 'planning', name: 'Planning', Icon: IconZone },
 ];
 
+const IDS = ADVISORS.map((a) => a.id);
+
 const TONE = ['good', 'notice', 'warning', 'urgent'] as const;
 const TONE_LABEL = ['All good', 'Worth a look', 'Needs attention', 'Urgent'];
 
 /** Advisors: each names what's wrong in their area, what to do, and flies the camera there. */
 export function AdvisorsPanel() {
   const game = useGameUpdates(500);
-  if (game.panel !== 'advisors') return null;
+  const order = useRef<AdvisorId[]>([]);
+  if (game.panel !== 'advisors') {
+    order.current = [];
+    return null;
+  }
   const all = game.advice;
+  order.current = adviceOrder(order.current, IDS, all);
   return (
     <aside class="advisors panel" data-testid="advisors">
       <header>
@@ -45,7 +54,8 @@ export function AdvisorsPanel() {
         </button>
       </header>
       <div class="advisors-list">
-        {ADVISORS.map(({ id, name, Icon }) => {
+        {order.current.map((id) => {
+          const { name, Icon } = ADVISORS.find((a) => a.id === id)!;
           const items = all.filter((a) => a.advisor === id).slice(0, 3);
           if (!items.length) return null;
           const worst = Math.max(...items.map((a) => a.severity));

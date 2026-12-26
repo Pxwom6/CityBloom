@@ -431,7 +431,7 @@ export class TeacupsRide implements Ridden {
     }
     if (!this.said.both && together(c) && c.spin > 0.2) {
       this.said.both = true;
-      this.line = 'All together now: it’s twice as fast!';
+      this.line = 'All together now: much faster!';
     }
   }
   tells(): string | null {

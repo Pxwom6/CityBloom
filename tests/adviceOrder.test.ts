@@ -25,4 +25,11 @@ describe('the advisors', () => {
       'utilities',
     ]);
   });
+
+  it('have the one the list was opened for on top, if there is something to say', () => {
+    const advice = [say('finance', 1), say('utilities', 1), say('safety', 2), say('health', 2)];
+    expect(adviceOrder([], IDS, advice)).toEqual(['safety', 'health', 'finance', 'utilities']);
+    expect(adviceOrder([], IDS, advice, 'utilities')).toEqual(['utilities', 'safety', 'health', 'finance']);
+    expect(adviceOrder([], IDS, [say('safety', 1)], 'utilities')).toEqual(['safety']);
+  });
 });

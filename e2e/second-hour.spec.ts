@@ -19,7 +19,8 @@ function town(): Buffer {
   sim.advance(TICKS_PER_MONTH * 3);
   const { power } = sim.state.utilityStats;
   power.supply = power.demand / 0.92;
-  sim.state.treasury = 4_000;
+  // (By the books, which a test build checks at every step.)
+  sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 4_000 - sim.state.treasury });
   return Buffer.from(encodeSave(sim.save()));
 }
 
@@ -61,6 +62,8 @@ test('what runs out is said before it has, and a loan where one would help, each
   await page.getByTestId('tip-go').tap();
   const power = page.getByTestId('advisor-utilities');
   await expect(power).toContainText('Power is near its limit');
+  // (Fire cover and police are worse off, and would stand above it, out of sight on a phone: it is asked for by name.)
+  await expect(power.getByText('Power is near its limit')).toBeInViewport();
   await expect(power).toContainText(/The city uses \d+ of its \d+ MW\./);
   await expect(page.getByTestId('advisor-finance')).toContainText('A loan would build it now');
   await page.getByTestId('advisors').getByRole('button', { name: 'Close' }).tap();

@@ -11,7 +11,7 @@ import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
-import { openLoans } from './cityPart';
+import { openAdvisor, openLoans } from './cityPart';
 import { festivalsTold } from './festivalsTold';
 import { takeToPark } from './roomForPark';
 import { lifeReady } from '../data/cityLife';
@@ -658,8 +658,9 @@ const wintry = (g: Game): boolean =>
 
 export const TIPS: Tip[] = [
   {
-    // (First of all: it is news, and the general ones have waited longer.)
+    // (First of all that wait their turn: it is news, and the general ones have waited longer.)
     id: 'parkOpens',
+    canWait: true,
     text:
       'A thousand people, and room for a theme park. It is under Parks in the toolbar: draw a rollercoaster, ' +
       'then go down and ride it.',
@@ -1034,7 +1035,7 @@ export const TIPS: Tip[] = [
         )
       );
     },
-    go: { label: 'Show me', run: (g) => g.openPanel('advisors') },
+    go: { label: 'Show me', run: (g) => openAdvisor(g, 'utilities') },
   },
   {
     // A town that makes good money and has little of it yet: nobody waiting for a landfill had heard of the bank.

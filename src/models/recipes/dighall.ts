@@ -1,13 +1,11 @@
-import type { Colour } from '../kit/colours';
 import type { Recipe, Use } from '../kit/recipe';
 
 /** Forty gnomes under one hat: a hall that is a gnome's own head, its way in through his beard and its roof his hat. */
-const guard = (x: number, z: number, coat: Colour, holds = 'nothing'): Use => ({
+const guard = (x: number, z: number, coat: string, holds = 'nothing'): Use => ({
   p: 'dig_gnome',
   at: [x, 0.05, z],
   turn: x > 0 ? 2 : 6,
-  o: { h: 2.75, holds },
-  paint: { accent: coat },
+  o: { h: 2.75, holds, coat },
 });
 const pane = (x: number, z: number, turn: 1 | 2 | 3 | 4 | 5 | 6 | 7): Use => ({
   p: 'window',
@@ -31,9 +29,10 @@ const recipe: Recipe = {
     sign: 'sunflower',
     door: 'cocoa',
     wood: 'oak',
-    metal: 'navy',
+    // (Of a carrot, and of the gnomes' belts.)
+    metal: 'tangerine',
     trim: 'snow',
-    roof: 'red',
+    roof: 'leaf',
   },
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 48, d: 40, of: 'grass' } },
@@ -59,26 +58,16 @@ const recipe: Recipe = {
     pane(-7.5, 10.5, 3),
 
     // A guard of honour, who were out here first.
-    guard(4.75, -17.5, 'blue', 'lantern'),
-    guard(-4.75, -17.5, 'leaf', 'lantern'),
-    guard(4.75, -13.5, 'sunflower'),
-    guard(-4.75, -13.5, 'plum', 'spade'),
-    guard(4.75, -9.75, 'teal', 'fishing rod'),
-    guard(-4.75, -9.75, 'marigold'),
+    guard(4.75, -17.5, 'accent', 'lantern'),
+    guard(-4.75, -17.5, 'roof', 'lantern'),
+    guard(4.75, -13.5, 'sign'),
+    guard(-4.75, -13.5, 'accent'),
+    guard(4.75, -9.75, 'roof', 'fishing rod'),
+    guard(-4.75, -9.75, 'sign'),
 
     // What the paper said it was, on a plinth, where nobody can miss it.
-    {
-      p: 'block',
-      at: [15.5, 0, -12],
-      o: { w: 7, d: 3, h: 1, skin: 'wall_alt' },
-      paint: { wall_alt: 'stone' },
-    },
-    {
-      p: 'zoo_carrot',
-      at: [15.5, 1, -12],
-      o: { l: 7, r: 1.25, skin: 'accent' },
-      paint: { accent: 'tangerine' },
-    },
+    { p: 'block', at: [15.5, 0, -12], o: { w: 7, d: 3, h: 1 } },
+    { p: 'zoo_carrot', at: [15.5, 1, -12], o: { l: 7, r: 1.25, skin: 'metal' } },
     { p: 'civ_flower_rows', at: [-15.5, 0.05, -12], o: { w: 7, d: 4, rows: 3 } },
     { p: 'seat', at: [14.5, 0.1, -7.5], o: {} },
     { p: 'seat', at: [-14.5, 0.1, -7.5], o: {} },

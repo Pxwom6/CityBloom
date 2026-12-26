@@ -1,5 +1,18 @@
 # PROGRESS
 
+## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, not yet seen in a browser
+From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):
+- **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,
+  then a hall for $20,000. The first find is an army of garden gnomes, forty and a general. Rules in `src/sim/systems/dig.ts`
+  (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`), figures in `src/data/dig.ts`, words in `digWords.ts`.
+- **Saves 36, protocol 17**; `STREET_PROTOCOL` stays 13. A city that doesn't dig hashes, saves and plays as before; none in challenges,
+  matches and scenarios while they are played.
+- **Drawn** by a late part (`src/render/dig/`, `src/late/dig.ts`): the pit is cut out of the lawn and one walks down into it. **Down there**
+  (`src/street/dig/`) a finger rubs the earth off, and the gnomes only move while nobody looks (`Lens`: a part of the street that has the
+  view and the hands to itself). **The hall** is a recipe with a room behind its door, and three pieces for the builder.
+- Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`. Written and **still to run** on a machine with browsers: `e2e/the-dig.spec.ts`, and
+  the cross-browser test. No picture of any of it has been looked at yet, and the other four finds wait for that.
+
 ## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
 From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):
 - **The travelling fair's present**: a city's first theme park costs $5,000 for the gate instead of $12,000, and its first

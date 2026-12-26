@@ -4555,3 +4555,16 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
 - *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
   Chromium.
+
+## Something under the hill (December 2026)
+
+- *A dig is paid for in five bites of $5,000 to $20,000, a month apart*: a town of 2,000 that never stops growing can't save up, but it can
+  always spare a little, and each bite shows a bit more (docs/plans/the-dig.md).
+- *The flag is no part of the city*: it is worked out when a page asks where it stands, on ground nobody has zoned or built on. Build there, and
+  it stands somewhere else. So a city that never digs is the same city to the bit.
+- *The pit is cut out of the lawn, not pressed into it*: the land is known every eight metres, and a hole of that would be a bowl.
+- *A piece brushed free is a command like any other*, so friends see it, a save keeps it, and no new message goes through the street.
+- *The diggers begin with the last piece and whoever comes down to help with the first*, so that nobody stands in anybody's way.
+- *A gnome moves only while neither the player nor a friend has him in sight*, and on each page for itself: two friends can hold them all, and
+  nothing of it needs to be sent.
+- *Nobody buys a hole*: filling one in pays nothing, and says so before it does it.

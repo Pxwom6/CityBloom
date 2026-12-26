@@ -34,6 +34,21 @@ const STATES = [1, 2, 3, 4] as const;
 const SHADE = new Color('#888888');
 const SEAT = { x: 812, y: 14, z: 640, yaw: 2.3 };
 
+/** A pit in a flat field, as somebody on foot has it (`CityPlace`): under the land is nowhere. */
+function placeOf(state: number): Place {
+  const standing = new Standing(solidOf(pitModel(state)), { x: 0, y: 0, z: 0, yaw: 0 });
+  return {
+    floor: (x, z, up) => {
+      const y = floorAt(state, x, z);
+      const ground = y === null ? 0 : y - 0.03;
+      const best = Math.max(ground <= up ? ground : -Infinity, standing.floor(x, z, up));
+      return best < ground - 0.02 && ground > up ? null : best;
+    },
+    walls: (x, z, r, lo, hi, each) => standing.walls(x, z, r, lo, hi, each),
+    posts: () => undefined,
+  };
+}
+
 describe('the hole', () => {
   it('is deeper and wider each time, on its own lot, and one walks in from the road', () => {
     let was = 0;
@@ -63,6 +78,24 @@ describe('the hole', () => {
     expect(cellsOf(5)).toBe(cellsOf(PIT_STATES));
   });
 
+  it('buries nobody who is down there as it is dug on, wherever they stand', () => {
+    const w = new Walker();
+    const lost: string[] = [];
+    for (const s of [1, 2, 3]) {
+      const [now, next] = [placeOf(s), placeOf(s + 1)];
+      for (let x = -20.5; x < 21; x += 1.5)
+        for (let z = -19.25; z < 19; z += 1.5) {
+          if (floorAt(s, x, z) === null || !w.put(now, x, z, 1)) continue;
+          for (let k = 0; k < 40; k++) w.step(next, { x: 0, z: 0, jump: false }, 1 / 30);
+          const under = next.floor(w.x, w.z, w.y + 0.3);
+          const far = Math.hypot(w.x - x, w.z - z);
+          if (under === null || Math.abs(under - w.y) > 0.06 || far > 4)
+            lost.push(`${s}: ${x},${z} is at ${w.x.toFixed(1)},${w.y.toFixed(1)},${w.z.toFixed(1)}`);
+        }
+    }
+    expect(lost.slice(0, 8), `${lost.length} of them`).toEqual([]);
+  });
+
   it('is made of faces that look into it, and costs a phone little from afar', () => {
     for (const s of [...STATES, 5]) {
       const m = pitModel(s);
@@ -90,17 +123,7 @@ describe('the hole', () => {
 
   it('is walked down into from the road, along the whole front rank, and out again', () => {
     for (const s of STATES) {
-      const model = pitModel(s);
-      const standing = new Standing(solidOf(model), { x: 0, y: 0, z: 0, yaw: 0 });
-      const place: Place = {
-        floor: (x, z, up) => {
-          const y = floorAt(s, x, z);
-          const ground = y === null ? 0 : y - 0.03;
-          return Math.max(ground <= up ? ground : -Infinity, standing.floor(x, z, up));
-        },
-        walls: (x, z, r, lo, hi, each) => standing.walls(x, z, r, lo, hi, each),
-        posts: () => undefined,
-      };
+      const place = placeOf(s);
       const w = new Walker();
       const way = cellsOf(s)[0]!;
       const u = (way.x0 + way.x1) / 2;

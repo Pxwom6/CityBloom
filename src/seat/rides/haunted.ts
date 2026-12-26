@@ -32,6 +32,8 @@ const LAG = 3.7;
 const LATER = 2.8;
 /** So much of a bed is before its middle and behind it (m). */
 const HALF = 1.5;
+/** So far before the one door and beyond the other a bed is still seen from inside (m). */
+const NEAR = 5;
 /** From somebody's hips to the soles of their feet, and to their eyes (m). */
 const SOLES = 0.74;
 const EYE = { x: -0.06, y: 0.66 } as const;
@@ -70,6 +72,10 @@ function floorAt(p: Spot, s: number): number {
   const u = clamp((p.z - TONGUE.tip) / (DOORS.mouth.z - TONGUE.tip));
   return p.z < TONGUE.tip - 0.3 ? 0 : TONGUE.low * smooth(clamp((p.z - TONGUE.tip + 0.3) / 0.3)) + (TONGUE.high - TONGUE.low) * smooth(u); // prettier-ignore
 }
+
+/** The same from inside, where the floor is as high as it is at the doors. */
+const floorIn = (s: number): number =>
+  s < MOUTH ? floorAt(outside(s), s) - TONGUE.high : s > FLAP ? floorAt(outside(s), s) - STEP.high : 0;
 
 export class HauntedCarrier implements Carrier {
   readonly group = new Group();
@@ -140,7 +146,8 @@ export class HauntedCarrier implements Carrier {
   /** Is there anything of it on show here: in the house, or out of doors? */
   private shown(bed: number): boolean {
     const s = sOf(bed, this.was);
-    return this.within ? s > MOUTH - HALF && s < FLAP + HALF : !this.hides(bed);
+    // (From in there one sees them come up to the mouth, and go off from the flap.)
+    return this.within ? s > MOUTH - NEAR && s < FLAP + NEAR : !this.hides(bed);
   }
 
   show(a: Aboard): void {
@@ -202,7 +209,7 @@ export class HauntedCarrier implements Carrier {
       if (!shown) continue;
       const s = sOf(i, t);
       const at = within ? inside(s) : outside(s);
-      const [fore, aft] = within ? [0, 0] : [1.1, -1.1].map((d) => floorAt(outside(s + d), s + d)) as [number, number]; // prettier-ignore
+      const [fore, aft] = [1.1, -1.1].map((d) => (within ? floorIn(s + d) : floorAt(outside(s + d), s + d))) as [number, number]; // prettier-ignore
       const places = Array.from({ length: TO_A_BED }, (_, k) => i * TO_A_BED + k);
       const ghost = out && bedOf(out.boo.at) === i ? { place: out.boo.at % TO_A_BED, ago: out.ago, kind: out.boo.kind } : null; // prettier-ignore
       bed.place({
@@ -416,8 +423,11 @@ export class HauntedRide implements Ridden {
     this.stage = {
       scene,
       holds: (at, seat) => {
-        const s = sOf(bedOf(seat % SEATS), at) + PLACES[seat % TO_A_BED]![0] * BED.seat;
-        return s > MOUTH - 0.2 && s < FLAP + 0.1;
+        const s = sOf(bedOf(seat % SEATS), at);
+        const eye = s + PLACES[seat % TO_A_BED]![0] * BED.seat;
+        // (Whoever looks at a door from outside it sees the others go through it: the park's own is only painted.)
+        const [goes, comes] = eye < s ? [s + HALF - 0.05, eye - 0.1] : [eye + 0.2, s - HALF - 0.05];
+        return goes > MOUTH && comes < FLAP;
       },
       within: (yes) => {
         carrier.within = yes;

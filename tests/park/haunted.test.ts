@@ -408,9 +408,7 @@ describe('in the house', () => {
           const seen = seenBy(cam, kinds(q, 3), aspect > 1 ? 100 : 52);
           const out = q.carrier.ghosts.out(t);
           ghost = Math.max(ghost, seen.part('ghost'));
-          // (Those in front are in the dark a moment sooner than they are, and out of it.)
-          const both = t > 9 && t < 46;
-          if (!out && both) least.forEach((n, i) => (least[i] = Math.min(n, seen.part(`friend ${i}`))));
+          if (!out) least.forEach((n, i) => (least[i] = Math.min(n, seen.part(`friend ${i}`))));
         }, () => false); // prettier-ignore
         expect(ghost, `${held}, ${wears}`).toBeGreaterThan(0.1);
         expect(ghost).toBeLessThan(0.45);

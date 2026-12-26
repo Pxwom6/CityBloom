@@ -14,6 +14,7 @@ import {
 } from 'three';
 import * as bath from '../../models/park/haunted/bath';
 import * as bedroom from '../../models/park/haunted/bedroom';
+import { DROP, frontShape, sideShape } from '../../models/park/haunted/outside';
 import * as hall from '../../models/park/haunted/hall';
 import * as tea from '../../models/park/haunted/tea';
 import { Crayon } from '../../models/park/crayon';
@@ -33,6 +34,9 @@ const M = new Matrix4();
 const M2 = new Matrix4();
 const V = new Vector3();
 const P = new Vector3();
+/** How far off the day is that is seen through the doors (m), and its lawn by night. */
+const OUTSIDE = 6.5;
+const NIGHT_LAWN = new Color('#16323a');
 const Q = Math.PI / 2;
 export const clamp = (u: number): number => Math.min(1, Math.max(0, u));
 export const smooth = (u: number): number => u * u * (3 - 2 * u);
@@ -108,7 +112,10 @@ export class House {
   private readonly toys = new Map<string, Toy>();
   /** Which room everything is in: from one of them there is only the next to be seen, and the one before. */
   private readonly lives = new Map<Toy, number>();
-  private readonly days: Mesh[] = [];
+  private readonly days: Group[] = [];
+  /** The house's own outside, about its two doors: by daylight, or by the park's lamps. */
+  private readonly fronts: Toy[] = [];
+  private readonly walls = new ToyPaint(1);
   private readonly hemi = new HemisphereLight('#a99bd8', '#4a3558', 1.1);
   readonly bedLamp = new PointLight('#ffd9a0', 6, 0, 1.4);
   private readonly lamp = new PointLight('#ffffff', 0, 0, 1.3);
@@ -121,6 +128,7 @@ export class House {
   private readonly ball = new SphereGeometry(1, 14, 10);
   /** The day outside, through the mouth and under the cat flap. */
   private readonly day = new MeshBasicMaterial({ color: '#cfe9ff', fog: false });
+  private readonly lawn = new MeshBasicMaterial({ color: '#7fb86a', fog: false });
   private readonly sheet = new PlaneGeometry(1, 1);
   /** The shade of the bedside lamp, as bright as what is in it. */
   private readonly shade: Toy;
@@ -184,17 +192,29 @@ export class House {
     this.whites.name = this.pupils.name = 'eyes';
     this.group.add(this.whites, this.pupils, this.hemi, this.bedLamp, this.lamp, this.also);
     this.group.add(this.shade.group, ...this.rooms.map((r) => r.group));
-    for (const [x, z, turn, w, h] of [
-      [-HOUSE.mid, -HOUSE.out - 1.2, 0, 8, 6],
-      [bedroom.FLAP.x - 1.2, bedroom.FLAP.z, Q, 6, 6],
+    // (Further off than a bed is long: they sat behind the sky, those who are out first.)
+    for (const [x, z, turn, drop, shape] of [
+      [-HOUSE.mid, -HOUSE.out, 0, DROP.mouth, frontShape],
+      [bedroom.FLAP.x, bedroom.FLAP.z, Q, DROP.flap, sideShape],
     ] as const) {
-      const m = new Mesh(this.sheet, this.day);
-      m.scale.set(w, h, 1);
-      m.position.set(x, h / 2 - 0.5, z);
-      m.rotation.y = turn;
-      m.name = 'day';
-      this.days.push(m);
-      this.group.add(m);
+      const out = new Group();
+      const sky = new Mesh(this.sheet, this.day);
+      const lawn = new Mesh(this.sheet, this.lawn);
+      sky.scale.set(40, 16, 1);
+      sky.position.set(0, 6, -OUTSIDE);
+      lawn.scale.set(40, OUTSIDE, 1);
+      lawn.position.set(0, -drop, -OUTSIDE / 2);
+      lawn.rotation.x = -Q;
+      out.add(sky, lawn);
+      out.position.set(x, 0, z);
+      out.rotation.y = turn;
+      out.name = 'day';
+      const face = new Toy(shape(), this.walls);
+      face.group.name = 'front';
+      face.at(M.identity());
+      this.fronts.push(face);
+      this.days.push(out);
+      this.group.add(out, face.group);
     }
     this.group.name = 'house';
     this.hemi.position.set(0, 1, 0);
@@ -229,6 +249,8 @@ export class House {
     }
     const night = clamp(byLamps.value * 1.4);
     this.day.color.set('#cfe9ff').lerp(NIGHT, night);
+    this.lawn.color.set('#7fb86a').lerp(NIGHT_LAWN, night);
+    this.walls.shines(0.55 - 0.3 * night);
     const slow = calm ? 0.35 : 1;
 
     // The hall.
@@ -333,6 +355,7 @@ export class House {
     for (const [toy, i] of this.lives) if (Math.abs(i - room) > 1) toy.group.visible = false;
     this.shade.group.visible = room > 1;
     this.days.forEach((d, i) => (d.visible = i ? room === 3 : room < 2));
+    this.fronts.forEach((f, i) => (f.group.visible = this.days[i]!.visible));
   }
 
   /** The lamps of a room come up as they come in, and go down behind them. */
@@ -469,9 +492,9 @@ export class House {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const t of [...this.rooms, ...this.toys.values(), this.shade]) t.dispose();
-    for (const p of [this.paint, this.shines, this.glow]) p.dispose();
-    for (const m of [this.white, this.black, this.day]) m.dispose();
+    for (const t of [...this.rooms, ...this.toys.values(), ...this.fronts, this.shade]) t.dispose();
+    for (const p of [this.paint, this.shines, this.glow, this.walls]) p.dispose();
+    for (const m of [this.white, this.black, this.day, this.lawn]) m.dispose();
     for (const e of [this.whites, this.pupils]) e.dispose();
     for (const l of [this.hemi, this.bedLamp, this.lamp, this.also]) l.dispose();
     this.ball.dispose();

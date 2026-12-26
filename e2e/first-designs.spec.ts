@@ -6,7 +6,9 @@ import { watchErrors } from './helpers';
  * Safari it died with every shelf of the kit that came later, and nine of them were started one after the other
  * (`besideWorker` in scripts/vite-late.ts). Run it in WebKit too, where that was: playwright.webkit.config.ts.
  */
-test('behind a first city one worker makes every building there is, and is let go', async ({ page }) => {
+test('behind a first city one worker makes every building there is, and coming back takes none', async ({
+  page,
+}) => {
   test.setTimeout(240_000);
   const errs = watchErrors(page);
   const started: string[] = [];
@@ -22,5 +24,24 @@ test('behind a first city one worker makes every building there is, and is let g
   expect(made).toBeGreaterThan(all * 0.7);
   expect(designs(), 'one worker from the first building to the last').toBe(1);
   await expect.poll(() => page.workers().filter((w) => /designWorker/.test(w.url())).length).toBe(0);
+
+  // Kept on the device: whoever comes back has nothing made, and no worker started to read the whole kit for it.
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((done, fail) => {
+          const open = indexedDB.open('citybloom-designs');
+          open.onerror = () => fail(open.error);
+          open.onsuccess = () => {
+            const all = open.result.transaction('designs').objectStore('designs').count();
+            all.onsuccess = () => (open.result.close(), done(all.result));
+          };
+        }),
+    );
+  await expect.poll(kept, { timeout: 60_000 }).toBe(made);
+  await page.reload();
+  await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
+  await expect.poll(() => page.evaluate(() => window.__game!.getDesigns().whole)).toBe(true);
+  expect(designs(), 'started on coming back').toBe(1);
   errs.check();
 });

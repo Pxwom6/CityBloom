@@ -257,7 +257,7 @@ test('from the street, by keys: through the gate, along to the station, on, off 
   await expect.poll(() => phase(page)).toBe('on');
   await page.evaluate((id) => window.__game!.dispatch({ type: 'removeRide', id }), id);
   await expect.poll(() => phase(page)).toBe(null);
-  await expect(page.getByTestId('street')).toContainText('Somebody is at work on this coaster');
+  await expect(page.getByTestId('street')).toContainText('Somebody is at work on this ride');
   await page.keyboard.press('Escape');
   await expect.poll(street).toBe(null);
   errs.check();

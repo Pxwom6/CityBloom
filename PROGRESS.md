@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
-For the update after that one. Joined so far, on 18cb4ea1, seven parts:
+For the update after that one. Joined so far, on 18cb4ea1, eight parts:
 - **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
   are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
 - **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
@@ -16,6 +16,8 @@ For the update after that one. Joined so far, on 18cb4ea1, seven parts:
 - **`walk-switch`** (278b2494): the release with "Step inside" as a switch on the New city screen. Every way down asks `Game.walks`.
 - **The bug swarm's second round** (ecbf760b, pull request 34, its own notes are the next section): 191 commits from what is live.
   Both sides had mended some of the same faults; which mend stayed is in `docs/DECISIONS.md`, "After Step Inside".
+- **`park-rides`** (8d1f7cb8): the sunflower wheel and the drop tower to sit on, alone and with friends (docs/plans/theme-park.md).
+  Every ride has `light-feet-2`'s gears, and "Step inside" switched off takes "Ride it!" away from them too.
 - **Protocol 14** (`relay/protocol.ts`): the seaside mends and the swarm's change rules of the city, and a page still open on Step
   Inside (13) would come to another town than its friend's with the same commands. `STREET_PROTOCOL` stays 13, saves stay at 35.
 - **It should be live before Monday 1 February 2027**, when week 56 begins: from then on the challenge follows the new rules, and a
@@ -23,7 +25,6 @@ For the update after that one. Joined so far, on 18cb4ea1, seven parts:
 - **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
   hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
   Of 32 such runs from week 56 on, two differ, as they should.
-- Still to come: `park-rides` (a small clash in `src/seat/seat.ts` with `light-feet-2` is expected).
 
 ## The bug swarm's second round (25 and 26 December 2026): pull request 34, joined into `after-inside`
 The first round (below) is live: pull request 32, merged as 5d313163, protocol 12. This round starts from it and gets a

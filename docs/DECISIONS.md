@@ -4528,3 +4528,6 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   changes nothing is left out by the history itself; a held + counts by itself; panels' tabs scroll in one row. The hunts': a
   building open in two tabs is kept twice and none of it lost; an undone plot brings back what it was for; ferries lie in port
   while a pier is under water; a phone's card keeps its name and × in sight, and names no key.
+- *Every ride is drawn in a ride's gears* (`src/seat/gears.ts`), the wheel and the tower as the coasters: whoever sits in one looks
+  about, and a phone that falls to thirty frames for one busy moment would stay there for a whole round.
+- *On a ride the keys are the ride's*, from the map as from the street: Escape opened the pause menu under it, unseen.

@@ -18,10 +18,14 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
 - **`iphone-round`**: everything a phone can do, by finger in Safari's engine (docs/plans/iphone-round.md): a finger the phone takes away
   no longer leaves the stick, a room or a ride stuck; a photo from the street reaches the share sheet; a typed name takes the
   suggested one's place. What only a real phone can show is the list below.
+- **`read-next-2`**, the reading of all of it once joined: a ride with friends ends the same on every page after a computer slept, a
+  phone was put away, a room shut or "Again!" came late (`tests/park/pagesAway.test.ts`); no picture of the city is taken from the
+  street, a ride or photo mode (`src/client/overMap.ts`).
 - **Protocol 15** (`relay/protocol.ts`): `setWalk`, the host's alone, and the park's 1,000 residents. `STREET_PROTOCOL` stays 13,
   saves stay at 35. Weekly challenges are as they were: no week has a park, and `setWalk` is refused while one is played.
 - **Where they meet**: switched off, "Step inside" takes players out of the haunted house as out of a room (`e2e/walk-switch.spec.ts`),
-  and the tutorial's last card offers a ride only where there is one to be had.
+  and the tutorial's last card offers a ride only where there is one to be had. A phone that takes away a finger that draws, or the
+  graphics while the first shaders are asked for, leaves neither the map stuck nor the city shut (`e2e/stopped-city.spec.ts`).
 
 ## To try on the phone: ten things only a real one can show (26 December 2026)
 Everything else has been played by finger in Safari's engine (`docs/plans/iphone-round.md`). On your iPhone, held sideways:

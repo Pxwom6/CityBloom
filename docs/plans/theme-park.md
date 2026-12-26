@@ -614,7 +614,9 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 - **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
   measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
   the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
-  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now; on a phone it is still the quietest but one); and the landing in
+  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now, and the wheels rattle over the
+  joints of the rails between 300 Hz and 2 kHz, where it has 5 dB more on the whole, 10 to 12 where it goes slowly, and is
+  as loud as before all in all: -30 dB, on a phone -33 instead of -35); and the landing in
   the cushions was twice as loud as anything else.
 - **What friends do to each other.** On five of them there was something; on the three with "Hands up!" they only
   sat together. So those have a hen now (`src/seat/hens.ts`): **whoever holds on as it falls away, while a friend has both hands up, gets a

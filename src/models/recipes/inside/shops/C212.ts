@@ -24,7 +24,10 @@ import { bowTie, disc, flat, folk, glasses, matt, mouse, satin, shiny, TAU } fro
 
 /** The bar chart: it comes up through the floor, and accounts has to climb to its desks. */
 
-/** A bar, grass on top. Tapped, it goes up; tapped again, there's been a correction. */
+/**
+ * A bar, grass on top, and a pedal in front of it. Whoever steps on that sends the bar up, with a note, and whoever has
+ * a desk on it as well; six in a row are a tune, and two people running about on them a very good year.
+ */
 export const bar = piece({
   id: 'in_c212_bar',
   name: 'Bar of the chart',
@@ -35,7 +38,7 @@ export const bar = piece({
     h: size('Height', 1.2, 0.2, 3, 0.05),
     w: size('Width', 1.4, 0.7, 2.4, 0.05),
     d: size('Depth', 1.3, 0.7, 2.4, 0.05),
-    up: size('How far it goes up', 0.5, 0.1, 0.9, 0.05),
+    up: size('How far it goes up', 0.9, 0.1, 1.6, 0.05),
     skin: skin('coral'),
     on: pick('On it', ['nothing', 'mole', 'pig', 'duck', 'goat', 'tree', 'tent'], 'nothing'),
     ladder: count('Ladder', 0, 0, 1),
@@ -55,7 +58,11 @@ export const bar = piece({
       {
         name: 'a bar',
         note: o.note,
-        sound: 'boing',
+        kind: 'once',
+        secs: 1.5,
+        tread: true,
+        sound: 'piano',
+        then: [['boing', 0.05, o.note]],
         says: [
           'Up a bit. That’ll be the biscuits.',
           'It’s gone up! Hold on to your tea!',
@@ -63,8 +70,32 @@ export const bar = piece({
           'We don’t know what it’s a chart of. It’s doing well, though.',
         ],
       },
-      () =>
-        m.move({ k: 'open', way: [0, o.up, 0] }, () => {
+      () => {
+        m.part(o.skin, (t) => soft(t, -x + 0.06, x - 0.06, 0, 0.05, -z - 1.12, -z - 0.42, 0.03), {
+          gloss: 0.8,
+        });
+        m.part(
+          'snow',
+          (t) => {
+            const at = -z - 0.77;
+            const q = [
+              [-0.09, -0.2],
+              [0.09, -0.2],
+              [0.09, 0.02],
+              [0.24, 0.02],
+              [0, 0.24],
+              [-0.24, 0.02],
+              [-0.09, 0.02],
+            ] as const;
+            facing(
+              t,
+              q.map(([a, b]) => v(a, 0.054, at + b)),
+              [0, 1, 0],
+            );
+          },
+          flat,
+        );
+        m.move({ k: 'open', way: [0, o.up, 0], time: 0.16 }, () => {
           m.part(o.skin, (t) => soft(t, -x, x, -o.up - 0.08, h - 0.05, -z, z, 0.05), { gloss: 0.7 });
           m.part(
             `${o.skin}+`,
@@ -123,7 +154,10 @@ export const bar = piece({
             },
             matt,
           );
-          m.at({ at: [0, h + 0.02, 0] }, () => onTop(m, o.on));
+          // (Whoever is on it hangs about in the air for a bit.)
+          m.move({ k: 'bob', way: [0, 0.34, 0], every: 0.75 }, () =>
+            m.at({ at: [0, h + 0.02, 0] }, () => onTop(m, o.on)),
+          );
           if (o.ladder)
             m.at({ at: [x * 0.45, 0, -z - 0.12], lean: 8 }, () =>
               m.part(
@@ -137,7 +171,8 @@ export const bar = piece({
                 { gloss: 0.4 },
               ),
             );
-        }),
+        });
+      },
     );
     m.solid(-x, x, -z, z, h);
   },
@@ -353,6 +388,48 @@ function onTop(m: RoomMaker, who: string): void {
           { gloss: 0.3 },
         ),
       false,
+    );
+  } else if (who === 'tent') {
+    // Somebody from invoices. It was a long way up, and it got dark.
+    m.part(
+      'sunflower',
+      (t) => {
+        for (const s of [-1, 1])
+          for (const e of [-1, 1])
+            facing(
+              t,
+              [v(s * 0.5, 0, -0.4), v(0, 0.72, -0.42), v(0, 0.72, 0.42), v(s * 0.5, 0, 0.4)].map(
+                ([a, y, b]) => v(a + s * e * 0.008, y, b),
+              ),
+              [s * e, 0.6 * e, 0],
+            );
+        facing(t, [v(-0.5, 0, 0.4), v(0.5, 0, 0.4), v(0, 0.72, 0.42)], [0, 0, 1]);
+      },
+      matt,
+    );
+    m.part(
+      'tangerine',
+      (t) => {
+        for (const s of [-1, 1])
+          for (const e of [-1, 1])
+            facing(t, [v(s * 0.5, 0, -0.4), v(s * 0.2, 0, -0.52), v(0, 0.72, -0.42)], [0, 0, e]);
+      },
+      matt,
+    );
+    m.part(
+      'ink',
+      (t) => facing(t, [v(-0.44, 0.01, -0.3), v(0.44, 0.01, -0.3), v(0, 0.66, -0.3)], [0, 0, -1]),
+      flat,
+    );
+    m.part(
+      'tomato',
+      (t) => {
+        for (const s of [-1, 1]) {
+          pipe(t, [v(s * 0.1, 0.09, -0.3), v(s * 0.11, 0.09, -0.62)], 0.07, 7);
+          ball(t, s * 0.12, 0.16, -0.66, 0.085, 1.4, 8, 5);
+        }
+      },
+      matt,
     );
   } else if (who === 'tree') {
     m.part('walnut', (t) => pipe(t, [v(0.1, 0, 0.1), v(0.1, 0.6, 0.1)], [0.07, 0.05], 7), matt);
@@ -990,6 +1067,54 @@ export const range = piece({
   },
 });
 
+/** The floor is graph paper: it helps them to find their desks. */
+export const paper = piece({
+  id: 'in_c212_paper',
+  name: 'Graph paper for a floor',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'none',
+  params: {
+    w: size('Width', 11, 4, 14, 0.1),
+    d: size('Depth', 8, 3, 12, 0.1),
+    skin: skin('lavender', 'Lines'),
+  },
+  build(o, m) {
+    const [x, z] = [o.w / 2, o.d / 2];
+    m.part(
+      o.skin,
+      (t) => {
+        for (let i = 0; i <= Math.round(o.w / 0.6); i++) {
+          const [a, e] = [-x + i * 0.6, i % 4 ? 0.012 : 0.03];
+          facing(
+            t,
+            [v(a - e, 0.006, -z), v(a + e, 0.006, -z), v(a + e, 0.006, z), v(a - e, 0.006, z)],
+            [0, 1, 0],
+          );
+        }
+        for (let i = 0; i <= Math.round(o.d / 0.6); i++) {
+          const [b, e] = [-z + i * 0.6, i % 4 ? 0.012 : 0.03];
+          facing(
+            t,
+            [v(-x, 0.007, b - e), v(x, 0.007, b - e), v(x, 0.007, b + e), v(-x, 0.007, b + e)],
+            [0, 1, 0],
+          );
+        }
+      },
+      { ...flat, casts: false },
+    );
+  },
+});
+
+const HILLS = [
+  [0.45, 'coral', 'duck', 0, 1.2, 0],
+  [0.95, 'sunflower', 'pig', 4, 1.1, 1],
+  [1.4, 'lagoon', 'mole', 7, 1.0, 1],
+  [1.1, 'aqua', 'tree', 9, 1.1, 0],
+  [1.75, 'tangerine', 'tent', 12, 0.9, 0],
+  [2.2, 'flamingo', 'goat', 16, 0.7, 0],
+] as const;
+
 const room: RoomRecipe = {
   v: 1,
   id: 'C212',
@@ -1001,11 +1126,11 @@ const room: RoomRecipe = {
   floor: 'carpet',
   paper: 'plain',
   paint: {
-    wall: 'powder',
-    wall2: 'sky',
-    floor: 'peach',
-    floor2: 'peach',
-    trim: 'navy',
+    wall: 'lavender',
+    wall2: 'violet',
+    floor: 'violet',
+    floor2: 'plum',
+    trim: 'snow',
     wood: 'oak',
     one: 'coral',
     two: 'navy',
@@ -1019,41 +1144,31 @@ const room: RoomRecipe = {
     'It’s all going up. I’m getting off.',
   ],
   openings: [
-    { kind: 'door', wall: 'front', along: 0, w: 1.7, h: 2.5, glass: true, c: 'navy' },
+    { kind: 'door', wall: 'front', along: 0, w: 1.7, h: 2.5, glass: true, c: 'coral' },
     { kind: 'window', wall: 'front', along: 3.2, w: 2.4, h: 1.9, up: 0.6, bars: 'middle' },
     { kind: 'window', wall: 'front', along: -3.2, w: 2.4, h: 1.9, up: 0.6, bars: 'middle' },
-    { kind: 'window', wall: 'left', along: 2.35, w: 1.5, h: 1.3, up: 2.0, bars: 'none', c: 'navy' },
+    { kind: 'window', wall: 'left', along: 2.35, w: 1.5, h: 1.3, up: 2.0, bars: 'none', c: 'snow' },
   ],
   pieces: [
     { p: 'in_c212_range', wall: ['back', 0, 0.12], o: { w: 11.2, h: 2.5 } },
-    { p: 'in_c212_bar', at: [4.1, 0, 3.05], o: { h: 0.45, w: 1.55, skin: 'coral', on: 'duck', note: 0 } },
-    {
+    ...HILLS.map(([h, skin, on, note, up, ladder], i) => ({
       p: 'in_c212_bar',
-      at: [2.3, 0, 3.05],
-      o: { h: 0.9, w: 1.55, skin: 'sunflower', on: 'pig', ladder: 1, note: 4 },
-    },
-    {
-      p: 'in_c212_bar',
-      at: [0.5, 0, 3.05],
-      o: { h: 1.4, w: 1.55, skin: 'lagoon', on: 'mole', ladder: 1, note: 7 },
-    },
-    {
-      p: 'in_c212_bar',
-      at: [-1.3, 0, 3.05],
-      o: { h: 1.15, w: 1.55, skin: 'periwinkle', on: 'tree', note: 9 },
-    },
-    {
-      p: 'in_c212_bar',
-      at: [-3.1, 0, 3.05],
-      o: { h: 2.2, w: 1.55, skin: 'coral', on: 'goat', note: 12, up: 0.4 },
-    },
+      at: [4.55 - i * 1.82, 0, 3.15] as [number, number, number],
+      o: { h, skin, on, note, up, ladder, w: 1.62 },
+    })),
     { p: 'in_c212_line', wall: ['left', -0.1, 0.75], o: { w: 7.2, h: 2.4, skin: 'tomato' } },
-    { p: 'in_c212_pie', at: [3.35, 0, -0.6], o: { r: 0.9, skin: 'navy' } },
-    { p: 'in_c212_venn', at: [0, 0, -1.3], o: { r: 1.4 } },
-    { p: 'in_c212_scatter', at: [-3.7, 0, -1.6], deg: 12, o: { s: 2.0 } },
-    { p: 'in_desk', at: [-4.2, 0, 0.7], deg: 62, o: { w: 1.4, skin: 'navy', on: 'computer', seat: 'coral' } },
-    { p: 'in_tower_lamp', at: [3.6, 0, -3.0], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
-    { p: 'in_tower_lamp', at: [-1.3, 0, -3.0], o: { drop: 0.6, skin: 'navy', power: 2.2 } },
+    { p: 'in_c212_pie', at: [3.6, 0, -1.2], o: { r: 1.05, skin: 'snow' } },
+    { p: 'in_c212_venn', at: [0, 0, -1.5], o: { r: 1.4 } },
+    { p: 'in_c212_scatter', at: [-3.3, 0, -2.3], deg: 12, o: { s: 2.0 } },
+    {
+      p: 'in_desk',
+      at: [-4.5, 0, -0.1],
+      deg: 62,
+      o: { w: 1.4, skin: 'snow', on: 'computer', seat: 'coral' },
+    },
+    { p: 'in_c212_paper', at: [0, 0, 0], o: { w: 11.3, d: 8.3 } },
+    { p: 'in_tower_lamp', at: [0.9, 0, 3.95], o: { drop: 0.35, skin: 'sunflower', power: 2.3 } },
+    { p: 'in_tower_lamp', at: [-5.1, 0, -2.2], o: { drop: 0.35, skin: 'sunflower', power: 2.3 } },
     { p: 'in_doormat', at: [0, 0, -3.8], o: { w: 1.4, skin: 'coral' } },
   ],
 };

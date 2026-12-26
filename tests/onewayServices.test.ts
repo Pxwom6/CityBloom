@@ -7,7 +7,7 @@ import { advise } from '../src/sim/systems/advisors';
 import { garbageCovered } from '../src/sim/systems/garbage';
 import { callAmbulance, dispatch, type Incident } from '../src/sim/systems/incidents';
 import { computeCoverage, coverageOnSegment } from '../src/sim/systems/services';
-import type { Vehicle } from '../src/sim/systems/vehicles';
+import { route, sendHome, spawnVehicle, stepVehicles, type Vehicle } from '../src/sim/systems/vehicles';
 import { roadsidePose, type Civic } from '../src/sim/world/civic';
 import { BState, type Building } from '../src/sim/world/buildings';
 import { connectPoint, newSim, road } from './helpers';
@@ -216,5 +216,128 @@ describe('on one-way streets', () => {
     expect(sim.dispatch({ type: 'setOneWay', seg: spur, dir: 0 }).ok).toBe(true);
     sim.advance(36 * 60);
     expect(landfill!.stored).toBeGreaterThan(100);
+  });
+
+  it('an engine called down a one-way street that leads nowhere backs out of it and drives home', () => {
+    const play = (week?: number) => {
+      const { sim, at, build, grow } = ring();
+      const station = build('firestation', 300);
+      const [home] = grow();
+      const spur = sim.dispatch({
+        type: 'buildRoad',
+        road: 'street',
+        points: [
+          { x: at.x + 600, z: at.z },
+          { x: at.x + 760, z: at.z },
+        ],
+        oneway: true,
+      });
+      if (!spur.ok) throw new Error(spur.reason);
+      const seg = sim.net.nearestSegment({ x: at.x + 700, z: at.z }, 5)!.seg;
+      if (week) asWeek(sim, week);
+      const v = spawnVehicle(
+        sim,
+        'fire',
+        station.id,
+        home!.id,
+        route(sim, station.access!, { seg, s: 140 }, 'fire')!,
+      );
+      expect(byTheArrows(sim, v)).toBe(true);
+      const end = v.legs[v.legs.length - 1]!;
+      expect(end).toMatchObject({ seg, s1: 140 });
+      v.leg = v.legs.length - 1;
+      v.t = Math.abs(end.s1 - end.s0);
+      sendHome(sim, v);
+      return { sim, v, station, end };
+    };
+    const { sim, v, station, end } = play();
+    expect(sim.state.vehicles.has(v.id), 'still on the road').toBe(true);
+    expect(v.phase).toBe('back');
+    expect(v.legs[0]).toEqual({ seg: end.seg, s0: end.s1, s1: end.s0 });
+    // Only out of the dead end is it against the arrows; the rest is by them.
+    expect(byTheArrows(sim, { ...v, legs: v.legs.slice(1) })).toBe(true);
+    expect(v.legs[v.legs.length - 1]!.seg).toBe(station.access!.seg);
+    expect(station.out).toBe(1);
+    for (let t = 0; t < 1440 && sim.state.vehicles.has(v.id); t++) sim.advance(1);
+    expect(station.out).toBe(0);
+    // (A challenge from before City Life plays as it was recorded.)
+    const old = play(LANDS_WEEK - 1);
+    expect(old.sim.state.vehicles.has(old.v.id)).toBe(false);
+  });
+});
+
+describe('a road closed while they are on their way', () => {
+  /** A block with a fire station west of it and a home east of it: two ways round, the south one shorter. */
+  const play = (week?: number) => {
+    const sim = newSim({ disasters: false });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 1_000_000 });
+    const c = connectPoint(sim);
+    const p = (x: number, z: number) => ({ x: c.x + x, z: c.z + z });
+    road(sim, [c, p(220, 0)], 'street');
+    road(sim, [p(220, 0), p(500, 0)], 'street');
+    road(sim, [p(500, 0), p(720, 0)], 'street');
+    const round = [p(220, 0), p(220, -120), p(500, -120), p(500, 0)];
+    for (let k = 0; k < 3; k++) road(sim, [round[k]!, round[k + 1]!], 'street');
+    const on = (x: number) => sim.net.nearestSegment(p(x, 0), 5)!;
+    const pose = roadsidePose(sim.net, on(40).seg, on(40).s, 1, CIVIC.get('firestation')!.d);
+    const made = sim.dispatch({ type: 'placeBuilding', def: 'firestation', ...pose });
+    if (!made.ok) throw new Error(made.reason);
+    const station = sim.state.civics.get(made.created![0]!)!;
+    for (const x of [90, 120, 150, 180]) {
+      const def = x < 140 ? 'wind' : x < 170 ? 'pump' : 'septic';
+      for (const side of [1, -1] as const) {
+        const q = roadsidePose(sim.net, on(x).seg, on(x).s, side, CIVIC.get(def)!.d);
+        if (sim.dispatch({ type: 'placeBuilding', def, ...q }).ok) break;
+      }
+    }
+    sim.dispatch({
+      type: 'zone',
+      zone: 'R',
+      area: { kind: 'brush', points: [p(640, 20), p(700, 20)], radius: 22 },
+    });
+    sim.advance(2 * 1440);
+    const home = [...sim.state.buildings.values()].find((b) => b.state === BState.Active)!;
+    if (week) asWeek(sim, week);
+    const v = dispatch(sim, 'fire', 'fire', home.id)!;
+    const shut = on(360).seg;
+    expect(v.legs.some((l) => l.seg === shut)).toBe(true);
+    /** Drives on until it stands at the door (or is gone), and says whether it drove along the closed street. */
+    const drive = () => {
+      let along = false;
+      let there = false;
+      for (let t = 0; t < 900 && sim.state.vehicles.has(v.id) && !there; t++) {
+        stepVehicles(sim);
+        along ||= v.legs[v.leg]?.seg === shut && v.t > 1;
+        there = v.phase !== 'out' || v.leg >= v.legs.length;
+      }
+      return { along, there };
+    };
+    return { sim, v, shut, drive, station, home };
+  };
+
+  it('is gone round by an engine that has not come to it yet, out and back', () => {
+    const { sim, shut, drive } = play();
+    sim.state.roadDamage.set(shut, 500);
+    sim.roadsBlockedChanged();
+    expect(drive()).toEqual({ along: false, there: true });
+  });
+
+  it('is driven through, as ever, where there is no way round, and in a challenge from before City Life', () => {
+    const lone = play();
+    const around = [...lone.sim.state.net.segments.values()].find(
+      (s) =>
+        Math.abs(
+          lone.sim.net.curve(s.id).pointAt(lone.sim.net.curve(s.id).length / 2).z -
+            (connectPoint(lone.sim).z - 120),
+        ) < 3,
+    )!;
+    for (const id of [lone.shut, around.id]) lone.sim.state.roadDamage.set(id, 500);
+    lone.sim.roadsBlockedChanged();
+    expect(lone.drive()).toEqual({ along: true, there: true });
+    const old = play(LANDS_WEEK - 1);
+    old.sim.state.roadDamage.set(old.shut, 500);
+    old.sim.roadsBlockedChanged();
+    expect(old.drive()).toEqual({ along: true, there: true });
   });
 });

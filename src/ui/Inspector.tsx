@@ -362,6 +362,15 @@ function trainsText(trucks: number): string {
   return `about ${n} train${n === 1 ? '' : 's'}`;
 }
 
+/** The planes or ships a port has in a day, on its card: none while nobody comes, or nothing is loaded. */
+export function portCalls(port: { kind: string; visitors: number; loads: number }): string {
+  if (port.kind === 'airport')
+    return port.visitors > 0
+      ? `${Math.max(1, Math.round(port.visitors / 90))} a day · loud along the runway (noise map)`
+      : 'None';
+  return port.loads > 0 ? ` · ${plural(Math.max(1, Math.round(port.loads / 120)), 'ship')} a day` : '';
+}
+
 /** How full a road or junction is at the rush hour, in words. */
 function loadText(vc: number): string {
   const pct = `${Math.round(vc * 100)}% of capacity`;
@@ -1125,16 +1134,14 @@ function CivicInspector({ id }: { id: number }) {
                 <dt>Onto ships</dt>
                 <dd data-testid="port-loads">
                   {formatNumber(d.port.loads)} truckloads/day off the highway
-                  {d.port.loads > 0 ? ` · ${Math.max(1, Math.round(d.port.loads / 120))} ships a day` : ''}
+                  {portCalls(d.port)}
                 </dd>
               </>
             )}
             {d.port.kind === 'airport' && (
               <>
                 <dt>Flights</dt>
-                <dd>
-                  {Math.max(1, Math.round(d.port.visitors / 90))} a day · loud along the runway (noise map)
-                </dd>
+                <dd>{portCalls(d.port)}</dd>
               </>
             )}
           </>

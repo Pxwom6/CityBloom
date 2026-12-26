@@ -20,7 +20,7 @@ import { plane } from './assets/specialModels';
 import { buildingYaw } from './buildings';
 import { uploadInstances } from './geom';
 import type { Ship } from './ferryRun';
-import { PLANE_ROUND, SHIP_ROUND, planeAt, shipAt, shipCourse, type Placed } from './portTracks';
+import { PLANE_ROUND, SHIP_ROUND, overHills, planeAt, shipAt, shipCourse, type Placed } from './portTracks';
 
 /**
  * Planes and ships (M23). Each airport has planes landing, standing at a gate and taking off again,
@@ -102,16 +102,33 @@ export class PortRenderer {
   private at: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
   /** How each seaport's ships come and go, and the water it was worked out for. */
   private courses = new Map<number, Course>();
+  /** The same for each airport's planes: how much higher they fly for the hills in their way. */
+  private lifts = new Map<number, { key: string; over: (x: number) => number }>();
   /** Drawn last frame (tests and stats), with their positions. */
   counts = { planes: 0, ships: 0 };
   readonly shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[] = [];
   /** The ships drawn last frame and how they were moving, for the ferries to give way to (City Life). */
   readonly sailing: (Ship & { id: string })[] = [];
-  private lastTick = 0;
+  private lastTick = -Infinity;
+  /** Which round each plane and ship is on (by port and place in it), and whether it was sent for as that began. */
+  private rounds = new Map<string, { n: number; on: boolean }>();
 
   constructor(private world: ClientWorld) {
     this.group.name = 'ports';
     this.group.add(this.planes, this.ships);
+  }
+
+  /**
+   * How far into its round a plane or ship is, or -1 for one that isn't coming. `wanted`: is there work for it now?
+   * That is asked as a round begins, and a round once begun is played out: they had vanished from the sky and off
+   * the water as a port closed or a quieter day came. (After a load or a jump of the clock, as things stand then.)
+   */
+  private round(id: string, tick: number, long: number, wanted: boolean, jumped: boolean): number {
+    const n = Math.floor(tick / long);
+    const r = this.rounds.get(id);
+    if (!r) this.rounds.set(id, { n, on: wanted });
+    else if (r.n !== n || jumped) Object.assign(r, { n, on: wanted });
+    return this.rounds.get(id)!.on ? tick - n * long : -1;
   }
 
   private put(
@@ -154,16 +171,36 @@ export class PortRenderer {
     return now;
   }
 
+  /** How much higher the planes of an airport fly for the hills round it. Worked out when the ground changes. */
+  private lift(c: CivicData, yaw: number): (x: number) => number {
+    const w = this.world;
+    const key = `${w.terrainVersion}/${yaw}/${c.x}/${c.z}`;
+    const was = this.lifts.get(c.id);
+    if (was?.key === key) return was.over;
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const within = (v: number) => v >= 0 && v <= MAP_SIZE;
+    const over = overHills((lx, lz) => {
+      const x = c.x + lx * cos + lz * sin;
+      const z = c.z - lx * sin + lz * cos;
+      return within(x) && within(z) ? w.heightAt(x, z) - (c.y ?? 0) : null;
+    });
+    this.lifts.set(c.id, { key, over });
+    return over;
+  }
+
   update(tick: number): void {
     const w = this.world;
     const flows = w.stats.region?.flows;
-    const flights = Math.max(1, Math.round((flows?.visitors.air ?? 0) / 90));
+    // (One before anybody has been counted, and none where nobody flies in, as its card has it.)
+    const air = flows ? flows.visitors.air : 1;
+    const flights = air > 0 ? Math.max(1, Math.round(air / 90)) : 0;
     const loads = w.stats.region?.shipLoads ?? 0;
     let np = 0;
     let ns = 0;
     this.shown.length = 0;
     const were = new Map(this.sailing.splice(0).map((s) => [s.id, s]));
     const dt = tick - this.lastTick;
+    const jumped = !(dt >= 0 && dt < 60);
     this.lastTick = tick;
     for (const c of w.civics.values()) {
       const def = CIVIC.get(c.def);
@@ -174,24 +211,29 @@ export class PortRenderer {
       // Local (x along the road, z back from it) to world.
       const at = (lx: number, lz: number) => ({ x: c.x + lx * cos + lz * sin, z: c.z - lx * sin + lz * cos });
       const o = this.at;
+      // (Out of action, under water or without a road: nobody new sets out for it.)
+      const open = c.access && !c.damage && !c.flooded;
       if (def.airport) {
         // Each plane lands, stands at its gate and takes off again; more flights, more planes.
-        const concurrent = Math.min(3, Math.ceil(flights / 8));
-        for (let k = 0; k < concurrent && np < MAX; k++) {
-          const t = (((tick + (k * PLANE_ROUND) / 3) % PLANE_ROUND) + PLANE_ROUND) % PLANE_ROUND;
-          if (!planeAt(k, t, o)) continue;
+        const concurrent = open ? Math.min(3, Math.ceil(flights / 8)) : 0;
+        for (let k = 0; k < 3 && np < MAX; k++) {
+          const on = tick + (k * PLANE_ROUND) / 3;
+          const t = this.round(`${c.id}:${k}`, on, PLANE_ROUND, k < concurrent, jumped);
+          if (t < 0 || !planeAt(k, t, o)) continue;
           const pos = at(o.x, o.z);
-          this.put(this.planes, np++, pos.x, (c.y ?? 0) + o.y, pos.z, yaw + o.h, o.pitch, o.size);
+          const y = (c.y ?? 0) + o.y + this.lift(c, yaw)(o.x);
+          this.put(this.planes, np++, pos.x, y, pos.z, yaw + o.h, o.pitch, o.size);
           this.shown.push({ kind: 'plane', x: pos.x, y: this.p.y, z: pos.z });
         }
       }
-      if (def.seaport && loads > 0) {
-        const { berth, bend, reach } = this.course(c, yaw);
-        if (!berth) continue;
-        const ships = Math.min(2, Math.ceil(loads / 240));
-        for (let k = 0; k < ships && ns < MAX; k++) {
-          const t = (((tick + (k * SHIP_ROUND) / 2) % SHIP_ROUND) + SHIP_ROUND) % SHIP_ROUND;
-          if (!shipAt(t, bend, o, reach)) continue;
+      if (def.seaport) {
+        const ships = open ? Math.min(2, Math.ceil(loads / 240)) : 0;
+        for (let k = 0; k < 2 && ns < MAX; k++) {
+          const on = tick + (k * SHIP_ROUND) / 2;
+          const t = this.round(`${c.id}:${k}`, on, SHIP_ROUND, k < ships, jumped);
+          if (t < 0) continue;
+          const { berth, bend, reach } = this.course(c, yaw);
+          if (!berth || !shipAt(t, bend, o, reach)) continue;
           // (The water is behind the quay: its z runs on out from the berth.)
           const x = berth.x + o.x * cos + o.z * sin;
           const z = berth.z - o.x * sin + o.z * cos;
@@ -212,6 +254,8 @@ export class PortRenderer {
         }
       }
     }
+    if (this.rounds.size > 60)
+      for (const id of this.rounds.keys()) if (!w.civics.has(Number.parseInt(id))) this.rounds.delete(id);
     this.planes.count = np;
     this.ships.count = ns;
     uploadInstances(this.planes);

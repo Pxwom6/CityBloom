@@ -13,6 +13,7 @@ import { GRADE_GLSL, SNOW_COLOUR, type WeatherUniforms } from './weather';
 /** What `ClientWorld.beach` holds for a cell (`beachView`). */
 const DIRTY = 2;
 const BUILT = 3;
+const FLOODED = 5;
 
 /** The kinds of thing on the sand and in the water by it. */
 export type BeachKind =
@@ -46,7 +47,7 @@ export interface BeachThing {
 export interface BeachCell {
   x: number;
   z: number;
-  /** Closed by dirty water. */
+  /** Closed: by dirty water, or a flood over it. */
   dirty: boolean;
   things: BeachThing[];
 }
@@ -117,7 +118,7 @@ export function layBeach(world: ClientWorld): BeachCell[] {
     const wide = Math.max(0, sandRun(h, x, z, { dx, dz }) - 14);
     const out = Math.atan2(-dz, dx);
     const things: BeachThing[] = [];
-    const cell: BeachCell = { x, z, dirty: v === DIRTY, things };
+    const cell: BeachCell = { x, z, dirty: v === DIRTY || v === FLOODED, things };
     const add = (
       kind: BeachKind,
       px: number,

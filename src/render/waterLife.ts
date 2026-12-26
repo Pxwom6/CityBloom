@@ -175,7 +175,16 @@ export class WaterLifeRenderer {
   private readonly sand: SandMesh;
   private readonly wakes = new Wakes();
 
-  private runs: { run: FerryRun; key: string; line: number; way: GiveWay }[] = [];
+  private runs: {
+    run: FerryRun;
+    key: string;
+    ground: number;
+    line: number;
+    way: GiveWay;
+    piers: { id: number; x: number; z: number }[];
+    /** Out of service, a pier of it under water or in need of repair: its boats lie in port. */
+    shut: boolean;
+  }[] = [];
   /** Container ships under way (set by the renderer, from the ports'): the ferries keep out of theirs. */
   ships: readonly Ship[] = [];
   private ferryTick = 0;
@@ -256,17 +265,42 @@ export class WaterLifeRenderer {
     if (this.transit === w.transitVersion) return;
     this.transit = w.transitVersion;
     const had = new Map(this.runs.map((r) => [r.key, r]));
-    const before = this.runs.map((r) => r.key).join();
+    const all = () => this.runs.map((r) => `${r.key}|${r.ground}`).join();
+    const before = all();
     this.runs = [];
+    const served = new Set<number>();
     for (const l of w.lines) {
       if (l.mode !== 'ferry' || !l.path || l.path.length < 2) continue;
+      for (const id of l.stops) served.add(id);
       const mid = l.path[l.path.length >> 1]!;
-      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}|${w.terrainVersion}`;
+      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}`;
       const was = had.get(key);
-      const run = was?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
-      if (run.legs.length) this.runs.push({ run, key, line: l.depot, way: was?.way ?? new GiveWay() });
+      const ground = w.terrainVersion;
+      const run =
+        was?.ground === ground
+          ? was.run
+          : new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
+      // (The ground has moved somewhere: the way is the same, and so are its boats' delays. Those tied up for a
+      // storm had put to sea in it because a street was laid on a hillside a mile off.)
+      const way = was && was.run.boats === run.boats ? was.way : new GiveWay();
+      const piers = l.stops.flatMap((id) => {
+        const c = w.civics.get(id);
+        return c ? [{ id, x: c.x, z: c.z }] : [];
+      });
+      if (run.legs.length) this.runs.push({ run, key, ground, line: l.depot, way, piers, shut: false });
+      had.delete(key);
     }
-    if (this.runs.map((r) => r.key).join() !== before) this.changes++;
+    // A line stops when a flood covers one of its piers: the boats go in and wait. (They had been gone from the
+    // middle of the river.)
+    for (const r of had.values()) {
+      const stand = r.piers.map((p) => {
+        const c = w.civics.get(p.id);
+        return c && !served.has(p.id) && c.x === p.x && c.z === p.z ? c : null;
+      });
+      if (stand.every((c) => c) && stand.some((c) => c!.damage || c!.flooded))
+        this.runs.push({ ...r, shut: true });
+    }
+    if (all() !== before) this.changes++;
   }
 
   /** What floats off the shore's buildings, when one of them or the ground has changed. */
@@ -666,9 +700,10 @@ export class WaterLifeRenderer {
     const o = WaterLifeRenderer.pose;
     const dt = f.tick - this.ferryTick;
     this.ferryTick = f.tick;
-    for (const { run, line, way } of this.runs) {
+    const storm = this.world.stats.weather.kind === 'storm';
+    for (const { run, line, way, shut } of this.runs) {
       // (They sail in anything but a storm, as the sim has it: `boatsStayIn`.)
-      way.step(run, f.tick, dt, this.ships, this.world.stats.weather.kind === 'storm');
+      way.step(run, f.tick, dt, this.ships, storm || shut);
       for (let k = 0; k < run.boats; k++) {
         way.at(run, k, f.tick, o);
         this.ferries.push({ ...o, line });
@@ -975,6 +1010,8 @@ export function beachFoul(beach: Uint8Array | null, was: boolean): boolean {
   let open = 0;
   let dirty = 0;
   for (const v of beach ?? []) {
+    // (Clean and closed all the same: the city says so, whatever this page has seen of it.)
+    if (v === 4) return true;
     if (v === 1) open++;
     else if (v === 2) dirty++;
   }

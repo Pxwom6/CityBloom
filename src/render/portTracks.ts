@@ -141,6 +141,43 @@ const GATES = [
   return { inn, push, out };
 });
 
+/** How high a plane flies `left` metres short of the runway, and `gone` metres after leaving it. */
+const comingIn = (left: number) => 0.2 + 150 * (left / APPROACH) ** 1.25;
+const goingOut = (gone: number) => 0.2 + 270 * (gone / CLIMB) ** 1.15;
+
+/** Metres of air a plane keeps under it where there is a hill in its way, and how fast it goes up or down for one. */
+const CLEAR = 22;
+const OVER = 0.16;
+const LIFT_STEP = 20;
+
+/**
+ * How much higher than its usual way a plane flies over the hills round an airport, by its `x` in the airport's own
+ * frame: they had flown through them. `h` is the ground's height above the airport's, null past the map's edge.
+ */
+export function overHills(h: (x: number, z: number) => number | null): (x: number) => number {
+  const way = (end: number, dir: 1 | -1, long: number, y: (d: number) => number) => {
+    const n = Math.ceil(long / LIFT_STEP);
+    const lift = new Float64Array(n + 1);
+    for (let i = 1; i <= n; i++) {
+      const d = i * LIFT_STEP;
+      for (const z of [-16, 0, 16])
+        lift[i] = Math.max(lift[i]!, (h(end + dir * d, RUNWAY_Z + z) ?? -99) + CLEAR - y(Math.min(d, long)));
+      // (Low over the ground by the runway is as it should be: only so steep from its end.)
+      lift[i] = Math.min(lift[i]!, OVER * d);
+    }
+    for (let i = 1; i <= n; i++) lift[i] = Math.max(lift[i]!, lift[i - 1]! - OVER * LIFT_STEP);
+    for (let i = n - 1; i >= 0; i--) lift[i] = Math.max(lift[i]!, lift[i + 1]! - OVER * LIFT_STEP);
+    return (x: number) => {
+      const at = Math.min(n, Math.max(0, ((x - end) * dir) / LIFT_STEP));
+      const i = Math.min(n - 1, Math.floor(at));
+      return lift[i]! + (lift[i + 1]! - lift[i]!) * (at - i);
+    };
+  };
+  const down = way(TOUCHDOWN, 1, APPROACH, comingIn);
+  const up = way(LIFT_OFF, -1, CLIMB, goingOut);
+  return (x) => (x > TOUCHDOWN ? down(x) : x < LIFT_OFF ? up(x) : 0);
+}
+
 /**
  * Plane `k` of an airport, `t` ticks into its round, in the airport's own frame (x along the road, z back
  * from it, y above its ground). False while it is away.
@@ -160,7 +197,7 @@ export function planeAt(k: number, t: number, out: Placed): boolean {
   if (t < down) {
     const left = APPROACH - t * LAND_SPEED;
     flying(TOUCHDOWN + left);
-    out.y = 0.2 + 150 * (left / APPROACH) ** 1.25;
+    out.y = comingIn(left);
     out.pitch = left < 120 ? 0.07 : -0.05 + 0.12 * clamp01((300 - left) / 180);
     out.size = clamp01((APPROACH - left) / 120);
     return true;
@@ -212,7 +249,7 @@ export function planeAt(k: number, t: number, out: Placed): boolean {
   const gone = TAKE_OFF * t + 0.006 * t * t;
   if (gone > CLIMB) return false;
   flying(LIFT_OFF - gone);
-  out.y = 0.2 + 270 * (gone / CLIMB) ** 1.15;
+  out.y = goingOut(gone);
   out.pitch = 0.09 + 0.07 * clamp01(gone / 150);
   out.size = clamp01((CLIMB - gone) / 120);
   return true;

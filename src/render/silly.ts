@@ -1054,9 +1054,9 @@ export class SillyEffects {
   }
 
   private layMarks(marks: readonly SillyMark[], f: LifeFrame): void {
-    // Laid again when one comes or goes, and every few hours as they fade.
+    // Laid again when one comes or goes, when the ground is moved, and every few hours as they fade.
     const key = marks.length
-      ? `${marks.length}:${marks[0]!.from}:${marks.at(-1)!.from}:${marks.at(-1)!.k}:${Math.floor(f.tick / 480)}`
+      ? `${this.world.terrainVersion}:${marks.length}:${marks[0]!.from}:${marks.at(-1)!.from}:${marks.at(-1)!.k}:${Math.floor(f.tick / 480)}`
       : '';
     if (key !== this.markKey) {
       this.markKey = key;

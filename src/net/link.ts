@@ -200,9 +200,20 @@ export function loopbackPair(): [Link, Link] {
 export function dataChannelLink(dc: RTCDataChannel, pc: RTCPeerConnection): Link {
   let closedHere = false;
   const queue: string[] = [];
+  /**
+   * Safari throws where the other page has just gone and the channel doesn't know yet, and a host telling everybody
+   * something stopped there: the next friend never heard it. A message that is lost means the line is over, a moment later.
+   */
+  const put = (t: string) => {
+    try {
+      dc.send(t);
+    } catch {
+      queueMicrotask(ended);
+    }
+  };
   const link: Link = {
     send: (t) => {
-      if (dc.readyState === 'open') dc.send(t);
+      if (dc.readyState === 'open') put(t);
       else if (dc.readyState === 'connecting') queue.push(t);
     },
     close: () => {
@@ -213,7 +224,7 @@ export function dataChannelLink(dc: RTCDataChannel, pc: RTCPeerConnection): Link
     onclose: null,
   };
   dc.onopen = () => {
-    for (const t of queue.splice(0)) dc.send(t);
+    for (const t of queue.splice(0)) put(t);
   };
   dc.onmessage = (e) => link.onmessage?.(typeof e.data === 'string' ? e.data : '');
   const ended = () => {

@@ -50,6 +50,19 @@ describe('a thing with a turn of its own', () => {
     expect(r.size()).toBe(1);
   });
 
+  it('stays gone for as long as a switch is on, and is where it was once it is off', () => {
+    const r = room({}, (m) => m.vanish([0, 0, 0], () => m.part('one', box), { flat: true }));
+    expect(r.size()).toBe(1);
+    r.go.press(0);
+    r.run(0.2);
+    expect(r.size()).toBe(0);
+    r.run(120);
+    expect(r.size()).toBe(0);
+    r.go.press(0);
+    r.run(0.2);
+    expect(r.size()).toBe(1);
+  });
+
   it('waits its turn, has it, and goes', () => {
     const r = room({ kind: 'once', secs: 6 }, (m) =>
       m.appear([0, 0, 0], () => m.part('one', box), { after: 2, lasts: 1.5 }),

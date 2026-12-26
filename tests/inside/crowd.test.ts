@@ -105,6 +105,19 @@ describe('a place that is shut for the night', () => {
     },
   );
 
+  it('nobody sleeps standing up: with no chair in the place they sit down on the floor', () => {
+    let floor = 0;
+    for (const design of rooms.keys())
+      for (const seed of [1, 2]) {
+        const { cast } = openSite(at(design, 23.5, seed), rooms.get(design)!);
+        for (const p of cast.filter((q) => q.guest.asleep)) {
+          expect(['doze', 'lie'], `${design}, night ${seed}`).toContain(p.pose);
+          if (p.guest.as === 'night' && p.at[1] < 0.05) floor++;
+        }
+      }
+    expect(floor).toBeGreaterThan(10);
+  });
+
   it('a guard goes on a round, and never through the furniture', () => {
     for (const seed of Array.from({ length: 12 }, (_, i) => i + 1)) {
       const site = at('I103', 23, seed);

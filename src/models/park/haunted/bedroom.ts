@@ -14,7 +14,7 @@ export const BEDROOM = { x0: -2.95, x1: 10, z0: -10, z1: -2.35, high: 4.6 } as c
 const Q = TURN / 4;
 /** Its bed (as long as the room's wall allows), and where it sits up in it. */
 export const NEST = { at: [0.35, 0, -8.55] as V3, long: 1.95, wide: 1.0, top: 0.78 } as const;
-export const SITSUP: V3 = [0.0, 0.95, -8.35];
+export const SITSUP: V3 = [0.0, 0.95, -8.7];
 /** Its bedside lamp: the middle of its shade. */
 export const LAMP: V3 = [2.95, 1.35, -8.9];
 /** The cat flap: the hole in the wall at the end, and what it is hung from. */

@@ -16,7 +16,7 @@ import { GLOW, waveWith } from '../sit';
 import { Bed, pullsWith } from './bed';
 import { DOORS, FLAP, FRIGHT, HAUNT, inside, MOUTH, outside, speedAt, wayAt, type Spot } from './bedway'; // prettier-ignore
 import { bedOf, BEDS, BOO, GONE, Ghosts, guestPulls, PLAY, SEATS, TO_A_BED, type Boo } from './ghosts'; // prettier-ignore
-import { clamp, during, frightAt, haze, House, SIGHTS, smooth } from './house';
+import { clamp, during, frightAt, haze, House, SELFIE, SIGHTS, smooth } from './house';
 import { Machine, Toy, ToyPaint } from './machine';
 import { SEATS as PLACES } from './quilt';
 import { Watched, type Rider } from './replay';
@@ -27,8 +27,9 @@ import { Watched, type Rider } from './replay';
  * as it is; its inside is a place of its own (`Stage`), a good deal larger, and only the player who is in it has it made.
  */
 
-/** The second bed goes so far behind the first (m). */
+/** The second bed goes so far behind the first (m), and comes by so much later (s). */
 const LAG = 3.7;
+const LATER = 2.8;
 /** So much of a bed is before its middle and behind it (m). */
 const HALF = 1.5;
 /** From somebody's hips to the soles of their feet, and to their eyes (m). */
@@ -47,9 +48,7 @@ const LAP = [0.62, 0.2, 0.25] as const;
 const THROWN = [0.62, 0.9, 0.66] as const;
 /** As far round as a neck goes, and as far as the player's own view goes round by itself (radians). */
 const NECK = { round: 1.25, up: 0.5 } as const;
-const TURNS = { wide: 0.5, tall: 0.75, calm: 0.4 } as const;
-/** Whoever lives in the last room takes the picture itself, at the end of its arm: from there, to there (m, in the house). */
-const PHOTO = { from: [2.35, 2.25, -9.55], to: [0.35, 1.45, -6.5], fov: 62 } as const;
+const TURNS = { wide: 0.45, tall: 0.75, calm: 0.4 } as const;
 /** Over the chimney: where the names are while they are in there (m, about the house). */
 const CHIMNEY = new Vector3(-2.9, 12.7, 0.7);
 /** So much higher than ever the ghost in the chimney shoots up (its own ups and downs are 1). */
@@ -307,18 +306,21 @@ export class HauntedCarrier implements Carrier {
     p.group.matrixWorldNeedsUpdate = true;
   }
 
-  /** How far round to whatever there is to see (radians to the right), and up: nothing, most of the time. */
-  looks(seat: number, t: number): [number, number] {
-    if (!this.within) return [0, 0];
+  /** How far round to whatever there is to see (radians to the right), and up; and how much it matters (1: as ever). */
+  looks(seat: number, t: number): [number, number, number] {
     const bed = this.beds[bedOf(seat)];
-    if (!bed) return [0, 0];
+    if (!this.within || !bed) return [0, 0, 1];
     N.copy(bed.sits(seat % TO_A_BED, N, true)).invert();
-    if (this.posing) return this.at(PHOTO.from, 1);
+    if (this.posing) return [...this.at(SELFIE.from, 1), 1];
     for (const q of SIGHTS) {
-      const how = during(t, q.from - 0.55, q.from + 0.35, q.to - 0.25, q.to + 0.65);
-      if (how > 0) return this.at(q.at, how);
+      const seen = PLACES[seat % TO_A_BED]![0] < 0 ? q.ahead : q.back;
+      if (!seen) continue;
+      // (The second bed comes by everything a little later.)
+      const u = t - (q.much ? 0 : bedOf(seat) * LATER);
+      const how = during(u, seen[0] - 0.7, seen[0] + 0.35, seen[1] - 0.35, seen[1] + 0.7);
+      if (how > 0) return [...this.at(q.at, how), q.much ?? 1];
     }
-    return [0, 0];
+    return [0, 0, 1];
   }
   private at(spot: readonly [number, number, number], how: number): [number, number] {
     V.set(...spot).applyMatrix4(N);
@@ -355,9 +357,9 @@ export class HauntedCarrier implements Carrier {
 const SAYS: readonly (readonly [number, string])[] = [
   [3.6, 'Mind your head!'],
   [9.6, 'Whose foot is that?'],
-  [20.7, 'Occupied!'],
-  [26.6, 'It goes straight through them!'],
-  [30.4, 'How do you do?'],
+  [19.2, 'Occupied!'],
+  [24.7, 'It goes straight through them!'],
+  [29.6, 'How do you do?'],
   [37.6, 'Shh! Somebody’s asleep.'],
   [FRIGHT.up + 0.5, 'AAAH! PEOPLE!'],
   [FRIGHT.off - 0.2, 'Run!'],
@@ -383,6 +385,8 @@ export class HauntedRide implements Ridden {
   private sat: Sat | null = null;
   private line: string | null = null;
   private drop = false;
+  /** The picture's width by its height. */
+  private wide = 2;
   private waltz = 0;
   private was = 0;
   private tally = { gave: 0, got: 0 };
@@ -476,8 +480,9 @@ export class HauntedRide implements Ridden {
     const quiet = this.steady || s.calm;
     return this.carrier.beds[bedOf(this.seat)]!.sits(this.seat % TO_A_BED, M, quiet);
   }
-  eyes(s: Sat, e: Eyes): void {
+  eyes(s: Sat, e: Eyes, _dt: number, aspect: number): void {
     const { carrier } = this;
+    this.wide = aspect;
     this.sat = s;
     carrier.mine = s.handsUp;
     carrier.steady = this.steady || s.calm;
@@ -500,6 +505,9 @@ export class HauntedRide implements Ridden {
     const bed = carrier.beds[bedOf(this.seat)]!;
     const yelps = Math.max(this.booed(0.3), carrier.within ? frightAt(this.was) : 0);
     const time = carrier.steady ? 0 : s.clock;
+    // (Thrown up to either side of whatever they look at, not in front of it.)
+    const g = this.glance(s, this.wide)[0];
+    const apart = this.wide < 1 ? THROWN[2] * 0.5 : THROWN[2];
     for (const [i, out] of [
       [-1, A],
       [1, B],
@@ -510,11 +518,8 @@ export class HauntedRide implements Ridden {
         V.y -= 0.05;
         out.lerp(V, smooth(clamp(s.up * 2.2)) * (1 - yelps));
       }
-      V.set(
-        THROWN[0],
-        THROWN[1] + 0.03 * Math.sin(time * 15 + i),
-        i * (THROWN[2] + 0.03 * Math.sin(time * 13)),
-      );
+      V.set(THROWN[0], THROWN[1] + 0.03 * Math.sin(time * 15 + i), i * (apart + 0.03 * Math.sin(time * 13)));
+      V.set(V.x * Math.cos(g) - V.z * Math.sin(g), V.y, V.x * Math.sin(g) + V.z * Math.cos(g));
       out.lerp(V, yelps);
       out.set(out.z, out.y - EYE.y, EYE.x - out.x);
     }
@@ -523,10 +528,10 @@ export class HauntedRide implements Ridden {
   }
   /** They look at whatever there is to see by themselves, a little way: at a ghost before them first of all. */
   private glance(s: Sat, aspect: number): [number, number] {
-    const [round, up] = this.carrier.looks(this.seat, this.was);
-    const most = aspect < 1 ? TURNS.tall : TURNS.wide;
+    const [round, up, much] = this.carrier.looks(this.seat, this.was);
+    const most = (aspect < 1 ? TURNS.tall : TURNS.wide) * much;
     const k = (1 - this.booed()) * (this.steady || s.calm ? TURNS.calm : 1);
-    return [most * Math.tanh(round / most) * k, up * 0.6 * k];
+    return [most * Math.tanh(round / most) * k, up * Math.min(1, 0.6 * much) * k];
   }
   turned(s: Sat, aspect: number): number {
     return this.glance(s, aspect)[0];
@@ -563,9 +568,9 @@ export class HauntedRide implements Ridden {
       sounds.play('gasp', b.at === this.seat ? 0.2 : 0);
     }
     if (did(0.7)) sounds.play('creak', 1);
-    for (const t of [11.65, 12.65, 13.65]) if (did(t)) sounds.play('cuckoo', 1);
-    for (const t of [18.8, 19.5, 20.2]) if (did(t)) sounds.play('teeth', 0.7);
-    for (const t of [25.4, 26.9, 28.3]) if (did(t)) sounds.play('slurp', 0.8);
+    for (const t of [11.4, 12.4, 13.4]) if (did(t)) sounds.play('cuckoo', 1);
+    for (const t of [16, 16.8, 17.6]) if (did(t)) sounds.play('teeth', 0.7);
+    for (const t of [24.2, 25.7, 27.2]) if (did(t)) sounds.play('slurp', 0.8);
     for (const t of [34.4, 37.2, 39.8]) if (did(t)) sounds.play('snore', t > 37 ? 1 : 0.6);
     if (did(FRIGHT.up)) {
       sounds.play('boing', 0.8);
@@ -582,14 +587,14 @@ export class HauntedRide implements Ridden {
     carrier.sits(me, this.seat, { t: this.was, time: s.clock || 1, up: 0, wave: 0, id: 0 });
   }
   photographer(_: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
-    cam.position.set(...PHOTO.from);
+    cam.position.set(...SELFIE.from);
     look
-      .set(...PHOTO.to)
+      .set(...SELFIE.to)
       .sub(cam.position)
       .normalize();
     // (At arm's length nobody holds it straight.)
     up.set(0.1, 1, 0).normalize();
-    return PHOTO.fov;
+    return SELFIE.fov;
   }
   caption(): string {
     return `${this.gauge().join(' ')} · photo by the monster`;

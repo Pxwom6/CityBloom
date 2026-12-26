@@ -189,13 +189,11 @@ export function cordShape(): Coloured {
 }
 export function bobbleShape(c: Colour): Coloured {
   return new Crayon()
-    .part(c, (t) => {
-      // (Wool: a ball of little balls.)
-      for (let i = 0; i < 18; i++) {
-        const [a, y] = [i * 2.4, (i / 17) * 1.9 - 0.95];
-        const r = Math.sqrt(1 - y * y);
-        orb(t, [cos(a) * r * 0.04, y * 0.04, sin(a) * r * 0.04], 0.028, 0.028, 7);
-      }
+    .part(c, (t) => orb(t, [0, 0, 0], 0.055, 0.055, 18))
+    .part('milk', (t) => {
+      // A collar where the cord goes in, and a knot below.
+      lathe(t, [[0, 0.043], [0.03, 0.043], [0.022, 0.07], [0, 0.075]], 12); // prettier-ignore
+      orb(t, [0, -0.06, 0], 0.016, 0.014, 9);
     })
     .done();
 }

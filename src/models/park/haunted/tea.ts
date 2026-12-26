@@ -20,7 +20,7 @@ export const GUESTS = [
 ] as const;
 export const SITS = { out: 1.42, y: 1.32 } as const;
 /** Where the spider's thread comes from, and how far down it lets itself. */
-export const THREAD = { at: [7.75, 4.5, -0.35] as V3, down: 2.35 } as const;
+export const THREAD = { at: [7.75, 4.5, -0.35] as V3, down: 2.7 } as const;
 
 export function teaRoomShape(): Coloured {
   const c = new Crayon();

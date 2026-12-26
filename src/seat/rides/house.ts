@@ -46,6 +46,9 @@ const springs = (u: number): number => (u <= 0 ? 0 : 1 - Math.exp(-u * 6) * Math
 const DARK = new Color('#150d24');
 export const haze = (): Fog => new Fog(DARK, 5, 30);
 
+/** Which room is so far along. */
+const roomAt = (s: number): number => ROOMS.filter((d) => s >= d).length;
+
 /** The lamp of each room: where, what colour, how bright; and a second one at its other end. */
 const LAMPS: readonly { at: V3; also: V3; colour: string; much: number }[] = [
   { at: [-6.2, 3.7, -5.6], also: [-6, 3.4, 0.2], colour: '#ffc98a', much: 9 },
@@ -54,23 +57,32 @@ const LAMPS: readonly { at: V3; also: V3; colour: string; much: number }[] = [
   { at: [5.2, 3.6, -5.6], also: bedroom.LAMP, colour: '#9fb4ff', much: 4.5 },
 ];
 
-/** A thing to look at on the way: from when to when (s), and where it is. */
+/**
+ * A thing to look at on the way: where it is, and from when to when (s) it is before those who look ahead, and before those
+ * who sit at the front of the bed and look back. `much`: how far the player's own view goes round to it (1: as ever).
+ */
 export interface Sight {
-  from: number;
-  to: number;
+  what: string;
   at: V3;
+  ahead: readonly [number, number] | null;
+  back: readonly [number, number] | null;
+  much?: number;
 }
 export const SIGHTS: readonly Sight[] = [
-  { from: 7.8, to: 9.4, at: [-3.06, 2.0, -4.6] },
-  { from: 9.8, to: 11.2, at: [-9.94, 2.0, -2.2] },
-  { from: 11.7, to: 13.6, at: [-3.42, 2.3, 0.75] },
-  { from: 16.2, to: 18.4, at: [-8.1, 1.3, 7.9] },
-  { from: 19.8, to: 23, at: [0.1, 1.35, 8.75] },
-  { from: 25.2, to: 28, at: [8.05, 1.25, 7.85] },
-  { from: 29.2, to: 32, at: [7.75, 2.2, -0.35] },
-  { from: 36.2, to: 40.2, at: [0, 1.15, -8.4] },
-  { from: FRIGHT.up - 0.2, to: FRIGHT.off + 0.3, at: [0, 1.75, -8.35] },
+  { what: 'pirate', at: [-3.06, 2.0, -5.2], ahead: [6.7, 7.7], back: null },
+  { what: 'judge', at: [-9.94, 2.0, -6.3], ahead: null, back: [8.4, 9.4] },
+  { what: 'aunt', at: [-9.94, 2.0, -3.1], ahead: [8.4, 9.4], back: [10.9, 12.1] },
+  { what: 'clock', at: [-3.42, 2.3, 0.55], ahead: [10.7, 12.2], back: [12.9, 13.7] },
+  { what: 'bather', at: [-8.1, 1.3, 7.9], ahead: [14.2, 15.6], back: [16.5, 18] },
+  { what: 'mummy', at: [0.1, 1.35, 8.75], ahead: [17.6, 20.1], back: [20.7, 23.1] },
+  { what: 'tea', at: [8.05, 1.25, 7.85], ahead: [23.9, 25.2], back: [26.2, 28.4] },
+  { what: 'spider', at: [7.75, 1.9, -0.35], ahead: [28.4, 30.7], back: [31, 32.9] },
+  { what: 'sleeper', at: [0, 1.15, -8.4], ahead: [36.6, 40.6], back: [38, 40.6] },
+  { what: 'monster', at: [0, 2.2, -8.7], ahead: [42, 46.6], back: [42, 46.6], much: 1.6 },
 ];
+
+/** The picture it takes of itself, and of who is behind it: from the end of its arm; where it sits for that, and turned how. */
+export const SELFIE = { from: [-2.2, 2.05, -9.6] as V3, to: [0.28, 1.5, -6.55] as V3, fov: 56, at: [0.85, 0.72, -8.35] as V3, turn: -2.1 } as const; // prettier-ignore
 
 /** How much whoever sleeps there is up (0 to 1); and how much of it is under its blanket again, but for one end. */
 export const upAt = (t: number): number => (t < 44.9 ? springs((t - FRIGHT.up) * 1.6) : 0) * (1 - smooth(clamp((t - 44.4) / 0.45))); // prettier-ignore
@@ -94,6 +106,9 @@ export class House {
   private readonly shines = new ToyPaint(1);
   private readonly rooms: Toy[];
   private readonly toys = new Map<string, Toy>();
+  /** Which room everything is in: from one of them there is only the next to be seen, and the one before. */
+  private readonly lives = new Map<Toy, number>();
+  private readonly days: Mesh[] = [];
   private readonly hemi = new HemisphereLight('#a99bd8', '#4a3558', 1.1);
   readonly bedLamp = new PointLight('#ffd9a0', 6, 0, 1.4);
   private readonly lamp = new PointLight('#ffffff', 0, 0, 1.3);
@@ -120,8 +135,10 @@ export class House {
     tea.thirdDoor(doors);
     this.rooms.push(new Toy(doors.done(), this.paint));
     for (const r of this.rooms) r.at(M.identity());
+    let room = 0;
     const add = (name: string, toy: Toy) => {
       toy.group.name = name;
+      this.lives.set(toy, room);
       this.toys.set(name, toy);
       this.group.add(toy.group);
     };
@@ -130,6 +147,7 @@ export class House {
     add('pendulum', new Toy(hall.pendulumShape(), paint, true));
     add('tongue', new Toy(hall.tongueShape(), paint, true));
     add('duster', new Toy(hall.dusterShape(), paint, true));
+    room = 1;
     add('bather', new Toy(bath.batherShape(), shines, true));
     add('scrub', new Toy(bath.scrubShape(), shines, true));
     add('mummy', new Toy(bath.mummyHead(), paint, true));
@@ -137,6 +155,7 @@ export class House {
     add('jaw', new Toy(bath.teethShape(false), paint, true));
     add('bite', new Toy(bath.teethShape(true), paint, true));
     for (let i = 0; i < 3; i++) add(`duck${i}`, new Toy(duckShape(), paint, true));
+    room = 2;
     tea.GUESTS.forEach(({ wears }, i) => {
       add(`sipper${i}`, new Toy(tea.sipperShape(wears), shines, true));
       add(`sip${i}`, new Toy(tea.sipShape(), shines, true));
@@ -147,6 +166,7 @@ export class House {
     add('hat', new Toy(tea.spiderHat(), paint, true));
     add('thread', new Toy(new Crayon().part('snow', (t) => threadOf(t)).done(), paint));
     tea.BOOTS.forEach((c, i) => add(`boot${i}`, new Toy(tea.spiderLeg(c), paint, true)));
+    room = 3;
     add('monster', new Toy(bedroom.monsterShape(), paint, true));
     add('phone', new Toy(bedroom.monsterArm(-1), paint, true));
     add('teddy', new Toy(bedroom.monsterArm(1), paint, true));
@@ -173,6 +193,7 @@ export class House {
       m.position.set(x, h / 2 - 0.5, z);
       m.rotation.y = turn;
       m.name = 'day';
+      this.days.push(m);
       this.group.add(m);
     }
     this.group.name = 'house';
@@ -197,7 +218,15 @@ export class House {
    * dark is off one's eyes (0 to 1); `eye`: where everybody looks who looks at anybody; `selfie`: for the photo.
    */
   frame(t: number, s: number, time: number, open: number, eye: Vector3, calm: boolean, selfie = false): void {
+    const room = roomAt(s);
+    for (const toy of this.toys.values()) toy.group.visible = true;
     this.lights(t, s, open);
+    if (selfie) {
+      // (Its telephone has a lamp.)
+      this.lamp.position.set(SELFIE.from[0] - 0.3, SELFIE.from[1] + 0.5, SELFIE.from[2] + 0.1);
+      this.lamp.color.set('#fff3df');
+      this.lamp.intensity = 9;
+    }
     const night = clamp(byLamps.value * 1.4);
     this.day.color.set('#cfe9ff').lerp(NIGHT, night);
     const slow = calm ? 0.35 : 1;
@@ -205,13 +234,13 @@ export class House {
     // The hall.
     const [cx, , cz] = hall.CLOCK.at;
     const from = (p: V3): V3 => [cx + -p[2], p[1], cz + p[0]];
-    const pops = [11.6, 12.6, 13.6].reduce((m, at) => Math.max(m, during(t, at, at + 0.14, at + 0.5, at + 0.72)), 0); // prettier-ignore
+    const pops = [11.4, 12.4, 13.4].reduce((m, at) => Math.max(m, during(t, at, at + 0.14, at + 0.5, at + 0.72)), 0); // prettier-ignore
     const bat = from([hall.CLOCK.bat[0], hall.CLOCK.bat[1], hall.CLOCK.bat[2] - 0.35 + 0.72 * pops]);
     this.put('cuckoo', bat, -Q);
     this.toy('cuckoo').group.visible = pops > 0.02;
     this.put('pendulum', from(hall.CLOCK.swings), -Q, M2.makeRotationZ(0.2 * Math.sin(time * 2.4)));
     const aunt = hall.PORTRAITS[hall.TONGUE.who]!;
-    const cheek = during(t, 10.9, 11.1, 12.4, 12.7);
+    const cheek = during(t, 10.9, 11.1, 12.6, 12.9);
     M2.makeScale(1, 0.05 + 0.95 * cheek, 1);
     this.put('tongue', [aunt.at[0] + 0.12, aunt.at[1] + hall.TONGUE.at[1], aunt.at[2]], aunt.turn, M2);
     this.toy('tongue').group.visible = cheek > 0.02;
@@ -229,14 +258,16 @@ export class House {
     const [bx, bz] = tub(bath.BATHER[0], bath.BATHER[2]);
     const sings = Math.sin(time * 2.1);
     const bobs = 0.02 * Math.sin(time * 4.2);
-    this.put('bather', [bx, bath.BATHER[1] + bobs, bz], bath.TUB.turn, M2.makeRotationZ(0.1 * sings));
-    const [sx, sz] = tub(0.21, bath.BATHER[2] + 0.02);
-    this.put('scrub', [sx, bath.BATHER[1] - 0.18 + bobs, sz], bath.TUB.turn, M2.makeRotationZ(0.18 * Math.sin(time * 7 * slow))); // prettier-ignore
+    // (Its bath stands sideways on; it has turned round to see who that is.)
+    const faces = bath.TUB.turn + 1.25;
+    this.put('bather', [bx, bath.BATHER[1] + bobs, bz], faces, M2.makeRotationZ(0.1 * sings));
+    const [ax, az] = [0.21 * Math.cos(faces), -0.21 * Math.sin(faces)];
+    this.put('scrub', [bx + ax, bath.BATHER[1] - 0.18 + bobs, bz + az], faces, M2.makeRotationZ(0.18 * Math.sin(time * 7 * slow))); // prettier-ignore
     for (const [i, [x, z, turn]] of ([[0.3, 0.35, 0.6], [-0.28, 0.6, 2.2], [0.1, 0.85, -1]] as const).entries()) {
       const [dx, dz] = tub(x + 0.05 * Math.sin(time * 0.7 + i), z);
       this.put(`duck${i}`, [dx, bath.TUB.foam + 0.1 + 0.02 * Math.sin(time * 2.6 + i * 2), dz], turn + 0.3 * Math.sin(time * 0.5 + i)); // prettier-ignore
     } // prettier-ignore
-    const chatters = during(t, 18.6, 19, 21.4, 21.8);
+    const chatters = during(t, 15.8, 16.2, 18.8, 19.2);
     const bites = chatters * Math.abs(Math.sin(time * 15 * slow)) * 0.35;
     const hops = calm ? 0 : chatters * 0.05 * Math.abs(Math.sin(time * 7.5));
     const [jx, jy, jz] = bath.TEETH;
@@ -244,8 +275,8 @@ export class House {
     this.put('jaw', [jx, jy + hops + 0.05, jz], Math.PI, M2.makeRotationX(bites * 0.4));
     // It looks at what is left of the paper; then it sees them, and is behind its newspaper at once; and peeps.
     const [lx, , lz] = bath.LOO.at;
-    const sees = smooth(clamp((t - 19.6) / 0.5));
-    const hides = springs((t - 20.5) * 1.5) * (1 - smooth(clamp((t - 24.5) / 0.6)));
+    const sees = smooth(clamp((t - 18.3) / 0.5));
+    const hides = springs((t - 19) * 1.5) * (1 - smooth(clamp((t - 24.5) / 0.6)));
     const peeps = during(t, 22, 22.3, 23.1, 23.4);
     const look =
       -0.95 * (1 - sees) + Math.max(-1, Math.min(1, Math.atan2(-(eye.x - lx), -(eye.z - lz)))) * sees;
@@ -297,12 +328,16 @@ export class House {
     const flies = during(t, FRIGHT.off + 0.5, FRIGHT.off + 0.95, 48.9, 49.6) + 0.1 * Math.sin(t * 5) * during(t, 49.4, 49.6, 50, 52); // prettier-ignore
     const { FLAP } = bedroom;
     this.put('flap', [FLAP.x, FLAP.high, FLAP.z], 0, M2.makeRotationZ(-1.45 * flies));
+
+    this.rooms.forEach((r, i) => (r.group.visible = i > 3 || Math.abs(i - room) < 2));
+    for (const [toy, i] of this.lives) if (Math.abs(i - room) > 1) toy.group.visible = false;
+    this.shade.group.visible = room > 1;
+    this.days.forEach((d, i) => (d.visible = i ? room === 3 : room < 2));
   }
 
   /** The lamps of a room come up as they come in, and go down behind them. */
   private lights(t: number, s: number, open: number): void {
-    const room = ROOMS.findIndex((d) => s < d);
-    const n = room < 0 ? 3 : room;
+    const n = roomAt(s);
     const door = Math.min(...ROOMS.map((d) => Math.abs(s - d)));
     const there = 0.12 + 0.88 * smooth(clamp(door / 1.7));
     const { at, also, colour, much } = LAMPS[n]!;
@@ -320,7 +355,7 @@ export class House {
     this.also.color.set(n === 3 ? '#ffcf8a' : colour);
     this.also.intensity = (n === 3 ? 5 : much * 0.8) * there * bedside * open;
     this.bedLamp.intensity = 5 * bed * (0.25 + 0.75 * open);
-    this.hemi.intensity = 1.15 * open * (1 - 0.6 * off * (1 - on));
+    this.hemi.intensity = 0.8 * open * (1 - 0.6 * off * (1 - on));
     this.white.color.setScalar(0.25 + 0.75 * open);
     this.shines.shines(0.95);
     this.glow.shines(n === 3 ? 0.4 + 4 * bedside * 0.55 : 0.4);
@@ -329,14 +364,14 @@ export class House {
   /** It lets itself down on its thread, lifts its hat, and goes up again. */
   private spider(t: number, time: number, eye: Vector3, calm: boolean): void {
     const [x, high, z] = tea.THREAD.at;
-    const down = during(t, 28, 30, 32.8, 35);
+    const down = during(t, 27, 29, 33, 35);
     const y = high - 0.5 - (tea.THREAD.down - 0.5) * down + (calm ? 0 : 0.05 * Math.sin(time * 1.9));
     const turn = Math.atan2(eye.x - x, eye.z - z);
     const face = Math.max(-1.9, Math.min(-0.4, turn)) + 0.08 * Math.sin(time * 0.9);
     const body = M4.copy(this.put('spider', [x, y, z], face));
     M.makeScale(1, high + 0.1 - y - 0.2, 1).setPosition(x, y + 0.2, z - 0.0);
     this.toy('thread').at(M);
-    const hello = during(t, 30.1, 30.5, 31.9, 32.3);
+    const hello = during(t, 29.4, 29.8, 32.2, 32.6);
     tea.BOOTS.forEach((_, i) => {
       const side = i % 2 ? -1 : 1;
       const row = i >> 1;
@@ -361,8 +396,8 @@ export class House {
     const there = up > 0.03;
     for (const n of ['monster', 'phone', 'teddy']) this.toy(n).group.visible = there;
     // (For its own picture it has turned round, and has them behind it.)
-    const turn = selfie ? Math.PI - 0.5 : 0;
-    const at = selfie ? V.set(0.95, y - 0.1, -8.25) : V.set(x + shakes, y - 2.35 * (1 - up), z);
+    const turn = selfie ? SELFIE.turn : 0;
+    const at = selfie ? V.set(...SELFIE.at) : V.set(x + shakes, y - 2.35 * (1 - up), z);
     const body = M4.copy(this.put('monster', at, turn, M2.makeRotationZ(selfie ? 0.1 : 0.05 * Math.sin(time * 3) * up))); // prettier-ignore
     const wild = selfie ? 0 : during(t, FRIGHT.up + 0.25, FRIGHT.up + 0.5, 44.2, 44.5);
     for (const [n, s] of [
@@ -371,7 +406,7 @@ export class House {
     ] as const) {
       // Paws in the air; and for the picture one of them held out before it.
       const waves = calm ? 0 : 0.18 * Math.sin(time * 21 + s) * wild;
-      M.makeRotationZ(-s * (selfie ? 0.75 : 0.95 - 0.55 * wild + waves)).multiply(M2.makeRotationX(selfie && s < 0 ? 0.9 : 0.15)); // prettier-ignore
+      M.makeRotationZ(-s * (selfie ? (s < 0 ? 0.75 : 2.35) : 0.95 - 0.55 * wild + waves)).multiply(M2.makeRotationX(selfie && s < 0 ? 0.9 : 0.15)); // prettier-ignore
       M.setPosition(s * 0.62, 0.55, 0.05);
       this.toy(n).at(M.premultiply(body));
     }

@@ -12,6 +12,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import * as bed from '../../../src/models/park/bed';
+import { guest } from '../../../src/seat/guests';
+import { seated } from '../../../src/seat/sit';
 import { Bed } from '../../../src/seat/rides/bed';
 import { inside, speedAt, wayAt } from '../../../src/seat/rides/bedway';
 import { haze, House } from '../../../src/seat/rides/house';
@@ -54,6 +56,8 @@ export interface Within {
   from?: [number, number, number];
   to?: [number, number, number];
   fov?: number;
+  /** The picture whoever lives there takes of itself. */
+  selfie?: boolean;
   boo?: [place: number, ago: number, kind: 'hat' | 'moustache' | 'kiss' | 'party'];
 }
 Object.assign(window, {
@@ -68,6 +72,11 @@ Object.assign(window, {
     const g = new Group();
     const b = new Bed(g, new ToyPaint(1), new ToyPaint(1));
     scene.add(house.group, g);
+    const people = [0, 1, 2, 3].map((k) => {
+      const o = guest(5, k, false);
+      return seated(o.look, o.shirt);
+    });
+    g.add(...people.map((p) => p.group));
     const [at, look, m] = [new Vector3(), new Vector3(), new Matrix4()];
     list.forEach((o, i) => {
       const { t, seat = 0 } = o;
@@ -78,7 +87,23 @@ Object.assign(window, {
       house.bedLamp.position.set(0, 1.95, 0).applyMatrix4(b.body);
       const cam = new PerspectiveCamera(o.fov ?? 64, w / h, 0.05, 60);
       at.set(-0.06, 0.66, 0).applyMatrix4(m);
-      house.frame(t, s, t, 1, at, false);
+      house.frame(t, s, t, 1, at, false, o.selfie);
+      const lens = new Vector3(...(o.from ?? [0, 0, 0]));
+      people.forEach((p, k) => {
+        b.sits(k, m);
+        const to = lens.clone().applyMatrix4(m.clone().invert());
+        const round = o.selfie ? Math.max(-1.25, Math.min(1.25, Math.atan2(to.z, to.x))) : 0;
+        const up = o.selfie ? Math.min(0.5, Math.atan2(to.y - 0.66, Math.hypot(to.x, to.z))) : 0;
+        for (const leg of ['legL', 'legR'] as const) p.joint(leg, 1.42);
+        for (const [arm, q] of [['armL', 1], ['armR', -1]] as const) p.joint(arm, o.selfie ? 2.8 : 0.92, q * (o.selfie ? 0.36 : 0.05)); // prettier-ignore
+        p.joint('head', up, 0, -round);
+        p.lean(-0.12);
+        p.moved({ speed: 1, air: false, sit: true, time: 1 });
+        p.group.matrix.copy(m).multiply(new Matrix4().makeTranslation(0, -0.74, 0));
+        p.group.matrixWorldNeedsUpdate = true;
+        p.group.visible = !!o.from || k !== seat;
+      });
+      b.sits(seat, m);
       if (o.from) cam.position.set(...o.from);
       else cam.position.copy(at);
       if (o.to) cam.lookAt(...o.to);

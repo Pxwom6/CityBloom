@@ -78,8 +78,8 @@ export class Quilt {
             const toes = time ? 0.03 * Math.sin(time * 3.1 + seat * 2 + leg) : 0;
             y = Math.max(
               y,
-              TOP + 0.15 * near(side, 0.12) * along,
-              TOP + (0.26 + toes) * near(side, 0.1) * near(s * x - 0.36, 0.11),
+              TOP + 0.19 * near(side, 0.13) * along,
+              TOP + (0.31 + toes) * near(side, 0.12) * near(s * x - 0.36, 0.13),
             );
           }
         });

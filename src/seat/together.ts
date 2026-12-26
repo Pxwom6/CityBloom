@@ -63,8 +63,9 @@ export interface Aboard {
   readonly sure: boolean;
   /** Everybody else on this coaster. */
   riders(coaster: number): readonly Rider[];
-  /** The room's clock (ms). */
+  /** The room's clock (ms), and how long a word is on its way there. */
   now(): number;
+  readonly way?: number;
   tell(k: RideSpot, look: boolean): void;
 }
 
@@ -250,6 +251,11 @@ export class Together {
       for (const o of this.all)
         if (o.state === GONE && this.shares(o))
           this.at = Math.min(this.at, Math.max(o.at, this.left - TIMES.same));
+    // (Two sat down in one seat at the same moment, and had set out before either heard of it: the one the others show in
+    // the next one sits there. Where it matters what each of them does, that is.)
+    if (this.beats && this.state === GONE && now - this.at < TIMES.same && l)
+      if (this.all.some((o) => o.seat === this.seat && o.id < l.you && o.state === GONE))
+        this.seat = freeSeat(this.all.map((o) => o.seat));
     this.look();
     this.say(now, l);
     return set;
@@ -317,12 +323,16 @@ export class Together {
   /** Since when this player is on it, and what the others reckon they did with their hands (ms); undefined: nobody does. */
   get told(): { since: number; turns: readonly Turn[] } | undefined {
     if (!this.here_.size) return undefined;
-    return { since: this.since, turns: this.own.turns(this.hands, this.now(), this.at) };
+    return { since: this.since, turns: this.own.turns(this.hands, this.there, this.at) };
   }
   /** Their hands came back by themselves: the others hear of it so much later (ms). */
   later(ms: number): void {
     this.hands = false;
-    this.own.later(this.now(), ms);
+    this.own.later(this.there, ms);
+  }
+  /** What time it will be there as a word said now arrives (ms). */
+  private get there(): number {
+    return this.now() + (this.line()?.way ?? 0);
   }
 
   /** Somebody new is in the city, or the line is: said again. */
@@ -337,7 +347,7 @@ export class Together {
     const want = this.hands && this.here_.size > 0;
     const may = !this.sent || now - this.sent.at >= 120;
     const beats = this.beats && this.state === GONE;
-    const hands = (beats ? this.own.says(want, now, this.at, may) : want) ? 1 : 0;
+    const hands = (beats ? this.own.says(want, now + (l.way ?? 0), this.at, may) : want) ? 1 : 0;
     const k: RideSpot = [this.coaster, this.seat, Math.round(this.at), this.state, hands];
     const is = k.join();
     const { sent } = this;

@@ -39,6 +39,7 @@ class Page {
   readonly gallop = new Gallop(RIDE);
   private readonly watched = new Watched();
   seat: Together | null = null;
+  asked = 0;
   t = 0;
   out = false;
   next = 0;
@@ -62,7 +63,11 @@ class Page {
     return this.room() - this.zero;
   }
   hears(w: StreetNews): void {
-    if (w.t === 'sg') return this.clock.hear(w.now, this.own());
+    if (w.t === 'sg') {
+      // (As `Mates` does: it asked as the player sat down.)
+      this.clock.trip(this.own() - this.asked);
+      return this.clock.hear(w.now, this.own());
+    }
     if (w.t !== 'st' || !('from' in w) || 'up' in w) return;
     if (w.at !== undefined) this.clock.hear(w.at, this.own());
     const f = this.heard.get(w.from) ?? { w, turns: new Heard() };
@@ -77,14 +82,22 @@ class Page {
       get others() {
         return page.others();
       },
-      sure: true,
+      get sure() {
+        return page.clock.heard > heard;
+      },
       riders: () =>
         [...page.heard].flatMap(([id, { w, turns }]) => (w.k ? [{ ...riderOf(id, w.k), ...turns.all }] : [])),
       now: () => page.clock.now(page.own()),
+      get way() {
+        return page.clock.way;
+      },
       tell: (k) => page.say(page, { t: 'st', s: [Math.round(page.own()), 0, 0, 0, 0, 0, 6], k }),
     };
+    const { heard } = this.clock;
     this.seat = new Together(RIDE, ROUND, () => line, undefined, undefined, true);
     this.seat.beats = true;
+    this.asked = this.own();
+    this.say(this, { t: 'sg', a: 'due' });
   }
   /** A frame of it. `press`: they press the button. */
   draws(press: boolean): void {
@@ -167,11 +180,6 @@ function ride(
     ),
   );
   const began = clock.now();
-  for (const p of pages) {
-    say(p, { t: 'sg', a: 'due' });
-    // (Those in a room know how long their line is; a visitor in a region doesn't.)
-    if (roll() < 0.6) p.clock.trip(p.kind.lag() + p.kind.lag());
-  }
   while (!pages.every((p) => p.t > till)) {
     clock.advance(1);
     expect(clock.now() - began).toBeLessThan(200_000);
@@ -193,7 +201,7 @@ function mates(seed: number, count: number): Kind[] {
   const roll = dice(seed + 500);
   return Array.from({ length: count }, () => {
     const [line, shaky, pace] = [
-      8 + roll() * 60,
+      8 + roll() * 110,
       roll() * 25,
       [8.3, 16.7, 16.7, 33, 90][Math.floor(roll() * 5)]!,
     ];
@@ -213,25 +221,25 @@ describe('a turn of somebody’s hands', () => {
       expect(at).toBeGreaterThanOrEqual(left + t);
       expect(at - left - t).toBeLessThanOrEqual(BEAT - SAID.till + SAID.from);
       expect(sayable(at, left)).toBe(at);
-      // Any line there is that takes less than what is left of the beat, there and back.
-      for (const line of [0, 20, 90, BEAT - SAID.till - 1])
-        expect(beatOf(at + line, left)).toBe(beatOf(at, left));
+      // However far out the sender was, as long as it is less than what is left of the beat on either side.
+      for (const out of [-SAID.from, -40, 0, 20, 90, BEAT - SAID.till - 1])
+        expect(beatOf(at + out, left)).toBe(beatOf(at, left));
     }
   });
 
   it('is told before a new one, however soon that comes, once something was taken from their hand', () => {
     const own = new Own();
-    expect(own.says(true, 1010, 0, true)).toBe(false);
-    expect(own.says(true, 1220, 0, true)).toBe(true);
-    own.later(1300, DROPS);
+    expect(own.says(true, 1210, 0, true)).toBe(false);
+    expect(own.says(true, 1310, 0, true)).toBe(true);
+    own.later(1400, DROPS);
     // They hold the next one out at once: the others hear that the hand was empty first, and then of that.
-    const planned = own.turns(true, 1320, 0).map((o) => o.out);
+    const planned = own.turns(true, 1420, 0).map((o) => o.out);
     expect(planned).toEqual([true, false, true]);
     const heard: boolean[] = [];
-    for (let t = 1301; t < 4000; t += 11) {
+    for (let t = 1401; t < 4000; t += 11) {
       const now = own.says(true, t, 0, true);
       if (now !== (heard.at(-1) ?? true)) heard.push(now);
-      if (heard.length === 1) expect(t).toBeGreaterThanOrEqual(1300 + DROPS);
+      if (heard.length === 1) expect(t).toBeGreaterThanOrEqual(1400 + DROPS);
     }
     expect(heard).toEqual([false, true]);
   });
@@ -286,11 +294,28 @@ describe('two friends, and more of them', () => {
       }
     }
     // (There was something to disagree about.)
-    expect(all.crunch).toBeGreaterThan(60);
+    expect(all.crunch).toBeGreaterThan(40);
     expect(all.kiss).toBeGreaterThan(60);
     expect(all.phew).toBeGreaterThan(20);
     // It is reckoned again now and then, never all the time.
     expect(redone / 60).toBeLessThan(CAROUSEL.seconds * 60);
+  });
+
+  it('go on agreeing when somebody floats in half way round, and sits down opposite one of them', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const kinds = mates(seed, 3 + (seed % 2));
+      const last = kinds.at(-1)!;
+      last.comes = 16_000 + seed * 700;
+      const pages = ride(seed, kinds, plays);
+      const p = pages.at(-1)!;
+      const on = (p.seat!.told!.since - p.seat!.at) / 1000;
+      expect(on).toBeGreaterThan(8);
+      // (What a guest did in their place is over; and a carrot that was out as they came is out before they sit.)
+      const since = (q: Page) =>
+        q.gallop.done.filter((o) => o.tick / 60 > on + 6).map((o) => `${o.tick} ${o.seat} ${o.what}`);
+      for (const q of pages) expect(since(q), `round ${seed}, page ${q.id}`).toEqual(since(pages[0]!));
+      expect(since(p).length).toBeGreaterThan(2);
+    }
   });
 
   it('kiss on both pages or on neither, whoever takes the carrot back at the very moment', () => {

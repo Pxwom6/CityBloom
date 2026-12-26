@@ -3,17 +3,17 @@ import type { RideSpot } from '../../relay/street';
 /**
  * When somebody's hands went out, or back, for a ride where that decides something (docs/plans/theme-park.md, "The same on
  * every page"). Nothing more is said for it than before: whether they are out is in every word of theirs, and the room puts
- * the time on it. That time is a moment later than the one the sender knows, by as long as their line is; so a turn counts
- * from the next beat of the ride, and is only said early in one: then both times lie in the same beat, on every page.
+ * the time on it. The sender knows that time only nearly; so a turn counts from the next beat of the ride, and is only said
+ * where it comes to the room well inside of one: then both times lie in the same beat, on every page.
  */
 
-/** A beat of the ride (ms), and when in it something is said. What is left of it is how slow a line may be (there and back). */
+/** A beat of the ride (ms), and when in it something said is to be with the room. The rest is how far out that may be. */
 export const BEAT = 400;
-export const SAID = { from: 15, till: 165 } as const;
+export const SAID = { from: 100, till: 230 } as const;
 /** What they held out was taken: the others hear so much later that the hand is empty (ms; `Own.later`). */
-export const DROPS = 1100;
+export const DROPS = 1200;
 
-/** Hands out, or back; by the friends' clock (ms). */
+/** Hands out, or back; by the friends' clock, as the room heard of it (ms). */
 export interface Turn {
   at: number;
   out: boolean;

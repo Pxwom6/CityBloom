@@ -238,6 +238,9 @@ export class Mates {
       },
       riders,
       now: () => this.line.box.clock.now(),
+      get way() {
+        return mates.line.box.clock.way;
+      },
       tell: (k, look) => {
         const { sits } = this;
         if (!sits) return;
@@ -259,8 +262,13 @@ export class Mates {
     }
     this.sits = { at, ride, heard: this.line.box.clock.heard };
     // (Any word about a game is answered with what time it is there: the train goes by that.)
-    if (this.line.you && this.line.others().length) this.line.send({ t: 'sg', a: 'due' });
+    if (!this.line.you || !this.line.others().length) return;
+    this.line.send({ t: 'sg', a: 'due' });
+    this.asks = performance.now();
   }
+
+  /** When the room was asked what time it is (page clock, ms): how long the answer takes is how long the line is. */
+  private asks: number | null = null;
 
   /** A friend to ride with, who is in the station or on the way round: for the card that asks. */
   get ride(): { id: number; coaster: number; name: string; where: string } | null {
@@ -365,7 +373,12 @@ export class Mates {
     }
     if (w.t === 'cheer') return void this.cheered(w.from, w.e);
     if (w.t === 'notice') return void this.g.street?.say(w.text);
-    if (w.t === 'sg') return this.told(w.game, w.now, at);
+    if (w.t === 'sg') {
+      const took = at - (this.asks ?? -Infinity);
+      this.asks = null;
+      if (took >= 0 && took < 1500) this.line.box.clock.trip(took);
+      return this.told(w.game, w.now, at);
+    }
     if ('slow' in w) return void (this.teller.slow = true);
     if (w.from === this.line.you) return;
     let f = this.friends.get(w.from);

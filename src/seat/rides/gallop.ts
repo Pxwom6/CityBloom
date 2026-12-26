@@ -45,7 +45,7 @@ const CHEWS = 2.6;
  * Whether a horse got its carrot is for the page to say on which it is held. It says that the carrot is back at once if it
  * was saved, and a good while later if it was not (`DROPS`): whatever comes sooner than this after the snap (s) saved it.
  */
-const SAVED = 0.62;
+const SAVED = 0.75;
 /** So long the others' horses have it between their teeth before anything is said of it (s): word may be on its way. */
 const LATE = 0.45;
 export const KISSES = 1.5;

@@ -52,6 +52,23 @@
 .park-wide .park-face {
   width: 2.6rem;
 }
+/* What it costs, under its name; the picture makes room for it, and the row stays as high as it was. */
+.park-card:has(.park-price) .park-face {
+  height: 1.5rem;
+}
+.park-price {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+/* The travelling fair's present. */
+.park-price.free {
+  padding: 0 0.45rem;
+  border-radius: 1rem;
+  background: #ffd257;
+  color: #5b3d06;
+  font-weight: var(--font-weight-bold);
+}
 .park-me {
   background: #fff1cc;
   color: #5b3d06;
@@ -67,17 +84,6 @@
   color: #fff;
   font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
   text-align: center;
-}
-/* It takes the player too. */
-.park-sits {
-  position: absolute;
-  left: 0.1rem;
-  top: 0.1rem;
-  padding: 0 0.3rem;
-  border-radius: 1rem;
-  background: #ffd257;
-  color: #5b3d06;
-  font: var(--font-weight-bold) 0.7rem / 1.05rem var(--font-family);
 }
 
 /* With something in hand: what it is, and three buttons under the thumb. */

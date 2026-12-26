@@ -9,6 +9,7 @@ import {
   PARK_NAMES,
   READY_COASTERS,
   type CoasterLookId,
+  type ParkKind,
 } from '../data/park';
 import { offer, type Own } from '../client/parkSketch';
 import { rideName, roundOf } from '../seat/ridable';
@@ -21,7 +22,7 @@ import { coasterOf, gateOf, infoOf, nameOf, rectOf, frameOf, type ParkThing } fr
 import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
 import type { ParkReport } from '../sim/systems/themePark';
-import { nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
+import { nameOfWish, priceOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
 import { POOR, gateNo, tooDear } from '../tools/parkRisk';
 import { useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
@@ -43,21 +44,23 @@ const TABS: readonly { id: ParkTab; word: string; face: ParkFaceId }[] = [
   { id: 'field', word: 'Field', face: 'field' },
 ];
 
-/** What a tab has to pick from. */
-function wishes(tab: ParkTab): { wish: Wish; face: ParkFaceId; cost: number }[] {
+/** What a tab has to pick from; the travelling fair's present (`hands.free`) before anything. */
+function wishes(tab: ParkTab, hands: ParkHands): { wish: Wish; face: ParkFaceId; cost: number }[] {
   if (tab === 'coasters')
     return READY_COASTERS.map((r) => ({
       wish: { kind: 'coaster', ready: r.id },
       face: `coaster:${r.id}` as const,
-      cost: 0,
+      cost: priceOfWish({ kind: 'coaster', ready: r.id }),
     }));
   return (
     PARK_INFO.filter((i) => (tab === 'rides' ? i.what === 'ride' : i.what !== 'ride'))
       // (Those the player can get on first: a phone shows five of the eight, and "ride in it yourself" is what they heard.)
-      .sort((a, b) => Number(canRide(b.id)) - Number(canRide(a.id)))
-      .map((i) => ({ wish: { kind: i.id }, face: i.id, cost: i.cost }))
+      .sort((a, b) => first(b.id, hands) - first(a.id, hands))
+      .map((i) => ({ wish: { kind: i.id }, face: i.id, cost: hands.free({ kind: i.id }) ? 0 : i.cost }))
   );
 }
+const first = (kind: ParkKind, hands: ParkHands): number =>
+  hands.free({ kind }) ? 2 : Number(canRide(kind));
 /** One of the rides the player can sit in, and not only watch. */
 const canRide = (kind: ParkThing['kind']): boolean => kind !== 'coaster' && roundOf({ kind }) !== null;
 
@@ -169,19 +172,19 @@ export function ParkOptions() {
               <span>Draw your own</span>
             </button>
           ),
-          ...wishes(tab).map(({ wish, face, cost }) => (
+          ...wishes(tab, hands).map(({ wish, face, cost }) => (
             <button
               key={face}
               class={`park-card ${wish.kind === 'coaster' ? 'park-wide' : ''}`}
               data-testid={`park-${wish.kind === 'coaster' ? wish.ready : wish.kind}`}
               aria-label={nameOfWish(wish)}
-              title={wish.kind === 'coaster' ? nameOfWish(wish) : `${nameOfWish(wish)} · ${money(cost)}. ${infoOf({ kind: wish.kind })!.blurb}`} // prettier-ignore
+              title={`${nameOfWish(wish)} · ${cost ? money(cost) : 'free'}${wish.kind === 'coaster' ? '' : `. ${infoOf({ kind: wish.kind })!.blurb}`}`} // prettier-ignore
               onClick={() => void hands.pick(wish)}
             >
               <ParkFace of={face} />
               {!!have.get(face) && <i class="park-have">{have.get(face)}</i>}
-              {game.walks && wish.kind !== 'coaster' && canRide(wish.kind) && <i class="park-sits">Ride</i>}
               <span>{wish.kind === 'coaster' ? nameOfWish(wish) : SHORT[wish.kind]}</span>
+              <span class={`park-price ${cost ? '' : 'free'}`}>{cost ? money(cost) : 'Free'}</span>
             </button>
           )),
         ]
@@ -210,7 +213,7 @@ function GateRow({ hands }: { hands: ParkHands }) {
   const order = useOneOrder();
   const g = hands.gate;
   const { treasury } = useGame().world.stats;
-  const no = g && !g.ok ? gateNo(g.why, treasury) : null;
+  const no = g && !g.ok ? gateNo(g.why, treasury, g.cost) : null;
   return (
     <div class="subbar panel park-row park-hand" data-testid="park-options">
       <ParkFace of="gate" size={40} />
@@ -221,7 +224,8 @@ function GateRow({ hands }: { hands: ParkHands }) {
           </>
         ) : g.ok ? (
           <>
-            <b>Your park here?</b> The gate and a field for {money(g.cost)}.{' '}
+            <b>Your park here?</b> The gate and a field for {money(g.cost)}
+            {g.present && ', with a free helter-skelter'}.{' '}
             {g.homes
               ? `${g.homes} building${g.homes > 1 ? 's' : ''} would have to go.`
               : 'Or tap another road.'}
@@ -453,7 +457,7 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
               ? 'No path can get here, so guests won’t either.'
               : said.cut.length
                 ? `It would cut off ${theOne(game.world.park!.things.get(said.cut[0]!)!)}.`
-                : `${WHERE()}${!moving && game.walks && canRide(hand.what.kind) ? ' Then ride it yourself.' : ''}`
+                : `${said.gift ? 'From the travelling fair. ' : ''}${WHERE()}${!moving && game.walks && canRide(hand.what.kind) ? ' Then ride it yourself.' : ''}`
             : said.why === POOR && said.cost
               ? `${tooDear(said.cost, game.world.stats.treasury)}.`
               : `${said.why}.`}
@@ -476,7 +480,7 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
             ? `Put here ${money(said.cost)}`
             : 'Put here'
           : said?.ok
-            ? `Build ${money(said.cost)}`
+            ? `Build ${said.gift ? 'for free' : money(said.cost)}`
             : 'Build'}
       </button>
     </div>
@@ -786,7 +790,11 @@ function TakeAway({ game, t, report }: { game: Game; t: ParkThing; report: ParkR
           game.audio?.play(r.ok ? 'bulldoze' : 'error');
           if (!r.ok) return game.toast(r.reason, 'bad', 3500);
           game.toast(
-            gate ? 'The park is gone. Undo brings it back' : `Gone · ${money(-r.cost)} back`,
+            gate
+              ? 'The park is gone. Undo brings it back'
+              : r.cost
+                ? `Gone · ${money(-r.cost)} back`
+                : 'Gone. The fair won’t bring another',
             'ok',
             3000,
           );

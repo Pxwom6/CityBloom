@@ -398,6 +398,8 @@ export type Command =
       v: number;
       turn: Turn;
       coaster?: CoasterWish;
+      /** Only as the travelling fair's present: whoever was shown "Free" never pays, if a friend was quicker. */
+      gift?: true;
     }
   | { type: 'moveRide'; id: number; u: number; v: number; turn: Turn }
   | { type: 'removeRide'; id: number }

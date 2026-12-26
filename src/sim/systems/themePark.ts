@@ -2,6 +2,7 @@ import {
   COASTER_FIRST,
   COASTER_LAST,
   COASTER_LOOK_IDS,
+  FUNFAIR,
   PARK,
   PARK_NAMES,
   PARK_THING,
@@ -246,6 +247,14 @@ function clearOf(sim: Sim, x: number, z: number): boolean {
   return true;
 }
 
+/** The fair's present stands by for the next `FUNFAIR.ride` put up in this park. */
+export const presentWaits = (s: SimState): boolean => !!s.park && s.fair === 'here';
+/** A gate built now brings it: this city's first, or its next where the first never got round to it. */
+const presentComes = (s: SimState): boolean => !s.options.sandbox && (s.fair ?? 'here') === 'here';
+
+/** What the gate and its first field cost this city: its first stands on the fair's old pitch. */
+export const gateCost = (s: SimState): number => (presentComes(s) ? FUNFAIR.gate : PARK.cost);
+
 const poor = (sim: Sim, cost: number) => !sim.state.options.sandbox && sim.state.treasury < cost;
 
 // ---------------------------------------------------------------- the gate and the field
@@ -280,11 +289,13 @@ export function buildPark(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
   for (let k = 0; k < LAND_SIZE; k++) if (!joined.has(k)) land[k] = 0;
   for (const k of joined) for (const id of lost.get(k)!) doomed.add(id);
   const squares = [...joined].sort((a, b) => a - b);
-  const info = { at: f, squares, demolish: doomed.size };
+  const present = presentComes(s);
+  const info = { at: f, squares, demolish: doomed.size, ...(present ? { present } : {}) };
   if (!land[landKey(-1, 0)] || !land[landKey(0, 0)] || joined.size < PARK.least)
     return fail(why || 'Not enough room for a park here', { at, info });
-  if (poor(sim, PARK.cost)) return fail('Not enough money', { at, info });
-  if (dryRun) return ok(PARK.cost, { info });
+  const cost = gateCost(s);
+  if (poor(sim, cost)) return fail('Not enough money', { at, info: { ...info, cost } });
+  if (dryRun) return ok(cost, { info });
   const park = (s.park = emptyPark());
   park.land.set(land);
   const gate: ParkThing = {
@@ -294,7 +305,8 @@ export function buildPark(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
     v: 2,
     turn: 0,
     y: 0,
-    cost: PARK.cost,
+    cost,
+    ...(present ? { gift: true as const } : {}),
     born: s.tick,
     at: f,
     price: PARK.price.first,
@@ -303,13 +315,17 @@ export function buildPark(sim: Sim, at: Vec2, dryRun: boolean): CommandResult {
   };
   park.things.set(gate.id, gate);
   for (const id of [...doomed].sort((a, b) => a - b)) sim.removeBuilding(id);
-  sim.spend(PARK.cost, 'construction');
+  sim.spend(cost, 'construction');
   // (Its own ground is in the price.)
   settle(sim, f, gate, true);
   for (const k of firstPath(park.land)) park.paths[k] = 1;
   clearPaths(sim, f, park.paths);
   sim.parkChanged(true);
-  return ok(PARK.cost, { created: [gate.id], info });
+  if (present) {
+    s.fair = 'here';
+    sim.events.push({ kind: 'fairLeft', id: gate.id, info: { x: Math.round(f.x), z: Math.round(f.z) } });
+  }
+  return ok(cost, { created: [gate.id], info });
 }
 
 /** Sets something on its ground, made level for it, the trees gone from under it. */
@@ -473,7 +489,7 @@ function dressed(
 /** A ride, a stall, a bench or a whole coaster, put down in the park; its path comes by itself. */
 export function placeRide(
   sim: Sim,
-  cmd: { kind: ParkKind | 'coaster'; u: number; v: number; turn: Turn; coaster?: CoasterWish },
+  cmd: { kind: ParkKind | 'coaster'; u: number; v: number; turn: Turn; coaster?: CoasterWish; gift?: true },
   dryRun: boolean,
 ): CommandResult {
   const s = sim.state;
@@ -484,6 +500,8 @@ export function placeRide(
   const made = cmd.kind === 'coaster' ? dressed(cmd.coaster ?? {}) : null;
   if (typeof made === 'string') return fail(made);
   if (!made && !info) return fail('No such ride');
+  const gift = cmd.kind === FUNFAIR.ride && presentWaits(s);
+  if (cmd.gift && !gift) return fail('A friend has put the fair’s present up already');
   const t: ParkThing = {
     id: 0,
     kind: cmd.kind,
@@ -492,8 +510,9 @@ export function placeRide(
     turn: cmd.turn,
     y: 0,
     born: s.tick,
-    ...(made ?? { cost: info!.cost }),
+    ...(made ?? { cost: gift ? 0 : info!.cost }),
     ...(made ? { rev: 0 } : {}),
+    ...(gift ? { gift } : {}),
   };
   const at = toWorld(f, t.u, t.v);
   const no = whyNot(park, t);
@@ -504,26 +523,30 @@ export function placeRide(
   const flat = levelled(sim, f, t);
   if (flat.why) return fail(flat.why, { at });
   const way = pathsWith(park, t);
-  const cost = t.cost + (flat.pad?.cost ?? 0) + way.laid.length * PARK.path;
+  // (A present costs nothing at all: neither the ground it wants level nor the path to it.)
+  const [earth, path] = gift ? [0, 0] : [flat.pad?.cost ?? 0, way.laid.length * PARK.path];
+  const cost = t.cost + earth + path;
   const say = {
     way: way.laid,
     joined: way.joined,
     cut: way.cut,
     fun: t.fun ?? info!.fun,
-    earth: flat.pad?.cost ?? 0,
+    earth,
+    ...(gift ? { gift } : {}),
   };
   if (poor(sim, cost)) return fail('Not enough money', { at, info: { ...say, cost } });
   if (dryRun) return ok(cost, { info: say });
   t.id = s.nextId++;
-  place(sim, f, t, way);
-  sim.spend(t.cost + way.laid.length * PARK.path, 'construction');
+  place(sim, f, t, way, gift);
+  if (gift) s.fair = 'gone';
+  else sim.spend(t.cost + path, 'construction');
   return ok(cost, { created: [t.id], info: say });
 }
 
-function place(sim: Sim, f: ParkFrame, t: ParkThing, way: ReturnType<typeof pathsWith>): void {
+function place(sim: Sim, f: ParkFrame, t: ParkThing, way: ReturnType<typeof pathsWith>, free = false): void {
   const park = sim.state.park!;
   park.things.set(t.id, t);
-  settle(sim, f, t);
+  settle(sim, f, t, free);
   park.paths = way.paths;
   clearPaths(sim, f, way.paths, way.laid);
   sim.parkChanged();
@@ -577,6 +600,8 @@ export function removeRide(sim: Sim, id: number, dryRun: boolean): CommandResult
   if (t.kind === 'gate') {
     const box = parkBox(park, 40);
     delete s.park;
+    // (A park from before the fair called was this city's first: there is no present for its second.)
+    s.fair ??= 'gone';
     sim.parkChanged();
     if (box) sim.net.revalidate(box);
   } else {

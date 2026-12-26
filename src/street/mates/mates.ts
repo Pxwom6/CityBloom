@@ -768,6 +768,18 @@ export class Mates {
 
   // ------------------------------------------------------------------ getting about
 
+  /** The nearest friend on foot out in the street, and awake, no further than `reach` (m) from there; null: nobody. */
+  near(at: { x: number; z: number }, reach: number): number | null {
+    let best: number | null = null;
+    for (const [id, f] of this.friends) {
+      const p = f.track.last;
+      if (!p || f.car || f.inside || f.away || this.hides(id) || this.rideOf(id)) continue;
+      const d = Math.hypot(p.x - at.x, p.z - at.z);
+      if (d <= reach) [best, reach] = [id, d];
+    }
+    return best;
+  }
+
   /** Down beside a friend, from above; or across town to them. */
   async goTo(id: number): Promise<void> {
     const p = this.friends.get(id)?.track.last;

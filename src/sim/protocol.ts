@@ -110,6 +110,8 @@ export interface CityStats {
   festivals: FestivalsSummary | null;
   /** The theme park as it was at the last hour; null in a city without one. */
   park: ParkNow | null;
+  /** What a theme park's gate and first field cost this city: its first are cheaper (`FUNFAIR`). */
+  gateCost: number;
   /** The zoo as it was at the last hour; null in a city without a zoo gate. */
   zoo: ZooState | null;
 }
@@ -443,6 +445,8 @@ export interface ParkData {
   things: ParkThing[];
   land: Uint8Array;
   paths: Uint8Array;
+  /** The travelling fair's present waits to be put up. */
+  present?: boolean;
 }
 
 /** The city's units and the training under way (M34), sent whenever they change. */

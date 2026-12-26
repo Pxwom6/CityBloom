@@ -26,6 +26,10 @@ export interface LifeNotice {
   at?: { x: number; z: number };
 }
 
+/** Told to everybody in the city, once in its life (docs/plans/first-ride.md). */
+export const FAIR_LINE =
+  'The travelling fair has moved on and left you its old helter-skelter. It wouldn’t go back in the van.';
+
 type Info = Record<string, number | string>;
 const count = (v: number | string | undefined): string => Math.round(Number(v) || 0).toLocaleString('en-US');
 /** "The Harvest market has", "The Winter lights have": a festival at the start of its line, with its verb. */
@@ -68,6 +72,8 @@ const NOTICES: Record<string, (i: Info) => Omit<LifeNotice, 'key'>> = {
     toast: true,
     at: spot(i),
   }),
+  /** The city's first gate stands, and the travelling fair has left a ride behind. The event's id is the gate's. */
+  fairLeft: () => ({ text: FAIR_LINE, tone: 'ok', toast: true }),
   /**
    * `us`, `them` (the two towns), `home`, `away`, `crowd`; `cup` on finals day (`cup`, `plate` or `spoon`:
    * which one it was for) and `pens` ("5–4") if it took penalties. The event's id is the stadium's.

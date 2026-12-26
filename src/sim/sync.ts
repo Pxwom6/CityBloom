@@ -144,6 +144,7 @@ export function checksum(sim: Sim): string {
     m.num(pk.now.fun);
     m.int(pk.opened ?? -1);
   }
+  if (s.fair) m.int(s.fair === 'here' ? 1 : 2);
   // The zoo, only in a city that has one.
   if (s.zoo) {
     m.int(s.zoo.open * 64 + s.zoo.kinds);

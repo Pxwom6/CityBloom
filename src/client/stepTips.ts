@@ -36,7 +36,7 @@ export const STEP_TIPS: Tip[] = [
     id: 'mateWalk',
     text: 'A friend is here! Go down and meet in the street: race cars, play hide and seek, or go for a drive.',
     when: (g) => !!g.net && mateHere(g) && mayWalk(g) && g.canGoDown,
-    go: { label: 'Go down', run: (g) => void walkDown(g) },
+    go: { label: 'Go down', run: (g) => void walkDown(g, true) },
   },
   {
     id: 'stepDown',

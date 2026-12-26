@@ -67,6 +67,8 @@ export interface ParkThing {
   y: number;
   cost: number;
   born: number;
+  /** The travelling fair's present: a ride that cost nothing, so nothing comes back for it; a gate at `FUNFAIR.gate`. */
+  gift?: true;
   /** The gate: where the park is, what a ticket costs, whether it is open, and its name by number. */
   at?: ParkFrame;
   price?: number;
@@ -91,6 +93,8 @@ export interface ParkLayout {
   /** A byte a square: 1 where it is the park's. */
   land: Uint8Array;
   paths: Uint8Array;
+  /** The page's copy: the fair's present waits to be put up. */
+  present?: boolean;
 }
 
 export function gateOf(p: Pick<ParkLayout, 'things'> | null | undefined): ParkThing | null {

@@ -1,8 +1,8 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel] [--coaster dipper] [--at 0.12,0.36,…]
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
-//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
+//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -189,6 +189,10 @@ try {
   if (args.includes('--rock'))
     for (const p of riders)
       await p.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
+  else if (args.includes('--spin'))
+    // (On the teacups: hands on the wheel, all of them, whenever it is there.)
+    for (const p of riders)
+      await p.evaluate(() => setInterval(async () => { const b = document.querySelector('[data-testid=seat-hands][aria-pressed=false]'); if (b && (await window.__game.getPark()).seat?.t > 4) b.click(); }, 400)); // prettier-ignore
   else if (args.includes('--kiss')) await ada.waitForTimeout(10);
   else if (ride === 'carousel')
     // (Everybody's carrot out for two seconds, and back; by turns, so that some go for each other and some don't.)

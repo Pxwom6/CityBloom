@@ -17,7 +17,7 @@ import { aloft, coloured, type Coloured } from './train';
 /** How high its rim is, how far out, and how far the walls are inside it; how high its tea stands. */
 export const CUP = { rim: 1.42, out: 1.6, in: 1.48, tea: 0.62 } as const;
 /** Where somebody's hips are on their lump of sugar: so far out, and so high. */
-export const SEAT = { out: 1.12, y: 0.97 } as const;
+export const SEAT = { out: 1.02, y: 0.97 } as const;
 /** The wheel: its middle, and how far out it is held. */
 export const WHEEL = { y: 1.27, r: 0.35 } as const;
 
@@ -93,7 +93,7 @@ const HALF = Math.SQRT1_2;
 
 /** A lump of sugar, its edges worn. */
 function lump(t: Tris, a: number): void {
-  const [mid, y0, y1, w] = [1.04, 0.5, SEAT.y - 0.11, 0.21];
+  const [mid, y0, y1, w] = [0.98, 0.5, SEAT.y - 0.11, 0.21];
   const ring = (y: number, by: number): V3[] =>
     [
       [-1, -0.8],
@@ -298,20 +298,20 @@ function orb(t: Tris, [x, y, z]: V3, r: number): void {
   lathe(t, line, 14, x, z);
 }
 
-/** Tea on its way out of that nose: from its tip at the middle here, one metre along +x and one down (over twice as far). */
-export function pourShape(): Coloured {
+/** Tea on its way out of that nose, from its tip at the middle here: so far along +x, and so far down (m). */
+export function pourShape(far: number, down: number): Coloured {
   const m = new Maker(true);
   m.part('pour', 'frame', (t) => {
-    const at = (u: number): V3 => [u, 0.9 * u - 1.9 * u * u, 0];
-    const rings = Array.from({ length: 10 }, (_, i) => {
-      const u = i / 9;
-      const [x, y] = at(u);
+    const rings = Array.from({ length: 13 }, (_, i) => {
+      const u = i / 12;
+      // (Up a little at first, as a sneeze goes.)
+      const [x, y] = [u * far, (0.9 * u - 1.9 * u * u) * down];
+      const way = ((0.9 - 3.8 * u) * down) / far;
+      const k = 1 / Math.sqrt(1 + way * way);
       const r = 0.04 + 0.025 * u;
-      return Array.from({ length: 12 }, (_, k): V3 => {
-        const q = (k * TURN) / 12;
-        const l = 0.9 - 3.8 * u;
-        const k1 = 1 / Math.sqrt(1 + l * l);
-        return [x - (l * k1 * cos(q) * r) / 2.4, y + (k1 * cos(q) * r) / 2.3, sin(q) * r];
+      return Array.from({ length: 10 }, (_, n): V3 => {
+        const q = (n * TURN) / 10;
+        return [x - way * k * cos(q) * r, y + k * cos(q) * r, sin(q) * r];
       });
     });
     solid(t, rings, [-1, 0, 0], [0, -1, 0]);

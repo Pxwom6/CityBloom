@@ -476,8 +476,7 @@ A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
   pole to look at the first one's, nose to nose; the next two do the same on the inner horses beside them, so that four friends
   are one group. **Both carrots out at once, and the horses forget them and kiss.** The first one waits for the second, so it
   works for whoever is a second late or has a slow line.
-- **Nothing is said about it between the pages:** each works it out from who holds their carrot out, which they knew before.
-  They may differ by a moment (tested with one that hears of it 0.15 s later and one with nine pictures a second).
+- **The same bites and kisses on every page,** and still nothing new is said between them: see "The same on every page".
 - **Alone there is somebody opposite too,** one of the park's guests, who holds a carrot out now and then and once for too long.
 - **The horses are the city's, seen from near** (`src/models/park/galloper.ts`): they stand where the city has them, in its
   colours, and go up and down as it has them do. They have faces, names (Biscuit and Noodle are the first two), necks and jaws
@@ -489,6 +488,49 @@ A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
 - **For whoever asked for less movement** the horse goes up and down by two fifths and doesn't rock.
 - **What it costs:** nothing in the save, the protocol or the sim. Pictures: `docs/screenshots/park-rides/carousel.jpg`.
 
+### The teacups
+
+Four to a cup, on lumps of sugar, feet in the tea. In the middle is the wheel, a doughnut on a bendy straw, and whoever holds
+it turns the cup. The faster it goes, the more bubbles there are in the tea, until it all comes over the rim: everybody's
+hands fly off the wheel and into the air, and everybody gets a hat of foam. Then the teapot, whose spout is its nose, sneezes
+them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure; `rides/teacups.ts`).
+
+- **More hands, more bubbles.** One player with the park's guests gets it over the rim four times in a round, four friends six
+  times. One whose friends only sit there gets there as well, a little later. The number in the corner is how full of bubbles
+  it is; there is no score.
+- **It is bubble tea.** Hot tea that boils over on people wouldn't be funny. This is pink, cold and full of bubbles.
+- **Kind to the stomach.** The cup never goes round faster than once in three seconds, gets there and back over a second or
+  more, and is fastest while foam stands along its rim and hides most of what flies past. The camera never sways, tips or
+  zooms, and what is nearest, the cup and the friends in it, stays where it is in the picture.
+- **"Dizzy?"** is a button on this ride, across from the big one. With it on ("Steady") their own page has the cup stand still
+  on the floor, with the pot beside the friend opposite; the world goes by as slowly as the floor turns, once in 37 seconds.
+  The wheel, the tea, the foam and the hats are as wild as ever, and for their friends nothing changes. It is remembered
+  (`settings.steadySeat`), eases in and out within a second or so, and is always on for whoever asked for less movement.
+- **The teapot has been here longer than anybody:** spectacles, a moustache, and eyes that follow whichever cup makes the
+  biggest mess. The first two cups with players are those on either side of its nose, so it looks at them.
+- **Three of the six cups have an inside** (`src/models/park/teacup.ts`), for twelve players; the others stay the city's own.
+- **The photo** is taken from above, a second after it first bubbles over, so everybody in it has a hat and both arms up.
+- **What it costs:** nothing in the save, the protocol or the sim. The foam is one mesh, whatever it is made into. Pictures:
+  `docs/screenshots/park-rides/teacups.jpg`.
+
+### The same on every page
+
+On the carousel and the teacups it matters when somebody does something with their hands: which nose is there first, how far
+round the cup is by now. Every page works that out for itself, and nobody is asked who is right (`src/seat/turns.ts`,
+`rides/replay.ts`; `tests/park/sameEverywhere.test.ts`).
+
+- **What was shared already is enough:** when the ride set out, and in every word of a friend's whether their hands are out.
+  A press counts from the next beat of the ride (0.4 s), and is said in the part of a beat where a clock that is a little out
+  still puts it in the same one. What a page hears later than it happened is put where it belongs, by the time their own word
+  gives, and everything since then is reckoned again, in steps of a sixtieth of a second whatever the page's frames are.
+- **Your own hands move at once;** what comes of it does up to 0.7 s later in company, and at once when you are alone.
+- **Whose carrot is it?** The page of whoever holds it knows best when they let go. So the others leave a bite open for half
+  a second: a carrot that was let go at the very last moment was saved, on every page.
+- **How far it holds:** rounds with two to five players, clocks that are out, and lines of up to 120 ms each way come out the
+  same to the step, a hundred of them. At 170 ms one round in sixty differs in a bite; at 250 ms it begins to come apart, and
+  then a friend's horse may still have a carrot that is gone on their own page. The next beat both know better.
+- Somebody who floats in halfway knows what is held out from then on, not what happened before they came.
+
 ### A city nobody goes down into
 
 "Step inside" is a switch on the new-city screen (`game.walks`). With it off nobody is a person there, so no ride asks anybody
@@ -496,8 +538,8 @@ aboard: not on its card, not in the row, not in a friend's card on the map. The 
 
 ### Next
 
-- **Next:** the teacups, whose cup spins faster for whoever turns the wheel in its middle, friends together. Each ride is a file in `src/seat/rides` and a way
-  to go (`Way`). The dodgems are a game of their own: cars one steers, not a place one sits in.
+- **Without a seat yet:** the helter-skelter and the haunted house (each would be a file in `src/seat/rides`), and the
+  dodgems, which are a game of their own: cars one steers, not a place one sits in.
 - **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
   Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and
   steps up onto a station's platform.

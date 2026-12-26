@@ -54,13 +54,13 @@ const WENT = { floor: 0.23, cups: [-1.05, 1.36] } as const;
  * little further back than that, or the two beside them would be larger than the cup.
  */
 const SOLES = 0.74;
-const EYE = { x: 0, y: SEAT.y + 0.81 } as const;
+const EYE = { x: -0.1, y: SEAT.y + 0.81 } as const;
 /** How far down they look by themselves (radians), by the shape of the picture. */
 const NODS = { wide: -0.23, tall: -0.3 } as const;
 /** Their own two hands: on the wheel so far round it from the middle, off it (x, y, z), and in the air. */
 const GRIP = { round: 0.72, stroke: 0.42, lift: 0.07 } as const;
-const REST = [0.44, 1.14, 0.3] as const;
-const THROWN = [0.86, EYE.y + 0.22, 0.66] as const;
+const REST = [0.34, 1.14, 0.3] as const;
+const THROWN = [0.76, EYE.y + 0.22, 0.7] as const;
 /** For a steady view the pot stays so far to the side of whoever sits opposite (radians). */
 const ASIDE = 0.62;
 /** The photographer hangs over the cup, across from the player: so far out and up (m), and looks at this height. */
@@ -68,6 +68,8 @@ const PHOTO = { out: 2, y: 3.6, look: 1.44, to: 0.02, fov: 49 } as const;
 /** The pot's spout is in the way there (radians to either side). */
 const SPOUT = 0.75;
 const CRANES = 1.3;
+/** They lean so much further forward to have their hands on the wheel (radians). */
+const REACH = 0.24;
 
 const M = new Matrix4();
 const V = new Vector3();
@@ -144,7 +146,7 @@ export class TeacupsCarrier implements Carrier {
       return new Cup(this.group, this.paint, skin, x, z);
     });
     this.foam = new Foam(this.group, this.paint);
-    this.pot = new Pot(this.group, this.paint);
+    this.pot = new Pot(this.group, this.paint, this.cups);
     this.group.add(this.machine.group, this.people.group);
     this.machine.group.name = 'machine';
     this.people.group.name = 'people';
@@ -195,11 +197,11 @@ export class TeacupsCarrier implements Carrier {
       const [i, k] = [cupOf(o.seat), o.seat % TO_A_CUP];
       const about = Math.sin(time * 0.43 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id);
       const [look, nod] = this.posing ? this.cheese(i, k) : [about * 0.28 * (1 - 0.7 * m.up), 0];
-      this.sits(m.p, i, k, { on: m.up, time, wave: m.wave, look, nod });
-      if (!m.way) this.hat(m.p, i, k, o.seat);
+      const leans = this.sits(m.p, i, k, { on: m.up, time, wave: m.wave, look, nod });
+      if (!m.way) this.hat(i, k, m.p.crown, leans, o.seat);
     };
     this.people.show(this.with(all, mine), dt, put, t > 0.8);
-    if (mine >= 0 && this.posing) this.hatOn(cupOf(mine), mine % TO_A_CUP, this.crown, 0, mine);
+    if (mine >= 0 && this.posing) this.hat(cupOf(mine), mine % TO_A_CUP, this.crown, 0.02, mine);
     else if (own >= 0) foam.fringe(this.eye, stir.cup(own).ago, this.tall);
     foam.end();
   }
@@ -258,10 +260,8 @@ export class TeacupsCarrier implements Carrier {
     return { round: side * GRIP.round + k * GRIP.stroke, lift };
   }
 
-  private hat(p: Person, i: number, place: number, seat: number): void {
-    this.hatOn(i, place, p.crown, 0.1, seat);
-  }
-  private hatOn(i: number, place: number, crown: number, leans: number, seat: number): void {
+  /** A hat of foam on somebody who leans forward by so much (radians) and ends that far up (m from their soles). */
+  private hat(i: number, place: number, crown: number, leans: number, seat: number): void {
     const how = hatAt(this.stir.cup(i).ago);
     if (how <= 0) return;
     const over = crown - SOLES;
@@ -293,7 +293,8 @@ export class TeacupsCarrier implements Carrier {
     this.lens.copy(at);
   }
 
-  sits(p: Person, i: number, place: number, to: Pose): void {
+  /** How far forward they lean comes back (radians). */
+  sits(p: Person, i: number, place: number, to: Pose): number {
     const { on, time } = to;
     const c = this.stir.cup(i);
     const over = overAt(c.ago);
@@ -322,12 +323,14 @@ export class TeacupsCarrier implements Carrier {
       this.posing ? 0 : 0.26 * dizzy * Math.sin(roll),
       to.look * (1 - 0.6 * over),
     );
-    p.lean(this.posing ? 0.02 : 0.1 + 0.12 * clamp(on) * (1 - over) - 0.16 * over * spins);
+    const leans = this.posing ? 0.02 : 0.1 + REACH * clamp(on) * (1 - over) - 0.16 * over * spins;
+    p.lean(leans);
     p.glow(byLamps.value * GLOW);
     p.moved({ speed: 1 + spins * 3, air: false, sit: true, time: time || 1 });
     this.frame(i, place, p.group.matrix);
     p.group.matrix.multiply(M.makeTranslation(0, SEAT.y - SOLES, 0));
     p.group.matrixWorldNeedsUpdate = true;
+    return leans;
   }
 
   over(seat: number, out: Vector3): Vector3 {

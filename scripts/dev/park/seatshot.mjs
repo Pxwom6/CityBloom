@@ -120,7 +120,8 @@ try {
   await until(() => window.__game.getPark().then((p) => !!p.seat));
   await page.waitForTimeout(700);
   await shot('way-in');
-  await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'sit'));
+  // (With less movement there is no way in: it may be off already.)
+  await until(() => window.__game.getPark().then((p) => p.seat?.phase !== 'in'));
   await page.waitForTimeout(500);
   await shot('station');
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));

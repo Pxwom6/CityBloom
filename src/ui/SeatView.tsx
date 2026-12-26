@@ -370,7 +370,7 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
           src={photo.url}
           width={photo.w}
           height={photo.h}
-          alt="You, on the way down"
+          alt={`You: ${photo.line}`}
           data-testid="seat-photo"
         />
       )}

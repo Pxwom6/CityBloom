@@ -34,7 +34,11 @@ try {
     for (const n of ['wave', 'hornCar', 'carShut', 'stepStone', 'camera'])
       add(`(street) ${n}`, (await S.renderOnce(n)).buffer);
     for (const [name, make] of Object.entries(S.SEAT_SOUNDS))
-      for (const how of ['cheer', 'clop', 'snort', 'crunch', 'whinny'].includes(name) ? [0.2, 1] : [0]) {
+      for (const how of ['cheer', 'clop', 'snort', 'crunch', 'whinny', 'pop', 'froth', 'sneeze'].includes(
+        name,
+      )
+        ? [0.2, 1]
+        : [0]) {
         const ctx = new OfflineAudioContext(2, rate * 4, rate);
         make(new S.Kit(ctx, ctx.destination, 0.005, S.dice(3), 1, how));
         add(how ? `${name} ${how}` : name, await ctx.startRendering());

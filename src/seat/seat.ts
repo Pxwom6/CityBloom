@@ -53,6 +53,8 @@ export interface SeatPhoto {
   blob: Blob;
   /** Were their hands up? */
   brave: boolean;
+  /** What is written under it. */
+  line: string;
 }
 
 const LOOK = new Vector3();
@@ -421,11 +423,15 @@ export class ParkSeat implements Sat {
     this.game.drawNow();
   }
 
-  /** All of it where the clock says. */
-  private place(dt: number, eyes = true): void {
+  /** Everybody on it just now, and what they did with their hands since it left. */
+  private aboard() {
     const { sitters: all, t, clock: time, together } = this;
     const { at: left, told, seat: mine } = together;
-    this.on.place({ all, t, dt, time, mine, eyes, out: this.phase === 'on', left, told });
+    return { all, t, time, mine, left, told };
+  }
+  /** All of it where the clock says. */
+  private place(dt: number, eyes = true): void {
+    this.on.place({ ...this.aboard(), dt, eyes, out: this.phase === 'on' });
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
@@ -443,14 +449,7 @@ export class ParkSeat implements Sat {
     byLamps.value = Math.max(byLamps.value, FLASH);
     on.pose(me, this, brave);
     this.posing = true;
-    on.carrier.show({
-      all: this.sitters,
-      t: this.t,
-      dt: 0,
-      time: this.clock || 1,
-      mine: this.seat,
-      out: true,
-    });
+    on.carrier.show({ ...this.aboard(), dt: 0, time: this.clock || 1, out: true });
     const { legs } = this;
     this.hands.group.visible = false;
     if (legs) legs.group.visible = false;
@@ -465,10 +464,11 @@ export class ParkSeat implements Sat {
     this.flash = performance.now();
     this.sounds.play('snap');
     game.drawNow();
-    const card = printed(pic, { name: this.name, line: on.caption(this, brave) }, me.mine);
+    const line = on.caption(this, brave);
+    const card = printed(pic, { name: this.name, line }, me.mine);
     void asFile(card).then((blob) => {
       if (!blob || this.gone) return;
-      this.photo = { url: URL.createObjectURL(blob), w: card.width, h: card.height, blob, brave };
+      this.photo = { url: URL.createObjectURL(blob), w: card.width, h: card.height, blob, brave, line };
       game.drawNow();
     });
   }

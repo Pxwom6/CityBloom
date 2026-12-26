@@ -283,10 +283,11 @@ export class Pot {
   private up = 0;
   private wide = 1;
 
-  constructor(into: Group, paint: ToyPaint) {
+  constructor(into: Group, paint: ToyPaint, cups: readonly { x: number; z: number }[]) {
     this.face = new Toy(potFace(), paint, true);
     this.eyes = [-1, 1].map(() => new Toy(potEye(), paint, true));
-    this.pours = Array.from({ length: CUPS }, () => new Toy(pourShape(), paint, true));
+    const down = NOSE.y - FLOOR - CUP.tea;
+    this.pours = cups.map(({ x, z }) => new Toy(pourShape(Math.hypot(x - NOSE.x, z), down), paint, true));
     into.add(this.face.group, ...[...this.eyes, ...this.pours].map((t) => t.group));
     for (const t of [this.face, ...this.eyes]) t.group.name = 'pot';
     for (const t of this.pours) t.group.name = 'pour';
@@ -327,7 +328,7 @@ export class Pot {
       group.visible = much > 0.02;
       if (!group.visible) return;
       const [dx, dz] = [c.x - NOSE.x, c.z];
-      M.makeScale(Math.hypot(dx, dz), NOSE.y - FLOOR - CUP.tea, much * (1 + 0.12 * Math.sin(time * 23)));
+      M.makeScale(1, 1, much * (1 + 0.12 * Math.sin(time * 23)));
       M.premultiply(M2.makeRotationY(-Math.atan2(dz, dx))).setPosition(NOSE.x, NOSE.y, 0);
       this.pours[i]!.at(M.premultiply(deck));
     });

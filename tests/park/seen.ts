@@ -112,14 +112,14 @@ export function seenBy(
   return { w, h, at, part };
 }
 
-/** What of a ride stands still: the rest of its model, in the model's own metres. */
-export function standing(model: ModelData): Mesh {
+/** What of a ride stands still: the rest of its model, in the model's own metres. (Or what goes with its turn `with_`.) */
+export function standing(model: ModelData, with_ = -1): Mesh {
   const all = new Arrays(false);
   appendModel(all, model, 0, 0, 0, 0, false, undefined, 1);
   const g = all.geometry();
   const of: number[] = [];
   for (let t = 0; t < g.getAttribute('position').count / 3; t++)
-    if (!model.turning?.[t]) of.push(t * 3, t * 3 + 1, t * 3 + 2);
+    if ((model.turning?.[t] ?? 0) === with_ + 1) of.push(t * 3, t * 3 + 1, t * 3 + 2);
   g.setIndex(new BufferAttribute(Uint32Array.from(of), 1));
   return new Mesh(g);
 }
@@ -131,7 +131,7 @@ const EYES = eyesFor();
 /** The camera where the player's eyes are on a ride, as the seat itself has it (`ParkSeat.ahead`). */
 export function eyeOn(on: Ridden, s: Sat, dt: number, aspect: number): PerspectiveCamera {
   on.eyes(s, EYES, dt, aspect);
-  turnHead(EYES, on.turned(s, aspect), 0);
+  turnHead(EYES, on.turned(s, aspect), on.nod?.(s, aspect) ?? 0);
   const cam = new PerspectiveCamera(on.view(s, aspect), aspect, 0.12, 1000);
   cam.position.copy(EYES.at);
   cam.up.copy(EYES.up);

@@ -95,7 +95,9 @@ export interface Ridden {
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void;
   /** The player in their own seat, for the picture; and from where it is taken (its view in degrees comes back). */
   pose(me: Person, s: Sat, brave: boolean): void;
-  photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number;
+  photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3, nth?: 0 | 1): number;
+  /** Is the photo two in one, from two places (`nth`)? */
+  twoInOne?(s: Sat): boolean;
   /** Under the photo, beside its name; and on the card at the end, `brave` seconds with their hands up. */
   caption(s: Sat, brave: boolean): string;
   words(brave: number): { fact: string; said: string };

@@ -3,6 +3,7 @@ import type { Look } from '../look/look';
 import type { Person } from '../look/person';
 import type { Track } from '../sim/park/track';
 import { Balloons, HOLDS, longOf, onTheWay, wayOf, type Way } from './arrive';
+import { isGuest } from './guests';
 import { asSeen } from './neighbour';
 import { acrossOf, rowOf, seated, sitIn } from './sit';
 
@@ -36,7 +37,7 @@ export class People {
   /** (Whoever sits there as this page first sees the ride has sat there all along.) */
   private begun = false;
 
-  /** `floats`: it is on its way, in the open: whoever comes or goes now does so by balloons. */
+  /** `floats`: it is on its way, in the open: a friend who comes or goes now does so by balloons. */
   show(
     all: readonly Sitter[],
     dt: number,
@@ -51,7 +52,10 @@ export class People {
       if (m?.wears !== wears) {
         m?.p.dispose();
         const p = seated(o.look, o.shirt);
-        const comes = !m && this.begun && dt > 0 ? { t: 0, floats, off: false } : (m?.way ?? null);
+        const comes =
+          !m && this.begun && dt > 0
+            ? { t: 0, floats: floats && !isGuest(o.id), off: false }
+            : (m?.way ?? null);
         m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6, way: comes };
         this.known.set(o.id, m);
         this.group.add(p.group);
@@ -66,7 +70,7 @@ export class People {
     }
     for (const [id, m] of this.known) {
       if (seen.has(id)) continue;
-      m.way = m.way?.off ? m.way : dt > 0 ? { t: 0, floats, off: true } : null;
+      m.way = m.way?.off ? m.way : dt > 0 ? { t: 0, floats: floats && !isGuest(id), off: true } : null;
       if (m.way) {
         if (m.way.t) m.p.group.matrix.copy(m.sat!);
         else m.sat = m.p.group.matrix.clone();

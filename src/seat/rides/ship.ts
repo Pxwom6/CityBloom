@@ -9,6 +9,7 @@ import { SETS_OUT } from '../arrive';
 import { People, type Known, type Sitter } from '../crew';
 import { square, type Eyes } from '../eyes';
 import { brimOf } from '../neighbour';
+import { guest, isGuest } from '../guests';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW } from '../sit';
@@ -21,6 +22,8 @@ import { goesAt, HIGHS, MOST, photoOf, SWAY, swayAt, weightAt, wideAt } from './
  * hold on to, which steers nothing and spins as they let go.
  */
 
+/** So many seats are never empty: a guest has them until a player comes (both back benches). */
+const GUESTS = 6;
 /** Seconds in which a ship that swung anyhow hangs still for its riders to get on. */
 const COMES = 1.6;
 /** The hips over the soles, the eyes over the hips and before them (m). */
@@ -31,15 +34,21 @@ const EYE = { y: 0.79, before: 0.17 } as const;
  * not their own knees, from down there the friend and not only the sky.
  */
 const NECK = { wide: 0.42, tall: 0.5 } as const;
+/** Whoever asked for less movement is pitched by so much of it. */
+const CALM = 0.5;
 /** A third one, in the next place of the same bench, leans in to be seen; less in a wide hat (m). */
 const NEXT = { ahead: 0.4, brim: 0.44, less: 1.6 } as const;
 /** The hub of the ship's wheel, from the eye (m), and how far it leans back (radians); how fast it spins let go (1/s). */
 const HELM = { y: -0.5, z: -0.88, leans: 0.42, spins: 9 } as const;
 /** Their own legs, as they see them (m further ahead than legs are). */
 const LEGS = 0.12;
-/** The photographer: over the bench before them; or beside the ship, when there is a friend at the other end. */
-const CLOSE = { before: 2.05, up: 1.0, look: 0.42, fov: 60 } as const;
-const BESIDE = { off: 8.4, near: 5.7, y: -6.15, fov: 43, rolls: 0.45, neck: 1.05 } as const;
+/**
+ * The photographer: before the bench, over the next one, as askew as she is. With friends at both ends the photo is two in
+ * one, or there would be only backs of heads in it: one's own end as high as it goes, theirs as low.
+ */
+const PHOTO = { before: 2.05, up: 1.0, look: 0.42, fov: 60 } as const;
+/** From so far off with somebody on the outer places, or on the front bench; and so far aside of the tear (m). */
+const OFF = { outer: 2.5, front: 3.9, fov: 67, aside: 0.13 } as const;
 
 const M = new Matrix4();
 const TURN = new Matrix4();
@@ -62,8 +71,7 @@ export class ShipCarrier implements Carrier {
   private readonly machine: Machine;
   private readonly paint = new ToyPaint();
   private readonly people = new People();
-  private boat: Toy | null = null;
-  private readonly taken = new Set<number>();
+  private readonly boat: Toy;
   /** Which of its turns swings, and how far round everything stood as they came. */
   private readonly swing: number;
   private readonly stood: number[];
@@ -77,8 +85,8 @@ export class ShipCarrier implements Carrier {
   /** How light they are at the prow and at the stern (1: they weigh nothing; less than nothing: twice as much). */
   private readonly lights = { [1]: 0, [-1]: 0 };
   private seen = false;
-  /** They all look at the photographer, who stands on this side of it (+z or −z). */
-  posing: 1 | -1 | 0 = 0;
+  /** They all look at the photographer. */
+  posing = false;
 
   constructor(
     private readonly t: ParkThing,
@@ -87,7 +95,8 @@ export class ShipCarrier implements Carrier {
   ) {
     const model = picture.models.get(t)!;
     this.machine = new Machine(model, picture.plain);
-    this.group.add(this.machine.group, this.people.group);
+    this.boat = new Toy(boatShape(), this.paint);
+    this.group.add(this.machine.group, this.people.group, this.boat.group);
     this.swing = model.turns!.findIndex((q) => !!q.swing);
     this.machine.shows(this.swing, false);
     this.stood = [...picture.angles(t.id)];
@@ -115,39 +124,35 @@ export class ShipCarrier implements Carrier {
     }
     this.seen = true;
 
-    // (The park's own guests make room.)
-    const seats = all.map((o) => o.seat);
-    if (mine >= 0) seats.push(mine);
-    const more = seats.filter((s) => !this.taken.has(s));
-    if (!this.boat || more.length) {
-      for (const s of more) this.taken.add(s);
-      this.boat?.dispose();
-      this.boat = new Toy(boatShape(this.taken, this.turned), this.paint);
-      this.group.add(this.boat.group);
-    }
     this.boat.at(this.at);
+
+    // The park's own guests have what is free of the back benches; whichever end goes up throws its hands in the air.
+    const seats = new Set(all.map((o) => o.seat));
+    if (mine >= 0) seats.add(mine);
+    const sits: Sitter[] = [...all];
+    for (let seat = 0; seat < GUESTS; seat++) {
+      if (seats.has(seat)) continue;
+      const rises = this.angle * this.berth(seat).end;
+      sits.push(guest(this.t.id, seat, rises > 0.3 && seat % 4 !== 3));
+    }
 
     const own = eyes && mine >= 0 ? this.berth(mine) : null;
     const put = (o: Sitter, m: Pick<Known, 'p' | 'up' | 'wave'>) => {
       const b = this.berth(o.seat);
       const about = (Math.sin(time * 0.37 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id)) * 0.3;
-      const beside = own && own.end === b.end && own.x === b.x ? Math.sign((own.z - b.z) * -b.end) : 0;
+      const beside =
+        own && !isGuest(o.id) && own.end === b.end && own.x === b.x ? Math.sign((own.z - b.z) * -b.end) : 0;
       const ahead = beside ? NEXT.ahead - NEXT.less * Math.max(0, brimOf(m.p) - NEXT.brim) : 0;
-      const look = this.posing ? this.cheeks(b) : own && !beside ? about * 0.4 : about;
+      const look = this.posing ? 0 : own && !beside ? about * 0.4 : about;
       const { light } = this;
       this.sits(m.p, o.seat, { up: m.up, time, wave: m.wave, light: light.call(this, b.end), look, ahead, near: beside }); // prettier-ignore
     };
-    this.people.show(all, dt, put, t > SETS_OUT && t < SWAY.seconds - SETS_OUT);
+    this.people.show(sits, dt, put, t > SETS_OUT && t < SWAY.seconds - SETS_OUT);
   }
 
   berth(seat: number): Berth {
     return berthOf(seat, this.turned);
   }
-  /** As far round to the photographer as a neck goes (radians to the left). */
-  cheeks({ end }: Berth): number {
-    return this.posing * end * BESIDE.neck;
-  }
-
   /** So far before somebody's hips, over them and to their right (m), in the ride's own metres. */
   spot(seat: number, before: number, up: number, right: number, out: Vector3): Vector3 {
     const { end, x, y, z } = this.berth(seat);
@@ -188,7 +193,7 @@ export class ShipCarrier implements Carrier {
 
   dispose(): void {
     this.picture.carry(this.t.id, this, null);
-    this.boat?.dispose();
+    this.boat.dispose();
     this.people.dispose();
     this.machine.dispose();
     this.paint.dispose();
@@ -201,24 +206,20 @@ export class ShipRide implements Ridden {
   readonly seconds = SWAY.seconds;
   readonly shouts = HIGHS.length;
   readonly does = ['Hands up!', 'Hold on'] as const;
-  readonly hint = { text: 'A bit higher every time…', till: HIGHS[4]!.t };
+  readonly hint = { text: 'A bit higher every time…', till: HIGHS[0]!.t - 2 };
   readonly carrier: ShipCarrier;
   private readonly helm: Toy;
   private readonly stand: Toy;
   private readonly paint = new ToyPaint();
-  private readonly side: 1 | -1;
   /** Which end is theirs. */
   private end: 1 | -1 = -1;
   private spin = { at: 0, goes: 0 };
   /** How often they were up there, and how often of that with both hands in the air. */
   private ups = { all: 0, brave: 0 };
-  private together = false;
 
   constructor(t: ParkThing, picture: ParkPicture, town: { x: number; z: number } | null) {
     this.name = rideName(t);
     this.carrier = new ShipCarrier(t, picture, town);
-    // (With the town behind the ship.)
-    this.side = town && town.z > 0 ? -1 : 1;
     this.helm = new Toy(helmShape(), this.paint);
     this.stand = new Toy(standShape(), this.paint);
     this.carrier.group.add(this.helm.group, this.stand.group);
@@ -240,7 +241,7 @@ export class ShipRide implements Ridden {
 
   place(a: Aboard): void {
     this.helm.group.visible = this.stand.group.visible = true;
-    this.carrier.posing = 0;
+    this.carrier.posing = false;
     this.carrier.show(a);
     this.end = this.carrier.berth(a.mine ?? 0).end;
     const k = 1 - Math.exp(-a.dt * 3);
@@ -255,7 +256,7 @@ export class ShipRide implements Ridden {
     const bob = s.calm ? 0 : 0.04 * carrier.light(this.end);
     carrier.spot(s.seat, EYE.before, EYE.y + bob, 0, e.at);
     const ahead = -this.end;
-    const q = (s.calm ? 0 : ahead * carrier.angle) - 0.05;
+    const q = ahead * carrier.angle * (s.calm ? CALM : 1) - 0.05;
     e.look.set(ahead * Math.cos(q), Math.sin(q), 0);
     e.up.set(-ahead * Math.sin(q), Math.cos(q), 0);
     square(e);
@@ -273,7 +274,7 @@ export class ShipRide implements Ridden {
     return 0;
   }
   view(s: Sat, aspect: number): number {
-    return (aspect > 1 ? 66 : 84) + (s.calm ? 0 : Math.min(1, s.speed / 9) * 6);
+    return (aspect > 1 ? 60 : 80) + (s.calm ? 4 : Math.min(1, s.speed / 9) * 6);
   }
   towards(seat: number, s: Sat): number {
     const [a, b] = [this.carrier.berth(s.seat), this.carrier.berth(seat)];
@@ -310,27 +311,30 @@ export class ShipRide implements Ridden {
   pose(me: Person, s: Sat, brave: boolean): void {
     const { carrier } = this;
     this.helm.group.visible = this.stand.group.visible = false;
-    this.together = s.mates.some((o) => carrier.berth(o.seat).end !== this.end);
-    carrier.posing = this.together ? this.side : 0;
-    const look = this.together ? carrier.cheeks(carrier.berth(s.seat)) : 0;
-    carrier.sits(me, s.seat, { up: brave ? 1 : 0, time: s.clock || 1, light: 0.8, look });
+    carrier.posing = true;
+    carrier.sits(me, s.seat, { up: brave ? 1 : 0, time: s.clock || 1, light: 0.8, look: 0 });
   }
-  photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
-    const { carrier, side } = this;
-    if (!this.together) {
-      carrier.spot(s.seat, CLOSE.before, CLOSE.up, 0, cam.position);
-      carrier.spot(s.seat, 0, CLOSE.look, 0, look).sub(cam.position).normalize();
-      up.set(0, 1, 0).transformDirection(carrier.at);
-      return CLOSE.fov;
-    }
-    // (As askew as the ship is, half way: it is the world that is on the slant up there. Nothing nearer than the ship is
-    // drawn, or its great legs would be all there is.)
-    cam.near = BESIDE.near;
-    look.set(0, BESIDE.y, 0).applyMatrix4(carrier.at);
-    cam.position.copy(look).add(V.set(0, 0.3, side * BESIDE.off));
-    look.sub(cam.position).normalize();
-    up.set(0, 1, 0).applyMatrix4(TURN.makeRotationZ(carrier.angle * BESIDE.rolls));
-    return BESIDE.fov;
+  twoInOne(s: Sat): boolean {
+    return s.mates.some((o) => this.carrier.berth(o.seat).end !== this.end);
+  }
+  photographer(s: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3, nth = 0): number {
+    const { carrier } = this;
+    const end = nth ? -this.end : this.end;
+    // (Whoever sits on the front bench is before the others: from further off, then.)
+    const here = [s.seat, ...s.mates.map((o) => o.seat)].filter((q) => carrier.berth(q).end === end);
+    const front = here.some((q) => q >= GUESTS);
+    const outer = here.some((q) => carrier.berth(q).z);
+    const both = this.twoInOne(s);
+    const before = front ? OFF.front : outer && both ? OFF.outer : PHOTO.before;
+    const aside = both ? (nth ? OFF.aside : -OFF.aside) : 0;
+    const mid = end === carrier.berth(0).end ? 0 : 1;
+    carrier.spot(mid, before, PHOTO.up, aside, cam.position);
+    carrier
+      .spot(mid, 0, front ? 0.1 : PHOTO.look, aside, look)
+      .sub(cam.position)
+      .normalize();
+    up.set(0, 1, 0).transformDirection(carrier.at);
+    return both || front ? OFF.fov : PHOTO.fov;
   }
 
   caption(s: Sat, brave: boolean): string {

@@ -417,6 +417,9 @@ export class ParkSeat implements Sat {
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
 
+  /** Which half of a photo that is two in one is taken just now. */
+  private nth: 0 | 1 = 0;
+
   /** The camera by the track goes off: the player in the front car, from outside. */
   private snap(): void {
     const { game, me, on } = this;
@@ -436,7 +439,8 @@ export class ParkSeat implements Sat {
     this.hands.group.visible = false;
     if (legs) legs.group.visible = false;
     me.group.visible = true;
-    const pic = takePicture(game.renderer);
+    const pic = takePicture(game.renderer, on.twoInOne?.(this) ? (nth) => (this.nth = nth) : null);
+    this.nth = 0;
     this.posing = false;
     this.hands.group.visible = true;
     if (legs) legs.group.visible = true;
@@ -465,7 +469,7 @@ export class ParkSeat implements Sat {
       cam.quaternion.copy(this.home.camera.quaternion);
       cam.fov = this.home.camera.fov;
     } else if (this.posing) {
-      cam.fov = this.on.photographer(this, cam, LOOK, UP);
+      cam.fov = this.on.photographer(this, cam, LOOK, UP, this.nth);
       this.out(cam, LOOK, UP);
     } else this.ahead(cam, dt);
     const there = this.glide?.place(cam, dt) ?? true;

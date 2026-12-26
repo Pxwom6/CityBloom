@@ -1,7 +1,7 @@
 import { cos, sin } from '../maths';
 import { nearer } from '../kit/drawing';
 import { box, lathe, prismY, quad, type Tris, type V3 } from '../kit/geometry';
-import { ball, folk, gem, rod, SHIRTS, solid, TURN, type Folk } from '../kit/parkToys';
+import { ball, gem, rod, solid, TURN } from '../kit/parkToys';
 import { Maker } from '../kit/piece';
 import type { Role } from '../roles';
 import { FAIR } from './colours';
@@ -11,11 +11,13 @@ import { aloft, coloured, type Coloured } from './train';
  * The swing ship as somebody sits in it (docs/plans/theme-park.md, "The other rides, sat in"): HMS Quack. The city's own
  * (`park_ship`) is shut at the rail, with toys standing on its lid; this one is a boat one sits down in: a deck, two rows
  * of benches at either end that look at each other, and Quack at the prow. Its outline is the same, so that nothing leaps
- * as somebody gets on. In metres from the axle it hangs from, the prow at +x.
+ * as somebody gets on; but her arms go up from between the front benches, not to be before anybody's face. In metres from the axle it hangs from, the prow at +x.
  */
 
 const LONG = 11;
 const WIDE = 1.55;
+/** Where her arms go up from (m from the middle). */
+const ARMS_AT = 1.5;
 /** How high the axle of the city's is over the paving its measures were taken from (m). */
 const AXLE = 9.5;
 
@@ -35,8 +37,8 @@ export interface Berth {
 }
 
 const ROWS = [
-  { u: 0.62, down: 0.25, at: [0, 0.85, -0.85] },
-  { u: 0.38, down: 0.5, at: [0.85, -0.85] },
+  { u: 0.62, down: 0.25, back: 0.84, at: [0, 0.85, -0.85] },
+  { u: 0.38, down: 0.5, back: 0.6, at: [0.85, -0.85] },
 ] as const;
 /** The five places at an end, the best one first: right at the back, in the middle. */
 const PLACES = ROWS.flatMap(({ u, down, at }) =>
@@ -52,8 +54,7 @@ export function berthOf(seat: number, turned: boolean): Berth {
 
 const PADS: readonly Role[] = ['frame', 'accent', 'sign', 'trim', 'door'];
 
-/** `taken`: the seats players have; in the others sit the park's own guests, all with their hands up. */
-export function boatShape(taken: ReadonlySet<number>, turned: boolean): Coloured {
+export function boatShape(): Coloured {
   const m = new Maker(true);
   const us = Array.from({ length: 17 }, (_, i) => i / 8 - 1);
   m.part('boat', 'awning', (t) => {
@@ -96,7 +97,7 @@ export function boatShape(taken: ReadonlySet<number>, turned: boolean): Coloured
   m.part('boat_arm', 'trim', (t) => {
     for (const z of [-1, 1])
       for (const x of [-1, 1])
-        rod(t, [x * LONG * 0.3, rail(0.6) - 0.1, z * half(0.6)], [0, 0, z * 1.7], 0.11, 6);
+        rod(t, [x * ARMS_AT, rail(0.27) - 0.1, z * half(0.27)], [0, 0, z * 1.7], 0.11, 6);
   });
   nearer(m, 'boat_lamp', 'light', (t) => {
     for (const s of [-1, 1])
@@ -106,18 +107,18 @@ export function boatShape(taken: ReadonlySet<number>, turned: boolean): Coloured
 
   // The benches, both rows at either end, looking at the middle; a pad for everybody, and a rail across their laps.
   for (const end of [-1, 1] as const)
-    ROWS.forEach(({ u, down, at }, row) => {
+    ROWS.forEach(({ u, down, back, at }, row) => {
       const [x, y, w] = [((u * LONG) / 2) * end, rail(u) - down, half(u) - 0.24];
       const between = (a: number, b: number) =>
         [x + Math.min(a * end, b * end), x + Math.max(a * end, b * end)] as const;
       m.part('bench', 'door', (t) => {
         box(t, ...between(-0.3, 0.44), y - 0.26, y - 0.16, -w, w);
-        box(t, ...between(0.32, 0.44), y - 0.2, y + 0.84, -w, w);
+        box(t, ...between(0.32, 0.44), y - 0.2, y + back, -w, w);
       });
       at.forEach((z, i) =>
         nearer(m, 'bench_pad', PADS[(row * 3 + i + (end > 0 ? 2 : 0)) % PADS.length]!, (t) => {
           box(t, ...between(-0.28, 0.26), y - 0.17, y - 0.1, z - 0.27, z + 0.27);
-          box(t, ...between(0.24, 0.33), y - 0.05, y + 0.78, z - 0.27, z + 0.27);
+          box(t, ...between(0.24, 0.33), y - 0.05, y + back - 0.06, z - 0.27, z + 0.27);
         }),
       );
       nearer(m, 'bench_rail', 'accent', (t) => rod(t, [x - 0.6 * end, y + 0.13, -w - 0.06], [x - 0.6 * end, y + 0.13, w + 0.06], 0.045, 8)); // prettier-ignore
@@ -129,20 +130,6 @@ export function boatShape(taken: ReadonlySet<number>, turned: boolean): Coloured
 
   quack(m);
 
-  const guests: Folk[] = [];
-  for (let seat = 0; seat < PLACES.length * 2; seat++) {
-    if (taken.has(seat)) continue;
-    const { end, x, y, z } = berthOf(seat, turned);
-    guests.push({
-      at: [x, y - 0.1, z],
-      yaw: (end * Math.PI) / 2,
-      shirt: SHIRTS[(seat * 3 + 1) % SHIRTS.length]!,
-      hair: (['wood', 'metal', 'sign', 'awning'] as const)[seat % 4],
-      arms: seat % 3 === 2 ? 'bar' : 'up',
-      k: 0.95,
-    });
-  }
-  folk(m, guests);
   return coloured(aloft(m), FAIR);
 }
 
@@ -196,9 +183,9 @@ function quack(m: Maker): void {
 export function helmShape(): Coloured {
   const m = new Maker(true);
   const r = 0.21;
-  const n = 16;
+  const n = 24;
   const at = (i: number, far: number): V3 => [cos((i * TURN) / n) * far, sin((i * TURN) / n) * far, 0];
-  m.part('helm', 'wood', (t) => {
+  m.part('helm', 'trim', (t) => {
     const k = 0.026;
     const rings = Array.from({ length: n + 1 }, (_, i): V3[] =>
       [
@@ -216,8 +203,8 @@ export function helmShape(): Coloured {
   });
   m.part('helm_spoke', 'accent', (t) => {
     for (let i = 0; i < 8; i++) {
-      rod(t, at(i * 2, 0.03), at(i * 2, r + 0.03), 0.013, 6);
-      rod(t, at(i * 2, r + 0.02), at(i * 2, r + 0.095), 0.014, 6, 0.021);
+      rod(t, at(i * 3, 0.03), at(i * 3, r + 0.03), 0.013, 6);
+      rod(t, at(i * 3, r + 0.02), at(i * 3, r + 0.095), 0.014, 6, 0.021);
     }
   });
   m.part('helm_hub', 'sign', (t: Tris) => rod(t, [0, 0, -0.035], [0, 0, 0.04], 0.055, 10, 0.045));

@@ -3949,6 +3949,14 @@ Each fault is in `docs/plans/swarm-finds/`.
   to run on against the friend who took its place.
 - *Only a player who left is dropped from a rematch (`MatchPlayer.left`), not one who is `out` of the round*: a player
   who sat out was promised the next round, and a blink at the bell isn't leaving.
+- *A phone in a pocket hasn't left the match, at the start, at the bell or over the results*: a player whose city stood
+  ready is in the round though their line was down as the host pressed Start (they sat out a quarter of an hour for it);
+  one heard from in the last fifteen seconds is waited for at the bell like one who is here (the others' last reports
+  decided it at once, and the city that was ahead had "left the match"); and one away as the rematch is asked for keeps
+  its place without being waited for, until the rematch after that (its page was told the match had already started). A
+  place kept like that is the first to go when somebody new needs one.
+- *A match page that wakes in a later round goes to it, begun or not*, and sits it out if it has begun; and one that
+  slept over the end of the time catches up while the room still waits for its last report.
 - *With nobody there to take it, the host's part goes to the first to come, and when the host went is written down*: a
   match could wait for ever for a host who had gone, also after the room had slept.
 - *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again

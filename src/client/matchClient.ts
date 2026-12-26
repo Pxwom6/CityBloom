@@ -266,7 +266,8 @@ export class MatchClient implements MatchSink {
     if (m.round < this.round) return;
     this.info = m;
     if (m.round > this.round) {
-      if (m.phase === 'lobby') this.toNextRound(m);
+      // (Begun without this page, whose phone was in a pocket: it watches that one, and is in the next.)
+      if (m.phase !== 'over') this.toNextRound(m);
       return this.host.notify();
     }
     this.keepPlace();
@@ -295,7 +296,9 @@ export class MatchClient implements MatchSink {
         `clock: starts in ${Math.round(m.startIn)} ms, ends in ${Math.round(m.endsIn ?? 0)} ms`,
       );
     }
-    if (this.clockOn && m.phase === 'playing' && m.endsIn !== undefined) this.correct(now + m.endsIn);
+    // (Its time run out while this page slept, too: the room waits a while for the city to catch up.)
+    const runs = m.phase === 'playing' || m.endedBy === 'time';
+    if (this.clockOn && runs && m.endsIn !== undefined) this.correct(now + m.endsIn);
     // Stopped early (a Race won, or only one city left): the city holds where it is.
     if (m.phase === 'final' && m.endedBy !== 'time' && !this.stopped) {
       this.stopped = true;

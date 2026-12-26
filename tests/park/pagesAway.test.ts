@@ -257,6 +257,39 @@ describe('the seat of whoever puts their phone away', () => {
   });
 });
 
+describe('whoever says "Again!" while the others are already on their way round', () => {
+  /** What happened on it, as this page has it. */
+  const story = (p: Page) =>
+    [p.gallop, p.stir, p.ghosts, p.race].flatMap((o) => o.sums.done.map((q) => `${q.tick} ${q.seat} ${q.what}`)); // prettier-ignore
+  for (const what of ['horses', 'cups', 'beds', 'mats'] as const)
+    it(`gets on in the middle of it on every page alike (${what})`, () => {
+      const wrong: string[] = [];
+      for (let seed = 0; seed < 12; seed++) {
+        const c = city(seed + 2100, mates(seed + 2100, 2), what);
+        const [a, b] = c.pages as [Page, Page];
+        const goes = (till: () => boolean) => {
+          for (let k = 0; !till(); k++) {
+            expect(k).toBeLessThan(200_000);
+            c.step(1);
+            c.draw((p) => c.roll() < p.kind.frame() / 1000 / (p.out ? 2 : 1.2));
+          }
+        };
+        c.waits(700);
+        for (const p of c.pages) p.sits();
+        goes(() => a.seat!.state === BACK && b.seat!.state === BACK);
+        // One looks at the photo for a long while. The other is off without them.
+        a.again();
+        goes(() => a.seat!.state === GONE && a.t > 6);
+        b.again();
+        goes(() => a.t > a.seat!.round / 1000 - 1.5 && b.t > a.seat!.round / 1000 - 1.5);
+        const [p, q] = [story(a), story(b)];
+        if (p.join() !== q.join())
+          wrong.push(`round ${seed}: ${p.length} and ${q.length}, from ${p.findIndex((o, i) => o !== q[i])} on`); // prettier-ignore
+      }
+      expect(wrong).toEqual([]);
+    });
+});
+
 describe('a room that shuts while friends wait in the station', () => {
   it('goes all the same', () => {
     let own = 5000;

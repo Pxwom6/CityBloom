@@ -248,7 +248,9 @@ export class Together {
         this.at = this.left = missed?.at ?? t.leaves;
         this.crew = new Set(missed ? [missed.id] : t.ids);
         this.own.fresh();
-        this.since = now;
+        // (Whoever looked at their photo as the others set out sat there all the while, and was carried along: so the others
+        // have it, and so has this page.)
+        this.since = this.been ? this.at : now;
         set = true;
       }
     } else if (this.state === GONE)
@@ -302,6 +304,7 @@ export class Together {
   /** Back in the station. */
   back(): void {
     this.state = BACK;
+    this.been = true;
     this.hands = false;
   }
 
@@ -325,6 +328,8 @@ export class Together {
   }
 
   private since = 0;
+  /** They have been round before, and haven't left their seat since. */
+  private been = false;
   /** Since when this player is on it, and what the others reckon they did with their hands (ms); undefined: nobody does. */
   get told(): { since: number; turns: readonly Turn[] } | undefined {
     if (!this.here_.size) return undefined;

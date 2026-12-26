@@ -114,6 +114,7 @@ export class Page {
   over = 0;
   private readonly watched = new Watched();
   seat: Together | null = null;
+  rounds = 0;
   t = 0;
   out = false;
   next = 0;
@@ -215,6 +216,10 @@ export class Page {
       this.mates.sit({ x: 0, y: 0, z: 0, heading: 0 }, this.seat);
     });
   }
+  /** "Again!", with the photo before them. */
+  again(): void {
+    this.does(() => this.seat!.again(this.box.clock.now()));
+  }
   /** "Get off". */
   getsOff(): void {
     this.seat = null;
@@ -249,7 +254,15 @@ export class Page {
     const dt = (this.own() - this.last) / 1000;
     this.last = this.own();
     if (press && seat.state === GONE) this.hands(!this.out);
-    seat.frame(now, true, this.own());
+    // (As `ParkSeat.stay` does, and every ride once its time is back at the start.)
+    if (seat.frame(now, true, this.own())) {
+      this.t = seat.here().length ? Math.max(0, now - seat.at) / 1000 : 0;
+      this.hands(false);
+      if (this.rounds++) {
+        for (const o of [this.gallop, this.stir, this.ghosts, this.race, this.watched]) o.again();
+        this.heardOf = 0;
+      }
+    }
     if (seat.state !== GONE) return;
     const t = (now - seat.at) / 1000;
     // (As `ParkSeat.further` does: a little quicker or slower until it is where the others are.)

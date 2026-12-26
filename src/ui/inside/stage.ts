@@ -4,7 +4,7 @@ import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
 import { aside, HOLD, inHand, soles, steppedOn, Used } from '../../inside/hand';
-import type { Box } from '../../inside/maker';
+import type { Box, Pair } from '../../inside/maker';
 import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
 import { BEAT, TUNE } from '../../inside/disco';
@@ -362,6 +362,9 @@ export class RoomStage {
       toy: (i, on, ago, nth) => {
         this.view!.set(i, on, ago);
         this.heard(i, on, ago, nth);
+        // (The two of us have done it: that is said on both pages.)
+        const words = on && ago < 1 ? this.paired(i) : undefined;
+        if (words) this.say({ toy: i }, '', this.next(`pair:${i}`, words.says));
       },
       heard: (what) => {
         if (what === 'wave') game.street?.sounds.play('wave');
@@ -852,6 +855,15 @@ export class RoomStage {
     if (on)
       for (const [sound, after, note = 0] of toy.then ?? [])
         if (after >= ago) this.due.push({ toy: i, at: this.view!.time + after - ago, sound, note });
+    if (on && ago < 1)
+      for (const [sound, after, note = 0] of this.paired(i)?.then ?? [])
+        this.due.push({ toy: i, at: this.view!.time + after, sound, note });
+  }
+
+  /** What it comes to together with another thing, if that is on as well. */
+  private paired(i: number): Pair | undefined {
+    const { pair } = this.opened!.built.toys[i]!;
+    return pair && this.view!.toys[pair.with]?.on ? pair : undefined;
   }
 
   private use(i: number, aloud = true): void {
@@ -859,7 +871,10 @@ export class RoomStage {
     const on = this.view!.press(i);
     this.heard(i, on);
     this.company?.touched(i, on);
-    if (toy.says.length && (on || toy.kind === 'once') && aloud)
+    const both = on ? this.paired(i) : undefined;
+    // (By foot nothing is said, but for what two have done together.)
+    if (both) this.say({ toy: i }, '', this.next(`pair:${i}`, both.says));
+    else if (toy.says.length && (on || toy.kind === 'once') && aloud)
       this.say({ toy: i }, '', this.next(`toy:${toy.name}`, toy.says));
     else if (aloud) this.notify();
   }

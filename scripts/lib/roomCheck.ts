@@ -75,6 +75,9 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     for (const t of b.toys)
       if (!(ROOM_SOUNDS as readonly string[]).includes(t.sound))
         say(`${t.name} makes no known sound: ${t.sound}`);
+    for (const { name: n, pair } of b.toys)
+      for (const [sound] of pair?.then ?? [])
+        if (!(ROOM_SOUNDS as readonly string[]).includes(sound)) say(`${n} makes no known sound: ${sound}`);
     for (const t of b.toys)
       for (const [sound, after] of t.then ?? [])
         if (!(ROOM_SOUNDS as readonly string[]).includes(sound) || (t.kind === 'once' && after >= t.secs))

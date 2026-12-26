@@ -241,13 +241,13 @@ export const rodAndLine = piece({
                 'A hat! …And Mr Bibby. “Do you MIND?”',
                 '“That’s the third time this week.”',
                 'Put him back. He’s under size.',
-                'Biggest catch wins. Fetch a mate!',
+                'A rod each. Biggest catch wins!',
               ]
             : [
                 'A swan! That beats a hat.',
                 'She isn’t cross. That’s just her face.',
                 'We only wanted the sandwich.',
-                'Biggest catch wins. Fetch a mate!',
+                'A rod each. Biggest catch wins!',
               ],
       },
       () => {

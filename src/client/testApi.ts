@@ -234,7 +234,16 @@ export interface TestApi {
   getBuilder(): BuilderState | null;
   /** Go into a building, by a door (`{building}`, `{civic}`), or into a design's room with made-up people. */
   goInside(
-    on: { building: number } | { civic: number } | { design: string; seed?: number; when?: Partial<When> },
+    on:
+      | { building: number }
+      | { civic: number }
+      | {
+          design: string;
+          seed?: number;
+          when?: Partial<When>;
+          /** Behind this building's door, so that friends who go in there meet in it. */
+          at?: number;
+        },
     n?: number,
   ): void;
   /** Out of it. */
@@ -1271,7 +1280,10 @@ export function installTestApi(game: Game): TestApi {
     goInside: (on, n) =>
       game.goInside(
         'design' in on
-          ? { pretend: { ...on, when: { hour: 11, season: 'summer', weather: 'clear', ...on.when } } }
+          ? {
+              pretend: { ...on, when: { hour: 11, season: 'summer', weather: 'clear', ...on.when } },
+              ...(on.at === undefined ? {} : { door: { building: on.at }, n: 0 }),
+            }
           : { door: on, n },
       ),
     comeOut: () => game.comeOut(),

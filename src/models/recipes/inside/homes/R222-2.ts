@@ -457,7 +457,7 @@ export const twoHander = piece({
           note: s > 0 ? 0 : 5,
           then: [['cluck', 0.5]],
           says: [
-            'It takes two. Fetch a mate!',
+            'It takes two. One at each end!',
             'One end up! Now, quick, the other!',
             'And hold it… and the hen’s asleep.',
           ],

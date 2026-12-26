@@ -605,7 +605,7 @@ export const race = piece({
           ],
           says: [
             'And they’re off! One of them is.',
-            'It takes two to have a race. Fetch a mate!',
+            'It takes two to have a race. A lane each!',
             'By a beak!',
           ],
         },

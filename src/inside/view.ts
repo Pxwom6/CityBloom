@@ -929,8 +929,8 @@ export class RoomView {
   }
 
   /** Somebody else has set it on or off, or going: as `press`, but to how they have it. */
-  set(i: number, on: boolean): void {
-    this.go.set(i, on);
+  set(i: number, on: boolean, ago = 0): void {
+    this.go.set(i, on, ago);
   }
 
   // ---- a frame

@@ -76,6 +76,23 @@ export const soles = (t: Pick<Built['toys'][number], 'pads' | 'boxes'>): readonl
 export const underfoot = (b: Box, at: Readonly<{ x: number; y: number; z: number }>): boolean =>
   beside(b, at) < 0.02 && at.y > b.min[1] - 0.15 && at.y < b.max[1] + 0.4;
 
+/** The things in the floor somebody has just stepped on: `on` is what they stood on before, and does now. */
+export function steppedOn(
+  toys: readonly Pick<Built['toys'][number], 'tread' | 'pads' | 'boxes'>[],
+  on: Set<number>,
+  at: Readonly<{ x: number; y: number; z: number }>,
+): number[] {
+  const out: number[] = [];
+  toys.forEach((t, i) => {
+    if (!t.tread) return;
+    const here = soles(t).some((b) => underfoot(b, at));
+    if (here && !on.has(i)) out.push(i);
+    if (here) on.add(i);
+    else on.delete(i);
+  });
+  return out;
+}
+
 /** So far may they shift (m) and turn (radians), and still have in hand what they have just used. */
 const SHIFT = 0.3;
 const TURN = 0.6;

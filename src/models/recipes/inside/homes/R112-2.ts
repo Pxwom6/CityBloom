@@ -215,7 +215,7 @@ export const leaves = piece({
           then: [['meow', 0.9, s > 0 ? 0 : 4]],
           says: [
             'That’s half a cat. The other half’s over there.',
-            'Fetch a mate, and you’ll get the whole cat.',
+            'A saucer each, and you’ll get the whole cat.',
             'You’re going to meet a cat. You’ve got a cat.',
             'They’ve never been wrong. They’ve been vague.',
           ],

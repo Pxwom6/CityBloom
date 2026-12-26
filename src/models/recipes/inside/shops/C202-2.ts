@@ -369,7 +369,7 @@ export const pour = piece({
             ['parp', 4.4, q > 0 ? 0 : 5],
           ],
           says: [
-            'Two straws. One glass. Fetch a mate!',
+            'One glass, two straws. A straw each!',
             'Slurrrrrp.',
             'Pardon.',
             'Left a bit for the mouse. Not much.',

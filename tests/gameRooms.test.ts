@@ -193,8 +193,8 @@ describe('what was open for a friend or a room', () => {
       here: { at: null, sentAt: Infinity, camAt: 0, last: '' },
       pending: new Map(),
       tools: { activeId: 'select', place: { def: '' } },
+      screenFit: { size: { w: 800, h: 600 } },
       renderer: {
-        canvas: { clientWidth: 800, clientHeight: 600 },
         presence: { update: () => undefined },
         controller: { userMoves: 0, setPose: (p: { x: number }) => poses.push(p) },
       },

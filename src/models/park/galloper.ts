@@ -214,16 +214,16 @@ function put(c: Coloured, turn: number, x: number, y: number, long = 1): Coloure
   return { ...c, at };
 }
 /** All of it in one, for those that nobody holds a carrot to: at rest, its mouth shut. */
-export function wholeShape(saddle: Role, mane: Role): Coloured {
+export function wholeShape(saddle: Role, mane: Role, fine = false): Coloured {
   const { x, y, hangs } = REST;
   const [dx, dy] = [x - ROOT.x, y - ROOT.y];
   const on = (c: Coloured, to: { x: number; y: number }) => put(put(c, 0, to.x, to.y), -hangs, x, y);
   const all = [
-    bodyShape(saddle, mane, false),
-    put(neckShape(saddle, mane, false), atan2(dy, dx), ROOT.x, ROOT.y, Math.sqrt(dx * dx + dy * dy)),
-    put(headShape(saddle, mane, false), -hangs, x, y),
-    on(jawShape(false), JAW),
-    on(earsShape(false), EARS),
+    bodyShape(saddle, mane, fine),
+    put(neckShape(saddle, mane, fine), atan2(dy, dx), ROOT.x, ROOT.y, Math.sqrt(dx * dx + dy * dy)),
+    put(headShape(saddle, mane, fine), -hangs, x, y),
+    on(jawShape(fine), JAW),
+    on(earsShape(fine), EARS),
   ];
   const join = (key: 'at' | 'colour') => {
     const out = new Float32Array(all.reduce((n, c) => n + c[key].length, 0));
@@ -281,14 +281,19 @@ export function carrotShape(): Coloured {
   return coloured(aloft(m), { ...FAIR, awning: 'marigold', wood: 'tangerine', accent: 'leaf' });
 }
 
+/** Each heart: where it is, and how large. */
+const HEARTS = [
+  [0.36, 0.42, 0.24, 1],
+  [-0.14, 0.12, 0.44, 0.75],
+  [-0.4, -0.06, 0, 0.6],
+  [-0.14, 0.34, -0.46, 0.9],
+  [0.34, 0.02, -0.28, 0.65],
+] as const;
 /** Hearts, for two horses that like each other: about where their noses meet. */
 export function heartsShape(): Coloured {
   const m = new Maker(true);
-  for (const [
-    i,
-    [x, y, z, k],
-  ] of ([[0, 0.3, 0, 1], [0.2, 0.12, 0.14, 0.62], [-0.22, 0.06, -0.12, 0.7], [0.1, 0.55, -0.16, 0.5], [-0.12, 0.62, 0.12, 0.6]] as const) // prettier-ignore
-    .entries())
+  // (In a ring: neither rider has one before the other's face for long.)
+  for (const [i, [x, y, z, k]] of HEARTS.entries())
     m.part('heart', i % 2 ? 'frame' : 'awning', (t) => {
       const r = 0.15 * k;
       const line = Array.from({ length: 16 }, (_, j) => {
@@ -298,7 +303,8 @@ export function heartsShape(): Coloured {
         return [s * s * s * r, up * r] as const;
       });
       const face = (d: number, by: number): V3[] => line.map(([a, b]) => [x + a * by, y + b * by, z + d]);
-      solid(t, [face(-0.045 * k, 0.72), face(-0.02 * k, 1), face(0.02 * k, 1), face(0.045 * k, 0.72)], [0, 0, -1], [0, 0, 1]); // prettier-ignore
+      const rings = [face(-0.045 * k, 0.72), face(-0.02 * k, 1), face(0.02 * k, 1), face(0.045 * k, 0.72)];
+      solid(t, rings, [0, 0, -1], [0, 0, 1]);
     });
   return coloured(aloft(m), FAIR);
 }

@@ -1,6 +1,6 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship] [--coaster dipper] [--at 0.12,0.36,…]
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
 //   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
@@ -189,6 +189,10 @@ try {
   if (args.includes('--rock'))
     for (const p of riders)
       await p.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
+  else if (ride === 'carousel')
+    // (Everybody's carrot out for two seconds, and back; by turns, so that some go for each other and some don't.)
+    for (const [k, p] of riders.entries())
+      await p.evaluate((k) => setTimeout(() => setInterval(() => { const b = document.querySelector('[data-testid=seat-hands]'); if (!b) return; if (b.ariaPressed !== 'true') b.click(); setTimeout(() => b.ariaPressed === 'true' && b.click(), 2100); }, 3700 + k * 500), k * 700), k); // prettier-ignore
   else await Promise.all(riders.map((p) => press(p, 'seat-hands')));
   for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
     await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);

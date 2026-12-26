@@ -101,12 +101,14 @@ const NODS = { wide: -0.25, tall: -0.3 } as const;
 /** Whoever asked for less movement goes up and down by so much of it. */
 const CALM = 0.4;
 /** The photographer stands before a pair, on the paving: so far out and up (m), and looks at a spot between them. */
-const PHOTO = { out: 9.1, y: 3.15, to: 4.1, look: 2.72, fov: 47 } as const;
-/** How far round from the first of the pair (as the horses are counted) they stand. */
-const PHOTO_AT: readonly number[] = [1.4, 1.4, 3.5, 7.5, 5.5, 5.5];
+const PHOTO = { out: 9.1, y: 3.45, to: 4.1, look: 2.72, fov: 47 } as const;
+/** How far round they stand for each pair, as the outer horses are counted: from there no pole is before a face. */
+const PHOTO_AT: readonly number[] = [1.8, 1.8, 3.8, 7.8, 5.8, 5.8];
 /** As far round as a neck goes. */
 const CRANES = 1.25;
 
+/** The first four stand next to each other: their faces are looked at from near by. */
+const FINE = 4;
 /** The lamps under the tent are lit by day as well: so bright (1: as after dark). */
 const SHADE = 0.5;
 
@@ -196,7 +198,7 @@ class Nag {
         ...{ body: body!, neck: neck!, head: head!, jaw: make(jawShape()), ears: make(earsShape()) },
         ...{ stick: make(stickShape()), string: make(stringShape()), carrot: make(carrotShape()) },
       };
-    } else this.whole = make(wholeShape(saddle, mane));
+    } else this.whole = make(wholeShape(saddle, mane, this.seat < FINE));
   }
 
   /** `reach`: where the middle of its head is, in its own metres; `m`: how it feels; `look`: how far round (to the left). */
@@ -406,7 +408,7 @@ export class CarouselCarrier implements Carrier {
     const [s, o] = [STANDS[seat]!, STANDS[partner(seat)]!];
     const u = 1 - left / KISSES;
     const size = smooth(Math.min(1, u * 5, (1 - u) * 4)) * 1.15;
-    M.makeRotationY(Math.atan2(-(o.z - s.z), o.x - s.x) + Math.PI * 0.5 * Math.sin(u * 2.2 - 1.1));
+    M.makeRotationY(Math.atan2(-(o.z - s.z), o.x - s.x) + Math.PI / 2 + 0.8 * Math.sin(u * 5));
     M.scale(V.set(size, size, size)).setPosition((s.x + o.x) / 2, HIGH + HEAD.out[1] + 0.12 + u * 0.55, (s.z + o.z) / 2); // prettier-ignore
     this.hearts.group.visible = size > 0.02;
     this.hearts.at(M.premultiply(this.deck));

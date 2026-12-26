@@ -10,6 +10,7 @@ import { readRecipe } from '../../src/models/kit/recipe';
 import recipe from '../../src/models/recipes/park/carousel';
 import type { ParkPicture } from '../../src/render/parkPicture';
 import type { Sitter } from '../../src/seat/crew';
+import { Hands } from '../../src/seat/hands';
 import { oneForAll, rideName, roundOf } from '../../src/seat/ridable';
 import { Riders, type Seen as SeenRider } from '../../src/seat/riders';
 import { CarouselCarrier, CarouselRide, HORSES, STANDS } from '../../src/seat/rides/carousel';
@@ -349,6 +350,149 @@ describe('what there is to see from a horse', () => {
             expect(seen.part('horse'), say).toBeLessThan(0.5);
           }, look === looks[0] ? MOMENTS : MOMENTS.slice(2, 4)); // prettier-ignore
   });
+
+  it('has the carrot in the middle of it, both of one’s own hands, and the ears that tell when to stop', () => {
+    for (const [held, aspect] of Object.entries(HELD))
+      for (const calm of [false, true]) {
+        const r = new CarouselRide(thing, drawn().picture);
+        const s = { ...sat(0, [sitter(2, 1)], calm) };
+        const hands = new Hands('#3a7bd8', '#e2b08a');
+        const dt = 1 / 60;
+        let seen: Look | null = null;
+        for (let t = dt; t < 20 && !seen; t += dt) {
+          s.clock = t;
+          s.handsUp = t > 9;
+          s.up = s.handsUp ? Math.min(1, s.up + dt * 6) : 0;
+          r.place({ all: s.mates, t, dt, time: t, mine: 0, eyes: true, out: true });
+          const cam = eyeOn(r, s, dt, aspect);
+          r.holds(s, hands);
+          const { neck, ears } = r.carrier.gallop.mount(0);
+          if (t < 9 || neck < NECK.aims || ears < 0.8) continue;
+          const on = r.carrier.group.children.slice(4);
+          // (Its body, neck, head, jaw, ears, stick, string and carrot, in this order; before them the ones nobody rides.)
+          const own = on.filter((o) => new Vector3().setFromMatrixPosition(o.matrix).distanceTo(cam.position) < 2.2); // prettier-ignore
+          seen = seenBy(cam, [['arms', hands.group], ...on.map((o) => [own.includes(o) ? 'mine' : 'other', o] as const)], 120); // prettier-ignore
+          const spot = new Vector3().setFromMatrixPosition(on.at(-1)!.matrix);
+          expect(spot.x).not.toBeNaN();
+        }
+        const say = `${held}, calm ${calm}`;
+        expect(seen, say).not.toBeNull();
+        expect(seen!.part('arms'), say).toBeGreaterThan(0.01);
+        expect(seen!.part('arms'), say).toBeLessThan(0.16);
+        expect(seen!.part('mine'), say).toBeGreaterThan(0.02);
+        // Nothing of all that stands before the friend's face.
+        expect(seen!.part('arms', [0.4, 0.6], [0, 0.45]), say).toBe(0);
+        hands.dispose();
+        r.dispose();
+      }
+  });
+
+  it('takes the stick back by itself when the carrot is gone, and says in a word what happened', () => {
+    const r = new CarouselRide(thing, drawn().picture);
+    const s = { ...sat(0, [sitter(2, 1)]) };
+    const said: string[] = [];
+    let drops = 0;
+    for (let t = 1 / 30; t < 40; t += 1 / 30) {
+      s.handsUp = t > 9 && !drops;
+      r.place({ all: s.mates, t, dt: 1 / 30, time: t, mine: 0, eyes: true, out: true });
+      eyeOn(r, s, 1 / 30, HELD.sideways);
+      const line = r.tells();
+      if (line) said.push(line);
+      if (r.drops()) drops++;
+    }
+    expect(said).toEqual(['Crunch! There goes the carrot.']);
+    expect(drops).toBe(1);
+    expect(r.words().fact).toMatch(/^Biscuit ran \d+ metres$/);
+    expect(r.words().said).toBe('One carrot was the price.');
+    // (And another round is another round.)
+    r.place({ all: s.mates, t: 0, dt: 1 / 30, time: 50, mine: 0, eyes: true });
+    r.place({ all: s.mates, t: 1, dt: 1 / 30, time: 51, mine: 0, eyes: true, out: true });
+    expect(r.words().said).toBe('No carrots, no hurry.');
+    r.dispose();
+  });
+
+  it('the photo has the whole pair in it, and the pair behind them if there are friends on it', () => {
+    for (const [mine, mates] of [
+      [0, []],
+      [0, [1]],
+      [1, [0]],
+      [2, [0, 1]],
+      [0, [1, 2, 3]],
+      [4, [5]],
+      [7, [6]],
+      [9, [8]],
+      [11, [10]],
+    ] as const) {
+      const r = new CarouselRide(thing, drawn().picture);
+      const all = mates.map((q, i) => sitter(i + 2, q, true));
+      const s = { ...sat(mine, all), speed: 3 };
+      const me = seated(PLAIN, '#3a7bd8');
+      for (let t = 0.05; t < r.photoAt; t += 0.05)
+        r.place({ all, t, dt: 0.05, time: t, mine, eyes: true, out: true });
+      r.pose(me, s, true);
+      r.carrier.show({ all, t: r.photoAt, dt: 0, time: 3, mine, out: true });
+      const people = r.carrier.group.children[1]!.children;
+      // (Whoever sits opposite is in it, a friend or a guest.)
+      const faces = [me.group, ...people.slice(0, Math.max(1, mates.length))];
+      const cam = new PerspectiveCamera(50, 1.5, 0.12, 100);
+      const [look, up] = [new Vector3(), new Vector3()];
+      cam.fov = r.photographer(s, cam, look, up);
+      cam.up.copy(up);
+      cam.lookAt(look.clone().add(cam.position));
+      const [machine, , , , ...nags] = r.carrier.group.children;
+      const seen = seenBy(cam, [...faces.map((o, i) => [String(i), o] as const), ...people.slice(faces.length - 1).map((o) => ['guest', o] as const), ['park', machine!], ['park', stands], ...nags.map((o) => ['horse', o] as const)], 120); // prettier-ignore
+      const say = `${mine}: ${mates.join()}`;
+      faces.forEach((p, i) => {
+        const head = new Vector3(0.2, 1.4, 0).applyMatrix4((p as Object3D).matrix).project(cam);
+        expect(Math.abs(head.x), `${say}, ${i}`).toBeLessThan(0.93);
+        expect(Math.abs(head.y), `${say}, ${i}`).toBeLessThan(0.85);
+        expect(seen.part(String(i)), `${say}, ${i}`).toBeGreaterThan(0.003);
+        // Their brow, nose and chin: nothing much stands before them.
+        const clear = [1.5, 1.4, 1.3, 1.35].filter((y) => {
+          const h = new Vector3(y === 1.35 ? 0.1 : 0.2, y, 0).applyMatrix4((p as Object3D).matrix).project(cam); // prettier-ignore
+          return seen.at[Math.floor(((1 - h.y) / 2) * seen.h) * seen.w + Math.floor(((h.x + 1) / 2) * seen.w)] === String(i); // prettier-ignore
+        });
+        expect(clear.length, `${say}, the face of ${i}`).toBeGreaterThan(1);
+      });
+      expect(seen.part('horse'), say).toBeGreaterThan(0.08);
+      expect(r.caption(s, true)).toMatch(/^\d+ km\/h · \w+ wants that carrot$/);
+      me.dispose();
+      r.dispose();
+    }
+  });
 });
-void [PerspectiveCamera, seated, Riders, GONE];
-export type { ClientWorld, SeenRider };
+
+describe('the carousel with friends on it, for whoever watches', () => {
+  it('goes round with them, and they have their names over their own horse', () => {
+    const world = {
+      buildings: new Map([[1, { x: 100, z: 0 }]]),
+      park: {
+        things: new Map<number, unknown>([
+          [1, { id: 1, kind: 'gate', u: 0, v: 0, turn: 0, y: 0, at: { x: 0, z: 0, angle: 0 } }],
+          [9, thing],
+        ]),
+      },
+    } as unknown as ClientWorld;
+    const { picture, by } = drawn();
+    const r = new Riders(world, () => picture);
+    const seen = (id: number, seat: number): SeenRider => ({
+      ...{ id, seat, state: GONE, at: 0, hands: false, coaster: 9, look: PLAIN, shirt: '#d8433b' },
+    });
+    const all = [seen(2, 0), seen(3, 1)];
+    const eye = { x: 0, z: 30 };
+    const been: number[] = [];
+    for (let t = 1; t < 20; t += 0.1) {
+      r.frame(all, t * 1000, 0.1, eye, null);
+      const [a, b] = [r.spot(2)!, r.spot(3)!];
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(3);
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(4.2);
+      expect(a.y).toBeGreaterThan(3);
+      been.push(a.x);
+    }
+    expect(Math.max(...been) - Math.min(...been)).toBeGreaterThan(8);
+    expect(by.size).toBe(1);
+    r.frame([], 0, 0.1, eye, null);
+    expect(by.size).toBe(0);
+    r.dispose();
+  });
+});

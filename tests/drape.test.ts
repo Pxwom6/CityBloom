@@ -76,7 +76,9 @@ describe('the edge of the map', () => {
     ] as const) {
       const w = worldOf(newSim({ seed, preset }));
       const t = new TerrainRenderer(w);
-      const scenery = skirts(t.group.getObjectByName('terrain-scenery') as Mesh);
+      // (The country round the city is drawn in squares.)
+      const squares = (t.group.children as Mesh[]).filter((o) => o.name === 'terrain-scenery');
+      const scenery = squares.flatMap(skirts);
       expect(scenery.length).toBeGreaterThan(200);
       for (const s of scenery) expect(s.lit, `${preset}: the skirt at x ${s.x}`).toBeCloseTo(1, 3);
       const over = scenery.filter((s) => s.x <= at && at < s.x + 32);

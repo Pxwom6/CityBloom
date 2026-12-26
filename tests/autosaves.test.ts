@@ -491,7 +491,11 @@ describe('a friend’s room and the player’s own autosave', () => {
     await mine.away();
     await mine.away();
     const guest = challenge(await page('Challenge town', { pop: 700 }));
-    Object.assign(guest.g, { net: { leave: () => undefined }, roomModels: { detach: () => undefined } });
+    Object.assign(guest.g, {
+      net: { leave: () => undefined },
+      roomModels: { detach: () => undefined },
+      mates: { use: () => undefined },
+    });
     Object.assign(guest.g.client, { setSpeed: () => undefined });
     guest.g.city = auto.roomCity('7KQ2MX');
     guest.g.leaveRoom();

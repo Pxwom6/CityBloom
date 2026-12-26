@@ -71,7 +71,10 @@ function page(sim: Sim, shared = false) {
       net: sim.net,
       netState: sim.state.net,
       terrainVersion: 0,
-      buildings: new Map(),
+      buildings: sim.state.buildings,
+      civics: sim.state.civics,
+      // (No sand is laid under what stands there.)
+      ...{ bldHash: sim.bldHash, civHash: sim.civHash },
       heightAt: (x: number, z: number) => sim.terrain.heightAt(x, z),
       get districts() {
         return sim.state.districts;

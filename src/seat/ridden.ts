@@ -3,6 +3,7 @@ import type { SeatSounds } from '../audio/seatSounds';
 import type { Person } from '../look/person';
 import type { Sitter } from './crew';
 import type { Eyes } from './eyes';
+import type { Hands } from './hands';
 
 /**
  * What a seat needs to know of the ride it is on (docs/plans/theme-park.md, "The other rides, sat in"): one of these for
@@ -62,6 +63,9 @@ export interface Ridden {
   readonly shouts: number;
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
+  /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
+  readonly icon?: 'carrot';
+  readonly bare?: boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;
   /** How far out what they sit in swings (radians), if it does. */
@@ -87,6 +91,11 @@ export interface Ridden {
   past?(s: Sat, aspect: number): number;
   /** An arm in the air goes up beside their own head, out of sight (0 to 1; the right one, or below 0 the left). */
   beside?(s: Sat, aspect: number): number;
+  /** Where their own two hands are, on a ride that gives them something else to hold. */
+  holds?(s: Sat, hands: Hands): void;
+  /** Something to tell them just now, once; and is what they held out gone from their hand? (Asked after every `place`.) */
+  tells?(): string | null;
+  drops?(): boolean;
   /** How far round to whoever has just sat down in this seat (radians to the right); 0: they can't be seen from here. */
   towards(seat: number, s: Sat): number;
 

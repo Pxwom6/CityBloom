@@ -1,6 +1,6 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
-// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
-//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) (env PORT 4273, DIST dist-test)
+// Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
+//        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -12,7 +12,7 @@ const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1
 const kind = opt('held', 'side');
 const coaster = opt('coaster', 'dipper');
 /** Where to stop for a picture: shares of the round. */
-const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95', ship: '0.1,0.234,0.39,0.44,0.468,0.493,0.52,0.545,0.65,0.95' }; // prettier-ignore
+const AT = { coaster: '0.12,0.3,0.36,0.42,0.5,0.6,0.7,0.8', wheel: '0.05,0.12,0.23,0.35,0.44,0.56,0.7,0.85', tower: '0.1,0.28,0.45,0.555,0.64,0.675,0.695,0.715,0.77,0.95', ship: '0.1,0.234,0.39,0.44,0.468,0.493,0.52,0.545,0.65,0.95', carousel: '0.12,0.2,0.27,0.34,0.41,0.5,0.6,0.72,0.95' }; // prettier-ignore
 const port = Number(process.env.PORT ?? 4273);
 const HELD = {
   side: { use: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, insets: { left: 47, right: 47, bottom: 21, top: 0 } }, // prettier-ignore
@@ -24,6 +24,7 @@ const server = spawn('npx', ['vite', 'preview', '--outDir', process.env.DIST ?? 
 // (A busy machine takes its time.)
 for (
   let i = 0;
+  let nth = 0;
   i < 240 &&
   !(await fetch(`http://127.0.0.1:${port}/`).then(
     (r) => r.ok,
@@ -125,7 +126,7 @@ try {
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'));
   if (args.includes('--rock'))
     await page.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
-  else if (!args.includes('--still')) await press('seat-hands');
+  else if (!args.includes('--still') && opt('ride', '') !== 'carousel') await press('seat-hands');
   const all = (await park()).seat.seconds;
   if (args.includes('--film')) {
     while ((await park()).seat?.phase === 'on') {
@@ -135,8 +136,13 @@ try {
   } else
     for (const k of opt('at', AT[opt('ride', 'coaster')]).split(',').map(Number)) {
       await page.evaluate((t) => window.__game.seatAt(t), k * all);
-      await page.waitForTimeout(900);
+      const holds = opt('ride', '') === 'carousel' ? opt('holds', '0,1.4,2.6,0,3.4').split(',').map(Number) : [];
+      const hold = holds.length ? holds[nth++ % holds.length] : 0;
+      await page.waitForTimeout(hold ? 1500 : 900);
+      if (hold && !(await park()).seat.hands) await press('seat-hands');
+      await page.waitForTimeout(hold * 1000);
       await shot(`at-${Math.round(k * 100)}`);
+      if (hold && (await park()).seat.hands) await press('seat-hands');
     }
   await page.evaluate(() => window.__game.seatAt(null));
   await until(() => window.__game.getPark().then((p) => p.seat?.phase === 'home'), null, 180_000);

@@ -81,7 +81,6 @@ export class Hands {
    */
   pose(up: number, time: number, wide: number, at: Matrix4, past = 0, beside = 0): void {
     for (const [i, s] of [-1, 1].entries()) {
-      const { sleeve, hand } = this.arms[i]!;
       const wave = up * Math.sin(time * 7.5 + i * 2.2);
       const out = i * past;
       B.set(
@@ -93,16 +92,35 @@ export class Hands {
       const k = Math.max(0, beside * s) * up;
       B.lerp(ASIDE.set(s * BESIDE.x, BESIDE.y, BESIDE.z), k);
       A.lerp(ASIDE.set(s * BESIDE.x, BESIDE.low, BESIDE.z), k);
-      sleeve.position.copy(A);
-      const along = A.subVectors(B, A);
-      const long = along.length();
-      sleeve.scale.set(1, long - 0.06, 1);
-      sleeve.quaternion.setFromUnitVectors(UP, along.divideScalar(long));
-      hand.position.copy(B);
-      hand.quaternion.copy(sleeve.quaternion);
+      this.arm(i);
     }
-    // (Closed about the bar, open in the air.)
-    for (const f of this.fingers) f.scale.y = 0.45 + 0.55 * up;
+    this.closed(1 - up, at);
+  }
+
+  /** On a ride that gives them something else to hold: where their left hand is, and their right one, both closed. */
+  hold(at: Matrix4, left: Vector3, right: Vector3): void {
+    for (const [i, s] of [-1, 1].entries()) {
+      B.copy(i ? right : left);
+      A.set(s * SHOULDER.x * 0.8, SHOULDER.y, SHOULDER.z);
+      this.arm(i);
+    }
+    this.closed(1, at);
+  }
+
+  /** From `A` to `B`. */
+  private arm(i: number): void {
+    const { sleeve, hand } = this.arms[i]!;
+    sleeve.position.copy(A);
+    const along = A.subVectors(B, A);
+    const long = along.length();
+    sleeve.scale.set(1, long - 0.06, 1);
+    sleeve.quaternion.setFromUnitVectors(UP, along.divideScalar(long));
+    hand.position.copy(B);
+    hand.quaternion.copy(sleeve.quaternion);
+  }
+  /** (About a bar, or open in the air.) */
+  private closed(how: number, at: Matrix4): void {
+    for (const f of this.fingers) f.scale.y = 1 - 0.55 * how;
     this.group.matrix.copy(at);
     this.group.matrixWorldNeedsUpdate = true;
   }

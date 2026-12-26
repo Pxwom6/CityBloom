@@ -25,7 +25,12 @@ export type SeatSound =
   | 'creak'
   | 'gasp'
   | 'boing'
-  | 'quack';
+  | 'quack'
+  | 'clop'
+  | 'snort'
+  | 'crunch'
+  | 'whinny'
+  | 'mwah';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -146,6 +151,74 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
         vib: [31, 0.06],
       });
   },
+  /** A hoof on a wooden floor: two halves of a coconut, the louder the more it runs. */
+  clop(k) {
+    const f = [620, 480, 560, 430][k.nth % 4]!;
+    for (const [at, g] of k.how > 0.35
+      ? ([
+          [0, 1],
+          [0.085, 0.7],
+        ] as const)
+      : ([[0, 1]] as const)) {
+      // prettier-ignore
+      const gain = (0.16 + 0.16 * k.how) * g;
+      k.tone(at, { f: line(0, k.about(f, 0.04) * 1.5, 0.03, f), type: 'sine', gain, a: 0.002, d: 0.07 });
+      k.puff(at, { colour: 'pink', filter: 'bandpass', f: f * 2.6, q: 5, gain: gain * 1.1, d: 0.04 });
+    }
+  },
+  /** Its nostrils flutter: it has seen the carrot, and means it. */
+  snort(k) {
+    for (let i = 0; i < 9; i++)
+      k.puff(i * 0.045, { colour: 'pink', filter: 'bandpass', f: 700 - i * 28, q: 1.3, gain: (0.5 - i * 0.035) * (0.4 + 0.6 * k.how), a: 0.008, d: 0.03 }); // prettier-ignore
+  },
+  /** Three bites. */
+  crunch(k) {
+    for (const [i, at] of [0, 0.32, 0.62, 0.94].entries()) {
+      const g = (i ? 0.62 : 1) * (0.35 + 0.65 * k.how);
+      for (let j = 0; j < 4; j++)
+        k.puff(at + j * 0.022 + k.r() * 0.01, { colour: 'white', filter: 'bandpass', f: k.about(2100 - j * 260, 0.2), q: 1.4, gain: 0.5 * g, a: 0.002, d: 0.028 }); // prettier-ignore
+      k.tone(at, { f: line(0, 330, 0.06, 170), type: 'triangle', gain: 0.2 * g, d: 0.07 });
+    }
+  },
+  /** "Eeeheheheh!" */
+  whinny(k) {
+    k.sing(0, {
+      f: line(0, 620, 0.12, 1050, 0.45, 980, 1.05, 470),
+      say: [
+        [0, 'i'],
+        [0.5, 'e'],
+        [0.9, 'a'],
+      ],
+      gain: 0.42 * (0.4 + 0.6 * k.how),
+      a: 0.03,
+      hold: 0.6,
+      d: 0.45,
+      mouth: 1.1,
+      breath: 0.35,
+      vib: [11, 0.12],
+    });
+  },
+  /** A smacker of a kiss, and an "aww!" from everybody. */
+  mwah(k) {
+    k.sing(0, { f: line(0, 300, 0.2, 420), say: [[0, 'u']], gain: 0.3, a: 0.05, hold: 0.1, d: 0.06, mouth: 0.95 }); // prettier-ignore
+    k.tone(0.25, { f: line(0, 900, 0.05, 2300), gain: 0.2, a: 0.004, d: 0.05 });
+    k.puff(0.25, { colour: 'white', filter: 'bandpass', f: 2700, q: 2.2, gain: 0.4, a: 0.002, d: 0.04 });
+    for (const [i, f] of [392, 494, 587].entries())
+      k.sing(0.5 + k.r() * 0.06, {
+        f: line(0, f * 0.9, 0.18, f * 1.12, 0.8, f * 0.82),
+        say: [
+          [0, 'a'],
+          [0.4, 'o'],
+        ],
+        gain: 0.17,
+        a: 0.09,
+        hold: 0.35,
+        d: 0.4,
+        mouth: 1.05 + i * 0.06,
+        breath: 0.25,
+        vib: [5.6, 0.018],
+      });
+  },
   /** A pot on its bar, where it turns back. */
   creak(k) {
     const f = k.about(k.nth % 2 ? 310 : 365, 0.06);
@@ -210,14 +283,15 @@ export class SeatSounds {
     w.air.frequency.setTargetAtTime(420 + 260 * high, now, 0.4);
   }
 
-  /** The organ on the ground, from one moment of the ride to the next; `loud` 0 to 1. */
-  tune(from: number, to: number, loud: number): void {
+  /** The organ, from one moment of its waltz to the next; `loud` 0 to 1, `high`: so much higher than written. */
+  tune(from: number, to: number, loud: number, high = 1): void {
     const notes = notesIn(from, to);
     const b = notes.length ? this.bus() : null;
     if (!b) return;
     // (Every note as long after its moment as the next, however far apart the pictures are: a waltz limps otherwise.)
     this.with(b, 0, (k) => {
-      for (const { note, late } of notes) pipe(k, Math.max(0, 0.06 - late), note, loud);
+      for (const { note, late } of notes)
+        pipe(k, Math.max(0, 0.06 - late), high === 1 ? note : { ...note, f: note.f * high, long: note.long / high }, loud); // prettier-ignore
     });
   }
 

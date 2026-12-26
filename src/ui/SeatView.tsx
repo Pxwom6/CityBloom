@@ -31,6 +31,13 @@ const IconHands = ({ up }: { up: boolean }) => (
     <path d="M7 21.4h10" />
   </svg>
 );
+/** A carrot. */
+const IconCarrot = () => (
+  <svg {...line}>
+    <path d="M15.2 8.8c2.3 2.3.7 5-1.6 6.6L4 20.6l5-9.8c1.5-2.5 4-4.1 6.2-2Z" />
+    <path d="M15.6 8.4 15 3.8M16.2 7.8l3.6-3.4M15.9 8.600l4.500.6M10.2 11.6l2 1.8M7.6 15.6l1.5 1.3" />
+  </svg>
+);
 const IconOut = () => (
   <svg {...line}>
     <path d="M10 4H5v16h5M9.5 12H20M16 7.5l4.5 4.5L16 16.5" />
@@ -243,7 +250,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
     >
-      <IconHands up={s.handsUp} />
+      {s.on.icon ? <IconCarrot /> : <IconHands up={s.handsUp} />}
       <span>{s.on.does[s.handsUp ? 1 : 0]}</span>
       {!touch && <kbd>Space</kbd>}
     </button>

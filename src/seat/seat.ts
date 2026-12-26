@@ -260,7 +260,7 @@ export class ParkSeat implements Sat {
   setHands(up: boolean): void {
     if (this.handsUp === up) return;
     this.handsUp = this.together.hands = up;
-    if (!up) this.sounds.play('bar');
+    if (!up && !this.on.bare) this.sounds.play('bar');
     this.game.drawNow();
   }
 
@@ -312,6 +312,9 @@ export class ParkSeat implements Sat {
       this.place(dt);
       on.hear(sounds, was, this.t, this);
       if (this.handsUp) this.brave += dt;
+      const line = on.tells?.();
+      if (line) this.said = { text: line, at: performance.now() };
+      if (on.drops?.()) this.setHands(false);
       if (!this.photo && !this.shot && was < on.photoAt && this.t >= on.photoAt) this.snap();
     } else if (this.phase !== 'out') {
       // (Friends have it going, and there is only the one: whoever sits in it still goes along.)
@@ -508,14 +511,16 @@ export class ParkSeat implements Sat {
     // (In the air they go with the head, or they would be two posts before it wherever it nods down.)
     const nod = on.nod?.(this, cam.aspect) ?? 0;
     if (nod) AT.multiply(NOD.makeRotationX(nod * this.up));
-    this.hands.pose(
-      this.up,
-      this.calm ? 0 : this.clock,
-      cam.aspect * 0.8,
-      AT,
-      on.past?.(this, cam.aspect),
-      on.beside?.(this, cam.aspect),
-    );
+    if (on.holds) on.holds(this, this.hands);
+    else
+      this.hands.pose(
+        this.up,
+        this.calm ? 0 : this.clock,
+        cam.aspect * 0.8,
+        AT,
+        on.past?.(this, cam.aspect),
+        on.beside?.(this, cam.aspect),
+      );
     // Their head: round about the way up, then up or down.
     turnHead(e, head.yaw + on.turned(this, cam.aspect), head.pitch + nod);
     cam.position.copy(at);

@@ -64,6 +64,15 @@ async function open(page: Page, extra: Record<string, unknown> = {}): Promise<vo
 async function look(page: Page, what: string, scope: string, wrong: string[]): Promise<void> {
   await expect(page.locator(scope).first(), what).toBeVisible();
   await frames(page, 2);
+  // (Words that are still fading in are too pale to be read, and on a slow machine that takes its time.)
+  await page.waitForFunction(
+    (scope) =>
+      document
+        .querySelector(scope)!
+        .getAnimations({ subtree: true })
+        .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity),
+    scope,
+  );
   await page.waitForTimeout(350);
   const say = (list: string[]) => wrong.push(...list.map((x) => `${what}: ${x}`));
   // Every control says what it is, and every word can be read.

@@ -277,6 +277,21 @@ describe('nobody is left stuck', () => {
     expect(sam.mates.friends.size).toBe(0);
   });
 
+  it('and a line that drops for a moment costs them neither their place nor what they wear', () => {
+    sam.at.look = { ...sam.at.look, hat: 3 };
+    together();
+    const hat = () => [ada, mia].map((p) => p.friend(2)?.look.hat);
+    expect(hat()).toEqual([3, 3]);
+    town.drops(sam);
+    town.run(1);
+    expect(ada.friend(2)).toBeNull();
+    town.back(sam);
+    town.run(0.6);
+    expect(here(ada).aboard).toEqual([{ id: 2, seat: 0 }]);
+    expect(mia.friend(2)?.rides).toBe(1);
+    expect(hat()).toEqual([3, 3]);
+  });
+
   it('the driver changes into something with one seat, or into another car', () => {
     together();
     ada.drive('van');
@@ -344,6 +359,30 @@ describe('the driver’s job', () => {
     town.run(2);
     expect(here(sam).fire).toBeNull();
     expect(ada.mates.along.fellows).toEqual([]);
+  });
+
+  it('at a fire, too, a line that drops for a moment leaves them the hose, and for longer it doesn’t', () => {
+    ada.job = [FIRE, 2, 100, 400, 0, 0];
+    together('fire');
+    town.run(0.5);
+    ada.drive(null);
+    town.run(0.6);
+    sam.mates.along.hose = 3;
+    town.run(0.5);
+    const n = sam.jobs.length;
+    town.drops(sam);
+    town.run(2);
+    town.back(sam);
+    town.run(1);
+    expect(here(sam).fire).toBe(1);
+    expect(sam.jobs.slice(n)).not.toContain(null);
+    expect(sam.jobs.length).toBeGreaterThan(n);
+    expect(ada.mates.along.fellows).toMatchObject([{ id: 2, seat: -1, hose: 3 }]);
+    town.drops(sam);
+    town.run(6.5);
+    expect(here(sam).fire).toBeNull();
+    expect(sam.jobs.at(-1)).toBeNull();
+    expect(sam.mates.friends.size).toBe(0);
   });
 
   it('whoever wanders off from a fire is no longer at it', () => {

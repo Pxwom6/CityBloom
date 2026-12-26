@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { cleanStreet, StreetDesk, type StreetNews } from '../relay/street';
 import type { Game } from '../src/game';
 import { PLAIN } from '../src/look/look';
-import { StreetBox, type StreetLine } from '../src/net/streetLine';
+import { StreetBox, type StreetLine, type StreetPerson } from '../src/net/streetLine';
 import { Sim } from '../src/sim/sim';
 import { Mates } from '../src/street/mates/mates';
 import type { Street } from '../src/street/street';
@@ -45,6 +45,7 @@ export class Player {
   /** So long a word is on its way, there and back again each (ms). */
   lag = 40;
   private readonly ears = new Map<string, () => void>();
+  private list: StreetPerson[] = [];
   hidden = false;
 
   constructor(
@@ -74,6 +75,8 @@ export class Player {
         return self.car && { body };
       },
       board: () => void (self.car = { model: 'hatch', colour: '#d8433b' }),
+      // (Nobody here rides along: tests/streetPages.ts.)
+      alight: noop,
       controls: { stick: { x: 0, y: 0 }, press: (what: string) => what === 'act' && (self.car = null) },
       place: { look: noop, walls: noop, posts: noop },
       view: { set: noop },
@@ -91,7 +94,14 @@ export class Player {
       get you() {
         return p.online ? p.id : 0;
       },
-      others: () => town.players.filter((o) => o !== p && o.online).map((o) => ({ id: o.id, name: `Friend ${o.id}`, color: o.id })), // prettier-ignore
+      // (Who is there stays as the room last said while the line is down: `RoomSession.players`.)
+      others: () => {
+        if (p.online)
+          p.list = town.players
+            .filter((o) => o !== p && o.online)
+            .map((o) => ({ id: o.id, name: `Friend ${o.id}`, color: o.id }));
+        return p.list;
+      },
       send: (m) => town.send(p, m),
     };
     const game = {

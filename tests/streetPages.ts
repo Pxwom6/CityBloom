@@ -46,6 +46,8 @@ export class Page {
   jobs: (readonly number[] | null)[] = [];
   /** The line to the room is there. */
   up = true;
+  /** Who else is there, as the room last said: that stays as it was while the line is down (`RoomSession.players`). */
+  private list: StreetPerson[] = [];
   /** Out of sight: nothing is drawn, and nothing moves by itself. */
   asleep = false;
   private readonly strangers: unknown[] = [];
@@ -78,7 +80,10 @@ export class Page {
       get you() {
         return page.up ? id : 0;
       },
-      others: () => (this.up ? town.pages.filter((p) => p !== this && p.up).map(person) : []),
+      others: () => {
+        if (page.up) page.list = town.pages.filter((p) => p !== page && p.up).map(person);
+        return page.list;
+      },
       send: (m) => town.send(this, m),
     };
     // eslint-disable-next-line @typescript-eslint/no-this-alias

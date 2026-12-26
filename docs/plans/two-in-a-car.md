@@ -45,7 +45,8 @@ rest each frame from what the others say. Nothing is "joined" or "left" that cou
 - **Everybody is out, on the pavement**, when the driver gets out, changes to a car without that place, goes into a room
   or on a ride, goes up to the city, is gone, or puts their phone away; when "Step inside" is switched off they go up as
   everybody does. A game with friends puts them out first.
-- **A line that drops** holds them in the seat for six seconds, then on the pavement.
+- **A line that drops** holds them in the seat for six seconds, then on the pavement; and at a fire it leaves them the hose
+  as long. A room forgets whoever's line goes, so they say everything again as it is back, what they wear included.
 
 ## Messages: protocol 16
 

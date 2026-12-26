@@ -382,6 +382,7 @@ export class Mates {
       const keep = this.along.dropped();
       for (const id of [...this.friends.keys()]) if (id !== keep) this.forget(id);
       this.company?.dropped();
+      this.company?.teller.fresh();
       this.called = null;
       // (A game that is on goes on for them till the line is back: their own watch says when they are home.)
       if (this.me && this.on) this.alone ??= at + GAME.grace;

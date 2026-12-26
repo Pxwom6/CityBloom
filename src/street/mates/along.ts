@@ -163,7 +163,7 @@ export class Along implements Lift {
       const here = m.line.others().some((p) => p.id === in_!.id);
       return here ? `${name} has gone up to the city` : `${name} has gone`;
     }
-    if (this.lost !== null && performance.now() - this.lost > HOLDS) return 'You’re not connected just now.';
+    if (this.lostLong) return 'You’re not connected just now.';
     if (f.away) return `${name} is away for a moment`;
     if (f.inside) return `${name} has gone in somewhere`;
     if (!drives(f)) return `${name} hopped out`;
@@ -176,6 +176,10 @@ export class Along implements Lift {
     if (seat === null) return car.places.length ? 'It’s full!' : 'There’s only one seat in this one!';
     in_!.seat = seat;
     return null;
+  }
+
+  private get lostLong(): boolean {
+    return this.lost !== null && performance.now() - this.lost > HOLDS;
   }
 
   toot(): void {
@@ -279,17 +283,21 @@ export class Along implements Lift {
     for (const p of this.street?.parts ?? []) p.hears?.(j);
   }
 
-  /** The line went: whoever drives them is still thought to be there, for a while. */
+  /**
+   * The line went: whoever drives them, or came to a fire with them, is still thought to be there, for a while. And a
+   * room forgets whoever's line goes: they say everything again once there is one.
+   */
   dropped(): number | null {
-    if (this.in_) this.lost ??= performance.now();
-    else this.leaves();
-    return this.driver;
+    if (this.with !== null) this.lost ??= performance.now();
+    this.fresh();
+    return this.with;
   }
 
   /** Whatever they were along at is over: they have gone up, or are off by themselves. */
   leaves(): void {
     if (this.by === null) return;
-    this.by = null;
+    if (this.lost !== null) this.m.forget(this.by);
+    this.by = this.lost = null;
     this.hose_ = 0;
     this.tellParts(null);
     this.m.teller.fresh();
@@ -364,7 +372,7 @@ export class Along implements Lift {
   /** Out at a fire with somebody: until they have gone off, or this player has. */
   private apart(s: Street | null): boolean {
     const f = this.friend(this.by!);
-    if (!s || !f?.at || f.away || s.car || this.kind !== FIRE.job) return true;
+    if (!s || !f?.at || f.away || s.car || this.kind !== FIRE.job || this.lostLong) return true;
     return Math.hypot(f.at.x - s.self.x, f.at.z - s.self.z) > FIRE.far;
   }
 

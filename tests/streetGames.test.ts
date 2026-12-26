@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GAME } from '../relay/streetGame';
+import { Company } from '../src/inside/company';
+import { gather } from '../src/inside/gather';
+import { pretend } from '../src/inside/pretend';
+import { openSite } from '../src/inside/site';
+import { PLAIN } from '../src/look/look';
 import { HERE, Playground, type Player } from './gamePages';
 
 /**
@@ -13,6 +18,16 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** A shop to be in. */
+const recipes = gather(
+  import.meta.glob<Record<string, unknown>>('../src/models/recipes/inside/*/*.ts', { eager: true }),
+);
+const someRoom = () =>
+  openSite(
+    pretend({ design: 'C001', seed: 3, when: { hour: 11, season: 'summer', weather: 'clear' } }),
+    recipes.get('C001') ?? null,
+  );
 
 /** So many of them have said yes to a game that the first of them asked for, and it has begun. */
 function begun(kind: 'hide' | 'race', count = 2, before?: (all: Player[]) => void, all = true) {
@@ -32,6 +47,35 @@ function begun(kind: 'hide' | 'race', count = 2, before?: (all: Player[]) => voi
 }
 
 describe('a line that drops for a moment', () => {
+  it('while they are in somewhere by themselves leaves them in there for the others, and dressed', () => {
+    const town = new Playground(2);
+    const [ada, sam] = town.players as [Player, Player];
+    sam.self.look = { ...PLAIN, hat: 3 };
+    sam.indoors = true;
+    const company = new Company(
+      [0, 7, 0],
+      someRoom(),
+      { toy: () => undefined, heard: () => undefined },
+      true,
+    );
+    sam.does((m) => m.indoors(company, { x: HERE.x, y: 0, z: HERE.z, heading: 0 }));
+    const me = { x: 0, y: 0, z: 0, heading: 0, speed: 0, doing: 'stand' as const };
+    const run = (seconds: number) =>
+      town.run(seconds, () => (sam.does(() => company.frame(town.t, 1 / 60, me)), false));
+    const seen = () => {
+      const f = ada.mates.friends.get(2);
+      return f && [f.said?.m.r?.[1], f.look.hat];
+    };
+    run(8);
+    expect(seen()).toEqual([7, 3]);
+    town.cuts(sam);
+    run(1);
+    expect(seen()).toBeUndefined();
+    town.joins(sam);
+    run(1);
+    expect(seen()).toEqual([7, 3]);
+  });
+
   it('while they hide leaves them where they hid', () => {
     const { town, rest: [sam] } = begun('hide'); // prettier-ignore
     expect(sam.mates.game!.seeker).toBe(1);

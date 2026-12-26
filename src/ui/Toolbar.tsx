@@ -6,7 +6,7 @@ import { BUILDABLE_ROADS, ROAD_TYPES, type RoadTypeId } from '../data/roads';
 import type { ZoneLetter } from '../data/zones';
 import type { RoadMode } from '../tools/roadTool';
 import { LONG_PRESS_MS, type ToolId } from '../tools/manager';
-import { useGame, useGameUpdates } from './hooks';
+import { formatMoney, useGame, useGameUpdates } from './hooks';
 import { stillMouse, type At } from './stillMouse';
 import { isOpen, opensAt } from '../client/opensAt';
 import { TipBody, civicTip, dropTip, holdTip, roadTip, stopTip, type TipContent } from './choice';
@@ -635,7 +635,10 @@ export function Toolbar() {
                 ])}
               >
                 {locked ? <IconLock /> : null}
-                <span class="tool-label">{d.name}</span>
+                <span class="tool-label">
+                  {d.name}
+                  {!locked && <small class="tool-price">{formatMoney(d.cost)}</small>}
+                </span>
               </ToolButton>
             );
           })}

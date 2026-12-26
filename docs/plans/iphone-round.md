@@ -32,6 +32,9 @@ come: **nothing below was seen in a simulator or on a phone.** What only they ca
   "away", and she came back on the same tick of the same city.
 - The browser tests of all this, run in WebKit first: 62 of 63 pass (the owner's phone, the street, rooms, rides, two
   friends in the street, in a room, at hide and seek and in one train). The one that doesn't is under "Left".
+- Following a friend into a room, hide and seek and one train for two were not played by hand: those tests play them.
+- After the mends: 39 of 41 in WebKit (`review-touch`'s two need Chromium's own fingers, and can't start in WebKit), 105 of
+  105 in Chromium on the iMac, and the 84 unit test files near the work.
 
 ## Left
 

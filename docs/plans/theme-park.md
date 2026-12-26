@@ -493,12 +493,16 @@ A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
 
 Four to a cup, on lumps of sugar, feet in the tea. In the middle is the wheel, a doughnut on a bendy straw, and whoever holds
 it turns the cup. The faster it goes, the more bubbles there are in the tea, until it all comes over the rim: everybody's
-hands fly off the wheel and into the air, and everybody gets a hat of foam. Then the teapot, whose spout is its nose, sneezes
+hands fly off the wheel and into the air, and there is a surprise for everybody in it. Then the teapot, whose spout is its nose, sneezes
 them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure; `rides/teacups.ts`).
 
-- **More hands, more bubbles.** One player with the park's guests gets it over the rim four times in a round, four friends six
-  times. One whose friends only sit there gets there as well, a little later. The number in the corner is how full of bubbles
-  it is; there is no score.
+- **More hands, more bubbles.** One player with the park's guests gets it over the rim three times in a round, friends who all
+  go at it four times. One whose friends only sit there gets there as well, a little later. The number in the corner is how
+  full of bubbles it is; there is no score.
+- **Another surprise every time** (`surpriseOf`): foam hats, then foam beards, then a rubber duck on every head and more of
+  them in the tea, and the fourth time all of it. Only friends get to see that one.
+- **The pot is in sight over everybody's hat.** On a phone held sideways a top hat beside one hid it, so one's own eyes are a
+  little higher and the two at one's sides are drawn 15 cm lower, on one's own page alone.
 - **It is bubble tea.** Hot tea that boils over on people wouldn't be funny. This is pink, cold and full of bubbles.
 - **Kind to the stomach.** The cup never goes round faster than once in three seconds, gets there and back over a second or
   more, and is fastest while foam stands along its rim and hides most of what flies past. The camera never sways, tips or
@@ -538,10 +542,19 @@ round the cup is by now. Every page works that out for itself, and nobody is ask
 "Step inside" is a switch on the new-city screen (`game.walks`). With it off nobody is a person there, so no ride asks anybody
 aboard: not on its card, not in the row, not in a friend's card on the map. The rides go round for the park's guests as ever.
 
+### On foot
+
+The gate can be walked through, a coaster's station and the foot of every other ride offer "Ride it!" (or "Ride with Sam"), and
+getting off puts the player back beside it.
+
+- **A signpost just inside the gate** (`src/render/parkSign.ts`, `src/models/park/signpost.ts`) has a plank for every ride one
+  can sit in, the six nearest, with its name and an arrow. All planks face whoever comes in: on the first try each was an arm
+  that pointed at its ride, and most of a park is straight on, so most of them were seen end on and couldn't be read. On the
+  back the arrows are for whoever is on the way out. It stands on the way in, where nothing can be built, and is made anew
+  when the park changes. Nothing of it is saved.
+- **A coaster's platform** has steps up on the side where people wait and steps down where they get off.
+
 ### Next
 
 - **Without a seat yet:** the helter-skelter and the haunted house (each would be a file in `src/seat/rides`), and the
   dodgems, which are a game of their own: cars one steers, not a place one sits in.
-- **On foot:** the gate can be walked through, a coaster's station and the foot of the wheel offer "Ride it!" (or "Ride with
-  Sam"), and getting off puts the player back beside it. What is missing is the way there: a short sign from the gate, and
-  steps up onto a station's platform.

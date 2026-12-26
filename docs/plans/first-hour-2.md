@@ -10,8 +10,9 @@ more in `tutorial`, `news`, `placeTool`, `roadTool`, `fastHands`, `gameRooms`.
 ## Do they find out that they can walk?
 
 Now, yes: at 40 residents the tutorial says "Go and say hello: tap Walk", and the yellow button is there. Before, that
-card came while the button was hidden, for every phone player who followed the tutorial. Rides they do not find in a first
-hour (a theme park opens at 5,000 residents), and nobody is told that walking can be switched off. Both are under "Left".
+card came while the button was hidden, for every phone player who followed the tutorial. Rides came later
+than any first hour (a theme park opened at 5,000 residents), and nobody was told that walking can be switched off; both,
+and a line on the main menu, are under "Done afterwards".
 
 ## Found and mended
 
@@ -40,16 +41,38 @@ polluted on every land, as it did in the desert: words for the hint, not part of
 Playwright follows such a redirect at once and for ever while it waits for a server, and used up every port on the Mac
 within a minute. It serves the page now.
 
-## Left, for the owner
+## Done afterwards (the same evening): what was left
 
-1. Nothing before 40 residents says that you can walk in your city. A line on the main menu would.
-2. The theme park opens at 5,000 residents and the zoo at 2,000: no ride in a first hour outside a sandbox. A rule, so
-   not touched.
-3. Step Inside can be switched off only on the New city screen (third heading, two swipes down), which the tutorial from
-   the main menu skips; a running city has no switch.
-4. The advisors list "All good" first; what needs doing is below the fold on a phone.
-5. "A crime went unanswered" and "An ambulance could not reach a patient" in red, where the city has no police or clinic
-   yet.
-6. "Copy link" on a phone, where the phone's own share sheet would do.
-7. "Swap hands" in the street is unclear, and nothing says what street coins are for.
-8. The power plants' buttons show no price until held.
+Pictures, before and after: `docs/screenshots/first-hour-2/left.jpg` (the menu, the park, the switch) and `small.jpg` (the
+five small ones). Tests: `tests/{walkSwitch,unanswered,adviceOrder,sendLink}.test.ts`, `tests/park/{park,risk}.test.ts`,
+`e2e/{walk-switch,first-hour-words,park-small}.spec.ts`; in the browser each was seen failing on the page before.
+
+| What was left | Now |
+| --- | --- |
+| Nothing before 40 residents said that you can walk in your city. | The Play card says it to somebody new: "Build a town, then walk its streets". *It is the one line everybody new reads, and it needs no room of its own.* |
+| A theme park at 5,000 residents: no ride in a first hour. | At 1,000, the tutorial's last step, whose card says so. The zoo stays at 2,000. |
+| "Step inside" could be switched only when a city was founded. | In the city's own Settings (Game, "In the street"), by a command of its own, `setWalk`. The host's alone in a shared city; undo doesn't touch it. Whoever is down there is brought out of the room or off the ride and up, and reads "Ada switched “Step inside” off for this city, so you’re back up above it". *Settings, beside Random disasters: that is where a city's own rules already are.* |
+| "All good" stood first in the advisors' list. | Whoever has something that needs doing, by how badly; an open list keeps its order, so that no button moves from under a finger. |
+| Red words about crime and ambulances in a town with no police or clinic. | It is told what is missing, not in red; under 150 residents only in the list of notices. Where there is a station the red words stay. *A village that can't pay for one has done nothing wrong.* |
+| "Copy link" on a phone. | "Send…" beside it opens the phone's own share sheet: for a room, a region and a match. |
+| "Swap hands", and the street's coins. | "Walk with the other thumb"; "Coins are your score, not the city's money", under the jobs. |
+| The power plants' prices only when held. | On the buttons, of every building chosen from a row. *Water and parks are chosen by price too; the row is no higher for it.* |
+
+**Can a park ruin a town of a thousand?** Not by its keep: the gate and its field cost $120 to $190 a month, and a careful
+mayor's town of 1,000 makes $2,200 to $5,400 (six towns, three difficulties). A small one with three rides and three
+stalls costs $440 to $690 a month and takes about as much. But its price can be all the town has: such mayors had $2,700
+to $19,600 in hand. So a gate that can't be paid for says what it costs, and no longer "Not here"; and before it is
+bought there is a question where the city loses money and would run dry within a year (in red), or where no ride could
+follow for three months: nobody comes to a park without one.
+
+**What changed under the hood.** Online protocol 15 (`setWalk`, and the park's 1,000); `STREET_PROTOCOL` stays 13, saves
+stay at 35: `GameOptions.walk` was there already, only ever `false` or absent. Weekly challenges are as they were in every
+week: there has never been a theme park in one, whatever its size, and `setWalk` is refused while one is played, because
+its run is played again by every page. The advisors' words and their order are no part of a city's state.
+
+## Left
+
+1. The line on the main menu is for somebody with no city yet; whoever has one reads the news instead.
+2. A city's own Settings are three presses from the city; the host's room panel doesn't mention the switch.
+3. The news and the tutorial tell of the theme park; a city past its tutorial isn't told when it reaches 1,000, because
+   the milestones are at 800 and 2,000.

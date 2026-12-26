@@ -27,6 +27,8 @@ For the update after that one, with `main` as it went live (4a1a9423) in it. Nin
 - **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
   hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
   Of 32 such runs from week 56 on, three differ, as they should.
+- **Protocol 15**, for the next update (docs/plans/first-hour-2.md): `setWalk` (“Step inside” switched in a running city, the host's
+  alone) and a theme park from 1,000 residents. Challenges and saves are untouched by both.
 - **Checked on both Macs:** the whole unit suite (13,261 passed, 1 skipped), and once more with the threads and processors kept busy, as
   on a slow computer; the relay's live tests (28); the cross-browser test in Chromium and WebKit; the whole browser round on the graphics
   chip (495 tests; the two that failed raced the game, and wait for the thing itself now), with every spec of several players that the

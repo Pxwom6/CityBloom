@@ -14,6 +14,7 @@ import { monthlyRates } from '../../src/sim/systems/economy';
 import { parkReport } from '../../src/sim/systems/themePark';
 import { gateRisk } from '../../src/tools/parkRisk';
 import { connectPoint, newSim, road } from '../helpers';
+import { runParkTown } from './parkSection';
 
 /**
  * The travelling fair's present (docs/plans/first-ride.md): a city's first theme park goes up on the fair's old pitch,
@@ -299,6 +300,16 @@ describe('saves', () => {
     expect(waits(back)).toBe(false);
   });
 });
+
+it('is in the town every browser plays through: up for nothing, taken back, up again, and the next one paid for', () => {
+  const out = runParkTown((_, r) => r);
+  expect(out.filter((l) => /^(nowhere|no room)/.test(l))).toEqual([]);
+  const costs = (cmd: string) => out.filter((l) => l.startsWith(cmd)).map((l) => Number(l.split(' ')[1]));
+  expect(costs('buildPark')[0]).toBe(FUNFAIR.gate);
+  const [present, next] = costs('placeRide').slice(-2);
+  expect(present).toBe(0);
+  expect(next).toBeGreaterThanOrEqual(PARK_THING.get('slide')!.cost);
+}, 120_000);
 
 describe('where there is no present', () => {
   it('a sandbox, where money is no matter, keeps no count of one', () => {

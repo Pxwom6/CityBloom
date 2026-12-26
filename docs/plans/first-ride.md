@@ -81,6 +81,18 @@ town about $180 a month.
 The played town is not one of these: it had its thousand at minute 14 with $3,949 and $3,260 a month, and would have had
 its gate and its ride within the first month.
 
+## Checked, and what is weakest
+
+Seen on the owner's phone's shape both ways up, in Chromium and in Safari's engine (`e2e/first-ride.spec.ts`,
+`e2e/park-small.spec.ts`): `docs/screenshots/first-ride/first.jpg`. The same town in Chromium, WebKit and Node
+(`runParkTown` puts the present up, takes it back, puts it up again and pays for the next).
+
+- With one ride and no stall the park is a treat and no more: eleven guests a day, and the second ride is $12,000 to
+  $25,000 away. The next months are as they were.
+- The price of the first gate is a taste: $5,000 is what makes it one month and not three.
+- Whoever goes down beside a friend on a bridge or a steep hill is set by them and not on a pavement; tried as arithmetic
+  (`tests/besideMate.test.ts`), never by two players.
+
 ## From 2,000 to 5,000: three ideas
 
 Nothing new to play with opens there but the zoo, and the money piles up: the towns above that go on building have

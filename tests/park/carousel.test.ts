@@ -545,4 +545,30 @@ describe('the carousel with friends on it, for whoever watches', () => {
     expect(by.size).toBe(0);
     r.dispose();
   });
+
+  it('goes round with whoever is on it now, though somebody hasn’t been heard of since the round before', () => {
+    const world = {
+      buildings: new Map(),
+      park: {
+        things: new Map<number, unknown>([
+          [1, { id: 1, kind: 'gate', u: 0, v: 0, turn: 0, y: 0, at: { x: 0, z: 0, angle: 0 } }],
+          [9, thing],
+        ]),
+      },
+    } as unknown as ClientWorld;
+    const { picture, by } = drawn();
+    const r = new Riders(world, () => picture);
+    const seen = (id: number, seat: number, at: number): SeenRider => ({
+      ...{ id, seat, state: GONE, at, hands: false, coaster: 9, look: PLAIN, shirt: '#d8433b' },
+    });
+    const next = (CAROUSEL.seconds + 20) * 1000;
+    const all = [seen(2, 0, 0), seen(3, 1, next)];
+    const round: number[] = [];
+    for (let t = 5; t < 12; t += 0.1) {
+      r.frame(all, next + t * 1000, 0.1, { x: 0, z: 30 }, null);
+      round.push([...by.values()][0]![floor]!);
+    }
+    for (const [i, a] of round.entries()) if (i > 5) expect(a - round[i - 1]!).toBeGreaterThan(0.01);
+    r.dispose();
+  });
 });

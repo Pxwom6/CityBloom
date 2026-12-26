@@ -349,7 +349,14 @@ stays as it is.
   come; "Go!" for whoever won't wait. Alone in the city it goes as it always did. Back in the station it waits 8 seconds
   for the others' "Again!", and their card says who wants to and how long there is.
 - **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
-- **Lost line, off, or a phone put away:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **Lost line, off, or the page closed:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+- **A phone put away:** in the station an empty seat, and nobody waits for them. In the middle of a round they stay where they
+  sit till it is over (`Friend.rode`), as they do on their own page: an empty seat that fills again is the odder sight, and
+  with their hands forgotten meanwhile the race came down in another order on each phone (13 of 20). Nobody is asked along
+  by them, and for the next round their seat is free. `tests/park/pagesAway.test.ts` plays all this with `Mates` itself.
+- **Clocks that stand still or drift:** when somebody's hands went up is told by their page's clock, which stands still
+  while the device sleeps (everywhere but on Windows) and goes its own way by some tenths of a second an hour. `Heard`
+  takes it anew after a sleep, and lets the quickest word count for a little less all the time.
 - **A slow page** never makes the others wait: its own train catches up, a little quicker than it should, or in one step.
 - **Hide and seek:** a hidden player's seat isn't given away.
 - **The photo** is taken from each player's own side, so that they are in front and their friend isn't hidden.

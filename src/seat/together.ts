@@ -49,6 +49,8 @@ export interface Rider {
   /** Since when they are on their way, and when their hands went out and back (`Heard`; ms). */
   since?: number | undefined;
   turns?: readonly Turn[];
+  /** Their page is out of sight: they sit there till this round is over, and nobody waits for them to go again. */
+  away?: boolean;
 }
 export const riderOf = (id: number, k: RideSpot): Rider => ({
   ...{ id, seat: k[1], at: k[2], state: k[3], hands: k[4] === 1 },
@@ -198,6 +200,7 @@ export class Together {
     return this.all.filter((o) => this.comes(o, now));
   }
   private comes(o: Rider, now: number): boolean {
+    if (o.away) return false;
     if (o.state === BACK) return true;
     return o.state === GONE && now < o.at + this.round + TIMES.back;
   }
@@ -213,10 +216,12 @@ export class Together {
     const { last } = this;
     this.last = { now, own };
     const by = last ? now - last.now - (own - last.own) : 0;
-    if (Math.abs(by) < 400 || this.here_.size) return;
+    // (With friends beside them it is the friends' own time, whatever that says; but not once the line to them is gone.)
+    if (Math.abs(by) < 400 || (this.here_.size && this.aboard)) return;
     this.at += by;
     this.floor += by;
     this.left += by;
+    this.since += by;
     if (this.began !== null) this.began += by;
   }
 
@@ -264,7 +269,7 @@ export class Together {
   /** When they are ready, by who is there. */
   private plan(now: number, first: boolean): number {
     const all = this.all;
-    const gone = all.filter((o) => o.state === GONE && now < o.at + this.round);
+    const gone = all.filter((o) => o.state === GONE && !o.away && now < o.at + this.round);
     this.pending = gone.length > 0 || all.some((o) => o.state === BACK);
     if (gone.length) return Math.max(...gone.map((o) => o.at)) + this.round + TIMES.back;
     if (this.pending) return now + TIMES.yes;

@@ -136,7 +136,7 @@ export class Mates {
     r.life.park.busy = this.riders.busy;
     line.box.listen((w, at) => this.hear(w, at));
     document.addEventListener('visibilitychange', this.seen);
-    window.addEventListener('pagehide', this.unseen);
+    window.addEventListener('pagehide', this.shut);
   }
 
   // ------------------------------------------------------------------ who is there
@@ -201,12 +201,17 @@ export class Mates {
 
   // ------------------------------------------------------------------ on a ride of the park's
 
-  /** The coaster a friend sits on, or another ride, and in which seat; null: they aren't on one (or nobody may tell). */
+  /**
+   * The coaster a friend sits on, or another ride, and in which seat; null: they aren't on one (or nobody may tell). Whoever
+   * puts their phone away in the middle of a round stays on it till it is over, as on their own page; anywhere else on a
+   * ride, theirs is an empty seat for as long as nobody looks at it.
+   */
   private rideOf(id: number): RideSpot | null {
     const f = this.friends.get(id);
-    const k = f?.said?.m.k;
-    const t = k && this.g.world.park?.things.get(k[0]);
-    return (t && roundOf(t) !== null && !f.away && !this.hides(id) && k) || null;
+    const k = f && (f.away ? f.rode : f.said?.m.k);
+    const seconds = k ? roundOf(this.g.world.park?.things.get(k[0])) : null;
+    if (!k || seconds === null || this.hides(id)) return null;
+    return f.away && this.line.box.clock.now() > k[2] + seconds * 1000 ? null : k;
   }
   private coaster(id: number): string {
     return rideName(this.g.world.park?.things.get(id), true);
@@ -224,7 +229,8 @@ export class Mates {
     const riders = (coaster: number): Rider[] =>
       [...this.friends.keys()].flatMap((id) => {
         const k = this.rideOf(id);
-        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...this.friends.get(id)!.turns.all }] : [];
+        const f = this.friends.get(id)!;
+        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...f.turns.all, away: f.away }] : [];
       });
     return {
       get you() {
@@ -276,16 +282,18 @@ export class Mates {
     const now = this.line.box.clock.now();
     for (const id of this.friends.keys()) {
       const k = this.rideOf(id);
+      // (Nobody is asked along by somebody who isn't looking.)
+      const calls = !this.friends.get(id)!.away && !this.passed.has(id);
       if (!k) this.passed.delete(id);
-      else if (!this.passed.has(id) && this.catches(k, now))
+      else if (calls && this.catches(k, now))
         return { id, coaster: k[0], name: this.name(id), where: this.coaster(k[0]) };
     }
     return null;
   }
   /** A friend on this one, for its own button. */
   rider(coaster: number): string | null {
-    const id = [...this.friends.keys()].find((f) => this.rideOf(f)?.[0] === coaster);
-    return id === undefined ? null : this.name(id);
+    const by = [...this.friends.values()].find((f) => !f.away && this.rideOf(f.id)?.[0] === coaster);
+    return by ? this.name(by.id) : null;
   }
   /** Is there still time to sit down for the next one with them? (Long back, they are only looking at their photo.) */
   private catches(k: RideSpot, now: number): boolean {
@@ -735,11 +743,22 @@ export class Mates {
     if (!this.down || !this.line.you || !this.line.others().length) return;
     const s = this.g.street;
     if (this.company) this.company.away(now);
-    // (An empty seat, for as long as nobody looks at it.)
+    // (`rideOf`: an empty seat for as long as nobody looks at it, but not in the middle of a round.)
     else if (this.sits)
       this.tellAll({ t: 'st', s: toSample({ ...this.sits.at, speed: 0, doing: 'away' }, now) });
     else if (s) this.tellAll({ t: 'st', s: toSample({ ...s.self, speed: 0, doing: 'away' }, now) });
     this.asleep = true;
+  };
+  /** Their page is closed, and nobody comes back to that seat: they are off the ride first, and then out of sight. */
+  private readonly shut = () => {
+    if (this.sits && this.line.you && this.line.others().length) {
+      this.asleep = false;
+      this.tellAll({
+        t: 'st',
+        s: toSample({ ...this.sits.at, speed: 0, doing: 'inside' }, performance.now()),
+      });
+    }
+    this.unseen();
   };
 
   /** The horn: with the next word. */
@@ -1161,7 +1180,7 @@ export class Mates {
 
   dispose(): void {
     document.removeEventListener('visibilitychange', this.seen);
-    window.removeEventListener('pagehide', this.unseen);
+    window.removeEventListener('pagehide', this.shut);
     if (this.down && this.line.you) this.line.send({ t: 'st', up: true } satisfies StreetMsg);
     this.line.box.listen(null);
     for (const f of this.friends.values()) this.drop(f);

@@ -1,3 +1,4 @@
+import { seenTo } from '../src/client/adviceNotices';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../src/sim/saveBytes';
@@ -485,6 +486,8 @@ describe('fires and engines', () => {
     light(homes[0]!);
     expect(fires().text).toBe('Engines are on their way.');
     expect(sim.buildingDetails(homes[0]!.id)!.engine).toBe(true);
+    // (So the page needs no second notice beside "Fire!".)
+    expect(seenTo(fires())).toBe(true);
     // More fires than the one station has engines.
     for (let k = 1; k < 10; k++) light(homes[k * 5]!);
     const sent = new Set(
@@ -495,6 +498,7 @@ describe('fires and engines', () => {
     expect(fires().text).toBe(
       `Engines are on their way to ${sent} of them. The rest wait until one is free: another fire station would help.`,
     );
+    expect(seenTo(fires())).toBe(false);
     const told = sim.state.burning.filter((id) => sim.buildingDetails(id)!.engine);
     expect(told.length).toBe(sent);
   });

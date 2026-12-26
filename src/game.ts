@@ -65,7 +65,7 @@ import {
   type BattleRecord,
 } from './client/battles';
 import { LiveBattles } from './client/liveBattles';
-import { adviceKey } from './client/adviceNotices';
+import { Told, adviceKey, seenTo } from './client/adviceNotices';
 import { atomEventNotice, ownRaceLine, quietIntel, raceNotice } from './client/atomNotices';
 import { BattleMapState } from './client/battleMapState';
 import type { BackGuard } from './client/backGuard';
@@ -2564,7 +2564,7 @@ export class Game {
     this.notify();
   }
 
-  private lastAlert = new Map<string, number>();
+  private told = new Told();
 
   /** Where an event happened (its building or civic building), for flying the camera there. */
   private placeOf(id: number): { x: number; z: number } | undefined {
@@ -2597,8 +2597,7 @@ export class Game {
         ...this.notifications,
       ].slice(0, 60);
     }
-    if (toast && now - (this.lastAlert.get(kind) ?? -1e9) >= 20_000) {
-      this.lastAlert.set(kind, now);
+    if (toast && this.told.shows(kind, text, now)) {
       this.toast(text, tone, 5000, at);
       this.audio?.play(tone === 'bad' ? 'alert' : tone === 'ok' ? 'good' : 'click');
     }
@@ -3115,7 +3114,7 @@ export class Game {
         continue;
       }
       // Disasters announce themselves; don't repeat them as advice.
-      if (a.severity < 3 || a.title.endsWith('under way')) continue;
+      if (a.severity < 3 || a.title.endsWith('under way') || seenTo(a)) continue;
       const key = adviceKey(a);
       keys.add(key);
       if (this.lastAdviceKeys.has(key)) continue;

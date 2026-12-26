@@ -73,13 +73,13 @@ export class Hands {
   /**
    * Where the arms are: `up` 0 on the bar, 1 in the air; `time` for the wave of them; `wide` how much of the picture's
    * width there is to hold them in (1: a phone on its side; less when it is upright); `past`: how much further out the
-   * right one goes up (m), where somebody's face is.
+   * right one is (m), where somebody's face is, and the table between them.
    */
   pose(up: number, time: number, wide: number, at: Matrix4, past = 0): void {
     for (const [i, s] of [-1, 1].entries()) {
       const { sleeve, hand } = this.arms[i]!;
       const wave = up * Math.sin(time * 7.5 + i * 2.2);
-      const out = i * past * up;
+      const out = i * past;
       B.set(
         s * (REST.x + (HIGH.x - REST.x) * up) * Math.min(1, wide) + wave * 0.035 + out,
         REST.y + (HIGH.y - REST.y) * up + wave * 0.02,

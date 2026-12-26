@@ -332,7 +332,7 @@ export class WheelRide implements Ridden {
     return (aspect > 1 ? 64 : 82) + this.near * 4;
   }
   past(_: Sat, aspect: number): number {
-    return this.near * (aspect > 1 ? 0.36 : 0.42);
+    return this.near * (aspect > 1 ? 0.36 : 0.46);
   }
   towards(seat: number, s: Sat): number {
     return rowOf(seat) === rowOf(s.seat) ? 0.3 : 0;

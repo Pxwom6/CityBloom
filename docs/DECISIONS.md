@@ -3449,7 +3449,7 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A gift to the region waits for its word*: the city holds the money until the room says what it counted, and the rest
   comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
 - *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
-  two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.
+  two tabs are still two players. (A reload in a match returned to its place with an empty map until 27 December 2026.)
 - *A raid wiped out with under half its targets down reads as beaten off* (`src/sim/battle/reading.ts`): a player who
   knocked out every raider was told they had lost. The battle's own outcome stays as it was, because replays and both
   friends' pages depend on it. In a friends' war the defender's page sends that reading in the message it already sent,
@@ -3957,6 +3957,22 @@ Each fault is in `docs/plans/swarm-finds/`.
   place kept like that is the first to go when somebody new needs one.
 - *A match page that wakes in a later round goes to it, begun or not*, and sits it out if it has begun; and one that
   slept over the end of the time catches up while the room still waits for its last report.
+- *A match's city is kept for its own page's return*, each minute and as the page goes, in a slot of its own that no list
+  shows (`match0` to `match3`), and forgotten as the match is left: a phone closes a page without asking, and its
+  player was back in the ninth minute at an empty map. It catches up with the match by itself, as a page that slept
+  does. A peer-to-peer host's page keeps the match it runs with it.
+
+**What a player finds on coming back** (27 December 2026)
+
+- *Whoever made a room is at their own city in it again*, after a reload or in a later tab: the room's place says which of
+  their cities it is and which autosave was the last. It had become a look at a friend's room ("Shared: Ashford", one of
+  the five that are kept), with nobody followed, no back issues and a timelapse begun again. Played on alone meanwhile,
+  the other stands aside and neither is lost.
+- *A city played on in another tab goes on from there* when the first tab is looked at again (its own state was saved as it
+  went). It stood as it was an hour before, and saved itself as the newest, which is what Continue opens. Only what was
+  saved while the page was away counts, so an earlier save opened to look back at is left alone.
+- *A save that failed as the page went is told of as the player is back*: said to a phone on its way into a pocket, nobody
+  read it, and it wasn't said again for ten minutes.
 - *With nobody there to take it, the host's part goes to the first to come, and when the host went is written down*: a
   match could wait for ever for a host who had gone, also after the room had slept.
 - *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again

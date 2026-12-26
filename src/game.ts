@@ -40,6 +40,8 @@ import {
   exportSave,
   newSlotId,
   openSave,
+  forgetMatchSave,
+  keepMatchSave,
   slotInfo,
   writeAutosave,
   writeChallenge,
@@ -120,7 +122,7 @@ import { AtomRegion } from './client/atomRegion';
 import { AtomUi, type WarTab } from './client/atomUi';
 import { FriendsWarClient } from './client/friendsWar';
 import { RegionReplays } from './client/regionReplays';
-import { MatchClient, saveMatchSession, type MatchSession } from './client/matchClient';
+import { MatchClient, matchCityId, saveMatchSession, type MatchSession } from './client/matchClient';
 import { MATCH, type MatchSettings } from './data/match';
 import { cleanLooks, lookIds } from './data/looks';
 import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
@@ -1966,6 +1968,8 @@ export class Game {
   private keepMatchPlace(at: MatchSession | null): void {
     const code = at && parseInvite(at.invite)?.code;
     if (!at || !code) {
+      const place = this.match.slot;
+      if (place) void forgetMatchSave(place).catch(() => undefined);
       saveMatchSession(null);
       if (this.matchPlace) places.forget('match', this.matchPlace.code, this.matchPlace.slot);
       this.matchPlace = null;
@@ -1982,6 +1986,31 @@ export class Game {
       '',
       `${location.pathname}?match=${encodeURIComponent(at.invite)}&again=1`,
     );
+  }
+
+  /**
+   * A quick match's city as it stands, for this page's return to it (`cityInMatch`): every minute, and as the page
+   * goes. A phone closes a page it needs the room of, and the player came back to an empty map in the ninth minute.
+   */
+  private async keepMatch(now: number): Promise<boolean> {
+    this.keepMatchHub();
+    this.lastSavedAt = now;
+    const at = this.match.running && this.match.session();
+    if (!at) return false;
+    this.saving = true;
+    let done = (): void => undefined;
+    this.saveDone = new Promise((r) => (done = r));
+    try {
+      await keepMatchSave(at.slot, await this.client.savePacked({ city: matchCityId(at) }));
+      return true;
+    } catch {
+      // (No room for it, say: the match goes on as it did, and a page that comes back starts afresh.)
+      this.autosaveFailed = now;
+      return false;
+    } finally {
+      this.saving = false;
+      done();
+    }
   }
 
   /** The page is going: a match it runs for the others is kept as it stands now, for the reload. */
@@ -3559,7 +3588,8 @@ export class Game {
    * visit, F5). `force` skips the wait (tests); resolves with whether it saved.
    */
   autosave(now: number, force = false): Promise<boolean> {
-    const every = this.settings.autosaveMinutes * 60_000;
+    const inMatch = this.match.active && !this.match.kept;
+    const every = inMatch ? MATCH_KEEP_MS : this.settings.autosaveMinutes * 60_000;
     if (
       this.mode !== 'play' ||
       this.readOnly ||
@@ -3572,7 +3602,7 @@ export class Game {
     if (now - this.lastSavedAt < every && !force) return Promise.resolve(false);
     // One that failed (a full device) was tried again with every frame, the city stopping for each.
     if (!force && now - this.autosaveFailed < AUTOSAVE_AGAIN_MS) return Promise.resolve(false);
-    return this.saveTo('auto', 'Autosave', true);
+    return inMatch ? this.keepMatch(now) : this.saveTo('auto', 'Autosave', true);
   }
 
   /**
@@ -3583,6 +3613,7 @@ export class Game {
   saveOnHide(now = performance.now()): Promise<boolean> {
     // (A map being edited is no city: its draft, if anything on it has changed.)
     if (this.editor?.dirty) return this.editor.save(true);
+    this.keepMatchHub();
     if (this.freshlySaved(now)) return Promise.resolve(false);
     this.hideSaves++;
     return this.autosave(now, true);
@@ -3616,7 +3647,7 @@ export class Game {
 
   /** Is there nothing to bring up to date: autosaving is off, or the city was saved or opened just now? */
   private freshlySaved(now: number): boolean {
-    if (this.settings.autosaveMinutes <= 0) return true;
+    if (this.settings.autosaveMinutes <= 0 && !(this.match.active && !this.match.kept)) return true;
     return !!this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS;
   }
 
@@ -4856,6 +4887,8 @@ function storageWords(e: unknown): string {
 /** When an iPhone is asked to export a backup (M49): after 20 minutes the first time, then weekly. */
 export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
 
+/** How often a quick match's city is kept for its page's return (ms). */
+const MATCH_KEEP_MS = 60_000;
 /** An autosave that failed is tried again after this long, and the player told again after that (ms). */
 export const AUTOSAVE_AGAIN_MS = 60_000;
 const UNSAVED_SAY_MS = 10 * 60_000;

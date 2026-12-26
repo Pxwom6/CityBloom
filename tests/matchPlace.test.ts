@@ -7,13 +7,18 @@ import {
   type MatchHost,
   type MatchSession,
 } from '../src/client/matchClient';
-import { planMatch } from '../src/client/matchBoot';
+import { cityInMatch, matchOptions, planMatch } from '../src/client/matchBoot';
 import { cutWords, lobbyHint, matchBarNote, rematchButton } from '../src/client/matchWords';
 import { MATCH, defaultMatch } from '../src/data/match';
 import { loopbackPair, type Link } from '../src/net/link';
 import { attach, type Hub } from '../src/net/p2p';
 import { RegionLink, type CityPort } from '../src/net/regionLink';
 import type { RegionReport } from '../src/sim/systems/region';
+import { Sim } from '../src/sim/sim';
+import { packSave } from '../src/sim/saveBytes';
+import type { SaveMeta } from '../src/sim/save';
+import type { Game as GameClass } from '../src/game';
+import { FakeIdb } from './fakeIdb';
 import { MemoryRegionStore, RegionRoom, type RegionConn, type RegionMeta } from '../relay/region';
 
 /**
@@ -180,6 +185,80 @@ describe('a page’s place in its match', () => {
     await vi.waitFor(() => expect(b.link.state).toBe('in'), { timeout: 4000 });
     expect(back.m.isHost).toBe(true);
     expect(at.room.view().cities.map((c) => c.online)).toEqual([true, true]);
+  });
+
+  describe('and its city with it, for a phone that closes the page in the middle', () => {
+    /** The game round a match's page, as far as keeping its city goes. */
+    async function game(m: MatchClient, sim: Sim, hub: RegionRoom | null = null) {
+      const { Game } = await import('../src/game');
+      const g = Object.create(Game.prototype) as GameClass;
+      const stats = { bankrupt: false, tick: 0 };
+      Object.assign(g, { mode: 'play', readOnly: false, saving: false, lastSavedAt: 0, regionHub: hub });
+      Object.assign(g, { settings: { autosaveMinutes: 0 }, world: { stats }, autosaveFailed: -Infinity });
+      const savePacked = (add: Partial<SaveMeta>) => {
+        const save = sim.save('2026-12-27T00:00:00.000Z');
+        return Promise.resolve(packSave({ ...save, meta: { ...save.meta, ...add } }));
+      };
+      return Object.assign(g, { match: m, client: { savePacked } }) as GameClass;
+    }
+    const again = (invite: string, connect: () => Promise<Link>) =>
+      planMatch(new URLSearchParams(`match=${invite}&again=1`), false, 'Ada', () => connect);
+    beforeEach(() => vi.stubGlobal('indexedDB', new FakeIdb()));
+
+    it('is there as it was left, for that page and that round, and not among the player’s saves', async () => {
+      const { listSlots } = await import('../src/client/saves');
+      const r = region('online');
+      const a = await page('Ada', '7MATCH', r.connect, NEW);
+      const b = await page('Sam', '7MATCH', r.connect, {});
+      saveMatchSession(a.placed[0]!);
+      const sim = Sim.create(matchOptions(settings, 'Adaton'));
+      const g = await game(a.m, sim);
+      // Nothing to keep in the lobby.
+      expect(await g.saveOnHide(1e8)).toBe(false);
+      expect(await cityInMatch(await again('7MATCH', r.connect))).toBeNull();
+      await vi.waitFor(() => expect(a.m.info?.players.every((p) => p.ready)).toBe(true));
+      a.m.start();
+      await vi.waitFor(() => expect(a.m.phase).toBe('countdown'));
+      for (let k = 0; k < 480; k++) sim.step();
+      // The phone goes into a pocket (with autosaving switched off, which is for the player's own cities).
+      expect(await g.saveOnHide(2e8)).toBe(true);
+      expect(await listSlots()).toEqual([]);
+      const plan = await again('7MATCH', r.connect);
+      const kept = (await cityInMatch(plan))!;
+      const back = Sim.fromSave(kept);
+      // It goes on just as it would have, and catches up with the match by itself.
+      for (let k = 0; k < 480; k++) for (const s of [sim, back]) s.step();
+      expect(back.tick).toBe(960);
+      expect(back.hash()).toBe(sim.hash());
+      // Not for another round of it, another player of it in this browser, nor anybody new.
+      expect(await cityInMatch({ ...plan, round: 2 })).toBeNull();
+      expect(await cityInMatch({ ...plan, rejoin: { ...plan.rejoin!, slot: 5 } })).toBeNull();
+      const { rejoin: _, ...stranger } = plan;
+      expect(await cityInMatch(stranger)).toBeNull();
+      // Left for good: forgotten.
+      Object.assign(g, { matchPlace: null });
+      vi.stubGlobal('history', { replaceState: () => undefined, state: null });
+      vi.stubGlobal('location', { pathname: '/' });
+      (g as unknown as { keepMatchPlace(at: null): void }).keepMatchPlace(null);
+      await vi.waitFor(async () => expect(await cityInMatch(plan)).toBeNull());
+      b.link.forget();
+    });
+
+    it('and the match itself, which a peer-to-peer host’s page runs, as far as it had got', async () => {
+      const invite = 'AMATCH-BCDF-GHJK-MNPQ';
+      const r = region('p2p');
+      const a = await page('Ada', invite, r.connect, NEW);
+      await page('Sam', invite, r.connect, {});
+      const g = await game(a.m, Sim.create(matchOptions(settings, 'Adaton')), r.room);
+      saveMatchSession({ ...a.m.session()!, hub: r.room.record() });
+      await vi.waitFor(() => expect(a.m.info?.players.every((p) => p.ready)).toBe(true));
+      a.m.start();
+      await vi.waitFor(() => expect(a.m.phase).toBe('countdown'));
+      expect(await g.saveOnHide(1e8)).toBe(true);
+      const plan = await again(invite, () => Promise.reject(new Error('nobody there')));
+      expect((plan.hub as RegionMeta).match).toMatchObject({ phase: 'countdown', round: 1 });
+      expect(await cityInMatch(plan)).not.toBeNull();
+    });
   });
 
   it('says "match" of the line dropping and coming back', async () => {

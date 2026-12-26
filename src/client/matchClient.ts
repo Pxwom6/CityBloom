@@ -11,6 +11,7 @@
  * moment the page is in the match, so a reload (or a phone closing the page) comes back to it, and the
  * host's part with it; a tab opened later takes it up from local storage (`places.ts`).
  */
+import { parseInvite } from '../../relay/protocol';
 import { MATCH, matchEndTick, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
 import type { MatchPhase, MatchRow, MatchView } from '../../relay/match';
 import type { RegionRoomMsg, RegionView } from '../../relay/region';
@@ -63,6 +64,10 @@ export function saveMatchSession(s: MatchSession | null): void {
     /* private mode: a rematch then joins as a new city */
   }
 }
+
+/** What a match's city is called while it is kept for its page's return (`matchSave`): this match, place and round. */
+export const matchCityId = (s: Pick<MatchSession, 'invite' | 'slot' | 'round'>): string =>
+  `match${parseInvite(s.invite)?.code ?? ''}.${s.slot}.${s.round}`;
 
 /** With no word from the match this long after its timer ran out (ms), it ends here without a result. */
 export const OUT_OF_TOUCH_MS = 60_000;
@@ -550,6 +555,11 @@ export class MatchClient implements MatchSink {
     if (key === this.placed) return;
     this.placed = key;
     this.host.place?.(this.session(this.round)!);
+  }
+
+  /** The city as it stands is worth keeping for this page's return: the match has begun, with it in it. */
+  get running(): boolean {
+    return this.clockOn && !this.cut && !this.kept && !this.left && !this.rematching && !this.sittingOut;
   }
 
   /** This page's place, as a tab keeps it for the given round. */

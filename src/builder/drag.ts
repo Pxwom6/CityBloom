@@ -46,6 +46,8 @@ export interface Grip {
   along: ReadonlySet<number>;
   /** New from the tray: it takes its size from what it is put on. */
   fresh: boolean;
+  /** It stands on the ground behind the building, and goes about there until it comes out into view (`behind`). */
+  hidden?: boolean;
 }
 
 export interface Held {
@@ -76,6 +78,35 @@ export function grip(pieces: readonly Use[], i: number, fresh = false): Grip {
     });
   }
   return { pieces, i, carried: withDependants(pieces, [i]), along: with_, fresh };
+}
+
+/** What a standing piece's ray meets before the ground: something to put it on, or against. */
+function met(r: Recipe, g: Grip, ray: Ray) {
+  const uses = g.pieces;
+  const u = uses[g.i]!;
+  const fit = fitOf(u);
+  const garden = pieceOf(u).shelf === 'garden' || fit === 'garden' || fit === 'pavement' || fit === 'path';
+  return cast(
+    uses,
+    ray,
+    (k) =>
+      g.carried.has(k) ||
+      pieceOf(uses[k]!).sits === 'wall' ||
+      isBase(uses[k]!, r) ||
+      isRing(uses[k]!) ||
+      (garden && pieceOf(uses[k]!).shelf === 'garden') ||
+      uses[k]!.p === 'ground',
+  );
+}
+
+/**
+ * Is its place on the ground hidden from here, the building between? Then the wall in front is not where the
+ * finger means: a tree behind the house, taken by its crown over the roof, came out in front of the door.
+ */
+export function behind(r: Recipe, g: Grip, ray: Ray): boolean {
+  const u = g.pieces[g.i]!;
+  if (g.fresh || u.at[1] > 0.3 || pieceOf(u).sits === 'wall' || isRing(u) || u.p === 'ground') return false;
+  return !!met(r, g, ray);
 }
 
 /** How near a line must be to pull a piece on to it (m); the view gives a finger's width of it. */
@@ -267,12 +298,13 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
   let [x, z] = plane ?? [u.at[0], u.at[2]];
   let under = -1;
   if (!flat) {
-    const hit = cast(
-      uses,
-      ray,
-      (k) => gone(k) || (garden && pieceOf(uses[k]!).shelf === 'garden') || uses[k]!.p === 'ground',
-    );
-    if (hit) {
+    const hit = met(r, g, ray);
+    // (Under the building itself is no place for it: there it comes out in front after all.)
+    const inside = uses.some((v, k) => {
+      const c = boxOf(v);
+      return !gone(k) && isBody(v) && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1;
+    });
+    if (hit && (!g.hidden || !plane || inside)) {
       const steep = Math.abs(hit.n[1]) < 0.3;
       if (steep && body) {
         // A block goes behind a wall it is held against only when it is held over the ground there.

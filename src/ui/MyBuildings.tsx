@@ -17,7 +17,13 @@ import {
 } from '../models/customCheck';
 import { assets } from '../render/assets/registry';
 import { ModelPreview, type PreviewLook } from '../render/modelPreview';
-import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from '../client/myBuildings';
+import {
+  buildingFile,
+  cleanModelName,
+  modelFileName,
+  readBuildingFile,
+  type StoredModel,
+} from '../client/myBuildings';
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { touchScreen } from '../client/touchWords';
@@ -81,6 +87,8 @@ export function MyBuildingsPanel() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** Which file is being looked at: what an earlier one turns out to be is for nothing. */
+  const turn = useRef(0);
   // A picture's address is let go when it's replaced or the card closes.
   useEffect(() => {
     const url = importing?.picture;
@@ -95,6 +103,7 @@ export function MyBuildingsPanel() {
   const off = customOff(game);
 
   const readFile = async (file: File) => {
+    const mine = ++turn.current;
     setDeleting(null);
     if (file.size > CUSTOM.maxParse) {
       setImporting({
@@ -111,6 +120,7 @@ export function MyBuildingsPanel() {
       return;
     }
     let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+    if (turn.current !== mine) return;
     let name = cleanModelName(file.name);
     let given: CustomTarget | null = null;
     // A building file a friend sent: the model inside it, its name and what it's for.
@@ -147,6 +157,7 @@ export function MyBuildingsPanel() {
     };
     setImporting(base);
     const probe = await probeModelFile(bytes);
+    if (turn.current !== mine) return;
     if ('why' in probe) {
       setImporting({ ...base, busy: false, why: probe.why });
       return;
@@ -155,11 +166,18 @@ export function MyBuildingsPanel() {
     setImporting({ ...base, busy: false, size: probe, suggested, target: given ?? suggested[0]! });
   };
 
+  const drop = () => {
+    turn.current++;
+    setImporting(null);
+  };
+
   const add = async () => {
     if (!importing || importing.busy) return;
+    const mine = turn.current;
     setImporting({ ...importing, busy: true, problems: null, picture: null });
     const r = await game.buildings.add(importing.bytes, importing.name, importing.target);
     if (!r.ok) {
+      if (turn.current !== mine) return;
       setImporting({
         ...importing,
         busy: false,
@@ -168,9 +186,11 @@ export function MyBuildingsPanel() {
       });
       return;
     }
-    setImporting(null);
-    setPicked(r.model.hash);
-    game.buildingsTab = 'mine';
+    if (turn.current === mine) {
+      setImporting(null);
+      setPicked(r.model.hash);
+      game.buildingsTab = 'mine';
+    }
     game.toast(
       r.existed ? `${r.model.name} is already in My buildings` : `${r.model.name} added to My buildings`,
       'ok',
@@ -179,7 +199,7 @@ export function MyBuildingsPanel() {
   };
 
   const share = async (m: StoredModel, as: 'glb' | 'building') => {
-    const base = m.name.replace(/[^a-z0-9-_]+/gi, '_') || 'building';
+    const base = modelFileName(m.name);
     const blob =
       as === 'glb' ? new Blob([m.bytes.slice().buffer], { type: 'model/gltf-binary' }) : buildingFile(m);
     const how = await shareOrDownload(blob, `${base}.${as === 'glb' ? 'glb' : 'citybloom-building'}`, m.name);
@@ -259,12 +279,7 @@ export function MyBuildingsPanel() {
             </span>
           </div>
           {importing ? (
-            <ImportCard
-              importing={importing}
-              set={setImporting}
-              onAdd={() => void add()}
-              onCancel={() => setImporting(null)}
-            />
+            <ImportCard importing={importing} set={setImporting} onAdd={() => void add()} onCancel={drop} />
           ) : (
             <WorkshopTab />
           )}
@@ -286,12 +301,7 @@ export function MyBuildingsPanel() {
           </button>
           <WorksShelf off={off} />
           {importing && (
-            <ImportCard
-              importing={importing}
-              set={setImporting}
-              onAdd={() => void add()}
-              onCancel={() => setImporting(null)}
-            />
+            <ImportCard importing={importing} set={setImporting} onAdd={() => void add()} onCancel={drop} />
           )}
           {!importing && !list.length && !game.works.list().length && (
             <p class="muted" data-testid="buildings-empty">
@@ -311,7 +321,7 @@ export function MyBuildingsPanel() {
                     aria-pressed={shown?.hash === m.hash}
                     onClick={() => {
                       setPicked(m.hash);
-                      setImporting(null);
+                      drop();
                     }}
                   >
                     {renaming === m.hash ? null : <span class="buildings-name">{m.name}</span>}
@@ -447,7 +457,7 @@ export function MyBuildingsPanel() {
 function WorksShelf({ off }: { off: boolean }) {
   const game = useGameUpdates(300);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => void game.works.ready.then(() => game.notify()), []);
+  useEffect(() => void game.works.again().then(() => game.notify()), []);
   const works = game.works.list();
   if (!works.length) return null;
   const place = async (w: Work) => {
@@ -702,13 +712,13 @@ export function LookChooser(props: { civicId: number; def: string }) {
           <option value="">The game's own</option>
           {options.map((m) => (
             <option key={m.hash} value={m.hash} disabled={off}>
-              {m.mine ? m.name : `${m.name} (a friend's)`}
+              {m.mine ? m.name : `${m.name} (${m.was ? 'as it was' : 'a friend’s'})`}
             </option>
           ))}
           {c.look && !wearing && <option value={c.look}>A friend's model (not here yet)</option>}
         </select>
       </label>
-      {hidden && wearing && !wearing.mine && (
+      {hidden && wearing && !wearing.mine && !wearing.was && (
         <p class="muted">Friends' buildings are hidden in My buildings: it shows as the game's own.</p>
       )}
     </div>

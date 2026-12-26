@@ -5,7 +5,7 @@ import { surprise } from '../../src/builder/surprise';
 import type { Game } from '../../src/game';
 import { modelOfWork } from '../../src/client/ownWork';
 import { KeptDb } from '../../src/client/idb';
-import { MyBuildings, textOf } from '../../src/client/myBuildings';
+import { cleanModelName, modelFileName, MyBuildings, textOf } from '../../src/client/myBuildings';
 import { modelHash } from '../../src/client/modelCheck';
 import { readWork, Works } from '../../src/client/works';
 import { targetOfDef } from '../../src/models/customCheck';
@@ -174,6 +174,57 @@ describe('the shelf', () => {
     expect(await coming).toBeNull();
     expect(game.works.list()).toEqual([]);
     expect(game.buildings.get(first.hash)).toBeUndefined();
+  });
+
+  it('keeps the one a building of the city wore, for the undo that brings it back', async () => {
+    const works = new Works();
+    const buildings = new MyBuildings();
+    const inCity = new Set<string>();
+    const game = { works, buildings, looksInCity: () => [...inCity] } as unknown as Game;
+    await works.keep(readWork({ id: 'b3', name: 'Shop', target: on(shop), text: recipeText(shop), at: 1 })!);
+    const first = (await modelOfWork(game, works.get('b3')!))!;
+    // Placed and drawn, cleared away, and then changed in the builder.
+    inCity.add(first.hash);
+    expect(buildings.wear(first.hash)).toBe(first);
+    inCity.clear();
+    const change = (n: number) => {
+      const text = recipeText({ ...shop, pieces: shop.pieces.slice(0, -n) });
+      return works.keep({ ...works.get('b3')!, text, hash: null });
+    };
+    await change(1);
+    const second = (await modelOfWork(game, works.get('b3')!))!;
+    // It is there for an undo, off the shelf, and the player's own as it was, not a friend's.
+    expect(buildings.get(first.hash)).toMatchObject({ mine: false, was: true, name: 'Shop' });
+    expect(buildings.list()).toEqual([second]);
+    // One that was never in the city goes.
+    await change(2);
+    await modelOfWork(game, works.get('b3')!);
+    expect(buildings.get(second.hash)).toBeUndefined();
+    // Nor does the city's go when friends' are cleared out.
+    await buildings.remove(first.hash);
+    expect(buildings.get(first.hash)).toMatchObject({ mine: false });
+  });
+
+  it('calls a building what the player does, emoji and all, and never nothing', () => {
+    for (const [typed, called] of [
+      ['🦆🦆', '🦆🦆'],
+      ['🇦🇺 Fish & chips ❤️', '🇦🇺 Fish & chips ❤️'],
+      ['  Duck   house ', 'Duck house'],
+      ['', 'My building'],
+      ['...', 'My building'],
+      // (At the last letter there is room for only half of it.)
+      [`${'a'.repeat(39)}🦆`, 'a'.repeat(39)],
+    ]) {
+      expect(cleanModelName(typed)).toBe(called);
+      // As it reads when it is opened again.
+      expect(cleanModelName(called)).toBe(called);
+    }
+  });
+
+  it('gives its file a name every computer takes', () => {
+    expect(modelFileName('Fish & chips')).toBe('Fish_chips');
+    expect(modelFileName('🦆🦆')).toBe('building');
+    expect(modelFileName('🦆 house')).toBe('house');
   });
 
   it('nothing on the device that isn’t a building is read as one', () => {

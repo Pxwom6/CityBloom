@@ -650,6 +650,7 @@ export class Game {
       (funding) => renderer.civics.paid(funding),
     );
     this.buildings.inUse = () => this.looksInCity();
+    this.buildings.onGone = (hash) => this.tools.place.deleted(hash);
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
@@ -3092,8 +3093,8 @@ export class Game {
    * `def`) only on a building it fits (its site, budget and kind: a room could name any model).
    */
   customModel(hash: string, def?: string): BakedModel | null {
-    const m = this.buildings.get(hash);
-    if (!m || (!m.mine && !this.settings.showFriendsBuildings)) return null;
+    const m = def ? this.buildings.wear(hash) : this.buildings.get(hash);
+    if (!m || (!m.mine && !m.was && !this.settings.showFriendsBuildings)) return null;
     // The host turned custom buildings off in this room: everyone sees the game's own.
     if (this.net?.session.room?.rules.customBuildings === false) return null;
     if (def && !fitsTarget(m, targetOfDef(def))) return null;

@@ -58,7 +58,13 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
             <div class="bld-cards" data-testid="builder-works">
               {works.map((w) => (
                 <div class="bld-card bld-work" key={w.id}>
-                  <button data-testid={`builder-work-${w.id}`} onClick={() => studio.resume(w)}>
+                  <button
+                    data-testid={`builder-work-${w.id}`}
+                    onClick={() => {
+                      // (It may have been changed in another tab a moment ago.)
+                      if (studio.resume(w)) void studio.catchUp();
+                    }}
+                  >
                     {w.picture ? <img src={w.picture} alt="" /> : <span class="bld-nopic" />}
                     <b>{w.name}</b>
                   </button>

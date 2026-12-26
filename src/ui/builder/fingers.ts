@@ -25,7 +25,7 @@ interface Down {
 
 export class Fingers {
   private down = new Map<number, Down>();
-  private doing: 'nothing' | 'wait' | 'turn' | 'slide' | 'carry' | 'pinch' | 'done' = 'nothing';
+  private doing: 'nothing' | 'wait' | 'held' | 'turn' | 'slide' | 'carry' | 'pinch' | 'done' = 'nothing';
   private onPiece = false;
   private timer = 0;
   private lastX = 0;
@@ -64,7 +64,7 @@ export class Fingers {
 
   stop(): void {
     clearTimeout(this.timer);
-    if (this.doing === 'carry') this.studio.letGo();
+    if (this.doing === 'carry' || this.doing === 'held') this.studio.letGo();
     for (const s of this.stops) s();
   }
 
@@ -84,7 +84,7 @@ export class Fingers {
     (document.activeElement as HTMLElement | null)?.blur?.();
     if (this.down.size === 2) {
       clearTimeout(this.timer);
-      if (this.doing === 'carry') studio.cancel();
+      if (this.doing === 'carry' || this.doing === 'held') studio.cancel();
       this.doing = 'pinch';
       return;
     }
@@ -112,9 +112,8 @@ export class Fingers {
         if (i < 0) return;
         studio.session!.select(i);
         if (!studio.lift(d.x, d.y)) return;
-        studio.carryTo(d.x, d.y);
         studio.play('click');
-        this.doing = 'carry';
+        this.doing = 'held';
       }, HOLD);
   }
 
@@ -134,8 +133,10 @@ export class Fingers {
       studio.view?.slide(dx / 2, dy / 2);
       return;
     }
+    if ((this.doing === 'wait' || this.doing === 'held') && !this.goes(d, x, y)) return;
+    // (No finger is quite still: until this one goes somewhere, what it holds stays where it stood.)
+    if (this.doing === 'held') this.doing = 'carry';
     if (this.doing === 'wait') {
-      if (Math.hypot(x - d.x0, y - d.y0) < (d.touch ? SLOP.touch : SLOP.mouse)) return;
       clearTimeout(this.timer);
       if (!this.onPiece) this.doing = 'turn';
       else this.doing = studio.lift(d.x0, d.y0) ? 'carry' : 'done';
@@ -150,13 +151,18 @@ export class Fingers {
     else if (this.doing === 'carry') studio.carryTo(x, y);
   }
 
+  /** It has moved, and isn't only not quite still. */
+  private goes(d: Down, x: number, y: number): boolean {
+    return Math.hypot(x - d.x0, y - d.y0) >= (d.touch ? SLOP.touch : SLOP.mouse);
+  }
+
   private lift(e: PointerEvent, cancelled: boolean): void {
     const d = this.down.get(e.pointerId);
     if (!d) return;
     this.down.delete(e.pointerId);
     clearTimeout(this.timer);
     const { studio } = this;
-    if (this.doing === 'carry') {
+    if (this.doing === 'carry' || this.doing === 'held') {
       if (cancelled) studio.cancel();
       else studio.drop();
     } else if (this.doing === 'wait' && !cancelled) {

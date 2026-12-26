@@ -57,7 +57,9 @@ export function BuilderScreen() {
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
         if (w) studio.resume(w, on.civic ?? null);
+        void studio.catchUp();
       });
+    else void studio.catchUp();
     // (Learn's lesson goes on as it opens, and as it closes.)
     studio.notify();
     return () => {
@@ -68,15 +70,19 @@ export function BuilderScreen() {
   // The page may go without a word: what is there is kept each time it is put away.
   useEffect(() => {
     const away = () => {
-      if (document.visibilityState !== 'hidden') return;
+      if (document.visibilityState !== 'hidden') return void studio.catchUp();
       studio.letGo();
       void studio.keepNow();
     };
+    const back = () => void studio.catchUp();
     document.addEventListener('visibilitychange', away);
     window.addEventListener('pagehide', away);
+    // (Two windows side by side are both in sight.)
+    window.addEventListener('focus', back);
     return () => {
       document.removeEventListener('visibilitychange', away);
       window.removeEventListener('pagehide', away);
+      window.removeEventListener('focus', back);
     };
   }, [studio]);
   const leave = () => game.closeScreen();
@@ -86,6 +92,9 @@ export function BuilderScreen() {
     </div>
   );
 }
+
+/** The interface's size, px (16 as designed). */
+const remOf = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
 function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
   const root = useRef<HTMLDivElement>(null);
@@ -114,15 +123,17 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     const shape = () => {
       const { width, height } = el.getBoundingClientRect();
       el.dataset.shape = width < height ? 'tall' : 'wide';
-      // A small phone: the buttons stand closer together, with no room between them for a name.
-      el.toggleAttribute('data-tight', width < (width < height ? 390 : 720));
+      // A small phone, or big words: the buttons stand closer together, with no room between them for a name.
+      const rem = remOf();
+      const tight = width < height ? width < 246 + 9 * rem : stage.current!.offsetWidth < 232 + 15 * rem;
+      el.toggleAttribute('data-tight', tight);
       lay.current();
       fit();
     };
     lay.current = (tray) => {
       const { width: w, height: h } = el.getBoundingClientRect();
       const part = (q: string) => el.querySelector<HTMLElement>(q)?.offsetHeight ?? 0;
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const rem = remOf();
       const foot = parseFloat(getComputedStyle(under.current!).paddingBottom) || 0;
       const room: Screen = { w, h, top: part('.bld-top'), bar: part('.bld-bar'), foot, scale: rem / 16 };
       const { low, high } = trayRoom(room);

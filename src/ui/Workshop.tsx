@@ -15,7 +15,7 @@ import {
   workshopTargets,
   type WorkshopTarget,
 } from '../models/workshop';
-import { buildingFile } from '../client/myBuildings';
+import { buildingFile, modelFileName } from '../client/myBuildings';
 import { shareOrDownload } from '../client/shareFile';
 import { WORKSHOP_STEPS, type WorkshopStep } from '../client/workshopState';
 import type { Game } from '../game';
@@ -673,7 +673,7 @@ function UseStep({ game, t }: { game: Game; t: WorkshopTarget }) {
               onClick={() =>
                 void shareOrDownload(
                   buildingFile(stored),
-                  `${stored.name.replace(/[^a-z0-9-_]+/gi, '_') || 'building'}.citybloom-building`,
+                  `${modelFileName(stored.name)}.citybloom-building`,
                   stored.name,
                 )
               }

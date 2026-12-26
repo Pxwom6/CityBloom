@@ -31,6 +31,8 @@ export interface StoredModel {
   kit?: string;
   /** Imported by this player (shown in My Buildings); otherwise a friend's. */
   mine: boolean;
+  /** It was the player's own, and is off the list: a building in the city still wears it, or may again. */
+  was?: true;
   added: number;
 }
 
@@ -67,12 +69,20 @@ export type AddResult =
   | { ok: true; model: StoredModel; existed: boolean }
   | { ok: false; problems: CustomProblem[]; picture: Blob | null };
 
+/** What a model's file is called: its name in plain letters, or “building” when there are none in it. */
+export const modelFileName = (name: string): string =>
+  name.replace(/[^a-z0-9-_]+/gi, '_').replace(/^_+|_+$/g, '') || 'building';
+
 /** A model's name, cleaned (nothing unseen, no runs of spaces), at most `CUSTOM.nameChars`. */
 export function cleanModelName(raw: unknown): string {
-  // As a city's name is cleaned (the same 40 characters at most), never empty.
+  // As a city's name is cleaned (the same 40 characters at most), never empty: a duck is a name too.
   const base = typeof raw === 'string' ? raw.replace(/\.(glb|citybloom-building)$/i, '') : '';
-  if (!/\p{L}|\p{N}/u.test(base)) return 'My building';
-  return cleanCityName(base).slice(0, CUSTOM.nameChars);
+  if (!/\p{L}|\p{N}|\p{Emoji_Presentation}|\p{Extended_Pictographic}/u.test(base)) return 'My building';
+  // (An emoji is two letters long or more: cut in the middle, half of one is no letter at all.)
+  return cleanCityName(base)
+    .slice(0, CUSTOM.nameChars)
+    .replace(/[\ud800-\udbff]$/, '')
+    .trim();
 }
 
 /** A target as it travels (a share file, a save): checked as any target is, or null. */
@@ -144,8 +154,18 @@ export class MyBuildings {
   private brought = new Map<string, SavedModel>();
   /** Called when a model is added, renamed or removed (the renderer draws again). */
   onChange: (() => void) | null = null;
+  /** One is off the player's list. */
+  onGone: ((hash: string) => void) | null = null;
   /** The models the open city wears (never let go to make room). */
   inUse: () => Iterable<string> = () => [];
+  /** The models it has worn since it was opened: one cleared away may be back with an undo. */
+  private worn = new Set<string>();
+  /** The model of a building that stands in the city, to be drawn. */
+  wear(hash: string): StoredModel | undefined {
+    const m = this.models.get(hash);
+    if (m) this.worn.add(hash);
+    return m;
+  }
   readonly ready: Promise<void>;
 
   constructor() {
@@ -289,7 +309,7 @@ export class MyBuildings {
       if (keep.has(m.hash)) continue;
       count--;
       bytes -= m.bytes.length;
-      await this.remove(m.hash);
+      await this.drop(m.hash);
     }
   }
 
@@ -299,16 +319,19 @@ export class MyBuildings {
   }
 
   /**
-   * Take a model off the player's list. `keep`: the open city's buildings wear it, so it stays on this
-   * device as a friend's would (off the list, still drawn, still saved with the city).
+   * Take a model off the player's list. `keep`: the open city's buildings wear it (or did since it was opened), so it
+   * stays on this device as a friend's would (off the list, still drawn, still saved with the city).
    */
   async remove(hash: string, keep = false): Promise<void> {
     const m = this.models.get(hash);
-    if (!m) return;
-    if (keep) {
-      await this.put({ ...m, mine: false });
-      return;
-    }
+    this.onGone?.(hash);
+    if (m && (keep || this.worn.has(hash)))
+      await this.put({ ...m, mine: false, ...(m.mine ? { was: true as const } : {}) });
+    else await this.drop(hash);
+  }
+
+  private async drop(hash: string): Promise<void> {
+    if (!this.models.has(hash)) return;
     this.models.delete(hash);
     await this.kept
       .use((db) => inStore(db, 'models', 'readwrite', (s) => s.delete(hash)))
@@ -388,10 +411,13 @@ export class MyBuildings {
     for (const h of this.brought.keys()) if (this.models.has(h)) this.brought.delete(h);
     let n = 0;
     const start = Date.now();
-    for (const raw of list.slice(0, 64) as Partial<SavedModel>[]) {
+    let looked = 0;
+    for (const raw of list as Partial<SavedModel>[]) {
+      // (Those that are here already take no turn: a city of the player's own may be full of them.)
+      if (typeof raw?.hash === 'string' && this.models.has(raw.hash)) continue;
       // A save full of slow models doesn't keep the page checking for minutes.
-      if (Date.now() - start > FRIENDS_KEPT.adoptMs) break;
-      if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash) || this.models.has(raw.hash)) continue;
+      if (++looked > FRIENDS_KEPT.worn || Date.now() - start > FRIENDS_KEPT.adoptMs) break;
+      if (typeof raw?.hash !== 'string' || !LOOK_HASH.test(raw.hash)) continue;
       const target = cleanTarget(raw.target);
       if (target && typeof raw.recipe === 'string') {
         // (Not what its hash names: it is nobody's building, and isn't handed on.)

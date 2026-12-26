@@ -31,7 +31,7 @@ export async function modelOfWork(game: Game, w: Work): Promise<StoredModel | nu
     return null;
   }
   await game.works.keep({ ...now, made: m.hash, ...(now.text === w.text ? { hash: m.hash } : {}) });
-  const others = game.works.list().some((o) => o.id !== w.id && o.made === before);
+  const others = game.works.list().some((o) => o.made === before);
   if (before && before !== m.hash && !others)
     await game.buildings.remove(before, game.looksInCity().includes(before));
   return m;
@@ -60,7 +60,7 @@ export function mineOf(game: Game, what: { building: number } | { civic: number 
     // One of the player's own that is still on the shelf is opened itself.
     const work = game.works.list().find((w) => w.made === m.hash || w.hash === m.hash);
     if (work) return { work: work.id, ...back };
-    return { text: textOf(m), name: m.mine ? m.name : def.name, target: m.target, ...back };
+    return { text: textOf(m), name: m.mine || m.was ? m.name : def.name, target: m.target, ...back };
   }
   const m = handmade.civic(def.id, c.variant % 4);
   const at = m && designs.recipeAt(m);

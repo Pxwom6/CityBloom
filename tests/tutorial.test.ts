@@ -222,6 +222,8 @@ describe('the first-city tutorial', () => {
     plot.bld = [1, 1, 0, 0];
     expect(words().text, 'still being built').toMatch(/^Time is running/);
     home.state = 1;
+    expect(words().text, 'nobody more would come').toMatch(/^Time is running/);
+    Object.assign(f.world.stats, { demand: { R: 0.6, C: 0, I: 0.2 } });
     expect(words()).toMatchObject({ target: 'tool-zone', news: true });
     expect(words().short).toMatch(/Your homes are full/);
     // (Left empty for want of power or water, it isn't more homes the town needs.)

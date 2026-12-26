@@ -82,10 +82,11 @@ function hasZone(g: Game, zone: number): boolean {
 }
 
 /**
- * Homes stand, all of them finished and lived in, and there is no zoned ground by a road for another (the smallest wants a square
+ * More people want homes, those that stand are finished and lived in, and there is no zoned ground by a road for another (the smallest wants a square
  * by the road and the one behind it).
  */
 function homesFull(g: Game): boolean {
+  if (!(g.world.stats.demand?.R > 0)) return false;
   let homes = 0;
   for (const b of g.world.buildings.values()) {
     if (b.zone !== ZONE_R) continue;

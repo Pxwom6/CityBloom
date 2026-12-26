@@ -216,11 +216,13 @@ test.describe('upright', () => {
         if (!r.ok) throw new Error(r.reason);
       };
       const from = { x: 24, z };
-      await run({ type: 'buildRoad', road: 'street', points: [from, { x: 150, z }] });
+      await run({ type: 'buildRoad', road: 'street', points: [from, { x: 230, z }] });
       // (The works first: they take the first ground there is, by the highway.)
       for (const def of ['wind', 'pump', 'septic']) await g.placeCivic(def, { x: 50, z: z + 20 });
       const area = { kind: 'brush' as const, points: [{ x: 120, z: z - 20 }], radius: 20 };
       await run({ type: 'zone', zone: 'R', area });
+      const works = { kind: 'brush' as const, points: [{ x: 200, z: z + 20 }], radius: 24 };
+      await run({ type: 'zone', zone: 'I', area: works });
     }, z);
     const card = page.getByTestId('tutorial');
     await expect(card).toHaveAttribute('data-step', 'time', { timeout: 30_000 });

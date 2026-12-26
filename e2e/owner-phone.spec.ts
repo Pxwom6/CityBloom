@@ -11,6 +11,7 @@ import {
   ownersPhone,
   phoneProblems,
   pickBuilding,
+  touches,
   type Insets,
   type Orient,
 } from './phone';
@@ -35,9 +36,9 @@ const LIVED_IN = ['firstWalk'];
 
 const QUICK = { reportsNotice: true, quality: 'phone', shadows: false, drawDistance: 'near' };
 
-async function open(page: Page, url: string, sides: Insets): Promise<void> {
+async function open(page: Page, url: string, sides: Insets, more = {}): Promise<void> {
   await insets(page, sides);
-  await settings(page, QUICK);
+  await settings(page, { ...QUICK, ...more });
   await page.goto(url);
   await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 120_000 });
   await frames(page, 3);
@@ -191,6 +192,7 @@ for (const [name, orient, size] of SIZES) {
       test.setTimeout(420_000);
       const errs = watchErrors(page);
       await open(page, './?new=1&name=Cardton&tutorial=1&seed=phone', phone.insets);
+      const f = await fingers(page);
       const wrong: string[] = [];
       const look = async (step: TutorialStep) => {
         await page.evaluate((id) => window.__game!.showTutorialStep(id), step.id);
@@ -216,8 +218,14 @@ for (const [name, orient, size] of SIZES) {
           if (town < 0.5) wrong.push(`${step.id}: the town has ${Math.round(town * 100)} % of the width`);
         } else if (box.height > 200) wrong.push(`${step.id}: the card is ${Math.round(box.height)} px high`);
         // …and folded, the same.
+        // (A tap as quick as a finger's: with a second between its two ends, on a busy computer, the card folded by
+        // itself in the middle of it, and what was let go there was the folded line, which opens it.)
         if (await page.getByTestId('tutorial-fold').isVisible()) {
-          await page.getByTestId('tutorial-fold').tap();
+          const hide = await page.evaluate(() => {
+            const r = document.querySelector('[data-testid="tutorial-fold"]')?.getBoundingClientRect();
+            return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null;
+          });
+          if (hide) await f.tap(hide);
           await expect(card).toHaveAttribute('data-folded', '');
           await page.waitForTimeout(400);
           const q = await pointing(page);
@@ -393,6 +401,25 @@ for (const [name, orient, size] of SIZES) {
       await page.waitForTimeout(400);
       const c = await boxOf(page, '[data-testid="tool-question"]');
       expect(spot.x > c.left && spot.x < c.right && spot.y > c.top && spot.y < c.bottom).toBe(false);
+      // A menu opened before the answer has its room: the question makes way for it.
+      for (const [button, menu] of [
+        ['open-more', '[data-testid="topbar-panels"]'],
+        ['tool-maps', '[data-testid="maps-menu"]'],
+      ] as const) {
+        await page.getByTestId(button).tap();
+        await expect(page.locator(menu)).toBeVisible();
+        await expect
+          .poll(
+            async () => apart(await boxOf(page, '[data-testid="tool-question"]'), await boxOf(page, menu)),
+            {
+              message: `the question is clear of ${menu}`,
+            },
+          )
+          .toBe(true);
+        await page.waitForTimeout(500);
+        await page.getByTestId(button).tap();
+        await expect(page.locator(menu)).toBeHidden();
+      }
       await answerTap(page);
       await expect(page.getByTestId('toast').filter({ hasText: 'built' }).last()).toBeVisible();
       await expect(page.getByTestId('place-options')).toBeVisible();
@@ -418,9 +445,9 @@ for (const [name, orient, size] of SIZES) {
       await putDown('a building put down by its own button', 'tool-build');
       await expect(page.getByTestId('place-options')).toBeVisible();
       await page.waitForTimeout(600);
-      await wind.tap();
-      await wind.tap();
-      expect(await chosen(page), 'a double tap picks it up').toEqual(['place-wind']);
+      const w = (await wind.boundingBox())!;
+      await f.tap({ x: w.x + w.width / 2, y: w.y + w.height / 2 }, 2);
+      await expect.poll(() => chosen(page), { message: 'a double tap picks it up' }).toEqual(['place-wind']);
       await page.waitForTimeout(600);
       await wind.tap();
       await expect.poll(() => chosen(page)).toEqual([]);
@@ -493,6 +520,49 @@ for (const [name, orient, size] of SIZES) {
       errs.check();
     });
 
+    if (name === 'upright')
+      test('with the interface at its biggest, the tools have their names and a finger gets to the last tab', async ({
+        page,
+      }) => {
+        test.setTimeout(200_000);
+        const errs = watchErrors(page);
+        await open(page, './?paused=1&seed=phone', phone.insets, { uiScale: 1.4 });
+        const cut = await page.$$eval('.phone-bar .phone-label', (all) =>
+          all.filter((l) => l.scrollWidth > l.clientWidth).map((l) => l.textContent),
+        );
+        expect(cut, 'the tools’ names are whole').toEqual([]);
+        const f = await fingers(page);
+        for (const [panel, id] of [
+          ['budget', 'budget-tab-history'],
+          ['city', 'city-tab-achievements'],
+        ] as const) {
+          await page.evaluate((p) => window.__game!.openPanel(p), panel);
+          const tab = page.getByTestId(id);
+          await expect(tab).toBeAttached();
+          await page.waitForTimeout(600);
+          // (A row that scrolls may be squeezed by a long list under it.)
+          expect(await tab.evaluate((t) => t.parentElement!.clientHeight)).toBeGreaterThanOrEqual(43);
+          const at = async () => {
+            const b = (await tab.boundingBox())!;
+            return { x: b.x + b.width / 2, y: b.y + b.height / 2, right: b.x + b.width };
+          };
+          // The row is pushed along by a finger, as the tools' is.
+          const { y } = await at();
+          await f.drag(
+            [
+              { x: 330, y },
+              { x: 60, y },
+            ],
+            10,
+          );
+          await expect.poll(async () => (await at()).right, { message: id }).toBeLessThanOrEqual(402);
+          await page.waitForTimeout(400);
+          await f.tap(await at());
+          await expect(tab).toHaveAttribute('aria-selected', 'true');
+        }
+        errs.check();
+      });
+
     test(`a tax set to the point by a finger, under a title with room round it (${name})`, async ({
       page,
     }) => {
@@ -561,9 +631,13 @@ for (const [name, orient, size] of SIZES) {
       await expect(page.getByTestId('tax-row-R0')).toContainText(`${was - 1}%`);
       const more = (await page.getByTestId('tax-R0-more').boundingBox())!;
       expect(Math.min(more.width, more.height)).toBeGreaterThanOrEqual(43.5);
-      await f.hold({ x: more.x + more.width / 2, y: more.y + more.height / 2 }, 1_100);
+      // (Held until it has: a town drawn in software beside the budget lets through two steps a second.)
+      const touch = await touches(page);
+      await touch('touchStart', [{ x: more.x + more.width / 2, y: more.y + more.height / 2, id: 1 }]);
+      await expect.poll(at, { message: 'held, it goes on', intervals: [50] }).toBeGreaterThanOrEqual(was + 2);
+      await touch('touchEnd', []);
+      await frames(page, 2);
       const held = await at();
-      expect(held, 'held, it goes on').toBeGreaterThanOrEqual(was + 2);
       await page.waitForTimeout(500);
       expect(await at(), 'and stops when let go').toBe(held);
       await expect.poll(rate).toBe(held);
@@ -591,6 +665,13 @@ for (const [name, orient, size] of SIZES) {
       await nothingCovered(page, 'the taxes');
       if (orient === 'landscape')
         expect(await townWidth(page), 'the town beside the budget').toBeGreaterThan(0.4);
+      // Six tabs in the City panel, and the shortest of them (Paint) is a full press wide.
+      await page.evaluate(() => window.__game!.openPanel('city'));
+      await expect(page.getByTestId('city-tab-paint')).toBeVisible();
+      const tabs = await page.$$eval('.city > .tabs .tab', (all) =>
+        all.map((t) => t.getBoundingClientRect().width),
+      );
+      expect(Math.min(...tabs)).toBeGreaterThanOrEqual(43.5);
       errs.check();
     });
   });

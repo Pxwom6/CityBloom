@@ -143,7 +143,9 @@ export function SendCode({ studio, ready }: { studio: Studio; ready: boolean }) 
               value={sent.code}
               data-testid="builder-code-out"
               onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape') e.stopPropagation();
+              }}
             />
           </label>
           <button

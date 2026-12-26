@@ -25,7 +25,8 @@ import { SillyCard } from './Silly';
 import { PhotoMode } from './PhotoMode';
 import { LifePanels } from './Life';
 import { PaperNotice } from './Paper';
-import { typingIn } from '../client/keys';
+import { shortcut } from './shortcuts';
+import { calendarSpan } from '../sim/time';
 import { plural } from '../sim/words';
 import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
@@ -73,39 +74,7 @@ const EditorApp = piece(PANELS, (p) => p.EditorApp);
 
 function Shortcuts({ game }: { game: Game }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (typingIn(e)) return;
-      // A menu, or a card over the city (a scenario's brief), has the keys to itself.
-      if (game.screen || game.modal) return;
-      // The active tool has first claim on a key (its listener runs first and marks what it
-      // handled): with the road tool open, G toggles grid snap, not the scenario's goals.
-      if (e.defaultPrevented) return;
-      if (e.code === 'Backquote') game.toggleDebug();
-      else if (e.code === 'Space') {
-        e.preventDefault();
-        game.setSpeed(game.speed === 0 ? 1 : 0);
-      } else if (e.code === 'Digit1') game.setSpeed(1);
-      else if (e.code === 'Digit2') game.setSpeed(2);
-      else if (e.code === 'Digit3') game.setSpeed(3);
-      // The war room (M34): Shift+M, before M's budget (which ignores Shift).
-      else if (e.code === 'KeyM' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
-        if (game.world.stats.war?.hq != null) game.openPanel('war');
-        else if (game.world.stats.war) game.toast('Build a military HQ to open the war room', 'info', 3000);
-      } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) game.openPanel('budget');
-      else if (e.code === 'KeyJ' && !e.ctrlKey && !e.metaKey) game.openPanel('advisors');
-      else if (e.code === 'KeyN' && e.shiftKey && !e.ctrlKey && !e.metaKey) game.openPanel('region');
-      // The battle map (M39), with a live battle to command or watch; O is also the road tool's one-way
-      // toggle, which has first claim on it.
-      else if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey)
-        game.toggleBattleMap();
-      else if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) game.openPanel('notifications');
-      else if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey) game.openPanel('city');
-      else if (e.code === 'KeyY' && !e.ctrlKey && !e.metaKey) game.openPanel('history');
-      else if (e.code === 'KeyG' && !e.ctrlKey && !e.metaKey && !e.shiftKey && game.world.stats.scenario)
-        game.openPanel('goals');
-      else if (e.code === 'KeyL' && !e.ctrlKey && !e.metaKey)
-        game.overlay.set(game.overlay.active ? null : 'power');
-    };
+    const onKey = (e: KeyboardEvent) => shortcut(game, e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [game]);
@@ -431,7 +400,7 @@ function MoneyBanner() {
     return (
       <div class="banner bad" data-testid="money-warning" role="alert">
         The treasury is empty <span class="amount">({formatMoney(st.treasury)})</span>. Raise taxes, cut
-        funding or take a loan: bankruptcy in about {plural(left, 'hour')}.
+        funding or take a loan: bankruptcy in about {calendarSpan(left)}.
       </div>
     );
   }

@@ -461,11 +461,15 @@ export class RoadFlow {
         m.gone = true;
         continue;
       }
-      // On a junction that is a roundabout now, or one no longer, or with nowhere left to go along its road: it
-      // turns off where it is. (Put back at the line, a dozen off one roundabout stood in one another there.)
-      if (!this.carryOn(m) || (!m.join && m.t > (m.out ? m.end + 1 : m.len - FADE_METRES))) m.leaving = true;
+      // On a junction that is a roundabout now, or one no longer: it turns off where it is. (Put back at the line,
+      // a dozen off one roundabout stood in one another there.)
+      if (!this.carryOn(m)) m.leaving = true;
+      if (m.kind !== 'car' || m.join) continue;
+      // So does a car with nowhere left to go along its road. (A truck or an engine at its work stands at the very
+      // end of its way, and is there till the sim says that it is done.)
+      if (m.t > (m.out ? m.end + 1 : m.len - FADE_METRES)) m.leaving = true;
       // (Just past a junction whose roundabout has its island there now: there's no place for it to be.)
-      if (m.kind === 'car' && !m.join && m.t < m.start - 1) m.gone = true;
+      if (m.into?.kind === 'ring' && m.t < m.start - 1) m.gone = true;
     }
   }
 

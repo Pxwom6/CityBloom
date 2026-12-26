@@ -13,10 +13,10 @@ import { frameOf, type ParkThing } from '../sim/park/plan';
 import type { Speed } from '../sim/time';
 import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
-import { Pace, THIRTY } from '../street/pace';
 import { SETS_OUT } from './arrive';
 import type { Sitter } from './crew';
 import { eyesFor, turnHead } from './eyes';
+import { RideGears } from './gears';
 import { Hands } from './hands';
 import { riddenOf } from './kinds';
 import { asFile, printed, takePicture } from './photo';
@@ -39,8 +39,6 @@ const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 const FLASH = 0.75;
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
-/** The gear a phone's last ride ended in (`Pace`): the next starts one up from it. */
-let lastGear = 0;
 
 export type SeatPhase = 'in' | 'sit' | 'on' | 'home' | 'out';
 
@@ -102,8 +100,8 @@ export class ParkSeat implements Sat {
   private last = 0;
   private readonly sounds: SeatSounds;
   private glide: Glide | null = null;
-  /** How fine a phone's picture may be to come on time; the street keeps its own (null then, and on a computer). */
-  private readonly pace: Pace | null;
+  /** How fine a phone's picture may be to come on time (null on a computer). */
+  readonly gears: RideGears | null;
   private readonly home: { pose: CameraController['goal']; camera: PerspectiveCamera };
   private readonly before: CameraController['eye'];
   private readonly speedWas: Speed;
@@ -156,10 +154,6 @@ export class ParkSeat implements Sat {
     this.before = c.eye;
     this.speedWas = game.speed;
     const phone = game.settings.quality === 'phone';
-    this.pace =
-      phone && !game.street
-        ? new Pace(Math.max(0, lastGear - 1), game.settings.batterySaver ? THIRTY : 0)
-        : null;
     // (Down in the street already: the city is drawn for somebody in it.)
     if (!game.street) {
       r.setStreet({
@@ -167,7 +161,7 @@ export class ParkSeat implements Sat {
       });
       if (game.speed > 1 && !game.net) game.setSpeed(1);
     }
-    this.shift();
+    this.gears = phone ? new RideGears(game) : null;
     this.place(0);
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : TIMES.in, true);
     c.eye = this.eye;
@@ -200,21 +194,12 @@ export class ParkSeat implements Sat {
 
   /** The most frames a second worth drawing here (0: nothing of its own to say). */
   get fps(): number {
-    return this.pace?.now.fps ?? 0;
+    return this.gears?.fps ?? 0;
   }
 
-  /** A frame took so long: the picture is made to fit (`Pace`). */
+  /** A frame took so long: the picture is made to fit. */
   timed(gap: number, work: number): void {
-    if (!this.riding || !this.pace?.note(gap, work)) return;
-    lastGear = this.pace.gear;
-    this.shift();
-  }
-  private shift(): void {
-    if (!this.pace) return;
-    const { sharp, shade } = this.pace.now;
-    const { renderer, settings } = this.game;
-    renderer.sharpness(sharp);
-    renderer.setShadows(shade || settings.shadows);
+    if (this.riding) this.gears?.timed(gap, work);
   }
 
   /** Is it the ride, or the way there and back? */
@@ -228,6 +213,7 @@ export class ParkSeat implements Sat {
     this.phase = 'sit';
     this.t = this.brave = 0;
     this.together.again(this.together.now());
+    this.gears?.again();
     this.forget();
     this.place(0);
     this.sounds.play('bar');
@@ -564,9 +550,9 @@ export class ParkSeat implements Sat {
     Object.assign(c.current, home.pose);
     if (!game.street) {
       r.setStreet(null);
-      if (this.pace) r.setShadows(game.settings.shadows);
       if (this.speedWas > 1 && game.speed === 1 && !game.net) game.setSpeed(this.speedWas);
     }
+    this.gears?.dispose();
     r.life.park.ridden = null;
     game.mates.here?.sit(null);
     this.on.dispose();

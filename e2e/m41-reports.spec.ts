@@ -14,7 +14,7 @@ import { settingsTab } from './ui';
 closeContextsAfterEach();
 test.describe.configure({ mode: 'serial' });
 
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 const OUT = 'test-results/m41';
 mkdirSync(OUT, { recursive: true });

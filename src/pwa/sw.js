@@ -10,11 +10,15 @@ const VERSION = '__VERSION__';
 const FILES = __FILES__;
 /**
  * Files kept only once the game first asks for them (M49: a phone's data): the scenarios' and the
- * lessons' towns, and the workers few games need. Each is kept from its first download, and carried over to the next version.
+ * lessons' towns, and the workers few games need. Each is kept from its first download, and carried over to the next
+ * version unless that has another in its place: with each address goes its content's fingerprint (`fingerprint`).
  */
-const EXTRAS = new Set(__EXTRAS__.map((f) => new URL(f, self.location).href));
+const EXTRAS = new Map(Object.entries(__EXTRAS__).map(([f, sum]) => [new URL(f, self.location).href, sum]));
 const CACHE = `citybloom-${VERSION}`;
 const INDEX = new URL('index.html', self.location).href;
+
+/** The owner area: a page of its own that isn't kept offline. (Whoever had played the game got the game there.) */
+const APART = /\/owner\.html$/;
 
 /** A file named by its content (assets/index-1a2b3c4d.js, assets/models-0123456789.bin) never changes. */
 const HASHED = /\/assets\/[^/]+-[\w-]{8,}\.\w+$/;
@@ -40,17 +44,29 @@ self.addEventListener('install', (event) => {
   // No skipWaiting here: a new version waits until the player chooses to reload.
 });
 
-/** Extras the last version kept (a scenario played before) come along, if this version has them. */
+/**
+ * Extras the last version kept (a scenario played before) come along, if this version has them. One that has changed
+ * is fetched again: a lesson's town made anew was the old one for good to whoever had opened it before.
+ */
 async function keepExtras(cache) {
   for (const key of await caches.keys()) {
     if (!key.startsWith('citybloom-') || key === CACHE) continue;
     const old = await caches.open(key);
     for (const req of await old.keys()) {
-      if (!EXTRAS.has(req.url)) continue;
+      const sum = EXTRAS.get(req.url);
+      if (!sum) continue;
       const res = await old.match(req);
-      if (res) await cache.put(req.url, res);
+      if (res && (await fingerprint(res.clone())) === sum) await cache.put(req.url, res);
+      // (Not to be had now: it comes when it is next asked for.)
+      else await cache.add(new Request(req.url, { cache: 'reload' })).catch(() => undefined);
     }
   }
+}
+
+/** A kept file's content in a few letters, as the build wrote it down (scripts/vite-pwa.ts). */
+async function fingerprint(res) {
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await res.arrayBuffer()));
+  return [...sum.subarray(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 self.addEventListener('activate', (event) => {
@@ -75,7 +91,7 @@ self.addEventListener('message', (event) => {
 /** An extra wanted offline before it is first used (`AppUpdates.keep`): one of the build's files, by its name. */
 async function keepNow(name) {
   const cache = await caches.open(CACHE);
-  for (const url of EXTRAS)
+  for (const url of EXTRAS.keys())
     if (url.includes(`/assets/${name}-`) && !(await cache.match(url)))
       await cache.add(url).catch(() => undefined);
 }
@@ -85,6 +101,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate' && APART.test(url.pathname)) return;
   // Pages (with any query: ?load=…, ?new=…) are the one index.html.
   const key = req.mode === 'navigate' ? INDEX : req;
   event.respondWith(

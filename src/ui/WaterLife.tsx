@@ -20,6 +20,7 @@ const useWater = (game: Game): WaterReport | null => useAsked<WaterReport>(game,
 /** How the beach is now, in a few words. */
 function busy(w: WaterReport): string {
   if (w.foul) return 'Empty: the water is dirty';
+  if (!w.open && w.flooded) return 'Under water';
   if (!w.open) return 'Built over';
   if (w.crowd <= 0) return 'Empty';
   if (w.crowd < 0.06) return 'Nearly empty';
@@ -121,6 +122,7 @@ export function BeachInspector() {
   const game = useGameUpdates(500);
   const w = useWater(game);
   const gone = !game.world.beach;
+  const built = w ? w.beach - w.open - w.dirty - w.flooded : 0;
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -148,6 +150,12 @@ export function BeachInspector() {
               industry close by.
             </div>
           )}
+          {w.flooded > 0 && (
+            <div class="warn" data-testid="beach-flooded">
+              {w.open || w.dirty ? `${w.flooded * 16} m of it is` : 'It is'} under the flood. People come back
+              once the water has gone down.
+            </div>
+          )}
           <div class="shore-crowd" data-testid="beach-crowd">
             <span>{busy(w)}</span>
             <div class="mood-track" aria-hidden="true">
@@ -157,8 +165,7 @@ export function BeachInspector() {
           <dl>
             <dt>Sand</dt>
             <dd data-testid="beach-sand">
-              {(w.beach * 16).toLocaleString('en-US')} m
-              {w.beach - w.open - w.dirty > 0 ? ` (${(w.beach - w.open - w.dirty) * 16} m out of use)` : ''}
+              {(w.beach * 16).toLocaleString('en-US')} m{built > 0 ? ` (${built * 16} m out of use)` : ''}
             </dd>
             <dt>Visitors</dt>
             <dd data-testid="beach-visitors">{w.visitors.toLocaleString('en-US')} a day, at this rate</dd>

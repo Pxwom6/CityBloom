@@ -5,6 +5,8 @@ import { checkCommand } from '../../src/sim/commandCheck';
 import { roomRefusal, type SharedRules } from '../../src/sim/rules';
 import { Sim } from '../../src/sim/sim';
 import { regionRates, regionSummary } from '../../src/sim/systems/region';
+import { advise } from '../../src/sim/systems/advisors';
+import { powerOutlook } from '../../src/sim/systems/utilities';
 import { warSummary } from '../../src/sim/systems/war';
 import { sanctionsBetween, warEconomySummary } from '../../src/sim/systems/warEconomy';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../../src/sim/time';
@@ -25,6 +27,7 @@ import {
   warCity,
   why,
 } from './economyHelpers';
+import { buildTown } from '../helpers';
 
 /**
  * M38 step 5: sanctions both ways. The city sanctions a neighbour (its deals end, its stakes freeze,
@@ -326,6 +329,30 @@ describe('M38: sanctions on the city', () => {
     sim.advance(2 * H);
     expect(deal(sim, n.id, 'power')!.delivered).toBe(100);
     expect(regionSummary(sim).deals.some((d) => d.stopped)).toBe(false);
+  });
+
+  it('and the war’s stop: neither the winter forecast nor the advisors count on a neighbour that sends nothing', () => {
+    const { sim, n } = sides();
+    n.rival!.allies = [];
+    // (Homes with no plant of their own, so somebody is short whatever is bought.)
+    buildTown(sim);
+    sim.advance(2 * M);
+    const cold = sim.state.weather.mean;
+    const offer = () => advise(sim).find((a) => a.title === `${n.name} would sell us power`);
+    expect(powerOutlook(sim, cold).have).toBe(100);
+    ok(sim, { type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 0 });
+    sim.advance(H);
+    expect(sim.state.utilityStats.power.unserved).toBeGreaterThan(0);
+    expect(offer()).toBeDefined();
+    ok(sim, { type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 100 });
+    declare(sim, n.id);
+    sim.advance((DIPLOMACY.warningHours + 1) * H);
+    expect(deal(sim, n.id, 'power')!.delivered).toBe(0);
+    expect(powerOutlook(sim, cold)).toMatchObject({ have: 0, cut: 0 });
+    ok(sim, { type: 'setDeal', neighbour: n.id, resource: 'power', direction: 'buy', amount: 0 });
+    expect(offer()).toBeUndefined();
+    treaty(sim, n.id, [{ k: 'peace' }]);
+    expect(offer()).toBeDefined();
   });
 
   it('do not fall on a neighbour with nothing to cut, but dealing with it is refused all the same', () => {

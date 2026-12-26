@@ -118,6 +118,7 @@ export function AdvisorsButton() {
       data-testid="open-advisors"
       title="Advisors (J)"
       aria-label="Advisors"
+      data-name="Advisors"
       onClick={() => game.openPanel('advisors')}
     >
       <span class="advisors-word">Advisors</span>

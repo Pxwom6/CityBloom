@@ -23,6 +23,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 export class TerrainTool implements Tool {
   readonly id = 'terrain';
   readonly usesLeftDrag = true;
+  readonly brush = 'drag';
   mode: TerraformMode = 'raise';
   radius: number = TERRAFORM.radius.initial;
   private painting = false;

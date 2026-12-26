@@ -141,11 +141,48 @@ const GATES = [
   return { inn, push, out };
 });
 
+/** How far (m) it flies above its usual way in and out, over hills in it (`planeLift`). */
+export interface Lift {
+  down: number;
+  up: number;
+}
+const LEVEL: Lift = { down: 0, up: 0 };
+/** The airport's edge, out from its middle; how far beyond it a plane is all of its lift higher; and the most (m). */
+const EDGE = 150;
+const LIFTED_BY = 220;
+const MOST_LIFT = 110;
+/** Metres it keeps above a hill, past the first of the ground beyond the edge. */
+const OVER = 12;
+
+/** Higher by `lift` at `d` metres out from the edge, all of it from `LIFTED_BY` on, and its nose with it. */
+function raise(out: Placed, lift: number, d: number, nose: 1 | -1): void {
+  if (!lift || d <= 0) return;
+  out.y += lift * gently(d / LIFTED_BY);
+  const steep = (lift * (gently((d + 1) / LIFTED_BY) - gently((d - 1) / LIFTED_BY))) / 2;
+  out.pitch += nose * Math.atan(steep) * 0.7;
+}
+
+/** The lift an airport's planes need; `h` is the ground's height above the airport's, in its own frame. */
+export function planeLift(h: (x: number, z: number) => number): Lift {
+  const lift = { down: 0, up: 0 };
+  const o: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
+  for (let t = 0; t < PLANE_ROUND; t += 2) {
+    if (!planeAt(0, t, o)) continue;
+    const d = Math.abs(o.x) - EDGE;
+    const share = gently(d / LIFTED_BY);
+    // (Right by the fence it has no height yet to speak of, whatever the way.)
+    if (share < 0.05) continue;
+    const way = o.x > 0 ? 'down' : 'up';
+    lift[way] = Math.max(lift[way], Math.min(MOST_LIFT, (h(o.x, o.z) + OVER * share - o.y) / share));
+  }
+  return lift;
+}
+
 /**
  * Plane `k` of an airport, `t` ticks into its round, in the airport's own frame (x along the road, z back
  * from it, y above its ground). False while it is away.
  */
-export function planeAt(k: number, t: number, out: Placed): boolean {
+export function planeAt(k: number, t: number, out: Placed, lift = LEVEL): boolean {
   const g = GATES[k % GATES.length]!;
   out.y = 0.2;
   out.pitch = 0;
@@ -163,6 +200,7 @@ export function planeAt(k: number, t: number, out: Placed): boolean {
     out.y = 0.2 + 150 * (left / APPROACH) ** 1.25;
     out.pitch = left < 120 ? 0.07 : -0.05 + 0.12 * clamp01((300 - left) / 180);
     out.size = clamp01((APPROACH - left) / 120);
+    raise(out, lift.down, out.x - EDGE, -1);
     return true;
   }
   t -= down;
@@ -215,6 +253,7 @@ export function planeAt(k: number, t: number, out: Placed): boolean {
   out.y = 0.2 + 270 * (gone / CLIMB) ** 1.15;
   out.pitch = 0.09 + 0.07 * clamp01(gone / 150);
   out.size = clamp01((CLIMB - gone) / 120);
+  raise(out, lift.up, -out.x - EDGE, 1);
   return true;
 }
 
@@ -274,19 +313,26 @@ export function shipAt(t: number, bend: number, out: Placed, reach = SEA): boole
  * ways in water from bow to stern. `h` is the ground's height by metres along the quay and out from the berth, null
  * past the map's edge. Among islands, and on a pool in the desert, there is land in the way: the ship fades out short
  * of it, as it does out at sea, and where there is no room at all it comes and goes at the quay.
+ * Of two swings as good as each other it takes the one clearer of what stands in the water (`taken`).
  */
-export function shipCourse(h: (x: number, z: number) => number | null): { bend: number; reach: number } {
+export function shipCourse(
+  h: (x: number, z: number) => number | null,
+  taken: (x: number, z: number) => boolean = () => false,
+): { bend: number; reach: number } {
   const o: Placed = { x: 0, y: 0, z: 0, h: 0, pitch: 0, size: 1 };
   const wet = (x: number, z: number, deep: number) => (h(x, z) ?? -99) <= deep;
-  let best = { bend: 40, reach: 0 };
+  let best = { bend: 40, reach: 0, over: 0 };
   for (const bend of [130, 100, 70, 50, 40]) {
     let reach = SEA;
+    let over = 0;
     for (let t = 0; t < SHIP_ROUND; t += 8) {
       if (!shipAt(t, bend, o, reach) || o.z <= BERTH_OFF + 0.5) continue;
       const [ax, az] = [Math.cos(o.h) * SHIP_HALF, -Math.sin(o.h) * SHIP_HALF];
       if (!wet(o.x, o.z, -3) || !wet(o.x + ax, o.z + az, -1) || !wet(o.x - ax, o.z - az, -1)) reach = o.z - 5;
+      else for (const k of [-1, 0, 1]) if (taken(o.x + ax * k, o.z + az * k)) over++;
     }
-    if (reach > best.reach * 1.1) best = { bend, reach };
+    if (reach > best.reach * 1.1 || (reach > best.reach / 1.1 && over < best.over))
+      best = { bend, reach, over };
   }
-  return { ...best, reach: Math.max(best.reach, BERTH_OFF + 1) };
+  return { bend: best.bend, reach: Math.max(best.reach, BERTH_OFF + 1) };
 }

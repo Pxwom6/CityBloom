@@ -49,7 +49,12 @@ export class WorkshopState {
     this.changed();
   }
 
+  /** Which check is awaited: an answer to an earlier one is for nothing. */
+  private turn = 0;
+
   private dropCheck(): void {
+    this.turn++;
+    this.checking = false;
     if (this.check?.picture) URL.revokeObjectURL(this.check.picture);
     this.check = null;
     this.added = null;
@@ -60,8 +65,8 @@ export class WorkshopState {
     this.dropCheck();
     this.file = { bytes, name };
     this.checking = true;
+    const { turn, target } = this;
     this.changed();
-    const target = this.target;
     const site = workshopTarget(target).site;
     let out: WorkshopCheck;
     if (bytes.length > CUSTOM.maxParse) {
@@ -86,8 +91,11 @@ export class WorkshopState {
         hash,
       };
     }
-    // The player picked something else meanwhile: this answer is for nothing.
-    if (this.target !== target) return null;
+    // The player picked something else meanwhile, or another file.
+    if (this.turn !== turn) {
+      if (out.picture) URL.revokeObjectURL(out.picture);
+      return null;
+    }
     this.check = out;
     this.checking = false;
     this.changed();

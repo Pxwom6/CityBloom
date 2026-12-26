@@ -265,6 +265,7 @@ test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the do
     .poll(async () => (await room(page))!.you.z, { timeout: 60_000 })
     .toBeGreaterThan(r.you.z + 0.8);
   await page.keyboard.up('KeyW');
+  // (Whoever lives here walks about as well, and may be out of reach again by the time it is pressed.)
   await expect(async () => {
     for (const key of ['KeyD', 'KeyW', 'KeyA']) {
       if ((await room(page))!.hand) break;
@@ -275,19 +276,21 @@ test('on a laptop: in, about by keys, a toy by G, and out by Escape or by the do
         .catch(() => undefined);
       await page.keyboard.up(key);
     }
-    expect((await room(page))!.hand).not.toBeNull();
+    await expect(page.getByTestId('inside-act')).toBeVisible({ timeout: 1000 });
+    const before = (await room(page))!;
+    await page.keyboard.press('KeyG');
+    await expect
+      .poll(
+        async () => {
+          const now = (await room(page))!;
+          // (What was in reach may be a chair: then they sit on it.)
+          const sat = now.doing !== before.doing;
+          return sat || now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
+        },
+        { timeout: 4000 },
+      )
+      .toBe(true);
   }).toPass({ timeout: 120_000 });
-  await expect(page.getByTestId('inside-act')).toBeVisible();
-  const before = (await room(page))!;
-  await page.keyboard.press('KeyG');
-  await expect
-    .poll(async () => {
-      const now = (await room(page))!;
-      // (What was in reach may be a chair: then they sit on it.)
-      const sat = now.doing !== before.doing;
-      return sat || now.said !== null || now.toys.some((t, i) => t.on !== before.toys[i]!.on);
-    })
-    .toBe(true);
 
   // (The words go once they have walked a few steps; something may have been in reach after two: then a few to the side.)
   await expect(async () => {

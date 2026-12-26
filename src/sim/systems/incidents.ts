@@ -173,6 +173,7 @@ export function fireRisk(sim: Sim, b: Building): number {
 
 export function ignite(sim: Sim, b: Building): void {
   if (b.fire > 0 || b.state === BState.Rubble || b.state === BState.Construction) return;
+  if (b.flooded && !lifeForbids(sim)) return; // (Nothing catches fire under water.)
   b.fire = 0.05;
   b.burn = 0;
   sim.state.burning.push(b.id);
@@ -180,6 +181,14 @@ export function ignite(sim: Sim, b: Building): void {
   sim.markBuildingDirty(b.id);
   sim.events.push({ kind: 'fire', id: b.id });
   dispatch(sim, 'fire', 'fire', b.id);
+}
+
+/** A fire is out: an engine has seen to it, or a flood. */
+export function quench(sim: Sim, b: Building): void {
+  b.fire = 0;
+  b.burn = 0;
+  sim.state.burning = sim.state.burning.filter((x) => x !== b.id);
+  sim.markBuildingDirty(b.id);
 }
 
 /**
@@ -364,8 +373,7 @@ registerVehicleKind('fire', {
       const rate = SERVICES.extinguishRate * spinoff(sim, 'fireengines');
       b.fire = Math.max(0, b.fire - rate * Math.min(1.25, sim.fundingEff('fire')));
       if (b.fire <= 0) {
-        b.burn = 0;
-        sim.state.burning = sim.state.burning.filter((x) => x !== b.id);
+        quench(sim, b);
         sim.events.push({ kind: 'fireOut', id: b.id });
       }
       if (Math.round(b.fire * 10) !== before) sim.markBuildingDirty(b.id);

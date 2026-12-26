@@ -578,6 +578,14 @@ SCENES.room = async (page) => {
 };
 /** Over a theme park, at its gate on foot, and in the front seat of its first coaster. Null: the city has none. */
 const parkOf = (page) => page.evaluate(() => window.__game.getPark?.().then((p) => (p.gateway ? p : null)));
+/** (`waitForFunction` takes a promise for a yes: it is asked for, and looked at here.) */
+const parkIs = async (page, so) => {
+  for (let k = 0; k < 600; k++) {
+    if (so(await page.evaluate(() => window.__game.getPark()))) return;
+    await wait(page, 100);
+  }
+  throw new Error('The park never got there');
+};
 const park = async (page, go) => {
   await toHour(page, 14);
   const p = await parkOf(page);
@@ -586,11 +594,7 @@ const park = async (page, go) => {
     (m) => window.__game.setCamera({ x: m.x, z: m.z, distance: 210, yaw: m.yaw, tilt: 0.45 }),
     p.mid,
   );
-  await page.waitForFunction(
-    () => window.__game.getPark().then((p) => p.drawn.things > 0 && !p.drawn.waiting),
-    null,
-    { timeout: 60_000 },
-  );
+  await parkIs(page, (p) => p.drawn.things > 0 && !p.drawn.waiting);
   await wait(page, 3000);
   if (go) await down(page, p.gateway.out);
   return p;
@@ -608,15 +612,13 @@ SCENES.ride = async (page) => {
   if (!s) return false;
   await page.evaluate((s) => window.__game.street.put(s.x, s.z, 0), s);
   await page.getByTestId('street-offer').click({ timeout: 60_000 });
-  await page.waitForFunction(() => window.__game.getPark().then((p) => p.seat?.phase === 'on'), null, {
-    timeout: 60_000,
-  });
+  await parkIs(page, (p) => p.seat?.phase === 'on');
 };
 /** Back up over the city, from wherever a scene was. */
 const leave = async (page) => {
   if (await page.evaluate(() => window.__game.getPark?.().then((p) => !!p.seat))) {
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => window.__game.getPark().then((p) => !p.seat), null, { timeout: 60_000 });
+    await parkIs(page, (p) => !p.seat);
     await wait(page, 1000);
   }
   if (await page.evaluate(() => !!window.__game.getInside?.())) await comeOut(page);

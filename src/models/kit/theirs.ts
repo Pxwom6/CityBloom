@@ -3,7 +3,7 @@ import type { KitPart } from './piece';
 import { bounds, triangles, type Recipe } from './recipe';
 
 /** How far a building of somebody else's may reach past its plot (a sign hangs over the pavement), and how high (m). */
-const REACH = { past: 1, high: 160 };
+export const REACH = { past: 1, high: 160 };
 
 /**
  * The most triangles worth making of a recipe to find out whether it is too much for its plot: plenty more than any

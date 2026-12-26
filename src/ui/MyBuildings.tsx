@@ -17,11 +17,19 @@ import {
 } from '../models/customCheck';
 import { assets } from '../render/assets/registry';
 import { ModelPreview, type PreviewLook } from '../render/modelPreview';
-import { buildingFile, cleanModelName, readBuildingFile, type StoredModel } from '../client/myBuildings';
+import {
+  buildingFile,
+  cleanModelName,
+  modelFileName,
+  readBuildingFile,
+  type StoredModel,
+} from '../client/myBuildings';
 import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
+import { touchScreen } from '../client/touchWords';
 import { NO_CUSTOM } from '../sim/rules';
-import { useGameUpdates } from './hooks';
+import { nameKeys } from '../client/keys';
+import { useGameUpdates, useOwnPress } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
 import { modelOfWork } from '../client/ownWork';
 import type { Work } from '../client/works';
@@ -79,7 +87,10 @@ export function MyBuildingsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const ownPress = useOwnPress(deleting);
   const fileInput = useRef<HTMLInputElement>(null);
+  /** Which file is being looked at: what an earlier one turns out to be is for nothing. */
+  const turn = useRef(0);
   // A picture's address is let go when it's replaced or the card closes.
   useEffect(() => {
     const url = importing?.picture;
@@ -94,6 +105,7 @@ export function MyBuildingsPanel() {
   const off = customOff(game);
 
   const readFile = async (file: File) => {
+    const mine = ++turn.current;
     setDeleting(null);
     if (file.size > CUSTOM.maxParse) {
       setImporting({
@@ -110,6 +122,7 @@ export function MyBuildingsPanel() {
       return;
     }
     let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer());
+    if (turn.current !== mine) return;
     let name = cleanModelName(file.name);
     let given: CustomTarget | null = null;
     // A building file a friend sent: the model inside it, its name and what it's for.
@@ -146,6 +159,7 @@ export function MyBuildingsPanel() {
     };
     setImporting(base);
     const probe = await probeModelFile(bytes);
+    if (turn.current !== mine) return;
     if ('why' in probe) {
       setImporting({ ...base, busy: false, why: probe.why });
       return;
@@ -154,11 +168,18 @@ export function MyBuildingsPanel() {
     setImporting({ ...base, busy: false, size: probe, suggested, target: given ?? suggested[0]! });
   };
 
+  const drop = () => {
+    turn.current++;
+    setImporting(null);
+  };
+
   const add = async () => {
     if (!importing || importing.busy) return;
+    const mine = turn.current;
     setImporting({ ...importing, busy: true, problems: null, picture: null });
     const r = await game.buildings.add(importing.bytes, importing.name, importing.target);
     if (!r.ok) {
+      if (turn.current !== mine) return;
       setImporting({
         ...importing,
         busy: false,
@@ -167,9 +188,11 @@ export function MyBuildingsPanel() {
       });
       return;
     }
-    setImporting(null);
-    setPicked(r.model.hash);
-    game.buildingsTab = 'mine';
+    if (turn.current === mine) {
+      setImporting(null);
+      setPicked(r.model.hash);
+      game.buildingsTab = 'mine';
+    }
     game.toast(
       r.existed ? `${r.model.name} is already in My buildings` : `${r.model.name} added to My buildings`,
       'ok',
@@ -178,7 +201,7 @@ export function MyBuildingsPanel() {
   };
 
   const share = async (m: StoredModel, as: 'glb' | 'building') => {
-    const base = m.name.replace(/[^a-z0-9-_]+/gi, '_') || 'building';
+    const base = modelFileName(m.name);
     const blob =
       as === 'glb' ? new Blob([m.bytes.slice().buffer], { type: 'model/gltf-binary' }) : buildingFile(m);
     const how = await shareOrDownload(blob, `${base}.${as === 'glb' ? 'glb' : 'citybloom-building'}`, m.name);
@@ -253,16 +276,12 @@ export function MyBuildingsPanel() {
               I have a file…
             </button>
             <span class="muted">
-              A GLB file up to 1 MB, or a building a friend sent. You can drop it here too.
+              A GLB file up to 1 MB, or a building a friend sent.
+              {touchScreen() ? '' : ' You can drop it here too.'}
             </span>
           </div>
           {importing ? (
-            <ImportCard
-              importing={importing}
-              set={setImporting}
-              onAdd={() => void add()}
-              onCancel={() => setImporting(null)}
-            />
+            <ImportCard importing={importing} set={setImporting} onAdd={() => void add()} onCancel={drop} />
           ) : (
             <WorkshopTab />
           )}
@@ -284,12 +303,7 @@ export function MyBuildingsPanel() {
           </button>
           <WorksShelf off={off} />
           {importing && (
-            <ImportCard
-              importing={importing}
-              set={setImporting}
-              onAdd={() => void add()}
-              onCancel={() => setImporting(null)}
-            />
+            <ImportCard importing={importing} set={setImporting} onAdd={() => void add()} onCancel={drop} />
           )}
           {!importing && !list.length && !game.works.list().length && (
             <p class="muted" data-testid="buildings-empty">
@@ -300,7 +314,7 @@ export function MyBuildingsPanel() {
           {list.length > 0 && <h3 class="buildings-from">From 3D files</h3>}
           {shown && !importing && <PreviewBox model={shown} look={look} setLook={setLook} />}
           {list.length > 0 && (
-            <ul class="buildings-list" data-testid="buildings-list">
+            <ul class="buildings-list" data-testid="buildings-list" onClickCapture={ownPress}>
               {list.map((m) => (
                 <li key={m.hash} class={`buildings-row ${shown?.hash === m.hash ? 'active' : ''}`}>
                   <button
@@ -309,7 +323,7 @@ export function MyBuildingsPanel() {
                     aria-pressed={shown?.hash === m.hash}
                     onClick={() => {
                       setPicked(m.hash);
-                      setImporting(null);
+                      drop();
                     }}
                   >
                     {renaming === m.hash ? null : <span class="buildings-name">{m.name}</span>}
@@ -336,11 +350,8 @@ export function MyBuildingsPanel() {
                       defaultValue={m.name}
                       data-testid="buildings-rename-input"
                       ref={(el) => el?.focus()}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                        if (e.key === 'Escape') setRenaming(null);
-                      }}
+                      // (A field taken away while it has the focus is left first: Escape kept the name.)
+                      onKeyDown={(e) => nameKeys(e, m.name)}
                       onBlur={(e) => {
                         const v = (e.target as HTMLInputElement).value;
                         setRenaming(null);
@@ -397,7 +408,9 @@ export function MyBuildingsPanel() {
                       <button
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
-                        onClick={() => {
+                        onClick={(e) => {
+                          // (It stands where Delete was: a double tap on that only asks.)
+                          if (game.presses.again(e.timeStamp)) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}
@@ -445,7 +458,7 @@ export function MyBuildingsPanel() {
 function WorksShelf({ off }: { off: boolean }) {
   const game = useGameUpdates(300);
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => void game.works.ready.then(() => game.notify()), []);
+  useEffect(() => void game.works.again().then(() => game.notify()), []);
   const works = game.works.list();
   if (!works.length) return null;
   const place = async (w: Work) => {
@@ -700,13 +713,13 @@ export function LookChooser(props: { civicId: number; def: string }) {
           <option value="">The game's own</option>
           {options.map((m) => (
             <option key={m.hash} value={m.hash} disabled={off}>
-              {m.mine ? m.name : `${m.name} (a friend's)`}
+              {m.mine ? m.name : `${m.name} (${m.stood ? 'an earlier one' : 'a friend’s'})`}
             </option>
           ))}
           {c.look && !wearing && <option value={c.look}>A friend's model (not here yet)</option>}
         </select>
       </label>
-      {hidden && wearing && !wearing.mine && (
+      {hidden && wearing && !wearing.mine && !wearing.stood && (
         <p class="muted">Friends' buildings are hidden in My buildings: it shows as the game's own.</p>
       )}
     </div>

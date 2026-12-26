@@ -96,7 +96,9 @@ test('M35: a friend’s raid while the player is away waits for them, with a mat
   await ada.keyboard.press('Shift+N');
   await ada.getByTestId('region-start').click();
   await expect.poll(async () => (await region(ada))?.state, { timeout: 120_000 }).toBe('in');
-  await ada.getByTestId('region-war-on').check();
+  // (The room has to say yes first: until it does, a redraw puts the tick back.)
+  await ada.getByTestId('region-war-on').click();
+  await expect(ada.getByTestId('region-war-on')).toBeChecked();
   await expect.poll(async () => (await region(ada))?.rules.war, { timeout: 15_000 }).toBe(true);
   const code = (await region(ada))!.code;
   await sam.bringToFront();

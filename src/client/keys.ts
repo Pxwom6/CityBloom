@@ -61,3 +61,22 @@ export function typingIn(e: KeyboardEvent): boolean {
   if (type === 'range') return SLIDER_KEYS.has(e.key);
   return true;
 }
+
+/**
+ * The key of a shortcut with Ctrl or Cmd, by the letter on it (`KeyZ`): a German keyboard has Z and Y the other
+ * way round, and its Ctrl+Z was the redo. Where the letters aren't Latin, by its place.
+ */
+export function letterKey(e: KeyboardEvent): string {
+  return /^[a-z]$/i.test(e.key) ? `Key${e.key.toUpperCase()}` : e.code;
+}
+
+/**
+ * The keys of a field that a name is changed in: Enter keeps what was typed, Escape puts back the name it
+ * had, and both leave the field (what is in it then is the name). The rest is typing, never a shortcut.
+ */
+export function nameKeys(e: KeyboardEvent, was: string): void {
+  e.stopPropagation();
+  const box = e.target as HTMLInputElement;
+  if (e.key === 'Escape') box.value = was;
+  if (e.key === 'Enter' || e.key === 'Escape') box.blur();
+}

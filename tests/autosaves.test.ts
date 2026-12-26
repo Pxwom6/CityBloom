@@ -101,6 +101,45 @@ async function page(
 }
 const list = async () => (await saves.listSlots()).map((s) => `${s.label} | ${s.cityName} | ${s.population}`);
 
+describe('on the way down into the street', () => {
+  /** The same page, with the way down and what is there stood in for. */
+  async function walker(name: string, minutes = 5) {
+    const { g, at } = await page(name);
+    const { STREET } = await import('../src/client/streetPart');
+    vi.spyOn(STREET, 'load').mockResolvedValue({ goDown: () => ({}) } as never);
+    Object.assign(g, { settings: { autosaveMinutes: minutes }, onlyTheView: () => undefined });
+    Object.assign(g, { mates: { down: () => undefined }, street: null, screens: [], health: {} });
+    vi.spyOn(performance, 'now').mockReturnValue(120_000);
+    const down = async () => {
+      g.street = null;
+      expect(await g.goDown({ x: 0, z: 0 })).toBe(true);
+      await vi.waitFor(() => expect(g.saving).toBe(false));
+    };
+    return { g, at, down };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('what was built is kept first: a phone may close the page down there', async () => {
+    const { g, at, down } = await walker('Walkerton');
+    // Opened two minutes ago, and no autosave has been due yet.
+    g.lastSavedAt = 1;
+    at.pop = 1250;
+    await down();
+    expect(await list()).toEqual(['Autosave | Walkerton | 1250']);
+    // Up and down again at once writes nothing new.
+    at.pop = 1300;
+    await down();
+    expect(await list()).toEqual(['Autosave | Walkerton | 1250']);
+  });
+
+  it('nothing is written for a player who has turned autosaving off', async () => {
+    const { g, down } = await walker('Offham', 0);
+    g.lastSavedAt = 1;
+    await down();
+    expect(await list()).toEqual([]);
+  });
+});
+
 describe('a save’s card', () => {
   it('knows the land its town stands on, and nothing a file made up', async () => {
     await (await page('Dustwater', { climate: 'arid' })).away();
@@ -320,7 +359,15 @@ describe('a save made by hand', () => {
     await a.g.watchBattle('raid-1');
     expect((await list()).sort()).toEqual(['Autosave | Warton | 1522', 'Before the war | Warton | 1519']);
     // And Back to my city opens the city as it was left.
-    expect(goTo).toHaveBeenCalledWith('/?battle=raid-1&back=auto');
+    const back = `auto-${a.g.city.id}`;
+    expect(goTo).toHaveBeenCalledWith(`/?battle=raid-1&back=${back}`);
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith('/?load=auto');
+    // Also when another tab's city has been saved meanwhile, and this one's autosave stands aside for it.
+    await (await page('Ashford', { pop: 3000 })).away();
+    await saves.openSave(back);
+    expect(goTo).toHaveBeenLastCalledWith(`/?load=${back}`);
+    expect((await saves.readSlot(back))?.meta.cityName).toBe('Warton');
   });
 
   it('never goes where the weekly challenge saves itself, for the next one to write over', async () => {
@@ -429,6 +476,66 @@ describe('a friend’s room and the player’s own autosave', () => {
     await guest.away();
     expect((await saves.listSlots()).map((s) => s.slot)).toEqual(['auto-room7KQ2MX']);
   });
+
+  it('nor does it go over the player’s own try once they have left the room and play it on alone', async () => {
+    /** Saves this city as a challenge's, week 4's unless it says so. */
+    const challenge = (p: Awaited<ReturnType<typeof page>>, week = 3) => {
+      const { g } = p;
+      g.world.options.challenge = { id: `week-${week}`, week } as never;
+      g.world.stats.scenario = { id: `week-${week}` } as never;
+      const pack = g.client.savePacked.bind(g.client);
+      g.client.savePacked = (add) => pack({ ...add, challenge: { week, done: false } });
+      return p;
+    };
+    const mine = challenge(await page('Challenge town', { pop: 11 }));
+    await mine.away();
+    await mine.away();
+    const guest = challenge(await page('Challenge town', { pop: 700 }));
+    Object.assign(guest.g, {
+      net: { leave: () => undefined },
+      roomModels: { detach: () => undefined },
+      mates: { use: () => undefined },
+    });
+    Object.assign(guest.g.client, { setSpeed: () => undefined });
+    guest.g.city = auto.roomCity('7KQ2MX');
+    guest.g.leaveRoom();
+    await guest.away();
+    await guest.away();
+    const both = ['Autosave | Challenge town | 700', 'Challenge, week 4 | Challenge town | 11'];
+    expect((await list()).sort()).toEqual(both);
+    // Their own try goes on where it was, and so does the friend's.
+    await challenge(await page('', { slot: 'challenge' })).away();
+    await challenge(await page('', { slot: 'auto' })).away();
+    expect((await list()).sort()).toEqual(both);
+    // Last week's town, kept by hand and opened again, leaves this week's try alone too.
+    await saves.writeSlot('s1', await guest.g.client.savePacked({ city: 'c-last' }), 'Last week’s');
+    const last = challenge(await page('', { slot: 's1' }), 2);
+    await last.away(10, 50);
+    expect((await list()).sort()).toEqual([
+      'Autosave | Challenge town | 750',
+      'Autosave: Challenge town | Challenge town | 700',
+      both[1],
+      'Last week’s | Challenge town | 700',
+    ]);
+    // A new try is the one kept there from now on.
+    await challenge(await page('Challenge town', { pop: 2 })).away();
+    expect((await list()).filter((s) => s.startsWith('Challenge,'))).toEqual([
+      'Challenge, week 4 | Challenge town | 2',
+    ]);
+  });
+});
+
+describe('the city to bring to friends from the main menu', () => {
+  it('is the latest, but never the week’s challenge the player is in the middle of', async () => {
+    const info = (slot: string, challenge?: { week: number; done: boolean }) =>
+      ({ slot, cityName: slot, challenge }) as import('../src/client/saves').SlotInfo;
+    const latest = (...all: ReturnType<typeof info>[]) => auto.latestToShare(all)?.slot;
+    expect(latest(info('challenge', { week: 3, done: false }), info('auto'), info('s1'))).toBe('auto');
+    expect(latest(info('challenge', { week: 3, done: false }))).toBeUndefined();
+    // One that is over keeps its score, and a friend's played on alone has none to lose.
+    expect(latest(info('challenge', { week: 3, done: true }), info('auto'))).toBe('challenge');
+    expect(latest(info('auto', { week: 3, done: false }), info('s1'))).toBe('auto');
+  });
 });
 
 describe('a city shared from this browser', () => {
@@ -455,6 +562,26 @@ describe('a city shared from this browser', () => {
     expect((await saves.listSlots()).filter((s) => s.slot.startsWith('auto')).map((s) => s.city)).toEqual([
       a.g.city.id,
     ]);
+  });
+});
+
+describe('a save by hand while the city is shared from this browser', () => {
+  it('never goes where the room keeps its own copy, for the next one to write over', async () => {
+    const { keepRoomCopy } = await import('../src/net/multiplayer');
+    const { encodeSnapshot } = await import('../src/net/snapshot');
+    const a = await page('Ashford', { pop: 300 });
+    const copy = async (population: number) => {
+      const save = { ...base, meta: { ...base.meta, cityName: 'Ashford', population, savedAt: '' } };
+      const { parts } = encodeSnapshot({ save, history: [], seq: 0, eventHash: 0 }, 's');
+      await keepRoomCopy('AMDEWS', parts, { city: a.g.city.id });
+    };
+    await copy(300);
+    // (The Save screen doesn't offer it; nor does anything else that names it get there.)
+    expect(auto.gamesOwn('roomAMDEWS')).toBe(true);
+    a.at.pop = 310;
+    expect(await a.g.saveTo('roomAMDEWS', 'Shared: Ashford', true)).toBe(true);
+    await copy(320);
+    expect((await list()).sort()).toEqual(['Ashford | Ashford | 310', 'Shared: Ashford | Ashford | 320']);
   });
 });
 
@@ -547,6 +674,38 @@ describe('a save the browser won’t keep', () => {
     expect(await g.autosave(now)).toBe(true);
     expect(await list()).toHaveLength(1);
     vi.restoreAllMocks();
+  });
+
+  it('has Quit leave without it only then and there: played on, the city is saved again as it is left', async () => {
+    const { g, at } = await page('Fullbridge');
+    const left: string[] = [];
+    vi.stubGlobal('location', { pathname: '/', replace: (to: string) => left.push(to) });
+    const said: string[] = [];
+    g.toast = (text) => said.push(text);
+    Object.assign(g, {
+      renderer: { controller: {} },
+      screens: ['pause'],
+      speedBeforeMenu: null,
+      leaveRoom: () => undefined,
+      drawNow: () => undefined,
+    });
+    idb.refuses = 'QuotaExceededError';
+    await g.quitToMenu();
+    expect(left).toEqual([]);
+    expect(said.at(-1)).toContain('Choose Quit again to leave without saving');
+    // The player makes room and plays on instead, and leaves an hour later.
+    g.closeScreen();
+    idb.refuses = null;
+    at.pop = 4000;
+    await g.quitToMenu();
+    expect(left).toEqual(['/']);
+    expect(await list()).toEqual(['Autosave | Fullbridge | 4000']);
+    // The device still full, the second Quit in a row does leave.
+    idb.refuses = 'QuotaExceededError';
+    await g.quitToMenu();
+    expect(left).toHaveLength(1);
+    await g.quitToMenu();
+    expect(left).toHaveLength(2);
   });
 
   it('goes in on a new connection when the browser has dropped the last', async () => {

@@ -212,3 +212,48 @@ describe('moving a spot of the ground on the screen (a phone: out from under its
     expect(p.cam.groundToScreen(2000, 9000).x).toBeLessThan(0);
   });
 });
+
+describe('keys on a laptop', () => {
+  const key = (type: string, code: string, o: object = {}) => {
+    for (const f of onWindow.get(type) ?? []) f({ type, code, key: code, target: null, ...o });
+  };
+  const still = (cam: CameraController) => ({ ...cam.goal });
+
+  it('W, A, S and D move the map while they are held', () => {
+    const { cam, run } = phone();
+    const at = still(cam);
+    key('keydown', 'KeyA');
+    run(300);
+    expect(cam.goal.x).toBeLessThan(at.x - 50);
+    key('keyup', 'KeyA');
+    const there = still(cam);
+    run(300);
+    expect(still(cam)).toEqual(there);
+  });
+
+  it('a key with Cmd or Ctrl is the browser’s: the view stays where it is', () => {
+    const { cam, run } = phone();
+    const at = still(cam);
+    // On a Mac no word comes of a key let go while Cmd is down (⌘= makes the page bigger).
+    key('keydown', 'MetaLeft', { metaKey: true });
+    key('keydown', 'Equal', { metaKey: true });
+    key('keyup', 'MetaLeft');
+    run(1500);
+    expect(still(cam)).toEqual(at);
+    key('keydown', 'ControlLeft', { ctrlKey: true });
+    key('keydown', 'Minus', { ctrlKey: true });
+    run(300);
+    expect(still(cam)).toEqual(at);
+  });
+
+  it('a key let go while Cmd is down no longer moves the map', () => {
+    const { cam, run } = phone();
+    key('keydown', 'KeyD');
+    run(100);
+    key('keydown', 'MetaLeft', { metaKey: true });
+    key('keyup', 'MetaLeft');
+    const at = still(cam);
+    run(1500);
+    expect(still(cam)).toEqual(at);
+  });
+});

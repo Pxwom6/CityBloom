@@ -167,4 +167,18 @@ test('the Workshop, from the main menu to a model placed in the town', async ({ 
   await page.getByTestId('tool-select').click();
   await frames(page, 4);
   await page.screenshot({ path: 'docs/screenshots/m47-placed.png' });
+
+  // Deleted from My buildings, the one in the town keeps it, and the Workshop offers to put it there again.
+  await page.getByTestId('tool-landmark').click();
+  await page.getByTestId('place-mybuildings').click();
+  await page.getByTestId('buildings-tab-mine').click();
+  await page.getByTestId(`buildings-delete-${mine[0]!.hash}`).click();
+  // (A press of its own: the second of a double click is no yes.)
+  await page.waitForTimeout(500);
+  await page.getByTestId(`buildings-delete-yes-${mine[0]!.hash}`).click();
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__game!.getMyBuildings())).models.map((m) => m.mine))
+    .toEqual([false]);
+  await page.getByTestId('buildings-tab-workshop').click();
+  await expect(page.getByTestId('workshop-add')).toBeVisible();
 });

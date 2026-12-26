@@ -7,16 +7,18 @@ import { PANELS, WAR, piece } from './parts';
 import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
-import type { Command } from '../sim/commands';
+import type { BulldozeTarget, Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
 import { StadiumSeason, guestWords } from './Festivals';
+import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
 import { noDoor } from '../client/entry';
+import { garbageVerdict } from '../client/garbageVerdict';
 import { modKey } from '../client/platform';
 import { tripWords } from '../client/tripWords';
 import { upkeepHere } from '../client/upkeep';
@@ -147,9 +149,9 @@ function BulldozeButton(props: {
   return (
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
-        Bulldoze the {props.name.toLowerCase()}?{' '}
-        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}Undo (
-        {modKey('Z')}) brings it back.
+        Bulldoze the {nameInSentence(props.name)}?{' '}
+        {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}
+        {touchScreen() ? 'Undo' : `Undo (${modKey('Z')})`} brings it back.
       </p>
       <div class="actions">
         <button
@@ -169,15 +171,29 @@ function BulldozeButton(props: {
   );
 }
 
+/** Bulldoze what the card is about. The card goes at once, and a refusal says why. */
+export function clearAway(game: Game, target: BulldozeTarget): void {
+  game.select(null);
+  void game.order({ type: 'bulldoze', target }).then((r) => {
+    if (r.ok) game.audio?.play('bulldoze');
+  });
+}
+
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
   const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
-  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
-  // from under it.
+  // Once the sheet is up, and the finger off the map, a phone's view moves what was tapped out from under it.
   useEffect(() => {
     if (!shown) return;
-    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    // (The next one opens at its top: the card is the same, and kept how far down the last had been read.)
+    const card = document.querySelector('#ui aside.inspector');
+    if (card) card.scrollTop = 0;
+    let frame = 0;
+    const look = () => {
+      frame = requestAnimationFrame(() => game.clearOfSheet() || look());
+    };
+    look();
     return () => cancelAnimationFrame(frame);
   }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
@@ -264,14 +280,8 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        onConfirm={() =>
-          void game.act({ type: 'bulldoze', target: { kind: 'stop', id } }).then((r) => {
-            if (r.ok) {
-              game.audio?.play('bulldoze');
-              game.select(null);
-            } else game.toast(r.reason, 'bad');
-          })
-        }
+        key={id}
+        onConfirm={() => clearAway(game, { kind: 'stop', id })}
       />
     </aside>
   );
@@ -347,6 +357,15 @@ function RailInspector({ id }: { id: number }) {
 function trainsText(trucks: number): string {
   const n = Math.max(1, Math.round(trucks / 40));
   return `about ${n} train${n === 1 ? '' : 's'}`;
+}
+
+/** The planes or ships a port has in a day, on its card: none while nobody comes, or nothing is loaded. */
+export function portCalls(port: { kind: string; visitors: number; loads: number }): string {
+  if (port.kind === 'airport')
+    return port.visitors > 0
+      ? `${Math.max(1, Math.round(port.visitors / 90))} a day · loud along the runway (noise map)`
+      : 'None';
+  return port.loads > 0 ? ` · ${plural(Math.max(1, Math.round(port.loads / 120)), 'ship')} a day` : '';
 }
 
 /** How full a road or junction is at the rush hour, in words. */
@@ -1112,16 +1131,14 @@ function CivicInspector({ id }: { id: number }) {
                 <dt>Onto ships</dt>
                 <dd data-testid="port-loads">
                   {formatNumber(d.port.loads)} truckloads/day off the highway
-                  {d.port.loads > 0 ? ` · ${Math.max(1, Math.round(d.port.loads / 120))} ships a day` : ''}
+                  {portCalls(d.port)}
                 </dd>
               </>
             )}
             {d.port.kind === 'airport' && (
               <>
                 <dt>Flights</dt>
-                <dd>
-                  {Math.max(1, Math.round(d.port.visitors / 90))} a day · loud along the runway (noise map)
-                </dd>
+                <dd>{portCalls(d.port)}</dd>
               </>
             )}
           </>
@@ -1170,28 +1187,11 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          onConfirm={() => {
-            void game.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: d.id } });
-            game.select(null);
-          }}
+          onConfirm={() => clearAway(game, { kind: 'civic', id: d.id })}
         />
       )}
     </aside>
   );
-}
-
-/** What the garbage figures say, in a line: keeping up, or what would help. */
-function garbageVerdict(g: NonNullable<CivicDetails['garbage']>): string {
-  const behind = g.piles > 0 && g.collectedAllLastDay < g.producedPerDay * 0.95;
-  if (!behind) return g.piles > 0 ? 'Clearing the last piles.' : 'The trucks are keeping up.';
-  const busy = g.out >= g.trucks;
-  const far = g.roundHours >= 8;
-  if (busy && g.extraTrucks < g.maxExtraTrucks)
-    return far
-      ? 'Every truck is out and rounds are long: buy a truck, or build a site closer to town.'
-      : 'Every truck is out and garbage is piling up: buy another truck.';
-  if (busy) return 'Every truck is out: build another site closer to the piles.';
-  return 'Some piles are out of reach: connect them by road or build a site nearer.';
 }
 
 /** Extra trucks for a garbage facility, bought one at a time up to a limit. */
@@ -1485,7 +1485,7 @@ function BuildingInspector({ id }: { id: number }) {
           {d.leaving !== null && (
             <div class="warn">
               Unhappy: {d.isResidential ? 'residents will move out' : 'the business will close'} in about{' '}
-              {plural(d.leaving, 'hour')} if nothing changes.
+              {calendarSpan(d.leaving)} if nothing changes.
             </div>
           )}
         </section>
@@ -1508,10 +1508,7 @@ function BuildingInspector({ id }: { id: number }) {
         key={d.id}
         name={d.name}
         refund={0}
-        onConfirm={() => {
-          void game.dispatch({ type: 'bulldoze', target: { kind: 'building', id: d.id } });
-          game.select(null);
-        }}
+        onConfirm={() => clearAway(game, { kind: 'building', id: d.id })}
       />
     </aside>
   );

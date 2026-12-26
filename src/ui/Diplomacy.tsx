@@ -20,6 +20,7 @@ import { WEARINESS } from '../data/warEconomy';
 import type { Command } from '../sim/commands';
 import type { DiplomacySummary } from '../sim/systems/diplomacy';
 import { TICKS_PER_HOUR, calendarSpan, dateOf, formatDate } from '../sim/time';
+import { plural } from '../sim/words';
 import { formatMoney, formatNumber, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { FriendsDiplomacy } from './DiplomacyFriends';
 import { TERM_HINTS, firstTerm, openTerms } from './termsView';
@@ -58,7 +59,8 @@ function Weariness({ now }: { now: number }) {
   if (!w || (w.value <= 0 && !w.recovery)) return null;
   const pts = (v: number) => Math.round(Math.abs(v) * 100);
   /** Approval points, to a tenth below one. */
-  const points = (v: number) => (Math.abs(v) < 0.01 ? (Math.abs(v) * 100).toFixed(1) : String(pts(v)));
+  const points = (v: number) =>
+    Math.abs(v) < 0.01 ? `${(Math.abs(v) * 100).toFixed(1)} points` : plural(pts(v), 'point');
   const tone = w.value >= WEARINESS.growthFrom ? 'bad' : 'warn';
   return (
     <>
@@ -71,7 +73,7 @@ function Weariness({ now }: { now: number }) {
         </span>
       </p>
       <p class="muted" data-testid="dip-weariness-note">
-        {w.cheer < 0 && <>Approval −{points(w.cheer)} points. </>}
+        {w.cheer < 0 && <>Approval −{points(w.cheer)}. </>}
         {w.growth < 0 && <>Homes are tired of war and grow less happily. </>}
         {w.perDay > 0
           ? `Rising about ${(w.perDay * 100).toFixed(1)} a month while a war goes on.`
@@ -81,8 +83,7 @@ function Weariness({ now }: { now: number }) {
         {w.recovery && (
           <span class="dip-good" data-testid="dip-recovery">
             {' '}
-            Peace: approval +{points(w.recovery.cheer)} points, easing away over {span(w.recovery.until, now)}
-            .
+            Peace: approval +{points(w.recovery.cheer)}, easing away over {span(w.recovery.until, now)}.
           </span>
         )}
       </p>
@@ -258,7 +259,7 @@ export function Diplomacy() {
                 <p class="muted">
                   {w.by === 'us' ? 'Declared by the city' : `Declared by ${w.name}`}: “{w.reason}”.{' '}
                   {now < w.opens
-                    ? `It opens in ${hoursLeft(w.opens, now)} hours.`
+                    ? `It opens in ${plural(hoursLeft(w.opens, now), 'hour')}.`
                     : warScoreLine(w.score, w.battles)}
                   {w.ceasefire !== null && ` Ceasefire for ${span(w.ceasefire, now)} more.`}
                   {w.helpers.length > 0 &&
@@ -267,8 +268,8 @@ export function Diplomacy() {
                 {w.hold && (
                   <p class={w.hold.by === 'us' ? 'dip-good' : 'dip-bad'} data-testid={`dip-hold-${w.with}`}>
                     {w.hold.by === 'us'
-                      ? `The city holds ${w.name}’s seat of power: it falls in ${hoursLeft(w.hold.falls, now)} hours.`
-                      : `${w.name} holds the city’s HQ: win a battle within ${hoursLeft(w.hold.falls, now)} hours or the city falls.`}
+                      ? `The city holds ${w.name}’s seat of power: it falls in ${plural(hoursLeft(w.hold.falls, now), 'hour')}.`
+                      : `${w.name} holds the city’s HQ: win a battle within ${plural(hoursLeft(w.hold.falls, now), 'hour')} or the city falls.`}
                   </p>
                 )}
                 {w.capitulated?.by === 'them' && (
@@ -420,7 +421,7 @@ export function Diplomacy() {
                 <span>
                   <strong>{p.name}</strong>: {p.text}
                   <small class="muted">
-                    {p.left !== null && ` · ${p.left} months to go, ${p.paid ?? 0} paid`}
+                    {p.left !== null && ` · ${plural(p.left, 'month')} to go, ${p.paid ?? 0} paid`}
                     {p.until !== null && ` · ${pactLeft(hoursLeft(p.until, now))}`}
                     {p.amount !== null && p.term.k === 'occupy' && ` · ${formatMoney(p.amount)} a month`}
                     {p.imposed && ' · imposed'}

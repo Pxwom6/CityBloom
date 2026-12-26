@@ -81,6 +81,7 @@ export function LifeButtons() {
             data-testid={`open-${id}`}
             title={hint}
             aria-label={fresh ? `${title}, something new` : title}
+            data-name={title}
             onClick={() => game.openPanel(id)}
           >
             <Icon />

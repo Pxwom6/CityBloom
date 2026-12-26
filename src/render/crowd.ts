@@ -151,7 +151,54 @@ class Ranks {
   }
 }
 
+/** Somebody of a crowd close to the player down in the street: drawn there, as the passers-by are (`street/people.ts`). */
+export interface CloseBy {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  /** As the vehicles have it: (cos, sin) of it is (x, z). */
+  heading: number;
+  shirt: Color;
+  size: number;
+  lift: number;
+}
+
+/** So near the player they are handed over (m), and no more of them than this on a phone, and on a computer. */
+const CLOSE = 26;
+const HANDED = { phone: 40, else: 120 };
+/** Where the player is, while they are down there (`on`), and who has been handed over since the street last drew. */
+export const closeBy = {
+  on: false,
+  x: 0,
+  z: 0,
+  /** Whoever is nearer than this (m): the nearest, where there are more than may be. */
+  reach: CLOSE,
+  /** How far off each of them was who might have been. */
+  far: [] as number[],
+  list: [] as CloseBy[],
+};
+let crowds = 0;
+
+/** The street has drawn them: from here on they are handed over round (x, z). */
+export function nextCloseBy(x: number, z: number, phone: boolean): void {
+  const { far, list } = closeBy;
+  const most = phone ? HANDED.phone : HANDED.else;
+  // (By where they were a moment ago, which is as good: nobody runs.)
+  const reach = far.length > most ? far.sort((a, b) => a - b)[most]! : CLOSE;
+  far.length = list.length = 0;
+  Object.assign(closeBy, { on: true, x, z, reach });
+}
+
+/** The crowds draw everybody themselves again. */
+export function endCloseBy(): void {
+  closeBy.far.length = closeBy.list.length = 0;
+  Object.assign(closeBy, { on: false, reach: CLOSE });
+}
+
 export class Crowd {
+  /** (Their numbers are nobody else's: not another crowd's, nor a passer-by's.) */
+  private readonly first = 1e9 + 1e4 * crowds++;
   readonly group = new Group();
   private readonly crowd: Ranks;
   private readonly cloth: Ranks;
@@ -202,6 +249,27 @@ export class Crowd {
     scarf: Color | null = null,
   ): void {
     this.crowd.add(x, y + up, z, yaw, lean, size, shirt, scarf ?? shirt);
+  }
+
+  /** Somebody who strolls about, by a number of their own: if the player stands near by, the street draws them. */
+  stroll(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    shirt: Color,
+    up: number,
+    /** Drawn here, and how much of a grown-up they are. */
+    size: number,
+    tall = size,
+  ): void {
+    const { on, list, far, reach } = closeBy;
+    const off = on ? Math.hypot(x - closeBy.x, z - closeBy.z) : CLOSE;
+    if (off < CLOSE && far.length < 999) far.push(off);
+    if (off < reach && list.length < HANDED.else)
+      list.push({ id: this.first + id, x, y, z, heading: -yaw, shirt, size: tall, lift: up });
+    else this.add(x, y, z, yaw, shirt, up, size);
   }
 
   /** A flag held up by whoever stands there. */

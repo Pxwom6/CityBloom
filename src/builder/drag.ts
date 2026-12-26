@@ -1,6 +1,6 @@
 import type { Recipe, Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit } from './catalogue';
-import { change, fitted, tidyIn } from './change';
+import { fitted, moveIn, tidyIn } from './change';
 import {
   baysOf,
   fitOver,
@@ -46,6 +46,8 @@ export interface Grip {
   along: ReadonlySet<number>;
   /** New from the tray: it takes its size from what it is put on. */
   fresh: boolean;
+  /** It stands on the ground behind the building, and goes about there until it comes out into view (`behind`). */
+  hidden?: boolean;
 }
 
 export interface Held {
@@ -78,6 +80,35 @@ export function grip(pieces: readonly Use[], i: number, fresh = false): Grip {
   return { pieces, i, carried: withDependants(pieces, [i]), along: with_, fresh };
 }
 
+/** What a standing piece's ray meets before the ground: something to put it on, or against. */
+function met(r: Recipe, g: Grip, ray: Ray) {
+  const uses = g.pieces;
+  const u = uses[g.i]!;
+  const fit = fitOf(u);
+  const garden = pieceOf(u).shelf === 'garden' || fit === 'garden' || fit === 'pavement' || fit === 'path';
+  return cast(
+    uses,
+    ray,
+    (k) =>
+      g.carried.has(k) ||
+      pieceOf(uses[k]!).sits === 'wall' ||
+      isBase(uses[k]!, r) ||
+      isRing(uses[k]!) ||
+      (garden && pieceOf(uses[k]!).shelf === 'garden') ||
+      uses[k]!.p === 'ground',
+  );
+}
+
+/**
+ * Is its place on the ground hidden from here, the building between? Then the wall in front is not where the
+ * finger means: a tree behind the house, taken by its crown over the roof, came out in front of the door.
+ */
+export function behind(r: Recipe, g: Grip, ray: Ray): boolean {
+  const u = g.pieces[g.i]!;
+  if (g.fresh || u.at[1] > 0.3 || pieceOf(u).sits === 'wall' || isRing(u) || u.p === 'ground') return false;
+  return !!met(r, g, ray);
+}
+
 /** How near a line must be to pull a piece on to it (m); the view gives a finger's width of it. */
 export const PULL = { least: 0.15, usual: 0.3, most: 0.7 };
 
@@ -108,8 +139,8 @@ export function carry(r: Recipe, g: Grip, ray: Ray, eye: Eye, pull = PULL.usual)
         ? round(g, u, ray)
         : stood(r, g, u, ray, near);
   if (!to) return { pieces: [...g.pieces], i: g.i, on: hostOf(g.pieces, g.i) };
-  const next = keepIn(r, to);
-  let pieces = change(g.pieces, g.i, next);
+  let pieces = moveIn(r, g.pieces, g.i, keepIn(r, to));
+  const next = pieces[g.i]!;
   const [dx, dy, dz] = [next.at[0] - u.at[0], next.at[1] - u.at[1], next.at[2] - u.at[2]];
   if (g.along.size && (next.turn ?? 0) === (u.turn ?? 0))
     pieces = pieces.map((v, k) =>
@@ -205,7 +236,9 @@ export function placeOnWall(
   let h: number;
   if (fit === 'foot' || fit === 'front' || fit === 'step') {
     const steps = fit === 'step' && w.y0 < 0.3 && u.p !== 'bay' ? 0 : ground;
-    h = foot < ground + 1.1 ? steps : pulled(foot, floors.slice(1), pull * 2);
+    // (Upstairs it goes no higher than its wall.)
+    const top = Math.max(steps, w.y1 - box.y1);
+    h = foot < ground + 1.1 ? steps : Math.min(top, pulled(foot, floors.slice(1), pull * 2));
   } else if (fit === 'span') h = w.y1 - Math.max(0.02, box.y1 + (u.p === 'icing' ? 0 : 0.1));
   else if (fit === 'sheet' || fit === 'pier') h = w.y0;
   else {
@@ -267,12 +300,13 @@ function stood(r: Recipe, g: Grip, u: Use, ray: Ray, pull: number): Use | null {
   let [x, z] = plane ?? [u.at[0], u.at[2]];
   let under = -1;
   if (!flat) {
-    const hit = cast(
-      uses,
-      ray,
-      (k) => gone(k) || (garden && pieceOf(uses[k]!).shelf === 'garden') || uses[k]!.p === 'ground',
-    );
-    if (hit) {
+    const hit = met(r, g, ray);
+    // (Under the building itself is no place for it: there it comes out in front after all.)
+    const inside = uses.some((v, k) => {
+      const c = boxOf(v);
+      return !gone(k) && isBody(v) && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1;
+    });
+    if (hit && (!g.hidden || !plane || inside)) {
       const steep = Math.abs(hit.n[1]) < 0.3;
       if (steep && body) {
         // A block goes behind a wall it is held against only when it is held over the ground there.

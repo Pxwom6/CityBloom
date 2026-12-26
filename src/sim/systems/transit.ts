@@ -242,25 +242,28 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   const cost = tram ? undefined : (k: number) => peak[k]!;
   const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
     routeBetween(g, sim.net, a, b, speed, cost, Infinity, asRecorded);
+  // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop couldn't be
+  // closed, and one such stop ended the whole line. (Asked only of a depot about to have it: each is a search of its
+  // own, and in a big city asking every depot of every stop took as long again as all the rest.)
+  const comesBack = (st: BusStop, depot: number) =>
+    !g.hasOneWay || asRecorded || !!route({ seg: st.seg, s: st.s }, s.civics.get(depot)!.access!);
   // Assign stops to depots by drive time.
   const byDepot = new Map<number, { stop: BusStop; depots: { id: number; t: number }[] }[]>();
   for (const st of stops) {
-    const at = { seg: st.seg, s: st.s };
     const reach: { id: number; t: number }[] = [];
     for (const d of depots) {
-      const legs = route(d.access!, at);
-      if (!legs) continue;
-      // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop
-      // couldn't be closed, and one such stop ended the whole line.
-      if (g.hasOneWay && !asRecorded && !route(at, d.access!)) continue;
-      reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
+      const legs = route(d.access!, { seg: st.seg, s: st.s });
+      if (legs) reach.push({ id: d.id, t: legs.reduce((sum, l) => sum + secs(l), 0) });
     }
     if (!reach.length) continue;
-    // (Compared one by one, not taken from a sorted list: in an old challenge a time can be NaN, which has no place
-    // in one, and each browser would put it somewhere else.)
-    const first = reach.reduce((a, b) => (b.t < a.t ? b : a));
+    // (In an old challenge they are compared one by one, not taken from a sorted list: a time can be NaN there, which
+    // has no place in one, and each browser would put it somewhere else.)
+    const first = asRecorded
+      ? reach.reduce((a, b) => (b.t < a.t ? b : a))
+      : reach.sort((a, b) => a.t - b.t || a.id - b.id).find((x) => comesBack(st, x.id));
+    if (!first) continue;
     const list = byDepot.get(first.id) ?? [];
-    list.push({ stop: st, depots: reach.sort((a, b) => a.t - b.t || a.id - b.id) });
+    list.push({ stop: st, depots: reach });
     byDepot.set(first.id, list);
   }
   // A depot with one stop runs nothing, so it leaves that to the next soonest that has any: a second depot
@@ -269,7 +272,8 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
     for (const d of [...depots].reverse()) {
       const own = byDepot.get(d.id);
       if (own?.length !== 1) continue;
-      const next = own[0]!.depots.find((x) => x.id !== d.id && byDepot.has(x.id));
+      const { stop, depots: reach } = own[0]!;
+      const next = reach.find((x) => x.id !== d.id && byDepot.has(x.id) && comesBack(stop, x.id));
       if (!next) continue;
       byDepot.delete(d.id);
       const list = byDepot.get(next.id)!;

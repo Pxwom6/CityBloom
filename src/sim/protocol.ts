@@ -41,6 +41,8 @@ export interface CityStats {
   treasury: number;
   cityName: string;
   population: number;
+  /** Whether disasters may come by themselves: anyone in a shared city may switch it. */
+  randomDisasters: boolean;
   undoAvailable: boolean;
   /** Undo and redo (M14): whether there's a step, and what it was ("road", "bulldozing"). */
   redoAvailable: boolean;
@@ -428,7 +430,7 @@ export interface Snapshot {
   districts: DistrictData;
   /** The city's forces (M34); absent with war off. */
   forces?: ForceData;
-  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over); absent without one. */
+  /** The beach's raster cells (City Life, `beachView`: 1 open, 2 closed by dirty water, 3 built over, 4 closed with the rest, 5 under a flood); absent without one. */
   beach?: Uint8Array;
   /** The theme park; absent without one. */
   park?: ParkData;

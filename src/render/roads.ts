@@ -1,7 +1,7 @@
 import { Group, Mesh, MeshLambertMaterial } from 'three';
 import { releaseAfterUpload } from './release';
 import type { ClientWorld, NetChanges } from '../client/world';
-import { Curve, angleOf, v2, type Vec2 } from '../sim/geom';
+import { Curve, v2, type Vec2 } from '../sim/geom';
 import type { Ground } from './drape';
 import { GeoBuffer, mergeChunks, type GeoChunk } from './geoBuffer';
 import {
@@ -13,6 +13,7 @@ import {
   buildRoundabout,
   buildSegmentRibbon,
   buildTramJunction,
+  buildTramLines,
   buildTramTrack,
   mitreLean,
   type Approach,
@@ -20,8 +21,9 @@ import {
 } from './roadMesh';
 import { ZONE_C } from '../data/zones';
 import { JUNCTION } from '../data/balance';
-import { ROAD_TYPES, isRail } from '../data/roads';
+import { ROAD_TYPES } from '../data/roads';
 import { deckAt } from '../sim/world/bridge';
+import { ringBack, ringTracks, standBack, stopsAt } from './roadShape';
 import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset } from './roadStyle';
 import {
   GRADE_GLSL,
@@ -173,8 +175,12 @@ ${GRADE_GLSL}`,
     }
     for (const id of c.nodes) {
       this.dirtyNodes.add(id);
-      // A node's degree changes the trims of all its segments.
-      for (const sid of this.world.net.segmentsAt(id)) this.dirtySegs.add(sid);
+      // A node's degree changes the trims of all its segments, and what a short one leaves its other end.
+      for (const sid of this.world.net.segmentsAt(id)) {
+        this.dirtySegs.add(sid);
+        const s = st.segments.get(sid);
+        if (s) this.dirtyNodes.add(s.a === id ? s.b : s.a);
+      }
     }
     // A bridge over a road that has just been built, or widened, keeps its piers off it.
     for (const id of c.segments)
@@ -227,12 +233,13 @@ ${GRADE_GLSL}`,
       for (const sid of segs) {
         const style = ROAD_STYLES[net.segment(sid).type];
         const curve = net.curve(sid);
-        const t = Math.min(curve.length * 0.45, Math.sqrt(Math.max(1, outer ** 2 - style.asphaltHalf ** 2)));
+        const t = Math.min(curve.length * 0.45, ringBack(outer, style));
         trims.set(sid, t);
         const seg = net.segment(sid);
         const s = seg.a === nodeId ? t : curve.length - t;
         const tan = curve.tangentAt(s);
-        approaches.push({ p: curve.pointAt(s), dir: seg.a === nodeId ? tan : v2(-tan.x, -tan.z), style });
+        const dir = seg.a === nodeId ? tan : v2(-tan.x, -tan.z);
+        approaches.push({ p: curve.pointAt(s), dir, style, seg: sid });
       }
       return { trims, approaches, ring: node.roundabout };
     }
@@ -249,7 +256,7 @@ ${GRADE_GLSL}`,
     if (segs.length < 2) return { trims, approaches: [] };
     const items = segs.map((sid) => {
       const d = net.directionAt(sid, nodeId);
-      return { sid, dir: d, ang: angleOf(d), style: ROAD_STYLES[net.segment(sid).type] };
+      return { sid, dir: d, style: ROAD_STYLES[net.segment(sid).type] };
     });
     const joint = (): Map<number, number> => {
       const out = new Map<number, number>();
@@ -260,37 +267,23 @@ ${GRADE_GLSL}`,
       });
       return out;
     };
-    // Railway joints and switches (M20): the tracks simply run on into each other.
-    if (segs.every((sid) => isRail(net.segment(sid).type))) return { trims, approaches: [], joint: joint() };
-    items.sort((a, b) => a.ang - b.ang);
-    const gaps = items.map((it, i) => {
-      const next = items[(i + 1) % items.length]!;
-      let g = next.ang - it.ang;
-      if (g <= 0) g += Math.PI * 2;
-      return g;
-    });
-    const sameType = items.every((it) => it.style === items[0]!.style);
-    if (items.length === 2 && sameType && Math.min(gaps[0]!, gaps[1]!) > (150 * Math.PI) / 180)
-      return { trims, approaches: [], joint: joint() };
-    const maxHalf = Math.max(...items.map((i) => i.style.totalHalf));
+    // Railway joints and switches (M20), and a road that only bends: they simply run on into each other.
+    const back = standBack(this.world, nodeId);
+    if (!back.size) return { trims, approaches: [], joint: joint() };
     const approaches: Approach[] = [];
-    items.forEach((it, i) => {
-      const gap = Math.min(gaps[i]!, gaps[(i - 1 + items.length) % items.length]!);
-      const trim = Math.min(
-        maxHalf * 3,
-        Math.max(maxHalf, maxHalf / Math.tan(Math.min(gap, Math.PI * 0.999) / 2)),
-      );
+    for (const it of items) {
       const curve = net.curve(it.sid);
       const seg = net.segment(it.sid);
-      const t = Math.min(trim, curve.length * 0.45);
+      const start = seg.a === nodeId;
+      const t = stopsAt(this.world, it.sid, nodeId, back);
       trims.set(it.sid, t);
-      const s = seg.a === nodeId ? t : curve.length - t;
+      const s = start ? t : curve.length - t;
       const p = curve.pointAt(s);
       const tan = curve.tangentAt(s);
-      const dir = seg.a === nodeId ? tan : v2(-tan.x, -tan.z);
-      approaches.push({ p, dir, style: it.style, seg: it.sid });
-    });
-    return { trims, approaches, ...this.junctionPaint(approaches, trims) };
+      const dir = start ? tan : v2(-tan.x, -tan.z);
+      approaches.push({ p, dir, out: it.dir, style: it.style, seg: it.sid });
+    }
+    return { trims, approaches, ...this.junctionPaint(nodeId, approaches, trims) };
   }
 
   /**
@@ -299,6 +292,7 @@ ${GRADE_GLSL}`,
    * Elsewhere a side road narrower than the road it joins gets a give-way line.
    */
   private junctionPaint(
+    nodeId: number,
     approaches: Approach[],
     trims: Map<number, number>,
   ): { zebra: Set<number>; giveWay: Set<number> } {
@@ -317,9 +311,12 @@ ${GRADE_GLSL}`,
     for (const a of roads) {
       const id = a.seg!;
       if (busy) {
-        // Only where the road is long enough to hold a crossing at both ends.
-        if (net.curve(id).length - 2 * (trims.get(id) ?? 0) >= 2 * (ZEBRA.stop + 2) && !this.world.deck(id))
-          zebra.add(id);
+        // Only where the road is long enough to hold a crossing, and one at its other end where it doesn't just
+        // run on there, as one drawn by hand does every fifty metres.
+        const s = net.segment(id);
+        const other = standBack(this.world, s.a === nodeId ? s.b : s.a).get(id);
+        const room = net.curve(id).length - (trims.get(id) ?? 0) - (other ?? 0);
+        if (room >= (other === undefined ? 1 : 2) * (ZEBRA.stop + 2) && !this.world.deck(id)) zebra.add(id);
       } else if (a.style.asphaltHalf < widest) giveWay.add(id);
     }
     return { zebra, giveWay };
@@ -334,9 +331,8 @@ ${GRADE_GLSL}`,
     }
     if (!buf || buf.n === 0) return;
     const chunk = Math.floor(anchor.x / CHUNK) * 1000 + Math.floor(anchor.z / CHUNK);
-    // Each vertex carries its road's or junction's id, for snow per road (M22).
-    const geo: GeoChunk = buf.trimmed();
-    geo.tag = new Float32Array(buf.n).fill(Number(key.slice(1)));
+    // Each piece carries its road's or junction's id, for snow per road (M22).
+    const geo: GeoChunk = { ...buf.trimmed(), tag: Number(key.slice(1)) };
     this.elements.set(key, { chunk, geo });
     let c = this.chunks.get(chunk);
     if (!c) this.chunks.set(chunk, (c = { mesh: null, keys: new Set() }));
@@ -413,6 +409,12 @@ ${GRADE_GLSL}`,
           style,
           this.ground,
         );
+        const tracks = layout.approaches.flatMap((a) => {
+          const s = st.segments.get(a.seg!);
+          return s?.tram ? [{ p: a.p, dir: a.dir, offset: tramOffset(s.type) }] : [];
+        });
+        if (tracks.length)
+          buildTramLines(buf, ringTracks(node, layout.ring, tracks), style.lift, this.ground);
         this.setElement(`n${id}`, v2(node.x, node.z), buf);
         continue;
       }

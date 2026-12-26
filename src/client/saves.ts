@@ -4,7 +4,17 @@ import { SAVE_FORMAT, SAVE_VERSION } from '../sim/saveVersion';
 import { decodeSave, encodeSave } from '../sim/saveBytes';
 import { committed, inStore, withDb } from './idb';
 import { shareOrDownload } from './shareFile';
-import { asideNames, asideSlot, AUTO, CHALLENGE, planAutosave, tooMany, type PageCity } from './autosave';
+import { goTo } from './goTo';
+import {
+  asideNames,
+  asideSlot,
+  AUTO,
+  autosaveNow,
+  CHALLENGE,
+  planAutosave,
+  tooMany,
+  type PageCity,
+} from './autosave';
 
 export { decodeSave, encodeSave };
 
@@ -210,6 +220,15 @@ export async function writeChallenge(save: SaveFile | PackedSave, label?: string
   return infoOf(rec);
 }
 
+/** What a slot holds, as the lists show it. */
+export async function slotInfo(slot: string): Promise<SlotInfo | undefined> {
+  const rec = await tx<SlotRecord | undefined>(
+    'readonly',
+    (s) => s.get(slot) as IDBRequest<SlotRecord | undefined>,
+  );
+  return rec && infoOf(rec);
+}
+
 export async function readSlot(slot: string): Promise<SaveFile | null> {
   const rec = await tx<SlotRecord | undefined>(
     'readonly',
@@ -221,6 +240,12 @@ export async function readSlot(slot: string): Promise<SaveFile | null> {
 export async function listSlots(): Promise<SlotInfo[]> {
   const all = await tx<SlotRecord[]>('readonly', (s) => s.getAll() as IDBRequest<SlotRecord[]>);
   return all.map(infoOf).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+}
+
+/** Open a save by the slot an address goes back to (`autosaveNow`); `more` is added to the new page's address. */
+export async function openSave(slot: string, more = ''): Promise<void> {
+  const all = await listSlots().catch(() => []);
+  goTo(`${location.pathname}?load=${encodeURIComponent(autosaveNow(slot, all))}${more}`);
 }
 
 export async function deleteSlot(slot: string): Promise<void> {

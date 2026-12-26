@@ -252,6 +252,12 @@ test('from the street, by keys: through the gate, along to the station, on, off 
   const back = (await street())!;
   expect(back.phase).toBe('on');
   expect(Math.hypot(back.x - stood.x, back.z - stood.z)).toBeLessThan(0.5);
+  // Taken away under them: off at once, and told why where they are.
+  await page.getByTestId('street-offer').click();
+  await expect.poll(() => phase(page)).toBe('on');
+  await page.evaluate((id) => window.__game!.dispatch({ type: 'removeRide', id }), id);
+  await expect.poll(() => phase(page)).toBe(null);
+  await expect(page.getByTestId('street')).toContainText('Somebody is at work on this ride');
   await page.keyboard.press('Escape');
   await expect.poll(street).toBe(null);
   errs.check();

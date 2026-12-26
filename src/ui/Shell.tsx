@@ -1,6 +1,7 @@
 import type { ComponentType } from 'preact';
 import { useEffect } from 'preact/hooks';
 import type { Screen } from '../game';
+import { latestToShare } from '../client/autosave';
 import { useGame, useGameUpdates } from './hooks';
 import { IconBook, IconBuild, IconChat, IconHouse, IconTerrain, IconTrophy, IconWalk } from './icons';
 import { OnItsWay, useLater } from './Later';
@@ -68,7 +69,7 @@ function friendsWithLatest({ FriendsScreen }: Screens): ComponentType {
   // (Made once: another function each time would be another screen, and what was typed in it lost.)
   friends ??= function FriendsScreenWithLatest() {
     const [slots] = useSlots();
-    const latest = slots?.[0];
+    const latest = slots && latestToShare(slots);
     return <FriendsScreen latestSlot={latest?.slot ?? null} latestName={latest?.cityName ?? null} />;
   };
   return friends;
@@ -140,7 +141,8 @@ export function Shell({ Pause }: { Pause?: ComponentType }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Escape' || !game.screen || e.defaultPrevented) return;
       e.preventDefault();
-      game.stepOut();
+      // (Held down, Escape opened the pause menu and shut it again.)
+      if (!e.repeat) game.stepOut();
     };
     // The phone's back gesture steps out of the main menu's sub-menus (Menu tidy).
     const onPop = () => onMenuPop(game);

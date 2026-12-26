@@ -116,6 +116,34 @@ describe('a street built out of town', () => {
     expect(turning, 'buses on a corner or a roundabout as a street was built').toBeGreaterThan(2);
     expect(waiting, 'and at a stop').toBeGreaterThan(2);
   }, 120_000);
+
+  it('and the trucks and engines at their work', () => {
+    const s = town(8);
+    const nodes = [...s.sim.state.net.nodes.values()];
+    const spots: { x: number; z: number }[] = [];
+    for (let x = 100; x < 1950; x += 90)
+      for (let z = 100; z < 1950; z += 90)
+        if (Math.min(...nodes.map((n) => Math.hypot(n.x - x, n.z - z))) > 100) spots.push({ x, z });
+    const service = () => s.flow.movers.filter((m) => m.kind === 'service' && !m.leaving);
+    // (At the very end of its way: a door at the corner of a street, most often.)
+    const atWork = () => service().filter((m) => m.parked && m.leg === m.legs.length - 1 && m.t > m.len - 4);
+    let met = 0;
+    for (const p of spots) {
+      if (met >= 4) break;
+      for (let f = 0; f < 2000 && !atWork().length; f++) s.step(FRAME);
+      const there = atWork().map((m) => ({ m, x: m.x, z: m.z }));
+      if (!s.sim.dispatch({ type: 'buildRoad', road: 'street', points: [p, { x: p.x + 40, z: p.z }] }).ok)
+        continue;
+      met += there.length;
+      const roads = s.world.roadsVersion;
+      while (s.world.roadsVersion === roads) s.step(FRAME);
+      for (const { m, x, z } of there) {
+        expect(m.leaving || m.gone, `${m.id} went from its work`).toBe(false);
+        expect(Math.hypot(m.x - x, m.z - z)).toBeLessThan(0.5);
+      }
+    }
+    expect(met, 'at work as a street was built').toBeGreaterThanOrEqual(4);
+  }, 120_000);
 });
 
 describe('a street built off a busy road', () => {

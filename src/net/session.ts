@@ -482,6 +482,7 @@ export class RoomSession {
           if (speed !== undefined && m.room.speed !== speed) this.setSpeed(speed);
           this.upload();
         } else if (m.join === 'snapshot') {
+          this.copyGone();
           this.state = 'joining';
           this.changed();
         } else this.playing();
@@ -616,6 +617,7 @@ export class RoomSession {
         }
         this.notice(m.player === this.you ? 'Your game fell out of step; catching up' : m.text, 'warn');
         if (m.player === this.you) {
+          this.copyGone();
           this.state = 'joining';
           this.changed();
         } else this.resynced.add(m.player);
@@ -641,6 +643,15 @@ export class RoomSession {
   }
 
   private loadedOnce = false;
+
+  /**
+   * The room is sending a fresh copy of the city, which may be the very one this game came from (all that a room
+   * whose server crashed has kept): what is said of the game that goes, until it is in, is said of neither.
+   */
+  private copyGone(): void {
+    this.copy = -2;
+    this.sums = [];
+  }
 
   /** Making the room: this game shares its city, which sends it up as the room's first snapshot. */
   private upload(): void {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
+import { buildTownViaApi, keepNotices, openGame, serveTownViaApi, watchErrors } from './helpers';
 import { choose, findSpot, frames, screen, settings, state } from './ui';
 
 /**
@@ -73,6 +73,7 @@ test('notices stand clear of the options of the tool in hand, and a new building
   page,
 }) => {
   const errs = watchErrors(page);
+  await keepNotices(page, 1800);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openGame(page);
   await buildTownViaApi(page);

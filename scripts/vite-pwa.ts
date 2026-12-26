@@ -119,6 +119,19 @@ export function firstDownload(
   return total;
 }
 
+/**
+ * The extras, each with the first sixteen hex digits of its SHA-256: most keep one name from version to version, so
+ * the worker needs it to tell a copy kept from an earlier one that has changed since.
+ */
+export function extraSums(out: string, extras: string[]): Record<string, string> {
+  const sum = (f: string) =>
+    createHash('sha256')
+      .update(readFileSync(join(out, f)))
+      .digest('hex')
+      .slice(0, 16);
+  return Object.fromEntries(extras.map((f) => [f, sum(f)]));
+}
+
 /** "1.6 MB", for the boot screen. */
 export function sizeText(bytes: number): string {
   return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
@@ -183,7 +196,7 @@ export function pwa(opts: PwaOptions = {}): Plugin {
       const sw = readFileSync(resolve(config.root, 'src/pwa/sw.js'), 'utf8')
         .replace("'__VERSION__'", JSON.stringify(version))
         .replace('__FILES__', JSON.stringify(files.filter((f) => !extra(f))))
-        .replace('__EXTRAS__', JSON.stringify(files.filter(extra)));
+        .replace('__EXTRAS__', JSON.stringify(extraSums(out, files.filter(extra))));
       writeFileSync(join(out, 'sw.js'), sw);
       config.logger.info(
         `sw.js: version ${version}, ${files.length} files kept for offline play (a first visit ${sizeText(bytes)})`,

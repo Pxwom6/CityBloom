@@ -107,10 +107,12 @@ test('M21: Market Town: paint and name districts, a heavy-traffic ban on Old Mar
     .poll(async () => (await districts(page)).list.find((d) => d.id === estates.id)?.name)
     .toBe('Kingsmere Estates');
   // A high-rise ban there: it's free, and the rest of the city can still build high.
-  await page.getByTestId('district-policy-highRiseBan').check();
+  // (The tick is the city's answer, not the press: on a slow page it comes a moment later.)
+  await page.getByTestId('district-policy-highRiseBan').click();
   await expect
     .poll(async () => (await districts(page)).list.find((d) => d.id === estates.id)?.policies)
     .toEqual(['highRiseBan']);
+  await expect(page.getByTestId('district-policy-highRiseBan')).toBeChecked();
   expect(await page.evaluate(() => window.__game!.getState().then((s) => s.policies))).not.toContain(
     'highRiseBan',
   );
@@ -133,7 +135,8 @@ test('M21: Market Town: paint and name districts, a heavy-traffic ban on Old Mar
   await expect(page.getByTestId('district-figures')).toContainText('of the city');
   const ban = page.getByTestId('district-policy-heavyTrafficBan');
   await expect(ban).toBeEnabled();
-  await ban.check();
+  await ban.click();
+  await expect(ban).toBeChecked();
   await expect
     .poll(async () => (await districts(page)).list.find((d) => d.id === 1)?.policies)
     .toEqual(['heavyTrafficBan']);

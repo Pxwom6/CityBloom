@@ -776,7 +776,9 @@ async function regionOf(
   for (const p of [sam, ...others]) await joinRegion(p, code);
   await ada.bringToFront();
   await ada.keyboard.press('Shift+N');
-  await ada.getByTestId('region-war-on').check();
+  // (The room has to say yes first: until it does, a redraw puts the tick back.)
+  await ada.getByTestId('region-war-on').click();
+  await expect(ada.getByTestId('region-war-on')).toBeChecked();
   await expect.poll(async () => (await region(ada))?.rules.war, { timeout: 15_000 }).toBe(true);
   await ada.getByTestId(`region-war-scale-${rules}`).click();
   await expect.poll(async () => (await region(ada))?.rules.scale, { timeout: 15_000 }).toBe(rules);

@@ -11,6 +11,7 @@ import {
 } from 'three';
 import type { ModelData } from '../render/assets/builder';
 import { SEASON_GLSL, type WeatherLook, type WeatherUniforms } from '../render/weather';
+import { inPark } from '../sim/park/plan';
 import type { CityPlace } from './cityPlace';
 
 /** How far round the player there are tufts (m), from where they shrink away, and after how many metres it is done anew. */
@@ -222,6 +223,8 @@ export class Lawn {
         const y = world.ground.h(px, pz);
         if (y < GREEN || onRoad(px, pz) || world.buildingAt(px, pz) || world.civicAt(px, pz) !== null)
           continue;
+        // (Nor through the theme park's paths, or a stall's floor.)
+        if (inPark(world.park, px, pz) && (place.floor(px, pz, y + 1.8) ?? y) > y + 0.02) continue;
         put(px, y, pz, roll, LAWN);
       }
     this.done(n, f);

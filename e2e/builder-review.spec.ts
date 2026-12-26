@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { toCode } from '../src/builder/code';
+import { STARTS } from '../src/builder/starts';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { insets, phone, touches } from './phone';
 import { frames } from './ui';
@@ -110,6 +112,161 @@ test.describe('by touch', () => {
     expect((await kept(page))[0]!.picture.length).toBeGreaterThan(5_000);
     errs.check();
   });
+});
+
+/** Two quick taps of a finger on a button. (Sent as they come: a page that is waited for after each sees them far apart.) */
+async function doubleTap(page: Page): Promise<(at: Locator) => Promise<void>> {
+  const send = await touches(page);
+  return async (at) => {
+    const b = (await at.boundingBox())!;
+    const finger = { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    const sent: Promise<unknown>[] = [];
+    for (let k = 0; k < 2; k++) {
+      sent.push(send('touchStart', [finger]), send('touchEnd', []));
+      await new Promise((next) => setTimeout(next, 150));
+    }
+    await Promise.all(sent);
+    await frames(page, 4);
+  };
+}
+
+test.describe('upright, by a quick finger', () => {
+  test.use({ ...phone('iPhone 13', 'portrait') });
+
+  test('a double tap does what one tap does: no piece nobody chose, no other building, and none deleted', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'citybloom.settings',
+        JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+      ),
+    );
+    await page.goto('./?screen=builder');
+    const twice = await doubleTap(page);
+    // The card of a start, where the tray comes up.
+    const card = page.getByTestId('builder-start-castle');
+    await card.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await twice(card);
+    await expect(page.getByTestId('builder-undo')).toBeDisabled();
+    const { recipe } = await builder(page);
+    expect(recipe.name).toBe('Castle');
+    // Delete, where Surprise comes up: one piece less, and the castle still a castle.
+    await page.getByTestId('builder-shelf-fun').tap();
+    await page.getByTestId('builder-tile-duck').tap();
+    await expect.poll(() => count(page)).toBe(recipe.pieces.length + 1);
+    await twice(page.getByTestId('builder-delete'));
+    expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(recipe.pieces.map((u) => u.p));
+    // On the shelf the bin asks, and is answered by a tap of its own.
+    await page.getByTestId('builder-back').tap();
+    const bin = page.locator('.bld-work [aria-label^="Delete"]');
+    await twice(bin);
+    await expect(page.getByTestId('builder-delete-yes')).toBeVisible();
+    await expect(page.locator('.bld-work')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await page.getByTestId('builder-delete-yes').tap();
+    await expect(page.locator('.bld-work')).toHaveCount(0);
+    errs.check();
+  });
+
+  test('a double tap on Keep it keeps a friend’s building as it was sent, and one on Size leaves the sizes open', async ({
+    page,
+  }) => {
+    const errs = watchErrors(page);
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'citybloom.settings',
+        JSON.stringify({ tips: false, graphicsChecked: true, reportsNotice: true }),
+      ),
+    );
+    const { recipe } = STARTS.find((s) => s.id === 'castle')!;
+    await page.goto(`./?build=${toCode(recipe)}`);
+    const twice = await doubleTap(page);
+    await expect(page.getByTestId('builder-keep')).toBeVisible();
+    await expect.poll(async () => (await builder(page)).view?.frames ?? 0).toBeGreaterThan(0);
+    const sent = (await builder(page)).recipe.pieces.map((u) => u.p);
+    // Keep it, where the pieces come up.
+    await twice(page.getByTestId('builder-keep'));
+    await expect(page.getByTestId('builder-tray')).toBeVisible();
+    expect((await builder(page)).recipe.pieces.map((u) => u.p)).toEqual(sent);
+    // Size brings out its panel, which stays.
+    await page.getByTestId('builder-tile-block').tap();
+    await expect.poll(() => count(page)).toBe(sent.length + 1);
+    await twice(page.getByTestId('builder-size'));
+    await expect(page.getByTestId('builder-panel-size')).toBeVisible();
+    // And straight after the way back from it, the shelf that stands there opens at the first tap.
+    await page.getByTestId('builder-panel-back').tap();
+    await page.getByTestId('builder-shelf-windows').tap();
+    await expect(page.getByTestId('builder-shelf-windows')).toHaveAttribute('aria-selected', 'true');
+    errs.check();
+  });
+});
+
+test('a step held goes on until it is let go, and no further', async ({ page }) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-tile-block').click();
+  await page.getByTestId('builder-size').click();
+  const more = await middle(page, 'builder-set-h-more');
+  await page.evaluate(() => {
+    const w = window as unknown as { letGo?: string };
+    document
+      .querySelector('[data-testid="builder-set-h-more"]')!
+      .addEventListener('pointerup', () => (w.letGo = JSON.stringify(window.__game!.getBuilder()!.recipe)));
+  });
+  const before = JSON.stringify((await builder(page)).recipe);
+  await page.mouse.move(more.x, more.y);
+  await page.mouse.down();
+  await expect.poll(async () => JSON.stringify((await builder(page)).recipe)).not.toBe(before);
+  await page.mouse.up();
+  await frames(page, 2);
+  const held = JSON.stringify((await builder(page)).recipe);
+  expect(held).toBe(await page.evaluate(() => (window as unknown as { letGo?: string }).letGo));
+  // Pressed, it is one step again.
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect.poll(async () => JSON.stringify((await builder(page)).recipe)).not.toBe(held);
+  errs.check();
+});
+
+test('floors put on one after another, quicker than the view draws back: the top is still in sight', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-back').click();
+  await page.getByTestId('builder-start-tower').click();
+  await expect.poll(async () => (await builder(page)).recipe.name).toBe('Tower');
+  await frames(page, 4);
+  // (All before the next frame is drawn: a slow page's view comes to rest between one tap and the next.)
+  await page.evaluate(() => {
+    const add = document.querySelector<HTMLElement>('[data-testid="builder-floor"]')!;
+    for (let i = 0; i < 8; i++) add.click();
+  });
+  const floors = (await builder(page)).recipe.pieces.find((u) => u.p === 'tow_floors')!.o!.floors;
+  expect(floors).toBe(15);
+  // How far under the top of the free part of the screen the building ends, once the view has drawn back.
+  await expect
+    .poll(async () => {
+      const b = await builder(page);
+      return Math.min(...b.pieces.filter((q) => q.h > 0).map((q) => q.y)) - b.free.y;
+    })
+    .toBeGreaterThan(0);
+  errs.check();
+});
+
+test('Escape in the box for a building’s name steps out of its card, as it does anywhere else', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await shop(page, false);
+  await page.getByTestId('builder-done').click();
+  await page.getByTestId('builder-name').fill('Ivy House');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('builder-finish')).toHaveCount(0);
+  await expect(page.getByTestId('builder-canvas')).toBeVisible();
+  errs.check();
 });
 
 test('Escape while a piece is dragged puts it back, and leaves the rest as it is', async ({ page }) => {

@@ -9,13 +9,13 @@ import { CIVIC } from '../src/data/civic';
 import { MAP_SIZE, SHORE_HEIGHT, type MapPreset } from '../src/data/world';
 import { PortRenderer } from '../src/render/ports';
 import { jettyTo } from '../src/render/waterLife';
-import type { Vec2 } from '../src/sim/geom';
+import { pointRectDistance, type Vec2 } from '../src/sim/geom';
 import type { SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { floodLevel, startDisaster } from '../src/sim/systems/disasters';
 import { ferryLines } from '../src/sim/systems/ferries';
 import { TICKS_PER_HOUR } from '../src/sim/time';
-import { awayDir, civicOnline, roadEndPose, roadsidePose } from '../src/sim/world/civic';
+import { awayDir, civicOnline, civicRect, roadEndPose, roadsidePose } from '../src/sim/world/civic';
 import { connectPoint, road } from './helpers';
 
 const found = (preset: MapPreset, seed = 'a'): Sim => {
@@ -398,6 +398,85 @@ describe('harbours', () => {
     expect(tally.seen, says).toBe(tally.ports);
     expect(tally.away, says).toBe(0);
   }, 180_000);
+});
+
+describe('container ships', () => {
+  /** A seaport on an avenue along the shore at (`x`, `z`), its quay to the side the water is on. */
+  function harbour(preset: MapPreset, seed: string, x: number, z: number, out: 1 | -1) {
+    const sim = found(preset, seed);
+    let edge = x;
+    while (!wet(sim, { x: edge, z })) edge += out;
+    for (let back = 60; back < 120; back += 6) {
+      const at = edge - out * back;
+      const seg = road(
+        sim,
+        [
+          { x: at, z: z - 80 },
+          { x: at, z: z + 80 },
+        ],
+        'avenue',
+      ).created![0]!;
+      for (const side of [1, -1] as const) {
+        const pose = roadsidePose(sim.net, seg, 80, side, CIVIC.get('seaport')!.d);
+        if (sim.dispatch({ type: 'placeBuilding', def: 'seaport', ...pose }).ok) return { sim, edge };
+      }
+      sim.dispatch({ type: 'undo' });
+    }
+    throw new Error('no room for the seaport');
+  }
+  /** Its ships' hulls through a day, as points along their middle line. */
+  function hulls(sim: Sim): Vec2[] {
+    const world = new ClientWorld(sim.snapshot());
+    Object.assign(world.stats, {
+      region: { shipLoads: 400, flows: { visitors: { air: 0, rail: 0, road: 0, sea: 0 } } },
+    });
+    const ports = new PortRenderer(world);
+    const out: Vec2[] = [];
+    for (let t = 0; t < 1440; t += 3) {
+      ports.update(t);
+      for (const s of ports.sailing)
+        for (const k of [-55, -40, -20, 0, 20, 40, 55])
+          out.push({ x: s.x + Math.cos(s.heading) * k, z: s.z - Math.sin(s.heading) * k });
+    }
+    return out;
+  }
+
+  it('swing clear of a marina along the shore, still coming in from the sea', () => {
+    const { sim } = harbour('coast', 'a', 1000, 400, 1);
+    let edge = 1000;
+    while (!wet(sim, { x: edge, z: 280 })) edge++;
+    const seg = road(sim, [
+      { x: edge - 40, z: 280 },
+      { x: edge - 6, z: 280 },
+    ]).created![0]!;
+    const at = roadEndPose(sim.net, seg, 1, CIVIC.get('marina')!.d);
+    expect(sim.dispatch({ type: 'placeBuilding', def: 'marina', ...at }).ok).toBe(true);
+    const lot = civicRect({ ...at, def: 'marina' });
+    const ships = hulls(sim);
+    // (Half a ship's width, though its bow and stern may pass the ends of the jetties close by.)
+    expect(Math.min(...ships.map((p) => pointRectDistance(p, lot)))).toBeGreaterThan(8);
+    expect(Math.max(...ships.map((p) => p.x))).toBeGreaterThan(MAP_SIZE);
+  });
+
+  it('don’t sail through a bridge', () => {
+    const { sim, edge } = harbour('islands', 'e', 900, 850, 1);
+    const far = () => Math.max(...hulls(sim).map((p) => p.x));
+    expect(far()).toBeGreaterThan(edge + 400);
+    // One over to the next island, across their way.
+    const x = 1250;
+    const bridge = road(
+      sim,
+      [
+        { x, z: 494 },
+        { x, z: 970 },
+      ],
+      'avenue',
+    ).created!;
+    expect(bridge.some((id) => sim.deck(id))).toBe(true);
+    // (They fade out short of it, as they do of land.)
+    expect(far()).toBeLessThan(x);
+    expect(far()).toBeGreaterThan(edge + 100);
+  });
 });
 
 describe('a building carrying on from a street’s end', () => {

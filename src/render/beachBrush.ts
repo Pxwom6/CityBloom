@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, type Group } from 'three';
 import type { ClientWorld } from '../client/world';
 import { GRID_CELL, GRID_RES } from '../data/world';
-import { sandyAt } from '../sim/systems/waterLeisure';
+import { builtUpon, sandyAt } from '../sim/systems/waterLeisure';
 import { WATER_ORDER } from './water';
 
 /**
@@ -16,7 +16,8 @@ export class BrushCells {
 
   constructor(world: ClientWorld, group: Group) {
     const h = (x: number, z: number) => world.heightAt(x, z);
-    for (let k = 0; k < GRID_RES * GRID_RES; k++) if (world.beach?.[k] || sandyAt(h, k)) this.cells.push(k);
+    for (let k = 0; k < GRID_RES * GRID_RES; k++)
+      if (world.beach?.[k] || (sandyAt(h, k) && !builtUpon(world, k))) this.cells.push(k);
     const N = 4;
     const pos: number[] = [];
     const idx: number[] = [];

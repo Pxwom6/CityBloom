@@ -117,6 +117,26 @@ describe('a friend with the code before the city is up', () => {
   });
 });
 
+describe('a host on a slow line', () => {
+  it('has the room wait up for the rest of the city: one put to sleep forgot the parts it had', () => {
+    const { clock, store, ada } = opening();
+    for (const n of [1, 2]) {
+      // An online room with nothing to wait for is put to sleep ten seconds after the last word.
+      clock.advance(25_000);
+      expect(clock.pending).toBeGreaterThan(0);
+      ada.say(part(n));
+    }
+    expect(store.snapshot?.parts).toHaveLength(3);
+    // The city is in, or never comes: the room may sleep.
+    clock.advance(5000);
+    expect(clock.pending).toBe(0);
+    const other = opening();
+    clock.advance(1000);
+    other.clock.advance(10 * 60_000);
+    expect(other.clock.pending).toBe(0);
+  });
+});
+
 describe('a host whose line drops while the city goes up', () => {
   it('is asked for the city again, whole', () => {
     const { store, room, ada } = opening();

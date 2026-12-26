@@ -74,6 +74,12 @@ async function friends() {
   return pages;
 }
 
+/** Whatever fingerprint is being worked out just now is ready: one asked for after it is. */
+async function fingerprints(): Promise<void> {
+  await modelHash(new Uint8Array(1 << 16));
+  await new Promise((r) => setImmediate(r));
+}
+
 describe('a friend’s building from a 3D file', () => {
   it('is with everyone in the city in seconds, also the one whose page looked a moment after the others', async () => {
     const [ada, bo, cy] = await friends();
@@ -82,6 +88,9 @@ describe('a friend’s building from a 3D file', () => {
       bo!.models.frame(performance.now() + 5000);
       if (t >= 400) cy!.models.frame(performance.now() + 5000);
       await vi.advanceTimersByTimeAsync(100);
+      // (The clock is made up, but a building's fingerprint is worked out for real, off the page's thread: it has until
+      // then, as it would in a tenth of a second.)
+      await fingerprints();
     }
     expect([bo!.has(), cy!.has()]).toEqual([true, true]);
     // Sent once for each time it was asked for, and no more.

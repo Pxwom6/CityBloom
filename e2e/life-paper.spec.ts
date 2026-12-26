@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { CITY_LIFE } from '../src/data/cityLife';
-import { auditButtons, auditText, buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
+import {
+  auditButtons,
+  auditText,
+  buildTownViaApi,
+  keepNotices,
+  openGame,
+  serveTownViaApi,
+  watchErrors,
+} from './helpers';
 import { nothingCovered, phone, phoneInHand, phoneProblems, type Orient } from './phone';
 import { frames, settings } from './ui';
 
@@ -176,6 +184,7 @@ for (const [device, orient] of cases) {
     }) => {
       test.setTimeout(300_000);
       const errs = watchErrors(page);
+      await keepNotices(page, 3500, 14_000);
       await town(page);
       await month(page);
       const notice = page.getByTestId('paper-notice');

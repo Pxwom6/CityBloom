@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { closeContextsAfterEach, newContext } from './helpers';
+import { closeContextsAfterEach, keepNotices, newContext } from './helpers';
 import { getMatch, hostMatch, joinMatch, matchPlayer, until } from './match';
 
 closeContextsAfterEach();
@@ -81,16 +81,26 @@ test('two cities and a friend’s room: every one keeps its autosave, and Contin
   // Ada locks the room and closes the tab; in the next one the invite brings her back as the host.
   await host.evaluate(() => window.__game!.getNet());
   if (!(await host.getByTestId('room-panel').isVisible())) await host.getByTestId('room-chip').click();
-  await host.getByTestId('room-lock').check();
+  // (The tick is the room's answer, not the press: on a slow page it comes a moment later.)
+  await host.getByTestId('room-lock').click();
   await expect.poll(async () => (await net(host))!.locked).toBe(true);
+  await expect(host.getByTestId('room-lock')).toBeChecked();
   await host.close();
-  const again = await open(ada, `./?join=${code}`);
+  const again = await ada.newPage();
+  // (The browser lets go of the closed tab's place a moment later, longer on a busy machine: her next tab is her by it.)
+  await again.goto('./manifest.webmanifest');
+  await expect
+    .poll(() => again.evaluate(async () => (await navigator.locks.query()).held?.length ?? 0))
+    .toBe(0);
+  await go(again, `./?join=${code}`);
   await expect.poll(async () => (await net(again))?.state, { timeout: 60_000 }).toBe('playing');
   const back = (await net(again))!;
   expect(back).toMatchObject({ you: 1, host: true });
   expect(back.players.map((p) => p.name)).toEqual(['Ada', 'Sam']);
   // While that tab is there, another in the same browser isn't her: the room is locked to it.
-  const other = await open(ada, `./?join=${code}`);
+  const other = await ada.newPage();
+  await keepNotices(other);
+  await go(other, `./?join=${code}`);
   await expect(other.locator('.toast', { hasText: 'The host has locked this room' })).toBeVisible();
   expect((await net(again))!.state).toBe('playing');
 });

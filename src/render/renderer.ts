@@ -878,7 +878,7 @@ export class GameRenderer {
 
   /**
    * Photo mode on or off (M16): hides what isn't part of the city (problem icons, the tool ghost and
-   * selection, route and coverage ribbons), and lets the camera come lower and closer.
+   * selection, route and coverage ribbons, the other players' cursors), and lets the camera come lower and closer.
    */
   setPhoto(view: PhotoView | null): void {
     if (view && !this.photo) this.hideMarks(true);
@@ -887,6 +887,8 @@ export class GameRenderer {
       this.camera.fov = DEFAULT_FOV;
       this.lens.dispose();
     }
+    // (The mates' cursors, names and what is in their hands.)
+    this.presence.shown = !view;
     this.photo = view;
     this.controller.photo = !!view;
   }
@@ -928,6 +930,9 @@ export class GameRenderer {
     this.hideMarks(!!look);
     this.lighting.closeUp(!!look);
     this.weather.street = !!look;
+    this.terrain.inSquares(!!look);
+    const { view } = this;
+    this.traffic.view = look && { eye: this.camera.position, sees: (x, y, z, r) => view.sees(x, y, z, r) };
     for (const c of [this.buildings.chunks, this.civics.chunks]) c.slice = look?.slice ?? 0;
     if (!look) this.camera.fov = DEFAULT_FOV;
     this.sharpness(null);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { buildTownViaApi, keepNotices, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
 import { choose } from './ui';
 
 async function state(page: Page) {
@@ -19,6 +19,7 @@ test('M14: trackpad pan, pinch and rotate; undo and redo a bulldoze and a zoning
 }) => {
   test.setTimeout(300_000);
   const errs = watchErrors(page);
+  await keepNotices(page, 1800);
   await openGame(page);
   const cz = (await state(page)).highwayZ;
   await buildTownViaApi(page);

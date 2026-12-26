@@ -213,6 +213,8 @@ const SETTLE_WAIT = 8_000;
 const SILENT = 10_000;
 /** How long a room waits for its host to be back with the city it was never sent whole (ms). */
 const HOST_BACK = 20_000;
+/** How long a room stays up for the next part of a city on its way (ms): a phone's line may take a minute over one. */
+const PART_WAIT = 2 * 60_000;
 /** Checksums kept for comparing (game hours). */
 const KEEP_SUMS = 96;
 /** Save the room's clock at most this often while it runs (ms); always on pause and when all leave. */
@@ -261,6 +263,8 @@ export class Room {
   private kicked = new Set<number>();
   /** The one snapshot arriving in parts (F8: a script can't fill memory with half-sent ones). */
   private incoming: Incoming | null = null;
+  /** Keeps the room from being put to sleep between two parts of it, when it would forget those it has. */
+  private staysUp: (() => void) | null = null;
   /** Players waiting for the next snapshot, and why. */
   private waiting = new Map<number, 'join' | 'resync' | 'late'>();
   /** Whose games are behind the city (net-smooth). */
@@ -1330,7 +1334,12 @@ export class Room {
     if (JSON.stringify(inc.meta) !== JSON.stringify(m.meta)) return;
     if (inc.parts[m.part] === null) inc.got++;
     inc.parts[m.part] = m.data;
-    if (inc.got < inc.parts.length) return;
+    this.staysUp?.();
+    this.staysUp = null;
+    if (inc.got < inc.parts.length) {
+      this.staysUp = this.env.later?.(PART_WAIT, () => (this.staysUp = null)) ?? null;
+      return;
+    }
     this.incoming = null;
     const snap: StoredSnapshot = { meta: inc.meta, parts: inc.parts as string[] };
     const now = this.env.now();

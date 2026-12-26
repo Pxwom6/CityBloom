@@ -149,6 +149,12 @@ export function holdTip(el: HTMLElement, tip: TipContent): void {
   tell?.();
 }
 
+/** It was only a tap: its card goes. */
+export function dropTip(): void {
+  held = null;
+  tell?.();
+}
+
 const reading = (t: TipContent) =>
   2_500 +
   300 *

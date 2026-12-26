@@ -92,6 +92,27 @@ describe('trams (M20)', () => {
     expect(left.length).toBeLessThan(3);
   });
 
+  it('a depot whose line has stopped says nobody rides it, not how many did', () => {
+    const sim = newSim({ seed: 'tram2' });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 400_000 });
+    const c = connectPoint(sim);
+    const main = road(sim, [c, { x: c.x + 600, z: c.z }]).created!;
+    for (const id of main) sim.dispatch({ type: 'setTram', seg: id, on: true });
+    const depot = placeAlong(sim, 'tramdepot', main[0]!);
+    for (const x of [100, 300, 500]) sim.dispatch({ type: 'placeStop', x: c.x + x, z: c.z + 6, tram: true });
+    // (As the last round of commuters left it.)
+    sim.state.transit.riders.set(depot, 805);
+    sim.state.transit.load.set(depot, 0.6);
+    const card = () => sim.civicDetails(depot)!.transit!;
+    expect(card()).toMatchObject({ stops: 3, riders: 805, full: true });
+    sim.dispatch({ type: 'setTram', seg: sim.state.civics.get(depot)!.access!.seg, on: false });
+    expect(card()).toMatchObject({ stops: 0, buses: 0, riders: 0, full: false });
+    expect(card().why).toMatch(/tram track/);
+    sim.dispatch({ type: 'undo' });
+    expect(card()).toMatchObject({ stops: 3, riders: 805 });
+  });
+
   it('a tram line through the jammed link takes commuters out of their cars', () => {
     const sim = newSim({ seed: 'tram3' });
     const t = twoDistricts(sim, 'street');

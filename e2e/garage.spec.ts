@@ -87,26 +87,53 @@ test('a bus wedged against a house says so, and is lifted back on to its lane', 
   const errs = watchErrors(page);
   await open(page, 'Saves/Ashton.citybloom');
   await down(page, { x: 257, z: 1401 });
-  // Nose to a front garden, square across the street.
-  await page.evaluate(() => window.__game!.street.drive('bus', { x: 257, z: 1401, heading: 3.1 }));
-  await expect.poll(async () => (await now(page)).car?.model, { timeout: 15_000 }).toBe('bus');
+  // (By its own words: it may well come by a fire station on the way, or something else that offers something.)
+  const liftMe = page.locator('[data-testid="street-offer"][aria-label="Lift me out"]');
   const send = await touches(page);
-  const go = (await page.getByTestId('street-go').boundingBox())!;
-  const thumb = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 2 };
   const { width, height } = page.viewportSize()!;
   const stick = { x: width * 0.2, y: height * 0.7, id: 1 };
-  // (Round into the houses it goes, until it goes nowhere: it is good at finding a way out, so that can take a while.)
-  await send('touchStart', [stick, thumb]);
-  for (let k = 0; k < 240 && !(await offer(page).count()); k++) {
-    await send('touchMove', [{ ...stick, x: stick.x + (k % 8 < 5 ? 50 : -50) }, thumb]);
-    await page.waitForTimeout(700);
-  }
-  await send('touchEnd', []);
-  await expect(offer(page)).toHaveAttribute('aria-label', 'Lift me out');
+  // Three seconds wedged with a foot down it asks for help, and after four and a half it leaps back by itself. Its clock
+  // stands still while no pedal is down, so the thumb lets go in the page, as the words are drawn: however long the
+  // test then takes to read them, they are still there. A bus that got itself free first, before the words were seen
+  // or as it rolled on, is started again.
+  await expect(async () => {
+    // Nose to a front garden, square across the street.
+    await expect
+      .poll(() => page.evaluate(() => window.__game!.street.drive('bus', { x: 257, z: 1401, heading: 3.1 })))
+      .toBe(true);
+    await expect.poll(async () => (await now(page)).car?.model, { timeout: 15_000 }).toBe('bus');
+    await expect(liftMe).toHaveCount(0);
+    await page.evaluate(() => {
+      const w = window as unknown as { wedged: boolean };
+      const seen = (what: string) => document.querySelector(`[data-testid="street-${what}"]`);
+      w.wedged = false;
+      const watch = new MutationObserver(() => {
+        if (seen('offer')?.getAttribute('aria-label') !== 'Lift me out') return;
+        watch.disconnect();
+        seen('go')!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        w.wedged = true;
+      });
+      watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['aria-label'] });
+    });
+    const go = (await page.getByTestId('street-go').boundingBox())!;
+    const thumb = { x: go.x + go.width / 2, y: go.y + go.height / 2, id: 2 };
+    const wedged = () =>
+      page
+        .waitForFunction(() => (window as unknown as { wedged: boolean }).wedged, null, { timeout: 700 })
+        .then(() => true)
+        .catch(() => false);
+    // (Round into the houses it goes, until it goes nowhere: it is good at finding a way out, so that can take a while.)
+    await send('touchStart', [stick, thumb]);
+    for (let k = 0; k < 120 && !(await wedged()); k++)
+      await send('touchMove', [{ ...stick, x: stick.x + (k % 8 < 5 ? 50 : -50) }, thumb]);
+    await send('touchEnd', []);
+    await frames(page, 20);
+    await expect(liftMe).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 330_000 });
   expect(await phoneProblems(page, '[data-testid="street"]')).toEqual([]);
-  await offer(page).tap();
+  await liftMe.tap();
   await expect(page.getByTestId('street-said')).toHaveText('Back on the road');
-  await expect(offer(page)).toHaveCount(0);
+  await expect(liftMe).toHaveCount(0);
   const from = await now(page);
   const lift = await hold(page, 'go');
   await expect.poll(async () => apart(await now(page), from), { timeout: 60_000 }).toBeGreaterThan(15);

@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { decodeSave, encodeSave, slotRecord } from '../../src/client/saves';
 import type { MainToWorker, WorkerToMain } from '../../src/sim/protocol';
-import type { PackedSave, SaveFile } from '../../src/sim/save';
+import { challengeFor, challengeOptions } from '../../src/data/challenges';
+import { CHALLENGE_TOWN, replayRun, RUN_VERSION, type RunEntry } from '../../src/sim/runReplay';
+import type { PackedSave, RunFinal, SaveFile } from '../../src/sim/save';
 import { Sim } from '../../src/sim/sim';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
 
@@ -95,5 +97,45 @@ describe('a save made in the worker', () => {
     send({ type: 'init', options: { seed: 'no', preset: 'river' } });
     expect(out.map((o) => o.msg)).toContainEqual({ type: 'loadFailed', message: 'No room for a highway' });
     create.mockRestore();
+  });
+});
+
+describe('a weekly challenge shared with friends', () => {
+  const def = { ...challengeFor(51), months: 2 };
+  const found = () => send({ type: 'init', options: challengeOptions(def, CHALLENGE_TOWN) });
+  const save = (id: number) => {
+    send({ type: 'save', id, pack: {} });
+    return slotRecord('challenge', reply(id).result as PackedSave);
+  };
+  const run = (id: number) => {
+    send({ type: 'challengeRun', id });
+    return reply(id).result as (RunFinal & { entries: RunEntry[] }) | null;
+  };
+
+  it('is still the challenge in its saves, and has no run to post: what friends did isn’t in it', () => {
+    found();
+    send({ type: 'advance', id: 20, ticks: 300 });
+    expect(save(21).challenge).toEqual({ week: 51, done: false });
+    expect(run(22)!.entries).toEqual([{ tick: 300, settle: true }]);
+    send({ type: 'share', player: 1, lastSeq: -1 });
+    const cmd = { type: 'setTax', zone: 'R', wealth: 'all', rate: 0.12 } as const;
+    send({ type: 'stamped', events: [{ tick: 300, seq: 0, ev: { kind: 'cmd', by: 2, cmd } }], allow: 340 });
+    vi.advanceTimersByTime(3000);
+    expect(save(23).challenge).toEqual({ week: 51, done: false });
+    send({ type: 'unshare' });
+    send({ type: 'advance', id: 24, ticks: 3 * TICKS_PER_MONTH });
+    expect(save(25).challenge).toEqual({ week: 51, done: true });
+    expect(run(26)).toBeNull();
+  });
+
+  it('once it is over keeps the run it ended with, which replays to the same score', () => {
+    found();
+    send({ type: 'advance', id: 30, ticks: 3 * TICKS_PER_MONTH });
+    const ended = run(31)!;
+    send({ type: 'share', player: 1, lastSeq: -1 });
+    send({ type: 'save', id: 32 });
+    send({ type: 'load', save: structuredClone(reply(32).result as SaveFile) });
+    expect(run(33)).toEqual(ended);
+    expect(replayRun({ v: RUN_VERSION, week: 51, def, ...ended })).toMatchObject({ ok: true });
   });
 });

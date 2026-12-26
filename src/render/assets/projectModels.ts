@@ -138,10 +138,12 @@ function siteKit(m: ModelBuilder, W: number, D: number, clear?: Clear): void {
   const cabins = at(x + 4.5, z + 1.6, 9, 3.2);
   cabin(0, cabins);
   cabin(2.8, cabins);
+  // (A tower on a small lot has no room for these two: they lay on its neighbours'.)
+  const inside = (p: { x: number }) => Math.abs(p.x) + 3 < W / 2;
   const gravel = at(x + 15, z + 2, 6, 4);
-  m.box(gravel.x - 3, gravel.x + 3, 0, 1.2, gravel.z - 2, gravel.z + 2, GRAVEL);
+  if (inside(gravel)) m.box(gravel.x - 3, gravel.x + 3, 0, 1.2, gravel.z - 2, gravel.z + 2, GRAVEL);
   const steel = at(x + 23, z + 1.5, 6, 3);
-  m.box(steel.x - 3, steel.x + 3, 0, 0.8, steel.z - 1.5, steel.z + 1.5, STEEL);
+  if (inside(steel)) m.box(steel.x - 3, steel.x + 3, 0, 0.8, steel.z - 1.5, steel.z + 1.5, STEEL);
 }
 
 /** Finds room on a site: the clear spot nearest (x, z) for something w by d metres. */

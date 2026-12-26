@@ -1,7 +1,7 @@
 import { GRADE_SEP, GRADING, ROAD_TYPES, type RoadTypeId } from '../../data/roads';
 import { SHORE_HEIGHT } from '../../data/world';
 import type { Curve } from '../geom';
-import { percent } from '../../data/percent';
+import { percent, percentPoints } from '../../data/percent';
 
 /**
  * Road grading (M13). A road no longer drapes over every bump: it gets a smoothed vertical profile
@@ -105,8 +105,14 @@ export function gradeProfile(
   // Two joined ends further apart in height than the road can climb: no profile exists.
   if (pinA !== null && pinB !== null && Math.abs(pinB - pinA) > G * L * 1.0001) {
     const rise = Math.abs(pinB - pinA);
+    let [climbs, most] = [percent(rise / L), percent(G)];
+    // (A little over: "8%, and a boulevard can climb 8%" was no reason at all.)
+    if (climbs === most) {
+      climbs = percentPoints(Math.ceil((rise / L) * 1000) / 10, 1);
+      most = percent(G, Math.round(G * 1000) % 10 ? 1 : 0);
+    }
     out.fail = {
-      reason: `Too steep: the ends are ${Math.round(rise)} m apart in height over ${Math.round(L)} m (${percent(rise / L)}); ${roadName(type)} can climb ${percent(G)}. Make it longer, or wind it up the slope`,
+      reason: `Too steep: the ends are ${Math.round(rise)} m apart in height over ${Math.round(L)} m (${climbs}); ${roadName(type)} can climb ${most}. Make it longer, or wind it up the slope`,
       at: Math.floor(n / 2),
     };
     return out;

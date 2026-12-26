@@ -1,9 +1,12 @@
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
+import { inPark } from '../sim/park/plan';
 import type { Under } from './sound';
 
 /** Snow lying this thick is walked in, not on (`WeatherLook.snow`). */
 const DEEP = 0.35;
+/** The park's paths lie higher than this over its grass (m). */
+const LAID = 0.08;
 
 /**
  * What feet at (x, y, z) are on, for their sound and for what flies up from it: the pavement and everything else a road
@@ -23,6 +26,8 @@ export function underfoot(
   const ground = world.ground.h(x, z);
   if (y > ground + 0.45 && ground < 0.4) return 'wood';
   if (snow > DEEP) return 'snow';
+  // (The theme park's lawn is grass, and what is laid or built on it isn't.)
+  if (inPark(world.park, x, z)) return y > ground + LAID ? 'stone' : 'grass';
   const b = world.buildingAt(x, z);
   if (b) return b.def.startsWith('R') ? 'grass' : 'stone';
   const def = world.civicAt(x, z)?.def;

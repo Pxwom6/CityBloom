@@ -46,6 +46,8 @@ export interface ParkView {
     /** How many ways down it has that are worth a shout, and seconds into the round that the photo is taken. */
     shouts: number;
     photoAt: number;
+    /** The gear a phone draws it in (`RIDE`); null on a computer. */
+    gear: number | null;
     /** Where their head is turned, beside straight ahead (radians). */
     head: number;
     /** Their seat, who else is in the train, and when it goes (ms; null: it isn't waiting). */
@@ -117,6 +119,7 @@ function seatView({ seat }: Game): ParkView['seat'] {
     ...{ phase, t, gauge: on.gauge(t, seat).join(' '), seconds: on.seconds, hands: handsUp },
     swing: on.swing?.(seat) ?? null,
     ...{ photo: !!photo, shouts: on.shouts, photoAt: on.photoAt, head: seat.head.yaw },
+    gear: seat.gears?.gear ?? null,
     ...{ seat: together.seat, left: together.at, now: together.now(), leavesIn: seat.leavesIn },
     mates: seat.mates.map((o) => ({ id: o.id, seat: o.seat, hands: o.hands })),
   };

@@ -97,7 +97,7 @@ export function buildingCapacity(b: Building): number {
 }
 
 /** Oriented rectangle of a building's footprint (x along the road, z across it). */
-export function footprint(b: Building, shrink = 0): ORect {
+export function footprint(b: Pick<Building, 'x' | 'z' | 'w' | 'd' | 'angle'>, shrink = 0): ORect {
   return { x: b.x, z: b.z, hw: (b.w * CELL) / 2 - shrink, hd: (b.d * CELL) / 2 - shrink, angle: b.angle };
 }
 

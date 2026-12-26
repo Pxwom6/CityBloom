@@ -432,6 +432,44 @@ describe('roads up on a deck', () => {
   });
 });
 
+describe('free-hand corners', () => {
+  it('are built where they were drawn, however far along the road they are', () => {
+    const refused: string[] = [];
+    for (const deg of [70, 90, 120])
+      for (const far of [40, 80, 100, 120, 145, 190]) {
+        const sim = plain();
+        const rnd = dice(far);
+        const a = (deg * Math.PI) / 180;
+        // (A hand shakes a little.)
+        const path = Array.from({ length: 70 }, (_, k): Vec2 => {
+          const [s, off] = [k * 3.5, rnd() - 0.5];
+          return s < far
+            ? { x: 700 + s, z: 900 + off }
+            : { x: 700 + far + Math.cos(a) * (s - far) + off, z: 900 + Math.sin(a) * (s - far) };
+        });
+        const res = sim.dispatch({ type: 'buildRoad', road: 'street', points: fitFreeform(path) });
+        if (!res.ok) refused.push(`${deg} degrees, ${far} m along: ${res.reason}`);
+        else {
+          const n = sim.net.nearestNode({ x: 700 + far, z: 900 }, 4);
+          expect(n && sim.net.segmentsAt(n.id).length, `${deg} degrees, ${far} m along`).toBe(2);
+        }
+      }
+    expect(refused).toEqual([]);
+  });
+
+  it('are only where a road has to turn one: a curve that a road can take is cut into even lengths', () => {
+    for (const r of [20, 30, 60, 120]) {
+      const path = Array.from({ length: 60 }, (_, k): Vec2 => {
+        const a = (k * 3.5) / r;
+        return a < Math.PI
+          ? { x: Math.sin(a) * r, z: r - Math.cos(a) * r }
+          : { x: a * -r + Math.PI * r, z: 2 * r };
+      });
+      expect(fitFreeform(path)).toHaveLength(1 + 2 * Math.round((59 * 3.5) / 48));
+    }
+  });
+});
+
 describe('free-hand rings', () => {
   const ring = (cx: number, cz: number, r: number, turns = 1) => {
     const path: Vec2[] = [];

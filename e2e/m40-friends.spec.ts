@@ -180,7 +180,9 @@ test('M40: two friends race for the atom bomb, one strikes the other, and the re
   // --- Ada, the host, allows total war: superweapons and the atom bomb come with it, ticked. ---
   await ada.bringToFront();
   await ada.keyboard.press('Shift+N');
-  await ada.getByTestId('region-war-on').check();
+  // (The room has to say yes first: until it does, a redraw puts the tick back.)
+  await ada.getByTestId('region-war-on').click();
+  await expect(ada.getByTestId('region-war-on')).toBeChecked();
   await expect.poll(async () => (await region(ada))?.rules.war, { timeout: 15_000 }).toBe(true);
   await ada.getByTestId('region-war-scale-total').click();
   await expect

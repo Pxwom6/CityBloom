@@ -326,7 +326,9 @@ test('M39: two players go to war, fight a live battle both commanding, and make 
   // (not total war): the switch is in the Region panel, where she goes next. Sam sees the rules change. ---
   await readTip(ada, 'Ada', 'regionWarOff', { shotName: 'regionWarOff-ada' });
   await ada.keyboard.press('Shift+N');
-  await ada.getByTestId('region-war-on').check();
+  // (The room has to say yes first: until it does, a redraw puts the tick back.)
+  await ada.getByTestId('region-war-on').click();
+  await expect(ada.getByTestId('region-war-on')).toBeChecked();
   await expect.poll(async () => (await region(ada))?.rules.war, { timeout: 15_000 }).toBe(true);
   await ada.getByTestId('region-war-scale-war').click();
   await expect.poll(async () => (await region(ada))?.rules.scale, { timeout: 15_000 }).toBe('war');

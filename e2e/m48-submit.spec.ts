@@ -13,7 +13,7 @@ closeContextsAfterEach();
  * the accepted one. Nothing is reachable without the owner key, a token reads only its own, and a
  * modified client is held to the day's cap.
  */
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 
 async function player(browser: Browser): Promise<Page> {

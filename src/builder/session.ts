@@ -19,11 +19,11 @@ import {
   turnPiece,
   type Changed,
 } from './change';
-import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
-import { carry, grip, type Grip, type Held } from './drag';
+import { alike, hasRoom, History, lowEnough, meterOf, type Meter, type Step } from './doc';
+import { behind, carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
-import { baseOf, isBase, onPlot, withSetting } from './site';
+import { baseOf, isBase, isRing, onPlot, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
 
 /**
@@ -106,6 +106,11 @@ export class BuilderSession {
       this.tell();
       return false;
     }
+    if (!same && !lowEnough(next, was)) {
+      this.say('That is as tall as it goes');
+      this.tell();
+      return false;
+    }
     this.landed = landed && !same ? c.i : -1;
     this.history.push({ recipe: next, i: c.i }, tag);
     this.tell();
@@ -148,10 +153,14 @@ export class BuilderSession {
     return i;
   }
 
-  /** Take hold of a piece that is there. (One at a time: the second finger to take one takes nothing.) */
-  lift(i: number): boolean {
+  /**
+   * Take hold of a piece that is there, `ray` to where it stands. (One at a time: the second finger to take one takes
+   * nothing.)
+   */
+  lift(i: number, ray?: Ray): boolean {
     if (this.grip || !this.kept.pieces[i]) return false;
     this.grip = grip(this.kept.pieces, i);
+    this.grip.hidden = !!ray && behind(this.kept, this.grip, ray);
     this.held = null;
     return true;
   }
@@ -171,16 +180,20 @@ export class BuilderSession {
 
   carry(ray: Ray, eye: Eye, pull: number): void {
     if (!this.grip) return;
+    this.grip.hidden &&= behind(this.kept, this.grip, ray);
     this.held = carry(this.kept, this.grip, ray, eye, pull);
     this.landed = -1;
     this.tell();
   }
 
-  /** Put down what is carried, where it is. */
-  drop(): void {
+  /** Put down what is carried, where it is. (False: nothing was in the air, or it was never carried off.) */
+  drop(): boolean {
     const { held, fresh } = this;
     this.grip = this.held = this.fresh = null;
-    if (!held) return this.tell();
+    if (!held) {
+      this.tell();
+      return false;
+    }
     const old = fresh ? roofUnder(held.pieces, held.i) : -1;
     if (old >= 0) {
       const roof = held.pieces[held.i]!;
@@ -188,6 +201,7 @@ export class BuilderSession {
       this.take(newRoof(without, old - (old > held.i ? 1 : 0), roof), '', true);
     } else this.take({ pieces: held.pieces, i: held.i }, '', true);
     this.history.rest();
+    return true;
   }
 
   /** Let go of it: it is where it was, or back in the tray. */
@@ -203,7 +217,11 @@ export class BuilderSession {
     const t = TILE.get(tile);
     if (!t || this.grip) return false;
     this.history.rest();
+    const { pieces } = this.kept;
     const put = autoPlace(this.kept, t, eye, this.i);
+    // (A cornice where there is one just like it would not be seen, and be there.)
+    const like = isRing(put.pieces[put.i]!) ? pieces.findIndex((u) => alike(u, put.pieces[put.i]!)) : -1;
+    if (like >= 0) return this.take({ pieces, i: like, say: 'There is one there already' });
     return this.take({ pieces: put.pieces, i: put.i }, '', true);
   }
 

@@ -12,7 +12,7 @@ import { civicDef, civicRect, type Civic } from '../world/civic';
 import { book } from './economy';
 import { comebackFrom } from './progress';
 import { lifeForbids } from './scenario';
-import { callAmbulance, ignite, toRubble, type Incident } from './incidents';
+import { callAmbulance, ignite, quench, toRubble, type Incident } from './incidents';
 import { SERVICES } from '../../data/civic';
 import { DMath } from '../dmath';
 import { SILLY, SILLY_KINDS, isSilly, type SillyKind } from '../../data/silly';
@@ -432,6 +432,8 @@ function floodHour(sim: Sim): void {
         sim.markBuildingDirty(b.id);
       }
       b.flooded++;
+      // (Fires had burned on under the water. In a challenge from before City Life they still do.)
+      if (b.fire > 0 && !lifeForbids(sim)) quench(sim, b);
       if (b.flooded > f.graceHours && rng.chance(b.density === 0 ? f.destroyLow : f.destroyOther))
         collapse(sim, b, src);
     } else if (b.flooded) {

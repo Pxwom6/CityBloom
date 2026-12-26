@@ -52,6 +52,9 @@ export class RegionView {
       this.labels.appendChild(el);
       this.pool.push(el);
     }
+    const tools = list.length
+      ? document.querySelector('#ui[data-phone][data-orient="landscape"] .phone-bar')?.getBoundingClientRect()
+      : undefined;
     this.pool.forEach((el, n) => {
       const nb = list[n];
       if (!nb) {
@@ -66,9 +69,26 @@ export class RegionView {
       }
       el.style.display = '';
       el.textContent = neighbourLabel(a.arrow, nb);
-      el.style.transform = `translate(${((this.v.x + 1) / 2) * rect.width}px, ${((1 - this.v.y) / 2) * rect.height}px) translate(-50%, -50%)`;
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      const y = keptInside(((1 - this.v.y) / 2) * rect.height, h, rect.height);
+      // (A phone held sideways has its tools at the left, where the neighbour to the west is.)
+      const beside = tools && y + h / 2 > tools.top && y - h / 2 < tools.bottom ? tools.right : 0;
+      const x = Math.max(
+        beside && beside + w / 2 + 6,
+        keptInside(((this.v.x + 1) / 2) * rect.width, w, rect.width),
+      );
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
     });
   }
+}
+
+/**
+ * The middle of a label `size` long on a screen `room` long, moved in from the edge so that all of it can be read:
+ * what stands at the map's edge is mostly at the screen's too ("…muter suburb · 27k" was all a phone showed).
+ */
+export function keptInside(middle: number, size: number, room: number): number {
+  const half = size / 2 + 6;
+  return half * 2 >= room ? room / 2 : Math.min(room - half, Math.max(half, middle));
 }
 
 /**

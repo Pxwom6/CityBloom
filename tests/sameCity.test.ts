@@ -203,4 +203,37 @@ describe('what is worked out and kept', () => {
     copy.advance(TICKS_PER_MONTH);
     expect(simDesync(sim, copy).text).toBe('The cities agree');
   });
+
+  it('people on the trams count towards a goal whichever depot the trams would leave from now', () => {
+    const goal = { measure: 'riders', min: 600, label: '' } as const;
+    const sim = newSim();
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: 400_000 });
+    const c = connectPoint(sim);
+    const at = (x: number, z = 0) => ({ x: c.x + x, z: c.z + z });
+    road(sim, [at(0), at(600)], 'avenue');
+    for (const x of [200, 400]) road(sim, [at(x), at(x, -100)]);
+    const seg = (x: number) => sim.net.nearestSegment(at(x), 3)!.seg;
+    for (const g of [...sim.state.net.segments.values()].filter((g) => g.type === 'avenue'))
+      sim.dispatch({ type: 'setTram', seg: g.id, on: true });
+    const west = placeAlong(sim, 'tramdepot', seg(100));
+    const east = placeAlong(sim, 'tramdepot', seg(500));
+    // One stop by each depot, and one half way between them.
+    const mid = (sim.state.civics.get(west)!.x + sim.state.civics.get(east)!.x) / 2 - c.x;
+    for (const x of [60, mid + 1, 560])
+      expect(sim.dispatch({ type: 'placeStop', ...at(x), tram: true }).ok).toBe(true);
+    const depots = (city: Sim) => city.lines().map((l) => l.depot);
+    // The last round of traffic had them all leave from one end of town.
+    expect(depots(sim)).toHaveLength(1);
+    const from = depots(sim)[0]!;
+    sim.state.transit.riders = new Map([[from, 700]]);
+    // Then it snows there, and a player joins.
+    const snowy = seg(from === west ? 100 : 500);
+    sim.state.net.segments.get(snowy)!.snow = 1;
+    sim.roadSnowChanged(snowy);
+    const copy = copyOf(sim);
+    expect(depots(copy)).toEqual([from === west ? east : west]);
+    expect(goalValue(sim, goal)).toBe(700);
+    expect(goalValue(copy, goal)).toBe(700);
+  });
 });

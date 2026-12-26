@@ -12,7 +12,8 @@ import { myColour } from '../client/profile';
 import { accentOf, myLook, PLAIN, sameLook, type Look } from '../look/look';
 import { Person } from '../look/person';
 import { HAIR_DYES, HATS, SKINS, SUITS } from '../look/wardrobe';
-import { SHIRTS, type Walker as Passer } from '../render/pedestrians';
+import type { CloseBy } from '../render/crowd';
+import { SHIRTS, type Walker } from '../render/pedestrians';
 import type { Blobs } from './blobs';
 import type { Face } from './mirrors';
 import { limbs, WAVE, type Limbs, type Stance } from './limbs';
@@ -91,6 +92,10 @@ export class Figure {
     this.person.dispose();
   }
 }
+
+/** Somebody on the pavement, or strolling about a park or a zoo. */
+type Passer = Pick<Walker, 'id' | 'x' | 'y' | 'z' | 'heading' | 'shirt' | 'indoors'> &
+  Partial<Pick<CloseBy, 'size' | 'lift'>>;
 
 /** Who else is on the pavements, near enough to see their legs go. */
 interface Neighbour {
@@ -184,6 +189,8 @@ export class Townsfolk {
 
   update(
     walkers: readonly Passer[],
+    /** Whoever strolls about a park or a zoo near by (`closeBy`). */
+    strollers: readonly Passer[],
     eye: { x: number; z: number },
     me: Coming,
     dt: number,
@@ -193,7 +200,8 @@ export class Townsfolk {
   ): void {
     this.frame++;
     this.n = 0;
-    for (const w of walkers) {
+    for (let i = 0; i < walkers.length + strollers.length; i++) {
+      const w = walkers[i] ?? strollers[i - walkers.length]!;
       if (this.n >= MOST) break;
       if (Math.abs(w.x - eye.x) > NEAR || Math.abs(w.z - eye.z) > NEAR) continue;
       let k = this.known.get(w.id);
@@ -226,8 +234,10 @@ export class Townsfolk {
       const heading = waving ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
       const inView = cam && blocks(w.x + k.ox, w.z + k.oz, cam, me) ? 0 : 1;
       k.shown += (inView - k.shown) * (1 - Math.exp(-dt / 0.09));
-      const size = (1 - (w.indoors ?? 0)) * (k.shown > 0.97 ? 1 : k.shown);
-      const lift = k.hop >= 0 ? Math.sin((k.hop / HOP) * Math.PI) * 0.45 : 0;
+      const size = (w.size ?? 1) * (1 - (w.indoors ?? 0)) * (k.shown > 0.97 ? 1 : k.shown);
+      // (Whoever waits in a queue hops up and down; on the way their legs do it.)
+      const up = k.speed < 0.4 ? (w.lift ?? 0) : 0;
+      const lift = k.hop >= 0 ? Math.sin((k.hop / HOP) * Math.PI) * 0.45 : up;
       this.put(
         w.x + k.ox,
         w.y,

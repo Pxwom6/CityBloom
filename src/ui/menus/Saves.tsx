@@ -119,7 +119,8 @@ const byTestid = (id: string) => document.querySelector<HTMLElement>(`[data-test
 
 /**
  * "Are you sure?", in place of a card's buttons. The way back has the keyboard (Escape takes it too), and
- * gives it back to the button that asked (`asker`, its test id).
+ * gives it back to the button that asked (`asker`, its test id). Yes stands where that button was, and nothing
+ * brings back a save written over: the second tap of a double tap is no answer.
  */
 export function CardAsk(p: {
   ask: string;
@@ -129,6 +130,7 @@ export function CardAsk(p: {
   no: () => void;
   asker: string;
 }) {
+  const game = useGame();
   const no = useRef<HTMLButtonElement>(null);
   const cancel = useRef(() => {});
   cancel.current = () => {
@@ -151,7 +153,11 @@ export function CardAsk(p: {
   return (
     <div class="savecard-ask" role="group" aria-label={p.ask}>
       <span>{p.ask}</span>
-      <button class="mbtn danger" data-testid={p.yesTestid} onClick={p.onYes}>
+      <button
+        class="mbtn danger"
+        data-testid={p.yesTestid}
+        onClick={(e) => !game.presses.again(e.timeStamp) && p.onYes()}
+      >
         {p.yes}
       </button>
       <button class="mbtn" ref={no} onClick={() => cancel.current()}>

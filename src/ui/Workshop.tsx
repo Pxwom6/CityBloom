@@ -15,7 +15,7 @@ import {
   workshopTargets,
   type WorkshopTarget,
 } from '../models/workshop';
-import { buildingFile } from '../client/myBuildings';
+import { buildingFile, modelFileName } from '../client/myBuildings';
 import { shareOrDownload } from '../client/shareFile';
 import { WORKSHOP_STEPS, type WorkshopStep } from '../client/workshopState';
 import type { Game } from '../game';
@@ -634,7 +634,9 @@ function SeeStep({ game, t }: { game: Game; t: WorkshopTarget }) {
 function UseStep({ game, t }: { game: Game; t: WorkshopTarget }) {
   const w = game.workshop;
   const [busy, setBusy] = useState(false);
-  const stored = w.added ? game.buildings.get(w.added) : undefined;
+  const added = w.added ? game.buildings.get(w.added) : undefined;
+  // (Deleted since, it may be on the device still, for the city it stood in: it isn't in My buildings.)
+  const stored = added?.mine ? added : undefined;
   if (!w.check?.ok || !w.file) return <p class="muted">Check a model first (step 3).</p>;
   const add = async () => {
     if (!w.file) return;
@@ -673,7 +675,7 @@ function UseStep({ game, t }: { game: Game; t: WorkshopTarget }) {
               onClick={() =>
                 void shareOrDownload(
                   buildingFile(stored),
-                  `${stored.name.replace(/[^a-z0-9-_]+/gi, '_') || 'building'}.citybloom-building`,
+                  `${modelFileName(stored.name)}.citybloom-building`,
                   stored.name,
                 )
               }

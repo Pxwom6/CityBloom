@@ -676,10 +676,11 @@ export class ZooEffects {
               out ? Math.PI / 2 : -Math.PI / 2,
               shirt,
               size,
+              i,
             );
           } else {
             const [x, z, yaw] = TABLES[(i >> 4) % TABLES.length]!;
-            this.person(other, x, z, yaw + 0.2 * Math.sin(show * 0.6 + i), shirt, size);
+            this.person(other, x, z, yaw + 0.2 * Math.sin(show * 0.6 + i), shirt, size, i);
           }
           continue;
         }
@@ -705,7 +706,7 @@ export class ZooEffects {
           Math.abs(at.x) > Math.abs(at.z) ? (at.x > 0 ? Math.PI : 0) : at.z > 0 ? Math.PI / 2 : -Math.PI / 2;
         const yaw = turn(goes, turn(inside, looks, 0.3), facing);
         const up = kid && facing > 0.9 ? 0.28 * Math.abs(Math.sin(show * 5 + i)) : 0;
-        this.person(p, at.x, at.z, yaw, shirt, size, up);
+        this.person(p, at.x, at.z, yaw, shirt, size, i, up);
       }
     }
     crowd.end(show);
@@ -718,9 +719,11 @@ export class ZooEffects {
     yaw: number,
     shirt: Color,
     size: number,
+    id: number,
     up = 0,
   ): void {
-    this.crowd.add(
+    this.crowd.stroll(
+      id,
       p.x + x * p.cos + z * p.sin,
       p.y + 0.09,
       p.z - x * p.sin + z * p.cos,

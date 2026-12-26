@@ -89,6 +89,12 @@ export class PresenceLayer {
     this.group.renderOrder = 25;
   }
 
+  /** On the map or out of sight, names and all (photo mode: none of it is part of the city). */
+  set shown(on: boolean) {
+    this.group.visible = on;
+    this.layer.style.display = on ? '' : 'none';
+  }
+
   private y(x: number, z: number): number {
     return Math.max(0, this.heightAt(x, z)) + 1.2;
   }

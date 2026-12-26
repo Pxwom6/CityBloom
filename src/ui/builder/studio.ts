@@ -10,7 +10,7 @@ import { onNewPlot } from '../../builder/change';
 import { isBase, withDependants } from '../../builder/site';
 import type { SoundName } from '../../audio/sounds';
 import { prefersReducedMotion } from '../../client/settings';
-import type { StoredModel } from '../../client/myBuildings';
+import { cleanModelName, type StoredModel } from '../../client/myBuildings';
 import { modelOfWork } from '../../client/ownWork';
 import type { Work } from '../../client/works';
 import type { BuilderState, Game } from '../../game';
@@ -172,9 +172,47 @@ export class Studio {
     return true;
   }
 
+  /** One off the shelf, to go on with. */
+  carryOn(w: Work, civic: number | null = null): void {
+    if (this.resume(w, civic)) void this.catchUp();
+  }
+
+  /**
+   * Another tab may have been at the shelf meanwhile: it is read again, and a building in hand that was changed there,
+   * and not here, is on its plot as it is now.
+   */
+  async catchUp(): Promise<void> {
+    await this.game.works.again();
+    const { work: w, session: s } = this;
+    const now = w && this.game.works.get(w.id);
+    if (now && s && !s.carrying && now.at > w.at) {
+      if (now.text === w.text) this.work = now;
+      else if (this.resume(now, this.civic))
+        this.tell('You changed it in another tab. This is how it is now');
+    }
+    this.notify();
+  }
+
+  /** What it was last made for on each size of plot it has stood on. */
+  private aims = new Map<string, CustomTarget>();
+  /**
+   * What it is made for goes with its plot: undone, a plot chosen by mistake is no longer what will be placed (a
+   * plaza as big as that plot stood in the city, and no building).
+   */
+  private aimAtPlot(): void {
+    const { session: s, work: w } = this;
+    if (!s || !w) return;
+    const key = `${s.kept.w}x${s.kept.d}`;
+    const site = siteOf(w.target);
+    if (site?.w === s.kept.w && site.d === s.kept.d) this.aims.set(key, w.target);
+    else this.work = { ...w, target: this.aims.get(key) ?? this.targetFor(s.kept), hash: null };
+  }
+
   private set(r: Recipe): void {
     const s = new BuilderSession(r);
     this.session = s;
+    this.aims.clear();
+    this.aimAtPlot();
     s.onChange = () => this.changed();
     this.panel = null;
     this.finishing = false;
@@ -197,8 +235,11 @@ export class Studio {
 
   /** Back to the front page, the building kept as it is. */
   async leave(): Promise<void> {
+    const left = this.session;
     this.letGo();
     await this.keepNow();
+    // (Pressed twice, and another building opened between: that one stays.)
+    if (this.session !== left) return;
     void this.makeModel();
     this.session = null;
     this.work = null;
@@ -271,6 +312,7 @@ export class Studio {
   /** The canvas's size, and the part of it nothing covers (CSS px). */
   place(w: number, h: number, free: Rect): void {
     const first = !this.framed;
+    const turned = this.size.w < this.size.h !== w < h;
     this.size = { w, h };
     this.rect = free;
     this.view?.resize(w, h, free);
@@ -278,6 +320,8 @@ export class Studio {
       this.framed = true;
       this.view.frame(this.session.recipe.pieces, { yaw: 0.5, tilt: 0.4 }, true);
     }
+    // A phone was turned: what filled the screen one way runs off its sides the other way.
+    else if (turned) this.frame();
   }
   get free(): Rect {
     return this.rect;
@@ -313,6 +357,7 @@ export class Studio {
       this.said = s.said.n;
       this.tell(s.said.text);
     }
+    this.aimAtPlot();
     if (s.i < 0 && this.panel && !['paint', 'plot'].includes(this.panel)) this.panel = null;
     this.keepSoon();
     this.notify();
@@ -370,12 +415,14 @@ export class Studio {
     return s.sits(i) === 'wall';
   }
 
-  /** Take hold of the piece in hand where the finger is. */
+  /** Take hold of the piece in hand where the finger is. (It stays where it is until it is carried off.) */
   lift(x: number, y: number): boolean {
     const s = this.session!;
-    if (!s.lift(s.i)) return false;
+    if (!s.recipe.pieces[s.i]) return false;
     const [ax, ay] = this.anchor();
+    if (!s.lift(s.i, this.view!.ray(ax, ay))) return false;
     this.offset = [ax - x, ay - y];
+    this.draw();
     return true;
   }
   /** Take one from the tray: it hangs over the finger, to be seen. */
@@ -394,8 +441,8 @@ export class Studio {
     this.session.carry(v.ray(x + this.offset[0], y + this.offset[1]), v.eye(), pull);
   }
   drop(): void {
-    this.session?.drop();
-    this.play('place');
+    const down = this.session?.drop();
+    if (down) this.play('place');
   }
   cancel(): void {
     this.session?.cancel();
@@ -416,8 +463,13 @@ export class Studio {
     if (s.tap(tile, this.view?.eye() ?? [0, -1])) this.play('place');
     else this.play('error');
   }
+  /** When the panel on show was opened. */
+  private opened = 0;
   open(panel: PanelId | null): void {
+    // (The second press of a double click doesn't put away what the first brought out.)
+    if (panel && this.panel === panel && this.game.presses.notFor(this.opened)) return;
     this.panel = this.panel === panel ? null : panel;
+    this.opened = performance.now();
     this.notify();
   }
   setAllLike(on: boolean): void {
@@ -490,8 +542,12 @@ export class Studio {
     const text = recipeText(s.kept);
     if (text === w.text) return;
     if (s.empty && !w.text) return;
-    this.work = { ...w, text, at: Date.now(), hash: null };
-    this.game.works.jot(this.work);
+    this.write({ ...w, text, hash: null });
+  }
+  /** (Later than the one before it, always: by that it is known for the newer when the page is opened again.) */
+  private write(w: Work): void {
+    this.work = { ...w, at: Math.max(Date.now(), w.at + 1) };
+    if (w.text) this.game.works.jot(this.work);
     clearTimeout(this.keepTimer);
     this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
   }
@@ -508,12 +564,10 @@ export class Studio {
     await this.game.works.keep(this.work);
   }
 
+  /** (As it will read when it is opened again: with nothing typed it still has a name.) */
   rename(name: string): void {
     if (!this.work) return;
-    this.work = { ...this.work, name };
-    if (this.work.text) this.game.works.jot(this.work);
-    clearTimeout(this.keepTimer);
-    this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
+    this.write({ ...this.work, name: cleanModelName(name) });
     this.notify();
   }
   aim(target: CustomTarget): void {
@@ -524,7 +578,8 @@ export class Studio {
       this.session.plot(site.w, site.d);
       this.frame();
     } else {
-      this.keepSoon();
+      this.aimAtPlot();
+      this.write(this.work);
       this.notify();
     }
   }

@@ -792,13 +792,18 @@ export class BuilderView {
   }
   /** Further off only if the top of the building has grown out of view. */
   keepInView(uses: readonly Use[]): void {
-    if (this.goal) return;
     const b = this.standing(uses);
+    // (On its way somewhere, it is judged from there: floors put on one after another grew out of view meanwhile.)
+    const { goal, pose } = this;
+    if (goal) this.pose = goal;
+    this.aim();
     const y = Math.min(
       ...[0, 1, 2, 3].map((i) => this.toScreen(i & 1 ? b.x1 : b.x0, b.y1, i & 2 ? b.z1 : b.z0)[1]),
     );
+    this.pose = pose;
+    this.aim();
     if (y > this.free.y - 4) return;
-    this.go(this.fitting(b));
+    this.go(this.fitting(b, goal ? { yaw: goal.yaw, tilt: goal.tilt } : {}));
   }
   /** Round to a wall that looks `turn`, if it can't be seen from here. */
   seeWall(turn: number): void {
@@ -1029,6 +1034,9 @@ export class BuilderView {
     if (this.lost) return '';
     const was = { pose: this.pose, goal: this.goal, free: this.free, showing: this.showing };
     const full: Rect = { x: 0, y: 0, w: this.width, h: this.height };
+    // (By day, as every card on the shelf is and as the sky behind it: it was a dark building under a noon sky.)
+    const night = this.uniforms.uNight.value > 0;
+    if (night) this.setNight(false);
     this.stillMesh.visible = true;
     this.still.write(r.pieces, r.paint, true);
     this.handMesh.visible = false;
@@ -1072,6 +1080,7 @@ export class BuilderView {
     this.goal = was.goal;
     this.free = was.free;
     this.aim();
+    if (night) this.setNight(true);
     const url = out.toDataURL('image/webp', 0.85);
     // (Safari makes no WebP: it gives a PNG for one, which is five times the size.)
     return url.startsWith('data:image/webp') ? url : out.toDataURL('image/jpeg', 0.85);

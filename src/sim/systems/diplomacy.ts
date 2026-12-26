@@ -1384,15 +1384,17 @@ export function weigh(sim: Sim, n: Neighbour, terms: Term[]): number {
 }
 
 /**
- * Whether these terms have a computer neighbour hand over money or land and get nothing it had lost for it: no
- * war stopped, no quarter handed back, no freedom. It signs no such treaty, however fond it is of the city
- * (each one made it fonder still, so its money was there for the asking).
+ * Whether these terms have a computer neighbour hand over money or land and get nothing for it: no war it is losing
+ * brought to an end, no quarter handed back, no freedom. It signs no such treaty, however fond it is of the city
+ * (each one made it fonder still, so its money was there for the asking). Neither a ceasefire nor the end of a war
+ * nobody has won anything in is enough: one can follow another for as long as the city likes.
  */
-function givesForNothing(n: Neighbour, terms: Term[]): boolean {
+function givesForNothing(sim: Sim, n: Neighbour, terms: Term[]): boolean {
+  const losing = (warWith(sim, n.id)?.score ?? 0) > 0;
   let paid = 0;
   let land = false;
   for (const t of terms) {
-    if (t.k === 'peace' || t.k === 'ceasefire') return false;
+    if (t.k === 'peace' && losing) return false;
     if (t.k === 'release' && t.side === 'them') return false;
     if (t.k === 'independence' && n.rival?.vassal) return false;
     if (t.k === 'occupy' && t.side === 'them') land = true;
@@ -1434,7 +1436,7 @@ function counterTerms(sim: Sim, n: Neighbour, terms: Term[]): Term[] | null {
     tries.push([...terms, { k: 'tribute', payer: 'us', amount, months: 12 }]);
   }
   for (const t of tries)
-    if (!termsRefusal(sim, n.id, t) && !givesForNothing(n, t) && weigh(sim, n, t) >= 0) return t;
+    if (!termsRefusal(sim, n.id, t) && !givesForNothing(sim, n, t) && weigh(sim, n, t) >= 0) return t;
   return null;
 }
 
@@ -1449,7 +1451,7 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
     return;
   }
   const v = weigh(sim, n, p.terms) + rng.range(-4, 4);
-  const forNothing = givesForNothing(n, p.terms);
+  const forNothing = givesForNothing(sim, n, p.terms);
   if (v >= 0 && !forNothing) {
     sign(sim, n, p.terms, false);
     return;
@@ -1463,7 +1465,7 @@ function answerFromComputer(sim: Sim, p: Proposal, rng: Rng): void {
   const why = !forNothing
     ? ''
     : warWith(sim, n.id)
-      ? ': it gives up money or land only for peace or a ceasefire'
+      ? ': it gives up money or land only to end a war it is losing'
       : ': in peace it gives up money or land only to win back what it has lost';
   note(sim, n.id, 'refused', `${n.name} turns down the city’s proposal${why}`);
 }

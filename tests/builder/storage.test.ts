@@ -45,6 +45,19 @@ describe('a city that brings buildings', () => {
     expect(here.forSave([hashes[0]!])).toHaveLength(1);
   });
 
+  it('has the last one stand there too, however many of the player’s own come before it', async () => {
+    const here = new MyBuildings();
+    const m = (await here.addRecipe(recipeText(recipe('shop')), 'Shop', target))!;
+    // (A hundred of the player's own, made long ago.)
+    const own = Array.from({ length: 100 }, (_, i) => i.toString(16).padStart(16, 'a'));
+    const shelf = (here as unknown as { models: Map<string, StoredModel> }).models;
+    for (const hash of own) shelf.set(hash, { ...m, hash });
+    const theirs = await saved(recipeText(recipe('cafe')));
+    here.inUse = () => [...own, theirs.hash];
+    expect(await here.adopt([...here.forSave(own), theirs])).toBe(1);
+    expect(here.get(theirs.hash)).toMatchObject({ mine: false });
+  });
+
   it('keeps one it can’t make: a newer game’s, with a piece this one hasn’t got', async () => {
     const newer = JSON.parse(recipeText(recipe('shop'))) as { pieces: object[] };
     newer.pieces.push({ p: 'piece_of_next_year', at: [0, 0, 0], o: { w: 2 } });

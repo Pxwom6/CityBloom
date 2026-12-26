@@ -24,8 +24,9 @@ const LIVE = [
 export default defineConfig({
   test: {
     environment: 'node',
-    // The scenario and legacy-save tests play years of a city; this only guards against a hang.
-    testTimeout: 180_000,
+    // The scenario and legacy-save tests play years of a city; this only guards against a hang. (A release waits for
+    // all of them on a slow computer: the longest took over five minutes on a busy one, and a little over one alone.)
+    testTimeout: 900_000,
     pool: 'threads',
     projects: [
       {

@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { closeContextsAfterEach, newContext, skipGraphicsCheck, watchErrors, clickMain } from './helpers';
+import {
+  buildTownViaApi,
+  clickMain,
+  closeContextsAfterEach,
+  newContext,
+  openGame,
+  skipGraphicsCheck,
+  watchErrors,
+} from './helpers';
 import { choose, pressAgain } from './ui';
 
 /**
@@ -512,9 +520,9 @@ test('every tutorial card at 100 % and 140 % interface size and on a phone', asy
         }),
       );
     }, ui);
-    await page.goto('./?lesson=friends');
-    await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 90_000 });
-    await page.getByTestId('lesson-leave').click();
+    // (A city of the player's own: in a lesson's town the first-city tutorial waits.)
+    await openGame(page);
+    await buildTownViaApi(page);
     for (const id of STEPS) {
       expect(await page.evaluate((id) => window.__game!.showTutorialStep(id), id)).toBe(true);
       // The taxes card stands beside the budget it teaches.

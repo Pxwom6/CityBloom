@@ -294,4 +294,16 @@ describe('two bus depots', () => {
     expect(lines[0]!.stops).toEqual(expect.arrayContaining(stops.slice(0, 2)));
     expect(lines[1]!.stops).toEqual(expect.arrayContaining(stops.slice(2)));
   });
+
+  it('a stop nearest one whose buses couldn’t come back goes to the one whose can', () => {
+    const { sim, at, stop, line, oneWay } = blocks();
+    line(400, -150, 400, -260);
+    const first = placeAlong(sim, 'busdepot', at(80, -75));
+    // The second one stands up a side street that runs only away from it.
+    placeAlong(sim, 'busdepot', at(400, -205));
+    const near = [stop(400, -120), stop(340, -150)];
+    expect(buses(sim).map((l) => l.depot)).not.toContain(first);
+    oneWay(400, -205, 400, -150);
+    expect(buses(sim).map((l) => [l.depot, l.stops.slice().sort((a, b) => a - b)])).toEqual([[first, near]]);
+  });
 });

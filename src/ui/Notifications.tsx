@@ -67,6 +67,7 @@ export function NotificationsButton() {
       data-testid="open-notifications"
       title="Notifications (N)"
       aria-label="Notifications"
+      data-name="Notifications"
       onClick={() => game.openPanel('notifications')}
     >
       <IconBell />

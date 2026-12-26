@@ -3,9 +3,9 @@ import { OneOrder, ORDER_REST_MS } from '../src/client/oneOrder';
 import { DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP, DOUBLE_TAP_SLOP, Presses } from '../src/client/presses';
 import { saveFromScreen } from '../src/client/saveOnce';
 import type { Game } from '../src/game';
-import type { Command } from '../src/sim/commands';
+import type { Command, CommandResult } from '../src/sim/commands';
 import type { Sim } from '../src/sim/sim';
-import { ToolManager } from '../src/tools/manager';
+import { LONG_PRESS_MS, ToolManager } from '../src/tools/manager';
 import type { ToolQuestion } from '../src/tools/tool';
 import { buildTown, connectPoint, newSim } from './helpers';
 
@@ -73,11 +73,33 @@ describe('what a double click is', () => {
     // A screen reader's click seconds later has no press of its own.
     now = 5000;
     expect(p.again()).toBe(false);
+    // (Unless it is only the page that was slow, and the click says when it was made.)
+    expect(p.again(180), 'a double tap on a bin, on a busy phone').toBe(true);
     p.press(mouse(5, 5, 6000), true);
     p.press(mouse(5, 5, 6100), true);
     now = 6150;
     p.key();
     expect(p.again()).toBe(false);
+  });
+
+  it('is not for what came on show after its first press, however late the page hears of it', () => {
+    let now = 0;
+    const p = new Presses(() => now);
+    p.press(mouse(5, 5, 1000), true);
+    now = 1010;
+    expect(p.notFor(400), 'the first click, on what was there').toBe(false);
+    // Its answer took two seconds to draw; the second press came down meanwhile.
+    p.press(mouse(5, 5, 1200), true);
+    now = 3200;
+    expect(p.notFor(3100)).toBe(true);
+    // Both came down before the page heard either: the first is still for what was there.
+    expect(p.notFor(400)).toBe(false);
+    // The next press, a moment later, is for what is there now; so is a click no press made.
+    now = 9000;
+    expect(p.notFor(3100)).toBe(false);
+    p.press(mouse(5, 5, 9100), true);
+    now = 9110;
+    expect(p.notFor(3100)).toBe(false);
   });
 });
 
@@ -231,9 +253,9 @@ function stand() {
       },
     },
     world: { net: sim.net, netState: sim.state.net, heightAt: () => 5, buildings: new Map(), stats: {} },
-    overlay: { active: null },
+    overlay: { active: null as string | null },
     client: {
-      preview: (cmd: Command) => Promise.resolve(sim.preview(cmd)),
+      preview: (cmd: Command): Promise<CommandResult> => Promise.resolve(sim.preview(cmd)),
     },
     dispatch: (cmd: Command) => {
       sent.push(cmd);
@@ -252,6 +274,12 @@ function stand() {
     pointerAt() {},
     toast() {},
     select() {},
+    selectByTouch() {},
+    /** How often it heard that a finger held on the map has left it. */
+    lifted: 0,
+    fingerLifted() {
+      g.lifted++;
+    },
     openPanel(p: string | null) {
       g.panel = g.panel === p ? null : p;
     },
@@ -357,6 +385,23 @@ function stand() {
       fire(event('pointermove', x1, y1, -1, canvas, 'touch'), true);
       held = 0;
       fire(event('pointercancel', x1, y1, 0, canvas, 'touch'), true);
+    },
+    /** Held still on the map till it is a long press, and not let go. */
+    hold(x: number, y: number, pointerType: string) {
+      held = 1;
+      fire(event('pointerdown', x, y, 0, canvas, pointerType), true);
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      now += LONG_PRESS_MS;
+    },
+    /** And let go. */
+    release(x: number, y: number, pointerType: string) {
+      held = 0;
+      fire(event('pointerup', x, y, 0, canvas, pointerType), true);
+    },
+    /** The browser takes the press over. */
+    cancel(x: number, y: number, pointerType: string) {
+      held = 0;
+      fire(event('pointercancel', x, y, 0, canvas, pointerType), true);
     },
     /** Two fingers down on the map, the first at the spot given, and up again. */
     pinch(x: number, y: number) {
@@ -482,6 +527,65 @@ describe('a pinch', () => {
   });
 });
 
+describe('a press that came to nothing is no first click', () => {
+  it('nor is a touch the browser took for a scroll: a button pressed where it began is meant', () => {
+    const { g, hand } = stand();
+    hand.taken(700, 600, 700, 480);
+    hand.wait(80);
+    hand.press(700, 600, undefined, 'touch');
+    expect(g.presses.again()).toBe(false);
+    // (Pressed once more at once, that is the second of two.)
+    hand.wait(80);
+    hand.press(700, 600, undefined, 'touch');
+    expect(g.presses.again()).toBe(true);
+  });
+
+  it('nor one taken back with the right button', () => {
+    const { tools, hand, sent } = stand();
+    tools.use('bulldoze');
+    hand.button('left', true, 500, 500);
+    hand.button('right', true, 500, 500);
+    hand.button('left', false, 500, 500);
+    hand.button('right', false, 500, 500);
+    expect(sent).toHaveLength(0);
+    hand.wait(200);
+    hand.click(500, 500);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('a finger held on the map is heard to lift, so that what it picked can come out from under its card', () => {
+    const { hand, g } = stand();
+    vi.useFakeTimers();
+    try {
+      hand.hold(500, 500, 'touch');
+      expect(g.lifted).toBe(0);
+      hand.release(500, 500, 'touch');
+      expect(g.lifted).toBe(1);
+      hand.wait(1000);
+      hand.pinch(500, 500);
+      expect(g.lifted, 'not after a pinch').toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a pen held down till the browser takes it leaves its next tap a tap', () => {
+    const { tools, hand, sent } = stand();
+    vi.useFakeTimers();
+    try {
+      tools.use('bulldoze');
+      hand.hold(500, 500, 'pen');
+      expect(tools.longPresses).toBe(1);
+      hand.cancel(500, 500, 'pen');
+      hand.wait(1000);
+      hand.click(500, 500, 'pen');
+      expect(sent).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('the bulldozer', () => {
   it('clears one thing for a double click, and two for clicks on two', () => {
     const { tools, hand, sent } = stand();
@@ -546,6 +650,22 @@ describe('a tool’s button', () => {
     road();
     hand.press(730, 880, () => tools.toggle('zone'));
     expect(tools.activeId).toBe('zone');
+  });
+
+  it('nor does its second click put it away when the first took a busy page long to draw', () => {
+    const { tools, hand } = stand();
+    let slow = 0;
+    const road = () => hand.press(700, 880, () => (hand.wait(slow), tools.toggle('road')));
+    road();
+    hand.wait(150);
+    // (Made 180 ms after the first, and heard two seconds later.)
+    slow = 2000;
+    road();
+    expect(tools.activeId).toBe('road');
+    slow = 0;
+    hand.wait(1000);
+    road();
+    expect(tools.activeId).toBe('select');
   });
 });
 
@@ -856,6 +976,62 @@ describe('a question goes with its tool', () => {
     tools.use('select');
     await flush();
     expect(g.question).toBeNull();
+  });
+
+  it('by touch, a clean-up crew’s price; a mouse, whose hint has said it, sends the crew', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    g.client.preview = () => Promise.resolve({ ok: true, cost: 350_000 });
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.sent).toEqual([]);
+    expect(g.question?.text).toBe('A clean-up crew here costs $350,000.');
+    g.answer(false);
+    expect(g.sent).toEqual([]);
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    expect(g.sent).toEqual([{ type: 'cleanFallout', x: c.x + 300, z: c.z - 300 }]);
+    // Put down with the question up: it goes with the tool.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(g.question).not.toBeNull();
+    tools.use('select');
+    expect(g.question).toBeNull();
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300);
+    expect(g.sent).toHaveLength(2);
+  });
+
+  it('a crew sent by touch isn’t called one too many over its own ground', async () => {
+    const { g, tools, hand } = stand();
+    g.overlay.active = 'radiation';
+    let crews = 0;
+    g.client.preview = () =>
+      Promise.resolve(
+        crews ? { ok: false, reason: 'A crew is already working there' } : { ok: true, cost: 350_000 },
+      );
+    g.dispatch = () => Promise.resolve({ ok: true, cost: 350_000 * ++crews });
+    const hints: (string | null)[] = [];
+    g.setHint = (h?: { text: string } | null) => void hints.push(h?.text ?? null);
+    tools.use('cleanup');
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    g.answer(true);
+    await flush();
+    expect(crews).toBe(1);
+    expect(hints.at(-1)).toBeNull();
+    // Another tap there is told so.
+    hand.wait(1000);
+    hand.click(c.x + 300, c.z - 300, 'touch');
+    await flush();
+    expect(hints.at(-1)).toBe('A crew is already working there');
   });
 });
 

@@ -13,7 +13,7 @@ import { attachmentOf } from './commute';
 import { militaryCivics, militaryPowerNeed } from './war';
 import { garbageFull, garbageMadePerDay } from './garbage';
 import { Dijkstra } from './graph';
-import { capacity, neighbour, projectPower, regionExport, regionImport } from './region';
+import { capacity, dealStopped, neighbour, projectPower, regionExport, regionImport } from './region';
 import {
   maxWinterDepth,
   monthsToWinter,
@@ -410,7 +410,8 @@ export function powerOutlook(
     if (d.resource !== 'power' || d.direction !== 'buy') continue;
     bought += d.delivered;
     const n = neighbour(sim, d.neighbour);
-    then += n ? Math.min(d.amount, capacity(sim, n, 'power', 'buy', w)) : 0;
+    // (Nothing comes from a neighbour the city is fighting, and nobody knows when the fighting will stop.)
+    then += n && !dealStopped(sim, n.id) ? Math.min(d.amount, capacity(sim, n, 'power', 'buy', w)) : 0;
   }
   return { need, have: own + then + projectPower(sim), cut: Math.max(0, bought - then) };
 }

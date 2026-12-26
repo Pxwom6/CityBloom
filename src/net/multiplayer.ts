@@ -11,6 +11,7 @@ import { hostingKit } from './hub';
 import { p2pConnect, type Signalling } from './p2p';
 import type { P2PHost } from './p2pHost';
 import { RoomSession, type SessionOptions } from './session';
+import { roomSlot } from '../client/autosave';
 import { writeSlot } from '../client/saves';
 import type { SaveMeta } from '../sim/save';
 import { decodeSnapshot } from './snapshot';
@@ -57,7 +58,7 @@ export function inviteLink(invite: string): string {
 export async function keepRoomCopy(code: string, parts: string[], head: Partial<SaveMeta>): Promise<void> {
   const { save } = decodeSnapshot(parts);
   const meta = { ...save.meta, ...head, savedAt: new Date().toISOString() };
-  await writeSlot(`room${code}`, { ...save, meta }, `Shared: ${meta.cityName}`);
+  await writeSlot(roomSlot(code), { ...save, meta }, `Shared: ${meta.cityName}`);
 }
 
 export class Multiplayer {

@@ -7,9 +7,13 @@ import { noEntry } from './entry';
  * player who only says "down" comes out. (The street itself is `src/street`, fetched when somebody first goes.)
  */
 
-/** Somebody lives here, so there is a street to walk along. Nobody walks out of a match or a visit by this. */
+/**
+ * Somebody lives here, so there is a street to walk along. Nobody walks out of a match or a visit by this, or in a
+ * city founded without it.
+ */
 export function mayWalk(g: Game): boolean {
   return (
+    g.walks &&
     g.mode === 'play' &&
     !g.readOnly &&
     !g.street &&

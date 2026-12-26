@@ -640,6 +640,8 @@ export class Sim {
     const options: GameOptions = { ...DEFAULT_OPTIONS, ...opts };
     // Rival neighbours (M34) only when on: a peaceful city's options have no such key.
     if (!options.rivals || options.editor) delete options.rivals;
+    // (Kept only where it says no.)
+    if (options.walk !== false) delete options.walk;
     if (map) {
       options.seed = map.seed;
       options.preset = map.preset;

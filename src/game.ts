@@ -1305,6 +1305,7 @@ export class Game {
 
   /** Into a building, by a door of it. The city goes on outside, at its own pace or not at all. */
   goInside(on: RoomOpening): void {
+    if (!this.walks) return;
     this.insideOn = on;
     if (this.screen === 'inside') return this.drawNow();
     const alone = this.mode === 'play' && !this.net && !this.screens.length;
@@ -3609,9 +3610,14 @@ export class Game {
   /** Friends down there too. */
   readonly mates = new StreetMates(this);
 
+  /** Is this a city players go down into as a person? (Chosen when it is founded: `GameOptions.walk`.) */
+  get walks(): boolean {
+    return this.world.options.walk !== false;
+  }
+
   /** May the player go down into the street now? */
   get canGoDown(): boolean {
-    return this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
+    return this.walks && this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
   }
 
   /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */

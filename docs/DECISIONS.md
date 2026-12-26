@@ -4210,6 +4210,11 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Coins, not dollars*, for jobs: nobody takes pocket money for the city's.
 - *A street and what goes over it are two floors*: whoever drives, walks or calls a car looks for a road at their own height.
 - *Whoever something is built over is set down beside it, and told*: a ride, a stall, a hedge, a zoo pen, a house.
+- *It can be switched off for a city, when it is founded* (the owner's idea: "Step inside" on the New city screen, on unless it is
+  tapped; `GameOptions.walk`, there only when it is false, so saves stay at 35 and every older city lets people down). Off means
+  all of being a person: the street, the rooms and the rides. The zoo and the theme park are still built, and seen from above.
+  In a shared city it is the city's, so it goes for everybody in it. It isn't remembered for the next city, as rival neighbours
+  aren't, and can't be changed afterwards. Whatever new part takes a player down asks `Game.walks` (`canGoDown` does).
 
 **Behind the doors**
 

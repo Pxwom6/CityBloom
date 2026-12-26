@@ -457,16 +457,18 @@ function VisitBanner() {
         Visiting <strong>{game.world.stats.cityName}</strong> as it was last saved: look round, nothing can be
         changed.
       </span>
-      <button
-        class="btn active"
-        data-testid="visit-walk"
-        onClick={() => {
-          const { x, z } = game.renderer.controller.goal;
-          void game.goDown({ x, z });
-        }}
-      >
-        Walk about
-      </button>
+      {game.walks && (
+        <button
+          class="btn active"
+          data-testid="visit-walk"
+          onClick={() => {
+            const { x, z } = game.renderer.controller.goal;
+            void game.goDown({ x, z });
+          }}
+        >
+          Walk about
+        </button>
+      )}
       <button class="btn" onClick={() => (history.length > 1 ? history.back() : window.close())}>
         Back to my city
       </button>

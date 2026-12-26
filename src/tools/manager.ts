@@ -707,8 +707,9 @@ export class ToolManager {
         break;
       case 'KeyI':
         // Shift+I: step inside.
-        if (e.shiftKey) this.use(this.active === this.walk ? 'select' : 'walk');
-        else this.use(this.active === this.district ? 'select' : 'district');
+        if (e.shiftKey) {
+          if (this.game.walks) this.use(this.active === this.walk ? 'select' : 'walk');
+        } else this.use(this.active === this.district ? 'select' : 'district');
         break;
       case 'KeyH':
         this.use('select');

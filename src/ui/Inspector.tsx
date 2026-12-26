@@ -849,7 +849,7 @@ function MakeItMine({ what }: { what: { building: number } | { civic: number } }
 /** Inside: every building has a door, and somebody behind it. (A zoo's enclosures have none.) */
 function GoInside({ what }: { what: { building: number } | { civic: number } }) {
   const game = useGame();
-  if (noDoor(game, what)) return null;
+  if (!game.walks || noDoor(game, what)) return null;
   return (
     <div class="inspector-mine inspector-inside">
       <button

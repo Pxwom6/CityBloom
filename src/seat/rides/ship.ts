@@ -34,8 +34,6 @@ const EYE = { y: 0.79, before: 0.17 } as const;
  * not their own knees, from down there the friend and not only the sky.
  */
 const NECK = { wide: 0.42, tall: 0.5 } as const;
-/** Whoever asked for less movement is pitched by so much of it. */
-const CALM = 0.5;
 /** A third one, in the next place of the same bench, leans in to be seen; less in a wide hat (m). */
 const NEXT = { ahead: 0.4, brim: 0.44, less: 1.6 } as const;
 /** The hub of the ship's wheel, from the eye (m), and how far it leans back (radians); how fast it spins let go (1/s). */
@@ -256,7 +254,7 @@ export class ShipRide implements Ridden {
     const bob = s.calm ? 0 : 0.04 * carrier.light(this.end);
     carrier.spot(s.seat, EYE.before, EYE.y + bob, 0, e.at);
     const ahead = -this.end;
-    const q = ahead * carrier.angle * (s.calm ? CALM : 1) - 0.05;
+    const q = ahead * carrier.angle - 0.05;
     e.look.set(ahead * Math.cos(q), Math.sin(q), 0);
     e.up.set(-ahead * Math.sin(q), Math.cos(q), 0);
     square(e);
@@ -264,11 +262,12 @@ export class ShipRide implements Ridden {
     M.makeBasis(e.side, e.up, V.copy(e.look).negate()).setPosition(e.at);
     M.multiply(TURN.makeRotationX(-HELM.leans).setPosition(0, HELM.y, HELM.z));
     this.stand.at(M);
-    this.helm.at(M.multiply(TURN.makeRotationZ(this.spin.at + (s.calm ? 0 : carrier.angle * 0.8))));
+    this.helm.at(M.multiply(TURN.makeRotationZ(this.spin.at + carrier.angle * 0.8)));
   }
   /** Their neck takes back some of what the boat pitches. */
   nod(s: Sat, aspect: number): number {
-    return s.calm ? 0 : this.end * this.carrier.angle * (aspect > 1 ? NECK.wide : NECK.tall);
+    // (Half of it, for whoever asked for less movement: more, and they would lose sight of their friend.)
+    return this.end * this.carrier.angle * (aspect > 1 && !s.calm ? NECK.wide : NECK.tall);
   }
   turned(): number {
     return 0;

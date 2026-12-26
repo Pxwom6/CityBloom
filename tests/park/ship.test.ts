@@ -285,7 +285,8 @@ describe('what there is to see from her', () => {
           round(all, 0, aspect, calm, (seen, t) => {
             const say = `${held}, ${all.length} friends, calm ${calm}, at ${t.toFixed(1)} s`;
             expect(seen.part(''), say).toBeGreaterThan(aspect > 1 ? (calm ? 0.15 : 0.25) : 0.06);
-            if (calm && all.length) expect(seen.part('friend'), say).toBeGreaterThan(0.0015);
+            // (Whoever is pitched less has at least their friend's head at the edge of it, up there and down here.)
+            if (calm && all.length) expect(seen.part('friend'), say).toBeGreaterThan(0.0008);
             // (Up there, or down, they look over it.)
             if (t < 2 || t > 50) expect(seen.part('helm'), say).toBeGreaterThan(0.004);
             expect(seen.part('helm'), say).toBeLessThan(aspect > 1 ? 0.12 : 0.17);

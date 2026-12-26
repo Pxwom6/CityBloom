@@ -1,5 +1,6 @@
 import { UNIT, type RegionWarRules, type UnitKind } from './data/war';
 import { touchScreen, touchWords } from './client/touchWords';
+import { unanswered } from './client/unanswered';
 import { BattleFollow } from './client/battleFollow';
 import { DOME_NOTICES, buildingNotices } from './client/buildingNotices';
 import { ourSide, sideColours } from './render/sideColours';
@@ -2704,11 +2705,10 @@ export class Game {
         this.audio?.play('siren');
       } else if (e.kind === 'destroyed') this.notice('destroyed', 'A building burned down.', 'bad', at);
       else if (e.kind === 'fireOut') this.notice('fireOut', 'Firefighters put out a fire.', 'ok', at);
-      else if (e.kind === 'crime')
-        this.notice('crime', 'A crime went unanswered. Police coverage is thin.', 'bad', at);
-      else if (e.kind === 'death')
-        this.notice('death', 'An ambulance could not reach a patient in time.', 'bad', at);
-      else if (e.kind === 'crimeStopped')
+      else if (e.kind === 'crime' || e.kind === 'death') {
+        const { text, tone, toast } = unanswered(e.kind, this.world);
+        this.notice(e.kind, text, tone, at, toast);
+      } else if (e.kind === 'crimeStopped')
         this.notice('crimeStopped', 'Police stopped a crime.', 'ok', at, false);
       else if (e.kind === 'patientSaved')
         this.notice('patientSaved', 'An ambulance got a patient to care.', 'ok', at, false);

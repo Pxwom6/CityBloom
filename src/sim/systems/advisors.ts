@@ -2,7 +2,14 @@ import { isSilly } from '../../data/silly';
 import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
-import { GARBAGE, SERVICES, UTILITIES, type CivicCategory, type Utility } from '../../data/civic';
+import {
+  GARBAGE,
+  SERVICES,
+  SERVICES_WANTED,
+  UTILITIES,
+  type CivicCategory,
+  type Utility,
+} from '../../data/civic';
 import { MODULE } from '../../data/modules';
 import { ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
@@ -58,9 +65,6 @@ export interface Advice {
    */
   emptying?: { why: 'utility' | 'services'; hours: number };
 }
-
-/** A town this big wants its services: smaller, a missing one is only mentioned. */
-const SERVICES_WANTED = 150;
 
 /** What a zone's smallest building stands on. (The smallest shop stands on a single square.) */
 const SMALLEST_LOT: Partial<Record<'R' | 'C' | 'I', string>> = {
@@ -694,7 +698,8 @@ export function advise(sim: Sim): Advice[] {
   if (pop > 0 && untreated / pop > 0.01) {
     out.push({
       advisor: 'health',
-      severity: untreated / pop > 0.03 ? 3 : 2,
+      // (Two in bed is a twentieth of a village that can't pay for a clinic yet: worth a look, not an alarm.)
+      severity: pop < SERVICES_WANTED && !stands('health') ? 1 : untreated / pop > 0.03 ? 3 : 2,
       title: `${plural(Math.round(untreated), 'sick resident')} without care`,
       text:
         (cut('health', 0.5)

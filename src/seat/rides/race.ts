@@ -101,6 +101,8 @@ export interface Mat {
   /** On the stairs: seconds since they bopped somebody, and whom; and since somebody bopped them. */
   bops: number;
   aims: number;
+  /** There is still one to come for their last press. */
+  owes: boolean;
   gotIt: number;
 }
 const LONG_AGO = 999;
@@ -114,6 +116,7 @@ const mat = (seat: number): Mat => ({
     place: 0,
     bops: LONG_AGO,
     aims: -1,
+    owes: false,
     gotIt: LONG_AGO,
   },
 });
@@ -234,15 +237,17 @@ export class Race {
       for (const o of stay.moves) {
         if (o.tick !== s.n) continue;
         // (In the cushions that is for a cheer.)
-        m.leans = o.out;
-        if (!o.out || t < BOP.from || t > BOP.till || m.bops < BOP.rests) continue;
-        const next = this.aims(seat, on);
-        if (next < 0) continue;
-        m.bops = 0;
-        m.aims = next;
-        mats[next]!.gotIt = 0;
-        did(seat, 'bop');
+        m.leans = m.owes = o.out;
       }
+      // (One bop to a press; and if that comes too soon after the last one, as soon as their arms are back.)
+      if (!m.owes || t < BOP.from || t > BOP.till || m.bops < BOP.rests) return;
+      const next = this.aims(seat, on);
+      if (next < 0) return;
+      m.owes = false;
+      m.bops = 0;
+      m.aims = next;
+      mats[next]!.gotIt = 0;
+      did(seat, 'bop');
     });
     if (t < RACE.go) return;
 

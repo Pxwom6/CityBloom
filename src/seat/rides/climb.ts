@@ -129,9 +129,9 @@ function slides(s: number, line: number, out: Spot): void {
 }
 /** Where the how-manieth of them comes down in the cushions: the first in the middle. */
 export function landsAt(place: number): V3 {
-  if (place < 2) return [HEAP.x + 0.35, 0.5, HEAP.z];
+  if (place < 2) return [HEAP.x + 0.42, 0.5, HEAP.z];
   const a = (place - 2) * ((TAU * 3) / 7) + 0.5;
-  return [HEAP.x + 0.1 + Math.cos(a) * 0.98, 0.34, HEAP.z + Math.sin(a) * 0.98];
+  return [HEAP.x + 0.1 + Math.cos(a) * 1.16, 0.34, HEAP.z + Math.sin(a) * 1.16];
 }
 
 const [A, B] = [spot(), spot()];

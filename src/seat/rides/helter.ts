@@ -50,7 +50,7 @@ const HIPS = 0.66;
 const LEANS = 0.2;
 const EYE = { stands: 1.5, sits: 0.92, before: 0.06, sinks: 0.14, aside: 0.1 } as const;
 /** The mat over their heads: how high its middle is, and how far before them they hold it (m). */
-const OVER = { y: 1.86, x: 0.1, reach: 0.56, back: 0.3 } as const;
+const OVER = { y: 1.86, x: 0.1, reach: 0.56, back: 0.3, upright: 0.56 } as const;
 /** A bop: when it is right up, when it lands, and when it is back over their own head (s). */
 const SWING = { up: 0.13, hits: 0.22, stays: 0.34, back: 0.72 } as const;
 /** From the end of the race on the winner has a crown (s). */
@@ -72,11 +72,17 @@ function swung(ago: number): { tips: number; reach: number } {
   return { tips: (1.25 * up - 0.85 * down) * (1 - home), reach: up * (1 - home) };
 }
 
+const TINY = new Vector3();
 /** Little things that fly about: suds, jam, dust and cushions. One mesh, however many there are. */
 class Bits {
   readonly mesh: InstancedMesh;
   private n = 0;
-  constructor(shape: Toy, paint: ToyPaint, most: number) {
+  constructor(
+    shape: Toy,
+    paint: ToyPaint,
+    most: number,
+    private readonly off: Vector3,
+  ) {
     const geometry = (shape.group.children[0] as Mesh).geometry as BufferGeometry;
     this.mesh = new InstancedMesh(geometry, paint.lit, most);
     this.mesh.frustumCulled = false;
@@ -91,7 +97,8 @@ class Bits {
     this.mesh.setColorAt(this.n++, dye);
   }
   bit(x: number, y: number, z: number, size: number, dye: Color): void {
-    if (size > 0.004) this.put(TURN.makeScale(size, size, size).setPosition(x, y, z), dye);
+    if (size > 0.004 && this.off.distanceToSquared(TINY.set(x, y, z)) > 0.5)
+      this.put(TURN.makeScale(size, size, size).setPosition(x, y, z), dye);
   }
   end(): void {
     this.mesh.count = this.n;
@@ -144,6 +151,9 @@ export class HelterCarrier implements Carrier {
   seat = -1;
   posing = false;
   private within = false;
+  /** The player's picture is taller than wide; and where their eyes are (nothing flies right into those). */
+  upright = false;
+  readonly eye = new Vector3();
 
   constructor(
     private readonly t0: ParkThing,
@@ -167,8 +177,8 @@ export class HelterCarrier implements Carrier {
     this.stairs.at(M);
     this.cat = toy(catShape());
     this.crown = toy(crownShape(), false);
-    this.bits = new Bits(toy(new Crayon().part('snow', (t) => orb(t, [0, 0, 0], 1, 1, 7)).done()), this.paint, 110); // prettier-ignore
-    this.loose = new Bits(toy(cushionShape('white')), this.paint, 24);
+    this.bits = new Bits(toy(new Crayon().part('snow', (t) => orb(t, [0, 0, 0], 1, 1, 7)).done()), this.paint, 110, this.eye); // prettier-ignore
+    this.loose = new Bits(toy(cushionShape('white')), this.paint, 24, this.eye);
     for (const o of [...this.mats, this.course, this.stairs, this.cat, this.crown]) this.group.add(o.group);
     this.group.add(this.bits.mesh, this.loose.mesh, this.machine.group, this.people.group);
     this.stairs.group.name = 'stairs';
@@ -287,7 +297,10 @@ export class HelterCarrier implements Carrier {
     if (s.how === 'sits') return out.multiply(TURN.makeRotationY(this.jolt(seat) * 0.3).setPosition(0, 0.03, 0)); // prettier-ignore
     const { tips, reach } = swung(m.bops);
     // (Their own is a bit further back, or it would be all they see.)
-    const x = OVER.x + reach * 0.3 - (this.within && seat === this.seat ? OVER.back * (1 - reach) : 0);
+    const x =
+      OVER.x +
+      reach * 0.3 -
+      (this.within && seat === this.seat ? (this.upright ? OVER.upright : OVER.back) * (1 - reach) : 0);
     const over = TURN.makeRotationZ(tips - 0.06).setPosition(x, OVER.y - reach * 0.12, 0);
     if (s.how === 'stands' || s.how === 'climbs') {
       return out.multiply(over).multiply(TURN.makeTranslation(reach * OVER.reach, 0, 0));
@@ -717,6 +730,8 @@ export class HelterRide implements Ridden {
     if (how === 'sits' && !s.calm) e.up.addScaledVector(V.setFromMatrixColumn(M, 2), 0.1 * leans).normalize();
     square(e);
     this.wide = aspect > 1;
+    carrier.upright = aspect < 1;
+    carrier.eye.copy(e.at);
     this.sees.makeBasis(e.side, e.up, V.copy(e.look).negate()).setPosition(e.at);
   }
   /** On the edges of their mat: over their head, or before them; or up in the air. */

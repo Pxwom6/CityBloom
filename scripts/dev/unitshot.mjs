@@ -26,7 +26,13 @@ const server = spawn(
     detached: true,
   },
 );
-await new Promise((r) => setTimeout(r, 2000));
+// (A busy machine takes its time.)
+const up = () =>
+  fetch(`http://localhost:${port}/`).then(
+    (r) => r.ok,
+    () => false,
+  );
+for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 const browser = await chromium.launch(
   process.env.GPU
     ? {

@@ -101,6 +101,45 @@ async function page(
 }
 const list = async () => (await saves.listSlots()).map((s) => `${s.label} | ${s.cityName} | ${s.population}`);
 
+describe('on the way down into the street', () => {
+  /** The same page, with the way down and what is there stood in for. */
+  async function walker(name: string, minutes = 5) {
+    const { g, at } = await page(name);
+    const { STREET } = await import('../src/client/streetPart');
+    vi.spyOn(STREET, 'load').mockResolvedValue({ goDown: () => ({}) } as never);
+    Object.assign(g, { settings: { autosaveMinutes: minutes }, onlyTheView: () => undefined });
+    Object.assign(g, { mates: { down: () => undefined }, street: null, screens: [], health: {} });
+    vi.spyOn(performance, 'now').mockReturnValue(120_000);
+    const down = async () => {
+      g.street = null;
+      expect(await g.goDown({ x: 0, z: 0 })).toBe(true);
+      await vi.waitFor(() => expect(g.saving).toBe(false));
+    };
+    return { g, at, down };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('what was built is kept first: a phone may close the page down there', async () => {
+    const { g, at, down } = await walker('Walkerton');
+    // Opened two minutes ago, and no autosave has been due yet.
+    g.lastSavedAt = 1;
+    at.pop = 1250;
+    await down();
+    expect(await list()).toEqual(['Autosave | Walkerton | 1250']);
+    // Up and down again at once writes nothing new.
+    at.pop = 1300;
+    await down();
+    expect(await list()).toEqual(['Autosave | Walkerton | 1250']);
+  });
+
+  it('nothing is written for a player who has turned autosaving off', async () => {
+    const { g, down } = await walker('Offham', 0);
+    g.lastSavedAt = 1;
+    await down();
+    expect(await list()).toEqual([]);
+  });
+});
+
 describe('a save’s card', () => {
   it('knows the land its town stands on, and nothing a file made up', async () => {
     await (await page('Dustwater', { climate: 'arid' })).away();

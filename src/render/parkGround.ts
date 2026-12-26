@@ -29,7 +29,7 @@ import type { WeatherUniforms } from './weather';
 const TILES = [new Color('#efc894'), new Color('#e9bb82')] as const;
 const EDGE = new Color('#fff4de');
 /** The path lies this far above the grass and a coaster's gravel, and its edge above that (m). */
-const LIFT = 0.15;
+export const LIFT = 0.15;
 const EDGE_WIDE = 0.4;
 /** An outer corner is cut this far back from the point (m). */
 const ROUND = 1.3;
@@ -86,9 +86,12 @@ export class ParkGround {
 
   /** The fence, and the hedges, poles and tubs along it, in the city's own metres: for whoever walks into them. */
   readonly standing = new Map<Part, Float32Array>();
+  /** The same of what is laid on the grass, paths and gravel: for their feet. */
+  readonly laid = new Map<Part, Float32Array>();
 
   private put(which: Part, buf: GeoBuffer): void {
     if (which === 'fence' || which === 'trim') this.standing.set(which, buf.pos.slice(0, buf.n * 3));
+    if (which === 'paths' || which === 'beds') this.laid.set(which, buf.pos.slice(0, buf.n * 3));
     const old = this.meshes.get(which);
     if (old) {
       this.group.remove(old);

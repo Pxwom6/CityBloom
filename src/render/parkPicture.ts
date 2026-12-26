@@ -153,13 +153,13 @@ export class ParkPicture {
   }
 
   /** All of the park that somebody on foot meets: its things, and its fence and hedges in the city's own metres. */
-  stood(): { things: ParkStood[]; edge: Iterable<Float32Array> } {
+  stood(): { things: ParkStood[]; edge: Iterable<Float32Array>; laid: Iterable<Float32Array> } {
     const things: ParkStood[] = [];
     for (const id of this.drawn.keys()) {
       const t = this.item(id);
       if (t) things.push({ ...t, gate: this.world.park?.things.get(id)?.kind === 'gate' });
     }
-    return { things, edge: this.ground.standing.values() };
+    return { things, edge: this.ground.standing.values(), laid: this.ground.laid.values() };
   }
 
   /** Whatever changed in the park, drawn again. */

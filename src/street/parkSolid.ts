@@ -1,7 +1,5 @@
 import type { Turn } from '../models/baked';
 import type { ModelData } from '../render/assets/builder';
-import { Around } from './body';
-import { SolidPlace, type Standing } from './place';
 import { Solid } from './solid';
 
 /** Nobody walks under what comes lower than this as it goes round (m). */
@@ -145,71 +143,4 @@ function wall(out: number[], line: P2[], low: number): void {
     const [bx, bz] = line[(k + 1) % line.length]!;
     out.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
   });
-}
-
-/** Looked out of a ride in so many directions, and as far as it reaches. */
-const WAYS = 24;
-/** A coaster goes all round half the park, which shuts nobody in: only its station might, so far (m). */
-const COASTER = { from: 32, far: 8 };
-/** Half as wide as a gap must be (m). */
-const BODY = 0.25;
-
-const look = (s: Standing): number => {
-  const all = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) + 1;
-  return all > COASTER.from ? COASTER.far : all;
-};
-
-/** Does this one thing shut somebody in at (x, z), whichever way they would walk? */
-export function shutsIn(s: Standing, x: number, y: number, z: number, far = look(s)): boolean {
-  if (!s.reaches(x, z, 0)) return false;
-  const around = new Around().gather(new SolidPlace([s]), x, z, far, y + 0.55, y + 1.3);
-  // (Room for a body, not for a hair: exactly through the corner of two walls no wall is met.)
-  const shut = (dx: number, dz: number) =>
-    [-1, 0, 1].some((side) => {
-      const [ox, oz] = [((-dz * side) / far) * BODY, ((dx * side) / far) * BODY];
-      return around.between(x + ox, z + oz, x + dx + ox, z + dz + oz);
-    });
-  return ways(far, (dx, dz) => (shut(dx, dz) ? null : true)) === null;
-}
-
-/** The nearest place out of it, for whoever it was built over; null: they aren't shut in, or there is none. */
-export function wayOut(s: Standing, x: number, y: number, z: number): { x: number; z: number } | null {
-  if (!shutsIn(s, x, y, z)) return null;
-  const place = new SolidPlace([s]);
-  const near = new Around();
-  // (Clear of its walls too, or they are set down on the wrong side of one.)
-  const free = (x: number, z: number) =>
-    near.gather(place, x, z, 1, y + 0.55, y + 1.3).clearance(x, z, 1) > BODY * 2 && !shutsIn(s, x, y, z);
-  for (let r = 1; r < look(s); r += 0.75) {
-    const at = ways(r, (dx, dz) => (free(x + dx, z + dz) ? { x: x + dx, z: z + dz } : null));
-    if (at) return at;
-  }
-  return null;
-}
-
-/** The same for a pen of the zoo that went up round them: beside it, and in none of the others. */
-export function outOfPen(
-  s: Standing,
-  pens: readonly Standing[],
-  x: number,
-  y: number,
-  z: number,
-): { x: number; z: number } | null {
-  const far = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) + 1;
-  if (!shutsIn(s, x, y, z, far)) return null;
-  const free = (x: number, z: number) => !pens.some((p) => p.reaches(x, z, BODY * 2));
-  for (let r = 1; r < far * 2; r += 0.75) {
-    const at = ways(r, (dx, dz) => (free(x + dx, z + dz) ? { x: x + dx, z: z + dz } : null));
-    if (at) return at;
-  }
-  return null;
-}
-
-function ways<T>(r: number, each: (dx: number, dz: number) => T | null): T | null {
-  for (let k = 0; k < WAYS; k++) {
-    const a = (k / WAYS) * Math.PI * 2;
-    const found = each(Math.cos(a) * r, Math.sin(a) * r);
-    if (found !== null) return found;
-  }
-  return null;
 }

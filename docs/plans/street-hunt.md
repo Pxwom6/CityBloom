@@ -44,12 +44,14 @@ and since 25 December on `join-inside` at `49bf62ae`: all the vehicles, the ward
 | The same of everything else that goes up round somebody, and most of all in one's own growing town: whoever stood on a building site as the house was finished was shut in (317 of the 351 buildings of v21-highlands do it), on foot and on hopping out of a car. One rule for all of it now: can they walk out of it by the stick alone? If not, they are set down beside it and told | `src/street/shutIn.ts` (new), `cityPlace.ts` | high |
 | In the theme park feet stood 15 cm deep in the paths, on grass by the sound of it, and grass grew through them | `parkGround.ts`, `cityPlace.ts`, `lawn.ts`, `underfoot.ts` | small |
 | The guests of the park and the zoo's visitors were plain blocks without a face close up, and walked through the player: near by the street draws them as it does the passers-by, so they step aside and wave back | `crowd.ts`, `parkFolk.ts`, `zoo.ts`, `people.ts` | small |
+| The page closed while down in the street within five minutes of opening the city: what was built since was gone, because no autosave had been due. Going down keeps the city first | `src/game.ts` | medium |
+| The picture stood still for a moment on coming up to a park with teacups or a carousel, while the ground they sweep was worked out: 450 ms in one frame with the processor slowed four times, now 55 | `src/street/parkSolid.ts` | medium |
 
 Tests: `tests/streetGaragePart.test.ts` (to the bank), `tests/streetTags.test.ts`, `tests/streetIndoors.test.ts` (a house on fire),
 `tests/streetHunt.test.ts` (the planter, blue lights in traffic), `tests/weatherLook.test.ts` (the box they fall in), `tests/streetGaragePart.test.ts` (the wedged bus's button), `tests/streetJobs.test.ts` (the
 house cleared under the hose), `tests/streetHunt.test.ts` (landing, camera, brake, shut in, steep bank: each fails on the old code) and
 `tests/streetShutIn.test.ts` (out of every building of three towns, and nobody who only walks about is taken for shut in),
-`tests/park/onfoot.test.ts` (the park's paths underfoot, the grass, the guests handed over), `tests/park/walk.test.ts` (every ride, stall, coaster platform and pen, and the gate, on foot; out of each of them), `e2e/park-seat.spec.ts` (stopped beside the gate, told why they are off a coaster),
+`tests/autosaves.test.ts` (kept on the way down), `tests/park/onfoot.test.ts` (the park's paths underfoot, the grass, the guests handed over), `tests/park/walk.test.ts` (every ride, stall, coaster platform and pen, and the gate, on foot; out of each of them), `e2e/park-seat.spec.ts` (stopped beside the gate, told why they are off a coaster),
 `e2e/street-hunt.spec.ts` (the second thumb, Go held while hopping out, one's own car left in the lane, a job's card and list in the short window, a clinic that goes up round them). `e2e/street-mates.spec.ts` now also asks
 that Jobs isn't covered by the friends' button and that a race ends a job.
 
@@ -106,6 +108,8 @@ that Jobs isn't covered by the friends' button and that a race ends a job.
   the street before the gate cleared: the park stays, and its rides run.
 - No money: "Not enough money" where it is to be built, and riding goes on. Snow over the park and the zoo, on foot and on a ride.
 - The page closed in the middle of a ride: Continue has the park, the zoo and the money as they were.
+- What the park, the zoo and their guests cost a phone, with the processor slowed four times: under a millisecond a frame, as in any street;
+  the way out of something that goes up round the player, 10 ms at the most.
 - WebKit: a park built by touch, in at its gate, a ride, thrown off it, the carousel built over the player.
 
 ## Still to play

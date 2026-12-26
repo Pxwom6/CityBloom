@@ -572,7 +572,7 @@ const room: RoomRecipe = {
     { p: 'in_wardrobe', wall: ['back', 3.35], o: {} },
     { p: 'in_rug', at: [-1.2, 0, 1.1], o: { w: 2, d: 1.2, kind: 'stripes', a: 'tomato', b: 'cream2' } },
     { p: 'in_pegs', wall: ['back', -2.4, 1.7], o: { n: 4, of: 'coats' } },
-    { p: 'in_r103_bulb', at: [0.2, 0, -0.35], o: { x: 1.4, drop: 0.95 } },
+    { p: 'in_r103_bulb', at: [0.2, 0, -0.1], o: { x: 0.45, drop: 0.95 } },
     {
       p: 'in_bed',
       wall: ['right', -1.15],

@@ -17,6 +17,7 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
+import { cord, knob } from '../../../kit/shelves/insidePull';
 import {
   appears,
   around,
@@ -549,6 +550,7 @@ export const saucer = piece({
         shiny,
       );
       m.part('ice', (t) => ball(t, 0, y + 0.08, 0, 0.19, 1, 14, 7), { gloss: 1, glow: 0.15 });
+      cord(m, 0.62, 0, y - 0.02, y - 1.15);
       m.toy(
         {
           name: 'saucer lamp',
@@ -565,6 +567,7 @@ export const saucer = piece({
             },
             lit,
           );
+          knob(m, 0.62, 0, y - 1.15, 'neonpink');
           m.lamp([0, y - 0.35, 0], 'bulb', 1.6, 4.6);
         },
       );

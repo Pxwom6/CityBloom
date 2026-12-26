@@ -935,7 +935,7 @@ const room: RoomRecipe = {
     { p: 'in_c003_3_basket', at: [-2.35, 0, -1.05], deg: 24, o: { name: 0.85 } },
     { p: 'in_aquarium', wall: ['left', -0.45], o: { w: 1.4, stand: true, skin: 'teal' } },
     { p: 'in_dog', at: [1.75, 0, -2.1], deg: 24, o: { spots: true, basket: true } },
-    { p: 'in_c003_3_heart', at: [-1.8, 0, 1.75], o: { s: 0.95, drop: 0.8 } },
+    { p: 'in_c003_3_heart', at: [-1.8, 0, 1.75], o: { s: 0.95, drop: 1.2 } },
   ],
 };
 export default room;

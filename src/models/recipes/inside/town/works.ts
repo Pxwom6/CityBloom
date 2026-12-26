@@ -770,7 +770,7 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 9, along: 0, w: 1.1, h: 1.1, up: 1.6, top: 'round', bars: 'none', c: 'snow' },
   ],
   pieces: [
-    { p: 'in_works_hole', at: [0.45, 0, -1.2] },
+    { p: 'in_works_hole', at: [0.45, 0, -1.2], o: { r: 1.1, n: 10 } },
     { p: 'in_works_mixer', at: [3.6, 0, 1.1], deg: -24 },
     { p: 'in_works_roller', at: [-3.3, 0, 1.5], deg: 24 },
     { p: 'in_works_shovels', at: [0.3, 0, 1.65], deg: -2 },

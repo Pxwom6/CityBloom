@@ -102,8 +102,8 @@ export const stalk = piece({
     m.solidRound(0, 0, 1.15, 2.4);
     const beds: [number, number, number, number, string, string, number][] = [
       [0.42, 1.42, 0.0, 0.0, 'greens', 'waffle', 10],
-      [1.38, 0.98, 0.22, -0.1, 'strawberries', 'apricot', 7],
-      [2.2, 0.68, -0.16, -0.04, 'carrots', 'waffle', 5],
+      [1.2, 0.98, 0.22, -0.1, 'strawberries', 'apricot', 7],
+      [1.8, 0.68, -0.16, -0.04, 'carrots', 'waffle', 5],
     ];
     beds.forEach(([y, r, x, z, of, c, n], j) => {
       m.part(

@@ -975,7 +975,7 @@ const room: RoomRecipe = {
     { p: 'in_r102_2_neighbour', at: [-2.75, 0, 2.5], deg: 4 },
     { p: 'in_r102_2_seeds', at: [-3.62, 0, 2.0], deg: -30 },
     { p: 'in_r102_2_egg', at: [3.75, 0, -0.45], o: { s: 0.8, cup: 'tomato' } },
-    { p: 'in_r102_2_portrait', wall: ['back', -2.55, 2.45] },
+    { p: 'in_r102_2_portrait', wall: ['back', 0.85, 2.35] },
     {
       p: 'in_r102_2_picture',
       wall: ['right', -1.2, 1.95],

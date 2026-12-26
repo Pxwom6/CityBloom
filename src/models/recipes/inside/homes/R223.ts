@@ -498,7 +498,7 @@ const room: RoomRecipe = {
     { p: 'in_r223_bed', at: [-1.45, 0, 2.05], deg: 14 },
     { p: 'in_sofa', at: [1.35, 0, 2.95], deg: -7, o: { w: 1.9, skin: 'lagoon', pillow: 'three' } },
     { p: 'in_r223_frames', wall: [3, 0, 2.0], o: { s: 0.75, n: 4 } },
-    { p: 'in_r223_lamp', at: [-0.05, 0, 2.75], deg: 12, o: { h: 1.45 } },
+    { p: 'in_r223_lamp', at: [2.62, 0, 2.85], deg: 12, o: { h: 1.45 } },
     { p: 'in_r223_lamp', at: [-3.05, 0, -0.2], deg: 30, o: { h: 1.0, w: 0.5 } },
     { p: 'in_r223_table', at: [1.75, 0, 1.45], deg: 10, o: { s: 0.8 } },
     { p: 'in_r223_dog', at: [-1.65, 0, -0.55], deg: 25 },

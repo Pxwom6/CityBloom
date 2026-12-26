@@ -19,6 +19,7 @@ import {
   type Tris,
   type V3,
 } from '../../../../inside/shapes';
+import { cord, knob } from '../../../kit/shelves/insidePull';
 import { around, disc, eyes, facing2, flat, matt, mouse, satin, shiny, splat, tillOn } from './_folk';
 
 /** The florist: under the glass, on the lawn, up to the knees in it and well over the head. */
@@ -737,6 +738,8 @@ export const cloud = piece({
       },
       shiny,
     );
+    // (Its string: a hand's height over the floor, beside the bed.)
+    cord(m, 0.72, -0.42, y - 0.05, 1.5 - o.h);
     m.toy(
       {
         name: 'cloud',
@@ -768,6 +771,7 @@ export const cloud = piece({
             { gloss: 0.2 },
           );
         });
+        knob(m, 0.72, -0.42, 1.5 - o.h);
         for (let i = 0; i < 14; i++) {
           const [x, z] = [(speck(i, 2) - 0.5) * 1.0, (speck(i, 5) - 0.5) * 0.5];
           m.move({ k: 'ride', way: [0, -(o.h - o.drop - 0.75), 0], every: 0.9, phase: speck(i, 8) }, () =>

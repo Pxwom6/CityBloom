@@ -591,7 +591,7 @@ const room: RoomRecipe = {
     { p: 'in_r021_2_bridge', at: [0, 0, 0], o: { r: 3.58, arc: 70 } },
     { p: 'in_r021_2_seat', at: [0, 0, 2.05], deg: 180, o: { skin: 'one' } },
     { p: 'in_r021_2_seat', at: [1.2, 0, 1.75], deg: 205, o: { skin: 'two' } },
-    { p: 'in_r021_2_seat', at: [-1.2, 0, 1.75], deg: 155, o: { skin: 'three' } },
+    { p: 'in_r021_2_seat', at: [-1.55, 0, 1.5], deg: 142, o: { skin: 'three' } },
     { p: 'in_r021_2_beam', at: [-0.55, 0, 0.05] },
     { p: 'in_counter', wall: [11, 0], o: { w: 1.5, skin: 'snow', top: 'steel', has: 'both' } },
     { p: 'in_fridge', wall: [10, 0.1], o: { skin: 'steel', who: 'penguin' } },
@@ -600,7 +600,7 @@ const room: RoomRecipe = {
     { p: 'in_r021_2_hatch', at: [-0.7, 0, -2.15], deg: 5 },
     { p: 'in_r021_2_pod', wall: [4, 0], o: { quilt: 'one' } },
     { nook: 'bed', wall: [2, 0.1] },
-    { nook: 'fond', at: [2.3, 0, 0.55], deg: 60 },
+    { nook: 'fond', at: [1.8, 0, 0.95], deg: 60 },
   ],
 };
 export default room;

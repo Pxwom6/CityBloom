@@ -9,6 +9,7 @@ import { dress } from '../../src/inside/dress';
 import { openSite } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
 import { onWall, wallAt } from '../../src/inside/plan';
+import { neverInHand } from './onFoot';
 import { change, insideOut } from './roomLooks';
 
 /**
@@ -166,6 +167,8 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     const open = (spots.filter(([, , y]) => y < 0.4).length * 0.12 * 0.12) / floor;
     if (open < 0.16) say(`only ${Math.round(open * 100)} % of the floor can be walked on`);
     for (const t of g.toys) if (!t.from) say(`${b.toys[t.i]!.name} can't be walked to`);
+    for (const name of neverInHand(b, g))
+      say(`${name} is never in hand for somebody on foot: too far off, or something else is always nearer`);
     for (const p of b.places)
       if (
         p.pose !== 'lie' &&

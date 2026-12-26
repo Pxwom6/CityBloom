@@ -691,7 +691,7 @@ const room: RoomRecipe = {
       at: [0, 0, -0.35],
       o: { w: 5.2, d: 5.2, round: true, kind: 'rings', a: 'teal', b: 'blush' },
     },
-    { p: 'in_c121_2_stand', at: [0, 0, -0.35], o: { r: 1.05, h: 2.5 } },
+    { p: 'in_c121_2_stand', at: [0, 0, -0.35], o: { r: 1.05, h: 2.15 } },
     { p: 'in_c121_2_trolley', at: [0, 0, -0.35], o: { r: 1.75 } },
     { p: 'in_c121_2_crescent', at: [0, 0, -0.55], o: { r: 3.95, turn: 116, n: 5 } },
     {

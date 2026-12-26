@@ -327,7 +327,7 @@ export const stool = piece({
   name: 'Stool that says hoo',
   shelf: 'seats',
   zero: 'middle',
-  solid: 'round',
+  solid: 'none',
   params: { skin: skin('teal'), note: count('Its note', 0, 0, 12) },
   build(o, m) {
     m.toy(
@@ -357,6 +357,7 @@ export const stool = piece({
         });
       },
     );
+    m.step(-0.24, 0.24, -0.24, 0.24, 0.28);
     m.place([0, 0.52, 0], 'rest', 'sit', 0);
   },
 });

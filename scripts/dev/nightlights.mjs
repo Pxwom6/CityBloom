@@ -205,7 +205,7 @@ try {
     await page.context().close();
   }
   const water = opt('water', '');
-  if (water && ['ferry', 'bay', 'marina', 'dusk', 'berth'].some(want)) {
+  if (water && ['ferry', 'bay', 'marina', 'dusk'].some(want)) {
     const page = await open(water);
     const { shot, hour } = tools(page);
     const civ = await page.evaluate(() => window.__game.getCivics());
@@ -235,10 +235,6 @@ try {
     }
     if (want('bay')) await shot('bay', pose(marina ?? pier, 620, -1.2, 0.55));
     if (want('marina') && marina) await shot('marina', pose(marina, 130, marina.angle + 2.4, 0.4));
-    if (want('berth')) {
-      const f = await ferry('f.speed === 0');
-      if (f) await shot('berth', pose(f, 85, f.heading + 0.5, 0.36));
-    }
     await page.context().close();
   }
   const cost = opt('cost', '');

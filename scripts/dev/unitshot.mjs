@@ -364,9 +364,22 @@ try {
         const l = (await units()).filter(
           (u) => (u.kind === 'helicopter' || u.kind === 'drone') && u.doing === 'flying',
         );
-        const up = l.find((u) => Math.hypot(u.x - air.x, u.z - air.z) > 150);
+        // The helicopter if it is up; after a while a drone will do.
+        const up =
+          l.find((u) => u.kind === 'helicopter' && u.y > (air.y ?? 0) + 15) ??
+          (k > 40 ? l.find((u) => Math.hypot(u.x - air.x, u.z - air.z) > 150) : undefined);
         if (up) {
-          await snap('heli', { x: up.x, z: up.z, distance: 70, yaw: 0.8, tilt: 0.3 });
+          log('up there', up.kind);
+          // (The camera looks at the ground: at the spot behind it, seen from 45 m off, high up as it flies.)
+          const [yaw, pitch, high] = [0.8, 0.62, Math.max(0, up.y - (air.y ?? 0))];
+          const on = high / Math.tan(pitch);
+          await snap('heli', {
+            x: up.x - Math.sin(yaw) * on,
+            z: up.z - Math.cos(yaw) * on,
+            distance: 45 + high / Math.sin(pitch),
+            yaw,
+            tilt: pitch - 0.32,
+          });
           break;
         }
         await page.evaluate(async () => {

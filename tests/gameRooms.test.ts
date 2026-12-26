@@ -5,8 +5,10 @@ import { loopbackPair, type Link } from '../src/net/link';
 import { attach, type Hub } from '../src/net/p2p';
 import type { Game as GameClass } from '../src/game';
 import type { Command, CommandResult } from '../src/sim/commands';
+import { ClientWorld } from '../src/client/world';
 import { giftWords } from '../src/client/regionWords';
 import { Glide } from '../src/render/glide';
+import { Sim } from '../src/sim/sim';
 
 /**
  * The game's part in regions and rooms (December 2026), on a page with no picture: leaving a region
@@ -72,6 +74,7 @@ function game(match: { active: boolean } = { active: false }) {
     replays: sink,
     mates: { use: () => undefined },
     match: { ...sink, ...match, kind: 'online', invite: '', closed: () => false },
+    pageAway: { wait: () => undefined },
     world: { stats: { cityName: 'Samford', war: null } },
     client: { command },
     dispatch: command,
@@ -190,8 +193,8 @@ describe('what was open for a friend or a room', () => {
       here: { at: null, sentAt: Infinity, camAt: 0, last: '' },
       pending: new Map(),
       tools: { activeId: 'select', place: { def: '' } },
+      screenFit: { size: { w: 800, h: 600 } },
       renderer: {
-        canvas: { clientWidth: 800, clientHeight: 600 },
         presence: { update: () => undefined },
         controller: { userMoves: 0, setPose: (p: { x: number }) => poses.push(p) },
       },
@@ -235,6 +238,52 @@ describe('what was open for a friend or a room', () => {
     expect(lines).toEqual([null]);
     expect(g.panel).toBeNull();
     expect(g.following).toBe(0);
+  });
+});
+
+describe('a scenario that ends in a shared city', () => {
+  it('is stopped by the players who may, and nobody else is told they may not', () => {
+    const { g } = game();
+    const asked: number[] = [];
+    const room = { speed: 1, rules: { perms: { 2: ['money'] }, host: 1, spendLimit: null } };
+    const session = { state: 'joining', you: 2, room, setSpeed: (speed: number) => asked.push(speed) };
+    Object.assign(g, {
+      world: new ClientWorld(Sim.create({ seed: 'over' }).snapshot()),
+      net: { session },
+      watchingRun: null,
+      health: { again: () => undefined },
+    });
+    const over = () =>
+      (g as unknown as { onEvents(list: object[]): void }).onEvents([
+        { kind: 'scenarioLost', id: 0, info: { reason: 'time' } },
+      ]);
+    over();
+    expect(g.scenarioEnd).toMatchObject({ won: false, reason: 'time' });
+    expect(asked).toEqual([]);
+    session.you = 1;
+    over();
+    expect(asked).toEqual([0]);
+  });
+});
+
+describe('random disasters in a shared city', () => {
+  it('are shown on or off as the city has them, whoever switched them', async () => {
+    const sim = Sim.create({ seed: 'storms' });
+    const { g } = game();
+    const world = { stats: sim.stats() };
+    Object.assign(g, { world, chosenDisasters: null, notify: () => undefined });
+    expect(g.randomDisasters).toBe(true);
+    // A friend switches them off.
+    sim.dispatch({ type: 'setDisasters', on: false }, 2);
+    world.stats = sim.stats();
+    expect(g.randomDisasters).toBe(false);
+    // Chosen here it shows at once, and what the room refuses goes back to how the city is.
+    g.toast = () => 0;
+    g.dispatch = () => Promise.resolve({ ok: false, reason: 'The host decides that' });
+    g.setRandomDisasters(true);
+    expect(g.randomDisasters).toBe(true);
+    await Promise.resolve();
+    expect(g.randomDisasters).toBe(false);
   });
 });
 

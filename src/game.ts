@@ -36,6 +36,8 @@ import { outOfRoom } from './client/idb';
 import {
   exportSave,
   newSlotId,
+  openSave,
+  slotInfo,
   writeAutosave,
   writeChallenge,
   writeSlot,
@@ -139,7 +141,18 @@ import { ferryDashes } from './render/ferryRun';
 import { loadProfile, storedProfile } from './client/profile';
 import { places } from './client/places';
 import { forgetLastRoom, keepLastRoom } from './client/lastRoom';
-import { AUTO, CHALLENGE, gamesOwn, inFriendsRoom, newCity, ownCopy, type PageCity } from './client/autosave';
+import {
+  asideSlot,
+  AUTO,
+  CHALLENGE,
+  gamesOwn,
+  inFriendsRoom,
+  isAutosave,
+  isTheTry,
+  newCity,
+  ownCopy,
+  type PageCity,
+} from './client/autosave';
 import { cutWords } from './client/matchWords';
 import {
   DRAW_DISTANCE_PARAMS,
@@ -463,7 +476,7 @@ export class Game {
   /** How the scenario ended, shown until the player carries on. */
   scenarioEnd: { won: boolean; stars: number; reason: string; months: number; rules?: string } | null = null;
   /**
-   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: checked before
+   * Keeps what is drawn and laid out to the size on show, whatever the browser said and when: seen to before
    * every frame (`main.ts`). Anything else that goes by the window's size hears of it as a `resize`.
    */
   readonly screenFit: ScreenFit = new ScreenFit(() => {
@@ -487,8 +500,8 @@ export class Game {
   private noticeId = 1;
   private toastId = 1;
   audio: AudioEngine | null = null;
-  /** Random disasters on (a per-city option; the disasters menu toggles it). */
-  randomDisasters: boolean;
+  /** Random disasters as just chosen here, until the city has heard. */
+  private chosenDisasters: boolean | null = null;
   /** Player settings (volumes now; graphics and controls with the game shell). */
   settings: Settings = loadSettings();
   private ambientAt = 0;
@@ -606,7 +619,6 @@ export class Game {
         this.world.displayTick = diff.tick;
       this.notify();
     });
-    this.randomDisasters = world.options.disasters;
     renderer.disasters.onImpact = () => this.audio?.play('boom');
     // The atom bomb's end, as the page shows it (M40 step 11b): a landing's boom and the wind after it,
     // or the dome taking it, each once, with the flash.
@@ -650,6 +662,8 @@ export class Game {
       (funding) => renderer.civics.paid(funding),
     );
     this.buildings.inUse = () => this.looksInCity();
+    this.buildings.onGone = (hash) => this.tools.place.deleted(hash);
+    this.watchLooks();
     this.workshop.onChange = () => this.notify();
     this.buildings.onChange = () => {
       this.renderer.civics.redrawLooks();
@@ -774,6 +788,17 @@ export class Game {
       })
       .finally(() => this.pending.delete(key));
     return { ref: key, answer: told };
+  }
+
+  /**
+   * A command from a panel's button or switch. What the city or the room turns down is said, with the reason: a
+   * switch that sprang back, or a building that stood after "Bulldoze", said nothing.
+   */
+  async order(cmd: Command): Promise<CommandResult> {
+    const r = await this.dispatch(cmd);
+    // (`showAhead` has said it already of a building that was gone from the picture and is back.)
+    if (!r.ok && !this.toasts.some((t) => t.text.endsWith(r.reason))) this.toast(r.reason, 'bad');
+    return r;
   }
 
   /** What this player has done and the room hasn't answered yet, already on show (a shared city). */
@@ -929,8 +954,7 @@ export class Game {
   private presenceFrame(now: number): void {
     const mp = this.net;
     const r = this.renderer;
-    const w = r.canvas.clientWidth || window.innerWidth;
-    const h = r.canvas.clientHeight || window.innerHeight;
+    const { w, h } = this.screenFit.size;
     if (!mp) {
       r.presence.update([], r.camera, w, h, now);
       return;
@@ -1745,6 +1769,8 @@ export class Game {
         // A region in its host's browser that can't be found again won't answer for a gift either.
         else if (codeKind(code) === 'p2p') void this.client.command({ type: 'giftsBack' });
         this.leaveRegion(false);
+        // Its time is its player's alone from here.
+        this.pageAway.wait();
       }
       this.notify();
     };
@@ -2019,7 +2045,7 @@ export class Game {
         loadProfile(),
         this.world.stats.cityName,
         () => this.saveHead(),
-        this.speedBeforeMenu ?? this.speed,
+        this.pace,
       );
       this.attachNet(mp);
       await mp.session.start();
@@ -2189,7 +2215,10 @@ export class Game {
    */
   openPanel(p: Game['panel']): void {
     const was = this.panel;
-    if (p && this.presses.again() && (p === was || p === this.panelBefore)) return;
+    // The second press of a double click: it doesn't put away what the first brought out, however late a busy page
+    // hears of it, nor bring back what the first put away.
+    if (p && p === was && this.presses.second()) return;
+    if (p && p === this.panelBefore && this.presses.again()) return;
     this.setPanel(was === p ? null : p);
   }
 
@@ -2232,7 +2261,7 @@ export class Game {
   /** A pop-up's own button: open it, or put it away (but not with the second click of a double click). */
   togglePopup(p: Popup): void {
     if (this.popup !== p) this.openPopup(p);
-    else if (!this.presses.again()) this.openPopup(null);
+    else if (!this.presses.second()) this.openPopup(null);
   }
 
   /**
@@ -2297,12 +2326,15 @@ export class Game {
     return closes;
   }
 
-  /** Where the finger that picked something on the map came down (a phone moves it clear of its card). */
-  private picked: { x: number; z: number } | null = null;
+  /**
+   * What a finger picked on the map and where it came down (a phone moves it clear of its card), and whether the
+   * card is up.
+   */
+  private picked: { sel: Selection; x: number; z: number; up: boolean } | null = null;
 
   /** Inspect what a finger picked, `at` that spot of ground (null: nothing there). */
   selectByTouch(sel: Selection | null, at: { x: number; z: number } | null): void {
-    this.picked = sel && at;
+    this.picked = sel && at && { sel, x: at.x, z: at.z, up: false };
     this.select(sel, at);
   }
 
@@ -2310,14 +2342,31 @@ export class Game {
    * On a phone the inspector is a sheet over the lower half (or the right) of the screen, and what was
    * tapped there was under it, its outline with it. Once the sheet is up, the view eases just far enough
    * to bring the spot out (not for a car or a walker, which move on; not under a finger already
-   * moving the map).
+   * moving the map). False while the card isn't up yet: it waits for what the city says of the building, which a big
+   * city can take longer than a frame over, and is asked for again.
    */
-  clearOfSheet(): void {
+  clearOfSheet(): boolean {
+    if (!this.picked) return true;
+    if (!document.querySelector('#ui aside.inspector')) return false;
+    this.picked.up = true;
+    this.bringOut();
+    return true;
+  }
+
+  /** The finger that was held on the map has left it: what it picked comes out from under its card now. */
+  fingerLifted(): void {
+    if (this.picked?.up) this.bringOut();
+  }
+
+  private bringOut(): void {
     const at = this.picked;
-    this.picked = null;
     const sel = this.selected;
     const c = this.renderer.controller;
+    // (A finger held on a building brings its card up while it is still there: `fingerLifted` asks again.)
+    if (at && c.fingers === 1 && !c.isDragging) return;
+    this.picked = null;
     if (!at || !sel || !isPhone() || sel.kind === 'car' || sel.kind === 'walker') return;
+    if (sel.kind !== at.sel.kind || ('id' in sel && 'id' in at.sel && sel.id !== at.sel.id)) return;
     const sheet = document.querySelector<HTMLElement>('#ui aside.inspector');
     if (!sheet || c.isDragging || c.fingers) return;
     const thing =
@@ -2747,7 +2796,7 @@ export class Game {
           'bad',
         );
         this.audio?.play('raid');
-        if (this.speed > 1) this.setSpeed(1);
+        if (this.speed > 1) this.slowTo(1);
         // (An old card from the last bomb makes way for the countdown.)
         this.atomUi.dismissAfter();
       } else if (e.kind === 'bombLanded') {
@@ -2890,8 +2939,9 @@ export class Game {
         );
       else if (e.kind === 'blackout') {
         this.audio?.play('powerDown');
+        // (News of its own: an hour is six seconds, and the charging had only just been said.)
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           e.info?.friend
             ? `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: its power plants falter and its radars give it no warning.`
             : `${String(e.info?.to)} is blacked out for ${String(e.info?.hours)} hours: no raids or spies from it, and its guns are half-blind.`,
@@ -2899,7 +2949,7 @@ export class Game {
         );
       } else if (e.kind === 'blackoutRefused')
         this.notice(
-          `blackout:${e.id}`,
+          `blackoutDone:${e.id}`,
           `The region turned the blackout at ${String(e.info?.to)} away${e.info?.reason ? `: ${String(e.info.reason)}` : ''}. The tower stands ready.`,
           'bad',
         );
@@ -2993,11 +3043,17 @@ export class Game {
         // A weekly challenge (M44) keeps its best score on this device; a scenario its stars.
         const ch = this.challengeDef;
         if (ch) {
-          if (sc?.challenge) keepBest(ch.week, sc.challenge.score);
+          // (One played with friends has no run of its own, and never goes on the board.)
+          const score = sc?.challenge?.score;
+          if (score !== undefined)
+            void this.client
+              .challengeRun()
+              .catch(() => true)
+              .then((run) => run && keepBest(ch.week, score));
           // Kept as it ended, so the score can still be posted another day.
           if (this.savesFirst) void this.saveTo(AUTO, 'Autosave', true);
         } else if (won && sc) recordWin(sc.id, e.id, months, rules);
-        this.setSpeed(0);
+        this.slowTo(0);
         this.notify();
       } else if (e.kind === 'electionWon' || e.kind === 'electionLost') {
         const share = Math.round(Number(e.info?.share ?? 0) * 100);
@@ -3063,13 +3119,18 @@ export class Game {
     this.notify();
   }
 
+  /** Random disasters on? The disasters menu and Settings switch it, and in a shared city so may friends. */
+  get randomDisasters(): boolean {
+    return this.chosenDisasters ?? this.world.stats.randomDisasters;
+  }
+
   setRandomDisasters(on: boolean): void {
-    this.randomDisasters = on;
+    this.chosenDisasters = on;
     void this.dispatch({ type: 'setDisasters', on }).then((r) => {
-      if (r.ok) return;
+      if (this.chosenDisasters === on) this.chosenDisasters = null;
       // (In a friend's city it may not be this player's to choose.)
-      this.randomDisasters = !on;
-      this.toast(r.reason, 'bad');
+      if (!r.ok) this.toast(r.reason, 'bad');
+      this.notify();
     });
     this.notify();
   }
@@ -3094,11 +3155,20 @@ export class Game {
    */
   customModel(hash: string, def?: string): BakedModel | null {
     const m = this.buildings.get(hash);
-    if (!m || (!m.mine && !this.settings.showFriendsBuildings)) return null;
+    if (!m || (!m.mine && !m.stood && !this.settings.showFriendsBuildings)) return null;
     // The host turned custom buildings off in this room: everyone sees the game's own.
     if (this.net?.session.room?.rules.customBuildings === false) return null;
     if (def && !fitsTarget(m, targetOfDef(def))) return null;
     return m.baked;
+  }
+
+  /** The player's own that stand in a city stay on the device, whatever becomes of them (`StoredModel.stood`). */
+  private watchLooks(): void {
+    void this.buildings.standing(this.looksInCity());
+    this.world.onCivics((changed) => {
+      const looks = changed.flatMap((id) => this.world.civics.get(id)?.look ?? []);
+      if (looks.length) void this.buildings.standing(looks);
+    });
   }
 
   /** The hashes of the models the city's buildings wear (M46). */
@@ -3209,7 +3279,7 @@ export class Game {
     let reply: PostReply;
     try {
       const run = await this.client.challengeRun();
-      if (!run) reply = fail('This city has no run to post');
+      if (!run) reply = fail('Played with friends, this try’s score can’t go on the board');
       else if (!run.final) reply = fail('Finish the challenge first');
       else if (!this.challenges.online) reply = fail('The board isn’t available right now');
       else reply = await this.challenges.post(def.week, run, name, loadGroups());
@@ -3305,10 +3375,25 @@ export class Game {
     this.drawNow();
   }
 
+  /** The speed the city's time has: with a menu up, the one it goes back to as the menus close. */
+  get pace(): Speed {
+    return this.speedBeforeMenu ?? this.speed;
+  }
+
+  /**
+   * Set time's speed without starting it behind an open menu: there it is what closing the menus gives back.
+   * (Saved from the menu, as the tutorial's card says to, the city ran on under "Paused", and Resume stopped it.)
+   */
+  setPace(speed: Speed): void {
+    if (this.speedBeforeMenu === null) this.setSpeed(speed);
+    else this.speedBeforeMenu = speed;
+  }
+
   private resumeFromMenu(): void {
     this.renderer.controller.inputEnabled = true;
     if (this.speedBeforeMenu !== null) this.setSpeed(this.speedBeforeMenu);
     this.speedBeforeMenu = null;
+    this.quitUnsaved = false;
   }
 
   /** What the page keeps beside the city, for a save's head: a slot's and an exported file's alike. */
@@ -3362,8 +3447,8 @@ export class Game {
       slot = CHALLENGE;
       label = `Challenge, week ${challenge.week + 1}`;
     } else if (!auto && gamesOwn(slot)) {
-      // An autosave set aside is another city's, and the challenge's goes with the next one: neither is the
-      // place for a save by hand.
+      // An autosave set aside is another city's, and the challenge's goes with the next one, as a room's own
+      // copy does: none is the place for a save by hand.
       slot = newSlotId();
       label = undefined;
     }
@@ -3387,12 +3472,15 @@ export class Game {
       // The worker makes the file itself: turning a big city into text and gzipping it here stopped the page.
       const s = await this.client.savePacked(add);
       let info: SlotInfo;
-      if (slot === AUTO) {
+      // (Not over the player's own try, by a friend's they went on with, say.)
+      if (slot === CHALLENGE && !isTheTry(this.city, await slotInfo(CHALLENGE))) slot = AUTO;
+      if (slot === AUTO)
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
-        this.city = { ...this.city, wrote: info.savedAt };
-      } else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
+      if (auto) this.city = { ...this.city, wrote: info.savedAt };
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
+      this.quitUnsaved = false;
       if (!auto) {
         this.slot = slot;
         this.manualSaves++;
@@ -3446,10 +3534,20 @@ export class Game {
   saveOnHide(now = performance.now()): Promise<boolean> {
     // (A map being edited is no city: its draft, if anything on it has changed.)
     if (this.editor?.dirty) return this.editor.save(true);
-    if (this.settings.autosaveMinutes <= 0) return Promise.resolve(false);
-    if (this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS) return Promise.resolve(false);
+    if (this.freshlySaved(now)) return Promise.resolve(false);
     this.hideSaves++;
     return this.autosave(now, true);
+  }
+
+  /** The autosave brought up to date before something a phone may not live through (`goDown`). */
+  private saveIfDue(now = performance.now()): Promise<boolean> {
+    return this.freshlySaved(now) ? Promise.resolve(false) : this.autosave(now, true);
+  }
+
+  /** Is there nothing to bring up to date: autosaving is off, or the city was saved or opened just now? */
+  private freshlySaved(now: number): boolean {
+    if (this.settings.autosaveMinutes <= 0) return true;
+    return !!this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS;
   }
 
   /** When an autosave last failed, and when the player was last told of it (page clock). */
@@ -3474,6 +3572,7 @@ export class Game {
     else this.tools.back();
   }
 
+  /** Quit couldn't save, and the next Quit leaves without: until the player plays on, or a save goes in. */
   private quitUnsaved = false;
 
   /** Whether the city still runs (`cityHealth.ts`). */
@@ -3511,9 +3610,14 @@ export class Game {
     return this.savedIn ? { slot: this.savedIn, at: this.lastSavedAt } : null;
   }
 
+  /** That save, as an address goes back to it: an autosave by its city, which another tab's may move aside. */
+  private get wayBack(): string {
+    return !this.savedIn || isAutosave(this.savedIn) ? asideSlot(this.city.id) : this.savedIn;
+  }
+
   /** Back to the city's last save (it has stopped). */
   async openLastSave(): Promise<void> {
-    if (this.savedIn) goTo(`${location.pathname}?load=${encodeURIComponent(this.savedIn)}`);
+    if (this.savedIn) await openSave(this.wayBack);
   }
 
   /**
@@ -3620,6 +3724,9 @@ export class Game {
       this.onlyTheView();
       this.street = part.goDown(this, at);
       this.mates.down();
+      // A phone asks the most of itself down there, and may close the page for it: what the player has
+      // built up to now is kept first.
+      void this.saveIfDue();
     } finally {
       this.goingDown = false;
       clearTimeout(slow);
@@ -3635,21 +3742,22 @@ export class Game {
     this.drawNow();
   }
 
-  // ------------------------------------------------------------------ on a coaster (src/seat)
+  // ------------------------------------------------------------------ on a ride (src/seat)
 
-  /** The player in the front seat of a coaster of the theme park; null anywhere else. */
+  /** The player in the seat of a coaster of the theme park, or of another ride; null anywhere else. */
   seat: ParkSeat | null = null;
   private sittingDown = false;
 
-  /** Into the front seat of this coaster, from the map or from the street. */
+  /** Into the front seat of this ride, from the map or from the street. */
   async rideCoaster(id: number): Promise<boolean> {
     if (this.seat || this.sittingDown || !this.canGoDown) return false;
     this.sittingDown = true;
     try {
       const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
-      if (this.seat || !this.canGoDown || !part.canRide(this, id)) return false;
+      if (this.seat || !this.canGoDown) return false;
       if (!this.street) this.onlyTheView();
-      this.seat = new part.ParkSeat(this, id);
+      this.seat = part.sitDown(this, id);
+      if (!this.seat) return false;
     } finally {
       this.sittingDown = false;
     }
@@ -3876,6 +3984,7 @@ export class Game {
     this.audio?.play('place');
     const saved = { width: shot.width, height: shot.height, bytes: blob.size, shared: how === 'shared' };
     this.setPhoto({ saved, note: null });
+    this.life.stickers.count('photos');
     return saved;
   }
 
@@ -3908,6 +4017,15 @@ export class Game {
   closeRoomIntro(): void {
     this.roomIntro = false;
     this.updateSettings({ roomIntro: true });
+  }
+
+  /**
+   * The first-city tutorial is for a city of the player's own: in a lesson's practice town, a neighbour's on a visit,
+   * a friend's room, and where a scenario, a challenge or a match has goals of its own, it waits at its step.
+   */
+  get tutorialHere(): boolean {
+    if (this.lessonTown || this.readOnly || inFriendsRoom(this.city)) return false;
+    return !this.match.active && !this.world.stats.scenario;
   }
 
   startTutorial(): void {
@@ -3951,10 +4069,12 @@ export class Game {
 
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
-    if (this.mode !== 'play' || !this.tutorial) return;
+    // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
+    if (this.mode !== 'play' || !this.tutorial || this.photo) return;
     this.tutorial.check();
-    // Tips wait for the tutorial, and come one at a time.
-    if (!this.settings.tips || this.settings.tutorialStep >= 0 || this.tutorial.card()) return;
+    // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
+    const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
+    if (!this.settings.tips || taught || this.tutorial.card()) return;
     const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;
     this.tip = tip;
@@ -4088,6 +4208,15 @@ export class Game {
     this.notify();
   }
 
+  /**
+   * The game stops or slows the city itself (a scenario over, a bomb on its way). In a shared city the players
+   * who may do it: the others were told that the host hasn't let them, and had touched nothing.
+   */
+  private slowTo(speed: Speed): void {
+    const s = this.net?.session;
+    if (!s?.room || may(s.room.rules, s.you, 'speed')) this.setSpeed(speed);
+  }
+
   /** Fly the camera to a spot (advisors, notifications), optionally opening a data map. */
   /**
    * Watch a battle fought in a neighbour's town (M35): the city is saved, and the town opens in this
@@ -4106,9 +4235,7 @@ export class Game {
       return;
     }
     if (!this.readOnly) keepOwnName(ownName(this.world));
-    goTo(
-      `${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.savedIn ?? AUTO)}`,
-    );
+    goTo(`${location.pathname}?battle=${encodeURIComponent(id)}&back=${encodeURIComponent(this.wayBack)}`);
   }
 
   /**
@@ -4159,7 +4286,8 @@ export class Game {
   /** Leave a battle being watched for the city it came from. */
   backToCity(): void {
     const back = this.viewing?.back;
-    goTo(back ? `${location.pathname}?load=${encodeURIComponent(back)}` : location.pathname);
+    if (back) void openSave(back);
+    else goTo(location.pathname);
   }
 
   /** The camera staying with the fighting (`followBattle`). */
@@ -4473,8 +4601,8 @@ export class Game {
     // Behind the builder nothing of the city is seen: the graphics chip is the builder's.
     // (Nor in a room, once it is all there: its windows have a view of their own.)
     if (this.screen === 'builder' || this.renderer.resting) return BEHIND_FPS;
-    if (this.street) return this.street.fps;
     if (this.seat?.fps) return this.seat.fps;
+    if (this.street) return this.street.fps;
     return frameCap({
       fpsCap: this.settings.fpsCap,
       batterySaver: this.settings.batterySaver,
@@ -4485,6 +4613,7 @@ export class Game {
 
   /** Is a frame due at `now` (the animation frame's time)? The first-launch check times every frame. */
   frameDue(now: number): boolean {
+    (this.seat?.gears ?? this.street)?.offered(now);
     const cap = this.graphicsCheck ? 0 : this.frameLimit(now);
     if (!frameDue(now, this.frameAt, cap)) return false;
     this.frameAt = frameTurn(now, this.frameAt, cap);

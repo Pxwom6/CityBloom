@@ -88,6 +88,9 @@ export function covered() {
       .map(([px, py]) => document.elementFromPoint(px, py))
       .find((top) => top && top !== el && !el.contains(top) && !top.contains(el) && !label?.contains(top));
     if (!over) continue;
+    // (Scrolled up behind the name its own card keeps at the top: the player brings it back.)
+    const card = el.closest('header') ? null : el.closest('aside.inspector');
+    if (card && over.closest('header')?.parentElement === card) continue;
     const front = over.closest(FRONT);
     // (A menu over its own bar's button, or over a card on the map, is the player's doing.)
     if (front && (!bar || bar.contains(front))) continue;

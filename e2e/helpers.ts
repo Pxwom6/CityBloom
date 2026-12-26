@@ -73,14 +73,18 @@ export async function openGame(page: Page, query = ''): Promise<void> {
 
 /**
  * Keep notices up while a test looks for them, or at where they stand. They go after 3.5 to 9 seconds, and a page drawn
- * in software on a busy machine can take longer than that to answer.
+ * in software on a busy machine can take longer than that to answer. (Those of undo and redo go after 1.8, and
+ * the paper's after 14: a test of them says so with `least` and `most`.)
  */
-export async function keepNotices(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const later = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
-    window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) =>
-      later(f, ms >= 3500 && ms <= 9000 ? 600_000 : ms, ...a)) as typeof window.setTimeout;
-  });
+export async function keepNotices(page: Page, least = 3500, most = 9000): Promise<void> {
+  await page.addInitScript(
+    ([least, most]) => {
+      const later = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
+      window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) =>
+        later(f, ms >= least! && ms <= most! ? 600_000 : ms, ...a)) as typeof window.setTimeout;
+    },
+    [least, most],
+  );
 }
 
 /**

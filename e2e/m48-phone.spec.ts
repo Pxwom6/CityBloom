@@ -111,7 +111,7 @@ for (const [device, orient, full] of cases) {
  * sent straight to the test relay, then signed in, the submissions listed, each opened (the building's
  * turntable and check), decided, and every press checked for a finger, upright and sideways.
  */
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 for (const orient of ['portrait', 'landscape'] as Orient[]) {
   test.describe(`owner area, iPhone 13 ${orient}`, () => {

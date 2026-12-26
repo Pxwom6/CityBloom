@@ -54,6 +54,68 @@ describe('the game fits the screen it is on', () => {
   });
 });
 
+describe('how often the page is asked its size', () => {
+  const FRAME = 1000 / 60;
+
+  /** A page that counts how often it is measured, with frames drawn on a clock of its own. */
+  function drawn() {
+    const at: ScreenSize = { w: 402, h: 874, ratio: 3 };
+    let [now, asked] = [1000, 0];
+    const fit = new ScreenFit(
+      () => {},
+      () => (asked++, { ...at }),
+      () => now,
+    );
+    const told: (() => void)[] = [];
+    const listener = (_: string, f: () => void) => told.push(f);
+    fit.watch(
+      { addEventListener: listener, visualViewport: { addEventListener: listener } } as unknown as Window,
+      { addEventListener: listener, getElementById: () => null } as unknown as Document,
+    );
+    return {
+      at,
+      fit,
+      /** Draws frames for so many ms: how often the page was asked meanwhile. */
+      draw: (ms: number) => {
+        const was = asked;
+        for (const end = now + ms; now < end; now += FRAME) fit.frame(now);
+        return asked - was;
+      },
+      /** What the browser says when the size may have changed. */
+      say: () => told[0]!(),
+    };
+  }
+
+  it('a few times a second while nothing is going on, not every frame', () => {
+    const p = drawn();
+    p.draw(3000);
+    expect(p.draw(10_000)).toBeLessThanOrEqual(52);
+  });
+
+  it('a turn nobody tells of is seen within a quarter of a second all the same', () => {
+    const p = drawn();
+    p.draw(10_000);
+    Object.assign(p.at, { w: 874, h: 402 });
+    p.draw(250);
+    expect(p.fit.size).toEqual({ w: 874, h: 402, ratio: 3 });
+    // The bars going after it, as said by nobody either, are followed at once.
+    Object.assign(p.at, { h: 340 });
+    p.draw(FRAME);
+    expect(p.fit.size.h).toBe(340);
+  });
+
+  it('after a word from the browser every frame looks, so a size that comes in late is taken at once', () => {
+    const p = drawn();
+    p.draw(10_000);
+    p.say();
+    p.draw(900);
+    expect(p.fit.size.w, 'still upright: the word came first').toBe(402);
+    Object.assign(p.at, { w: 874, h: 402 });
+    p.draw(FRAME);
+    expect(p.fit.size.w).toBe(874);
+  });
+});
+
 describe('the game’s box over the part of the page on show', () => {
   it('fills the page while all of it shows, a fraction of a pixel out or not', () => {
     expect(boxOnShow(402, { top: 0, height: 402, scale: 1 })).toBeNull();

@@ -20,7 +20,8 @@ import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
 import { cleanLooks } from './data/looks';
-import { decodeSave, fromNewer, readSlot } from './client/saves';
+import { decodeSave, fromNewer, openSave, readSlot } from './client/saves';
+import { goTo } from './client/goTo';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
 import { newMapId, readMap, writeMap } from './client/maps';
@@ -431,9 +432,8 @@ async function boot(): Promise<void> {
   // never a fresh city in its place (which would autosave over the player's).
   if (battleId && !(battleRecord && battleTown && opened)) {
     const back = params.get('back');
-    location.replace(
-      back ? `${location.pathname}?load=${encodeURIComponent(back)}&noreplay=1` : location.pathname,
-    );
+    if (back) await openSave(back, '&noreplay=1');
+    else goTo(location.pathname);
     return;
   }
   // What the address asks for that didn't come, or wouldn't open: the main menu says so, never an empty
@@ -894,7 +894,7 @@ async function boot(): Promise<void> {
     next: (f) => void requestAnimationFrame(f),
     draw: (now) => {
       // (An iPhone turned on its side may never say so, or say so too soon.)
-      game.screenFit.check();
+      game.screenFit.frame(now);
       // The frame cap, the battery saver and still scenes skip frames (M49).
       if (!game.frameDue(now)) return false;
       game.frame(now);

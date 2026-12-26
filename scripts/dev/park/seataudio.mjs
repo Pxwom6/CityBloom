@@ -1,4 +1,4 @@
-// Dev (theme park): every sound of a coaster's front seat rendered and measured, beside a few of the street's.
+// Dev (theme park): every sound of a seat on the park's rides rendered and measured, beside a few of the street's.
 // Usage: node scripts/dev/park/seataudio.mjs [--wav <folder>]
 import { chromium } from '@playwright/test';
 import { build } from 'esbuild';
@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const wav = process.argv.includes('--wav') && process.argv[process.argv.indexOf('--wav') + 1];
 const { outputFiles } = await build({
   stdin: {
-    contents: `import * as c from './src/audio/streetCheck'; import { Kit } from './src/audio/streetKit'; import { SEAT_SOUNDS, SeatSounds } from './src/audio/seatSounds'; window.S = { ...c, Kit, SEAT_SOUNDS, SeatSounds };`,
+    contents: `import * as c from './src/audio/streetCheck'; import { Kit } from './src/audio/streetKit'; import { SEAT_SOUNDS, SeatSounds, pipe } from './src/audio/seatSounds'; import { FAIR_LONG, FAIR_NOTES } from './src/audio/fairTune'; window.S = { ...c, Kit, SEAT_SOUNDS, SeatSounds, pipe, FAIR_LONG, FAIR_NOTES };`,
     resolveDir: process.cwd(),
     loader: 'ts',
   },
@@ -39,6 +39,18 @@ try {
         make(new S.Kit(ctx, ctx.destination, 0.005, S.dice(3), 1, how));
         add(name === 'cheer' ? `cheer ${how}` : name, await ctx.startRendering());
       }
+    {
+      const ctx = new OfflineAudioContext(2, rate * Math.ceil(S.FAIR_LONG + 1), rate);
+      const k = new S.Kit(ctx, ctx.destination, 0.005, S.dice(3));
+      for (const n of S.FAIR_NOTES) S.pipe(k, n.at, n, 1);
+      add('the organ', await ctx.startRendering());
+    }
+    for (const high of [0, 1]) {
+      const ctx = new OfflineAudioContext(2, rate * 3, rate);
+      const s = new S.SeatSounds(() => ({ ctx, out: ctx.destination }));
+      s.air(high);
+      add(`wind, ${high ? 'at the top' : 'on the ground'}`, await ctx.startRendering());
+    }
     for (const v of [3, 12, 22]) {
       const ctx = new OfflineAudioContext(2, rate * 3, rate);
       const s = new S.SeatSounds(() => ({ ctx, out: ctx.destination }));

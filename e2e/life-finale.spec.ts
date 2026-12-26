@@ -74,10 +74,16 @@ async function snap(page: Page, name: string): Promise<void> {
   await settled(page);
   // (Behind the menus the view never stands still.)
   if (await page.evaluate(() => window.__game!.getShell().mode === 'play')) await arrived(page);
+  // (Nor does a picture wait for Walk's hops, three in twenty seconds: a notice is gone by then.)
   await page.waitForFunction(() =>
     document
       .getAnimations()
-      .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity),
+      .every(
+        (a) =>
+          a.playState !== 'running' ||
+          a.effect?.getComputedTiming().iterations === Infinity ||
+          (a as CSSAnimation).animationName === 'walk-down-hop',
+      ),
   );
   const n = String(++shots).padStart(2, '0');
   await page.screenshot({ path: `${OUT}/${n}-${name}.png`, scale: 'css' });
@@ -318,6 +324,7 @@ test('City Life’s end, 1: a year and more on the Islands, a flood in the Deser
     await snap(page, 'the-islands');
     // (The mouse lies where the button was, over the tool bar: it asks for no tooltip until it moves.)
     await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await page.mouse.move(640, 400);
     await page.getByTestId('tool-maps').hover();
     await expect(page.getByRole('tooltip')).toContainText('Data maps');
   });

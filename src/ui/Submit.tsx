@@ -87,17 +87,20 @@ interface Draft {
   credit: string;
 }
 
-const newDraft = (building: string | null, first: string): Draft => ({
-  kind: building ? 'building' : 'idea',
+const newDraft = (first: string): Draft => ({
+  kind: 'idea',
   about: 'feature',
   title: '',
   text: '',
   withShot: false,
   shot: null,
-  model: building ?? first,
+  model: first,
   line: '',
   credit: '',
 });
+
+/** What was being written when the screen was left: it is there again until it is sent. */
+let unsent: Draft | null = null;
 
 export function SubmitScreen() {
   const game = useGameUpdates(500);
@@ -105,7 +108,25 @@ export function SubmitScreen() {
   const mine = game.buildings.list().filter((m) => m.kit === undefined);
   const first = mine[0]?.hash ?? '';
   const [tab, setTab] = useState<Tab>(game.submitDraft.tab);
-  const [draft, setDraft] = useState(() => newDraft(game.submitDraft.building, first));
+  const [draft, setDraft] = useState<Draft>(() => {
+    const { building } = game.submitDraft;
+    // (The building it was about may be gone since.)
+    const kept = unsent && {
+      ...unsent,
+      model: mine.some((x) => x.hash === unsent!.model) ? unsent.model : first,
+    };
+    const d = kept ?? newDraft(first);
+    return building ? { ...d, kind: 'building', model: building } : d;
+  });
+  const now = useRef(draft);
+  now.current = draft;
+  useEffect(
+    () => () => {
+      const d = now.current;
+      unsent = d.title || d.text || d.line || d.credit ? d : null;
+    },
+    [],
+  );
   const [review, setReview] = useState(false);
   const [sending, setSending] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
@@ -129,7 +150,9 @@ export function SubmitScreen() {
       return;
     }
     game.toast('Sent: thank you! Its status is under What I sent', 'ok', 4000);
-    setDraft(newDraft(null, first));
+    // (The screen may have been left while it was on its way.)
+    unsent = null;
+    setDraft(newDraft(first));
     setReview(false);
     setTab('mine');
   };

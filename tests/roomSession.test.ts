@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStore, Room, type Conn } from '../relay/room';
-import { PROTOCOL_VERSION, STREET_PROTOCOL, type RoomMsg } from '../relay/protocol';
+import { PROTOCOL_VERSION, type RoomMsg } from '../relay/protocol';
 import type { Stamped } from '../src/sim/lockstep';
 import type { SharedMessage } from '../src/client/simClient';
 import type { SaveFile } from '../src/sim/save';
@@ -474,6 +474,28 @@ describe('notices about the others', () => {
   });
 });
 
+describe('a room back from a crash with the city as it last kept it', () => {
+  it('doesn’t judge a player given the very copy they came in by on the game they had', async () => {
+    const { room, all } = await players([{}, {}]);
+    const [ada, sam] = all;
+    // What was done last is lost, and with it the game each of them has.
+    (room as unknown as { lost: [number, number][] }).lost = [[-2, 1_000_000]];
+    sam!.driver.loadShared = () => new Promise((loaded) => setTimeout(loaded, 3000));
+    sam!.driver.emit({ type: 'checksum', tick: 60, sum: 'lost' });
+    sam!.net.closed!();
+    await later(100);
+    ada!.net.closed!();
+    // Sam is back first, and his city opens while Ada's plays on.
+    await later(2000);
+    ada!.driver.emit({ type: 'checksum', tick: 60, sum: 'kept' });
+    await later(8000);
+    sam!.driver.emit({ type: 'checksum', tick: 60, sum: 'kept' });
+    await later(2000);
+    expect([ada, sam].map((p) => p!.session.state)).toEqual(['playing', 'playing']);
+    for (const p of all) expect(p.texts().filter((t) => /out of step/.test(t))).toEqual([]);
+  });
+});
+
 describe('sharing a city', () => {
   it('starts the room at the speed the city had, and asks an older room for it before time moves', async () => {
     const { room, all } = await players([{ create: { cityName: 'Twinbrook', speed: 0 } }]);
@@ -515,8 +537,8 @@ describe('sharing a city', () => {
     await later(50);
     expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
-    // (Asked for, so it needed no new protocol; City Life, then the builder, paints and a duck, then friends down in
-    // the street have raised it since.)
-    expect(PROTOCOL_VERSION).toBe(STREET_PROTOCOL);
+    // (Asked for, so it needed no new protocol; City Life, the builder, paints and a duck, friends down in the street,
+    // and the bug swarm's rules have raised it since.)
+    expect(PROTOCOL_VERSION).toBe(14);
   });
 });

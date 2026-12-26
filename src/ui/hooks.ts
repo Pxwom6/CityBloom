@@ -83,9 +83,26 @@ export function useOneOrder(): OneOrder {
   return ref.current;
 }
 
+/**
+ * What a first click brings out isn't for the second of a double click: a card of the builder's front page opened its
+ * building and put on it the piece that came up under the finger. For the clicks (`onClickCapture`) on what is there
+ * while `now` stays the same. (Not for a way back: two quick ones are two steps, and nothing is lost.)
+ */
+export function useOwnPress(now: unknown): (e: Event) => void {
+  const game = useGame();
+  const shown = useRef({ now, at: performance.now() });
+  if (shown.current.now !== now) shown.current = { now, at: performance.now() };
+  return (e) => {
+    if (!game.presses.notFor(shown.current.at)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+}
+
 export function formatMoney(v: number): string {
-  const sign = v < 0 ? '−' : '';
-  return `${sign}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+  // (Rounded first: a small cost's first few cents of the month read as minus nothing.)
+  const n = Math.round(v);
+  return `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US')}`;
 }
 
 /**
@@ -100,5 +117,6 @@ export function formatMoneyShort(v: number, from = 10_000_000): string {
 }
 
 export function formatNumber(v: number): string {
-  return Math.round(v).toLocaleString('en-US');
+  // (Adding nothing makes a minus nothing plain: "-0" is no number to show.)
+  return (Math.round(v) + 0).toLocaleString('en-US');
 }

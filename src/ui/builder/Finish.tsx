@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { CUSTOM, fitsTarget, targetOfDef, targetsFor, type CustomTarget } from '../../models/customCheck';
 import { goTo } from '../../client/goTo';
 import type { StoredModel } from '../../client/myBuildings';
@@ -24,14 +24,23 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
       on = false;
     };
   }, [w?.text]);
+  /** On its way into the city: a second press changes nothing. */
+  const going = useRef(false);
   if (!w) return null;
   const inCity = game.mode === 'play';
   const m = model === 'making' ? null : model;
   const full = studio.session!.meter.full > 1;
   const off = customOff(game);
   const looks = m ? targetsFor(m).filter((t) => t.kind === 'look') : [];
-  const place = async (as: CustomTarget) => {
+  const ready = async () => {
+    if (going.current) return null;
+    going.current = true;
     const m = await studio.makeModel();
+    going.current = !!m;
+    return m;
+  };
+  const place = async (as: CustomTarget) => {
+    const m = await ready();
     if (!m) return;
     leave();
     game.resume();
@@ -39,8 +48,9 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
   };
   const civic = studio.civic === null ? undefined : game.world.civics.get(studio.civic);
   const wear = async () => {
-    const m = await studio.makeModel();
-    if (!m || !civic) return;
+    if (!civic) return;
+    const m = await ready();
+    if (!m) return;
     leave();
     game.resume();
     const r = await game.dispatch({ type: 'setLook', civic: civic.id, look: m.hash });
@@ -73,7 +83,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
             value={name}
             data-testid="builder-name"
             onKeyDown={(e) => {
-              e.stopPropagation();
+              if (e.key !== 'Escape') e.stopPropagation();
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             onInput={(e) => {

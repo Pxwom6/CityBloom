@@ -5,6 +5,7 @@ import { recipeText } from '../../src/builder/text';
 import { MyBuildings } from '../../src/client/myBuildings';
 import { readWork, Works } from '../../src/client/works';
 import type { Game } from '../../src/game';
+import { siteOf, type CustomTarget } from '../../src/models/customCheck';
 import { Studio } from '../../src/ui/builder/studio';
 import { pageHere } from './pageHere';
 
@@ -58,6 +59,51 @@ describe('Back in the builder', () => {
     expect(game.builderBack!()).toBe(false);
     studio.dispose();
     expect(game.builderBack).toBeNull();
+    await made(game);
+  });
+});
+
+describe('a building’s name', () => {
+  it('is on the shelf as it will read tomorrow', async () => {
+    const { game, studio } = open();
+    studio.begin(shop.recipe, 'Shop', null);
+    studio.finish();
+    for (const [typed, called] of [
+      ['🔥🔥', '🔥🔥'],
+      ['Duck ', 'Duck'],
+      ['', 'My building'],
+    ]) {
+      studio.rename(typed!);
+      await studio.keepNow();
+      expect(game.works.list().map((w) => w.name)).toEqual([called]);
+      expect(readWork(JSON.parse(JSON.stringify(game.works.list()[0])))!.name).toBe(called);
+    }
+  });
+});
+
+describe('a change of plot', () => {
+  it('undone, is one of what the building is for too: it is placed on the plot it stands on', async () => {
+    const { game, studio } = open();
+    const station: CustomTarget = { kind: 'look', def: 'police' };
+    const small: CustomTarget = { kind: 'landmark', size: 1 };
+    const same = () => {
+      const [site, { w, d }] = [siteOf(studio.work!.target)!, studio.session!.kept];
+      return site.w === w && site.d === d;
+    };
+    studio.begin(shop.recipe, 'Shop', station);
+    studio.aim(small);
+    expect([studio.work!.target, same()]).toEqual([small, true]);
+    studio.undo();
+    expect([studio.work!.target, same()]).toEqual([station, true]);
+    studio.redo();
+    expect([studio.work!.target, same()]).toEqual([small, true]);
+    await studio.leave();
+    expect(game.works.list()).toMatchObject([{ target: small }]);
+    // One kept with another plot than its own is put right as it is opened.
+    const kept = game.works.list()[0]!;
+    studio.resume({ ...kept, target: { kind: 'landmark', size: 3 } });
+    expect([studio.work!.target, same()]).toEqual([small, true]);
+    studio.dispose();
     await made(game);
   });
 });

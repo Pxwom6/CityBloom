@@ -4,7 +4,7 @@ import type { Game } from '../game';
 import type { Command } from '../sim/commands';
 import type { Vec2 } from '../sim/geom';
 import { cellsNearPath } from '../sim/systems/districts';
-import { sandyAt } from '../sim/systems/waterLeisure';
+import { builtUpon, sandyAt } from '../sim/systems/waterLeisure';
 import { DragPath, nextStroke, thinned } from './strokes';
 import type { Tool, ToolPointer, ToolQuestion } from './tool';
 
@@ -20,6 +20,7 @@ const plots = (n: number) => `${n} stretch${n === 1 ? '' : 'es'} of sand`;
 export class BeachTool implements Tool {
   readonly id = 'beach';
   readonly usesLeftDrag = true;
+  readonly brush = 'drag';
   /** Laying sand, or taking it up. */
   mode: 'paint' | 'take' = 'paint';
   radius = 32;
@@ -125,9 +126,12 @@ export class BeachTool implements Tool {
   /** The cells a stroke would change: sand without a beach, or beach. */
   private take(points: Vec2[]): number[] {
     const sands = this.sands();
-    const beach = this.game.world.beach;
+    const w = this.game.world;
+    const { beach } = w;
     const on = this.mode === 'paint';
-    return cellsNearPath(points, this.radius).filter((k) => (on ? sands.has(k) && !beach?.[k] : beach?.[k]));
+    return cellsNearPath(points, this.radius).filter((k) =>
+      on ? sands.has(k) && !beach?.[k] && !builtUpon(w, k) : beach?.[k],
+    );
   }
 
   private show(points: Vec2[]): number {

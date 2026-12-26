@@ -18,7 +18,7 @@ import { WalkTool } from './walkTool';
 import { BeachTool } from './beachTool';
 import { BreadTool } from './breadTool';
 import { ParkTool } from './parkTool';
-import { typingIn } from '../client/keys';
+import { letterKey, typingIn } from '../client/keys';
 
 export type ToolId =
   | 'select'
@@ -145,6 +145,9 @@ export class ToolManager {
     window.addEventListener('pointercancel', (e) => {
       this.endLong(e.pointerId);
       this.pressed.delete(e.pointerId);
+      // (Nor is what is pressed next, where it began, the second of a double click.)
+      if (this.leads(e)) this.game.presses.forget();
+      if (this.held === e.pointerId) this.held = null;
       if (this.clickDown?.id === e.pointerId) this.clickDown = null;
       if (this.leftDown === e.pointerId) {
         this.leftDown = null;
@@ -173,6 +176,8 @@ export class ToolManager {
    */
   private pressed = new Set<number>();
   private pinch = false;
+  /** The map's own first finger, whatever the other hand rests on: the tools, say (`leads`). */
+  private lead: number | null = null;
   /**
    * A finger held still (M49): after `LONG_PRESS_MS` it opens the inspector for what is under it
    * (the select tool) or shows what the tool would do there, as hovering does with a mouse (a tool
@@ -206,7 +211,7 @@ export class ToolManager {
    */
   toggle(id: ToolId): void {
     const out = this.activeId === id && id !== 'select';
-    if (out && this.game.presses.again()) return;
+    if (out && this.game.presses.second()) return;
     // On a phone a panel hides the options of the tool in hand: its button brings them back.
     if (out && this.game.oneSheet('tool', panelOf(id))) return;
     this.use(out ? 'select' : id);
@@ -218,7 +223,7 @@ export class ToolManager {
    */
   toggleCategory(category: CivicCategory): void {
     if (!this.browsing(category)) this.place.browse(category);
-    else if (!this.game.presses.again()) this.use('select');
+    else if (!this.game.presses.second()) this.use('select');
   }
 
   /** Whether a building category's options are out now (public transport's include the stop tool, the parks' the beach brush). */
@@ -274,7 +279,7 @@ export class ToolManager {
    */
   choose(id: ToolId, lit: boolean, take: () => void): void {
     if (lit && this.activeId === id && this.chosen) {
-      if (!this.game.presses.again()) this.putDown();
+      if (!this.game.presses.second()) this.putDown();
       return;
     }
     take();
@@ -329,11 +334,24 @@ export class ToolManager {
     };
   }
 
+  /**
+   * Is this the pointer the tools go by? The browser's primary one is the first finger on the page: with a
+   * thumb resting on the tools it is that, and all the other hand did on the map came to nothing.
+   */
+  private leads(e: PointerEvent): boolean {
+    return e.isPrimary || e.pointerId === this.lead;
+  }
+
   private onDown(e: PointerEvent): void {
     this.game.pointerType = e.pointerType;
     if (e.isPrimary) {
       this.pressed.clear();
       this.pinch = false;
+    }
+    if (!this.pressed.size) {
+      this.lead = e.pointerId;
+      // (The window's listener notes only the primary pointer's presses.)
+      if (!e.isPrimary) this.game.presses.press(e, false);
     }
     this.pressed.add(e.pointerId);
     this.endLong();
@@ -342,9 +360,9 @@ export class ToolManager {
     this.game.openPopup(null);
     // The second click of a double click on a card or a panel's × that has gone: no press on the map
     // (it built a second road, or knocked down the house behind).
-    const from = e.isPrimary && e.button === 0 ? this.game.presses.cameThrough() : null;
+    const from = this.leads(e) && e.button === 0 ? this.game.presses.cameThrough() : null;
     if (from && document.elementFromPoint(from.x, from.y) === this.game.renderer.canvas) return;
-    if (!e.isPrimary) {
+    if (!this.leads(e)) {
       // A second finger: the first one's press is a pinch, not a click.
       if (!this.pinch) {
         this.pinch = true;
@@ -428,6 +446,7 @@ export class ToolManager {
   private onButtons(e: PointerEvent): void {
     if (this.leftDown !== e.pointerId || e.pointerType === 'touch') return;
     if (e.buttons & 2) {
+      this.game.presses.forget();
       this.leftDown = null;
       this.clickDown = null;
       this.endLong();
@@ -446,11 +465,11 @@ export class ToolManager {
       // moves take half a second to arrive mustn't turn into one.
       if (d > LONG_PRESS_SLOP) this.endLong();
     }
-    if (e.isPrimary) {
+    if (this.leads(e)) {
       this.hover = e.pointerType === 'touch' ? null : e;
       this.game.pointerAt(e.clientX, e.clientY);
     }
-    if (this.game.photo || !e.isPrimary || this.pinch) return;
+    if (this.game.photo || !this.leads(e) || this.pinch) return;
     if (this.game.renderer.controller.isDragging && !this.active.usesLeftDrag) return;
     const first = this.early?.p;
     if (first) {
@@ -538,12 +557,15 @@ export class ToolManager {
     if (this.held === e.pointerId) {
       this.held = null;
       this.pressed.delete(e.pointerId);
+      // (Not after a pinch: the player has put the view where they want it.)
+      if (!this.pinch) this.game.fingerLifted();
       if (!this.pressed.size) this.pinch = false;
       return;
     }
-    this.pressed.delete(e.pointerId);
+    // A thumb lifted off the tools ends nothing the other hand is doing on the map.
+    if (!this.pressed.delete(e.pointerId) && this.pressed.size) return;
     // The other fingers of a pinch come up to nothing; the last one up ends it.
-    if (!e.isPrimary) {
+    if (!this.leads(e)) {
       if (!this.pressed.size) this.pinch = false;
       return;
     }
@@ -640,8 +662,9 @@ export class ToolManager {
     if (typingIn(e)) return;
     // Menus handle their own keys.
     if (this.game.screen) return;
-    // Down in the street the keys are the street's (`src/ui/street/StreetView.tsx`).
-    if (this.game.street) return;
+    // Down in the street the keys are the street's (`src/ui/street/StreetView.tsx`), and on a ride the ride's: from
+    // the map, Escape had opened the pause menu under it, unseen, and nobody could get off by their keys any more.
+    if (this.game.street || this.game.seat) return;
     if (this.game.photo) {
       if (this.photoKey(e)) e.preventDefault();
       return;
@@ -658,26 +681,24 @@ export class ToolManager {
     if (e.code === 'Escape') {
       // Handled here: the menus' own Escape listener must not undo what this press opened.
       e.preventDefault();
-      this.escape();
+      if (!e.repeat) this.escape();
       return;
     }
     // Undo: ⌘Z / Ctrl+Z or U; redo: ⇧⌘Z / Ctrl+Shift+Z, Ctrl+Y or Shift+U (M14).
     const mod = modDown(e);
-    if (
-      (e.code === 'KeyZ' && mod && e.shiftKey) ||
-      (e.code === 'KeyY' && mod) ||
-      (e.code === 'KeyU' && e.shiftKey)
-    ) {
+    const key = mod ? letterKey(e) : e.code;
+    if ((key === 'KeyZ' && mod && e.shiftKey) || (key === 'KeyY' && mod) || (key === 'KeyU' && e.shiftKey)) {
       e.preventDefault();
       void this.game.redo();
       return;
     }
-    if ((e.code === 'KeyZ' && mod) || (e.code === 'KeyU' && !mod)) {
+    if ((key === 'KeyZ' && mod) || (key === 'KeyU' && !mod)) {
       e.preventDefault();
       void this.game.undo();
       return;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // (Held down, a key sends itself again and again: a tool is taken out or put away once.)
+    if (mod || e.altKey || e.repeat) return;
     // The city's tools aren't in the map editor.
     if (this.game.mode === 'editor') return;
     switch (e.code) {
@@ -728,6 +749,8 @@ export class ToolManager {
     // A focused button in the photo panel answers Enter and Space itself.
     if ((e.code === 'Enter' || e.code === 'Space') && (e.target as HTMLElement | null)?.tagName === 'BUTTON')
       return false;
+    // (K held down went in and out of photo mode, as fast as the key repeats. Tab still goes on to the next button.)
+    if (e.repeat) return ['Escape', 'KeyK', 'KeyH', 'Space', 'Enter'].includes(e.code);
     switch (e.code) {
       case 'Escape':
         if (p.picking) g.setPhoto({ picking: false });

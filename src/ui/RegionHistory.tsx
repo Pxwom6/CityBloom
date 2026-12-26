@@ -17,6 +17,7 @@ import {
   withoutAtomRecord,
   type HistoryGroup,
 } from '../client/regionHistory';
+import { touchScreen, touchWords } from '../client/touchWords';
 import { useGameUpdates } from './hooks';
 
 /**
@@ -49,7 +50,7 @@ export function RegionAtWar() {
   if (state !== 'list')
     return (
       <p class="note" data-testid="rh-empty">
-        {STATE_WORDS[state]}
+        {touchScreen() ? touchWords(STATE_WORDS[state]) : STATE_WORDS[state]}
       </p>
     );
   if (!view) return null;

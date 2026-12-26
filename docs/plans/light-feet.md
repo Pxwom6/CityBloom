@@ -107,9 +107,20 @@ one of 100,000.
 
 Nothing grows from round to round, before or after.
 
-One run each. Over the city of 100,000 it is 43 MB *more* after, all of it the page's and none the chip's; that is more than
-the 20 above and wasn't explained.
+One run each, and the 43 MB more over the city of 100,000 were the moment of measuring. Three runs of each since, in turns
+(26 December, on a MacBook with a load of 28 to 37, which memory doesn't mind): with everything collected and half a minute
+gone by, the page holds 481 MB in the middle run of the live game before the update (474 to 522), 485 in the release (481 to
+489) and 485 in `light-feet-2` (481 to 523), the chip 159 in all three. The same page goes from 613 to 522 MB in half a
+minute by itself, as what opening the city took is handed back: read a row of this table to some 40 MB, not 20.
 
+- **The pieces of the roads and zones** (`light-feet-2`): each road, junction and zoned block is kept on the page, to be
+  merged with its neighbours again when one of them changes. Each had its normal and its colour at all three corners of every
+  triangle, where they are always the same. They are kept once now (`GeoChunk` in `src/render/geoBuffer.ts`): 54 MB are 28
+  in the city of 100,000, and 8 are 4 in the town of 20,000. What is drawn is the same to the last bit, checked by a
+  fingerprint of every mesh on the ground in three saved cities, and the roads are no slower to build.
+- **What else the page holds** in plain arrays, in the city of 100,000 (206 MB) and the town (78): blocks of buildings made
+  and not yet looked at (60 and 15; they go to the chip when they are), what each building looks like (55 and 25), the
+  zones (15 and 3), those pieces (28 and 4) and the ground (6 and 6).
 - **Blocks of the city** seen close to stayed on the graphics chip as long as they were within reach, wanted or not: a drive
   all about town left 114 MB there in a town of 20,000 and 322 MB in one of 100,000. A phone holds on to 400,000 triangles
   of what isn't wanted now, and lets the longest unwanted go, one a frame (`SPARE` in `src/render/lodChunks.ts`): 83 and
@@ -134,10 +145,9 @@ that they got cheaper.
 | Over the city of 100,000 at night | 5.7 / 8.7 | 6.1 / 9.0 |
 | … dressed for a season | 6.9 / 9.1 | 6.7 / 8.7 |
 
-The street and the park held 60 frames a second (one every 16.7 ms), before and after. **The coaster didn't**: a frame every
-25 ms, one in twenty over 44, in both builds, though the page's own work is no more than elsewhere. Whether that is the
-graphics, the moving camera or the busy Mac wasn't found out; it wants a look on a real phone. A room has no number from the
-finished build (the page was held back to a frame a second in that run); two builds earlier it was 6.3 before, 5.4 after.
+The street and the park held 60 frames a second (one every 16.7 ms), before and after. The coaster had one every 25 ms; see
+below. A room has no number from the finished build (the page was held back to a frame a second in that run); two builds
+earlier it was 6.3 before, 5.4 after.
 
 - **The 100k city at night** went from 42 to 51 ms with dressing up, on a busy Mac. That didn't come back: in two runs of
   pairs, dressing up cost 0.5 to 1.5 ms at four times slower, in either build.
@@ -145,18 +155,85 @@ finished build (the page was held back to a frame a second in that run); two bui
   visits don't: seen in two runs, and small enough to be the noise. The likely cause is making the shaders ahead. What
   they were asked for with *inherited* from the city's own things, which showed in a profile as slower loops over the scene
   and is mended (`standIn` in `src/render/shaders.ts`); a second profile didn't show where the rest goes.
+- **The page's own size** was asked for every frame, a dozen questions of the browser, because an iPhone may say late that it
+  was turned round, or not at all (`light-feet-2`, `src/client/screenSize.ts`). It is asked every frame for two seconds
+  after anything that may have changed it, and five times a second otherwise: a turn that nobody tells of is seen within a
+  fifth of a second. The tests turn a page in Chromium and in WebKit with every event held back. It hasn't been tried on a
+  real iPhone. (The page had next to nothing to lay out when it was asked: this is a small thing.)
 - **What doesn't move** in the street had its place in the world worked out again every frame: 382 things, now 110
   (`src/render/atRest.ts`).
+
+## The coaster's front seat (`light-feet-2`, for the update after)
+
+A frame every 25 ms was two things at once: some of the ride at 60 a second, and the rest held at 30 by the game itself.
+Nothing in the ride took too long. The gears a phone shifts through (`src/street/pace.ts`) had gone to one that draws
+thirty a second and, as they do, stayed there: a second lap needed 4 ms of its 33. Two reasons:
+
+- **A ride went on in the street's gears.** One busy moment on the way to the park and every ride after it was at thirty. It
+  has its own now, from the first (`src/seat/gears.ts`): the picture gets coarser before it is drawn less often, and each
+  round starts one gear up from the last.
+- **A phone that needs a hair more than a sixtieth was taken for a screen that only offers thirty.** Its frames wait for the
+  screen's next but one, all of them 33 ms apart, just as on an iPhone saving power; so it went straight to thirty past
+  every lighter picture that would have come on time. Nothing is drawn for a moment, once, and what the screen offers
+  meanwhile says which it is. That goes for the street too.
+
+What a frame draws was counted on the way (`passBreakdown`, which had been counting no shadows at all): a fifth of the
+picture and a third of the shadows was the cars of the whole city, 90 of them in the bodies made for standing next to, most
+of them behind corners or behind one's back. Only those that can be seen are drawn now, past 200 m in the plain body the map
+has (at 90 m one still saw a lorry lose its window). The country round the city is in squares, and those out of sight are
+left out. (From over the city it stays one drawing: nearly all of it shows there, and the squares were seven drawings more
+for a fourteenth of the triangles. `TerrainRenderer.inSquares`.) Triangles in a frame that draws its shadows anew, at three moments of the ride, thousands:
+
+| | Before | After |
+| --- | --- | --- |
+| Out of the station (2 s) | 1,660 | 1,227 |
+| Over the first hill (20 s) | 1,938 | 1,525 |
+| On the way down (32 s) | 1,644 | 1,185 |
+
+A friend beside one is a single drawing of 3,100 triangles, and its shadow.
+
+Timed on 26 December on a MacBook made slow (the page's CPU held back four times, every drawing done six times over, a
+screen of sixty): the release that went live (278b2494) and `light-feet-2` turn about, three rides each straight from the
+city, at a load of 4 to 8.
+
+| | The release | `light-feet-2` |
+| --- | --- | --- |
+| Frames in a ride's 30 seconds | 875, 1,715, 896 | **1,747, 1,771, 1,774** |
+| A frame every … ms, the middle one | 33.4, 16.8, 33.3 | **16.7, 16.7, 16.7** |
+| … and the slowest of twenty | 45, 25, 39 | **21, 18, 17** |
+| The page's own work in a frame | 7.5, 5.8, 6.7 | 6.1, 5.4, 4.6 |
+| Triangles, millions | 1.65, 1.26, 1.65 | 0.94, 0.85, 0.85 |
+
+It gets there with a coarser picture: 1.25 pixels to one without shadows, where the release at thirty had 1.6 and shadows
+part of the way. **How near that Mac is to an iPhone 13 isn't known**, and no phone has been tried: one that keeps up with
+the finer picture stays on it. Dropping the shadows in the middle of a ride makes some shaders anew and held that Mac up for
+a tenth of a second, once.
+
+The first go at this was wrong, and only rides that began cold showed it: two of three were at thirty after all. When the
+screen was asked what it offers, the chip was still busy with the frames it had been given, and held the first offers back:
+17, 50, 33 and only then 17 ms, which was taken for a screen of thirty. It is asked now until the answer has settled (two
+quick ones in a row, or four slow), and not at all if it has been seen to offer sixty; and a ride goes to thirty only when
+most of its frames come late, not when a fifth do. Six cold rides of six were at sixty then.
+
+**The city and the street** in the town of 20,000, four turns each at the same time (four times slower, nothing done over):
+the page's work in a frame 2.2 ms before and after over the city, 5.9 before and 6.2 after in the street, which is the
+noise; both at sixty in the street at the finest picture, with a quarter fewer triangles after (0.86 million for 1.14).
 
 ## Looked at, and left
 
 - What every building looks like stays in the page's memory once made: giving it back would mean making it again at the
   next change of detail, which takes longer than the eye does.
-- `screenSize.ts` reads the page's layout every frame, 1 ms of a frame at four times slower. It is what keeps the game on the
-  screen when an iPhone is turned round and says so late, so it wants trying on one before it is done more seldom.
 - The kit's shelf of high-tech works (20 KB) and of offices (17 KB): no first town has either, but the menu's own town does.
-- The sim's worker is 324 KB, a fifth of the first download, and has all of the war in it. A city in peace needs none of
-  that, but a rule that arrives late is a rule two players' cities can disagree about.
+- **The war in the sim's worker** (324 KB, a fifth of the first download): 36 of its 177 files, about 100 KB, are the war's,
+  and a city in peace runs none of them. They stay. The war is called from sixteen places in `sim.ts` and from services,
+  regions, scenarios and undo; its buildings stand in the same list as everybody's (`CIVIC`), whose order counts; and a city
+  in peace goes to war in the middle of a tick, when a friend's region changes its rules (`startWar` in `region.ts`). A
+  tick can't wait for a download, so every page of a shared city would have to stop at the same one until the last of them
+  had its rules, and every replay and every test would open the city in two steps. That is a new way of starting the sim for
+  6 % of the first visit, once: after it the page keeps its files.
+- **The ground of the zones** is in the page's memory as well as on the chip, 1 MB in a town of 20,000 and 6 in one of
+  100,000. Roads and buildings give theirs back, and are built again when the phone takes the graphics away for a while;
+  the zones would need that too.
 - Buildings behind the haze in the street are drawn with the rest of their block.
 
 ## For whoever is next

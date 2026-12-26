@@ -14,8 +14,9 @@ import { isOpen, opensAt } from '../client/opensAt';
 import type { BudgetReport } from '../sim/protocol';
 import { formatMonth, shortMonthLabel } from '../sim/time';
 import { BarChart, LineChart } from './charts';
-import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, formatMoneyShort, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { Slider } from './Slider';
+import { TabRow } from './TabRow';
 
 type Tab = 'overview' | 'taxes' | 'funding' | 'loans' | 'history';
 const TABS: { id: Tab; name: string }[] = [
@@ -99,7 +100,8 @@ export function BudgetPanel() {
   const rows = keys.map((k) => [k, b.month[k] ?? 0, b.projection[k]] as [string, number, number | undefined]);
   const income = rows.filter((r) => (r[2] ?? r[1]) > 0 || (r[2] === undefined && r[1] > 0));
   const expense = rows.filter((r) => !income.includes(r));
-  const net = Object.values(b.projection).reduce((s, v) => s + v, 0);
+  // The top bar's own figure: the lines below, each rounded, came to a dollar or two more or less.
+  const net = game.world.stats.netMonthly;
   const term = game.world.stats.election?.term;
   const council = term && !term.won ? formatMonth(term.until) : null;
   return (
@@ -107,7 +109,8 @@ export function BudgetPanel() {
       <header>
         <h2>Budget</h2>
         <div class="budget-summary">
-          <span>Treasury {formatMoney(b.treasury)}</span>
+          {/* (Past a billion in short, as the bar has it: a very rich city's ran under the ×.) */}
+          <span>Treasury {formatMoneyShort(b.treasury, 1_000_000_000)}</span>
           <span class={net < 0 ? 'neg' : 'pos'}>
             {net >= 0 ? '+' : ''}
             {formatMoney(net)} / month
@@ -117,20 +120,7 @@ export function BudgetPanel() {
           ×
         </button>
       </header>
-      <nav class="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            class={`tab ${tab === t.id ? 'active' : ''}`}
-            data-testid={`budget-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.name}
-          </button>
-        ))}
-      </nav>
+      <TabRow tabs={TABS} tab={tab} setTab={setTab} testid="budget-tab" />
       {tab === 'overview' && (
         <div class="tab-body">
           <Lines rows={income} title="Income" />
@@ -219,7 +209,7 @@ export function BudgetPanel() {
                   valueText={`${v}%`}
                   testid={`funding-${d.id}`}
                   onInput={(pct) => {
-                    void game.dispatch({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
+                    void game.order({ type: 'setFunding', dept: d.id as Dept, pct }).then(refresh);
                   }}
                 />
                 <span class="val">{v}%</span>

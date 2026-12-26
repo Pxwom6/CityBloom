@@ -9,6 +9,7 @@ import {
 import DOORS from 'virtual:citybloom-doors';
 import type { Game } from '../game';
 import type { CameraController, CameraPose } from '../render/camera';
+import { closeBy, endCloseBy, nextCloseBy } from '../render/crowd';
 import type { Stranger } from '../render/roadFlow';
 import { wearing, type Drawn } from '../render/shaders';
 import type { Car } from '../render/traffic';
@@ -67,6 +68,12 @@ const SHADE = { phone: 45, else: 170 };
 
 /** What the big button does now. */
 export type Act = 'in' | 'call' | 'out' | null;
+
+/**
+ * On a phone a car this far off (m) is the plain one the map has: a lorry's back is six pixels wide there. (At 90 m one
+ * still saw that it had lost its window and its lights.)
+ */
+const CARS_NEAR = 200;
 
 /** Which gear the last visit ended in (`Pace`): the next starts one up from it. */
 let lastGear = 0;
@@ -265,7 +272,7 @@ export class Street implements StreetHost {
 
   /** The most frames a second worth drawing here (0: all the screen offers). */
   get fps(): number {
-    return streetFps(this.pace?.now ?? null, this.game.settings);
+    return streetFps(this.pace, this.game.settings);
   }
 
   /** The browser's Back, Escape and the button that is always there: up to the city. */
@@ -285,6 +292,7 @@ export class Street implements StreetHost {
     // (They are in a room, or on a coaster: all of it waits as they left it, and the others are told.)
     if (this.indoors.phase === 'in' || this.game.seat) {
       if (this.game.seat) this.figure.group.visible = false;
+      endCloseBy();
       for (const p of this.parts) p.indoors?.(dt);
       return this.record();
     }
@@ -335,7 +343,7 @@ export class Street implements StreetHost {
       const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
       const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
       const out = led ? null : place.outOf(walker);
-      if (out && walker.put(place, out.x, out.z, walker.y + 3))
+      if (out && walker.put(place, out.x, out.z, out.y + 0.3))
         this.say('Out of the way, something new stands here!');
       if (!led) walker.step(place, ask, dt);
       if (this.wave >= 0 && walker.speed > 1) this.wave = -1;
@@ -888,6 +896,12 @@ export class Street implements StreetHost {
     Object.assign(this.off, { x: 0, y: 0, z: 0 });
   }
 
+  /** They are off a ride, which has gears of its own: the picture is the street's again. */
+  offRide(): void {
+    this.pace?.again();
+    this.shift();
+  }
+
   private greet(): void {
     if (this.car || !this.walker.grounded) return;
     this.wave = 0;
@@ -982,7 +996,10 @@ export class Street implements StreetHost {
     const { roads, weather } = game.renderer;
     this.lawn.update(this.place, near.x, near.z, weather.look, (x, z) => roads.onRoad(x, z, 0.3));
     this.stones.update(this.place);
-    people.update(game.renderer.pedestrians.walkers, near, this.me, dt, this.clock, blobs, this.view);
+    const { walkers } = game.renderer.pedestrians;
+    people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, this.view);
+    // (Handed over by the park's and the zoo's crowds from here on.)
+    nextCloseBy(near.x, near.z, !!this.pace);
     if (people.hopped) {
       this.on('hopped', people.hopped);
       people.hopped = 0;
@@ -1042,9 +1059,15 @@ export class Street implements StreetHost {
     return !!hit && hit.d < ROAD_TYPES[netState.segments.get(hit.seg)!.type].width / 2 - 0.2;
   }
 
+  /** The screen offers a frame, drawn or not. */
+  offered(now: number): void {
+    this.pace?.offered(now);
+  }
+
   /** A frame took so long: the picture is made to fit (`Pace`). */
   timed(gap: number, work: number): void {
-    if (this.phase !== 'on' || this.indoors.phase === 'in' || !this.pace?.note(gap, work)) return;
+    if (this.phase !== 'on' || this.indoors.phase === 'in' || this.game.seat) return;
+    if (!this.pace?.note(gap, work)) return;
     lastGear = this.pace.gear;
     this.shift();
   }
@@ -1070,7 +1093,9 @@ export class Street implements StreetHost {
     this.soon.visible = this.scene.visible = true;
     const dress = {} as Record<CarModel, BufferGeometry>;
     for (const m of ['sedan', 'hatch', 'van', 'truck'] as const) this.dressed.push((dress[m] = wholeCar(m)));
-    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own: { truck: this.lorry } });
+    const near = this.pace ? CARS_NEAR : undefined;
+    const own = { truck: this.lorry };
+    this.game.renderer.traffic.dress({ shapes: dress, paint: this.paint, own, near });
     this.shift();
   }
 
@@ -1101,6 +1126,7 @@ export class Street implements StreetHost {
     this.figure.dispose();
     this.people.dispose();
     this.puffs.dispose();
+    endCloseBy();
     this.lawn.dispose();
     this.stones.dispose();
     this.sounds.dispose();

@@ -1,7 +1,7 @@
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { FRONT } from '../render/parkTrain';
 import { along, spotAt, TRAIN, type Track } from '../sim/park/track';
-import { ASIDE } from './crew';
+import { ASIDE } from './sit';
 import { LEAD } from './moments';
 
 /**
@@ -32,11 +32,24 @@ export interface Eyes {
 }
 const FORE = new Vector3();
 
+export const eyesFor = (): Eyes => ({
+  ...{ at: new Vector3(), look: new Vector3(), up: new Vector3(), side: new Vector3() },
+});
+
 /** Up and to the side, square to where they look. */
 export function square(e: Eyes): Eyes {
   e.side.crossVectors(e.look, e.up).normalize();
   e.up.crossVectors(e.side, e.look);
   return e;
+}
+
+const TURN = new Quaternion();
+/** Their head turned so far to the right about the way up, and then so far up (radians). */
+export function turnHead(e: Eyes, right: number, up: number): void {
+  e.look.applyQuaternion(TURN.setFromAxisAngle(e.up, -right));
+  e.side.applyQuaternion(TURN);
+  e.look.applyQuaternion(TURN.setFromAxisAngle(e.side, up));
+  e.up.applyQuaternion(TURN);
 }
 
 /** From this row, so far across the car (m; to the right), the train's middle `s` metres along; `high`: over the front car's nose. */
@@ -55,6 +68,20 @@ export function eyesOf(track: Track, s: number, row: number, across: number, hig
   look.sub(at).normalize();
   up.set(...p.up);
   return square(out);
+}
+
+const HEAD = eyesFor();
+/**
+ * How far off the car's own nose they look (radians): round to the right, as into a bend that goes there; and down, as over
+ * the top of a hill.
+ */
+export function turnedBy(track: Track, s: number, row: number): { round: number; down: number } {
+  const { look } = eyesOf(track, s, row, 0, HIGH, HEAD);
+  const p = spotAt(track, along(track, s + LEAD + FRONT.back - row * TRAIN.gap));
+  const up = HEAD.up.set(...p.up);
+  FORE.set(...p.way);
+  const down = Math.asin(Math.min(1, Math.max(-1, -look.dot(up))));
+  return { round: Math.atan2(look.dot(HEAD.side.crossVectors(FORE, up)), look.dot(FORE)), down };
 }
 
 /** How far round they look by themselves (radians to the right): a touch away from whoever is beside them. */

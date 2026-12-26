@@ -1,3 +1,5 @@
+import { DISASTERS } from '../../data/balance';
+import { floodLevel } from './disasters';
 import { fundingPct } from './economy';
 import { BEACH, MOORINGS, SHORE_VISITORS } from '../../data/waterLife';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
@@ -97,11 +99,16 @@ export function paintBeach(
     sim.beachChanged();
     return ok(0, { info: { cells: cells.length } });
   }
-  const sandy = near.filter((k) => {
+  const shore = near.filter((k) => {
     const c = middle(k);
     return sandyCell(sim, k) && !parkHere(sim, c.x, c.z);
   });
-  if (!sandy.length) return fail(notSandy(sim, at), { at });
+  if (!shore.length) return fail(notSandy(sim, at), { at });
+  // (Not under a street or a building: it was paid for, and kept up, and nobody could lie on it.)
+  const { net, bldHash, civHash, state } = sim;
+  const { buildings, civics } = state;
+  const sandy = shore.filter((k) => !builtUpon({ net, bldHash, civHash, buildings, civics }, k));
+  if (!sandy.length) return fail('A street or a building stands on that sand', { at });
   const cells = sandy.filter((k) => !s.beach?.[k]);
   if (!cells.length) return fail('Already a beach', { at });
   const cost = cells.length * BEACH.cost;
@@ -189,6 +196,37 @@ const middle = (k: number): Vec2 => ({
   z: (Math.floor(k / GRID_RES) + 0.5) * GRID_CELL,
 });
 
+/** The town as the sim and the page both keep it: enough to say what stands on a stretch of sand. */
+interface Town {
+  net: Pick<Sim['net'], 'segHash' | 'curve' | 'halfWidth'>;
+  bldHash: Sim['bldHash'];
+  civHash: Sim['civHash'];
+  buildings: ReadonlyMap<number, Parameters<typeof footprint>[0]>;
+  civics: ReadonlyMap<number, Parameters<typeof civicRect>[0]>;
+}
+
+const underRoad = (net: Town['net'], at: Vec2): boolean => {
+  for (const id of net.segHash.queryPoint(at.x, at.z, 6))
+    if (net.curve(id).project(at).d < net.halfWidth(id) + 4) return true;
+  return false;
+};
+
+/** Is a building over a point? */
+function underBuilding({ bldHash, buildings }: Pick<Town, 'bldHash' | 'buildings'>, at: Vec2): boolean {
+  for (const id of bldHash.queryPoint(at.x, at.z, 4))
+    if (pointRectDistance(at, footprint(buildings.get(id)!)) < 4) return true;
+  return false;
+}
+
+/** Is a cell taken: is there a road, a home or a building of the city's over its middle? */
+export function builtUpon(w: Town, k: number): boolean {
+  const at = middle(k);
+  if (underRoad(w.net, at) || underBuilding(w, at)) return true;
+  for (const id of w.civHash.queryPoint(at.x, at.z, 4))
+    if (pointRectDistance(at, civicRect(w.civics.get(id)!)) < 4) return true;
+  return false;
+}
+
 const roads = new WeakMap<Sim, { beach: number; roads: number; under: Set<number> }>();
 
 /** The painted cells with a road over their middle: found again only when the sand or a road has changed. */
@@ -197,13 +235,7 @@ function underRoads(sim: Sim): Set<number> {
   if (had && had.beach === sim.beachEdits && had.roads === sim.roadEdits) return had.under;
   const under = new Set<number>();
   sim.state.beach?.forEach((v, k) => {
-    if (!v) return;
-    const at = middle(k);
-    for (const id of sim.net.segHash.queryPoint(at.x, at.z, 6))
-      if (sim.net.curve(id).project(at).d < sim.net.halfWidth(id) + 4) {
-        under.add(k);
-        return;
-      }
+    if (v && underRoad(sim.net, middle(k))) under.add(k);
   });
   roads.set(sim, { beach: sim.beachEdits, roads: sim.roadEdits, under });
   return under;
@@ -246,13 +278,6 @@ function underCivics(sim: Sim): Set<number> {
   return under;
 }
 
-/** Is a building over a point? */
-function underBuilding(sim: Sim, at: Vec2): boolean {
-  for (const id of sim.bldHash.queryPoint(at.x, at.z, 4))
-    if (pointRectDistance(at, footprint(sim.state.buildings.get(id)!)) < 4) return true;
-  return false;
-}
-
 /** The sewage outflows, in id order. */
 function outflows(sim: Sim): Civic[] {
   const out: Civic[] = [];
@@ -263,11 +288,33 @@ function outflows(sim: Sim): Civic[] {
   return out.sort((a, b) => a.id - b.id);
 }
 
-/** The painted cells by how they are: open, closed by dirty water, or built over (or no longer on a shore). */
-export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: number[] } {
+/** The floods over the city now, and how high each stands. */
+function floods(sim: Sim): { x: number; z: number; level: number }[] {
+  const { disasters, tick } = sim.state;
+  return disasters
+    .filter((d) => d.kind === 'flood')
+    .map((d) => ({ x: d.x, z: d.z, level: floodLevel(d, tick) }))
+    .filter((f) => f.level > 0);
+}
+
+/** The painted cells by how they are. */
+export interface BeachUse {
+  open: number[];
+  /** Closed by dirty water. */
+  dirty: number[];
+  /** Built over, or no longer on a shore. */
+  built: number[];
+  /** Under a flood: nobody lies on it until the water has gone down. */
+  flooded: number[];
+}
+
+export function beachUse(sim: Sim): BeachUse {
   const s = sim.state;
-  const out = { open: [] as number[], dirty: [] as number[], built: [] as number[] };
+  const { bldHash } = sim;
+  const { buildings } = s;
+  const out: BeachUse = { open: [], dirty: [], built: [], flooded: [] };
   if (!s.beach) return out;
+  const water = floods(sim);
   const pipes = outflows(sim);
   const road = underRoads(sim);
   const civic = underCivics(sim);
@@ -279,9 +326,17 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
     const i = k % GRID_RES;
     const j = (k - i) / GRID_RES;
     const at = middle(k);
-    if (road.has(k) || civic.has(k) || moved.has(k) || underBuilding(sim, at)) {
+    if (road.has(k) || civic.has(k) || moved.has(k) || underBuilding({ bldHash, buildings }, at)) {
       out.built.push(k);
       continue;
+    }
+    if (water.length) {
+      const h = sim.terrain.heightAt(at.x, at.z);
+      const { radius } = DISASTERS.flood;
+      if (water.some((f) => h < f.level && DMath.hypot(at.x - f.x, at.z - f.z) <= radius)) {
+        out.flooded.push(k);
+        continue;
+      }
     }
     // The worst of the cell and those beside it: the water people swim in is the next one over.
     let g = ground[k]!;
@@ -295,13 +350,17 @@ export function beachUse(sim: Sim): { open: number[]; dirty: number[]; built: nu
   return out;
 }
 
-/** The beach as the page draws it: 1 open, 2 closed by dirty water, 3 built over; null without one. */
-export function beachView(sim: Sim): Uint8Array | null {
+/**
+ * The beach as the page draws it: 1 open, 2 closed by dirty water, 3 built over, 4 clean but closed with the rest
+ * of a dirty beach, 5 under a flood; null without one.
+ */
+export function beachView(sim: Sim, use = beachUse(sim)): Uint8Array | null {
   if (!sim.state.beach) return null;
   const view = sim.state.beach.slice();
-  const use = beachUse(sim);
+  if (sim.state.shore?.foul) for (const k of use.open) view[k] = 4;
   for (const k of use.dirty) view[k] = 2;
   for (const k of use.built) view[k] = 3;
+  for (const k of use.flooded) view[k] = 5;
   return view;
 }
 
@@ -326,9 +385,18 @@ export function waterHour(sim: Sim): void {
   }
   const use = beachUse(sim);
   const shore = (s.shore ??= { open: 0, dirty: 0 });
-  if (use.open.length !== shore.open || use.dirty.length !== shore.dirty) sim.beachChanged(false);
   shore.open = use.open.length;
   shore.dirty = use.dirty.length;
+  closeOrOpen(sim, use, shore);
+  // (Not by how much is dirty: the smoke or the flood that leaves one stretch for another as long was not drawn.)
+  const { beachTold: told } = sim;
+  const now = beachView(sim, use)!;
+  if (told?.length !== now.length || now.some((v, k) => v !== told[k])) sim.beachChanged(false);
+}
+
+function closeOrOpen(sim: Sim, use: BeachUse, shore: NonNullable<Sim['state']['shore']>): void {
+  // (How dirty the water is, is for when the flood over it has gone: there may be no sand left to go by.)
+  if (use.flooded.length) return;
   const sand = shore.open + shore.dirty;
   const share = sand ? shore.dirty / sand : 0;
   const worst = use.dirty[Math.floor(use.dirty.length / 2)] ?? use.open[0] ?? 0;
@@ -344,12 +412,14 @@ export function waterHour(sim: Sim): void {
 
 // ---------------------------------------------------------------- what the other systems read
 
-/** The shore's buildings at work, in id order: whole, dry and on a road that reaches the highway. */
+/** Can people come to one of the shore's buildings: whole, dry and on a road that reaches the highway? */
+const atWork = (sim: Sim, c: Civic): boolean =>
+  !!civicDef(c).leisure && civicOnline(c) && !!c.access && sim.isSegmentConnected(c.access.seg);
+
+/** Those, in id order. */
 function leisure(sim: Sim): Civic[] {
   const out: Civic[] = [];
-  for (const c of sim.state.civics.values())
-    if (civicDef(c).leisure && civicOnline(c) && c.access && sim.isSegmentConnected(c.access.seg))
-      out.push(c);
+  for (const c of sim.state.civics.values()) if (atWork(sim, c)) out.push(c);
   return out.sort((a, b) => a.id - b.id);
 }
 
@@ -363,7 +433,7 @@ function beachVisitors(sim: Sim): number {
 /** Visitors a day one of the shore's buildings brings now. */
 export function leisureVisitors(sim: Sim, c: Civic): number {
   const l = civicDef(c).leisure;
-  if (!l || !civicOnline(c)) return 0;
+  if (!l || !atWork(sim, c)) return 0;
   return l.visitors * shoreCrowd(l.kind, sim.state.weather, hourOfDay(sim.state.tick));
 }
 
@@ -379,11 +449,11 @@ function mooringsOf(sim: Sim): number {
   return MOORINGS.berths * MOORINGS.fee * MOORINGS.taken[seasonAt(sim.state.weather, sim.state.tick)];
 }
 
-/** What the boats at the city's marinas pay a month (`monthlyRates`, the `moorings` line). */
+/** What the boats at the city's marinas pay a month (`monthlyRates`, the `moorings` line): their owners come by road. */
 export function moorings(sim: Sim): number {
   let n = 0;
   for (const c of sim.state.civics.values())
-    if (civicDef(c).leisure?.kind === 'marina' && civicOnline(c)) n += mooringsOf(sim);
+    if (civicDef(c).leisure?.kind === 'marina' && atWork(sim, c)) n += mooringsOf(sim);
   return n;
 }
 
@@ -458,7 +528,9 @@ const values = new WeakMap<Sim, { open: number[]; field: Float32Array }>();
 export function shoreValue(sim: Sim): Float32Array | null {
   const { beach, shore } = sim.state;
   if (!beach || shore?.foul) return null;
-  const { open } = beachUse(sim);
+  const use = beachUse(sim);
+  // (A few hours under a flood don't make the land beside it worth less.)
+  const open = use.flooded.length ? [...use.open, ...use.flooded].sort((a, b) => a - b) : use.open;
   // (The same sand open as last time, which is nearly always so: the same answer.)
   const had = values.get(sim);
   if (had && had.open.length === open.length && had.open.every((k, i) => k === open[i])) return had.field;
@@ -486,10 +558,11 @@ export interface WaterReport {
   piers: number;
   lines: number;
   riders: number;
-  /** Beach cells painted; those open now, and those dirty water has closed. */
+  /** Beach cells painted; those open now, those dirty water has closed, and those under a flood. */
   beach: number;
   open: number;
   dirty: number;
+  flooded: number;
   /** The whole beach is empty for dirty water. */
   foul: boolean;
   /** How full it is now, 0 to 1, and the visitors a day it brings at that; its care a month. */
@@ -521,6 +594,7 @@ export function waterReport(sim: Sim): WaterReport {
     beach: beachCells(s.beach),
     open: use.open.length,
     dirty: use.dirty.length,
+    flooded: use.flooded.length,
     foul,
     crowd: Math.round(crowd * 100) / 100,
     visitors: Math.round(use.open.length * BEACH.visitors * crowd),
@@ -542,6 +616,6 @@ export function leisureDetails(
     kind: l.kind,
     visitors: Math.round(leisureVisitors(sim, c)),
     most: l.visitors,
-    moorings: l.kind === 'marina' && civicOnline(c) ? Math.round(mooringsOf(sim)) : 0,
+    moorings: l.kind === 'marina' && atWork(sim, c) ? Math.round(mooringsOf(sim)) : 0,
   };
 }

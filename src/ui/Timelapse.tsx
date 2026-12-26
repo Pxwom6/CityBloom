@@ -347,6 +347,7 @@ export function TimelapseCard() {
       setWhy(e instanceof Error ? e.message : String(e));
     } finally {
       game.makingVideo = false;
+      game.pageAway.wait();
       setProgress(null);
       game.timelapseWait = false;
       setWait(false);

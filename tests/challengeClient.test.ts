@@ -16,6 +16,7 @@ import { weekStart } from '../relay/week';
 import type { RunEntry } from '../src/sim/runReplay';
 import { ChallengeEnd, ordinal } from '../src/ui/Challenge';
 import { GameContext } from '../src/ui/hooks';
+import { InviteButtons } from '../src/ui/menus/Pause';
 import { GoalsPanel } from '../src/ui/Scenario';
 import { miniPage } from './miniPage';
 
@@ -106,6 +107,7 @@ describe('a finished challenge whose end card was closed', () => {
       subscribe: () => () => undefined,
       drawNow: () => undefined,
       notify: () => undefined,
+      presses: { again: () => false },
       setSpeed: vi.fn(),
       net: null,
       watchingRun: null,
@@ -134,8 +136,8 @@ describe('a finished challenge whose end card was closed', () => {
         },
       },
     });
-    const draw = (part: typeof GoalsPanel) => {
-      render(h(GameContext.Provider, { value: g }, h(part, null)), page as never);
+    const draw = (part: () => unknown) => {
+      render(h(GameContext.Provider, { value: g }, h(part as typeof GoalsPanel, null)), page as never);
       return page;
     };
     return { g, post, draw };
@@ -188,5 +190,25 @@ describe('a finished challenge whose end card was closed', () => {
     expect(draw(GoalsPanel).find('goals-post')).toBeNull();
     g.openChallengeEnd();
     expect(g.scenarioEnd).toBeNull();
+  });
+
+  it('says so where it was played with friends, which is asked before the city is shared', async () => {
+    const { g, post, draw } = ended();
+    const hostRoom = vi.fn(() => Promise.resolve(false));
+    Object.assign(g, { hostRoom, closeScreen: () => undefined });
+    vi.stubGlobal('window', { addEventListener: () => undefined, removeEventListener: () => undefined });
+    const menu = () => draw(InviteButtons);
+    g.world.stats.scenario!.status = 'playing';
+    menu().find('pause-invite')!.click();
+    await Promise.resolve();
+    expect(hostRoom).not.toHaveBeenCalled();
+    menu().find('pause-invite-yes')!.click();
+    expect(hostRoom).toHaveBeenCalledTimes(1);
+    // Its run would be missing what they did: the worker keeps none.
+    g.world.stats.scenario!.status = 'lost';
+    Object.assign(g.client, { challengeRun: () => Promise.resolve(null) });
+    const refused = { ok: false, why: expect.stringContaining('Played with friends') as string };
+    expect(await g.postChallenge('Ash')).toMatchObject(refused);
+    expect(post).not.toHaveBeenCalled();
   });
 });

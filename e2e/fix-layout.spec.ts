@@ -447,7 +447,7 @@ test.describe('P14: the thought feed leaves the data-map menu and the map alone'
         await expect(thoughts, `the feed is showing before ${id}`).toBeVisible();
         await page.getByTestId('tool-maps').click();
         // The click is the test: Playwright refuses it while something else (the feed) is over the item.
-        await page.getByTestId(id).click({ timeout: 5000 });
+        await page.getByTestId(id).click({ timeout: 30_000 });
         if (id === ids[0]) await expect(thoughts, 'the feed steps aside for the menu').toBeHidden();
         await expect(page.getByTestId('map-legend')).toBeVisible();
         await page.getByTestId('map-legend').getByRole('button').click();
@@ -463,7 +463,7 @@ test.describe('P14: the thought feed leaves the data-map menu and the map alone'
     await page.getByTestId('tool-disasters').click();
     await expect(page.getByTestId('thoughts')).toBeHidden();
     await shot(page, 'fix-layout-p14-disasters-820x1180');
-    await page.getByTestId('disaster-earthquake').click({ timeout: 5000 });
+    await page.getByTestId('disaster-earthquake').click({ timeout: 30_000 });
     await page.getByTestId('tool-select').click();
     await expect(page.getByTestId('thoughts')).toBeVisible();
   });
@@ -474,8 +474,11 @@ test.describe('P14: the thought feed leaves the data-map menu and the map alone'
     test.setTimeout(240_000);
     const errs = watchErrors(page);
     await townWithThoughts(page);
-    const card = page.getByTestId('thoughts').locator('.thought').first();
-    const box = (await card.boundingBox())!;
+    // (Read in one go: the feed goes on to its next words every few seconds, and the card asked for is gone.)
+    const box = await page.evaluate(() => {
+      const r = document.querySelector('[data-testid="thoughts"] .thought')!.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    });
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
 

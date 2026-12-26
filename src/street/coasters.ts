@@ -2,12 +2,12 @@ import { PARK_PART } from '../render/parkShow';
 import type { Station } from '../seat/stations';
 import type { MakePart, Offer } from './parts';
 
-/** How near the station's rails one must stand to be asked aboard (m). */
+/** How near the station's rails (or the foot of a wheel) one must stand to be asked aboard (m). */
 const NEAR = 9;
 
 /**
- * Down in the street, on foot, by a coaster's station in the theme park: a button to sit down in its front seat
- * (`src/seat`). The street waits meanwhile, and they get out where they got in.
+ * Down in the street, on foot, by a coaster's station in the theme park or at the foot of its wheel: a button to sit
+ * down in its front seat (`src/seat`). The street waits meanwhile, and they get out where they got in.
  */
 export const coasters: MakePart = (street) => {
   let seen = -1;

@@ -183,8 +183,12 @@ export class DistrictTool implements Tool {
     else this.path.to(this.last);
   }
 
-  pointerUp(): void {
+  pointerUp(p?: ToolPointer): void {
     this.stop();
+    // As the zone brush: a finger that has lifted is nowhere.
+    if (p?.type !== 'touch') return;
+    this.game.renderer.ghost.showBrush(null, 1);
+    this.game.setHint(null);
   }
 
   /** The press was taken over (a pinch, a system gesture): no further. */

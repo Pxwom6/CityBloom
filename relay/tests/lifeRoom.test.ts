@@ -34,12 +34,15 @@ const PACE = [0, 60, 600, 1200] as const;
 
 /**
  * Play on to an hour of the day and stop there. By the room's clock: the games run behind it, on a busy machine
- * by hours, and go on to where it has got to when the room is paused.
+ * by hours, and go on to where it has got to when the room is paused. `slowly`: on this very day, whatever the machine
+ * (at the second speed one that looks up a few seconds late has missed it).
  */
-async function playTo(host: TestPlayer, all: TestPlayer[], hour: number): Promise<void> {
+async function playTo(host: TestPlayer, all: TestPlayer[], hour: number, slowly = false): Promise<void> {
   const toGo = () => (hour - hourOfDay(host.session.allowed) + 24) % 24;
-  host.session.setSpeed(2);
-  await until(() => toGo() < 6, 120_000, `six hours before ${hour}`);
+  if (!slowly) {
+    host.session.setSpeed(2);
+    await until(() => toGo() < 6, 120_000, `six hours before ${hour}`);
+  }
   host.session.setSpeed(1);
   await until(() => toGo() > 12, 120_000, `${hour} o'clock`);
   await settle(host, all);
@@ -55,10 +58,11 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     expect(town.sim.state.beach).toBeUndefined();
     const pier = town.sim.state.civics.get(second!)!;
     const place = { def: pier.def, x: pier.x, z: pier.z, angle: pier.angle, side: pier.side };
+    // (Not where the pier goes: no sand is laid under a building, and either of them may come first.)
+    const sand = allTheSand(town.sim).filter((c) => town.sim.preview(c).ok);
     town.sim.dispatch({ type: 'bulldoze', target: { kind: 'civic', id: second! } });
     // April's morning, an hour before Blossom Day.
     runTo(town.sim, 3, 8);
-    const sand = allTheSand(town.sim);
 
     const room = makeRoom('ABCDEF');
     const connect = loopTo(room);
@@ -138,10 +142,8 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     players.push(kit);
     await kit.session.start();
     expect(kit.driver.sim.state.festivals!.now?.id).toBe('blossom');
-    host.session.setSpeed(3);
-    const from = host.driver.tick;
-    await until(() => host.driver.tick > from + 12 * TICKS_PER_HOUR, 60_000, 'the evening');
-    await settle(host, players);
+    // (To that evening and no further: a slow machine ran on into June before it looked, and Midsummer was on.)
+    await playTo(host, players, 20, true);
     for (const s of sims()) expect(s.state.festivals!.now).toBeUndefined();
     agree(host.driver.sim, sam.driver.sim, 'after the festival');
     agree(host.driver.sim, kit.driver.sim, 'after the festival, Kit');

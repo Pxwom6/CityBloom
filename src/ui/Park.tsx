@@ -11,6 +11,7 @@ import {
   type CoasterLookId,
 } from '../data/park';
 import { offer, type Own } from '../client/parkSketch';
+import { roundOf } from '../seat/ridable';
 import { SEAT } from '../client/seatPart';
 import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
@@ -639,7 +640,7 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
         </div>
       )}
       {t.kind === 'coaster' && <CoasterFacts t={t} />}
-      {t.kind === 'coaster' && game.walks && (
+      {roundOf(t) !== null && game.walks && (
         <button
           class="btn active park-ride"
           data-testid="park-ride"
@@ -667,7 +668,7 @@ function ThingCard({ game, t, report }: { game: Game; t: ParkThing; report: Park
           </button>
         )}
         <button
-          class={`btn ${t.kind === 'coaster' ? '' : 'active'}`}
+          class={`btn ${roundOf(t) === null ? 'active' : ''}`}
           data-testid="park-move"
           onClick={() => game.tools.park.hands?.move(t.id)}
         >

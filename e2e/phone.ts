@@ -105,14 +105,18 @@ type Finger = Pt & { id: number };
 /**
  * Touches as the page gets them, `points` the fingers on the screen after each: through Chrome's input
  * pipeline (CDP), or, in WebKit, which has no such door, as the same pointer and touch events made in the
- * page (nothing scrolls by those; a plain tap is `page.touchscreen`'s in either).
+ * page (nothing scrolls by those; a plain tap is `page.touchscreen`'s in either). `at`: when it was made (ms), for
+ * what goes by how long a press lasts: on a busy computer the messages of a tap come half a second apart.
  */
-export async function touches(page: Page): Promise<(type: TouchKind, points: Finger[]) => Promise<unknown>> {
+export async function touches(
+  page: Page,
+): Promise<(type: TouchKind, points: Finger[], at?: number) => Promise<unknown>> {
   if (page.context().browser()?.browserType().name() === 'chromium') {
     const cdp = await page.context().newCDPSession(page);
-    return (type, points) =>
+    return (type, points, at) =>
       cdp.send('Input.dispatchTouchEvent', {
         type,
+        ...(at ? { timestamp: at / 1000 } : {}),
         touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 3, radiusY: 3, force: 1 })),
       });
   }
@@ -196,10 +200,16 @@ export async function fingers(page: Page) {
   const chromium = page.context().browser()?.browserType().name() === 'chromium';
   const lerp = (a: Pt, b: Pt, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   return {
-    async tap(p: Pt) {
-      if (!chromium) return page.touchscreen.tap(p.x, p.y);
-      await send('touchStart', [{ ...p, id: 1 }]);
-      await send('touchEnd', []);
+    /** `times`: 2 for a double tap. */
+    async tap(p: Pt, times = 1) {
+      const t = Date.now();
+      for (let i = 0; i < times; i++) {
+        if (!chromium) await page.touchscreen.tap(p.x, p.y);
+        else {
+          await send('touchStart', [{ ...p, id: 1 }], t + i * 150);
+          await send('touchEnd', [], t + i * 150 + 40);
+        }
+      }
     },
     /** One finger held still for `ms` (a long press is half a second). */
     async hold(p: Pt, ms = 800) {

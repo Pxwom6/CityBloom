@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import {
+  PLAYS_H264,
   clickMain,
   closeContextsAfterEach,
   mainButton,
@@ -69,7 +70,7 @@ test.use({
           ],
         },
       }
-    : {}),
+    : PLAYS_H264),
 });
 closeContextsAfterEach();
 
@@ -287,6 +288,21 @@ async function card(
     `${who} card ${id}: ${(await c.innerText()).replace(/\s+/g, ' ')} [saw ${(await tut(page)).saw.join(',')}]`,
   );
   return true;
+}
+
+/** The card `id`: its words, and the button its arrow points at. Read again if a lesson came between, as one may. */
+async function cardAndArrow(
+  page: Page,
+  who: string,
+  id: string,
+  o: Parameters<typeof card>[3],
+): Promise<{ words: string; to: string | null }> {
+  for (;;) {
+    await card(page, who, id, o);
+    const words = await page.getByTestId('tutorial').innerText();
+    const to = await arrow(page, id);
+    if ((await tut(page)).step === id) return { words, to };
+  }
 }
 
 // ————————————————————————————————————————— 1. A laptop —————————————————————————————————————————
@@ -547,8 +563,8 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   }
 
   // 10–11. The budget from the money in the top bar, then taxes beside it.
-  await card(page, who, 'budget', { ...opts, timeout: 60_000 });
-  expect(await arrow(page, 'budget')).toBe('open-budget');
+  const budget = await cardAndArrow(page, who, 'budget', { ...opts, timeout: 60_000 });
+  expect(budget.to).toBe('open-budget');
   await page.getByTestId('open-budget').click();
   await card(page, who, 'taxes', opts);
   // The budget opens on its Overview: the arrow points at the Taxes tab, then at the slider.
@@ -648,7 +664,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await page.getByTestId('timelapse-make').click();
   await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 600_000 });
   log(`${who} a 30 s timelapse made in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  // (On a Mac only real Chrome plays it, `PHASE6_GPU=1`; elsewhere this fails at once and says why.)
+  // (On a Mac only real Chrome plays it, `PLAYS_H264`; elsewhere this fails at once and says why.)
   await videoLoaded(page, 'timelapse-video');
   const v = await page.evaluate(() => {
     const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
@@ -1339,9 +1355,9 @@ async function phoneTutorial(page: Page, key: string, orient: Orient) {
   }
 
   // 10–11. The budget by a tap on the money, in a phone's words; the Taxes tab where the arrow points.
-  await card(page, who, 'budget', { ...opts, timeout: 60_000 });
-  await expect(page.getByTestId('tutorial')).toContainText('Tap your money');
-  expect(await arrow(page, 'budget')).toBe('open-budget');
+  const budget = await cardAndArrow(page, who, 'budget', { ...opts, timeout: 60_000 });
+  expect(budget.words).toContain('Tap your money');
+  expect(budget.to).toBe('open-budget');
   await page.getByTestId('open-budget').tap();
   await card(page, who, 'taxes', opts);
   expect(await arrow(page, 'taxes')).toBe('budget-tab-taxes');
@@ -1802,7 +1818,7 @@ test('phase 6 end, 4: a four-player quick match, two on laptops and two on phone
 
 // ———————————————————————————————————————— 5. This week's challenge ————————————————————————————————————————
 
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const OWNER_KEY = 'e2e-owner-key-0123456789';
 
 /** The owner area, signed in (the local relay's key: playwright.config.ts). */
@@ -2079,14 +2095,14 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   });
   const ada = await ctx.newPage();
   const errs = watchErrors(ada);
-  // Learn → Making your own buildings: the lesson's town opens on the Workshop.
+  // My buildings, from the menu, and its tab for 3D files. (The lesson is about the builder now: `builder-lesson`.)
   await ada.goto('./');
   await expect(ada.getByTestId('main-menu')).toBeVisible({ timeout: 120_000 });
-  await clickMain(ada, 'main-learn');
-  await ada.getByTestId('lesson-start-buildings').click();
+  await clickMain(ada, 'main-buildings');
   await ada.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 120_000,
   });
+  await ada.getByTestId('buildings-tab-workshop').click();
   await expect(ada.getByTestId('workshop')).toBeVisible();
   // 1 Pick: a 2×2 landmark.
   await ada.getByTestId('workshop-pick-landmark2').click();
@@ -2126,7 +2142,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
     .click()
     .catch(() => undefined);
   await ada.getByTestId('workshop-next').click();
-  // 5 Use: into My buildings, and placed in the lesson's town.
+  // 5 Use: into My buildings, and placed in the town.
   await ada.getByTestId('workshop-add').click();
   await expect(ada.getByTestId('workshop-added')).toContainText('Clock pavilion');
   const mine = (await ada.evaluate(() => window.__game!.getMyBuildings())).models;
@@ -2159,13 +2175,6 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   await ada.getByTestId('tool-select').click();
   await frames(ada, 4);
   await snap(ada, 'f-placed');
-  // The lesson's last card stands beside My buildings when it's opened (not on its tabs); then Keep playing.
-  await expect(ada.getByTestId('tutorial')).toHaveAttribute('data-step', 'lessonDone');
-  await ada.getByTestId('tool-landmark').click();
-  await ada.getByTestId('place-mybuildings').click();
-  await ada.getByTestId('buildings-tab-mine').click({ timeout: 5_000 });
-  await expect(ada.getByTestId('tutorial')).toHaveClass(/beside-panel/);
-  await ada.getByTestId('lesson-keep').click();
 
   // Shared with a friend: the building as a file (a download on a laptop), sent through a chat.
   if (!(await ada.getByTestId('buildings-panel').isVisible())) {

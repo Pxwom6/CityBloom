@@ -100,3 +100,64 @@ describe('a second finger while a piece is carried', () => {
     }
   });
 });
+
+describe('a piece behind the building', () => {
+  /** The eye in front and above, as the builder's view has it. */
+  const EYE = [0, 22, -34] as const;
+  const to = (x: number, y: number, z: number): Ray => ({
+    from: [...EYE],
+    dir: [x - EYE[0], y - EYE[1], z - EYE[2]],
+  });
+  const garden = () => {
+    const s = new BuilderSession({
+      ...STARTS.find((x) => x.id === 'shop')!.recipe,
+      w: 24,
+      d: 24,
+      pieces: [
+        { p: 'ground', at: [0, 0, 0], o: { w: 24, d: 24 } },
+        { p: 'block', at: [0, 0, 0], o: { w: 8, d: 8, h: 6 } },
+        { p: 'flat_tree', at: [0, 0, 7] },
+      ],
+    });
+    s.select(2);
+    return s;
+  };
+  const at = (s: BuilderSession) => s.recipe.pieces[2]!.at;
+
+  it('goes about behind it as the finger does, and doesn’t come out through it', () => {
+    const s = garden();
+    s.lift(2, to(0, 0, 7));
+    s.carry(to(0.1, 0, 7), FRONT, 0.15);
+    expect(at(s)[2]).toBeCloseTo(7, 0);
+    s.carry(to(2.5, 0, 8), FRONT, 0.15);
+    expect(at(s)[0]).toBeCloseTo(2.5, 0);
+    expect(at(s)[2]).toBeCloseTo(8, 0);
+    s.drop();
+    expect(at(s)[2]).toBeCloseTo(8, 0);
+  });
+
+  it('comes round to the front, by the side or down over it', () => {
+    const s = garden();
+    s.lift(2, to(0, 0, 7));
+    s.carry(to(9, 0, 7), FRONT, 0.15);
+    expect(at(s)[0]).toBeCloseTo(9, 0);
+    // Out in the open: the walls are what they always were to it.
+    s.carry(to(0, 1, -4), FRONT, 0.15);
+    expect(at(s)[2]).toBeLessThan(-4);
+    s.cancel();
+    s.lift(2, to(0, 0, 7));
+    s.carry(to(0, 1, -4), FRONT, 0.15);
+    expect(at(s)[2]).toBeLessThan(-4);
+  });
+
+  it('one in front of it is put against its wall, as ever', () => {
+    const s = garden();
+    s.lift(2, to(0, 0, 7));
+    s.carry(to(0, 0, -8), FRONT, 0.15);
+    s.drop();
+    s.lift(2, to(0, 0, -8));
+    s.carry(to(0, 4, -4), FRONT, 0.15);
+    expect(at(s)[2]).toBeLessThan(-4);
+    expect(at(s)[1]).toBe(0);
+  });
+});

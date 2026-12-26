@@ -171,6 +171,10 @@ export function regionUpdateFor(
   const others = view.cities.filter((c) => c.slot !== slot && c.report);
   const p = view.project;
   const mine = p.by[slot] ?? 0;
+  // What this city said it needs: a deal a friend signed to sell it something brings, and costs, no more. (Only
+  // the friend can end that deal, and one who is away for weeks would go on being paid for what it once needed.)
+  const me = view.cities.find((c) => c.slot === slot)?.report;
+  const need = (from: number, res: DealResource) => (me ? offersTo(me, from).buy[res] : Infinity);
   return {
     endDeals: true,
     cities: others.map((c) => ({
@@ -210,7 +214,11 @@ export function regionUpdateFor(
             slot: c.slot,
             resource: d.resource,
             direction: d.direction === 'buy' ? ('sell' as const) : ('buy' as const),
-            amount: sends && sent ? Math.min(d.amount, sent.amount) : d.amount,
+            amount: Math.min(
+              d.amount,
+              sends && sent ? sent.amount : Infinity,
+              d.direction === 'sell' ? need(c.slot, d.resource) : Infinity,
+            ),
           };
         }),
     ),

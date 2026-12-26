@@ -11,12 +11,13 @@ import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
 import { CIVIC } from '../data/civic';
 import { BEACH, MOORINGS } from '../data/waterLife';
-import { MAP_SIZE, SHORE_HEIGHT } from '../data/world';
+import { GRID_CELL, GRID_RES, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { pierBerth, type Site } from '../sim/systems/ferries';
 import { windAngle } from '../sim/systems/pollution';
 import { beachCrowd, shoreCrowd } from '../sim/systems/waterLeisure';
 import type { CivicData } from '../sim/protocol';
 import { hourOfDay } from '../sim/time';
+import { pointRectDistance, type ORect } from '../sim/geom';
 import {
   FERRY_HALF,
   angler,
@@ -175,7 +176,16 @@ export class WaterLifeRenderer {
   private readonly sand: SandMesh;
   private readonly wakes = new Wakes();
 
-  private runs: { run: FerryRun; key: string; line: number; way: GiveWay }[] = [];
+  private runs: {
+    run: FerryRun;
+    key: string;
+    ground: number;
+    line: number;
+    way: GiveWay;
+    piers: { id: number; x: number; z: number }[];
+    /** Out of service, a pier of it under water or in need of repair: its boats lie in port. */
+    shut: boolean;
+  }[] = [];
   /** Container ships under way (set by the renderer, from the ports'): the ferries keep out of theirs. */
   ships: readonly Ship[] = [];
   private ferryTick = 0;
@@ -194,8 +204,16 @@ export class WaterLifeRenderer {
   private sites = new Map<number, ShoreSite>();
   private sitesKey = '';
   private civicsDirty = true;
+  /** What stands on the shore, and where. */
+  private shoreKey = '';
   /** Times a line's way or a building on the shore has changed. */
   private changes = 0;
+  /** The buildings on the beach or right by it, and where they stand (`bySand`). */
+  private onSand = new Map<number, string>();
+  /** One of those has come, moved or gone since the beach's things were put down. */
+  private sandDirty = false;
+  /** Times they have been put down. */
+  private laid = 0;
   private courses: Course[] = [];
   private coursesKey = '';
   private coursesAt = -10;
@@ -210,7 +228,11 @@ export class WaterLifeRenderer {
   ) {
     this.sand = new SandMesh(weather);
     this.group.name = 'waterLife';
-    world.onCivics(() => (this.civicsDirty = true));
+    world.onCivics((changed, removed) => {
+      this.civicsDirty = true;
+      this.besideSand(changed, removed);
+    });
+    world.onBuildings((changed, removed) => this.besideSand(changed, removed));
   }
 
   /** Its meshes, made the first time there is something to draw. */
@@ -256,17 +278,42 @@ export class WaterLifeRenderer {
     if (this.transit === w.transitVersion) return;
     this.transit = w.transitVersion;
     const had = new Map(this.runs.map((r) => [r.key, r]));
-    const before = this.runs.map((r) => r.key).join();
+    const all = () => this.runs.map((r) => `${r.key}|${r.ground}`).join();
+    const before = all();
     this.runs = [];
+    const served = new Set<number>();
     for (const l of w.lines) {
       if (l.mode !== 'ferry' || !l.path || l.path.length < 2) continue;
+      for (const id of l.stops) served.add(id);
       const mid = l.path[l.path.length >> 1]!;
-      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}|${w.terrainVersion}`;
+      const key = `${l.stops.join()}|${l.path.length}|${mid.x},${mid.z}|${l.stopDist.join()}|${l.buses}`;
       const was = had.get(key);
-      const run = was?.run ?? new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
-      if (run.legs.length) this.runs.push({ run, key, line: l.depot, way: was?.way ?? new GiveWay() });
+      const ground = w.terrainVersion;
+      const run =
+        was?.ground === ground
+          ? was.run
+          : new FerryRun(l.path, l.stopDist, l.buses, (x, z) => w.heightAt(x, z));
+      // (The ground has moved somewhere: the way is the same, and so are its boats' delays. Those tied up for a
+      // storm had put to sea in it because a street was laid on a hillside a mile off.)
+      const way = was && was.run.boats === run.boats ? was.way : new GiveWay();
+      const piers = l.stops.flatMap((id) => {
+        const c = w.civics.get(id);
+        return c ? [{ id, x: c.x, z: c.z }] : [];
+      });
+      if (run.legs.length) this.runs.push({ run, key, ground, line: l.depot, way, piers, shut: false });
+      had.delete(key);
     }
-    if (this.runs.map((r) => r.key).join() !== before) this.changes++;
+    // A line stops when a flood covers one of its piers: the boats go in and wait. (They had been gone from the
+    // middle of the river.)
+    for (const r of had.values()) {
+      const stand = r.piers.map((p) => {
+        const c = w.civics.get(p.id);
+        return c && !served.has(p.id) && c.x === p.x && c.z === p.z ? c : null;
+      });
+      if (stand.every((c) => c) && stand.some((c) => c!.damage || c!.flooded))
+        this.runs.push({ ...r, shut: true });
+    }
+    if (all() !== before) this.changes++;
   }
 
   /** What floats off the shore's buildings, when one of them or the ground has changed. */
@@ -277,10 +324,11 @@ export class WaterLifeRenderer {
     if (!this.civicsDirty && key === this.sitesKey) return;
     this.civicsDirty = false;
     this.sitesKey = key;
-    const before = [...this.sites.keys()].join();
+    let shore = '';
     this.sites.clear();
     for (const c of w.civics.values()) {
       const def = CIVIC.get(c.def);
+      if (def?.waterfront || def?.seaport) shore += `${c.id}@${c.x},${c.z} `;
       if (def?.ferry) this.sites.set(c.id, this.pierSite(c));
       else if (def?.leisure?.kind === 'marina') this.sites.set(c.id, this.marinaSite(c));
       else if (def?.leisure?.kind === 'fishingpier') this.sites.set(c.id, this.fishingSite(c));
@@ -291,7 +339,9 @@ export class WaterLifeRenderer {
       site.gangways.push(jetty);
       this.sites.set(c.id, site);
     }
-    if ([...this.sites.keys()].join() !== before) this.changes++;
+    // (One moved too: the sails went on round and round through it.)
+    if (shore !== this.shoreKey) this.changes++;
+    this.shoreKey = shore;
   }
 
   /** A building's own space to the world's: x along the road, z back from it, out over the water. */
@@ -383,6 +433,34 @@ export class WaterLifeRenderer {
     return site;
   }
 
+  /**
+   * What else stands in the water near a marina, as far out as it goes (a fishing pier's deck, a ferry pier's stage
+   * and the boat at it), and whether it is a marina facing this one. On a river the jetties of one ran on through the
+   * pier on the other bank, with a boat moored in its shelter, or joined the jetties of another there.
+   */
+  private offShore(c: CivicData): { lot: ORect; facing: boolean }[] {
+    const own = this.place(c).out;
+    const found: { lot: ORect; facing: boolean }[] = [];
+    for (const o of this.world.civics.values()) {
+      const def = CIVIC.get(o.def);
+      if (o.id === c.id || !def || !(def.waterfront || def.bank || def.seaport)) continue;
+      if (Math.hypot(o.x - c.x, o.z - c.z) > 100 + def.w / 2 + def.d / 2) continue;
+      const { out } = this.place(o);
+      const more = def.leisure?.kind === 'fishingpier' ? 12 : def.ferry ? 16 : 0;
+      found.push({
+        lot: {
+          x: o.x + (Math.cos(out) * more) / 2,
+          z: o.z - (Math.sin(out) * more) / 2,
+          hw: def.w / 2,
+          hd: (def.d + more) / 2,
+          angle: o.angle,
+        },
+        facing: def.leisure?.kind === 'marina' && Math.cos(out - own) < 0,
+      });
+    }
+    return found;
+  }
+
   private marinaSite(c: CivicData): ShoreSite {
     const site = WaterLifeRenderer.empty();
     const w = this.world;
@@ -393,12 +471,17 @@ export class WaterLifeRenderer {
       const p = at(x, z);
       return w.ground.h(p.x, p.z);
     };
+    const others = this.offShore(c);
+    // Room for a jetty there: clear of what else stands in the water, and no nearer a marina opposite than its own.
+    const free = (x: number, z: number) =>
+      others.every((o) => pointRectDistance(at(x, z), o.lot) > (o.facing ? z - D / 2 + 4 : 6));
     let n = 0;
     for (const x of [-13.4, 13.4]) {
       // The finger begins where there is water under it, at the end of a gangway.
       let from = edge + 5;
       while (from < edge + 34 && h(x, from) > -0.7) from += 1;
-      const long = D / 2 + 34 - from;
+      let long = 0;
+      while (long < D / 2 + 34 - from && free(x, from + long + 1)) long += 1;
       if (long < 6) continue;
       const root = at(x, edge - 0.2);
       site.gangways.push(...this.slope(root, c.y + 0.06, out, from - edge + 0.4, 0.52));
@@ -409,6 +492,7 @@ export class WaterLifeRenderer {
           const off = s * (1.1 + 4.6);
           if (h(x + off, z) > -0.7 || h(x + off * 1.7, z) > -0.5) continue;
           const p = at(x + off, z);
+          if (others.some((o) => pointRectDistance(p, o.lot) < 4.6)) continue;
           // Bow to the finger.
           const sail = hash(c.id, n + 300) < 0.62;
           site.moorings.push({
@@ -610,6 +694,39 @@ export class WaterLifeRenderer {
     this.ponds.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   }
 
+  /** Where a building stands if that is on the painted sand or as near as its things may lie, or ''. */
+  private bySand(id: number): string {
+    const { beach, civics, buildings } = this.world;
+    const c = civics.get(id);
+    const b = c ? undefined : buildings.get(id);
+    const at = c ?? b;
+    if (!beach || !at) return '';
+    const def = c && CIVIC.get(c.def);
+    const [w, d] = def ? [def.w, def.d] : b ? [b.w * 8, b.d * 8] : [0, 0];
+    const r = Math.hypot(w, d) / 2 + 3 * GRID_CELL;
+    const cell = (v: number) => Math.max(0, Math.min(GRID_RES - 1, Math.floor(v / GRID_CELL)));
+    for (let j = cell(at.z - r); j <= cell(at.z + r); j++)
+      for (let i = cell(at.x - r); i <= cell(at.x + r); i++)
+        if (beach[j * GRID_RES + i]) return `${at.x},${at.z},${at.angle},${w},${d}`;
+    return '';
+  }
+
+  /**
+   * Buildings have changed: if one by the sand is new, has moved or is gone, the beach's things are put down again
+   * clear of it. (They kept clear of what stood there first: a marina or a house built after had parasols in it.)
+   */
+  private besideSand(changed: number[], removed: number[]): void {
+    if (!this.world.beach) return;
+    for (const id of removed) if (this.onSand.delete(id)) this.sandDirty = true;
+    for (const id of changed) {
+      const where = this.bySand(id);
+      if (where === (this.onSand.get(id) ?? '')) continue;
+      if (where) this.onSand.set(id, where);
+      else this.onSand.delete(id);
+      this.sandDirty = true;
+    }
+  }
+
   // -------------------------------------------------------------- the frame
 
   update(f: LifeFrame): void {
@@ -627,10 +744,21 @@ export class WaterLifeRenderer {
     const target = this.target(f);
     if (beachKey !== this.beachKey) {
       this.beachKey = beachKey;
-      this.cells = layBeach(w);
       this.foul = beachFoul(w.beach, this.foul);
       this.sand.lay(w);
+      this.onSand.clear();
+      if (w.beach)
+        for (const id of [...w.civics.keys(), ...w.buildings.keys()]) {
+          const where = this.bySand(id);
+          if (where) this.onSand.set(id, where);
+        }
+      this.sandDirty = true;
+    }
+    if (this.sandDirty) {
+      this.sandDirty = false;
+      this.cells = layBeach(w);
       this.sortedAt.x = Infinity;
+      this.laid++;
     }
     this.brush?.update(f.distance);
     this.glow.value = clamp01((f.night - 0.25) / 0.4);
@@ -666,9 +794,10 @@ export class WaterLifeRenderer {
     const o = WaterLifeRenderer.pose;
     const dt = f.tick - this.ferryTick;
     this.ferryTick = f.tick;
-    for (const { run, line, way } of this.runs) {
+    const storm = this.world.stats.weather.kind === 'storm';
+    for (const { run, line, way, shut } of this.runs) {
       // (They sail in anything but a storm, as the sim has it: `boatsStayIn`.)
-      way.step(run, f.tick, dt, this.ships, this.world.stats.weather.kind === 'storm');
+      way.step(run, f.tick, dt, this.ships, storm || shut);
       for (let k = 0; k < run.boats; k++) {
         way.at(run, k, f.tick, o);
         this.ferries.push({ ...o, line });
@@ -843,7 +972,7 @@ export class WaterLifeRenderer {
     const near = f.distance < FAR.people;
     const rough = sky.kind === 'storm' || (sky.kind === 'rain' && sky.strength > 0.6);
     const at = this.sortedAt;
-    const layout = `${this.beachKey}|${at.x},${at.z}|${this.crowd.toFixed(4)}|${near}${rough}${f.distance > FAR.parasols}|${this.quality.bathers}`;
+    const layout = `${this.laid}|${at.x},${at.z}|${this.crowd.toFixed(4)}|${near}${rough}${f.distance > FAR.parasols}|${this.quality.bathers}`;
     if (layout !== this.layout) {
       this.layout = layout;
       this.layOut(near, rough, f.distance > FAR.parasols);
@@ -975,6 +1104,8 @@ export function beachFoul(beach: Uint8Array | null, was: boolean): boolean {
   let open = 0;
   let dirty = 0;
   for (const v of beach ?? []) {
+    // (Clean and closed all the same: the city says so, whatever this page has seen of it.)
+    if (v === 4) return true;
     if (v === 1) open++;
     else if (v === 2) dirty++;
   }

@@ -1,4 +1,5 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -11,7 +12,9 @@ import {
   RedFormat,
   RepeatWrapping,
   RGBAFormat,
+  Sphere,
   UnsignedByteType,
+  Vector3,
 } from 'three';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE } from '../data/world';
 import { FINE_SHORE, SCENERY_RES, SCENERY_START, SCENERY_STEP } from '../client/drawnGround';
@@ -24,13 +27,16 @@ import { GRADE_GLSL, SEASON_GLSL, SNOW_COLOUR, SNOW_NOISE_GLSL, type WeatherUnif
 import { LIMIT_COLOUR, LIMIT_GLSL, limitLook } from './cityLimit';
 
 const CHUNKS = 4; // buildable terrain split into CHUNKS² meshes for culling
+const SECTORS = 4; // and the country round it into SECTORS², for the street (`inSquares`)
+
+const AT = new Vector3();
 
 /** The town mask's cells (m): how near the roads the ground is, for the grass to know (M27). */
 const URBAN_CELL = 8;
 const URBAN_RES = MAP_SIZE / URBAN_CELL;
 /** How far from a road the ground still counts as town (m). */
 const URBAN_REACH = 46;
-/** How far the ground's skirts hang where a cliff may cross the city limit (m; elsewhere a few). */
+/** How far the ground's skirts hang: a cliff may cross the city limit on any land (m). */
 const CLIFF_SKIRT = 45;
 const TOWN_ROADS = new Set<RoadTypeId>(['dirt', 'street', 'avenue', 'boulevard']);
 
@@ -533,7 +539,7 @@ ${LIMIT_GLSL}`,
       const start = s;
       for (const v of edge) {
         pos[s * 3] = pos[v * 3]!;
-        pos[s * 3 + 1] = pos[v * 3 + 1]! - (this.land.arid ? CLIFF_SKIRT : 4);
+        pos[s * 3 + 1] = pos[v * 3 + 1]! - CLIFF_SKIRT;
         pos[s * 3 + 2] = pos[v * 3 + 2]!;
         col[s * 3] = col[v * 3]!;
         col[s * 3 + 1] = col[v * 3 + 1]!;
@@ -618,7 +624,10 @@ ${LIMIT_GLSL}`,
         col[v * 3 + 2] = c.b;
       }
     }
-    const idx: number[] = [];
+    // (Square by square: a square is a stretch of the whole's triangles, `inSquares`.)
+    const parts = Array.from({ length: SECTORS * SECTORS }, (): number[] => []);
+    const partAt = (i: number, j: number) =>
+      parts[Math.floor((j / n) * SECTORS) * SECTORS + Math.floor((i / n) * SECTORS)]!;
     const shores: [number, number][] = [];
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
@@ -633,7 +642,7 @@ ${LIMIT_GLSL}`,
         const b = a + 1;
         const d = a + vx;
         const e = d + 1;
-        idx.push(a, d, b, b, d, e);
+        partAt(i, j).push(a, d, b, b, d, e);
       }
     }
     // A skirt hanging from the scenery's edge along the buildable square, lit and coloured like the
@@ -656,8 +665,7 @@ ${LIMIT_GLSL}`,
     for (const side of sides) {
       const first = s;
       for (const v of side) {
-        const down = this.land.arid ? CLIFF_SKIRT : 6;
-        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - down, pos[v * 3 + 2]!], s * 3);
+        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - CLIFF_SKIRT, pos[v * 3 + 2]!], s * 3);
         col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
         skirtOf[s] = v;
         s++;
@@ -667,25 +675,67 @@ ${LIMIT_GLSL}`,
         const b = side[k + 1]!;
         const a2 = first + k;
         const b2 = first + k + 1;
-        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // both windings
+        const part = partAt(a % vx, Math.floor(a / vx));
+        part.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // both windings
       }
     }
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(pos, 3));
     geo.setAttribute('color', new BufferAttribute(col, 3));
-    geo.setIndex(idx);
+    geo.setIndex(parts.flat());
     geo.computeVertexNormals();
     const normals = geo.getAttribute('normal') as BufferAttribute;
+    const up = new Vector3();
     for (let v = vx * vx; v < s; v++) {
       const top = skirtOf[v]!;
-      normals.setXYZ(v, normals.getX(top), normals.getY(top), normals.getZ(top));
+      up.fromBufferAttribute(normals, top);
+      // (Where the shore beyond is drawn finer, no triangle of this mesh meets this point to light it by, and the
+      // skirt under it was a black hole in the hillside.)
+      if (!up.lengthSq()) {
+        const fall = (d: number) => heights[top - d]! - heights[top + d]!;
+        up.set(fall(1), 2 * SCENERY_STEP, fall(vx)).normalize();
+        normals.setXYZ(top, up.x, up.y, up.z);
+      }
+      normals.setXYZ(v, up.x, up.y, up.z);
     }
     geo.computeBoundingSphere();
-    const mesh = new Mesh(geo, this.material);
-    mesh.receiveShadow = true;
-    mesh.name = 'terrain-scenery';
-    this.group.add(mesh);
+    const mesh = (shape: BufferGeometry) => {
+      const m = new Mesh(shape, this.material);
+      m.receiveShadow = true;
+      m.name = 'terrain-scenery';
+      return m;
+    };
+    // (All of them out of the same corners and triangles, which are on the graphics chip once.)
+    let from = 0;
+    const squares = parts.flatMap((idx) => {
+      if (!idx.length) return [];
+      const part = new BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) part.setAttribute(name, a);
+      part.setIndex(geo.getIndex());
+      part.setDrawRange(from, idx.length);
+      from += idx.length;
+      const box = new Box3();
+      for (const v of idx) box.expandByPoint(AT.fromArray(pos, v * 3));
+      part.boundingSphere = box.getBoundingSphere(new Sphere());
+      return [mesh(part)];
+    });
+    this.scenery = { whole: [mesh(geo)], squares };
+    this.group.add(...this.scenery[this.squared ? 'squares' : 'whole']);
     this.buildShores(shores);
+  }
+
+  private scenery: Record<'whole' | 'squares', Mesh[]> = { whole: [], squares: [] };
+  private squared = false;
+
+  /**
+   * The country round the city in squares, those out of sight left out: from the ground most of it is behind whoever
+   * looks. From over the city nearly all of it shows, and one drawing is less work than ten.
+   */
+  inSquares(on: boolean): void {
+    if (on === this.squared) return;
+    this.squared = on;
+    this.group.remove(...this.scenery.whole, ...this.scenery.squares);
+    this.group.add(...this.scenery[on ? 'squares' : 'whole']);
   }
 
   /** The shores beyond the map that are drawn finer (`FINE_SHORE`): the islands', and the banks of the desert's river. */
@@ -755,9 +805,8 @@ ${LIMIT_GLSL}`,
     this.uniforms.uFarms.value = this.land.farms ? 1 : 0;
     this.uniforms.uFlats.value = this.land.flats ? 1 : 0;
     this.refresh({ minX: 0, minZ: 0, maxX: MAP_SIZE, maxZ: MAP_SIZE });
-    for (const name of ['terrain-scenery', 'terrain-shores']) {
-      const old = this.group.getObjectByName(name) as Mesh | undefined;
-      if (!old) continue;
+    const shores = (this.group.children as Mesh[]).filter((o) => o.name === 'terrain-shores');
+    for (const old of [...this.scenery.whole, ...this.scenery.squares, ...shores]) {
       this.group.remove(old);
       old.geometry.dispose();
     }

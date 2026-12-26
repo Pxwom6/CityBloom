@@ -75,6 +75,9 @@
   padding: 0 var(--space-5) 0 var(--space-4);
   font-size: var(--font-size-lg);
   background: #ffd257;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
 }
 .seat-hands svg {
   width: 2.3rem;
@@ -82,6 +85,13 @@
 }
 .seat-hands.up {
   background: #ff8f6b;
+}
+/* Now is the moment to press it, says a swing: it hops, and wears a ring of light. */
+.seat-hands[data-now] {
+  transform: translateY(-6px) scale(1.05);
+  box-shadow:
+    0 9px 0 -3px rgba(40, 52, 66, 0.28),
+    0 0 0 5px rgba(255, 255, 255, 0.85);
 }
 .seat-view[data-hand='left'] .seat-hands {
   right: auto;
@@ -316,5 +326,8 @@
   .seat-name,
   .seat-home {
     animation: none;
+  }
+  .seat-hands[data-now] {
+    transform: none;
   }
 }

@@ -72,6 +72,14 @@ describe('graded road profiles (M13)', () => {
     expect(far.fail?.reason).toMatch(/longer|wind/);
   });
 
+  it('say how much too steep a road is where it is only a little', () => {
+    const why = (type: 'boulevard' | 'rail', rise: number) =>
+      gradeProfile(line(144), () => 10, type, 10, 10 + rise).fail?.reason;
+    expect(why('boulevard', 12)).toMatch(/\(8\.4%\); .* can climb 8%\./);
+    expect(why('rail', 5.2)).toMatch(/\(3\.7%\); .* can climb 3\.5%\./);
+    expect(why('boulevard', 20)).toMatch(/\(14%\); .* can climb 8%\./);
+  });
+
   it('refuse only a cutting deeper than the limit, saying by how much and what would fix it', () => {
     // A 60 % hill between two roads at its foot.
     const hill = (x: number) => 5 + Math.max(0, 40 - Math.abs(x - 100) * 0.6 * 1.6);

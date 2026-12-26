@@ -63,12 +63,18 @@ test('life on the water: two piers and a ferry, a beach, and what won’t do say
   const pts = await shoreStreet(page);
 
   // A pier: refused away from the water in plain words, and told what it needs on the first of its water.
-  await look(page, pts[1]!.x, pts[1]!.z);
+  const dry = { x: pts[4]!.x - 200, z: pts[4]!.z };
+  await look(page, dry.x, dry.z);
   await page.getByTestId('tool-transit').click();
   await choose(page, 'place-ferrypier');
-  const inland = await screen(page, pts[1]!.x - 24, pts[1]!.z);
+  const inland = await screen(page, dry.x, dry.z + 20);
   await page.mouse.move(inland.x, inland.y, { steps: 3 });
   expect((await settledHint(page)).text).toMatch(/Too far from the water/);
+  // On a street along the shore it goes to the water's side, whichever side is pointed at, as a pump does.
+  await look(page, pts[1]!.x, pts[1]!.z);
+  const landward = await screen(page, pts[1]!.x - 24, pts[1]!.z);
+  await page.mouse.move(landward.x, landward.y, { steps: 3 });
+  expect((await settledHint(page)).text).toMatch(/the first on this water/);
   const piers = () =>
     page.evaluate(() => window.__game!.getCivics().filter((c) => c.def === 'ferrypier').length);
   const place = async (near: { x: number; z: number }, says: RegExp) => {

@@ -244,7 +244,7 @@ import {
   type Coverage,
 } from './systems/services';
 import { crewed, engineAt, ignite, incidentsHour, incidentsTick, unpaid } from './systems/incidents';
-import { layBread, lightsOut } from './systems/silly';
+import { calledOff, layBread, lightsOut } from './systems/silly';
 import { disastersHour, disastersTick, floodedSegments, startDisaster } from './systems/disasters';
 import { progressHour } from './systems/progress';
 import { extractionPerDay, specialisationsHour } from './systems/specialisations';
@@ -1110,6 +1110,8 @@ export class Sim {
   }
 
   private beachDirty = false;
+  /** The beach as it was last told to the page (`waterHour` asks whether it looks any different). */
+  beachTold: Uint8Array | null = null;
   /** Times the sand has changed in this sim, so what is worked out from it can be kept until it does. */
   beachEdits = 0;
   /** The same for the roads. */
@@ -1694,7 +1696,10 @@ export class Sim {
   /** Dry run: validity and cost without changing any state. */
   preview(cmd: Command, by = 0): CommandResult {
     this.actor = by;
-    return this.apply(cmd, true);
+    const r = this.apply(cmd, true);
+    // (Said here too: a page shows what it takes to be done, and a guest saw the host's school go and come back.)
+    const why = r.ok && this.shared && by ? this.hostSays(cmd, by, r.cost) : null;
+    return why ? fail(why) : r;
   }
 
   private apply(cmd: Command, dryRun: boolean): CommandResult {
@@ -2189,7 +2194,10 @@ export class Sim {
         if (!dryRun) {
           this.state.options = { ...this.state.options, disasters: cmd.on };
           // (A flood already on its way is called off too: nobody loses a home with disasters off.)
-          if (!cmd.on) delete this.state.weather.flash;
+          if (!cmd.on) {
+            delete this.state.weather.flash;
+            calledOff(this);
+          }
         }
         return ok(0);
       case 'regionUpdate': {
@@ -2914,6 +2922,7 @@ export class Sim {
       treasury: this.state.treasury,
       cityName: this.state.cityName,
       population: t.population,
+      randomDisasters: this.state.options.disasters,
       undoAvailable: this.history.undo.length > 0,
       redoAvailable: this.history.redo.length > 0,
       undoLabel: this.history.undo[this.history.undo.length - 1]?.label ?? null,
@@ -3084,6 +3093,7 @@ export class Sim {
     this.transitDirty = false;
     this.districtsDirty = false;
     this.beachDirty = this.parkDirty = false;
+    this.beachTold = beachView(this);
     this.events = [];
     return {
       options: { ...this.state.options },
@@ -3364,7 +3374,7 @@ export class Sim {
       this.districtsDirty = false;
     }
     if (this.beachDirty) {
-      frame.beach = beachView(this);
+      frame.beach = this.beachTold = beachView(this);
       this.beachDirty = false;
     }
     if (this.parkDirty) {
@@ -3647,9 +3657,10 @@ export class Sim {
       loopMinutes: line ? min(line.loopTime) : 0,
       headwayMinutes: line ? min(line.headway) : 0,
       capacity: line ? Math.round(line.capacityPerHour) : 0,
-      riders: this.state.transit.riders.get(key) ?? 0,
-      full: (this.state.transit.load.get(key) ?? 1) < 0.95,
-      here: calls ? (this.stopUse.get(c.id) ?? 0) : 0,
+      // (Yesterday's riders are nobody's once the line has stopped.)
+      riders: (line && this.state.transit.riders.get(key)) ?? 0,
+      full: !!line && (this.state.transit.load.get(key) ?? 1) < 0.95,
+      here: line && calls ? (this.stopUse.get(c.id) ?? 0) : 0,
       crossing: line ? this.crossingOf(line) : null,
       why: line ? null : noLineWhy(this, c, mode),
     };

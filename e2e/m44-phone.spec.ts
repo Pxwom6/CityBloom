@@ -12,7 +12,7 @@ closeContextsAfterEach();
  * iPhone and sideways on the Pixel, the challenge is played to its end card (game time fast-forwarded)
  * and the score posted by touch; the run viewer's bar is checked too.
  */
-const RELAY = 'http://127.0.0.1:8787';
+const RELAY = (process.env.E2E_RELAY_URL ?? 'ws://127.0.0.1:8787').replace(/^ws/, 'http');
 const KEY = 'e2e-owner-key-0123456789';
 
 /** The owner's short version of this week's challenge (as m44-challenge pins it), so a phone plays it out quickly. */

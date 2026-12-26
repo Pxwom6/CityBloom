@@ -11,6 +11,7 @@ import type { Game } from '../game';
 import type { LiveRunning } from '../client/liveBattles';
 import { UNIT } from '../data/war';
 import { useGameUpdates } from './hooks';
+import { Count } from './Slider';
 import { helpAlliesOf, helpLine, pickUnits, readyToGo, seconds, type HelpAlly } from './helpView';
 
 export type { HelpAlly } from './helpView';
@@ -110,27 +111,18 @@ export function HelpPicker({
             // (What the others take is not available here: up to the force's cap in all.)
             const most = Math.min(have, mine + left);
             return (
-              <label key={k} class="help-unit">
+              <div key={k} class="help-unit">
                 <span>
                   {unitName(k, have)} ({have} at home)
                 </span>
-                <input
-                  type="number"
-                  min={0}
+                <Count
+                  label={unitName(k, 2)}
                   max={most}
                   value={mine}
-                  data-testid={`help-${k}`}
-                  onInput={(e) =>
-                    setPicked({
-                      ...picked,
-                      [k]: Math.max(
-                        0,
-                        Math.min(most, Math.floor(Number((e.target as HTMLInputElement).value) || 0)),
-                      ),
-                    })
-                  }
+                  testid={`help-${k}`}
+                  onInput={(n) => setPicked({ ...picked, [k]: n })}
                 />
-              </label>
+              </div>
             );
           })
         ) : (

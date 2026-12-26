@@ -65,7 +65,7 @@
   grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 .bld-desk[data-shape='wide'] {
-  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(15rem, 32vw, 23rem);
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(min(15rem, 40vw), 32vw, 23rem);
 }
 .bld-canvas {
   position: absolute;
@@ -257,6 +257,16 @@
 .bld-desk[data-tight] .bld-done svg {
   display: none;
 }
+/* And at its side the tray is narrow: four plots two by two, short words beside a switch and the numbers. */
+.bld-desk[data-shape='wide'][data-tight] .bld-plot-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bld-desk[data-shape='wide'][data-tight] .bld-stepper {
+  grid-template-columns: minmax(0, 1fr) 46px 3.2rem 46px;
+}
+.bld-desk[data-shape='wide'][data-tight] .bld-all b {
+  max-width: 3.4rem;
+}
 .bld-chip span {
   margin-left: 0.35rem;
   color: var(--bld-soft);
@@ -340,6 +350,8 @@
 }
 .bld-desk[data-shape='tall'] .bld-bar button {
   min-height: 50px;
+  /* (Eight of them side by side, however big the words are.) */
+  font-size: min(0.75rem, max(12px, 3.5vw));
 }
 /* (How high it is comes from the screen: src/builder/room.ts.) */
 .bld-desk[data-shape='tall'] .bld-under {
@@ -400,6 +412,25 @@
 .bld-desk[data-shape='wide'] .bld-tiles,
 .bld-desk[data-shape='wide'] .bld-panel-body {
   padding-bottom: var(--in-bottom);
+}
+
+/* The smallest phones: the tray leaves the eight buttons of the bar their width, and a setting's name stands over it. */
+@media (max-width: 600px) {
+  .bld-desk[data-shape='wide'] {
+    grid-template-columns: minmax(0, 1fr) 36vw;
+  }
+  .bld-desk[data-shape='wide'] .bld-bar {
+    margin-inline: 0;
+  }
+  .bld-desk[data-shape='wide'] .bld-bar button {
+    font-size: 12px;
+  }
+  .bld-desk[data-shape='wide'][data-tight] .bld-stepper {
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+  }
+  .bld-desk[data-shape='wide'] .bld-stepper-name {
+    grid-column: 1 / -1;
+  }
 }
 
 /* ——— The tray ——— */
@@ -473,6 +504,8 @@
 }
 .bld-desk[data-shape='wide'] .bld-tiles {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  /* (As high as what is on the card, not its least height, or big words hang out of it.) */
+  grid-auto-rows: max-content;
   align-content: start;
   overflow: hidden auto;
   touch-action: pan-y;
@@ -566,6 +599,7 @@
   font-weight: var(--font-weight-bold);
 }
 .bld-panel-back svg {
+  flex: none;
   width: 20px;
   height: 20px;
 }

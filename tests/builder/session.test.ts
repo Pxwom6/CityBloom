@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { meterOf } from '../../src/builder/doc';
-import { PAINT_SETS } from '../../src/builder/paint';
+import { colourIn, PAINT_SETS } from '../../src/builder/paint';
 import type { Eye } from '../../src/builder/place';
 import { BuilderSession } from '../../src/builder/session';
 import { boxOf, pieceOf, settingsOf, type Ray } from '../../src/builder/shapes';
@@ -153,6 +153,37 @@ describe('a session', () => {
     expect(s.empty).toBe(true);
     while (s.canRedo) s.redo();
     expect(recipeText(s.kept)).toBe(done);
+  });
+
+  it('makes no step of what changes nothing: undo always takes something back, and redo stays', () => {
+    const s = new BuilderSession(STARTS.find((x) => x.id === 'shop')!.recipe);
+    const texts = [recipeText(s.kept)];
+    const press = (what: string, act: () => unknown) => {
+      act();
+      expect(recipeText(s.kept), what).not.toBe(texts.at(-1));
+      texts.push(recipeText(s.kept));
+      // The same again, by a quick thumb.
+      act();
+      expect(recipeText(s.kept), what).toBe(texts.at(-1));
+    };
+    press('a paint set', () => s.paintSet(PAINT_SETS[2]!));
+    press('a pot', () => s.pot('wall', 'plum'));
+    press('the ground', () => s.cover('water'));
+    s.select(s.kept.pieces.findIndex((u) => u.p === 'window'));
+    press('a colour of its own', () => s.colour('frame', 'tomato'));
+    press('a choice', () => s.set('top', 'round'));
+    s.select(s.kept.pieces.findIndex((u) => u.p === 'sign'));
+    s.nudge(1, 0, [0, -1]);
+    texts.push(recipeText(s.kept));
+    press('to the middle', () => s.middle());
+    for (let k = texts.length - 2; k >= 0; k--) {
+      s.undo();
+      expect(recipeText(s.kept)).toBe(texts[k]);
+    }
+    expect(s.canUndo).toBe(false);
+    // The colour it has, pressed again: what was undone can still be done again.
+    s.pot('wall', colourIn(s.kept.paint, 'wall'));
+    expect(s.canRedo).toBe(true);
   });
 
   it('makes one step of a button held down', () => {

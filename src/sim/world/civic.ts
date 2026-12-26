@@ -262,13 +262,26 @@ export const backsOnWater = (
  * fishing piers stood out over a meadow, and marinas had one jetty in a field.
  */
 function wetWhereItMatters(
-  sim: Sim,
+  heightAt: (x: number, z: number) => number,
   c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
   kind: 'marina' | 'fishingpier',
 ): boolean {
   const { pier } = WATERFRONT;
-  if (kind === 'fishingpier') return !!berth(sim, c, { ...pier, to: 12, across: [0] });
-  return [-0.28, 0.28].every((u) => berth(sim, c, { ...pier, across: [u] }));
+  if (kind === 'fishingpier') return !!berthOn(heightAt, c, { ...pier, to: 12, across: [0] });
+  return [-0.28, 0.28].every((u) => berthOn(heightAt, c, { ...pier, across: [u] }));
+}
+
+/** Has a pier, or works on a bank, the water behind it that it can't do without? */
+export function hasItsWater(
+  heightAt: (x: number, z: number) => number,
+  c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
+): boolean {
+  const def = CIVIC.get(c.def)!;
+  if (def.bank) return backsOnWater(heightAt, c);
+  return (
+    !!berthOn(heightAt, c, WATERFRONT.pier) &&
+    (!def.leisure || wetWhereItMatters(heightAt, c, def.leisure.kind))
+  );
 }
 
 /** Where a seaport's ships berth: deep water 10–60 m behind it (M23). */
@@ -591,7 +604,13 @@ export function checkPlacement(
   if (def.waterfront === 'pier' && !berth(sim, { x, z, angle, side, def: defId }, WATERFRONT.pier))
     return { ...res, reason: noBerth(sim, { x, z, angle, side, def: defId }) };
   if (def.leisure?.kind === 'marina' || def.leisure?.kind === 'fishingpier')
-    if (!wetWhereItMatters(sim, { x, z, angle, side, def: defId }, def.leisure.kind))
+    if (
+      !wetWhereItMatters(
+        (px, pz) => sim.terrain.heightAt(px, pz),
+        { x, z, angle, side, def: defId },
+        def.leisure.kind,
+      )
+    )
       return {
         ...res,
         reason:
@@ -760,7 +779,8 @@ export function placeCivic(
   if (dryRun) {
     const site = { x, z, angle, side, def: defId };
     info.demolish = clears(sim, site, chk);
-    return ok(total, { info: withOutput(sim, site, def, info, chk.access) });
+    // (How high it will stand: a shared city's page puts it up before the answer comes.)
+    return ok(total, { info: { ...withOutput(sim, site, def, info, chk.access), y: chk.y } });
   }
   const s = sim.state;
   const civ: Civic = {

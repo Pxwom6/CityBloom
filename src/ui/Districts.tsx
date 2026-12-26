@@ -2,6 +2,7 @@ import { touchScreen } from '../client/touchWords';
 import { POLICIES, policyCost } from '../data/policies';
 import type { DistrictReport } from '../sim/protocol';
 import { districtColour } from '../client/districtView';
+import { nameKeys } from '../client/keys';
 import { isOpen, opensAt } from '../client/opensAt';
 import { formatMoney, useAsked, useGameUpdates } from './hooks';
 import { DistrictPaint, DistrictPaints } from './Paints';
@@ -92,13 +93,16 @@ export function DistrictsPanel() {
                 maxLength={32}
                 defaultValue={d.name}
                 data-testid="district-name"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                  e.stopPropagation();
-                }}
+                onKeyDown={(e) => nameKeys(e, d.name)}
                 onBlur={(e) => {
-                  const v = (e.target as HTMLInputElement).value.trim();
-                  if (v && v !== d.name) act({ type: 'renameDistrict', district: d.id, name: v });
+                  // (Emptied, or not to be had: the box says the name the district has.)
+                  const box = e.target as HTMLInputElement;
+                  const name = box.value.trim();
+                  if (!name) box.value = d.name;
+                  else if (name !== d.name)
+                    void game.order({ type: 'renameDistrict', district: d.id, name }).then((r) => {
+                      if (!r.ok) box.value = d.name;
+                    });
                 }}
               />
             </label>

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { cityPart } from '../client/cityPart';
+import { touchScreen } from '../client/touchWords';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { ELECTIONS, PROMISES } from '../data/elections';
 import { MILESTONES } from '../data/progression';
 import { POLICIES, policyCost } from '../data/policies';
 import { milestoneBlurb } from '../data/lands';
 import { unlocksAt } from '../data/unlocks';
+import { nameKeys } from '../client/keys';
 import { isOpen, opensAt } from '../client/opensAt';
 import type { CityStats, ElectionSummary } from '../sim/protocol';
 import { formatMonth, START_TICK_OFFSET, TICKS_PER_MONTH } from '../sim/time';
@@ -17,6 +19,7 @@ import { percent } from '../data/percent';
 import { lifeReady } from '../data/cityLife';
 import { FestivalsTab, useFestivals } from './Festivals';
 import { PANELS, piece } from './parts';
+import { TabRow } from './TabRow';
 
 const BookLink = piece(PANELS, (p) => p.BookLink);
 const PaintTab = piece(PANELS, (p) => p.PaintTab);
@@ -67,23 +70,16 @@ export function CityPanel() {
           ×
         </button>
       </header>
-      <nav class="tabs" role="tablist">
-        {TABS.filter(
+      <TabRow
+        tabs={TABS.filter(
           (t) => (t.id !== 'election' || st.election) && (t.id !== 'festivals' || lifeReady('festivals')),
-        ).map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            aria-selected={tab === t.id}
-            class={`tab ${tab === t.id ? 'active' : ''}`}
-            data-testid={`city-tab-${t.id}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.name}
-          </button>
-        ))}
-      </nav>
-      <div class="advisors-list">
+        )}
+        tab={tab}
+        setTab={setTab}
+        testid="city-tab"
+      />
+      {/* (Keyed by tab, as the war room's: each opens at its top, not where the last was scrolled to.) */}
+      <div key={tab} class="advisors-list">
         {tab === 'progress' && (
           <>
             {mayRename(game) && (
@@ -96,10 +92,7 @@ export function CityPanel() {
                   autoComplete="off"
                   defaultValue={st.cityName}
                   data-testid="city-rename"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                    e.stopPropagation();
-                  }}
+                  onKeyDown={(e) => nameKeys(e, st.cityName)}
                   onBlur={(e) => {
                     const box = e.target as HTMLInputElement;
                     const name = box.value.trim();
@@ -179,7 +172,7 @@ export function CityPanel() {
                       {p.effect}{' '}
                       {where.length
                         ? `On in ${where.join(', ')}.`
-                        : 'Set it on a district in the Districts panel (I).'}
+                        : `Set it on a district in the Districts panel${touchScreen() ? '' : ' (I)'}.`}
                     </div>
                   </li>
                 );
@@ -193,7 +186,7 @@ export function CityPanel() {
                       disabled={locked}
                       data-testid={`policy-${p.id}`}
                       onChange={(e) =>
-                        void game.dispatch({
+                        void game.order({
                           type: 'setPolicy',
                           id: p.id,
                           on: (e.target as HTMLInputElement).checked,
@@ -358,6 +351,7 @@ export function CityButton() {
       data-testid="open-city"
       title={`City: progress, policies, elections and achievements (P) · ${got} of ${ACHIEVEMENTS.length} achievements${vote}`}
       aria-label="City"
+      data-name="City"
       onClick={() => game.openPanel('city')}
     >
       <IconCity />

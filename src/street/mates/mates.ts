@@ -16,10 +16,9 @@ import { MATCH } from '../../data/match';
 import { isRail, ROAD_TYPES } from '../../data/roads';
 import type { Game } from '../../game';
 import type { Company, Party } from '../../inside/company';
-import { coasterName } from '../../data/park';
+import { rideName, roundOf } from '../../seat/ridable';
 import { Riders, type Seen } from '../../seat/riders';
 import { BACK, riderOf, type Aboard, type Rider, type Together } from '../../seat/together';
-import { coasterOf } from '../../sim/park/plan';
 import { accentOf, isPlain, listOf, myLook, PLAIN } from '../../look/look';
 import type { StreetLine, StreetPerson, StreetWord } from '../../net/streetLine';
 import { Blobs } from '../blobs';
@@ -71,9 +70,6 @@ const ASPHALT = 0.2;
 /** What stands over the street: no friend's name lies under any of it. */
 const OVER =
   '.street-view button, .street-view .jobs-line, .mates-line, .mates-chip, .mates-card, .mates-panel';
-
-/** A card that asks or tells the player something: names step round it as one. */
-const CARD = '.mates-card, .seat-home';
 
 const NOWHERE: Standing = { left: 0, warm: null, astray: null };
 
@@ -135,7 +131,7 @@ export class Mates {
     r.scene.add(this.group);
     r.lampsToo.add(this.lit);
     this.tags = new Tags(r.canvas);
-    this.riders = new Riders(g.world);
+    this.riders = new Riders(g.world, () => r.life.park.picture);
     this.group.add(this.riders.group);
     r.life.park.busy = this.riders.busy;
     line.box.listen((w, at) => this.hear(w, at));
@@ -203,16 +199,17 @@ export class Mates {
   }
   private readonly words = new Map<number, { key: string; words: string }>();
 
-  // ------------------------------------------------------------------ on a coaster
+  // ------------------------------------------------------------------ on a ride of the park's
 
-  /** The coaster a friend sits on, and in which seat; null: they aren't on one (or nobody may tell). */
+  /** The coaster a friend sits on, or another ride, and in which seat; null: they aren't on one (or nobody may tell). */
   private rideOf(id: number): RideSpot | null {
     const f = this.friends.get(id);
     const k = f?.said?.m.k;
-    return (k && !f.away && !this.hides(id) && this.g.world.park?.things.get(k[0])?.ring && k) || null;
+    const t = k && this.g.world.park?.things.get(k[0]);
+    return (t && roundOf(t) !== null && !f.away && !this.hides(id) && k) || null;
   }
   private coaster(id: number): string {
-    return coasterName(this.g.world.park?.things.get(id)?.called ?? [0, 0]);
+    return rideName(this.g.world.park?.things.get(id), true);
   }
   /** What a friend has on, for whoever draws them somewhere else than in the street. */
   wearing(id: number): Pick<Seen, 'look' | 'shirt'> {
@@ -284,9 +281,8 @@ export class Mates {
   }
   /** Is there still time to sit down for the next one with them? (Long back, they are only looking at their photo.) */
   private catches(k: RideSpot, now: number): boolean {
-    const t = this.g.world.park!.things.get(k[0])!;
-    const { ride } = coasterOf(t.ring!);
-    return !ride.stops && (k[3] !== BACK || now < k[2] + ride.seconds * 1000 + 15_000);
+    const seconds = roundOf(this.g.world.park!.things.get(k[0]));
+    return seconds !== null && (k[3] !== BACK || now < k[2] + seconds * 1000 + 15_000);
   }
   /** Not now: neither with this one nor with anybody else who is on it. */
   passOn(id: number): void {
@@ -566,20 +562,18 @@ export class Mates {
   /** Once the camera stands where it will: the names over them. */
   names(): void {
     const { canvas, camera } = this.g.renderer;
-    const w = canvas.clientWidth || innerWidth;
-    const h = canvas.clientHeight || innerHeight;
+    const { w, h } = this.g.screenFit.size;
     const now = performance.now();
     if (this.named.length && now - this.looked > 200) {
       this.looked = now;
+      this.covers = coversOn(canvas, w);
       const of = canvas.getBoundingClientRect();
-      const on = (list: string) => [...document.querySelectorAll(list)].map((e) => coverOf(e, of));
-      this.tags.around = on(OVER);
-      this.card = on(CARD)[0] ?? null;
+      this.tags.around = [...document.querySelectorAll(OVER)].map((e) => coverOf(e, of));
     }
-    this.tags.update(this.named, camera, w, h, now, this.card);
+    this.tags.update(this.named, camera, w, h, now, this.covers);
   }
-  /** The card that is up, and when the page was last looked over for it and for what else names keep off. */
-  private card: Cover | null = null;
+  /** What there is on the screen for their names to keep out from under: looked for now and then. */
+  private covers: Cover[] = [];
   private looked = 0;
 
   /** Those who are up over the city, each a balloon where they look. */
@@ -1169,6 +1163,26 @@ export class Mates {
     this.g.renderer.lampsToo.delete(this.lit);
     this.group.removeFromParent();
   }
+}
+
+/** Where in the picture the bar at the top is, a card that asks the player something, and what the city has to say. */
+function coversOn(canvas: HTMLElement, w: number): Cover[] {
+  const { left, top } = canvas.getBoundingClientRect();
+  const out: Cover[] = [];
+  for (const el of document.querySelectorAll(
+    '.topbar, .mates-card, .seat-home, .toasts > *, .street-sign, .street-big',
+  )) {
+    const c = el.getBoundingClientRect();
+    if (!c.width || !c.height) continue;
+    // (Beside the bar is the edge of the screen, with a phone's notch: always below it.)
+    const bar = el.classList.contains('topbar');
+    const [a, b] = bar ? [0, w] : [c.left - left, c.right - left];
+    const thumb = el.classList.contains('street-big');
+    // (The small ones along the top are above where any name goes.)
+    if (thumb && c.top - top < 60) continue;
+    out.push({ left: a, right: b, top: (bar ? 0 : c.top) - top, bottom: c.bottom - top, thumb });
+  }
+  return out;
 }
 
 /** Where in the picture (`of`) something of the page's stands. */

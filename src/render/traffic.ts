@@ -7,6 +7,7 @@ import {
   InstancedMesh,
   Matrix4,
   MeshLambertMaterial,
+  type Vector3,
 } from 'three';
 import type { ClientWorld } from '../client/world';
 import type { PersonId } from '../client/peopleWho';
@@ -119,6 +120,20 @@ export function toGeometry(m: ModelData): BufferGeometry {
   return g;
 }
 
+/** The most cars of a kind drawn at once. */
+const MOST = 512;
+
+/** A car's shape, for as many as there may be of it. */
+function many(shape: BufferGeometry, material: InstancedMesh['material'], name: string): InstancedMesh {
+  const mesh = new InstancedMesh(shape, material, MOST);
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.count = 0;
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  mesh.name = name;
+  return mesh;
+}
+
 function reversed(legs: Leg[]): Leg[] {
   return [...legs].reverse().map((l) => ({ seg: l.seg, s0: l.s1, s1: l.s0 }));
 }
@@ -138,6 +153,7 @@ export class TrafficRenderer {
   private lastTick = -1;
   private spawnDebt = 0;
   private counts = new Map<ModelName, number>();
+  private countsAfar = new Map<ModelName, number>();
   private m = new Matrix4();
   /** How everything on the roads moves (render/roadFlow.ts). */
   readonly flow: RoadFlow;
@@ -160,12 +176,7 @@ export class TrafficRenderer {
     this.lights = lights ?? new VehicleLights();
     const mat = new MeshLambertMaterial({ vertexColors: true });
     for (const [name, model] of Object.entries(MODELS) as [ModelName, ModelData][]) {
-      const mesh = new InstancedMesh(toGeometry(model), mat, 512);
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.count = 0;
-      mesh.castShadow = true;
-      mesh.frustumCulled = false;
-      mesh.name = `traffic-${name}`;
+      const mesh = many(toGeometry(model), mat, `traffic-${name}`);
       this.meshes.set(name, mesh);
       this.group.add(mesh);
     }
@@ -173,19 +184,30 @@ export class TrafficRenderer {
 
   private daily = 0;
   private dailyVersion = -1;
+  /**
+   * From down in the street, or a seat on a ride, nearly every car is behind a corner of the picture or behind one's
+   * back: only those that can be seen are drawn, or whose shadow might be. Null: from the map, all of them.
+   */
+  view: { eye: Vector3; sees: (x: number, y: number, z: number, r: number) => boolean } | null = null;
+  /** The plain shapes, for whichever cars are too far off for the others to show (`dress`). */
+  private readonly afar = new Map<ModelName, InstancedMesh>();
+  private near = Infinity;
   private plain: Map<string, { geometry: BufferGeometry; material: InstancedMesh['material'] }> | null = null;
 
   /**
    * Other shapes for the cars, seen from close by in the street (src/street/toys.ts), and a paint for all of them but
-   * those with one of their own; null: as they were again.
+   * those with one of their own; null: as they were again. They have twenty times the triangles: past `near` metres a car
+   * keeps its plain one.
    */
   dress(
     as: {
       shapes: Record<ModelName, BufferGeometry>;
       paint: MeshLambertMaterial;
       own?: Partial<Record<ModelName, MeshLambertMaterial>>;
+      near?: number;
     } | null,
   ): void {
+    this.near = as?.near ?? Infinity;
     this.plain ??= new Map(
       [...this.meshes].map(([name, m]) => [name, { geometry: m.geometry, material: m.material }]),
     );
@@ -193,6 +215,17 @@ export class TrafficRenderer {
       const was = this.plain.get(name)!;
       mesh.geometry = as?.shapes[name as ModelName] ?? was.geometry;
       mesh.material = as?.own?.[name] ?? as?.paint ?? was.material;
+      let far = this.afar.get(name);
+      if (this.near < Infinity && !far) {
+        far = many(was.geometry, was.material, `traffic-${name}-afar`);
+        this.afar.set(name, far);
+        this.group.add(far);
+      }
+      if (far && !as) {
+        this.group.remove(far);
+        this.afar.delete(name);
+        far.dispose();
+      }
     }
   }
 
@@ -375,24 +408,33 @@ export class TrafficRenderer {
     const alive = this.cars;
     let kept = 0;
     this.counts.clear();
+    this.countsAfar.clear();
+    const { view, near } = this;
     for (let k = 0; k < alive.length; k++) {
       const c = alive[k]!;
       if (c.gone) continue;
       // A tank is coming: whoever is in its way leaves the road. So does one whose road has been closed.
       if (this.clearance(c.x, c.z) < 1 || this.stranded(c)) c.leaving = true;
       alive[kept++] = c;
-      const i = this.counts.get(c.model) ?? 0;
-      if (i >= 512) continue;
-      const mesh = this.meshes.get(c.model)!;
+      if (c.size > 0.6) this.lights.add(c, c.half, c.half, 0.6, 0.9);
+      if (view && !view.sees(c.x, c.y, c.z, c.half)) continue;
+      const plain = !!view && Math.hypot(c.x - view.eye.x, c.y - view.eye.y, c.z - view.eye.z) > near;
+      const counts = plain ? this.countsAfar : this.counts;
+      const i = counts.get(c.model) ?? 0;
+      if (i >= MOST) continue;
+      const mesh = (plain ? this.afar : this.meshes).get(c.model)!;
       mesh.setMatrixAt(i, pose(this.m, c, 0.2));
       mesh.setColorAt(i, c.color);
-      this.counts.set(c.model, i + 1);
-      if (c.size > 0.6) this.lights.add(c, c.half, c.half, 0.6, 0.9);
+      counts.set(c.model, i + 1);
     }
     alive.length = kept;
-    for (const [name, mesh] of this.meshes) {
-      mesh.count = this.counts.get(name) ?? 0;
-      uploadInstances(mesh);
-    }
+    for (const [meshes, counts] of [
+      [this.meshes, this.counts],
+      [this.afar, this.countsAfar],
+    ] as const)
+      for (const [name, mesh] of meshes) {
+        mesh.count = counts.get(name) ?? 0;
+        uploadInstances(mesh);
+      }
   }
 }

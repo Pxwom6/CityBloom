@@ -8,8 +8,9 @@ import type { Mover } from '../render/roadFlow';
 import type { BuildingData, CivicData } from '../sim/protocol';
 import type { Door } from '../models/kit/doors';
 import { doorsAt, type Stood, type StreetDoor } from './doors';
-import { outOfPen, rideSolid, wayOut } from './parkSolid';
+import { rideSolid } from './parkSolid';
 import { Standing, type Place } from './place';
+import { ShutIn, type Holder, type Spot3 } from './shutIn';
 import { Solid, type Post, type Wall } from './solid';
 
 /** What the street view asks of whatever draws the city (`GameRenderer`; a test's stand-in has no screen). */
@@ -56,6 +57,10 @@ const BULK: Record<Mover['kind'], { wide: number; tall: number }> = {
 
 /** Slower than this it is standing, or creeping on in a queue (m a tick). */
 const CREEP = 0.4;
+
+/** The park's hedges go all round it: whoever stands in one is out of it this far on (m). */
+const HEDGE = 3;
+const same = (a: Standing, b: Standing) => a.solid === b.solid && a.at.x === b.at.x && a.at.z === b.at.z;
 
 /** Shapes by what they were worked out from: once per design, and once per road until it is drawn anew. */
 const shapes = new WeakMap<object, Solid>();
@@ -104,6 +109,7 @@ export class CityPlace implements Place {
 
   /** Once a frame, before anybody moves: what is near (x, z). */
   look(x: number, z: number): void {
+    this.frames++;
     const w = this.city.world;
     const seen = `${w.roadsVersion}/${w.terrainVersion}/${w.transitVersion}/${w.parkVersion}`;
     const far = Math.max(Math.abs(x - this.at.x), Math.abs(z - this.at.z));
@@ -117,9 +123,8 @@ export class CityPlace implements Place {
     this.waiting = [];
     this.parts = [];
     this.buildings = [];
-    this.rides = [];
-    this.pens = [];
-    this.looked = true;
+    this.holders = [];
+    this.looked = false;
     this.gatherBuildings(x, z);
     this.gatherRoads(x, z);
     this.gatherPark(x, z);
@@ -138,6 +143,10 @@ export class CityPlace implements Place {
     this.round = [];
     this.waiting = [];
     this.seen = '';
+    this.holders = [];
+    this.known = [];
+    this.search = null;
+    this.looked = true;
     this.at = { x: Infinity, z: Infinity };
   }
 
@@ -152,6 +161,7 @@ export class CityPlace implements Place {
       const standing = new Standing(solidOf(model), { x: o.x, y: o.y, z: o.z, yaw: buildingYaw(o) });
       this.parts.push(standing);
       this.buildings.push({ id: o.id, kind, model, standing, reach });
+      this.holders.push({ standing });
     };
     if (near || shapes.has(model)) put();
     else this.waiting.push(put);
@@ -178,10 +188,6 @@ export class CityPlace implements Place {
       if (!c) continue;
       const model = this.city.civic(c);
       this.stand('civic', c, model, true, 0);
-      // (A fence all round, too high to jump: only out over it, if it went up round them.)
-      if (!c.def.startsWith('zoo_')) continue;
-      this.pens.push(this.parts.at(-1) as Standing);
-      this.looked = false;
     }
   }
 
@@ -203,44 +209,59 @@ export class CityPlace implements Place {
     }
   }
 
-  /** The theme park's things near by, and whether anybody has looked yet if one of them was built over them. */
-  private rides: Standing[] = [];
-  /** And the zoo's pens. */
-  private pens: Standing[] = [];
+  /** What somebody may stand in: buildings, rides, pens, hedges. */
+  private holders: Holder[] = [];
   private looked = true;
+  /** What was there already as they came by on foot: nobody walks into a place there is no way out of. */
+  private known: Standing[] = [];
+  private search: ShutIn | null = null;
+  private frames = 0;
+  private walked = 0;
 
-  /** Out of a ride or stall that was built over them: where to; null, as good as always: nothing shuts them in. */
-  outOf(at: { x: number; y: number; z: number }): { x: number; z: number } | null {
-    if (this.looked || this.waiting.length) return null;
-    this.looked = true;
-    for (const s of this.rides) {
-      const out = wayOut(s, at.x, at.y, at.z);
-      if (out) return out;
+  /**
+   * Whoever is on foot, once a frame: where to set them down if something went up round them and there is no way out of
+   * it (`ShutIn`). Null, as good as always: there is.
+   */
+  outOf(at: Spot3): Spot3 | null {
+    // (They were in a car since, or behind a door: all of it is asked anew.)
+    if (this.frames - this.walked > 1) {
+      this.known = [];
+      this.search = null;
     }
-    for (const s of this.pens) {
-      const out = outOfPen(s, this.pens, at.x, at.y, at.z);
-      if (out) return out;
+    this.walked = this.frames;
+    if (!this.search) {
+      if (this.looked || this.waiting.length) return null;
+      this.looked = true;
+      const all = this.holders.map((h) => h.standing);
+      const fresh = all.some((s) => s.reaches(at.x, at.z, 0) && !this.known.some((k) => same(k, s)));
+      this.known = all;
+      if (!fresh) return null;
+      this.search = new ShutIn(this.still, this.holders, at);
     }
-    return null;
+    const free = this.search.look();
+    if (free === null) return null;
+    const out = free ? null : this.search.beside();
+    this.search = null;
+    return out;
   }
 
   private gatherPark(x: number, z: number): void {
     const park = this.city.park?.();
     if (!park) return;
-    this.looked = false;
     for (const t of park.things) {
       const far = Math.hypot(t.x - x, t.z - z) - t.reach;
       if (far > NEAR) continue;
       const put = () => {
         const s = new Standing(rideSolid(t.model, t.gate), t);
         this.parts.push(s);
-        this.rides.push(s);
+        this.holders.push({ standing: s });
       };
       if (far < STIR + 3) put();
       else this.waiting.push(put);
     }
+    for (const pos of park.laid) this.lay(pos);
     // (In a hedge, too.)
-    for (const pos of park.edge) this.rides.push(this.lay(pos));
+    for (const pos of park.edge) this.holders.push({ standing: this.lay(pos), far: HEDGE });
     // (Built just now, and not drawn yet: soon again.)
     if (park.things.length < this.city.world.park!.things.size) this.age = AGAIN - 5;
   }

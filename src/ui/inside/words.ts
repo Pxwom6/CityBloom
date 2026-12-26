@@ -7,7 +7,9 @@ const AGAIN = 200;
 const CORNER = 0.02;
 /** What is on the screen besides the room, and stays there. */
 const BUTTONS = '.ins-top > :not(.ins-gap), .ins-stick, .ins-row > *, .ins-act, .ins-how';
-/** Above the big button there is room kept for the one that comes and goes: what is in reach (px). */
+/** And no nearer than this do they go to any of that as the room is turned (px). */
+const NEAR = 4;
+/** Above the big button there is room kept for the one that comes and goes, and is as wide as its words: what is in reach (px). */
 const ACT = { w: 224, h: 64 };
 
 /** Puts what is said on the page: near what it is about, clear of whatever is in use, and there it stays while it is read. */
@@ -23,6 +25,10 @@ export class Words {
   private eye = { x: 0, y: 0, z: 0 };
   private last = 0;
   private within: Frame = [0, 0, 1, 1];
+  private keep: readonly Frame[] = [];
+  /** Where they were last. */
+  private x = 0;
+  private y = 0;
   /** What is in use, as it lay on the screen when it was last looked at. */
   private busy: Taken | null = null;
 
@@ -41,10 +47,18 @@ export class Words {
     }
     const p = this.placed!;
     const [w, h] = this.shapes[p.shape]!;
-    // (They go with what they are about as the room is turned, as far as the edge.)
+    // (They go with what they are about as the room is turned, as far as the edge or a button.)
     const [x0, y0, x1, y1] = this.within;
-    const x = Math.max(x0, Math.min(x1 - w, p.x + at[0] - this.from[0]));
-    const y = Math.max(y0, Math.min(y1 - h, p.y + at[1] - this.from[1]));
+    let x = Math.max(x0, Math.min(x1 - w, p.x + at[0] - this.from[0]));
+    let y = Math.max(y0, Math.min(y1 - h, p.y + at[1] - this.from[1]));
+    const onButton = (x: number, y: number) =>
+      this.keep.some((k) => x + w > k[0] - NEAR && x < k[2] + NEAR && y + h > k[1] - NEAR && y < k[3] + NEAR);
+    if (onButton(x, y)) {
+      if (!onButton(x, this.y)) y = this.y;
+      else if (!onButton(this.x, y)) x = this.x;
+      else [x, y] = [this.x, this.y];
+    }
+    [this.x, this.y] = [x, y];
     const { side, tail } = tailOf(at, x, y, w, h);
     if (el.dataset.side !== side) el.dataset.side = side;
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
@@ -83,11 +97,12 @@ export class Words {
     ];
     const keep = [...this.root.querySelectorAll(BUTTONS)].map((b) => frame(b.getBoundingClientRect()));
     const row = this.root.querySelector('.ins-row');
-    if (row && !this.root.querySelector('.ins-act')) {
+    if (row) {
       const [l, t, r] = frame(row.getBoundingClientRect());
       const left = this.root.dataset.side === 'right';
       keep.push(left ? [l, t - ACT.h, l + ACT.w, t] : [r - ACT.w, t - ACT.h, r, t]);
     }
+    this.keep = keep;
     const { free } = stage;
     const top = Math.min(free.y, ...keep.map((k) => k[1]));
     this.within = [free.x, top, free.x + free.w, free.y + free.h];
@@ -101,6 +116,7 @@ export class Words {
     const others = [stage.bodies, stage.framesOf(this.coming.rest)].flatMap((f) => [...f]);
     this.placed = placeWords({ within: this.within, keep, at, shapes: this.shapes, busy, others });
     this.from = at;
+    [this.x, this.y] = [this.placed.x, this.placed.y];
     this.el!.toggleAttribute('data-narrow', this.placed.shape === 1);
   }
 }

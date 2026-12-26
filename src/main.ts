@@ -68,6 +68,7 @@ import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
 import { WAR_SCALES, foundingRules, type WarScale } from './data/war';
 import { fetchWhole } from './client/fetchWhole';
+import { takeChip } from './render/chip';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
@@ -507,7 +508,7 @@ async function boot(): Promise<void> {
   bootStep(4);
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
-  const renderer = new GameRenderer(canvas, world, looks);
+  const renderer = new GameRenderer(await takeChip(canvas), world, looks);
   // (The workers made what the city wears while the page was at its land and its roads.)
   const free = performance.now();
   await wearing;

@@ -168,6 +168,45 @@ test('a city whose graphics are taken away as it opens has its picture when they
   expect(errs.errors.filter((e) => !/context (was )?lost|CONTEXT_LOST/i.test(e))).toEqual([]);
 });
 
+/**
+ * Or sooner: while three.js still asks the chip what it can do. It is answered with nothing and throws, and all there was
+ * of the city was "Something went wrong".
+ */
+test('a city whose graphics are taken away before it has asked for anything opens all the same', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype;
+    const w = window as unknown as { taken: string[] };
+    w.taken = [];
+    // Twice, at two of its questions.
+    for (const [ask, after] of [
+      ['getShaderPrecisionFormat', 0],
+      ['getContextAttributes', 1],
+    ] as const) {
+      const was = P[ask] as (...a: unknown[]) => unknown;
+      (P as unknown as Record<string, unknown>)[ask] = function (
+        this: WebGL2RenderingContext,
+        ...a: unknown[]
+      ) {
+        if ((this.canvas as HTMLCanvasElement).id === 'scene' && w.taken.length === after) {
+          w.taken.push(ask);
+          this.getExtension('WEBGL_lose_context')!.loseContext();
+        }
+        return was.apply(this, a);
+      };
+    }
+  });
+  await openGame(page, '&seed=stops');
+  expect(await page.evaluate(() => (window as unknown as { taken: string[] }).taken)).toEqual([
+    'getShaderPrecisionFormat',
+    'getContextAttributes',
+  ]);
+  await expect.poll(() => page.evaluate(() => window.__game!.frameStats().lum)).toBeGreaterThan(0.1);
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('canvas#scene')).toHaveCount(1);
+});
+
 test('a frame that can’t be drawn isn’t the last, and a picture that has stopped says so', async ({
   page,
 }) => {

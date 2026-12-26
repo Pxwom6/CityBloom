@@ -174,15 +174,20 @@ test('what two do together in a room is the same for both: at once, late, and wh
       await Promise.all([press(ada, left), press(sam, right)]);
       await same(both, left, `${what}, Ada’s`);
       await same(both, right, `${what}, Sam’s`);
-      // What they have done together is said on both pages.
+      // What they have done together is said on both pages, and stands clear of it: each looked at as soon as it is there.
       const lines = (await room(ada)).toys[left]!.both;
       if (lines.length)
-        for (const p of both)
-          await expect
-            .poll(async () => lines.includes((await room(p)).said ?? ''), { timeout: 6000, intervals: [100] })
-            .toBe(true);
-      // And stands clear of it, on both.
-      if (lines.length) await Promise.all(both.map((p) => wordsAreClear(p, what)));
+        await Promise.all(
+          both.map(async (p) => {
+            await expect
+              .poll(async () => lines.includes((await room(p)).said ?? ''), {
+                timeout: 6000,
+                intervals: [100],
+              })
+              .toBe(true);
+            await wordsAreClear(p, what);
+          }),
+        );
       for (const [p, who] of [
         [ada, 'ada'],
         [sam, 'sam'],

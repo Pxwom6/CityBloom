@@ -453,6 +453,8 @@ export class HelterCarrier implements Carrier {
     const drop = clamp(since / 0.7);
     const cat = this.race.now.cat === first ? 0.27 : 0;
     this.head(first, -0.05 + cat + 2.2 * (1 - drop) ** 2 * (1 - drop), M);
+    // (Their own they see the rim of.)
+    if (first === this.seat && this.within) M.multiply(TURN.makeTranslation(0.3, -0.1, 0));
     M.multiply(TURN.makeRotationY((1 - drop) * 7));
     this.crown.at(M);
   }
@@ -737,8 +739,14 @@ export class HelterRide implements Ridden {
       W.set(HEAP.x + 0.6, 0.25 + 0.9 * into, HEAP.z).sub(e.at);
     } else if (how === 'sinks') {
       const back = smooth(clamp((this.t - me.done * H - FLIES - 0.45) / 0.8));
-      W.set(3, -0.1, 0).lerp(V.set(1.0, 1.35, -3.5).sub(e.at), back);
-      if (Math.abs(W.x) < 0.8) W.z -= (0.8 - Math.abs(W.x)) * 1.4;
+      // Back to where the others come from; and once all are down, to whoever has the crown.
+      const { over, mats } = this.race.now;
+      V.set(1.0, 1.35, -3.5);
+      if (over && this.t > over * H + 0.2) {
+        const first = mats.findIndex((m) => m.place === (me.place === 1 ? 2 : 1));
+        if (first >= 0) carrier.over(first, V).setY(V.y - 0.62);
+      }
+      W.set(3, -0.1, 0).lerp(V.sub(e.at), back);
     } else {
       const on = Math.max(me.s, -2.5) + 3.3;
       const p = theChute.at(Math.min(on, LONG + 1), 0.45 + (me.line - 0.45) * 0.35).at;

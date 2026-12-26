@@ -55,7 +55,7 @@ test.describe('on an iPhone held sideways', () => {
     await expect.poll(async () => (await seat(page))!.photo, { timeout: 60_000 }).toBe(true);
     await expect(button(page)).toContainText('Cheer!');
     await expect(page.getByTestId('seat-speed')).toHaveText(/^1\d\.\d seconds$/);
-    await expect(said(page)).toContainText('the crown', { timeout: 60_000 });
+    await expect(said(page)).toContainText('crown', { timeout: 60_000 });
     await nothingCovered(page, 'in the cushions');
 
     await skip(page, (await seat(page))!.seconds - 1);

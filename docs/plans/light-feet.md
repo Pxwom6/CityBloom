@@ -107,9 +107,20 @@ one of 100,000.
 
 Nothing grows from round to round, before or after.
 
-One run each. Over the city of 100,000 it is 43 MB *more* after, all of it the page's and none the chip's; that is more than
-the 20 above and wasn't explained.
+One run each, and the 43 MB more over the city of 100,000 were the moment of measuring. Three runs of each since, in turns
+(26 December, on a MacBook with a load of 28 to 37, which memory doesn't mind): with everything collected and half a minute
+gone by, the page holds 481 MB in the middle run of the live game before the update (474 to 522), 485 in the release (481 to
+489) and 485 in `light-feet-2` (481 to 523), the chip 159 in all three. The same page goes from 613 to 522 MB in half a
+minute by itself, as what opening the city took is handed back: read a row of this table to some 40 MB, not 20.
 
+- **The pieces of the roads and zones** (`light-feet-2`): each road, junction and zoned block is kept on the page, to be
+  merged with its neighbours again when one of them changes. Each had its normal and its colour at all three corners of every
+  triangle, where they are always the same. They are kept once now (`GeoChunk` in `src/render/geoBuffer.ts`): 54 MB are 28
+  in the city of 100,000, and 8 are 4 in the town of 20,000. What is drawn is the same to the last bit, checked by a
+  fingerprint of every mesh on the ground in three saved cities, and the roads are no slower to build.
+- **What else the page holds** in plain arrays, in the city of 100,000 (206 MB) and the town (78): blocks of buildings made
+  and not yet looked at (60 and 15; they go to the chip when they are), what each building looks like (55 and 25), the
+  zones (15 and 3), those pieces (28 and 4) and the ground (6 and 6).
 - **Blocks of the city** seen close to stayed on the graphics chip as long as they were within reach, wanted or not: a drive
   all about town left 114 MB there in a town of 20,000 and 322 MB in one of 100,000. A phone holds on to 400,000 triangles
   of what isn't wanted now, and lets the longest unwanted go, one a frame (`SPARE` in `src/render/lodChunks.ts`): 83 and
@@ -144,6 +155,11 @@ earlier it was 6.3 before, 5.4 after.
   visits don't: seen in two runs, and small enough to be the noise. The likely cause is making the shaders ahead. What
   they were asked for with *inherited* from the city's own things, which showed in a profile as slower loops over the scene
   and is mended (`standIn` in `src/render/shaders.ts`); a second profile didn't show where the rest goes.
+- **The page's own size** was asked for every frame, a dozen questions of the browser, because an iPhone may say late that it
+  was turned round, or not at all (`light-feet-2`, `src/client/screenSize.ts`). It is asked every frame for two seconds
+  after anything that may have changed it, and five times a second otherwise: a turn that nobody tells of is seen within a
+  fifth of a second. The tests turn a page in Chromium and in WebKit with every event held back. It hasn't been tried on a
+  real iPhone. (The page had next to nothing to lay out when it was asked: this is a small thing.)
 - **What doesn't move** in the street had its place in the world worked out again every frame: 382 things, now 110
   (`src/render/atRest.ts`).
 
@@ -184,11 +200,17 @@ middle of a ride makes some shaders anew and held that Mac up for a tenth of a s
 
 - What every building looks like stays in the page's memory once made: giving it back would mean making it again at the
   next change of detail, which takes longer than the eye does.
-- `screenSize.ts` reads the page's layout every frame, 1 ms of a frame at four times slower. It is what keeps the game on the
-  screen when an iPhone is turned round and says so late, so it wants trying on one before it is done more seldom.
 - The kit's shelf of high-tech works (20 KB) and of offices (17 KB): no first town has either, but the menu's own town does.
-- The sim's worker is 324 KB, a fifth of the first download, and has all of the war in it. A city in peace needs none of
-  that, but a rule that arrives late is a rule two players' cities can disagree about.
+- **The war in the sim's worker** (324 KB, a fifth of the first download): 36 of its 177 files, about 100 KB, are the war's,
+  and a city in peace runs none of them. They stay. The war is called from sixteen places in `sim.ts` and from services,
+  regions, scenarios and undo; its buildings stand in the same list as everybody's (`CIVIC`), whose order counts; and a city
+  in peace goes to war in the middle of a tick, when a friend's region changes its rules (`startWar` in `region.ts`). A
+  tick can't wait for a download, so every page of a shared city would have to stop at the same one until the last of them
+  had its rules, and every replay and every test would open the city in two steps. That is a new way of starting the sim for
+  6 % of the first visit, once: after it the page keeps its files.
+- **The ground of the zones** is in the page's memory as well as on the chip, 1 MB in a town of 20,000 and 6 in one of
+  100,000. Roads and buildings give theirs back, and are built again when the phone takes the graphics away for a while;
+  the zones would need that too.
 - Buildings behind the haze in the street are drawn with the rest of their block.
 
 ## For whoever is next

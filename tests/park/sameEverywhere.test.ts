@@ -3,6 +3,8 @@ import { cleanStreet, StreetDesk, type StreetNews, type StreetPlace } from '../.
 import { FakeClock } from '../../relay/tests/harness';
 import { RoomClock } from '../../src/net/roomClock';
 import { CAROUSEL, Gallop, type News } from '../../src/seat/rides/gallop';
+import { bedOf, Ghosts } from '../../src/seat/rides/ghosts';
+import { HAUNT } from '../../src/seat/rides/bedway';
 import { Watched } from '../../src/seat/rides/replay';
 import { bubblesOver, cupOf, OVER, SETTLES, Stir, TEA } from '../../src/seat/rides/stir';
 import { PLAIN } from '../../src/look/look';
@@ -41,6 +43,7 @@ class Page {
   readonly heard = new Map<number, { w: StreetPlace; turns: Heard }>();
   readonly gallop = new Gallop(RIDE);
   readonly stir = new Stir();
+  readonly ghosts = new Ghosts();
   /** How often their own cup has bubbled over, as this page told them. */
   over = 0;
   private readonly watched = new Watched();
@@ -59,7 +62,7 @@ class Page {
     private readonly room: () => number,
     private readonly say: (p: Page, m: object) => void,
     private readonly others: () => number,
-    private readonly what: 'horses' | 'cups',
+    private readonly what: 'horses' | 'cups' | 'beds',
   ) {
     this.zero = room() - Math.floor(roll() * 9e6);
     // (What time this device thinks it is: out by a little, and one in eight was set by hand.)
@@ -101,7 +104,7 @@ class Page {
       tell: (k) => page.say(page, { t: 'st', s: [Math.round(page.own()), 0, 0, 0, 0, 0, 6], k }),
     };
     const { heard } = this.clock;
-    const round = this.what === 'cups' ? TEA.seconds * 1000 : ROUND;
+    const round = { cups: TEA.seconds * 1000, beds: HAUNT.seconds * 1000, horses: ROUND }[this.what];
     this.seat = new Together(RIDE, round, () => line, undefined, undefined, true);
     this.seat.beats = true;
     this.asked = this.own();
@@ -126,7 +129,13 @@ class Page {
     const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
     const riders = this.watched.riders(a, 12, this.out);
     let drop = false;
-    if (this.what === 'cups')
+    if (this.what === 'beds')
+      this.ghosts.to(this.t, riders, (b) => {
+        if (b.by !== seat.seat) return;
+        this.over++;
+        drop = this.out;
+      });
+    else if (this.what === 'cups')
       this.stir.to(this.t, riders, (c) => {
         if (c !== cupOf(seat.seat)) return;
         this.over++;
@@ -151,7 +160,7 @@ function ride(
   kinds: readonly Kind[],
   press: (p: Page, roll: () => number) => boolean,
   till: number = CAROUSEL.seconds - 0.5,
-  what: 'horses' | 'cups' = 'horses',
+  what: 'horses' | 'cups' | 'beds' = 'horses',
 ) {
   const roll = dice(seed);
   const clock = new FakeClock();
@@ -385,5 +394,38 @@ describe('friends round one wheel', () => {
     }
     expect(over).toBeGreaterThan(80);
     expect(least).toBeGreaterThan(0);
+  });
+});
+
+describe('friends in one bed, and the ghost in its box', () => {
+  /** As quick on the cord as they can be; now and then somebody holds on for longer than they need to. */
+  const pulls = (p: Page, roll: () => number) => {
+    const often = (every: number) => roll() < p.kind.frame() / 1000 / every;
+    return p.out ? often(6) : p.t > 5 && often(0.7);
+  };
+
+  it('let the same ghosts loose on the same noses on all of their pages, and are told so once', () => {
+    let boos = 0;
+    let least = 99;
+    for (let seed = 0; seed < 40; seed++) {
+      const pages = ride(seed + 300, mates(seed + 300, 2 + (seed % 4)), pulls, HAUNT.seconds - 0.5, 'beds');
+      const [first] = pages;
+      const story = (p: Page) => {
+        const { gave, got, count } = p.ghosts.sums.now;
+        return [...p.ghosts.sums.done.map((o) => `${o.tick} ${o.seat}`), `${gave}/${got}/${count}`];
+      };
+      for (const p of pages) {
+        expect(story(p), `round ${seed}, page ${p.id}`).toEqual(story(first!));
+        expect(p.over, `round ${seed}, page ${p.id}`).toBe(first!.ghosts.gave(p.seat!.seat));
+      }
+      const { count } = first!.ghosts.sums.now;
+      boos += count;
+      least = Math.min(least, count);
+      // (Nobody is left out of it.)
+      for (const p of pages) expect(bedOf(p.seat!.seat)).toBeLessThan(2);
+      expect(Math.min(...pages.map((p) => first!.ghosts.got(p.seat!.seat)))).toBeGreaterThan(0);
+    }
+    expect(boos).toBeGreaterThan(240);
+    expect(least).toBeGreaterThan(3);
   });
 });

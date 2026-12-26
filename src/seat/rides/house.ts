@@ -69,15 +69,15 @@ export interface Sight {
   much?: number;
 }
 export const SIGHTS: readonly Sight[] = [
-  { what: 'pirate', at: [-3.06, 2.0, -5.2], ahead: [6.7, 7.7], back: null },
+  { what: 'pirate', at: [-3.06, 2.0, -5.2], ahead: [6.6, 7.4], back: null },
   { what: 'judge', at: [-9.94, 2.0, -6.3], ahead: null, back: [8.4, 9.4] },
-  { what: 'aunt', at: [-9.94, 2.0, -3.1], ahead: [8.4, 9.4], back: [10.9, 12.1] },
+  { what: 'aunt', at: [-9.94, 2.0, -3.1], ahead: [8.9, 9.7], back: [10.9, 12.1] },
   { what: 'clock', at: [-3.42, 2.3, 0.55], ahead: [10.7, 12.2], back: [12.9, 13.7] },
   { what: 'bather', at: [-7.7, 1.3, 7.3], ahead: [14.2, 15.6], back: [16.5, 18] },
   { what: 'mummy', at: [0.1, 1.35, 8.4], ahead: [17.6, 20.1], back: [20.7, 23.1] },
   { what: 'tea', at: [7.4, 1.25, 7.35], ahead: [23.9, 25.2], back: [26.2, 28.4] },
   { what: 'spider', at: [7.75, 1.9, -0.35], ahead: [28.4, 30.7], back: [31, 32.9] },
-  { what: 'sleeper', at: [0, 1.15, -8.4], ahead: [36.6, 40.6], back: [38, 40.6] },
+  { what: 'sleeper', at: [0, 1.15, -8.4], ahead: [36.6, 40.6], back: [38.6, 40.6] },
   { what: 'monster', at: [0, 2.2, -8.7], ahead: [42, 46.6], back: [42, 46.6], much: 1.6 },
 ];
 
@@ -339,7 +339,8 @@ export class House {
   private lights(t: number, s: number, open: number): void {
     const n = roomAt(s);
     const door = Math.min(...ROOMS.map((d) => Math.abs(s - d)));
-    const there = 0.12 + 0.88 * smooth(clamp(door / 1.7));
+    // (Dark in the door itself: there it is another room's lamp from one moment to the next.)
+    const there = smooth(clamp((door - 0.1) / 1.7));
     const { at, also, colour, much } = LAMPS[n]!;
     // In the last one somebody turns the light off; and on again.
     const off = smooth(clamp((t - 38.2) / 1.5));

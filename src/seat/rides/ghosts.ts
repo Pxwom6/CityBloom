@@ -59,8 +59,10 @@ const copy = (s: State): State => ({
 
 /** When a guest pulls: only where there is a single player, who would otherwise never be the one it happens to. */
 const PULLS = [NaN, 13.2, 21.4, 30.6];
+/** They hold on for so long (s): until the box is wound up again, if somebody was quicker. */
+const PATIENT = BOO.again + 0.2;
 export const guestPulls = (seat: number): readonly Move[] => GUEST[seat % TO_A_BED]!;
-const GUEST = PULLS.map((at) => movesBy((t) => t > at && t < at + 1.6, HAUNT.seconds));
+const GUEST = PULLS.map((at) => movesBy((t) => t > at && t < at + PATIENT, HAUNT.seconds));
 
 export class Ghosts {
   readonly sums = new Replay<State>(SEATS, { start, copy, step: (...a) => this.step(...a) });

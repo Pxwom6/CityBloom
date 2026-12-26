@@ -306,21 +306,34 @@ export class HauntedCarrier implements Carrier {
     p.group.matrixWorldNeedsUpdate = true;
   }
 
-  /** How far round to whatever there is to see (radians to the right), and up; and how much it matters (1: as ever). */
-  looks(seat: number, t: number): [number, number, number] {
+  /**
+   * What there is to see just now: how far round it is (radians to the right) and how far up, for somebody who has turned to
+   * it as far as they will; and how much it matters (1: as ever).
+   */
+  private sights(seat: number, t: number): (readonly [number, number, number])[] {
     const bed = this.beds[bedOf(seat)];
-    if (!this.within || !bed) return [0, 0, 1];
+    if (!this.within || !bed) return [];
     N.copy(bed.sits(seat % TO_A_BED, N, true)).invert();
-    if (this.posing) return [...this.at(SELFIE.from, 1), 1];
-    for (const q of SIGHTS) {
+    if (this.posing) return [[...this.at(SELFIE.from, 1), 1]];
+    return SIGHTS.flatMap((q) => {
       const seen = PLACES[seat % TO_A_BED]![0] < 0 ? q.ahead : q.back;
-      if (!seen) continue;
+      if (!seen) return [];
       // (The second bed comes by everything a little later.)
       const u = t - (q.much ? 0 : bedOf(seat) * LATER);
       const how = during(u, seen[0] - 0.7, seen[0] + 0.35, seen[1] - 0.35, seen[1] + 0.7);
-      if (how > 0) return [...this.at(q.at, how), q.much ?? 1];
-    }
-    return [0, 0, 1];
+      return how > 0 ? [[...this.at(q.at, how), q.much ?? 1] as const] : [];
+    });
+  }
+  /** How far round their head is to whatever there is to see (radians to the right), and up: not at all, most of the time. */
+  looks(seat: number, t: number): [number, number] {
+    const all = this.sights(seat, t);
+    return [all.reduce((n, q) => n + q[0], 0), all.reduce((n, q) => n + q[1], 0)];
+  }
+  /** The same for the player's own view, that goes no further round than `most` for it. */
+  view(seat: number, t: number, most: number): [number, number] {
+    const all = this.sights(seat, t);
+    const far = ([round, , much]: (typeof all)[number]) => most * much * Math.tanh(round / (most * much));
+    return [all.reduce((n, q) => n + far(q), 0), all.reduce((n, q) => n + q[1] * Math.min(1, 0.6 * q[2]), 0)];
   }
   private at(spot: readonly [number, number, number], how: number): [number, number] {
     V.set(...spot).applyMatrix4(N);
@@ -469,10 +482,10 @@ export class HauntedRide implements Ridden {
     return drop;
   }
 
-  /** How much a ghost is before their own nose (0 to 1). */
+  /** How much a ghost is before their own nose (0 to 1): from when on they jump, or (0) from when on they look ahead for it. */
   private booed(from = 0): number {
     const out = this.carrier.ghosts.out(this.was);
-    return out?.boo.at === this.seat ? during(out.ago, from, BOO.falls + from * 0.3, 1.5, GONE) : 0;
+    return out?.boo.at === this.seat ? during(out.ago, from, from + (from ? 0.15 : 0.65), 1.5, GONE) : 0;
   }
 
   /** From somebody's hips into the ride's own metres, for the player's own eyes and hands. */
@@ -529,10 +542,9 @@ export class HauntedRide implements Ridden {
   }
   /** They look at whatever there is to see by themselves, a little way: at a ghost before them first of all. */
   private glance(s: Sat, aspect: number): [number, number] {
-    const [round, up, much] = this.carrier.looks(this.seat, this.was);
-    const most = (aspect < 1 ? TURNS.tall : TURNS.wide) * much;
+    const [round, up] = this.carrier.view(this.seat, this.was, aspect < 1 ? TURNS.tall : TURNS.wide);
     const k = (1 - this.booed()) * (this.steady || s.calm ? TURNS.calm : 1);
-    return [most * Math.tanh(round / most) * k, up * Math.min(1, 0.6 * much) * k];
+    return [round * k, up * k];
   }
   turned(s: Sat, aspect: number): number {
     return this.glance(s, aspect)[0];

@@ -194,6 +194,31 @@ describe('names in the street', () => {
     expect(Math.abs(apart[1]!.y - apart[2]!.y)).toBeLessThan(3);
   });
 
+  it('of two in one van are both read, where a button is in the way of the upper one', () => {
+    const { show, tags } = picture();
+    const buttons = [
+      { left: 48, top: 12, right: 138, bottom: 60 },
+      { left: 145, top: 12, right: 242, bottom: 60 },
+      { left: 250, top: 12, right: 315, bottom: 60 },
+    ];
+    tags.around = buttons;
+    let moved = 0;
+    for (let z = -9; z < -2; z += 0.25)
+      for (let y = 3; y < 8; y += 0.25) {
+        const van: [number, number, number] = [12, z, y];
+        for (let k = 0; k < 3; k++) show([van, van]);
+        const [a, b] = Object.values(show([van, van]));
+        if (a!.edge || b!.edge) continue;
+        const apart = Math.abs(a!.y - b!.y) >= 28 || Math.abs(a!.x - b!.x) >= 96;
+        expect(apart, `at ${z}, ${y} high: ${JSON.stringify([a, b])}`).toBe(true);
+        if (Math.abs(a!.x - b!.x) > 1) moved++;
+        for (const t of [a!, b!])
+          for (const o of buttons)
+            expect(t.x + 48 > o.left && t.x - 48 < o.right && t.y > o.top && t.y - 27 < o.bottom).toBe(false);
+      }
+    expect(moved).toBeGreaterThan(3);
+  });
+
   it('never lie under a button, wherever their friend goes', () => {
     const { show, tags } = picture();
     // The big buttons of an iPhone held sideways, driver at the wheel: two small ones, an offer, Hop out, the pedals.

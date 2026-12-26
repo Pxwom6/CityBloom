@@ -293,7 +293,7 @@ export class Tags {
     }
     el.dataset.edge = out ? '1' : '';
     // (A card is stepped round as one, side by side or in a row below it; then off any button.)
-    const to = this.beside(out ? { x, y } : this.step(t, x, y, half, w, covers), half, w, h, covers);
+    const to = this.beside(out ? { x, y } : this.step(t, x, y, half, w, covers), t, w, h, covers);
     // (It slides out of the way; but whoever has only just come into the picture is there at once.)
     const k = t.shown && dt > 0 ? 1 - Math.exp(-dt / STEP) : 1;
     t.aside.x += (to.x - x - t.aside.x) * k;
@@ -305,13 +305,20 @@ export class Tags {
     el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 
-  /** Out from under a button, the shortest way there is, and not under a card there; `y` is the foot of the name. */
-  private beside(at: { x: number; y: number }, half: number, w: number, h: number, covers: readonly Cover[]) {
+  /**
+   * Out from under a button, the shortest way there is, and not under a card there, nor, if it can be helped, on
+   * another's name (two in one van, just below the buttons); `y` is the foot of the name.
+   */
+  private beside(at: { x: number; y: number }, t: Tag, w: number, h: number, covers: readonly Cover[]) {
     const { around } = this;
+    const half = this.half(t);
     const under = (all: readonly Cover[], px: number, py: number) =>
       all.some((b) => px + half > b.left && px - half < b.right && py > b.top && py - TALL < b.bottom);
     if (!under(around, at.x, at.y)) return at;
     const cards = covers.filter((c) => !c.thumb);
+    const names = [...this.tags.values()].filter((o) => o !== t && o.shown);
+    const onName = (px: number, py: number) =>
+      names.some((o) => Math.abs(o.at.x - px) < half + o.wide / 2 && Math.abs(o.at.y - py) < NAME.high);
     let best = at;
     let least = Infinity;
     for (const b of around)
@@ -321,7 +328,7 @@ export class Tags {
         [b.left - half - GAP, at.y],
         [b.right + half + GAP, at.y],
       ] as const) {
-        const far = Math.hypot(x - at.x, y - at.y);
+        const far = Math.hypot(x - at.x, y - at.y) + (onName(x, y) ? w : 0);
         const seen = x > half && x < w - half && y > TALL && y < h;
         if (far < least && seen && !under(around, x, y) && !under(cards, x, y))
           [best, least] = [{ x, y }, far];

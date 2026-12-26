@@ -31,9 +31,10 @@ const HIPS = 0.74;
 const EYE = { y: 0.79, before: 0.17 } as const;
 /**
  * How much of what the boat pitches their neck takes back, by the shape of the picture: from up there they see the park and
- * not their own knees, from down there the friend and not only the sky.
+ * not their own knees, from down there the friend and not only the sky. (`low`: down there in a wide picture, a bit less, or
+ * the friend's hat would be out of it.)
  */
-const NECK = { wide: 0.42, tall: 0.5 } as const;
+const NECK = { wide: 0.42, low: 0.33, tall: 0.5 } as const;
 /** A third one, in the next place of the same bench, leans in to be seen; less in a wide hat (m). */
 const NEXT = { ahead: 0.4, brim: 0.44, less: 1.6 } as const;
 /** The hub of the ship's wheel, from the eye (m), and how far it leans back (radians); how fast it spins let go (1/s). */
@@ -269,7 +270,8 @@ export class ShipRide implements Ridden {
   /** Their neck takes back some of what the boat pitches. */
   nod(s: Sat, aspect: number): number {
     // (Half of it, for whoever asked for less movement: more, and they would lose sight of their friend.)
-    return this.end * this.carrier.angle * (aspect > 1 && !s.calm ? NECK.wide : NECK.tall);
+    const to = this.end * this.carrier.angle;
+    return to * (aspect < 1 || s.calm ? NECK.tall : to < 0 ? NECK.low : NECK.wide);
   }
   turned(): number {
     return 0;

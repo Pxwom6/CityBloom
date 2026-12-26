@@ -454,7 +454,7 @@ that hangs seven metres down: 5.4 seconds to and fro, 31 km/h through the middle
   way, and a toy's head without a face was no company. In holiday clothes and never in a costume, so that nobody takes them for
   a friend; the same ones on every page. Whichever end goes up throws its hands in the air. They make room for players.
 - **Everybody has a little ship's wheel** to hold on to. It steers nothing, goes round by itself, and spins as they let go.
-- **Their neck takes back two fifths of what she pitches,** so that from up there one sees the park over the duck's hat, and
+- **Their neck takes back a third to two fifths of what she pitches,** so that from up there one sees the park over the duck's hat, and
   from down there the friend and the sky. Whoever asked for less movement has half of it taken back, and nothing else moves them.
 - **The photo is two in one** when there are friends at both ends, torn down the middle: from any one place there would only be
   backs of heads in it. One's own end is at its highest, theirs at its lowest, and every face is in it. Alone it is one picture.
